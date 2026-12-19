@@ -1,0 +1,49 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* fn AudioMode dd crates/kompoz-media-engine/src/types.rs
+* fn CacheConfig dd crates/kompoz-media-engine/src/types.rs
+* super ClockedEngine - PlaybackEngine
+* super ClockedSession - PlaybackSession
+* fn EqualizerBand rr crates/kompoz-media-engine/src/types.rs
+* super FailedSession - PlaybackSession
+* super Fetched - ByteSource
+* super FileDownloads - DownloadsBackend
+* super HttpSource - ByteSource
+* super Input - ByteSource
+* super MediaClock - PresentationClock
+* fn MediaDownload rrddd crates/kompoz-media-engine/src/downloads.rs
+* fn MediaItem rdddd crates/kompoz-media-engine/src/types.rs
+* fn MediaTrack rrdddddddd crates/kompoz-media-engine/src/types.rs
+* super NullDevice - SoundDevice
+* super OwnedBytes - ByteSource
+* super PlatformFile - PlatformFileUri
+* fn PlaybackStats ddd crates/kompoz-media-engine/src/types.rs
+* super Ranges - ByteSource
+* super Server - MediaHttp
+* super SoftwareEngine - PlaybackEngine
+* super SoftwareSession - PlaybackSession
+* super TestClock - PresentationClock
+* super TestDevice - SoundDevice
+* super TestEngine - PlaybackEngine
+* super TestSession - PlaybackSession
+* fn TimedMetadata rrrrrr crates/kompoz-media-engine/src/types.rs
+* super UnavailableEngine - PlaybackEngine
+* super VideoDemuxer - CodedSource
+* fn VideoMetadata ddddddddd crates/kompoz-media-engine/src/metadata.rs
+* super WallClock - PresentationClock
+* method copy ddddddddd crates/kompoz-media-engine/src/metadata.rs VideoMetadata
+* fn create_media_playback_state ddddd crates/kompoz-media-engine/src/state.rs
+* method-lambdas d 1/0:message:v0 crates/kompoz-media-engine/src/util.rs TaggedLogger
+* method-lambdas e 1/0:message:v0 crates/kompoz-media-engine/src/util.rs TaggedLogger
+* method-lambdas feed 4/3:silent:v1 crates/kompoz-media-engine/src/audio.rs SilenceSkipper
+* method-lambdas i 1/0:message:v0 crates/kompoz-media-engine/src/util.rs TaggedLogger
+* method open_asset rd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method open_file rd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method open_uri rd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method open_uri_with_headers rrd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* fn probe_media rd crates/kompoz-media-engine/src/probe/mod.rs
+* method set_playlist rdd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method-lambdas v 1/0:message:v0 crates/kompoz-media-engine/src/util.rs TaggedLogger
+* method-lambdas w 1/0:message:v0 crates/kompoz-media-engine/src/util.rs TaggedLogger

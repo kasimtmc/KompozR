@@ -1,0 +1,30 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super DefaultResourceReader - ResourceReader
+* super Recorder - GraphicsContext
+* super ResourceReader - KtClassOf
+* super SvgPainter - Painter
+* kompozable default_remember_environment - crates/kompoz-resources/src/environment.rs
+* kompozable font_resource rddd crates/kompoz-resources/src/font.rs
+* kompozable image_resource r crates/kompoz-resources/src/image.rs
+* method-lambdas new 1/0:remember_environment:V0 crates/kompoz-resources/src/environment.rs KompozEnvironment
+* kompozable painter_resource r crates/kompoz-resources/src/image.rs
+* kompozable painter_resource_of_id r crates/kompoz-resources/src/ids.rs
+* kompozable plural_string_resource rr crates/kompoz-resources/src/strings.rs
+* kompozable plural_string_resource_formatted rrr crates/kompoz-resources/src/strings.rs
+* kompozable plural_string_resource_of_id rr crates/kompoz-resources/src/ids.rs
+* kompozable plural_string_resource_of_id_formatted rrr crates/kompoz-resources/src/ids.rs
+* kompozable remember_resource_environment - crates/kompoz-resources/src/environment.rs
+* kompozable remember_resource_state rrr crates/kompoz-resources/src/state.rs
+* lambdas remember_resource_state 3/2:block:s1 crates/kompoz-resources/src/state.rs
+* lambdas run_blocking 1/0:future:a crates/kompoz-resources/src/caches.rs
+* kompozable string_array_resource r crates/kompoz-resources/src/strings.rs
+* kompozable string_array_resource_of_id r crates/kompoz-resources/src/ids.rs
+* kompozable string_resource r crates/kompoz-resources/src/strings.rs
+* kompozable string_resource_formatted rr crates/kompoz-resources/src/strings.rs
+* kompozable string_resource_of_id r crates/kompoz-resources/src/ids.rs
+* kompozable string_resource_of_id_formatted rr crates/kompoz-resources/src/ids.rs
+* kompozable svg_painter r crates/kompoz-resources/src/image.rs
+* kompozable vector_resource r crates/kompoz-resources/src/image.rs

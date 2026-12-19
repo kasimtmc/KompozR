@@ -3685,6 +3685,7 @@ impl Gen<'_, '_> {
             call_file: None,
             call_line: None,
             analyze: false,
+            tokens: &[],
         };
         let mut inner_diags = crate::diag::Diagnostics::default();
         let mut g = Gen::new(&cx, &mut inner_diags);
@@ -4319,7 +4320,7 @@ fn substitute_type_param(ty: &str, arg: &str) -> String {
 }
 
 /// Whether some type of the API has a `#[named]` method of Rust name `rust` with a defaulted parameter (one the macros
-/// may rewrite into its builder, api-index.txt's).
+/// may rewrite into its builder, the macros' index's).
 fn named_method(rust: &str) -> bool {
     crate::index::ITEMS.iter().any(|i| {
         i.rust == rust

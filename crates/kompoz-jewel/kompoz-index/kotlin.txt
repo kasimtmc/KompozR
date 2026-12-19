@@ -1,0 +1,91 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_jewel's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_jewel
+item	IndentSize	IndentSize	Constant	lazy_tree	LazyTreeDefaults		None	Dp	
+item	LazyTree	LazyTree	Function	lazy_tree			None	()	KOMPOZABLE|NAMED
+param	tree	tree	Tree<T>	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	tree_state	treeState	Option<TreeState>	rust	None	0
+param	selection_mode	selectionMode	SelectionMode	rust	SelectionMode::Multiple	0
+param	on_element_click	onElementClick	Option<Rc<dyn Fn(&TreeElement<T>)>>	rust	None	0	Fn	1	&TreeElement<T>	()		0	0
+param	on_element_double_click	onElementDoubleClick	Option<Rc<dyn Fn(&TreeElement<T>)>>	rust	None	0	Fn	1	&TreeElement<T>	()		0	0
+param	on_selection_change	onSelectionChange	Option<Rc<dyn Fn(Vec<TreeElement<T>>)>>	rust	None	0	Fn	1	Vec<TreeElement<T>>	()		0	0
+param	indent_size	indentSize	Dp	rust	LazyTreeDefaults::IndentSize	0
+param	node_content	nodeContent	impl Fn(&TreeElement<T>) + 'static	none		0	Fn	1	&TreeElement<T>	()		0	0
+item	Multiple	Multiple	Variant	lazy_tree	SelectionMode		None	SelectionMode	
+item	None	None	Variant	lazy_tree	SelectionMode		None	SelectionMode	
+item	Single	Single	Variant	lazy_tree	SelectionMode		None	SelectionMode	
+item	TreeState	new	Function	state	TreeState		None	TreeState	
+item	addLeaf	add_leaf	Method	tree	TreeBuilder		RefMut	()	NAMED
+param	data	data	T	none		0
+param	id	id	Option<LazyKey>	rust	None	0
+item	addNode	add_node	Method	tree	TreeBuilder		RefMut	()	NAMED
+param	data	data	T	none		0
+param	id	id	Option<LazyKey>	rust	None	0
+param	children_generator	childrenGenerator	impl Fn(&mut TreeBuilder<T>) + 'static	none		0	Fn	1	&mut TreeBuilder<T>	()	TreeBuilder	0	0
+item	buildTree	build_tree	Function	tree			None	Tree<T>	
+param	block	builder	impl FnOnce(&mut TreeBuilder<T>)	none		0	FnOnce	1	&mut TreeBuilder<T>	()	TreeBuilder	0	0
+item	children	children	Method	tree	TreeElement		Ref	Vec<TreeElement<T>>	
+item	clearSelection	clear_selection	Method	state	TreeState		Ref	()	
+item	closeNode	close_node	Method	state	TreeState		Ref	()	
+param	id	id	impl Into<LazyKey>	none		0
+item	data	data	Method	tree	TreeElement		Ref	T	
+item	depth	depth	Method	tree	TreeElement		Ref	i32	
+item	id	id	Method	tree	TreeElement		Ref	LazyKey	
+item	isEmpty	is_empty	Method	tree	Tree		Ref	bool	
+item	isLeaf	is_leaf	Method	tree	TreeElement		Ref	bool	
+item	isNode	is_node	Method	tree	TreeElement		Ref	bool	
+item	isNodeOpen	is_node_open	Method	state	TreeState		Ref	bool	
+param	id	id	impl Into<LazyKey>	none		0
+item	isSelected	is_selected	Method	state	TreeState		Ref	bool	
+param	id	id	impl Into<LazyKey>	none		0
+item	lazyListState	lazy_list_state	Method	state	TreeState		Ref	LazyListState	
+item	openNodes	open_nodes	Method	state	TreeState		Ref	Vec<LazyKey>	
+item	openNodes	open_nodes_of	Method	state	TreeState		Ref	()	
+param	nodes	nodes	impl IntoIterator<Item = K>	none		0
+item	parent	parent	Method	tree	TreeElement		Ref	Option<TreeElement<T>>	
+item	rememberTreeState	remember_tree_state	Function	state			None	TreeState	KOMPOZABLE
+item	roots	roots	Method	tree	Tree		Ref	Vec<TreeElement<T>>	
+item	selectOnly	select_only	Method	state	TreeState		Ref	()	
+param	id	id	impl Into<LazyKey>	none		0
+item	selectedKeys	selected_keys	Method	state	TreeState		Ref	Vec<LazyKey>	
+item	toggleNode	toggle_node	Method	state	TreeState		Ref	()	
+param	id	nodeId	impl Into<LazyKey>	none		0
+deref	TreeElement	TreeElementData
+deref	TreeState	Saveable
+generics	Tree	1	T
+generics	TreeBuilder	1	T
+generics	TreeElement	1	T
+generics	TreeElementData	1	T
+fn-bounds	state	TreeState	open_nodes_of	1	K	Into<LazyKey>
+package	LazyTree
+package	LazyTreeDefaults
+package	SelectionMode
+package	Tree
+package	TreeBuilder
+package	TreeElement
+package	TreeElementData
+package	TreeState
+package	addLeaf
+package	addNode
+package	buildTree
+package	children
+package	clearSelection
+package	closeNode
+package	data
+package	depth
+package	id
+package	isEmpty
+package	isLeaf
+package	isNode
+package	isNodeOpen
+package	isSelected
+package	lazyListState
+package	openNodes
+package	parent
+package	rememberTreeState
+package	roots
+package	selectOnly
+package	selectedKeys
+package	toggleNode

@@ -1,0 +1,28 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* fn FileKitDialogSettings dd crates/kompoz-filekit/src/mode.rs
+* super FileKitModeMultiple - PickerMode
+* super FileKitModeMultiple - SuspendPickerMode
+* super FileKitModeMultipleWithState - PickerMode
+* super FileKitModeSingle - PickerMode
+* super FileKitModeSingle - SuspendPickerMode
+* super FileKitModeSingleWithState - PickerMode
+* super PlatformFile - WriteSource
+* super SuspendPickerMode - PickerMode
+* kompozable file_picker_launcher rrrrrr crates/kompoz-filekit/src/launcher.rs
+* lambdas file_picker_launcher 6/5:on_result:F1 crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_directory_picker_launcher dddr crates/kompoz-filekit/src/launcher.rs
+* lambdas remember_directory_picker_launcher 4/3:on_result:F1 crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_launcher r crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher dddddr crates/kompoz-filekit/src/launcher.rs
+* lambdas remember_file_picker_launcher 6/5:on_result:F1 crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher_multiple drdddr crates/kompoz-filekit/src/launcher.rs
+* lambdas remember_file_picker_launcher_multiple 6/5:on_result:F1 crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher_multiple_with_state drdddr crates/kompoz-filekit/src/launcher.rs
+* lambdas remember_file_picker_launcher_multiple_with_state 6/5:on_result:F1 crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher_single_with_state drdddr crates/kompoz-filekit/src/launcher.rs
+* lambdas remember_file_picker_launcher_single_with_state 6/5:on_result:F1 crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_saver_launcher ddr crates/kompoz-filekit/src/launcher.rs
+* lambdas remember_file_saver_launcher 3/2:on_result:F1 crates/kompoz-filekit/src/launcher.rs

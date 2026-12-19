@@ -1,0 +1,2413 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_text's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_text
+item	AboveBaseline	AboveBaseline	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
+item	All	All	Constant	font::synthesis	FontSynthesis		None	FontSynthesis	
+item	All	All	Variant	platform_style	EmojiSupportMatch		None	EmojiSupportMatch	REACHABLE
+item	Animated	Animated	Constant	style	TextMotion		None	TextMotion	REACHABLE
+item	AnnotatedString	new	Function	annotated_string	AnnotatedString		None	AnnotatedString	REACHABLE
+param	text	text	impl Into<Arc<str>>	none		0
+item	AnyOverlap	AnyOverlap	Variant	text_granularity	TextInclusionStrategy		None	TextInclusionStrategy	REACHABLE
+item	Asset	Asset	Variant	font::font	FontSource		None	FontSource	
+param	0	0	Arc<str>	none		0
+item	Async	Async	Variant	font::font	FontLoadingStrategy		None	FontLoadingStrategy	
+item	Auto	Auto	Variant	style	Hyphens		None	Hyphens	REACHABLE
+item	Background	Background	Variant	paragraph::paint	TextPaintOp		None	TextPaintOp	
+param	rect	rect	Rect	none		0
+param	color	color	Color	none		0
+item	Backspace	Backspace	Variant	edit_command	EditCommand		None	EditCommand	
+item	Balanced	Balanced	Variant	style::line_break	Strategy		None	Strategy	REACHABLE
+item	Bitmap	Bitmap	Variant	draw	GlyphColorKind		None	GlyphColorKind	REACHABLE
+item	Black	Black	Constant	font::weight	FontWeight		None	FontWeight	
+item	Blocking	Blocking	Variant	font::font	FontLoadingStrategy		None	FontLoadingStrategy	
+item	Bold	Bold	Constant	font::weight	FontWeight		None	FontWeight	
+item	Both	Both	Constant	style::line_height_style	LineHeightStyleTrim		None	LineHeightStyleTrim	REACHABLE
+item	Bottom	Bottom	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
+item	Bottom	Bottom	Constant	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
+item	BreakAndDontInsertHyphen	BreakAndDontInsertHyphen	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	BreakAndInsertArmenianHyphen	BreakAndInsertArmenianHyphen	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	BreakAndInsertHyphen	BreakAndInsertHyphen	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	BreakAndInsertHyphenAndZwj	BreakAndInsertHyphenAndZwj	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	BreakAndInsertHyphenAtNextLine	BreakAndInsertHyphenAtNextLine	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	BreakAndInsertMaqaf	BreakAndInsertMaqaf	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	BreakAndInsertUcasHyphen	BreakAndInsertUcasHyphen	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	BreakAndReplaceWithHyphen	BreakAndReplaceWithHyphen	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	Brush	Brush	Variant	paragraph::paint	TextPaint		None	TextPaint	
+param	brush	brush	Brush	none		0
+param	area	area	Rect	none		0
+param	alpha	alpha	f32	none		0
+item	Brush	Brush	Variant	span_style	TextForegroundStyle		None	TextForegroundStyle	REACHABLE
+param	brush	brush	Brush	none		0
+param	alpha	alpha	f32	none		0
+item	Bytes	Bytes	Variant	font::font	FontSource		None	FontSource	
+param	identity	identity	Arc<str>	none		0
+param	data	data	Arc<[u8]>	none		0
+param	index	index	u32	none		0
+item	COMBINING_ENCLOSING_KEYCAP	COMBINING_ENCLOSING_KEYCAP	Value	segment			None	char	REACHABLE
+item	Center	Center	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
+item	Center	Center	Variant	style	TextAlign		None	TextAlign	REACHABLE
+item	Center	Center	Constant	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
+item	Character	Character	Variant	text_granularity	TextGranularity		None	TextGranularity	REACHABLE
+item	Clickable	Clickable	Variant	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
+param	tag	tag	String	none		0
+param	styles	styles	Option<TextLinkStyles>	none		0
+param	link_interaction_listener	linkInteractionListener	Option<LinkInteractionListener>	none		0
+item	Clickable	clickable	Function	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
+param	tag	tag	impl Into<String>	none		0
+param	link_interaction_listener	linkInteractionListener	impl Fn(&LinkAnnotation) + Send + Sync + 'static	none		0	Fn	1	&LinkAnnotation	()		0	0
+item	Clickable	clickable_styled	Function	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
+param	tag	tag	impl Into<String>	none		0
+param	styles	styles	Option<TextLinkStyles>	none		0
+param	link_interaction_listener	linkInteractionListener	impl Fn(&LinkAnnotation) + Send + Sync + 'static	none		0	Fn	1	&LinkAnnotation	()		0	0
+item	Clip	Clip	Variant	style	TextOverflow		None	TextOverflow	REACHABLE
+item	Color	Color	Variant	paragraph::paint	TextPaint		None	TextPaint	
+param	0	0	Color	none		0
+item	Color	Color	Variant	span_style	TextForegroundStyle		None	TextForegroundStyle	REACHABLE
+param	0	0	Color	none		0
+item	ColrV0	ColrV0	Variant	draw	GlyphColorKind		None	GlyphColorKind	REACHABLE
+item	ColrV1	ColrV1	Variant	draw	GlyphColorKind		None	GlyphColorKind	REACHABLE
+item	CommitText	CommitText	Variant	edit_command	EditCommand		None	EditCommand	
+param	text	text	String	none		0
+param	new_cursor_position	newCursorPosition	i32	none		0
+item	ContainsAll	ContainsAll	Variant	text_granularity	TextInclusionStrategy		None	TextInclusionStrategy	REACHABLE
+item	ContainsCenter	ContainsCenter	Variant	text_granularity	TextInclusionStrategy		None	TextInclusionStrategy	REACHABLE
+item	Content	Content	Variant	style	TextDirection		None	TextDirection	REACHABLE
+item	ContentOrLtr	ContentOrLtr	Variant	style	TextDirection		None	TextDirection	REACHABLE
+item	ContentOrRtl	ContentOrRtl	Variant	style	TextDirection		None	TextDirection	REACHABLE
+item	Cursive	Cursive	Variant	font::family	FontFamily		None	FontFamily	
+item	Cursive	Cursive	Variant	font::family	GenericFontFamily		None	GenericFontFamily	
+item	Custom	Custom	Variant	text_granularity	TextInclusionStrategy		None	TextInclusionStrategy	REACHABLE
+param	0	0	Rc<dyn Fn(Rect, Rect) -> bool>	none		0
+item	DEFAULT_INCREMENT	DEFAULT_INCREMENT	Constant	line_break	TabStops		None	f32	REACHABLE
+item	Default	Default	Variant	font::family	FontFamily		None	FontFamily	
+item	Default	Default	Variant	font::family	GenericFontFamily		None	GenericFontFamily	
+item	Default	Default	Constant	paragraph_style	ParagraphStyle		None	ParagraphStyle	REACHABLE
+item	Default	Default	Variant	platform_style	EmojiSupportMatch		None	EmojiSupportMatch	REACHABLE
+item	Default	Default	Constant	platform_style	PlatformParagraphStyle		None	PlatformParagraphStyle	REACHABLE
+item	Default	Default	Constant	platform_style	PlatformSpanStyle		None	PlatformSpanStyle	REACHABLE
+item	Default	Default	Constant	span_style	SpanStyle		None	SpanStyle	REACHABLE
+item	Default	Default	Variant	style::line_break	Strictness		None	Strictness	REACHABLE
+item	Default	Default	Variant	style::line_break	WordBreak		None	WordBreak	REACHABLE
+item	Default	Default	Constant	style::line_height_style	LineHeightStyle		None	LineHeightStyle	REACHABLE
+item	Default	Default	Constant	text_style	TextStyle		None	TextStyle	REACHABLE
+item	DefaultBackgroundColor	DefaultBackgroundColor	Value	span_style			None	Color	REACHABLE
+item	DefaultCacheSize	DefaultCacheSize	Value	text_measurer			None	usize	REACHABLE
+item	DefaultColor	DefaultColor	Value	span_style			None	Color	REACHABLE
+item	DefaultFontSize	DefaultFontSize	Value	span_style			None	TextUnit	REACHABLE
+item	DefaultLetterSpacing	DefaultLetterSpacing	Value	span_style			None	TextUnit	REACHABLE
+item	DefaultMaxLines	DefaultMaxLines	Value	paragraph			None	usize	REACHABLE
+item	DeleteAll	DeleteAll	Variant	edit_command	EditCommand		None	EditCommand	
+item	DeleteSurroundingText	DeleteSurroundingText	Variant	edit_command	EditCommand		None	EditCommand	
+param	before	before	usize	none		0
+param	after	after	usize	none		0
+item	DeleteSurroundingTextInCodePoints	DeleteSurroundingTextInCodePoints	Variant	edit_command	EditCommand		None	EditCommand	
+param	before	before	usize	none		0
+param	after	after	usize	none		0
+item	Device	Device	Variant	font::font	FontSource		None	FontSource	
+param	0	0	DeviceFontFamilyName	none		0
+item	DontBreak	DontBreak	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
+item	EMOJI_PRESENTATION_SELECTOR	EMOJI_PRESENTATION_SELECTOR	Value	segment			None	char	REACHABLE
+item	Ellipsis	Ellipsis	Variant	style	TextOverflow		None	TextOverflow	REACHABLE
+item	Emoji	Emoji	Variant	segment	Presentation		None	Presentation	REACHABLE
+item	Empty	Empty	Constant	font::variation	FontVariationSettings		None	FontVariationSettings	
+item	End	End	Variant	style	TextAlign		None	TextAlign	REACHABLE
+item	ExtraBold	ExtraBold	Constant	font::weight	FontWeight		None	FontWeight	
+item	ExtraLight	ExtraLight	Constant	font::weight	FontWeight		None	FontWeight	
+item	File	File	Variant	font::font	FontSource		None	FontSource	
+param	0	0	PathBuf	none		0
+item	FinishComposingText	FinishComposingText	Variant	edit_command	EditCommand		None	EditCommand	
+item	FirstLineTop	FirstLineTop	Constant	style::line_height_style	LineHeightStyleTrim		None	LineHeightStyleTrim	REACHABLE
+item	Fixed	Fixed	Variant	style::line_height_style	LineHeightStyleMode		None	LineHeightStyleMode	REACHABLE
+item	Font	Font	Function	font::font			None	Font	NAMED
+param	source	source	FontSource	none		0
+param	weight	weight	FontWeight	rust	FontWeight::Normal	0
+param	style	style	FontStyle	rust	FontStyle::Normal	0
+param	variation_settings	variationSettings	Option<FontVariationSettings>	rust	None	0
+param	loading_strategy	loadingStrategy	FontLoadingStrategy	rust	FontLoadingStrategy::Blocking	0
+item	Font	font_file	Function	font::font			None	Font	NAMED
+param	file	file	kompoz_runtime::kt::JavaFile	none		0
+param	weight	weight	FontWeight	rust	FontWeight::Normal	0
+param	style	style	FontStyle	rust	FontStyle::Normal	0
+param	variation_settings	variationSettings	Option<FontVariationSettings>	rust	None	0
+item	FontFamily	new	Function	font::family	FontFamily		None	FontFamily	
+param	fonts	fonts	impl IntoIterator<Item = Font>	none		1
+item	FontHinting	FontHinting	Variant	style	Linearity		None	Linearity	REACHABLE
+item	GLOBAL_END	GLOBAL_END	Constant	font::feature	FontFeature		None	u32	REACHABLE
+item	Heading	Heading	Constant	style::line_break	LineBreak		None	LineBreak	REACHABLE
+item	HighQuality	HighQuality	Variant	style::line_break	Strategy		None	Strategy	REACHABLE
+item	INLINE_CONTENT_TAG	INLINE_CONTENT_TAG	Value	annotated_string			None	&str	REACHABLE
+item	ITALIC_SKEW	ITALIC_SKEW	Constant	draw	GlyphSynthesis		None	f32	REACHABLE
+item	Identity	Identity	Constant	visual_transformation	OffsetMapping		None	OffsetMapping	
+item	InsertArmenianHyphen	InsertArmenianHyphen	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
+item	InsertHyphen	InsertHyphen	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
+item	InsertHyphen	InsertHyphen	Variant	line_break::hyphenation	StartHyphenEdit		None	StartHyphenEdit	
+item	InsertMaqaf	InsertMaqaf	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
+item	InsertUcasHyphen	InsertUcasHyphen	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
+item	InsertZwj	InsertZwj	Variant	line_break::hyphenation	StartHyphenEdit		None	StartHyphenEdit	
+item	InsertZwjAndHyphen	InsertZwjAndHyphen	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
+item	Italic	Italic	Variant	font::synthesis	FontStyle		None	FontStyle	
+item	Justify	Justify	Variant	style	TextAlign		None	TextAlign	REACHABLE
+item	LastLineBottom	LastLineBottom	Constant	style::line_height_style	LineHeightStyleTrim		None	LineHeightStyleTrim	REACHABLE
+item	Left	Left	Variant	style	TextAlign		None	TextAlign	REACHABLE
+item	Letter	Letter	Variant	segment	WordKind		None	WordKind	REACHABLE
+item	Light	Light	Constant	font::weight	FontWeight		None	FontWeight	
+item	Line	Line	Variant	paragraph::paint	TextPaintOp		None	TextPaintOp	
+param	from	from	Offset	none		0
+param	to	to	Offset	none		0
+param	thickness	thickness	f32	none		0
+param	paint	paint	TextPaint	none		0
+item	LineHeightStyle	LineHeightStyle	Function	style::line_height_style			None	LineHeightStyle	NAMED|REACHABLE
+param	alignment	alignment	LineHeightStyleAlignment	none		0
+param	trim	trim	LineHeightStyleTrim	none		0
+param	mode	mode	LineHeightStyleMode	rust	LineHeightStyleMode::Fixed	0
+item	LineThrough	LineThrough	Constant	style	TextDecoration		None	TextDecoration	REACHABLE
+item	Linear	Linear	Variant	style	Linearity		None	Linearity	REACHABLE
+item	Link	Link	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
+param	0	0	Box<LinkAnnotation>	none		0
+item	List	List	Variant	font::family	FontFamily		None	FontFamily	
+param	0	0	FontListFontFamily	none		0
+item	Loaded	Loaded	Variant	font::family	FontFamily		None	FontFamily	
+param	0	0	Typeface	none		0
+item	Locale	new	Function	intl	Locale		None	Locale	REACHABLE
+param	language_tag	languageTag	&str	none		0
+item	Loose	Loose	Variant	style::line_break	Strictness		None	Strictness	REACHABLE
+item	Ltr	Ltr	Variant	style	ResolvedTextDirection		None	ResolvedTextDirection	REACHABLE
+item	Ltr	Ltr	Variant	style	TextDirection		None	TextDirection	REACHABLE
+item	MaskVisualTransformation	MaskVisualTransformation	Function	visual_transformation			None	VisualTransformation	NAMED
+param	mask	mask	impl Into<String>	none		0
+param	mask_char	maskChar	char	rust	'#'	0
+item	MaximumAsyncTimeoutMillis	MaximumAsyncTimeoutMillis	Constant	font::font	Font		None	i64	
+item	Medium	Medium	Constant	font::weight	FontWeight		None	FontWeight	
+item	MiddleEllipsis	MiddleEllipsis	Variant	style	TextOverflow		None	TextOverflow	REACHABLE
+item	Minimum	Minimum	Variant	style::line_height_style	LineHeightStyleMode		None	LineHeightStyleMode	REACHABLE
+item	Monospace	Monospace	Variant	font::family	FontFamily		None	FontFamily	
+item	Monospace	Monospace	Variant	font::family	GenericFontFamily		None	GenericFontFamily	
+item	MoveCursor	MoveCursor	Variant	edit_command	EditCommand		None	EditCommand	
+param	amount	amount	i32	none		0
+item	NoEdit	NoEdit	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
+item	NoEdit	NoEdit	Variant	line_break::hyphenation	StartHyphenEdit		None	StartHyphenEdit	
+item	None	None	Constant	draw	GlyphSynthesis		None	GlyphSynthesis	REACHABLE
+item	None	None	Constant	font::synthesis	FontSynthesis		None	FontSynthesis	
+item	None	None	Variant	platform_style	EmojiSupportMatch		None	EmojiSupportMatch	REACHABLE
+item	None	None	Variant	segment	WordKind		None	WordKind	REACHABLE
+item	None	None	Constant	style	BaselineShift		None	BaselineShift	REACHABLE
+item	None	None	Variant	style	Hyphens		None	Hyphens	REACHABLE
+item	None	None	Variant	style	Linearity		None	Linearity	REACHABLE
+item	None	None	Constant	style	TextDecoration		None	TextDecoration	REACHABLE
+item	None	None	Constant	style	TextGeometricTransform		None	TextGeometricTransform	REACHABLE
+item	None	None	Constant	style	TextIndent		None	TextIndent	REACHABLE
+item	None	None	Constant	style::line_height_style	LineHeightStyleTrim		None	LineHeightStyleTrim	REACHABLE
+item	None	None	Constant	visual_transformation	VisualTransformation		None	VisualTransformation	
+item	Normal	Normal	Variant	font::synthesis	FontStyle		None	FontStyle	
+item	Normal	Normal	Constant	font::weight	FontWeight		None	FontWeight	
+item	Normal	Normal	Variant	style::line_break	Strictness		None	Strictness	REACHABLE
+item	Number	Number	Variant	segment	WordKind		None	WordKind	REACHABLE
+item	OptionalLocal	OptionalLocal	Variant	font::font	FontLoadingStrategy		None	FontLoadingStrategy	
+item	Outline	Outline	Variant	draw	GlyphColorKind		None	GlyphColorKind	REACHABLE
+item	OwnedParagraph	OwnedParagraph	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
+param	0	0	ParagraphStyle	none		0
+item	OwnedSpan	OwnedSpan	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
+param	0	0	SpanStyle	none		0
+item	OwnedText	OwnedText	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
+param	0	0	TextStyle	none		0
+item	Paragraph	Paragraph	Function	paragraph			None	Paragraph	NAMED|REACHABLE
+param	text	text	&str	none		0
+param	style	style	&TextStyle	none		0
+param	constraints	constraints	Constraints	none		0
+param	density	density	Density	none		0
+param	font_family_resolver	fontFamilyResolver	&Rc<dyn FontFamilyResolver>	none		0
+param	span_styles	spanStyles	Vec<AnnotatedRange<crate::span_style::SpanStyle>>	rust	Vec::new()	0
+param	placeholders	placeholders	Vec<AnnotatedRange<Placeholder>>	rust	Vec::new()	0
+param	max_lines	maxLines	usize	rust	DefaultMaxLines	0
+param	overflow	overflow	TextOverflow	rust	TextOverflow::Clip	0
+item	Paragraph	Paragraph	Constant	style::line_break	LineBreak		None	LineBreak	REACHABLE
+item	Paragraph	Paragraph	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
+param	0	0	&'a ParagraphStyle	none		0
+item	ParagraphStyle	ParagraphStyle	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
+param	0	0	ParagraphStyle	none		0
+item	ParagraphStyle	ParagraphStyle	Function	paragraph_style			None	ParagraphStyle	NAMED|REACHABLE
+param	text_align	textAlign	TextAlign	rust	TextAlign::Unspecified	0
+param	text_direction	textDirection	TextDirection	rust	TextDirection::Unspecified	0
+param	line_height	lineHeight	TextUnit	rust	TextUnit::Unspecified	0
+param	text_indent	textIndent	Option<TextIndent>	rust	None	0
+param	platform_style	platformStyle	Option<PlatformParagraphStyle>	rust	None	0
+param	line_height_style	lineHeightStyle	Option<LineHeightStyle>	rust	None	0
+param	line_break	lineBreak	LineBreak	rust	LineBreak::Unspecified	0
+param	hyphens	hyphens	Hyphens	rust	Hyphens::Unspecified	0
+param	text_motion	textMotion	Option<TextMotion>	rust	None	0
+item	PasswordVisualTransformation	PasswordVisualTransformation	Function	visual_transformation			None	VisualTransformation	NAMED
+param	mask	mask	char	rust	'\\u{2022}'	0
+item	Phrase	Phrase	Variant	style::line_break	WordBreak		None	WordBreak	REACHABLE
+item	Placeholder	new	Function	placeholder	Placeholder		None	Placeholder	REACHABLE
+param	width	width	TextUnit	none		0
+param	height	height	TextUnit	none		0
+param	placeholder_vertical_align	placeholderVerticalAlign	PlaceholderVerticalAlign	none		0
+item	Proportional	Proportional	Constant	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
+item	ReplaceWithHyphen	ReplaceWithHyphen	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
+item	Right	Right	Variant	style	TextAlign		None	TextAlign	REACHABLE
+item	Rtl	Rtl	Variant	style	ResolvedTextDirection		None	ResolvedTextDirection	REACHABLE
+item	Rtl	Rtl	Variant	style	TextDirection		None	TextDirection	REACHABLE
+item	SansSerif	SansSerif	Variant	font::family	FontFamily		None	FontFamily	
+item	SansSerif	SansSerif	Variant	font::family	GenericFontFamily		None	GenericFontFamily	
+item	SemiBold	SemiBold	Constant	font::weight	FontWeight		None	FontWeight	
+item	Serif	Serif	Variant	font::family	FontFamily		None	FontFamily	
+item	Serif	Serif	Variant	font::family	GenericFontFamily		None	GenericFontFamily	
+item	SetComposingRegion	SetComposingRegion	Variant	edit_command	EditCommand		None	EditCommand	
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	SetComposingText	SetComposingText	Variant	edit_command	EditCommand		None	EditCommand	
+param	text	text	String	none		0
+param	new_cursor_position	newCursorPosition	i32	none		0
+item	SetSelection	SetSelection	Variant	edit_command	EditCommand		None	EditCommand	
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	Settings	settings	Function	font::variation	FontVariation		None	FontVariationSettings	
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+param	settings	settings	impl IntoIterator<Item = FontVariationSetting>	none		1
+item	Settings	settings_of	Function	font::variation	FontVariation		None	FontVariationSettings	
+param	settings	settings	impl IntoIterator<Item = FontVariationSetting>	none		1
+item	Shadow	Shadow	Variant	paragraph::paint	TextPaintOp		None	TextPaintOp	
+param	text	text	TextDraw	none		0
+param	color	color	Color	none		0
+param	blur_radius	blurRadius	f32	none		0
+item	Simple	Simple	Constant	style::line_break	LineBreak		None	LineBreak	REACHABLE
+item	Simple	Simple	Variant	style::line_break	Strategy		None	Strategy	REACHABLE
+item	Span	Span	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
+param	0	0	&'a SpanStyle	none		0
+item	SpanStyle	SpanStyle	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
+param	0	0	SpanStyle	none		0
+item	SpanStyle	SpanStyle	Function	span_style			None	SpanStyle	NAMED|REACHABLE
+param	color	color	Color	rust	Color::Unspecified	0
+param	brush	brush	Option<Brush>	rust	None	0
+param	alpha	alpha	f32	rust	f32::NAN	0
+param	font_size	fontSize	TextUnit	rust	TextUnit::Unspecified	0
+param	font_weight	fontWeight	Option<FontWeight>	rust	None	0
+param	font_style	fontStyle	Option<FontStyle>	rust	None	0
+param	font_synthesis	fontSynthesis	Option<FontSynthesis>	rust	None	0
+param	font_family	fontFamily	Option<FontFamily>	rust	None	0
+param	font_feature_settings	fontFeatureSettings	Option<String>	rust	None	0
+param	letter_spacing	letterSpacing	TextUnit	rust	TextUnit::Unspecified	0
+param	baseline_shift	baselineShift	Option<BaselineShift>	rust	None	0
+param	text_geometric_transform	textGeometricTransform	Option<TextGeometricTransform>	rust	None	0
+param	locale_list	localeList	Option<LocaleList>	rust	None	0
+param	background	background	Color	rust	Color::Unspecified	0
+param	text_decoration	textDecoration	Option<TextDecoration>	rust	None	0
+param	shadow	shadow	Option<Shadow>	rust	None	0
+param	platform_style	platformStyle	Option<PlatformSpanStyle>	rust	None	0
+param	draw_style	drawStyle	Option<DrawStyle>	rust	None	0
+item	Start	Start	Variant	style	TextAlign		None	TextAlign	REACHABLE
+item	StartEllipsis	StartEllipsis	Variant	style	TextOverflow		None	TextOverflow	REACHABLE
+item	Static	Static	Constant	style	TextMotion		None	TextMotion	REACHABLE
+item	Strict	Strict	Variant	style::line_break	Strictness		None	Strictness	REACHABLE
+item	String	String	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
+param	0	0	String	none		0
+item	Style	Style	Constant	font::synthesis	FontSynthesis		None	FontSynthesis	
+item	Subscript	Subscript	Constant	style	BaselineShift		None	BaselineShift	REACHABLE
+item	Superscript	Superscript	Constant	style	BaselineShift		None	BaselineShift	REACHABLE
+item	TEXT_PRESENTATION_SELECTOR	TEXT_PRESENTATION_SELECTOR	Value	segment			None	char	REACHABLE
+item	Text	Text	Variant	paragraph::paint	TextPaintOp		None	TextPaintOp	
+param	text	text	TextDraw	none		0
+param	paint	paint	TextPaint	none		0
+item	Text	Text	Variant	segment	Presentation		None	Presentation	REACHABLE
+item	Text	Text	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
+param	0	0	Option<&'a TextStyle>	none		0
+item	TextBottom	TextBottom	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
+item	TextCenter	TextCenter	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
+item	TextFieldValue	TextFieldValue	Function	input			None	TextFieldValue	NAMED|REACHABLE
+param	text	text	String	rust	String::new()	0
+param	selection	selection	TextRange	rust	TextRange::Zero	0
+param	composition	composition	Option<TextRange>	rust	None	0
+item	TextGeometricTransform	TextGeometricTransform	Function	style			None	TextGeometricTransform	NAMED|REACHABLE
+param	scale_x	scaleX	f32	rust	1.0	0
+param	skew_x	skewX	f32	rust	0.0	0
+item	TextIndent	TextIndent	Function	style			None	TextIndent	NAMED|REACHABLE
+param	first_line	firstLine	TextUnit	rust	TextUnit::new(0.0, TextUnitType::Sp)	0
+param	rest_line	restLine	TextUnit	rust	TextUnit::new(0.0, TextUnitType::Sp)	0
+item	TextLinkStyles	TextLinkStyles	Function	link			None	TextLinkStyles	NAMED|REACHABLE
+param	style	style	Option<SpanStyle>	rust	None	0
+param	focused_style	focusedStyle	Option<SpanStyle>	rust	None	0
+param	hovered_style	hoveredStyle	Option<SpanStyle>	rust	None	0
+param	pressed_style	pressedStyle	Option<SpanStyle>	rust	None	0
+item	TextRange	TextRange	Function	range			None	TextRange	OVERLOADED|REACHABLE
+param	args	args	impl TextRangeArgs	none		0
+item	TextRange	TextRange	Overload	range		TextRangeArgs	None	TextRange	REACHABLE
+param	0	index	usize	none		0
+item	TextRange	TextRange	Overload	range		TextRangeArgs	None	TextRange	REACHABLE
+param	0	start	usize	none		0
+param	1	end	usize	none		0
+item	TextStyle	TextStyle	Function	text_style			None	TextStyle	NAMED|REACHABLE
+param	color	color	Color	rust	Color::Unspecified	0
+param	brush	brush	Option<Brush>	rust	None	0
+param	alpha	alpha	f32	rust	f32::NAN	0
+param	font_size	fontSize	TextUnit	rust	TextUnit::Unspecified	0
+param	font_weight	fontWeight	Option<FontWeight>	rust	None	0
+param	font_style	fontStyle	Option<FontStyle>	rust	None	0
+param	font_synthesis	fontSynthesis	Option<FontSynthesis>	rust	None	0
+param	font_family	fontFamily	Option<FontFamily>	rust	None	0
+param	font_feature_settings	fontFeatureSettings	Option<String>	rust	None	0
+param	letter_spacing	letterSpacing	TextUnit	rust	TextUnit::Unspecified	0
+param	baseline_shift	baselineShift	Option<BaselineShift>	rust	None	0
+param	text_geometric_transform	textGeometricTransform	Option<TextGeometricTransform>	rust	None	0
+param	locale_list	localeList	Option<LocaleList>	rust	None	0
+param	background	background	Color	rust	Color::Unspecified	0
+param	text_decoration	textDecoration	Option<TextDecoration>	rust	None	0
+param	shadow	shadow	Option<Shadow>	rust	None	0
+param	draw_style	drawStyle	Option<DrawStyle>	rust	None	0
+param	text_align	textAlign	TextAlign	rust	TextAlign::Unspecified	0
+param	text_direction	textDirection	TextDirection	rust	TextDirection::Unspecified	0
+param	line_height	lineHeight	TextUnit	rust	TextUnit::Unspecified	0
+param	text_indent	textIndent	Option<TextIndent>	rust	None	0
+param	platform_style	platformStyle	Option<PlatformTextStyle>	rust	None	0
+param	line_height_style	lineHeightStyle	Option<LineHeightStyle>	rust	None	0
+param	line_break	lineBreak	LineBreak	rust	LineBreak::Unspecified	0
+param	hyphens	hyphens	Hyphens	rust	Hyphens::Unspecified	0
+param	text_motion	textMotion	Option<TextMotion>	rust	None	0
+item	TextTop	TextTop	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
+item	Thin	Thin	Constant	font::weight	FontWeight		None	FontWeight	
+item	Tight	Tight	Variant	style::line_height_style	LineHeightStyleMode		None	LineHeightStyleMode	REACHABLE
+item	Top	Top	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
+item	Top	Top	Constant	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
+item	TransformedText	TransformedText	Function	visual_transformation			None	TransformedText	
+param	text	text	AnnotatedString	none		0
+param	offset_mapping	offsetMapping	OffsetMapping	none		0
+item	Tts	Tts	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
+param	0	0	TtsAnnotation	none		0
+item	Underline	Underline	Constant	style	TextDecoration		None	TextDecoration	REACHABLE
+item	Unspecified	Unspecified	Variant	span_style	TextForegroundStyle		None	TextForegroundStyle	REACHABLE
+item	Unspecified	Unspecified	Constant	style	BaselineShift		None	BaselineShift	REACHABLE
+item	Unspecified	Unspecified	Variant	style	Hyphens		None	Hyphens	REACHABLE
+item	Unspecified	Unspecified	Variant	style	TextAlign		None	TextAlign	REACHABLE
+item	Unspecified	Unspecified	Variant	style	TextDirection		None	TextDirection	REACHABLE
+item	Unspecified	Unspecified	Constant	style::line_break	LineBreak		None	LineBreak	REACHABLE
+item	Unspecified	Unspecified	Variant	style::line_break	Strategy		None	Strategy	REACHABLE
+item	Unspecified	Unspecified	Variant	style::line_break	Strictness		None	Strictness	REACHABLE
+item	Unspecified	Unspecified	Variant	style::line_break	WordBreak		None	WordBreak	REACHABLE
+item	Url	Url	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
+param	0	0	UrlAnnotation	none		0
+item	Url	Url	Variant	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
+param	url	url	String	none		0
+param	styles	styles	Option<TextLinkStyles>	none		0
+param	link_interaction_listener	linkInteractionListener	Option<LinkInteractionListener>	none		0
+item	Url	url	Function	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
+param	url	url	impl Into<String>	none		0
+item	Url	url_with	Function	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
+param	url	url	impl Into<String>	none		0
+param	styles	styles	Option<TextLinkStyles>	kotlin	null	0
+param	link_interaction_listener	linkInteractionListener	Option<LinkInteractionListener>	kotlin	null	0
+item	VALUES	VALUES	Constant	font::synthesis	FontStyle		None	[FontStyle; 2]	
+item	VALUES	VALUES	Constant	font::weight	FontWeight		None	[FontWeight; 9]	
+item	VALUES	VALUES	Constant	style	TextAlign		None	[TextAlign; 6]	REACHABLE
+item	Verbatim	Verbatim	Variant	link	TtsAnnotation		None	TtsAnnotation	REACHABLE
+param	0	0	String	none		0
+item	Visible	Visible	Variant	style	TextOverflow		None	TextOverflow	REACHABLE
+item	VisualTransformation	new	Function	visual_transformation	VisualTransformation		None	VisualTransformation	
+param	filter	filter	impl Fn(&AnnotatedString) -> TransformedText + 'static	none		0	Fn	1	&AnnotatedString	TransformedText		0	0
+item	W100	W100	Constant	font::weight	FontWeight		None	FontWeight	
+item	W200	W200	Constant	font::weight	FontWeight		None	FontWeight	
+item	W300	W300	Constant	font::weight	FontWeight		None	FontWeight	
+item	W400	W400	Constant	font::weight	FontWeight		None	FontWeight	
+item	W500	W500	Constant	font::weight	FontWeight		None	FontWeight	
+item	W600	W600	Constant	font::weight	FontWeight		None	FontWeight	
+item	W700	W700	Constant	font::weight	FontWeight		None	FontWeight	
+item	W800	W800	Constant	font::weight	FontWeight		None	FontWeight	
+item	W900	W900	Constant	font::weight	FontWeight		None	FontWeight	
+item	Weight	Weight	Constant	font::synthesis	FontSynthesis		None	FontSynthesis	
+item	Word	Word	Variant	text_granularity	TextGranularity		None	TextGranularity	REACHABLE
+item	ZERO_WIDTH_JOINER	ZERO_WIDTH_JOINER	Value	segment			None	char	REACHABLE
+item	Zero	Zero	Constant	range	TextRange		None	TextRange	REACHABLE
+item	addLink	add_link	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	link	link	LinkAnnotation	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	addStringAnnotation	add_string_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	tag	tag	impl Into<String>	none		0
+param	annotation	annotation	impl Into<String>	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	addStyle	add_style	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	style	style	impl BuilderStyle	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	addTtsAnnotation	add_tts_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	annotation	annotation	TtsAnnotation	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	addUrlAnnotation	add_url_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	annotation	annotation	UrlAnnotation	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	alpha	alpha	Property	span_style	SpanStyle		Ref	f32	REACHABLE
+item	alpha	alpha	Method	span_style	TextForegroundStyle		Ref	f32	REACHABLE
+item	alpha	alpha	Property	text_style	TextStyle		Ref	f32	REACHABLE
+item	annotatedString	annotated_string	Method	input	TextFieldValue		Ref	&AnnotatedString	REACHABLE
+item	annotatedString	annotated_string	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	&AnnotatedString	REACHABLE
+item	annotations	annotations	Method	annotated_string	AnnotatedString		Ref	&[Range<Annotation>]	REACHABLE
+item	annotations	annotations	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	&[AnnotatedRange<Annotation>]	
+item	append	append	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	text	text	impl BuilderAppend	none		0
+item	appendInlineContent	append_inline_content	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	NAMED|REACHABLE
+param	id	id	String	none		0
+param	alternate_text	alternateText	String	rust	"\\u{FFFD}".to_string()	0
+item	appendInlineContentWith	append_inline_content_with	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	id	id	impl Into<String>	none		0
+param	alternate_text	alternateText	&str	none		0
+item	appendRange	append_range	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	text	text	&AnnotatedString	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	appendTo	append_to	Method	annotated_string		BuilderAppend	Value	()	REACHABLE
+param	builder	builder	&mut AnnotatedStringBuilder	none		0
+item	apply	apply	Method	edit_processor	EditProcessor		RefMut	TextFieldValue	
+param	edit_commands	editCommands	&[EditCommand]	none		0
+item	applyTo	apply_to	Method	edit_command	EditCommand		Ref	()	
+param	buffer	buffer	&mut EditingBuffer	none		0
+item	asGeneric	as_generic	Method	font::family	FontFamily		Ref	Option<GenericFontFamily>	
+item	asSlice	as_slice	Method	intl	LocaleList		Ref	&[Locale]	REACHABLE
+item	asTag	as_tag	Method	link	LinkAnnotation		Ref	Option<&str>	REACHABLE
+item	asUrl	as_url	Method	link	LinkAnnotation		Ref	Option<&str>	REACHABLE
+item	asset	asset	Function	font::font	Font		None	Font	
+param	path	path	impl Into<Arc<str>>	none		0
+item	at	at	Method	draw	TextDraw		Ref	TextDraw	REACHABLE
+param	baseline	baseline	Offset	none		0
+item	at	at	Method	line_break	LineWidths		Ref	f32	REACHABLE
+param	line	line	usize	none		0
+item	at	at	Function	range	TextRange		None	TextRange	CONST|REACHABLE
+param	index	index	usize	none		0
+item	axisName	axis_name	Method	font::variation	FontVariationSetting		Ref	&str	
+item	backend	backend	Method	font::resolver		FontFamilyResolver	Ref	Rc<dyn FontBackend>	
+item	background	background	Property	span_style	SpanStyle		Ref	Color	REACHABLE
+item	background	background	Property	text_style	TextStyle		Ref	Color	REACHABLE
+item	baseLevel	base_level	Method	bidi	BidiParagraph		Ref	u8	REACHABLE
+item	baselineShift	baseline_shift	Property	span_style	SpanStyle		Ref	Option<BaselineShift>	REACHABLE
+item	baselineShift	baseline_shift	Property	text_style	TextStyle		Ref	Option<BaselineShift>	REACHABLE
+item	breakLines	break_lines	Function	line_break			None	Vec<BrokenLine>	REACHABLE
+param	text	text	&str	none		0
+param	measure	measure	&dyn LineMeasure	none		0
+param	params	params	&LineBreakParams<'_>	none		0
+item	breakOpportunities	break_opportunities	Function	line_break::opportunities			None	Vec<BreakOpportunity>	
+param	text	text	&str	none		0
+param	line_break	lineBreak	LineBreak	none		0
+param	locale	locale	&Locale	none		0
+item	brush	brush	Property	span_style	SpanStyle		Ref	Option<Brush>	REACHABLE
+item	brush	brush	Method	span_style	TextForegroundStyle		Ref	Option<&Brush>	REACHABLE
+item	brush	brush	Property	text_style	TextStyle		Ref	Option<Brush>	REACHABLE
+item	buffer	buffer	Method	edit_processor	EditProcessor		Ref	&EditingBuffer	
+item	buildAnnotatedString	build_annotated_string	Function	annotated_string			None	AnnotatedString	ASYNC_TWIN|REACHABLE
+param	build	build	impl FnOnce(&mut AnnotatedStringBuilder)	none		0	FnOnce	1	&mut AnnotatedStringBuilder	()	AnnotatedStringBuilder	0	0
+item	bytes	bytes	Function	font::font	Font		None	Font	
+param	identity	identity	impl Into<Arc<str>>	none		0
+param	data	data	impl Into<Arc<[u8]>>	none		0
+item	bytes	bytes	Method	font::registry	FontData		Ref	&[u8]	
+item	cacheStats	cache_stats	Method	shape::harfrust	HarfrustBackend		Ref	ShapeCacheStats	
+item	cancelComposition	cancel_composition	Method	editing_buffer	EditingBuffer		RefMut	()	
+item	capitalize	capitalize	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	locales	locales	&LocaleList	none		0
+item	capitalize	capitalize	Function	intl			None	String	REACHABLE
+param	text	text	&str	none		0
+param	locale	locale	&Locale	none		0
+item	clickableWith	clickable_with	Function	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
+param	tag	tag	impl Into<String>	none		0
+param	styles	styles	Option<TextLinkStyles>	none		0
+param	link_interaction_listener	linkInteractionListener	Option<LinkInteractionListener>	none		0
+item	codePointAt	code_point_at	Function	segment			None	Option<(usize, char)>	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	codePointBefore	code_point_before	Function	segment			None	Option<(usize, char)>	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	codePointCount	code_point_count	Function	segment			None	usize	REACHABLE
+param	text	text	&str	none		0
+param	range	range	Range<usize>	none		0
+item	coerceIn	coerce_in	Method	range	TextRange		Ref	TextRange	REACHABLE
+param	minimum	minimum	usize	none		0
+param	maximum	maximum	usize	none		0
+item	collapsed	collapsed	Method	range	TextRange		Ref	bool	REACHABLE
+item	collection	collection	Method	font::resolver_impl	FontFamilyResolverImpl		Ref	&Rc<FontCollection>	
+item	collection	collection	Method	shape::harfrust	HarfrustBackend		Ref	&Rc<FontCollection>	
+item	color	color	Property	span_style	SpanStyle		Ref	Color	REACHABLE
+item	color	color	Method	span_style	TextForegroundStyle		Ref	Color	REACHABLE
+item	color	color	Property	text_style	TextStyle		Ref	Color	REACHABLE
+item	colorKind	color_kind	Method	shape		FontBackend	Ref	GlyphColorKind	REACHABLE
+param	font	font	FontId	none		0
+item	combine	combine	Function	style	TextDecoration		None	TextDecoration	REACHABLE
+param	decorations	decorations	&[TextDecoration]	none		0
+item	commitComposition	commit_composition	Method	editing_buffer	EditingBuffer		RefMut	()	
+item	composition	composition	Method	editing_buffer	EditingBuffer		Ref	Option<TextRange>	
+item	composition	composition	Method	input	TextFieldValue		Ref	Option<TextRange>	REACHABLE
+item	compositionEnd	composition_end	Method	editing_buffer	EditingBuffer		Ref	Option<usize>	
+item	compositionStart	composition_start	Method	editing_buffer	EditingBuffer		Ref	Option<usize>	
+item	constraints	constraints	Method	paragraph	Paragraph		Ref	Constraints	REACHABLE
+item	contains	contains	Function	annotated_string			None	bool	REACHABLE
+param	base_start	baseStart	usize	none		0
+param	base_end	baseEnd	usize	none		0
+param	target_start	targetStart	usize	none		0
+param	target_end	targetEnd	usize	none		0
+item	contains	contains	Method	intl	LocaleList		Ref	bool	REACHABLE
+param	locale	locale	&Locale	none		0
+item	contains	contains	Method	range	TextRange		Ref	bool	REACHABLE
+param	other	other	TextRange	none		0
+item	contains	contains	Method	style	TextDecoration		Value	bool	REACHABLE
+param	other	other	TextDecoration	none		0
+item	containsOffset	contains_offset	Method	range	TextRange		Ref	bool	REACHABLE
+param	offset	offset	usize	none		0
+item	contentKeyOf	content_key_of	Function	draw	TextDraw		None	u64	REACHABLE
+param	glyphs	glyphs	&[GlyphRun]	none		0
+item	coords	coords	Method	shape::harfrust	HarfrustBackend		Ref	Arc<[i16]>	
+param	font	font	FontId	none		0
+param	settings	settings	&[([u8; 4], f32)]	none		0
+item	copy	copy	Method	input	TextFieldValue		Ref	TextFieldValue	NAMED|REACHABLE
+param	annotated_string	annotatedString	AnnotatedString	rust	self.annotated_string.clone()	0
+param	selection	selection	TextRange	rust	self.selection	0
+param	composition	composition	Option<TextRange>	rust	self.composition	0
+item	copy	copy	Method	paragraph_style	ParagraphStyle		Ref	ParagraphStyle	NAMED|REACHABLE
+param	text_align	textAlign	TextAlign	rust	self.text_align	0
+param	text_direction	textDirection	TextDirection	rust	self.text_direction	0
+param	line_height	lineHeight	TextUnit	rust	self.line_height	0
+param	text_indent	textIndent	Option<TextIndent>	rust	self.text_indent	0
+param	platform_style	platformStyle	Option<PlatformParagraphStyle>	rust	self.platform_style	0
+param	line_height_style	lineHeightStyle	Option<LineHeightStyle>	rust	self.line_height_style	0
+param	line_break	lineBreak	LineBreak	rust	self.line_break	0
+param	hyphens	hyphens	Hyphens	rust	self.hyphens	0
+param	text_motion	textMotion	Option<TextMotion>	rust	self.text_motion	0
+item	copy	copy	Method	span_style	SpanStyle		Ref	SpanStyle	NAMED|REACHABLE
+param	color	color	Color	rust	self.foreground().color()	0
+param	brush	brush	Option<Brush>	rust	self.foreground().brush().cloned()	0
+param	alpha	alpha	f32	rust	self.foreground().alpha()	0
+param	font_size	fontSize	TextUnit	rust	self.font_size	0
+param	font_weight	fontWeight	Option<FontWeight>	rust	self.font_weight	0
+param	font_style	fontStyle	Option<FontStyle>	rust	self.font_style	0
+param	font_synthesis	fontSynthesis	Option<FontSynthesis>	rust	self.font_synthesis	0
+param	font_family	fontFamily	Option<FontFamily>	rust	self.font_family.clone()	0
+param	font_feature_settings	fontFeatureSettings	Option<String>	rust	self.font_feature_settings.clone()	0
+param	letter_spacing	letterSpacing	TextUnit	rust	self.letter_spacing	0
+param	baseline_shift	baselineShift	Option<BaselineShift>	rust	self.baseline_shift	0
+param	text_geometric_transform	textGeometricTransform	Option<TextGeometricTransform>	rust	self.text_geometric_transform	0
+param	locale_list	localeList	Option<LocaleList>	rust	self.locale_list.clone()	0
+param	background	background	Color	rust	self.background	0
+param	text_decoration	textDecoration	Option<TextDecoration>	rust	self.text_decoration	0
+param	shadow	shadow	Option<Shadow>	rust	self.shadow.clone()	0
+param	platform_style	platformStyle	Option<PlatformSpanStyle>	rust	self.platform_style	0
+param	draw_style	drawStyle	Option<DrawStyle>	rust	self.draw_style.clone()	0
+item	copy	copy	Method	text_layout_result	TextLayoutResult		Ref	TextLayoutResult	REACHABLE
+param	layout_input	layoutInput	Rc<TextLayoutInput>	none		0
+param	size	size	IntSize	none		0
+item	copy	copy	Method	text_style	TextStyle		Ref	TextStyle	NAMED|REACHABLE
+param	color	color	Color	rust	self.foreground().color()	0
+param	brush	brush	Option<Brush>	rust	self.foreground().brush().cloned()	0
+param	alpha	alpha	f32	rust	self.foreground().alpha()	0
+param	font_size	fontSize	TextUnit	rust	self.font_size	0
+param	font_weight	fontWeight	Option<FontWeight>	rust	self.font_weight	0
+param	font_style	fontStyle	Option<FontStyle>	rust	self.font_style	0
+param	font_synthesis	fontSynthesis	Option<FontSynthesis>	rust	self.font_synthesis	0
+param	font_family	fontFamily	Option<FontFamily>	rust	self.font_family.clone()	0
+param	font_feature_settings	fontFeatureSettings	Option<String>	rust	self.font_feature_settings.clone()	0
+param	letter_spacing	letterSpacing	TextUnit	rust	self.letter_spacing	0
+param	baseline_shift	baselineShift	Option<BaselineShift>	rust	self.baseline_shift	0
+param	text_geometric_transform	textGeometricTransform	Option<TextGeometricTransform>	rust	self.text_geometric_transform	0
+param	locale_list	localeList	Option<LocaleList>	rust	self.locale_list.clone()	0
+param	background	background	Color	rust	self.background	0
+param	text_decoration	textDecoration	Option<TextDecoration>	rust	self.text_decoration	0
+param	shadow	shadow	Option<Shadow>	rust	self.shadow.clone()	0
+param	draw_style	drawStyle	Option<DrawStyle>	rust	self.draw_style.clone()	0
+param	text_align	textAlign	TextAlign	rust	self.text_align	0
+param	text_direction	textDirection	TextDirection	rust	self.text_direction	0
+param	line_height	lineHeight	TextUnit	rust	self.line_height	0
+param	text_indent	textIndent	Option<TextIndent>	rust	self.text_indent	0
+param	platform_style	platformStyle	Option<PlatformTextStyle>	rust	self.platform_style	0
+param	line_height_style	lineHeightStyle	Option<LineHeightStyle>	rust	self.line_height_style	0
+param	line_break	lineBreak	LineBreak	rust	self.line_break	0
+param	hyphens	hyphens	Hyphens	rust	self.hyphens	0
+param	text_motion	textMotion	Option<TextMotion>	rust	self.text_motion	0
+item	current	current	Function	intl	Locale		None	Locale	REACHABLE
+item	current	current	Function	intl	LocaleList		None	LocaleList	REACHABLE
+item	cursor	cursor	Method	editing_buffer	EditingBuffer		Ref	Option<usize>	
+item	decapitalize	decapitalize	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	locales	locales	&LocaleList	none		0
+item	decapitalize	decapitalize	Function	intl			None	String	REACHABLE
+param	text	text	&str	none		0
+param	locale	locale	&Locale	none		0
+item	defaultDensity	default_density	Method	text_measurer	TextMeasurer		Ref	Density	REACHABLE
+item	defaultFontFamilyResolver	default_font_family_resolver	Method	text_measurer	TextMeasurer		Ref	&Rc<dyn FontFamilyResolver>	REACHABLE
+item	defaultLayoutDirection	default_layout_direction	Method	text_measurer	TextMeasurer		Ref	LayoutDirection	REACHABLE
+item	delete	delete	Method	editing_buffer	EditingBuffer		RefMut	()	
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	density	density	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	Density	
+item	design	design	Method	shape::harfrust	HarfrustBackend		Ref	Option<(f32, bool)>	
+param	font	font	FontId	none		0
+item	device	device	Function	font::font	Font		None	Font	
+param	name	name	DeviceFontFamilyName	none		0
+item	didExceedMaxLines	did_exceed_max_lines	Method	multi_paragraph	MultiParagraph		Ref	bool	REACHABLE
+item	didExceedMaxLines	did_exceed_max_lines	Method	paragraph	Paragraph		Ref	bool	REACHABLE
+item	didOverflowHeight	did_overflow_height	Method	text_layout_result	TextLayoutResult		Ref	bool	REACHABLE
+item	didOverflowWidth	did_overflow_width	Method	text_layout_result	TextLayoutResult		Ref	bool	REACHABLE
+item	direction	direction	Method	bidi	BidiParagraph		Ref	ResolvedTextDirection	REACHABLE
+item	direction	direction	Method	bidi	BidiRun		Ref	ResolvedTextDirection	REACHABLE
+item	directionLevel	direction_level	Function	bidi			None	u8	REACHABLE
+param	direction	direction	ResolvedTextDirection	none		0
+item	draw	draw	Method	font::platform		PlatformGlyphs	Ref	Option<PlatformGlyphImage>	REACHABLE
+param	text	text	&str	none		0
+param	style	style	PlatformStyle	none		0
+param	px	px	u32	none		0
+item	drawStyle	draw_style	Property	span_style	SpanStyle		Ref	Option<DrawStyle>	REACHABLE
+item	drawStyle	draw_style	Property	text_style	TextStyle		Ref	Option<DrawStyle>	REACHABLE
+item	effectiveItalic	effective_italic	Method	font::collection	CollectionFace		Ref	bool	
+item	effectiveWeight	effective_weight	Method	font::collection	CollectionFace		Ref	f32	
+item	emojiFamilies	emoji_families	Method	font::collection	FontCollection		Ref	Vec<FontFamilyId>	
+item	empty	empty	Function	intl	LocaleList		None	LocaleList	REACHABLE
+item	end	end	Property	range	TextRange		Ref	usize	REACHABLE
+item	endEdit	end_edit	Method	line_break::hyphenation	HyphenationType		Value	EndHyphenEdit	
+item	face	face	Method	font::collection	FontCollection		Ref	Option<CollectionFace>	
+param	family	family	FontFamilyId	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+item	faceByName	face_by_name	Method	font::collection	FontCollection		Ref	Option<CollectionFace>	
+param	name	name	&str	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+item	fakeBoldStrength	fake_bold_strength	Function	shape::face			None	f32	
+param	size	size	f32	none		0
+item	fallbackFamilies	fallback_families	Method	font::collection	FontCollection		Ref	Vec<FontFamilyId>	
+param	script	script	[u8; 4]	none		0
+param	locale	locale	Option<&Locale>	none		0
+item	familyId	family_id	Method	font::collection	FontCollection		Ref	Option<FontFamilyId>	
+param	name	name	&str	none		0
+item	familyName	family_name	Method	font::collection	FontCollection		Ref	Option<String>	
+param	family	family	FontFamilyId	none		0
+item	familyNames	family_names	Method	font::collection	FontCollection		Ref	Vec<String>	
+item	file	file	Function	font::font	Font		None	Font	
+param	path	path	impl Into<PathBuf>	none		0
+item	fillBoundingBoxes	fill_bounding_boxes	Method	multi_paragraph	MultiParagraph		Ref	()	REACHABLE
+param	range	range	TextRange	none		0
+param	array	array	&mut [f32]	none		0
+param	array_start	arrayStart	usize	none		0
+item	fillBoundingBoxes	fill_bounding_boxes	Method	paragraph::hit_test	Paragraph		Ref	()	
+param	range	range	TextRange	none		0
+param	array	array	&mut [f32]	none		0
+param	array_start	arrayStart	usize	none		0
+item	filter	filter	Method	visual_transformation		FilterText	Ref	TransformedText	
+param	text	text	&AnnotatedString	none		0
+item	filter	filter	Method	visual_transformation	VisualTransformation		Ref	TransformedText	
+param	text	text	&AnnotatedString	none		0
+item	findCodePointOrEmojiStartBefore	find_code_point_or_emoji_start_before	Function	segment			None	Option<usize>	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	findFollowingBreak	find_following_break	Function	segment			None	Option<usize>	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	findParagraphEnd	find_paragraph_end	Function	segment			None	usize	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	findParagraphStart	find_paragraph_start	Function	segment			None	usize	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	findPrecedingBreak	find_preceding_break	Function	segment			None	Option<usize>	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	firstBaseline	first_baseline	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+item	firstBaseline	first_baseline	Method	paragraph	Paragraph		Ref	f32	REACHABLE
+item	firstBaseline	first_baseline	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+item	firstOrCurrent	first_or_current	Method	intl	LocaleList		Ref	Locale	REACHABLE
+item	firstStrongDirection	first_strong_direction	Function	bidi			None	Option<ResolvedTextDirection>	REACHABLE
+param	text	text	&str	none		0
+item	fixedState	fixed_state	Function	font::resolver			None	State<T>	
+param	value	value	T	none		0
+item	flatMapAnnotations	flat_map_annotations	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	transform	transform	impl FnMut(&Range<Annotation>) -> Vec<Range<Annotation>>	none		0	FnMut	1	&Range<Annotation>	Vec<Range<Annotation>>		0	0
+item	flatMapAnnotations	flat_map_annotations	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	transform	transform	impl FnMut(&Range<Annotation>) -> Vec<Range<Annotation>>	none		0	FnMut	1	&Range<Annotation>	Vec<Range<Annotation>>		0	0
+item	fontFamily	font_family	Property	span_style	SpanStyle		Ref	Option<FontFamily>	REACHABLE
+item	fontFamily	font_family	Property	text_style	TextStyle		Ref	Option<FontFamily>	REACHABLE
+item	fontFamilyResolver	font_family_resolver	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	&Rc<dyn FontFamilyResolver>	
+item	fontFeatureSettings	font_feature_settings	Property	span_style	SpanStyle		Ref	Option<String>	REACHABLE
+item	fontFeatureSettings	font_feature_settings	Property	text_style	TextStyle		Ref	Option<String>	REACHABLE
+item	fontId	font_id	Function	shape::fake	FakeBackend		None	FontId	
+item	fontMetrics	font_metrics	Function	font::platform			None	(f32, f32)	REACHABLE
+param	style	style	PlatformStyle	none		0
+param	size	size	f32	none		0
+item	fontRuns	font_runs	Method	shape		FontBackend	Ref	Vec<FontRun>	REACHABLE
+param	request	request	&FontRunRequest<'_>	none		0
+item	fontSize	font_size	Method	draw	TextDraw		Ref	f32	REACHABLE
+item	fontSize	font_size	Method	line_break		LineMeasure	Ref	f32	REACHABLE
+param	range	range	Range<usize>	none		0
+item	fontSize	font_size	Property	span_style	SpanStyle		Ref	TextUnit	REACHABLE
+item	fontSize	font_size	Property	text_style	TextStyle		Ref	TextUnit	REACHABLE
+item	fontStyle	font_style	Property	span_style	SpanStyle		Ref	Option<FontStyle>	REACHABLE
+item	fontStyle	font_style	Property	text_style	TextStyle		Ref	Option<FontStyle>	REACHABLE
+item	fontSynthesis	font_synthesis	Property	span_style	SpanStyle		Ref	Option<FontSynthesis>	REACHABLE
+item	fontSynthesis	font_synthesis	Property	text_style	TextStyle		Ref	Option<FontSynthesis>	REACHABLE
+item	fontWeight	font_weight	Property	span_style	SpanStyle		Ref	Option<FontWeight>	REACHABLE
+item	fontWeight	font_weight	Property	text_style	TextStyle		Ref	Option<FontWeight>	REACHABLE
+item	fonts	fonts	Method	font::family	FontFamily		Ref	Option<&[Font]>	
+item	fonts	fonts	Method	font::family	FontListFontFamily		Ref	&[Font]	
+item	foreground	foreground	Method	span_style	SpanStyle		Ref	TextForegroundStyle	REACHABLE
+item	foreground	foreground	Method	text_style	TextStyle		Ref	TextForegroundStyle	REACHABLE
+item	fromAnnotations	from_annotations	Function	annotated_string	AnnotatedString		None	AnnotatedString	REACHABLE
+param	text	text	impl Into<Arc<str>>	none		0
+param	annotations	annotations	Vec<Range<Annotation>>	none		0
+item	fromBrush	from_brush	Function	span_style	TextForegroundStyle		None	TextForegroundStyle	REACHABLE
+param	brush	brush	Option<&Brush>	none		0
+param	alpha	alpha	f32	none		0
+item	fromColor	from_color	Function	span_style	TextForegroundStyle		None	TextForegroundStyle	REACHABLE
+param	color	color	Color	none		0
+item	fromHtml	from_html	Function	html	AnnotatedString		None	AnnotatedString	
+param	html	html	&str	none		0
+item	fromHtml	from_html_with	Function	html	AnnotatedString		None	AnnotatedString	
+param	html	htmlString	&str	none		0
+param	link_styles	linkStyles	Option<TextLinkStyles>	kotlin	null	0
+param	link_interaction_listener	linkInteractionListener	Option<LinkInteractionListener>	kotlin	null	0
+item	fromName	from_name	Function	font::family	GenericFontFamily		None	Option<GenericFontFamily>	
+param	name	name	&str	none		0
+item	fromTags	from_tags	Function	intl	LocaleList		None	LocaleList	REACHABLE
+param	language_tags	languageTags	&str	none		0
+item	fromText	from_text	Function	editing_buffer	EditingBuffer		None	EditingBuffer	
+param	text	text	&str	none		0
+param	selection	selection	TextRange	none		0
+item	fromText	from_text	Function	input	TextFieldValue		None	Self	REACHABLE
+param	text	text	&str	none		0
+param	selection	selection	TextRange	none		0
+param	composition	composition	Option<TextRange>	none		0
+item	fromTypeface	from_typeface	Function	font::family	FontFamily		None	FontFamily	
+param	typeface	typeface	Typeface	none		0
+item	generic	generic	Function	font::family	FontFamily		None	FontFamily	
+param	kind	kind	GenericFontFamily	none		0
+item	genericFamilies	generic_families	Method	font::collection	FontCollection		Ref	Vec<FontFamilyId>	
+param	generic	generic	GenericFontFamily	none		0
+item	get	get	Function	font::registry	FontRegistry		None	Option<FontData>	
+param	id	id	FontId	none		0
+item	get	get	Method	intl	LocaleList		Ref	Option<&Locale>	REACHABLE
+param	i	i	usize	none		0
+item	get	get	Method	text_measurer	TextLayoutCache		RefMut	Option<TextLayoutResult>	REACHABLE
+param	key	key	&TextLayoutInput	none		0
+item	getAllStringAnnotations	get_all_string_annotations	Method	annotated_string	AnnotatedString		Ref	Vec<Range<String>>	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getBidiRunDirection	get_bidi_run_direction	Method	multi_paragraph	MultiParagraph		Ref	ResolvedTextDirection	REACHABLE
+param	offset	offset	usize	none		0
+item	getBidiRunDirection	get_bidi_run_direction	Method	paragraph::hit_test	Paragraph		Ref	ResolvedTextDirection	
+param	offset	offset	usize	none		0
+item	getBidiRunDirection	get_bidi_run_direction	Method	text_layout_result	TextLayoutResult		Ref	ResolvedTextDirection	REACHABLE
+param	offset	offset	usize	none		0
+item	getBoundingBox	get_bounding_box	Method	multi_paragraph	MultiParagraph		Ref	Rect	REACHABLE
+param	offset	offset	usize	none		0
+item	getBoundingBox	get_bounding_box	Method	paragraph::hit_test	Paragraph		Ref	Rect	
+param	offset	offset	usize	none		0
+item	getBoundingBox	get_bounding_box	Method	text_layout_result	TextLayoutResult		Ref	Rect	REACHABLE
+param	offset	offset	usize	none		0
+item	getCursorRect	get_cursor_rect	Method	multi_paragraph	MultiParagraph		Ref	Rect	REACHABLE
+param	offset	offset	usize	none		0
+item	getCursorRect	get_cursor_rect	Method	paragraph::hit_test	Paragraph		Ref	Rect	
+param	offset	offset	usize	none		0
+item	getCursorRect	get_cursor_rect	Method	text_layout_result	TextLayoutResult		Ref	Rect	REACHABLE
+param	offset	offset	usize	none		0
+item	getHorizontalPosition	get_horizontal_position	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	offset	offset	usize	none		0
+param	use_primary_direction	usePrimaryDirection	bool	none		0
+item	getHorizontalPosition	get_horizontal_position	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	offset	offset	usize	none		0
+param	use_primary_direction	usePrimaryDirection	bool	none		0
+item	getHorizontalPosition	get_horizontal_position	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	offset	offset	usize	none		0
+param	use_primary_direction	usePrimaryDirection	bool	none		0
+item	getLineAscent	get_line_ascent	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineAscent	get_line_ascent	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineAscent	get_line_ascent	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineBaseline	get_line_baseline	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineBaseline	get_line_baseline	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineBaseline	get_line_baseline	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineBottom	get_line_bottom	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineBottom	get_line_bottom	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineBottom	get_line_bottom	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineDescent	get_line_descent	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineDescent	get_line_descent	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineDescent	get_line_descent	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineEllipsisCount	get_line_ellipsis_count	Method	paragraph::hit_test	Paragraph		Ref	usize	
+param	line_index	lineIndex	usize	none		0
+item	getLineEllipsisOffset	get_line_ellipsis_offset	Method	paragraph::hit_test	Paragraph		Ref	usize	
+param	line_index	lineIndex	usize	none		0
+item	getLineEnd	get_line_end	Method	multi_paragraph	MultiParagraph		Ref	usize	REACHABLE
+param	line_index	lineIndex	usize	none		0
+param	visible_end	visibleEnd	bool	none		0
+item	getLineEnd	get_line_end	Method	paragraph::hit_test	Paragraph		Ref	usize	
+param	line_index	lineIndex	usize	none		0
+param	visible_end	visibleEnd	bool	none		0
+item	getLineEnd	get_line_end	Method	text_layout_result	TextLayoutResult		Ref	usize	REACHABLE
+param	line_index	lineIndex	usize	none		0
+param	visible_end	visibleEnd	bool	none		0
+item	getLineForOffset	get_line_for_offset	Method	multi_paragraph	MultiParagraph		Ref	usize	REACHABLE
+param	offset	offset	usize	none		0
+item	getLineForOffset	get_line_for_offset	Method	paragraph::hit_test	Paragraph		Ref	usize	
+param	offset	offset	usize	none		0
+item	getLineForOffset	get_line_for_offset	Method	text_layout_result	TextLayoutResult		Ref	usize	REACHABLE
+param	offset	offset	usize	none		0
+item	getLineForVerticalPosition	get_line_for_vertical_position	Method	multi_paragraph	MultiParagraph		Ref	usize	REACHABLE
+param	vertical	vertical	f32	none		0
+item	getLineForVerticalPosition	get_line_for_vertical_position	Method	paragraph::hit_test	Paragraph		Ref	usize	
+param	vertical	vertical	f32	none		0
+item	getLineForVerticalPosition	get_line_for_vertical_position	Method	text_layout_result	TextLayoutResult		Ref	usize	REACHABLE
+param	vertical	vertical	f32	none		0
+item	getLineHeight	get_line_height	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineHeight	get_line_height	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineLeft	get_line_left	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineLeft	get_line_left	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineLeft	get_line_left	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineRight	get_line_right	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineRight	get_line_right	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineRight	get_line_right	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineStart	get_line_start	Method	multi_paragraph	MultiParagraph		Ref	usize	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineStart	get_line_start	Method	paragraph::hit_test	Paragraph		Ref	usize	
+param	line_index	lineIndex	usize	none		0
+item	getLineStart	get_line_start	Method	text_layout_result	TextLayoutResult		Ref	usize	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineTop	get_line_top	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineTop	get_line_top	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLineTop	get_line_top	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineWidth	get_line_width	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	getLineWidth	get_line_width	Method	paragraph::hit_test	Paragraph		Ref	f32	
+param	line_index	lineIndex	usize	none		0
+item	getLinkAnnotations	get_link_annotations	Method	annotated_string	AnnotatedString		Ref	Vec<Range<LinkAnnotation>>	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getOffsetForPosition	get_offset_for_position	Method	multi_paragraph	MultiParagraph		Ref	usize	REACHABLE
+param	position	position	Offset	none		0
+item	getOffsetForPosition	get_offset_for_position	Method	paragraph::hit_test	Paragraph		Ref	usize	
+param	position	position	Offset	none		0
+item	getOffsetForPosition	get_offset_for_position	Method	text_layout_result	TextLayoutResult		Ref	usize	REACHABLE
+param	position	position	Offset	none		0
+item	getParagraphDirection	get_paragraph_direction	Method	multi_paragraph	MultiParagraph		Ref	ResolvedTextDirection	REACHABLE
+param	offset	offset	usize	none		0
+item	getParagraphDirection	get_paragraph_direction	Method	paragraph::hit_test	Paragraph		Ref	ResolvedTextDirection	
+param	offset	offset	usize	none		0
+item	getParagraphDirection	get_paragraph_direction	Method	text_layout_result	TextLayoutResult		Ref	ResolvedTextDirection	REACHABLE
+param	offset	offset	usize	none		0
+item	getPathForRange	get_path_for_range	Method	multi_paragraph	MultiParagraph		Ref	Path	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getPathForRange	get_path_for_range	Method	paragraph::hit_test	Paragraph		Ref	Path	
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getPathForRange	get_path_for_range	Method	text_layout_result	TextLayoutResult		Ref	Path	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getRangeForRect	get_range_for_rect	Method	multi_paragraph	MultiParagraph		Ref	TextRange	REACHABLE
+param	rect	rect	Rect	none		0
+param	granularity	granularity	TextGranularity	none		0
+param	inclusion_strategy	inclusionStrategy	&TextInclusionStrategy	none		0
+item	getRangeForRect	get_range_for_rect	Method	paragraph::hit_test	Paragraph		Ref	TextRange	
+param	rect	rect	Rect	none		0
+param	granularity	granularity	TextGranularity	none		0
+param	inclusion_strategy	inclusionStrategy	&TextInclusionStrategy	none		0
+item	getRangeForRect	get_range_for_rect	Method	text_layout_result	TextLayoutResult		Ref	TextRange	REACHABLE
+param	rect	rect	Rect	none		0
+param	granularity	granularity	TextGranularity	none		0
+param	inclusion_strategy	inclusionStrategy	&TextInclusionStrategy	none		0
+item	getSelectedText	get_selected_text	Method	input	TextFieldValue		Ref	AnnotatedString	REACHABLE
+item	getStringAnnotations	get_string_annotations	Method	annotated_string	AnnotatedString		Ref	Vec<Range<String>>	REACHABLE
+param	tag	tag	&str	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getTextAfterSelection	get_text_after_selection	Method	input	TextFieldValue		Ref	AnnotatedString	REACHABLE
+param	max_chars	maxChars	usize	none		0
+item	getTextBeforeSelection	get_text_before_selection	Method	input	TextFieldValue		Ref	AnnotatedString	REACHABLE
+param	max_chars	maxChars	usize	none		0
+item	getTtsAnnotations	get_tts_annotations	Method	annotated_string	AnnotatedString		Ref	Vec<Range<TtsAnnotation>>	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getUrlAnnotations	get_url_annotations	Method	annotated_string	AnnotatedString		Ref	Vec<Range<UrlAnnotation>>	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	getWordBoundary	get_word_boundary	Method	multi_paragraph	MultiParagraph		Ref	TextRange	REACHABLE
+param	offset	offset	usize	none		0
+item	getWordBoundary	get_word_boundary	Method	paragraph::hit_test	Paragraph		Ref	TextRange	
+param	offset	offset	usize	none		0
+item	getWordBoundary	get_word_boundary	Method	text_layout_result	TextLayoutResult		Ref	TextRange	REACHABLE
+param	offset	offset	usize	none		0
+item	glyphBounds	glyph_bounds	Method	shape		FontBackend	Ref	Rect	REACHABLE
+param	font	font	&FontInstance	none		0
+param	glyph	glyph	u32	none		0
+item	glyphId	glyph_id	Function	font::platform			None	u32	REACHABLE
+param	text	text	&str	none		0
+item	glyphText	glyph_text	Function	font::platform			None	Option<Arc<str>>	REACHABLE
+param	id	id	u32	none		0
+item	grade	grade	Function	font::variation	FontVariation		None	FontVariationSetting	
+param	value	value	i32	none		0
+item	graphemeBreaks	grapheme_breaks	Function	segment			None	impl Iterator<Item = usize> + '_	REACHABLE
+param	text	text	&str	none		0
+item	graphemes	graphemes	Function	segment			None	impl Iterator<Item = Range<usize>> + '_	REACHABLE
+param	text	text	&str	none		0
+item	harfrustBackend	harfrust_backend	Method	font::resolver_impl	FontFamilyResolverImpl		Ref	&Rc<HarfrustBackend>	
+item	hasChar	has_char	Method	shape::harfrust	HarfrustBackend		Ref	bool	
+param	font	font	FontId	none		0
+param	c	c	char	none		0
+item	hasComposition	has_composition	Method	editing_buffer	EditingBuffer		Ref	bool	
+item	hasEqualAnnotations	has_equal_annotations	Method	annotated_string	AnnotatedString		Ref	bool	REACHABLE
+param	other	other	&AnnotatedString	none		0
+item	hasLinkAnnotations	has_link_annotations	Method	annotated_string	AnnotatedString		Ref	bool	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	hasSameDrawAffectingAttributes	has_same_draw_affecting_attributes	Method	text_style	TextStyle		Ref	bool	REACHABLE
+param	other	other	&TextStyle	none		0
+item	hasSameLayoutAffectingAttributes	has_same_layout_affecting_attributes	Method	span_style	SpanStyle		Ref	bool	REACHABLE
+param	o	o	&SpanStyle	none		0
+item	hasSameLayoutAffectingAttributes	has_same_layout_affecting_attributes	Method	text_style	TextStyle		Ref	bool	REACHABLE
+param	other	other	&TextStyle	none		0
+item	hasSameNonLayoutAttributes	has_same_non_layout_attributes	Method	span_style	SpanStyle		Ref	bool	REACHABLE
+param	o	o	&SpanStyle	none		0
+item	hasStaleResolvedFonts	has_stale_resolved_fonts	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	bool	REACHABLE
+item	hasStaleResolvedFonts	has_stale_resolved_fonts	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	bool	
+item	hasStringAnnotations	has_string_annotations	Method	annotated_string	AnnotatedString		Ref	bool	REACHABLE
+param	tag	tag	&str	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	hasSystemFonts	has_system_fonts	Method	font::collection	FontCollection		Ref	bool	
+item	hasVisualOverflow	has_visual_overflow	Method	text_layout_result	TextLayoutResult		Ref	bool	REACHABLE
+item	height	height	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+item	height	height	Method	paragraph	Paragraph		Ref	f32	REACHABLE
+item	horizontal	horizontal	Method	bidi	BidiLine		Ref	f32	REACHABLE
+param	offset	offset	usize	none		0
+param	primary	primary	bool	none		0
+param	width	width	impl FnMut(Range<usize>) -> f32	none		0	FnMut	1	Range<usize>	f32		0	0
+item	hyphenate	hyphenate	Method	line_break::hyphenation		Hyphenator	Ref	Vec<(usize, HyphenationType)>	
+param	word	word	&str	none		0
+param	locale	locale	&Locale	none		0
+item	hyphenator	hyphenator	Function	line_break::hyphenation			None	Option<std::rc::Rc<dyn Hyphenator>>	
+item	hyphens	hyphens	Property	paragraph_style	ParagraphStyle		Ref	Hyphens	REACHABLE
+item	hyphens	hyphens	Property	text_style	TextStyle		Ref	Hyphens	REACHABLE
+item	indented	indented	Function	line_break	LineWidths		None	LineWidths	REACHABLE
+param	width	width	f32	none		0
+param	first_line	firstLine	f32	none		0
+param	rest_line	restLine	f32	none		0
+item	infoList	info_list	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	&[ParagraphIntrinsicInfo]	REACHABLE
+item	inkRect	ink_rect	Method	draw	TextDraw		Ref	Rect	REACHABLE
+item	instance	instance	Function	shape::fake	FakeBackend		None	FontInstance	
+param	size	size	f32	none		0
+item	intersect	intersect	Function	annotated_string			None	bool	REACHABLE
+param	l_start	lStart	usize	none		0
+param	l_end	lEnd	usize	none		0
+param	r_start	rStart	usize	none		0
+param	r_end	rEnd	usize	none		0
+item	intersects	intersects	Method	range	TextRange		Ref	bool	REACHABLE
+param	other	other	TextRange	none		0
+item	intoAnnotation	into_annotation	Method	annotated_string		BuilderStyle	Value	Annotation	REACHABLE
+item	intrinsics	intrinsics	Method	multi_paragraph	MultiParagraph		Ref	&Rc<MultiParagraphIntrinsics>	REACHABLE
+item	intrinsics	intrinsics	Method	paragraph	Paragraph		Ref	&Rc<ParagraphIntrinsics>	REACHABLE
+item	isAfterPunctuation	is_after_punctuation	Method	word_boundary	WordIterator		Ref	bool	REACHABLE
+param	offset	offset	usize	none		0
+item	isCommonOrInherited	is_common_or_inherited	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isDirectionNeutral	is_direction_neutral	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isEmoji	is_emoji	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isEmojiCluster	is_emoji_cluster	Function	segment			None	bool	REACHABLE
+param	cluster	cluster	&str	none		0
+item	isEmojiComponent	is_emoji_component	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isEmojiModifier	is_emoji_modifier	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isEmojiModifierBase	is_emoji_modifier_base	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isEmojiPresentation	is_emoji_presentation	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isEmojiSequence	is_emoji_sequence	Function	segment			None	bool	REACHABLE
+param	cluster	cluster	&str	none		0
+item	isEmpty	is_empty	Method	annotated_string	AnnotatedString		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	annotated_string	AnnotatedStringBuilder		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	bidi	BidiParagraph		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	font::variation	FontVariationSettings		Ref	bool	
+item	isEmpty	is_empty	Method	intl	LocaleList		Ref	bool	REACHABLE
+item	isExtendedPictographic	is_extended_pictographic	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isGraphemeBoundary	is_grapheme_boundary	Function	segment			None	bool	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	isIdentity	is_identity	Method	visual_transformation	OffsetMapping		Ref	bool	
+item	isIncluded	is_included	Method	text_granularity	TextInclusionStrategy		Ref	bool	REACHABLE
+param	text_bounds	textBounds	Rect	none		0
+param	rect	rect	Rect	none		0
+item	isLevelBoundary	is_level_boundary	Method	bidi	BidiLine		Ref	bool	REACHABLE
+param	offset	offset	usize	none		0
+item	isLineEllipsized	is_line_ellipsized	Method	multi_paragraph	MultiParagraph		Ref	bool	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	isLineEllipsized	is_line_ellipsized	Method	paragraph::hit_test	Paragraph		Ref	bool	
+param	line_index	lineIndex	usize	none		0
+item	isLineEllipsized	is_line_ellipsized	Method	text_layout_result	TextLayoutResult		Ref	bool	REACHABLE
+param	line_index	lineIndex	usize	none		0
+item	isLineEndSpace	is_line_end_space	Function	line_break			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isMirrored	is_mirrored	Function	bidi			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isOnPunctuation	is_on_punctuation	Method	word_boundary	WordIterator		Ref	bool	REACHABLE
+param	offset	offset	usize	none		0
+item	isPassword	is_password	Method	visual_transformation	VisualTransformation		Ref	bool	
+item	isPunctuation	is_punctuation	Function	word_boundary			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isPureLtr	is_pure_ltr	Method	bidi	BidiParagraph		Ref	bool	REACHABLE
+item	isRegionalIndicator	is_regional_indicator	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isRtl	is_rtl	Method	bidi	BidiRun		Ref	bool	REACHABLE
+item	isSingleDirection	is_single_direction	Method	bidi	BidiParagraph		Ref	bool	REACHABLE
+item	isSingleRun	is_single_run	Method	bidi	BidiLine		Ref	bool	REACHABLE
+item	isSpecified	is_specified	Method	span_style	TextForegroundStyle		Ref	bool	REACHABLE
+item	isSpecified	is_specified	Method	style	BaselineShift		Value	bool	REACHABLE
+item	isSpecified	is_specified	Method	style	Hyphens		Value	bool	REACHABLE
+item	isSpecified	is_specified	Method	style	TextAlign		Value	bool	REACHABLE
+item	isSpecified	is_specified	Method	style	TextDirection		Value	bool	REACHABLE
+item	isSpecified	is_specified	Method	style::line_break	LineBreak		Value	bool	REACHABLE
+item	isStretchableSpace	is_stretchable_space	Function	line_break			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isStyleOn	is_style_on	Method	font::synthesis	FontSynthesis		Value	bool	
+item	isTrimFirstLineTop	is_trim_first_line_top	Method	style::line_height_style	LineHeightStyleTrim		Value	bool	REACHABLE
+item	isTrimLastLineBottom	is_trim_last_line_bottom	Method	style::line_height_style	LineHeightStyleTrim		Value	bool	REACHABLE
+item	isVariationSelector	is_variation_selector	Function	segment			None	bool	REACHABLE
+param	c	c	char	none		0
+item	isWeightOn	is_weight_on	Method	font::synthesis	FontSynthesis		Value	bool	
+item	isWordLike	is_word_like	Method	segment	WordKind		Value	bool	REACHABLE
+item	italic	italic	Function	font::variation	FontVariation		None	FontVariationSetting	
+param	value	value	f32	none		0
+item	iter	iter	Method	intl	LocaleList		Ref	std::slice::Iter<'_, Locale>	REACHABLE
+item	language	language	Method	intl	Locale		Ref	&str	REACHABLE
+item	languageIdentifier	language_identifier	Method	intl	Locale		Ref	&LanguageIdentifier	REACHABLE
+item	lastBaseline	last_baseline	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+item	lastBaseline	last_baseline	Method	paragraph	Paragraph		Ref	f32	REACHABLE
+item	lastBaseline	last_baseline	Method	text_layout_result	TextLayoutResult		Ref	f32	REACHABLE
+item	laysOutLike	lays_out_like	Method	text_layout_result	TextLayoutInput		Ref	bool	REACHABLE
+param	other	other	&TextLayoutInput	none		0
+item	len	len	Method	annotated_string	AnnotatedString		Ref	usize	REACHABLE
+item	len	len	Method	annotated_string	AnnotatedStringBuilder		Ref	usize	REACHABLE
+item	len	len	Method	bidi	BidiParagraph		Ref	usize	REACHABLE
+item	len	len	Method	intl	LocaleList		Ref	usize	REACHABLE
+item	length	length	Method	editing_buffer	EditingBuffer		Ref	usize	
+item	length	length	Method	range	TextRange		Ref	usize	REACHABLE
+item	lerpBaselineShift	lerp_baseline_shift	Function	style			None	BaselineShift	REACHABLE
+param	start	start	BaselineShift	none		0
+param	stop	stop	BaselineShift	none		0
+param	fraction	fraction	f32	none		0
+item	lerpFontWeight	lerp_font_weight	Function	font::weight			None	FontWeight	
+param	start	start	FontWeight	none		0
+param	stop	stop	FontWeight	none		0
+param	fraction	fraction	f32	none		0
+item	lerpParagraphStyle	lerp_paragraph_style	Function	paragraph_style			None	ParagraphStyle	REACHABLE
+param	start	start	&ParagraphStyle	none		0
+param	stop	stop	&ParagraphStyle	none		0
+param	fraction	fraction	f32	none		0
+item	lerpPlatformParagraphStyle	lerp_platform_paragraph_style	Function	platform_style			None	PlatformParagraphStyle	REACHABLE
+param	start	start	&PlatformParagraphStyle	none		0
+param	stop	stop	&PlatformParagraphStyle	none		0
+param	fraction	fraction	f32	none		0
+item	lerpSpanStyle	lerp_span_style	Function	span_style			None	SpanStyle	REACHABLE
+param	start	start	&SpanStyle	none		0
+param	stop	stop	&SpanStyle	none		0
+param	fraction	fraction	f32	none		0
+item	lerpTextForegroundStyle	lerp_text_foreground_style	Function	span_style			None	TextForegroundStyle	REACHABLE
+param	start	start	&TextForegroundStyle	none		0
+param	stop	stop	&TextForegroundStyle	none		0
+param	fraction	fraction	f32	none		0
+item	lerpTextGeometricTransform	lerp_text_geometric_transform	Function	style			None	TextGeometricTransform	REACHABLE
+param	start	start	&TextGeometricTransform	none		0
+param	stop	stop	&TextGeometricTransform	none		0
+param	fraction	fraction	f32	none		0
+item	lerpTextIndent	lerp_text_indent	Function	style			None	TextIndent	REACHABLE
+param	start	start	&TextIndent	none		0
+param	stop	stop	&TextIndent	none		0
+param	fraction	fraction	f32	none		0
+item	lerpTextStyle	lerp_text_style	Function	text_style			None	TextStyle	REACHABLE
+param	start	start	&TextStyle	none		0
+param	stop	stop	&TextStyle	none		0
+param	fraction	fraction	f32	none		0
+item	letterSpacing	letter_spacing	Property	span_style	SpanStyle		Ref	TextUnit	REACHABLE
+item	letterSpacing	letter_spacing	Property	text_style	TextStyle		Ref	TextUnit	REACHABLE
+item	letterSpacingSides	letter_spacing_sides	Function	shape			None	(f32, f32)	REACHABLE
+param	letter_spacing	letterSpacing	f32	none		0
+param	scale_x	scaleX	f32	none		0
+param	linear	linear	bool	none		0
+item	levelAt	level_at	Method	bidi	BidiLine		Ref	u8	REACHABLE
+param	offset	offset	usize	none		0
+item	levelAt	level_at	Method	bidi	BidiParagraph		Ref	u8	REACHABLE
+param	offset	offset	usize	none		0
+item	levelDirection	level_direction	Function	bidi			None	ResolvedTextDirection	REACHABLE
+param	level	level	u8	none		0
+item	levelRuns	level_runs	Method	bidi	BidiParagraph		Ref	Vec<BidiRun>	REACHABLE
+param	range	range	Range<usize>	none		0
+item	levels	levels	Method	bidi	BidiParagraph		Ref	&[u8]	REACHABLE
+item	line	line	Method	bidi	BidiParagraph		Ref	BidiLine	REACHABLE
+param	text	text	&str	none		0
+param	range	range	Range<usize>	none		0
+item	lineBreak	line_break	Property	paragraph_style	ParagraphStyle		Ref	LineBreak	REACHABLE
+item	lineBreak	line_break	Property	text_style	TextStyle		Ref	LineBreak	REACHABLE
+item	lineCount	line_count	Method	multi_paragraph	MultiParagraph		Ref	usize	REACHABLE
+item	lineCount	line_count	Method	paragraph	Paragraph		Ref	usize	REACHABLE
+item	lineCount	line_count	Method	text_layout_result	TextLayoutResult		Ref	usize	REACHABLE
+item	lineHeight	line_height	Property	paragraph_style	ParagraphStyle		Ref	TextUnit	REACHABLE
+item	lineHeight	line_height	Method	shape	FontMetrics		Ref	f32	REACHABLE
+item	lineHeight	line_height	Property	text_style	TextStyle		Ref	TextUnit	REACHABLE
+item	lineHeightStyle	line_height_style	Property	paragraph_style	ParagraphStyle		Ref	Option<LineHeightStyle>	REACHABLE
+item	lineHeightStyle	line_height_style	Property	text_style	TextStyle		Ref	Option<LineHeightStyle>	REACHABLE
+item	linkInteractionListener	link_interaction_listener	Method	link	LinkAnnotation		Ref	Option<&LinkInteractionListener>	REACHABLE
+item	loadFontFile	load_font_file	Function	font::collection			None	Option<FontBytes>	
+param	path	path	&Path	none		0
+item	localeIsRtl	locale_is_rtl	Function	bidi			None	bool	REACHABLE
+param	locale	locale	&Locale	none		0
+item	localeList	locale_list	Property	span_style	SpanStyle		Ref	Option<LocaleList>	REACHABLE
+item	localeList	locale_list	Property	text_style	TextStyle		Ref	Option<LocaleList>	REACHABLE
+item	logicalRuns	logical_runs	Method	bidi	BidiLine		Ref	Vec<BidiRun>	REACHABLE
+item	mapAnnotations	map_annotations	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	transform	transform	impl FnMut(&Range<Annotation>) -> Range<Annotation>	none		0	FnMut	1	&Range<Annotation>	Range<Annotation>		0	0
+item	mapAnnotations	map_annotations	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	transform	transform	impl FnMut(&Range<Annotation>) -> Range<Annotation>	none		0	FnMut	1	&Range<Annotation>	Range<Annotation>		0	0
+item	mapEachParagraphStyle	map_each_paragraph_style	Method	annotated_string	AnnotatedString		Ref	Vec<T>	REACHABLE
+param	default	default	&ParagraphStyle	none		0
+param	block	block	impl FnMut(AnnotatedString, &Range<ParagraphStyle>) -> T	none		0	FnMut	2	AnnotatedString	&Range<ParagraphStyle>	T		0	0
+item	matchFamily	match_family	Method	font::matcher	FontMatcher		Ref	Vec<Font>	
+param	family	family	&FontListFontFamily	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+item	matchFont	match_font	Method	font::matcher	FontMatcher		Ref	Vec<Font>	
+param	fonts	fonts	&[Font]	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+item	matchFontFamily	match_font_family	Method	font::matcher	FontMatcher		Ref	Vec<Font>	
+param	family	family	&FontFamily	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+item	max	max	Method	range	TextRange		Ref	usize	REACHABLE
+item	maxIntrinsicWidth	max_intrinsic_width	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+item	maxIntrinsicWidth	max_intrinsic_width	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	f32	REACHABLE
+item	maxIntrinsicWidth	max_intrinsic_width	Method	paragraph	Paragraph		Ref	f32	REACHABLE
+item	maxIntrinsicWidth	max_intrinsic_width	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	f32	
+item	maxLines	max_lines	Method	multi_paragraph	MultiParagraph		Ref	usize	REACHABLE
+item	maxLines	max_lines	Method	paragraph	Paragraph		Ref	usize	REACHABLE
+item	measure	measure	Function	font::platform			None	PlatformGlyphMetrics	REACHABLE
+param	id	id	u32	none		0
+param	style	style	PlatformStyle	none		0
+param	size	size	f32	none		0
+item	measure	measure	Method	font::platform		PlatformGlyphs	Ref	PlatformGlyphMetrics	REACHABLE
+param	text	text	&str	none		0
+param	style	style	PlatformStyle	none		0
+param	size	size	f32	none		0
+item	measure	measure	Method	text_measurer	TextMeasurer		Ref	TextLayoutResult	NAMED|REACHABLE
+param	text	text	impl Into<AnnotatedString>	none		0
+param	style	style	TextStyle	rust	TextStyle::Default	0
+param	overflow	overflow	TextOverflow	rust	TextOverflow::Clip	0
+param	soft_wrap	softWrap	bool	rust	true	0
+param	max_lines	maxLines	usize	rust	DefaultMaxLines	0
+param	placeholders	placeholders	Vec<AnnotatedRange<Placeholder>>	rust	Vec::new()	0
+param	constraints	constraints	Constraints	rust	Constraints::default()	0
+param	layout_direction	layoutDirection	LayoutDirection	rust	self.default_layout_direction	0
+param	density	density	Density	rust	self.default_density	0
+param	font_family_resolver	fontFamilyResolver	Rc<dyn FontFamilyResolver>	rust	self.default_font_family_resolver.clone()	0
+param	skip_cache	skipCache	bool	rust	false	0
+item	measureWidth	measure_width	Function	shape::fake	FakeBackend		None	f32	
+param	text	text	&str	none		0
+param	size	size	f32	none		0
+param	scale_x	scaleX	f32	none		0
+param	letter_spacing	letterSpacing	f32	none		0
+item	measureWith	measure_with	Method	text_measurer	TextMeasurer		Ref	TextLayoutResult	REACHABLE
+param	text	text	impl Into<AnnotatedString>	none		0
+param	style	style	TextStyle	none		0
+param	overflow	overflow	TextOverflow	none		0
+param	soft_wrap	softWrap	bool	none		0
+param	max_lines	maxLines	usize	none		0
+param	placeholders	placeholders	Vec<AnnotatedRange<Placeholder>>	none		0
+param	constraints	constraints	Constraints	none		0
+param	layout_direction	layoutDirection	LayoutDirection	none		0
+param	density	density	Density	none		0
+param	font_family_resolver	fontFamilyResolver	Rc<dyn FontFamilyResolver>	none		0
+param	skip_cache	skipCache	bool	none		0
+item	merge	merge	Method	paragraph_style	ParagraphStyle		Ref	ParagraphStyle	REACHABLE
+param	other	other	Option<&ParagraphStyle>	none		0
+item	merge	merge	Method	platform_style	PlatformParagraphStyle		Ref	PlatformParagraphStyle	REACHABLE
+param	other	other	Option<&PlatformParagraphStyle>	none		0
+item	merge	merge	Method	platform_style	PlatformSpanStyle		Ref	PlatformSpanStyle	REACHABLE
+param	_other	other	Option<&PlatformSpanStyle>	none		0
+item	merge	merge	Method	span_style	SpanStyle		Ref	SpanStyle	REACHABLE
+param	other	other	Option<&SpanStyle>	none		0
+item	merge	merge	Method	span_style	TextForegroundStyle		Ref	TextForegroundStyle	REACHABLE
+param	other	other	&TextForegroundStyle	none		0
+item	merge	merge	Method	text_style	TextStyle		Ref	TextStyle	REACHABLE
+param	other	other	impl Into<TextStyleMerge<'a>>	none		0
+item	metrics	metrics	Method	shape		FontBackend	Ref	FontMetrics	REACHABLE
+param	font	font	&FontInstance	none		0
+item	min	min	Method	line_break	LineWidths		Ref	f32	REACHABLE
+item	min	min	Method	range	TextRange		Ref	usize	REACHABLE
+item	minIntrinsicWidth	min_intrinsic_width	Function	line_break			None	f32	REACHABLE
+param	text	text	&str	none		0
+param	measure	measure	&dyn LineMeasure	none		0
+param	line_break	lineBreak	LineBreak	none		0
+param	locale	locale	&Locale	none		0
+param	unbreakable	unbreakable	&[Range<usize>]	none		0
+item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	f32	REACHABLE
+item	minIntrinsicWidth	min_intrinsic_width	Method	paragraph	Paragraph		Ref	f32	REACHABLE
+item	minIntrinsicWidth	min_intrinsic_width	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	f32	
+item	mirroredChar	mirrored_char	Function	bidi			None	Option<char>	REACHABLE
+param	c	c	char	none		0
+item	moved	moved	Method	annotated_string	Range		Ref	Range<T>	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	multiplier	multiplier	Method	style	BaselineShift		Value	f32	REACHABLE
+item	name	name	Method	font::family	GenericFontFamily		Value	Option<&'static str>	
+item	name	name	Method	font::font	DeviceFontFamilyName		Ref	&str	
+item	needsDensity	needs_density	Method	font::variation	FontVariationSetting		Ref	bool	
+item	needsDensity	needs_density	Method	font::variation	FontVariationSettings		Ref	bool	
+item	new	new	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
+item	new	new	Function	annotated_string	Range		None	Range<T>	REACHABLE
+param	item	item	T	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	new	new	Function	bidi	BidiParagraph		None	BidiParagraph	REACHABLE
+param	text	text	&str	none		0
+param	direction	direction	TextDirection	none		0
+param	locales	locales	&LocaleList	none		0
+item	new	new	Function	draw	TextDraw		None	TextDraw	REACHABLE
+param	text	text	impl Into<Arc<str>>	none		0
+param	baseline	baseline	Offset	none		0
+param	size	size	Size	none		0
+param	ink_bounds	inkBounds	Rect	none		0
+param	rtl	rtl	bool	none		0
+param	style	style	Arc<TextRunStyle>	none		0
+param	glyphs	glyphs	Arc<[GlyphRun]>	none		0
+item	new	new	Function	draw	TextRunStyle		None	TextRunStyle	REACHABLE
+param	font_size	fontSize	f32	none		0
+item	new	new	Function	edit_processor	EditProcessor		None	EditProcessor	
+item	new	new	Function	editing_buffer	EditingBuffer		None	EditingBuffer	
+param	text	text	&AnnotatedString	none		0
+param	selection	selection	TextRange	none		0
+item	new	new	Function	font::collection	FontCollection		None	FontCollection	
+param	options	options	FontCollectionOptions	none		0
+item	new	new	Function	font::family	FontListFontFamily		None	FontListFontFamily	
+param	fonts	fonts	impl IntoIterator<Item = Font>	none		0
+item	new	new	Function	font::feature	FontFeature		None	FontFeature	REACHABLE
+param	tag	tag	[u8; 4]	none		0
+param	value	value	u32	none		0
+item	new	new	Function	font::font	DeviceFontFamilyName		None	DeviceFontFamilyName	
+param	name	name	impl Into<Arc<str>>	none		0
+item	new	new	Function	font::resolver_impl	FontFamilyResolverImpl		None	FontFamilyResolverImpl	
+param	collection	collection	Rc<FontCollection>	none		0
+item	new	new	Function	font::variation	FontVariationSettings		None	FontVariationSettings	
+param	settings	settings	impl IntoIterator<Item = FontVariationSetting>	none		0
+item	new	new	Function	font::weight	FontWeight		None	FontWeight	CONST
+param	weight	weight	i32	none		0
+item	new	new	Function	input	TextFieldValue		None	Self	REACHABLE
+param	annotated_string	annotatedString	AnnotatedString	none		0
+param	selection	selection	TextRange	none		0
+param	composition	composition	Option<TextRange>	none		0
+item	new	new	Function	intl	LocaleList		None	LocaleList	REACHABLE
+param	locales	locales	impl IntoIterator<Item = Locale>	none		0
+item	new	new	Function	line_break	LineBreakParams		None	LineBreakParams<'a>	REACHABLE
+param	widths	widths	LineWidths	none		0
+item	new	new	Function	line_break	LineWidths		None	LineWidths	REACHABLE
+param	first_lines	firstLines	impl IntoIterator<Item = f32>	none		0
+param	rest	rest	f32	none		0
+item	new	new	Function	line_break	TabStops		None	TabStops	REACHABLE
+param	stops	stops	impl IntoIterator<Item = f32>	none		0
+param	increment	increment	f32	none		0
+item	new	new	Function	link	LinkInteractionListener		None	LinkInteractionListener	REACHABLE
+param	on_click	onClick	impl Fn(&LinkAnnotation) + Send + Sync + 'static	none		0	Fn	1	&LinkAnnotation	()		0	0
+item	new	new	Function	link	TextLinkStyles		None	TextLinkStyles	REACHABLE
+param	style	style	Option<SpanStyle>	none		0
+param	focused_style	focusedStyle	Option<SpanStyle>	none		0
+param	hovered_style	hoveredStyle	Option<SpanStyle>	none		0
+param	pressed_style	pressedStyle	Option<SpanStyle>	none		0
+item	new	new	Function	link	UrlAnnotation		None	UrlAnnotation	REACHABLE
+param	url	url	impl Into<String>	none		0
+item	new	new	Function	multi_paragraph	MultiParagraph		None	MultiParagraph	REACHABLE
+param	intrinsics	intrinsics	Rc<MultiParagraphIntrinsics>	none		0
+param	constraints	constraints	Constraints	none		0
+param	max_lines	maxLines	usize	none		0
+param	overflow	overflow	TextOverflow	none		0
+item	new	new	Function	multi_paragraph	MultiParagraphIntrinsics		None	MultiParagraphIntrinsics	REACHABLE
+param	annotated_string	annotatedString	&AnnotatedString	none		0
+param	style	style	&TextStyle	none		0
+param	placeholders	placeholders	&[AnnotatedRange<Placeholder>]	none		0
+param	density	density	Density	none		0
+param	font_family_resolver	fontFamilyResolver	&Rc<dyn FontFamilyResolver>	none		0
+param	soft_wrap	softWrap	bool	none		0
+item	new	new	Function	paragraph	Paragraph		None	Paragraph	REACHABLE
+param	intrinsics	intrinsics	Rc<ParagraphIntrinsics>	none		0
+param	constraints	constraints	Constraints	none		0
+param	max_lines	maxLines	usize	none		0
+param	overflow	overflow	TextOverflow	none		0
+item	new	new	Function	paragraph::intrinsics	ParagraphIntrinsics		None	ParagraphIntrinsics	
+param	text	text	&str	none		0
+param	style	style	&TextStyle	none		0
+param	annotations	annotations	&[AnnotatedRange<Annotation>]	none		0
+param	placeholders	placeholders	&[AnnotatedRange<Placeholder>]	none		0
+param	density	density	Density	none		0
+param	font_family_resolver	fontFamilyResolver	&Rc<dyn FontFamilyResolver>	none		0
+param	soft_wrap	softWrap	bool	none		0
+item	new	new	Function	platform_style	PlatformTextStyle		None	PlatformTextStyle	CONST|REACHABLE
+param	span_style	spanStyle	Option<PlatformSpanStyle>	none		0
+param	paragraph_style	paragraphStyle	Option<PlatformParagraphStyle>	none		0
+item	new	new	Function	range	TextRange		None	TextRange	CONST|REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	new	new	Function	shape::fake	FakeFontFamilyResolver		None	FakeFontFamilyResolver	
+item	new	new	Function	shape::harfrust	HarfrustBackend		None	HarfrustBackend	
+param	collection	collection	Rc<FontCollection>	none		0
+item	new	new	Function	style	TextGeometricTransform		None	TextGeometricTransform	CONST|REACHABLE
+param	scale_x	scaleX	f32	none		0
+param	skew_x	skewX	f32	none		0
+item	new	new	Function	style	TextIndent		None	TextIndent	CONST|REACHABLE
+param	first_line	firstLine	TextUnit	none		0
+param	rest_line	restLine	TextUnit	none		0
+item	new	new	Function	style::line_break	LineBreak		None	LineBreak	CONST|REACHABLE
+param	strategy	strategy	Strategy	none		0
+param	strictness	strictness	Strictness	none		0
+param	word_break	wordBreak	WordBreak	none		0
+item	new	new	Function	style::line_height_style	LineHeightStyle		None	LineHeightStyle	CONST|REACHABLE
+param	alignment	alignment	LineHeightStyleAlignment	none		0
+param	trim	trim	LineHeightStyleTrim	none		0
+param	mode	mode	LineHeightStyleMode	none		0
+item	new	new	Function	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
+param	top_ratio	topRatio	f32	none		0
+item	new	new	Function	text_granularity	TextInclusionStrategy		None	TextInclusionStrategy	REACHABLE
+param	is_included	isIncluded	impl Fn(Rect, Rect) -> bool + 'static	none		0	Fn	2	Rect	Rect	bool		0	0
+item	new	new	Function	text_layout_result	TextLayoutResult		None	Self	REACHABLE
+param	layout_input	layoutInput	Rc<TextLayoutInput>	none		0
+param	multi_paragraph	multiParagraph	Rc<MultiParagraph>	none		0
+param	size	size	IntSize	none		0
+item	new	new	Function	text_measurer	TextLayoutCache		None	TextLayoutCache	REACHABLE
+param	capacity	capacity	usize	none		0
+item	new	new	Function	text_measurer	TextMeasurer		None	TextMeasurer	REACHABLE
+param	default_font_family_resolver	defaultFontFamilyResolver	Rc<dyn FontFamilyResolver>	none		0
+param	default_density	defaultDensity	Density	none		0
+param	default_layout_direction	defaultLayoutDirection	LayoutDirection	none		0
+param	cache_size	cacheSize	usize	none		0
+item	new	new	Function	text_style	TextStyle		None	TextStyle	REACHABLE
+param	span	span	&SpanStyle	none		0
+param	paragraph	paragraph	&ParagraphStyle	none		0
+item	new	new	Function	visual_transformation	OffsetMapping		None	OffsetMapping	
+param	original_to_transformed	originalToTransformed	impl Fn(usize) -> usize + 'static	none		0	Fn	1	usize	usize		0	0
+param	transformed_to_original	transformedToOriginal	impl Fn(usize) -> usize + 'static	none		0	Fn	1	usize	usize		0	0
+item	new	new	Function	visual_transformation	TransformedText		None	TransformedText	
+param	text	text	AnnotatedString	none		0
+param	offset_mapping	offsetMapping	OffsetMapping	none		0
+item	new	new	Function	word_boundary	WordIterator		None	WordIterator<'a>	REACHABLE
+param	text	text	&'a str	none		0
+param	locale	locale	&Locale	none		0
+item	new	new	Function	word_boundary	WordSegmentFinder		None	WordSegmentFinder<'a>	REACHABLE
+param	words	words	WordIterator<'a>	none		0
+item	newWith	new_with	Function	font::font	Font		None	Font	
+param	source	source	FontSource	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+param	variation_settings	variationSettings	Option<FontVariationSettings>	none		0
+param	loading_strategy	loadingStrategy	FontLoadingStrategy	none		0
+item	nextBoundary	next_boundary	Method	word_boundary	WordIterator		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	nextEndBoundary	next_end_boundary	Method	word_boundary	WordSegmentFinder		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	nextGrapheme	next_grapheme	Function	segment			None	usize	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	nextStartBoundary	next_start_boundary	Method	word_boundary	WordSegmentFinder		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	nextTab	next_tab	Method	line_break	TabStops		Ref	f32	REACHABLE
+param	x	x	f32	none		0
+item	nextWordEndOnTwoWordBoundary	next_word_end_on_two_word_boundary	Method	word_boundary	WordIterator		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	normalizedParagraphStyles	normalized_paragraph_styles	Method	annotated_string	AnnotatedString		Ref	Vec<Range<ParagraphStyle>>	REACHABLE
+param	default	default	&ParagraphStyle	none		0
+item	observe	observe	Function	font::registry	FontRegistry		None	()	
+param	observer	observer	Option<fn(FontId)>	none		0	Fn	1	FontId	()		0	0
+item	of	of	Function	platform_style	PlatformTextStyle		None	Option<PlatformTextStyle>	REACHABLE
+param	span_style	spanStyle	Option<PlatformSpanStyle>	none		0
+param	paragraph_style	paragraphStyle	Option<PlatformParagraphStyle>	none		0
+item	of	of	Function	visual_transformation	OffsetMapping		None	OffsetMapping	
+param	mapping	mapping	impl MapOffsets + 'static	none		0
+item	of	of	Function	visual_transformation	VisualTransformation		None	VisualTransformation	
+param	transformation	transformation	impl FilterText + 'static	none		0
+item	ofDirectory	of_directory	Function	font::collection	FontCollection		None	FontCollection	
+param	dir	dir	impl AsRef<Path>	none		0
+item	ofEnvironment	of_environment	Function	font::collection	FontCollection		None	FontCollection	
+item	ofText	of_text	Function	multi_paragraph	MultiParagraph		None	MultiParagraph	REACHABLE
+param	annotated_string	annotatedString	&AnnotatedString	none		0
+param	style	style	&TextStyle	none		0
+param	constraints	constraints	Constraints	none		0
+param	density	density	Density	none		0
+param	font_family_resolver	fontFamilyResolver	&Rc<dyn FontFamilyResolver>	none		0
+param	placeholders	placeholders	&[AnnotatedRange<Placeholder>]	none		0
+param	max_lines	maxLines	usize	none		0
+param	overflow	overflow	TextOverflow	none		0
+item	ofText	of_text	Function	paragraph	Paragraph		None	Paragraph	REACHABLE
+param	text	text	&str	none		0
+param	style	style	&TextStyle	none		0
+param	constraints	constraints	Constraints	none		0
+param	density	density	Density	none		0
+param	font_family_resolver	fontFamilyResolver	&Rc<dyn FontFamilyResolver>	none		0
+param	span_styles	spanStyles	&[AnnotatedRange<crate::span_style::SpanStyle>]	none		0
+param	placeholders	placeholders	&[AnnotatedRange<Placeholder>]	none		0
+param	max_lines	maxLines	usize	none		0
+param	overflow	overflow	TextOverflow	none		0
+item	onClick	on_click	Method	link	LinkInteractionListener		Ref	()	REACHABLE
+param	link	link	&LinkAnnotation	none		0
+item	opticalSizing	optical_sizing	Function	font::variation	FontVariation		None	FontVariationSetting	
+param	text_size	textSize	TextUnit	none		0
+item	originalToTransformed	original_to_transformed	Method	visual_transformation		MapOffsets	Ref	usize	
+param	offset	offset	usize	none		0
+item	originalToTransformed	original_to_transformed	Method	visual_transformation	OffsetMapping		Ref	usize	
+param	offset	offset	usize	none		0
+item	overflow	overflow	Method	paragraph	Paragraph		Ref	TextOverflow	REACHABLE
+item	paintOps	paint_ops	Method	multi_paragraph	MultiParagraph		Ref	Vec<TextPaintOp>	REACHABLE
+param	paint	paint	&TextPaintStyle	none		0
+item	paintOps	paint_ops	Method	paragraph::paint	Paragraph		Ref	Vec<TextPaintOp>	
+param	paint	paint	&TextPaintStyle	none		0
+param	brush_area	brushArea	Rect	none		0
+param	top	top	f32	none		0
+item	paragraphBoundary	paragraph_boundary	Function	segment			None	TextRange	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	paragraphDirection	paragraph_direction	Method	bidi	BidiLine		Ref	ResolvedTextDirection	REACHABLE
+item	paragraphInfoList	paragraph_info_list	Method	multi_paragraph	MultiParagraph		Ref	&[ParagraphInfo]	REACHABLE
+item	paragraphStyles	paragraph_styles	Method	annotated_string	AnnotatedString		Ref	&[Range<ParagraphStyle>]	REACHABLE
+item	parseFeature	parse_feature	Function	font::feature			None	Option<FontFeature>	REACHABLE
+param	text	text	&str	none		0
+item	parseFontFeatureSettings	parse_font_feature_settings	Function	font::feature			None	Vec<FontFeature>	REACHABLE
+param	settings	settings	&str	none		0
+item	passwordMask	password_mask	Method	visual_transformation	VisualTransformation		Ref	Option<char>	
+item	placeholderRects	placeholder_rects	Method	multi_paragraph	MultiParagraph		Ref	&[Option<Rect>]	REACHABLE
+item	placeholderRects	placeholder_rects	Method	paragraph	Paragraph		Ref	&[Option<Rect>]	REACHABLE
+item	placeholderRects	placeholder_rects	Method	text_layout_result	TextLayoutResult		Ref	&[Option<Rect>]	REACHABLE
+item	placeholders	placeholders	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	&[AnnotatedRange<Placeholder>]	REACHABLE
+item	placeholders	placeholders	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	&[AnnotatedRange<Placeholder>]	
+item	platformFont	platform_font	Function	font::platform			None	FontId	REACHABLE
+param	style	style	PlatformStyle	none		0
+item	platformGlyphs	platform_glyphs	Function	font::platform			None	Option<Arc<dyn PlatformGlyphs>>	REACHABLE
+item	platformStyle	platform_style	Function	font::platform			None	Option<PlatformStyle>	REACHABLE
+param	font	font	FontId	none		0
+item	platformStyle	platform_style	Property	paragraph_style	ParagraphStyle		Ref	Option<PlatformParagraphStyle>	REACHABLE
+item	platformStyle	platform_style	Property	span_style	SpanStyle		Ref	Option<PlatformSpanStyle>	REACHABLE
+item	platformStyle	platform_style	Property	text_style	TextStyle		Ref	Option<PlatformTextStyle>	REACHABLE
+item	pop	pop	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+item	popTo	pop_to	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	index	index	usize	none		0
+item	position	position	Method	bidi	BidiLine		Ref	f32	REACHABLE
+param	offset	offset	usize	none		0
+param	trailing	trailing	bool	none		0
+param	width	width	impl FnMut(Range<usize>) -> f32	none		0	FnMut	1	Range<usize>	f32		0	0
+item	preload	preload	Method	font::resolver		FontFamilyResolver	Ref	Pin<Box<dyn Future<Output = Result<(), FontLoadError>>>>	SUSPEND
+param	family	family	&FontFamily	none		0
+item	presentation	presentation	Function	segment			None	Presentation	REACHABLE
+param	cluster	cluster	&str	none		0
+item	prevBoundary	prev_boundary	Method	word_boundary	WordIterator		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	prevWordBeginningOnTwoWordsBoundary	prev_word_beginning_on_two_words_boundary	Method	word_boundary	WordIterator		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	previousEndBoundary	previous_end_boundary	Method	word_boundary	WordSegmentFinder		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	previousGrapheme	previous_grapheme	Function	segment			None	usize	REACHABLE
+param	text	text	&str	none		0
+param	index	index	usize	none		0
+item	previousStartBoundary	previous_start_boundary	Method	word_boundary	WordSegmentFinder		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	primaryIsTrailingPrevious	primary_is_trailing_previous	Method	bidi	BidiLine		Ref	bool	REACHABLE
+param	offset	offset	usize	none		0
+item	punctuationBeginning	punctuation_beginning	Method	word_boundary	WordIterator		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	punctuationEnd	punctuation_end	Method	word_boundary	WordIterator		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	pushLink	push_link	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
+param	link	link	LinkAnnotation	none		0
+item	pushStringAnnotation	push_string_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
+param	tag	tag	impl Into<String>	none		0
+param	annotation	annotation	impl Into<String>	none		0
+item	pushStyle	push_style	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
+param	style	style	impl BuilderStyle	none		0
+item	pushTtsAnnotation	push_tts_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
+param	annotation	annotation	TtsAnnotation	none		0
+item	pushUrlAnnotation	push_url_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
+param	annotation	annotation	UrlAnnotation	none		0
+item	put	put	Method	text_measurer	TextLayoutCache		RefMut	()	REACHABLE
+param	value	value	TextLayoutResult	none		0
+item	range	range	Method	annotated_string	Range		Ref	TextRange	REACHABLE
+item	range	range	Method	bidi	BidiLine		Ref	Range<usize>	REACHABLE
+item	region	region	Method	intl	Locale		Ref	&str	REACHABLE
+item	register	register	Method	font::collection	FontCollection		Ref	Vec<String>	
+param	bytes	bytes	FontBytes	none		0
+item	register	register	Function	font::registry	FontRegistry		None	FontId	
+param	blob	blob	Arc<[u8]>	none		0
+param	index	index	u32	none		0
+item	registerBytes	register_bytes	Function	font::registry	FontRegistry		None	FontId	
+param	blob	blob	FontBytes	none		0
+param	index	index	u32	none		0
+item	registerFile	register_file	Method	font::collection	FontCollection		Ref	Option<Vec<String>>	
+param	path	path	impl AsRef<Path>	none		0
+item	registeredFamilies	registered_families	Method	font::collection	FontCollection		Ref	Vec<FontFamilyId>	
+item	registeredOnly	registered_only	Function	font::collection	FontCollection		None	FontCollection	
+item	registeredOnly	registered_only	Function	font::resolver_impl	FontFamilyResolverImpl		None	FontFamilyResolverImpl	
+item	reorderVisual	reorder_visual	Function	bidi			None	Vec<usize>	REACHABLE
+param	levels	levels	&[u8]	none		0
+item	replace	replace	Method	editing_buffer	EditingBuffer		RefMut	()	
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+param	text	text	&str	none		0
+item	reset	reset	Method	edit_processor	EditProcessor		RefMut	(TextFieldValue, TextFieldValue)	
+param	value	value	&TextFieldValue	none		0
+item	resolve	resolve	Function	draw	TextRunStyle		None	TextRunStyle	REACHABLE
+param	text_style	textStyle	&TextStyle	none		0
+param	spans	spans	&[&SpanStyle]	none		0
+param	density	density	Density	none		0
+item	resolve	resolve	Method	font::resolver		FontFamilyResolver	Ref	State<Typeface>	
+param	family	family	Option<&FontFamily>	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+param	synthesis	synthesis	FontSynthesis	none		0
+item	resolveDefaults	resolve_defaults	Method	paragraph_style	ParagraphStyle		Ref	ParagraphStyle	REACHABLE
+param	direction	direction	LayoutDirection	none		0
+item	resolveDefaults	resolve_defaults	Method	span_style	SpanStyle		Ref	SpanStyle	REACHABLE
+item	resolveDefaults	resolve_defaults	Method	text_style	TextStyle		Ref	TextStyle	REACHABLE
+param	direction	direction	LayoutDirection	none		0
+item	resolveParagraphDirection	resolve_paragraph_direction	Function	bidi			None	ResolvedTextDirection	REACHABLE
+param	text	text	&str	none		0
+param	direction	direction	TextDirection	none		0
+param	locales	locales	&LocaleList	none		0
+item	resolveTextDirection	resolve_text_direction	Function	style			None	TextDirection	REACHABLE
+param	layout_direction	layoutDirection	LayoutDirection	none		0
+param	text_direction	textDirection	TextDirection	none		0
+item	reversed	reversed	Method	range	TextRange		Ref	bool	REACHABLE
+item	runDirection	run_direction	Method	bidi	BidiLine		Ref	ResolvedTextDirection	REACHABLE
+param	offset	offset	usize	none		0
+item	runIndexAt	run_index_at	Method	bidi	BidiLine		Ref	Option<usize>	REACHABLE
+param	offset	offset	usize	none		0
+item	runs	runs	Method	bidi	BidiLine		Ref	&[BidiRun]	REACHABLE
+item	script	script	Method	intl	Locale		Ref	&str	REACHABLE
+item	scriptOf	script_of	Function	segment			None	[u8; 4]	REACHABLE
+param	text	text	&str	none		0
+item	scriptTag	script_tag	Function	segment			None	[u8; 4]	REACHABLE
+param	c	c	char	none		0
+item	selection	selection	Method	editing_buffer	EditingBuffer		Ref	TextRange	
+item	selection	selection	Method	input	TextFieldValue		Ref	TextRange	REACHABLE
+item	selectionEnd	selection_end	Method	editing_buffer	EditingBuffer		Ref	usize	
+item	selectionStart	selection_start	Method	editing_buffer	EditingBuffer		Ref	usize	
+item	sentenceBreaks	sentence_breaks	Function	segment			None	Vec<usize>	REACHABLE
+param	text	text	&str	none		0
+param	locale	locale	Option<&Locale>	none		0
+item	setAndroidFallbackChain	set_android_fallback_chain	Method	font::collection	FontCollection		Ref	()	
+param	fonts_xml	fontsXml	&str	none		0
+param	dir	dir	impl AsRef<Path>	none		0
+item	setAssetLoader	set_asset_loader	Method	font::resolver_impl	FontFamilyResolverImpl		Ref	()	
+param	loader	loader	Rc<dyn Fn(&str) -> Option<FontBytes>>	none		0	Fn	1	&str	Option<FontBytes>		0	0
+item	setAsyncLoader	set_async_loader	Method	font::resolver_impl	FontFamilyResolverImpl		Ref	()	
+param	loader	loader	Rc<dyn Fn(&Font, Box<dyn FnOnce(Option<FontBytes>) + Send>)>	none		0	Fn	2	&Font	Box<dyn FnOnce(Option<FontBytes>) + Send>	()		0	0
+item	setComposition	set_composition	Method	editing_buffer	EditingBuffer		RefMut	()	
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	setCurrent	set_current	Function	intl	LocaleList		None	()	REACHABLE
+param	locales	locales	LocaleList	none		0
+item	setCursor	set_cursor	Method	editing_buffer	EditingBuffer		RefMut	()	
+param	cursor	cursor	usize	none		0
+item	setEmojiFamilies	set_emoji_families	Method	font::collection	FontCollection		Ref	()	
+param	families	families	&[&str]	none		0
+item	setFallbackFamilies	set_fallback_families	Method	font::collection	FontCollection		Ref	()	
+param	script	script	[u8; 4]	none		0
+param	locale	locale	Option<&Locale>	none		0
+param	families	families	&[&str]	none		0
+item	setGenericFamilies	set_generic_families	Method	font::collection	FontCollection		Ref	()	
+param	generic	generic	GenericFontFamily	none		0
+param	families	families	&[&str]	none		0
+item	setHyphenator	set_hyphenator	Function	line_break::hyphenation			None	()	
+param	hyphenator	hyphenator	Option<std::rc::Rc<dyn Hyphenator>>	none		0
+item	setPlatformGlyphs	set_platform_glyphs	Function	font::platform			None	()	REACHABLE
+param	glyphs	glyphs	Option<Arc<dyn PlatformGlyphs>>	none		0
+item	setSelection	set_selection	Method	editing_buffer	EditingBuffer		RefMut	()	
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	setting	setting	Function	font::variation	FontVariation		None	FontVariationSetting	
+param	name	name	&str	none		0
+param	value	value	f32	none		0
+item	settings	settings	Method	font::variation	FontVariationSettings		Ref	&[FontVariationSetting]	
+item	shadow	shadow	Property	span_style	SpanStyle		Ref	Option<Shadow>	REACHABLE
+item	shadow	shadow	Property	text_style	TextStyle		Ref	Option<Shadow>	REACHABLE
+item	shape	shape	Method	shape		FontBackend	Ref	ShapedRun	REACHABLE
+param	request	request	&ShapeRequest<'_>	none		0
+item	size	size	Method	text_layout_result	TextLayoutResult		Ref	IntSize	REACHABLE
+item	slant	slant	Function	font::variation	FontVariation		None	FontVariationSetting	
+param	value	value	f32	none		0
+item	softWrap	soft_wrap	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	bool	
+item	spanStyles	span_styles	Method	annotated_string	AnnotatedString		Ref	&[Range<SpanStyle>]	REACHABLE
+item	start	start	Property	range	TextRange		Ref	usize	REACHABLE
+item	startEdit	start_edit	Method	line_break::hyphenation	HyphenationType		Value	StartHyphenEdit	
+item	stretchableSpaces	stretchable_spaces	Function	line_break			None	Vec<usize>	REACHABLE
+param	text	text	&str	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	style	style	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	&TextStyle	
+item	styled	styled	Function	annotated_string	AnnotatedString		None	AnnotatedString	REACHABLE
+param	text	text	impl Into<Arc<str>>	none		0
+param	span_style	spanStyle	SpanStyle	none		0
+param	paragraph_style	paragraphStyle	Option<ParagraphStyle>	none		0
+item	styles	styles	Method	link	LinkAnnotation		Ref	Option<&TextLinkStyles>	REACHABLE
+item	subSequence	sub_sequence	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	subSequenceRange	sub_sequence_range	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	range	range	TextRange	none		0
+item	substring	substring_of_range	Method	range		StringTextRangeExt	Ref	String	REACHABLE
+param	range	range	TextRange	none		0
+item	substring	substring	Method	range	TextRange		Ref	&'a str	REACHABLE
+param	text	text	&'a str	none		0
+item	substringWithoutParagraphStyles	substring_without_paragraph_styles	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	synthesizesStyle	synthesizes_style	Method	font::synthesis	FontSynthesis		Value	bool	
+param	wanted	wanted	FontStyle	none		0
+param	actual	actual	FontStyle	none		0
+item	synthesizesWeight	synthesizes_weight	Method	font::synthesis	FontSynthesis		Value	bool	
+param	wanted	wanted	FontWeight	none		0
+param	actual	actual	FontWeight	none		0
+item	system	system	Function	font::collection	FontCollection		None	FontCollection	
+item	system	system	Function	font::resolver_impl	FontFamilyResolverImpl		None	Rc<FontFamilyResolverImpl>	
+item	tag	tag	Method	font::variation	FontVariationSetting		Ref	[u8; 4]	
+item	tagStr	tag_str	Method	font::feature	FontFeature		Ref	&str	REACHABLE
+item	tagged	tagged	Function	annotated_string	Range		None	Range<T>	REACHABLE
+param	item	item	T	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+param	tag	tag	impl Into<String>	none		0
+item	takeOrElse	take_or_else	Method	style	BaselineShift		Value	BaselineShift	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce() -> BaselineShift	none		0	FnOnce	0	BaselineShift		0	0
+item	takeOrElse	take_or_else	Method	style	Hyphens		Value	Hyphens	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce() -> Hyphens	none		0	FnOnce	0	Hyphens		0	0
+item	takeOrElse	take_or_else	Method	style	TextAlign		Value	TextAlign	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce() -> TextAlign	none		0	FnOnce	0	TextAlign		0	0
+item	takeOrElse	take_or_else	Method	style	TextDirection		Value	TextDirection	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce() -> TextDirection	none		0	FnOnce	0	TextDirection		0	0
+item	takeOrElse	take_or_else	Method	style::line_break	LineBreak		Value	LineBreak	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce() -> LineBreak	none		0	FnOnce	0	LineBreak		0	0
+item	text	text	Method	annotated_string	AnnotatedString		Ref	&str	REACHABLE
+item	text	text	Method	editing_buffer	EditingBuffer		Ref	&str	
+item	text	text	Method	input	TextFieldValue		Ref	&str	REACHABLE
+item	text	text	Method	line_break::hyphenation	EndHyphenEdit		Value	&'static str	
+item	text	text	Method	line_break::hyphenation	StartHyphenEdit		Value	&'static str	
+item	text	text	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	&str	
+item	text	text	Method	word_boundary	WordIterator		Ref	&'a str	REACHABLE
+item	textAlign	text_align	Property	paragraph_style	ParagraphStyle		Ref	TextAlign	REACHABLE
+item	textAlign	text_align	Property	text_style	TextStyle		Ref	TextAlign	REACHABLE
+item	textArc	text_arc	Method	annotated_string	AnnotatedString		Ref	Arc<str>	REACHABLE
+item	textDecoration	text_decoration	Property	span_style	SpanStyle		Ref	Option<TextDecoration>	REACHABLE
+item	textDecoration	text_decoration	Property	text_style	TextStyle		Ref	Option<TextDecoration>	REACHABLE
+item	textDirection	text_direction	Property	paragraph_style	ParagraphStyle		Ref	TextDirection	REACHABLE
+item	textDirection	text_direction	Property	text_style	TextStyle		Ref	TextDirection	REACHABLE
+item	textDraw	text_draw	Method	shape::fake	FakeBackend		Ref	TextDraw	
+param	text	text	&str	none		0
+param	baseline	baseline	Offset	none		0
+param	style	style	Arc<TextRunStyle>	none		0
+param	rtl	rtl	bool	none		0
+item	textDraws	text_draws	Method	paragraph::paint	Paragraph		Ref	Vec<TextDraw>	
+item	textGeometricTransform	text_geometric_transform	Property	span_style	SpanStyle		Ref	Option<TextGeometricTransform>	REACHABLE
+item	textGeometricTransform	text_geometric_transform	Property	text_style	TextStyle		Ref	Option<TextGeometricTransform>	REACHABLE
+item	textIndent	text_indent	Property	paragraph_style	ParagraphStyle		Ref	Option<TextIndent>	REACHABLE
+item	textIndent	text_indent	Property	text_style	TextStyle		Ref	Option<TextIndent>	REACHABLE
+item	textMotion	text_motion	Property	paragraph_style	ParagraphStyle		Ref	Option<TextMotion>	REACHABLE
+item	textMotion	text_motion	Property	text_style	TextStyle		Ref	Option<TextMotion>	REACHABLE
+item	textRange	text_range	Method	range		TextRangeArgs	Value	TextRange	REACHABLE
+item	toAnnotatedString	to_annotated_string	Method	annotated_string	AnnotatedStringBuilder		Ref	AnnotatedString	REACHABLE
+item	toAnnotatedString	to_annotated_string	Method	editing_buffer	EditingBuffer		Ref	AnnotatedString	
+item	toLanguageTag	to_language_tag	Method	intl	Locale		Ref	String	REACHABLE
+item	toLowerCase	to_lower_case	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	locales	locales	&LocaleList	none		0
+item	toLowerCase	to_lower_case	Function	intl			None	String	REACHABLE
+param	text	text	&str	none		0
+param	locale	locale	&Locale	none		0
+item	toNfc	to_nfc	Function	normalize			None	String	REACHABLE
+param	text	text	&str	none		0
+item	toParagraphStyle	to_paragraph_style	Method	text_style	TextStyle		Ref	ParagraphStyle	REACHABLE
+item	toSpanStyle	to_span_style	Method	text_style	TextStyle		Ref	SpanStyle	REACHABLE
+item	toTextFieldValue	to_text_field_value	Method	edit_processor	EditProcessor		Ref	TextFieldValue	
+item	toU64	to_u64	Method	font::collection	FontFamilyId		Value	u64	
+item	toUpperCase	to_upper_case	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
+param	locales	locales	&LocaleList	none		0
+item	toUpperCase	to_upper_case	Function	intl			None	String	REACHABLE
+param	text	text	&str	none		0
+param	locale	locale	&Locale	none		0
+item	toVariationValue	to_variation_value	Method	font::variation	FontVariationSetting		Ref	f32	
+param	density	density	Option<Density>	none		0
+item	topRatio	top_ratio	Method	style::line_height_style	LineHeightStyleAlignment		Value	f32	REACHABLE
+item	transformedToOriginal	transformed_to_original	Method	visual_transformation		MapOffsets	Ref	usize	
+param	offset	offset	usize	none		0
+item	transformedToOriginal	transformed_to_original	Method	visual_transformation	OffsetMapping		Ref	usize	
+param	offset	offset	usize	none		0
+item	typeface	typeface	Method	font::resolver_impl	FontFamilyResolverImpl		Ref	Typeface	
+param	family	family	Option<&FontFamily>	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+param	synthesis	synthesis	FontSynthesis	none		0
+item	typeface	typeface	Function	shape::fake	FakeFontFamilyResolver		None	Typeface	
+param	family	family	Option<&FontFamily>	none		0
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+param	synthesis	synthesis	FontSynthesis	none		0
+item	uniform	uniform	Function	line_break	LineWidths		None	LineWidths	REACHABLE
+param	width	width	f32	none		0
+item	updateRangeAfterDelete	update_range_after_delete	Function	editing_buffer			None	TextRange	
+param	target	target	TextRange	none		0
+param	deleted	deleted	TextRange	none		0
+item	value	value	Method	font::synthesis	FontStyle		Value	i32	
+item	valueOf	value_of	Function	style	TextDecoration		None	TextDecoration	REACHABLE
+param	mask	mask	i32	none		0
+item	values	values	Method	font::variation	FontVariationSettings		Ref	Vec<([u8; 4], f32)>	
+param	density	density	Option<Density>	none		0
+item	verbatim	verbatim	Function	link	TtsAnnotation		None	TtsAnnotation	REACHABLE
+param	verbatim	verbatim	impl Into<String>	none		0
+item	visibleEnd	visible_end	Function	line_break			None	usize	REACHABLE
+param	text	text	&str	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	weight	weight	Function	font::variation	FontVariation		None	FontVariationSetting	
+param	value	value	i32	none		0
+item	weight	weight	Property	font::weight	FontWeight		Ref	i32	
+item	width	width	Function	font::variation	FontVariation		None	FontVariationSetting	
+param	value	value	f32	none		0
+item	width	width	Method	line_break		LineMeasure	Ref	f32	REACHABLE
+param	range	range	Range<usize>	none		0
+item	width	width	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
+item	width	width	Method	paragraph	Paragraph		Ref	f32	REACHABLE
+item	widthWithHyphens	width_with_hyphens	Method	line_break		LineMeasure	Ref	f32	REACHABLE
+param	range	range	Range<usize>	none		0
+param	start	start	StartHyphenEdit	none		0
+param	end	end	EndHyphenEdit	none		0
+item	withAnnotation	with_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	R	REACHABLE
+param	tag	tag	impl Into<String>	none		0
+param	annotation	annotation	impl Into<String>	none		0
+param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
+item	withCapacity	with_capacity	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
+param	capacity	capacity	usize	none		0
+item	withDirection	with_direction	Function	bidi	BidiParagraph		None	BidiParagraph	REACHABLE
+param	text	text	&str	none		0
+param	direction	direction	ResolvedTextDirection	none		0
+item	withEmojiSupportMatch	with_emoji_support_match	Function	platform_style	PlatformTextStyle		None	PlatformTextStyle	REACHABLE
+param	emoji_support_match	emojiSupportMatch	EmojiSupportMatch	none		0
+item	withForeground	with_foreground	Method	span_style	SpanStyle		Value	SpanStyle	REACHABLE
+param	foreground	foreground	TextForegroundStyle	none		0
+item	withIncludeFontPadding	with_include_font_padding	Function	platform_style	PlatformTextStyle		None	PlatformTextStyle	REACHABLE
+param	include_font_padding	includeFontPadding	bool	none		0
+item	withLink	with_link	Method	annotated_string	AnnotatedStringBuilder		RefMut	R	ASYNC_TWIN|REACHABLE
+param	link	link	LinkAnnotation	none		0
+param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
+item	withParagraphStyle	with_paragraph_style	Function	annotated_string	AnnotatedString		None	AnnotatedString	REACHABLE
+param	text	text	impl Into<Arc<str>>	none		0
+param	paragraph_style	paragraphStyle	ParagraphStyle	none		0
+item	withStyle	with_style	Method	annotated_string	AnnotatedStringBuilder		RefMut	R	ASYNC_TWIN|REACHABLE
+param	style	style	impl BuilderStyle	none		0
+param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
+item	withStyles	with_styles	Function	annotated_string	AnnotatedString		None	AnnotatedString	REACHABLE
+param	text	text	impl Into<Arc<str>>	none		0
+param	span_styles	spanStyles	Vec<Range<SpanStyle>>	none		0
+param	paragraph_styles	paragraphStyles	Vec<Range<ParagraphStyle>>	none		0
+item	withStyles	with_styles	Method	link	LinkAnnotation		Ref	LinkAnnotation	REACHABLE
+param	styles	styles	Option<TextLinkStyles>	none		0
+item	withText	with_text	Method	input	TextFieldValue		Ref	TextFieldValue	REACHABLE
+param	text	text	&str	none		0
+item	withTtsAnnotation	with_tts_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	R	REACHABLE
+param	annotation	annotation	TtsAnnotation	none		0
+param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
+item	withUrlAnnotation	with_url_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	R	REACHABLE
+param	annotation	annotation	UrlAnnotation	none		0
+param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
+item	withWeightAndStyle	with_weight_and_style	Method	font::font	Font		Ref	Font	
+param	weight	weight	FontWeight	none		0
+param	style	style	FontStyle	none		0
+item	wordBoundary	word_boundary	Function	word_boundary			None	TextRange	REACHABLE
+param	text	text	&str	none		0
+param	offset	offset	usize	none		0
+param	locale	locale	&Locale	none		0
+item	wordBoundary	word_boundary	Method	word_boundary	WordIterator		Ref	TextRange	REACHABLE
+param	offset	offset	usize	none		0
+item	wordBreaks	word_breaks	Function	segment			None	Vec<usize>	REACHABLE
+param	text	text	&str	none		0
+param	locale	locale	Option<&Locale>	none		0
+item	wordEnd	word_end	Method	word_boundary	WordIterator		Ref	usize	REACHABLE
+param	offset	offset	usize	none		0
+item	wordStart	word_start	Method	word_boundary	WordIterator		Ref	usize	REACHABLE
+param	offset	offset	usize	none		0
+item	words	words	Function	segment			None	Vec<WordSegment>	REACHABLE
+param	text	text	&str	none		0
+param	locale	locale	Option<&Locale>	none		0
+deref	AnnotatedString	BuilderAppend
+deref	AnnotatedString	Saveable
+deref	FakeBackend	FontBackend
+deref	FakeFontFamilyResolver	FontFamilyResolver
+deref	FilterText	KtClassOf
+deref	FixedState	StateSource
+deref	FontFamilyResolver	KtClassOf
+deref	FontFamilyResolverImpl	FontFamilyResolver
+deref	HarfrustBackend	FontBackend
+deref	Locale	Saveable
+deref	LocaleList	Saveable
+deref	MapOffsets	KtClassOf
+deref	Mask	FilterText
+deref	MaskMapping	MapOffsets
+deref	ParagraphMeasure	LineMeasure
+deref	ParagraphStyle	BuilderStyle
+deref	ParagraphStyle	Saveable
+deref	SpanStyle	BuilderStyle
+deref	SpanStyle	Saveable
+deref	String	BuilderAppend
+deref	SuspendingBuilderStyle	BuilderStyle
+deref	TextFieldValue	Saveable
+deref	TextLinkStyles	Saveable
+deref	TextRange	Saveable
+deref	char	BuilderAppend
+type	LineHeightStyle.Alignment	LineHeightStyleAlignment
+type	LineHeightStyle.Mode	LineHeightStyleMode
+type	LineHeightStyle.Trim	LineHeightStyleTrim
+generics	FixedState	1	T
+generics	Range	1	T
+twin	annotated_string	AnnotatedStringBuilder	with_style	style	1	SpanStyle	1	ParagraphStyle
+fn-bounds	font::resolver		fixed_state	1	T	Clone
+alias	AssetLoader	Rc<dyn Fn(&str) -> Option<FontBytes>>
+alias	AsyncFontLoader	Rc<dyn Fn(&Font, Box<dyn FnOnce(Option<FontBytes>) + Send>)>
+alias	FontBytes	Arc<dyn AsRef<[u8]> + Send + Sync>
+thread-safe	PlatformGlyphs
+supertraits-only	SuspendingBuilderStyle
+package	Alignment
+package	AnnotatedString
+package	AnnotatedStringBuilder
+package	Annotation
+package	AssetLoader
+package	AsyncFontLoader
+package	BaselineShift
+package	BidiLine
+package	BidiParagraph
+package	BidiRun
+package	BreakOpportunity
+package	BrokenLine
+package	BuilderAppend
+package	BuilderStyle
+package	COMBINING_ENCLOSING_KEYCAP
+package	CollectionFace
+package	DefaultBackgroundColor
+package	DefaultCacheSize
+package	DefaultColor
+package	DefaultFontSize
+package	DefaultLetterSpacing
+package	DefaultMaxLines
+package	DeviceFontFamilyName
+package	EMOJI_PRESENTATION_SELECTOR
+package	EditCommand
+package	EditProcessor
+package	EditingBuffer
+package	EmojiSupportMatch
+package	EndHyphenEdit
+package	FakeBackend
+package	FakeFontFamilyResolver
+package	FilterText
+package	FixedState
+package	Font
+package	FontBackend
+package	FontBytes
+package	FontCollection
+package	FontCollectionOptions
+package	FontData
+package	FontFamily
+package	FontFamilyId
+package	FontFamilyResolver
+package	FontFamilyResolverImpl
+package	FontFeature
+package	FontId
+package	FontInstance
+package	FontListFontFamily
+package	FontLoadError
+package	FontLoadingStrategy
+package	FontMatcher
+package	FontMetrics
+package	FontRegistry
+package	FontRun
+package	FontRunRequest
+package	FontSource
+package	FontStyle
+package	FontSynthesis
+package	FontVariation
+package	FontVariationSetting
+package	FontVariationSettings
+package	FontWeight
+package	GenericFontFamily
+package	Glyph
+package	GlyphColorKind
+package	GlyphRun
+package	GlyphSynthesis
+package	HarfrustBackend
+package	HyphenationType
+package	Hyphenator
+package	Hyphens
+package	INLINE_CONTENT_TAG
+package	LineBreak
+package	LineBreakParams
+package	LineHeightStyle
+package	LineMeasure
+package	LineWidths
+package	Linearity
+package	LinkAnnotation
+package	LinkInteractionListener
+package	Locale
+package	LocaleList
+package	MapOffsets
+package	MaskVisualTransformation
+package	Mode
+package	MultiParagraph
+package	MultiParagraphIntrinsics
+package	OffsetMapping
+package	Paragraph
+package	ParagraphInfo
+package	ParagraphIntrinsicInfo
+package	ParagraphIntrinsics
+package	ParagraphStyle
+package	PasswordVisualTransformation
+package	Placeholder
+package	PlaceholderVerticalAlign
+package	PlatformGlyphImage
+package	PlatformGlyphMetrics
+package	PlatformGlyphs
+package	PlatformParagraphStyle
+package	PlatformSpanStyle
+package	PlatformStyle
+package	PlatformTextStyle
+package	Presentation
+package	Range
+package	ResolvedTextDirection
+package	ShapeCacheStats
+package	ShapeRequest
+package	ShapedGlyph
+package	ShapedRun
+package	SpanStyle
+package	StartHyphenEdit
+package	Strategy
+package	Strictness
+package	StringTextRangeExt
+package	TEXT_PRESENTATION_SELECTOR
+package	TabStops
+package	TextAlign
+package	TextDecoration
+package	TextDirection
+package	TextDraw
+package	TextFieldValue
+package	TextForegroundStyle
+package	TextGeometricTransform
+package	TextGranularity
+package	TextInclusionStrategy
+package	TextIndent
+package	TextLayoutCache
+package	TextLayoutInput
+package	TextLayoutResult
+package	TextLinkStyles
+package	TextMeasurer
+package	TextMotion
+package	TextOverflow
+package	TextPaint
+package	TextPaintOp
+package	TextPaintStyle
+package	TextRange
+package	TextRangeArgs
+package	TextRunStyle
+package	TextStyle
+package	TextStyleMerge
+package	TransformedText
+package	Trim
+package	TtsAnnotation
+package	Typeface
+package	UrlAnnotation
+package	VisualTransformation
+package	WordBreak
+package	WordIterator
+package	WordKind
+package	WordSegment
+package	WordSegmentFinder
+package	ZERO_WIDTH_JOINER
+package	addLink
+package	addStringAnnotation
+package	addStyle
+package	addTtsAnnotation
+package	addUrlAnnotation
+package	alpha
+package	androidFallbackChain
+package	annotatedString
+package	annotations
+package	append
+package	appendInlineContent
+package	appendInlineContentWith
+package	appendRange
+package	appendTo
+package	apply
+package	applyTo
+package	asGeneric
+package	asSlice
+package	asTag
+package	asUrl
+package	assetLoader
+package	asyncLoader
+package	at
+package	axisName
+package	backend
+package	baseLevel
+package	breakLines
+package	breakOpportunities
+package	brush
+package	buffer
+package	buildAnnotatedString
+package	bytes
+package	cacheStats
+package	cancelComposition
+package	capitalize
+package	codePointAt
+package	codePointBefore
+package	codePointCount
+package	coerceIn
+package	collapsed
+package	collection
+package	color
+package	colorKind
+package	commitComposition
+package	composition
+package	compositionEnd
+package	compositionStart
+package	constraints
+package	contains
+package	containsOffset
+package	coords
+package	copy
+package	cursor
+package	decapitalize
+package	defaultDensity
+package	defaultFontFamilyResolver
+package	defaultLayoutDirection
+package	delete
+package	density
+package	design
+package	didExceedMaxLines
+package	didOverflowHeight
+package	didOverflowWidth
+package	direction
+package	directionLevel
+package	draw
+package	effectiveItalic
+package	effectiveWeight
+package	emojiFamilies
+package	endEdit
+package	face
+package	faceByName
+package	fakeBoldStrength
+package	fallbackFamilies
+package	familyId
+package	familyName
+package	familyNames
+package	fillBoundingBoxes
+package	filter
+package	findCodePointOrEmojiStartBefore
+package	findFollowingBreak
+package	findParagraphEnd
+package	findParagraphStart
+package	findPrecedingBreak
+package	firstBaseline
+package	firstOrCurrent
+package	firstStrongDirection
+package	fixedState
+package	flatMapAnnotations
+package	fontFamilyResolver
+package	fontMetrics
+package	fontRuns
+package	fontSize
+package	fonts
+package	foreground
+package	genericFamilies
+package	get
+package	getAllStringAnnotations
+package	getBidiRunDirection
+package	getBoundingBox
+package	getCursorRect
+package	getHorizontalPosition
+package	getLineAscent
+package	getLineBaseline
+package	getLineBottom
+package	getLineDescent
+package	getLineEllipsisCount
+package	getLineEllipsisOffset
+package	getLineEnd
+package	getLineForOffset
+package	getLineForVerticalPosition
+package	getLineHeight
+package	getLineLeft
+package	getLineRight
+package	getLineStart
+package	getLineTop
+package	getLineWidth
+package	getLinkAnnotations
+package	getOffsetForPosition
+package	getParagraphDirection
+package	getPathForRange
+package	getRangeForRect
+package	getSelectedText
+package	getStringAnnotations
+package	getTextAfterSelection
+package	getTextBeforeSelection
+package	getTtsAnnotations
+package	getUrlAnnotations
+package	getWordBoundary
+package	glyphBounds
+package	glyphId
+package	glyphText
+package	graphemeBreaks
+package	graphemes
+package	harfrustBackend
+package	hasChar
+package	hasComposition
+package	hasEqualAnnotations
+package	hasLinkAnnotations
+package	hasSameDrawAffectingAttributes
+package	hasSameLayoutAffectingAttributes
+package	hasSameNonLayoutAttributes
+package	hasStaleResolvedFonts
+package	hasStringAnnotations
+package	hasSystemFonts
+package	hasVisualOverflow
+package	height
+package	horizontal
+package	hyphenate
+package	hyphenator
+package	infoList
+package	inkRect
+package	intersect
+package	intersects
+package	intoAnnotation
+package	intrinsics
+package	isAfterPunctuation
+package	isCommonOrInherited
+package	isDirectionNeutral
+package	isEmoji
+package	isEmojiCluster
+package	isEmojiComponent
+package	isEmojiModifier
+package	isEmojiModifierBase
+package	isEmojiPresentation
+package	isEmojiSequence
+package	isEmpty
+package	isExtendedPictographic
+package	isGraphemeBoundary
+package	isIdentity
+package	isIncluded
+package	isLevelBoundary
+package	isLineEllipsized
+package	isLineEndSpace
+package	isMirrored
+package	isOnPunctuation
+package	isPassword
+package	isPunctuation
+package	isPureLtr
+package	isRegionalIndicator
+package	isRtl
+package	isSingleDirection
+package	isSingleRun
+package	isSpecified
+package	isStretchableSpace
+package	isStyleOn
+package	isTrimFirstLineTop
+package	isTrimLastLineBottom
+package	isVariationSelector
+package	isWeightOn
+package	isWordLike
+package	iter
+package	language
+package	languageIdentifier
+package	lastBaseline
+package	laysOutLike
+package	len
+package	length
+package	lerpBaselineShift
+package	lerpFontWeight
+package	lerpParagraphStyle
+package	lerpPlatformParagraphStyle
+package	lerpSpanStyle
+package	lerpTextForegroundStyle
+package	lerpTextGeometricTransform
+package	lerpTextIndent
+package	lerpTextStyle
+package	letterSpacingSides
+package	levelAt
+package	levelDirection
+package	levelRuns
+package	levels
+package	line
+package	lineCount
+package	lineHeight
+package	linkInteractionListener
+package	loadFontFile
+package	localeIsRtl
+package	logicalRuns
+package	mapAnnotations
+package	mapEachParagraphStyle
+package	matchFamily
+package	matchFont
+package	matchFontFamily
+package	max
+package	maxIntrinsicWidth
+package	maxLines
+package	measure
+package	measureWith
+package	merge
+package	metrics
+package	min
+package	minIntrinsicWidth
+package	mirroredChar
+package	moved
+package	multiplier
+package	name
+package	needsDensity
+package	nextBoundary
+package	nextEndBoundary
+package	nextGrapheme
+package	nextStartBoundary
+package	nextTab
+package	nextWordEndOnTwoWordBoundary
+package	normalizedParagraphStyles
+package	onClick
+package	originalToTransformed
+package	overflow
+package	paintOps
+package	paragraphBoundary
+package	paragraphDirection
+package	paragraphInfoList
+package	paragraphStyles
+package	parseFeature
+package	parseFontFeatureSettings
+package	passwordMask
+package	placeholderRects
+package	placeholders
+package	platformFont
+package	platformGlyphs
+package	platformStyle
+package	pop
+package	popTo
+package	position
+package	preload
+package	presentation
+package	prevBoundary
+package	prevWordBeginningOnTwoWordsBoundary
+package	previousEndBoundary
+package	previousGrapheme
+package	previousStartBoundary
+package	primaryIsTrailingPrevious
+package	punctuationBeginning
+package	punctuationEnd
+package	pushLink
+package	pushStringAnnotation
+package	pushStyle
+package	pushTtsAnnotation
+package	pushUrlAnnotation
+package	put
+package	range
+package	region
+package	register
+package	registerFile
+package	registeredFamilies
+package	reorderVisual
+package	replace
+package	reset
+package	resolve
+package	resolveDefaults
+package	resolveParagraphDirection
+package	resolveTextDirection
+package	reversed
+package	runDirection
+package	runIndexAt
+package	runs
+package	script
+package	scriptOf
+package	scriptTag
+package	selection
+package	selectionEnd
+package	selectionStart
+package	sentenceBreaks
+package	setAndroidFallbackChain
+package	setAssetLoader
+package	setAsyncLoader
+package	setComposition
+package	setCursor
+package	setEmojiFamilies
+package	setFallbackFamilies
+package	setGenericFamilies
+package	setHyphenator
+package	setPlatformGlyphs
+package	setSelection
+package	settings
+package	shape
+package	size
+package	softWrap
+package	spanStyles
+package	startEdit
+package	stretchableSpaces
+package	style
+package	styles
+package	subSequence
+package	subSequenceRange
+package	substring
+package	substringWithoutParagraphStyles
+package	synthesizesStyle
+package	synthesizesWeight
+package	tag
+package	tagStr
+package	takeOrElse
+package	text
+package	textArc
+package	textDraw
+package	textDraws
+package	textRange
+package	toAnnotatedString
+package	toLanguageTag
+package	toLowerCase
+package	toNfc
+package	toParagraphStyle
+package	toSpanStyle
+package	toTextFieldValue
+package	toU64
+package	toUpperCase
+package	toVariationValue
+package	topRatio
+package	transformedToOriginal
+package	typeface
+package	updateRangeAfterDelete
+package	value
+package	values
+package	visibleEnd
+package	width
+package	widthWithHyphens
+package	withAnnotation
+package	withForeground
+package	withLink
+package	withStyle
+package	withStyles
+package	withText
+package	withTtsAnnotation
+package	withUrlAnnotation
+package	withWeightAndStyle
+package	wordBoundary
+package	wordBreaks
+package	wordEnd
+package	wordStart
+package	words

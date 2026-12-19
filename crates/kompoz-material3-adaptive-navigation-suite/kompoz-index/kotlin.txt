@@ -1,0 +1,166 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_material3_adaptive_navigation_suite's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_material3_adaptive_navigation_suite
+item	ENTRIES	ENTRIES	Constant	navigation_suite_scaffold	NavigationSuiteScaffoldValue		None	[NavigationSuiteScaffoldValue; 2]	
+item	Hidden	Hidden	Variant	navigation_suite_scaffold	NavigationSuiteScaffoldValue		None	NavigationSuiteScaffoldValue	
+item	NavigationBar	NavigationBar	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	NavigationDrawer	NavigationDrawer	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	NavigationRail	NavigationRail	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	NavigationSuite	NavigationSuite	Function	navigation_suite_scaffold			None	()	KOMPOZABLE|NAMED
+param	navigation_suite_type	navigationSuiteType	NavigationSuiteType	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	colors	colors	NavigationSuiteColors	rust	NavigationSuiteDefaults.colors()	0
+param	vertical_arrangement	verticalArrangement	VerticalArrangement	rust	NavigationSuiteDefaults::vertical_arrangement()	0
+param	primary_action_content	primaryActionContent	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	NavigationSuite	NavigationSuiteWithLayoutType	Function	navigation_suite_scaffold			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	layout_type	layoutType	NavigationSuiteType	rust	NavigationSuiteScaffoldDefaults::calculate_from_adaptive_info(WindowAdaptiveInfoDefault())	0
+param	colors	colors	NavigationSuiteColors	rust	NavigationSuiteDefaults.colors()	0
+param	content	content	impl Fn(&mut NavigationSuiteScope) + 'static	none		0	Fn	1	&mut NavigationSuiteScope	()	NavigationSuiteScope	0	0
+item	NavigationSuiteItem	NavigationSuiteItem	Function	navigation_suite_scaffold			None	()	KOMPOZABLE|NAMED
+param	selected	selected	bool	none		0
+param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	icon	icon	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	label	label	Option<Rc<dyn Fn()>>	none		0	Fn	0	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	navigation_suite_type	navigationSuiteType	NavigationSuiteType	rust	NavigationSuiteScaffoldDefaults::navigation_suite_type(WindowAdaptiveInfoDefault())	0
+param	enabled	enabled	bool	rust	true	0
+param	badge	badge	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	colors	colors	Option<NavigationItemColors>	rust	None	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+item	NavigationSuiteItemColors	new	Function	navigation_suite_scaffold	NavigationSuiteItemColors		None	NavigationSuiteItemColors	
+param	navigation_bar_item_colors	navigationBarItemColors	NavigationBarItemColors	none		0
+param	navigation_rail_item_colors	navigationRailItemColors	NavigationRailItemColors	none		0
+param	navigation_drawer_item_colors	navigationDrawerItemColors	Rc<dyn NavigationDrawerItemColors>	none		0
+item	NavigationSuiteScaffold	NavigationSuiteScaffold	Function	navigation_suite_scaffold			None	()	KOMPOZABLE|NAMED
+param	navigation_items	navigationItems	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	navigation_suite_type	navigationSuiteType	NavigationSuiteType	rust	NavigationSuiteScaffoldDefaults::navigation_suite_type(WindowAdaptiveInfoDefault())	0
+param	navigation_suite_colors	navigationSuiteColors	NavigationSuiteColors	rust	NavigationSuiteDefaults.colors()	0
+param	container_color	containerColor	Color	rust	NavigationSuiteScaffoldDefaults::container_color()	0
+param	content_color	contentColor	Color	rust	NavigationSuiteScaffoldDefaults::content_color()	0
+param	state	state	Rc<dyn NavigationSuiteScaffoldState>	rust	remember_navigation_suite_scaffold_state()	0
+param	navigation_item_vertical_arrangement	navigationItemVerticalArrangement	VerticalArrangement	rust	NavigationSuiteDefaults::vertical_arrangement()	0
+param	primary_action_content	primaryActionContent	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	primary_action_content_horizontal_alignment	primaryActionContentHorizontalAlignment	HorizontalAlignment	rust	NavigationSuiteScaffoldDefaults::primary_action_content_alignment()	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	NavigationSuiteScaffold	NavigationSuiteScaffoldWithLayoutType	Function	navigation_suite_scaffold			None	()	KOMPOZABLE|NAMED
+param	navigation_suite_items	navigationSuiteItems	impl Fn(&mut NavigationSuiteScope) + 'static	none		0	Fn	1	&mut NavigationSuiteScope	()	NavigationSuiteScope	0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	layout_type	layoutType	NavigationSuiteType	rust	NavigationSuiteScaffoldDefaults::calculate_from_adaptive_info(WindowAdaptiveInfoDefault())	0
+param	navigation_suite_colors	navigationSuiteColors	NavigationSuiteColors	rust	NavigationSuiteDefaults.colors()	0
+param	container_color	containerColor	Color	rust	NavigationSuiteScaffoldDefaults::container_color()	0
+param	content_color	contentColor	Color	rust	NavigationSuiteScaffoldDefaults::content_color()	0
+param	state	state	Rc<dyn NavigationSuiteScaffoldState>	rust	remember_navigation_suite_scaffold_state()	0
+param	content	content	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	NavigationSuiteScaffoldLayout	NavigationSuiteScaffoldLayout	Function	navigation_suite_scaffold			None	()	KOMPOZABLE|NAMED
+param	navigation_suite	navigationSuite	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	navigation_suite_type	navigationSuiteType	NavigationSuiteType	none		0
+param	state	state	Rc<dyn NavigationSuiteScaffoldState>	rust	remember_navigation_suite_scaffold_state()	0
+param	primary_action_content	primaryActionContent	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	primary_action_content_horizontal_alignment	primaryActionContentHorizontalAlignment	HorizontalAlignment	rust	NavigationSuiteScaffoldDefaults::primary_action_content_alignment()	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	NavigationSuiteScaffoldLayout	NavigationSuiteScaffoldLayoutWithLayoutType	Function	navigation_suite_scaffold			None	()	KOMPOZABLE|NAMED
+param	navigation_suite	navigationSuite	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	layout_type	layoutType	NavigationSuiteType	rust	NavigationSuiteScaffoldDefaults::calculate_from_adaptive_info(WindowAdaptiveInfoDefault())	0
+param	state	state	Rc<dyn NavigationSuiteScaffoldState>	rust	remember_navigation_suite_scaffold_state()	0
+param	content	content	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	None	None	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	ShortNavigationBarCompact	ShortNavigationBarCompact	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	ShortNavigationBarMedium	ShortNavigationBarMedium	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	Visible	Visible	Variant	navigation_suite_scaffold	NavigationSuiteScaffoldValue		None	NavigationSuiteScaffoldValue	
+item	WideNavigationRailCollapsed	WideNavigationRailCollapsed	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	WideNavigationRailExpanded	WideNavigationRailExpanded	Constant	navigation_suite_scaffold	NavigationSuiteType		None	NavigationSuiteType	
+item	calculateFromAdaptiveInfo	calculate_from_adaptive_info	Function	navigation_suite_scaffold	NavigationSuiteScaffoldDefaults		None	NavigationSuiteType	
+param	adaptive_info	adaptiveInfo	WindowAdaptiveInfo	none		0
+item	colors	colors	Method	navigation_suite_scaffold	NavigationSuiteDefaults		Ref	NavigationSuiteColors	NAMED
+param	short_navigation_bar_content_color	shortNavigationBarContentColor	Color	rust	ShortNavigationBarDefaults::content_color()	0
+param	short_navigation_bar_container_color	shortNavigationBarContainerColor	Color	rust	ShortNavigationBarDefaults::container_color()	0
+param	wide_navigation_rail_colors	wideNavigationRailColors	WideNavigationRailColors	rust	WideNavigationRailDefaults.colors()	0
+param	navigation_bar_container_color	navigationBarContainerColor	Color	rust	NavigationBarDefaults::container_color()	0
+param	navigation_bar_content_color	navigationBarContentColor	Option<Color>	rust	None	0
+param	navigation_rail_container_color	navigationRailContainerColor	Color	rust	NavigationRailDefaults::ContainerColor()	0
+param	navigation_rail_content_color	navigationRailContentColor	Option<Color>	rust	None	0
+param	navigation_drawer_container_color	navigationDrawerContainerColor	Color	rust	drawer_container_color()	0
+param	navigation_drawer_content_color	navigationDrawerContentColor	Option<Color>	rust	None	0
+item	containerColor	container_color	Function	navigation_suite_scaffold	NavigationSuiteScaffoldDefaults		None	Color	
+item	contentColor	content_color	Function	navigation_suite_scaffold	NavigationSuiteScaffoldDefaults		None	Color	
+item	currentValue	current_value	Method	navigation_suite_scaffold		NavigationSuiteScaffoldState	Ref	NavigationSuiteScaffoldValue	
+item	hide	hide	Method	navigation_suite_scaffold		NavigationSuiteScaffoldState	Ref	LocalFuture<'static, ()>	SUSPEND
+item	isAnimating	is_animating	Method	navigation_suite_scaffold		NavigationSuiteScaffoldState	Ref	bool	
+item	item	item	Method	navigation_suite_scaffold	NavigationSuiteScope		RefMut	()	NAMED
+param	selected	selected	bool	none		0
+param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	icon	icon	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enabled	enabled	bool	rust	true	0
+param	label	label	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	always_show_label	alwaysShowLabel	bool	rust	true	0
+param	badge	badge	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	colors	colors	Option<NavigationSuiteItemColors>	rust	None	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+item	itemColors	item_colors	Method	navigation_suite_scaffold	NavigationSuiteDefaults		Ref	NavigationSuiteItemColors	NAMED
+param	navigation_bar_item_colors	navigationBarItemColors	NavigationBarItemColors	rust	NavigationBarItemDefaults.colors()	0
+param	navigation_rail_item_colors	navigationRailItemColors	NavigationRailItemColors	rust	NavigationRailItemDefaults.colors()	0
+param	navigation_drawer_item_colors	navigationDrawerItemColors	Rc<dyn NavigationDrawerItemColors>	rust	NavigationDrawerItemDefaults.colors()	0
+item	navigationBarContainerColor	navigation_bar_container_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	navigationBarContentColor	navigation_bar_content_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	navigationBarItemColors	navigation_bar_item_colors	Property	navigation_suite_scaffold	NavigationSuiteItemColors		Ref	NavigationBarItemColors	
+item	navigationDrawerContainerColor	navigation_drawer_container_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	navigationDrawerContentColor	navigation_drawer_content_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	navigationDrawerItemColors	navigation_drawer_item_colors	Property	navigation_suite_scaffold	NavigationSuiteItemColors		Ref	Rc<dyn NavigationDrawerItemColors>	
+item	navigationRailContainerColor	navigation_rail_container_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	navigationRailContentColor	navigation_rail_content_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	navigationRailItemColors	navigation_rail_item_colors	Property	navigation_suite_scaffold	NavigationSuiteItemColors		Ref	NavigationRailItemColors	
+item	navigationSuiteType	navigation_suite_type	Function	navigation_suite_scaffold	NavigationSuiteScaffoldDefaults		None	NavigationSuiteType	
+param	adaptive_info	adaptiveInfo	WindowAdaptiveInfo	none		0
+item	primaryActionContentAlignment	primary_action_content_alignment	Function	navigation_suite_scaffold	NavigationSuiteScaffoldDefaults		None	HorizontalAlignment	
+item	rememberNavigationSuiteScaffoldState	remember_navigation_suite_scaffold_state	Function	navigation_suite_scaffold			None	Rc<dyn NavigationSuiteScaffoldState>	KOMPOZABLE|NAMED
+param	initial_value	initialValue	NavigationSuiteScaffoldValue	rust	NavigationSuiteScaffoldValue::Visible	0
+item	shortNavigationBarContainerColor	short_navigation_bar_container_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	shortNavigationBarContentColor	short_navigation_bar_content_color	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	Color	
+item	show	show	Method	navigation_suite_scaffold		NavigationSuiteScaffoldState	Ref	LocalFuture<'static, ()>	SUSPEND
+item	snapTo	snap_to	Method	navigation_suite_scaffold		NavigationSuiteScaffoldState	Ref	LocalFuture<'static, ()>	SUSPEND
+param	target_value	targetValue	NavigationSuiteScaffoldValue	none		0
+item	targetValue	target_value	Method	navigation_suite_scaffold		NavigationSuiteScaffoldState	Ref	NavigationSuiteScaffoldValue	
+item	toggle	toggle	Method	navigation_suite_scaffold		NavigationSuiteScaffoldState	Ref	LocalFuture<'static, ()>	SUSPEND
+item	verticalArrangement	vertical_arrangement	Function	navigation_suite_scaffold	NavigationSuiteDefaults		None	VerticalArrangement	
+item	wideNavigationRailColors	wide_navigation_rail_colors	Method	navigation_suite_scaffold	NavigationSuiteColors		Ref	WideNavigationRailColors	
+deref	NavigationSuiteScaffoldState	KtClassOf
+deref	NavigationSuiteScaffoldStateImpl	NavigationSuiteScaffoldState
+deref	NavigationSuiteScaffoldValue	Saveable
+deref	ScaffoldLayoutPolicy	MeasurePolicy
+package	NavigationSuite
+package	NavigationSuiteColors
+package	NavigationSuiteDefaults
+package	NavigationSuiteItem
+package	NavigationSuiteItemColors
+package	NavigationSuiteScaffold
+package	NavigationSuiteScaffoldDefaults
+package	NavigationSuiteScaffoldLayout
+package	NavigationSuiteScaffoldState
+package	NavigationSuiteScaffoldValue
+package	NavigationSuiteScope
+package	NavigationSuiteType
+package	colors
+package	currentValue
+package	hide
+package	isAnimating
+package	item
+package	itemColors
+package	navigationBarContainerColor
+package	navigationBarContentColor
+package	navigationDrawerContainerColor
+package	navigationDrawerContentColor
+package	navigationRailContainerColor
+package	navigationRailContentColor
+package	rememberNavigationSuiteScaffoldState
+package	shortNavigationBarContainerColor
+package	shortNavigationBarContentColor
+package	show
+package	snapTo
+package	targetValue
+package	toggle
+package	wideNavigationRailColors

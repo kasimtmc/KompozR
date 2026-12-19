@@ -1,0 +1,16 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super ChannelMixingAudioProcessor - AudioProcessor
+* super ConstantSpeedProvider - SpeedProvider
+* super FakeAudio - AudioDecoder
+* super FakePlatform - ExportPlatform
+* super FakeSink - MediaSink
+* super FakeVideo - VideoDecoder
+* super GpuFrames - FrameRenderer
+* super ListenerFns - Listener
+* super NoGpu - FrameRenderer
+* super Recording - Listener
+* super SegmentSpeedProvider - SpeedProvider
+* super SonicAudioProcessor - AudioProcessor

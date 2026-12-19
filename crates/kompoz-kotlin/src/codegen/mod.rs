@@ -273,6 +273,9 @@ pub struct Context<'a> {
     pub call_line: Option<u32>,
     /// See `Options::analyze`.
     pub analyze: bool,
+    /// (stage 20 WP-IDX) The text's tokens: its names of libraries the crate hasn't, or a feature gates
+    /// (`crate::libraries`); none for a part of a text (a default's).
+    pub tokens: &'a [crate::lexer::Token],
 }
 
 /// The items `file`'s declarations become; what can't be translated is a diagnostic (and the declaration it is in
@@ -325,7 +328,7 @@ pub fn generate(
         })
         .collect();
     // ((stage 16 KN) the imports of KompozR's packages, not Compose's: the crate's own names and packages are its)
-    {
+    let library_markers = {
         let dotted = |f: &File| f.package.as_ref().map(|p| p.dotted()).unwrap_or_default();
         let packages: Vec<String> = std::iter::once(file).chain(&module_files).map(dotted).collect();
         let module_names: std::collections::HashSet<&str> =
@@ -334,12 +337,20 @@ pub fn generate(
             cx.module.map(|m| m.rust.iter().map(|r| r.kotlin.as_str()).collect()).unwrap_or_default();
         let declared = |n: &str| own_names.contains(n) || module_names.contains(n) || rust_names.contains(n);
         crate::names::check_imports(file, &declared, &packages, diags);
-    }
+        // ((stage 20 WP-IDX) what the index couldn't be read from, once; the names of libraries the crate hasn't)
+        if let Some(first) = cx.tokens.first() {
+            for e in &crate::index::index().errors {
+                diags.push(crate::diag::Diagnostic::error(first.loc, format!("kompoz: the API index: {e}")));
+            }
+        }
+        crate::libraries::check(cx.tokens, &declared, cx.paths.umbrella.as_ref(), cx.spans, diags)
+    };
     let mut g = Gen::new(cx, diags);
     g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module, cx.call_file, cx.call_line)));
     g.collect(file, &own, &module);
     g.protected_uses(file);
     let mut out = g.crate_import_uses();
+    out.extend(library_markers);
     for decl in &file.decls {
         let before = g.diags.list.len();
         g.decl_range = Some(decl.loc());

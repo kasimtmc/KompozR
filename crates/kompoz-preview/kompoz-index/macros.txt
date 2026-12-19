@@ -1,0 +1,12 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+kompoz-preview/previews kompozable FirstSteps r crates/kompoz-preview/tests/previews.rs
+kompoz-preview/previews kompozable LoremPreview r crates/kompoz-preview/tests/previews.rs
+* super Preview - PreviewEntry
+* kompozable PreviewContent rr crates/kompoz-preview/src/content.rs
+kompoz-preview/previews kompozable Probe - crates/kompoz-preview/tests/previews.rs
+kompoz-preview/previews kompozable ProbePreview - crates/kompoz-preview/tests/previews.rs
+kompoz-preview/previews kompozable Several - crates/kompoz-preview/tests/previews.rs
+kompoz-preview/previews kompozable StepPreview rd crates/kompoz-preview/tests/previews.rs

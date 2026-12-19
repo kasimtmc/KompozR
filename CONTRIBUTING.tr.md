@@ -47,7 +47,7 @@ Platformlara göre:
 
 | Komut | Yazdığı | Kaynağı |
 | --- | --- | --- |
-| `cargo xtask kotlin-index` | API dizini (`crates/kompoz-macros/api-index.txt`, `crates/kompoz-kotlin/src/index/generated.rs`) | herkese açık API'nin kaynakları: herkese açık bir işlevi, yöntemi ya da türü değiştirdikten sonra çalıştırın |
+| `cargo xtask kotlin-index` | API dizini: her paketin parçaları (`kompoz-index/macros.txt`, `kompoz-index/kotlin.txt`), şemsiye paketin `kompoz-index/umbrella.txt`, `src/prelude_picks.rs` ve `src/libraries.rs` dosyaları (`crates/kompoz/libraries.txt` tablosundan) | herkese açık API'nin kaynakları: herkese açık bir işlevi, yöntemi ya da türü değiştirdikten sonra çalıştırın |
 | `cargo xtask docs` | rehberin ve README'lerin alıntıladığı örnekler | `docs/guide/examples` |
 | `cargo xtask components-list` | `docs/components.md`, `docs/components.tr.md` | API dizini |
 | `cargo xtask shaders` | derlenmiş gölgelendiriciler (SPIR-V, MSL, WGSL) | `crates/kompoz-gpu/shaders/*.slang` (Slang ister) |

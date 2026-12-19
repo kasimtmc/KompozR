@@ -1,0 +1,64 @@
+# KompozR's libraries as the umbrella crate (`kompoz`) has them: which library each of its crates is part of, and
+# the umbrella's feature that enables it; and the prelude's picks of the names several crates have. The one table
+# both the Rust prelude and the Kotlin front end follow (stage 20, U7/U14/U15): `cargo xtask kotlin-index` writes
+# from it `kompoz-index/umbrella.txt` (the Kotlin front end's: "`VideoPlayerSurface` needs the `media` library
+# (feature `media` of `kompoz`)", PRELUDE_PICKS), `src/prelude_picks.rs` (the prelude's picks) and
+# `src/libraries.rs` (the markers the Kotlin output calls), and checks that every name the prelude has means the
+# same item in every combination of the features (enabling one only adds names).
+#
+# A library is gated when this crate's Cargo.toml has its feature; until then its crates are always there (the
+# feature only names it in the messages). Gating a library is a change of data: its feature in Cargo.toml (its
+# crates optional, its prelude lines `#[cfg(feature = "…")]`), the rest follows from here.
+#
+# library <library> <feature> <crate>…      (feature `-`: the core, always there)
+library core - kompoz_runtime kompoz_coroutines kompoz_graphics kompoz_text kompoz_ui kompoz_foundation kompoz_animation kompoz_lifecycle kompoz_navigationevent kompoz_platform kompoz_gpu kompoz_macros kompoz_kotlin_macro
+library test test kompoz_test
+library material3 material3 kompoz_material3 kompoz_material3_ripple
+library material-ripple material-ripple kompoz_material_ripple
+library icons icons kompoz_material_icons_core kompoz_material_icons_extended
+library material3-adaptive material3-adaptive kompoz_material3_adaptive kompoz_material3_adaptive_navigation_suite
+library navigation navigation kompoz_navigation
+library navigation3 navigation3 kompoz_navigation3
+library resources resources kompoz_resources kompoz_animation_graphics
+library coil coil kompoz_coil
+library vico vico kompoz_vico
+library markdown markdown kompoz_markdown
+library richtext richtext kompoz_richtext
+library chiptextfield chiptextfield kompoz_chiptextfield
+library placeholder placeholder kompoz_placeholder
+library shimmer shimmer kompoz_shimmer
+library sonner sonner kompoz_sonner
+library unstyled unstyled kompoz_unstyled
+library reorderable reorderable kompoz_reorderable
+library splitpane splitpane kompoz_splitpane
+library jewel jewel kompoz_jewel
+library datatable datatable kompoz_datatable
+library zoomable zoomable kompoz_zoomable
+library ratingbar ratingbar kompoz_ratingbar
+library kotstep kotstep kompoz_kotstep
+library fluent fluent kompoz_fluent
+library colorpicker colorpicker kompoz_colorpicker
+library qr qr kompoz_qr
+library scaling scaling kompoz_scaling
+library motion motion kompoz_motion
+library webview webview kompoz_webview
+library filekit filekit kompoz_filekit
+library preview preview kompoz_preview
+library mpv mpv kompoz_mpv
+library media media kompoz_media_engine kompoz_media_player kompoz_audio_player kompoz_media_effect kompoz_media_transformer
+library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompoz_media_smoothstreaming
+library media-control media-control kompoz_media_control kompoz_media_session
+
+# pick <name> <crate> <its path in the crate>
+# (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a
+# Kotlin file's import of their package)
+pick Canvas kompoz_ui draw::Canvas
+pick Group kompoz_ui draw::vector::Group
+pick Icon kompoz_material3 Icon
+pick Key kompoz_ui input::Key
+pick MediaPlaybackState kompoz_media_engine MediaPlaybackState
+pick Path kompoz_ui draw::vector::Path
+pick PreviewParameterProvider kompoz_ui tooling::preview::PreviewParameterProvider
+pick RepeatMode kompoz_animation RepeatMode
+pick Surface kompoz_material3 Surface
+pick Window kompoz_ui window::Window

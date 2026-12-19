@@ -11,6 +11,8 @@ publish = false
 workspace = true
 
 [dependencies]
+# (stage 20 WP-IDX: the index fragments' text format)
+kompoz-api-index = { path = "../crates/kompoz-api-index" }
 # (inflating the jars the material generators read; the web test's PNG pictures)
 miniz_oxide = "0.9"
 proc-macro2.workspace = true

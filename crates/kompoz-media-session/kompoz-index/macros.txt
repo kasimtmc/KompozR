@@ -1,0 +1,14 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super DesktopMediaSession - PlatformMediaSession
+* fn LibraryItem rrddddddddd crates/kompoz-media-session/src/library.rs
+* fn MediaLibraryBinding rrd crates/kompoz-media-session/src/library.rs
+* lambdas MediaLibraryBinding 3/1:on_play:F1 crates/kompoz-media-session/src/library.rs
+* kompozable MediaLibraryEffect rr crates/kompoz-media-session/src/library.rs
+* lambdas MediaLibraryEffect 2/1:on_play:F1 crates/kompoz-media-session/src/library.rs
+* fn MediaSessionBinding rd crates/kompoz-media-session/src/binding.rs
+* kompozable MediaSessionEffect r crates/kompoz-media-session/src/binding.rs
+* super NoMediaLibrary - PlatformMediaLibrary
+* fn SessionState rrrrrrrr crates/kompoz-media-session/src/session.rs

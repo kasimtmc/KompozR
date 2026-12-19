@@ -22,6 +22,7 @@ pub mod diag;
 mod imports;
 pub mod index;
 pub mod lexer;
+mod libraries;
 pub mod module;
 pub mod names;
 pub mod parser;
@@ -146,6 +147,7 @@ pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> 
         call_file: opts.call_file.as_deref(),
         call_line: opts.call_line,
         analyze: opts.analyze,
+        tokens: &tokens,
     };
     let (tokens, recorded) = codegen::generate(&file, &cx, &mut diags);
     let analysis = recorded.map(|mut a| {

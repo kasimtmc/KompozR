@@ -1,0 +1,42 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_gpu's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_gpu
+item	Auto	Auto	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
+item	Auto	Auto	Variant	device::choice	GpuFallback		None	GpuFallback	REACHABLE
+item	Direct3D11	Direct3D11	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
+item	Fail	Fail	Variant	device::choice	GpuFallback		None	GpuFallback	REACHABLE
+item	Software	Software	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
+item	Vulkan	Vulkan	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
+item	backend	backend	Method	device::choice	GpuBackend		Value	Option<Backend>	REACHABLE
+item	blocked	blocked	Function	device::choice			None	Option<String>	REACHABLE
+param	backend	backend	Backend	none		0
+param	vendor	vendor	u32	none		0
+param	device	device	u32	none		0
+param	name	name	&str	none		0
+item	fromName	from_name	Function	device::choice	GpuBackend		None	Option<GpuBackend>	REACHABLE
+param	name	name	&str	none		0
+item	gpuPlan	gpu_plan	Function	device::choice			None	Vec<GpuAttempt>	REACHABLE
+param	choice	choice	GpuBackend	none		0
+param	fallback	fallback	GpuFallback	none		0
+param	auto	auto	&[Backend]	none		0
+item	name	name	Method	device::choice	GpuBackend		Value	&'static str	REACHABLE
+item	notHere	not_here	Function	device::choice			None	Option<String>	REACHABLE
+param	choice	choice	GpuBackend	none		0
+param	auto	auto	&[Backend]	none		0
+item	platformAutoOrder	platform_auto_order	Function	device::choice			None	Vec<Backend>	REACHABLE
+item	setSoftware	set_software	Function	device::choice			None	()	REACHABLE
+param	on	on	bool	none		0
+item	software	software	Function	device::choice			None	bool	REACHABLE
+package	DriverBlock
+package	GpuAttempt
+package	GpuBackend
+package	GpuFallback
+package	backend
+package	blocked
+package	gpuPlan
+package	name
+package	notHere
+package	platformAutoOrder
+package	setSoftware
+package	software

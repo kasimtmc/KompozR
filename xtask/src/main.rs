@@ -5,7 +5,8 @@
 //! cargo xtask shaders --check    compile them and fail if what is committed differs (CI)
 //! cargo xtask wayland            generate the Wayland protocols' Rust from their XML
 //! cargo xtask wayland --check    generate it and fail if what is committed differs (CI)
-//! cargo xtask kotlin-index         write the API index (the macros' and the Kotlin syntax's) from the sources
+//! cargo xtask kotlin-index         write the API index's fragments (each package's kompoz-index/) and the umbrella's
+//!                                  libraries table, prelude picks and feature markers from the sources
 //! cargo xtask kotlin-index --check build it and fail if what is committed differs (CI)
 //! cargo xtask material3-tokens   convert material3's design tokens (its sources jar's tokens/*.kt) to Rust
 //! cargo xtask material3-strings  convert material3's texts (Compose for desktop's l10n) to Rust data
@@ -78,6 +79,7 @@ mod dev;
 mod docs;
 mod jar;
 mod kotlin_index;
+mod libraries;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;

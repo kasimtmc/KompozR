@@ -1,0 +1,76 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super Bytes - ByteSource
+* super ColorSpace - KtClassOf
+* super ComputeScaleFactor - KtClassOf
+* fn Constraints dddd crates/kompoz-graphics/src/constraints.rs
+* super CornerBasedShape - Shape
+* super File - ByteSource
+* super Frame - SoftwareFrame
+* super GenericShape - Shape
+* lambdas GenericShape 1/0:builder:F3 crates/kompoz-graphics/src/shape.rs
+* super HeadAndTail - ByteSource
+* fn ImageBitmap rrddd crates/kompoz-graphics/src/image/bitmap.rs
+* super Lab - ColorSpace
+* super MorphShape - Shape
+* super MutableCubic - Cubic
+* super MutablePoint - KtClassOf
+* super Oklab - ColorSpace
+* super OutlineShape - Shape
+* lambdas OutlineShape 1/0:create_outline:V3 crates/kompoz-graphics/src/shape.rs
+* lambdas PathData 1/0:block:f1 crates/kompoz-graphics/src/vector/builder.rs
+* super PointTransformer - KtClassOf
+* super RectangleShape - Shape
+* super Rgb - ColorSpace
+* super RoundedPolygonShape - Shape
+* super Seekable - ByteSource
+* fn Shadow ddd crates/kompoz-graphics/src/shadow.rs
+* super Shape - KtClassOf
+* super Shape - ShapeEq
+* fn Stroke ddddd crates/kompoz-graphics/src/draw_style.rs
+* super Xyz - ColorSpace
+* method add_group ddddddddd crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method add_path rddddddddddddd crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method-lambdas background 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method-lambdas chroma_multiplier 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method-lambdas contrast_curve 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method copy dd crates/kompoz-graphics/src/brush.rs BorderStroke
+* method copy dddd crates/kompoz-graphics/src/color.rs Color
+* method copy dddd crates/kompoz-graphics/src/constraints.rs Constraints
+* method copy dddd crates/kompoz-graphics/src/shape.rs CornerBasedShape
+* method-lambdas decide 2/1:has_decoder:v1 crates/kompoz-graphics/src/video/dynamic.rs DolbyVisionConfig
+* lambdas flatten_path 3/2:place:v1 crates/kompoz-graphics/src/path/stroke.rs
+* method-lambdas for_each_cubic 3/2:callback:f1 crates/kompoz-graphics/src/material_shapes/morph.rs Morph
+* method-lambdas from_fn 2/1:f:v1 crates/kompoz-graphics/src/video/grading.rs Lut3d
+* method-lambdas from_palette 4/1:palette:V1,2:tone:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColor
+* method-lambdas from_primaries 7/3:oetf:V1,4:eotf:V1 crates/kompoz-graphics/src/colorspace.rs Rgb
+* method group dddddddddr crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method-lambdas group 10/9:block:f1 crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method group_async dddddddddr crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method-lambdas group_of 2/1:block:f1 crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method-lambdas new 1/0:produce:V0 crates/kompoz-graphics/src/color.rs ColorProducer
+* method-lambdas new 4/2:oetf:V1,3:eotf:V1 crates/kompoz-graphics/src/colorspace.rs Rgb
+* builder offset - crates/kompoz-graphics/src/constraints.rs Constraints
+* method-lambdas palette 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method path ddddddddddr crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method-lambdas path 11/10:path_builder:f1 crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method path_async ddddddddddr crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method-lambdas path_of 2/1:path_builder:f1 crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
+* method read_pixels rdddddd crates/kompoz-graphics/src/image/bitmap.rs ImageBitmap
+* method-lambdas second_background 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method-lambdas shader 2/1:block:V2 crates/kompoz-graphics/src/brush.rs BlurRadiusSpec
+* method-lambdas shader_brush 2/0:create_shader:V1 crates/kompoz-graphics/src/brush.rs Brush
+* method-lambdas take_or_else 1/0:block:v0 crates/kompoz-graphics/src/color.rs Color
+* method-lambdas take_or_else 1/0:block:v0 crates/kompoz-graphics/src/image/content_scale.rs ScaleFactor
+* method-lambdas take_or_else 1/0:other:v0 crates/kompoz-graphics/src/geometry.rs Offset
+* method-lambdas take_or_else 1/0:other:v0 crates/kompoz-graphics/src/geometry.rs Size
+* method-lambdas take_or_else 1/0:other:v0 crates/kompoz-graphics/src/unit.rs Dp
+* method-lambdas take_or_else 1/0:other:v0 crates/kompoz-graphics/src/unit.rs DpOffset
+* method-lambdas take_or_else 1/0:other:v0 crates/kompoz-graphics/src/unit.rs DpSize
+* method-lambdas take_or_else 1/0:other:v0 crates/kompoz-graphics/src/unit.rs TextUnit
+* method to_pixel_map dddd crates/kompoz-graphics/src/image/bitmap.rs ImageBitmap
+* method-lambdas tone 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method-lambdas tone_delta_pair 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method-lambdas transformed 1/0:f:v2 crates/kompoz-graphics/src/material_shapes/rounded_polygon.rs RoundedPolygon

@@ -36,7 +36,8 @@ jobs:
             curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-libav
       - run: cargo fmt --all --check
-      # The API index (the macros' api-index.txt, the Kotlin syntax's index/generated.rs) as the sources say.
+      # The API index (each package's kompoz-index/ fragments, the umbrella's libraries table, prelude picks and
+      # feature markers) as the sources say; the prelude additive in every feature combination.
       - run: cargo xtask kotlin-index --check
       # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
       # (which `cargo test --workspace` below compiles and runs, both syntaxes), each in both languages' pages; the

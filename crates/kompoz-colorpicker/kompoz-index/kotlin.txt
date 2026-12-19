@@ -1,0 +1,225 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_colorpicker's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_colorpicker
+item	AlphaSlider	AlphaSlider	Function	slider			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	controller	controller	ColorPickerController	none		0
+param	border_radius	borderRadius	Dp	rust	Dp(6.0)	0
+param	border_size	borderSize	Dp	rust	Dp(5.0)	0
+param	border_color	borderColor	Color	rust	Color::LightGray	0
+param	wheel_image_bitmap	wheelImageBitmap	Option<ImageBitmap>	rust	None	0
+param	wheel_radius	wheelRadius	Dp	rust	Dp(12.0)	0
+param	wheel_color	wheelColor	Color	rust	Color::White	0
+param	wheel_alpha	wheelAlpha	f32	rust	1.0	0
+param	wheel_paint	wheelPaint	Option<Paint>	rust	None	0
+param	tile_odd_color	tileOddColor	Color	rust	Color::from_argb(0xFFFFFFFF)	0
+param	tile_even_color	tileEvenColor	Color	rust	Color::from_argb(0xFFCBCBCB)	0
+param	tile_size	tileSize	Dp	rust	Dp(12.0)	0
+param	initial_color	initialColor	Option<Color>	rust	None	0
+param	orientation	orientation	SliderOrientation	rust	SliderOrientation::Horizontal	0
+param	on_color_changed	onColorChanged	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	None	0	Fn	1	&ColorEnvelope	()		0	0
+param	on_start	onStart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_finish	onFinish	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+item	AlphaTile	AlphaTile	Function	slider			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	none		0
+param	controller	controller	Option<ColorPickerController>	rust	None	0
+param	selected_color	selectedColor	Color	rust	Color::Transparent	0
+param	tile_odd_color	tileOddColor	Color	rust	Color::from_argb(0xFFFFFFFF)	0
+param	tile_even_color	tileEvenColor	Color	rust	Color::from_argb(0xFFCBCBCB)	0
+param	tile_size	tileSize	Dp	rust	Dp(12.0)	0
+item	BrightnessSlider	BrightnessSlider	Function	slider			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	controller	controller	ColorPickerController	none		0
+param	border_radius	borderRadius	Dp	rust	Dp(6.0)	0
+param	border_size	borderSize	Dp	rust	Dp(5.0)	0
+param	border_color	borderColor	Color	rust	Color::LightGray	0
+param	wheel_image_bitmap	wheelImageBitmap	Option<ImageBitmap>	rust	None	0
+param	wheel_radius	wheelRadius	Dp	rust	Dp(12.0)	0
+param	wheel_color	wheelColor	Color	rust	Color::White	0
+param	wheel_alpha	wheelAlpha	f32	rust	1.0	0
+param	wheel_paint	wheelPaint	Option<Paint>	rust	None	0
+param	initial_color	initialColor	Option<Color>	rust	None	0
+param	orientation	orientation	SliderOrientation	rust	SliderOrientation::Horizontal	0
+param	on_color_changed	onColorChanged	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	None	0	Fn	1	&ColorEnvelope	()		0	0
+param	on_start	onStart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_finish	onFinish	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+item	CROP	CROP	Variant	picker	PaletteContentScale		None	PaletteContentScale	
+item	Drag	Drag	Variant	controller	ColorChangeSource		None	ColorChangeSource	
+item	FIT	FIT	Variant	picker	PaletteContentScale		None	PaletteContentScale	
+item	Horizontal	Horizontal	Variant	slider	SliderOrientation		None	SliderOrientation	
+item	HsvColorPicker	HsvColorPicker	Function	picker			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	none		0
+param	controller	controller	ColorPickerController	none		0
+param	wheel_image_bitmap	wheelImageBitmap	Option<ImageBitmap>	rust	None	0
+param	draw_on_pos_selected	drawOnPosSelected	Option<Rc<dyn Fn(&mut DrawScope)>>	rust	None	0	Fn	1	&mut DrawScope	()	DrawScope	0	0
+param	draw_default_wheel_indicator	drawDefaultWheelIndicator	Option<bool>	rust	None	0
+param	on_color_changed	onColorChanged	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	None	0	Fn	1	&ColorEnvelope	()		0	0
+param	on_color_picking_finished	onColorPickingFinished	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	None	0	Fn	1	&ColorEnvelope	()		0	0
+param	on_start	onStart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_finish	onFinish	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	initial_color	initialColor	Option<Color>	rust	None	0
+item	HueSlider	HueSlider	Function	slider			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	controller	controller	ColorPickerController	none		0
+param	border_radius	borderRadius	Dp	rust	Dp(6.0)	0
+param	border_size	borderSize	Dp	rust	Dp(5.0)	0
+param	border_color	borderColor	Color	rust	Color::LightGray	0
+param	wheel_image_bitmap	wheelImageBitmap	Option<ImageBitmap>	rust	None	0
+param	wheel_radius	wheelRadius	Dp	rust	Dp(12.0)	0
+param	wheel_color	wheelColor	Color	rust	Color::White	0
+param	wheel_alpha	wheelAlpha	f32	rust	1.0	0
+param	wheel_paint	wheelPaint	Option<Paint>	rust	None	0
+param	initial_color	initialColor	Option<Color>	rust	None	0
+param	orientation	orientation	SliderOrientation	rust	SliderOrientation::Horizontal	0
+param	on_color_changed	onColorChanged	Option<Rc<dyn Fn(ColorChangeSource, f32)>>	rust	None	0	Fn	2	ColorChangeSource	f32	()		0	0
+param	on_start	onStart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_finish	onFinish	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+item	ImageColorPicker	ImageColorPicker	Function	picker			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	none		0
+param	controller	controller	ColorPickerController	none		0
+param	palette_image_bitmap	paletteImageBitmap	ImageBitmap	none		0
+param	wheel_image_bitmap	wheelImageBitmap	Option<ImageBitmap>	rust	None	0
+param	draw_on_pos_selected	drawOnPosSelected	Option<Rc<dyn Fn(&mut DrawScope)>>	rust	None	0	Fn	1	&mut DrawScope	()	DrawScope	0	0
+param	draw_default_wheel_indicator	drawDefaultWheelIndicator	Option<bool>	rust	None	0
+param	palette_content_scale	paletteContentScale	PaletteContentScale	rust	PaletteContentScale::FIT	0
+param	preview_image_painter	previewImagePainter	Option<Rc<dyn Painter>>	rust	None	0
+param	on_color_changed	onColorChanged	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	None	0	Fn	1	&ColorEnvelope	()		0	0
+param	on_color_picking_finished	onColorPickingFinished	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	None	0	Fn	1	&ColorEnvelope	()		0	0
+param	on_start	onStart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_finish	onFinish	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+item	Programmatic	Programmatic	Variant	controller	ColorChangeSource		None	ColorChangeSource	
+item	SaturationSlider	SaturationSlider	Function	slider			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	controller	controller	ColorPickerController	none		0
+param	border_radius	borderRadius	Dp	rust	Dp(6.0)	0
+param	border_size	borderSize	Dp	rust	Dp(5.0)	0
+param	border_color	borderColor	Color	rust	Color::LightGray	0
+param	wheel_image_bitmap	wheelImageBitmap	Option<ImageBitmap>	rust	None	0
+param	wheel_radius	wheelRadius	Dp	rust	Dp(12.0)	0
+param	wheel_color	wheelColor	Color	rust	Color::White	0
+param	wheel_alpha	wheelAlpha	f32	rust	1.0	0
+param	wheel_paint	wheelPaint	Option<Paint>	rust	None	0
+param	initial_color	initialColor	Option<Color>	rust	None	0
+param	orientation	orientation	SliderOrientation	rust	SliderOrientation::Horizontal	0
+param	on_color_changed	onColorChanged	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	None	0	Fn	1	&ColorEnvelope	()		0	0
+param	on_start	onStart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_finish	onFinish	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+item	Tap	Tap	Variant	controller	ColorChangeSource		None	ColorChangeSource	
+item	Vertical	Vertical	Variant	slider	SliderOrientation		None	SliderOrientation	
+item	color	color	Property	controller	ColorEnvelope		Ref	Color	
+item	debounceDuration	debounce_duration	Method	controller	ColorPickerController		Ref	Option<i64>	NAMED
+item	enabled	enabled	Method	controller	ColorPickerController		Ref	bool	NAMED
+item	fromUser	from_user	Property	controller	ColorEnvelope		Ref	bool	
+item	getColorFlow	get_color_flow	Method	controller	ColorPickerController		Ref	Flow<ColorEnvelope>	NAMED
+param	debounce_duration	debounceDuration	i64	rust	0	0
+item	hexCode	hex_code	Property	controller	ColorEnvelope		Ref	String	
+item	hexCode	hex_code	Function	detail			None	String	REACHABLE
+param	color	color	Color	none		0
+item	new	new	Function	controller	ColorPickerController		None	ColorPickerController	NAMED
+item	paletteBitmap	palette_bitmap	Method	controller	ColorPickerController		Ref	Option<ImageBitmap>	NAMED
+item	rememberColorPickerController	remember_color_picker_controller	Function	controller			None	ColorPickerController	KOMPOZABLE
+item	selectByColor	select_by_color	Method	controller	ColorPickerController		Ref	()	NAMED
+param	color	color	Color	none		0
+param	from_user	fromUser	bool	none		0
+item	selectByCoordinate	select_by_coordinate	Method	controller	ColorPickerController		Ref	()	NAMED
+param	point	point	Offset	none		0
+param	from_user	fromUser	bool	none		0
+param	source	source	ColorChangeSource	rust	ColorChangeSource::Programmatic	0
+item	selectByHsv	select_by_hsv	Method	controller	ColorPickerController		Ref	()	NAMED
+param	h	h	f32	none		0
+param	s	s	f32	none		0
+param	v	v	f32	none		0
+param	alpha	alpha	f32	none		0
+param	from_user	fromUser	bool	none		0
+item	selectCenter	select_center	Method	controller	ColorPickerController		Ref	()	NAMED
+param	from_user	fromUser	bool	none		0
+item	selectedColor	selected_color	Method	controller	ColorPickerController		Ref	Color	NAMED
+item	selectedPoint	selected_point	Method	controller	ColorPickerController		Ref	Offset	NAMED
+item	setAlpha	set_alpha	Method	controller	ColorPickerController		Ref	()	NAMED
+param	alpha	alpha	f32	none		0
+param	from_user	fromUser	bool	none		0
+param	source	source	ColorChangeSource	rust	ColorChangeSource::Programmatic	0
+item	setBrightness	set_brightness	Method	controller	ColorPickerController		Ref	()	NAMED
+param	brightness	brightness	f32	none		0
+param	from_user	fromUser	bool	none		0
+param	source	source	ColorChangeSource	rust	ColorChangeSource::Programmatic	0
+item	setDebounceDuration	set_debounce_duration	Method	controller	ColorPickerController		Ref	()	NAMED
+param	millis	millis	Option<i64>	none		0
+item	setEnabled	set_enabled	Method	controller	ColorPickerController		Ref	()	NAMED
+param	enabled	enabled	bool	none		0
+item	setHue	set_hue	Method	controller	ColorPickerController		Ref	()	NAMED
+param	hue	hue	f32	none		0
+param	from_user	fromUser	bool	none		0
+param	source	source	ColorChangeSource	rust	ColorChangeSource::Programmatic	0
+item	setPaletteImageBitmap	set_palette_image_bitmap	Method	controller	ColorPickerController		Ref	()	NAMED
+param	image_bitmap	imageBitmap	ImageBitmap	none		0
+item	setSaturation	set_saturation	Method	controller	ColorPickerController		Ref	()	NAMED
+param	saturation	saturation	f32	none		0
+param	from_user	fromUser	bool	none		0
+param	source	source	ColorChangeSource	rust	ColorChangeSource::Programmatic	0
+item	setWheelAlpha	set_wheel_alpha	Method	controller	ColorPickerController		Ref	()	NAMED
+param	alpha	alpha	f32	none		0
+item	setWheelBitmap	set_wheel_bitmap	Method	controller	ColorPickerController		Ref	()	NAMED
+param	bitmap	bitmap	Option<ImageBitmap>	none		0
+item	setWheelColor	set_wheel_color	Method	controller	ColorPickerController		Ref	()	NAMED
+param	color	color	Color	none		0
+item	setWheelPaint	set_wheel_paint	Method	controller	ColorPickerController		Ref	()	NAMED
+param	paint	paint	Paint	none		0
+item	setWheelRadius	set_wheel_radius	Method	controller	ColorPickerController		Ref	()	NAMED
+param	radius	radius	Dp	none		0
+item	source	source	Property	controller	ColorEnvelope		Ref	ColorChangeSource	
+item	toHsv	to_hsv	Function	detail			None	[f32; 3]	REACHABLE
+param	color	color	Color	none		0
+item	wheelAlpha	wheel_alpha	Method	controller	ColorPickerController		Ref	f32	NAMED
+item	wheelBitmap	wheel_bitmap	Method	controller	ColorPickerController		Ref	Option<ImageBitmap>	NAMED
+item	wheelColor	wheel_color	Method	controller	ColorPickerController		Ref	Color	NAMED
+item	wheelPaint	wheel_paint	Method	controller	ColorPickerController		Ref	Paint	NAMED
+item	wheelRadius	wheel_radius	Method	controller	ColorPickerController		Ref	Dp	NAMED
+package	AlphaSlider
+package	AlphaTile
+package	BrightnessSlider
+package	ColorChangeSource
+package	ColorEnvelope
+package	ColorPickerController
+package	HsvColorPicker
+package	HueSlider
+package	ImageColorPicker
+package	PaletteContentScale
+package	SaturationSlider
+package	SliderOrientation
+package	alpha
+package	brightness
+package	debounceDuration
+package	enabled
+package	getColorFlow
+package	hexCode
+package	hue
+package	paletteBitmap
+package	paletteImageBitmap
+package	rememberColorPickerController
+package	saturation
+package	selectByColor
+package	selectByCoordinate
+package	selectByHsv
+package	selectCenter
+package	selectedColor
+package	selectedPoint
+package	setAlpha
+package	setBrightness
+package	setDebounceDuration
+package	setEnabled
+package	setHue
+package	setPaletteImageBitmap
+package	setSaturation
+package	setWheelAlpha
+package	setWheelBitmap
+package	setWheelColor
+package	setWheelPaint
+package	setWheelRadius
+package	toHsv
+package	wheelAlpha
+package	wheelBitmap
+package	wheelColor
+package	wheelPaint
+package	wheelRadius

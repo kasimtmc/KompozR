@@ -6,8 +6,10 @@
 //! `#[memoized]` parameter goes through its builder whenever its arguments fill the parameters (which gives the
 //! closure it is given its identity: `LocalX.provides_computed(|s| …)`).
 //!
-//! `cargo xtask kotlin-index` writes it (`crates/kompoz-macros/api-index.txt`, checked in; `--check` in CI) with
-//! [`render`]; kompoz-macros reads it with [`parse`]. This file is shared as it is (`#[path]`): std only.
+//! (stage 20 WP-IDX) Each package ships its part, a fragment: `kompoz-index/macros.txt`, its library's items and its
+//! other targets' (kompoz-api-index finds those of the packages a crate depends on; `known` merges them).
+//! `cargo xtask kotlin-index` writes KompozR's (checked in; `--check` in CI) with [`render`]; kompoz-macros reads
+//! them with [`parse`]. This file is shared as it is (`#[path]`): std only.
 //!
 //! # Format
 //!
@@ -85,6 +87,10 @@ pub enum Kind {
     Lambdas,
     /// The same for a method.
     MethodLambdas,
+    /// (stage 20 WP-IDX) A method of a `#[named]` impl, without defaults, of a name another package's `method` line
+    /// has: it gets a builder (a call of that name the macros can't tell the receiver of goes through one), which
+    /// the package's own fragment says, as its dependencies' fragments don't know the name.
+    Builder,
 }
 
 impl Kind {
@@ -96,6 +102,7 @@ impl Kind {
             Kind::Super => "super",
             Kind::Lambdas => "lambdas",
             Kind::MethodLambdas => "method-lambdas",
+            Kind::Builder => "builder",
         }
     }
 
@@ -107,6 +114,7 @@ impl Kind {
             "super" => Some(Kind::Super),
             "lambdas" => Some(Kind::Lambdas),
             "method-lambdas" => Some(Kind::MethodLambdas),
+            "builder" => Some(Kind::Builder),
             _ => None,
         }
     }
@@ -278,7 +286,7 @@ impl Entry {
     }
 
     /// The order lines are written in.
-    fn sort_key(&self) -> (&str, &Scope, Kind, String, &str) {
+    pub fn sort_key(&self) -> (&str, &Scope, Kind, String, &str) {
         (&self.name, &self.scope, self.kind, self.pattern(), &self.owner)
     }
 }
@@ -326,7 +334,7 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
         let kind = next("kind")?;
         let kind = Kind::parse(kind).ok_or_else(|| {
             format!(
-                "api index, line {n}: a kind is `fn`, `kompozable`, `method`, `super`, `lambdas` or `method-lambdas`, not `{kind}`"
+                "api index, line {n}: a kind is `fn`, `kompozable`, `method`, `super`, `lambdas`, `method-lambdas` or `builder`, not `{kind}`"
             )
         })?;
         let name = next("name")?.to_string();

@@ -1,0 +1,375 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_media_player's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_media_player
+item	AutoUpdatingSubtitleDisplay	AutoUpdatingSubtitleDisplay	Function	subtitle			None	()	KOMPOZABLE|NAMED
+param	subtitles	subtitles	SubtitleCueList	none		0
+param	current_time_ms	currentTimeMs	i64	none		0
+param	is_playing	isPlaying	bool	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	text_style	textStyle	TextStyle	rust	subtitle_style()	0
+param	background_color	backgroundColor	Color	rust	half_black()	0
+item	ComposeSubtitleLayer	ComposeSubtitleLayer	Function	subtitle			None	()	KOMPOZABLE|NAMED
+param	current_time_ms	currentTimeMs	i64	none		0
+param	duration_ms	durationMs	i64	none		0
+param	is_playing	isPlaying	bool	none		0
+param	subtitle_track	subtitleTrack	Option<SubtitleTrack>	none		0
+param	subtitles_enabled	subtitlesEnabled	bool	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	text_style	textStyle	TextStyle	rust	subtitle_style()	0
+param	background_color	backgroundColor	Color	rust	half_black()	0
+item	DEFAULT_THUMBNAIL_SIZE	DEFAULT_THUMBNAIL_SIZE	Value	thumbnail			None	i32	
+item	NativeLayer	NativeLayer	Variant	surface	VideoSurfaceType		None	VideoSurfaceType	
+item	PipResult.NotEnabled	NotEnabled	Variant	state	PipResult		None	PipResult	
+item	PipResult.NotPossible	NotPossible	Variant	state	PipResult		None	PipResult	
+item	PipResult.NotSupported	NotSupported	Variant	state	PipResult		None	PipResult	
+item	PipResult.Success	Success	Variant	state	PipResult		None	PipResult	
+item	PreviewableVideoPlayerState	PreviewableVideoPlayerState	Function	state			None	PreviewableVideoPlayerState	NAMED
+param	has_media	hasMedia	bool	rust	true	0
+param	is_playing	isPlaying	bool	rust	true	0
+param	is_loading	isLoading	bool	rust	false	0
+param	volume	volume	f32	rust	1.0	0
+param	slider_pos	sliderPos	f32	rust	500.0	0
+param	user_dragging	userDragging	bool	rust	false	0
+param	loop	loop	bool	rust	true	0
+param	playback_speed	playbackSpeed	f32	rust	1.0	0
+param	position_text	positionText	String	rust	"00:05".to_string()	0
+param	duration_text	durationText	String	rust	"00:10".to_string()	0
+param	current_time	currentTime	f64	rust	5000.0	0
+param	duration	duration	f64	rust	10.0	0
+param	is_fullscreen	isFullscreen	bool	rust	false	0
+param	aspect_ratio	aspectRatio	f32	rust	1.7	0
+param	error	error	Option<VideoPlayerError>	rust	None	0
+param	metadata	metadata	VideoMetadata	rust	VideoMetadata::default()	0
+param	subtitles_enabled	subtitlesEnabled	bool	rust	false	0
+param	current_subtitle_track	currentSubtitleTrack	Option<SubtitleTrack>	rust	None	0
+param	available_subtitle_tracks	availableSubtitleTracks	SnapshotStateList<SubtitleTrack>	rust	SnapshotStateList::new(Vec::new())	0
+param	subtitle_text_style	subtitleTextStyle	TextStyle	rust	TextStyle::Default	0
+param	subtitle_background_color	subtitleBackgroundColor	Color	rust	Color::Transparent	0
+param	is_pip_supported	isPipSupported	bool	rust	false	0
+param	is_pip_active	isPipActive	bool	rust	false	0
+param	is_pip_enabled	isPipEnabled	bool	rust	false	0
+param	on_playback_ended	onPlaybackEnded	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_restart	onRestart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+item	SURFACE_TYPE_SURFACE_VIEW	SURFACE_TYPE_SURFACE_VIEW	Value	surface			None	VideoSurfaceType	
+item	SURFACE_TYPE_TEXTURE_VIEW	SURFACE_TYPE_TEXTURE_VIEW	Value	surface			None	VideoSurfaceType	
+item	SubtitleCue	SubtitleCue	Function	subtitle			None	SubtitleCue	NAMED
+param	start_time	startTime	i64	none		0
+param	end_time	endTime	i64	none		0
+param	text	text	impl Into<String>	none		0
+item	SubtitleCueList	SubtitleCueList	Function	subtitle			None	SubtitleCueList	NAMED
+param	cues	cues	Vec<SubtitleCue>	rust	Vec::new()	0
+item	SubtitleDisplay	SubtitleDisplay	Function	subtitle			None	()	KOMPOZABLE|NAMED
+param	subtitles	subtitles	SubtitleCueList	none		0
+param	current_time_ms	currentTimeMs	i64	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	text_style	textStyle	TextStyle	rust	subtitle_style()	0
+param	background_color	backgroundColor	Color	rust	half_black()	0
+item	SubtitleTrack	SubtitleTrack	Function	subtitle			None	SubtitleTrack	NAMED
+param	label	label	impl Into<String>	none		0
+param	language	language	impl Into<String>	none		0
+param	src	src	impl Into<String>	none		0
+item	Texture	Texture	Variant	surface	VideoSurfaceType		None	VideoSurfaceType	
+item	VideoPlayerSurface	VideoPlayerSurface	Function	surface			None	()	KOMPOZABLE|NAMED
+param	player_state	playerState	Rc<dyn VideoPlayerState>	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content_scale	contentScale	ContentScale	rust	ContentScale::Fit	0
+param	surface_type	surfaceType	VideoSurfaceType	rust	VideoSurfaceType::Texture	0
+param	overlay	overlay	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	aspectRatio	aspect_ratio	Method	state		VideoPlayerState	Ref	f32	
+item	availableSubtitleTracks	available_subtitle_tracks	Method	state		VideoPlayerState	Ref	SnapshotStateList<SubtitleTrack>	
+item	clearCache	clear_cache	Method	state		VideoPlayerState	Ref	()	
+item	clearError	clear_error	Method	state		VideoPlayerState	Ref	()	
+item	clearTrackSelection	clear_track_selection	Method	state		VideoPlayerState	Ref	()	
+param	type	type	TrackType	none		0
+item	createVideoPlayerState	create_video_player_state	Function	state			None	Rc<dyn VideoPlayerState>	NAMED
+param	audio_mode	audioMode	AudioMode	rust	AudioMode::default()	0
+param	cache_config	cacheConfig	CacheConfig	rust	CacheConfig::default()	0
+item	cues	cues	Method	state		VideoPlayerState	Ref	Vec<String>	
+item	cues	cues	Property	subtitle	SubtitleCueList		Ref	Vec<SubtitleCue>	
+item	currentIndex	current_index	Method	state		VideoPlayerState	Ref	i32	
+item	currentSubtitleTrack	current_subtitle_track	Method	state		VideoPlayerState	Ref	Option<SubtitleTrack>	
+item	currentTime	current_time	Method	state		VideoPlayerState	Ref	f64	
+item	disableSubtitles	disable_subtitles	Method	state		VideoPlayerState	Ref	()	
+item	dispose	dispose	Method	state		VideoPlayerState	Ref	()	
+item	duration	duration	Method	state		VideoPlayerState	Ref	f64	
+item	durationText	duration_text	Method	state		VideoPlayerState	Ref	String	
+item	endTime	end_time	Property	subtitle	SubtitleCue		Ref	i64	
+item	enterPip	enter_pip	Method	state		VideoPlayerState	Ref	Pin<Box<dyn Future<Output = PipResult> + '_>>	SUSPEND
+item	error	error	Method	state		VideoPlayerState	Ref	Option<VideoPlayerError>	
+item	getActiveCues	get_active_cues	Method	subtitle	SubtitleCueList		Ref	Vec<SubtitleCue>	
+param	current_time_ms	currentTimeMs	i64	none		0
+item	hasMedia	has_media	Method	state		VideoPlayerState	Ref	bool	
+item	isActive	is_active	Method	subtitle	SubtitleCue		Ref	bool	
+param	current_time_ms	currentTimeMs	i64	none		0
+item	isFullscreen	is_fullscreen	Method	state		VideoPlayerState	Ref	bool	
+item	isLive	is_live	Method	state		VideoPlayerState	Ref	bool	
+item	isLoading	is_loading	Method	state		VideoPlayerState	Ref	bool	
+item	isPipActive	is_pip_active	Method	state		VideoPlayerState	Ref	bool	
+item	isPipEnabled	is_pip_enabled	Method	state		VideoPlayerState	Ref	bool	
+item	isPipSupported	is_pip_supported	Method	state		VideoPlayerState	Ref	bool	
+item	isPlaying	is_playing	Method	state		VideoPlayerState	Ref	bool	
+item	label	label	Property	subtitle	SubtitleTrack		Ref	String	
+item	language	language	Property	subtitle	SubtitleTrack		Ref	String	
+item	loadFromUrl	load_from_url	Method	subtitle	AssParser		Ref	SubtitleCueList	SUSPEND
+param	url	url	&str	none		0
+item	loadFromUrl	load_from_url	Method	subtitle	SrtParser		Ref	SubtitleCueList	SUSPEND
+param	url	url	&str	none		0
+item	loadFromUrl	load_from_url	Method	subtitle	WebVttParser		Ref	SubtitleCueList	SUSPEND
+param	url	url	&str	none		0
+item	loadVideoThumbnail	load_video_thumbnail	Function	thumbnail			None	Option<ImageBitmap>	NAMED|SUSPEND
+param	uri	uri	impl Into<String>	none		0
+param	position_ms	positionMs	i64	none		0
+param	max_size	maxSize	i32	rust	DEFAULT_THUMBNAIL_SIZE	0
+param	headers	headers	KtMap<String, String>	rust	KtMap::new()	0
+item	loop	loop	Method	state		VideoPlayerState	Ref	bool	
+item	metadata	metadata	Method	state		VideoPlayerState	Ref	VideoMetadata	
+item	new	new	Function	state	DefaultVideoPlayerState		None	DefaultVideoPlayerState	
+param	playback	playback	MediaPlaybackState	none		0
+item	next	next	Method	state		VideoPlayerState	Ref	()	
+item	onItemChanged	on_item_changed	Method	state		VideoPlayerState	Ref	Option<Rc<dyn Fn(i32)>>	
+item	onPlaybackEnded	on_playback_ended	Method	state		VideoPlayerState	Ref	Option<Rc<dyn Fn()>>	
+item	onRestart	on_restart	Method	state		VideoPlayerState	Ref	Option<Rc<dyn Fn()>>	
+item	openAsset	open_asset_full	Method	state		VideoPlayerState	Ref	()	
+param	file_name	fileName	String	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	kotlin	InitialPlayerState.PLAY	0
+item	openAsset	open_asset	Method	state	Rc	VideoPlayerStateCalls	Ref	()	NAMED
+param	file_name	fileName	impl Into<String>	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	rust	InitialPlayerState::PLAY	0
+item	openFile	open_file_full	Method	state		VideoPlayerState	Ref	()	
+param	file	file	&PlatformFile	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	kotlin	InitialPlayerState.PLAY	0
+item	openFile	open_file	Method	state	Rc	VideoPlayerStateCalls	Ref	()	NAMED
+param	file	file	&PlatformFile	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	rust	InitialPlayerState::PLAY	0
+item	openUri	open_uri_full	Method	state		VideoPlayerState	Ref	()	
+param	uri	uri	String	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	kotlin	InitialPlayerState.PLAY	0
+item	openUri	open_uri_with_headers_full	Method	state		VideoPlayerState	Ref	()	
+param	uri	uri	String	none		0
+param	headers	headers	BTreeMap<String, String>	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	kotlin	InitialPlayerState.PLAY	0
+item	openUri	open_uri	Method	state	Rc	VideoPlayerStateCalls	Ref	()	NAMED
+param	uri	uri	impl Into<String>	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	rust	InitialPlayerState::PLAY	0
+item	openUriWithHeaders	open_uri_with_headers	Method	state	Rc	VideoPlayerStateCalls	Ref	()	NAMED
+param	uri	uri	impl Into<String>	none		0
+param	headers	headers	impl IntoIterator<Item = (String, String)>	none		0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	rust	InitialPlayerState::PLAY	0
+item	parse	parse	Method	subtitle	AssParser		Ref	SubtitleCueList	
+param	content	content	&str	none		0
+item	parse	parse	Method	subtitle	SrtParser		Ref	SubtitleCueList	
+param	content	content	&str	none		0
+item	parse	parse	Method	subtitle	WebVttParser		Ref	SubtitleCueList	
+param	content	content	&str	none		0
+item	pause	pause	Method	state		VideoPlayerState	Ref	()	
+item	play	play	Method	state		VideoPlayerState	Ref	()	
+item	playback	playback	Method	state		VideoPlayerState	Ref	MediaPlaybackState	
+item	playbackSpeed	playback_speed	Method	state		VideoPlayerState	Ref	f32	
+item	playlist	playlist	Method	state		VideoPlayerState	Ref	Vec<MediaItem>	
+item	positionText	position_text	Method	state		VideoPlayerState	Ref	String	
+item	previous	previous	Method	state		VideoPlayerState	Ref	()	
+item	rememberVideoPlayerState	remember_video_player_state	Function	state			None	Rc<dyn VideoPlayerState>	KOMPOZABLE|NAMED
+param	audio_mode	audioMode	AudioMode	rust	AudioMode::default()	0
+param	cache_config	cacheConfig	CacheConfig	rust	CacheConfig::default()	0
+item	repeatMode	repeat_mode	Method	state		VideoPlayerState	Ref	RepeatMode	
+item	restart	restart	Method	state		VideoPlayerState	Ref	()	
+item	seekFinished	seek_finished	Method	state		VideoPlayerState	Ref	()	
+item	seekMode	seek_mode	Method	state		VideoPlayerState	Ref	SeekMode	
+item	seekStart	seek_start	Method	state		VideoPlayerState	Ref	()	
+param	value	value	f32	none		0
+item	seekTo	seek_to	Method	state		VideoPlayerState	Ref	()	
+param	value	value	f32	none		0
+item	seekableEndMs	seekable_end_ms	Method	state		VideoPlayerState	Ref	i64	
+item	seekableStartMs	seekable_start_ms	Method	state		VideoPlayerState	Ref	i64	
+item	selectSubtitleTrack	select_subtitle_track	Method	state		VideoPlayerState	Ref	()	
+param	track	track	Option<SubtitleTrack>	none		0
+item	selectTrack	select_track	Method	state		VideoPlayerState	Ref	()	
+param	track	track	&MediaTrack	none		0
+item	setActivity	set_activity	Method	state		VideoPlayerState	Ref	()	
+param	activity	activity	Option<Rc<dyn kompoz_lifecycle::ComponentActivity>>	none		0
+item	setActivity	set_activity	Method	state	DefaultVideoPlayerState		Ref	()	
+param	activity	activity	Option<Rc<dyn kompoz_lifecycle::ComponentActivity>>	none		0
+item	setCurrentSubtitleTrack	set_current_subtitle_track	Method	state		VideoPlayerState	Ref	()	
+param	value	value	Option<SubtitleTrack>	none		0
+item	setIsFullscreen	set_is_fullscreen	Method	state		VideoPlayerState	Ref	()	
+param	value	value	bool	none		0
+item	setIsPipActive	set_is_pip_active	Method	state		VideoPlayerState	Ref	()	
+param	value	value	bool	none		0
+item	setIsPipEnabled	set_is_pip_enabled	Method	state		VideoPlayerState	Ref	()	
+param	value	value	bool	none		0
+item	setLoop	set_loop	Method	state		VideoPlayerState	Ref	()	
+param	value	value	bool	none		0
+item	setOnItemChanged	set_on_item_changed	Method	state		VideoPlayerState	Ref	()	
+param	callback	callback	Option<Rc<dyn Fn(i32)>>	none		0	Fn	1	i32	()		0	0
+item	setOnPlaybackEnded	set_on_playback_ended	Method	state		VideoPlayerState	Ref	()	
+param	callback	callback	Option<Rc<dyn Fn()>>	none		0	Fn	0	()		0	0
+item	setOnRestart	set_on_restart	Method	state		VideoPlayerState	Ref	()	
+param	callback	callback	Option<Rc<dyn Fn()>>	none		0	Fn	0	()		0	0
+item	setPlaybackSpeed	set_playback_speed	Method	state		VideoPlayerState	Ref	()	
+param	value	value	f32	none		0
+item	setPlaylist	set_playlist_full	Method	state		VideoPlayerState	Ref	()	
+param	items	items	Vec<MediaItem>	none		0
+param	start_index	startIndex	i32	kotlin	0	0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	kotlin	InitialPlayerState.PLAY	0
+item	setPlaylist	set_playlist	Method	state	Rc	VideoPlayerStateCalls	Ref	()	NAMED
+param	items	items	Vec<MediaItem>	none		0
+param	start_index	startIndex	i32	rust	0	0
+param	initializeplayer_state	initializeplayerState	InitialPlayerState	rust	InitialPlayerState::PLAY	0
+item	setRepeatMode	set_repeat_mode	Method	state		VideoPlayerState	Ref	()	
+param	value	value	RepeatMode	none		0
+item	setSeekMode	set_seek_mode	Method	state		VideoPlayerState	Ref	()	
+param	value	value	SeekMode	none		0
+item	setShuffle	set_shuffle	Method	state		VideoPlayerState	Ref	()	
+param	value	value	bool	none		0
+item	setSliderPos	set_slider_pos	Method	state		VideoPlayerState	Ref	()	
+param	value	value	f32	none		0
+item	setSubtitleBackgroundColor	set_subtitle_background_color	Method	state		VideoPlayerState	Ref	()	
+param	value	value	Color	none		0
+item	setSubtitleTextStyle	set_subtitle_text_style	Method	state		VideoPlayerState	Ref	()	
+param	value	value	TextStyle	none		0
+item	setSubtitlesEnabled	set_subtitles_enabled	Method	state		VideoPlayerState	Ref	()	
+param	value	value	bool	none		0
+item	setUserDragging	set_user_dragging	Method	state		VideoPlayerState	Ref	()	
+param	value	value	bool	none		0
+item	setVideoEffects	set_video_effects	Method	state		VideoPlayerState	Ref	()	
+param	video_effects	videoEffects	Vec<kompoz_media_effect::Effect>	none		0
+item	setVolume	set_volume	Method	state		VideoPlayerState	Ref	()	
+param	value	value	f32	none		0
+item	shuffle	shuffle	Method	state		VideoPlayerState	Ref	bool	
+item	skipTo	skip_to	Method	state		VideoPlayerState	Ref	()	
+param	index	index	i32	none		0
+item	sliderPos	slider_pos	Method	state		VideoPlayerState	Ref	f32	
+item	src	src	Property	subtitle	SubtitleTrack		Ref	String	
+item	startTime	start_time	Property	subtitle	SubtitleCue		Ref	i64	
+item	stats	stats	Method	state		VideoPlayerState	Ref	PlaybackStats	
+item	stop	stop	Method	state		VideoPlayerState	Ref	()	
+item	subtitleBackgroundColor	subtitle_background_color	Method	state		VideoPlayerState	Ref	Color	
+item	subtitleTextStyle	subtitle_text_style	Method	state		VideoPlayerState	Ref	TextStyle	
+item	subtitlesEnabled	subtitles_enabled	Method	state		VideoPlayerState	Ref	bool	
+item	text	text	Property	subtitle	SubtitleCue		Ref	String	
+item	toggleFullscreen	toggle_fullscreen	Method	state		VideoPlayerState	Ref	()	
+item	tracks	tracks	Method	state		VideoPlayerState	Ref	Vec<MediaTrack>	
+item	userDragging	user_dragging	Method	state		VideoPlayerState	Ref	bool	
+item	videoEffects	video_effects	Method	state		VideoPlayerState	Ref	kompoz_media_effect::VideoEffects	
+item	volume	volume	Method	state		VideoPlayerState	Ref	f32	
+deref	DefaultVideoPlayerState	VideoPlayerState
+deref	PreviewableVideoPlayerState	VideoPlayerState
+deref	VideoPlayerState	KtClassOf
+type	AssParser	AssParser
+type	DefaultVideoPlayerState	DefaultVideoPlayerState
+type	PipResult	PipResult
+type	SrtParser	SrtParser
+type	VideoPlayerState	VideoPlayerState
+type	VideoSurfaceType	VideoSurfaceType
+type	WebVttParser	WebVttParser
+package	AssParser
+package	AutoUpdatingSubtitleDisplay
+package	ComposeSubtitleLayer
+package	DEFAULT_THUMBNAIL_SIZE
+package	DefaultVideoPlayerState
+package	PipResult
+package	PreviewableVideoPlayerState
+package	SURFACE_TYPE_SURFACE_VIEW
+package	SURFACE_TYPE_TEXTURE_VIEW
+package	SrtParser
+package	SubtitleCue
+package	SubtitleCueList
+package	SubtitleDisplay
+package	SubtitleTrack
+package	VideoPlayerState
+package	VideoPlayerSurface
+package	VideoSurfaceType
+package	WebVttParser
+package	activity
+package	aspectRatio
+package	availableSubtitleTracks
+package	clearCache
+package	clearError
+package	clearTrackSelection
+package	createVideoPlayerState
+package	cues
+package	currentIndex
+package	currentSubtitleTrack
+package	currentTime
+package	disableSubtitles
+package	dispose
+package	duration
+package	durationText
+package	enterPip
+package	error
+package	getActiveCues
+package	hasMedia
+package	isActive
+package	isFullscreen
+package	isLive
+package	isLoading
+package	isPipActive
+package	isPipEnabled
+package	isPipSupported
+package	isPlaying
+package	loadFromUrl
+package	loadVideoThumbnail
+package	loop
+package	metadata
+package	next
+package	onItemChanged
+package	onPlaybackEnded
+package	onRestart
+package	openAsset
+package	openFile
+package	openUri
+package	openUriWithHeaders
+package	parse
+package	pause
+package	play
+package	playback
+package	playbackSpeed
+package	playlist
+package	positionText
+package	previous
+package	rememberVideoPlayerState
+package	repeatMode
+package	restart
+package	seekFinished
+package	seekMode
+package	seekStart
+package	seekTo
+package	seekableEndMs
+package	seekableStartMs
+package	selectSubtitleTrack
+package	selectTrack
+package	setActivity
+package	setCurrentSubtitleTrack
+package	setIsFullscreen
+package	setIsPipActive
+package	setIsPipEnabled
+package	setLoop
+package	setOnItemChanged
+package	setOnPlaybackEnded
+package	setOnRestart
+package	setPlaybackSpeed
+package	setPlaylist
+package	setRepeatMode
+package	setSeekMode
+package	setShuffle
+package	setSliderPos
+package	setSubtitleBackgroundColor
+package	setSubtitleTextStyle
+package	setSubtitlesEnabled
+package	setUserDragging
+package	setVideoEffects
+package	setVolume
+package	shuffle
+package	skipTo
+package	sliderPos
+package	stats
+package	stop
+package	subtitleBackgroundColor
+package	subtitleTextStyle
+package	subtitlesEnabled
+package	toggleFullscreen
+package	tracks
+package	userDragging
+package	videoEffects
+package	volume

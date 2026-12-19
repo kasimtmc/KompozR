@@ -1,0 +1,193 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_zoomable's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_zoomable
+item	Default	Default	Function	spec	HardwareShortcutDetector		None	HardwareShortcutDetector	
+item	DefaultPanOffset	DefaultPanOffset	Constant	spec	ShortcutEvent		None	f32	
+item	DefaultZoomFactor	DefaultZoomFactor	Constant	spec	ShortcutEvent		None	f32	
+item	Disabled	Disabled	Function	spec	HardwareShortcutsSpec		None	HardwareShortcutsSpec	
+item	Disabled	Disabled	Variant	spec	OverzoomEffect		None	OverzoomEffect	
+item	DoubleClickToZoomListener	DoubleClickToZoomListener	Value	spec			None	DoubleClickToZoomListener	
+item	Down	Down	Variant	spec	PanDirection		None	PanDirection	
+item	DynamicZoomSpec.fixed	fixed	Function	spec	DynamicZoomSpec		None	DynamicZoomSpec	
+param	zoom_spec	zoomSpec	ZoomSpec	none		0
+item	DynamicZoomSpec.recommend	recommend	Function	spec	DynamicZoomSpec		None	DynamicZoomSpec	
+param	zoom_spec	zoomSpec	ZoomSpec	kotlin	ZoomSpec()	0
+item	EnabledZoomGestures	EnabledZoomGestures	Function	spec			None	EnabledZoomGestures	NAMED
+param	zoom	zoom	bool	rust	true	0
+param	pan	pan	bool	rust	true	0
+item	HardwareShortcutsSpec	HardwareShortcutsSpec	Function	spec			None	HardwareShortcutsSpec	NAMED
+param	enabled	enabled	bool	rust	true	0
+param	shortcut_detector	shortcutDetector	HardwareShortcutDetector	rust	HardwareShortcutDetector::Default()	0
+item	In	In	Variant	spec	ZoomDirection		None	ZoomDirection	
+item	Left	Left	Variant	spec	PanDirection		None	PanDirection	
+item	NoLimits	NoLimits	Variant	spec	OverzoomEffect		None	OverzoomEffect	
+item	None	None	Constant	spec	EnabledZoomGestures		None	EnabledZoomGestures	
+item	Out	Out	Variant	spec	ZoomDirection		None	ZoomDirection	
+item	Pan	Pan	Variant	spec	ShortcutEvent		None	ShortcutEvent	
+param	direction	direction	PanDirection	none		0
+param	pan_offset	panOffset	f32	none		0
+item	PanOnly	PanOnly	Constant	spec	EnabledZoomGestures		None	EnabledZoomGestures	
+item	Right	Right	Variant	spec	PanDirection		None	PanDirection	
+item	RubberBanding	RubberBanding	Variant	spec	OverzoomEffect		None	OverzoomEffect	
+item	SameAsLayoutBounds	SameAsLayoutBounds	Constant	spec	ZoomableContentLocation		None	ZoomableContentLocation	
+item	Unspecified	Unspecified	Constant	spec	ZoomableContentLocation		None	ZoomableContentLocation	
+item	Up	Up	Variant	spec	PanDirection		None	PanDirection	
+item	Zoom	Zoom	Variant	spec	ShortcutEvent		None	ShortcutEvent	
+param	direction	direction	ZoomDirection	none		0
+param	zoom_factor	zoomFactor	f32	none		0
+param	centroid	centroid	Offset	none		0
+item	ZoomAndPan	ZoomAndPan	Constant	spec	EnabledZoomGestures		None	EnabledZoomGestures	
+item	ZoomLimit	ZoomLimit	Function	spec			None	ZoomLimit	NAMED
+param	factor	factor	f32	none		0
+param	overzoom_effect	overzoomEffect	OverzoomEffect	rust	OverzoomEffect::RubberBanding	0
+item	ZoomOnly	ZoomOnly	Constant	spec	EnabledZoomGestures		None	EnabledZoomGestures	
+item	ZoomSpec	ZoomSpec	Function	spec			None	ZoomSpec	NAMED
+param	max_zoom_factor	maxZoomFactor	f32	rust	2.0	0
+param	min_zoom_factor	minZoomFactor	f32	rust	1.0	0
+param	overzoom_effect	overzoomEffect	OverzoomEffect	rust	OverzoomEffect::RubberBanding	0
+item	ZoomSpec	new	Function	spec	ZoomSpec		None	ZoomSpec	
+param	maximum	maximum	ZoomLimit	kotlin	ZoomLimit(2f)	0
+param	minimum	minimum	Option<ZoomLimit>	kotlin	ZoomLimit(1f)	0
+item	ZoomableContentLocation	ZoomableContentLocation	Value	spec			None	ZoomableContentLocation	
+item	autoApplyTransformations	auto_apply_transformations	Method	state	ZoomableState		Ref	bool	NAMED
+item	compute	compute	Method	spec	DynamicZoomSpec		Ref	ZoomSpec	
+param	inputs	inputs	&DynamicZoomSpecInputs	none		0
+item	contentAlignment	content_alignment	Method	state	ZoomableState		Ref	Alignment	NAMED
+item	contentPadding	content_padding	Method	state	ZoomableState		Ref	PaddingValues	NAMED
+item	contentScale	content_scale	Method	state	ZoomableState		Ref	ContentScale	NAMED
+item	contentTransformation	content_transformation	Method	state	ZoomableState		Ref	ZoomableContentTransformation	NAMED
+item	cycle	cycle	Method	spec	DoubleClickToZoomListener		Ref	DoubleClickToZoomListener	NAMED
+param	max_zoom_factor	maxZoomFactor	Option<f32>	rust	None	0
+item	isAnimationRunning	is_animation_running	Method	state	ZoomableState		Ref	bool	NAMED
+item	isSpecified	is_specified	Method	spec	ZoomableContentTransformation		Ref	bool	
+item	isUnspecified	is_unspecified	Method	spec	ZoomableContentLocation		Ref	bool	
+item	isUnspecified	is_unspecified	Method	spec	ZoomableContentTransformation		Ref	bool	
+item	location	location	Method	spec	ZoomableContentLocation		Ref	Rect	
+param	layout_size	layoutSize	Size	none		0
+param	direction	direction	LayoutDirection	none		0
+item	new	new	Function	spec	DoubleClickToZoomListener		None	DoubleClickToZoomListener	
+param	on_double_click	onDoubleClick	impl Fn(ZoomableState, Offset) -> F + 'static	none		0	Fn	2	ZoomableState	Offset	()		1	0
+item	new	new	Function	spec	DynamicZoomSpec		None	DynamicZoomSpec	
+param	compute	compute	impl Fn(&DynamicZoomSpecInputs) -> ZoomSpec + 'static	none		0	Fn	1	&DynamicZoomSpecInputs	ZoomSpec		0	0
+item	new	new	Function	spec	ZoomableContentLocation		None	ZoomableContentLocation	
+param	location	location	impl Fn(Size, LayoutDirection) -> Rect + 'static	none		0	Fn	2	Size	LayoutDirection	Rect		0	0
+item	onDoubleClick	on_double_click	Method	spec	DoubleClickToZoomListener		Ref	Pin<Box<dyn Future<Output = ()>>>	SUSPEND
+param	state	state	ZoomableState	none		0
+param	centroid	centroid	Offset	none		0
+item	pan	pan	Method	spec	EnabledZoomGestures		Ref	bool	
+item	panBy	pan_by	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	offset	offset	Offset	none		0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	rust	spring_of(Spring::StiffnessMediumLow, 0.001)	0
+item	panByWith	pan_by_with	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	SUSPEND
+param	offset	offset	Offset	none		0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	none		0
+item	pinchToZoom	pinch_to_zoom	Method	spec	EnabledZoomGestures		Ref	bool	
+item	quickZoom	quick_zoom	Method	spec	EnabledZoomGestures		Ref	bool	
+item	rememberZoomableState	remember_zoomable_state	Function	state			None	ZoomableState	KOMPOZABLE|NAMED
+param	zoom_spec	zoomSpec	ZoomSpec	rust	ZoomSpec::default()	0
+param	auto_apply_transformations	autoApplyTransformations	bool	rust	true	0
+param	hardware_shortcuts_spec	hardwareShortcutsSpec	HardwareShortcutsSpec	rust	HardwareShortcutsSpec::default()	0
+item	rememberZoomableState	remember_zoomable_state_dynamic	Function	state			None	ZoomableState	KOMPOZABLE|NAMED
+param	zoom_spec	zoomSpec	DynamicZoomSpec	none		0
+param	auto_apply_transformations	autoApplyTransformations	bool	rust	true	0
+param	hardware_shortcuts_spec	hardwareShortcutsSpec	HardwareShortcutsSpec	rust	HardwareShortcutsSpec::default()	0
+item	resetZoom	reset_zoom	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	rust	default_zoom_spec_animation()	0
+item	resetZoomWith	reset_zoom_with	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	SUSPEND
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	none		0
+item	scaledInsideAndCenterAligned	scaled_inside_and_center_aligned	Method	spec	ZoomableContentLocation		Ref	ZoomableContentLocation	NAMED
+param	size	size	Option<Size>	none		0
+item	setAutoApplyTransformations	set_auto_apply_transformations	Method	state	ZoomableState		Ref	()	NAMED
+param	apply	apply	bool	none		0
+item	setContentAlignment	set_content_alignment	Method	state	ZoomableState		Ref	()	NAMED
+param	alignment	alignment	Alignment	none		0
+item	setContentLocation	set_content_location	Method	state	ZoomableState		Ref	()	NAMED
+param	location	location	ZoomableContentLocation	none		0
+item	setContentPadding	set_content_padding	Method	state	ZoomableState		Ref	()	NAMED
+param	padding	padding	PaddingValues	none		0
+item	setContentScale	set_content_scale	Method	state	ZoomableState		Ref	()	NAMED
+param	scale	scale	ContentScale	none		0
+item	unscaledAndTopLeftAligned	unscaled_and_top_left_aligned	Method	spec	ZoomableContentLocation		Ref	ZoomableContentLocation	NAMED
+param	size	size	Option<Size>	none		0
+item	zoom	zoom	Method	spec	EnabledZoomGestures		Ref	bool	
+item	zoomBy	zoom_by	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	zoom_factor	zoomFactor	f32	none		0
+param	centroid	centroid	Offset	rust	Offset::Unspecified	0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	rust	default_zoom_spec_animation()	0
+item	zoomByWith	zoom_by_with	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	SUSPEND
+param	zoom_factor	zoomFactor	f32	none		0
+param	centroid	centroid	Offset	none		0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	none		0
+item	zoomFraction	zoom_fraction	Method	state	ZoomableState		Ref	Option<f32>	NAMED
+item	zoomSpec	zoom_spec	Method	state	ZoomableState		Ref	ZoomSpec	NAMED
+item	zoomTo	zoom_to	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	zoom_factor	zoomFactor	f32	none		0
+param	centroid	centroid	Offset	rust	Offset::Unspecified	0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	rust	default_zoom_spec_animation()	0
+item	zoomToWith	zoom_to_with	Method	state	ZoomableState		Ref	impl Future<Output = ()> + 'static	SUSPEND
+param	zoom_factor	zoomFactor	f32	none		0
+param	centroid	centroid	Offset	none		0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	none		0
+item	zoomable	zoomable	Method	gestures	Modifier	ZoomableModifiers	Value	Modifier	NAMED
+param	state	state	ZoomableState	none		0
+param	gestures	gestures	EnabledZoomGestures	rust	EnabledZoomGestures::ZoomAndPan	0
+param	on_click	onClick	Option<Rc<dyn Fn(Offset)>>	rust	None	0	Fn	1	Offset	()		0	0
+param	on_long_click	onLongClick	Option<Rc<dyn Fn(Offset)>>	rust	None	0	Fn	1	Offset	()		0	0
+param	on_double_click	onDoubleClick	Option<DoubleClickToZoomListener>	rust	Some(DoubleClickToZoomListener)	0
+param	clip_to_bounds	clipToBounds	bool	rust	true	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+fn-bounds	spec	DoubleClickToZoomListener	new	1	F	Future<Output = ()>
+alias	OnDoubleClick	Rc<dyn Fn(ZoomableState, Offset) -> Pin<Box<dyn Future<Output = ()>>>>
+package	DoubleClickToZoomListener
+package	DynamicZoomSpec
+package	DynamicZoomSpecInputs
+package	EnabledZoomGestures
+package	HardwareShortcutDetector
+package	HardwareShortcutsSpec
+package	OnDoubleClick
+package	OverzoomEffect
+package	PanDirection
+package	ShortcutEvent
+package	ZoomDirection
+package	ZoomLimit
+package	ZoomSpec
+package	ZoomableContentLocation
+package	ZoomableContentTransformation
+package	ZoomableState
+package	autoApplyTransformations
+package	compute
+package	contentAlignment
+package	contentLocation
+package	contentPadding
+package	contentScale
+package	contentTransformation
+package	cycle
+package	isAnimationRunning
+package	isSpecified
+package	isUnspecified
+package	location
+package	onDoubleClick
+package	pan
+package	panBy
+package	panByWith
+package	pinchToZoom
+package	quickZoom
+package	rememberZoomableState
+package	resetZoom
+package	resetZoomWith
+package	scaledInsideAndCenterAligned
+package	setAutoApplyTransformations
+package	setContentAlignment
+package	setContentLocation
+package	setContentPadding
+package	setContentScale
+package	unscaledAndTopLeftAligned
+package	zoom
+package	zoomBy
+package	zoomByWith
+package	zoomFraction
+package	zoomSpec
+package	zoomTo
+package	zoomToWith
+package	zoomable

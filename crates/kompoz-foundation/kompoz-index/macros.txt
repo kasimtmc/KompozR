@@ -1,0 +1,1199 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super AdapterEditorState - TextEditorState
+* super Alignment - ScopeAlignment
+* super AlignmentLineOffsetElement - ModifierNodeElement
+* super AlignmentLineOffsetNode - LayoutModifierNode
+* super AlignmentLineOffsetNode - ModifierNode
+* super AnchoredDraggableElement - ModifierNodeElement
+* super AnchoredDraggableLayoutInfoProvider - SnapLayoutInfoProvider
+* super AnchoredDraggableNode - IndirectPointerInputModifierNode
+* super AnchoredDraggableNode - ModifierNode
+* super AnchoredDraggableNode - PointerInputModifierNode
+* super AnchoredFlingScope - ScrollScope
+* super AndroidEdgeEffectOverscrollEffect - OverscrollEffect
+* super AndroidEdgeEffectOverscrollFactory - OverscrollFactory
+* kompozable AndroidEmbeddedExternalSurface ddddr crates/kompoz-foundation/src/external_surface.rs
+* lambdas AndroidEmbeddedExternalSurface 5/4:on_init:F1 crates/kompoz-foundation/src/external_surface.rs
+* kompozable AndroidExternalSurface dddddr crates/kompoz-foundation/src/external_surface.rs
+* lambdas AndroidExternalSurface 6/5:on_init:F1 crates/kompoz-foundation/src/external_surface.rs
+* super AnimateStyleScopeExt - AnimateStyleScope
+* super AspectRatioElement - ModifierNodeElement
+* super AspectRatioNode - LayoutModifierNode
+* super AspectRatioNode - ModifierNode
+* super AutoSizeStepBased - TextAutoSize
+* super AwaitFirstLayoutElement - ModifierNodeElement
+* super AwaitFirstLayoutNode - LayoutAwareModifierNode
+* super AwaitFirstLayoutNode - ModifierNode
+* super AwaitPointerEventScope - AwaitPointerEventScopeGestures
+* super BackgroundElement - ModifierNodeElement
+* super BackgroundNode - DrawModifierNode
+* super BackgroundNode - ModifierNode
+* super BackgroundNode - ObserverModifierNode
+* super BackgroundNode - SemanticsModifierNode
+* kompozable BasicSecureTextField rdddddddddddddd crates/kompoz-foundation/src/text/basic_secure_text_field.rs
+* kompozable BasicText rdddddddddd crates/kompoz-foundation/src/text/basic_text.rs
+* super BasicTextContextMenu - TextContextMenu
+* kompozable BasicTextField rdddddddddddddd crates/kompoz-foundation/src/text/basic_text_field.rs
+* kompozable BasicTextFieldString rrddddddddddddddd crates/kompoz-foundation/src/text/basic_text_field.rs
+* lambdas BasicTextFieldString 17/1:on_value_change:F1 crates/kompoz-foundation/src/text/basic_text_field.rs
+* kompozable BasicTextFieldValue rrddddddddddddddd crates/kompoz-foundation/src/text/basic_text_field.rs
+* lambdas BasicTextFieldValue 17/1:on_value_change:F1 crates/kompoz-foundation/src/text/basic_text_field.rs
+* kompozable BasicTooltipBox rrrddddr crates/kompoz-foundation/src/basic_tooltip.rs
+* lambdas BasicTooltipBox 8/1:tooltip:F0,7:content:F0 crates/kompoz-foundation/src/basic_tooltip.rs
+* fn BasicTooltipState ddd crates/kompoz-foundation/src/basic_tooltip.rs dyn BasicTooltipState
+* super BasicTooltipState - KtClassOf
+* super BasicTooltipStateImpl - BasicTooltipState
+* kompozable BitmapImage rrdddddd crates/kompoz-foundation/src/image.rs
+* super BorderElement - ModifierNodeElement
+* super BorderModifierNode - DrawModifierNode
+* super BorderModifierNode - ModifierNode
+* super BorderModifierNode - ObserverModifierNode
+* super BorderModifierNode - SemanticsModifierNode
+* super BorderScopeExt - BorderScope
+* kompozable Box dddd crates/kompoz-foundation/src/layout/box_.rs
+* lambdas Box 4/3:content:f0 crates/kompoz-foundation/src/layout/box_.rs
+* super BoxChildDataElement - ModifierNodeElement
+* super BoxChildDataNode - ModifierNode
+* super BoxChildDataNode - ParentDataModifierNode
+* super BoxMeasurePolicy - MeasurePolicy
+* kompozable BoxWithConstraints dddr crates/kompoz-foundation/src/layout/box_with_constraints.rs
+* lambdas BoxWithConstraints 4/3:content:F1 crates/kompoz-foundation/src/layout/box_with_constraints.rs
+* kompozable BoxWithTooltip rdddddr crates/kompoz-foundation/src/tooltip_area.rs
+* lambdas BoxWithTooltip 7/0:tooltip:F0,6:content:F0 crates/kompoz-foundation/src/tooltip_area.rs
+kompoz-foundation/scroll kompozable Boxes rrr crates/kompoz-foundation/tests/scroll.rs
+* super BringIntoViewRequesterElement - ModifierNodeElement
+* super BringIntoViewRequesterNode - ModifierNode
+* super BringIntoViewResponder - KtClassOf
+* super BringIntoViewResponderElement - ModifierNodeElement
+* super BringIntoViewResponderNode - BringIntoViewModifierNode
+* super BringIntoViewResponderNode - LayoutAwareModifierNode
+* super BringIntoViewResponderNode - ModifierNode
+* super BringIntoViewSpec - BringIntoViewSpecEq
+* super BringIntoViewSpec - KtClassOf
+* super BufferEditingScope - TextEditingScope
+* super BuildScope - AlphaScope
+* super BuildScope - BackgroundScope
+* super BuildScope - BaselineShiftScope
+* super BuildScope - BorderScope
+* super BuildScope - ClipScope
+* super BuildScope - ColorFilterScope
+* super BuildScope - ContentColorScope
+* super BuildScope - ContentPaddingScope
+* super BuildScope - Density
+* super BuildScope - ExternalPaddingScope
+* super BuildScope - FontFamilyScope
+* super BuildScope - FontSizeScope
+* super BuildScope - FontStyleScope
+* super BuildScope - FontSynthesisScope
+* super BuildScope - FontWeightScope
+* super BuildScope - ForegroundScope
+* super BuildScope - HyphensScope
+* super BuildScope - LetterSpacingScope
+* super BuildScope - LineBreakScope
+* super BuildScope - LineHeightScope
+* super BuildScope - MaxSizeScope
+* super BuildScope - MinSizeScope
+* super BuildScope - PositionScope
+* super BuildScope - RotationScope
+* super BuildScope - ScaleScope
+* super BuildScope - ShadowScope
+* super BuildScope - ShapeScope
+* super BuildScope - SizeScope
+* super BuildScope - StyleStateScope
+* super BuildScope - TextAlignScope
+* super BuildScope - TextDecorationScope
+* super BuildScope - TextDirectionScope
+* super BuildScope - TextIndentScope
+* super BuildScope - TextMotionScope
+* super BuildScope - TextStyleScope
+* super BuildScope - TransformOriginScope
+* super BuildScope - TranslationScope
+* super BuildScope - ZIndexScope
+* kompozable Canvas rdr crates/kompoz-foundation/src/canvas.rs
+* lambdas Canvas 3/2:on_draw:F1 crates/kompoz-foundation/src/canvas.rs
+* super ChangeList - KtClassOf
+* super ChangeTracker - ChangeList
+kompoz-foundation/layout kompozable Child r crates/kompoz-foundation/tests/layout.rs
+* super ClickableCore - GestureConnection
+* super ClickableElement - ModifierNodeElement
+* super ClickableNode - KeyInputModifierNode
+* super ClickableNode - ModifierNode
+* super ClickableNode - ObserverModifierNode
+* super ClickableNode - PointerInputModifierNode
+* super ClickableNode - SemanticsModifierNode
+* super CodepointTransformation - KtClassOf
+* kompozable Column dddr crates/kompoz-foundation/src/layout/row_column.rs
+* lambdas Column 4/3:content:f0 crates/kompoz-foundation/src/layout/row_column.rs
+* super ColumnMeasurePolicy - MeasurePolicy
+* super CombinedClickableElement - ModifierNodeElement
+* super CombinedFlexBoxConfig - FlexBoxConfig
+* super CombinedFlexConfig - FlexConfig
+* super CombinedStyle - Style
+* super CommandsScope - TextEditingScope
+* super ConsumedInsetsElement - ModifierNodeElement
+* super Content - LazyLayoutIntervalContent
+* super ContentInViewCore - BringIntoViewResponder
+* super ContentInViewNode - LayoutAwareModifierNode
+* super ContentInViewNode - ModifierNode
+* super ContentPaddingScopeExt - ContentPaddingScope
+* kompozable ContextMenuArea rddr crates/kompoz-foundation/src/context_menu.rs
+* lambdas ContextMenuArea 4/0:items:V0,3:content:F0 crates/kompoz-foundation/src/context_menu.rs
+* kompozable ContextMenuDataProvider rr crates/kompoz-foundation/src/context_menu.rs
+* lambdas ContextMenuDataProvider 2/0:items:V0,1:content:F0 crates/kompoz-foundation/src/context_menu.rs
+* fn ContextMenuItem rdr crates/kompoz-foundation/src/context_menu.rs
+* lambdas ContextMenuItem 3/2:on_click:F0 crates/kompoz-foundation/src/context_menu.rs
+* super ContextMenuRepresentation - KtClassOf
+* kompozable ContextualFlowColumn rdddddddr crates/kompoz-foundation/src/layout/contextual_flow_layout.rs
+* lambdas ContextualFlowColumn 9/8:content:F2 crates/kompoz-foundation/src/layout/contextual_flow_layout.rs
+* kompozable ContextualFlowRow rdddddddr crates/kompoz-foundation/src/layout/contextual_flow_layout.rs
+* lambdas ContextualFlowRow 9/8:content:F2 crates/kompoz-foundation/src/layout/contextual_flow_layout.rs
+* super CopyDisabledToolbar - TextToolbar
+* super CoreTextFieldMeasurePolicy - MeasurePolicy
+* super CoreTextFieldSemanticsModifier - ModifierNodeElement
+* super CoreTextFieldSemanticsModifierNode - ModifierNode
+* super CoreTextFieldSemanticsModifierNode - SemanticsModifierNode
+* super CursorDragObserver - TextDragObserver
+* kompozable CursorHandle rrr crates/kompoz-foundation/src/text/basic_text_field.rs
+* super CustomPaddingValues - KtClassOf
+* super CustomStyleScope - Density
+* super CustomStyleScopeExt - CustomStyleScope
+* super CustomWindowInsets - KtClassOf
+* super DefaultBringIntoViewSpec - BringIntoViewSpec
+* super DefaultContextMenuRepresentation - ContextMenuRepresentation
+* kompozable DefaultCursorHandle rr crates/kompoz-foundation/src/text/basic_text_field.rs
+* super DefaultDebugIndication - Indication
+* super DefaultDebugIndication - IndicationNodeFactory
+* super DefaultDebugIndicationNode - DrawModifierNode
+* super DefaultDebugIndicationNode - ModifierNode
+* super DefaultDrag2DScope - Drag2DScope
+* super DefaultDragScope - DragScope
+* super DefaultDraggable2DState - Draggable2DState
+* super DefaultDraggableAnchors - DraggableAnchors
+* super DefaultDraggableState - DraggableState
+* super DefaultFlexBoxConfig - FlexBoxConfig
+* super DefaultFlexConfig - FlexConfig
+* super DefaultFlingBehavior - FlingBehavior
+* super DefaultLazyGridPrefetchStrategy - LazyGridPrefetchStrategy
+* super DefaultLazyListPrefetchStrategy - LazyListPrefetchStrategy
+* super DefaultLongPressDragObserver - TextDragObserver
+* super DefaultMouseSelectionObserver - MouseSelectionObserver
+* kompozable DefaultOpenContextMenu rrrr crates/kompoz-foundation/src/context_menu.rs
+* super DefaultPagerNestedScrollConnection - NestedScrollConnection
+* super DefaultScroll2DScope - Scroll2DScope
+* super DefaultScrollConfig - ScrollConfig
+* super DefaultScrollScope - ScrollScope
+* super DefaultScrollable2DState - Scrollable2DState
+* super DefaultScrollableState - ScrollableState
+* super DefaultTransformScope - TransformScope
+* super DefaultTransformableState - TransformableState
+* super DelegatingAnimationSpec - AnimationSpec
+* super DelegatingVectorized - VectorizedAnimationSpec
+* super DerivedSizeElement - ModifierNodeElement
+* fn DesktopScrollConfig dd crates/kompoz-foundation/src/gestures/desktop_scroll.rs
+* super DesktopScrollTypeElement - ModifierNodeElement
+* super DesktopScrollTypeNode - ModifierNode
+* super DesktopScrollTypeNode - TraversableNode
+* kompozable DisableCutCopy r crates/kompoz-foundation/src/text/basic_secure_text_field.rs
+* lambdas DisableCutCopy 1/0:content:F0 crates/kompoz-foundation/src/text/basic_secure_text_field.rs
+* kompozable DisableSelection r crates/kompoz-foundation/src/text/selection/container.rs
+* lambdas DisableSelection 1/0:content:f0 crates/kompoz-foundation/src/text/selection/container.rs
+* super DisplayingDisappearingItemsElement - ModifierNodeElement
+* super DisplayingDisappearingItemsNode - DrawModifierNode
+* super DisplayingDisappearingItemsNode - ModifierNode
+* super DpLazyLayoutCacheWindow - LazyLayoutCacheWindow
+* super DragAndDropSourceElement - ModifierNodeElement
+* super DragAndDropSourceNode - LayoutAwareModifierNode
+* super DragAndDropSourceNode - ModifierNode
+* super DragAndDropSourceWithDefaultShadowElement - ModifierNodeElement
+* super DragAndDropTargetNode - ModifierNode
+* super DragGestureCore - DraggableGestureConnection
+* super DragGestureCore - GestureConnection
+* super DragSourceNodeWithDefaultPainter - ModifierNode
+* super Draggable2DElement - ModifierNodeElement
+* super Draggable2DNode - IndirectPointerInputModifierNode
+* super Draggable2DNode - ModifierNode
+* super Draggable2DNode - PointerInputModifierNode
+* super Draggable2DState - DraggableStateEq
+* super Draggable2DState - KtClassOf
+* lambdas Draggable2DState 1/0:on_delta:F1 crates/kompoz-foundation/src/gestures/draggable2d.rs
+* super DraggableAnchors - DraggableAnchorsEq
+* super DraggableAnchors - KtClassOf
+* lambdas DraggableAnchors 1/0:builder:f1 crates/kompoz-foundation/src/gestures/anchored_draggable.rs
+* super DraggableElement - ModifierNodeElement
+* super DraggableGestureConnection - GestureConnection
+* super DraggableNode - IndirectPointerInputModifierNode
+* super DraggableNode - ModifierNode
+* super DraggableNode - PointerInputModifierNode
+* super DraggableState - DraggableStateEq
+* super DraggableState - KtClassOf
+* lambdas DraggableState 1/0:on_delta:F1 crates/kompoz-foundation/src/gestures/draggable.rs
+* super DrawStyleScope - BackgroundScope
+* super DrawStyleScope - BorderScope
+* super DrawStyleScope - ForegroundScope
+* super DrawStyleScope - ShadowScope
+* super DrawStyleScope - ShapeScope
+* super DropTargetElement - ModifierNodeElement
+* super DynamicListener - ReceiveContentListener
+* super DynamicReceiveContentConfiguration - ReceiveContentConfiguration
+* super EmptyMeasurePolicy - MeasurePolicy
+* super EmptyStyle - Style
+* super ExternalPaddingScopeExt - ExternalPaddingScope
+* super FieldEditorState - TextEditorState
+* super FieldTextManager - TextManager
+* super FieldTextToolbarHandler - TextToolbarHandler
+* super FillCrossAxisSizeElement - ModifierNodeElement
+* super FillCrossAxisSizeNode - ModifierNode
+* super FillCrossAxisSizeNode - ParentDataModifierNode
+* super FillElement - ModifierNodeElement
+* super FillNode - LayoutModifierNode
+* super FillNode - ModifierNode
+* kompozable FlexBox dDr crates/kompoz-foundation/src/layout/flex_box.rs
+* lambdas FlexBox 3/1:config:F1,2:content:f0 crates/kompoz-foundation/src/layout/flex_box.rs
+* super FlexBoxChildDataNode - ModifierNode
+* super FlexBoxChildDataNode - ParentDataModifierNode
+* super FlexBoxChildElement - ModifierNodeElement
+* super FlexBoxConfig - KtClassOf
+* super FlexBoxConfigScope - Density
+* super FlexBoxMeasurePolicy - MeasurePolicy
+* super FlexConfig - KtClassOf
+* super FlexConfigScope - Density
+* super Fling2DScope - ScrollScope
+* super FlingBehavior - FlingBehaviorEq
+* super FlingBehavior - KtClassOf
+* kompozable FlowColumn dddddddr crates/kompoz-foundation/src/layout/flow_layout.rs
+* lambdas FlowColumn 8/7:content:F0 crates/kompoz-foundation/src/layout/flow_layout.rs
+* super FlowMeasurePolicy - MultiContentMeasurePolicy
+* kompozable FlowRow dddddddr crates/kompoz-foundation/src/layout/flow_layout.rs
+* lambdas FlowRow 8/7:content:F0 crates/kompoz-foundation/src/layout/flow_layout.rs
+* super FocusGroupElement - ModifierNodeElement
+* super FocusableElement - ModifierNodeElement
+* super FocusableNode - GlobalPositionAwareModifierNode
+* super FocusableNode - ModifierNode
+* super FocusableNode - ObserverModifierNode
+* super FocusableNode - SemanticsModifierNode
+* super FocusableNode - TraversableNode
+* super FocusedBoundsObserverElement - ModifierNodeElement
+* super FocusedBoundsObserverNode - ModifierNode
+* super FocusedBoundsObserverNode - TraversableNode
+* super FractionLazyLayoutCacheWindow - LazyLayoutCacheWindow
+* super GestureNode - ModifierNode
+* super GestureNode - TraversableNode
+* kompozable Grid Rdr crates/kompoz-foundation/src/layout/grid.rs
+* lambdas Grid 3/0:config:F1,2:content:f0 crates/kompoz-foundation/src/layout/grid.rs
+* super GridCellsCalculator - KtClassOf
+* super GridConfigurationScope - Density
+* super GridItemElement - ModifierNodeElement
+* super GridItemNode - ModifierNode
+* super GridItemNode - ParentDataModifierNode
+kompoz-foundation/grid kompozable GridLeaf rrrr crates/kompoz-foundation/tests/grid.rs
+* super GridMeasurePolicy - MeasurePolicy
+* super GridPrefetchScope - LazyGridPrefetchScope
+* super GridScrollIndicatorState - ScrollIndicatorState
+* super GridScrollScope - LazyLayoutScrollScope
+* super GridScrollScope - ScrollScope
+* super GridTrackSize - GridTrackSpec
+* super HandleAndRequest - PrefetchResultScope
+* super HandleDragObserver - TextDragObserver
+* kompozable HandlePopup rrr crates/kompoz-foundation/src/text/selection/handles.rs
+* lambdas HandlePopup 3/2:content:F0 crates/kompoz-foundation/src/text/selection/handles.rs
+* super HandlePositionProvider - PopupPositionProvider
+* super HeightForSingleLineFieldElement - ModifierNodeElement
+* super HeightForSingleLineFieldNode - LayoutModifierNode
+* super HeightForSingleLineFieldNode - ModifierNode
+* super HeightInLinesElement - ModifierNodeElement
+* super HeightInLinesNode - LayoutModifierNode
+* super HeightInLinesNode - ModifierNode
+* super HeightInLinesNode - ObserverModifierNode
+* super HorizontalAlignElement - ModifierNodeElement
+* super HorizontalAlignNode - ModifierNode
+* super HorizontalAlignNode - ParentDataModifierNode
+* super HorizontalAlignment - ArrangementAlignment
+* super HorizontalAlignment - ScopeAlignment
+* super HorizontalAlignmentLine - AlignBy
+* kompozable HorizontalPager rdddddddddddddr crates/kompoz-foundation/src/pager/pager.rs
+* lambdas HorizontalPager 15/14:page_content:F1 crates/kompoz-foundation/src/pager/pager.rs
+* super HorizontalScrollableClipShape - Shape
+* kompozable HorizontalScrollbar rdddd crates/kompoz-foundation/src/scrollbar.rs
+* super HoverableElement - ModifierNodeElement
+* super HoverableNode - ModifierNode
+* super HoverableNode - PointerInputModifierNode
+* super IdleScope - PrefetchRequestScope
+* kompozable Image rrddddd crates/kompoz-foundation/src/image.rs
+* super ImeNestedScrollConnection - NestedScrollConnection
+* super ImeNestedScrollElement - ModifierNodeElement
+* super ImeNestedScrollNode - ModifierNode
+* super Indication - IndicationEq
+* super Indication - KtClassOf
+* super IndicationModifierElement - ModifierNodeElement
+* super IndicationModifierNode - ModifierNode
+* super IndicationNode - ModifierNode
+* super IndicationNodeFactory - Indication
+* super IndirectPointerInputDragCycleDetector - DraggableGestureConnection
+* super IndirectPointerInputDragCycleDetector - GestureConnection
+* super InlineChildPolicy - MeasurePolicy
+* kompozable InlineChildren rr crates/kompoz-foundation/src/text/inline_content.rs
+* super InsetsConsumingNode - LayoutModifierNode
+* super InsetsConsumingNode - ModifierNode
+* super InsetsConsumingNode - TraversableNode
+* super InsetsPaddingElement - ModifierNodeElement
+* super Interaction - KtClassOf
+* super IntrinsicElement - ModifierNodeElement
+* super IntrinsicNode - LayoutModifierNode
+* super IntrinsicNode - ModifierNode
+kompoz-foundation/flex_box kompozable Intrinsics rrr crates/kompoz-foundation/tests/flex_box.rs
+kompoz-foundation/flex_box lambdas Intrinsics 3/2:content:f0 crates/kompoz-foundation/tests/flex_box.rs
+kompoz-foundation/layout kompozable Intrinsics rrr crates/kompoz-foundation/tests/layout.rs
+kompoz-foundation/layout lambdas Intrinsics 3/2:content:f0 crates/kompoz-foundation/tests/layout.rs
+kompoz-foundation/layout_modifiers kompozable Intrinsics rrr crates/kompoz-foundation/tests/layout_modifiers.rs
+kompoz-foundation/layout_modifiers lambdas Intrinsics 3/2:content:f0 crates/kompoz-foundation/tests/layout_modifiers.rs
+kompoz-foundation/clickable kompozable Item r crates/kompoz-foundation/tests/clickable.rs
+kompoz-foundation/flow_layout kompozable Item rrr crates/kompoz-foundation/tests/flow_layout.rs
+* kompozable ItemContent rr crates/kompoz-foundation/src/lazy/layout/lazy_layout.rs
+kompoz-foundation/overscroll kompozable Items - crates/kompoz-foundation/tests/overscroll.rs
+* super KeyMapping - KtClassOf
+* super KeyboardActionHandler - KtClassOf
+* super KeyboardActionRunner - KeyboardActionScope
+* fn KeyboardActions dddddd crates/kompoz-foundation/src/text/keyboard_actions.rs
+* fn KeyboardOptions ddddddd crates/kompoz-foundation/src/text/keyboard_options.rs
+kompoz-foundation/pager kompozable Keyed r crates/kompoz-foundation/tests/pager.rs
+kompoz-foundation/lazy kompozable KeyedItem r crates/kompoz-foundation/tests/lazy.rs
+* super LayerStyleScope - AlphaScope
+* super LayerStyleScope - ClipScope
+* super LayerStyleScope - ColorFilterScope
+* super LayerStyleScope - RotationScope
+* super LayerStyleScope - ScaleScope
+* super LayerStyleScope - TransformOriginScope
+* super LayerStyleScope - TranslationScope
+* super LayerStyleScope - ZIndexScope
+* super LayoutStyleScope - ContentPaddingScope
+* super LayoutStyleScope - ExternalPaddingScope
+* super LayoutStyleScope - MaxSizeScope
+* super LayoutStyleScope - MinSizeScope
+* super LayoutStyleScope - PositionScope
+* super LayoutStyleScope - SizeScope
+* super LayoutWeightElement - ModifierNodeElement
+* super LayoutWeightNode - ModifierNode
+* super LayoutWeightNode - ParentDataModifierNode
+* kompozable LayoutWithLinksAndInlineContent rrrrrrr crates/kompoz-foundation/src/text/basic_text.rs
+* kompozable LazyColumn dddddddddr crates/kompoz-foundation/src/lazy/list/dsl.rs
+* lambdas LazyColumn 10/9:content:F1 crates/kompoz-foundation/src/lazy/list/dsl.rs
+* kompozable LazyGrid rrrrrrrrrrrr crates/kompoz-foundation/src/lazy/grid/grid.rs
+* super LazyGridCacheWindowPrefetchStrategy - LazyGridPrefetchStrategy
+* super LazyGridInterval - LazyLayoutInterval
+* super LazyGridItemProviderImpl - LazyLayoutItemProvider
+* super LazyGridPrefetchResultScopeImpl - LazyGridPrefetchResultScope
+* super LazyGridPrefetchStrategy - KtClassOf
+* super LazyGridScope - LazyLayoutIntervalContent
+* super LazyGridSnapLayoutInfoProvider - SnapLayoutInfoProvider
+* super LazyGridState - LazyLayoutScrollScopeState
+* super LazyGridState - ScrollableState
+* super LazyGridState - ScrollbarAdapterSource
+* kompozable LazyHorizontalGrid rdddddddddr crates/kompoz-foundation/src/lazy/grid/dsl.rs
+* lambdas LazyHorizontalGrid 11/10:content:F1 crates/kompoz-foundation/src/lazy/grid/dsl.rs
+* kompozable LazyHorizontalStaggeredGrid rdddddddddr crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs
+* lambdas LazyHorizontalStaggeredGrid 11/10:content:F1 crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs
+* kompozable LazyLayout rddr crates/kompoz-foundation/src/lazy/layout/lazy_layout.rs
+* super LazyLayoutAnimateItemElement - ModifierNodeElement
+* super LazyLayoutAnimationSpecsNode - ModifierNode
+* super LazyLayoutAnimationSpecsNode - ParentDataModifierNode
+* super LazyLayoutBeyondBoundsModifierElement - ModifierNodeElement
+* super LazyLayoutBeyondBoundsProviderModifierNode - BeyondBoundsLayout
+* super LazyLayoutBeyondBoundsProviderModifierNode - ModifierNode
+* super LazyLayoutCacheWindow - KtClassOf
+* super LazyLayoutInterval - KtClassOf
+* super LazyLayoutItemProvider - KtClassOf
+* super LazyLayoutItemReusePolicy - SubcomposeSlotReusePolicy
+* super LazyLayoutMeasurePolicy - KtClassOf
+* super LazyLayoutMeasureScope - MeasureScope
+* kompozable LazyLayoutPinnableItem rrrr crates/kompoz-foundation/src/lazy/layout/pinnable.rs
+* super LazyLayoutPinnableItem - PinnableContainer
+* lambdas LazyLayoutPinnableItem 4/3:content:F0 crates/kompoz-foundation/src/lazy/layout/pinnable.rs
+* super LazyLayoutScrollScope - ScrollScope
+* super LazyLayoutSemanticsModifier - ModifierNodeElement
+* super LazyLayoutSemanticsModifierNode - ModifierNode
+* super LazyLayoutSemanticsModifierNode - SemanticsModifierNode
+* super LazyLineContentAdapter - ScrollbarAdapter
+* kompozable LazyList rrrrrrrrrrrrr crates/kompoz-foundation/src/lazy/list/list.rs
+* super LazyListCacheWindowStrategy - LazyListPrefetchStrategy
+* super LazyListInterval - LazyLayoutInterval
+* super LazyListItemProviderImpl - LazyLayoutItemProvider
+* super LazyListPrefetchResultScopeImpl - LazyListPrefetchResultScope
+* super LazyListPrefetchStrategy - KtClassOf
+* super LazyListScope - LazyLayoutIntervalContent
+* super LazyListSnapLayoutInfoProvider - SnapLayoutInfoProvider
+* super LazyListState - LazyLayoutScrollScopeState
+* super LazyListState - ScrollableState
+* super LazyListState - ScrollbarAdapterSource
+* kompozable LazyRow dddddddddr crates/kompoz-foundation/src/lazy/list/dsl.rs
+* lambdas LazyRow 10/9:content:F1 crates/kompoz-foundation/src/lazy/list/dsl.rs
+* kompozable LazySaveableStateHolderProvider r crates/kompoz-foundation/src/lazy/layout/lazy_layout.rs
+* lambdas LazySaveableStateHolderProvider 1/0:content:f1 crates/kompoz-foundation/src/lazy/layout/lazy_layout.rs
+* kompozable LazyStaggeredGrid rrrrrrrrrrrr crates/kompoz-foundation/src/lazy/staggeredgrid/grid.rs
+* super LazyStaggeredGridInterval - LazyLayoutInterval
+* super LazyStaggeredGridItemProviderImpl - LazyLayoutItemProvider
+* super LazyStaggeredGridScope - LazyLayoutIntervalContent
+* super LazyStaggeredGridState - LazyLayoutScrollScopeState
+* super LazyStaggeredGridState - ScrollableState
+* kompozable LazyVerticalGrid rdddddddddr crates/kompoz-foundation/src/lazy/grid/dsl.rs
+* lambdas LazyVerticalGrid 11/10:content:F1 crates/kompoz-foundation/src/lazy/grid/dsl.rs
+* kompozable LazyVerticalStaggeredGrid rdddddddddr crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs
+* lambdas LazyVerticalStaggeredGrid 11/10:content:F1 crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs
+* super LegacyAdaptingPlatformTextInputModifier - ModifierNodeElement
+* super LegacyAdaptingPlatformTextInputModifierNode - GlobalPositionAwareModifierNode
+* super LegacyAdaptingPlatformTextInputModifierNode - ModifierNode
+* super LegacyFieldTextManager - TextManager
+* super LegacyPlatformTextInputServiceAdapter - PlatformTextInputService
+kompoz-foundation/lazy kompozable LikeRow r crates/kompoz-foundation/tests/lazy.rs
+kompoz-foundation/layout kompozable LineLeaf rrr crates/kompoz-foundation/tests/layout.rs
+* kompozable LinkNode rrr crates/kompoz-foundation/src/text/link_scope.rs
+* kompozable LinksComposables r crates/kompoz-foundation/src/text/link_scope.rs
+* super LinksTextMeasurePolicy - MeasurePolicy
+* super ListPrefetchScope - LazyListPrefetchScope
+* super ListScrollIndicatorState - ScrollIndicatorState
+* super ListScrollScope - LazyLayoutScrollScope
+* super ListScrollScope - ScrollScope
+* super ListView - LazyListItems
+kompoz-foundation/clickable kompozable LogInteractions rr crates/kompoz-foundation/tests/clickable.rs
+kompoz-foundation/pager kompozable LogInteractions rr crates/kompoz-foundation/tests/pager.rs
+kompoz-foundation/scroll kompozable LogInteractions rr crates/kompoz-foundation/tests/scroll.rs
+* super Logic2DNestedScrollScope - NestedScrollScope
+* super LogicNestedScrollScope - NestedScrollScope
+* super MagnifierElement - ModifierNodeElement
+* super MagnifierNode - DrawModifierNode
+* super MagnifierNode - GlobalPositionAwareModifierNode
+* super MagnifierNode - ModifierNode
+* super MagnifierNode - ObserverModifierNode
+* super MagnifierNode - SemanticsModifierNode
+* super MarqueeModifierElement - ModifierNodeElement
+* super MarqueeModifierNode - DrawModifierNode
+* super MarqueeModifierNode - FocusEventModifierNode
+* super MarqueeModifierNode - LayoutModifierNode
+* super MarqueeModifierNode - ModifierNode
+* super MaskCodepointTransformation - CodepointTransformation
+* fn MaskOutputTransformation rd crates/kompoz-foundation/src/text/input/output_transformation.rs
+* super MaxSizeScopeExt - MaxSizeScope
+* kompozable MenuItem rrr crates/kompoz-foundation/src/context_menu.rs
+* kompozable MenuItemContent rrrr crates/kompoz-foundation/src/context_menu.rs
+* lambdas MenuItemContent 4/1:on_click:F0,3:content:F0 crates/kompoz-foundation/src/context_menu.rs
+* kompozable MenuSeparator r crates/kompoz-foundation/src/context_menu.rs
+* super MinSizeScopeExt - MinSizeScope
+kompoz-foundation/text_input kompozable ModelField rr crates/kompoz-foundation/tests/text_input.rs
+* super Modifier - ImeNestedScrollModifiers
+* super Modifier - RulerAlignmentModifiers
+* super Modifier - StylusHandwritingModifiers
+* super MouseObserver - MouseSelectionObserver
+* super MultiWidgetSelectionDelegate - Selectable
+* super MutableInteractionSource - InteractionSource
+* super MutableIntervalList - IntervalList
+* super MutableList - LazyListItems
+* super MutableStyleState - StyleState
+* super Named - LazyLayoutInterval
+* super NearestRangeKeyIndexMap - LazyLayoutKeyIndexMap
+* super NestedPrefetchScopeImpl - NestedPrefetchScope
+* super NewScrollbarAdapterAsOld - OldScrollbarAdapter
+* super NewestSizePolicy - MeasurePolicy
+* super NoOpDecayAnimationSpec - FloatDecayAnimationSpec
+* super NoOpOverscrollEffect - OverscrollEffect
+* super NoOpScroll2DScope - Scroll2DScope
+* super NoOpScrollScope - ScrollScope
+* super NodeShared - LegacyPlatformTextInputNode
+* super NothingNode - ModifierNode
+* super OffsetElement - ModifierNodeElement
+* super OffsetNode - LayoutModifierNode
+* super OffsetNode - ModifierNode
+* super OffsetPxElement - ModifierNodeElement
+* super OffsetPxNode - LayoutModifierNode
+* super OffsetPxNode - ModifierNode
+* super OldScrollbarAdapter - KtClassOf
+* super OldScrollbarAdapterAsNew - ScrollbarAdapter
+* super OnClickElement - ModifierNodeElement
+* super OnClickModifierNode - ModifierNode
+* super OnDragElement - ModifierNodeElement
+* super OnDragNode - ModifierNode
+* super OutputTransformation - KtClassOf
+* fn OverscrollConfiguration dd crates/kompoz-foundation/src/overscroll_android.rs
+* super OverscrollEffect - KtClassOf
+* super OverscrollEffect - OverscrollEffectEq
+* super OverscrollFactory - KtClassOf
+* super OverscrollFactory - OverscrollFactoryEq
+* super OverscrollModifierElement - ModifierNodeElement
+* super OverscrollModifierNode - ModifierNode
+* super PaddingElement - ModifierNodeElement
+* super PaddingNode - LayoutModifierNode
+* super PaddingNode - ModifierNode
+* fn PaddingValues dddd crates/kompoz-foundation/src/layout/padding.rs
+* super PaddingValuesConsumingElement - ModifierNodeElement
+* super PaddingValuesElement - ModifierNodeElement
+* super PaddingValuesNode - LayoutModifierNode
+* super PaddingValuesNode - ModifierNode
+* super PageSizeCalculator - KtClassOf
+* kompozable Pager rrrrrrrrrrrrrrrrr crates/kompoz-foundation/src/pager/lazy_layout_pager.rs
+* super PagerBringIntoViewSpec - BringIntoViewSpec
+* super PagerCacheWindow - LazyLayoutCacheWindow
+* super PagerIntervalContent - LazyLayoutInterval
+* super PagerLayoutIntervalContent - LazyLayoutIntervalContent
+* super PagerLazyLayoutItemProvider - LazyLayoutItemProvider
+* super PagerScrollIndicatorState - ScrollIndicatorState
+* super PagerScrollScope - LazyLayoutScrollScope
+* super PagerScrollScope - ScrollScope
+* super PagerSnapDistanceCalculator - KtClassOf
+* super PagerSnapLayoutInfoProvider - SnapLayoutInfoProvider
+* super PagerState - LazyLayoutScrollScopeState
+* super PagerState - ScrollableState
+* lambdas PagerState 3/2:page_count:V0 crates/kompoz-foundation/src/pager/state.rs
+* super PagerWrapperFlingBehavior - FlingBehavior
+* super ParentSizeElement - ModifierNodeElement
+* super ParentSizeNode - LayoutModifierNode
+* super ParentSizeNode - ModifierNode
+* super PasswordInputTransformationRef - TransformInput
+* super PinnedItem - KtClassOf
+* super PinnedItemRef - PinnedItem
+* super PointerEvent - PointerEventTransforms
+* super PointerInputScope - PointerInputScopeGestures
+* super PointerInputScope - PointerInputScopeMatchedDrags
+* super RecalculateWindowInsetsElement - ModifierNodeElement
+* super ReceiveContentConfigurationImpl - ReceiveContentConfiguration
+* super ReceiveContentElement - ModifierNodeElement
+* super ReceiveContentListener - KtClassOf
+* super ReceiveContentNode - ModifierLocalModifierNode
+* super ReceiveContentNode - ModifierNode
+* super ReceiveContentTarget - DragAndDropTarget
+* super RemeasurementElement - ModifierNodeElement
+* super RemeasurementNode - ModifierNode
+* super ReverseScope - ScrollScope
+* super RotationScopeExt - RotationScope
+* kompozable Row dddr crates/kompoz-foundation/src/layout/row_column.rs
+* lambdas Row 4/3:content:f0 crates/kompoz-foundation/src/layout/row_column.rs
+kompoz-foundation/lazy kompozable Row20 rr crates/kompoz-foundation/tests/lazy.rs
+* super RowMeasurePolicy - MeasurePolicy
+* super RulerAlignmentElement - ModifierNodeElement
+* super RulerAlignmentNode - LayoutModifierNode
+* super RulerAlignmentNode - ModifierNode
+* super ScaleScopeExt - ScaleScope
+* super ScrollConfig - KtClassOf
+* super ScrollIndicatorState - KtClassOf
+* super ScrollLayoutElement - ModifierNodeElement
+* super ScrollLayoutNode - LayoutModifierNode
+* super ScrollLayoutNode - ModifierNode
+* super ScrollNode - LayoutModifierNode
+* super ScrollNode - ModifierNode
+* super ScrollNode - SemanticsModifierNode
+* super ScrollOnPressTrackElement - ModifierNodeElement
+* super ScrollOnPressTrackNode - ModifierNode
+* super ScrollState - ScrollIndicatorState
+* super ScrollState - ScrollableState
+* super ScrollState - ScrollbarAdapterSource
+* super Scrollable2DElement - ModifierNodeElement
+* super Scrollable2DNode - IndirectPointerInputModifierNode
+* super Scrollable2DNode - ModifierNode
+* super Scrollable2DNode - PointerInputModifierNode
+* super Scrollable2DNode - SemanticsModifierNode
+* super Scrollable2DState - KtClassOf
+* super Scrollable2DState - ScrollableStateEq
+* lambdas Scrollable2DState 1/0:consume_scroll_delta:V1 crates/kompoz-foundation/src/gestures/scrollable2d_state.rs
+* super ScrollableAreaElement - ModifierNodeElement
+* super ScrollableAreaNode - ModifierNode
+* super ScrollableAreaNode - ObserverModifierNode
+* super ScrollableElement - ModifierNodeElement
+* super ScrollableMarkerNode - ModifierNode
+* super ScrollableMarkerNode - TraversableNode
+* super ScrollableNestedScrollConnection - NestedScrollConnection
+* super ScrollableNode - IndirectPointerInputModifierNode
+* super ScrollableNode - KeyInputModifierNode
+* super ScrollableNode - ModifierNode
+* super ScrollableNode - PointerInputModifierNode
+* super ScrollableNode - SemanticsModifierNode
+* super ScrollableScrollbarAdapter - ScrollbarAdapter
+* super ScrollableState - KtClassOf
+* super ScrollableState - ScrollableStateEq
+* lambdas ScrollableState 1/0:consume_scroll_delta:V1 crates/kompoz-foundation/src/gestures/scrollable_state.rs
+* super ScrollbarAdapter - KtClassOf
+* super ScrollbarDragElement - ModifierNodeElement
+* super ScrollbarDragNode - ModifierNode
+* super ScrollbarMeasurePolicy - MeasurePolicy
+* super ScrollingLayoutElement - ModifierNodeElement
+* super ScrollsAlongElement - ModifierNodeElement
+* super ScrollsAlongNode - LayoutModifierNode
+* super ScrollsAlongNode - ModifierNode
+* super Selectable - KtClassOf
+* super SelectableElement - ModifierNodeElement
+* super SelectableTextAnnotatedStringElement - ModifierNodeElement
+* super SelectableTextAnnotatedStringNode - DrawModifierNode
+* super SelectableTextAnnotatedStringNode - GlobalPositionAwareModifierNode
+* super SelectableTextAnnotatedStringNode - LayoutAwareModifierNode
+* super SelectableTextAnnotatedStringNode - LayoutModifierNode
+* super SelectableTextAnnotatedStringNode - ModifierNode
+* super SelectableTextAnnotatedStringNode - ObserverModifierNode
+* super SelectableTextAnnotatedStringNode - SemanticsModifierNode
+* super SelectableTextAnnotatedStringNode - UnplacedAwareModifierNode
+* kompozable SelectionContainer dr crates/kompoz-foundation/src/text/selection/container.rs
+* lambdas SelectionContainer 2/1:content:F0 crates/kompoz-foundation/src/text/selection/container.rs
+* kompozable SelectionContainerWithSelection rrdr crates/kompoz-foundation/src/text/selection/container.rs
+* lambdas SelectionContainerWithSelection 4/1:on_selection_change:F1,3:content:F0 crates/kompoz-foundation/src/text/selection/container.rs
+* kompozable SelectionContainerWithState rdr crates/kompoz-foundation/src/text/selection/container.rs
+* lambdas SelectionContainerWithState 3/2:content:F0 crates/kompoz-foundation/src/text/selection/container.rs
+* kompozable SelectionHandle rrrrdrr crates/kompoz-foundation/src/text/selection/handles.rs
+* kompozable SelectionHandleIcon rrrr crates/kompoz-foundation/src/text/selection/handles.rs
+* super SelectionModifierElement - ModifierNodeElement
+* super SelectionModifierNode - ModifierNode
+* super SelectionRegistrar - KtClassOf
+* super SelectionRegistrarImpl - SelectionRegistrar
+* super SelectionTextManager - TextManager
+* kompozable SimpleLayout dr crates/kompoz-foundation/src/text/selection/container.rs
+* lambdas SimpleLayout 2/1:content:f0 crates/kompoz-foundation/src/text/selection/container.rs
+* super SimpleLayoutPolicy - MeasurePolicy
+* super SingleLineCodepointTransformation - CodepointTransformation
+* super SizeElement - ModifierNodeElement
+* super SizeNode - LayoutModifierNode
+* super SizeNode - ModifierNode
+* super SizeScopeExt - SizeScope
+* kompozable SkippableItem rrrr crates/kompoz-foundation/src/lazy/layout/lazy_layout.rs
+* kompozable SmoothText dr crates/kompoz-foundation/src/text/text_transition.rs
+* lambdas SmoothText 2/1:content:F0 crates/kompoz-foundation/src/text/text_transition.rs
+* super SnapFlingBehavior - FlingBehavior
+* super SnapFlingBehavior - TargetedFlingBehavior
+* super SnapLayoutInfoProvider - KtClassOf
+* super SnapPositionCalculator - KtClassOf
+* super SnapshotStateList - LazyListItems
+* kompozable Spacer r crates/kompoz-foundation/src/layout/spacer.rs
+* super SpacerMeasurePolicy - MeasurePolicy
+* super StaggeredGridScrollScope - LazyLayoutScrollScope
+* super StaggeredGridScrollScope - ScrollScope
+* super StaggeredScrollIndicatorState - ScrollIndicatorState
+* super StateDragScope - AnchoredDragScope
+* super StateSession - TextContextMenuSession
+kompoz-foundation/text_field_selection kompozable Steady rr crates/kompoz-foundation/tests/text_field_selection.rs
+kompoz-foundation/text_field_selection lambdas Steady 2/1:content:f0 crates/kompoz-foundation/tests/text_field_selection.rs
+* fn StepBased ddd crates/kompoz-foundation/src/text/auto_size.rs
+* super StickyHeaderBringIntoViewSpec - BringIntoViewSpec
+* super StretchOverscrollNode - DrawModifierNode
+* super StretchOverscrollNode - ModifierNode
+kompoz-foundation/text_field_value kompozable StringField rr crates/kompoz-foundation/tests/text_field_value.rs
+* super Style - KtClassOf
+* kompozable StyleAnnotation rrr crates/kompoz-foundation/src/text/link_scope.rs
+* super StyleElement - ModifierNodeElement
+* super StyleInnerElement - ModifierNodeElement
+* super StyleInnerNode - LayoutModifierNode
+* super StyleInnerNode - ModifierNode
+* super StyleOuterNode - DrawModifierNode
+* super StyleOuterNode - LayoutModifierNode
+* super StyleOuterNode - ModifierLocalModifierNode
+* super StyleOuterNode - ModifierNode
+* super StyleOuterNode - ObserverModifierNode
+* super StyleScope - AnimateStyleScope
+* super StyleScope - CustomStyleScope
+* super StyleScope - DrawStyleScope
+* super StyleScope - LayerStyleScope
+* super StyleScope - LayoutStyleScope
+* super StyleScope - StyleStateScope
+* super StyleScope - TextStyleStyleScope
+* super StyleScopeRef - Density
+* super StyleStateKeyCallbacks - KtClassOf
+* super StyleStateScopeExt - StyleStateScope
+* super StylusHandwritingElement - ModifierNodeElement
+* super StylusHandwritingNode - FocusEventModifierNode
+* super StylusHandwritingNode - ModifierNode
+* super StylusHandwritingNode - PointerInputModifierNode
+* super SurfaceCoroutineScope - CoroutineScope
+kompoz-foundation/tooltip kompozable Tagged rrrr crates/kompoz-foundation/tests/tooltip.rs
+* super TargetedFlingBehavior - FlingBehavior
+kompoz-foundation/selection kompozable Text rdd crates/kompoz-foundation/tests/selection.rs
+* super TextAnnotatedStringElement - ModifierNodeElement
+* super TextAnnotatedStringNode - DrawModifierNode
+* super TextAnnotatedStringNode - LayoutModifierNode
+* super TextAnnotatedStringNode - ModifierNode
+* super TextAnnotatedStringNode - SemanticsModifierNode
+* super TextAutoSize - KtClassOf
+* super TextAutoSize - TextAutoSizeEq
+* super TextAutoSizeLayoutScope - Density
+* super TextContextMenu - KtClassOf
+* kompozable TextContextMenuArea rrrr crates/kompoz-foundation/src/text/context_menu_area.rs
+* lambdas TextContextMenuArea 4/1:items:V0 crates/kompoz-foundation/src/text/context_menu_area.rs
+* super TextContextMenuSession - KtClassOf
+* kompozable TextCrossfade rrrr crates/kompoz-foundation/src/text/text_transition.rs
+* super TextFieldCoreModifier - ModifierNodeElement
+* super TextFieldCoreModifierNode - DrawModifierNode
+* super TextFieldCoreModifierNode - GlobalPositionAwareModifierNode
+* super TextFieldCoreModifierNode - LayoutModifierNode
+* super TextFieldCoreModifierNode - ModifierNode
+* kompozable TextFieldCursorHandle r crates/kompoz-foundation/src/text/basic_text_field.rs
+* super TextFieldDecorator - KtClassOf
+* super TextFieldDecoratorModifier - ModifierNodeElement
+* super TextFieldDecoratorModifierNode - DrawModifierNode
+* super TextFieldDecoratorModifierNode - FocusPropertiesModifierNode
+* super TextFieldDecoratorModifierNode - GlobalPositionAwareModifierNode
+* super TextFieldDecoratorModifierNode - KeyInputModifierNode
+* super TextFieldDecoratorModifierNode - LayoutAwareModifierNode
+* super TextFieldDecoratorModifierNode - ModifierNode
+* super TextFieldDecoratorModifierNode - ObserverModifierNode
+* super TextFieldDecoratorModifierNode - PointerInputModifierNode
+* super TextFieldDecoratorModifierNode - SemanticsModifierNode
+* super TextFieldDropTarget - DragAndDropTarget
+* super TextFieldMagnifierElement - ModifierNodeElement
+* super TextFieldMagnifierNode - ModifierNode
+* super TextFieldMouseSelectionObserver - MouseSelectionObserver
+* super TextFieldScrollState - ScrollableState
+* super TextFieldScrollState - ScrollbarAdapterSource
+* super TextFieldScrollableState - ScrollableState
+* super TextFieldScrollbarAdapter - ScrollbarAdapter
+* kompozable TextFieldSelectionHandles r crates/kompoz-foundation/src/text/basic_text_field.rs
+* super TextFieldSizeElement - ModifierNodeElement
+* super TextFieldSizeNode - LayoutModifierNode
+* super TextFieldSizeNode - ModifierNode
+* super TextFieldTextDragObserver - TextDragObserver
+* super TextFieldTextLayoutModifier - ModifierNodeElement
+* super TextFieldTextLayoutModifierNode - GlobalPositionAwareModifierNode
+* super TextFieldTextLayoutModifierNode - LayoutModifierNode
+* super TextFieldTextLayoutModifierNode - ModifierNode
+* super TextInputSessionNode - ModifierNode
+* super TextManager - KtClassOf
+* super TextMeasurePolicy - MeasurePolicy
+* super TextRangeLayoutElement - ModifierNodeElement
+* super TextRangeLayoutNode - ModifierNode
+* super TextRangeLayoutNode - ParentDataModifierNode
+* super TextStringSimpleElement - ModifierNodeElement
+* super TextStringSimpleNode - DrawModifierNode
+* super TextStringSimpleNode - LayoutModifierNode
+* super TextStringSimpleNode - ModifierNode
+* super TextStringSimpleNode - SemanticsModifierNode
+* super TextStyleStyleScope - BaselineShiftScope
+* super TextStyleStyleScope - ContentColorScope
+* super TextStyleStyleScope - FontFamilyScope
+* super TextStyleStyleScope - FontSizeScope
+* super TextStyleStyleScope - FontStyleScope
+* super TextStyleStyleScope - FontSynthesisScope
+* super TextStyleStyleScope - FontWeightScope
+* super TextStyleStyleScope - HyphensScope
+* super TextStyleStyleScope - LetterSpacingScope
+* super TextStyleStyleScope - LineBreakScope
+* super TextStyleStyleScope - LineHeightScope
+* super TextStyleStyleScope - TextAlignScope
+* super TextStyleStyleScope - TextDecorationScope
+* super TextStyleStyleScope - TextDirectionScope
+* super TextStyleStyleScope - TextIndentScope
+* super TextStyleStyleScope - TextMotionScope
+* super TextStyleStyleScope - TextStyleScope
+* fn TextTransition dd crates/kompoz-foundation/src/text/text_transition.rs
+* super ToggleableElement - ModifierNodeElement
+* kompozable TooltipArea rdddr crates/kompoz-foundation/src/tooltip_area.rs
+* lambdas TooltipArea 5/0:tooltip:F0,4:content:F0 crates/kompoz-foundation/src/tooltip_area.rs
+* kompozable TooltipPopup rrrrr crates/kompoz-foundation/src/basic_tooltip.rs
+* super TouchSelectionObserver - TextDragObserver
+* super TransformInput - KtClassOf
+* super TransformOriginScopeExt - TransformOriginScope
+* super TransformableElement - ModifierNodeElement
+* super TransformableNode - ModifierNode
+* super TransformableNode - PointerInputModifierNode
+* super TransformableState - KtClassOf
+* super TransformableState - ScrollableStateEq
+* lambdas TransformableState 1/0:on_transformation:F4 crates/kompoz-foundation/src/gestures/transformable_state.rs
+* super TranslationScopeExt - TranslationScope
+* super TraversablePrefetchStateModifierElement - ModifierNodeElement
+* super TraversablePrefetchStateNode - ModifierNode
+* super TraversablePrefetchStateNode - TraversableNode
+* super TriStateToggleableElement - ModifierNodeElement
+kompoz-foundation/text_input kompozable UndoStatus r crates/kompoz-foundation/tests/text_input.rs
+* super UnionInsetsConsumingElement - ModifierNodeElement
+* super UnspecifiedConstraintsElement - ModifierNodeElement
+* super UnspecifiedConstraintsNode - LayoutModifierNode
+* super UnspecifiedConstraintsNode - ModifierNode
+* super ValidatingOffsetMapping - MapOffsets
+kompoz-foundation/text_field_value kompozable ValueField rr crates/kompoz-foundation/tests/text_field_value.rs
+* super Vec - LazyListItems
+* kompozable VectorImage rrddddd crates/kompoz-foundation/src/image.rs
+* super VerticalAlignElement - ModifierNodeElement
+* super VerticalAlignNode - ModifierNode
+* super VerticalAlignNode - ParentDataModifierNode
+* super VerticalAlignment - ArrangementAlignment
+* super VerticalAlignment - ScopeAlignment
+* super VerticalAlignmentLine - AlignBy
+kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-foundation/tests/layout_modifiers.rs
+* kompozable VerticalPager rdddddddddddddr crates/kompoz-foundation/src/pager/pager.rs
+* lambdas VerticalPager 15/14:page_content:F1 crates/kompoz-foundation/src/pager/pager.rs
+* super VerticalScrollableClipShape - Shape
+* kompozable VerticalScrollbar rdddd crates/kompoz-foundation/src/scrollbar.rs
+* method WindowDraggableArea dd crates/kompoz-foundation/src/window.rs FrameWindowScope as WindowDraggableAreaScope
+* method-lambdas WindowDraggableArea 2/1:content:F0 crates/kompoz-foundation/src/window.rs FrameWindowScope as WindowDraggableAreaScope
+* fn WindowInsets dddd crates/kompoz-foundation/src/layout/window_insets.rs
+* super WithAlignmentLineBlockElement - ModifierNodeElement
+* super WithAlignmentLineBlockNode - ModifierNode
+* super WithAlignmentLineBlockNode - ParentDataModifierNode
+* super WithAlignmentLineElement - ModifierNodeElement
+* super WithAlignmentLineNode - ModifierNode
+* super WithAlignmentLineNode - ParentDataModifierNode
+kompoz-foundation/selection kompozable WithToolbar rr crates/kompoz-foundation/tests/selection.rs
+kompoz-foundation/selection lambdas WithToolbar 2/1:content:f0 crates/kompoz-foundation/tests/selection.rs
+* super WrapContentElement - ModifierNodeElement
+* super WrapContentNode - LayoutModifierNode
+* super WrapContentNode - ModifierNode
+* kompozable WrappedAnchor rrrrr crates/kompoz-foundation/src/basic_tooltip.rs
+* lambdas WrappedAnchor 5/4:content:F0 crates/kompoz-foundation/src/basic_tooltip.rs
+* super WrappedOverscrollEffect - OverscrollEffect
+* method absolute_offset dd crates/kompoz-foundation/src/layout/offset.rs Modifier as OffsetModifiers
+* method-lambdas absolute_offset_px 1/0:offset:V1 crates/kompoz-foundation/src/layout/offset.rs Modifier as OffsetModifiers
+* method absolute_padding dddd crates/kompoz-foundation/src/layout/padding.rs Modifier as PaddingModifiers
+* method-lambdas align_by 1/0:line:v1 crates/kompoz-foundation/src/layout/scope.rs Modifier as LayoutScopeModifiers
+* method-lambdas align_items_by 1/0:alignment_line_block:V1 crates/kompoz-foundation/src/layout/flex_box.rs FlexBoxConfigScope
+* method-lambdas align_self_by 1/0:alignment_line_block:V1 crates/kompoz-foundation/src/layout/flex_box.rs FlexConfigScope
+* method anchored_drag dr crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method-lambdas anchored_drag 2/1:block:S2 crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method anchored_drag_to_target rdr crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method-lambdas anchored_drag_to_target 3/2:block:S3 crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method anchored_draggable rrdddd crates/kompoz-foundation/src/gestures/anchored_draggable.rs Modifier as AnchoredDraggableModifiers
+* method anchored_draggable_reversed rrrdddd crates/kompoz-foundation/src/gestures/anchored_draggable.rs Modifier as AnchoredDraggableModifiers
+* method anchored_draggable_reversed_starting_immediately rrrddddd crates/kompoz-foundation/src/gestures/anchored_draggable.rs Modifier as AnchoredDraggableModifiers
+* method anchored_draggable_starting_immediately rrddddd crates/kompoz-foundation/src/gestures/anchored_draggable.rs Modifier as AnchoredDraggableModifiers
+* lambdas anchored_draggable_state_configured 6/1:positional_threshold:V1,2:velocity_threshold:V0,5:confirm_value_change:V1 crates/kompoz-foundation/src/gestures/anchored_draggable.rs
+* lambdas anchored_draggable_state_configured_with_anchors 7/2:positional_threshold:V1,3:velocity_threshold:V0,6:confirm_value_change:V1 crates/kompoz-foundation/src/gestures/anchored_draggable.rs
+* lambdas anchored_draggable_state_confirming 2/1:confirm_value_change:V1 crates/kompoz-foundation/src/gestures/anchored_draggable.rs
+* lambdas anchored_draggable_state_with_anchors_confirming 3/2:confirm_value_change:V1 crates/kompoz-foundation/src/gestures/anchored_draggable.rs
+* method-lambdas animate 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs AnimateStyleScopeExt
+* method animate_by rrrdddd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method animate_item ddd crates/kompoz-foundation/src/lazy/list/item_scope.rs Modifier as LazyItemScopeModifiers
+* method animate_pan_by rdd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method animate_rotate_by rdd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method animate_scroll_by rd crates/kompoz-foundation/src/gestures/scrollable2d_state.rs {S} as Scrollable2DStateExtensions
+* method animate_scroll_by rd crates/kompoz-foundation/src/gestures/scrollable_state.rs {S} as ScrollableStateExtensions
+* method animate_scroll_to rd crates/kompoz-foundation/src/scroll.rs ScrollState
+* method animate_scroll_to_item rd crates/kompoz-foundation/src/lazy/grid/state.rs LazyGridState
+* method animate_scroll_to_item rd crates/kompoz-foundation/src/lazy/list/state.rs LazyListState
+* method animate_scroll_to_item rd crates/kompoz-foundation/src/lazy/staggeredgrid/state.rs LazyStaggeredGridState
+* method animate_scroll_to_page rdd crates/kompoz-foundation/src/pager/state.rs PagerState
+* method-lambdas animate_spec 2/1:block:f0 crates/kompoz-foundation/src/style/scope.rs AnimateStyleScopeExt
+* method animate_to rd crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method animate_to_with_decay rrdd crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method-lambdas animate_with 3/2:block:f0 crates/kompoz-foundation/src/style/scope.rs AnimateStyleScopeExt
+* method animate_zoom_by rdd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method area rdddd crates/kompoz-foundation/src/layout/grid.rs GridConfigurationScope
+* method aspect_ratio rd crates/kompoz-foundation/src/layout/aspect_ratio.rs Modifier as AspectRatioModifiers
+* method-lambdas await_each_gesture 1/0:block:s1 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
+* method-lambdas await_horizontal_pointer_slop_or_cancellation 3/2:on_pointer_slop_reached:f2 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method-lambdas await_horizontal_touch_slop_or_cancellation 2/1:on_touch_slop_reached:f2 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method-lambdas await_touch_slop_or_cancellation 2/1:on_touch_slop_reached:f2 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method-lambdas await_vertical_pointer_slop_or_cancellation 3/2:on_pointer_slop_reached:f2 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method-lambdas await_vertical_touch_slop_or_cancellation 2/1:on_touch_slop_reached:f2 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method background rd crates/kompoz-foundation/src/background.rs Modifier as BackgroundModifiers
+* method background_brush rdd crates/kompoz-foundation/src/background.rs Modifier as BackgroundModifiers
+* method basic_marquee dddddd crates/kompoz-foundation/src/basic_marquee.rs Modifier as MarqueeModifiers
+* method border rrd crates/kompoz-foundation/src/border.rs Modifier as BorderModifiers
+* method border_stroke rd crates/kompoz-foundation/src/border.rs Modifier as BorderModifiers
+* method bring_into_view d crates/kompoz-foundation/src/relocation.rs BringIntoViewRequester
+* method-lambdas by_value 1/0:transformation:V2 crates/kompoz-foundation/src/text/input/input_transformation.rs InputTransformation
+* method-lambdas checked 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method clickable ddddr crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas clickable 5/4:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method clickable_indication rrdddr crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas clickable_indication 6/5:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas clickable_indication_with 6/5:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas clickable_with 5/4:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas collapse_left_or 1/0:or:f1 crates/kompoz-foundation/src/text/input/internal/text_prepared_selection.rs SelectionMovementDeletionContext
+* method-lambdas collapse_left_or 1/0:or:f1 crates/kompoz-foundation/src/text/selection/text_prepared_selection.rs TextFieldPreparedSelection
+* method-lambdas collapse_right_or 1/0:or:f1 crates/kompoz-foundation/src/text/input/internal/text_prepared_selection.rs SelectionMovementDeletionContext
+* method-lambdas collapse_right_or 1/0:or:f1 crates/kompoz-foundation/src/text/selection/text_prepared_selection.rs TextFieldPreparedSelection
+* method combined_clickable ddddddddr crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas combined_clickable 9/8:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method combined_clickable_indication rrdddddddr crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas combined_clickable_indication 10/9:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas combined_clickable_indication_with 10/9:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* method-lambdas combined_clickable_with 9/8:on_click:F0 crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
+* lambdas combined_style 2/0:style1:F1,1:style2:F1 crates/kompoz-foundation/src/style/styles.rs
+* lambdas combined_style3 3/0:style1:F1,1:style2:F1,2:style3:F1 crates/kompoz-foundation/src/style/styles.rs
+* method-lambdas consume 1/0:predicate:v1 crates/kompoz-foundation/src/content/mod.rs TransferableContent
+* method-lambdas content_receiver 1/0:receive_content_listener:V1 crates/kompoz-foundation/src/content/mod.rs Modifier as ContentReceiverModifiers
+* method context_menu_open_detector ddr crates/kompoz-foundation/src/context_menu.rs Modifier as ContextMenuModifiers
+* method-lambdas context_menu_open_detector 3/2:on_open:F1 crates/kompoz-foundation/src/context_menu.rs Modifier as ContextMenuModifiers
+* method-lambdas context_menu_open_detector_with 3/2:on_open:F1 crates/kompoz-foundation/src/context_menu.rs Modifier as ContextMenuModifiers
+* method copy ddddddd crates/kompoz-foundation/src/text/keyboard_options.rs KeyboardOptions
+* lambdas create_sub_selections 5/2:get_id:v1,3:get_select_all:v2,4:create_boundary_selection:v4 crates/kompoz-foundation/src/text/selection/layout.rs
+* method default_min_size dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method-lambdas delete_if_selected_or 1/0:or:v1 crates/kompoz-foundation/src/text/selection/text_prepared_selection.rs TextFieldPreparedSelection
+* method desktop_scroll_type rd crates/kompoz-foundation/src/gestures/desktop_scroll.rs Modifier as DesktopScrollModifiers
+* method-lambdas detect_drag_gestures 1/0:on_drag:F2 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
+* method-lambdas detect_drag_gestures_after_long_press 1/0:on_drag:F2 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
+* method-lambdas detect_drag_gestures_with_matcher 2/1:on_drag:F1 crates/kompoz-foundation/src/gestures/drag_matcher.rs PointerInputScopeMatchedDrags
+* method-lambdas detect_horizontal_drag_gestures 1/0:on_horizontal_drag:F2 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
+* method-lambdas detect_transform_gestures 1/0:on_gesture:F4 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
+* method-lambdas detect_vertical_drag_gestures 1/0:on_vertical_drag:F2 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
+* method-lambdas disabled 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method drag dr crates/kompoz-foundation/src/gestures/draggable.rs {S} as DraggableStateExtensions
+* method drag dr crates/kompoz-foundation/src/gestures/draggable2d.rs {S} as Draggable2DStateExtensions
+* method-lambdas drag 2/1:block:S1 crates/kompoz-foundation/src/gestures/draggable.rs S as DraggableStateExtensions
+* method-lambdas drag 2/1:block:S1 crates/kompoz-foundation/src/gestures/draggable2d.rs S as Draggable2DStateExtensions
+* method-lambdas drag 2/1:on_drag:f1 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method-lambdas drag_and_drop_source 1/0:transfer_data:V1 crates/kompoz-foundation/src/draganddrop.rs Modifier as DragAndDropModifiers
+* method-lambdas drag_and_drop_source_with_decoration 2/0:draw_drag_decoration:F1,1:transfer_data:V1 crates/kompoz-foundation/src/draganddrop.rs Modifier as DragAndDropModifiers
+* method-lambdas drag_and_drop_target 2/0:should_start_drag_and_drop:V1 crates/kompoz-foundation/src/draganddrop.rs Modifier as DragAndDropModifiers
+* method draggable rrdddddd crates/kompoz-foundation/src/gestures/draggable.rs Modifier as DraggableModifiers
+* method draggable2d rdddddd crates/kompoz-foundation/src/gestures/draggable2d.rs Modifier as Draggable2DModifiers
+* method-lambdas edit 1/0:block:f1 crates/kompoz-foundation/src/text/input/text_field_state.rs TextFieldState
+* method-lambdas edit_as_user 4/3:block:f1 crates/kompoz-foundation/src/text/input/text_field_state.rs TextFieldState
+* method-lambdas edit_untransformed_text_as_user 2/1:block:f1 crates/kompoz-foundation/src/text/input/internal/transformed_text_field_state.rs TransformedTextFieldState
+* method-lambdas expand_indicator 1/0:content:F1 crates/kompoz-foundation/src/layout/flow_layout.rs ContextualFlowColumnOverflow
+* method-lambdas expand_indicator 1/0:content:F1 crates/kompoz-foundation/src/layout/flow_layout.rs ContextualFlowRowOverflow
+* method-lambdas expand_indicator 1/0:content:F1 crates/kompoz-foundation/src/layout/flow_layout.rs FlowColumnOverflow
+* method-lambdas expand_indicator 1/0:content:F1 crates/kompoz-foundation/src/layout/flow_layout.rs FlowRowOverflow
+* method-lambdas expand_or_collapse_indicator 4/0:expand_indicator:F1,1:collapse_indicator:F1 crates/kompoz-foundation/src/layout/flow_layout.rs ContextualFlowColumnOverflow
+* method-lambdas expand_or_collapse_indicator 4/0:expand_indicator:F1,1:collapse_indicator:F1 crates/kompoz-foundation/src/layout/flow_layout.rs ContextualFlowRowOverflow
+* method-lambdas expand_or_collapse_indicator 4/0:expand_indicator:F1,1:collapse_indicator:F1 crates/kompoz-foundation/src/layout/flow_layout.rs FlowColumnOverflow
+* method-lambdas expand_or_collapse_indicator 4/0:expand_indicator:F1,1:collapse_indicator:F1 crates/kompoz-foundation/src/layout/flow_layout.rs FlowRowOverflow
+* super f32 - FrExt
+* super f64 - FrExt
+* method fill_max_column_width d crates/kompoz-foundation/src/layout/flow_layout.rs Modifier as FlowLayoutScopeModifiers
+* method fill_max_height d crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method fill_max_row_height d crates/kompoz-foundation/src/layout/flow_layout.rs Modifier as FlowLayoutScopeModifiers
+* method fill_max_size d crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method fill_max_width d crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method fill_parent_max_height d crates/kompoz-foundation/src/lazy/list/item_scope.rs Modifier as LazyItemScopeModifiers
+* method fill_parent_max_size d crates/kompoz-foundation/src/lazy/list/item_scope.rs Modifier as LazyItemScopeModifiers
+* method fill_parent_max_width d crates/kompoz-foundation/src/lazy/list/item_scope.rs Modifier as LazyItemScopeModifiers
+* method-lambdas flex 1/0:flex_config:F1 crates/kompoz-foundation/src/layout/flex_box.rs Modifier as FlexBoxScopeModifiers
+* method fling_behavior rdddd crates/kompoz-foundation/src/pager/pager.rs PagerDefaults
+* method focusable dd crates/kompoz-foundation/src/focusable.rs Modifier as FocusableModifiers
+* method-lambdas focused 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* lambdas focused_rect_in_root 4/3:size_for_default_text_height:v0 crates/kompoz-foundation/src/text/text_field_delegate.rs
+* method-lambdas for_each_change 1/0:block:f2 crates/kompoz-foundation/src/text/input/change_tracker.rs ChangeList
+* method-lambdas for_each_change_reversed 1/0:block:f2 crates/kompoz-foundation/src/text/input/change_tracker.rs ChangeList
+* method-lambdas for_each_middle_info 1/0:block:f1 crates/kompoz-foundation/src/text/selection/layout.rs SelectionLayout
+* method-lambdas for_each_selectable_with_selection 1/0:block:v4 crates/kompoz-foundation/src/text/selection/manager.rs SelectionManager
+* method grid_item ddddd crates/kompoz-foundation/src/layout/grid.rs Modifier as GridScopeModifiers
+* method grid_item_area rd crates/kompoz-foundation/src/layout/grid.rs Modifier as GridScopeModifiers
+* method grid_item_ranges rrd crates/kompoz-foundation/src/layout/grid.rs Modifier as GridScopeModifiers
+* method height_in dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method-lambdas horizontal 2/1:arrange:F5 crates/kompoz-foundation/src/layout/arrangement.rs Arrangement
+* method-lambdas horizontal_drag 2/1:on_drag:f1 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method horizontal_scroll rddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
+* method horizontal_scroll_with_overscroll rrddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
+* method hoverable rd crates/kompoz-foundation/src/hoverable.rs Modifier as HoverableModifiers
+* method-lambdas hovered 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* super i32 - FrExt
+* lambdas index_key 1/0:key:V1 crates/kompoz-foundation/src/lazy/list/dsl.rs
+* lambdas indexed_key 1/0:key:V2 crates/kompoz-foundation/src/lazy/list/dsl.rs
+* lambdas input_transformation 1/0:transform:F1 crates/kompoz-foundation/src/text/input/input_transformation.rs
+* method item dddr crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method item dddr crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method item ddr crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas item 3/2:content:F0 crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas item 3/2:on_click:F0 crates/kompoz-foundation/src/text/context_menu.rs TextContextMenuComponent
+* method-lambdas item 4/3:content:F0 crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method-lambdas item 4/3:content:F0 crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* lambdas item_key 1/0:key:V1 crates/kompoz-foundation/src/lazy/list/dsl.rs
+* method items rdddr crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method items rdddr crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method items rddr crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas items 4/3:item_content:F1 crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas items 5/4:item_content:F1 crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method-lambdas items 5/4:item_content:F1 crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method items_indexed rdddr crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method items_indexed rdddr crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method items_indexed rddr crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas items_indexed 4/3:item_content:F2 crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas items_indexed 5/4:item_content:F2 crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method-lambdas items_indexed 5/4:item_content:F2 crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method items_list rdddr crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method items_list rdddr crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method items_list rddr crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas items_list 4/3:item_content:F1 crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas items_list 5/4:item_content:F1 crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method-lambdas items_list 5/4:item_content:F1 crates/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method-lambdas keyboard_modifiers 1/0:keyboard_modifiers:V1 crates/kompoz-foundation/src/gestures/tap.rs DetectTapGestures
+* fn lazy_grid_prefetch_strategy d crates/kompoz-foundation/src/lazy/grid/prefetch_strategy.rs
+* fn lazy_grid_snap_layout_info_provider rd crates/kompoz-foundation/src/gestures/snapping/lazy_grid.rs
+* fn lazy_layout_cache_window dd crates/kompoz-foundation/src/lazy/layout/cache_window.rs
+* fn lazy_layout_cache_window_of_fractions dd crates/kompoz-foundation/src/lazy/layout/cache_window.rs
+* fn lazy_list_prefetch_strategy d crates/kompoz-foundation/src/lazy/list/prefetch_strategy.rs
+* fn lazy_list_snap_layout_info_provider rd crates/kompoz-foundation/src/gestures/snapping/lazy_list.rs
+* method magnifier rddddddd crates/kompoz-foundation/src/magnifier.rs Modifier as MagnifierModifiers
+* method-lambdas magnifier 8/0:source_center:V1 crates/kompoz-foundation/src/magnifier.rs Modifier as MagnifierModifiers
+* method-lambdas magnifier_with 8/0:source_center:V1 crates/kompoz-foundation/src/magnifier.rs Modifier as MagnifierModifiers
+* method-lambdas new 1/0:calculate_spacing:V3 crates/kompoz-foundation/src/basic_marquee.rs MarqueeSpacing
+* method-lambdas new 1/0:layer_provider:V0 crates/kompoz-foundation/src/border_logic.rs BorderRenderer
+* method-lambdas new 1/0:matches:V1 crates/kompoz-foundation/src/pointer_matcher.rs PointerMatcher
+* method-lambdas new 1/0:position_provider:V1 crates/kompoz-foundation/src/tooltip_area.rs TooltipPlacement
+* method-lambdas new 1/0:provide:V0 crates/kompoz-foundation/src/text/selection/handles.rs OffsetProvider
+* method-lambdas new 1/0:transform:F1 crates/kompoz-foundation/src/text/input/input_transformation.rs InputTransformation
+* method-lambdas new 2/1:children:F1 crates/kompoz-foundation/src/text/inline_content.rs InlineTextContent
+* method-lambdas new 2/1:execute:F0 crates/kompoz-foundation/src/text/context_menu_area.rs TextContextMenuAction
+* method-lambdas new 2/1:on_click:F0 crates/kompoz-foundation/src/context_menu.rs ContextMenuItem
+* method-lambdas new 5/1:coordinates_callback:V0,2:layout_result_callback:V0,3:pinnable_container_callback:V0 crates/kompoz-foundation/src/text/selection/delegate.rs MultiWidgetSelectionDelegate
+* method offset dd crates/kompoz-foundation/src/layout/offset.rs Modifier as OffsetModifiers
+* method-lambdas offset_px 1/0:offset:V1 crates/kompoz-foundation/src/layout/offset.rs Modifier as OffsetModifiers
+* method-lambdas on_any 1/0:on_any:F1 crates/kompoz-foundation/src/text/keyboard_actions.rs KeyboardActions
+* method-lambdas on_changed 1/0:on_changed:F3 crates/kompoz-foundation/src/external_surface.rs AndroidSurface
+* method on_click ddddddr crates/kompoz-foundation/src/on_click.rs Modifier as OnClickModifiers
+* method-lambdas on_click 7/6:on_click:F0 crates/kompoz-foundation/src/on_click.rs Modifier as OnClickModifiers
+* method-lambdas on_click_with 7/6:on_click:F0 crates/kompoz-foundation/src/on_click.rs Modifier as OnClickModifiers
+* method-lambdas on_consumed_window_insets_changed 1/0:block:F1 crates/kompoz-foundation/src/layout/window_insets_padding.rs Modifier as WindowInsetsPaddingModifiers
+* method-lambdas on_destroyed 1/0:on_destroyed:F1 crates/kompoz-foundation/src/external_surface.rs AndroidSurface
+* method-lambdas on_double_tap 1/0:on_double_tap:F1 crates/kompoz-foundation/src/gestures/tap.rs DetectTapGestures
+* method on_drag dddddr crates/kompoz-foundation/src/gestures/drag_matcher.rs Modifier as OnDragModifiers
+* method-lambdas on_drag 6/2:on_drag_start:F1,3:on_drag_cancel:F0,4:on_drag_end:F0,5:on_drag:F1 crates/kompoz-foundation/src/gestures/drag_matcher.rs Modifier as OnDragModifiers
+* method-lambdas on_drag_cancel 1/0:on_drag_cancel:F0 crates/kompoz-foundation/src/gestures/drag.rs DetectAxisDragGestures
+* method-lambdas on_drag_cancel 1/0:on_drag_cancel:F0 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGestures
+* method-lambdas on_drag_cancel 1/0:on_drag_cancel:F0 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGesturesAfterLongPress
+* method-lambdas on_drag_cancel 1/0:on_drag_cancel:F0 crates/kompoz-foundation/src/gestures/drag_matcher.rs DetectMatchedDragGestures
+* method-lambdas on_drag_end 1/0:on_drag_end:F0 crates/kompoz-foundation/src/gestures/drag.rs DetectAxisDragGestures
+* method-lambdas on_drag_end 1/0:on_drag_end:F0 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGestures
+* method-lambdas on_drag_end 1/0:on_drag_end:F0 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGesturesAfterLongPress
+* method-lambdas on_drag_end 1/0:on_drag_end:F0 crates/kompoz-foundation/src/gestures/drag_matcher.rs DetectMatchedDragGestures
+* method-lambdas on_drag_end_with 1/0:on_drag_end:F1 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGestures
+* method-lambdas on_drag_start 1/0:on_drag_start:F1 crates/kompoz-foundation/src/gestures/drag.rs DetectAxisDragGestures
+* method-lambdas on_drag_start 1/0:on_drag_start:F1 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGestures
+* method-lambdas on_drag_start 1/0:on_drag_start:F1 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGesturesAfterLongPress
+* method-lambdas on_drag_start 1/0:on_drag_start:F1 crates/kompoz-foundation/src/gestures/drag_matcher.rs DetectMatchedDragGestures
+* method-lambdas on_drag_start_with 1/0:on_drag_start:F3 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGestures
+* method-lambdas on_drag_with 6/2:on_drag_start:F1,3:on_drag_cancel:F0,4:on_drag_end:F0,5:on_drag:F1 crates/kompoz-foundation/src/gestures/drag_matcher.rs Modifier as OnDragModifiers
+* method-lambdas on_focused_bounds_changed 1/0:on_positioned:F1 crates/kompoz-foundation/src/focused_bounds.rs Modifier as FocusedBoundsModifiers
+* method-lambdas on_key_event 8/7:on_submit:v0 crates/kompoz-foundation/src/text/input/internal/text_field_key_event_handler.rs TextFieldKeyEventHandler
+* method-lambdas on_long_press 1/0:on_long_press:F1 crates/kompoz-foundation/src/gestures/tap.rs DetectTapGestures
+* method-lambdas on_pre_key_event 3/2:deselect:f0 crates/kompoz-foundation/src/text/input/internal/text_field_key_event_handler.rs TextFieldKeyEventHandler
+* method-lambdas on_press 1/0:on_press:S2 crates/kompoz-foundation/src/gestures/tap.rs DetectTapGestures
+* method-lambdas on_surface 1/0:on_surface:S4 crates/kompoz-foundation/src/external_surface.rs AndroidExternalSurfaceScope
+* method-lambdas on_tap 1/0:on_tap:F1 crates/kompoz-foundation/src/gestures/tap.rs DetectTapGestures
+* lambdas output_transformation 1/0:transform:F1 crates/kompoz-foundation/src/text/input/output_transformation.rs
+* method padding_from rdd crates/kompoz-foundation/src/layout/alignment_line.rs Modifier as AlignmentLinePaddingModifiers
+* method padding_from_baseline dd crates/kompoz-foundation/src/layout/alignment_line.rs Modifier as AlignmentLinePaddingModifiers
+* method padding_from_baseline_sp dd crates/kompoz-foundation/src/layout/alignment_line.rs Modifier as AlignmentLinePaddingModifiers
+* method padding_from_sp rdd crates/kompoz-foundation/src/layout/alignment_line.rs Modifier as AlignmentLinePaddingModifiers
+* method padding_hv dd crates/kompoz-foundation/src/layout/padding.rs Modifier as PaddingModifiers
+* method padding_sides dddd crates/kompoz-foundation/src/layout/padding.rs Modifier as PaddingModifiers
+* method pan_by rd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method-lambdas pressed 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method progress_semantics rdd crates/kompoz-foundation/src/progress_semantics.rs Modifier as ProgressSemanticsModifiers
+* kompozable remember_animated_magnifier_position r crates/kompoz-foundation/src/text/selection/container.rs
+* lambdas remember_animated_magnifier_position 1/0:target_calculation:V0 crates/kompoz-foundation/src/text/selection/container.rs
+* kompozable remember_basic_tooltip_state ddd crates/kompoz-foundation/src/basic_tooltip.rs
+* kompozable remember_default_prefetch_scheduler - crates/kompoz-foundation/src/lazy/layout/prefetch.rs
+* kompozable remember_draggable2d_state r crates/kompoz-foundation/src/gestures/draggable2d.rs
+* lambdas remember_draggable2d_state 1/0:on_delta:F1 crates/kompoz-foundation/src/gestures/draggable2d.rs
+* kompozable remember_draggable_state r crates/kompoz-foundation/src/gestures/draggable.rs
+* lambdas remember_draggable_state 1/0:on_delta:F1 crates/kompoz-foundation/src/gestures/draggable.rs
+* kompozable remember_lazy_grid_item_provider_lambda rr crates/kompoz-foundation/src/lazy/grid/grid.rs
+* kompozable remember_lazy_grid_state dd crates/kompoz-foundation/src/lazy/grid/state.rs
+* kompozable remember_lazy_grid_state_with_cache_window rdd crates/kompoz-foundation/src/lazy/grid/state.rs
+* kompozable remember_lazy_grid_state_with_prefetch_strategy ddd crates/kompoz-foundation/src/lazy/grid/state.rs
+* kompozable remember_lazy_layout_bring_into_view_spec rrr crates/kompoz-foundation/src/lazy/layout/support.rs
+* kompozable remember_lazy_list_item_provider_lambda rr crates/kompoz-foundation/src/lazy/list/list.rs
+* kompozable remember_lazy_list_state dd crates/kompoz-foundation/src/lazy/list/state.rs
+* kompozable remember_lazy_list_state_with_cache_window rdd crates/kompoz-foundation/src/lazy/list/state.rs
+* kompozable remember_lazy_list_state_with_prefetch_strategy ddd crates/kompoz-foundation/src/lazy/list/state.rs
+* kompozable remember_lazy_staggered_grid_state dd crates/kompoz-foundation/src/lazy/staggeredgrid/state.rs
+* kompozable remember_old_scrollbar_adapter r crates/kompoz-foundation/src/scrollbar.rs
+* kompozable remember_on_text_layout r crates/kompoz-foundation/src/text/basic_text.rs
+* kompozable remember_overscroll_effect - crates/kompoz-foundation/src/overscroll.rs
+* kompozable remember_pager_item_provider_lambda rrr crates/kompoz-foundation/src/pager/lazy_layout_pager.rs
+* kompozable remember_pager_state ddr crates/kompoz-foundation/src/pager/state.rs
+* lambdas remember_pager_state 3/2:page_count:V0 crates/kompoz-foundation/src/pager/state.rs
+* kompozable remember_platform_default_fling_behavior - crates/kompoz-foundation/src/gestures/fling.rs
+* kompozable remember_platform_overscroll_effect - crates/kompoz-foundation/src/overscroll_android.rs
+* kompozable remember_platform_overscroll_factory dd crates/kompoz-foundation/src/overscroll_android.rs
+* kompozable remember_scroll_state d crates/kompoz-foundation/src/scroll.rs
+* kompozable remember_scrollable2d_state r crates/kompoz-foundation/src/gestures/scrollable2d_state.rs
+* lambdas remember_scrollable2d_state 1/0:consume_scroll_delta:V1 crates/kompoz-foundation/src/gestures/scrollable2d_state.rs
+* kompozable remember_scrollable_state r crates/kompoz-foundation/src/gestures/scrollable_state.rs
+* lambdas remember_scrollable_state 1/0:consume_scroll_delta:V1 crates/kompoz-foundation/src/gestures/scrollable_state.rs
+* kompozable remember_scrollbar_adapter r crates/kompoz-foundation/src/scrollbar.rs
+* kompozable remember_selection_controller - crates/kompoz-foundation/src/text/basic_text.rs
+* kompozable remember_selection_state - crates/kompoz-foundation/src/text/selection/state.rs
+* kompozable remember_snap_fling_behavior r crates/kompoz-foundation/src/gestures/snapping/snap_fling_behavior.rs
+* kompozable remember_snap_fling_behavior_for_grid rd crates/kompoz-foundation/src/gestures/snapping/lazy_grid.rs
+* kompozable remember_snap_fling_behavior_for_list rd crates/kompoz-foundation/src/gestures/snapping/lazy_list.rs
+* kompozable remember_staggered_grid_item_provider_lambda rr crates/kompoz-foundation/src/lazy/staggeredgrid/grid.rs
+* kompozable remember_text_field_horizontal_scroll_state d crates/kompoz-foundation/src/text/text_field_scroll_state.rs
+* kompozable remember_text_field_scroll_state rd crates/kompoz-foundation/src/text/text_field_scroll_state.rs
+* kompozable remember_text_field_state dd crates/kompoz-foundation/src/text/input/text_field_state.rs
+* kompozable remember_text_field_vertical_scroll_state d crates/kompoz-foundation/src/text/text_field_scroll_state.rs
+* kompozable remember_transformable_state r crates/kompoz-foundation/src/gestures/transformable_state.rs
+* lambdas remember_transformable_state 1/0:on_transformation:F4 crates/kompoz-foundation/src/gestures/transformable_state.rs
+* kompozable remember_updated_style_state rd crates/kompoz-foundation/src/style/state.rs
+* lambdas remember_updated_style_state 2/1:block:f1 crates/kompoz-foundation/src/style/state.rs
+* method request_scroll_to_item rd crates/kompoz-foundation/src/lazy/grid/state.rs LazyGridState
+* method request_scroll_to_item rd crates/kompoz-foundation/src/lazy/list/state.rs LazyListState
+* method request_scroll_to_item rd crates/kompoz-foundation/src/lazy/staggeredgrid/state.rs LazyStaggeredGridState
+* method request_scroll_to_page rd crates/kompoz-foundation/src/pager/state.rs PagerState
+* method required_height_in dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method required_size_in dddd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method required_width_in dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method rotate_by rd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+kompoz-foundation/layout_modifiers kompozable rtl r crates/kompoz-foundation/tests/layout_modifiers.rs
+kompoz-foundation/layout_modifiers lambdas rtl 1/0:content:f0 crates/kompoz-foundation/tests/layout_modifiers.rs
+* method-lambdas saver_configured 5/2:positional_threshold:V1,3:velocity_threshold:V0,4:confirm_value_change:V1 crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method-lambdas saver_confirming 1/0:confirm_value_change:V1 crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* method scroll dr crates/kompoz-foundation/src/gestures/scrollable2d_state.rs {S} as Scrollable2DStateExtensions
+* method scroll dr crates/kompoz-foundation/src/gestures/scrollable_state.rs {S} as ScrollableStateExtensions
+* method-lambdas scroll 2/1:block:S1 crates/kompoz-foundation/src/gestures/scrollable2d_state.rs S as Scrollable2DStateExtensions
+* method-lambdas scroll 2/1:block:S1 crates/kompoz-foundation/src/gestures/scrollable_state.rs S as ScrollableStateExtensions
+* builder scroll_by - crates/kompoz-foundation/src/gestures/scrollable2d_state.rs {S} as Scrollable2DStateExtensions
+* builder scroll_by - crates/kompoz-foundation/src/gestures/scrollable_state.rs {S} as ScrollableStateExtensions
+* method scroll_to_item rd crates/kompoz-foundation/src/lazy/grid/state.rs LazyGridState
+* method scroll_to_item rd crates/kompoz-foundation/src/lazy/list/state.rs LazyListState
+* method scroll_to_item rd crates/kompoz-foundation/src/lazy/staggeredgrid/state.rs LazyStaggeredGridState
+* method scroll_to_page rd crates/kompoz-foundation/src/pager/state.rs PagerState
+* method scrollable rrdddddd crates/kompoz-foundation/src/gestures/scrollable.rs Modifier as ScrollableModifiers
+* method scrollable2d rdddd crates/kompoz-foundation/src/gestures/scrollable2d.rs Modifier as Scrollable2DModifiers
+* method scrollable_area rrddddd crates/kompoz-foundation/src/scrollable_area.rs Modifier as ScrollableAreaModifiers
+* method scrollable_area_with_overscroll rrrddddd crates/kompoz-foundation/src/scrollable_area.rs Modifier as ScrollableAreaModifiers
+* method selectable rdddr crates/kompoz-foundation/src/selection/selectable.rs Modifier as SelectableModifiers
+* method-lambdas selectable 5/4:on_click:F0 crates/kompoz-foundation/src/selection/selectable.rs Modifier as SelectableModifiers
+* method selectable_indication rrrddr crates/kompoz-foundation/src/selection/selectable.rs Modifier as SelectableModifiers
+* method-lambdas selectable_indication 6/5:on_click:F0 crates/kompoz-foundation/src/selection/selectable.rs Modifier as SelectableModifiers
+* method-lambdas selectable_indication_with 6/5:on_click:F0 crates/kompoz-foundation/src/selection/selectable.rs Modifier as SelectableModifiers
+* method-lambdas selectable_with 5/4:on_click:F0 crates/kompoz-foundation/src/selection/selectable.rs Modifier as SelectableModifiers
+* method-lambdas selected 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method-lambdas set_on_selection_change 1/0:on_selection_change:F1 crates/kompoz-foundation/src/text/selection/manager.rs SelectionManager
+* method-lambdas should_await_touch_slop 1/0:should_await_touch_slop:V0 crates/kompoz-foundation/src/gestures/drag.rs DetectDragGestures
+* builder size - crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method size_in dddd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method-lambdas state_key 2/1:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method-lambdas state_of 3/1:block:f0,2:active:v2 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method sticky_header ddr crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method sticky_header ddr crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method-lambdas sticky_header 3/2:content:F1 crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
+* method-lambdas sticky_header 3/2:content:F1 crates/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method stop_scroll d crates/kompoz-foundation/src/gestures/scrollable2d_state.rs {S} as Scrollable2DStateExtensions
+* method stop_scroll d crates/kompoz-foundation/src/gestures/scrollable_state.rs {S} as ScrollableStateExtensions
+* method stop_transformation d crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method styleable dr crates/kompoz-foundation/src/style/modifier.rs Modifier as StyleModifiers
+* method-lambdas styleable 2/1:style:F1 crates/kompoz-foundation/src/style/modifier.rs Modifier as StyleModifiers
+* method-lambdas styleable_with 2/1:style:F1 crates/kompoz-foundation/src/style/modifier.rs Modifier as StyleModifiers
+* lambdas tap_press_text_field_modifier 4/3:on_tap:F1 crates/kompoz-foundation/src/text/text_field_pointer.rs
+* method-lambdas then 1/0:other:F1 crates/kompoz-foundation/src/layout/flex_box.rs FlexBoxConfig
+* method-lambdas then 1/0:other:F1 crates/kompoz-foundation/src/layout/flex_box.rs FlexConfig
+* method-lambdas then 1/0:other:F1 crates/kompoz-foundation/src/style/styles.rs Style
+* method toggleable rdddr crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas toggleable 5/4:on_value_change:F1 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method toggleable_indication rrrddr crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas toggleable_indication 6/5:on_value_change:F1 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas toggleable_indication_with 6/5:on_value_change:F1 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas toggleable_with 5/4:on_value_change:F1 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method transform dr crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method-lambdas transform 2/1:block:S1 crates/kompoz-foundation/src/gestures/transformable_state.rs S as TransformableStateExtensions
+* method transformable rdd crates/kompoz-foundation/src/gestures/transformable.rs Modifier as TransformableModifiers
+* method transformable_with_can_pan rrdd crates/kompoz-foundation/src/gestures/transformable.rs Modifier as TransformableModifiers
+* method-lambdas transformable_with_can_pan 4/1:can_pan:V1 crates/kompoz-foundation/src/gestures/transformable.rs Modifier as TransformableModifiers
+* method-lambdas tri_state_toggle_indeterminate 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method-lambdas tri_state_toggle_off 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method-lambdas tri_state_toggle_on 1/0:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
+* method tri_state_toggleable rdddr crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas tri_state_toggleable 5/4:on_click:F0 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method tri_state_toggleable_indication rrrddr crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas tri_state_toggleable_indication 6/5:on_click:F0 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas tri_state_toggleable_indication_with 6/5:on_click:F0 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method-lambdas tri_state_toggleable_with 5/4:on_click:F0 crates/kompoz-foundation/src/selection/toggleable.rs Modifier as ToggleableModifiers
+* method update_anchors rd crates/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
+* lambdas update_selection_touch_mode 2/1:update_touch_mode:F1 crates/kompoz-foundation/src/text/selection/gestures.rs
+* method-lambdas vertical 2/1:arrange:F4 crates/kompoz-foundation/src/layout/arrangement.rs Arrangement
+* method-lambdas vertical_drag 2/1:on_drag:f1 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method vertical_scroll rddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
+* method vertical_scroll_with_overscroll rrddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
+* method weight rd crates/kompoz-foundation/src/layout/scope.rs Modifier as LayoutScopeModifiers
+* method width_in dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method-lambdas with_enabled 3/2:on_click:F0 crates/kompoz-foundation/src/context_menu.rs ContextMenuItem
+* method-lambdas with_interaction_processor 2/1:processor:S2 crates/kompoz-foundation/src/style/state.rs StyleStateKey
+* method-lambdas with_interval 2/1:block:v2 crates/kompoz-foundation/src/lazy/layout/interval.rs LazyLayoutIntervalContent
+* method wrap_content_height dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method wrap_content_size dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method wrap_content_width dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method zoom_by rd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions

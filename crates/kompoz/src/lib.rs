@@ -31,6 +31,9 @@
 // (the macros name this crate `::kompoz` in it too)
 extern crate self as kompoz;
 
+// (stage 20 WP-IDX) The markers of the libraries the features gate, which the Kotlin syntax's output calls
+mod libraries;
+
 pub use kompoz_animation as animation;
 pub use kompoz_animation_graphics as animation_graphics;
 pub use kompoz_coroutines as coroutines;
@@ -292,7 +295,6 @@ pub mod prelude {
     // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
     // prelude's the animations' as before — the Kotlin syntax names the player's by its path, or by the file's import
     // of `plyg.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
-    pub use kompoz_animation::RepeatMode;
     pub use kompoz_media_player::prelude::*;
     // (stage 17 V6b: dev.nucleusframework.mediaplayer.session — MediaSessionEffect, MediaSessionBinding,
     // platformMediaSession… —, .audio — AudioPlayer, rememberAudioPlayerLiveState… — and
@@ -302,7 +304,6 @@ pub mod prelude {
     // `plyg.kompozr.media.control.MediaPlaybackState`: the index's `PRELUDE_PICKS`)
     pub use kompoz_audio_player::prelude::*;
     pub use kompoz_media_control::{MediaControlEvent, MediaControlService, MediaMetadata, MediaPlaybackStatus};
-    pub use kompoz_media_engine::MediaPlaybackState;
     pub use kompoz_media_session::prelude::*;
     // (stage 18: androidx.media3.effect and .transformer — Effect, HslAdjustment, Presentation, OverlayEffect…,
     // Transformer, EditedMediaItem…; Media3's `MediaItem` and `Composition` are the transformer's, the prelude's the
@@ -317,7 +318,7 @@ pub mod prelude {
     // both have one, as in a Compose app's imports)
     pub use crate::Icons;
     pub use kompoz_material_icons_core::{MaterialPathBuilder, material_icon};
-    pub use kompoz_material3::{Icon, Surface, Text};
+    pub use kompoz_material3::Text;
     // (WP6: pickers — java.time's dates, as a Kotlin/JVM file imports them for the date pickers' JVM forms; stage 14
     // WPD: its instants and zones, java.util's Calendar, Date, TimeZone and Locale — `JavaLocale`, Kotlin's `Locale`
     // where a file imports `java.util.Locale` —, java.text's SimpleDateFormat, as TimePickerSamples import them;
@@ -341,22 +342,26 @@ pub mod prelude {
     pub use kompoz_graphics::{shape, unit};
     pub use kompoz_ui::{draw, input};
 
-    // (Compose's painters and vector content: `Image(rememberVectorPainter(icon))`, `Path(pathData = …)`; Compose's
-    // `DefaultAlpha`, a painter's `draw(size)` default)
-    pub use kompoz_ui::draw::vector::{Group, Path};
+    // (Compose's painters and vector content: `Image(rememberVectorPainter(icon))`, `Path(pathData = …)` — `Group` and
+    // `Path` are the table's picks —; Compose's `DefaultAlpha`, a painter's `draw(size)` default)
     // (Compose's Canvas and Paint of `drawIntoCanvas { it.drawRect(rect, Paint()) }`: the type beside the Canvas
     // composable, of another namespace; Kotlin's `Canvas(imageBitmap)` is `canvas_of_image`)
     pub use kompoz_ui::draw::{
         BitmapPainter, BrushPainter, ColorPainter, DefaultAlpha, Painter, VectorPainter, remember_vector_painter,
         remember_vector_painter_content,
     };
-    pub use kompoz_ui::draw::{Canvas, Paint, PaintingStyle, canvas_of_image};
+    pub use kompoz_ui::draw::{Paint, PaintingStyle, canvas_of_image};
     // (animation-graphics': `Image(rememberAnimatedVectorPainter(image, atEnd))`; its modules `res` and `vector`
     // stay under `kompoz::animation_graphics`)
     pub use kompoz_animation_graphics::{
         AnimatedImageVector, NoXmlResources, ResourceReference, XmlResourceError, XmlResources,
         remember_animated_vector_painter,
     };
+
+    // (stage 20 WP-IDX) The names several crates have, the one the prelude means (`Canvas`, `Surface`, `RepeatMode`,
+    // `Window`…): picked in one table, crates/kompoz/libraries.txt, which the Kotlin front end's PRELUDE_PICKS are too
+    // (`cargo xtask kotlin-index` writes both and checks that no feature changes what a name means)
+    include!("prelude_picks.rs");
 
     pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
     /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
@@ -371,9 +376,9 @@ pub mod prelude {
     // (what `application` and `singleWindowApplication` return: a Kotlin `fun main() = application { … }`'s type)
     pub use kompoz_ui::window::{
         ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuScope, Notification, NotificationType,
-        SingleWindowApplicationScope, Tray, TrayAction, TrayState, Window, WindowPlacement, WindowPopup,
-        WindowPosition, WindowScope, WindowState, exit_application, is_tray_supported, remember_notification,
-        remember_tray_state, remember_window_state,
+        SingleWindowApplicationScope, Tray, TrayAction, TrayState, WindowPlacement, WindowPopup, WindowPosition,
+        WindowScope, WindowState, exit_application, is_tray_supported, remember_notification, remember_tray_state,
+        remember_window_state,
     };
     pub use std::process::ExitCode;
     // (WP1b: toggle_split — the trait a TooltipBox's `positionProvider` is: Kotlin code naming none of it still
@@ -392,7 +397,7 @@ pub mod prelude {
     // app imports them beside BackHandler)
     pub use kompoz_ui::back::{BackEventCompat, PredictiveBackHandler};
     pub use kompoz_ui::focus::FocusRequester;
-    pub use kompoz_ui::input::{Key, KeyEvent, KeyEventType};
+    pub use kompoz_ui::input::{KeyEvent, KeyEventType};
     pub use kompoz_ui::semantics::CustomAccessibilityAction;
     // (stage 18 D: the system's authentication prompt)
     pub use kompoz_ui::authentication::{
@@ -462,5 +467,5 @@ pub mod prelude {
     pub use kompoz_ui::platform::{ImeAction, KeyboardCapitalization, KeyboardType};
     // (WP4a: tooling preview) (Compose's androidx.compose.ui.tooling.preview: `LoremIpsum().values.first()` in the
     // samples)
-    pub use kompoz_ui::tooling::preview::{CollectionPreviewParameterProvider, LoremIpsum, PreviewParameterProvider};
+    pub use kompoz_ui::tooling::preview::{CollectionPreviewParameterProvider, LoremIpsum};
 }

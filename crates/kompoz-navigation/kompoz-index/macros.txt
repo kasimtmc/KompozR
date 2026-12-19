@@ -1,0 +1,114 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super BackStackEntryIdViewModel - ViewModel
+* super CollectionNavType - NavTypeImpl
+* super ControllerNavigatorState - NavigatorStateImpl
+kompoz-navigation/nav_host kompozable CounterView r crates/kompoz-navigation/tests/nav_host.rs
+* super DestinationBuilder - KtClassOf
+* kompozable DialogHost r crates/kompoz-navigation/src/compose/dialog.rs
+* super DialogNavigator - Navigator
+* super DialogNavigatorDestination - NavDestination
+* super DialogNavigatorDestinationBuilder - DestinationBuilder
+* super DialogNavigatorDestinationBuilder - NavDestinationBuilder
+* super EntryData - HasDefaultViewModelProviderFactory
+* super EntryData - LifecycleOwner
+* super EntryData - SavedStateRegistryOwner
+* super EntryData - ViewModelStoreOwner
+* super EnumListNavType - CollectionNavType
+* super EnumListNavType - NavTypeImpl
+* super EnumNavType - NavTypeImpl
+* super EnumNullableNavType - NavTypeImpl
+* super HandlerCallbacks - NavigationEventHandlerCallbacks
+* super KompozNavGraphNavigator - Navigator
+* super KompozNavigator - Navigator
+* super KompozNavigatorDestination - NavDestination
+* super KompozNavigatorDestinationBuilder - DestinationBuilder
+* super KompozNavigatorDestinationBuilder - NavDestinationBuilder
+* method-lambdas LocalOwnersProvider 2/1:content:f0 crates/kompoz-navigation/src/compose/provider.rs NavBackStackEntry
+* super NavBackStackEntry - LifecycleOwner
+* super NavDeepLinkRequest - IntoNavTarget
+* super NavDestinationBuilder - DestinationBuilder
+* super NavGraph - NavDestination
+* super NavGraphBuilder - DestinationBuilder
+* super NavGraphNavigator - Navigator
+* kompozable NavHost rrddddddddddr crates/kompoz-navigation/src/compose/host.rs
+* lambdas NavHost 13/5:enter_transition:V1,6:exit_transition:V1,9:predictive_pop_enter_transition:V2,10:predictive_pop_exit_transition:V2,12:builder:f1 crates/kompoz-navigation/src/compose/host.rs
+* kompozable NavHost_graph rrddddddddd crates/kompoz-navigation/src/compose/host.rs
+* lambdas NavHost_graph 11/4:enter_transition:V1,5:exit_transition:V1,8:predictive_pop_enter_transition:V2,9:predictive_pop_exit_transition:V2 crates/kompoz-navigation/src/compose/host.rs
+* kompozable NavHost_of rrdddddddddddr crates/kompoz-navigation/src/compose/host.rs
+* lambdas NavHost_of 14/6:enter_transition:V1,7:exit_transition:V1,10:predictive_pop_enter_transition:V2,11:predictive_pop_exit_transition:V2,13:builder:f1 crates/kompoz-navigation/src/compose/host.rs
+* super NavTarget - IntoNavTarget
+* super NavTypeImpl - KtClassOf
+* super NavUri - IntoNavTarget
+* super NavViewModelStoreProvider - KtClassOf
+* super Navigator - KtClassOf
+* super NavigatorExtras - KtClassOf
+* super NavigatorStateImpl - KtClassOf
+* super NoOpNavigator - Navigator
+* super OnDestinationChangedListener - KtClassOf
+* super Option - RouteValue
+* kompozable PopulateVisibleList rr crates/kompoz-navigation/src/compose/dialog.rs
+* super RouteClass - IntoStartDestination
+kompoz-navigation/nav_host kompozable SaveableScreen r crates/kompoz-navigation/tests/nav_host.rs
+* super SavedState - BundleGetters
+* super SavedState - BundleSetters
+* super SavedStateHandle - SavedStateHandleRoutes
+* super SavedStateViewModel - ViewModel
+* super String - IntoDestinationTarget
+* super String - IntoNavTarget
+* super String - RouteValue
+* super StringNonNullableNavType - NavTypeImpl
+* super UUID - RouteValue
+* super Vec - RouteValue
+* method-lambdas argument 2/1:argument_builder:f1 crates/kompoz-navigation/src/builder.rs NavDestinationBuilder
+* super char - RouteValue
+* method-lambdas create_graph 3/2:builder:f1 crates/kompoz-navigation/src/builder.rs NavController
+* method-lambdas create_graph_typed 4/3:builder:f1 crates/kompoz-navigation/src/builder.rs NavController
+* method-lambdas deep_link_of_with 2/1:nav_deep_link_builder:f1 crates/kompoz-navigation/src/builder.rs NavDestinationBuilder
+* method-lambdas deep_link_with 1/0:nav_deep_link_builder:f1 crates/kompoz-navigation/src/builder.rs NavDestinationBuilder
+* method dialog rdddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas dialog 5/4:content:F1 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method dialog_class rdddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas dialog_class 5/4:content:F1 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method dialog_of dddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas dialog_of 4/3:content:F1 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* super i16 - RouteValue
+* super i32 - IntoDestinationTarget
+* super i8 - RouteValue
+* method kompozable rdddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas kompozable 9/8:content:F2 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method kompozable_class rdddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas kompozable_class 9/8:content:F2 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method kompozable_of dddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas kompozable_of 8/7:content:F2 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* lambdas nav_argument 2/1:builder:f1 crates/kompoz-navigation/src/argument.rs
+* lambdas nav_deep_link 1/0:deep_link_builder:f1 crates/kompoz-navigation/src/deep_link.rs
+* lambdas nav_deep_link_of_with 3/2:deep_link_builder:f1 crates/kompoz-navigation/src/deep_link.rs
+* kompozable nav_host_content rrrrrr crates/kompoz-navigation/src/compose/host.rs
+* kompozable nav_host_impl rrrrr crates/kompoz-navigation/src/compose/host.rs
+* lambdas nav_options 1/0:options_builder:f1 crates/kompoz-navigation/src/options.rs
+* method-lambdas navigate_with 2/1:builder:f1 crates/kompoz-navigation/src/controller.rs NavController
+* method navigation rrdddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas navigation 10/9:builder:f1 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas navigation 3/2:builder:f1 crates/kompoz-navigation/src/builder.rs NavigatorProvider
+* method navigation_class rrdddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas navigation_class 10/9:builder:f1 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method navigation_of rdddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas navigation_of 9/8:builder:f1 crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
+* method-lambdas navigation_typed 4/3:builder:f1 crates/kompoz-navigation/src/builder.rs NavigatorProvider
+* method-lambdas new 2/1:content:F2 crates/kompoz-navigation/src/compose/navigator.rs KompozNavigatorDestination
+* method-lambdas new 3/2:content:F1 crates/kompoz-navigation/src/compose/dialog.rs DialogNavigatorDestination
+* method-lambdas new 3/2:content:F2 crates/kompoz-navigation/src/compose/builder.rs KompozNavigatorDestinationBuilder
+* method-lambdas new 4/3:content:F1 crates/kompoz-navigation/src/compose/builder.rs DialogNavigatorDestinationBuilder
+* method-lambdas new_class 4/3:content:F2 crates/kompoz-navigation/src/compose/builder.rs KompozNavigatorDestinationBuilder
+* method-lambdas new_class 5/4:content:F1 crates/kompoz-navigation/src/compose/builder.rs DialogNavigatorDestinationBuilder
+* method-lambdas pop_up_to 2/1:pop_up_to_builder:f1 crates/kompoz-navigation/src/options.rs NavOptionsBuilder
+* method-lambdas pop_up_to_class 2/1:pop_up_to_builder:f1 crates/kompoz-navigation/src/options.rs NavOptionsBuilder
+* method-lambdas pop_up_to_id_with 2/1:pop_up_to_builder:f1 crates/kompoz-navigation/src/options.rs NavOptionsBuilder
+* method-lambdas pop_up_to_object 2/1:pop_up_to_builder:f1 crates/kompoz-navigation/src/options.rs NavOptionsBuilder
+* method-lambdas pop_up_to_of 1/0:pop_up_to_builder:f1 crates/kompoz-navigation/src/options.rs NavOptionsBuilder
+* kompozable remember_nav_controller d crates/kompoz-navigation/src/compose/host.rs
+* kompozable remember_nav_host_event_handler rr crates/kompoz-navigation/src/compose/host.rs
+* kompozable remember_visible_list r crates/kompoz-navigation/src/compose/dialog.rs

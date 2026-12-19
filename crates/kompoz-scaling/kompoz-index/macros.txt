@@ -1,0 +1,43 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* kompozable AdaptiveRow ddddddr crates/kompoz-scaling/src/adaptive_row.rs
+* lambdas AdaptiveRow 7/6:content:F0 crates/kompoz-scaling/src/adaptive_row.rs
+* super AdaptiveRowPolicy - MeasurePolicy
+kompoz-scaling/minimum kompozable Drawn rrr crates/kompoz-scaling/tests/minimum.rs
+* super FallbackShown - ShownArea
+kompoz-scaling/scaling kompozable Items rrr crates/kompoz-scaling/tests/scaling.rs
+kompoz-scaling/minimum kompozable ListShell rrr crates/kompoz-scaling/tests/minimum.rs
+* super MeasureState - MeasurePolicy
+* super MenuPolicy - MeasurePolicy
+* super MinimumTargetElement - ModifierNodeElement
+* super MinimumTargetNode - LayoutModifierNode
+* super MinimumTargetNode - ModifierNode
+* kompozable OverflowMenu rrr crates/kompoz-scaling/src/adaptive_row.rs
+* super OverflowPriorityElement - ModifierNodeElement
+* super OverflowPriorityNode - ModifierNode
+* super OverflowPriorityNode - ParentDataModifierNode
+* super PointerTrackerElement - ModifierNodeElement
+* super PointerTrackerNode - ModifierNode
+* super PointerTrackerNode - PointerInputModifierNode
+* super ReadableWidthElement - ModifierNodeElement
+* super ReadableWidthNode - LayoutModifierNode
+* super ReadableWidthNode - ModifierNode
+kompoz-scaling/minimum kompozable Shell rrr crates/kompoz-scaling/tests/minimum.rs
+* super SmoothReflowElement - ModifierNodeElement
+* super SmoothReflowNode - ApproachLayoutModifierNode
+* super SmoothReflowNode - LayoutModifierNode
+* super SmoothReflowNode - ModifierNode
+* kompozable SmoothScaling ddr crates/kompoz-scaling/src/scaling.rs
+* lambdas SmoothScaling 3/2:content:F0 crates/kompoz-scaling/src/scaling.rs
+* fn SmoothScalingPolicy dddddddddddd crates/kompoz-scaling/src/policy.rs
+* kompozable current_smooth_window_size_class - crates/kompoz-scaling/src/hysteresis.rs
+* kompozable fluid rrdd crates/kompoz-scaling/src/fluid_values.rs
+* kompozable fluid_sp rrdd crates/kompoz-scaling/src/fluid_values.rs
+* method minimum_target_size d crates/kompoz-scaling/src/targets.rs Modifier as TargetModifiers
+* method readable_width dd crates/kompoz-scaling/src/targets.rs Modifier as TargetModifiers
+* kompozable remember_breakpoint_index rrd crates/kompoz-scaling/src/hysteresis.rs
+* kompozable smooth_navigation_suite_type d crates/kompoz-scaling/src/navigation.rs
+* method smooth_reflow d crates/kompoz-scaling/src/reflow.rs Modifier as ReflowModifiers
+* kompozable window_size_dp - crates/kompoz-scaling/src/scaling.rs
