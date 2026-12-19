@@ -1,9 +1,13 @@
-//! (stage 19) An app of a single instance (`App::single_instance`): as it starts, the app claims its id
-//! ([`claim`]); the first launch keeps it and listens, a later one hands its command line, the directory it was
-//! started in and its activation token to the first and ends. What the first hears is queued here from any thread
-//! ([`deliver`]: its listener's, Android's new intents, macOS's reopen and URLs), the root host woken; the app core
-//! takes it at its next frame ([`take`]) and gives it to the app (`KompozHost::second_instance`), the window brought to
-//! the front first, an address among the arguments opened as a deep link.
+//! How a desktop app's launches find each other, a KompozR library (stage 19; its own crate from stage 20): the
+//! claim of `App::single_instance`. As the app starts it claims its id ([`claim`]); the first launch keeps it and
+//! listens, a later one hands its command line, the directory it was started in and its activation token to the first
+//! and ends. What the first hears goes to the core's queue
+//! ([`deliver`](kompoz_ui::single_instance::deliver)), which the app core gives to the app.
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it; an app on the crates directly names it once:
+//! `kompoz_platform::link_libraries!(kompoz_single_instance);`. It sets the core's claim
+//! ([`set_single_instance_claim`](kompoz_ui::single_instance::set_single_instance_claim)) as it registers, before the
+//! app claims. The wish, the queue, what the app hears and Android's and a macOS bundle's own ways stay the core's.
 //!
 //! How the launches find each other, by platform:
 //! - Linux: the session bus — the app's id as a well-known name (`org.freedesktop.Application`'s `Activate` and
@@ -14,20 +18,34 @@
 //!   delegate.
 //! - Windows: a named mutex of the session (who holds it is the first) and a named pipe it reads; a later launch lets
 //!   the first take the foreground (`AllowSetForegroundWindow`) before it writes ([`crate::windows`]' own module).
-//! - Android: the system keeps one activity (the manifest's `launchMode`); its new intents are delivered here.
+//! - Android: the system keeps one activity (the manifest's `launchMode`); its new intents are delivered by the core.
 //! - The web: none (each tab its own app).
 //!
 //! The launch on the wire (the socket's, the pipe's): [`encode`]d as a magic, then each string's length (u32, little
 //! endian) and bytes: the arguments' count and each argument, the directory, the token (empty: none).
 
+#![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
+
 #[cfg(target_os = "linux")]
 pub mod linux;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) mod unix_socket;
+#[cfg(windows)]
+mod windows;
 
-use kompoz_ui::HostHandle;
+pub use kompoz_ui::single_instance::Claim;
 use kompoz_ui::single_instance::SecondInstance;
-use std::sync::Mutex;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+use kompoz_ui::single_instance::deliver;
+
+/// The library's registration: the core's claim set, before the app claims (its `App::run`).
+fn register() {
+    kompoz_ui::single_instance::set_single_instance_claim(Some(claim));
+}
+
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-single-instance").on_register(register)
+);
 
 /// What the wire's message starts with.
 const MAGIC: &[u8; 8] = b"KOMPOZI1";
@@ -35,62 +53,16 @@ const MAGIC: &[u8; 8] = b"KOMPOZI1";
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos", windows)), allow(dead_code))]
 pub(crate) const MAX_MESSAGE: usize = 1 << 20;
 
-/// The launches heard, until the app core takes them.
-static INCOMING: Mutex<Vec<SecondInstance>> = Mutex::new(Vec::new());
-/// The root's host, woken as one comes.
-static ROOT: Mutex<Option<HostHandle>> = Mutex::new(None);
-
-/// What the claim of the app's id found.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Claim {
-    /// This is the first launch: it runs, and hears the later ones.
-    First,
-    /// Another runs: this launch was handed to it; this one ends.
-    HandedOver,
-}
-
-/// The root host of the app (its core as it starts): woken as a launch comes; one heard before it was there is
-/// taken at its first frame.
-pub(crate) fn set_root(root: HostHandle) {
-    *ROOT.lock().unwrap_or_else(|e| e.into_inner()) = Some(root);
-}
-
-/// A later launch heard (from any thread): queued for the app core, its root host woken.
-pub fn deliver(instance: SecondInstance) {
-    INCOMING.lock().unwrap_or_else(|e| e.into_inner()).push(instance);
-    let root = ROOT.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    if let Some(root) = root {
-        root.wake();
-    }
-}
-
-/// The launches heard since (the app core's, at each frame of its root).
-pub fn take() -> Vec<SecondInstance> {
-    std::mem::take(&mut *INCOMING.lock().unwrap_or_else(|e| e.into_inner()))
-}
-
-/// This launch, as the first is told it: `args` (the program first), the directory it runs in, its activation token
-/// (Wayland's `XDG_ACTIVATION_TOKEN`, else X11's `DESKTOP_STARTUP_ID`: the launcher's, taken from the environment so
-/// that nothing started by the app inherits it).
-pub fn this_launch(args: &[String]) -> SecondInstance {
-    let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
-    let token = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]
-        .iter()
-        .find_map(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()));
-    SecondInstance { args: args.to_vec(), cwd, activation_token: token }
-}
-
-/// Claims the app's id `app_id` for this launch (`args`: its command line): [`Claim::First`] where none runs (or the
-/// platform has no way to tell: Android, the web — and wherever the claim fails, logged), the later launches then
-/// heard through [`deliver`]; [`Claim::HandedOver`] where one runs and was told this launch.
-pub fn claim(app_id: &str, args: &[String]) -> Claim {
-    let launch = this_launch(args);
+/// Claims the app's id `app_id` for `launch` (the core's claim, set as the library registers): [`Claim::First`] where
+/// none runs (or the platform has no way to tell: Android, the web — and wherever the claim fails, logged), the later
+/// launches then heard through the core's queue; [`Claim::HandedOver`] where one runs and was told this launch.
+pub fn claim(app_id: &str, launch: &SecondInstance) -> Claim {
     #[cfg(target_os = "linux")]
-    return linux::claim(app_id, &launch);
+    return linux::claim(app_id, launch);
     #[cfg(target_os = "macos")]
-    return unix_socket::claim_path(app_id, &launch);
+    return unix_socket::claim_path(app_id, launch);
     #[cfg(windows)]
-    return crate::windows::single_instance::claim(app_id, &launch);
+    return crate::windows::claim(app_id, launch);
     #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = (app_id, launch);
@@ -147,10 +119,6 @@ pub(crate) fn channel_name(app_id: &str) -> String {
     if name.is_empty() { "kompozr".into() } else { name }
 }
 
-/// What keeps the tests that take the launches heard from taking each other's.
-#[cfg(test)]
-pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,20 +139,6 @@ mod tests {
         assert_eq!(decode(&bytes[..bytes.len() - 1]), None);
         assert_eq!(decode(b"something else"), None);
         assert_eq!(decode(&[]), None);
-    }
-
-    /// Launches heard on other threads wait for the app core, in order.
-    #[test]
-    fn launches_wait_for_the_app_core() {
-        let _serial = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        take();
-        let a = SecondInstance { args: vec!["a".into()], ..Default::default() };
-        let b = SecondInstance { args: vec!["b".into()], ..Default::default() };
-        let a2 = a.clone();
-        std::thread::spawn(move || deliver(a2)).join().unwrap();
-        deliver(b.clone());
-        assert_eq!(take(), vec![a, b]);
-        assert!(take().is_empty());
     }
 
     #[test]

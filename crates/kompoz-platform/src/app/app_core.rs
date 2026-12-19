@@ -1021,7 +1021,7 @@ impl<P: Platform> AppCore<P> {
                 self.dev_control = true;
             }
             // (stage 19) The app's later launches wake it (a single instance's; Android's new intents).
-            crate::single_instance::set_root(host.handle());
+            kompoz_ui::single_instance::set_second_instance_root(host.handle());
         }
         self.platform.started(&host);
         self.host = Some(host);

@@ -5,10 +5,10 @@
 //! `CommandLine` on the owner and ends. Without a session bus: an abstract Unix socket
 //! ([`claim_abstract`](super::unix_socket::claim_abstract)).
 
-use super::unix_socket::claim_abstract;
-use super::{Claim, deliver};
-use crate::linux::dbus::{Connection, Message, MessageType, Type, Value, errors};
-use crate::system::log;
+use crate::unix_socket::claim_abstract;
+use crate::{Claim, deliver};
+use kompoz_platform_sys::linux::dbus::{Connection, Message, MessageType, Type, Value, errors};
+use kompoz_platform_sys::system::log;
 use kompoz_ui::single_instance::SecondInstance;
 use std::time::Duration;
 
@@ -107,7 +107,11 @@ fn token_of(data: Option<&Value>) -> Option<String> {
 
 /// This launch to the first: KompozR's `CommandLine`; an owner without it (not a KompozR app) activated, its URIs
 /// opened.
-fn hand_over(bus: &mut Connection, name: &str, launch: &SecondInstance) -> Result<(), crate::linux::dbus::Error> {
+fn hand_over(
+    bus: &mut Connection,
+    name: &str,
+    launch: &SecondInstance,
+) -> Result<(), kompoz_platform_sys::linux::dbus::Error> {
     let path = object_path(name);
     let args = Value::array(Type::String, launch.args.iter().map(Value::str).collect());
     let data = platform_data(launch.activation_token.as_deref());

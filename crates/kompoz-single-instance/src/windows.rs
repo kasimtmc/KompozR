@@ -1,4 +1,4 @@
-//! (stage 19) An app of a single instance on Windows ([`crate::single_instance`]'s): a named mutex of the session
+//! (stage 19) An app of a single instance on Windows ([`crate`]'s): a named mutex of the session
 //! (`Local\`), whose creator is the first launch; it reads a named pipe of the app's id and the session (local clients
 //! only; the pipe's default security: the user, the system and the administrators), a later launch writing its
 //! command line there once it has let the first take the foreground (`AllowSetForegroundWindow` for the pipe's
@@ -6,8 +6,7 @@
 
 #![allow(unsafe_code)]
 
-use crate::single_instance::{Claim, MAX_MESSAGE, channel_name, decode, deliver, encode};
-use crate::system::log;
+use crate::{Claim, MAX_MESSAGE, channel_name, decode, deliver, encode};
 use ::windows::Win32::Foundation::{
     CloseHandle, ERROR_ALREADY_EXISTS, ERROR_PIPE_CONNECTED, GetLastError, HANDLE, INVALID_HANDLE_VALUE,
 };
@@ -20,6 +19,7 @@ use ::windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use ::windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcessId};
 use ::windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 use ::windows::core::{HSTRING, PCWSTR};
+use kompoz_platform_sys::system::log;
 use kompoz_ui::single_instance::SecondInstance;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};

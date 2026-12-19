@@ -652,6 +652,7 @@ dependencies = [
  "kompoz-scaling",
  "kompoz-secrets",
  "kompoz-shimmer",
+ "kompoz-single-instance",
  "kompoz-sonner",
  "kompoz-splitpane",
  "kompoz-storage-volumes",
@@ -1592,6 +1593,16 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-single-instance"
+version = "0.3.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-ui",
+ "libc",
+ "windows",
 ]
 
 [[package]]

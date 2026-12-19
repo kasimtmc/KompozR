@@ -404,6 +404,7 @@ item	FillableData	FillableData	Constant	semantics::properties	SemanticsPropertie
 item	Filter	Filter	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Final	Final	Variant	input::pointer	PointerEventPass		None	PointerEventPass	
 item	Fine	Fine	Variant	media_query	PointerPrecision		None	PointerPrecision	REACHABLE
+item	First	First	Variant	single_instance	Claim		None	Claim	REACHABLE
 item	FirstBaseline	FirstBaseline	Value	layout::alignment_line			None	HorizontalAlignmentLine	
 item	Five	Five	Constant	input::key	Key		None	Key	
 item	Flat	Flat	Variant	media_query	Posture		None	Posture	REACHABLE
@@ -452,6 +453,7 @@ item	HARDKEYBOARDHIDDEN_NO	HARDKEYBOARDHIDDEN_NO	Constant	configuration	Configur
 item	HARDKEYBOARDHIDDEN_UNDEFINED	HARDKEYBOARDHIDDEN_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_YES	HARDKEYBOARDHIDDEN_YES	Constant	configuration	Configuration		None	i32	REACHABLE
 item	Hand	Hand	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
+item	HandedOver	HandedOver	Variant	single_instance	Claim		None	Claim	REACHABLE
 item	Handwriting	Handwriting	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	HandwritingDeletePreview	HandwritingDeletePreview	Variant	text_input	TextHighlightType		None	TextHighlightType	REACHABLE
 item	HandwritingSelectPreview	HandwritingSelectPreview	Variant	text_input	TextHighlightType		None	TextHighlightType	REACHABLE
@@ -1942,6 +1944,8 @@ param	node	node	&DelegatableNode	none		0
 item	deleteSurroundingTextInCodePoints	delete_surrounding_text_in_code_points	Method	platform_text_input		TextEditingScope	RefMut	()	REACHABLE
 param	before	before	usize	none		0
 param	after	after	usize	none		0
+item	deliver	deliver	Function	single_instance			None	()	REACHABLE
+param	instance	instance	SecondInstance	none		0
 item	deliver	deliver	Method	single_instance	SecondInstances		Ref	bool	REACHABLE
 param	instance	instance	&SecondInstance	none		0
 item	deliverNotificationAction	deliver_notification_action	Function	notifications			None	()	REACHABLE
@@ -5009,6 +5013,8 @@ item	setScreenLayout	set_screen_layout	Method	configuration	Configuration		Ref	(
 param	value	value	i32	none		0
 item	setScreenWidthDp	set_screen_width_dp	Method	configuration	Configuration		Ref	()	REACHABLE
 param	value	value	i32	none		0
+item	setSecondInstanceRoot	set_second_instance_root	Function	single_instance			None	()	REACHABLE
+param	root	root	HostHandle	none		0
 item	setSelected	set_selected	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	selected	selected	bool	none		0
 item	setSelection	set_selection	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
@@ -5020,6 +5026,8 @@ item	setShape	set_shape	Method	semantics::properties	SemanticsConfiguration		Ref
 param	shape	shape	Arc<dyn Shape>	none		0
 item	setShellBackend	set_shell_backend	Function	shell			None	()	REACHABLE
 param	backend	backend	Option<Rc<dyn ShellBackend>>	none		0
+item	setSingleInstanceClaim	set_single_instance_claim	Function	single_instance			None	()	REACHABLE
+param	claim	claim	Option<SingleInstanceClaim>	none		0
 item	setSize	set_size	Method	window::application	WindowState		Ref	()	REACHABLE
 param	size	size	DpSize	none		0
 item	setSmallestScreenWidthDp	set_smallest_screen_width_dp	Method	configuration	Configuration		Ref	()	REACHABLE
@@ -5167,6 +5175,7 @@ param	area	area	Option<&dyn ShownArea>	none		0
 param	layout	layout	IntSize	none		0
 item	sideEffect	side_effect	Method	modifier::node	NodeCx		Ref	()	
 param	effect	effect	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
+item	singleInstanceClaim	single_instance_claim	Function	single_instance			None	Option<SingleInstanceClaim>	REACHABLE
 item	size	size	Method	draw	DrawScope		Ref	Size	REACHABLE
 item	size	size	Method	draw::graphics_layer	GraphicsLayer		Ref	IntSize	
 item	size	size	Method	draw::modifiers	BlurScope		Ref	Size	REACHABLE
@@ -5331,6 +5340,7 @@ item	systemInsets	system_insets	Method	host	KompozHost		Ref	SystemInsets	REACHAB
 item	systemResolver	system_resolver	Function	platform			None	Rc<dyn FontFamilyResolver>	REACHABLE
 item	take	take	Method	platform	DeepLinks		Ref	Option<String>	REACHABLE
 param	accepts	accepts	impl FnOnce(&str) -> bool	none		0	FnOnce	1	&str	bool		0	0
+item	take	take	Function	single_instance			None	Vec<SecondInstance>	REACHABLE
 item	takeItems	take_items	Method	window::menu	MenuScope		Ref	Vec<MenuItem>	REACHABLE
 item	takeKeepCheckMismatches	take_keep_check_mismatches	Method	host	KompozHost		Ref	Vec<String>	REACHABLE
 item	takeLayoutCheckMismatches	take_layout_check_mismatches	Method	host	KompozHost		Ref	Vec<String>	REACHABLE
@@ -6115,6 +6125,7 @@ package	Canvas
 package	CanvasState
 package	CharacterBounds
 package	CheckboxItem
+package	Claim
 package	ClipDataReader
 package	ClipEntry
 package	ClipItem
@@ -6507,6 +6518,7 @@ package	ShouldStartDragAndDrop
 package	ShownArea
 package	ShownAreaMoved
 package	ShownAreaRef
+package	SingleInstanceClaim
 package	SingleWindowApplicationScope
 package	SlotId
 package	SlotIdsSet
@@ -7784,11 +7796,13 @@ package	setScaleY
 package	setScreenHeightDp
 package	setScreenLayout
 package	setScreenWidthDp
+package	setSecondInstanceRoot
 package	setSelected
 package	setSelection
 package	setShadowElevation
 package	setShape
 package	setShellBackend
+package	setSingleInstanceClaim
 package	setSize
 package	setSmallestScreenWidthDp
 package	setSpotShadowColor
@@ -7851,6 +7865,7 @@ package	showTextToolbar
 package	shown
 package	shownRoom
 package	sideEffect
+package	singleInstanceClaim
 package	size
 package	skew
 package	skewRad

@@ -60,6 +60,7 @@ library	kompoz_runtime	core	-	0
 library	kompoz_scaling	scaling	scaling	0
 library	kompoz_secrets	secrets	secrets	0
 library	kompoz_shimmer	shimmer	shimmer	0
+library	kompoz_single_instance	single-instance	single-instance	0
 library	kompoz_sonner	sonner	sonner	0
 library	kompoz_splitpane	splitpane	splitpane	0
 library	kompoz_storage_volumes	storage-volumes	storage-volumes	0
@@ -801,6 +802,7 @@ catalog	CircleNotifications	kompoz_material_icons_extended
 catalog	CircleShape	kompoz_graphics
 catalog	CircularProgressIndicator	kompoz_material3
 catalog	CircularWavyProgressIndicator	kompoz_material3
+catalog	Claim	kompoz_ui
 catalog	Class	kompoz_material_icons_extended
 catalog	CleanHands	kompoz_material_icons_extended
 catalog	CleaningServices	kompoz_material_icons_extended
@@ -1684,6 +1686,7 @@ catalog	ExtraStore	kompoz_vico
 catalog	FIELDS	kompoz_storage_volumes
 catalog	FOREGROUND_JOB_CANCEL_ACTION	kompoz_ui
 catalog	FRAME_NANOS	kompoz_test
+catalog	FREEDESKTOP	kompoz_single_instance
 catalog	FabPosition	kompoz_material3
 catalog	Face	kompoz_material_icons_core
 catalog	Face2	kompoz_material_icons_extended
@@ -2252,6 +2255,7 @@ catalog	ID3_EMSG_SCHEME	kompoz_media_engine
 catalog	ID3_SCHEME	kompoz_media_engine
 catalog	IJsMessageHandler	kompoz_webview
 catalog	INLINE_CONTENT_TAG	kompoz_text
+catalog	INTERFACE	kompoz_single_instance
 catalog	IceSkating	kompoz_material_icons_extended
 catalog	Icecream	kompoz_material_icons_extended
 catalog	Icon	kompoz_lifecycle
@@ -4567,6 +4571,7 @@ catalog	SingleBed	kompoz_material_icons_extended
 catalog	SingleChoiceSegmentedButtonRow	kompoz_material3
 catalog	SingleChoiceSegmentedButtonRowScope	kompoz_material3
 catalog	SingleColorLut	kompoz_media_effect
+catalog	SingleInstanceClaim	kompoz_ui
 catalog	SingleLineCodepointTransformation	kompoz_foundation
 catalog	SinglePaneSceneStrategy	kompoz_navigation3
 catalog	SingleWindowApplicationScope	kompoz_ui
@@ -6370,6 +6375,7 @@ catalog	buildMarkdownAnnotatedString	kompoz_markdown
 catalog	buildTree	kompoz_jewel
 catalog	buildUpon	kompoz_media_transformer
 catalog	buildWith	kompoz_navigation
+catalog	busName	kompoz_single_instance
 catalog	buttonColors	kompoz_material3
 catalog	buttonElevation	kompoz_material3
 catalog	byValue	kompoz_foundation
@@ -6551,6 +6557,8 @@ catalog	chromaMultiplier	kompoz_graphics
 catalog	chromaShift	kompoz_graphics
 catalog	chromaticities	kompoz_graphics
 catalog	circle	kompoz_qr
+catalog	claim	kompoz_single_instance
+catalog	claimOn	kompoz_single_instance
 catalog	clampDouble	kompoz_graphics
 catalog	clampInt	kompoz_graphics
 catalog	className	kompoz_navigation3
@@ -7093,6 +7101,7 @@ catalog	decapitalize	kompoz_text
 catalog	decide	kompoz_video
 catalog	decode	kompoz_media_engine
 catalog	decode	kompoz_navigation
+catalog	decode	kompoz_single_instance
 catalog	decode	kompoz_storage_volumes
 catalog	decodeArguments	kompoz_navigation
 catalog	decodeBmp	kompoz_graphics
@@ -7534,6 +7543,7 @@ catalog	enabled	kompoz_lifecycle
 catalog	enabled	kompoz_media_engine
 catalog	encode	kompoz_navigation
 catalog	encode	kompoz_runtime
+catalog	encode	kompoz_single_instance
 catalog	encodeBoolean	kompoz_runtime
 catalog	encodeChar	kompoz_runtime
 catalog	encodeDouble	kompoz_runtime
@@ -9368,6 +9378,7 @@ catalog	launch	kompoz_ui
 catalog	launchForegroundJob	kompoz_ui
 catalog	launchIn	kompoz_coroutines
 catalog	launchMultiplePermissionRequest	kompoz_ui
+catalog	launchOf	kompoz_single_instance
 catalog	launchPermissionRequest	kompoz_ui
 catalog	launchSingleTop	kompoz_navigation
 catalog	launchTextInputSession	kompoz_foundation
@@ -10017,6 +10028,7 @@ catalog	nullableListNavType	kompoz_navigation
 catalog	nullableNavType	kompoz_navigation
 catalog	numberTracks	kompoz_media_engine
 catalog	numerator	kompoz_lifecycle
+catalog	objectPath	kompoz_single_instance
 catalog	observeReads	kompoz_runtime
 catalog	observeReads	kompoz_ui
 catalog	observerCount	kompoz_lifecycle
@@ -12185,6 +12197,7 @@ catalog	setScreenWidthDp	kompoz_ui
 catalog	setScrollOffset	kompoz_material3
 catalog	setScrollOffsetLimit	kompoz_material3
 catalog	setSeamlessResizeEnabled	kompoz_lifecycle
+catalog	setSecondInstanceRoot	kompoz_ui
 catalog	setSecretBackend	kompoz_secrets
 catalog	setSeekMode	kompoz_media_engine
 catalog	setSeekMode	kompoz_media_player
@@ -12220,6 +12233,7 @@ catalog	setShowToolbar	kompoz_foundation
 catalog	setShuffle	kompoz_audio_player
 catalog	setShuffle	kompoz_media_engine
 catalog	setShuffle	kompoz_media_player
+catalog	setSingleInstanceClaim	kompoz_ui
 catalog	setSink	kompoz_media_engine
 catalog	setSize	kompoz_qr
 catalog	setSize	kompoz_ui
@@ -12462,6 +12476,7 @@ catalog	simpleName	kompoz_lifecycle
 catalog	simpleName	kompoz_navigation
 catalog	since	kompoz_media_engine
 catalog	singleAdvanceFlingBehavior	kompoz_material3
+catalog	singleInstanceClaim	kompoz_ui
 catalog	singleWindowApplication	kompoz_platform
 catalog	sink	kompoz_media_engine
 catalog	size	kompoz_animation

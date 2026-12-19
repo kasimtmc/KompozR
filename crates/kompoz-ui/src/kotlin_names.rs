@@ -520,6 +520,18 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::single_instance::Claim;
+    impl ::kompoz_runtime::kt::KtToString for Claim {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::First => "First",
+                Self::HandedOver => "HandedOver",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::state::ToggleableState;
     impl ::kompoz_runtime::kt::KtToString for ToggleableState {
         fn kt_write(&self, out: &mut String) {

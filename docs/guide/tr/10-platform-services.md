@@ -148,6 +148,34 @@ kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten ko
 modülündedir: ekranın tepe parlaklığı ve HDR payı, çekirdeğin resim içinde resim denetimlerinin gösterdiği etkin medya,
 web sayfasının kayıtları ve turları.
 
+### KompozR kütüphaneleri olarak sistem hizmetleri
+
+20. aşamadan beri sistem hizmetleri de KompozR kütüphaneleridir; her biri kendi platform parçalarını taşır:
+`kompoz-secrets` (gizli bilgi deposu), `kompoz-folder-watch` (izlenen klasörler), `kompoz-storage-volumes` (depolama
+birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
+`kompoz-camera` (kamera; `kompoz-qr` onu kullanır) ve `kompoz-single-instance` (bir masaüstü uygulamasının
+açılışlarının birbirini bulması). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
+`kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
+```
+
+Android'de her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`, `:kompoz-camera`, …); kendi
+izinlerini (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın
+manifest'i hiçbirini bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`,
+`set_camera_backend`, `set_authentication_backend`, …).
+
+Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
+ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
+aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve çalışan uygulamanın duyduğu açılışlar
+(Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu duvar kâğıdı paleti
+(koyu tema ve vurgu rengi gibi sistemin görünüşünün bir parçası) ve resim içinde resim (uygulamanın bir penceresi ya da
+Android'de etkinliğin kipi). Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
+modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
+masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki) ve Windows'ta
+platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi.
+
 ## Tek örnek
 
 Bir kez çalışması gereken bir uygulama (bir düzenleyici, bir oynatıcı, bağlantılarla açılan bir uygulama) bunu başlarken ister: `App::new("Düzenleyici").single_instance(true)`, Kotlin sözdiziminde `application(singleInstance = true)`. Çalışırken yeniden başlatılınca yeni süreç komut satırını, başlatıldığı dizini ve etkinleştirme jetonunu çalışana verir ve pencere açmadan biter (çıkış kodu 0). Çalışan uygulama penceresini öne getirir (bunu başlatmanın jetonu izinli kılar: Wayland'in xdg-activation'ı, X11'in başlatma bildirimi, Windows'un `AllowSetForegroundWindow`'u), argümanlardaki bir adresi derin bağlantı olarak açar (8. bölüm) ve başlatmayı `SecondInstanceHandler`'larına verir: `args` (önce programın adı), `cwd`, `activationToken`.

@@ -86,7 +86,6 @@ mod ole;
 mod pointer;
 mod settings;
 pub(crate) mod shell;
-pub(crate) mod single_instance;
 pub mod sys;
 mod toast_xml;
 mod toasts;

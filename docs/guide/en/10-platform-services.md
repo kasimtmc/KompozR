@@ -146,6 +146,33 @@ What a library's backend needs of the core beyond kompoz-platform-sys's FFI help
 HTTP client …) is the documented `kompoz_platform::backend` module: the display's peak and HDR headroom, the active
 media the core's picture-in-picture controls show, the web page's records and turns.
 
+### The system services as KompozR libraries
+
+Since stage 20 the system services are KompozR libraries too, each carrying its platforms' parts: `kompoz-secrets`
+(the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
+`kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
+camera, which `kompoz-qr` uses) and `kompoz-single-instance` (how a desktop app's launches find each other). The
+umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
+`kompoz::ui::haptics` stay); an app on the crates links those it added:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
+```
+
+On Android each has its Gradle module beside its crate (`:kompoz-haptics`, `:kompoz-camera`, …), which declares its
+own permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`), merged into the app's manifest: the app's manifest declares
+none of them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
+`set_authentication_backend`, …).
+
+The core keeps what its own components and the app's structure need: `LocalHapticFeedback` (the system's feedback a
+long press or a text handle asks for), the run-time permissions, secure windows, whether a device has a camera (the
+media query's), the single instance's wish and the launches a running app hears (Android's new intents, a macOS
+bundle opened again), the wallpaper's palette that `dynamicColorScheme` reads (a part of the system's appearance, as
+the dark theme and the accent colour are), and picture-in-picture (a window of the app's, or the activity's mode on
+Android). What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
+and the media's, the hosts' lifecycle (`on_lifecycle_changed`), the provider of a permission a desktop asks for itself
+(`set_permission_provider`: the camera's), and on Windows the platform's helper window, whose messages a library hooks.
+
 ## A single instance
 
 An app that should run once — an editor, a player, an app opened by links — asks for it as it starts: `App::new("Editor").single_instance(true)`, or `application(singleInstance = true)` in Kotlin's syntax. Launched again while it runs, the new process hands its command line, the directory it was started in and its activation token to the running one and ends (exit code 0) before it opens a window. The running app brings its window to the front (the launch's token makes that allowed: Wayland's xdg-activation, X11's startup notification, Windows' `AllowSetForegroundWindow`), opens an address among the arguments as a deep link (part 8), and gives the launch to its `SecondInstanceHandler`s: `args` (the program first), `cwd`, `activationToken`.

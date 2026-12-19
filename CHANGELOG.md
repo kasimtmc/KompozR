@@ -71,6 +71,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   core's `MediaCommand`, `pip_media_controls` takes an `ActiveMediaState`. The media fixtures are in
   `crates/kompoz-media/tests/media`.
 
+### The system services leave the core (stage 20, third step)
+
+- Each system service is a KompozR library of its own, carrying its platforms' backends and installed by its own
+  hooks: `kompoz-secrets` (the secret store: Secret Service, Credential Manager, the Keychain, Android's Keystore),
+  `kompoz-folder-watch` (inotify, ReadDirectoryChangesW, FSEvents), `kompoz-storage-volumes` (UDisks2, the Windows
+  volumes, DiskArbitration, Android's StorageManager), `kompoz-authentication` (polkit, Windows Hello,
+  LocalAuthentication, BiometricPrompt), `kompoz-haptics` (the haptics engine: Android's vibrator, the Vibration API,
+  feedbackd, a Force Touch trackpad), `kompoz-camera` (Camera2, V4L2, Media Foundation, AVFoundation; `kompoz-qr`
+  depends on it) and `kompoz-single-instance` (how a desktop app's launches find each other). The umbrella links them
+  all and keeps their old paths (`kompoz::ui::authentication`, `kompoz::ui::haptics`, …) beside the new ones
+  (`kompoz::authentication`, `kompoz::haptics`, `kompoz::camera`, …); the prelude's names stay.
+- `PlatformCallbacks` loses `authentication_availability`, `authenticate`, `haptics` and `camera`: each library has
+  its backend setter for tests (`set_authentication_backend`, `set_haptics_backend`, `set_camera_backend`, …).
+- What the core keeps, and the hooks the libraries use: `LocalHapticFeedback` (the system's own feedback the
+  components ask for) with a new hook on the hosts' lifecycle (`kompoz_ui::host::on_lifecycle_changed`); the run-time
+  permissions, with a provider a library sets for a permission a desktop asks for itself
+  (`kompoz_ui::permissions::set_permission_provider`: the camera's); the single instance's wish, queue and Android's
+  and a macOS bundle's own ways, with the claim a library sets (`set_single_instance_claim`); whether a device has a
+  camera (the media query's); Full Disk Access; secure windows; Windows' helper window, whose messages a library
+  hooks (`kompoz_platform_sys::windows::helper`: the storage volumes' device changes). `kompoz_platform::backend`
+  documents them.
+- Android: each library's Kotlin is in its own Gradle module beside its crate (`:kompoz-secrets`,
+  `:kompoz-storage-volumes`, `:kompoz-authentication`, `:kompoz-haptics`, `:kompoz-camera`), its class in its own
+  package (`dev.kompozr.haptics.KompozHaptics`, …), declaring its own permissions (`USE_BIOMETRIC`, `VIBRATE`, `CAMERA`
+  with the optional camera feature) and activities; the app's manifest no longer declares them. Their Kotlin reaches
+  the app through `KompozRuntime` only; `KompozRuntime.activity` (the app's activity while there is one) is new.
+- Web: the haptics engine's Vibration API is `kompoz-haptics`' own JavaScript (`haptics.js`); the core keeps the
+  short pulse of `LocalHapticFeedback`.
+- The D-Bus tests of polkit, feedbackd and the single instance moved with their libraries
+  (`crates/kompoz-authentication/tests/polkit.rs`, …).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

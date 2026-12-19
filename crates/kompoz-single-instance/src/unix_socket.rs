@@ -5,8 +5,8 @@
 
 #![allow(unsafe_code)]
 
-use super::{Claim, MAX_MESSAGE, channel_name, decode, deliver, encode};
-use crate::system::log;
+use crate::{Claim, MAX_MESSAGE, channel_name, decode, deliver, encode};
+use kompoz_platform_sys::system::log;
 use kompoz_ui::single_instance::SecondInstance;
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -159,7 +159,7 @@ mod tests {
     /// The first launch hears a later one over the socket (an id of the test's own: no app's).
     #[test]
     fn a_later_launch_is_heard_over_the_socket() {
-        let _serial = super::super::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _serial = kompoz_ui::single_instance::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let id = format!("dev.kompozr.test.instance{}", std::process::id());
         let first = SecondInstance { args: vec!["app".into()], ..Default::default() };
         assert_eq!(claim_here(&id, &first), Claim::First);
@@ -172,7 +172,7 @@ mod tests {
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         let mut heard = Vec::new();
         while heard.is_empty() && std::time::Instant::now() < deadline {
-            heard = super::super::take();
+            heard = kompoz_ui::single_instance::take();
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_eq!(heard, vec![later]);

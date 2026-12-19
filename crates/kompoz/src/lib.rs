@@ -158,6 +158,8 @@ pub use kompoz_authentication as authentication;
 pub use kompoz_haptics as haptics;
 // (the cameras)
 pub use kompoz_camera as camera;
+// (how a desktop app's launches find each other: App::single_instance's claim)
+pub use kompoz_single_instance as single_instance;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -176,6 +178,7 @@ kompoz_platform::link_libraries!(
     kompoz_authentication,
     kompoz_haptics,
     kompoz_camera,
+    kompoz_single_instance,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
