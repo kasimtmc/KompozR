@@ -106,6 +106,8 @@ features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Input_Pointer",
     "Win32_UI_Shell",
+    # (the shell's item ID lists: a file shown selected in its folder, `SHOpenFolderAndSelectItems`)
+    "Win32_UI_Shell_Common",
     "Win32_UI_TextServices",
     "Win32_UI_WindowsAndMessaging",
     # (the native layers: DirectComposition visuals over Direct3D 11, their clips)

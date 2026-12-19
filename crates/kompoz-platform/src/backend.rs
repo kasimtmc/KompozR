@@ -283,7 +283,7 @@ pub mod web {
 /// messages (`on_message`: what a library hears there — its own callbacks, the system's broadcasts such as
 /// `WM_DEVICECHANGE`). kompoz-platform-sys's (`kompoz_platform_sys::windows::helper`), so that a library reaches it
 /// without depending on the core platform; the Windows platform fills it in.
-#[cfg(windows)]
+#[cfg(all(windows, feature = "platform"))]
 pub use kompoz_platform_sys::windows::helper as windows;
 
 /// (stage 20 WP4b) The macOS platform's Notification Center, for kompoz-notifications' backend: UserNotifications'
