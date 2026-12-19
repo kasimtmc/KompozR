@@ -8,7 +8,7 @@ English: [../en/README.md](../en/README.md).
 
 ## Bölümler
 
-1. [Başlarken](01-getting-started.md): kurulum, yeni bir uygulama, iki yazım, çalıştırma.
+1. [Başlarken](01-getting-started.md): kurulum, yeni bir uygulama, özellikler (çekirdek ve kütüphaneler), iki yazım, çalıştırma.
 2. [Oluşturulabilirler ve durum](02-composables-and-state.md): `remember`, durumu yukarı taşımak, kaydedilen durum, etkiler, türetilmiş durum; Rust kapanışlarının neyi nasıl yakaladığı.
 3. [Yerleşim](03-layout.md): satırlar, sütunlar, kutular, ağırlıklar, tembel listeler, kendi yerleşiminiz.
 4. [Değiştiriciler](04-modifiers.md): sıraları, kendi değiştiricileriniz, içeriğin arkasına çizim.

@@ -13,7 +13,8 @@ workspace = true
 # its name: what a player engine that decodes with them turns on. None by default.
 [features]
 default = []
-av1 = ["dep:kompoz-av1"]
+# (AV1 with its assembly — nasm — and both bit depths, kompoz-av1's defaults, named: no crate takes another's defaults)
+av1 = ["dep:kompoz-av1", "kompoz-av1/asm", "kompoz-av1/bitdepth_8", "kompoz-av1/bitdepth_16"]
 vpx = ["dep:kompoz-vpx"]
 theora = ["dep:kompoz-theora"]
 
@@ -22,7 +23,7 @@ kompoz-gpu = { path = "../kompoz-gpu" }
 kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-ui = { path = "../kompoz-ui" }
-kompoz-av1 = { path = "../kompoz-av1", optional = true }
+kompoz-av1 = { path = "../kompoz-av1", default-features = false, optional = true }
 kompoz-vpx = { path = "../kompoz-vpx", optional = true }
 kompoz-theora = { path = "../kompoz-theora", optional = true }
 

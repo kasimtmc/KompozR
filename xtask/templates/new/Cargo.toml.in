@@ -6,6 +6,9 @@ edition = "2024"
 publish = false
 
 [dependencies]
+# KompozR: `kompoz` alone is the core (the runtime, the UI, foundation, graphics, text, animation, lifecycle, the
+# platform); each library is a feature — this app's Material 3 is `material3`; add `icons`, `navigation`, `media`, …
+# as it needs them, or `full` for every one (KompozR's guide, "Features").
 kompoz = {{kompoz}}
 
 # The program's Windows resources (its icon, its manifest: per-monitor DPI, UTF-8; its version): kompoz-platform's

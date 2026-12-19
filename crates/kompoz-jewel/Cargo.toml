@@ -13,7 +13,7 @@ workspace = true
 kompoz-animation = { path = "../kompoz-animation" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-graphics = { path = "../kompoz-graphics" }
-kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core", default-features = false, features = ["auto-mirrored", "filled"] }
 kompoz-material3 = { path = "../kompoz-material3" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-ui = { path = "../kompoz-ui" }

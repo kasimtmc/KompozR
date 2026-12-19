@@ -32,7 +32,8 @@
 extern crate self as kompoz;
 
 // (stage 20 WP-IDX) The markers of the libraries the features gate, which the Kotlin syntax's output calls; the
-// prelude's placeholders of the names of libraries whose feature is off
+// prelude's placeholders of the names of libraries whose feature is off (as generated: rustfmt leaves it)
+#[rustfmt::skip]
 mod libraries;
 #[doc(hidden)]
 pub use libraries::__unavailable;
@@ -635,13 +636,13 @@ pub mod prelude {
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; a notification's action and progress are the UI's types it re-exports,
     // the core's)
-    pub use kompoz_ui::notifications::{NotificationAction, NotificationProgress};
     #[cfg(feature = "notifications")]
     pub use kompoz_notifications::{
         ForegroundJob, ForegroundJobScope, ForegroundJobState, ForegroundServiceType, LocalNotificationManager,
-        NotificationActionEvent, NotificationActionHandler, NotificationChannel,
-        NotificationImportance, NotificationManager,
+        NotificationActionEvent, NotificationActionHandler, NotificationChannel, NotificationImportance,
+        NotificationManager,
     };
+    pub use kompoz_ui::notifications::{NotificationAction, NotificationProgress};
     // (stage 19: the app's run-time permissions, Accompanist's rememberPermissionState & co., and the all files access)
     pub use kompoz_ui::permissions::{
         LocalPermissions, ManifestPermission, MultiplePermissionsState, PermissionState, PermissionStatus, Permissions,

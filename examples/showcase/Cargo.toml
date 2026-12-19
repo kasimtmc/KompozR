@@ -11,7 +11,8 @@ publish = false
 workspace = true
 
 [dependencies]
-kompoz = { path = "../../crates/kompoz" }
+# (the showcase shows every library)
+kompoz = { path = "../../crates/kompoz", features = ["full"] }
 
 # The program's Windows resources (icon, manifest, version): kompoz-platform's build helper alone (no platforms).
 [build-dependencies]

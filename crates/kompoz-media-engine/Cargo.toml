@@ -26,7 +26,7 @@ mp3 = ["dep:kompoz-mp3"]
 
 [dependencies]
 kompoz-thread = { path = "../kompoz-thread" }
-kompoz-av1 = { path = "../kompoz-av1", optional = true }
+kompoz-av1 = { path = "../kompoz-av1", default-features = false, optional = true }
 kompoz-vpx = { path = "../kompoz-vpx", optional = true }
 kompoz-theora = { path = "../kompoz-theora", optional = true }
 kompoz-opus = { path = "../kompoz-opus", optional = true }

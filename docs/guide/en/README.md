@@ -8,7 +8,7 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 
 ## Parts
 
-1. [Getting started](01-getting-started.md): installing, a new app, the two syntaxes, running.
+1. [Getting started](01-getting-started.md): installing, a new app, features (the core and the libraries), the two syntaxes, running.
 2. [Composables and state](02-composables-and-state.md): `remember`, state hoisting, saved state, effects, derived state; how Rust's closures capture.
 3. [Layout](03-layout.md): rows, columns, boxes, weights, lazy lists, a layout of your own.
 4. [Modifiers](04-modifiers.md): their order, modifiers of your own, drawing behind content.

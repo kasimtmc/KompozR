@@ -29,6 +29,68 @@ The app is made in the current folder, or in `--path <dir>`. Made in the checkou
 
 The new crate has its manifest (with `[package.metadata.kompoz]`: the app's name, its id, its icons, what the packages say of it), its icons and Windows resources, and a UI that counts clicks. Run it with `cargo run`; without a display, `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` draws it into a PNG.
 
+## Features: the core and the libraries
+
+`kompoz` alone is KompozR's core: the runtime, the UI, foundation, graphics, text, animation, lifecycle and navigation events, the platform, the GPU renderer and the macros (Kotlin's syntax with them). Each KompozR library is a feature of `kompoz`: an app enables the ones it uses, and nothing else is built, linked or packaged:
+
+```toml
+[dependencies]
+kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
+```
+
+`full` enables every library (KompozR's showcase and this guide's examples use it). `cargo xtask new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `filekit`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
+
+| Feature | What it brings | Its sub-features, and what it enables |
+|---|---|---|
+| `material3` | Material 3: its components, theme, typography and ripple | enables `material-ripple` |
+| `material-ripple` | Material's ripple (`kompoz::material_ripple`) | |
+| `material3-adaptive` | Material 3 Adaptive: window size classes, list-detail and supporting panes, the navigation suite | enables `material3` |
+| `icons` | Material's icons: the core set, filled (`Icons.Filled`, `Icons.Default`, `Icons.AutoMirrored.Filled`) | `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`: every icon of the theme (the extended set's too); each enables `icons` |
+| `navigation` | Navigation: `NavHost`, `NavController`, routes | |
+| `navigation3` | Navigation 3 | |
+| `resources` | Resources: `Res`'s strings, drawables and fonts; animated vectors | |
+| `coil` | Coil's `AsyncImage` | |
+| `vico` | Vico's charts | enables `material3` |
+| `markdown` | Markdown rendering | enables `coil`, `material3` |
+| `richtext` | The rich text editor | enables `markdown`, `material3` |
+| `chiptextfield` | `ChipTextField` | enables `material3`, `icons` |
+| `placeholder` | Placeholders | enables `material3` |
+| `shimmer` | Shimmer | |
+| `sonner` | Toasts (compose-sonner) | enables `material3`, `icons` |
+| `unstyled` | Compose Unstyled | |
+| `reorderable` | Reorderable lists and grids | |
+| `splitpane` | `SplitPane` | enables `material3` |
+| `jewel` | Jewel's `LazyTree` | enables `material3`, `icons` |
+| `datatable` | Data tables | enables `material3`, `icons` |
+| `zoomable` | Zooming (telephoto's) | |
+| `ratingbar` | Rating bars | |
+| `kotstep` | KotStep's steppers | enables `material3`, `icons` |
+| `fluent` | Fluent's `BreadcrumbBar` | enables `material3`, `icons` |
+| `colorpicker` | Colour pickers | |
+| `qr` | QR codes and the QR scanner | enables `camera`, `material3`, `icons` |
+| `scaling` | Smooth scaling | enables `material3`, `material3-adaptive`, `icons` |
+| `motion` | KompozR's motion components | enables `material3` |
+| `webview` | The WebView | |
+| `filekit` | FileKit: file dialogs, `PlatformFile` | |
+| `preview` | Previews (`#[preview]`, `@Preview`) | |
+| `video` | Video frames and their drawing | |
+| `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |
+| `media` | The media engine over each platform's own, the player, the audio player, effects, the transformer | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR's own decoders, one by one (AV1 needs nasm to build); `media-codecs` all of them; enables `video`, `filekit` |
+| `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media` |
+| `media-control` | The system's media controls, a playback's media session | enables `media` |
+| `secrets` | The secret store | |
+| `folder-watch` | Watching folders | |
+| `storage-volumes` | Storage volumes | |
+| `authentication` | The authentication prompt | |
+| `haptics` | Haptics | |
+| `camera` | The camera | |
+| `single-instance` | A single instance | |
+| `notifications` | The app's notifications and long jobs | |
+| `test` | The test rule, `kompoz::test` (a dev-dependency's feature) | |
+| `full` | Every library above (not `test`) | |
+
+KompozR's CI checks the core alone, each feature alone, the key combinations and `full` (`cargo xtask features`).
+
 ## The two syntaxes
 
 The app's UI, as `cargo xtask new` writes it, in Kotlin's syntax: it is the Kotlin a Compose app writes, imports included.

@@ -241,7 +241,11 @@ fn render_picks(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
         match table.library_of(&p.krate).filter(|l| gated(l)).and_then(|l| l.feature.as_ref()) {
             Some(f) => {
                 let _ = writeln!(out, "#[cfg(feature = \"{f}\")]\n#[allow(deprecated)]\npub use {path};");
-                let _ = writeln!(out, "#[cfg(not(feature = \"{f}\"))]\n#[allow(deprecated)]\npub use crate::__unavailable::{};", p.name);
+                let _ = writeln!(
+                    out,
+                    "#[cfg(not(feature = \"{f}\"))]\n#[allow(deprecated)]\npub use crate::__unavailable::{};",
+                    p.name
+                );
             }
             None => {
                 let _ = writeln!(out, "#[allow(deprecated)]\npub use {path};");
@@ -547,8 +551,8 @@ mod tests {
         let m = "[package]\nname = \"kompoz\"\n[features]\n# x\ntest = [\"dep:kompoz-test\"]\nmedia = []\n\
                  [dependencies]\nkompoz-ui = { path = \"../kompoz-ui\" }\nsyn = \"1\"\n";
         assert_eq!(manifest_features(m), BTreeSet::from(["test".to_string(), "media".to_string()]));
-        let m = "[features]\nfull = [\n    \"a\", \"b\",\n    \"c\",\n]\na = [\"dep:x\", \"b\"] # (a note)\nb = [\"x/y\"]\nc = []\n";
-        let map = manifest_feature_map(m);
+        let features = "[features]\nfull = [\n    \"a\", \"b\",\n    \"c\",\n]\na = [\"dep:x\", \"b\"] # (a note)\nb = [\"x/y\"]\nc = []\n";
+        let map = manifest_feature_map(features);
         assert_eq!(map["full"], ["a", "b", "c"]);
         assert_eq!(map["a"], ["dep:x", "b"]);
         assert_eq!(closure(&map, &["a"]), BTreeSet::from(["a", "b"]));
@@ -564,8 +568,12 @@ mod tests {
         assert!(!render_markers(&t, &none).contains("macro_rules!"));
         let material = |l: &Library| l.name == "material3";
         let picks = render_picks(&t, &material);
-        assert!(picks.contains("#[cfg(feature = \"material3\")]\n#[allow(deprecated)]\npub use kompoz_material3::Surface;"));
-        assert!(picks.contains("#[cfg(not(feature = \"material3\"))]\n#[allow(deprecated)]\npub use crate::__unavailable::Surface;"));
+        assert!(
+            picks.contains("#[cfg(feature = \"material3\")]\n#[allow(deprecated)]\npub use kompoz_material3::Surface;")
+        );
+        assert!(picks.contains(
+            "#[cfg(not(feature = \"material3\"))]\n#[allow(deprecated)]\npub use crate::__unavailable::Surface;"
+        ));
         let markers = render_markers(&t, &material);
         assert!(markers.contains("macro_rules! __kompoz_feature_material3"));
         assert!(markers.contains("needs the `material3` library (feature `material3` of `kompoz`)"));

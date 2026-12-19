@@ -29,6 +29,68 @@ Uygulama bulunduğunuz klasörde, ya da `--path <klasör>` ile verilen klasörde
 
 Yeni paket; bildirim dosyasını (`[package.metadata.kompoz]` ile: uygulamanın adı, kimliği, simgeleri, paketlerin onun için söyledikleri), simgelerini, Windows kaynaklarını ve tıklamaları sayan bir arayüzü içerir. `cargo run` ile çalışır; ekran yoksa `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` onu bir PNG'ye çizer.
 
+## Özellikler: çekirdek ve kütüphaneler
+
+`kompoz` tek başına KompozR'ın çekirdeğidir: çalışma zamanı, arayüz, foundation, grafikler, metin, animasyon, yaşam döngüsü ve gezinme olayları, platform, GPU çizicisi ve makrolar (Kotlin yazımı da onlarla). KompozR'ın her kütüphanesi `kompoz`'un bir özelliğidir: uygulama kullandıklarını açar, başka hiçbir şey derlenmez, bağlanmaz, paketlenmez:
+
+```toml
+[dependencies]
+kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
+```
+
+`full` bütün kütüphaneleri açar (KompozR'ın vitrin uygulaması ve bu kılavuzun örnekleri onu kullanır). `cargo xtask new`, şablonu Material 3 kullandığı için uygulamayı `material3` ile yapar. Bir kütüphanenin özelliği, kütüphanenin üstüne kurulduğu kütüphaneleri de açar (`qr`, `camera`'yı; `media`, `video`'yu ve `filekit`'i açar); bir özelliği açmak yalnızca ad ekler: kullandığınız bir ad, başka neyi açarsanız açın aynı ögeyi anlatır. Özelliği kapalı bir kütüphanenin adı, hangi özelliğin açılacağını söyleyen bir hatadır: Kotlin yazımında "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; Rust'ta prelude'un adı, kullanımdan kaldırma notu aynısını söyleyen bir yer tutucudur, bir modülün ya da bir simgenin yolu ise bulunamaz (`Icons` temalarının modülleri, simgelerinin hangi özellikte olduğunu söyler).
+
+| Özellik | Getirdiği | Alt özellikleri ve açtıkları |
+|---|---|---|
+| `material3` | Material 3: bileşenleri, teması, yazı biçimleri ve dalgalanma efekti | `material-ripple`'ı açar |
+| `material-ripple` | Material'ın dalgalanma efekti (`kompoz::material_ripple`) | |
+| `material3-adaptive` | Material 3 Adaptive: pencere boyut sınıfları, liste-ayrıntı ve destek bölmeleri, gezinme takımı | `material3`'ü açar |
+| `icons` | Material simgeleri: çekirdek takım, dolgulu (`Icons.Filled`, `Icons.Default`, `Icons.AutoMirrored.Filled`) | `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`: temanın bütün simgeleri (genişletilmiş takımınkiler de); her biri `icons`'u açar |
+| `navigation` | Gezinme: `NavHost`, `NavController`, rotalar | |
+| `navigation3` | Navigation 3 | |
+| `resources` | Kaynaklar: `Res`'in dizgileri, çizimleri ve yazı tipleri; canlandırılmış vektörler | |
+| `coil` | Coil'in `AsyncImage`'ı | |
+| `vico` | Vico'nun grafikleri | `material3`'ü açar |
+| `markdown` | Markdown çizimi | `coil`'i, `material3`'ü açar |
+| `richtext` | Zengin metin düzenleyicisi | `markdown`'ı, `material3`'ü açar |
+| `chiptextfield` | `ChipTextField` | `material3`'ü, `icons`'u açar |
+| `placeholder` | Yer tutucular | `material3`'ü açar |
+| `shimmer` | Parıltı efekti | |
+| `sonner` | Bildirim baloncukları (compose-sonner) | `material3`'ü, `icons`'u açar |
+| `unstyled` | Compose Unstyled | |
+| `reorderable` | Yeniden sıralanabilir listeler ve ızgaralar | |
+| `splitpane` | `SplitPane` | `material3`'ü açar |
+| `jewel` | Jewel'in `LazyTree`'si | `material3`'ü, `icons`'u açar |
+| `datatable` | Veri tabloları | `material3`'ü, `icons`'u açar |
+| `zoomable` | Yakınlaştırma (telephoto'nunki) | |
+| `ratingbar` | Puanlama çubukları | |
+| `kotstep` | KotStep'in adım göstergeleri | `material3`'ü, `icons`'u açar |
+| `fluent` | Fluent'in `BreadcrumbBar`'ı | `material3`'ü, `icons`'u açar |
+| `colorpicker` | Renk seçiciler | |
+| `qr` | QR kodları ve QR tarayıcısı | `camera`'yı, `material3`'ü, `icons`'u açar |
+| `scaling` | Yumuşak ölçekleme | `material3`'ü, `material3-adaptive`'i, `icons`'u açar |
+| `motion` | KompozR'ın hareket bileşenleri | `material3`'ü açar |
+| `webview` | WebView | |
+| `filekit` | FileKit: dosya pencereleri, `PlatformFile` | |
+| `preview` | Önizlemeler (`#[preview]`, `@Preview`) | |
+| `video` | Video kareleri ve çizimleri | |
+| `mpv` | Pencerede mpv (libmpv çalışma zamanında yüklenir) | `video`'yu açar |
+| `media` | Her platformun kendi motoru üzerindeki ortam motoru, oynatıcı, ses oynatıcısı, efektler, dönüştürücü | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR'ın kendi çözücüleri, tek tek (AV1'in derlenmesi nasm ister); `media-codecs` hepsi; `video`'yu, `filekit`'i açar |
+| `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | `media`'yı açar |
+| `media-control` | Sistemin ortam denetimleri, bir oynatmanın ortam oturumu | `media`'yı açar |
+| `secrets` | Gizli bilgi deposu | |
+| `folder-watch` | Klasörleri izlemek | |
+| `storage-volumes` | Depolama birimleri | |
+| `authentication` | Kimlik doğrulama istemi | |
+| `haptics` | Dokunsal geri bildirim | |
+| `camera` | Kamera | |
+| `single-instance` | Tek kopya | |
+| `notifications` | Uygulamanın bildirimleri ve uzun işleri | |
+| `test` | Test kuralı, `kompoz::test` (bir geliştirme bağımlılığının özelliği) | |
+| `full` | Yukarıdaki bütün kütüphaneler (`test` değil) | |
+
+KompozR'ın CI'ı çekirdeği tek başına, her özelliği tek başına, önemli birleşimleri ve `full`'u denetler (`cargo xtask features`).
+
 ## İki yazım
 
 `cargo xtask new`'in yazdığı arayüz, Kotlin yazımıyla: bir Compose uygulamasının yazdığı Kotlin'in ta kendisi, içe aktarmalarıyla birlikte.
