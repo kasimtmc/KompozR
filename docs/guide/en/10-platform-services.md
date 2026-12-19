@@ -109,7 +109,8 @@ Some KompozR libraries carry their own platform parts — mpv's player; the medi
 own player); the system's media controls (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
 Playing); the media sessions of Android and the web (`kompoz-media-session`); HLS, DASH and Smooth Streaming (each
 registering its format); the WebView's engines (`kompoz-webview`); FileKit's file dialogs (`kompoz-filekit`); the
-previews the app's entry runs instead of the app (`kompoz-preview`); and as stage 20 goes on the system services —
+previews the app's entry runs instead of the app (`kompoz-preview`); and the system services (the secret store, the
+authentication prompt, the haptics engine, the camera, … below) —
 and install them as the platform starts (on Android also registering their natives as the app's library loads). The core platform names none
 of them, and an app without them builds none of them: a library is in the program only if the app depends on it. The core doesn't name them: a library registers itself
 by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by

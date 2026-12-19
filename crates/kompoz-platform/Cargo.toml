@@ -111,7 +111,7 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_TextServices",
     "Win32_UI_WindowsAndMessaging",
-    # (the toasts' and the authentication prompt's WinRT: its async operations and events, Windows.UI)
+    # (the toasts' WinRT: its async operations and events, Windows.UI.Notifications)
     "Foundation",
     "UI",
     # (the native layers: DirectComposition visuals over Direct3D 11, their clips)

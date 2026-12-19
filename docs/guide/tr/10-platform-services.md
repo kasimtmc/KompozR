@@ -109,8 +109,8 @@ Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oyna
 kendi oynatıcısı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
 Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`); HLS, DASH ve Smooth Streaming (her biri kendi
 biçimini kaydeder); WebView'in motorları (`kompoz-webview`); FileKit'in dosya pencereleri (`kompoz-filekit`);
-uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); 20. aşama ilerledikçe sistem
-servisleri — ve onları platform başlarken kurar
+uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); sistem hizmetleri (gizli
+bilgi deposu, kimlik doğrulama istemi, titreşim motoru, kamera, … aşağıda) — ve onları platform başlarken kurar
 (Android'de ayrıca uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek platform
 hiçbirinin adını anmaz; onları eklemeyen uygulama hiçbirini derlemez: bir kütüphane ancak uygulama ona bağımlıysa
 programdadır. Çekirdek onların adını anmaz: bir kütüphane
