@@ -59,6 +59,9 @@ dependencies {
     implementation(project(":kompoz-media-hls"))
     implementation(project(":kompoz-media-dash"))
     implementation(project(":kompoz-media-smoothstreaming"))
+    // (the WebView and FileKit's dialogs; an app without them can drop each and its settings lines)
+    implementation(project(":kompoz-webview"))
+    implementation(project(":kompoz-filekit"))
 }
 
 /**

@@ -51,3 +51,9 @@ include(":kompoz-media-dash")
 project(":kompoz-media-dash").projectDir = kompozCrate("kompoz-media-dash").resolve("android")
 include(":kompoz-media-smoothstreaming")
 project(":kompoz-media-smoothstreaming").projectDir = kompozCrate("kompoz-media-smoothstreaming").resolve("android")
+// The WebView (android.webkit.WebView) and FileKit's dialogs (the system's document and photo pickers): an app
+// without a WebView or without file dialogs can drop its two lines and the app's `implementation(project(…))`.
+include(":kompoz-webview")
+project(":kompoz-webview").projectDir = kompozCrate("kompoz-webview").resolve("android")
+include(":kompoz-filekit")
+project(":kompoz-filekit").projectDir = kompozCrate("kompoz-filekit").resolve("android")

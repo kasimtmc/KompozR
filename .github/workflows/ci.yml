@@ -86,7 +86,7 @@ jobs:
           KOMPOZ_CURL_REQUIRED: "1"
           KOMPOZ_GSTREAMER_REQUIRED: "1"
 
-  # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-platform's wpe_webview test:
+  # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-webview's wpe_webview test:
   # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,
   # cookies, the interceptor, KompozR's input method typing into a field). Ubuntu ships no WPE WebKit 2.x (its
   # wpewebkit was removed in 2022), so it runs in an Arch Linux container, whose wpewebkit is the current one (as
@@ -99,7 +99,7 @@ jobs:
         run: pacman -Syu --noconfirm --needed wpewebkit rustup gcc git
       - uses: actions/checkout@v7
       - run: rustup default stable
-      - run: cargo test -p kompoz-platform --test wpe_webview
+      - run: cargo test -p kompoz-webview --test wpe_webview
         env:
           KOMPOZ_WPE_REQUIRED: "1"
           # (a container has no user namespaces for WebKit's bubblewrap sandbox; the pages are the test's own)
@@ -978,7 +978,7 @@ jobs:
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --test webview_display
+        run: cargo test -p kompoz-webview --test webview_display
       # (Windows' file dialogs, the common item dialogs on a thread of their own, owned by a window of the test's:
       # a name typed into a save dialog and saved, a file opened through the type box's filter, a folder picker
       # cancelled.)
@@ -986,7 +986,7 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
-        run: cargo test -p kompoz-platform --test file_dialog_display
+        run: cargo test -p kompoz-filekit --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized (lavapipe)
         if: success() || failure()
         env:
@@ -1210,14 +1210,14 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-platform --test webview_display
+        run: cargo test -p kompoz-webview --test webview_display
       # (macOS's file panels, free-standing: a save panel with its suggested name and folder ok-ed, an open panel for
       # images — UTType's public.image — cancelled.)
       - name: The file panels
         if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
-        run: cargo test -p kompoz-platform --test file_dialog_display
+        run: cargo test -p kompoz-filekit --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized
         if: success() || failure()
         env:

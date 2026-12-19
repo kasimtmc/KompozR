@@ -34,3 +34,9 @@ include(":kompoz-media-dash")
 project(":kompoz-media-dash").projectDir = file("../../../crates/kompoz-media-dash/android")
 include(":kompoz-media-smoothstreaming")
 project(":kompoz-media-smoothstreaming").projectDir = file("../../../crates/kompoz-media-smoothstreaming/android")
+// The WebView (android.webkit.WebView: kompoz-webview's android module) and FileKit's dialogs (the system's document
+// and photo pickers: kompoz-filekit's), each its own so that an app without them carries none of it.
+include(":kompoz-webview")
+project(":kompoz-webview").projectDir = file("../../../crates/kompoz-webview/android")
+include(":kompoz-filekit")
+project(":kompoz-filekit").projectDir = file("../../../crates/kompoz-filekit/android")
