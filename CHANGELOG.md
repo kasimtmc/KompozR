@@ -3,6 +3,25 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [Unreleased]
+
+### The API index per library
+
+- Each library ships its own part of the API index, a fragment in its `kompoz-index/` (`macros.txt` for the macros,
+  `kotlin.txt` for the Kotlin syntax; plain text, its format documented in `kompoz-api-index`), written by `cargo
+  xtask kotlin-index` and checked by `--check`. At macro time the Kotlin syntax reads the fragments of the
+  packages the crate being compiled depends on, the macros those of every package of the build's resolve (cargo's
+  resolve, cached between macro calls); no index is compiled into a crate, and third-party libraries can ship
+  fragments the same way. The
+  34,566-line `index/generated.rs` and `api-index.txt` are gone.
+- A name or an import of a library your crate hasn't added is an error that says what to add: "`VideoPlayerSurface`
+  needs the `media` library (feature `media` of `kompoz`)". Through the `kompoz` crate, a library behind one of its
+  features gets the same error when the feature is off.
+- The umbrella's libraries table (`crates/kompoz/libraries.txt`): each crate's library and feature, and the one
+  clash table the prelude's picks (Rust's `kompoz::prelude` and the Kotlin syntax's) are generated from. `cargo
+  xtask kotlin-index --check` checks the prelude additive: enabling a feature only adds names, never changes what
+  one means.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows
