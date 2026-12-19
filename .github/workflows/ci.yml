@@ -391,16 +391,38 @@ jobs:
           export KOMPOZ_SLANGC="$HOME/.cache/slang-${SLANG_VERSION}/bin/slangc"
           cargo xtask shaders --check
 
+  # The unsafe code of the pure crates under Miri, the quick runs (a few minutes); the slower ones (the decoders on
+  # real streams, the GPU crate's pure parts) run weekly in miri-weekly.yml.
   miri:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: runtime
+            run: cargo miri test -p kompoz-runtime --lib --test runtime --test macros
+          # The decoders' own tests: AV1's DisjointMut and aligned buffers, VP8/VP9's scoped workers, the JPEG
+          # decoder's SSE2 code against the plain code, the sound decoders' transforms; the core count (its tests
+          # write their /proc and /sys trees in a temporary directory: no isolation).
+          - name: decoders
+            run: |
+              cargo miri test -p kompoz-av1 --lib
+              cargo miri test -p kompoz-vpx --lib
+              cargo miri test -p kompoz-graphics --lib jpeg::simd
+              cargo miri test -p kompoz-vorbis --lib
+              cargo miri test -p kompoz-mp3 --lib
+              cargo miri test -p kompoz-flac --lib
+              MIRIFLAGS=-Zmiri-disable-isolation cargo miri test -p kompoz-cpus --lib
+    name: miri (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: miri, rust-src
       - uses: Swatinem/rust-cache@v2
-      - name: The runtime's unsafe code under Miri
-        run: cargo miri test -p kompoz-runtime --lib --test runtime --test macros
+        with:
+          key: miri-${{ matrix.name }}
+      - run: ${{ matrix.run }}
 
   # The language server with its tools (KOMPOZ_RUST_ANALYZER_REQUIRED, KOMPOZ_KATE_REQUIRED: a missing one fails
   # the run instead of skipping): the toolchain's rust-analyzer behind it and behind the shadow project (rustc's
