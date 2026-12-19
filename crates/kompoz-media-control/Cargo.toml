@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 kompoz-coroutines = { path = "../kompoz-coroutines" }
+# (stage 20: a KompozR library: its installer, the app's identity set as a platform starts)
+kompoz-platform-sys = { path = "../kompoz-platform-sys" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 
 # Nucleus's MediaControlTest (the models, the service's calls without a backend, the MPRIS name's sanitization, a

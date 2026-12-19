@@ -18,7 +18,6 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use std::sync::Condvar;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::SystemTime;
 
@@ -259,42 +258,13 @@ fn forget(s: &mut CacheState, name: &str) {
 
 // ---- Fetching, decoding ----------------------------------------------------------------------------------------
 
-/// What fetches an http(s) URL's body (none if it failed): the platform's HTTP client.
-pub type HttpGet = fn(&str) -> Option<Vec<u8>>;
+/// The app's HTTP client — what fetches an http(s) URL's body: the platform's own (libcurl, WinHTTP,
+/// HttpURLConnection) until [`set_http_client`] says otherwise; none: URLs load only from the disk cache — and whether
+/// the app is quitting ([`stopping`]): kompoz-platform-sys's ([`kompoz_platform_sys::http`]), which the KompozR
+/// libraries' backends fetch with too (a media player's subtitles).
+pub use kompoz_platform_sys::http::{HttpGet, http_client, http_get, set_http_client, stopping};
 
-/// The platform's own HTTP client, used until [`set_http_client`] says otherwise: libcurl on Linux (the headless
-/// platform's too), loaded when a URL is first fetched; WinHTTP on Windows;
-/// Java's HttpURLConnection on Android.
-#[cfg(target_os = "linux")]
-const PLATFORM_HTTP: Option<HttpGet> = Some(crate::linux::curl::http_get);
-#[cfg(windows)]
-const PLATFORM_HTTP: Option<HttpGet> = Some(crate::windows::http::http_get);
-#[cfg(target_os = "android")]
-const PLATFORM_HTTP: Option<HttpGet> = Some(crate::android::network::http_get);
-#[cfg(not(any(target_os = "linux", windows, target_os = "android")))]
-const PLATFORM_HTTP: Option<HttpGet> = None;
-
-static HTTP: RwLock<Option<HttpGet>> = RwLock::new(PLATFORM_HTTP);
 static DISK: RwLock<Option<Arc<DiskCache>>> = RwLock::new(None);
-static STOPPING: AtomicBool = AtomicBool::new(false);
-
-/// The HTTP client from now on (the platform's own until then: Linux's libcurl); none: URLs load only from the disk
-/// cache.
-pub fn set_http_client(get: Option<HttpGet>) {
-    *HTTP.write().unwrap_or_else(|e| e.into_inner()) = get;
-}
-
-/// An http(s) URL's body through the platform's HTTP client (none: it failed, or there is no client): what other
-/// modules fetch side files with (the media player's subtitles).
-pub fn http_get(url: &str) -> Option<Vec<u8>> {
-    let get = *HTTP.read().unwrap_or_else(|e| e.into_inner());
-    get.and_then(|get| get(url))
-}
-
-/// Whether the app is quitting (what a long download checks to stop early).
-pub fn stopping() -> bool {
-    STOPPING.load(Ordering::Relaxed)
-}
 
 /// The file a `file://` URI names (Coil's file URIs: a resource's `Res.getUri`), its `%XX` escapes decoded, a
 /// Windows drive's `/C:/…` without its first slash; none for anything else.
@@ -423,8 +393,7 @@ pub fn load_now(model: &str, size: ImageRequestSize) -> Option<ImageBitmap> {
     if bytes.is_none() {
         if is_url(model) {
             from = "network";
-            let get = *HTTP.read().unwrap_or_else(|e| e.into_inner());
-            match get {
+            match kompoz_platform_sys::http::http_client() {
                 Some(get) => bytes = get(model),
                 None => log(&format!("kompoz: no HTTP client in this build: {model}")),
             }
@@ -607,7 +576,7 @@ fn load_on_workers(model: &str, size: ImageRequestSize, done: StampedDone) {
 /// (`KOMPOZ_IMAGE_CACHE` instead, empty for none), up to `max_bytes` (0: none). Before the first load, as an app
 /// starts (one stopped before in the process loads again).
 pub fn start_image_disk_cache(app_name: &str, max_bytes: u64) {
-    STOPPING.store(false, Ordering::Relaxed);
+    kompoz_platform_sys::http::set_stopping(false);
     let directory = match kompoz_runtime::environment::var_os("KOMPOZ_IMAGE_CACHE") {
         Some(own) => (!own.is_empty()).then(|| PathBuf::from(own)),
         None => app_cache_directory(app_name).map(|d| d.join("images")),
@@ -623,7 +592,7 @@ pub fn image_disk_cache() -> Option<Arc<DiskCache>> {
 
 /// At exit: loads waiting are dropped, the running ones stop soon, the workers end.
 pub fn stop_image_loader() {
-    STOPPING.store(true, Ordering::Relaxed);
+    kompoz_platform_sys::http::set_stopping(true);
     #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
     stop_workers();
 }

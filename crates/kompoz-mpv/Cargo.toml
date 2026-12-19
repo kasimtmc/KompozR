@@ -13,6 +13,8 @@ workspace = true
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-graphics = { path = "../kompoz-graphics" }
+# (stage 20: a KompozR library, registered by being linked)
+kompoz-platform-sys = { path = "../kompoz-platform-sys" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }

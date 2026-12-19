@@ -75,7 +75,8 @@ pub mod file_dialog;
 mod file_filters;
 mod formats;
 mod frame;
-pub mod http;
+// (kompoz-platform-sys's: the KompozR libraries' Windows backends fetch with it too)
+pub use kompoz_platform_sys::windows::http;
 mod images;
 mod ime;
 mod imm;
@@ -188,6 +189,11 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     shell::install();
     // (stage 19: the pictures our decoders lack decoded by WIC, smaller as they decode.)
     crate::image_loader::set_fallback_decoder(Some(images::decode));
+    // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the
+    // platform's own services, before the first window: kompoz_platform_sys::library)
+    kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::new(
+        kompoz_platform_sys::library::PlatformKind::Windows,
+    ));
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();
@@ -203,6 +209,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     });
     if !looping.windows.borrow_mut().start() {
         webview::uninstall();
+        kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Windows);
         shared.close();
         return Some(ExitCode::FAILURE);
     }
@@ -226,6 +233,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     looping.end();
     drop(looping); // (the windows and their devices before the platform's own window)
     webview::uninstall();
+    kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Windows);
     shared.close();
     Some(ExitCode::SUCCESS)
 }

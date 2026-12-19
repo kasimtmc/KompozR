@@ -31,6 +31,7 @@ platform = [
     "dep:kompoz-media-smoothstreaming",
     "dep:kompoz-media-control",
     "dep:kompoz-media-session",
+    "dep:kompoz-platform-sys",
     "dep:kompoz-filekit",
     "dep:libc",
     "dep:windows",
@@ -54,6 +55,9 @@ kompoz-foundation = { path = "../kompoz-foundation", optional = true }
 kompoz-gpu = { path = "../kompoz-gpu", optional = true }
 kompoz-graphics = { path = "../kompoz-graphics", optional = true }
 kompoz-lifecycle = { path = "../kompoz-lifecycle", optional = true }
+# (stage 20 WP1) The platform internals the KompozR libraries' backends use too (the log, the app's id, HTTP, dlopen,
+# D-Bus, JNI, Win32 helpers…) and the libraries' link-time registry, whose installers the platforms call.
+kompoz-platform-sys = { path = "../kompoz-platform-sys", optional = true }
 # (stage 16 T1: KOMPOZ_PREVIEW and the previews' PNGs)
 kompoz-preview = { path = "../kompoz-preview", optional = true }
 kompoz-runtime = { path = "../kompoz-runtime", optional = true }
@@ -254,11 +258,6 @@ features = [
     "NSWorkspace",
 ]
 
-# (stage 16) build.rs: on macOS, the catch of Objective-C exceptions (src/macos/exception.m) compiled — Rust can't
-# catch them, and one unwinding into it aborts the process.
-[build-dependencies]
-cc = "1.11"
-
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 # (stage 18: dynamic HDR metadata written as encoders write it, for the engines' checks)
@@ -287,6 +286,13 @@ required-features = ["platform"]
 
 [[test]]
 name = "app_core"
+harness = false
+required-features = ["platform"]
+
+# (stage 20) The KompozR libraries' installers as an app runs headless: a linked library's (kompoz-media-control's
+# identity), an explicit one's register, start and stop, once each.
+[[test]]
+name = "libraries"
 harness = false
 required-features = ["platform"]
 

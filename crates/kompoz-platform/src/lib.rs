@@ -11,11 +11,17 @@
 //! canvas, WebGPU, our own JavaScript glue); and the Android platform ([`android`]: the app's library, its natives,
 //! the activity's surface, frames and lifecycle; its input's decoding built on every target).
 //!
-//! `unsafe` code is confined to `unix::sys`, `linux::sys`, `windows::sys` and the FFI modules (`linux::xkb`'s,
-//! `linux::wayland`'s `ffi` and Vulkan surface, `single_instance`'s Unix socket (the peer's credentials), `linux::x11`'s, `linux::curl`'s, `linux::webview`'s (WPE WebKit), `windows`' Vulkan surface, WinHTTP,
-//! IMM32, TSF, UI Automation's providers, OLE's drag and drop and the file dialogs, `android`'s JNI, NDK, natives, files (and the input
-//! method's own native, in `text_input`) and Vulkan surface, `web::sys`) and the macOS platform's that define or
-//! call Objective-C classes through objc2 (`macos`), each block with a `// SAFETY:` comment; everything else is safe.
+//! The system's own layers that the KompozR libraries' backends share with these platforms — the log and the app's
+//! identity, the HTTP client, the kernel's facilities, D-Bus, libcurl, Win32's and WinHTTP's helpers, macOS's run
+//! loop, JNI and the NDK — are kompoz-platform-sys's, re-exported here at their places (`system`, `unix::sys`,
+//! `linux::dbus`, `android::jni`, …), as is the libraries' link-time registry ([`library`](mod@library), [`link_libraries!`]).
+//!
+//! `unsafe` code is confined to `windows::sys` and the FFI modules (`linux::xkb`'s, `linux::wayland`'s `ffi` and
+//! Vulkan surface, `single_instance`'s Unix socket (the peer's credentials), `linux::x11`'s, `linux::webview`'s
+//! (WPE WebKit), `windows`' Vulkan surface, IMM32, TSF, UI Automation's providers, OLE's drag and drop and the file
+//! dialogs, `android`'s natives, files (and the input method's own native, in `text_input`) and Vulkan surface,
+//! `web::sys`) and the macOS platform's that define or call Objective-C classes through objc2 (`macos`), each block
+//! with a `// SAFETY:` comment; everything else is safe.
 
 //!
 //! What an app's build script adds to its program for a platform (the Windows program's resources) is [`build`]'s,
@@ -129,6 +135,11 @@ mod macos_tested_here {
     mod text_input;
     mod types;
 }
+
+/// (stage 20) The KompozR libraries' registry: [`Library`](kompoz_platform_sys::library::Library) and its hooks, and
+/// the anchor an app on the crates directly writes once for the libraries it added ([`link_libraries!`]).
+#[cfg(feature = "platform")]
+pub use kompoz_platform_sys::{library, link_libraries};
 
 #[cfg(feature = "platform")]
 pub use app::{

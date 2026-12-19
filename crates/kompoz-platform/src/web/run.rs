@@ -70,6 +70,11 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     super::filekit::install();
     // (stage 19: links opened with their answer: window.open.)
     super::shell::install();
+    // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, on the page's main
+    // thread (never the decoder worker's: its module runs no app), before the first frame: kompoz_platform_sys::library)
+    kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::new(
+        kompoz_platform_sys::library::PlatformKind::Web,
+    ));
     let canvas = kompoz_web::page_object("kompoz.canvas");
     let gpu = kompoz_web::page_object("gpu.device");
     let shared = Shared::new(canvas, gpu);

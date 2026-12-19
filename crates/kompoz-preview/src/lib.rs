@@ -77,6 +77,7 @@ pub use kompoz_ui::tooling::preview::{PreviewParameterProvider, datasource};
 #[doc(hidden)]
 pub mod __private {
     pub use crate::registry::Slot;
+    pub use kompoz_platform_sys as sys;
     pub use kompoz_runtime::{Content, kompozable_block};
     pub use kompoz_ui::tooling::preview::PreviewParameterProvider;
 
