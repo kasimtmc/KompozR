@@ -216,7 +216,19 @@ fn start(start: &kompoz_platform_sys::library::Start) {
     SYSTEM.with(|s| s.set(system));
 }
 
-kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-tray").on_start(start));
+/// The platform going: the icons still shown taken away (Windows keeps an icon in the notification area until the
+/// mouse passes over it otherwise), the backend let go.
+fn stop(_: &kompoz_platform_sys::library::Stop) {
+    let shown = SYNCED.with(|s| s.borrow_mut().take()).is_some_and(|key| !key.is_empty());
+    if shown && let Some(backend) = BACKEND.with(|b| b.borrow().clone()) {
+        backend.sync(&[]);
+    }
+    TRAYS.with(|t| t.borrow_mut().clear());
+    BACKEND.with(|b| *b.borrow_mut() = None);
+    SYSTEM.with(|s| s.set(None));
+}
+
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-tray").on_start(start).on_stop(stop));
 
 /// The tray icons shown by `backend` on this thread from now on (a test's; none: the platform's again, made anew
 /// as it is next needed).

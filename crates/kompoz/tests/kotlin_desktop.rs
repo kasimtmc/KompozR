@@ -250,6 +250,9 @@ fn a_single_window_app_exits_on_close() {
 }
 
 fn windows_and_tray_as_compose_writes_them() {
+    // (what the tray icons reach: a recording backend, as the headless platform's)
+    let recording = Rc::new(kompoz::tray::RecordingTray::default());
+    kompoz::tray::set_tray_backend(Some(recording.clone()));
     let exited = Rc::new(Cell::new(false));
     let scope = {
         let exited = exited.clone();
@@ -301,8 +304,9 @@ fn windows_and_tray_as_compose_writes_them() {
     let button = tree.iter().find(|n| n.clickable).expect("the button");
     assert!(host.perform_semantics_action(button.id, kompoz::ui::semantics::SemanticsAction::Click));
     host.frame(16_000_000);
+    let sent: Vec<Notification> = recording.notifications().into_iter().map(|(_, n)| n).collect();
     assert_eq!(
-        t.take_notifications(),
+        sent,
         [Notification::new("Başlık", "İleti", NotificationType::Info)],
         "sent through the tray icon's state"
     );
@@ -317,6 +321,7 @@ fn windows_and_tray_as_compose_writes_them() {
     // The submenu's item ends the app.
     kompoz::tray::trays()[0].menu()[3].items[0].click();
     assert!(exited.get());
+    kompoz::tray::set_tray_backend(None);
 }
 
 // ---- tray panels (tray_panel_as_the_guide_writes_it, tray_panel_that_stays_and_takes_the_keyboard_on_hover,

@@ -113,6 +113,7 @@ fn the_tray_icon_its_menu_and_notifications_reach_the_platform() {
     }
     let trays = recording.trays();
     windows.quit();
+    drop(windows); // (the app's composition gone: its Tray's too)
     assert!(rounds <= 60, "the submenu's Quit ended the app");
     assert_eq!(clicks.get(), 1);
     assert!(checked.peek(), "the checkbox toggled");
