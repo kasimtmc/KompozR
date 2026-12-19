@@ -84,21 +84,3 @@ pub use kompoz_material3::Surface;
 pub use crate::__unavailable::Surface;
 #[allow(deprecated)]
 pub use kompoz_ui::window::Window;
-#[cfg(feature = "material3-adaptive")]
-#[allow(deprecated)]
-pub use kompoz_material3_adaptive::WindowHeightSizeClass;
-#[cfg(not(feature = "material3-adaptive"))]
-#[allow(deprecated)]
-pub use crate::__unavailable::WindowHeightSizeClass;
-#[cfg(feature = "material3-adaptive")]
-#[allow(deprecated)]
-pub use kompoz_material3_adaptive::WindowSizeClass;
-#[cfg(not(feature = "material3-adaptive"))]
-#[allow(deprecated)]
-pub use crate::__unavailable::WindowSizeClass;
-#[cfg(feature = "material3-adaptive")]
-#[allow(deprecated)]
-pub use kompoz_material3_adaptive::WindowWidthSizeClass;
-#[cfg(not(feature = "material3-adaptive"))]
-#[allow(deprecated)]
-pub use crate::__unavailable::WindowWidthSizeClass;

@@ -89,9 +89,6 @@ pick SelectionMode kompoz_jewel SelectionMode
 pick SemanticsProperties kompoz_material3_adaptive prelude::SemanticsProperties
 pick Surface kompoz_material3 Surface
 pick Window kompoz_ui window::Window
-pick WindowHeightSizeClass kompoz_material3_adaptive WindowHeightSizeClass
-pick WindowSizeClass kompoz_material3_adaptive WindowSizeClass
-pick WindowWidthSizeClass kompoz_material3_adaptive WindowWidthSizeClass
 
 # none <name>
 # (a name several crates' packages have that no crate's prelude has as an item: a method's or a variant's —
@@ -99,3 +96,11 @@ pick WindowWidthSizeClass kompoz_material3_adaptive WindowWidthSizeClass
 none Insets
 none Item
 none Sealed
+
+# only <name> <crate>
+# (a name several crates' packages have that only this crate's prelude has as a Rust item of that name: the others'
+# Kotlin name is another Rust one's — Material 3's `WindowSizeClass` is `Material3WindowSizeClass` —; Kotlin files keep
+# naming theirs by their imports)
+only WindowHeightSizeClass kompoz_material3_adaptive
+only WindowSizeClass kompoz_material3_adaptive
+only WindowWidthSizeClass kompoz_material3_adaptive

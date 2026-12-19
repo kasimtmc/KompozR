@@ -474,6 +474,13 @@ jobs:
         run: cargo clippy --workspace --all-targets --target aarch64-linux-android -- -A clippy::missing_const_for_thread_local
       - name: macOS (aarch64-apple-darwin)
         run: cargo clippy --workspace --all-targets --target aarch64-apple-darwin
+      # (stage 20 U6) The umbrella's core alone on each (the workspace above has every library: the showcase's
+      # `full`).
+      - name: The umbrella's core alone (Windows, Android, macOS)
+        run: |
+          for target in x86_64-pc-windows-gnu aarch64-linux-android aarch64-apple-darwin; do
+            cargo clippy -p kompoz --target "$target" -- -A clippy::missing_const_for_thread_local
+          done
       # The other ABIs: the crates whose code differs by them (C's types, the platform's own modules; stage 20: the
       # libraries that carry theirs: the WebView, FileKit, the system services).
       - name: Android (x86_64-linux-android) and macOS (x86_64-apple-darwin), the system-facing crates

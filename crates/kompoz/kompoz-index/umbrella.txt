@@ -98,9 +98,6 @@ pick	SelectionMode	kompoz_jewel
 pick	SemanticsProperties	kompoz_material3_adaptive
 pick	Surface	kompoz_material3
 pick	Window	kompoz_ui
-pick	WindowHeightSizeClass	kompoz_material3_adaptive
-pick	WindowSizeClass	kompoz_material3_adaptive
-pick	WindowWidthSizeClass	kompoz_material3_adaptive
 catalog	A	kompoz_graphics
 catalog	AAC_FREQUENCIES	kompoz_media_engine
 catalog	ABGR2101010	kompoz_graphics

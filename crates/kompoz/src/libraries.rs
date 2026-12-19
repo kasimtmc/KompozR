@@ -706,13 +706,4 @@ pub mod __unavailable {
     #[deprecated(note = "`Surface` needs the `material3` library (feature `material3` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct Surface;
-    #[deprecated(note = "`WindowHeightSizeClass` needs the `material3-adaptive` library (feature `material3-adaptive` of `kompoz`)")]
-    #[allow(non_camel_case_types)]
-    pub struct WindowHeightSizeClass;
-    #[deprecated(note = "`WindowSizeClass` needs the `material3-adaptive` library (feature `material3-adaptive` of `kompoz`)")]
-    #[allow(non_camel_case_types)]
-    pub struct WindowSizeClass;
-    #[deprecated(note = "`WindowWidthSizeClass` needs the `material3-adaptive` library (feature `material3-adaptive` of `kompoz`)")]
-    #[allow(non_camel_case_types)]
-    pub struct WindowWidthSizeClass;
 }

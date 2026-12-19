@@ -54,6 +54,10 @@ pub struct Table {
     /// The names the packages' catalogs have that no crate's prelude has as an item (a method's, a variant's, a
     /// private module's): never the prelude's.
     pub nones: Vec<String>,
+    /// The names several crates' packages have that only one crate's prelude has as a Rust item of that name (the
+    /// others' Kotlin name is another Rust one's: Material 3's `WindowSizeClass` is `Material3WindowSizeClass`):
+    /// (name, crate). Not a pick: Kotlin's files go on naming theirs by their imports.
+    pub onlys: Vec<(String, String)>,
 }
 
 impl Table {
@@ -75,6 +79,7 @@ impl Table {
                     t.picks.push(Pick { name: name.to_string(), krate: krate.to_string(), path: path.to_string() })
                 }
                 ["none", name] => t.nones.push(name.to_string()),
+                ["only", name, krate] => t.onlys.push((name.to_string(), krate.to_string())),
                 _ => return Err(format!("{TABLE}:{}: neither `library …`, `pick …` nor `none …`: {line}", n + 1)),
             }
         }
@@ -85,7 +90,7 @@ impl Table {
             }
         }
         let mut names = BTreeSet::new();
-        for n in t.picks.iter().map(|p| &p.name).chain(&t.nones) {
+        for n in t.picks.iter().map(|p| &p.name).chain(&t.nones).chain(t.onlys.iter().map(|(n, _)| n)) {
             if !names.insert(n) {
                 return Err(format!("{TABLE}: `{n}` is picked twice"));
             }
@@ -398,7 +403,8 @@ fn meanings(
             continue;
         }
         for n in packages.get(krate.as_str()).into_iter().flatten() {
-            if !n.starts_with(|c: char| c.is_ascii_uppercase()) {
+            if !n.starts_with(|c: char| c.is_ascii_uppercase()) || table.onlys.iter().any(|(o, k)| o == n && k != krate)
+            {
                 continue;
             }
             let m = out.entry(n.to_string()).or_insert(Meaning::Absent);
@@ -460,6 +466,11 @@ fn check_prelude(
         }
         if uses.iter().any(|(_, n, _)| n.as_deref() == Some(p.name.as_str())) {
             errors.push(format!("{UMBRELLA_LIB}: `{}` is the table's pick: no `use` of it by hand", p.name));
+        }
+    }
+    for (n, k) in &table.onlys {
+        if !by_name.get(n.as_str()).is_some_and(|c| c.len() > 1 && c.contains(k.as_str())) {
+            errors.push(format!("{TABLE}: `only {n} {k}`: not a name of {k}'s package and another's"));
         }
     }
     for n in &table.nones {
