@@ -1,0 +1,31 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* kompozable BreadcrumbBar dddddr crates/kompoz-fluent/src/breadcrumb.rs
+* lambdas BreadcrumbBar 6/5:content:F1 crates/kompoz-fluent/src/breadcrumb.rs
+* kompozable BreadcrumbBarItem rdddddddr crates/kompoz-fluent/src/breadcrumb.rs
+* lambdas BreadcrumbBarItem 9/0:on_click:F0,8:content:F0 crates/kompoz-fluent/src/breadcrumb.rs
+* kompozable FlyoutContainer rrr crates/kompoz-fluent/src/breadcrumb.rs
+* kompozable Item rrrrrrrrrr crates/kompoz-fluent/src/breadcrumb.rs
+* kompozable LargeBreadcrumbBarItem rdddddddr crates/kompoz-fluent/src/breadcrumb.rs
+* lambdas LargeBreadcrumbBarItem 9/0:on_click:F0,8:content:F0 crates/kompoz-fluent/src/breadcrumb.rs
+* method LargeOverflowTag ddddr crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* method-lambdas LargeOverflowTag 5/4:on_click:F0 crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* method-lambdas LazyOverflowFlyoutContainer 1/0:action_button:F1 crates/kompoz-fluent/src/breadcrumb.rs OverflowActionScope
+* kompozable OverflowBreadcrumbBarItem rddr crates/kompoz-fluent/src/breadcrumb.rs
+* lambdas OverflowBreadcrumbBarItem 4/0:on_click:F0,3:content:F0 crates/kompoz-fluent/src/breadcrumb.rs
+* method-lambdas OverflowFlyoutContainer 1/0:action_button:F1 crates/kompoz-fluent/src/breadcrumb.rs OverflowActionScope
+* method OverflowTag ddddr crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* method-lambdas OverflowTag 5/4:on_click:F0 crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* kompozable OverflowTagOf rrrrrr crates/kompoz-fluent/src/breadcrumb.rs
+* method breadcrumb_item_colors dddd crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* method breadcrumb_item_inactive_colors dddd crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* kompozable collect_visual_state rr crates/kompoz-fluent/src/breadcrumb.rs
+* method item ddr crates/kompoz-fluent/src/breadcrumb.rs OverflowRowScope
+* method-lambdas item 3/2:content:F1 crates/kompoz-fluent/src/breadcrumb.rs OverflowRowScope
+* method items rddr crates/kompoz-fluent/src/breadcrumb.rs OverflowRowScope
+* method-lambdas items 4/3:item_content:F2 crates/kompoz-fluent/src/breadcrumb.rs OverflowRowScope
+* method large_breadcrumb_item_colors dddd crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* method large_breadcrumb_item_inactive_colors dddd crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
+* method overflow_tag_colors dddd crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults

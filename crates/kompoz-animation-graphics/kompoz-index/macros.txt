@@ -1,0 +1,14 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super CombinedSpec - AnimationSpec
+* super NoXmlResources - XmlResources
+* super ReversedSpec - AnimationSpec
+* super StateVectorConfig - VectorConfig
+* super VectorizedCombinedSpec - VectorizedAnimationSpec
+* super VectorizedReversedSpec - VectorizedAnimationSpec
+* kompozable animated_vector_resource r crates/kompoz-animation-graphics/src/res/animated_vector_resources.rs
+* kompozable remember_animated_vector_painter rr crates/kompoz-animation-graphics/src/res/animated_vector_painter.rs
+* kompozable remember_animated_vector_painter_with rrr crates/kompoz-animation-graphics/src/res/animated_vector_painter.rs
+* lambdas remember_animated_vector_painter_with 3/2:render:F2 crates/kompoz-animation-graphics/src/res/animated_vector_painter.rs

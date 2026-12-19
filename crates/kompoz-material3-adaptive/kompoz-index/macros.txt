@@ -1,0 +1,158 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super AnimateBoundsElement - ModifierNodeElement
+* super AnimateBoundsNode - ApproachLayoutModifierNode
+* super AnimateBoundsNode - LayoutModifierNode
+* super AnimateBoundsNode - ModifierNode
+* super AnimateWithFadingElement - ModifierNodeElement
+* super AnimateWithFadingNode - ApproachLayoutModifierNode
+* super AnimateWithFadingNode - LayoutModifierNode
+* super AnimateWithFadingNode - ModifierNode
+* method AnimatedPane ddddddr crates/kompoz-material3-adaptive/src/layout/pane.rs ThreePaneScaffoldPaneScope
+* method-lambdas AnimatedPane 7/6:content:F1 crates/kompoz-material3-adaptive/src/layout/pane.rs ThreePaneScaffoldPaneScope
+* super AnimatedPaneElement - ModifierNodeElement
+* kompozable AnimatedPaneImpl r crates/kompoz-material3-adaptive/src/layout/pane.rs
+* super AnimatedPaneNode - ModifierNode
+* super AnimatedPaneNode - ParentDataModifierNode
+* super AnimatedPaneScope - AnimatedVisibilityScope
+kompoz-material3-adaptive/pane_scaffolds kompozable Article rr crates/kompoz-material3-adaptive/tests/pane_scaffolds.rs
+* super AsVectorized - VectorizedAnimationSpec
+kompoz-material3-adaptive/samples kompozable BackButton rrd crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples lambdas BackButton 3/1:on_click:F0 crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable BasicScreen rrrdr crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples lambdas BasicScreen 5/1:back_button:F0,4:content:F0 crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/pane_scaffolds kompozable Cities rr crates/kompoz-material3-adaptive/tests/pane_scaffolds.rs
+* kompozable CollectPredictiveBackScale rr crates/kompoz-material3-adaptive/src/layout/predictive_back_scale_state.rs
+* super DefaultThreePaneScaffoldNavigator - ThreePaneScaffoldNavigator
+* super DelayedVectorizedSpringSpec - VectorizedAnimationSpec
+* super DelegableSemanticsElement - ModifierNodeElement
+* super DelegableSemanticsNode - ModifierNode
+* super DelegableSemanticsNode - SemanticsModifierNode
+* super DelegableSemanticsPropertyReceiver - SemanticsConfiguration
+kompoz-material3-adaptive/samples kompozable DetailPaneContent rrrdddr crates/kompoz-material3-adaptive/tests/samples.rs
+* super DragToResizeState - DraggableState
+* super DragToResizeValue - Saveable
+* super ExpansionDragScope - DragScope
+* super ExpansionDragScope - ScrollScope
+kompoz-material3-adaptive/samples kompozable ExtraPaneContent rrrddr crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/pane_scaffolds kompozable FocusingScaffold rrr crates/kompoz-material3-adaptive/tests/pane_scaffolds.rs
+* kompozable LevitatedPaneScrim ddd crates/kompoz-material3-adaptive/src/layout/levitated_pane_scrim.rs
+kompoz-material3-adaptive/samples kompozable ListCard rrrd crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples lambdas ListCard 4/2:on_click:F0 crates/kompoz-material3-adaptive/tests/samples.rs
+* kompozable ListDetailPaneScaffold rrrrdddd crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* lambdas ListDetailPaneScaffold 8/2:list_pane:F1,3:detail_pane:F1 crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+kompoz-material3-adaptive/samples kompozable ListDetailPaneScaffoldSample - crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable ListDetailPaneScaffoldSampleWithExtraPane - crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable ListDetailPaneScaffoldSampleWithExtraPaneLevitatedAsDialog - crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable ListPaneContent rrrdr crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable MainPaneContent rddr crates/kompoz-material3-adaptive/tests/samples.rs
+* super MinTouchTargetSizeElement - ModifierNodeElement
+* super MinTouchTargetSizeNode - ModifierNode
+* super MinTouchTargetSizeNode - ParentDataModifierNode
+* super MutableThreePaneScaffoldState - ThreePaneScaffoldState
+* kompozable NavigableListDetailPaneScaffold rrrddddd crates/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
+* lambdas NavigableListDetailPaneScaffold 8/1:list_pane:F1,2:detail_pane:F1 crates/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
+kompoz-material3-adaptive/samples kompozable NavigableListDetailPaneScaffoldSample - crates/kompoz-material3-adaptive/tests/samples.rs
+* kompozable NavigableSupportingPaneScaffold rrrddddd crates/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
+* lambdas NavigableSupportingPaneScaffold 8/1:main_pane:F1,2:supporting_pane:F1 crates/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
+* super NavigatorContentKey - Saveable
+kompoz-material3-adaptive/samples kompozable PaneExpansionDragHandleSample rd crates/kompoz-material3-adaptive/tests/samples.rs
+* super PaneExpansionDraggableState - DraggableState
+* fn PaneExpansionStateData dddd crates/kompoz-material3-adaptive/src/layout/pane_expansion_state.rs
+* super PaneExpansionStateKeyProvider - KtClassOf
+* super PaneMarginsElement - ModifierNodeElement
+* super PaneMarginsNode - ModifierNode
+* super PaneMarginsNode - ParentDataModifierNode
+* fn PaneScaffoldDirective rrrrrdrd crates/kompoz-material3-adaptive/src/layout/pane_scaffold_directive.rs
+* super PaneScaffoldHorizontalOrder - KtClassOf
+* super PaneScaffoldMotionDataProvider - KtClassOf
+* super PaneScaffoldMotionDataProviderExt - PaneScaffoldMotionDataProvider
+* super PaneScaffoldParentData - KtClassOf
+* super PaneScaffoldParentDataImpl - PaneScaffoldParentData
+* super PaneScaffoldRole - KtClassOf
+* super PaneScaffoldValue - KtClassOf
+* super PaneShape - Shape
+* fn Posture dd crates/kompoz-material3-adaptive/src/posture.rs
+* super Posture - PostureHingeBounds
+* super PreferredHeightElement - ModifierNodeElement
+* super PreferredHeightNode - ModifierNode
+* super PreferredHeightNode - ParentDataModifierNode
+kompoz-material3-adaptive/samples kompozable PreferredSizeModifierInDpSample rdrrr crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples lambdas PreferredSizeModifierInDpSample 5/4:content:F0 crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable PreferredSizeModifierInProportionSample rdrrr crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples lambdas PreferredSizeModifierInProportionSample 5/4:content:F0 crates/kompoz-material3-adaptive/tests/samples.rs
+* super PreferredWidthElement - ModifierNodeElement
+* super PreferredWidthNode - ModifierNode
+* super PreferredWidthNode - ParentDataModifierNode
+kompoz-material3-adaptive/samples kompozable RadioButtonRow rrrd crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples lambdas RadioButtonRow 4/1:on_click:F0 crates/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/pane_scaffolds kompozable ResizableExtra rrr crates/kompoz-material3-adaptive/tests/pane_scaffolds.rs
+* super ResizeDragScope - DragScope
+* kompozable StateListDetailPaneScaffold rrrrdddd crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* lambdas StateListDetailPaneScaffold 8/2:list_pane:F1,3:detail_pane:F1 crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* kompozable StateSupportingPaneScaffold rrrrdddd crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* lambdas StateSupportingPaneScaffold 8/2:main_pane:F1,3:supporting_pane:F1 crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+kompoz-material3-adaptive/samples kompozable SupportingPaneContent d crates/kompoz-material3-adaptive/tests/samples.rs
+* kompozable SupportingPaneScaffold rrrrdddd crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* lambdas SupportingPaneScaffold 8/2:main_pane:F1,3:supporting_pane:F1 crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+kompoz-material3-adaptive/samples kompozable SupportingPaneScaffoldSample - crates/kompoz-material3-adaptive/tests/samples.rs
+* super ThreePaneContentMeasurePolicy - MultiContentMeasurePolicy
+* kompozable ThreePaneScaffold rrrrrrrrr crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold.rs
+* super ThreePaneScaffoldHorizontalOrder - PaneScaffoldHorizontalOrder
+* super ThreePaneScaffoldMotionDataProvider - PaneScaffoldMotionDataProvider
+* super ThreePaneScaffoldNavigator - DynThreePaneScaffoldNavigator
+* super ThreePaneScaffoldNavigator - KtClassOf
+* kompozable ThreePaneScaffoldOfValue rrrrrrrrr crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold.rs
+* super ThreePaneScaffoldPaneScope - PaneScaffoldPaneScope
+* super ThreePaneScaffoldPaneScope - PaneScaffoldScope
+* super ThreePaneScaffoldPaneScope - PaneScaffoldTransitionScope
+* super ThreePaneScaffoldPaneScope - ThreePaneScaffoldScope
+* kompozable ThreePaneScaffoldPredictiveBackHandler rr crates/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
+* super ThreePaneScaffoldRole - PaneScaffoldRole
+* super ThreePaneScaffoldRole - Saveable
+* super ThreePaneScaffoldScope - LookaheadScope
+* super ThreePaneScaffoldScope - PaneScaffoldScope
+* super ThreePaneScaffoldScope - PaneScaffoldTransitionScope
+* super ThreePaneScaffoldState - KtClassOf
+* super ThreePaneScaffoldValue - PaneExpansionStateKeyProvider
+* super ThreePaneScaffoldValue - PaneScaffoldValue
+* super TwoPaneExpansionStateKeyImpl - Saveable
+* method adapt_strategies ddd crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs ListDetailPaneScaffoldDefaults
+* method adapt_strategies ddd crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs SupportingPaneScaffoldDefaults
+* method animate_to ddd crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_state.rs MutableThreePaneScaffoldState
+* method animate_to rd crates/kompoz-material3-adaptive/src/layout/pane_expansion_state.rs PaneExpansionState
+* fn calculate_pane_scaffold_directive rd crates/kompoz-material3-adaptive/src/layout/pane_scaffold_directive.rs
+* fn calculate_pane_scaffold_directive_with_two_panes_on_medium_width rd crates/kompoz-material3-adaptive/src/layout/pane_scaffold_directive.rs
+* kompozable calculate_posture - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
+* kompozable calculate_three_pane_motion rr crates/kompoz-material3-adaptive/src/layout/three_pane_motion.rs
+* fn calculate_three_pane_scaffold_value rrrd crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_value.rs
+* fn calculate_three_pane_scaffold_value_of_destination rrrd crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_value.rs
+* method can_navigate_back d crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
+* kompozable container_dp_size - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
+* method copy ddddddd crates/kompoz-material3-adaptive/src/layout/pane_scaffold_directive.rs PaneScaffoldDirective
+* kompozable current_window_adaptive_info d crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
+* kompozable current_window_adaptive_info_v2 - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
+* kompozable current_window_dp_size - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
+* kompozable current_window_size - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
+* method-lambdas for_each 1/0:action:f2 crates/kompoz-material3-adaptive/src/layout/pane_motion.rs PaneScaffoldMotionDataProviderExt
+* method-lambdas for_each_reversed 1/0:action:f2 crates/kompoz-material3-adaptive/src/layout/pane_motion.rs PaneScaffoldMotionDataProviderExt
+kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/kompoz-material3-adaptive/tests/samples.rs
+* method navigate_back d crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
+* method navigate_to rd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
+* method pane_expansion_draggable_of rrrrd crates/kompoz-material3-adaptive/src/layout/pane_scaffold.rs {S} as PaneScaffoldScopeDraggable
+* method peek_previous_scaffold_value d crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
+kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crates/kompoz-material3-adaptive/tests/samples.rs
+* kompozable remember_drag_to_resize_state rdd crates/kompoz-material3-adaptive/src/layout/drag_to_resize_state.rs
+* kompozable remember_list_detail_pane_scaffold_navigator dddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
+* kompozable remember_list_detail_pane_scaffold_navigator_of_any ddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
+* kompozable remember_pane_expansion_state dddddd crates/kompoz-material3-adaptive/src/layout/pane_expansion_state.rs
+* kompozable remember_pane_expansion_state_of_key_provider rddddd crates/kompoz-material3-adaptive/src/layout/pane_expansion_state.rs
+* kompozable remember_scaffold_transition r crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_state.rs
+* kompozable remember_supporting_pane_scaffold_navigator dddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
+* kompozable remember_supporting_pane_scaffold_navigator_of_any ddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
+* kompozable remember_three_pane_scaffold_navigator rrrr crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
+* kompozable remember_three_pane_scaffold_pane_scope rrrr crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_scope.rs
+* method seek_back dd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
+* method seek_to rdd crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_state.rs MutableThreePaneScaffoldState

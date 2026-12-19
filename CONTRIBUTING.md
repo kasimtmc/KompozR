@@ -47,7 +47,7 @@ Per platform:
 
 | Command | Writes | From |
 | --- | --- | --- |
-| `cargo xtask kotlin-index` | the API index (`crates/kompoz-macros/api-index.txt`, `crates/kompoz-kotlin/src/index/generated.rs`) | the public API's sources: run it after changing any public function, method or type |
+| `cargo xtask kotlin-index` | the API index: each package's fragments (`kompoz-index/macros.txt`, `kompoz-index/kotlin.txt`), the umbrella's `kompoz-index/umbrella.txt`, `src/prelude_picks.rs` and `src/libraries.rs` (from `crates/kompoz/libraries.txt`) | the public API's sources: run it after changing any public function, method or type |
 | `cargo xtask docs` | the guide's and the READMEs' quoted examples | `docs/guide/examples` |
 | `cargo xtask components-list` | `docs/components.md`, `docs/components.tr.md` | the API index |
 | `cargo xtask shaders` | the compiled shaders (SPIR-V, MSL, WGSL) | `crates/kompoz-gpu/shaders/*.slang` (needs Slang) |

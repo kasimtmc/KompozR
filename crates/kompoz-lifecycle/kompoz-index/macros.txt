@@ -1,0 +1,146 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super ActivityOwners - LifecycleOwner
+* super ActivityOwners - SavedStateRegistryOwner
+* super ActivityOwners - ViewModelStoreOwner
+* super CloseableCoroutineScope - AutoCloseable
+* super ComponentActivity - ActivityOwners
+* super ComposeLifecycleOwner - LifecycleOwner
+* lambdas Consumer 1/0:accept:F1 crates/kompoz-lifecycle/src/activity.rs
+* lambdas CreationExtras 2/1:builder_action:f1 crates/kompoz-lifecycle/src/viewmodel/provider.rs
+* super DefaultLifecycleObserver - LifecycleObserver
+* super DefaultViewModelProviderFactory - ViewModelProviderFactory
+* super DelegateInner - SavedStateProvider
+* super HandlesVmFactory - ViewModelProviderFactory
+* super HasDefaultViewModelProviderFactory - KtClassOf
+* super InitializerViewModelFactory - ViewModelProviderFactory
+* super LifecycleCoroutineScope - CoroutineScope
+* kompozable LifecycleEventEffect rdr crates/kompoz-lifecycle/src/compose/effect.rs
+* lambdas LifecycleEventEffect 3/2:on_event:F0 crates/kompoz-lifecycle/src/compose/effect.rs
+* super LifecycleEventObserver - LifecycleObserver
+* super LifecycleImpl - KtClassOf
+* super LifecycleObserver - KtClassOf
+* super LifecycleOwner - KtClassOf
+* super LifecycleOwnerExtensions - LifecycleOwner
+* super LifecyclePauseOrDisposeEffectResult - KtClassOf
+* super LifecycleRegistry - Lifecycle
+* kompozable LifecycleResumeEffect rdr crates/kompoz-lifecycle/src/compose/effect.rs
+* lambdas LifecycleResumeEffect 3/2:effects:V1 crates/kompoz-lifecycle/src/compose/effect.rs
+* super LifecycleResumePauseEffectScope - LifecycleOwner
+* kompozable LifecycleStartEffect rdr crates/kompoz-lifecycle/src/compose/effect.rs
+* lambdas LifecycleStartEffect 3/2:effects:V1 crates/kompoz-lifecycle/src/compose/effect.rs
+* super LifecycleStartStopEffectScope - LifecycleOwner
+* super LifecycleStopOrDisposeEffectResult - KtClassOf
+* super MutableCreationExtras - CreationExtras
+* super MyActivity - ComponentActivity
+* super NewInstanceFactory - ViewModelProviderFactory
+* super OnRequeryFactory - KtClassOf
+* super OwnOwners - LifecycleOwner
+* super OwnOwners - SavedStateRegistryOwner
+* super OwnOwners - ViewModelStoreOwner
+* super ReferenceToken - AutoCloseable
+* super Registry - LifecycleImpl
+* lambdas RemoteAction 4/3:on_click:F0 crates/kompoz-lifecycle/src/picture_in_picture.rs
+* super SavedState - Saveable
+* fn SavedStateConfiguration dr crates/kompoz-lifecycle/src/saved_state/configuration.rs
+* lambdas SavedStateConfiguration 2/1:builder_action:f1 crates/kompoz-lifecycle/src/saved_state/configuration.rs
+* super SavedStateHandleAttacher - LifecycleEventObserver
+* super SavedStateHandleAttacher - LifecycleObserver
+* super SavedStateHandleSupport - SavedStateRegistryOwner
+* super SavedStateHandleSupport - ViewModelStoreOwner
+* super SavedStateHandlesProvider - SavedStateProvider
+* super SavedStateHandlesVM - ViewModel
+* super SavedStateProvider - KtClassOf
+* super SavedStateRegistryOwner - LifecycleOwner
+* super SavedStateRegistryOwnerExtensions - SavedStateRegistryOwner
+* super SavedStateStoreOwner - HasDefaultViewModelProviderFactory
+* super SavedStateStoreOwner - LifecycleOwner
+* super SavedStateStoreOwner - SavedStateRegistryOwner
+* super SavedStateStoreOwner - ViewModelStoreOwner
+* super SavedStateViewModelFactory - ViewModelProviderFactory
+* super ScopeObserver - LifecycleEventObserver
+* super ScopeObserver - LifecycleObserver
+* lambdas SerializersModule 1/0:builder_action:f1 crates/kompoz-lifecycle/src/saved_state/configuration.rs
+* super StateHolder - ViewModel
+* super StoreOwner - HasDefaultViewModelProviderFactory
+* super StoreOwner - ViewModelStoreOwner
+* super ViewModel - KtClassOf
+* super ViewModelExtensions - ViewModel
+* super ViewModelProviderFactory - KtClassOf
+* fn ViewModelStoreOwner rddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs dyn ViewModelStoreOwner
+* super ViewModelStoreOwner - KtClassOf
+* fn ViewModelStoreOwner_of rrddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs
+* fn ViewModelStoreOwner_with rrrddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs
+* method-lambdas add_initializer 2/1:initializer:V1 crates/kompoz-lifecycle/src/viewmodel/provider.rs InitializerViewModelFactoryBuilder
+* method-lambdas add_observer_with 1/0:action:F3 crates/kompoz-lifecycle/src/lifecycle.rs Lifecycle
+* method collect_as_state_with_lifecycle ddd crates/kompoz-lifecycle/src/compose/flow.rs StateFlow as StateFlowLifecycleExtensions
+* method collect_as_state_with_lifecycle rddd crates/kompoz-lifecycle/src/compose/flow.rs Flow as FlowLifecycleExtensions
+* method collect_as_state_with_lifecycle_of rdd crates/kompoz-lifecycle/src/compose/flow.rs StateFlow as StateFlowLifecycleExtensions
+* method collect_as_state_with_lifecycle_of rrdd crates/kompoz-lifecycle/src/compose/flow.rs Flow as FlowLifecycleExtensions
+* kompozable drop_unless_resumed dr crates/kompoz-lifecycle/src/compose/owner.rs
+* lambdas drop_unless_resumed 2/1:block:F0 crates/kompoz-lifecycle/src/compose/owner.rs
+* kompozable drop_unless_started dr crates/kompoz-lifecycle/src/compose/owner.rs
+* lambdas drop_unless_started 2/1:block:F0 crates/kompoz-lifecycle/src/compose/owner.rs
+* method flow_with_lifecycle rd crates/kompoz-lifecycle/src/repeat.rs Flow as LifecycleFlowExtensions
+* method get_or_create_owner rdddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs ViewModelStoreProvider
+* method-lambdas get_or_put 2/1:default_value:v0 crates/kompoz-lifecycle/src/viewmodel/store.rs ViewModelStore
+* method-lambdas in_effect 1/0:block:v0 crates/kompoz-lifecycle/src/saved_state/configuration.rs SavedStateConfiguration
+* method-lambdas initializer 1/0:initializer:V1 crates/kompoz-lifecycle/src/viewmodel/provider.rs InitializerViewModelFactoryBuilder
+* method-lambdas launch_when_created 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleCoroutineScope
+* method-lambdas launch_when_resumed 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleCoroutineScope
+* method-lambdas launch_when_started 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleCoroutineScope
+* method-lambdas new 2/1:initializer:V1 crates/kompoz-lifecycle/src/viewmodel/provider.rs ViewModelInitializer
+* method-lambdas new 3/0:store_producer:V0,1:factory_producer:V0,2:extras_producer:V0 crates/kompoz-lifecycle/src/viewmodel/provider.rs ViewModelLazy
+* method-lambdas new 4/3:on_click:F0 crates/kompoz-lifecycle/src/picture_in_picture.rs RemoteAction
+* method-lambdas of 1/0:owners:V0 crates/kompoz-lifecycle/src/activity.rs ComponentActivityImpl
+* method-lambdas on_pause_or_dispose 1/0:on_pause_or_dispose_effect:F1 crates/kompoz-lifecycle/src/compose/effect.rs LifecycleResumePauseEffectScope
+* method-lambdas on_stop_or_dispose 1/0:on_stop_or_dispose_effect:F1 crates/kompoz-lifecycle/src/compose/effect.rs LifecycleStartStopEffectScope
+* kompozable owner_at rrr crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* method-lambdas polymorphic 2/1:builder_action:f1 crates/kompoz-lifecycle/src/saved_state/configuration.rs SerializersModuleBuilder
+* kompozable provider_at rrrrr crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* method-lambdas read 1/0:block:v1 crates/kompoz-lifecycle/src/saved_state/mod.rs SavedState
+* kompozable remember_is_in_pip_mode - crates/kompoz-lifecycle/src/activity.rs
+* kompozable remember_is_top_resumed_activity - crates/kompoz-lifecycle/src/activity.rs
+* kompozable remember_lifecycle_owner dd crates/kompoz-lifecycle/src/compose/owner.rs
+* lambdas remember_serializable 2/1:init:v0 crates/kompoz-lifecycle/src/saved_state/configuration.rs
+* lambdas remember_serializable_configured 3/2:init:v0 crates/kompoz-lifecycle/src/saved_state/configuration.rs
+* kompozable remember_view_model_store_owner ddddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* kompozable remember_view_model_store_owner_keyed rrd crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* kompozable remember_view_model_store_owner_of rd crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* kompozable remember_view_model_store_provider dddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* kompozable remember_view_model_store_provider_keyed rdddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* method-lambdas repeat_on_lifecycle 2/1:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas repeat_on_lifecycle 2/1:block:S1 crates/kompoz-lifecycle/src/repeat.rs Lifecycle
+* method-lambdas saveable 2/1:init:v0 crates/kompoz-lifecycle/src/viewmodel/handle.rs SavedStateHandle
+* method-lambdas saveable_state 3/2:init:v0 crates/kompoz-lifecycle/src/viewmodel/handle.rs SavedStateHandle
+* method-lambdas saveable_with 3/2:init:v0 crates/kompoz-lifecycle/src/viewmodel/handle.rs SavedStateHandle
+* method-lambdas saved 2/1:init:V0 crates/kompoz-lifecycle/src/saved_state/serialization.rs SavedStateRegistryOwnerExtensions
+* method-lambdas saved 2/1:init:V0 crates/kompoz-lifecycle/src/viewmodel/handle.rs SavedStateHandle
+* lambdas saved_state 1/0:builder_action:f1 crates/kompoz-lifecycle/src/saved_state/mod.rs
+* lambdas saved_state_from 2/1:builder_action:f1 crates/kompoz-lifecycle/src/saved_state/mod.rs
+* lambdas saved_state_of 2/1:builder_action:f1 crates/kompoz-lifecycle/src/saved_state/mod.rs
+* method-lambdas saved_with 3/2:init:V0 crates/kompoz-lifecycle/src/saved_state/serialization.rs SavedStateRegistryOwnerExtensions
+* method-lambdas saved_with 3/2:init:V0 crates/kompoz-lifecycle/src/viewmodel/handle.rs SavedStateHandle
+* kompozable view_model dddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* lambdas view_model_factory 1/0:builder:f1 crates/kompoz-lifecycle/src/viewmodel/provider.rs
+* kompozable view_model_of rdddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* kompozable view_model_with ddr crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* lambdas view_model_with 3/2:initializer:V1 crates/kompoz-lifecycle/src/viewmodel/compose.rs
+* method-lambdas when_created 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas when_created 1/0:block:S1 crates/kompoz-lifecycle/src/pausing.rs Lifecycle
+* method-lambdas when_resumed 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas when_resumed 1/0:block:S1 crates/kompoz-lifecycle/src/pausing.rs Lifecycle
+* method-lambdas when_started 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas when_started 1/0:block:S1 crates/kompoz-lifecycle/src/pausing.rs Lifecycle
+* method-lambdas when_state_at_least 2/1:block:S1 crates/kompoz-lifecycle/src/pausing.rs Lifecycle
+* method-lambdas with_created 1/0:block:V0 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas with_created 1/0:block:V0 crates/kompoz-lifecycle/src/repeat.rs Lifecycle
+* method-lambdas with_resumed 1/0:block:V0 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas with_resumed 1/0:block:V0 crates/kompoz-lifecycle/src/repeat.rs Lifecycle
+* method-lambdas with_started 1/0:block:V0 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas with_started 1/0:block:V0 crates/kompoz-lifecycle/src/repeat.rs Lifecycle
+* method-lambdas with_state_at_least 2/1:block:V0 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
+* method-lambdas with_state_at_least 2/1:block:V0 crates/kompoz-lifecycle/src/repeat.rs Lifecycle
+* method-lambdas write 1/0:block:v1 crates/kompoz-lifecycle/src/saved_state/mod.rs SavedState

@@ -1,0 +1,34 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* kompozable AutoUpdatingSubtitleDisplay rrrddd crates/kompoz-media-player/src/subtitle.rs
+* kompozable ComposeSubtitleLayer rrrrrddd crates/kompoz-media-player/src/subtitle.rs
+* super DefaultVideoPlayerState - VideoPlayerState
+* kompozable DesktopLayerHole rrr crates/kompoz-media-player/src/surface.rs
+* kompozable DesktopVideoLayer rrr crates/kompoz-media-player/src/surface.rs
+* kompozable FullScreenLayout rrr crates/kompoz-media-player/src/surface.rs
+* kompozable NativeVideoLayer rr crates/kompoz-media-player/src/surface.rs
+* kompozable PictureBox rrr crates/kompoz-media-player/src/surface.rs
+* fn PreviewableVideoPlayerState dddddddddddddddddddddddddd crates/kompoz-media-player/src/state.rs
+* super PreviewableVideoPlayerState - VideoPlayerState
+* fn SubtitleCue rrr crates/kompoz-media-player/src/subtitle.rs
+* fn SubtitleCueList d crates/kompoz-media-player/src/subtitle.rs
+* kompozable SubtitleDisplay rrddd crates/kompoz-media-player/src/subtitle.rs
+* fn SubtitleTrack rrr crates/kompoz-media-player/src/subtitle.rs
+* kompozable VideoFrames rrr crates/kompoz-media-player/src/surface.rs
+* super VideoPlayerState - KtClassOf
+* kompozable VideoPlayerSurface rdddd crates/kompoz-media-player/src/surface.rs
+* lambdas VideoPlayerSurface 5/4:overlay:F0 crates/kompoz-media-player/src/surface.rs
+* kompozable VideoPlayerSurfacePreview rrr crates/kompoz-media-player/src/surface.rs
+* kompozable VideoSurfaceLayout rrrrrrr crates/kompoz-media-player/src/surface.rs
+* fn create_video_player_state dd crates/kompoz-media-player/src/state.rs
+* kompozable desktop_layer r crates/kompoz-media-player/src/surface.rs
+* fn load_video_thumbnail rrdd crates/kompoz-media-player/src/thumbnail.rs
+* method open_asset rd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
+* method open_file rd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
+* method open_uri rd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
+* method open_uri_with_headers rrd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
+* kompozable rememberFrames r crates/kompoz-media-player/src/surface.rs
+* kompozable remember_video_player_state dd crates/kompoz-media-player/src/state.rs
+* method set_playlist rdd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls

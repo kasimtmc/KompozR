@@ -1,0 +1,535 @@
+//! (stage 20 WP-IDX, U7/U14/U15) The umbrella crate's table of libraries (`crates/kompoz/libraries.txt`: which
+//! library and feature each of its crates is, the prelude's picks of the names several crates have), and what
+//! `cargo xtask kotlin-index` makes of it:
+//!
+//! - `crates/kompoz/kompoz-index/umbrella.txt`: the Kotlin front end's table — each crate's library, its feature
+//!   and whether the umbrella gates it, the picks, and the catalog of every crate's Kotlin package names (a name of
+//!   a library that isn't there is told as such);
+//! - `crates/kompoz/src/prelude_picks.rs`: the prelude's picks (`pub use kompoz_ui::draw::Canvas;`), each of a
+//!   gated library under its feature, a placeholder that can't be used in its place without it (a name never means
+//!   another crate's item when a feature is off);
+//! - `crates/kompoz/src/libraries.rs`: for each gated feature, the marker the Kotlin output calls at a use of its
+//!   names (`::kompoz::__kompoz_feature_media!("VideoPlayerSurface")`: nothing with the feature, the "needs the
+//!   `media` library" error without it).
+//!
+//! And it checks the prelude (`crates/kompoz/src/lib.rs`): a name several crates' packages have is picked by the
+//! table, never by a hand-written `use` (nor by which glob comes first); a gated crate's `pub use` is under its
+//! feature; and enabling a feature only adds names — in every key combination of the features (the core alone, each
+//! library alone, all of them) each name the prelude has means the item it means with all of them, or is absent.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
+
+pub const TABLE: &str = "crates/kompoz/libraries.txt";
+const UMBRELLA_INDEX: &str = "crates/kompoz/kompoz-index/umbrella.txt";
+const PRELUDE_PICKS: &str = "crates/kompoz/src/prelude_picks.rs";
+const MARKERS: &str = "crates/kompoz/src/libraries.rs";
+const UMBRELLA_LIB: &str = "crates/kompoz/src/lib.rs";
+const UMBRELLA_MANIFEST: &str = "crates/kompoz/Cargo.toml";
+
+/// A library of the table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Library {
+    pub name: String,
+    /// The umbrella's feature enabling it; `None` for the core.
+    pub feature: Option<String>,
+    pub crates: Vec<String>,
+}
+
+/// A pick of the prelude.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pick {
+    pub name: String,
+    pub krate: String,
+    /// Its path in the crate (`draw::Canvas`).
+    pub path: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Table {
+    pub libraries: Vec<Library>,
+    pub picks: Vec<Pick>,
+}
+
+impl Table {
+    pub fn parse(text: &str) -> Result<Table, String> {
+        let mut t = Table::default();
+        for (n, line) in text.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let words: Vec<&str> = line.split_whitespace().collect();
+            match words[..] {
+                ["library", name, feature, ref crates @ ..] if !crates.is_empty() => t.libraries.push(Library {
+                    name: name.to_string(),
+                    feature: (feature != "-").then(|| feature.to_string()),
+                    crates: crates.iter().map(|c| c.to_string()).collect(),
+                }),
+                ["pick", name, krate, path] => {
+                    t.picks.push(Pick { name: name.to_string(), krate: krate.to_string(), path: path.to_string() })
+                }
+                _ => return Err(format!("{TABLE}:{}: neither `library …` nor `pick …`: {line}", n + 1)),
+            }
+        }
+        let mut seen = BTreeSet::new();
+        for k in t.libraries.iter().flat_map(|l| &l.crates) {
+            if !seen.insert(k) {
+                return Err(format!("{TABLE}: the crate {k} is in two libraries"));
+            }
+        }
+        let mut names = BTreeSet::new();
+        for p in &t.picks {
+            if !names.insert(&p.name) {
+                return Err(format!("{TABLE}: `{}` is picked twice", p.name));
+            }
+        }
+        Ok(t)
+    }
+
+    pub fn library_of(&self, krate: &str) -> Option<&Library> {
+        self.libraries.iter().find(|l| l.crates.iter().any(|c| c == krate))
+    }
+}
+
+/// The features of the umbrella's manifest (`[features]`'s keys).
+fn manifest_features(manifest: &str) -> BTreeSet<String> {
+    section(manifest, "features").filter_map(|l| l.split_once('=').map(|(k, _)| k.trim().to_string())).collect()
+}
+
+/// The `kompoz-*` dependencies of the umbrella's manifest, as crate names.
+fn manifest_crates(manifest: &str) -> BTreeSet<String> {
+    section(manifest, "dependencies")
+        .filter_map(|l| l.split_once('=').map(|(k, _)| k.trim().to_string()))
+        .filter(|k| k.starts_with("kompoz-"))
+        .map(|k| k.replace('-', "_"))
+        .collect()
+}
+
+/// The lines of a TOML section (`[name]`), comments and blank lines left out.
+fn section<'a>(text: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
+    let header = format!("[{name}]");
+    let mut inside = false;
+    text.lines().map(str::trim).filter(move |l| {
+        if l.starts_with('[') {
+            inside = *l == header;
+            return false;
+        }
+        inside && !l.is_empty() && !l.starts_with('#')
+    })
+}
+
+/// The files the table makes (their paths from the workspace's root, their text), after checking the table against
+/// the umbrella's manifest and prelude. `packages`: every crate's Kotlin package names (name, crate).
+pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Vec<(String, String)>, String> {
+    let read = |p: &str| fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
+    let table = Table::parse(&read(TABLE)?)?;
+    let manifest = read(UMBRELLA_MANIFEST)?;
+    let features = manifest_features(&manifest);
+    let deps = manifest_crates(&manifest);
+    let listed: BTreeSet<String> = table.libraries.iter().flat_map(|l| l.crates.iter().cloned()).collect();
+    if let Some(k) = deps.difference(&listed).next() {
+        return Err(format!("{TABLE}: the umbrella's dependency {k} is in no library"));
+    }
+    if let Some(k) = listed.difference(&deps).next() {
+        return Err(format!("{TABLE}: {k} isn't a dependency of the umbrella ({UMBRELLA_MANIFEST})"));
+    }
+    let gated = |l: &Library| l.feature.as_ref().is_some_and(|f| features.contains(f));
+    let lib = read(UMBRELLA_LIB)?;
+    check_prelude(&table, &lib, packages, &features)?;
+    Ok(vec![
+        (UMBRELLA_INDEX.to_string(), render_umbrella(&table, packages, &gated)),
+        (PRELUDE_PICKS.to_string(), render_picks(&table, &gated)),
+        (MARKERS.to_string(), render_markers(&table, &gated)),
+    ])
+}
+
+fn render_umbrella(table: &Table, packages: &BTreeSet<(String, String)>, gated: &dyn Fn(&Library) -> bool) -> String {
+    let rec = |fields: &[&str]| fields.iter().map(|f| kompoz_api_index::escape(f)).collect::<Vec<_>>().join("\t");
+    let mut out = format!(
+        "{}\n# The umbrella crate's libraries, the prelude's picks and every library's Kotlin package names. Written by\n\
+         # `cargo xtask kotlin-index` from crates/kompoz/libraries.txt (don't edit by hand; `--check` in CI). The\n\
+         # format: crates/kompoz-api-index/src/lib.rs.\ncrate\tkompoz\n",
+        kompoz_api_index::UMBRELLA_HEADER
+    );
+    let mut rows: Vec<(&str, &Library)> =
+        table.libraries.iter().flat_map(|l| l.crates.iter().map(move |c| (c.as_str(), l))).collect();
+    rows.sort_by_key(|(k, _)| *k);
+    for (krate, l) in rows {
+        let feature = l.feature.as_deref().unwrap_or("-");
+        let _ = writeln!(out, "{}", rec(&["library", krate, &l.name, feature, if gated(l) { "1" } else { "0" }]));
+    }
+    let mut picks: Vec<&Pick> = table.picks.iter().collect();
+    picks.sort_by(|a, b| a.name.cmp(&b.name));
+    for p in picks {
+        let _ = writeln!(out, "{}", rec(&["pick", &p.name, &p.krate]));
+    }
+    for (name, krate) in packages {
+        if table.library_of(krate).is_some() {
+            let _ = writeln!(out, "{}", rec(&["catalog", name, krate]));
+        }
+    }
+    out
+}
+
+fn render_picks(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
+    let mut out = String::from(
+        "// @generated by `cargo xtask kotlin-index` from crates/kompoz/libraries.txt (do not edit): the prelude's\n\
+         // picks of the names several crates have — the Kotlin front end's PRELUDE_PICKS are the same table's. A pick\n\
+         // of a gated library is under its feature, a placeholder without it: no name means another crate's item when\n\
+         // a feature is off.\n",
+    );
+    let mut picks: Vec<&Pick> = table.picks.iter().collect();
+    picks.sort_by(|a, b| a.name.cmp(&b.name));
+    for p in picks {
+        let path = format!("{}::{}", p.krate, p.path);
+        match table.library_of(&p.krate).filter(|l| gated(l)).and_then(|l| l.feature.as_ref()) {
+            Some(f) => {
+                let _ = writeln!(out, "#[cfg(feature = \"{f}\")]\npub use {path};");
+                let _ = writeln!(out, "#[cfg(not(feature = \"{f}\"))]\npub use crate::__unavailable::{};", p.name);
+            }
+            None => {
+                let _ = writeln!(out, "pub use {path};");
+            }
+        }
+    }
+    out
+}
+
+/// The identifier of a feature's marker (`media-streaming` → `__kompoz_feature_media_streaming`).
+pub fn marker(feature: &str) -> String {
+    format!("__kompoz_feature_{}", feature.replace('-', "_"))
+}
+
+fn render_markers(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
+    let mut out = String::from(
+        "//! @generated by `cargo xtask kotlin-index` from crates/kompoz/libraries.txt (do not edit): for each library\n\
+         //! the umbrella's features gate, the marker the Kotlin syntax's output calls where it uses one of the library's\n\
+         //! names (`::kompoz::__kompoz_feature_media!(\"VideoPlayerSurface\")`): nothing with the feature, a clear\n\
+         //! error without it; and the placeholders the prelude has for a gated library's picks without its feature.\n",
+    );
+    let mut features: Vec<(&str, &str)> = table
+        .libraries
+        .iter()
+        .filter(|l| gated(l))
+        .filter_map(|l| l.feature.as_deref().map(|f| (f, l.name.as_str())))
+        .collect();
+    features.sort();
+    features.dedup();
+    for (f, name) in &features {
+        let m = marker(f);
+        let _ = write!(
+            out,
+            "\n#[cfg(feature = \"{f}\")]\n#[doc(hidden)]\n#[macro_export]\nmacro_rules! {m} {{\n    ($name:literal) => {{}};\n}}\n\
+             #[cfg(not(feature = \"{f}\"))]\n#[doc(hidden)]\n#[macro_export]\nmacro_rules! {m} {{\n    ($name:literal) => {{\n        \
+             ::core::compile_error!(::core::concat!(\"`\", $name, \"` needs the `{name}` library (feature `{f}` of `kompoz`)\"));\n    }};\n}}\n"
+        );
+    }
+    let unavailable: Vec<(&Pick, &str, &str)> = table
+        .picks
+        .iter()
+        .filter_map(|p| {
+            let l = table.library_of(&p.krate).filter(|l| gated(l))?;
+            Some((p, l.name.as_str(), l.feature.as_deref()?))
+        })
+        .collect();
+    if !unavailable.is_empty() {
+        out.push_str(
+            "\n/// The prelude's names of gated libraries without their feature: a unit type that is no item of any other\n\
+             /// crate (the name means nothing else), deprecated with what to enable.\n#[doc(hidden)]\npub mod __unavailable {\n",
+        );
+        for (p, l, f) in unavailable {
+            let _ = writeln!(
+                out,
+                "    #[deprecated(note = \"`{}` needs the `{l}` library (feature `{f}` of `kompoz`)\")]\n    #[allow(non_camel_case_types)]\n    pub struct {};",
+                p.name, p.name
+            );
+        }
+        out.push_str("}\n");
+    }
+    out
+}
+
+/// What the prelude's `pub use`s are: (the crate, a name or none for a glob, the feature it is under).
+fn prelude_uses(lib: &str) -> Result<Vec<(String, Option<String>, Option<String>)>, String> {
+    let file = syn::parse_file(lib).map_err(|e| format!("{UMBRELLA_LIB}: {e}"))?;
+    let mut out = Vec::new();
+    fn walk(
+        tree: &syn::UseTree,
+        krate: Option<&str>,
+        feature: &Option<String>,
+        out: &mut Vec<(String, Option<String>, Option<String>)>,
+    ) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                let first = p.ident.to_string();
+                walk(&p.tree, Some(krate.unwrap_or(&first)), feature, out);
+            }
+            syn::UseTree::Name(n) => {
+                if let Some(k) = krate {
+                    out.push((k.to_string(), Some(n.ident.to_string()), feature.clone()));
+                }
+            }
+            syn::UseTree::Rename(r) => {
+                if let Some(k) = krate {
+                    out.push((k.to_string(), Some(r.rename.to_string()), feature.clone()));
+                }
+            }
+            syn::UseTree::Glob(_) => {
+                if let Some(k) = krate {
+                    out.push((k.to_string(), None, feature.clone()));
+                }
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| walk(t, krate, feature, out)),
+        }
+    }
+    for item in &file.items {
+        let syn::Item::Mod(m) = item else { continue };
+        if m.ident != "prelude" {
+            continue;
+        }
+        let Some((_, items)) = &m.content else { continue };
+        for it in items {
+            let syn::Item::Use(u) = it else { continue };
+            let feature = u.attrs.iter().find_map(cfg_feature);
+            walk(&u.tree, None, &feature, &mut out);
+        }
+    }
+    Ok(out)
+}
+
+/// The feature of a `#[cfg(feature = "…")]`.
+fn cfg_feature(a: &syn::Attribute) -> Option<String> {
+    if !a.path().is_ident("cfg") {
+        return None;
+    }
+    let nv: syn::MetaNameValue = a.parse_args().ok()?;
+    if !nv.path.is_ident("feature") {
+        return None;
+    }
+    match nv.value {
+        syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(s), .. }) => Some(s.value()),
+        _ => None,
+    }
+}
+
+/// What a name of the prelude means in a combination of the features.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Meaning {
+    /// Nothing (or a placeholder): it can't be used.
+    Absent,
+    One(String),
+    /// Several globs' (rustc's ambiguity where it is used).
+    Ambiguous(BTreeSet<String>),
+}
+
+/// The prelude's names in one combination: `enabled` the features on.
+fn meanings(
+    table: &Table,
+    uses: &[(String, Option<String>, Option<String>)],
+    packages: &BTreeMap<&str, BTreeSet<&str>>,
+    gated: &BTreeSet<String>,
+    enabled: &BTreeSet<&str>,
+) -> BTreeMap<String, Meaning> {
+    let on = |f: &Option<String>| f.as_deref().is_none_or(|f| enabled.contains(f));
+    let mut out: BTreeMap<String, Meaning> = BTreeMap::new();
+    // (the globs' names, of the packages' names: those of a type's form, the prelude's being the crates' items)
+    for (krate, name, feature) in uses {
+        if name.is_some() || !on(feature) {
+            continue;
+        }
+        for n in packages.get(krate.as_str()).into_iter().flatten() {
+            if !n.starts_with(|c: char| c.is_ascii_uppercase()) {
+                continue;
+            }
+            let m = out.entry(n.to_string()).or_insert(Meaning::Absent);
+            *m = match std::mem::replace(m, Meaning::Absent) {
+                Meaning::Absent => Meaning::One(krate.clone()),
+                Meaning::One(k) if k == *krate => Meaning::One(k),
+                Meaning::One(k) => Meaning::Ambiguous([k, krate.clone()].into()),
+                Meaning::Ambiguous(mut s) => {
+                    s.insert(krate.clone());
+                    Meaning::Ambiguous(s)
+                }
+            };
+        }
+    }
+    // (a name used explicitly wins over the globs)
+    for (krate, name, feature) in uses {
+        if let Some(n) = name
+            && on(feature)
+            && krate.starts_with("kompoz_")
+        {
+            out.insert(n.clone(), Meaning::One(krate.clone()));
+        }
+    }
+    for p in &table.picks {
+        let feature = table.library_of(&p.krate).and_then(|l| l.feature.clone());
+        let gated_on = feature.as_deref().is_none_or(|f| enabled.contains(f) || !gated.contains(f));
+        out.insert(p.name.clone(), if gated_on { Meaning::One(p.krate.clone()) } else { Meaning::Absent });
+    }
+    out
+}
+
+/// The prelude's rules (see the module's docs).
+fn check_prelude(
+    table: &Table,
+    lib: &str,
+    packages: &BTreeSet<(String, String)>,
+    features: &BTreeSet<String>,
+) -> Result<(), String> {
+    let uses = prelude_uses(lib)?;
+    let mut by_crate: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut by_name: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (name, krate) in packages {
+        by_crate.entry(krate).or_default().insert(name);
+        by_name.entry(name).or_default().insert(krate);
+    }
+    let mut errors = Vec::new();
+    // (the table's picks: of names several crates' packages have, the crate one of them)
+    for p in &table.picks {
+        let crates = by_name.get(p.name.as_str()).cloned().unwrap_or_default();
+        if !crates.contains(p.krate.as_str()) {
+            errors.push(format!("{TABLE}: `{}` isn't a name of {}'s package", p.name, p.krate));
+        } else if crates.len() < 2 {
+            errors.push(format!("{TABLE}: `{}` is only {}'s: no pick needed", p.name, p.krate));
+        }
+        if uses.iter().any(|(_, n, _)| n.as_deref() == Some(p.name.as_str())) {
+            errors.push(format!("{UMBRELLA_LIB}: `{}` is the table's pick: no `use` of it by hand", p.name));
+        }
+    }
+    // (a name several crates' packages have, taken by hand: the table's to pick)
+    for (krate, name, _) in &uses {
+        let Some(name) = name else { continue };
+        let crates = by_name.get(name.as_str()).cloned().unwrap_or_default();
+        if krate.starts_with("kompoz_")
+            && name.starts_with(|c: char| c.is_ascii_uppercase())
+            && crates.contains(krate.as_str())
+            && crates.len() > 1
+        {
+            errors.push(format!(
+                "{UMBRELLA_LIB}: the prelude takes `{name}` from {krate} by hand, but {} have it too: pick it in {TABLE}",
+                crates.iter().filter(|k| **k != krate).copied().collect::<Vec<_>>().join(", ")
+            ));
+        }
+    }
+    // (a gated library's crate is under its feature)
+    for (krate, _, feature) in &uses {
+        if let Some(l) = table.library_of(krate)
+            && let Some(f) = &l.feature
+            && features.contains(f)
+            && feature.as_ref() != Some(f)
+        {
+            errors.push(format!("{UMBRELLA_LIB}: the prelude's `use` of {krate} must be `#[cfg(feature = \"{f}\")]`"));
+        }
+    }
+    // (enabling a feature only adds names: each key combination against all of them)
+    let gated: Vec<&str> =
+        table.libraries.iter().filter_map(|l| l.feature.as_deref()).filter(|f| features.contains(*f)).collect();
+    let all: BTreeSet<&str> = gated.iter().copied().collect();
+    let full = meanings(table, &uses, &by_crate, features, &all);
+    let mut combinations: Vec<BTreeSet<&str>> = vec![BTreeSet::new()];
+    combinations.extend(gated.iter().map(|f| BTreeSet::from([*f])));
+    for c in &combinations {
+        for (name, m) in meanings(table, &uses, &by_crate, features, c) {
+            let in_full = full.get(&name).cloned().unwrap_or(Meaning::Absent);
+            if m != Meaning::Absent && m != in_full {
+                errors.push(format!(
+                    "the prelude's `{name}` is {m:?} with the features {c:?}, {in_full:?} with all of them: pick it in {TABLE}"
+                ));
+            }
+        }
+    }
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TABLE_TEXT: &str = "library core - kompoz_ui kompoz_foundation\n\
+                              library material3 material3 kompoz_material3\n\
+                              library media media kompoz_media_engine\n\
+                              # a comment\n\
+                              pick Surface kompoz_material3 Surface\n";
+
+    fn packages(rows: &[(&str, &str)]) -> BTreeSet<(String, String)> {
+        rows.iter().map(|(n, k)| (n.to_string(), k.to_string())).collect()
+    }
+
+    #[test]
+    fn the_table_reads() {
+        let t = Table::parse(TABLE_TEXT).unwrap();
+        assert_eq!(t.libraries.len(), 3);
+        assert_eq!(t.libraries[0].feature, None);
+        assert_eq!(t.library_of("kompoz_media_engine").unwrap().name, "media");
+        assert_eq!(
+            t.picks[0],
+            Pick { name: "Surface".into(), krate: "kompoz_material3".into(), path: "Surface".into() }
+        );
+        assert!(Table::parse("library a a x\nlibrary b b x\n").unwrap_err().contains("two libraries"));
+        assert!(Table::parse("nonsense\n").is_err());
+    }
+
+    #[test]
+    fn manifest_sections() {
+        let m = "[package]\nname = \"kompoz\"\n[features]\n# x\ntest = [\"dep:kompoz-test\"]\nmedia = []\n\
+                 [dependencies]\nkompoz-ui = { path = \"../kompoz-ui\" }\nsyn = \"1\"\n";
+        assert_eq!(manifest_features(m), BTreeSet::from(["test".to_string(), "media".to_string()]));
+        assert_eq!(manifest_crates(m), BTreeSet::from(["kompoz_ui".to_string()]));
+    }
+
+    #[test]
+    fn picks_and_markers_follow_the_gates() {
+        let t = Table::parse(TABLE_TEXT).unwrap();
+        let none = |_: &Library| false;
+        assert_eq!(render_picks(&t, &none).lines().last(), Some("pub use kompoz_material3::Surface;"));
+        assert!(!render_markers(&t, &none).contains("macro_rules!"));
+        let material = |l: &Library| l.name == "material3";
+        let picks = render_picks(&t, &material);
+        assert!(picks.contains("#[cfg(feature = \"material3\")]\npub use kompoz_material3::Surface;"));
+        assert!(picks.contains("#[cfg(not(feature = \"material3\"))]\npub use crate::__unavailable::Surface;"));
+        let markers = render_markers(&t, &material);
+        assert!(markers.contains("macro_rules! __kompoz_feature_material3"));
+        assert!(markers.contains("needs the `material3` library (feature `material3` of `kompoz`)"));
+        assert!(markers.contains("pub struct Surface;"));
+        let umbrella =
+            render_umbrella(&t, &packages(&[("Surface", "kompoz_material3"), ("Other", "kompoz_x")]), &material);
+        assert!(umbrella.contains("library\tkompoz_material3\tmaterial3\tmaterial3\t1\n"));
+        assert!(umbrella.contains("library\tkompoz_ui\tcore\t-\t0\n"));
+        assert!(umbrella.contains("pick\tSurface\tkompoz_material3\n"));
+        assert!(umbrella.contains("catalog\tSurface\tkompoz_material3\n") && !umbrella.contains("Other"));
+    }
+
+    #[test]
+    fn the_prelude_check() {
+        let t = Table::parse(TABLE_TEXT).unwrap();
+        let p = packages(&[
+            ("Surface", "kompoz_material3"),
+            ("Surface", "kompoz_foundation"),
+            ("Box", "kompoz_foundation"),
+            ("MediaItem", "kompoz_media_engine"),
+            ("Canvas", "kompoz_ui"),
+            ("Canvas", "kompoz_foundation"),
+        ]);
+        let features = BTreeSet::from(["material3".to_string(), "media".to_string()]);
+        let good = "pub mod prelude {\n pub use kompoz_foundation::*;\n #[cfg(feature = \"material3\")] pub use kompoz_material3::*;\n \
+                    #[cfg(feature = \"media\")] pub use kompoz_media_engine::*;\n pub use kompoz_ui::Canvas;\n}\n";
+        // (`Canvas` by hand where foundation has one too)
+        let e = check_prelude(&t, good, &p, &features).unwrap_err();
+        assert!(e.contains("takes `Canvas` from kompoz_ui by hand"), "{e}");
+        let good = good.replace(" pub use kompoz_ui::Canvas;\n", "");
+        check_prelude(&t, &good, &p, &features).unwrap();
+        // (a gated crate's glob without its feature)
+        let bad = good.replace("#[cfg(feature = \"media\")] ", "");
+        assert!(check_prelude(&t, &bad, &p, &features).unwrap_err().contains("must be `#[cfg(feature = \"media\")]`"));
+        // (without the pick, `Surface` would be foundation's without material3, ambiguous with it)
+        let unpicked = Table::parse(&TABLE_TEXT.replace("pick Surface kompoz_material3 Surface\n", "")).unwrap();
+        let e = check_prelude(&unpicked, &good, &p, &features).unwrap_err();
+        assert!(e.contains("the prelude's `Surface` is One(\"kompoz_foundation\")"), "{e}");
+        // (with nothing gated, every combination is the full one)
+        check_prelude(&unpicked, &good, &p, &BTreeSet::new()).unwrap();
+    }
+}

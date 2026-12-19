@@ -1,0 +1,12 @@
+[package]
+name = "kompoz-api-index"
+description = "KompozR's per-library API index: the format of the index fragment each library ships (kompoz-index/), and how the macros and the Kotlin front end find the fragments of the crates a crate depends on"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

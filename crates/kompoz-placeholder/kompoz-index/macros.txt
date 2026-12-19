@@ -1,0 +1,15 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super PlaceholderElement - ModifierNodeElement
+* super PlaceholderNode - DrawModifierNode
+* super PlaceholderNode - ModifierNode
+* builder brush - crates/kompoz-placeholder/src/lib.rs PlaceholderHighlight
+* method color ddd crates/kompoz-placeholder/src/lib.rs PlaceholderDefaults
+* method fade dd crates/kompoz-placeholder/src/lib.rs PlaceholderHighlight
+* method fade_highlight_color dd crates/kompoz-placeholder/src/lib.rs PlaceholderDefaults
+* method-lambdas new 3/1:brush:V2,2:alpha:V1 crates/kompoz-placeholder/src/lib.rs PlaceholderHighlight
+* method placeholder rddddd crates/kompoz-placeholder/src/lib.rs Modifier as PlaceholderModifiers
+* method shimmer ddd crates/kompoz-placeholder/src/lib.rs PlaceholderHighlight
+* method shimmer_highlight_color dd crates/kompoz-placeholder/src/lib.rs PlaceholderDefaults

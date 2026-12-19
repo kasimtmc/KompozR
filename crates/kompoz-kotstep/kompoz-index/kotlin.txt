@@ -1,0 +1,100 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_kotstep's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_kotstep
+item	BorderStyle	BorderStyle	Function				None	BorderStyle	NAMED|REACHABLE
+param	width	width	Dp	rust	Dp(1.0)	0
+param	color	color	Color	rust	Color::Unspecified	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(CircleShape)	0
+item	Current	Current	Variant		StepState		None	StepState	REACHABLE
+item	Done	Done	Variant		StepState		None	StepState	REACHABLE
+item	Horizontal	Horizontal	Variant		StepLayoutStyle		None	StepLayoutStyle	REACHABLE
+item	IconStyle	IconStyle	Function				None	IconStyle	NAMED|REACHABLE
+param	icon_tint	iconTint	Color	rust	Color::Unspecified	0
+param	icon_size	iconSize	Dp	rust	Dp(16.0)	0
+item	KotStep	KotStep	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	current_step	currentStep	impl Fn() -> f32 + 'static	none		0	Fn	0	f32		0	0
+param	style	style	KotStepStyle	rust	KotStepStyle::default()	0
+param	content	content	impl Fn(&mut KotStepScope) + 'static	none		0	Fn	1	&mut KotStepScope	()	KotStepScope	0	0
+item	KotStepStyle	KotStepStyle	Function				None	KotStepStyle	NAMED|REACHABLE
+param	step_layout_style	stepLayoutStyle	StepLayoutStyle	rust	StepLayoutStyle::Vertical	0
+param	item_padding	itemPadding	Dp	rust	Dp(8.0)	0
+param	show_check_mark_on_done	showCheckMarkOnDone	bool	rust	true	0
+param	ignore_current_state	ignoreCurrentState	bool	rust	false	0
+param	step_style	stepStyle	StepStyles	rust	StepStyles::default(None, None, None)	0
+param	line_style	lineStyle	LineStyles	rust	LineStyles::default(None, None, None)	0
+item	LineStyle	LineStyle	Function				None	LineStyle	NAMED|REACHABLE
+param	line_color	lineColor	Color	rust	Color::Gray	0
+param	progress_color	progressColor	Color	rust	Color::Green	0
+param	line_length	lineLength	Dp	rust	Dp(16.0)	0
+param	line_thickness	lineThickness	Dp	rust	Dp(2.0)	0
+param	line_padding	linePadding	PaddingValues	rust	PaddingValues::Zero	0
+param	line_stroke_cap	lineStrokeCap	StrokeCap	rust	StrokeCap::Square	0
+param	progress_stroke_cap	progressStrokeCap	StrokeCap	rust	StrokeCap::Square	0
+param	line_type	lineType	LineType	rust	LineType::Solid	0
+param	progress_type	progressType	LineType	rust	LineType::Solid	0
+item	LineStyles.default	default	Function		LineStyles		None	LineStyles	REACHABLE
+param	on_todo	onTodo	Option<LineStyle>	kotlin	null	0
+param	on_current	onCurrent	Option<LineStyle>	kotlin	null	0
+param	on_done	onDone	Option<LineStyle>	kotlin	null	0
+item	LineType	LineType	Value				None	LineType	REACHABLE
+item	LineType.Dashed	Dashed	Method		LineType		Ref	LineType	NAMED|REACHABLE
+param	dash_length	dashLength	Dp	rust	Dp(1.0)	0
+param	gap_length	gapLength	Dp	rust	Dp(15.0)	0
+item	LineType.Dotted	Dotted	Method		LineType		Ref	LineType	NAMED|REACHABLE
+param	gap_length	gapLength	Dp	rust	Dp(8.0)	0
+item	Solid	Solid	Constant		LineType		None	LineType	REACHABLE
+item	StepStyle	StepStyle	Function				None	StepStyle	NAMED|REACHABLE
+param	step_color	stepColor	Color	rust	Color::Gray	0
+param	step_size	stepSize	Dp	rust	Dp(24.0)	0
+param	step_shape	stepShape	Arc<dyn Shape>	rust	Arc::new(CircleShape)	0
+param	text_style	textStyle	TextStyle	rust	default_text_style()	0
+param	icon_style	iconStyle	IconStyle	rust	IconStyle { icon_tint: Color::Unspecified, icon_size: Dp(16.0) }	0
+param	border_style	borderStyle	BorderStyle	rust	BorderStyle { width: Dp(1.0), color: Color::Unspecified, shape: Arc::new(CircleShape) }	0
+item	StepStyles.default	default	Function		StepStyles		None	StepStyles	REACHABLE
+param	on_todo	onTodo	Option<StepStyle>	kotlin	null	0
+param	on_current	onCurrent	Option<StepStyle>	kotlin	null	0
+param	on_done	onDone	Option<StepStyle>	kotlin	null	0
+item	Todo	Todo	Variant		StepState		None	StepState	REACHABLE
+item	Vertical	Vertical	Variant		StepLayoutStyle		None	StepLayoutStyle	REACHABLE
+item	defaultCurrent	default_current	Function		LineStyle		None	LineStyle	REACHABLE
+item	defaultCurrent	default_current	Function		StepStyle		None	StepStyle	REACHABLE
+item	defaultDone	default_done	Function		LineStyle		None	LineStyle	REACHABLE
+item	defaultDone	default_done	Function		StepStyle		None	StepStyle	REACHABLE
+item	defaultTodo	default_todo	Function		LineStyle		None	LineStyle	REACHABLE
+item	defaultTodo	default_todo	Function		StepStyle		None	StepStyle	REACHABLE
+item	step	step	Method		KotStepScope		RefMut	()	NAMED|REACHABLE
+param	title	title	Option<String>	rust	None	0
+param	icon	icon	Option<ImageVector>	rust	None	0
+param	content	content	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	leading_label	leadingLabel	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_click	onClick	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	on_done	onDone	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	trailing_label	trailingLabel	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	is_collapsible	isCollapsible	bool	rust	false	0
+item	stepProgressOf	step_progress_of	Function				None	f32	REACHABLE
+param	current	current	f32	none		0
+param	index	index	i32	none		0
+item	stepStateOf	step_state_of	Function				None	StepState	REACHABLE
+param	current	current	f32	none		0
+param	index	index	i32	none		0
+param	ignore_current_state	ignoreCurrentState	bool	none		0
+item	steps	steps	Method		KotStepScope		Ref	&[Step]	NAMED|REACHABLE
+package	BorderStyle
+package	IconStyle
+package	KotStep
+package	KotStepScope
+package	KotStepStyle
+package	LineStyle
+package	LineStyles
+package	LineType
+package	Step
+package	StepLayoutStyle
+package	StepState
+package	StepStyle
+package	StepStyles
+package	step
+package	stepProgressOf
+package	stepStateOf
+package	steps
