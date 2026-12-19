@@ -18,8 +18,6 @@ mod event;
 pub mod menu_bar;
 mod pip;
 mod platform;
-// (stage 16 T1: KOMPOZ_PREVIEW, the previews' PNGs)
-pub mod preview;
 mod profile;
 pub mod regions;
 mod render_thread;
@@ -275,8 +273,9 @@ impl App {
         self.run_content(AppContent::Application(Rc::new(content)))
     }
 
-    /// Runs `content` as [`run`](App::run) does (headless, or on the first display platform that can); a preview
-    /// instead where `KOMPOZ_PREVIEW` names one ([`preview`]).
+    /// Runs `content` as [`run`](App::run) does (headless, or on the first display platform that can); what a
+    /// library's entry hook runs instead where it says so ([`backend::set_entry_hook`](crate::backend::set_entry_hook):
+    /// kompoz-preview's preview where `KOMPOZ_PREVIEW` names one).
     pub fn run_content(self, content: AppContent) -> ExitCode {
         // (the thread the app runs on is the UI thread: `App::new`'s already, unless the app was made elsewhere)
         kompoz_runtime::set_ui_thread();
@@ -285,8 +284,23 @@ impl App {
         crate::system::set_app_name(&self.config.title);
         // (stage 20: the KompozR libraries' register hooks, once per process: kompoz_platform_sys::library)
         kompoz_platform_sys::library::register_libraries();
-        // (stage 16 T1) A preview instead of the app (`KOMPOZ_PREVIEW`), or the previews listed or drawn.
-        let (config, content) = match preview::intercept(&self.config) {
+        // (stage 16 T1, stage 20) What a library runs instead of the app (kompoz-preview's: a preview, or the
+        // previews listed or drawn), or the app.
+        let instead = match crate::backend::entry_hook() {
+            Some(hook) => hook(&self.config),
+            None => {
+                if ["KOMPOZ_PREVIEW", "KOMPOZ_PREVIEW_LIST", "KOMPOZ_PREVIEW_RENDER"]
+                    .iter()
+                    .any(|v| kompoz_runtime::environment::var(v).is_some_and(|v| !v.trim().is_empty()))
+                {
+                    log(
+                        "kompoz: KOMPOZ_PREVIEW…: previews need kompoz-preview linked (the umbrella's `kompoz`, or kompoz_platform::link_libraries!(kompoz_preview)); the app runs",
+                    );
+                }
+                None
+            }
+        };
+        let (config, content) = match instead {
             Some(Ok((config, preview))) => (config, preview),
             Some(Err(code)) => return code,
             None => (self.config, content),

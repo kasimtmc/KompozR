@@ -47,8 +47,6 @@ mod aria;
 mod clipboard;
 mod events;
 pub mod files;
-// (FileKit's picked files and their dialogs: the store everywhere, the page's calls on the web.)
-mod filekit;
 mod haptics;
 mod ime;
 mod keys;
@@ -68,8 +66,6 @@ mod shell;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod sys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod webview;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod window;
 
 pub use files::embed_assets;
@@ -82,8 +78,7 @@ pub use window::WebWindow;
 
 // (stage 20: what kompoz_platform::backend::web hands a library's backend)
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub(crate) use filekit::picked_bytes as filekit_picked_bytes;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub(crate) use sys::{
-    request_frame as sys_request_frame, storage_get as sys_storage_get, storage_set as sys_storage_set,
+    file_save as sys_file_save, request_frame as sys_request_frame, storage_get as sys_storage_get,
+    storage_set as sys_storage_set, transfer_data as sys_transfer_data, transfer_items as sys_transfer_items,
 };

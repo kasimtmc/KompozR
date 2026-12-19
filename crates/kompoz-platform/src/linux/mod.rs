@@ -11,7 +11,6 @@ pub mod authentication;
 pub mod camera;
 pub mod desktop;
 pub mod event_loop;
-pub mod file_chooser;
 pub mod haptics;
 pub mod media;
 pub mod notifications;
@@ -27,6 +26,5 @@ pub use crate::transfer; // (shared with Windows: the crate's own)
 pub use kompoz_platform_sys::linux::{curl, dbus, sys};
 pub mod wallpaper;
 pub mod wayland;
-pub mod webview;
 pub mod x11;
 pub mod xkb;

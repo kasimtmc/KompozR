@@ -788,11 +788,19 @@ dependencies = [
 name = "kompoz-filekit"
 version = "0.3.0"
 dependencies = [
+ "block2",
  "kompoz-coroutines",
  "kompoz-foundation",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+ "kompoz-web",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]
@@ -1329,31 +1337,25 @@ dependencies = [
  "block2",
  "dispatch2",
  "kompoz-coroutines",
- "kompoz-filekit",
  "kompoz-foundation",
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-platform-sys",
- "kompoz-preview",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
  "kompoz-web",
- "kompoz-webview",
  "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
- "objc2-core-graphics",
  "objc2-core-video",
  "objc2-foundation",
  "objc2-quartz-core",
- "objc2-web-kit",
  "windows",
  "windows-core",
- "windows-numerics",
 ]
 
 [[package]]
@@ -1385,6 +1387,7 @@ dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-macros",
+ "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-preview-fixture",
  "kompoz-runtime",
@@ -1679,13 +1682,26 @@ dependencies = [
 name = "kompoz-webview"
 version = "0.3.0"
 dependencies = [
+ "block2",
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+ "kompoz-web",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-web-kit",
  "parking_lot",
+ "windows",
+ "windows-core",
+ "windows-numerics",
 ]
 
 [[package]]

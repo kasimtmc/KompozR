@@ -428,9 +428,6 @@ item	Failed	Failed	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
 item	Family	Family	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
 item	Far	Far	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
-item	File	File	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
-item	FileKitType.File	File	Function	file_dialog	FileKitType		None	FileKitType	REACHABLE
-param	extensions	extensions	impl IntoIterator<Item = S>	none		1
 item	FilesList	FilesList	Variant	draganddrop	DragData		None	DragData	REACHABLE
 param	0	0	ClipEntry	none		0
 item	Fill	Fill	Variant	draw::canvas	PaintingStyle		None	PaintingStyle	
@@ -550,11 +547,7 @@ item	Image	Image	Variant	clipboard	ClipValue		None	ClipValue	REACHABLE
 param	0	0	ImageBitmap	none		0
 item	Image	Image	Variant	draganddrop	DragData		None	DragData	REACHABLE
 param	0	0	ClipEntry	none		0
-item	Image	Image	Constant	file_dialog	FileKitType		None	FileKitType	REACHABLE
-item	Image	Image	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
 item	Image	Image	Variant	semantics::properties	Role		None	Role	
-item	ImageAndVideo	ImageAndVideo	Constant	file_dialog	FileKitType		None	FileKitType	REACHABLE
-item	ImageAndVideo	ImageAndVideo	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
 item	Ime	Ime	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	ImeAction	ImeAction	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	ImeAction	ImeAction	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ImeAction>	
@@ -920,8 +913,6 @@ item	OnLongClick	OnLongClick	Constant	semantics::properties	SemanticsActions		No
 item	OnPlaced	OnPlaced	Constant	modifier::node	NodeKind		None	NodeKind	
 item	OnRemeasured	OnRemeasured	Constant	modifier::node	NodeKind		None	NodeKind	
 item	One	One	Constant	input::key	Key		None	Key	
-item	OpenDirectory	OpenDirectory	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
-item	OpenFiles	OpenFiles	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
 item	Optical	Optical	Variant	storage_volumes	StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	Other	Other	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	Other	Other	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
@@ -1123,7 +1114,6 @@ item	SCREEN_HEIGHT_DP_UNDEFINED	SCREEN_HEIGHT_DP_UNDEFINED	Constant	configuratio
 item	SCREEN_WIDTH_DP_UNDEFINED	SCREEN_WIDTH_DP_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	SEND_SMS	SEND_SMS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	SMALLEST_SCREEN_WIDTH_DP_UNDEFINED	SMALLEST_SCREEN_WIDTH_DP_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
-item	SaveFile	SaveFile	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
 item	ScaleChange	ScaleChange	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	ScaleEnd	ScaleEnd	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	ScaleStart	ScaleStart	Variant	input::pointer	PointerEventType		None	PointerEventType	
@@ -1396,8 +1386,6 @@ item	VelocityTracker	VelocityTracker	Function	input::velocity			None	VelocityTra
 item	Vertical	Vertical	Variant	layout::ruler	Ruler		None	Ruler	
 param	0	0	VerticalRuler	none		0
 item	VerticalScrollAxisRange	VerticalScrollAxisRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ScrollAxisRange>	
-item	Video	Video	Constant	file_dialog	FileKitType		None	FileKitType	REACHABLE
-item	Video	Video	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
 item	Videos	Videos	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Virtual	Virtual	Variant	media_query	KeyboardKind		None	KeyboardKind	REACHABLE
 item	VirtualKey	VirtualKey	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
@@ -1798,7 +1786,6 @@ item	cancel	cancel	Method	secret_store	SecretCancel		Ref	()	REACHABLE
 item	cancelAll	cancel_all	Method	notifications	NotificationManager		Ref	()	REACHABLE
 item	cancelAllForegroundJobs	cancel_all_foreground_jobs	Function	notifications			None	()	REACHABLE
 item	cancelFocusChange	cancel_focus_change	Method	focus::properties	FocusEnterExitScope		RefMut	()	
-item	cancelled	cancelled	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 item	canvas	canvas	Method	draw::scope	DrawContext		RefMut	Canvas<'_>	REACHABLE
 item	canvas	canvas	Method	draw::scope	DrawScope		RefMut	Canvas<'_>	REACHABLE
 item	capabilities	capabilities	Method	haptics		PlatformHaptics	Ref	HapticCapabilities	REACHABLE
@@ -1832,8 +1819,6 @@ param	curves	curves	Vec<HapticParameterCurve>	none		0
 param	duration_millis	durationMillis	Option<i32>	none		0
 item	children	children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNode>>	
 item	children	children	Method	semantics::node	SemanticsNode		Ref	Vec<SemanticsNode>	
-item	chosen	chosen	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
-param	files	files	Vec<String>	none		0
 item	classification	classification	Property	input::pointer	PointerEvent		Ref	PointerEventClassification	
 item	clear	clear	Method	draw::picture	Picture		RefMut	()	
 item	clear	clear	Method	layout::subcompose	SlotIdsSet		RefMut	()	
@@ -2734,12 +2719,7 @@ param	position	position	Offset	none		0
 item	failed	failed	Function	authentication	AuthenticationResult		None	AuthenticationResult	REACHABLE
 param	reason	reason	AuthenticationFailure	none		0
 param	message	message	impl Into<String>	none		0
-item	failed	failed	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
-param	error	error	impl Into<String>	none		0
 item	fakeResolver	fake_resolver	Function	platform			None	Rc<dyn FontFamilyResolver>	REACHABLE
-item	fileDialog	file_dialog	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
-param	request	request	&crate::file_dialog::FileDialogRequest	none		0
-param	done	done	Box<dyn FnOnce(FileDialogResult) + Send>	none		0	FnOnce	1	FileDialogResult	()		0	0
 item	filePathOfUri	file_path_of_uri	Function	clipboard			None	Option<String>	REACHABLE
 param	uri	uri	&str	none		0
 item	fileSystem	file_system	Property	storage_volumes	StorageVolume		Ref	String	REACHABLE
@@ -4451,6 +4431,7 @@ item	popLayer	pop_layer	Method	graphics_context		GraphicsContext	RefMut	()	REACH
 item	popTransform	pop_transform	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 item	popTranslation	pop_translation	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 item	popup	popup	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
+item	portalParentWindow	portal_parent_window	Method	platform		PlatformCallbacks	Ref	Option<String>	REACHABLE
 item	position	position	Property	input::pointer	PointerInputChange		Ref	Offset	
 item	position	position	Method	window::application		WindowPositionArgs	Value	WindowPosition	REACHABLE
 item	position	position	Method	window::application	WindowState		Ref	WindowPosition	REACHABLE
@@ -4916,7 +4897,6 @@ item	saveFocusedChild	save_focused_child	Method	focus::requester	FocusRequester	
 item	saveLayer	save_layer	Method	draw::canvas	Canvas		RefMut	()	
 param	bounds	bounds	Rect	none		0
 param	paint	paint	&Paint	none		0
-item	saveName	save_name	Method	file_dialog	FileDialogRequest		Ref	String	REACHABLE
 item	saveState	save_state	Method	host	KompozHost		Ref	Vec<u8>	REACHABLE
 item	savedStateRegistryOwner	saved_state_registry_owner	Method	host	KompozHost		Ref	Rc<dyn SavedStateRegistryOwner>	REACHABLE
 item	saver	saver	Function	window::application	WindowState		None	Saver<WindowState>	REACHABLE
@@ -5727,8 +5707,6 @@ item	timeMillis	time_millis	Property	haptics	HapticParameterCurve		Ref	i32	REACH
 item	title	title	Property	notifications	NotificationAction		Ref	String	REACHABLE
 item	title	title	Method	window::application	KompozWindow		Ref	String	REACHABLE
 item	title	title	Method	window::application	WindowRequest		Ref	String	REACHABLE
-item	titleOr	title_or	Method	file_dialog	FileDialogRequest		Ref	String	REACHABLE
-param	strings	strings	&crate::strings::Strings	none		0
 item	to	to	Method	folder_watch	FolderEvent		Ref	String	REACHABLE
 item	toEditingBuffer	to_editing_buffer	Method	text_input	TextEditState		Ref	EditingBuffer	REACHABLE
 item	toFront	to_front	Method	window::application	KompozWindow		Ref	()	REACHABLE
@@ -5919,6 +5897,9 @@ item	viewingDistance	viewing_distance	Method	media_query	UiMediaScope		Ref	Viewi
 item	viewport	viewport	Method	display_list	DisplayFrame		Ref	Size	REACHABLE
 item	viewportSize	viewport_size	Method	host	KompozHost		Ref	IntSize	REACHABLE
 item	visible	visible	Method	window::application	WindowRequest		Ref	bool	REACHABLE
+item	visibleParts	visible_parts	Function	platform			None	Vec<IntRect>	REACHABLE
+param	visible	visible	IntRect	none		0
+param	covered	covered	&[IntRect]	none		0
 item	visitAncestors	visit_ancestors	Method	modifier::node	NodeCx		Ref	()	
 param	kind	kind	NodeKind	none		0
 param	include_self	includeSelf	bool	none		0
@@ -6367,8 +6348,6 @@ deref	ZIndexElement	ModifierNodeElement
 deref	ZIndexNode	LayoutModifierNode
 deref	ZIndexNode	ModifierNode
 type	AuthenticationResult.Failed	AuthenticationResultFailed
-type	FileKitMacOSSettings	FileKitMacOSSettings
-type	FileKitType	FileKitType
 type	ForegroundJobState	ForegroundJobState
 type	ForegroundServiceType	ForegroundServiceType
 type	Manifest.permission	ManifestPermission
@@ -6395,7 +6374,6 @@ generics	NodeCell	1	N
 generics	PreviewParameterProvider	1	T
 generics	SemanticsPropertyKey	1	T
 generics	TrayAction	1	M
-fn-bounds	file_dialog	FileKitType	File	1	S	Into<String>
 fn-bounds	back		PredictiveBackHandler	1	Fut	Future<Output = ()>
 fn-bounds	modifier::node_base		attach_node_base	1	N	ModifierNodeBase + ModifierNode
 fn-bounds	input::suspending	PointerInputScope	await_pointer_event_scope	3	R		F	FnOnce(AwaitPointerEventScope) -> Fut	Fut	Future<Output = R>
@@ -6457,7 +6435,6 @@ alias	BackgroundNotificationActionHandler	Arc<dyn Fn(NotificationActionEvent) + 
 alias	BoundsProvider	Rc<dyn Fn() -> Option<Rect>>
 alias	CameraSink	Arc<dyn Fn(CameraEvent) + Send + Sync>
 alias	DrawDragDecoration	Rc<dyn Fn(&mut DrawScope<'_>)>
-alias	FileDialogDone	Box<dyn FnOnce(FileDialogResult) + Send>
 alias	FocusChangeCallback	Rc<dyn Fn(FocusState, FocusState)>
 alias	FocusEnterExitBlock	Rc<dyn Fn(&mut FocusEnterExitScope)>
 alias	IdleTask	Box<dyn FnMut(&IdleScope) -> bool>
@@ -6616,13 +6593,6 @@ package	ElevationShadow
 package	FOREGROUND_JOB_CANCEL_ACTION
 package	FakePermissions
 package	FakeStorageVolumes
-package	FileDialogDone
-package	FileDialogKind
-package	FileDialogRequest
-package	FileDialogResult
-package	FileKitMacOSSettings
-package	FileKitType
-package	FileKitTypeKind
 package	FillableData
 package	FirstBaseline
 package	FlingFuture
@@ -7421,7 +7391,6 @@ package	externalDragLeft
 package	externalDragMoved
 package	externalDrop
 package	fakeResolver
-package	fileDialog
 package	filePathOfUri
 package	fileUri
 package	files
@@ -7996,6 +7965,7 @@ package	popLayer
 package	popTransform
 package	popTranslation
 package	popup
+package	portalParentWindow
 package	position
 package	positionChange
 package	positionChangeIgnoreConsumed
@@ -8151,7 +8121,6 @@ package	sameType
 package	save
 package	saveFocusedChild
 package	saveLayer
-package	saveName
 package	saveState
 package	savedStateRegistryOwner
 package	scale
@@ -8461,7 +8430,6 @@ package	textValue
 package	then
 package	thenElement
 package	title
-package	titleOr
 package	to
 package	toDefaults
 package	toEditingBuffer
@@ -8540,6 +8508,7 @@ package	viewingDistance
 package	viewport
 package	viewportSize
 package	visible
+package	visibleParts
 package	visitAncestors
 package	visitChildren
 package	visitSubtree

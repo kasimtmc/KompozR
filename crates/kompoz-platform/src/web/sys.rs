@@ -64,17 +64,6 @@ mod imports {
         pub(super) fn web_storage_set(key: *const u8, key_length: usize, data: *const u8, length: usize);
         pub(super) fn web_alert(message: *const u8, length: usize);
         pub(super) fn web_file_save(path: *const u8, path_length: usize, data: *const u8, length: usize);
-        pub(super) fn web_file_pick(
-            id: u32,
-            kind: u32,
-            accept: *const u8,
-            accept_length: usize,
-            multiple: u32,
-            name: *const u8,
-            name_length: usize,
-        );
-        pub(super) fn web_file_write(key: *const u8, key_length: usize, data: *const u8, length: usize);
-        pub(super) fn web_file_folder(key: *const u8, key_length: usize, remove: u32);
         pub(super) fn web_text_measure(text: *const u8, length: usize, font: *const u8, font_length: usize) -> i32;
         pub(super) fn web_text_draw(
             text: *const u8,
@@ -109,8 +98,6 @@ mod imports {
         ) -> u32;
         pub(super) fn web_image_result(image: u32) -> i32;
         pub(super) fn web_aria(ops: *const u8, length: usize);
-        pub(super) fn web_frame_new(id: u32) -> u32;
-        pub(super) fn web_frame_drop(id: u32);
         pub(super) fn web_layer_new(id: u32) -> u32;
         pub(super) fn web_layer_drop(id: u32);
         #[allow(clippy::too_many_arguments)]
@@ -126,27 +113,6 @@ mod imports {
             bottom: f64,
             visible: u32,
         );
-        #[allow(clippy::too_many_arguments)]
-        pub(super) fn web_frame_set(
-            id: u32,
-            x: f64,
-            y: f64,
-            width: f64,
-            height: f64,
-            left: f64,
-            top: f64,
-            right: f64,
-            bottom: f64,
-            visible: u32,
-        );
-        pub(super) fn web_frame_load(id: u32, kind: u32, a: *const u8, a_length: usize, b: *const u8, b_length: usize);
-        pub(super) fn web_frame_go(id: u32, what: u32);
-        pub(super) fn web_frame_eval(id: u32, script: *const u8, length: usize, callback: u32);
-        pub(super) fn web_frame_option(id: u32, name: *const u8, name_length: usize, value: *const u8, length: usize);
-        pub(super) fn web_frame_state(id: u32) -> i32;
-        pub(super) fn web_frame_scroll(id: u32) -> i32;
-        pub(super) fn web_cookies() -> i32;
-        pub(super) fn web_cookie_set(cookie: *const u8, length: usize);
         pub(super) fn web_dynamic_range_high() -> u32;
         pub(super) fn web_color_gamut_p3() -> u32;
     }
@@ -162,20 +128,6 @@ pub fn dynamic_range_high() -> bool {
 pub fn color_gamut_p3() -> bool {
     // SAFETY: a number.
     unsafe { imports::web_color_gamut_p3() != 0 }
-}
-
-// ---- WebViews' iframes ----------------------------------------------------------------------------------------------
-
-/// A WebView's `<iframe>` (id `id`), laid over the canvas, hidden until placed; false if the page has no room for it.
-pub fn frame_new(id: u32) -> bool {
-    // SAFETY: a number.
-    unsafe { imports::web_frame_new(id) != 0 }
-}
-
-/// The iframe `id` gone.
-pub fn frame_drop(id: u32) {
-    // SAFETY: a number.
-    unsafe { imports::web_frame_drop(id) }
 }
 
 /// (stage 17 V7) A native layer's box (id `id`) under the canvas, hidden until placed; false without a canvas.
@@ -196,67 +148,6 @@ pub fn layer_set(id: u32, place: (f64, f64, f64, f64), visible: Option<(f64, f64
 pub fn layer_drop(id: u32) {
     // SAFETY: a number.
     unsafe { imports::web_layer_drop(id) }
-}
-
-/// Where the iframe `id` is (its top left and size, px of the canvas's) and the part of it shown (px from its top
-/// left; none: hidden).
-pub fn frame_set(id: u32, place: (f64, f64, f64, f64), visible: Option<(f64, f64, f64, f64)>) {
-    let (x, y, w, h) = place;
-    let (l, t, r, b) = visible.unwrap_or_default();
-    // SAFETY: numbers.
-    unsafe { imports::web_frame_set(id, x, y, w, h, l, t, r, b, visible.is_some() as u32) }
-}
-
-/// What the iframe `id` loads: `kind` 0 the URL `a`; 1 the HTML `a`, `b` its base URL, history URL and MIME type (a
-/// line each, empty: none); 2 `b` (a form's body) posted to `a`; 3 the page's own navigation number `a`, let go; 4 the
-/// saved history `a` ([`frame_state`]'s) restored, scrolled to `b` ("x,y").
-pub fn frame_load(id: u32, kind: u32, a: &str, b: &str) {
-    // SAFETY: a number, then each string's bytes at its pointer.
-    unsafe { imports::web_frame_load(id, kind, a.as_ptr(), a.len(), b.as_ptr(), b.len()) }
-}
-
-/// The iframe `id` moved: 0 back, 1 forward, 2 reloaded, 3 stopped, 4 focused, 5 blurred.
-pub fn frame_go(id: u32, what: u32) {
-    // SAFETY: numbers.
-    unsafe { imports::web_frame_go(id, what) }
-}
-
-/// `script` run in the iframe `id`'s page, its result recorded for `callback` (0: none).
-pub fn frame_eval(id: u32, script: &str, callback: u32) {
-    // SAFETY: numbers, and the script's bytes at its pointer.
-    unsafe { imports::web_frame_eval(id, script.as_ptr(), script.len(), callback) }
-}
-
-/// The iframe `id`'s history as a saved state keeps it (JSON; empty: nothing shown yet).
-pub fn frame_state(id: u32) -> String {
-    // SAFETY: the import holds the text as the result and returns its length.
-    take_string(unsafe { imports::web_frame_state(id) }).unwrap_or_default()
-}
-
-/// The iframe `id`'s page's scroll, px (another origin's page: none told, 0).
-pub fn frame_scroll(id: u32) -> (i32, i32) {
-    // SAFETY: the import holds the text as the result and returns its length.
-    let text = take_string(unsafe { imports::web_frame_scroll(id) }).unwrap_or_default();
-    let mut parts = text.split(',').map(|p| p.trim().parse().unwrap_or(0));
-    (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
-}
-
-/// One of the iframe `id`'s scripts (`bridge`, `console`; empty: none) or its `settings`.
-pub fn frame_option(id: u32, name: &str, value: &str) {
-    // SAFETY: a number, then each string's bytes at its pointer.
-    unsafe { imports::web_frame_option(id, name.as_ptr(), name.len(), value.as_ptr(), value.len()) }
-}
-
-/// The app's origin's cookies (`document.cookie`).
-pub fn cookies() -> String {
-    // SAFETY: the import holds the text as the result and returns its length.
-    take_string(unsafe { imports::web_cookies() }).unwrap_or_default()
-}
-
-/// A cookie of the app's origin set (`document.cookie = …`: a Set-Cookie line).
-pub fn cookie_set(cookie: &str) {
-    // SAFETY: the line's bytes at its pointer.
-    unsafe { imports::web_cookie_set(cookie.as_ptr(), cookie.len()) }
 }
 
 /// The page made ready for the app (once): its canvas (the element of id `canvas_id`, or one made to fill the page),
@@ -497,28 +388,6 @@ pub fn alert(message: &str) {
 pub fn file_save(path: &str, data: &[u8]) {
     // SAFETY: the import reads the two ranges, which are the string's and the slice's.
     unsafe { imports::web_file_save(path.as_ptr(), path.len(), data.as_ptr(), data.len()) }
-}
-
-/// The browser's file dialog `id` (`kind` 0 files to open, 1 a folder, 2 where to save; `accept` its input's:
-/// `.txt,.md`, `image/*`; `name` a save's): its answer comes as a `filepick` record.
-pub fn file_pick(id: u32, kind: u32, accept: &str, multiple: bool, name: &str) {
-    // SAFETY: numbers, then each string's bytes at its pointer.
-    unsafe {
-        imports::web_file_pick(id, kind, accept.as_ptr(), accept.len(), multiple as u32, name.as_ptr(), name.len())
-    }
-}
-
-/// What the app wrote to a picked file (`key`: `<id>/<path>`): the user's file written through its handle, or
-/// downloaded under its name.
-pub fn file_write(key: &str, data: &[u8]) {
-    // SAFETY: the import reads the two ranges, which are the string's and the slice's.
-    unsafe { imports::web_file_write(key.as_ptr(), key.len(), data.as_ptr(), data.len()) }
-}
-
-/// A folder made in a picked folder (`remove`: an entry of one removed), through its handle where there is one.
-pub fn file_folder(key: &str, remove: bool) {
-    // SAFETY: the string's bytes at its pointer, then a number.
-    unsafe { imports::web_file_folder(key.as_ptr(), key.len(), remove as u32) }
 }
 
 /// What the browser measures of `text` in CSS font `font`: its advance; its ink's left, right, ascent and descent

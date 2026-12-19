@@ -453,9 +453,6 @@ item	urlOrNull	url_or_null	Method	types	WebContent		Ref	Option<&str>
 item	useWideViewPort	use_wide_view_port	Property	types	AndroidWebSettings		Ref	bool	SETTER
 item	value	value	Property	types	Cookie		Ref	String	
 item	viewState	view_state	Method	state	WebViewState		Ref	Option<WebViewBundle>	
-item	visibleParts	visible_parts	Function	engine			None	Vec<IntRect>	REACHABLE
-param	visible	visible	IntRect	none		0
-param	covered	covered	&[IntRect]	none		0
 item	webCookieStore	web_cookie_store	Function	engine			None	Option<Rc<dyn WebCookieStore>>	REACHABLE
 item	webSettings	web_settings	Method	state	WebViewState		Ref	RefMut<'_, WebSettings>	
 item	webStateSaver	web_state_saver	Function	state			None	Saver<WebViewState>	
@@ -637,7 +634,6 @@ package	unregister
 package	urlChanged
 package	urlOrNull
 package	viewState
-package	visibleParts
 package	visibleRect
 package	webCookieStore
 package	webSettings

@@ -19,28 +19,22 @@ platform = [
     "dep:kompoz-gpu",
     "dep:kompoz-graphics",
     "dep:kompoz-lifecycle",
-    "dep:kompoz-preview",
     "dep:kompoz-runtime",
     "dep:kompoz-text",
     "dep:kompoz-ui",
     "dep:kompoz-web",
-    "dep:kompoz-webview",
     "dep:kompoz-platform-sys",
-    "dep:kompoz-filekit",
     "dep:libc",
     "dep:windows",
     "dep:windows-core",
-    "dep:windows-numerics",
     "dep:block2",
     "dep:dispatch2",
     "dep:objc2",
     "dep:objc2-app-kit",
     "dep:objc2-core-foundation",
-    "dep:objc2-core-graphics",
     "dep:objc2-core-video",
     "dep:objc2-foundation",
     "dep:objc2-quartz-core",
-    "dep:objc2-web-kit",
 ]
 
 [dependencies]
@@ -52,17 +46,9 @@ kompoz-lifecycle = { path = "../kompoz-lifecycle", optional = true }
 # (stage 20 WP1) The platform internals the KompozR libraries' backends use too (the log, the app's id, HTTP, dlopen,
 # D-Bus, JNI, Win32 helpers…) and the libraries' link-time registry, whose installers the platforms call.
 kompoz-platform-sys = { path = "../kompoz-platform-sys", optional = true }
-# (stage 16 T1: KOMPOZ_PREVIEW and the previews' PNGs)
-kompoz-preview = { path = "../kompoz-preview", optional = true }
 kompoz-runtime = { path = "../kompoz-runtime", optional = true }
 kompoz-text = { path = "../kompoz-text", optional = true }
 kompoz-ui = { path = "../kompoz-ui", optional = true }
-# (stage 16) The WebView's engines, each platform's own (WPE WebKit, android.webkit.WebView, WebView2, WKWebView, an
-# <iframe>), set as the platform starts.
-kompoz-webview = { path = "../kompoz-webview", optional = true }
-# (stage 16) FileKit's files that aren't paths (Android's content:// URIs, the web's picked files) and the web's
-# downloads, set as the platform starts.
-kompoz-filekit = { path = "../kompoz-filekit", optional = true }
 
 # The unix module (Linux and Android): eventfd, timerfd, poll, dlopen.
 [target.'cfg(unix)'.dependencies]
@@ -133,33 +119,19 @@ features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Input_Pointer",
     "Win32_UI_Shell",
-    "Win32_UI_Shell_Common",
     "Win32_UI_TextServices",
     "Win32_UI_WindowsAndMessaging",
-    # (stage 16) The WebView's page drawn into the app's content: WebView2's visual (Windows.UI.Composition) captured
-    # (Windows.Graphics.Capture) into Direct3D 11 textures read back.
+    # (the toasts' and the authentication prompt's WinRT: its async operations and events, Windows.UI)
     "Foundation",
-    "Graphics",
-    "Graphics_Capture",
-    "Graphics_DirectX",
-    "Graphics_DirectX_Direct3D11",
-    "System",
     "UI",
-    "UI_Composition",
+    # (the native layers: DirectComposition visuals over Direct3D 11, their clips)
     "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_Direct3D",
     "Win32_Graphics_Direct3D11",
     "Win32_Graphics_DirectComposition",
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
-    "Win32_System_WinRT",
-    "Win32_System_WinRT_Direct3D11",
 ]
-
-# (stage 16) The sizes WinRT's composition takes (its `Vector2`: the `windows` crate's own dependency, not re-exported).
-[target.'cfg(windows)'.dependencies.windows-numerics]
-version = "0.3.1"
-optional = true
 
 # (stage 15) The macOS platform: AppKit through objc2's thin bindings (its classes of our own defined with them: the
 # view, the delegates, the pasteboard's data provider), Grand Central Dispatch's main queue to wake the loop and its
@@ -171,12 +143,7 @@ objc2 = { version = "0.6.5", optional = true }
 objc2-core-foundation = { version = "0.3.2", optional = true }
 objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2", "bitflags", "CVBase", "CVBuffer", "CVDisplayLink", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
 objc2-foundation = { version = "0.3.2", optional = true }
-objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CADisplayLink", "CALayer", "CAMetalLayer", "CAShapeLayer", "CATransaction"] }
-# (stage 16) The WKWebView's clip masked to the parts of the page the app doesn't draw over: a shape layer's path.
-objc2-core-graphics = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2", "CGPath"] }
-# (stage 16) The WebView's engine on macOS: WKWebView laid over the window (its navigation and UI delegates, script
-# message handlers, user scripts, the default data store's cookies, its interaction state).
-objc2-web-kit = { version = "0.3.2", optional = true, default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKBackForwardList", "WKBackForwardListItem", "WKFrameInfo", "WKHTTPCookieStore", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration", "WKWebpagePreferences", "WKWebsiteDataRecord", "WKWebsiteDataStore", "WKWindowFeatures"] }
+objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CADisplayLink", "CALayer", "CAMetalLayer", "CATransaction"] }
 
 [target.'cfg(target_os = "macos")'.dependencies.objc2-app-kit]
 version = "0.3.2"
@@ -214,13 +181,11 @@ features = [
     "NSImageRep",
     "NSMenu",
     "NSMenuItem",
-    "NSOpenPanel",
     "NSPanel",
     "NSPasteboard",
     "NSPasteboardItem",
     "NSResponder",
     "NSRunningApplication",
-    "NSSavePanel",
     "NSScreen",
     "NSStatusBar",
     "NSStatusBarButton",
@@ -248,9 +213,6 @@ dispatch2 = "0.3.1"
 objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-quartz-core", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSApplication", "NSApplicationScripting", "NSButton", "NSControl", "NSCursor", "NSEvent", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSStatusBarButton", "NSView", "NSWindow"] }
-# (webview_display's macOS steps: the WKWebView's clip, its mask's path and its hit testing read from the app)
-objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAShapeLayer"] }
-objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CGPath"] }
 
 # The app core on the headless platform (a GPU device: lavapipe in CI), one thread, in sequence.
 # Android's accessibility, content capture, translation, autofill and scroll capture over the host (plain Rust).
@@ -387,30 +349,6 @@ required-features = ["platform"]
 # own (its fake input drives them; skipped on Weston, which has none), X11 on the X server DISPLAY names (XTEST).
 [[test]]
 name = "drag_display"
-harness = false
-required-features = ["platform"]
-
-# The WebView on the platform's own engine in a real window (KOMPOZ_DISPLAY_TESTS=1; Windows' WebView2, macOS's
-# WKWebView): HTML and its title, a script's result, the JS bridge both ways, the console, the history back and
-# forward, cookies set, read and removed, a navigation rejected and one turned into another by the interceptor.
-[[test]]
-name = "webview_display"
-harness = false
-required-features = ["platform"]
-
-# The platform's own file dialogs for real (KOMPOZ_DISPLAY_TESTS=1; Windows' common item dialogs — under wine here —,
-# macOS's NSSavePanel and NSOpenPanel): a name typed and saved, a file opened through the type box's filter, a dialog
-# cancelled.
-[[test]]
-name = "file_dialog_display"
-harness = false
-required-features = ["platform"]
-
-# The WebView on Linux's engine, WPE WebKit, for real (no display: KompozR's own WPE display), against an HTTP server
-# of the test's own: frames, title, scripts, the JS bridge and the console, history, cookies, the interceptor
-# (skipped without WPE WebKit unless KOMPOZ_WPE_REQUIRED=1).
-[[test]]
-name = "wpe_webview"
 harness = false
 required-features = ["platform"]
 

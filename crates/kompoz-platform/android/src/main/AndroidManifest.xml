@@ -4,14 +4,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
-        <!-- FileKit's dialogs (kompoz-filekit): a transparent activity starting the system's document and photo
-             pickers, their results its own. -->
-        <activity
-            android:name="dev.kompozr.KompozFiles"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
         <!-- The authentication prompt on Android 10 without an enrolled biometric: a transparent activity starting the
              system's credential screen, its result its own. (An app that shows the prompt declares USE_BIOMETRIC.) -->
         <activity

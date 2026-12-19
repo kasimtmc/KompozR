@@ -72,7 +72,6 @@ use kompoz_graphics::Rect;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
-use kompoz_ui::file_dialog::{FileDialogDone, FileDialogRequest};
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
@@ -111,8 +110,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     wayland.borrow_mut().app_id = app_id;
-    // (The WebView's engine: WPE WebKit, where it is installed.)
-    crate::linux::webview::install_web_engine();
     // (stage 19 E: the secret store, the session's Secret Service)
     crate::linux::secret_service::install();
     // (stage 19: the storage volumes: the mounts a file manager shows)
@@ -521,12 +518,11 @@ impl PlatformCallbacks for WaylandCallbacks {
         super::authentication::authenticate(request, answer)
     }
 
-    /// The desktop's file dialog (the portal's, zenity's, kdialog's) over the window: the portal's
-    /// `wayland:<handle>` of the window xdg-foreign exported (none where the compositor has no xdg-foreign).
-    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+    /// The window as the desktop portal names it: `wayland:<handle>` of the window xdg-foreign exported (none where
+    /// the compositor has no xdg-foreign).
+    fn portal_parent_window(&self) -> Option<String> {
         let handle = self.shared.exported.borrow().get(&self.window).cloned();
-        let parent = handle.map(|h| format!("wayland:{h}")).unwrap_or_default();
-        super::file_chooser::show_file_chooser(parent, request, done);
+        handle.map(|h| format!("wayland:{h}"))
     }
 
     /// Taken where the compositor can run it (data device 3: a drag's actions and end are told; a source allowing

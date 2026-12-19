@@ -76,9 +76,7 @@ open class KompozActivity : Activity() {
         // started, if the application or a service didn't already.
         KompozRuntime.ensureStarted(this, library())
         KompozContent.context = applicationContext
-        KompozWebView.activity = java.lang.ref.WeakReference(this)
-        KompozFiles.context = applicationContext
-        KompozFiles.activity = java.lang.ref.WeakReference(this)
+        KompozRuntime.activityCreated(this)
         view = KompozView(this)
         setContentView(view)
         view.requestFocus()
@@ -123,8 +121,11 @@ open class KompozActivity : Activity() {
         }
     }
 
-    /** The app's view (what takes the focus back from a WebView's page). */
-    internal fun kompozView(): KompozView = view
+    /**
+     * The app's view, KompozR's (its surface drawn into, its input): what a KompozR library's view laid over it (a
+     * WebView's page) gives the keyboard's focus back to.
+     */
+    fun kompozView(): KompozView = view
 
     /** The configuration as the app reads it, told again. */
     private fun configurationChanged() {

@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
  * transformed and drawn over as any other. Each frame the SurfaceTexture gets is drawn on a GL thread of its own (its
  * external texture sampled: a decoder's YUV turned into RGB, its transform applied; its alpha kept unless the
  * composable is opaque) into an ImageReader's RGBA surface of the buffers' size, and each image the reader gets is
- * handed to native code on the UI thread (its pixels read where they are, as KompozWebView's), which copies it into
+ * handed to native code on the UI thread (its pixels read where they are), which copies it into
  * the composable's picture.
  *
  * As a TextureView's, its surface is made once the composable has a size (or the buffers' size it asks for) and

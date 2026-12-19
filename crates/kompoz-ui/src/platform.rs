@@ -314,6 +314,34 @@ pub trait NativeLayer {
     fn size(&self) -> (i32, i32);
 }
 
+/// The parts of `visible` that `covered` leaves (disjoint rectangles, px): what a view of the platform's laid over the
+/// window shows of itself — the part of it the layouts around it don't clip, less what the app draws over it (a
+/// WebView's overlay engine's view, X11's native layer).
+pub fn visible_parts(visible: IntRect, covered: &[IntRect]) -> Vec<IntRect> {
+    let empty = |r: &IntRect| r.right <= r.left || r.bottom <= r.top;
+    let mut parts = if empty(&visible) { Vec::new() } else { vec![visible] };
+    for hole in covered.iter().filter(|h| !empty(h)) {
+        let mut next = Vec::with_capacity(parts.len() + 3);
+        for r in parts {
+            if hole.right <= r.left || hole.left >= r.right || hole.bottom <= r.top || hole.top >= r.bottom {
+                next.push(r);
+                continue;
+            }
+            // (the bands above and below the hole, then the parts left and right of it between them)
+            let (top, bottom) = (hole.top.max(r.top), hole.bottom.min(r.bottom));
+            let pieces = [
+                IntRect::new(r.left, r.top, r.right, top),
+                IntRect::new(r.left, bottom, r.right, r.bottom),
+                IntRect::new(r.left, top, hole.left.max(r.left), bottom),
+                IntRect::new(hole.right.min(r.right), top, r.right, bottom),
+            ];
+            next.extend(pieces.into_iter().filter(|p| !empty(p)));
+        }
+        parts = next;
+    }
+    parts
+}
+
 /// What a [`NativeLayer`] is, for the renderer drawing into it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NativeLayerHandle {
@@ -578,12 +606,13 @@ pub trait PlatformCallbacks {
     fn in_app_drag_started(&self, drag: &crate::draganddrop::PlatformDragAndDrop) {
         let _ = drag;
     }
-    /// A file dialog (FileKit's, kompoz-filekit) shown over the window, modal to it: `done` called once, from any
-    /// thread, with the files chosen (none: closed without a choice) or why it couldn't be shown. A host without
-    /// dialogs answers at once that there are none.
-    fn file_dialog(&self, request: &crate::file_dialog::FileDialogRequest, done: crate::file_dialog::FileDialogDone) {
-        let _ = request;
-        done(crate::file_dialog::FileDialogResult::failed("kompoz: there are no file dialogs here"));
+    /// The window as another process's dialogs name it, to be shown over it and modal to it: the XDG desktop
+    /// portal's `parent_window` (`x11:<its XID in hex>`, or `wayland:<its handle>` as xdg-foreign exported it) on
+    /// Linux; none elsewhere (Windows and macOS name it by [`native_window`](Self::native_window)), or where there is
+    /// none (no window yet, a compositor without xdg-foreign). What a KompozR library's dialogs and portal requests
+    /// are given (kompoz-filekit's file dialogs).
+    fn portal_parent_window(&self) -> Option<String> {
+        None
     }
     /// Whether the system's authentication prompt can be shown for `allowed`, and whether something is enrolled: the
     /// answer given once, from any thread. By default there is none.
@@ -2319,5 +2348,36 @@ impl ModifierNode for FrameRateNode {
             owner.frame_rates.borrow_mut().retain(|(id, _)| *id != node.id());
         }
         self.handle = None;
+    }
+}
+
+#[cfg(test)]
+mod visible_parts_tests {
+    use super::*;
+
+    #[test]
+    fn visible_parts_leave_out_what_covers() {
+        let area = |parts: &[IntRect]| parts.iter().map(|r| (r.right - r.left) * (r.bottom - r.top)).sum::<i32>();
+        let visible = IntRect::new(0, 0, 100, 50);
+        assert_eq!(visible_parts(visible, &[]), [visible]);
+        // (outside it, or empty: no change; all of it: nothing)
+        assert_eq!(visible_parts(visible, &[IntRect::new(100, 0, 150, 50), IntRect::new(5, 5, 5, 40)]), [visible]);
+        assert!(visible_parts(visible, &[IntRect::new(-10, -10, 200, 200)]).is_empty());
+        assert!(visible_parts(IntRect::new(0, 0, 0, 10), &[]).is_empty());
+        // Two holes, overlapping each other: what is left, disjoint, as much as the rest.
+        let holes = [IntRect::new(10, 10, 40, 30), IntRect::new(30, 20, 60, 45)];
+        let parts = visible_parts(visible, &holes);
+        assert_eq!(area(&parts), 100 * 50 - (30 * 20 + 30 * 25 - 10 * 10));
+        for (i, a) in parts.iter().enumerate() {
+            assert!(a.left >= 0 && a.top >= 0 && a.right <= 100 && a.bottom <= 50, "{a:?}");
+            for h in &holes {
+                let overlaps = a.left < h.right && h.left < a.right && a.top < h.bottom && h.top < a.bottom;
+                assert!(!overlaps, "{a:?} overlaps {h:?}");
+            }
+            for b in &parts[i + 1..] {
+                let overlaps = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+                assert!(!overlaps, "{a:?} overlaps {b:?}");
+            }
+        }
     }
 }

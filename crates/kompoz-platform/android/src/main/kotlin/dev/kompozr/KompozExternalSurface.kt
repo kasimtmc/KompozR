@@ -239,7 +239,7 @@ internal class KompozExternalSurface private constructor(activity: KompozActivit
         /** A surface for the native engine `id`, in the activity's window once it is configured. */
         @JvmStatic
         fun make(id: Long): KompozExternalSurface? {
-            val activity = KompozWebView.activity.get() ?: return null
+            val activity = KompozRuntime.activity ?: return null
             return KompozExternalSurface(activity, id)
         }
 

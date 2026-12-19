@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-preview"
-description = "KompozR's previews (Compose's @Preview): #[preview] composables gathered by the linker into a section of their own (ELF, Mach-O, PE; exports on the web), shown with their configuration (size, background, dark theme, font scale, locale, device)"
+description = "KompozR's previews (Compose's @Preview): #[preview] composables gathered by the linker into a section of their own (ELF, Mach-O, PE; exports on the web), shown with their configuration (size, background, dark theme, font scale, locale, device), run by the app's entry instead of the app (KOMPOZ_PREVIEW, KOMPOZ_PREVIEW_LIST, KOMPOZ_PREVIEW_RENDER's PNGs)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,7 +13,9 @@ workspace = true
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-macros = { path = "../kompoz-macros" }
-# (the linked section the previews are gathered in: kompoz-platform-sys's linked registries)
+# (the app's entry: a preview run instead of the app, drawn headless into PNGs; its hook the core's backend's)
+kompoz-platform = { path = "../kompoz-platform", default-features = false, features = ["platform"] }
+# (the linked section the previews are gathered in: kompoz-platform-sys's linked registries; the libraries' registry)
 kompoz-platform-sys = { path = "../kompoz-platform-sys" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-ui = { path = "../kompoz-ui" }

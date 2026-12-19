@@ -131,6 +131,19 @@ const API_CRATES: &[&str] = &[
 /// of graphics API (`GpuBackend`, `GpuFallback`), not the renderer.
 const API_MODULES: &[(&str, &[&str])] = &[("kompoz-platform", &["app::entry"]), ("kompoz-gpu", &["device::choice"])];
 
+/// (stage 20) The modules of an API crate that are its platform backends, not Kotlin's API (by crate; each with the
+/// modules under it): what a KompozR library carries of each platform — public where its tests drive them — left
+/// out of the index, as the core platform's are.
+const BACKEND_MODULES: &[(&str, &[&str])] = &[
+    ("kompoz-webview", &["android", "linux", "macos", "overlay", "web", "windows"]),
+    ("kompoz-filekit", &["android", "linux", "macos", "web", "windows", "windows_file_filters_tested_here"]),
+];
+
+/// Whether `module` (a top-level module of crate `package`) is one of its platform backends ([`BACKEND_MODULES`]).
+fn is_backend(package: &str, module: &str) -> bool {
+    BACKEND_MODULES.iter().any(|(c, m)| *c == package && m.contains(&module))
+}
+
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     let packages = packages(root)?;
     let index = kotlin_index(root, &packages)?;
@@ -634,7 +647,7 @@ fn api_entries(root: &Path, packages: &[Package]) -> Result<Vec<(String, Entry)>
             for s in sources(t)? {
                 // (not the Kotlin syntax's shims, `kt`: what its generated code calls, with closures as written —
                 // their names, Kotlin's `run`, `lazy`, would be taken for a body's own functions of those names)
-                let api = api && !s.module.first().is_some_and(|m| m == "kt");
+                let api = api && !s.module.first().is_some_and(|m| m == "kt" || is_backend(&p.name, m));
                 let mut v =
                     ApiVisitor { scope: &scope, file: shown(root, &s.path), out: &mut entries, api, impls: Vec::new() };
                 v.visit_file(&s.file);
@@ -1409,6 +1422,9 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
                 if let Some(modules) = only(&p.name)
                     && !modules.contains(&s.module.join("::").as_str())
                 {
+                    continue;
+                }
+                if s.module.first().is_some_and(|top| is_backend(&p.name, top)) {
                     continue;
                 }
                 expand_local_macros(&mut s.file.items);

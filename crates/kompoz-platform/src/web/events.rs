@@ -130,13 +130,6 @@ pub enum Record {
         start: u32,
         end: u32,
     },
-    /// A WebView's iframe told something (web/webview.rs reads it): its id, what (`loading`, `loaded`, `message`,
-    /// `result`, `navigate`), the rest.
-    WebView {
-        id: u32,
-        what: String,
-        fields: Vec<String>,
-    },
     /// (stage 20) A record of a kind of a KompozR library's (its JavaScript's: `media`, `mediasession`, …): handed
     /// to the handler its backend registered (kompoz_platform::backend::web), its fields decoded.
     Library {
@@ -151,13 +144,6 @@ pub enum Record {
     NotificationPermission {
         request: u32,
         granted: bool,
-    },
-    /// A file dialog answered (web/filekit.rs reads it): its id, the transfer of what was picked (0: nothing), why
-    /// it failed (empty: it didn't).
-    FilePick {
-        id: u32,
-        transfer: u32,
-        error: String,
     },
 }
 
@@ -265,16 +251,6 @@ pub fn parse(line: &str) -> Option<Record> {
         "notifypermission" => {
             Record::NotificationPermission { request: int(1)?.try_into().ok()?, granted: int(2)? != 0 }
         }
-        "filepick" => Record::FilePick {
-            id: int(1)?.try_into().ok()?,
-            transfer: int(2)?.try_into().ok()?,
-            error: f.get(3).map(|v| decoded(v)).unwrap_or_default(),
-        },
-        "webview" => Record::WebView {
-            id: int(1)?.try_into().ok()?,
-            what: f.get(2)?.to_string(),
-            fields: f[3..].iter().map(|v| decoded(v)).collect(),
-        },
         kind => Record::Library { kind: kind.to_string(), fields: f[1..].iter().map(|v| decoded(v)).collect() },
     })
 }

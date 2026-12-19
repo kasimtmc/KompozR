@@ -141,6 +141,9 @@ kompoz_platform::link_libraries!(
     kompoz_media_hls,
     kompoz_media_dash,
     kompoz_media_smoothstreaming,
+    kompoz_webview,
+    kompoz_filekit,
+    kompoz_preview,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};

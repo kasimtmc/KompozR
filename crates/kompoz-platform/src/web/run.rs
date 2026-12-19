@@ -55,10 +55,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     if !sys::start(CANVAS_ID) {
         return None;
     }
-    // (The WebView's engine: an iframe over the canvas.)
-    super::webview::install();
-    // (FileKit's picked files and downloads: the page's.)
-    super::filekit::install();
     // (stage 19: links opened with their answer: window.open.)
     super::shell::install();
     // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, on the page's main
@@ -373,21 +369,12 @@ impl Loop {
                 super::notifications::answered(request, granted);
                 self.need_frame = true;
             }
-            Record::FilePick { id, transfer, error } => {
-                super::filekit::picked(id, transfer, &error);
-                self.need_frame = true; // (a coroutine waiting for it, a launcher's block: a frame looks)
-            }
             Record::Library { kind, fields } => {
                 // (a library's record — kompoz-media's `media`, kompoz-media-session's `mediasession` —: what it was
                 // told changes a state, wakes its coroutines: a frame looks)
                 if crate::backend::web::record(&kind, &fields) {
                     self.need_frame = true;
                 }
-            }
-            Record::WebView { id, what, fields } => {
-                super::webview::record(id, &what, &fields);
-                // (what the WebView was told may have woken a coroutine or changed a state: a frame looks)
-                self.need_frame = true;
             }
         }
     }

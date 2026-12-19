@@ -1,9 +1,9 @@
 //! How many files a picker picks and how they come (FileKit's `FileKitMode`), the states its WithState modes give
 //! (`FileKitPickerState`), a dialog's settings and what a dialog that couldn't be shown says.
 
+use crate::file_dialog::{FileDialogResult, FileKitMacOSSettings};
 use crate::platform_file::PlatformFile;
 use kompoz_runtime::kt::{KtAs, KtThrowable, Throwable};
-use kompoz_ui::file_dialog::{FileDialogResult, FileKitMacOSSettings};
 
 /// What a dialog that couldn't be shown says (FileKit's `FileKitDialogException`: no dialogs on this platform, the
 /// desktop's portal failing). A Kotlin exception: FileKit's coroutine API throws it.

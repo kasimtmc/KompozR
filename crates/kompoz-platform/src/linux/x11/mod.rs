@@ -58,7 +58,6 @@ use kompoz_graphics::{IntOffset, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem, ClipMetadata, is_plain_text_type};
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
-use kompoz_ui::file_dialog::{FileDialogDone, FileDialogRequest};
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
@@ -95,8 +94,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     x11.borrow_mut().app_id = app_id;
-    // (The WebView's engine: WPE WebKit, where it is installed.)
-    crate::linux::webview::install_web_engine();
     // (stage 19 E: the secret store, the session's Secret Service)
     crate::linux::secret_service::install();
     // (stage 19: the storage volumes: the mounts a file manager shows)
@@ -710,7 +707,16 @@ impl X11Layer {
             .iter()
             .map(|r| IntRect::new(r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top))
             .collect();
-        let parts = visible.map(|v| crate::webview_overlay::shown_parts(v, &covered).unwrap_or_else(|| vec![v]));
+        // (what shows of it: the visible part less what covers it, from the visible part's top left — all of it as is
+        // where nothing covers it)
+        let parts = visible.map(|v| {
+            let parts = kompoz_ui::platform::visible_parts(v, &covered);
+            if parts.len() == 1 && parts[0] == v {
+                return vec![v];
+            }
+            let (x, y) = (v.left, v.top);
+            parts.into_iter().map(|p| IntRect::new(p.left - x, p.top - y, p.right - x, p.bottom - y)).collect()
+        });
         match parts.filter(|p| !p.is_empty()) {
             None => self.display.unmap_window(self.window),
             Some(parts) => {
@@ -880,11 +886,10 @@ impl PlatformCallbacks for X11Callbacks {
         crate::linux::authentication::authenticate(request, answer)
     }
 
-    /// The desktop's file dialog (the portal's, zenity's, kdialog's) over the window: the portal's `x11:<window>`.
-    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+    /// The window as the desktop portal names it: `x11:<window>`.
+    fn portal_parent_window(&self) -> Option<String> {
         let window = self.window.get();
-        let parent = if window == NONE { String::new() } else { format!("x11:{window:x}") };
-        crate::linux::file_chooser::show_file_chooser(parent, request, done);
+        (window != NONE).then(|| format!("x11:{window:x}"))
     }
 
     /// Taken where the window is open and the pointer known, for a source allowing an action; started (XDND's

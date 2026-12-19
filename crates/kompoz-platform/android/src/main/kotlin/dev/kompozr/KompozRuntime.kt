@@ -50,7 +50,6 @@ object KompozRuntime {
             }
         }
         KompozContent.context = app
-        KompozFiles.context = app
         if (started) return
         if (Looper.myLooper() == Looper.getMainLooper()) start(app) else Handler(Looper.getMainLooper()).post { start(app) }
     }
@@ -62,6 +61,25 @@ object KompozRuntime {
     @JvmStatic
     val applicationContext: Context?
         get() = KompozContent.context
+
+    /** The app's activity now (set as KompozActivity is created). */
+    @Volatile
+    private var currentActivity: java.lang.ref.WeakReference<KompozActivity> = java.lang.ref.WeakReference(null)
+
+    /**
+     * The app's activity while there is one (the KompozActivity made last; null before one, or once it is gone):
+     * where a KompozR library's own Android code (its Gradle module beside its crate: the WebView's pages, FileKit's
+     * dialogs) lays out its views over the app's ([KompozActivity.kompozView]) or starts an activity of its own.
+     * Read on the main thread.
+     */
+    @JvmStatic
+    val activity: KompozActivity?
+        get() = currentActivity.get()
+
+    /** [activity] set (KompozActivity, as it is created). */
+    internal fun activityCreated(activity: KompozActivity) {
+        currentActivity = java.lang.ref.WeakReference(activity)
+    }
 
     /** Whether the native side started. */
     @JvmStatic

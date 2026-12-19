@@ -3260,12 +3260,8 @@ impl PlatformCallbacks for AppCallbacks {
     fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
         self.platform.native_layer()
     }
-    fn file_dialog(
-        &self,
-        request: &kompoz_ui::file_dialog::FileDialogRequest,
-        done: kompoz_ui::file_dialog::FileDialogDone,
-    ) {
-        self.platform.file_dialog(request, done);
+    fn portal_parent_window(&self) -> Option<String> {
+        self.platform.portal_parent_window()
     }
     fn start_drag_and_drop(&self, drag: &kompoz_ui::draganddrop::PlatformDragAndDrop) -> bool {
         let taken = self.platform.start_drag_and_drop(drag);

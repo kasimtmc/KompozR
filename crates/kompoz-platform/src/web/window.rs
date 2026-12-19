@@ -381,15 +381,6 @@ impl PlatformCallbacks for WebCallbacks {
         );
     }
 
-    /// The browser's file pickers (its save picker, or a download as the file is written): web.js's.
-    fn file_dialog(
-        &self,
-        request: &kompoz_ui::file_dialog::FileDialogRequest,
-        done: kompoz_ui::file_dialog::FileDialogDone,
-    ) {
-        super::filekit::show(request, done);
-    }
-
     /// The Vibration API (25 ms for a long press, a confirmation or a refusal; 8 for the light ones).
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         let strong =

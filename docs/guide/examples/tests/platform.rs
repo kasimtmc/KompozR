@@ -9,9 +9,10 @@
 
 #![allow(non_snake_case)]
 
+use kompoz::filekit::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
+use kompoz::filekit::{FileDialogs, set_file_dialogs};
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
 use kompoz::ui::input::PointerType;
 use kompoz::ui::platform::PlatformCallbacks;
 use kompoz::webview::engine::{EngineContext, EngineEvents, PointerKind, WebEngine, set_web_engine_factory};
@@ -534,14 +535,15 @@ fn dragdrop_rust() {
 
 // ---- the file dialog ------------------------------------------------------------------------------------------------
 
-/// The platform's file dialog, as the test gives it: what it was asked, the file it answers with.
+/// FileKit's file dialogs, as the test gives them (in place of the platform's): what they were asked, the file they
+/// answer with.
 struct ChosenFile {
     asked: RefCell<Vec<FileDialogRequest>>,
     path: String,
 }
 
-impl PlatformCallbacks for ChosenFile {
-    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+impl FileDialogs for ChosenFile {
+    fn show(&self, _: &dyn PlatformCallbacks, request: &FileDialogRequest, done: FileDialogDone) {
         self.asked.borrow_mut().push(request.clone());
         done(FileDialogResult::chosen(vec![self.path.clone()]));
     }
@@ -554,7 +556,7 @@ fn opens(name: &str, content: impl Content + 'static) {
     std::fs::write(&path, "- write the guide").unwrap();
     let rule = KompozTestRule::new(content);
     let dialog = Rc::new(ChosenFile { asked: RefCell::default(), path: path.to_string_lossy().into_owned() });
-    rule.host().set_callbacks(dialog.clone());
+    set_file_dialogs(Some(dialog.clone()));
     rule.on_node_with_text("Open a note").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("File: todo.md").assert_exists();

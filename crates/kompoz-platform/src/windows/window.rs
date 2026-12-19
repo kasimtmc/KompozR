@@ -1710,15 +1710,6 @@ impl PlatformCallbacks for Win32Callbacks {
     fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
         super::camera::camera()
     }
-
-    /// The common item dialogs, on a thread of their own, owned by the window.
-    fn file_dialog(
-        &self,
-        request: &kompoz_ui::file_dialog::FileDialogRequest,
-        done: kompoz_ui::file_dialog::FileDialogDone,
-    ) {
-        super::file_dialog::show(self.state.hwnd.get().value(), request.clone(), done);
-    }
 }
 
 impl Platform for Win32Window {

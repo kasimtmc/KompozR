@@ -54,45 +54,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::draw::modifiers::BlurType;
-    impl ::kompoz_runtime::kt::KtToString for BlurType {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Family => "Family",
-                Self::Morph => "Morph",
-                Self::SelfOnly => "SelfOnly",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::draw::vector::VectorProperty;
-    impl ::kompoz_runtime::kt::KtToString for VectorProperty {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Rotation => "Rotation",
-                Self::PivotX => "PivotX",
-                Self::PivotY => "PivotY",
-                Self::ScaleX => "ScaleX",
-                Self::ScaleY => "ScaleY",
-                Self::TranslateX => "TranslateX",
-                Self::TranslateY => "TranslateY",
-                Self::PathData => "PathData",
-                Self::Fill => "Fill",
-                Self::FillAlpha => "FillAlpha",
-                Self::Stroke => "Stroke",
-                Self::StrokeLineWidth => "StrokeLineWidth",
-                Self::StrokeAlpha => "StrokeAlpha",
-                Self::TrimPathStart => "TrimPathStart",
-                Self::TrimPathEnd => "TrimPathEnd",
-                Self::TrimPathOffset => "TrimPathOffset",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::authentication::AllowedAuthenticators;
     impl ::kompoz_runtime::kt::KtToString for AllowedAuthenticators {
         fn kt_write(&self, out: &mut String) {
@@ -139,6 +100,45 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::draw::modifiers::BlurType;
+    impl ::kompoz_runtime::kt::KtToString for BlurType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Family => "Family",
+                Self::Morph => "Morph",
+                Self::SelfOnly => "SelfOnly",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::draw::vector::VectorProperty;
+    impl ::kompoz_runtime::kt::KtToString for VectorProperty {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Rotation => "Rotation",
+                Self::PivotX => "PivotX",
+                Self::PivotY => "PivotY",
+                Self::ScaleX => "ScaleX",
+                Self::ScaleY => "ScaleY",
+                Self::TranslateX => "TranslateX",
+                Self::TranslateY => "TranslateY",
+                Self::PathData => "PathData",
+                Self::Fill => "Fill",
+                Self::FillAlpha => "FillAlpha",
+                Self::Stroke => "Stroke",
+                Self::StrokeLineWidth => "StrokeLineWidth",
+                Self::StrokeAlpha => "StrokeAlpha",
+                Self::TrimPathStart => "TrimPathStart",
+                Self::TrimPathEnd => "TrimPathEnd",
+                Self::TrimPathOffset => "TrimPathOffset",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::camera::CameraFacing;
     impl ::kompoz_runtime::kt::KtToString for CameraFacing {
         fn kt_write(&self, out: &mut String) {
@@ -161,33 +161,6 @@ const _: () = {
                 Self::Denied => "Denied",
                 Self::DeniedPermanently => "DeniedPermanently",
                 Self::Unavailable => "Unavailable",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::file_dialog::FileKitTypeKind;
-    impl ::kompoz_runtime::kt::KtToString for FileKitTypeKind {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::File => "File",
-                Self::Image => "Image",
-                Self::Video => "Video",
-                Self::ImageAndVideo => "ImageAndVideo",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::file_dialog::FileDialogKind;
-    impl ::kompoz_runtime::kt::KtToString for FileDialogKind {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::OpenFiles => "OpenFiles",
-                Self::OpenDirectory => "OpenDirectory",
-                Self::SaveFile => "SaveFile",
             });
         }
     }

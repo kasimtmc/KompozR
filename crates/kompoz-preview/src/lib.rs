@@ -56,16 +56,24 @@
 //! (`LocalConfiguration`). `show_system_ui` shows the device's whole screen (KompozR draws no status bar).
 //! `api_level` is kept for code that reads it: there are no API levels outside Android. A `wallpaper` makes the
 //! dynamic color scheme the one of Compose's example wallpaper (`Wallpapers`).
+//!
+//! **Run by the app's entry.** This library registers itself as it is linked (kompoz-platform-sys's `library!`; the
+//! umbrella `kompoz` links it, an app on the crates names it once: `kompoz_platform::link_libraries!(kompoz_preview)`)
+//! and sets the core's entry hook (kompoz-platform's `backend::set_entry_hook`; stage 20: the previews left the core
+//! platform): `KOMPOZ_PREVIEW=<name>` shows a preview instead of the app, `KOMPOZ_PREVIEW_LIST=1` lists them,
+//! `KOMPOZ_PREVIEW_RENDER=<dir>` draws them headless into PNGs ([`render`]: one, as kompoz-lsp's editor shows it).
 
 // (the macros name this crate `::kompoz_preview` in it too)
 extern crate self as kompoz_preview;
 
 mod content;
 mod device;
+mod entry;
 pub mod registry;
 
 pub use content::PreviewContent;
 pub use device::{Device, Devices};
+pub use entry::render;
 pub use kompoz_macros::{
     preview, preview_dynamic_colors, preview_font_scale, preview_light_dark, preview_screen_sizes,
 };
@@ -342,3 +350,11 @@ pub fn listing() -> String {
         })
         .collect()
 }
+
+// (stage 20) A KompozR library: the previews run by the app's entry instead of the app (`KOMPOZ_PREVIEW…`), its hook
+// set as the program links it (once per process, before any platform starts).
+fn register() {
+    kompoz_platform::backend::set_entry_hook(Some(entry::intercept));
+}
+
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-preview").on_register(register));

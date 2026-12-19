@@ -27,7 +27,6 @@ kompoz-platform/windows kompozable LastWindow r crates/kompoz-platform/tests/win
 * kompozable MenuPanel rr crates/kompoz-platform/src/app/menu_bar.rs
 * kompozable MenuRow rrr crates/kompoz-platform/src/app/menu_bar.rs
 * kompozable MenuTitle rr crates/kompoz-platform/src/app/menu_bar.rs
-kompoz-platform/webview_display kompozable Pages - crates/kompoz-platform/tests/webview_display.rs
 kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/wayland_display kompozable PictureInPicture - crates/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/x11_windows kompozable PictureInPicture - crates/kompoz-platform/tests/x11_windows.rs
@@ -39,13 +38,11 @@ kompoz-platform/x11_windows kompozable PictureInPicture - crates/kompoz-platform
 * kompozable PipWindowFrame rrrrrr crates/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 kompoz-platform/app_core kompozable Recorder r crates/kompoz-platform/tests/app_core.rs
-kompoz-platform/webview_display kompozable Scene - crates/kompoz-platform/tests/webview_display.rs
 kompoz-platform/ole_windows kompozable Screen - crates/kompoz-platform/tests/ole_windows.rs
 kompoz-platform/pointer_windows kompozable Screen - crates/kompoz-platform/tests/pointer_windows.rs
 kompoz-platform/uia_windows kompozable Screen - crates/kompoz-platform/tests/uia_windows.rs
 kompoz-platform/windows kompozable Second r crates/kompoz-platform/tests/windows.rs
 kompoz-platform/windows kompozable SecureWindows r crates/kompoz-platform/tests/windows.rs
-kompoz-platform/webview_display kompozable Shown - crates/kompoz-platform/tests/webview_display.rs
 kompoz-platform/macos_display kompozable States - crates/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable States - crates/kompoz-platform/tests/win32_windows.rs
 kompoz-platform/macos_display kompozable TrayIcons - crates/kompoz-platform/tests/macos_display.rs

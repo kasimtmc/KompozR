@@ -31,7 +31,7 @@ internal object KompozHaptics {
         context.checkSelfPermission(Manifest.permission.VIBRATE) == PackageManager.PERMISSION_GRANTED
 
     private val vibrator: Vibrator? by lazy {
-        val context = KompozFiles.context?.takeIf { permitted(it) }
+        val context = KompozContent.context?.takeIf { permitted(it) }
         if (Build.VERSION.SDK_INT >= 31) {
             context?.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
@@ -48,7 +48,7 @@ internal object KompozHaptics {
     @JvmStatic
     fun vibrator(): IntArray {
         val out = IntArray(2 + PRIMITIVES + 5) { if (it in 2 until 2 + PRIMITIVES) -1 else 0 }
-        if (KompozFiles.context?.let { permitted(it) } == false) out[14] = 1
+        if (KompozContent.context?.let { permitted(it) } == false) out[14] = 1
         val v = vibrator?.takeIf { it.hasVibrator() } ?: return out
         out[0] = 1
         out[1] = if (v.hasAmplitudeControl()) 1 else 0
@@ -148,7 +148,7 @@ internal object KompozHaptics {
     /** The user's touch feedback setting, which apps read themselves before Android 13. */
     @Suppress("DEPRECATION")
     private fun touchFeedback(): Boolean {
-        val resolver = KompozFiles.context?.contentResolver ?: return false
+        val resolver = KompozContent.context?.contentResolver ?: return false
         return Settings.System.getInt(resolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
     }
 }

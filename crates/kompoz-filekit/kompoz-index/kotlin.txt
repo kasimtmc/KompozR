@@ -9,6 +9,7 @@ item	Completed	Completed	Variant	mode	FileKitPickerState		None	FileKitPickerStat
 param	result	result	R	none		0
 item	Failed	Failed	Variant	mode	FileKitPickerState		None	FileKitPickerState	
 param	cause	cause	FileKitDialogException	none		0
+item	File	File	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
 item	File	File	Variant	platform_file	Source		None	Source	
 param	0	0	PlatformFile	none		0
 item	FileKit.download	download	Function	filekit	FileKit		None	()	
@@ -41,6 +42,14 @@ item	FileKitMode.Multiple	Multiple	Function	mode	FileKitMode		None	FileKitModeMu
 param	max_items	maxItems	Option<i32>	kotlin	null	0
 item	FileKitMode.MultipleWithState	MultipleWithState	Function	mode	FileKitMode		None	FileKitModeMultipleWithState	
 param	max_items	maxItems	Option<i32>	kotlin	null	0
+item	FileKitType.File	File	Function	file_dialog	FileKitType		None	FileKitType	REACHABLE
+param	extensions	extensions	impl IntoIterator<Item = S>	none		1
+item	Image	Image	Constant	file_dialog	FileKitType		None	FileKitType	REACHABLE
+item	Image	Image	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
+item	ImageAndVideo	ImageAndVideo	Constant	file_dialog	FileKitType		None	FileKitType	REACHABLE
+item	ImageAndVideo	ImageAndVideo	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
+item	OpenDirectory	OpenDirectory	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
+item	OpenFiles	OpenFiles	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
 item	PlatformFile	PlatformFile	Function	platform_file			None	PlatformFile	OVERLOADED
 param	args	args	impl PlatformFileArgs	none		0
 item	PlatformFile	PlatformFile	Overload	platform_file		PlatformFileArgs	None	PlatformFile	
@@ -53,14 +62,20 @@ param	data	data	&[u8]	none		0
 item	Progress	Progress	Variant	mode	FileKitPickerState		None	FileKitPickerState	
 param	processed	processed	Vec<PlatformFile>	none		0
 param	total	total	i32	none		0
+item	SaveFile	SaveFile	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
 item	Single	Single	Constant	mode	FileKitMode		None	FileKitModeSingle	
 item	SingleWithState	SingleWithState	Constant	mode	FileKitMode		None	FileKitModeSingleWithState	
 item	Started	Started	Variant	mode	FileKitPickerState		None	FileKitPickerState	
 param	total	total	i32	none		0
+item	Video	Video	Constant	file_dialog	FileKitType		None	FileKitType	REACHABLE
+item	Video	Video	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
 item	absoluteFile	absolute_file	Method	platform_file	PlatformFile		Ref	PlatformFile	
 item	absolutePath	absolute_path	Method	platform_file	PlatformFile		Ref	String	
 item	bookmarkData	bookmark_data	Method	platform_file	PlatformFile		Ref	Vec<u8>	
+item	cancelled	cancelled	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 item	cause	cause	Method	mode	FileKitPickerStateFailed		Ref	FileKitDialogException	
+item	chosen	chosen	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
+param	files	files	Vec<String>	none		0
 item	copyTo	copy_to	Method	platform_file	PlatformFile		Ref	()	
 param	target	target	&PlatformFile	none		0
 item	createDirectories	create_directories	Method	platform_file	PlatformFile		Ref	()	
@@ -72,6 +87,9 @@ param	on_result	onResult	&dyn Fn(Self::Result)	none		0	Fn	1	Self::Result	()		0	0
 param	on_error	onError	&dyn Fn(&FileKitDialogException)	none		0	Fn	1	&FileKitDialogException	()		0	0
 item	exists	exists	Method	platform_file	PlatformFile		Ref	bool	
 item	extension	extension	Method	platform_file	PlatformFile		Ref	String	
+item	failed	failed	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
+param	error	error	impl Into<String>	none		0
+item	fileDialogs	file_dialogs	Function	dialog			None	Option<Rc<dyn FileDialogs>>	
 item	filePickerLauncher	file_picker_launcher	Function	launcher			None	PickerResultLauncher	KOMPOZABLE
 param	type	type	FileKitType	none		0
 param	mode	mode	M	none		0
@@ -156,11 +174,20 @@ param	on_result	onResult	impl Fn(Option<PlatformFile>) + 'static	none		0	Fn	1	Op
 item	resolve	resolve	Method	platform_file	PlatformFile		Ref	PlatformFile	
 param	relative	relative	&str	none		0
 item	result	result	Method	mode	FileKitPickerStateCompleted		Ref	R	
+item	saveName	save_name	Method	file_dialog	FileDialogRequest		Ref	String	REACHABLE
 item	setContentFiles	set_content_files	Function	platform_file			None	()	
 param	files	files	Option<ContentFiles>	none		0
 item	setDownload	set_download	Function	filekit			None	()	
 param	download	download	Option<fn(&[u8], &str)>	none		0	Fn	2	&[u8]	&str	()		0	0
+item	setFileDialogs	set_file_dialogs	Function	dialog			None	()	
+param	dialogs	dialogs	Option<Rc<dyn FileDialogs>>	none		0
+item	show	show	Method	dialog		FileDialogs	Ref	()	
+param	platform	platform	&dyn PlatformCallbacks	none		0
+param	request	request	&FileDialogRequest	none		0
+param	done	done	Box<dyn FnOnce(FileDialogResult) + Send>	none		0	FnOnce	1	FileDialogResult	()		0	0
 item	size	size	Method	platform_file	PlatformFile		Ref	i64	
+item	titleOr	title_or	Method	file_dialog	FileDialogRequest		Ref	String	REACHABLE
+param	strings	strings	&kompoz_ui::strings::Strings	none		0
 item	total	total	Method	mode	FileKitPickerStateProgress		Ref	i32	
 item	total	total	Method	mode	FileKitPickerStateStarted		Ref	i32	
 item	write	write	Method	platform_file	PlatformFile		Ref	()	SUSPEND
@@ -173,10 +200,12 @@ deref	FileKitModeMultipleWithState	PickerMode
 deref	FileKitModeSingle	PickerMode
 deref	FileKitModeSingle	SuspendPickerMode
 deref	FileKitModeSingleWithState	PickerMode
+deref	PlatformDialogs	FileDialogs
 deref	PlatformFile	WriteSource
 deref	SuspendPickerMode	PickerMode
 type	FileKit	FileKit
 type	FileKitDialogException	FileKitDialogException
+type	FileKitMacOSSettings	FileKitMacOSSettings
 type	FileKitMode	FileKitMode
 type	FileKitMode.Multiple	FileKitModeMultiple
 type	FileKitMode.MultipleWithState	FileKitModeMultipleWithState
@@ -188,20 +217,31 @@ type	FileKitPickerState.Completed	FileKitPickerStateCompleted
 type	FileKitPickerState.Failed	FileKitPickerStateFailed
 type	FileKitPickerState.Progress	FileKitPickerStateProgress
 type	FileKitPickerState.Started	FileKitPickerStateStarted
+type	FileKitType	FileKitType
 type	PickerResultLauncher	PickerResultLauncher
 type	PlatformFile	PlatformFile
 type	SaverResultLauncher	SaverResultLauncher
 generics	FileKitPickerState	1	R
 generics	FileKitPickerStateCompleted	1	R
+fn-bounds	file_dialog	FileKitType	File	1	S	Into<String>
 fn-bounds	launcher		file_picker_launcher	2	M	PickerMode<Result = R>	R	
 fn-bounds	filekit	FileKit	pick_files	1	M	SuspendPickerMode
+alias	FileDialogDone	Box<dyn FnOnce(FileDialogResult) + Send>
 package	ContentFileInfo
 package	ContentFiles
+package	FileDialogDone
+package	FileDialogKind
+package	FileDialogRequest
+package	FileDialogResult
+package	FileDialogs
 package	FileKit
 package	FileKitDialogException
 package	FileKitDialogSettings
+package	FileKitMacOSSettings
 package	FileKitMode
 package	FileKitPickerState
+package	FileKitType
+package	FileKitTypeKind
 package	PickerMode
 package	PickerResultLauncher
 package	PlatformFile
@@ -220,6 +260,7 @@ package	delete
 package	deliver
 package	exists
 package	extension
+package	fileDialogs
 package	filePickerLauncher
 package	intoSource
 package	isAbsolute
@@ -247,9 +288,13 @@ package	rememberFilePickerLauncher
 package	rememberFileSaverLauncher
 package	resolve
 package	result
+package	saveName
 package	setContentFiles
 package	setDownload
+package	setFileDialogs
+package	show
 package	size
+package	titleOr
 package	total
 package	write
 package	writeString

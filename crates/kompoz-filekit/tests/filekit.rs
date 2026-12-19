@@ -7,11 +7,11 @@
 #![allow(non_snake_case)]
 
 use kompoz_coroutines::{CoroutineScope, remember_coroutine_scope};
+use kompoz_filekit::file_dialog::{FileDialogDone, FileDialogKind, FileDialogRequest, FileDialogResult};
 use kompoz_filekit::*;
 use kompoz_runtime::kt::{Throwable, catching_async};
 use kompoz_runtime::*;
 use kompoz_test::*;
-use kompoz_ui::file_dialog::{FileDialogDone, FileDialogKind, FileDialogRequest, FileDialogResult};
 use kompoz_ui::platform::PlatformCallbacks;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -28,8 +28,8 @@ struct FakeFileDialog {
     answer: RefCell<FileDialogResult>,
 }
 
-impl PlatformCallbacks for FakeFileDialog {
-    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+impl FileDialogs for FakeFileDialog {
+    fn show(&self, _: &dyn PlatformCallbacks, request: &FileDialogRequest, done: FileDialogDone) {
         self.asked.borrow_mut().push(request.clone());
         done(self.answer.borrow().clone());
     }
@@ -47,9 +47,9 @@ impl FakeFileDialog {
     }
 }
 
-fn install(rule: &KompozTestRule) -> Rc<FakeFileDialog> {
+fn install(_: &KompozTestRule) -> Rc<FakeFileDialog> {
     let dialog = Rc::new(FakeFileDialog::default());
-    rule.host().set_callbacks(dialog.clone());
+    set_file_dialogs(Some(dialog.clone()));
     dialog
 }
 
@@ -238,6 +238,7 @@ fn filekit_dialogs_in_a_coroutine() {
 }
 
 fn file_dialogs_fail_where_the_platform_has_none() {
+    set_file_dialogs(None);
     let log: Log = Rc::default();
     let launcher: Rc<RefCell<Option<PickerResultLauncher>>> = Rc::default();
     let (l, out) = (log.clone(), launcher.clone());

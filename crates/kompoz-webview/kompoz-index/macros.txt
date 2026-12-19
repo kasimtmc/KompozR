@@ -4,8 +4,11 @@
 # <scope> <kind> <name> <parameters> <owner>
 * fn Cookie rrdddddddd crates/kompoz-webview/src/types.rs
 * super IJsMessageHandler - KtClassOf
+kompoz-webview/webview_display kompozable Pages - crates/kompoz-webview/tests/webview_display.rs
 * super Rc - IntoJsMessageHandler
 * super RequestInterceptor - KtClassOf
+kompoz-webview/webview_display kompozable Scene - crates/kompoz-webview/tests/webview_display.rs
+kompoz-webview/webview_display kompozable Shown - crates/kompoz-webview/tests/webview_display.rs
 * super WebCookieStore - KtClassOf
 * super WebEngine - KtClassOf
 * fn WebRequest rdddd crates/kompoz-webview/src/types.rs

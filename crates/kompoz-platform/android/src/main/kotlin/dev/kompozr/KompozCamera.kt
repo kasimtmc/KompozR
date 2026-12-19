@@ -52,7 +52,7 @@ internal object KompozCamera {
      * manifest, unavailable and the log says why).
      */
     private fun permission(): Int {
-        val context = KompozFiles.context ?: return UNAVAILABLE
+        val context = KompozContent.context ?: return UNAVAILABLE
         if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) return UNAVAILABLE
         return KompozPermissions.status(Manifest.permission.CAMERA)
     }
@@ -96,7 +96,7 @@ internal object KompozCamera {
     @SuppressLint("MissingPermission") // (asked before: the native side checks the permission first)
     @JvmStatic
     fun start(id: Long, facing: Int, width: Int, height: Int): Boolean {
-        val context = KompozFiles.context
+        val context = KompozContent.context
         if (context == null || permission() != GRANTED) {
             nativeOnError(id, if (context == null) ERROR_NOT_AVAILABLE else ERROR_PERMISSION, ByteArray(0))
             return false
@@ -191,7 +191,7 @@ internal object KompozCamera {
 
     /** The display's rotation, degrees. */
     private fun displayDegrees(): Int {
-        val activity = KompozFiles.activity.get() ?: return 0
+        val activity = KompozRuntime.activity ?: return 0
         @Suppress("DEPRECATION")
         val rotation = activity.display?.rotation ?: activity.windowManager.defaultDisplay.rotation
         return when (rotation) {

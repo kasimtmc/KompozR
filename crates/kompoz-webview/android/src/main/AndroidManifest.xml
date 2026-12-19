@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's WebView (android.webkit.WebView through KompozWebView): no component of its own. A page from the
+     network needs the app's INTERNET permission, as every network read does (the app's manifest declares it). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

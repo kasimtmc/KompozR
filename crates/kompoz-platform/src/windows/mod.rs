@@ -71,8 +71,6 @@ mod clipboard;
 mod credentials;
 mod desktop;
 mod event_loop;
-pub mod file_dialog;
-mod file_filters;
 mod formats;
 mod frame;
 // (kompoz-platform-sys's: the KompozR libraries' Windows backends fetch with it too)
@@ -102,7 +100,6 @@ mod uia;
 mod uia_bridge;
 mod vulkan;
 mod wallpaper;
-mod webview;
 mod window;
 
 pub use ole::drop_target;
@@ -166,8 +163,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
             return None;
         }
     };
-    // (The WebView's engine: WebView2, over this thread's windows.)
-    webview::install();
     // (stage 19 E: the secret store: the Credential Manager.)
     credentials::install();
     // (stage 19: the storage volumes: the logical drives.)
@@ -195,7 +190,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         ended: Cell::new(false),
     });
     if !looping.windows.borrow_mut().start() {
-        webview::uninstall();
         kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Windows);
         shared.close();
         return Some(ExitCode::FAILURE);
@@ -219,7 +213,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     shared.set_stepper(None);
     looping.end();
     drop(looping); // (the windows and their devices before the platform's own window)
-    webview::uninstall();
     kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Windows);
     shared.close();
     Some(ExitCode::SUCCESS)

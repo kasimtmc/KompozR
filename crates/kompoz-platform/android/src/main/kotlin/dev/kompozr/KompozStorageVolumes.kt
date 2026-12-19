@@ -48,7 +48,7 @@ internal object KompozStorageVolumes {
     private var callback: Any? = null
     private var receiver: BroadcastReceiver? = null
 
-    private fun context(): Context? = KompozFiles.context
+    private fun context(): Context? = KompozContent.context
 
     /** A state as kompoz-ui's StorageVolumeState's order. */
     private fun state(state: String?): Int = when (state) {

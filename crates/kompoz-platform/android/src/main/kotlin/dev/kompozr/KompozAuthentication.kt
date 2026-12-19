@@ -52,7 +52,7 @@ internal object KompozAuthentication {
 
     /** Whether `allowed` can be asked for now: 0, BiometricManager's error or [ERROR_NO_PERMISSION] (logged). */
     private fun available(allowed: Int): Int {
-        val context = KompozFiles.context ?: return BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
+        val context = KompozContent.context ?: return BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
         // (asked for every kind, the credential screen's too, which would do without it: one rule on every version)
         if (context.checkSelfPermission(Manifest.permission.USE_BIOMETRIC) != PackageManager.PERMISSION_GRANTED) {
             Log.e("kompoz", NO_PERMISSION)
@@ -82,7 +82,7 @@ internal object KompozAuthentication {
     @JvmStatic
     fun show(request: Long, allowed: Int, title: ByteArray, subtitle: ByteArray, description: ByteArray,
              negative: ByteArray, confirmation: Boolean) {
-        val activity = KompozFiles.activity.get()
+        val activity = KompozRuntime.activity
         if (activity == null) {
             answer(request, ERROR_NOT_SHOWN, "kompoz: there is no activity to show the prompt over")
             return

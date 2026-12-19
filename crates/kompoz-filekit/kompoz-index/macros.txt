@@ -9,6 +9,7 @@
 * super FileKitModeSingle - PickerMode
 * super FileKitModeSingle - SuspendPickerMode
 * super FileKitModeSingleWithState - PickerMode
+* super PlatformDialogs - FileDialogs
 * super PlatformFile - WriteSource
 * super SuspendPickerMode - PickerMode
 * kompozable file_picker_launcher rrrrrr crates/kompoz-filekit/src/launcher.rs

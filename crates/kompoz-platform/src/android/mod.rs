@@ -74,8 +74,6 @@ mod app;
 mod delegate;
 #[cfg(target_os = "android")]
 mod external_surface;
-#[cfg(target_os = "android")]
-mod files;
 // (kompoz-platform-sys's: the KompozR libraries' Android backends use the same JNI binding and NDK functions)
 #[cfg(target_os = "android")]
 pub use kompoz_platform_sys::android::jni;
@@ -97,8 +95,6 @@ mod shell;
 mod text_input;
 #[cfg(target_os = "android")]
 mod vulkan;
-#[cfg(target_os = "android")]
-mod webview;
 
 #[cfg(target_os = "android")]
 pub use natives::on_load;

@@ -7,9 +7,12 @@
 
 mod common;
 
+use kompoz::filekit::file_dialog::{
+    FileDialogDone, FileDialogKind, FileDialogRequest, FileDialogResult, FileKitTypeKind,
+};
+use kompoz::filekit::{FileDialogs, set_file_dialogs};
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::file_dialog::{FileDialogDone, FileDialogKind, FileDialogRequest, FileDialogResult, FileKitTypeKind};
 use kompoz::ui::platform::PlatformCallbacks;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -81,8 +84,8 @@ struct FakeFileDialog {
     answer: RefCell<FileDialogResult>,
 }
 
-impl PlatformCallbacks for FakeFileDialog {
-    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+impl FileDialogs for FakeFileDialog {
+    fn show(&self, _: &dyn PlatformCallbacks, request: &FileDialogRequest, done: FileDialogDone) {
         self.asked.borrow_mut().push(request.clone());
         done(self.answer.borrow().clone());
     }
@@ -106,7 +109,7 @@ fn file_dialogs_as_filekit_writes_them() {
     let f = folder.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || Notes(f.clone())));
     let dialog = Rc::new(FakeFileDialog::default());
-    rule.host().set_callbacks(dialog.clone());
+    set_file_dialogs(Some(dialog.clone()));
     let path = |name: &str| root.join(name).to_string_lossy().into_owned();
 
     dialog.answer(&[path("a.txt")]);

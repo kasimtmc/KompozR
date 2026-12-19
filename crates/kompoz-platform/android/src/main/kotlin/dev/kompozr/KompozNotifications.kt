@@ -70,7 +70,7 @@ internal object KompozNotifications {
     @JvmStatic external fun nativeOnAction(id: Int, action: ByteArray)
     @JvmStatic external fun nativeOnTimeout()
 
-    private fun context(): Context? = KompozFiles.context
+    private fun context(): Context? = KompozContent.context
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
     /** The native side is there: what waited for it told. */

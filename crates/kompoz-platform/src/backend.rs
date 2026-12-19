@@ -12,6 +12,8 @@
 //!   ([`set_active_media_provider`]: kompoz-media-session's latest open binding); none without one.
 //! - The web's page ([`web`]): the page's records of a library's kind handed to it, a turn at each of the loop's
 //!   turns, and what of the page's files and storage a backend reads.
+//! - The app's entry ([`set_entry_hook`]): what runs instead of the app as it starts, where a library says so
+//!   (kompoz-preview's: `KOMPOZ_PREVIEW`, `KOMPOZ_PREVIEW_LIST`, `KOMPOZ_PREVIEW_RENDER`).
 
 use std::rc::Rc;
 use std::sync::RwLock;
@@ -102,6 +104,32 @@ pub fn active_media() -> Option<ActiveMedia> {
     provider.and_then(|provider| provider())
 }
 
+/// What the app's entry runs instead of the app, given the app's configuration: none, the app as usual; else the
+/// configuration and content to run in its place (a preview's window), or the program's end at once with its exit
+/// code (the previews listed or drawn). Called on the UI thread by [`App::run_content`](crate::app::App::run_content)
+/// (every `App::run…`) after the libraries' register hooks ran and before any platform starts.
+#[cfg(feature = "platform")]
+pub type EntryHook = fn(
+    &crate::app::AppConfig,
+) -> Option<Result<(crate::app::AppConfig, crate::app::AppContent), std::process::ExitCode>>;
+
+#[cfg(feature = "platform")]
+static ENTRY_HOOK: RwLock<Option<EntryHook>> = RwLock::new(None);
+
+/// Sets what the app's entry runs instead of the app ([`EntryHook`]; a library's, from its register hook:
+/// kompoz-preview's previews; none: the app as usual; the last set wins). Without one, `KOMPOZ_PREVIEW…` set says
+/// in the log that previews need kompoz-preview linked, and the app runs.
+#[cfg(feature = "platform")]
+pub fn set_entry_hook(hook: Option<EntryHook>) {
+    *ENTRY_HOOK.write().unwrap_or_else(|e| e.into_inner()) = hook;
+}
+
+/// What the app's entry runs instead (the hook set; none without one).
+#[cfg(feature = "platform")]
+pub(crate) fn entry_hook() -> Option<EntryHook> {
+    *ENTRY_HOOK.read().unwrap_or_else(|e| e.into_inner())
+}
+
 /// The web platform's hooks for a KompozR library's backend: what the page tells it, a turn of its own at each of the
 /// loop's turns, the page's files. A library's JavaScript (its module, a part of the page's glue: `media.js` of
 /// kompoz-media's, …) sends records of its own kinds (`record("media", …)`: a line of tab-separated fields, as the
@@ -109,7 +137,7 @@ pub fn active_media() -> Option<ActiveMedia> {
 /// looked at.
 pub mod web {
     /// Where FileKit's picked files are named (`content://kompoz/picked/<n>/<name>`): what a backend opening a URI
-    /// reads through [`picked_bytes`].
+    /// reads through [`picked_bytes`] (FileKit sets what reads them: [`set_picked_files`]).
     pub const PICKED: &str = "content://kompoz/picked/";
 
     /// A record's field as the page writes it decoded: `%XX` escapes (of `%`, tabs and line ends) undone.
@@ -166,10 +194,40 @@ pub mod web {
         hooks.into_iter().fold(false, |wants, hook| hook() | wants)
     }
 
-    /// A file FileKit picked, by its URI ([`PICKED`]'s), while the app keeps it.
-    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    /// What reads a picked file's bytes by its URI ([`PICKED`]'s): FileKit's store of what the page's pickers gave.
+    pub type PickedFiles = fn(&str) -> Option<std::sync::Arc<[u8]>>;
+
+    static PICKED_FILES: std::sync::RwLock<Option<PickedFiles>> = std::sync::RwLock::new(None);
+
+    /// Sets what [`picked_bytes`] reads (kompoz-filekit's start hook; none: no picked files).
+    pub fn set_picked_files(files: Option<PickedFiles>) {
+        *PICKED_FILES.write().unwrap_or_else(|e| e.into_inner()) = files;
+    }
+
+    /// A file FileKit picked, by its URI ([`PICKED`]'s), while the app keeps it (none without FileKit).
     pub fn picked_bytes(uri: &str) -> Option<std::sync::Arc<[u8]>> {
-        crate::web::filekit_picked_bytes(uri)
+        let files = *PICKED_FILES.read().unwrap_or_else(|e| e.into_inner());
+        files.and_then(|files| files(uri))
+    }
+
+    /// A file handed to the page (a test runner's, or a download under its name: the app's file written where the
+    /// browser saves).
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn save_file(name: &str, bytes: &[u8]) {
+        crate::web::sys_file_save(name, bytes)
+    }
+
+    /// A transfer of the page's (a handle of the glue's: a paste's, a drop's, what a library's picker gave): its items,
+    /// a line each (`kind\tmime\tname`).
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn transfer_items(transfer: u32) -> String {
+        crate::web::sys_transfer_items(transfer)
+    }
+
+    /// Item `item` of a transfer of the page's: its bytes (a string's as UTF-8, a file's as they are).
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn transfer_data(transfer: u32, item: u32) -> Option<Vec<u8>> {
+        crate::web::sys_transfer_data(transfer, item)
     }
 
     /// One of the app's files (an embedded asset, or one it wrote: the page's storage), by its path.

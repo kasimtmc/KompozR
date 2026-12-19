@@ -46,7 +46,7 @@ internal object KompozPermissions {
     @JvmStatic external fun nativeOnResult(request: Long, codes: IntArray)
     @JvmStatic external fun nativeOnSettingsClosed(request: Long)
 
-    private fun context(): Context? = KompozFiles.context
+    private fun context(): Context? = KompozContent.context
 
     private fun ByteArray.utf8() = toString(Charsets.UTF_8)
 
@@ -94,7 +94,7 @@ internal object KompozPermissions {
             return UNAVAILABLE
         }
         if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return GRANTED
-        val activity = KompozFiles.activity.get()
+        val activity = KompozRuntime.activity
         if (activity?.shouldShowRequestPermissionRationale(permission) == true) return DENIED
         return if (asked(context, permission)) DENIED_PERMANENTLY else NOT_DETERMINED
     }
@@ -121,7 +121,7 @@ internal object KompozPermissions {
     @JvmStatic
     fun request(request: Long, permissions: ByteArray) {
         val names = permissions.names()
-        val activity = KompozFiles.activity.get()
+        val activity = KompozRuntime.activity
         if (activity == null || activity.isFinishing) {
             nativeOnResult(request, IntArray(names.size) { status(names[it]) })
             return
@@ -137,7 +137,7 @@ internal object KompozPermissions {
     /** The app's page of the system's settings: whether it opened; its closing told to nativeOnSettingsClosed. */
     @JvmStatic
     fun openSettings(request: Long): Boolean {
-        val activity = KompozFiles.activity.get()
+        val activity = KompozRuntime.activity
         if (activity == null || activity.isFinishing) {
             // (from a service: opened in a task of its own, its closing not seen — told at once)
             val context = context() ?: return false

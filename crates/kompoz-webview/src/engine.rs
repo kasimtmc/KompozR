@@ -449,31 +449,9 @@ pub fn pointer_icon_of_css(cursor: &str) -> PointerIcon {
 }
 
 /// The parts of `visible` that `covered` leaves (disjoint rectangles, px): what an overlay engine's view shows of
-/// the page — the part of it the layouts around it don't clip, less what the app draws over it.
-pub fn visible_parts(visible: IntRect, covered: &[IntRect]) -> Vec<IntRect> {
-    let empty = |r: &IntRect| r.right <= r.left || r.bottom <= r.top;
-    let mut parts = if empty(&visible) { Vec::new() } else { vec![visible] };
-    for hole in covered.iter().filter(|h| !empty(h)) {
-        let mut next = Vec::with_capacity(parts.len() + 3);
-        for r in parts {
-            if hole.right <= r.left || hole.left >= r.right || hole.bottom <= r.top || hole.top >= r.bottom {
-                next.push(r);
-                continue;
-            }
-            // (the bands above and below the hole, then the parts left and right of it between them)
-            let (top, bottom) = (hole.top.max(r.top), hole.bottom.min(r.bottom));
-            let pieces = [
-                IntRect::new(r.left, r.top, r.right, top),
-                IntRect::new(r.left, bottom, r.right, r.bottom),
-                IntRect::new(r.left, top, hole.left.max(r.left), bottom),
-                IntRect::new(hole.right.min(r.right), top, r.right, bottom),
-            ];
-            next.extend(pieces.into_iter().filter(|p| !empty(p)));
-        }
-        parts = next;
-    }
-    parts
-}
+/// the page — the part of it the layouts around it don't clip, less what the app draws over it. (kompoz-ui's, what
+/// the core's native layers are cut with too.)
+pub use kompoz_ui::platform::visible_parts;
 
 #[cfg(test)]
 mod tests {
@@ -489,31 +467,5 @@ mod tests {
         assert_eq!(pointer_icon_of_css("not-allowed"), PointerIcon::NotAllowed);
         assert_eq!(pointer_icon_of_css("help"), PointerIcon::Default);
         assert_eq!(pointer_icon_of_css(""), PointerIcon::Default);
-    }
-
-    #[test]
-    fn visible_parts_leave_out_what_covers() {
-        let area = |parts: &[IntRect]| parts.iter().map(|r| (r.right - r.left) * (r.bottom - r.top)).sum::<i32>();
-        let visible = IntRect::new(0, 0, 100, 50);
-        assert_eq!(visible_parts(visible, &[]), [visible]);
-        // (outside it, or empty: no change; all of it: nothing)
-        assert_eq!(visible_parts(visible, &[IntRect::new(100, 0, 150, 50), IntRect::new(5, 5, 5, 40)]), [visible]);
-        assert!(visible_parts(visible, &[IntRect::new(-10, -10, 200, 200)]).is_empty());
-        assert!(visible_parts(IntRect::new(0, 0, 0, 10), &[]).is_empty());
-        // Two holes, overlapping each other: what is left, disjoint, as much as the rest.
-        let holes = [IntRect::new(10, 10, 40, 30), IntRect::new(30, 20, 60, 45)];
-        let parts = visible_parts(visible, &holes);
-        assert_eq!(area(&parts), 100 * 50 - (30 * 20 + 30 * 25 - 10 * 10));
-        for (i, a) in parts.iter().enumerate() {
-            assert!(a.left >= 0 && a.top >= 0 && a.right <= 100 && a.bottom <= 50, "{a:?}");
-            for h in &holes {
-                let overlaps = a.left < h.right && h.left < a.right && a.top < h.bottom && h.top < a.bottom;
-                assert!(!overlaps, "{a:?} overlaps {h:?}");
-            }
-            for b in &parts[i + 1..] {
-                let overlaps = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-                assert!(!overlaps, "{a:?} overlaps {b:?}");
-            }
-        }
     }
 }

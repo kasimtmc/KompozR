@@ -42,7 +42,6 @@ mod desktop;
 mod display_link;
 // (kompoz-platform-sys's, as `sys` is: the KompozR libraries' macOS backends use them too)
 pub use kompoz_platform_sys::macos::exception;
-pub mod file_dialog;
 pub mod haptics;
 mod images;
 mod keyboard;
@@ -58,7 +57,6 @@ mod text_input;
 mod tray;
 mod types;
 mod view;
-mod webview;
 mod window;
 
 pub use sys::{run_main_loop, wake_main_loop};
@@ -110,8 +108,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     let shared = Shared::connect(mtm, app_id, &config.title);
-    // (The WebView's engine: WKWebView, over this thread's windows.)
-    webview::install();
     // (stage 19 E: the secret store: the keychain.)
     keychain::install();
     // (stage 19: the storage volumes: the mounted volumes; Full Disk Access as the all files access.)
@@ -142,7 +138,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         ended: Cell::new(false),
     });
     if !looping.windows.borrow_mut().start() {
-        webview::uninstall();
         kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::MacOs);
         kompoz_ui::platform::set_character_palette(None);
         shared.close();
@@ -166,7 +161,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     shared.set_stepper(None);
     looping.end();
     drop(looping); // (the windows and their devices before the platform)
-    webview::uninstall();
     kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::MacOs);
     kompoz_ui::platform::set_character_palette(None);
     shared.close();

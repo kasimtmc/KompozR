@@ -7,7 +7,7 @@
 //! opt-in: KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported `@OptIn(…)`.
 //!
 //! Beside them: focus and input ([`focus`], [`input`], [`text_input`]), the clipboard and drag and drop ([`clipboard`],
-//! [`draganddrop`]), autofill, file dialogs, back handling ([`back`]), popups and dialogs ([`window`]), what the app
+//! [`draganddrop`]), autofill, back handling ([`back`]), popups and dialogs ([`window`]), what the app
 //! runs on ([`media_query`], [`configuration`]), the activity's window (its brightness, orientation, system bars,
 //! colour mode: [`activity_window`]; a secure window: `Modifier.secure_window`), haptics ([`haptics`]), the system's
 //! authentication prompt ([`authentication`]) and its secret store ([`secret_store`]); what the platform does for them is behind the host's
@@ -27,15 +27,13 @@ pub mod back;
 pub mod clipboard;
 pub mod clipboard_watch;
 // (stage 15 closing) Android's Configuration and Context, LocalConfiguration and LocalContext, on every platform.
+pub mod authentication;
 pub mod configuration;
 pub mod display_list;
 pub mod draganddrop;
 pub mod draw;
-// (stage 16) What a file dialog is asked and gives back: FileKit's types, the platform's contract (kompoz-filekit).
-pub mod authentication;
 // (stage 19) The cameras for the app's own use: frames, the permission, the platform's contract (kompoz-qr's QrScanner).
 pub mod camera;
-pub mod file_dialog;
 pub mod focus;
 pub mod folder_watch;
 pub mod graphics_context;

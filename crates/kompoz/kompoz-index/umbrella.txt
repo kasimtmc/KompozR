@@ -1708,10 +1708,11 @@ catalog	FiberNew	kompoz_material_icons_extended
 catalog	FiberPin	kompoz_material_icons_extended
 catalog	FiberSmartRecord	kompoz_material_icons_extended
 catalog	FileCopy	kompoz_material_icons_extended
-catalog	FileDialogDone	kompoz_ui
-catalog	FileDialogKind	kompoz_ui
-catalog	FileDialogRequest	kompoz_ui
-catalog	FileDialogResult	kompoz_ui
+catalog	FileDialogDone	kompoz_filekit
+catalog	FileDialogKind	kompoz_filekit
+catalog	FileDialogRequest	kompoz_filekit
+catalog	FileDialogResult	kompoz_filekit
+catalog	FileDialogs	kompoz_filekit
 catalog	FileDownload	kompoz_material_icons_extended
 catalog	FileDownloadDone	kompoz_material_icons_extended
 catalog	FileDownloadOff	kompoz_material_icons_extended
@@ -1719,11 +1720,11 @@ catalog	FileDownloads	kompoz_media_engine
 catalog	FileKit	kompoz_filekit
 catalog	FileKitDialogException	kompoz_filekit
 catalog	FileKitDialogSettings	kompoz_filekit
-catalog	FileKitMacOSSettings	kompoz_ui
+catalog	FileKitMacOSSettings	kompoz_filekit
 catalog	FileKitMode	kompoz_filekit
 catalog	FileKitPickerState	kompoz_filekit
-catalog	FileKitType	kompoz_ui
-catalog	FileKitTypeKind	kompoz_ui
+catalog	FileKitType	kompoz_filekit
+catalog	FileKitTypeKind	kompoz_filekit
 catalog	FileOpen	kompoz_material_icons_extended
 catalog	FilePresent	kompoz_material_icons_extended
 catalog	FileUpload	kompoz_material_icons_extended
@@ -7656,7 +7657,7 @@ catalog	fetchSemanticsNode	kompoz_test
 catalog	fetchSemanticsNodes	kompoz_test
 catalog	fetchText	kompoz_media_engine
 catalog	fetcher	kompoz_media_engine
-catalog	fileDialog	kompoz_ui
+catalog	fileDialogs	kompoz_filekit
 catalog	filePathOfUri	kompoz_ui
 catalog	filePickerLauncher	kompoz_filekit
 catalog	fileUri	kompoz_ui
@@ -10610,6 +10611,7 @@ catalog	popUpToRouteObject	kompoz_navigation
 catalog	popWithTransition	kompoz_navigation
 catalog	popup	kompoz_ui
 catalog	port	kompoz_media_engine
+catalog	portalParentWindow	kompoz_ui
 catalog	position	kompoz_animation
 catalog	position	kompoz_foundation
 catalog	position	kompoz_graphics
@@ -11417,7 +11419,7 @@ catalog	save	kompoz_ui
 catalog	saveFocusedChild	kompoz_ui
 catalog	saveJpeg	kompoz_graphics
 catalog	saveLayer	kompoz_ui
-catalog	saveName	kompoz_ui
+catalog	saveName	kompoz_filekit
 catalog	savePng	kompoz_graphics
 catalog	saveState	kompoz_lifecycle
 catalog	saveState	kompoz_navigation
@@ -11818,6 +11820,7 @@ catalog	setExternalImports	kompoz_graphics
 catalog	setExternalSurfaceFactory	kompoz_foundation
 catalog	setFallbackFamilies	kompoz_text
 catalog	setFeed	kompoz_media_engine
+catalog	setFileDialogs	kompoz_filekit
 catalog	setFill	kompoz_qr
 catalog	setFillableData	kompoz_ui
 catalog	setFirstPaneProportion	kompoz_material3_adaptive
@@ -12324,6 +12327,7 @@ catalog	shouldShowMagnifier	kompoz_foundation
 catalog	shouldShowMarker	kompoz_vico
 catalog	shouldShowRationale	kompoz_ui
 catalog	shouldShowSelection	kompoz_foundation
+catalog	show	kompoz_filekit
 catalog	show	kompoz_foundation
 catalog	show	kompoz_material3
 catalog	show	kompoz_material3_adaptive_navigation_suite
@@ -12804,7 +12808,7 @@ catalog	title	kompoz_lifecycle
 catalog	title	kompoz_ui
 catalog	titleChanged	kompoz_webview
 catalog	titleContentColor	kompoz_material3
-catalog	titleOr	kompoz_ui
+catalog	titleOr	kompoz_filekit
 catalog	to	kompoz_ui
 catalog	toAnimationState	kompoz_animation
 catalog	toAnnotatedString	kompoz_text
@@ -13263,7 +13267,7 @@ catalog	visibleItemsInfo	kompoz_foundation
 catalog	visiblePadding	kompoz_vico
 catalog	visiblePagesInfo	kompoz_foundation
 catalog	visiblePart	kompoz_splitpane
-catalog	visibleParts	kompoz_webview
+catalog	visibleParts	kompoz_ui
 catalog	visibleRect	kompoz_webview
 catalog	visibleSize	kompoz_test
 catalog	visitAncestors	kompoz_ui

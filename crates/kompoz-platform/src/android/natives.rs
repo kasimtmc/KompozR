@@ -64,10 +64,6 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         }
         // (HTTP, content:// and BitmapFactory for the worker threads: found here, where the app's classes are.)
         super::network::load(&env);
-        // (The WebView's engine: android.webkit.WebView through KompozWebView, found and set here too.)
-        super::webview::load(&env);
-        // (FileKit's dialogs and content:// files: KompozFiles, found and set here too.)
-        super::files::load(&env);
         // (The authentication prompt: KompozAuthentication.)
         super::authentication::load(&env);
         // (stage 19 E: the secret store: KompozSecrets, the Android Keystore's key.)

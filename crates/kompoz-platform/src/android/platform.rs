@@ -298,14 +298,6 @@ impl PlatformCallbacks for AndroidCallbacks {
             let _ = s.open_uri(uri);
         }
     }
-    /// The system's document picker (or photo picker) over the activity: KompozFiles'.
-    fn file_dialog(
-        &self,
-        request: &kompoz_ui::file_dialog::FileDialogRequest,
-        done: kompoz_ui::file_dialog::FileDialogDone,
-    ) {
-        super::files::show(request, done);
-    }
     /// The framework's BiometricPrompt over the activity: KompozAuthentication's.
     fn authentication_availability(
         &self,

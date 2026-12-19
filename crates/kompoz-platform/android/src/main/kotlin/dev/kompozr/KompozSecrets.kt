@@ -39,7 +39,7 @@ internal object KompozSecrets {
     private fun failed(status: Byte, message: String) = answer(status, message.toByteArray(Charsets.UTF_8))
 
     private fun directory(): File? {
-        val context = KompozFiles.context ?: return null
+        val context = KompozContent.context ?: return null
         return File(context.noBackupFilesDir, "kompoz-secrets").apply { mkdirs() }
     }
 
