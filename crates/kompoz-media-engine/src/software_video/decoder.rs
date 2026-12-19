@@ -231,6 +231,8 @@ impl SoftwareVideoDecoder {
 
     #[cfg(feature = "av1")]
     fn take_av1(&mut self, out: &mut Vec<DecodedFrame>) -> Result<(), String> {
+        // (with AV1 the only codec enabled, `Inner` has no other variant: the pattern always matches)
+        #[allow(irrefutable_let_patterns)]
         let Inner::Av1(d) = &mut self.inner else { return Ok(()) };
         loop {
             match d.get_picture() {

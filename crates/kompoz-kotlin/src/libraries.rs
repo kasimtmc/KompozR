@@ -38,14 +38,17 @@ pub(crate) fn check(
         if own.contains(name.as_str()) || declared(&name) || !seen.insert(name.clone()) {
             continue;
         }
-        if crate::names::known(&name) {
+        // (a name only absent libraries' packages have is theirs, though the index knows it otherwise: `Text`, a
+        // variant of the core's — `KeyboardType.Text` — and Material 3's composable)
+        let absent = crate::index::absent_library(&name);
+        if crate::names::known(&name) && absent.is_none() {
             if let (Some(umbrella), Some(feature)) = (umbrella, crate::index::gated_feature(&name)) {
                 let span = spans.span_of(loc);
                 let marker = Ident::new(&format!("__kompoz_feature_{}", feature.replace('-', "_")), span);
                 let umbrella = crate::codegen::respan(umbrella.clone(), span);
                 markers.extend(quote_spanned!(span=> #umbrella::#marker!(#name);));
             }
-        } else if let Some(lib) = crate::index::absent_library(&name) {
+        } else if let Some(lib) = absent {
             let mut d = Diagnostic::error(loc, crate::index::needs(&name, lib));
             if lib.feature != "-" {
                 d = d.note(format!("enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature), None);
