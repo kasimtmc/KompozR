@@ -568,7 +568,7 @@ trk-v480.m3u8
     // The master playlist made for the test clip: two variants, two languages, Turkish subtitles.
     #[test]
     fn the_clip_master_reads() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/streams");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/streams");
         let text = std::fs::read_to_string(format!("{dir}/hls-master.m3u8")).unwrap();
         let p = parse_master(&text, "http://h/s/hls-master.m3u8").unwrap();
         let tracks: Vec<(&str, Option<&str>)> = p.tracks.iter().map(|t| (t.id.as_str(), t.label.as_deref())).collect();

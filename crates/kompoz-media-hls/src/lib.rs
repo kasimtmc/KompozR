@@ -34,6 +34,14 @@ pub const HLS_MIME_TYPE: &str = "application/vnd.apple.mpegurl";
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HlsFormat;
 
+// (stage 20) A KompozR library: HLS registered with kompoz-media-engine as the program links it (once per
+// process, before any platform starts), for every engine, the downloads and the web's player to read.
+fn register() {
+    kompoz_media_engine::streaming::register_streaming_format(format());
+}
+
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-media-hls").on_register(register));
+
 /// The format, to register.
 pub fn format() -> Arc<dyn StreamingFormat> {
     Arc::new(HlsFormat)
@@ -206,7 +214,7 @@ mod tests {
 
     #[test]
     fn a_master_keeps_one_variant() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/streams");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/streams");
         let text = std::fs::read_to_string(format!("{dir}/hls-master.m3u8")).unwrap();
         let url = "http://h/s/hls-master.m3u8";
         let p = parse_master(&text, url).unwrap();

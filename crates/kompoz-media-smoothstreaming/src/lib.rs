@@ -25,6 +25,14 @@ pub const SMOOTH_MIME_TYPE: &str = "application/vnd.ms-sstr+xml";
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SmoothFormat;
 
+// (stage 20) A KompozR library: Smooth Streaming registered with kompoz-media-engine as the program links it (once per
+// process, before any platform starts), for every engine, the downloads and the web's player to read.
+fn register() {
+    kompoz_media_engine::streaming::register_streaming_format(format());
+}
+
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-media-smoothstreaming").on_register(register));
+
 /// The format, to register.
 pub fn format() -> Arc<dyn StreamingFormat> {
     Arc::new(SmoothFormat)
@@ -509,7 +517,7 @@ fn decode_path(path: &str) -> String {
 mod tests {
     use super::*;
 
-    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/streams");
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/streams");
 
     #[test]
     fn manifests_are_told_by_their_path() {

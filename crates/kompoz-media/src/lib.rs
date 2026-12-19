@@ -1,0 +1,91 @@
+//! KompozR's media library: the platforms' own media engines behind kompoz-media-engine's contract
+//! ([`PlaybackEngine`](kompoz_media_engine::engine::PlaybackEngine)), which the video player (kompoz-media-player),
+//! the audio player (kompoz-audio-player), the transformer and the media session play through. Adding this library
+//! is what gives an app's players an engine; an app without it builds, links and ships none of it (its players then
+//! fail to open with an error saying there is no engine).
+//!
+//! | Platform | Engine |
+//! |---|---|
+//! | Linux (Wayland, X11) | GStreamer's `playbin3`, loaded at run time (`linux`) |
+//! | Windows | Media Foundation's media engine in frame-server mode, KompozR's own decoders as its transforms (`windows`) |
+//! | macOS | AVFoundation's player, its frames through a video output, KompozR's own engine where it decodes nothing (`macos`) |
+//! | Android | Media3's ExoPlayer (the `:kompoz-media` Gradle module beside this crate), the NDK's MediaCodec for KompozR's own engine ([`android`]) |
+//! | headless | KompozR's own engine for what it decodes, the clock for the other local media ([`headless`]) |
+//!
+//! The library registers itself as it is linked (kompoz-platform-sys's `library!`): its start hook sets the
+//! platform's engine as the platform starts, on the UI thread, before the first window. The umbrella `kompoz` links
+//! it; an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_media);`.
+//!
+//! What every engine shares: the colours a media's container says ([`color`]), its own subtitle tracks
+//! (`text`), the desktop's downloads ([`downloads`]).
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub mod android;
+pub mod color;
+pub mod downloads;
+pub mod headless;
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(target_os = "macos")]
+pub mod macos;
+#[cfg(windows)]
+pub mod windows;
+// A media's own subtitle tracks read from its container: Windows' engine's (Media Foundation's sources list none) and
+// Android's MediaCodec engine's (stage 17 V8: MediaExtractor lists no Matroska subtitles); plain Rust, tested on
+// every host.
+#[cfg(any(windows, target_os = "android", test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub mod text;
+
+// What KompozR's own decoder transform hands Media Foundation, worked out without it: tested on every host.
+#[cfg(all(test, not(windows)))]
+#[allow(dead_code)]
+#[path = "windows/decoder_pack.rs"]
+mod windows_decoder_pack_tested_here;
+
+// Where KompozR's own video decoders take over a picture on macOS, worked out without AVFoundation: tested on every
+// host.
+#[cfg(all(test, not(target_os = "macos")))]
+#[allow(dead_code)]
+#[path = "macos/software_choice.rs"]
+mod macos_software_choice_tested_here;
+
+use kompoz_platform_sys::library::{Library, PlatformKind, Start};
+
+/// The platform's engine set as it starts.
+fn start(start: &Start) {
+    match start.platform {
+        // (No platform media engine here: the same pictures on every machine, whatever it has installed — KompozR's
+        // own engine plays the AV1, VP9, VP8 and Theora files it reads, the other local media play on the clock. A
+        // test that plays sets its own engine, kompoz_media_engine::test_engine's, which this leaves alone.)
+        PlatformKind::Headless => {
+            if !kompoz_media_engine::engine::has_playback_engine_factory() {
+                headless::install();
+            }
+        }
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => linux::player::install_media_engine(),
+        #[cfg(windows)]
+        PlatformKind::Windows => windows::player::install_media_engine(),
+        #[cfg(target_os = "macos")]
+        PlatformKind::MacOs => macos::player::install_media_engine(),
+        #[cfg(target_os = "android")]
+        PlatformKind::Android => {
+            if let Some((env, context)) = start.android_context() {
+                android::start(&env, context);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Android's `JNI_OnLoad`: the engines' natives registered.
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    android::load(&load.env());
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(Library::new("kompoz-media").on_jni_load(jni_load).on_start(start));
+#[cfg(not(target_os = "android"))]
+kompoz_platform_sys::library!(Library::new("kompoz-media").on_start(start));

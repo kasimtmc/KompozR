@@ -962,7 +962,7 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     // A server for each pass: the full check's stream steps stop theirs (its downloads played with the server
     // stopped), and a later pass asks its own.
     use crate::android::media::{Files, Seen, server};
-    let streams = workspace.join("crates/kompoz-platform/tests/media/streams");
+    let streams = workspace.join("crates/kompoz-media/tests/media/streams");
     let stream_server = || {
         server(
             Files::Folder(streams.clone()),
@@ -1303,7 +1303,7 @@ fn media_fixture(name: &str) -> Option<(Vec<u8>, &'static str)> {
         return None;
     }
     // (the showcase's clips, else the media tests' — the HDR clips —)
-    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/kompoz-platform/tests/media");
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/kompoz-media/tests/media");
     let bytes = std::fs::read(MEDIA_FIXTURES.get()?.join(name))
         .or_else(|_| std::fs::read(tests.join(name)))
         .or_else(|e| BIG_FIXTURES.get().map_or(Err(e), |big| std::fs::read(big.join(name))))

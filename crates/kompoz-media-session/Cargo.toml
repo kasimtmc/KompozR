@@ -13,6 +13,8 @@ workspace = true
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-media-control = { path = "../kompoz-media-control" }
 kompoz-media-engine = { path = "../kompoz-media-engine" }
+# (stage 20: a KompozR library — its platform sessions installed by its hooks — over JNI on Android)
+kompoz-platform-sys = { path = "../kompoz-platform-sys" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 
 [dev-dependencies]

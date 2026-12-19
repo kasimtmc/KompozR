@@ -921,8 +921,8 @@ mod tests {
     }
 
     fn fixture(name: &str) -> std::path::PathBuf {
-        // (kompoz-platform's media fixtures: tests/media/make-advanced.sh)
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../kompoz-platform/tests/media").join(name)
+        // (kompoz-media's media fixtures: tests/media/make-advanced.sh)
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../kompoz-media/tests/media").join(name)
     }
 
     #[test]

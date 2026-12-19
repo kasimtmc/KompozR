@@ -7,7 +7,7 @@
 
 #![allow(unsafe_code)]
 
-use super::media_player::media_foundation;
+use kompoz_platform_sys::windows::media_foundation::media_foundation;
 use ::windows::Win32::Foundation::E_ACCESSDENIED;
 use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::CoTaskMemFree;

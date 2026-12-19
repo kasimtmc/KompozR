@@ -458,8 +458,6 @@ mod java {
         }
         // The APK's assets, where a path isn't a file (a `content://` URI's bytes from its provider).
         let assets_ref = env.new_global(assets);
-        // (the MediaCodec engine's `asset:///` media: read through the same manager)
-        crate::android::mediacodec::set_assets(env, assets);
         if let Some(reader) = Assets::from_java(env, assets) {
             set_asset_reader(Some(Box::new(move |path| {
                 if path.starts_with("content://") {
@@ -472,9 +470,6 @@ mod java {
         set_cache_directory(Some(cache_dir.clone()));
         // (temporary files in the app's cache: a resource written out for its URI, a video's)
         kompoz_runtime::environment::set_temp_dir(Some(cache_dir));
-        // (the media players' and the media session's context: the application)
-        crate::android::media_player::attach(env, context);
-        crate::android::media_session::attach(env, context);
         let _ = std::fs::create_dir_all(&files_dir);
         let _ = std::env::set_current_dir(&files_dir);
         // The main thread's queue, its eventfd watched by the looper.

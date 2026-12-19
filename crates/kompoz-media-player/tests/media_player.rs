@@ -864,7 +864,7 @@ fn with_no_engine_media_play_on_the_test_clock() {
     set_playback_engine_factory(None);
     let (rule, slot) = clocked_rule();
     let p = state_of(&slot);
-    let clip = format!("{}/../kompoz-platform/tests/media/clip.mp4", env!("CARGO_MANIFEST_DIR"));
+    let clip = format!("{}/../kompoz-media/tests/media/clip.mp4", env!("CARGO_MANIFEST_DIR"));
     let ended = Rc::new(std::cell::Cell::new(0));
     let e = ended.clone();
     p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));

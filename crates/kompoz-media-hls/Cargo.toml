@@ -11,3 +11,5 @@ workspace = true
 
 [dependencies]
 kompoz-media-engine = { path = "../kompoz-media-engine" }
+# (stage 20: a KompozR library, registered as it is linked)
+kompoz-platform-sys = { path = "../kompoz-platform-sys" }

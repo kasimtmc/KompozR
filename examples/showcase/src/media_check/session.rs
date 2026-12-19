@@ -118,7 +118,7 @@ async fn unbound() -> Result<(), String> {
 
 #[cfg(target_os = "android")]
 async fn platform_steps(p: &MediaPlaybackState) -> Result<(), String> {
-    use kompoz::platform::android::media_session::control;
+    use kompoz::media_session::android::control;
     // (what the system's side sees: title, artist, PlaybackState's state — 2 paused, 3 playing —, position,
     // duration, actions)
     let seen =
@@ -160,7 +160,7 @@ async fn platform_steps(p: &MediaPlaybackState) -> Result<(), String> {
 
 #[cfg(target_os = "android")]
 async fn unbound() -> Result<(), String> {
-    if kompoz::platform::android::media_session::control(None).is_some() {
+    if kompoz::media_session::android::control(None).is_some() {
         return Err("unbound, a session is still there".into());
     }
     say("unbound: the media session released");
@@ -299,7 +299,7 @@ mod library {
     use super::{say, until};
     use crate::Res;
     use kompoz::media_session::{LibraryContentStyle, LibraryItem, LibraryPlayRequest};
-    use kompoz::platform::android::media_session::{library_check, library_check_result};
+    use kompoz::media_session::android::{library_check, library_check_result};
     use kompoz::prelude::*;
     use std::cell::RefCell;
     use std::rc::Rc;

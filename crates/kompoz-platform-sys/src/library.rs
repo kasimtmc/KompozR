@@ -103,6 +103,18 @@ impl Start {
     pub fn android_handles(&self) -> Option<(*mut c_void, *mut c_void)> {
         self.android.map(|(env, context)| (env as *mut c_void, context as *mut c_void))
     }
+
+    /// Android: the starting thread's env and the app's `android.content.Context` (a local reference, valid during the
+    /// hook); none elsewhere.
+    #[cfg(target_os = "android")]
+    #[allow(unsafe_code)]
+    pub fn android_context(&self) -> Option<(crate::android::jni::Env<'_>, crate::android::jni::JObject)> {
+        use crate::android::jni::{Env, JNIEnv, JObject, jobject};
+        let (env, context) = self.android?;
+        // SAFETY: what `Start::android` was made with — the starting thread's env and a reference the runtime holds
+        // while the hooks run (this borrow of `self` doesn't outlive them).
+        Some(unsafe { (Env::from_raw(env as *mut JNIEnv), JObject::from_held(context as jobject)) })
+    }
 }
 
 /// What a library's [`on_stop`](Library::on_stop) hook is told.

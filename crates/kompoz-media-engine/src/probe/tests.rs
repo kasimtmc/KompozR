@@ -30,7 +30,7 @@ const FIXTURES: [&str; 18] = [
 ];
 
 fn path(name: &str) -> String {
-    format!("{}/../kompoz-platform/tests/media/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!("{}/../kompoz-media/tests/media/{name}", env!("CARGO_MANIFEST_DIR"))
 }
 
 fn bytes(name: &str) -> Vec<u8> {

@@ -503,7 +503,7 @@ fn real_mpv_plays_a_test_source_and_its_frames_are_drawn() {
     eprintln!("drawn with {:?}", t.backend());
     assert!(lit, "only black frames");
     // A file (testsrc2 can't be seeked in): its size, seeks while paused, the property followed.
-    let clip = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/clip.mkv");
+    let clip = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/clip.mkv");
     s.load(clip);
     assert!(
         pump_until(&s, Duration::from_secs(20), |s| s.video_height() == 240 && s.path().ends_with("clip.mkv")),

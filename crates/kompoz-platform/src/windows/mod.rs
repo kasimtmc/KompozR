@@ -83,14 +83,6 @@ mod imm;
 mod input_method;
 mod keyboard;
 mod manipulation;
-pub mod media_control;
-mod media_decoder;
-mod media_decoder_pack;
-mod media_effect;
-pub mod media_player;
-mod media_proxy;
-mod media_sound_decoder;
-mod media_video_tap;
 mod menus;
 mod native_layer;
 mod notification_area;
@@ -99,7 +91,6 @@ mod pointer;
 mod settings;
 pub(crate) mod shell;
 pub(crate) mod single_instance;
-mod sound_output;
 // (stage 19) The storage volumes: the logical drives.
 pub mod storage_volumes;
 pub mod sys;
@@ -177,10 +168,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     };
     // (The WebView's engine: WebView2, over this thread's windows.)
     webview::install();
-    // (The media player's engine: Media Foundation's media engine.)
-    media_player::install_media_engine();
-    // (stage 17 V6b: the system's media controls: System Media Transport Controls.)
-    media_control::install_media_control();
     // (stage 19 E: the secret store: the Credential Manager.)
     credentials::install();
     // (stage 19: the storage volumes: the logical drives.)

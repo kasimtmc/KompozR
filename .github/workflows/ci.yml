@@ -296,7 +296,7 @@ jobs:
           KOMPOZ_GPU_VALIDATION: "1"
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
-          cargo test -p kompoz-platform --test video_surface
+          cargo test -p kompoz-media-player --test video_surface
       # The Counter run headless with a KOMPOZ_SCRIPT, a click changing its shot: drawing only into its kept frame,
       # then presenting to a Vulkan headless surface (VK_EXT_headless_surface) as a window would.
       - name: The Counter, headless, clicked by a script
@@ -932,7 +932,7 @@ jobs:
         env:
           KOMPOZ_MEDIA_FOUNDATION_REQUIRED: "1"
           KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test -p kompoz-platform --test media_foundation_player
+        run: cargo test -p kompoz-media --test media_foundation_player
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (the window shown
       # through DirectComposition: Media Foundation presenting into a composition swapchain, the content of a visual
       # under the UI's — the renderer's frames read back on lavapipe into a premultiplied composition swapchain) shot
@@ -1110,7 +1110,7 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-platform --test video_surface
+        run: cargo test -p kompoz-media-player --test video_surface
       - name: The Counter, headless, clicked by a script
         if: success() || failure()
         env:
@@ -1154,7 +1154,7 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test -p kompoz-platform --test avfoundation_player
+        run: cargo test -p kompoz-media --test avfoundation_player
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer under
       # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
       # its colours checked: the bars, the green controls, the translucent band blended with the bars;
@@ -1180,7 +1180,7 @@ jobs:
       # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
       - name: The system's media controls on Now Playing
         if: success() || failure()
-        run: cargo test -p kompoz-platform --test now_playing
+        run: cargo test -p kompoz-media-control --test now_playing
       # The macOS platform (AppKit) in real windows on the runner's display: the Counter by CI's script, the app's
       # windows, a transparent borderless one with a native menu bar, the Counter read and pressed through
       # NSAccessibility from inside the app (its elements, roles, values, a text field's selection); the windows'
