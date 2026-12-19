@@ -126,6 +126,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The D-Bus tests of polkit, feedbackd and the single instance moved with their libraries
   (`crates/kompoz-authentication/tests/polkit.rs`, …).
 
+### GPU lightness: shaders per target (stage 20)
+
+- A binary includes only the shader forms its target's backends read, no longer all four (803 KB in every binary:
+  SPIR-V 369 KB, MSL 153 KB, WGSL 148 KB, HLSL 134 KB): SPIR-V where Vulkan is (Linux, Android, Windows), MSL on
+  macOS and iOS, WGSL on the web, HLSL on Windows. `ShaderSource`'s and `ShaderCode`'s fields are under those
+  targets' cfgs (`cargo xtask shaders` writes them so); `ShaderSource::code()` makes a device's `ShaderCode` of the
+  target's forms. A Linux release build of the counter example is 334 KiB smaller stripped (16,345,248 → 16,002,928
+  bytes; `.rodata` 3,566 KiB → 3,233 KiB).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

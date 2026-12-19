@@ -10,8 +10,8 @@ use crate::device::{
 };
 use crate::shaders::{
     EFFECTS_FS, EFFECTS_VS, EdgeInstance, GpuData, MESH_VERTICES, PATH_FS, PATH_VS, PRIMITIVES_FS, PRIMITIVES_VS,
-    PRIMITIVES_VS_MESH, PathUniforms, Prim, PrimitiveUniforms, QUAD_VERTICES, STRETCH_FS, STRETCH_VS, ShaderSource,
-    bytes_of, to_clip,
+    PRIMITIVES_VS_MESH, PathUniforms, Prim, PrimitiveUniforms, QUAD_VERTICES, STRETCH_FS, STRETCH_VS, bytes_of,
+    to_clip,
 };
 use kompoz_graphics::{BlendMode, Projective};
 use std::collections::VecDeque;
@@ -20,20 +20,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 
-/// An entry point's code as the device takes it.
-const fn code(s: ShaderSource) -> ShaderCode {
-    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, hlsl: s.hlsl, entry: s.entry }
-}
-
-static VERTEX: ShaderCode = code(PRIMITIVES_VS);
-static FRAGMENT: ShaderCode = code(PRIMITIVES_FS);
-static MESH_VERTEX: ShaderCode = code(PRIMITIVES_VS_MESH);
-static COVERAGE_VERTEX: ShaderCode = code(PATH_VS);
-static COVERAGE_FRAGMENT: ShaderCode = code(PATH_FS);
-static EFFECT_VERTEX: ShaderCode = code(EFFECTS_VS);
-static EFFECT_FRAGMENT: ShaderCode = code(EFFECTS_FS);
-static STRETCH_VERTEX: ShaderCode = code(STRETCH_VS);
-static STRETCH_FRAGMENT: ShaderCode = code(STRETCH_FS);
+static VERTEX: ShaderCode = PRIMITIVES_VS.code();
+static FRAGMENT: ShaderCode = PRIMITIVES_FS.code();
+static MESH_VERTEX: ShaderCode = PRIMITIVES_VS_MESH.code();
+static COVERAGE_VERTEX: ShaderCode = PATH_VS.code();
+static COVERAGE_FRAGMENT: ShaderCode = PATH_FS.code();
+static EFFECT_VERTEX: ShaderCode = EFFECTS_VS.code();
+static EFFECT_FRAGMENT: ShaderCode = EFFECTS_FS.code();
+static STRETCH_VERTEX: ShaderCode = STRETCH_VS.code();
+static STRETCH_FRAGMENT: ShaderCode = STRETCH_FS.code();
 
 // ---- Blend modes ---------------------------------------------------------------------------------------------------
 

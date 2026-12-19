@@ -12,16 +12,12 @@ use crate::device::{
     BlendState, ClearColor, Filter, Format, IRect, Pipeline, PipelineDesc, PipelineId, Sampler, ShaderCode, TextureId,
     VertexAttribute, VertexFormat,
 };
-use crate::shaders::{QUAD_VERTICES, ShaderSource, VIDEO_PRESENT, VIDEO_VS, VideoPassUniforms, to_clip};
+use crate::shaders::{QUAD_VERTICES, VIDEO_PRESENT, VIDEO_VS, VideoPassUniforms, to_clip};
 use kompoz_graphics::colorimetry::HdrMetadata;
 use std::collections::HashMap;
 
-const fn code(s: ShaderSource) -> ShaderCode {
-    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, hlsl: s.hlsl, entry: s.entry }
-}
-
-static PRESENT_VERTEX: ShaderCode = code(VIDEO_VS);
-static PRESENT_FRAGMENT: ShaderCode = code(VIDEO_PRESENT);
+static PRESENT_VERTEX: ShaderCode = VIDEO_VS.code();
+static PRESENT_FRAGMENT: ShaderCode = VIDEO_PRESENT.code();
 
 /// What the renderer draws video for (the platform's, each frame: [`Renderer::set_video_target`]).
 #[derive(Clone, Copy, PartialEq, Debug)]

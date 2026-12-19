@@ -3,6 +3,10 @@
 //! WGSL (WebGPU) and HLSL (Direct3D 11), committed in `generated/` with what the generated module includes of them
 //! ([`ShaderSource`]s and each shader's version); and what the shaders read, laid out as they read it ([`layout`]'s
 //! instances, uniforms and constants).
+//!
+//! A binary includes only the forms its target's backends read (803 KB for all four): SPIR-V where Vulkan is
+//! (Linux, Android, Windows and the other Unixes), MSL on Apple's systems, WGSL on the web, HLSL on Windows. This
+//! crate's own tests have all four (they check what the generator wrote).
 
 #![deny(unsafe_code)]
 
@@ -13,15 +17,22 @@ pub mod layout;
 pub use generated::*;
 pub use layout::*;
 
+use crate::device::ShaderCode;
 use std::fmt;
 
-/// One entry point's code on every backend (what a device's shader code is made from): SPIR-V as Slang wrote it
-/// (less its debug instructions), MSL, WGSL and HLSL source (Direct3D 11's, compiled at run time), and its entry point's name (the same on every backend).
+/// One entry point's code on the target's backends (what a device's shader code is made from: [`ShaderSource::code`]):
+/// SPIR-V as Slang wrote it (less its debug instructions) where Vulkan is, MSL source on Apple's systems, WGSL source
+/// on the web, HLSL source (Direct3D 11's, compiled at run time) on Windows; and its entry point's name (the same on
+/// every backend). The forms a target's backends don't read aren't in its binary (this crate's tests have all four).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     pub spirv: &'static [u8],
+    #[cfg(any(test, target_vendor = "apple"))]
     pub msl: &'static str,
+    #[cfg(any(test, target_family = "wasm"))]
     pub wgsl: &'static str,
+    #[cfg(any(test, windows))]
     pub hlsl: &'static str,
     pub entry: &'static str,
 }
@@ -39,11 +50,28 @@ pub struct InterfaceNames {
 }
 
 /// The magic number a SPIR-V module starts with.
+#[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
 const SPIRV_MAGIC: u32 = 0x0723_0203;
 
 impl ShaderSource {
+    /// The code a device makes its shader of: the forms the target's backends read.
+    pub const fn code(self) -> ShaderCode {
+        ShaderCode {
+            #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
+            spirv: self.spirv,
+            #[cfg(target_vendor = "apple")]
+            msl: self.msl,
+            #[cfg(target_family = "wasm")]
+            wgsl: self.wgsl,
+            #[cfg(windows)]
+            hlsl: self.hlsl,
+            entry: self.entry,
+        }
+    }
+
     /// Its SPIR-V as words (what Vulkan takes), read in the byte order its magic number says it was written in
     /// (Slang writes little-endian).
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     pub fn spirv_words(&self) -> Vec<u32> {
         let big = self.spirv.get(..4) == Some(&SPIRV_MAGIC.to_be_bytes()[..]);
         let (words, _) = self.spirv.as_chunks::<4>();
@@ -53,15 +81,16 @@ impl ShaderSource {
 
 impl fmt::Debug for ShaderSource {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(
-            f,
-            "ShaderSource({}: {} B SPIR-V, {} B MSL, {} B WGSL, {} B HLSL)",
-            self.entry,
-            self.spirv.len(),
-            self.msl.len(),
-            self.wgsl.len(),
-            self.hlsl.len()
-        )
+        write!(f, "ShaderSource({}:", self.entry)?;
+        #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
+        write!(f, " {} B SPIR-V", self.spirv.len())?;
+        #[cfg(any(test, target_vendor = "apple"))]
+        write!(f, " {} B MSL", self.msl.len())?;
+        #[cfg(any(test, target_family = "wasm"))]
+        write!(f, " {} B WGSL", self.wgsl.len())?;
+        #[cfg(any(test, windows))]
+        write!(f, " {} B HLSL", self.hlsl.len())?;
+        write!(f, ")")
     }
 }
 

@@ -212,14 +212,20 @@ pub struct Sampler {
     pub mipmaps: bool,
 }
 
-/// An entry point's code for each backend (generated from the Slang shaders): SPIR-V, MSL source, WGSL source, HLSL
-/// source (Direct3D 11's: its specialization constants the macros `KOMPOZ_CONSTANT_<id>`, its vertex inputs at
-/// semantics `KZ<location>`, its uniforms at constant buffer 0, texture and sampler i at registers i).
+/// An entry point's code for each backend the target has (generated from the Slang shaders), and only for those: a
+/// binary holds no shader form it can't use. SPIR-V where Vulkan is (Linux, Android, Windows and the other Unixes),
+/// MSL source on Apple's systems (Metal), WGSL source on the web (WebGPU), HLSL source on Windows (Direct3D 11's: its
+/// specialization constants the macros `KOMPOZ_CONSTANT_<id>`, its vertex inputs at semantics `KZ<location>`, its
+/// uniforms at constant buffer 0, texture and sampler i at registers i).
 #[derive(Clone, Copy, Debug)]
 pub struct ShaderCode {
+    #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     pub spirv: &'static [u8],
+    #[cfg(target_vendor = "apple")]
     pub msl: &'static str,
+    #[cfg(target_family = "wasm")]
     pub wgsl: &'static str,
+    #[cfg(windows)]
     pub hlsl: &'static str,
     pub entry: &'static str,
 }

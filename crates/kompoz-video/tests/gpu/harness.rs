@@ -41,23 +41,35 @@ pub fn near(p: [u8; 4], r: u8, g: u8, b: u8, tolerance: i32) -> bool {
 const MSL: bool = cfg!(target_vendor = "apple");
 
 pub static QUAD_VERTEX: ShaderCode = ShaderCode {
+    #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     spirv: include_bytes!("shaders/quad.vert.spv"),
+    #[cfg(target_vendor = "apple")]
     msl: include_str!("shaders/quad.vert.metal"),
+    #[cfg(target_family = "wasm")]
     wgsl: include_str!("shaders/quad.wgsl"),
+    #[cfg(windows)]
     hlsl: include_str!("shaders/quad.hlsl"),
     entry: if MSL { "quad_vertex" } else { "main" },
 };
 pub static COLOR_FRAGMENT: ShaderCode = ShaderCode {
+    #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     spirv: include_bytes!("shaders/color.frag.spv"),
+    #[cfg(target_vendor = "apple")]
     msl: include_str!("shaders/color.frag.metal"),
+    #[cfg(target_family = "wasm")]
     wgsl: include_str!("shaders/color.wgsl"),
+    #[cfg(windows)]
     hlsl: include_str!("shaders/color.hlsl"),
     entry: if MSL { "color_fragment" } else { "main" },
 };
 pub static TEXTURE_FRAGMENT: ShaderCode = ShaderCode {
+    #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     spirv: include_bytes!("shaders/texture.frag.spv"),
+    #[cfg(target_vendor = "apple")]
     msl: include_str!("shaders/texture.frag.metal"),
+    #[cfg(target_family = "wasm")]
     wgsl: include_str!("shaders/texture.wgsl"),
+    #[cfg(windows)]
     hlsl: include_str!("shaders/texture.hlsl"),
     entry: if MSL { "texture_fragment" } else { "main" },
 };

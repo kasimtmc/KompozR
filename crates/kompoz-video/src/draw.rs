@@ -27,18 +27,14 @@ use kompoz_gpu::device::{
 use kompoz_gpu::renderer::{
     Content, ContentContext, ContentDrawer, ContentState, VideoTarget, register_content_drawer,
 };
-use kompoz_gpu::shaders::{QUAD_VERTICES, ShaderSource, VIDEO_FS, VIDEO_VS, VideoPassUniforms, to_clip};
+use kompoz_gpu::shaders::{QUAD_VERTICES, VIDEO_FS, VIDEO_VS, VideoPassUniforms, to_clip};
 use kompoz_graphics::ImageBitmap;
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Once};
 
-const fn code(s: ShaderSource) -> ShaderCode {
-    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, hlsl: s.hlsl, entry: s.entry }
-}
-
-static VIDEO_VERTEX: ShaderCode = code(VIDEO_VS);
-static VIDEO_FRAGMENT: ShaderCode = code(VIDEO_FS);
+static VIDEO_VERTEX: ShaderCode = VIDEO_VS.code();
+static VIDEO_FRAGMENT: ShaderCode = VIDEO_FS.code();
 
 /// A bitmap that shows decoded frames ([`ImageBitmap`]'s video, as kompoz-video adds it).
 pub trait VideoBitmap {

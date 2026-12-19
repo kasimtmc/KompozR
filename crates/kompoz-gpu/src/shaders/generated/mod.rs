@@ -6,9 +6,13 @@ use super::InterfaceNames;
 
 /// effects.slang's vertex entry point `vs`.
 pub const EFFECTS_VS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("effects-vs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("effects-vs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("effects-vs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("effects-vs.hlsl"),
     entry: "vs",
 };
@@ -35,9 +39,13 @@ pub const EFFECTS_VS_NAMES: InterfaceNames = InterfaceNames {
 
 /// effects.slang's fragment entry point `fs`.
 pub const EFFECTS_FS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("effects-fs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("effects-fs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("effects-fs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("effects-fs.hlsl"),
     entry: "fs",
 };
@@ -68,9 +76,13 @@ pub const EFFECTS_VERSION: u64 = 0x4c942db087431823;
 
 /// path.slang's vertex entry point `vs`.
 pub const PATH_VS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("path-vs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("path-vs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("path-vs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("path-vs.hlsl"),
     entry: "vs",
 };
@@ -94,9 +106,13 @@ pub const PATH_VS_NAMES: InterfaceNames = InterfaceNames {
 
 /// path.slang's fragment entry point `fs`.
 pub const PATH_FS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("path-fs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("path-fs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("path-fs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("path-fs.hlsl"),
     entry: "fs",
 };
@@ -120,9 +136,13 @@ pub const PATH_VERSION: u64 = 0xf4dea14235ba7f16;
 
 /// primitives.slang's vertex entry point `vs`.
 pub const PRIMITIVES_VS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("primitives-vs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("primitives-vs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("primitives-vs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("primitives-vs.hlsl"),
     entry: "vs",
 };
@@ -171,9 +191,13 @@ pub const PRIMITIVES_VS_NAMES: InterfaceNames = InterfaceNames {
 
 /// primitives.slang's vertex entry point `vsMesh`.
 pub const PRIMITIVES_VS_MESH: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("primitives-vsMesh.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("primitives-vsMesh.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("primitives-vsMesh.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("primitives-vsMesh.hlsl"),
     entry: "vsMesh",
 };
@@ -222,9 +246,13 @@ pub const PRIMITIVES_VS_MESH_NAMES: InterfaceNames = InterfaceNames {
 
 /// primitives.slang's fragment entry point `fs`.
 pub const PRIMITIVES_FS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("primitives-fs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("primitives-fs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("primitives-fs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("primitives-fs.hlsl"),
     entry: "fs",
 };
@@ -272,9 +300,13 @@ pub const PRIMITIVES_VERSION: u64 = 0x1a810867a57eaff3;
 
 /// stretch.slang's vertex entry point `vs`.
 pub const STRETCH_VS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("stretch-vs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("stretch-vs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("stretch-vs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("stretch-vs.hlsl"),
     entry: "vs",
 };
@@ -313,9 +345,13 @@ pub const STRETCH_VS_NAMES: InterfaceNames = InterfaceNames {
 
 /// stretch.slang's fragment entry point `fs`.
 pub const STRETCH_FS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("stretch-fs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("stretch-fs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("stretch-fs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("stretch-fs.hlsl"),
     entry: "fs",
 };
@@ -358,9 +394,13 @@ pub const STRETCH_VERSION: u64 = 0x6e2cea314fb367dd;
 
 /// video.slang's vertex entry point `vs`.
 pub const VIDEO_VS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("video-vs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("video-vs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("video-vs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("video-vs.hlsl"),
     entry: "vs",
 };
@@ -387,9 +427,13 @@ pub const VIDEO_VS_NAMES: InterfaceNames = InterfaceNames {
 
 /// video.slang's fragment entry point `fs`.
 pub const VIDEO_FS: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("video-fs.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("video-fs.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("video-fs.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("video-fs.hlsl"),
     entry: "fs",
 };
@@ -416,9 +460,13 @@ pub const VIDEO_FS_NAMES: InterfaceNames = InterfaceNames {
 
 /// video.slang's fragment entry point `present`.
 pub const VIDEO_PRESENT: ShaderSource = ShaderSource {
+    #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
     spirv: include_bytes!("video-present.spv"),
+    #[cfg(any(test, target_vendor = "apple"))]
     msl: include_str!("video-present.metal"),
+    #[cfg(any(test, target_family = "wasm"))]
     wgsl: include_str!("video-present.wgsl"),
+    #[cfg(any(test, windows))]
     hlsl: include_str!("video-present.hlsl"),
     entry: "present",
 };
