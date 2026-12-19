@@ -18,6 +18,7 @@ library	kompoz_folder_watch	folder-watch	folder-watch	0
 library	kompoz_foundation	core	-	0
 library	kompoz_gpu	core	-	0
 library	kompoz_graphics	core	-	0
+library	kompoz_haptics	haptics	haptics	0
 library	kompoz_jewel	jewel	jewel	0
 library	kompoz_kotlin_macro	core	-	0
 library	kompoz_kotstep	kotstep	kotstep	0
@@ -1534,6 +1535,7 @@ catalog	EditedMediaItemBuilder	kompoz_media_transformer
 catalog	EditedMediaItemSequence	kompoz_media_transformer
 catalog	EditedMediaItemSequenceBuilder	kompoz_media_transformer
 catalog	EditingBuffer	kompoz_text
+catalog	Effect	kompoz_haptics
 catalog	Effect	kompoz_media_effect
 catalog	Effects	kompoz_media_transformer
 catalog	EffectsProcessor	kompoz_media_engine
@@ -1603,6 +1605,7 @@ catalog	EnterTransition	kompoz_animation
 catalog	EntryKeyOf	kompoz_navigation3
 catalog	EntryMetadata	kompoz_navigation3
 catalog	EntryProviderScope	kompoz_navigation3
+catalog	Envelope	kompoz_haptics
 catalog	EqFallback	kompoz_runtime
 catalog	EqProbe	kompoz_runtime
 catalog	EqViaInstance	kompoz_runtime
@@ -1714,6 +1717,7 @@ catalog	FeaturedPlayList	kompoz_material_icons_extended
 catalog	FeaturedVideo	kompoz_material_icons_extended
 catalog	Feed	kompoz_material_icons_extended
 catalog	Feedback	kompoz_material_icons_extended
+catalog	FeedbackdHaptics	kompoz_haptics
 catalog	Female	kompoz_material_icons_extended
 catalog	Fence	kompoz_material_icons_extended
 catalog	Festival	kompoz_material_icons_extended
@@ -2088,8 +2092,8 @@ catalog	GroupedStackKeyProvider	kompoz_vico
 catalog	Groups	kompoz_material_icons_extended
 catalog	Groups2	kompoz_material_icons_extended
 catalog	Groups3	kompoz_material_icons_extended
-catalog	HAPTIC_MAX_CONTINUOUS_MILLIS	kompoz_ui
-catalog	HAPTIC_TRANSIENT_MILLIS	kompoz_ui
+catalog	HAPTIC_MAX_CONTINUOUS_MILLIS	kompoz_haptics
+catalog	HAPTIC_TRANSIENT_MILLIS	kompoz_haptics
 catalog	HDR_LOOK_EXPORT_SIZE	kompoz_video
 catalog	HEADER	kompoz_media_engine
 catalog	HLG_PEAK	kompoz_video
@@ -2107,22 +2111,22 @@ catalog	HandleWidth	kompoz_foundation
 catalog	Handshake	kompoz_material_icons_extended
 catalog	HandwritingPointerIcon	kompoz_foundation
 catalog	Handyman	kompoz_material_icons_extended
-catalog	HapticCapabilities	kompoz_ui
-catalog	HapticContinuous	kompoz_ui
-catalog	HapticCurvePoint	kompoz_ui
-catalog	HapticEffect	kompoz_ui
-catalog	HapticEngine	kompoz_ui
-catalog	HapticEvent	kompoz_ui
+catalog	HapticCapabilities	kompoz_haptics
+catalog	HapticContinuous	kompoz_haptics
+catalog	HapticCurvePoint	kompoz_haptics
+catalog	HapticEffect	kompoz_haptics
+catalog	HapticEngine	kompoz_haptics
+catalog	HapticEvent	kompoz_haptics
 catalog	HapticFeedback	kompoz_ui
 catalog	HapticFeedbackType	kompoz_ui
-catalog	HapticParameter	kompoz_ui
-catalog	HapticParameterCurve	kompoz_ui
-catalog	HapticPattern	kompoz_ui
-catalog	HapticPatternError	kompoz_ui
-catalog	HapticPlayer	kompoz_ui
-catalog	HapticPrimitive	kompoz_ui
-catalog	HapticStretch	kompoz_ui
-catalog	HapticTransient	kompoz_ui
+catalog	HapticParameter	kompoz_haptics
+catalog	HapticParameterCurve	kompoz_haptics
+catalog	HapticPattern	kompoz_haptics
+catalog	HapticPatternError	kompoz_haptics
+catalog	HapticPlayer	kompoz_haptics
+catalog	HapticPrimitive	kompoz_haptics
+catalog	HapticStretch	kompoz_haptics
+catalog	HapticTransient	kompoz_haptics
 catalog	Hardware	kompoz_material_icons_extended
 catalog	HardwareShortcutDetector	kompoz_zoomable
 catalog	HardwareShortcutsSpec	kompoz_zoomable
@@ -2630,6 +2634,7 @@ catalog	LifecycleCoroutineScope	kompoz_lifecycle
 catalog	LifecycleDestroyedException	kompoz_lifecycle
 catalog	LifecycleEventEffect	kompoz_lifecycle
 catalog	LifecycleEventObserver	kompoz_lifecycle
+catalog	LifecycleHook	kompoz_ui
 catalog	LifecycleImpl	kompoz_lifecycle
 catalog	LifecycleObserver	kompoz_lifecycle
 catalog	LifecycleOwner	kompoz_lifecycle
@@ -2742,7 +2747,7 @@ catalog	LocalFuture	kompoz_foundation
 catalog	LocalFuture	kompoz_lifecycle
 catalog	LocalGasStation	kompoz_material_icons_extended
 catalog	LocalGroceryStore	kompoz_material_icons_extended
-catalog	LocalHapticEngine	kompoz_ui
+catalog	LocalHapticEngine	kompoz_haptics
 catalog	LocalHapticFeedback	kompoz_ui
 catalog	LocalHdrCapabilities	kompoz_ui
 catalog	LocalHospital	kompoz_material_icons_extended
@@ -3676,6 +3681,7 @@ catalog	PieChartSliceProvider	kompoz_vico
 catalog	PieRotationState	kompoz_vico
 catalog	PieSize	kompoz_vico
 catalog	PieValueFormatter	kompoz_vico
+catalog	Piece	kompoz_haptics
 catalog	Pin	kompoz_material_icons_extended
 catalog	PinDrop	kompoz_material_icons_extended
 catalog	PinEnd	kompoz_material_icons_extended
@@ -3724,7 +3730,7 @@ catalog	PlatformGlyphImage	kompoz_text
 catalog	PlatformGlyphMetrics	kompoz_text
 catalog	PlatformGlyphs	kompoz_text
 catalog	PlatformHandle	kompoz_ui
-catalog	PlatformHaptics	kompoz_ui
+catalog	PlatformHaptics	kompoz_haptics
 catalog	PlatformImeOptions	kompoz_ui
 catalog	PlatformMediaLibrary	kompoz_media_session
 catalog	PlatformMediaLibraryFactory	kompoz_media_session
@@ -3759,6 +3765,7 @@ catalog	PlaybackEngine	kompoz_media_engine
 catalog	PlaybackEngineFactory	kompoz_media_engine
 catalog	PlaybackSession	kompoz_media_engine
 catalog	PlaybackStats	kompoz_media_engine
+catalog	Played	kompoz_haptics
 catalog	PlayerTrace	kompoz_media_engine
 catalog	PlaylistAdd	kompoz_material_icons_extended
 catalog	PlaylistAddCheck	kompoz_material_icons_extended
@@ -3832,7 +3839,7 @@ catalog	PrefetchHandle	kompoz_foundation
 catalog	PrefetchRequestScope	kompoz_foundation
 catalog	PrefetchResultScope	kompoz_foundation
 catalog	PregnantWoman	kompoz_material_icons_extended
-catalog	PreparedHaptic	kompoz_ui
+catalog	PreparedHaptic	kompoz_haptics
 catalog	PresentToAll	kompoz_material_icons_extended
 catalog	Presentation	kompoz_media_effect
 catalog	Presentation	kompoz_media_engine
@@ -4034,6 +4041,7 @@ catalog	RenderEffect	kompoz_graphics
 catalog	RenderEffectStep	kompoz_graphics
 catalog	RenderIntent	kompoz_graphics
 catalog	RenderVectorGroup	kompoz_ui
+catalog	Rendered	kompoz_haptics
 catalog	RendererFactory	kompoz_media_transformer
 catalog	Reorder	kompoz_material_icons_extended
 catalog	ReorderableColumn	kompoz_reorderable
@@ -4956,6 +4964,7 @@ catalog	Tag	kompoz_material_icons_extended
 catalog	TagFaces	kompoz_material_icons_extended
 catalog	TaggedLogger	kompoz_media_engine
 catalog	TakeoutDining	kompoz_material_icons_extended
+catalog	Tap	kompoz_haptics
 catalog	TapAndPlay	kompoz_material_icons_extended
 catalog	TapIndicationDelay	kompoz_foundation
 catalog	Tapas	kompoz_material_icons_extended
@@ -5414,6 +5423,7 @@ catalog	ViaFn	kompoz_runtime
 catalog	VibrantFloatingActionButton	kompoz_material3
 catalog	VibrantTimePickerDialog	kompoz_material3
 catalog	Vibration	kompoz_material_icons_extended
+catalog	Vibrator	kompoz_haptics
 catalog	VicoFill	kompoz_vico
 catalog	VicoScrollState	kompoz_vico
 catalog	VicoTheme	kompoz_vico
@@ -6447,8 +6457,10 @@ catalog	canShowPasteMenuItem	kompoz_foundation
 catalog	canShowSelectAllMenuItem	kompoz_foundation
 catalog	canUndo	kompoz_foundation
 catalog	canUndo	kompoz_richtext
+catalog	canVibrate	kompoz_haptics
 catalog	cancel	kompoz_coroutines
 catalog	cancel	kompoz_foundation
+catalog	cancel	kompoz_haptics
 catalog	cancel	kompoz_media_transformer
 catalog	cancel	kompoz_runtime
 catalog	cancel	kompoz_secrets
@@ -6469,7 +6481,7 @@ catalog	canonicalName	kompoz_lifecycle
 catalog	canvas	kompoz_ui
 catalog	canvasSize	kompoz_vico
 catalog	canvasX	kompoz_vico
-catalog	capabilities	kompoz_ui
+catalog	capabilities	kompoz_haptics
 catalog	capitalize	kompoz_text
 catalog	captionBarPadding	kompoz_foundation
 catalog	capture	kompoz_runtime
@@ -7046,7 +7058,7 @@ catalog	cursorHandleGestures	kompoz_foundation
 catalog	cursorRect	kompoz_ui
 catalog	curveTo	kompoz_graphics
 catalog	curveToRelative	kompoz_graphics
-catalog	curves	kompoz_ui
+catalog	curves	kompoz_haptics
 catalog	customActions	kompoz_ui
 catalog	customAs	kompoz_foundation
 catalog	customItem	kompoz_material3
@@ -7449,7 +7461,7 @@ catalog	duration	kompoz_media_engine
 catalog	duration	kompoz_media_player
 catalog	duration	kompoz_mpv
 catalog	durationMillis	kompoz_animation
-catalog	durationMillis	kompoz_ui
+catalog	durationMillis	kompoz_haptics
 catalog	durationMs	kompoz_audio_player
 catalog	durationMs	kompoz_media_engine
 catalog	durationNanos	kompoz_animation
@@ -7611,8 +7623,8 @@ catalog	evaluateY	kompoz_graphics
 catalog	evenly	kompoz_motion
 catalog	eventFlow	kompoz_lifecycle
 catalog	eventPeriodMillis	kompoz_test
+catalog	events	kompoz_haptics
 catalog	events	kompoz_mpv
-catalog	events	kompoz_ui
 catalog	exact	kompoz_video
 catalog	exactImageSize	kompoz_graphics
 catalog	exclude	kompoz_foundation
@@ -8358,7 +8370,8 @@ catalog	handwritingBoundsExpansion	kompoz_foundation
 catalog	hapticFeedBack	kompoz_foundation
 catalog	hapticFeedback	kompoz_foundation
 catalog	hapticFeedback	kompoz_ui
-catalog	haptics	kompoz_ui
+catalog	haptics	kompoz_haptics
+catalog	hapticsBackend	kompoz_haptics
 catalog	hardKeyboardHidden	kompoz_ui
 catalog	harfrustBackend	kompoz_text
 catalog	hasAll	kompoz_qr
@@ -8699,7 +8712,8 @@ catalog	install	kompoz_storage_volumes
 catalog	installMediaControl	kompoz_media_control
 catalog	instantiate	kompoz_navigation
 catalog	intRect	kompoz_graphics
-catalog	intensity	kompoz_ui
+catalog	intensity	kompoz_haptics
+catalog	intensityAt	kompoz_haptics
 catalog	interactionSource	kompoz_foundation
 catalog	interactions	kompoz_foundation
 catalog	interceptOutOfBoundsChildEvents	kompoz_ui
@@ -9005,8 +9019,8 @@ catalog	isLoading	kompoz_webview
 catalog	isLocked	kompoz_coroutines
 catalog	isLookahead	kompoz_ui
 catalog	isLookingAhead	kompoz_ui
+catalog	isLooping	kompoz_haptics
 catalog	isLooping	kompoz_media_transformer
-catalog	isLooping	kompoz_ui
 catalog	isLtr	kompoz_vico
 catalog	isMatchFound	kompoz_animation
 catalog	isMeasurementApproachInProgress	kompoz_ui
@@ -9071,11 +9085,11 @@ catalog	isPlacementApproachInProgress	kompoz_ui
 catalog	isPlainTextType	kompoz_ui
 catalog	isPlayable	kompoz_media_session
 catalog	isPlaying	kompoz_audio_player
+catalog	isPlaying	kompoz_haptics
 catalog	isPlaying	kompoz_media_engine
 catalog	isPlaying	kompoz_media_player
 catalog	isPlaying	kompoz_media_session
 catalog	isPlaying	kompoz_mpv
-catalog	isPlaying	kompoz_ui
 catalog	isPlaylist	kompoz_media_hls
 catalog	isPm	kompoz_material3
 catalog	isPopUpToInclusive	kompoz_navigation
@@ -9139,6 +9153,7 @@ catalog	isShiftPressed	kompoz_ui
 catalog	isShowing	kompoz_material3
 catalog	isShowingTextSubstitution	kompoz_ui
 catalog	isShown	kompoz_storage_volumes
+catalog	isSilent	kompoz_haptics
 catalog	isSimple	kompoz_graphics
 catalog	isSingleDirection	kompoz_text
 catalog	isSingleLine	kompoz_foundation
@@ -9177,7 +9192,7 @@ catalog	isTopResumed	kompoz_lifecycle
 catalog	isTopResumedActivity	kompoz_lifecycle
 catalog	isTransformInProgress	kompoz_foundation
 catalog	isTransformed	kompoz_foundation
-catalog	isTransient	kompoz_ui
+catalog	isTransient	kompoz_haptics
 catalog	isTransitionActive	kompoz_animation
 catalog	isTransitioningTo	kompoz_animation
 catalog	isTransparent	kompoz_ui
@@ -9971,7 +9986,7 @@ catalog	normalized	kompoz_graphics
 catalog	normalizedParagraphStyles	kompoz_text
 catalog	notHere	kompoz_gpu
 catalog	notImportantForAccessibility	kompoz_ui
-catalog	notPlayed	kompoz_ui
+catalog	notPlayed	kompoz_haptics
 catalog	notifications	kompoz_ui
 catalog	notify	kompoz_coroutines
 catalog	notify	kompoz_ui
@@ -10152,6 +10167,7 @@ catalog	onLaunchSingleTopWithTransition	kompoz_navigation
 catalog	onLayoutDirectionChange	kompoz_ui
 catalog	onLayoutRectChanged	kompoz_ui
 catalog	onLayoutRectChangedWith	kompoz_ui
+catalog	onLifecycleChanged	kompoz_ui
 catalog	onLongClick	kompoz_ui
 catalog	onLongPress	kompoz_foundation
 catalog	onLooped	kompoz_media_engine
@@ -10459,8 +10475,8 @@ catalog	pathRef	kompoz_folder_watch
 catalog	pathStr	kompoz_filekit
 catalog	pathStringToNodes	kompoz_graphics
 catalog	pathStroke	kompoz_graphics
+catalog	pattern	kompoz_haptics
 catalog	pattern	kompoz_qr
-catalog	pattern	kompoz_ui
 catalog	pausableContent	kompoz_runtime
 catalog	pausableContentWithReuse	kompoz_runtime
 catalog	pause	kompoz_audio_player
@@ -10484,7 +10500,7 @@ catalog	pendingTargetState	kompoz_animation
 catalog	percent	kompoz_ui
 catalog	percentDecode	kompoz_media_engine
 catalog	percentOffset	kompoz_test
-catalog	perform	kompoz_ui
+catalog	perform	kompoz_haptics
 catalog	performAction	kompoz_material3
 catalog	performAttach	kompoz_lifecycle
 catalog	performAutofill	kompoz_ui
@@ -10512,7 +10528,7 @@ catalog	performTextInput	kompoz_test
 catalog	performTextInputSelection	kompoz_test
 catalog	performTextReplacement	kompoz_test
 catalog	performTouchInput	kompoz_test
-catalog	performWith	kompoz_ui
+catalog	performWith	kompoz_haptics
 catalog	permission	kompoz_ui
 catalog	permissionsBackend	kompoz_ui
 catalog	permitTransformDuringDeferredTransition	kompoz_animation
@@ -10588,10 +10604,10 @@ catalog	platformStyle	kompoz_text
 catalog	platformTextLayout	kompoz_ui
 catalog	platformTransferableContent	kompoz_foundation
 catalog	play	kompoz_audio_player
+catalog	play	kompoz_haptics
 catalog	play	kompoz_media_engine
 catalog	play	kompoz_media_player
 catalog	play	kompoz_mpv
-catalog	play	kompoz_ui
 catalog	playRequest	kompoz_media_session
 catalog	playTimeNanos	kompoz_animation
 catalog	playableUri	kompoz_media_engine
@@ -10696,6 +10712,7 @@ catalog	pqToNits	kompoz_graphics
 catalog	precision	kompoz_coil
 catalog	precompose	kompoz_ui
 catalog	precomposeShared	kompoz_ui
+catalog	predefined	kompoz_haptics
 catalog	predictiveBackTransform	kompoz_material3
 catalog	preferEndFirstIntrinsicSize	kompoz_coil
 catalog	preferredFrameRate	kompoz_ui
@@ -10708,12 +10725,12 @@ catalog	prefixColor	kompoz_material3
 catalog	preload	kompoz_text
 catalog	premeasure	kompoz_ui
 catalog	preorder	kompoz_media_session
-catalog	prepare	kompoz_ui
+catalog	prepare	kompoz_haptics
 catalog	prepareForTransformation	kompoz_vico
 catalog	prepareForTransition	kompoz_navigation
 catalog	prepareToDraw	kompoz_graphics
 catalog	prepareTransitionWithInitialVelocity	kompoz_animation
-catalog	prepareWith	kompoz_ui
+catalog	prepareWith	kompoz_haptics
 catalog	prerollUs	kompoz_media_engine
 catalog	presentation	kompoz_text
 catalog	preservesPitch	kompoz_media_engine
@@ -10821,6 +10838,7 @@ catalog	publishVideoFrame	kompoz_media_engine
 catalog	pull	kompoz_media_engine
 catalog	pullScheduled	kompoz_media_engine
 catalog	pullToRefresh	kompoz_material3
+catalog	pulseMillis	kompoz_haptics
 catalog	pump	kompoz_media_engine
 catalog	pump	kompoz_mpv
 catalog	punctuationBeginning	kompoz_text
@@ -11053,7 +11071,7 @@ catalog	rememberFilePickerLauncher	kompoz_filekit
 catalog	rememberFileSaverLauncher	kompoz_filekit
 catalog	rememberFloatingToolbarState	kompoz_material3
 catalog	rememberGraphicsLayer	kompoz_ui
-catalog	rememberHapticPlayer	kompoz_ui
+catalog	rememberHapticPlayer	kompoz_haptics
 catalog	rememberHorizontalLegend	kompoz_vico
 catalog	rememberInfiniteTransition	kompoz_animation
 catalog	rememberIsInPipMode	kompoz_lifecycle
@@ -11215,6 +11233,7 @@ catalog	removeVideo	kompoz_media_transformer
 catalog	removeWindow	kompoz_ui
 catalog	remux	kompoz_media_hls
 catalog	remuxPackedAudio	kompoz_media_hls
+catalog	render	kompoz_haptics
 catalog	render	kompoz_media_transformer
 catalog	renderEffect	kompoz_ui
 catalog	renderIcon	kompoz_ui
@@ -11907,6 +11926,7 @@ catalog	setGreenScale	kompoz_media_effect
 catalog	setHandleState	kompoz_foundation
 catalog	setHapticFeedBack	kompoz_foundation
 catalog	setHapticFeedback	kompoz_foundation
+catalog	setHapticsBackend	kompoz_haptics
 catalog	setHardKeyboardHidden	kompoz_ui
 catalog	setHasFocus	kompoz_foundation
 catalog	setHdrCapabilities	kompoz_ui
@@ -11937,7 +11957,7 @@ catalog	setInputSession	kompoz_foundation
 catalog	setInputText	kompoz_ui
 catalog	setInputTextSuggestionState	kompoz_ui
 catalog	setInsets	kompoz_foundation
-catalog	setIntensity	kompoz_ui
+catalog	setIntensity	kompoz_haptics
 catalog	setInterceptOutOfBoundsChildEvents	kompoz_ui
 catalog	setIntercepting	kompoz_webview
 catalog	setIs24hour	kompoz_material3
@@ -12174,7 +12194,7 @@ catalog	setSerializersModule	kompoz_lifecycle
 catalog	setShadowElevation	kompoz_ui
 catalog	setShape	kompoz_qr
 catalog	setShape	kompoz_ui
-catalog	setSharpness	kompoz_ui
+catalog	setSharpness	kompoz_haptics
 catalog	setShellBackend	kompoz_ui
 catalog	setShouldAutoSnap	kompoz_material3
 catalog	setShouldShowIcon	kompoz_lifecycle
@@ -12353,7 +12373,8 @@ catalog	sharedBounds	kompoz_animation
 catalog	sharedElement	kompoz_animation
 catalog	sharedElementWithCallerManagedVisibility	kompoz_animation
 catalog	sharesConsumptionWith	kompoz_ui
-catalog	sharpness	kompoz_ui
+catalog	sharpness	kompoz_haptics
+catalog	sharpnessAt	kompoz_haptics
 catalog	shimmer	kompoz_shimmer
 catalog	shimmerHighlightColorWith	kompoz_placeholder
 catalog	shimmerSpec	kompoz_shimmer
@@ -12540,6 +12561,7 @@ catalog	standardFloatingToolbarColors	kompoz_material3
 catalog	start	kompoz_coil
 catalog	start	kompoz_coroutines
 catalog	start	kompoz_graphics
+catalog	start	kompoz_haptics
 catalog	start	kompoz_media_control
 catalog	start	kompoz_media_engine
 catalog	start	kompoz_media_session
@@ -12602,18 +12624,19 @@ catalog	step	kompoz_ratingbar
 catalog	stepProgressOf	kompoz_kotstep
 catalog	stepStateOf	kompoz_kotstep
 catalog	steps	kompoz_graphics
+catalog	steps	kompoz_haptics
 catalog	steps	kompoz_kotstep
 catalog	steps	kompoz_material3
 catalog	stickyHeader	kompoz_foundation
 catalog	stop	kompoz_animation
 catalog	stop	kompoz_audio_player
 catalog	stop	kompoz_folder_watch
+catalog	stop	kompoz_haptics
 catalog	stop	kompoz_media_control
 catalog	stop	kompoz_media_engine
 catalog	stop	kompoz_media_player
 catalog	stop	kompoz_mpv
 catalog	stop	kompoz_runtime
-catalog	stop	kompoz_ui
 catalog	stopForeground	kompoz_ui
 catalog	stopInput	kompoz_ui
 catalog	stopLoading	kompoz_webview
@@ -12687,7 +12710,7 @@ catalog	sum	kompoz_vico
 catalog	supervisorScope	kompoz_coroutines
 catalog	supportingContentColor	kompoz_material3
 catalog	supportingTextColor	kompoz_material3
-catalog	supports	kompoz_ui
+catalog	supports	kompoz_haptics
 catalog	surface	kompoz_graphics
 catalog	surfaceBright	kompoz_graphics
 catalog	surfaceColorAtElevation	kompoz_material3
@@ -12713,6 +12736,7 @@ catalog	swipeUpWith	kompoz_test
 catalog	swipeWith	kompoz_test
 catalog	swipeWithVelocity	kompoz_test
 catalog	swipeWithVelocityWith	kompoz_test
+catalog	switched	kompoz_haptics
 catalog	syncSelection	kompoz_foundation
 catalog	syncTo	kompoz_foundation
 catalog	synthesizesStyle	kompoz_text
@@ -13016,6 +13040,7 @@ catalog	trackKind	kompoz_media_engine
 catalog	trackMut	kompoz_media_engine
 catalog	trackRange	kompoz_material3
 catalog	trackSize	kompoz_foundation
+catalog	trackpadFeedback	kompoz_haptics
 catalog	tracks	kompoz_audio_player
 catalog	tracks	kompoz_media_engine
 catalog	tracks	kompoz_media_player
@@ -13062,6 +13087,7 @@ catalog	transitionState	kompoz_navigationevent
 catalog	transitions	kompoz_animation
 catalog	transitionsInProgress	kompoz_navigation
 catalog	translate	kompoz_graphics
+catalog	translate	kompoz_haptics
 catalog	translate	kompoz_ui
 catalog	translateBy	kompoz_graphics
 catalog	translateDecorationToInnerCoordinates	kompoz_foundation
@@ -13282,6 +13308,8 @@ catalog	vibrantColors	kompoz_material3
 catalog	vibrantContainerColor	kompoz_material3
 catalog	vibrantFloatingToolbarColors	kompoz_material3
 catalog	vibrantShape	kompoz_material3
+catalog	vibratePattern	kompoz_haptics
+catalog	vibration	kompoz_haptics
 catalog	vicoTheme	kompoz_vico
 catalog	videoColor	kompoz_media_engine
 catalog	videoEffects	kompoz_media_engine

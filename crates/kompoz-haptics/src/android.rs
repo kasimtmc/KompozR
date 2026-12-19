@@ -14,8 +14,8 @@
 
 #![cfg_attr(target_os = "android", allow(unsafe_code))]
 
-use crate::haptics::{Rendered, Tap, render, steps, switched};
-use kompoz_ui::haptics::{HapticCapabilities, HapticEffect, HapticPrimitive, HapticStretch};
+use crate::shared::{Rendered, Tap, render, steps, switched};
+use crate::{HapticCapabilities, HapticEffect, HapticPrimitive, HapticStretch};
 
 /// The most steps of one waveform, the most primitives of one composition (a longer stretch goes on in another).
 const MAX_STEPS: usize = 2000;
@@ -310,15 +310,15 @@ pub fn predefined(effect: HapticEffect) -> Option<i32> {
 }
 
 #[cfg(target_os = "android")]
-pub(super) use java::{haptics, load};
+pub(crate) use java::{haptics, load};
 
 #[cfg(target_os = "android")]
 mod java {
     use super::{Effect, Vibrator, predefined, translate};
-    use crate::android::app::VM;
-    use crate::android::jni::{Env, Global, MethodId, Vm, jvalue};
-    use crate::android::log_error;
-    use kompoz_ui::haptics::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
+    use crate::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
+    use kompoz_platform_sys::android::VM;
+    use kompoz_platform_sys::android::jni::{Env, Global, MethodId, Vm, jvalue};
+    use kompoz_platform_sys::android::log_error;
     use std::cell::{OnceCell, RefCell};
     use std::collections::HashMap;
     use std::rc::Rc;
@@ -342,9 +342,9 @@ mod java {
     }
 
     /// KompozHaptics found (JNI_OnLoad); logged if it isn't there (there are no haptics then).
-    pub(in crate::android) fn load(env: &Env<'_>) {
+    pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/KompozHaptics")?;
+            let class = env.find_class(c"dev/kompozr/haptics/KompozHaptics")?;
             Some(Java {
                 vibrator: env.static_method(&class, c"vibrator", c"()[I")?,
                 composition: env.static_method(&class, c"composition", c"([I[F[I)Landroid/os/VibrationEffect;")?,
@@ -368,7 +368,7 @@ mod java {
     }
 
     /// The device's haptics (what its vibrator can do is asked once).
-    pub(in crate::android) fn haptics() -> Option<Rc<dyn PlatformHaptics>> {
+    pub(crate) fn haptics() -> Option<Rc<dyn PlatformHaptics>> {
         JAVA.with(|j| j.get().is_some()).then(|| {
             HAPTICS.with(|h| {
                 h.get_or_init(|| {
@@ -496,9 +496,9 @@ mod java {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::haptics::tests::{curve, hum, stretch, tap};
+    use crate::HapticParameter;
+    use crate::shared::tests::{curve, hum, stretch, tap};
     use HapticPrimitive::{Click, LowTick, Tick};
-    use kompoz_ui::haptics::HapticParameter;
 
     fn played(primitive: HapticPrimitive, scale: f32, delay: i32) -> Played {
         Played { primitive, scale, delay }

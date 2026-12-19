@@ -1,0 +1,232 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_haptics's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_haptics
+item	ALL	ALL	Constant		HapticPrimitive		None	[HapticPrimitive; 8]	REACHABLE
+item	Click	Click	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	Composition	Composition	Variant	android	Effect		None	Effect	
+param	0	0	Vec<Played>	none		0
+item	Envelope	Envelope	Variant	android	Effect		None	Effect	
+param	initial_sharpness	initialSharpness	f32	none		0
+param	points	points	Vec<(f32, f32, i32)>	none		0
+item	Error	Error	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	HAPTIC_MAX_CONTINUOUS_MILLIS	HAPTIC_MAX_CONTINUOUS_MILLIS	Value				None	i32	REACHABLE
+item	HAPTIC_TRANSIENT_MILLIS	HAPTIC_TRANSIENT_MILLIS	Value				None	i32	REACHABLE
+item	HapticContinuous	HapticContinuous	Function				None	HapticEvent	NAMED|REACHABLE
+param	duration_millis	durationMillis	i32	none		0
+param	time_millis	timeMillis	i32	rust	0	0
+param	intensity	intensity	f32	rust	1.0	0
+param	sharpness	sharpness	f32	rust	0.5	0
+item	HapticCurvePoint	HapticCurvePoint	Function				None	HapticCurvePoint	NAMED|REACHABLE
+param	time_millis	timeMillis	i32	none		0
+param	value	value	f32	none		0
+item	HapticParameterCurve	HapticParameterCurve	Function				None	HapticParameterCurve	NAMED|REACHABLE
+param	parameter	parameter	HapticParameter	none		0
+param	points	points	Vec<HapticCurvePoint>	none		0
+param	time_millis	timeMillis	i32	rust	0	0
+item	HapticPattern	HapticPattern	Function				None	HapticPattern	NAMED|REACHABLE
+param	events	events	Vec<HapticEvent>	none		0
+param	curves	curves	Vec<HapticParameterCurve>	rust	Vec::new()	0
+param	duration_millis	durationMillis	Option<i32>	rust	None	0
+item	HapticTransient	HapticTransient	Function				None	HapticEvent	NAMED|REACHABLE
+param	time_millis	timeMillis	i32	rust	0	0
+param	intensity	intensity	f32	rust	1.0	0
+param	sharpness	sharpness	f32	rust	0.5	0
+item	ImpactHeavy	ImpactHeavy	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	ImpactLight	ImpactLight	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	ImpactMedium	ImpactMedium	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	ImpactRigid	ImpactRigid	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	ImpactSoft	ImpactSoft	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	Intensity	Intensity	Variant		HapticParameter		None	HapticParameter	REACHABLE
+item	LocalHapticEngine	LocalHapticEngine	Value				None	KompozitionLocal<HapticEngine>	REACHABLE
+item	LowTick	LowTick	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	QuickFall	QuickFall	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	QuickRise	QuickRise	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	Selection	Selection	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	Sharpness	Sharpness	Variant		HapticParameter		None	HapticParameter	REACHABLE
+item	Silence	Silence	Variant	android	Effect		None	Effect	
+item	SlowRise	SlowRise	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	Spin	Spin	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	Success	Success	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	Thud	Thud	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	Tick	Tick	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
+item	Warning	Warning	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	Waveform	Waveform	Variant	android	Effect		None	Effect	
+param	timings	timings	Vec<i32>	none		0
+param	amplitudes	amplitudes	Vec<i32>	none		0
+param	repeat	repeat	i32	none		0
+item	canVibrate	can_vibrate	Function	web::sys			None	bool	
+item	cancel	cancel	Method			PlatformHaptics	Ref	()	REACHABLE
+item	capabilities	capabilities	Method			PlatformHaptics	Ref	HapticCapabilities	REACHABLE
+item	capabilities	capabilities	Method		HapticEngine		Ref	HapticCapabilities	NAMED|REACHABLE
+item	capabilities	capabilities	Method	android	Vibrator		Ref	HapticCapabilities	
+item	checked	checked	Function		HapticPattern		None	Result<HapticPattern, HapticPatternError>	REACHABLE
+param	events	events	Vec<HapticEvent>	none		0
+param	curves	curves	Vec<HapticParameterCurve>	none		0
+param	duration_millis	durationMillis	Option<i32>	none		0
+item	curves	curves	Method		HapticPattern		Ref	Vec<HapticParameterCurve>	REACHABLE
+item	decode	decode	Function	android	Vibrator		None	Vibrator	
+param	values	values	&[i32]	none		0
+item	durationMillis	duration_millis	Property		HapticEvent		Ref	i32	REACHABLE
+item	durationMillis	duration_millis	Method		HapticPattern		Ref	i32	REACHABLE
+item	events	events	Method		HapticPattern		Ref	Vec<HapticEvent>	REACHABLE
+item	haptics	haptics	Function	linux			None	Option<Rc<dyn PlatformHaptics>>	REACHABLE
+item	haptics	haptics	Function	macos			None	Option<Rc<dyn PlatformHaptics>>	
+item	hapticsBackend	haptics_backend	Function				None	Option<Rc<dyn PlatformHaptics>>	REACHABLE
+item	hasAmplitudeControl	has_amplitude_control	Property		HapticCapabilities		Ref	bool	REACHABLE
+item	hasEffects	has_effects	Property		HapticCapabilities		Ref	bool	REACHABLE
+item	hasSharpnessControl	has_sharpness_control	Property		HapticCapabilities		Ref	bool	REACHABLE
+item	hasVibrator	has_vibrator	Property		HapticCapabilities		Ref	bool	REACHABLE
+item	intensity	intensity	Property		HapticEvent		Ref	f32	REACHABLE
+item	intensity	intensity	Method		HapticPlayer		Ref	f32	REACHABLE
+item	intensityAt	intensity_at	Method	shared	Piece		Ref	f32	
+param	at	at	f32	none		0
+item	isLooping	is_looping	Method		HapticPlayer		Ref	bool	REACHABLE
+item	isPermissionMissing	is_permission_missing	Property		HapticCapabilities		Ref	bool	REACHABLE
+item	isPlaying	is_playing	Method		HapticPlayer		Ref	bool	REACHABLE
+item	isSilent	is_silent	Method	shared	Rendered		Ref	bool	
+item	isTransient	is_transient	Method		HapticEvent		Ref	bool	REACHABLE
+item	new	new	Function		HapticStretch		None	HapticStretch	REACHABLE
+param	pattern	pattern	HapticPattern	none		0
+item	new	new	Function	linux	FeedbackdHaptics		None	FeedbackdHaptics	REACHABLE
+param	address	address	Option<String>	none		0
+param	app_id	appId	String	none		0
+item	notPlayed	not_played	Method			PlatformHaptics	Ref	()	REACHABLE
+item	parameter	parameter	Property		HapticParameterCurve		Ref	HapticParameter	REACHABLE
+item	pattern	pattern	Method		HapticEffect		Ref	HapticPattern	REACHABLE
+param	intensity	intensity	f32	none		0
+item	pattern	pattern	Method		HapticPlayer		Ref	HapticPattern	REACHABLE
+item	perform	perform	Method			PlatformHaptics	Ref	bool	REACHABLE
+param	effect	effect	HapticEffect	none		0
+param	intensity	intensity	f32	none		0
+item	perform	perform	Method		HapticEngine		Ref	bool	NAMED|REACHABLE
+param	effect	effect	HapticEffect	none		0
+param	intensity	intensity	f32	rust	1.0	0
+item	performWith	perform_with	Method		HapticEngine		Ref	bool	NAMED|REACHABLE
+param	effect	effect	HapticEffect	none		0
+param	intensity	intensity	f32	none		0
+item	play	play	Method		HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
+param	pattern	pattern	HapticPattern	none		0
+item	points	points	Property		HapticParameterCurve		Ref	Vec<HapticCurvePoint>	REACHABLE
+item	predefined	predefined	Function	android			None	Option<i32>	
+param	effect	effect	HapticEffect	none		0
+item	prepare	prepare	Method			PlatformHaptics	Ref	PreparedHaptic	REACHABLE
+param	stretch	stretch	&HapticStretch	none		0
+item	prepare	prepare	Method		HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
+param	pattern	pattern	HapticPattern	none		0
+param	is_looping	isLooping	bool	rust	false	0
+item	prepareWith	prepare_with	Method		HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
+param	pattern	pattern	HapticPattern	none		0
+param	is_looping	isLooping	bool	none		0
+item	primitives	primitives	Property		HapticCapabilities		Ref	Vec<HapticPrimitive>	REACHABLE
+item	pulseMillis	pulse_millis	Method	shared	Tap		Ref	i32	
+item	rememberHapticPlayer	remember_haptic_player	Function				None	HapticPlayer	KOMPOZABLE|NAMED|REACHABLE
+param	pattern	pattern	HapticPattern	none		0
+param	is_looping	isLooping	bool	rust	false	0
+item	render	render	Function	shared			None	Rendered	
+param	stretch	stretch	&HapticStretch	none		0
+item	setHapticsBackend	set_haptics_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Rc<dyn PlatformHaptics>>	none		0
+item	setIntensity	set_intensity	Method		HapticPlayer		Ref	()	REACHABLE
+param	value	value	f32	none		0
+item	setSharpness	set_sharpness	Method		HapticPlayer		Ref	()	REACHABLE
+param	value	value	f32	none		0
+item	sharpness	sharpness	Property		HapticEvent		Ref	f32	REACHABLE
+item	sharpness	sharpness	Method		HapticPlayer		Ref	f32	REACHABLE
+item	sharpnessAt	sharpness_at	Method	shared	Piece		Ref	f32	
+param	at	at	f32	none		0
+item	start	start	Method		HapticPlayer		Ref	bool	REACHABLE
+item	steps	steps	Function	shared			None	Vec<(i32, i32)>	
+param	rendered	rendered	&Rendered	none		0
+item	stop	stop	Method		HapticPlayer		Ref	()	REACHABLE
+item	supports	supports	Method		HapticCapabilities		Ref	bool	REACHABLE
+param	primitive	primitive	HapticPrimitive	none		0
+item	switched	switched	Function	shared			None	Vec<(i32, i32)>	
+param	rendered	rendered	&Rendered	none		0
+item	timeMillis	time_millis	Property		HapticCurvePoint		Ref	i32	REACHABLE
+item	timeMillis	time_millis	Property		HapticEvent		Ref	i32	REACHABLE
+item	timeMillis	time_millis	Property		HapticParameterCurve		Ref	i32	REACHABLE
+item	trackpadFeedback	trackpad_feedback	Function	shared			None	isize	
+param	effect	effect	HapticEffect	none		0
+item	translate	translate	Function	android			None	(Effect, Option<i32>)	
+param	stretch	stretch	&HapticStretch	none		0
+param	vibrator	vibrator	&Vibrator	none		0
+item	value	value	Property		HapticCurvePoint		Ref	f32	REACHABLE
+item	vibratePattern	vibrate_pattern	Function	web::sys			None	bool	
+param	numbers	numbers	&[i32]	none		0
+item	vibration	vibration	Function	linux			None	(Steps, i32)	REACHABLE
+param	stretch	stretch	&HapticStretch	none		0
+item	vibration	vibration	Function	web			None	(Vec<i32>, i32)	
+param	stretch	stretch	&HapticStretch	none		0
+item	withDispatcher	with_dispatcher	Function		HapticEngine		None	HapticEngine	REACHABLE
+param	dispatcher	dispatcher	Dispatcher	none		0
+deref	AndroidHaptics	PlatformHaptics
+deref	FeedbackdHaptics	PlatformHaptics
+deref	TrackpadHaptics	PlatformHaptics
+deref	WebHaptics	PlatformHaptics
+package	Effect
+package	Envelope
+package	FeedbackdHaptics
+package	HAPTIC_MAX_CONTINUOUS_MILLIS
+package	HAPTIC_TRANSIENT_MILLIS
+package	HapticCapabilities
+package	HapticContinuous
+package	HapticCurvePoint
+package	HapticEffect
+package	HapticEngine
+package	HapticEvent
+package	HapticParameter
+package	HapticParameterCurve
+package	HapticPattern
+package	HapticPatternError
+package	HapticPlayer
+package	HapticPrimitive
+package	HapticStretch
+package	HapticTransient
+package	LocalHapticEngine
+package	Piece
+package	PlatformHaptics
+package	Played
+package	PreparedHaptic
+package	Rendered
+package	Tap
+package	Vibrator
+package	canVibrate
+package	cancel
+package	capabilities
+package	curves
+package	durationMillis
+package	events
+package	haptics
+package	hapticsBackend
+package	intensity
+package	intensityAt
+package	isLooping
+package	isPlaying
+package	isSilent
+package	isTransient
+package	notPlayed
+package	pattern
+package	perform
+package	performWith
+package	play
+package	predefined
+package	prepare
+package	prepareWith
+package	pulseMillis
+package	rememberHapticPlayer
+package	render
+package	setHapticsBackend
+package	setIntensity
+package	setSharpness
+package	sharpness
+package	sharpnessAt
+package	start
+package	steps
+package	stop
+package	supports
+package	switched
+package	trackpadFeedback
+package	translate
+package	vibratePattern
+package	vibration

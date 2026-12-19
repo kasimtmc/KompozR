@@ -2465,11 +2465,6 @@ class WebPlatform {
             web_vibrate: (ms) => {
                 if (navigator.vibrate) navigator.vibrate(ms);
             },
-            web_can_vibrate: () => (navigator.vibrate && matchMedia("(pointer: coarse)").matches ? 1 : 0),
-            web_vibrate_pattern: (p, l) => {
-                const numbers = l ? s(p, l).split(",").map(Number) : [];
-                return navigator.vibrate && navigator.vibrate(numbers) ? 1 : 0;
-            },
             web_keep_awake: (on) => this.keepAwake(on),
             web_notify: (id, tp, tl, bp, bl, silent) => this.notify(id, s(tp, tl), s(bp, bl), silent),
             web_notify_close: (id) => this.notifications && this.notifications.close(id),

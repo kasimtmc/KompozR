@@ -9,9 +9,9 @@
 //! Beside them: focus and input ([`focus`], [`input`], [`text_input`]), the clipboard and drag and drop ([`clipboard`],
 //! [`draganddrop`]), autofill, file dialogs, back handling ([`back`]), popups and dialogs ([`window`]), what the app
 //! runs on ([`media_query`], [`configuration`]), the activity's window (its brightness, orientation, system bars,
-//! colour mode: [`activity_window`]; a secure window: `Modifier.secure_window`), haptics ([`haptics`]); what the
-//! platform does for them is behind the host's
-//! [`PlatformCallbacks`](platform::PlatformCallbacks).
+//! colour mode: [`activity_window`]; a secure window: `Modifier.secure_window`), the system's haptic feedback
+//! (`LocalHapticFeedback`: the haptics engine of the app's own is the KompozR library kompoz-haptics); what the
+//! platform does for them is behind the host's [`PlatformCallbacks`](platform::PlatformCallbacks).
 //!
 //! Lengths are pixels (whole ones for layout); what an app writes in dp becomes pixels through `LocalDensity`.
 //! Single-threaded: the tree is `Rc` and lives on the UI thread; other threads write states (snapshots) or post to
@@ -37,8 +37,6 @@ pub mod camera;
 pub mod file_dialog;
 pub mod focus;
 pub mod graphics_context;
-// (stage 18 H) Haptic patterns, their players, ready-made effects, the platform's contract.
-pub mod haptics;
 pub mod host;
 pub mod idle;
 pub mod infinite_animation_policy;

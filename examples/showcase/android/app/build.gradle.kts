@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":kompoz-secrets"))
     implementation(project(":kompoz-storage-volumes"))
     implementation(project(":kompoz-authentication"))
+    implementation(project(":kompoz-haptics"))
 }
 
 /**

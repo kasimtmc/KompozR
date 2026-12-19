@@ -11,7 +11,6 @@ pub mod camera;
 pub mod desktop;
 pub mod event_loop;
 pub mod file_chooser;
-pub mod haptics;
 pub mod media;
 pub mod notifications;
 pub mod portal;

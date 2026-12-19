@@ -56,7 +56,6 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 **Durum ve etkiler**
 
 - *draw*: `rememberGraphicsLayer`, `rememberVectorPainter`
-- *haptics*: `rememberHapticPlayer`
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
 - *text*: `rememberTextMeasurer`
@@ -639,6 +638,12 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 **Durum ve etkiler**
 
 - *(kök)*: `rememberStorageVolumes`
+
+### kompoz-haptics — KompozR'ın kendi
+
+**Durum ve etkiler**
+
+- *(kök)*: `rememberHapticPlayer`
 
 ---
 

@@ -3,7 +3,7 @@
 //! only switched on and off ([`switched`]); macOS's feedback for an effect. Plain Rust, tested on every host; each
 //! platform's own form is its module's.
 
-use kompoz_ui::haptics::{HapticEffect, HapticParameter, HapticStretch};
+use crate::{HapticEffect, HapticParameter, HapticStretch};
 
 /// The longest step of an amplitude that changes, in milliseconds.
 const STEP_MILLIS: i32 = 20;
@@ -262,7 +262,7 @@ pub fn trackpad_feedback(effect: HapticEffect) -> isize {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use kompoz_ui::haptics::{HapticCurvePoint, HapticEvent, HapticParameterCurve, HapticPattern};
+    use crate::{HapticCurvePoint, HapticEvent, HapticParameterCurve, HapticPattern};
 
     pub(crate) fn tap(time_millis: i32, intensity: f32, sharpness: f32) -> HapticEvent {
         HapticEvent { time_millis, duration_millis: 0, intensity, sharpness }

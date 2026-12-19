@@ -49,6 +49,26 @@ use parking_lot::Mutex;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+
+/// (stage 20) What hears a host's lifecycle move: its dispatcher (the app's main one for the app's host, a window's
+/// own for a window's), the state it moved to (`DESTROYED` as the host goes). A KompozR library's hook
+/// ([`on_lifecycle_changed`]: kompoz-haptics stops a hidden app's player).
+pub type LifecycleHook = fn(&Dispatcher, LifecycleState);
+
+kompoz_runtime::tls::thread_local! {
+    static LIFECYCLE_HOOKS: RefCell<Vec<LifecycleHook>> = const { RefCell::new(Vec::new()) };
+}
+
+/// (stage 20) `hook` hears the lifecycle of every host of this thread (the UI thread's) from now on, after the
+/// lifecycle's own observers; the same hook again: kept once.
+pub fn on_lifecycle_changed(hook: LifecycleHook) {
+    LIFECYCLE_HOOKS.with(|h| {
+        let mut hooks = h.borrow_mut();
+        if !hooks.iter().any(|known| std::ptr::fn_addr_eq(*known, hook)) {
+            hooks.push(hook);
+        }
+    });
+}
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What the host provides at the root, as the platform sets it.
@@ -555,8 +575,6 @@ impl KompozHost {
                 LocalWindowInfo.provides(window_info.clone()),
                 LocalInputModeManager.provides(input_mode_manager.clone()),
                 LocalHapticFeedback.provides(HapticFeedback(platform.clone())),
-                crate::haptics::LocalHapticEngine
-                    .provides(crate::haptics::HapticEngine::new(platform.clone(), dispatcher.clone())),
                 LocalClipboard.provides(Clipboard(platform.clone())),
                 crate::camera::LocalCamera.provides(crate::camera::Camera(platform.clone())),
                 crate::notifications::LocalNotificationManager
@@ -632,7 +650,7 @@ impl KompozHost {
     pub fn set_lifecycle_state(&self, state: LifecycleState) {
         let resumed = state == LifecycleState::Resumed && self.lifecycle_state() != LifecycleState::Resumed;
         self.architecture.peek().set_lifecycle_state(state);
-        self.stop_haptics_if_hidden(state);
+        self.lifecycle_hooks(state);
         if resumed {
             // (stage 19: back from the system's settings: what waited for it told, the permissions read again)
             crate::permissions::app_resumed();
@@ -660,8 +678,13 @@ impl KompozHost {
         self.frames_pause_when_stopped.get() && !self.lifecycle_state().is_at_least(LifecycleState::Started)
     }
 
-    fn stop_haptics_if_hidden(&self, state: LifecycleState) {
-        crate::haptics::HapticEngine::new(self.platform.clone(), self.dispatcher.clone()).lifecycle_changed(state);
+    /// (stage 20) The hooks told: a library's, as the host's lifecycle moves (kompoz-haptics' player stopped as
+    /// the app is hidden).
+    fn lifecycle_hooks(&self, state: LifecycleState) {
+        let hooks = LIFECYCLE_HOOKS.with(|h| h.borrow().clone());
+        for hook in hooks {
+            hook(&self.dispatcher, state);
+        }
     }
 
     /// Composes `content` instead (at the next frame): a generation of its own, so the content's scope (which
@@ -2013,7 +2036,7 @@ impl Drop for KompozHost {
         if owner.lifecycle().current_state() != LifecycleState::Destroyed {
             owner.set_lifecycle_state(LifecycleState::Destroyed);
         }
-        self.stop_haptics_if_hidden(LifecycleState::Destroyed);
+        self.lifecycle_hooks(LifecycleState::Destroyed);
         self.composition.borrow_mut().take();
         if self.root.is_attached() {
             self.root.detach();

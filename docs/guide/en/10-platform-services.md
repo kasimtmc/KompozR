@@ -786,6 +786,7 @@ The web has no secret store: whatever a page keeps, any script of its origin rea
 package guide.platform
 
 import plyg.kompozr.foundation.*
+import plyg.kompozr.haptics.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*
@@ -863,7 +864,7 @@ pub fn Heart() {
 
 `capabilities()` says what the device can do: whether there is a vibrator, whether it vibrates stronger and weaker, which of Android's primitives it has. On Android the taps are the vibrator's own primitives where it has them, vibrations follow their sharpness on Android 16 hardware that can, and everything else is made of amplitudes, or of on and off; the user's touch feedback setting decides whether any of it is felt. On the web a phone's browser switches the motor on and off (Chrome on Android), on Linux phones feedbackd vibrates, a Mac's trackpad performs the ready-made effects; elsewhere the calls do nothing and give `false`.
 
-On Android the app's own manifest declares the permission (a normal one: the user isn't asked). Without it nothing plays, the log names the permission, and `capabilities().isPermissionMissing` is true:
+The engine is the KompozR library `kompoz-haptics` (the umbrella has it as `kompoz::haptics`); `LocalHapticFeedback`, the system's own feedback that the components ask for, stays the core's. On Android the library's Gradle module, `:kompoz-haptics`, declares the permission (a normal one: the user isn't asked), merged into the app's manifest. An app that takes it out of its merged manifest plays nothing, the log names the permission, and `capabilities().isPermissionMissing` is true:
 
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />

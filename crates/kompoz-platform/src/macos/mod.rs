@@ -42,7 +42,6 @@ mod display_link;
 // (kompoz-platform-sys's, as `sys` is: the KompozR libraries' macOS backends use them too)
 pub use kompoz_platform_sys::macos::exception;
 pub mod file_dialog;
-pub mod haptics;
 mod images;
 mod keyboard;
 mod native_layer;

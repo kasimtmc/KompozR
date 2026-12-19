@@ -14,8 +14,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- (stage 20) The authentication prompt's USE_BIOMETRIC, the haptics engine's VIBRATE, … are the KompozR
          libraries' own modules' (merged in). -->
-    <!-- LocalHapticEngine's effects and patterns. -->
-    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- QrScanner's camera (asked at run time, inside the scanner); the app runs without one. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature

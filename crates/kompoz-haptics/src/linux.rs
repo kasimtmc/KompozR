@@ -3,9 +3,9 @@
 //! in milliseconds, within the user's feedback settings. Where no such service is on the bus (a desktop), there are no
 //! haptics.
 
-use super::dbus::{Connection, Message, Type, Value, session_bus_address};
-use crate::haptics::{render, steps};
-use kompoz_ui::haptics::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
+use crate::shared::{render, steps};
+use crate::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
+use kompoz_platform_sys::linux::dbus::{Connection, Message, Type, Value, session_bus_address};
 use std::cell::OnceCell;
 use std::rc::Rc;
 use std::sync::mpsc::{Sender, channel};
@@ -49,7 +49,7 @@ kompoz_runtime::tls::thread_local! {
 
 /// The session's.
 pub fn haptics() -> Option<Rc<dyn PlatformHaptics>> {
-    let make = || Rc::new(FeedbackdHaptics::new(session_bus_address(), crate::system::app_id()));
+    let make = || Rc::new(FeedbackdHaptics::new(session_bus_address(), kompoz_platform_sys::system::app_id()));
     Some(HAPTICS.with(|h| h.get_or_init(make).clone()))
 }
 
@@ -78,7 +78,7 @@ impl FeedbackdHaptics {
                     let call = Message::method_call(Some(FEEDBACKD), PATH, Some(HAPTIC), "Vibrate")
                         .with_body(vec![Value::str(&app_id), Value::array(pair, steps.collect())]);
                     if let Err(e) = bus.call(call, TIMEOUT) {
-                        crate::system::log(&format!("kompoz: feedbackd: {e}"));
+                        kompoz_platform_sys::system::log(&format!("kompoz: feedbackd: {e}"));
                     }
                 }
             };
@@ -124,7 +124,7 @@ impl PlatformHaptics for FeedbackdHaptics {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::haptics::tests::{hum, stretch, tap};
+    use crate::shared::tests::{hum, stretch, tap};
 
     #[test]
     fn a_pattern_is_steps_of_a_strength() {

@@ -447,10 +447,6 @@ pub trait PlatformCallbacks {
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         let _ = kind;
     }
-    /// The device's haptics ([`HapticEngine`](crate::haptics::HapticEngine)'s); none: the platform has none.
-    fn haptics(&self) -> Option<Rc<dyn crate::haptics::PlatformHaptics>> {
-        None
-    }
     fn hide_software_keyboard(&self) {}
     /// The input method's handwriting started for the focused field's session (a stylus moved past the
     /// handwriting slop over it: Compose's `startStylusHandwriting`, Android 14's

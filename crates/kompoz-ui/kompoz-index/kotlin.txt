@@ -8,7 +8,6 @@ item	ACCESS_COARSE_LOCATION	ACCESS_COARSE_LOCATION	Constant	permissions	Manifest
 item	ACCESS_FINE_LOCATION	ACCESS_FINE_LOCATION	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	ACCESS_MEDIA_LOCATION	ACCESS_MEDIA_LOCATION	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	ACTIVITY_RECOGNITION	ACTIVITY_RECOGNITION	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
-item	ALL	ALL	Constant	haptics	HapticPrimitive		None	[HapticPrimitive; 8]	REACHABLE
 item	ALL	ALL	Constant	semantics::accessibility	TreeOptions		None	TreeOptions	
 item	ALL	ALL	Constant	user_dirs	UserDirectory		None	[UserDirectory; 9]	REACHABLE
 item	APPLICATION	APPLICATION	Constant	window::application	WindowId		None	WindowId	REACHABLE
@@ -202,7 +201,6 @@ param	shortcut	shortcut	Option<KeyShortcut>	rust	None	0
 param	on_checked_change	onCheckedChange	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
 item	Clear	Clear	Constant	input::key	Key		None	Key	
 item	ClearTextSubstitution	ClearTextSubstitution	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
-item	Click	Click	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Click	Click	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	ClipboardChangedEffect	ClipboardChangedEffect	Function	clipboard_watch			None	()	KOMPOZABLE|REACHABLE
 param	on_change	onChange	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -361,7 +359,6 @@ item	Equals	Equals	Constant	input::key	Key		None	Key
 item	Eraser	Eraser	Variant	input::pointer	PointerType		None	PointerType	
 item	Error	Error	Variant	camera	CameraEvent		None	CameraEvent	REACHABLE
 param	0	0	CameraError	none		0
-item	Error	Error	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
 item	Error	Error	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
 item	Error	Error	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Escape	Escape	Constant	input::key	Key		None	Key	
@@ -464,8 +461,6 @@ param	clip_path_data	clipPathData	Vec<PathNode>	rust	Vec::new()	0
 param	content	content	impl Fn()	none		0	Fn	0	()		0	0
 item	Guide	Guide	Constant	input::key	Key		None	Key	
 item	H	H	Constant	input::key	Key		None	Key	
-item	HAPTIC_MAX_CONTINUOUS_MILLIS	HAPTIC_MAX_CONTINUOUS_MILLIS	Value	haptics			None	i32	REACHABLE
-item	HAPTIC_TRANSIENT_MILLIS	HAPTIC_TRANSIENT_MILLIS	Value	haptics			None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_NO	HARDKEYBOARDHIDDEN_NO	Constant	configuration	Configuration		None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_UNDEFINED	HARDKEYBOARDHIDDEN_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_YES	HARDKEYBOARDHIDDEN_YES	Constant	configuration	Configuration		None	i32	REACHABLE
@@ -473,26 +468,6 @@ item	Hand	Hand	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	Handwriting	Handwriting	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	HandwritingDeletePreview	HandwritingDeletePreview	Variant	text_input	TextHighlightType		None	TextHighlightType	REACHABLE
 item	HandwritingSelectPreview	HandwritingSelectPreview	Variant	text_input	TextHighlightType		None	TextHighlightType	REACHABLE
-item	HapticContinuous	HapticContinuous	Function	haptics			None	HapticEvent	NAMED|REACHABLE
-param	duration_millis	durationMillis	i32	none		0
-param	time_millis	timeMillis	i32	rust	0	0
-param	intensity	intensity	f32	rust	1.0	0
-param	sharpness	sharpness	f32	rust	0.5	0
-item	HapticCurvePoint	HapticCurvePoint	Function	haptics			None	HapticCurvePoint	NAMED|REACHABLE
-param	time_millis	timeMillis	i32	none		0
-param	value	value	f32	none		0
-item	HapticParameterCurve	HapticParameterCurve	Function	haptics			None	HapticParameterCurve	NAMED|REACHABLE
-param	parameter	parameter	HapticParameter	none		0
-param	points	points	Vec<HapticCurvePoint>	none		0
-param	time_millis	timeMillis	i32	rust	0	0
-item	HapticPattern	HapticPattern	Function	haptics			None	HapticPattern	NAMED|REACHABLE
-param	events	events	Vec<HapticEvent>	none		0
-param	curves	curves	Vec<HapticParameterCurve>	rust	Vec::new()	0
-param	duration_millis	durationMillis	Option<i32>	rust	None	0
-item	HapticTransient	HapticTransient	Function	haptics			None	HapticEvent	NAMED|REACHABLE
-param	time_millis	timeMillis	i32	rust	0	0
-param	intensity	intensity	f32	rust	1.0	0
-param	sharpness	sharpness	f32	rust	0.5	0
 item	Hdr10	Hdr10	Variant	platform	HdrType		None	HdrType	REACHABLE
 item	Hdr10Plus	Hdr10Plus	Variant	platform	HdrType		None	HdrType	REACHABLE
 item	Heading	Heading	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
@@ -523,11 +498,6 @@ item	ImageAndVideo	ImageAndVideo	Variant	file_dialog	FileKitTypeKind		None	FileK
 item	Ime	Ime	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	ImeAction	ImeAction	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	ImeAction	ImeAction	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ImeAction>	
-item	ImpactHeavy	ImpactHeavy	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
-item	ImpactLight	ImpactLight	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
-item	ImpactMedium	ImpactMedium	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
-item	ImpactRigid	ImpactRigid	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
-item	ImpactSoft	ImpactSoft	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
 item	InBackground	InBackground	Variant	clipboard_watch	ClipboardWatchSupport		None	ClipboardWatchSupport	REACHABLE
 item	InUse	InUse	Variant	camera	CameraError		None	CameraError	REACHABLE
 item	Inactive	Inactive	Variant	focus	FocusState		None	FocusState	REACHABLE
@@ -544,7 +514,6 @@ item	Insert	Insert	Constant	input::key	Key		None	Key
 item	InsertTextAtCursor	InsertTextAtCursor	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 param	0	0	String	none		0
 item	InsertTextAtCursor	InsertTextAtCursor	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<dyn Fn(AnnotatedString) -> bool>>	
-item	Intensity	Intensity	Variant	haptics	HapticParameter		None	HapticParameter	REACHABLE
 item	InterceptPlatformTextInput	InterceptPlatformTextInput	Function	platform_text_input			None	()	KOMPOZABLE|REACHABLE
 param	interceptor	interceptor	Rc<dyn PlatformTextInputInterceptor>	none		0	Fn	2	PlatformTextInputMethodRequest	PlatformTextInputSession	Infallible		1	1
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -630,7 +599,6 @@ item	LocalDensity	LocalDensity	Value	platform			None	KompozitionLocal<Density>	R
 item	LocalDynamicTonalPalette	LocalDynamicTonalPalette	Value	platform			None	KompozitionLocal<Option<DynamicTonalPalette>>	REACHABLE
 item	LocalFocusManager	LocalFocusManager	Value	platform			None	KompozitionLocal<crate::focus::FocusManager>	REACHABLE
 item	LocalFontFamilyResolver	LocalFontFamilyResolver	Value	platform			None	KompozitionLocal<Rc<dyn FontFamilyResolver>>	REACHABLE
-item	LocalHapticEngine	LocalHapticEngine	Value	haptics			None	KompozitionLocal<HapticEngine>	REACHABLE
 item	LocalHapticFeedback	LocalHapticFeedback	Value	platform			None	KompozitionLocal<HapticFeedback>	REACHABLE
 item	LocalHdrCapabilities	LocalHdrCapabilities	Value	platform			None	KompozitionLocal<HdrCapabilities>	REACHABLE
 item	LocalIdleWorkQueue	LocalIdleWorkQueue	Value	idle			None	KompozitionLocal<Option<IdleWorkQueue>>	REACHABLE
@@ -667,7 +635,6 @@ item	LoremIpsum	LoremIpsum	Function	tooling::preview			None	LoremIpsum	REACHABLE
 item	LoremIpsum	new	Function	tooling::preview	LoremIpsum		None	LoremIpsum	REACHABLE
 param	words	words	i32	none		0
 item	Low	Low	Variant	notifications	NotificationImportance		None	NotificationImportance	REACHABLE
-item	LowTick	LowTick	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	M	M	Constant	input::key	Key		None	Key	
 item	MAIN	MAIN	Constant	window::application	WindowId		None	WindowId	REACHABLE
 item	MANAGE_EXTERNAL_STORAGE	MANAGE_EXTERNAL_STORAGE	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -978,8 +945,6 @@ item	ProgramYellow	ProgramYellow	Constant	input::key	Key		None	Key
 item	ProgressBarRangeInfo	ProgressBarRangeInfo	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ProgressBarRangeInfo>	
 item	Public	Public	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Q	Q	Constant	input::key	Key		None	Key	
-item	QuickFall	QuickFall	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
-item	QuickRise	QuickRise	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	R	R	Constant	input::key	Key		None	Key	
 item	READ_CALENDAR	READ_CALENDAR	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	READ_CONTACTS	READ_CONTACTS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -1077,7 +1042,6 @@ item	SegmentFrequentTick	SegmentFrequentTick	Variant	platform	HapticFeedbackType
 item	SegmentTick	SegmentTick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	SelectableGroup	SelectableGroup	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	Selected	Selected	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<bool>	
-item	Selection	Selection	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
 item	SelfOnly	SelfOnly	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
 item	Semantics	Semantics	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Semicolon	Semicolon	Constant	input::key	Key		None	Key	
@@ -1104,7 +1068,6 @@ item	Seven	Seven	Constant	input::key	Key		None	Key
 item	Shape	Shape	Variant	draw::modifiers	BlurredEdgeTreatment		None	BlurredEdgeTreatment	REACHABLE
 param	0	0	Arc<dyn Shape>	none		0
 item	Shape	Shape	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<Arc<dyn Shape>>	
-item	Sharpness	Sharpness	Variant	haptics	HapticParameter		None	HapticParameter	REACHABLE
 item	Shift	Shift	Constant	input::key	KeyModifiers		None	KeyModifiers	
 item	Shift	Shift	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	ShiftLeft	ShiftLeft	Constant	input::key	Key		None	Key	
@@ -1119,14 +1082,12 @@ item	Six	Six	Constant	input::key	Key		None	Key
 item	SkipSubtreeAndContinueTraversal	SkipSubtreeAndContinueTraversal	Variant	modifier::node	TraversalDecision		None	TraversalDecision	
 item	Slash	Slash	Constant	input::key	Key		None	Key	
 item	Sleep	Sleep	Constant	input::key	Key		None	Key	
-item	SlowRise	SlowRise	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	SmsOtpCode	SmsOtpCode	Function	semantics::properties	ContentType		None	ContentType	
 item	SoftKeyboardKeyInput	SoftKeyboardKeyInput	Constant	modifier::node	NodeKind		None	NodeKind	
 item	SoftLeft	SoftLeft	Constant	input::key	Key		None	Key	
 item	SoftRight	SoftRight	Constant	input::key	Key		None	Key	
 item	SoftSleep	SoftSleep	Constant	input::key	Key		None	Key	
 item	Spacebar	Spacebar	Constant	input::key	Key		None	Key	
-item	Spin	Spin	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Start	Start	Constant	alignment	Alignment		None	HorizontalAlignment	REACHABLE
 item	StateDescription	StateDescription	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
 item	StatusBars	StatusBars	Variant	activity_window	SystemBarsType		None	SystemBarsType	REACHABLE
@@ -1148,7 +1109,6 @@ item	SubcomposeLayoutState	SubcomposeLayoutState	Function	layout::subcompose			N
 param	slot_reuse_policy	slotReusePolicy	Rc<dyn SubcomposeSlotReusePolicy>	kotlin	SubcomposeSlotReusePolicy(0)	0
 item	SubcomposeSlotReusePolicy	SubcomposeSlotReusePolicy	Function	layout::subcompose			None	Rc<dyn SubcomposeSlotReusePolicy>	
 param	max_slots_to_retain_for_reuse	maxSlotsToRetainForReuse	usize	none		0
-item	Success	Success	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
 item	Switch	Switch	Variant	semantics::properties	Role		None	Role	
 item	SwitchCharset	SwitchCharset	Constant	input::key	Key		None	Key	
 item	Sym	Sym	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
@@ -1189,10 +1149,8 @@ item	TextHandleMove	TextHandleMove	Variant	platform	HapticFeedbackType		None	Hap
 item	TextSelectionRange	TextSelectionRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<TextRange>	
 item	TextSubstitution	TextSubstitution	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<AnnotatedString>	
 item	Three	Three	Constant	input::key	Key		None	Key	
-item	Thud	Thud	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	ThumbsDown	ThumbsDown	Constant	input::key	Key		None	Key	
 item	ThumbsUp	ThumbsUp	Constant	input::key	Key		None	Key	
-item	Tick	Tick	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Time	Time	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Toggle	Toggle	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	Toggle2D3D	Toggle2D3D	Constant	input::key	Key		None	Key	
@@ -1317,7 +1275,6 @@ item	WRITE_CONTACTS	WRITE_CONTACTS	Constant	permissions	ManifestPermission		None
 item	WRITE_EXTERNAL_STORAGE	WRITE_EXTERNAL_STORAGE	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	Wait	Wait	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	WakeUp	WakeUp	Constant	input::key	Key		None	Key	
-item	Warning	Warning	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
 item	Warning	Warning	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Waterfall	Waterfall	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	Wayland	Wayland	Variant	platform	NativeLayerHandle		None	NativeLayerHandle	REACHABLE
@@ -1681,7 +1638,6 @@ param	cx	cx	&NodeCx	none		0
 item	canFocus	can_focus	Property	focus::properties	FocusProperties		Ref	bool	SETTER
 item	canRequest	can_request	Method	permissions	PermissionStatus		Ref	bool	REACHABLE
 item	cancel	cancel	Method	autofill	AutofillManager		Ref	()	REACHABLE
-item	cancel	cancel	Method	haptics		PlatformHaptics	Ref	()	REACHABLE
 item	cancel	cancel	Method	idle	IdleWorkQueue		Ref	()	REACHABLE
 param	owner	owner	usize	none		0
 item	cancel	cancel	Method	layout::subcompose	PausedPrecomposition		Ref	()	
@@ -1696,8 +1652,6 @@ item	cancelFocusChange	cancel_focus_change	Method	focus::properties	FocusEnterEx
 item	cancelled	cancelled	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 item	canvas	canvas	Method	draw::scope	DrawContext		RefMut	Canvas<'_>	REACHABLE
 item	canvas	canvas	Method	draw::scope	DrawScope		RefMut	Canvas<'_>	REACHABLE
-item	capabilities	capabilities	Method	haptics		PlatformHaptics	Ref	HapticCapabilities	REACHABLE
-item	capabilities	capabilities	Method	haptics	HapticEngine		Ref	HapticCapabilities	NAMED|REACHABLE
 item	captionBar	caption_bar	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 item	captureFocus	capture_focus	Method	focus	NodeCx		Ref	bool	REACHABLE
 item	captureFocus	capture_focus	Method	focus::requester	FocusRequester		Ref	bool	
@@ -1721,10 +1675,6 @@ item	characterAt	character_at	Method	platform_text_layout	PlatformTextLayout		Re
 param	point	point	Offset	none		0
 item	characterIndex	character_index	Method	platform_text_layout	PlatformTextLayout		Ref	Option<usize>	REACHABLE
 param	offset	offset	usize	none		0
-item	checked	checked	Function	haptics	HapticPattern		None	Result<HapticPattern, HapticPatternError>	REACHABLE
-param	events	events	Vec<HapticEvent>	none		0
-param	curves	curves	Vec<HapticParameterCurve>	none		0
-param	duration_millis	durationMillis	Option<i32>	none		0
 item	children	children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNode>>	
 item	children	children	Method	semantics::node	SemanticsNode		Ref	Vec<SemanticsNode>	
 item	chosen	chosen	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
@@ -1955,7 +1905,6 @@ item	cursor	cursor	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	icon	icon	PointerIcon	none		0
 item	cursorRect	cursor_rect	Method	platform_text_layout	PlatformTextLayout		Ref	Rect	REACHABLE
 param	offset	offset	usize	none		0
-item	curves	curves	Method	haptics	HapticPattern		Ref	Vec<HapticParameterCurve>	REACHABLE
 item	custom	custom	Function	alignment	Alignment		None	Alignment	REACHABLE
 param	align	align	impl Fn(IntSize, IntSize, LayoutDirection) -> IntOffset + 'static	none		0	Fn	3	IntSize	IntSize	LayoutDirection	IntOffset		0	0
 item	custom	custom	Function	alignment	HorizontalAlignment		None	HorizontalAlignment	REACHABLE
@@ -2565,8 +2514,6 @@ param	shadow	shadow	Shadow	none		0
 item	dropShadow	drop_shadow_block	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 param	block	block	impl Fn(&mut ShadowScope) + 'static	none		0	Fn	1	&mut ShadowScope	()	ShadowScope	0	0
-item	durationMillis	duration_millis	Property	haptics	HapticEvent		Ref	i32	REACHABLE
-item	durationMillis	duration_millis	Method	haptics	HapticPattern		Ref	i32	REACHABLE
 item	edgeTreatment	edge_treatment	Property	draw::modifiers	BlurScope		Ref	BlurredEdgeTreatment	REACHABLE|SETTER
 item	effectCoroutineContext	effect_coroutine_context	Method	host	KompozHost		Ref	CoroutineContext	REACHABLE
 item	element	element	Function	modifier	Modifier		None	Modifier	REACHABLE
@@ -2596,7 +2543,6 @@ item	establishTextInputSession	establish_text_input_session	Function	platform_te
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
 param	block	block	impl FnOnce(PlatformTextInputSessionScope) -> Fut + 'static	none		0	FnOnce	1	PlatformTextInputSessionScope	Infallible	PlatformTextInputSessionScope	1	0
-item	events	events	Method	haptics	HapticPattern		Ref	Vec<HapticEvent>	REACHABLE
 item	exit	exit	Method	window::application		ApplicationControl	Ref	()	REACHABLE
 item	exitApplication	exit_application	Function	window::application			None	()	REACHABLE
 item	exitApplication	exit_application	Method	window::application	ApplicationScope		Ref	()	REACHABLE
@@ -2833,11 +2779,8 @@ item	handles	handles	Method	permissions		PlatformPermissions	Ref	bool	REACHABLE
 param	permission	permission	&str	none		0
 item	hapticFeedback	haptic_feedback	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	kind	kind	HapticFeedbackType	none		0
-item	haptics	haptics	Method	platform		PlatformCallbacks	Ref	Option<Rc<dyn crate::haptics::PlatformHaptics>>	REACHABLE
 item	hardKeyboardHidden	hard_keyboard_hidden	Method	configuration	Configuration		Ref	i32	REACHABLE
-item	hasAmplitudeControl	has_amplitude_control	Property	haptics	HapticCapabilities		Ref	bool	REACHABLE
 item	hasCamera	has_camera	Method	media_query	UiMediaScope		Ref	bool	REACHABLE
-item	hasEffects	has_effects	Property	haptics	HapticCapabilities		Ref	bool	REACHABLE
 item	hasEligibleDropTarget	has_eligible_drop_target	Method	draganddrop	DragAndDropNode		Ref	bool	REACHABLE
 item	hasFocus	has_focus	Method	focus	FocusState		Value	bool	REACHABLE
 item	hasFocus	has_focus	Method	focus::owner	FocusOwner		Ref	bool	
@@ -2860,10 +2803,8 @@ item	hasPendingWorkBesidesRecomposition	has_pending_work_besides_recomposition	M
 item	hasPendingWorkBesidesRecompositionBeforeDrawing	has_pending_work_besides_recomposition_before_drawing	Method	host	KompozHost		Ref	bool	REACHABLE
 item	hasPendingWorkWithoutFrame	has_pending_work_without_frame	Method	host	KompozHost		Ref	bool	REACHABLE
 item	hasSession	has_session	Method	text_input	TextInputService		Ref	bool	REACHABLE
-item	hasSharpnessControl	has_sharpness_control	Property	haptics	HapticCapabilities		Ref	bool	REACHABLE
 item	hasText	has_text	Method	clipboard	ClipEntry		Ref	bool	REACHABLE
 item	hasText	has_text	Method	platform	ClipboardManager		Ref	bool	REACHABLE
-item	hasVibrator	has_vibrator	Property	haptics	HapticCapabilities		Ref	bool	REACHABLE
 item	hasWork	has_work	Method	idle	IdleWorkQueue		Ref	bool	REACHABLE
 item	hasWorkOf	has_work_of	Method	idle	IdleWorkQueue		Ref	bool	REACHABLE
 param	owner	owner	usize	none		0
@@ -3010,8 +2951,6 @@ item	insets	insets	Method	platform	SystemInsets		Ref	Insets	REACHABLE
 param	kind	kind	InsetsKind	none		0
 item	insets	insets	Method	platform	SystemInsetsHolder		Ref	Insets	REACHABLE
 param	kind	kind	InsetsKind	none		0
-item	intensity	intensity	Property	haptics	HapticEvent		Ref	f32	REACHABLE
-item	intensity	intensity	Method	haptics	HapticPlayer		Ref	f32	REACHABLE
 item	interceptOutOfBoundsChildEvents	intercept_out_of_bounds_child_events	Method	input		PointerInputModifierNode	Ref	bool	REACHABLE
 item	interceptOutOfBoundsChildEvents	intercept_out_of_bounds_child_events	Method	input::suspending	PointerInputScope		Ref	bool	
 item	interceptStartInputMethod	intercept_start_input_method	Method	platform_text_input		PlatformTextInputInterceptor	Ref	SessionFuture	REACHABLE|SUSPEND
@@ -3126,7 +3065,6 @@ param	size	size	i32	none		0
 item	isLookahead	is_lookahead	Method	layout::coordinates	LayoutCoordinates		Ref	bool	
 item	isLookingAhead	is_looking_ahead	Method	layout::measure	MeasureScope		Ref	bool	
 item	isLookingAhead	is_looking_ahead	Method	layout::measure	PlacementScope		Ref	bool	
-item	isLooping	is_looping	Method	haptics	HapticPlayer		Ref	bool	REACHABLE
 item	isMeasurementApproachInProgress	is_measurement_approach_in_progress	Method	layout::lookahead		ApproachLayoutModifierNode	RefMut	bool	
 param	lookahead_size	lookaheadSize	IntSize	none		0
 item	isMergingSemanticsOfDescendants	is_merging_semantics_of_descendants	Method	semantics::node	SemanticsNode		Ref	bool	
@@ -3143,7 +3081,6 @@ item	isOutOfBounds	is_out_of_bounds	Method	input::pointer	PointerInputChange		Re
 param	size	size	IntSize	none		0
 param	extended_touch_padding	extendedTouchPadding	Size	none		0
 item	isPermanentlyDenied	is_permanently_denied	Method	permissions	PermissionStatus		Ref	bool	REACHABLE
-item	isPermissionMissing	is_permission_missing	Property	haptics	HapticCapabilities		Ref	bool	REACHABLE
 item	isPlaced	is_placed	Method	node::layout_node	LayoutNode		Ref	bool	
 item	isPlaced	is_placed	Method	semantics::node	SemanticsNode		Ref	bool	
 item	isPlacementApproachInProgress	is_placement_approach_in_progress	Method	layout::lookahead		ApproachLayoutModifierNode	RefMut	bool	
@@ -3151,7 +3088,6 @@ param	scope	scope	&PlacementScope	none		0
 param	lookahead_coordinates	lookaheadCoordinates	&LayoutCoordinates	none		0
 item	isPlainTextType	is_plain_text_type	Function	clipboard			None	bool	REACHABLE
 param	mime_type	mimeType	&str	none		0
-item	isPlaying	is_playing	Method	haptics	HapticPlayer		Ref	bool	REACHABLE
 item	isPopupRoot	is_popup_root	Method	window	LayoutNode		Ref	bool	REACHABLE
 item	isPressed	is_pressed	Method	input::pointer	PointerButtons		Value	bool	
 param	button_index	buttonIndex	u32	none		0
@@ -3180,7 +3116,6 @@ item	isSupported	is_supported	Method	window::fullscreen	WindowFullscreen		Ref	bo
 item	isSymPressed	is_sym_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isSystemInDarkTheme	is_system_in_dark_theme	Function	platform			None	bool	REACHABLE
 item	isTertiaryPressed	is_tertiary_pressed	Method	input::pointer	PointerButtons		Value	bool	
-item	isTransient	is_transient	Method	haptics	HapticEvent		Ref	bool	REACHABLE
 item	isTransparent	is_transparent	Method	semantics::node	SemanticsNode		Ref	bool	
 item	isTraySupported	is_tray_supported	Function	window::application			None	bool	REACHABLE
 item	isVisible	is_visible	Method	platform	SystemInsets		Ref	bool	REACHABLE
@@ -3590,8 +3525,6 @@ param	top_left	topLeft	f32	none		0
 param	top_right	topRight	f32	none		0
 param	bottom_right	bottomRight	f32	none		0
 param	bottom_left	bottomLeft	f32	none		0
-item	new	new	Function	haptics	HapticStretch		None	HapticStretch	REACHABLE
-param	pattern	pattern	HapticPattern	none		0
 item	new	new	Function	host	KompozHost		None	KompozHost	REACHABLE
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 item	new	new	Function	idle	IdleScope		None	IdleScope	REACHABLE
@@ -3793,7 +3726,6 @@ item	noSystemInsets	no_system_insets	Function	platform			None	SystemInsetsHolder
 item	node	node	Method	modifier::node_base		ModifierNodeBase	Ref	&Self	
 item	nodeHandle	node_handle	Method	modifier::node_base		ModifierNodeBase	Ref	Option<NodeHandle>	
 item	notImportantForAccessibility	not_important_for_accessibility	Method	semantics::configuration	SemanticsPropertyKey		Value	Self	CONST
-item	notPlayed	not_played	Method	haptics		PlatformHaptics	Ref	()	REACHABLE
 item	notificationId	notification_id	Property	notifications	NotificationActionEvent		Ref	i32	REACHABLE
 item	notifications	notifications	Method	platform		PlatformCallbacks	Ref	Option<Arc<dyn crate::notifications::PlatformNotifications>>	REACHABLE
 item	notify	notify	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
@@ -3934,6 +3866,8 @@ item	onLayoutRectChangedWith	on_layout_rect_changed_with	Method	layout::visibili
 param	throttle_millis	throttleMillis	i64	none		0
 param	debounce_millis	debounceMillis	i64	none		0
 param	callback	callback	impl Fn(&RelativeLayoutBounds) + 'static	none		0	Fn	1	&RelativeLayoutBounds	()		0	0
+item	onLifecycleChanged	on_lifecycle_changed	Function	host			None	()	REACHABLE
+param	hook	hook	LifecycleHook	none		0
 item	onLongClick	on_long_click	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
@@ -4106,7 +4040,6 @@ param	position	position	Offset	none		0
 param	type	type	PointerEventType	none		0
 param	offset	offset	Offset	none		0
 item	panOffset	pan_offset	Property	input::pointer	PointerInputChange		Ref	Offset	
-item	parameter	parameter	Property	haptics	HapticParameterCurve		Ref	HapticParameter	REACHABLE
 item	parent	parent	Method	node::layout_node	LayoutNode		Ref	Option<Rc<LayoutNode>>	
 item	parent	parent	Method	semantics::node	SemanticsNode		Ref	Option<SemanticsNode>	
 item	parentCoordinates	parent_coordinates	Method	layout::coordinates	LayoutCoordinates		Ref	Option<LayoutCoordinates>	
@@ -4125,9 +4058,6 @@ item	pasteText	paste_text	Method	semantics::properties	SemanticsConfiguration		R
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
 item	pathEffect	path_effect	Property	draw::canvas	Paint		Ref	Option<PathEffect>	SETTER
-item	pattern	pattern	Method	haptics	HapticEffect		Ref	HapticPattern	REACHABLE
-param	intensity	intensity	f32	none		0
-item	pattern	pattern	Method	haptics	HapticPlayer		Ref	HapticPattern	REACHABLE
 item	peek	peek	Method	window::application	WindowState		Ref	(WindowPlacement, bool, WindowPosition, DpSize)	REACHABLE
 item	peekIgnoringVisibility	peek_ignoring_visibility	Method	platform	SystemInsetsHolder		Ref	Option<Insets>	REACHABLE
 param	kind	kind	InsetsKind	none		0
@@ -4137,12 +4067,6 @@ item	pending	pending	Method	platform	DeepLinks		Ref	Option<String>	REACHABLE
 item	pendingDraws	pending_draws	Function	draw::bitmap			None	Vec<Arc<Picture>>	
 param	bitmap	bitmap	&ImageBitmap	none		0
 item	percent	percent	Method	notifications	NotificationProgress		Ref	Option<i32>	REACHABLE
-item	perform	perform	Method	haptics		PlatformHaptics	Ref	bool	REACHABLE
-param	effect	effect	HapticEffect	none		0
-param	intensity	intensity	f32	none		0
-item	perform	perform	Method	haptics	HapticEngine		Ref	bool	NAMED|REACHABLE
-param	effect	effect	HapticEffect	none		0
-param	intensity	intensity	f32	rust	1.0	0
 item	performAutofill	perform_autofill	Method	host	KompozHost		Ref	bool	REACHABLE
 param	id	id	u64	none		0
 param	data	data	crate::semantics::FillableData	none		0
@@ -4154,9 +4078,6 @@ param	action	action	SemanticsAction	none		0
 item	performSemanticsAction	perform_semantics_action	Method	semantics::accessibility	SemanticsOwner		Ref	bool	
 param	id	id	u64	none		0
 param	action	action	SemanticsAction	none		0
-item	performWith	perform_with	Method	haptics	HapticEngine		Ref	bool	NAMED|REACHABLE
-param	effect	effect	HapticEffect	none		0
-param	intensity	intensity	f32	none		0
 item	permission	permission	Method	camera		PlatformCamera	Ref	CameraPermission	REACHABLE
 item	permission	permission	Method	camera	Camera		Ref	CameraPermission	REACHABLE
 item	permission	permission	Property	permissions	PermissionState		Ref	String	REACHABLE
@@ -4237,8 +4158,6 @@ param	bounds	bounds	Rect	none		0
 item	platformDragEnded	platform_drag_ended	Method	host	KompozHost		Ref	()	REACHABLE
 param	action	action	Option<DragAndDropTransferAction>	none		0
 item	platformTextLayout	platform_text_layout	Method	platform_text_input	PlatformTextInputMethodRequest		Ref	Option<PlatformTextLayout>	REACHABLE
-item	play	play	Method	haptics	HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
-param	pattern	pattern	HapticPattern	none		0
 item	pointerCancel	pointer_cancel	Method	host	KompozHost		Ref	()	REACHABLE
 item	pointerDown	pointer_down	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
@@ -4268,7 +4187,6 @@ param	position	position	Offset	none		0
 param	time_nanos	timeNanos	i64	none		0
 param	pointer_id	pointerId	i64	none		0
 item	pointersDown	pointers_down	Method	input	InputState		Ref	Vec<(i64, Offset)>	REACHABLE
-item	points	points	Property	haptics	HapticParameterCurve		Ref	Vec<HapticCurvePoint>	REACHABLE
 item	popAntiAlias	pop_anti_alias	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 item	popBlendMode	pop_blend_mode	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 item	popClip	pop_clip	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
@@ -4311,14 +4229,6 @@ item	preferredFrameRateCategory	preferred_frame_rate_category	Method	host	Kompoz
 item	premeasure	premeasure	Method	layout::subcompose	PrecomposedSlotHandle		Ref	()	
 param	index	index	usize	none		0
 param	constraints	constraints	Constraints	none		0
-item	prepare	prepare	Method	haptics		PlatformHaptics	Ref	PreparedHaptic	REACHABLE
-param	stretch	stretch	&HapticStretch	none		0
-item	prepare	prepare	Method	haptics	HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
-param	pattern	pattern	HapticPattern	none		0
-param	is_looping	isLooping	bool	rust	false	0
-item	prepareWith	prepare_with	Method	haptics	HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
-param	pattern	pattern	HapticPattern	none		0
-param	is_looping	isLooping	bool	none		0
 item	pressed	pressed	Property	input::pointer	PointerInputChange		Ref	bool	
 item	pressure	pressure	Property	input::pointer	PointerInputChange		Ref	f32	
 item	previous	previous	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
@@ -4326,7 +4236,6 @@ item	previousPosition	previous_position	Property	input::pointer	PointerInputChan
 item	previousPressed	previous_pressed	Property	input::pointer	PointerInputChange		Ref	bool	
 item	previousUptimeMillis	previous_uptime_millis	Property	input::pointer	PointerInputChange		Ref	i64	
 item	primaryClipChanged	primary_clip_changed	Function	clipboard_watch			None	()	REACHABLE
-item	primitives	primitives	Property	haptics	HapticCapabilities		Ref	Vec<HapticPrimitive>	REACHABLE
 item	processInvalidations	process_invalidations	Method	focus::owner	FocusOwner		Ref	()	
 item	progress	progress	Property	back	BackEventCompat		Ref	f32	REACHABLE
 item	progress	progress	Property	notifications	NotificationProgress		Ref	i32	REACHABLE
@@ -4475,9 +4384,6 @@ param	offset	offset	DpOffset	rust	DpOffset::Zero	0
 param	alignment	alignment	Alignment	rust	Alignment::BottomEnd	0
 param	window_margin	windowMargin	Dp	rust	Dp(4.0)	0
 item	rememberGraphicsLayer	remember_graphics_layer	Function	draw::graphics_layer			None	GraphicsLayer	KOMPOZABLE
-item	rememberHapticPlayer	remember_haptic_player	Function	haptics			None	HapticPlayer	KOMPOZABLE|NAMED|REACHABLE
-param	pattern	pattern	HapticPattern	none		0
-param	is_looping	isLooping	bool	rust	false	0
 item	rememberMultiplePermissionsState	remember_multiple_permissions_state	Function	permissions			None	MultiplePermissionsState	KOMPOZABLE|NAMED|REACHABLE
 param	permissions	permissions	Vec<String>	none		0
 param	on_permissions_result	onPermissionsResult	impl Fn(KtMap<String, bool>) + 'static	rust	| _ | { }	0	Fn	1	KtMap<String, bool>	()		0	0
@@ -5005,8 +4911,6 @@ item	setInputText	set_input_text	Method	semantics::properties	SemanticsConfigura
 param	text	text	impl Into<AnnotatedString>	none		0
 item	setInputTextSuggestionState	set_input_text_suggestion_state	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	state	state	InputTextSuggestionState	none		0
-item	setIntensity	set_intensity	Method	haptics	HapticPlayer		Ref	()	REACHABLE
-param	value	value	f32	none		0
 item	setInterceptOutOfBoundsChildEvents	set_intercept_out_of_bounds_child_events	Method	input::suspending	PointerInputScope		Ref	()	
 param	intercept	intercept	bool	none		0
 item	setIsContainer	set_is_container	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
@@ -5146,8 +5050,6 @@ item	setShadowElevation	set_shadow_elevation	Method	draw::graphics_layer	Graphic
 param	value	value	f32	none		0
 item	setShape	set_shape	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	shape	shape	Arc<dyn Shape>	none		0
-item	setSharpness	set_sharpness	Method	haptics	HapticPlayer		Ref	()	REACHABLE
-param	value	value	f32	none		0
 item	setShellBackend	set_shell_backend	Function	shell			None	()	REACHABLE
 param	backend	backend	Option<Rc<dyn ShellBackend>>	none		0
 item	setSize	set_size	Method	window::application	WindowState		Ref	()	REACHABLE
@@ -5256,8 +5158,6 @@ item	shape	shape	Property	layout::layer	GraphicsLayerScope		Ref	Arc<dyn Shape>	S
 item	sharePointerInputWithSiblings	share_pointer_input_with_siblings	Method	input		PointerInputModifierNode	Ref	bool	REACHABLE
 item	sharesConsumptionWith	shares_consumption_with	Method	input::pointer	PointerInputChange		Ref	bool	
 param	other	other	&PointerInputChange	none		0
-item	sharpness	sharpness	Property	haptics	HapticEvent		Ref	f32	REACHABLE
-item	sharpness	sharpness	Method	haptics	HapticPlayer		Ref	f32	REACHABLE
 item	shortcutItem	shortcut_item	Function	window::menu			None	Option<Vec<usize>>	REACHABLE
 param	items	items	&[MenuItem]	none		0
 param	event	event	&crate::input::KeyEvent	none		0
@@ -5342,7 +5242,6 @@ item	start	start	Method	camera	Camera		Ref	Result<Box<dyn CameraSession>, Camera
 param	request	request	&CameraRequest	none		0
 param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
 item	start	start	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
-item	start	start	Method	haptics	HapticPlayer		Ref	bool	REACHABLE
 item	startDragAndDrop	start_drag_and_drop	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
 param	drag	drag	&crate::draganddrop::PlatformDragAndDrop	none		0
 item	startDragAndDropTransfer	start_drag_and_drop_transfer	Method	draganddrop		DragAndDropStartTransferScope	Ref	bool	REACHABLE
@@ -5388,7 +5287,6 @@ item	status	status	Method	permissions	Permissions		Ref	PermissionStatus	REACHABL
 param	permission	permission	&str	none		0
 item	status	status	Method	platform		TextToolbar	Ref	TextToolbarStatus	REACHABLE
 item	statusBars	status_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
-item	stop	stop	Method	haptics	HapticPlayer		Ref	()	REACHABLE
 item	stopForeground	stop_foreground	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
 param	id	id	i32	none		0
 item	stopInput	stop_input	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
@@ -5454,8 +5352,6 @@ item	subtreeSortedByGeometryGrouping	subtree_sorted_by_geometry_grouping	Method	
 param	is_visible	isVisible	&dyn Fn(&SemanticsNode) -> bool	none		0	Fn	1	&SemanticsNode	bool		0	0
 param	is_focusable_container	isFocusableContainer	&dyn Fn(&SemanticsNode) -> bool	none		0	Fn	1	&SemanticsNode	bool		0	0
 param	list	list	Vec<SemanticsNode>	none		0
-item	supports	supports	Method	haptics	HapticCapabilities		Ref	bool	REACHABLE
-param	primitive	primitive	HapticPrimitive	none		0
 item	swipeEdge	swipe_edge	Property	back	BackEventCompat		Ref	SwipeEdge	REACHABLE
 item	systemBars	system_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 item	systemBarsAppearance	system_bars_appearance	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -5509,9 +5405,6 @@ item	then	then	Method	modifier	Modifier		Value	Modifier	REACHABLE
 param	other	other	Modifier	none		0
 item	thenElement	then_element	Method	modifier	Modifier		Value	Modifier	REACHABLE
 param	element	element	impl ModifierNodeElement	none		0
-item	timeMillis	time_millis	Property	haptics	HapticCurvePoint		Ref	i32	REACHABLE
-item	timeMillis	time_millis	Property	haptics	HapticEvent		Ref	i32	REACHABLE
-item	timeMillis	time_millis	Property	haptics	HapticParameterCurve		Ref	i32	REACHABLE
 item	title	title	Property	notifications	NotificationAction		Ref	String	REACHABLE
 item	title	title	Method	window::application	KompozWindow		Ref	String	REACHABLE
 item	title	title	Method	window::application	WindowRequest		Ref	String	REACHABLE
@@ -5682,7 +5575,6 @@ param	dir	dir	UserDirectory	none		0
 item	utf16CodePoint	utf16_code_point	Property	input::key	KeyEvent		Ref	i32	
 item	value	value	Method	clipboard	ClipItem		Ref	Option<&ClipValue>	REACHABLE
 param	mime_type	mimeType	&str	none		0
-item	value	value	Property	haptics	HapticCurvePoint		Ref	f32	REACHABLE
 item	value	value	Method	input::pointer	PointerId		Value	i64	CONST
 item	values	values	Method	configuration	Configuration		Ref	ConfigurationValues	REACHABLE
 item	values	values	Method	tooling::preview		PreviewParameterProvider	Ref	Vec<T>	REACHABLE
@@ -6394,24 +6286,8 @@ package	GraphicsLayer
 package	GraphicsLayerProperties
 package	GraphicsLayerScope
 package	Group
-package	HAPTIC_MAX_CONTINUOUS_MILLIS
-package	HAPTIC_TRANSIENT_MILLIS
-package	HapticCapabilities
-package	HapticContinuous
-package	HapticCurvePoint
-package	HapticEffect
-package	HapticEngine
-package	HapticEvent
 package	HapticFeedback
 package	HapticFeedbackType
-package	HapticParameter
-package	HapticParameterCurve
-package	HapticPattern
-package	HapticPatternError
-package	HapticPlayer
-package	HapticPrimitive
-package	HapticStretch
-package	HapticTransient
 package	HdrCapabilities
 package	HdrType
 package	HistoricalChange
@@ -6476,6 +6352,7 @@ package	LayoutIdKey
 package	LayoutIdParentData
 package	LayoutModifierNode
 package	LayoutNode
+package	LifecycleHook
 package	LineBounds
 package	LiveRegionMode
 package	LocalAccessibilityManager
@@ -6491,7 +6368,6 @@ package	LocalDensity
 package	LocalDynamicTonalPalette
 package	LocalFocusManager
 package	LocalFontFamilyResolver
-package	LocalHapticEngine
 package	LocalHapticFeedback
 package	LocalHdrCapabilities
 package	LocalIdleWorkQueue
@@ -6608,7 +6484,6 @@ package	PlatformCallbacks
 package	PlatformCamera
 package	PlatformDragAndDrop
 package	PlatformHandle
-package	PlatformHaptics
 package	PlatformImeOptions
 package	PlatformNotifications
 package	PlatformPermissions
@@ -6644,7 +6519,6 @@ package	PopupProperties
 package	Posture
 package	PrecomposedSlotHandle
 package	PredictiveBackHandler
-package	PreparedHaptic
 package	PreviewParameterProvider
 package	ProcessResult
 package	ProgressBarRangeInfo
@@ -6903,7 +6777,6 @@ package	cancelAll
 package	cancelAllForegroundJobs
 package	cancelFocusChange
 package	canvas
-package	capabilities
 package	captureFocus
 package	caretArea
 package	center
@@ -6994,7 +6867,6 @@ package	currentSystemTheme
 package	currentValueOf
 package	cursor
 package	cursorRect
-package	curves
 package	customActions
 package	cutText
 package	cutoutPath
@@ -7098,7 +6970,6 @@ package	drawWithCache
 package	drawWithContent
 package	drawnNodes
 package	dropShadow
-package	durationMillis
 package	dynamicTonalPalette
 package	editableText
 package	effectCoroutineContext
@@ -7114,7 +6985,6 @@ package	eqDyn
 package	eqKey
 package	error
 package	establishTextInputSession
-package	events
 package	exit
 package	exitApplication
 package	expand
@@ -7203,7 +7073,6 @@ package	handle
 package	handlerCount
 package	handles
 package	hapticFeedback
-package	haptics
 package	hardKeyboardHidden
 package	hasCamera
 package	hasEligibleDropTarget
@@ -7270,7 +7139,6 @@ package	inputTextSuggestionState
 package	insertTextAtCursor
 package	inset
 package	insets
-package	intensity
 package	interceptOutOfBoundsChildEvents
 package	interceptStartInputMethod
 package	interrupted
@@ -7338,7 +7206,6 @@ package	isLayoutPending
 package	isLayoutSizeAtLeast
 package	isLookahead
 package	isLookingAhead
-package	isLooping
 package	isMeasurementApproachInProgress
 package	isMergingSemanticsOfDescendants
 package	isMetaPressed
@@ -7353,7 +7220,6 @@ package	isPermanentlyDenied
 package	isPlaced
 package	isPlacementApproachInProgress
 package	isPlainTextType
-package	isPlaying
 package	isPopupRoot
 package	isPressed
 package	isPrimaryPressed
@@ -7379,7 +7245,6 @@ package	isSupported
 package	isSymPressed
 package	isSystemInDarkTheme
 package	isTertiaryPressed
-package	isTransient
 package	isTransparent
 package	isTraversalGroup
 package	isTraySupported
@@ -7520,7 +7385,6 @@ package	noSystemInsets
 package	node
 package	nodeHandle
 package	notImportantForAccessibility
-package	notPlayed
 package	notifications
 package	notify
 package	notifyFocusedRect
@@ -7562,6 +7426,7 @@ package	onKeyEvent
 package	onLayoutDirectionChange
 package	onLayoutRectChanged
 package	onLayoutRectChangedWith
+package	onLifecycleChanged
 package	onLongClick
 package	onMeasureResultChanged
 package	onMoved
@@ -7627,18 +7492,15 @@ package	parentWidth
 package	password
 package	pasteText
 package	pathOutline
-package	pattern
 package	peek
 package	peekIgnoringVisibility
 package	peekInsets
 package	pending
 package	pendingDraws
 package	percent
-package	perform
 package	performAutofill
 package	performHapticFeedback
 package	performSemanticsAction
-package	performWith
 package	permission
 package	permissionsBackend
 package	picture
@@ -7663,7 +7525,6 @@ package	placedByParent
 package	placement
 package	platformDragEnded
 package	platformTextLayout
-package	play
 package	pointerCancel
 package	pointerDown
 package	pointerExit
@@ -7700,8 +7561,6 @@ package	precomposeShared
 package	preferredFrameRate
 package	preferredFrameRateCategory
 package	premeasure
-package	prepare
-package	prepareWith
 package	primaryClipChanged
 package	processInvalidations
 package	progress
@@ -7754,7 +7613,6 @@ package	remeasureSync
 package	rememberComponentRectPositionProvider
 package	rememberCursorPositionProvider
 package	rememberGraphicsLayer
-package	rememberHapticPlayer
 package	rememberMultiplePermissionsState
 package	rememberNotification
 package	rememberPermissionState
@@ -7937,7 +7795,6 @@ package	setInPictureInPictureMode
 package	setIndeterminate
 package	setInputText
 package	setInputTextSuggestionState
-package	setIntensity
 package	setInterceptOutOfBoundsChildEvents
 package	setIsContainer
 package	setIsEditable
@@ -8001,7 +7858,6 @@ package	setSelected
 package	setSelection
 package	setShadowElevation
 package	setShape
-package	setSharpness
 package	setShellBackend
 package	setSize
 package	setSmallestScreenWidthDp
@@ -8049,7 +7905,6 @@ package	shadowWith
 package	shape
 package	sharePointerInputWithSiblings
 package	sharesConsumptionWith
-package	sharpness
 package	shortcutItem
 package	shortcutMatches
 package	shouldAutoInvalidate
@@ -8088,7 +7943,6 @@ package	state
 package	stateDescription
 package	stats
 package	status
-package	stop
 package	stopForeground
 package	stopInput
 package	stretch
@@ -8104,7 +7958,6 @@ package	subcompose
 package	subcomposeShared
 package	subtree
 package	subtreeSortedByGeometryGrouping
-package	supports
 package	systemBarsAppearance
 package	systemDarkTheme
 package	systemGestureExclusion

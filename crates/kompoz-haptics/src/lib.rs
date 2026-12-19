@@ -1,4 +1,5 @@
-//! (stage 18 H) Haptics of the app's own, as Apple's Core Haptics has them, beside Compose's `LocalHapticFeedback`
+//! KompozR's haptics engine, a KompozR library (stage 18 H; its own crate from stage 20): haptics of the app's own, as
+//! Apple's Core Haptics has them, beside Compose's `LocalHapticFeedback`
 //! (which asks for the system's own feedback by its meaning): [`LocalHapticEngine`]'s [`HapticEngine`] performs
 //! ready-made effects ([`HapticEffect`]: UIKit's feedback generators) and plays patterns ([`HapticPattern`]: taps and
 //! vibrations with an intensity and a sharpness, curves moving both over time), each by a [`HapticPlayer`] prepared
@@ -7,14 +8,97 @@
 //! The vibrator is one: what starts stops what was playing, and everything stops as the app is hidden.
 //!
 //! What a platform does is its [`PlatformHaptics`]: a player asks it for a stretch of its pattern
-//! ([`HapticStretch`]), plays that, and at the stretch's end (on the host's dispatcher) the next. Android: its
-//! vibrator. The web: the Vibration API. Linux: feedbackd (phones). macOS: the trackpad's feedback, the effects alone.
-//! Not available on Windows and headless. See docs/limits.md.
+//! ([`HapticStretch`]), plays that, and at the stretch's end (on the app's main dispatcher, Kotlin's
+//! `Dispatchers.Main`) the next. This library's own backends, set by its installer as the platform starts: Android
+//! (`android`, with the Kotlin half in this crate's `android/` Gradle module, :kompoz-haptics): its vibrator. The web
+//! (`web`, with its JavaScript, `haptics.js`): the Vibration API. Linux (`linux`): feedbackd (phones). macOS (`macos`):
+//! the trackpad's feedback, the effects alone. Not available on Windows and headless. See docs/limits.md. A test sets
+//! its own ([`set_haptics_backend`]).
 //!
-//! On Android the app's own manifest declares `android.permission.VIBRATE` (a normal permission: the user isn't asked).
-//! Without it nothing plays, a line in the log says so, and [`HapticCapabilities::is_permission_missing`] is true.
+//! On Android `android.permission.VIBRATE` is declared by this library's module (a normal permission: the user isn't
+//! asked). An app that took it out of its merged manifest plays nothing, a line in the log says so, and
+//! [`HapticCapabilities::is_permission_missing`] is true.
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::haptics`, its names in the prelude); an
+//! app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_haptics);`. The line with the
+//! core: Compose's `LocalHapticFeedback` (the system's own feedback by its meaning — a long press's, a text handle's —,
+//! what the core's components ask for) stays the core's, a host's platform's; this engine, the app's own effects and
+//! patterns, is this library's. A hidden app's player stops through the core's hook on the app's lifecycle
+//! (`kompoz_ui::host::on_lifecycle_changed`).
 
-use crate::platform::PlatformHandle;
+#![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
+// (Compose's names: `LocalHapticEngine`)
+#![allow(non_upper_case_globals)]
+
+// What the platforms share (a pattern's stretch worked into steps, a switched motor's, the trackpad's feedback), plain
+// Rust tested on every host, and the platforms' backends (stage 20 WP4: kompoz-platform's until then); Android's and
+// the web's forms are worked out on every host.
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod android;
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[allow(dead_code)] // (each platform uses its part)
+mod shared;
+#[cfg(any(target_family = "wasm", test))]
+#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+mod web;
+
+// (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
+mod kotlin_names;
+
+kompoz_runtime::tls::thread_local! {
+    /// The platform's haptics (its installer's: on the UI thread), made as they are first asked for.
+    static SYSTEM: std::cell::Cell<Option<fn() -> Option<Rc<dyn PlatformHaptics>>>> = const { std::cell::Cell::new(None) };
+    /// A test's, in place of the platform's.
+    static BACKEND: RefCell<Option<Rc<dyn PlatformHaptics>>> = const { RefCell::new(None) };
+}
+
+/// The library's installer: the platform's haptics as a platform starts (on its UI thread). None on Windows and the
+/// headless platform.
+fn start(start: &kompoz_platform_sys::library::Start) {
+    #[cfg_attr(windows, allow(unused_imports))] // (none on Windows)
+    use kompoz_platform_sys::library::PlatformKind;
+    let system: Option<fn() -> Option<Rc<dyn PlatformHaptics>>> = match start.platform {
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => Some(linux::haptics),
+        #[cfg(target_os = "macos")]
+        PlatformKind::MacOs => Some(macos::haptics),
+        #[cfg(target_os = "android")]
+        PlatformKind::Android => Some(android::haptics),
+        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+        PlatformKind::Web => Some(web::haptics),
+        _ => None,
+    };
+    SYSTEM.with(|s| s.set(system));
+    on_lifecycle_changed(lifecycle_changed);
+}
+
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    android::load(&load.env());
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-haptics").on_jni_load(jni_load).on_start(start)
+);
+#[cfg(not(target_os = "android"))]
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-haptics").on_start(start));
+
+/// The haptics in place of the platform's on this thread (a test's; none: the platform's again).
+pub fn set_haptics_backend(backend: Option<Rc<dyn PlatformHaptics>>) {
+    BACKEND.with(|b| *b.borrow_mut() = backend);
+    on_lifecycle_changed(lifecycle_changed);
+}
+
+/// The haptics of this thread: a test's, else the platform's.
+pub fn haptics_backend() -> Option<Rc<dyn PlatformHaptics>> {
+    BACKEND.with(|b| b.borrow().clone()).or_else(|| SYSTEM.with(Cell::get).and_then(|system| system()))
+}
+
 use kompoz_coroutines::{CoroutineScope, Dispatcher, Job, delay};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::kt::KtToString;
@@ -22,6 +106,7 @@ use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KotlinProperties, MutableState, kompozable, mutable_state_of, named,
     on_dispose, remember_keyed,
 };
+use kompoz_ui::host::on_lifecycle_changed;
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::{Rc, Weak};
@@ -426,8 +511,8 @@ fn unit(value: f32) -> f32 {
 /// The device's haptics ([`LocalHapticEngine`]'s).
 #[derive(Clone, Default, PartialEq)]
 pub struct HapticEngine {
-    platform: PlatformHandle,
-    /// The host's, whose time the players keep; none: outside a host, where nothing plays.
+    /// The app's main dispatcher, whose time the players keep (as a player is made: none outside a host, where
+    /// nothing plays).
     dispatcher: Option<Dispatcher>,
 }
 
@@ -444,7 +529,7 @@ fn playing() -> Option<Rc<PlayerState>> {
 impl HapticEngine {
     /// What the device can do (nothing, where the platform has no haptics).
     pub fn capabilities(&self) -> HapticCapabilities {
-        self.platform.get().haptics().map(|h| h.capabilities()).unwrap_or_default()
+        haptics_backend().map(|h| h.capabilities()).unwrap_or_default()
     }
 
     /// Performs `effect`, at once, `intensity` (0 to 1) times as strong where the platform can; whether the system was
@@ -458,7 +543,7 @@ impl HapticEngine {
     /// Kotlin's `perform(effect, intensity)`, in plain Rust.
     pub fn perform_with(&self, effect: HapticEffect, intensity: f32) -> bool {
         let intensity = unit(intensity);
-        let Some(haptics) = self.platform.get().haptics().filter(|_| intensity > 0.0) else { return false };
+        let Some(haptics) = haptics_backend().filter(|_| intensity > 0.0) else { return false };
         if !haptics.capabilities().has_effects {
             haptics.not_played();
             return false;
@@ -480,7 +565,7 @@ impl HapticEngine {
     /// Kotlin's `prepare(pattern, isLooping)`, in plain Rust.
     pub fn prepare_with(&self, pattern: HapticPattern, is_looping: bool) -> HapticPlayer {
         let state = Rc::new(PlayerState {
-            engine: self.clone(),
+            engine: HapticEngine { dispatcher: self.dispatcher.clone().or_else(Dispatcher::try_main) },
             pattern,
             is_looping,
             intensity: Cell::new(1.0),
@@ -507,17 +592,19 @@ impl HapticEngine {
 }
 
 impl HapticEngine {
-    pub(crate) fn new(platform: PlatformHandle, dispatcher: Dispatcher) -> HapticEngine {
-        HapticEngine { platform, dispatcher: Some(dispatcher) }
+    /// An engine whose players keep `dispatcher`'s time (a host's other than the app's main one).
+    pub fn with_dispatcher(dispatcher: Dispatcher) -> HapticEngine {
+        HapticEngine { dispatcher: Some(dispatcher) }
     }
+}
 
-    /// The host's lifecycle moved: hidden, its player stops (a hidden app isn't let vibrate).
-    pub(crate) fn lifecycle_changed(&self, state: LifecycleState) {
-        if state < LifecycleState::Started
-            && let Some(p) = playing().filter(|p| p.engine == *self)
-        {
-            p.stop();
-        }
+/// A host's lifecycle moved (the core's hook): hidden, the player of its dispatcher stops (a hidden app isn't let
+/// vibrate).
+fn lifecycle_changed(dispatcher: &Dispatcher, state: LifecycleState) {
+    if state < LifecycleState::Started
+        && let Some(p) = playing().filter(|p| p.engine.dispatcher.as_ref() == Some(dispatcher))
+    {
+        p.stop();
     }
 }
 
@@ -550,7 +637,7 @@ struct PlayerState {
 
 impl PlayerState {
     fn vibrator(&self) -> Option<Rc<dyn PlatformHaptics>> {
-        self.engine.platform.get().haptics().filter(|h| h.capabilities().has_vibrator)
+        haptics_backend().filter(|h| h.capabilities().has_vibrator)
     }
 
     fn now(&self) -> i64 {
@@ -592,7 +679,7 @@ impl PlayerState {
 
     fn start(self: &Rc<Self>) -> bool {
         let (Some(haptics), Some(_)) = (self.vibrator(), &self.engine.dispatcher) else {
-            if let Some(h) = self.engine.platform.get().haptics() {
+            if let Some(h) = haptics_backend() {
                 h.not_played();
             }
             return false;
@@ -670,7 +757,7 @@ impl PlayerState {
             return;
         }
         self.end();
-        if let Some(h) = self.engine.platform.get().haptics() {
+        if let Some(h) = haptics_backend() {
             h.cancel();
         }
         self.make_ready();
@@ -797,7 +884,11 @@ impl HapticPlayer {
 /// Kotlin: `rememberHapticPlayer(pattern: HapticPattern, isLooping: Boolean = false): HapticPlayer`
 #[kompozable]
 pub fn remember_haptic_player(pattern: HapticPattern, #[default(false)] is_looping: bool) -> HapticPlayer {
-    let engine = LocalHapticEngine.current();
+    let mut engine = LocalHapticEngine.current();
+    if engine.dispatcher.is_none() {
+        // (the host's own: its player stops as that host is hidden)
+        engine.dispatcher = kompoz_coroutines::LocalDispatcher.current();
+    }
     let key = (engine.clone(), pattern.clone(), is_looping);
     let player = remember_keyed(key, move || engine.prepare_with(pattern, is_looping));
     let p = player.clone();
@@ -805,5 +896,5 @@ pub fn remember_haptic_player(pattern: HapticPattern, #[default(false)] is_loopi
     player
 }
 
-/// The device's haptics: the host's platform's.
+/// The device's haptics: the platform's (this library's backend, set as the platform starts).
 pub static LocalHapticEngine: KompozitionLocal<HapticEngine> = KompozitionLocal::new_static(HapticEngine::default);

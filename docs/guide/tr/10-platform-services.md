@@ -788,6 +788,7 @@ Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökeninde
 package guide.platform
 
 import plyg.kompozr.foundation.*
+import plyg.kompozr.haptics.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*
@@ -865,7 +866,7 @@ pub fn Heart() {
 
 `capabilities()` aygıtın neler yapabildiğini söyler: titreşim motoru var mı, gücü ayarlanabiliyor mu, Android'in hazır vuruşlarından hangileri var. Android'de vuruşlar, varsa motorun kendi hazır vuruşlarıdır; süren titreşimlerin keskinliğine Android 16'da bunu yapabilen donanım uyar; gerisi güç basamaklarından ya da açıp kapamadan oluşur. Hissedilip hissedilmeyeceğine kullanıcının dokunma geri bildirimi ayarı karar verir. Web'de telefonun tarayıcısı motoru açıp kapar (Android'de Chrome), Linux telefonlarda feedbackd titretir, Mac'in izleme dörtgeni hazır etkileri verir; başka yerlerde çağrılar bir şey yapmaz ve `false` döner.
 
-Android'de izni uygulamanın kendi bildirim dosyası (`AndroidManifest.xml`) ister; sıradan bir izindir, kullanıcıya sorulmaz. İzin yoksa hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
+Motor, KompozR kütüphanesi `kompoz-haptics`'tir (şemsiye onu `kompoz::haptics` olarak sunar); bileşenlerin istediği, sistemin kendi geri bildirimi `LocalHapticFeedback` ise çekirdekte kalır. Android'de kütüphanenin Gradle modülü `:kompoz-haptics` izni bildirir (sıradan bir izindir, kullanıcıya sorulmaz); izin uygulamanın manifest'ine katılır. İzni birleşik manifest'inden çıkaran bir uygulamada hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
 
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />

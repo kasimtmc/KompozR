@@ -68,8 +68,6 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         super::webview::load(&env);
         // (FileKit's dialogs and content:// files: KompozFiles, found and set here too.)
         super::files::load(&env);
-        // (The vibrator: KompozHaptics.)
-        super::haptics::load(&env);
         // (stage 19: the app's run-time permissions, the camera's and the notifications' among them: KompozPermissions.)
         super::permissions::load(&env);
         // (The cameras: KompozCamera.)

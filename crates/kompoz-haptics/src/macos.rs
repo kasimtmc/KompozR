@@ -2,8 +2,8 @@
 //! three patterns of the system's own, while a finger rests on the trackpad and where the user's trackpad settings let
 //! it; it plays no pattern of the app's and doesn't tell whether there is such a trackpad.
 
-use crate::haptics::trackpad_feedback;
-use kompoz_ui::haptics::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
+use crate::shared::trackpad_feedback;
+use crate::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
 use objc2_app_kit::{
     NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime, NSHapticFeedbackPerformer,
 };

@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.haptics
 
 import android.Manifest
 import android.annotation.TargetApi
@@ -12,14 +12,15 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
+import dev.kompozr.KompozRuntime
 
 /**
- * The vibrator for KompozR's HapticEngine (kompoz-ui's haptics; kompoz-platform's android::haptics, its native side,
- * decides what effect a pattern is): what it can do, effects made ahead, and played as touch feedback, so that the
+ * The vibrator for KompozR's HapticEngine (kompoz-haptics; its Rust `android` module, the native side, decides what
+ * effect a pattern is): what it can do, effects made ahead, and played as touch feedback, so that the
  * user's setting for it decides whether and how strongly they are felt. Called by name, on the UI thread.
  *
- * android.permission.VIBRATE is the app's own manifest's to declare; without it there is no vibrator here, and the
- * native side says why.
+ * android.permission.VIBRATE is declared by this module's manifest; an app that took it out of its merged manifest has
+ * no vibrator here, and the native side says why.
  */
 @Suppress("unused") // (the app's)
 internal object KompozHaptics {
@@ -31,7 +32,7 @@ internal object KompozHaptics {
         context.checkSelfPermission(Manifest.permission.VIBRATE) == PackageManager.PERMISSION_GRANTED
 
     private val vibrator: Vibrator? by lazy {
-        val context = KompozFiles.context?.takeIf { permitted(it) }
+        val context = KompozRuntime.applicationContext?.takeIf { permitted(it) }
         if (Build.VERSION.SDK_INT >= 31) {
             context?.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
@@ -48,7 +49,7 @@ internal object KompozHaptics {
     @JvmStatic
     fun vibrator(): IntArray {
         val out = IntArray(2 + PRIMITIVES + 5) { if (it in 2 until 2 + PRIMITIVES) -1 else 0 }
-        if (KompozFiles.context?.let { permitted(it) } == false) out[14] = 1
+        if (KompozRuntime.applicationContext?.let { permitted(it) } == false) out[14] = 1
         val v = vibrator?.takeIf { it.hasVibrator() } ?: return out
         out[0] = 1
         out[1] = if (v.hasAmplitudeControl()) 1 else 0
@@ -148,7 +149,7 @@ internal object KompozHaptics {
     /** The user's touch feedback setting, which apps read themselves before Android 13. */
     @Suppress("DEPRECATION")
     private fun touchFeedback(): Boolean {
-        val resolver = KompozFiles.context?.contentResolver ?: return false
+        val resolver = KompozRuntime.applicationContext?.contentResolver ?: return false
         return Settings.System.getInt(resolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
     }
 }

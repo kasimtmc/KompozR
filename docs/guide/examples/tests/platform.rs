@@ -141,7 +141,7 @@ fn windows_rust() {
 #[derive(Default)]
 struct FakeVibrator(Rc<RefCell<Vec<String>>>);
 
-impl kompoz::ui::haptics::PlatformHaptics for FakeVibrator {
+impl kompoz::haptics::PlatformHaptics for FakeVibrator {
     fn capabilities(&self) -> HapticCapabilities {
         HapticCapabilities { has_vibrator: true, has_effects: true, ..HapticCapabilities::default() }
     }
@@ -149,35 +149,32 @@ impl kompoz::ui::haptics::PlatformHaptics for FakeVibrator {
         self.0.borrow_mut().push(format!("{effect:?}"));
         true
     }
-    fn prepare(&self, s: &kompoz::ui::haptics::HapticStretch) -> kompoz::ui::haptics::PreparedHaptic {
+    fn prepare(&self, s: &kompoz::haptics::HapticStretch) -> kompoz::haptics::PreparedHaptic {
         let (log, taps) = (self.0.clone(), s.pattern.events().len());
         let play = move || {
             log.borrow_mut().push(format!("{taps} taps"));
             true
         };
-        kompoz::ui::haptics::PreparedHaptic { play: Box::new(play), until_millis: None }
+        kompoz::haptics::PreparedHaptic { play: Box::new(play), until_millis: None }
     }
     fn cancel(&self) {
         self.0.borrow_mut().push("stop".into());
     }
 }
 
-impl PlatformCallbacks for FakeVibrator {
-    fn haptics(&self) -> Option<Rc<dyn kompoz::ui::haptics::PlatformHaptics>> {
-        Some(Rc::new(FakeVibrator(self.0.clone())))
-    }
-}
-
 fn heart(content: impl Content + 'static) {
+    kompoz::haptics::set_haptics_backend(None);
     let rule = KompozTestRule::new(content);
     rule.on_node_with_text("No vibrator here").assert_exists();
     let vibrator = Rc::new(FakeVibrator::default());
-    rule.host().set_callbacks(vibrator.clone());
+    kompoz::haptics::set_haptics_backend(Some(vibrator.clone()));
+    rule.host().invalidate();
     for button in ["Beat", "Stop", "Save"] {
         rule.on_node_with_text(button).perform_click();
         rule.wait_for_idle();
     }
     assert_eq!(vibrator.0.take(), ["2 taps", "stop", "Success"]);
+    kompoz::haptics::set_haptics_backend(None);
 }
 
 fn haptics_kotlin() {

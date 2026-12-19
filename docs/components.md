@@ -56,7 +56,6 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 **State and effects**
 
 - *draw*: `rememberGraphicsLayer`, `rememberVectorPainter`
-- *haptics*: `rememberHapticPlayer`
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
 - *text*: `rememberTextMeasurer`
@@ -639,6 +638,12 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 **State and effects**
 
 - *(root)*: `rememberStorageVolumes`
+
+### kompoz-haptics — KompozR's own
+
+**State and effects**
+
+- *(root)*: `rememberHapticPlayer`
 
 ---
 

@@ -610,6 +610,7 @@ dependencies = [
  "kompoz-foundation",
  "kompoz-gpu",
  "kompoz-graphics",
+ "kompoz-haptics",
  "kompoz-jewel",
  "kompoz-kotlin-macro",
  "kompoz-kotstep",
@@ -887,6 +888,18 @@ dependencies = [
  "kompoz-cpus",
  "kompoz-runtime",
  "png",
+]
+
+[[package]]
+name = "kompoz-haptics"
+version = "0.3.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "objc2-app-kit",
 ]
 
 [[package]]

@@ -1200,10 +1200,6 @@ impl PlatformCallbacks for MacCallbacks {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
     }
 
-    /// A Force Touch trackpad's feedback.
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        super::haptics::haptics()
-    }
     /// The Notification Center's (from a bundle), else osascript's.
     fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         super::notifications::notifications()

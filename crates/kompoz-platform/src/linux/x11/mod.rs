@@ -842,11 +842,6 @@ impl PlatformCallbacks for X11Callbacks {
         }
     }
 
-    /// feedbackd's (phones).
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        crate::linux::haptics::haptics()
-    }
-
     /// V4L2's capture devices.
     fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
         crate::linux::camera::camera()

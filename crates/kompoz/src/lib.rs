@@ -109,6 +109,8 @@ pub mod ui {
     pub use kompoz_authentication as authentication;
     /// (stage 20 WP4) Folders watched: the KompozR library kompoz-folder-watch ([`crate::folder_watch`]).
     pub use kompoz_folder_watch as folder_watch;
+    /// (stage 20 WP4) The haptics engine: the KompozR library kompoz-haptics ([`crate::haptics`]).
+    pub use kompoz_haptics as haptics;
     /// (stage 20 WP4) The system's secret store: the KompozR library kompoz-secrets ([`crate::secrets`]).
     pub use kompoz_secrets as secret_store;
     /// (stage 20 WP4) The storage volumes: the KompozR library kompoz-storage-volumes ([`crate::storage_volumes`]).
@@ -150,6 +152,8 @@ pub use kompoz_folder_watch as folder_watch;
 pub use kompoz_storage_volumes as storage_volumes;
 // (the authentication prompt)
 pub use kompoz_authentication as authentication;
+// (the haptics engine)
+pub use kompoz_haptics as haptics;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -166,6 +170,7 @@ kompoz_platform::link_libraries!(
     kompoz_folder_watch,
     kompoz_storage_volumes,
     kompoz_authentication,
+    kompoz_haptics,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
@@ -474,8 +479,9 @@ pub mod prelude {
     pub use kompoz_ui::shell::{ShellError, open_uri_for_result, show_in_folder};
     pub use kompoz_ui::user_dirs::{UserDirectory, user_directory, user_directory_path};
     pub use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
-    // (stage 18 H: haptic patterns, their players, the ready-made effects)
-    pub use kompoz_ui::haptics::{
+    // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
+    // kompoz-haptics)
+    pub use kompoz_haptics::{
         HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,
         HapticParameter, HapticParameterCurve, HapticPattern, HapticPatternError, HapticPlayer, HapticPrimitive,
         HapticTransient, LocalHapticEngine, remember_haptic_player,

@@ -4,7 +4,8 @@
 //! SettingChanged), the desktop services' events, and the AT-SPI bridge, where the tests play the AT-SPI registry,
 //! the accessibility bus's launcher and a screen reader; the tray icons (StatusNotifierItem and dbusmenu) and the
 //! notifications, where the tests play the tray's StatusNotifierWatcher, its host and the notifications' server.
-//! (The secret store's are kompoz-secrets', polkit's prompt kompoz-authentication's.)
+//! (The secret store's are kompoz-secrets', polkit's prompt kompoz-authentication's, feedbackd's haptics
+//! kompoz-haptics'.)
 //! One thread, in sequence.
 //!
 //! Without dbus-daemon they are skipped, unless `KOMPOZ_DBUS_REQUIRED=1` (CI) makes that a failure.
@@ -132,9 +133,6 @@ mod linux {
         )
     }
 
-    // ---- Haptics ----
-
-    /// feedbackd's part: a pattern's steps and its end asked of it as the app; a bus without it has no haptics.
     /// (stage 19) A single instance on the bus: the first launch owns the app's id and hears a later one's command
     /// line, the desktop's `Activate` and `Open` (their tokens), and answers `Introspect` and `Ping`; the later launch
     /// is handed over.
@@ -183,52 +181,6 @@ mod linux {
         assert!(xml[0].as_str().is_some_and(|x| x.contains("dev.kompozr.Application")));
         desktop.call_method(&name, &path, "org.freedesktop.DBus.Peer", "Ping", Vec::new(), TIMEOUT).unwrap();
         assert!(desktop.call_method(&name, "/elsewhere", FREEDESKTOP, "Activate", Vec::new(), TIMEOUT).is_err());
-    }
-
-    pub fn feedbackd_vibrates() {
-        use kompoz_platform::linux::haptics::FeedbackdHaptics;
-        use kompoz_ui::haptics::{HapticEffect, HapticStretch, PlatformHaptics};
-        let Some(bus) = TestBus::start() else { return };
-        let mut daemon = bus.connect();
-        let haptics = || FeedbackdHaptics::new(Some(bus.address.clone()), "dev.kompozr.test".into());
-        assert!(!haptics().capabilities().has_vibrator);
-        assert!(!haptics().perform(HapticEffect::Selection, 1.0));
-        daemon.request_name("org.sigxcpu.Feedback", 0).unwrap();
-        let (heard, hear) = mpsc::channel();
-        let side = std::thread::spawn(move || {
-            while let Ok(Some(m)) = daemon.read(Some(TIMEOUT), None) {
-                match m.member.as_deref() {
-                    Some("Introspect") => {
-                        let xml = "<node><interface name=\"org.sigxcpu.Feedback.Haptic\"/></node>";
-                        daemon.reply(&m, vec![Value::str(xml)]).unwrap();
-                    }
-                    Some("Vibrate") => {
-                        daemon.reply(&m, vec![Value::Boolean(true)]).unwrap();
-                        assert_eq!(
-                            (m.path.as_deref(), m.signature().as_str()),
-                            (Some("/org/sigxcpu/Feedback"), "sa(du)")
-                        );
-                        let steps = m.arg(1).and_then(Value::items).unwrap().iter().filter_map(Value::fields);
-                        let steps: Vec<_> = steps.map(|s| (s[0].as_f64().unwrap(), s[1].as_u32().unwrap())).collect();
-                        let last = steps.is_empty();
-                        heard.send((m.arg(0).and_then(Value::as_str).unwrap().to_string(), steps)).unwrap();
-                        if last {
-                            return;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        });
-        let haptics = haptics();
-        assert!(haptics.capabilities().has_vibrator && haptics.capabilities().has_amplitude_control);
-        let success = haptics.prepare(&HapticStretch::new(HapticEffect::Success.pattern(1.0)));
-        assert!((success.play)());
-        let app = "dev.kompozr.test".to_string();
-        assert_eq!(hear.recv_timeout(TIMEOUT).unwrap(), (app.clone(), vec![(0.6, 18), (0.0, 112), (1.0, 16)]));
-        haptics.cancel();
-        assert_eq!(hear.recv_timeout(TIMEOUT).unwrap(), (app, vec![]));
-        side.join().unwrap();
     }
 
     /// (stage 19) "Show in folder": the file manager's ShowItems on the bus (the tests play the file manager), its
@@ -2042,7 +1994,6 @@ fn main() {
                 "file_chooser_asks_the_portal_then_zenity_and_kdialog",
                 linux::file_chooser_asks_the_portal_then_zenity_and_kdialog,
             ),
-            ("feedbackd_vibrates", linux::feedbackd_vibrates),
             ("a_single_instance_hears_later_launches", linux::a_single_instance_hears_later_launches),
             ("app_notifications_on_the_bus", linux::app_notifications_on_the_bus),
             ("the_file_manager_shows_items", linux::the_file_manager_shows_items),

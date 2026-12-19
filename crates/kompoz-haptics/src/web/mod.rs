@@ -2,8 +2,12 @@
 //! the browser in parts it takes ([`vibration`]); a loop is played anew each round. The plain Rust of it is tested on
 //! the host.
 
-use crate::haptics::{render, switched};
-use kompoz_ui::haptics::HapticStretch;
+use crate::HapticStretch;
+use crate::shared::{render, switched};
+
+// (the page's Vibration API: haptics.js's imports)
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod sys;
 
 /// The most numbers of a vibration and the longest of each (Chromium's limits; browsers cut off the rest).
 const MAX_NUMBERS: usize = 99;
@@ -41,12 +45,12 @@ pub fn vibration(stretch: &HapticStretch) -> (Vec<i32>, i32) {
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub(super) use page::haptics;
+pub(crate) use page::haptics;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
-    use super::{super::sys, vibration};
-    use kompoz_ui::haptics::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
+    use super::{sys, vibration};
+    use crate::{HapticCapabilities, HapticEffect, HapticStretch, PlatformHaptics, PreparedHaptic};
     use std::rc::Rc;
 
     struct WebHaptics;
@@ -56,7 +60,7 @@ mod page {
     }
 
     /// The page's haptics.
-    pub(in crate::web) fn haptics() -> Option<Rc<dyn PlatformHaptics>> {
+    pub(crate) fn haptics() -> Option<Rc<dyn PlatformHaptics>> {
         Some(HAPTICS.with(Rc::clone))
     }
 
@@ -85,7 +89,7 @@ mod page {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::haptics::tests::{hum, stretch, tap};
+    use crate::shared::tests::{hum, stretch, tap};
 
     #[test]
     fn a_pattern_is_on_and_off() {

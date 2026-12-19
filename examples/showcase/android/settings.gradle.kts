@@ -44,3 +44,6 @@ project(":kompoz-storage-volumes").projectDir = file("../../../crates/kompoz-sto
 // The authentication prompt (KompozAuthentication).
 include(":kompoz-authentication")
 project(":kompoz-authentication").projectDir = file("../../../crates/kompoz-authentication/android")
+// The haptics engine (KompozHaptics).
+include(":kompoz-haptics")
+project(":kompoz-haptics").projectDir = file("../../../crates/kompoz-haptics/android")

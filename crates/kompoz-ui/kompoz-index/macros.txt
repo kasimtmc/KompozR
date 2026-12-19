@@ -111,11 +111,6 @@ kompoz-ui/tree kompozable GapLeaf - crates/kompoz-ui/tests/tree.rs
 * super GraphicsLayerScope - Density
 * kompozable Group dddddddddr crates/kompoz-ui/src/draw/vector.rs
 * lambdas Group 10/9:content:f0 crates/kompoz-ui/src/draw/vector.rs
-* fn HapticContinuous rddd crates/kompoz-ui/src/haptics.rs
-* fn HapticCurvePoint rr crates/kompoz-ui/src/haptics.rs
-* fn HapticParameterCurve rrd crates/kompoz-ui/src/haptics.rs
-* fn HapticPattern rdd crates/kompoz-ui/src/haptics.rs
-* fn HapticTransient ddd crates/kompoz-ui/src/haptics.rs
 * super Hears - NavigationEventInputCallbacks
 * super HostActivity - ComponentActivity
 * super HostArchitectureComponentsOwner - HasDefaultViewModelProviderFactory
@@ -504,7 +499,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method paint rddddd crates/kompoz-ui/src/draw/painter.rs Modifier
 * method paste_text dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas paste_text 2/1:action:V0 crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
-* method perform rd crates/kompoz-ui/src/haptics.rs HapticEngine
 * method place rrrd crates/kompoz-ui/src/layout/measure.rs PlacementScope
 * method place_relative rrrd crates/kompoz-ui/src/layout/measure.rs PlacementScope
 * method place_relative_with_layer rrrdr crates/kompoz-ui/src/layout/measure.rs PlacementScope
@@ -516,7 +510,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method-lambdas post 1/0:task:F0 crates/kompoz-ui/src/host.rs HostHandle
 * method-lambdas post 1/0:task:F0 crates/kompoz-ui/src/host.rs KompozHost
 * method-lambdas precompose 2/1:content:F0 crates/kompoz-ui/src/layout/subcompose.rs SubcomposeLayoutState
-* method prepare rd crates/kompoz-ui/src/haptics.rs HapticEngine
 * method record rdr crates/kompoz-ui/src/draw/graphics_layer.rs ContentDrawScope
 * method record rdr crates/kompoz-ui/src/draw/graphics_layer.rs DrawScope
 * method-lambdas record 2/1:block:f1 crates/kompoz-ui/src/draw/modifiers.rs CacheDrawScope
@@ -531,7 +524,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * kompozable remember_component_rect_position_provider ddd crates/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_cursor_position_provider ddd crates/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_graphics_layer - crates/kompoz-ui/src/draw/graphics_layer.rs
-* kompozable remember_haptic_player rd crates/kompoz-ui/src/haptics.rs
 * kompozable remember_multiple_permissions_state rd crates/kompoz-ui/src/permissions.rs
 * lambdas remember_multiple_permissions_state 2/1:on_permissions_result:F1 crates/kompoz-ui/src/permissions.rs
 * kompozable remember_notification rrd crates/kompoz-ui/src/window/tray.rs

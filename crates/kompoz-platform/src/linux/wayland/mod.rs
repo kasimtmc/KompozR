@@ -483,11 +483,6 @@ impl PlatformCallbacks for WaylandCallbacks {
         let _ = self.shared.connection.flush();
     }
 
-    /// feedbackd's (phones).
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        super::haptics::haptics()
-    }
-
     /// V4L2's capture devices.
     fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
         super::camera::camera()
