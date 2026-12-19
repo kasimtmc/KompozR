@@ -126,7 +126,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The D-Bus tests of polkit, feedbackd and the single instance moved with their libraries
   (`crates/kompoz-authentication/tests/polkit.rs`, …).
 
-### GPU lightness: shaders per target (stage 20)
+### GPU lightness: shaders per target, Direct3D 11's cache (stage 20)
 
 - A binary includes only the shader forms its target's backends read, no longer all four (803 KB in every binary:
   SPIR-V 369 KB, MSL 153 KB, WGSL 148 KB, HLSL 134 KB): SPIR-V where Vulkan is (Linux, Android, Windows), MSL on
@@ -134,6 +134,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   targets' cfgs (`cargo xtask shaders` writes them so); `ShaderSource::code()` makes a device's `ShaderCode` of the
   target's forms. A Linux release build of the counter example is 334 KiB smaller stripped (16,345,248 → 16,002,928
   bytes; `.rodata` 3,566 KiB → 3,233 KiB).
+- Direct3D 11's compiled shaders are kept for the KompozR version, the build of `d3dcompiler_47.dll` (its PE headers)
+  and the compile flags they were compiled with: an update of either, or other flags, makes the whole cache stale
+  (compiled again, and the file written again with the new bytecode alone, not growing with each update); an entry
+  cut short or not a whole DXBC container is a miss. `KOMPOZ_GPU_TRACE=1` logs the cache's hits and misses and the
+  time spent compiling, to measure a Windows cold start.
 
 ## [0.3.0] - 2026-12-19
 

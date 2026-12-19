@@ -126,7 +126,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   (Android ve Web'e bakın). Direct3D 11 özellik düzeyi 11_0 ister: 10_x donanımda WARP çizer.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
-  kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde tutulur. Eniyilenmeden derlenir (sürücü
+  kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici
+  güncellenene dek tutulur (`KOMPOZ_GPU_TRACE=1` önbellekte bulunanları, bulunmayanları ve derlemenin süresini
+  günlüğe yazar). Eniyilenmeden derlenir (sürücü
   kendi kodunu yaparken eniyiler): `d3dcompiler_47.dll` eniyilediğinde dalları AMD'nin sürücüsünde yanlış çizdi. Takas zinciri FLIP_DISCARD'dır: her kare tutulan kareyi bütünüyle ona kopyalar
   (Vulkan'ınki bir görüntünün hâlâ tuttuğunu yeniden kullanır). Kaldırılan bir aygıt (TDR) yeniden yapılır ve her şey
   yeniden çizilir; Vulkan kaybedilen bir aygıttan henüz dönmez. Üç düzlemli paylaşılan video dokuları (I420) alınmaz

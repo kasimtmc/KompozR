@@ -42,6 +42,8 @@ pub mod d3d11;
 #[cfg(target_vendor = "apple")]
 pub mod metal;
 mod pipeline_cache;
+#[cfg(any(windows, test))]
+mod shader_cache;
 #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
 pub mod vulkan;
 #[cfg(target_family = "wasm")]

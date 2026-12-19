@@ -117,7 +117,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Android and Web). Direct3D 11 needs feature level 11_0: 10_x hardware draws on WARP instead.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
-  the app's cache directory after. It is compiled unoptimized (the driver optimizes it as it makes its own code):
+  the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,
+  misses and the time spent compiling). It is compiled unoptimized (the driver optimizes it as it makes its own code):
   optimized by `d3dcompiler_47.dll`, its branches drew wrongly on AMD's driver. Its swapchain is FLIP_DISCARD: every frame copies the kept frame whole into it (Vulkan's reuses what an image still holds). A
   removed device (TDR) is made again and everything drawn again; Vulkan doesn't recover from a lost device yet.
   Three-plane shared video textures (I420) aren't imported (Windows' decoders give NV12 and P010).

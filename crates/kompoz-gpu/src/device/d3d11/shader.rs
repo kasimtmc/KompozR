@@ -2,19 +2,26 @@
 //! `D3DCompile` of `d3dcompiler_47.dll` (a part of Windows since 8.1, loaded when the first shader is compiled: a
 //! program that never makes a Direct3D 11 device doesn't load it), shader model 5.0. A pipeline's specialization
 //! constants are the macros `KOMPOZ_CONSTANT_<id>` (Direct3D 11 has no specialization: each variant is its own
-//! bytecode). What was compiled is kept, by its source, entry, profile and constants, in the pipeline cache's file
-//! (`KZD3DBC1`, then entries of key and bytecode): a later run compiles nothing it compiled before.
+//! bytecode). What was compiled is kept, by its source, entry, profile and constants, in the pipeline cache's file,
+//! for KompozR's version, the compiler's build and the flags it was compiled with (the device's
+//! `shader_cache` module: its data, keys and what makes it stale): a later run compiles nothing it compiled before.
+//!
+//! `KOMPOZ_GPU_TRACE=1` logs what the cache held when the device was made, each entry point taken from it (a hit) or
+//! compiled (a miss, with the time it took), and what was compiled each time the cache is written: a Windows cold
+//! start's compiling, measured (its first run's misses against its second run's hits).
 //!
 //! Why at run time: fxc, the only compiler of DXBC (Direct3D 11's bytecode), is Windows' own (no build machine of
 //! KompozR's need be Windows), DXC makes DXIL (Direct3D 12's) only, and the constants' variants are many (each
 //! pipeline's are the renderer's choice as it draws).
 
-use crate::device::{fnv1a, fnv1a_from, log, read_pipeline_cache, write_pipeline_cache};
+use crate::device::shader_cache::{self, Kept};
+use crate::device::{log, read_pipeline_cache, write_pipeline_cache};
 use std::collections::HashMap;
 use std::ffi::{CString, c_void};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
 use windows::Win32::Graphics::Direct3D::{D3D_SHADER_MACRO, ID3DBlob};
 use windows::core::{HRESULT, PCSTR};
 
@@ -33,10 +40,12 @@ type D3DCompileFn = unsafe extern "system" fn(
     *mut Option<ID3DBlob>,
 ) -> HRESULT;
 
-/// The compiler's library, loaded for good, and its entry point.
+/// The compiler's library, loaded for good, its entry point and its build (none if its headers couldn't be read:
+/// nothing it compiles is kept then).
 struct Compiler {
-    _library: libloading::Library,
+    _library: libloading::os::windows::Library,
     compile: D3DCompileFn,
+    identity: Option<u64>,
 }
 
 /// The compiler, loaded once (none if the system has none: no Direct3D 11 device then).
@@ -48,7 +57,7 @@ fn compiler() -> Option<&'static Compiler> {
             // program's directory, as Windows' own components load it), a library made to be loaded by programs;
             // the symbol is its documented D3DCompile, of the type above; the library stays loaded for good.
             unsafe {
-                let library = match libloading::Library::new("d3dcompiler_47.dll") {
+                let library = match libloading::os::windows::Library::new("d3dcompiler_47.dll") {
                     Ok(library) => library,
                     Err(e) => {
                         log(&format!("kompoz: Direct3D 11: no shader compiler (d3dcompiler_47.dll: {e})"));
@@ -56,7 +65,12 @@ fn compiler() -> Option<&'static Compiler> {
                     }
                 };
                 let compile: D3DCompileFn = *library.get::<D3DCompileFn>(b"D3DCompile\0").ok()?;
-                Some(Compiler { _library: library, compile })
+                // A loaded library's handle is its image's address, its headers in its first page (mapped, read-only):
+                // the bytes its build is told by.
+                let base = library.into_raw();
+                let library = libloading::os::windows::Library::from_raw(base);
+                let identity = shader_cache::image_identity(std::slice::from_raw_parts(base as *const u8, 4096));
+                Some(Compiler { _library: library, compile, identity })
             }
         })
         .as_ref()
@@ -82,72 +96,96 @@ const fn compile_flags() -> u32 {
 /// The bytecode compiled, by key, and the file it is kept in.
 pub(super) struct ShaderCache {
     file: Option<PathBuf>,
+    /// What else made the bytecode (KompozR's version, the compiler's build, the flags): [`shader_cache::context`].
+    context: u64,
     compiled: Mutex<HashMap<u64, Vec<u8>>>,
-    /// Something was compiled since it was last written.
+    /// Something was compiled since it was last written (or what was read was stale or not whole).
     changed: AtomicBool,
+    /// `KOMPOZ_GPU_TRACE`: hits and misses logged.
+    trace: bool,
+    /// Since it was last written: entry points taken from it, compiled, and the microseconds compiling took.
+    hits: AtomicU64,
+    misses: AtomicU64,
+    compiling: AtomicU64,
 }
 
-/// The cache file's start.
-const MAGIC: &[u8; 8] = b"KZD3DBC1";
-
 impl ShaderCache {
-    /// The bytecode kept in `file` (none: nothing kept between runs).
+    /// The bytecode kept in `file` for this KompozR, compiler and flags (none: nothing kept between runs; nor where
+    /// the compiler's build is unknown).
     pub fn open(file: Option<PathBuf>) -> ShaderCache {
-        let mut compiled = HashMap::new();
-        if let Some(file) = &file {
-            let data = read_pipeline_cache(file);
-            if let Some(mut rest) = data.strip_prefix(MAGIC.as_slice()) {
-                while rest.len() >= 12 {
-                    let key = u64::from_le_bytes(rest[..8].try_into().expect("8 bytes"));
-                    let len = u32::from_le_bytes(rest[8..12].try_into().expect("4 bytes")) as usize;
-                    if rest.len() < 12 + len {
-                        break;
-                    }
-                    compiled.insert(key, rest[12..12 + len].to_vec());
-                    rest = &rest[12 + len..];
-                }
-            }
+        let trace = kompoz_runtime::environment::var("KOMPOZ_GPU_TRACE").is_some_and(|v| !v.is_empty() && v != "0");
+        let identity = compiler().and_then(|c| c.identity);
+        let file = file.filter(|_| identity.is_some());
+        let context = shader_cache::context(env!("CARGO_PKG_VERSION"), identity.unwrap_or(0), compile_flags());
+        let (compiled, kept) = match &file {
+            Some(file) => shader_cache::decode(&read_pipeline_cache(file), context),
+            None => (HashMap::new(), Kept::Nothing),
+        };
+        if trace {
+            let held = match kept {
+                _ if file.is_none() => "no file (none given, or the compiler's build unknown)".to_string(),
+                Kept::Nothing => "nothing".to_string(),
+                Kept::Stale => "another KompozR's or compiler's bytecode (dropped)".to_string(),
+                Kept::Entries { taken, dropped } => format!("{taken} entry points' bytecode ({dropped} not whole)"),
+            };
+            log(&format!("kompoz: Direct3D 11: the shader cache holds {held}"));
         }
-        ShaderCache { file, compiled: Mutex::new(compiled), changed: AtomicBool::new(false) }
+        // (A file stale or not whole is written again, with this run's alone.)
+        let changed = matches!(kept, Kept::Stale | Kept::Entries { dropped: 1.., .. });
+        ShaderCache {
+            file,
+            context,
+            compiled: Mutex::new(compiled),
+            changed: AtomicBool::new(changed),
+            trace,
+            hits: AtomicU64::new(0),
+            misses: AtomicU64::new(0),
+            compiling: AtomicU64::new(0),
+        }
     }
 
     /// `hlsl`'s `entry` compiled for `profile` ("vs_5_0", "ps_5_0") with `constants` (KOMPOZ_CONSTANT_0, 1, …): kept,
     /// or compiled now; none (logged) if it doesn't compile.
     pub fn compile(&self, hlsl: &str, entry: &str, profile: &str, constants: &[i32]) -> Option<Vec<u8>> {
-        let mut key = fnv1a(hlsl.as_bytes());
-        for part in [entry.as_bytes(), b"\0", profile.as_bytes(), b"\0"] {
-            key = fnv1a_from(key, part);
-        }
-        for c in constants {
-            key = fnv1a_from(key, &c.to_le_bytes());
-        }
-        key = fnv1a_from(key, &compile_flags().to_le_bytes());
+        let key = shader_cache::key(hlsl, entry, profile, constants);
         if let Some(code) = self.compiled.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+            self.hits.fetch_add(1, Ordering::Relaxed);
+            if self.trace {
+                log(&format!("kompoz: Direct3D 11: {entry} ({profile}, {constants:?}) from the shader cache"));
+            }
             return Some(code.clone());
         }
+        let start = Instant::now();
         let code = compile(hlsl, entry, profile, constants)?;
+        let took = start.elapsed();
+        self.misses.fetch_add(1, Ordering::Relaxed);
+        self.compiling.fetch_add(took.as_micros() as u64, Ordering::Relaxed);
+        if self.trace {
+            let what = format!("{entry} ({profile}, {constants:?})");
+            log(&format!("kompoz: Direct3D 11: {what} compiled in {took:.1?} (not in the shader cache)"));
+        }
         self.compiled.lock().unwrap_or_else(|e| e.into_inner()).insert(key, code.clone());
         self.changed.store(true, Ordering::Relaxed);
         Some(code)
     }
 
     /// What was compiled into its file, if anything was since it was last written.
+    /// (Called at each frame's end: traced, what was taken and compiled for it.)
     pub fn keep(&self) {
-        let Some(file) = &self.file else { return };
+        if self.trace {
+            let (hits, misses) = (self.hits.swap(0, Ordering::Relaxed), self.misses.swap(0, Ordering::Relaxed));
+            let ms = self.compiling.swap(0, Ordering::Relaxed) as f64 / 1000.0;
+            if hits + misses > 0 {
+                log(&format!(
+                    "kompoz: Direct3D 11: the shader cache: {hits} hits, {misses} misses compiled in {ms:.1} ms"
+                ));
+            }
+        }
         if !self.changed.swap(false, Ordering::Relaxed) {
             return;
         }
-        let compiled = self.compiled.lock().unwrap_or_else(|e| e.into_inner());
-        let mut keys: Vec<&u64> = compiled.keys().collect();
-        keys.sort();
-        let mut data = MAGIC.to_vec();
-        for key in keys {
-            let code = &compiled[key];
-            data.extend_from_slice(&key.to_le_bytes());
-            data.extend_from_slice(&(code.len() as u32).to_le_bytes());
-            data.extend_from_slice(code);
-        }
-        drop(compiled);
+        let Some(file) = &self.file else { return };
+        let data = shader_cache::encode(self.context, &self.compiled.lock().unwrap_or_else(|e| e.into_inner()));
         write_pipeline_cache(file, &data);
     }
 }
