@@ -861,22 +861,6 @@ impl PlatformCallbacks for X11Callbacks {
         open_uri(uri);
     }
 
-    /// polkit's prompt, the app's own action's.
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        crate::linux::authentication::availability(allowed, answer);
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        crate::linux::authentication::authenticate(request, answer)
-    }
-
     /// The desktop's file dialog (the portal's, zenity's, kdialog's) over the window: the portal's `x11:<window>`.
     fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
         let window = self.window.get();

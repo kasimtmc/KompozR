@@ -579,6 +579,7 @@ pub fn OpenNote() {
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.authentication.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
 import plyg.kompozr.material3.*
@@ -654,7 +655,7 @@ pub fn LockedNote(note: String) {
 }
 ```
 
-Android'de istemin iznini uygulamanın `AndroidManifest.xml`'inde bildirin (kullanıcıya sorulmaz). Bildirilmezse `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
+İstem, KompozR kütüphanesi `kompoz-authentication`'dır (şemsiye onu `kompoz::authentication` olarak sunar). Android'de onun Gradle modülü `:kompoz-authentication`, istemin iznini bildirir (kullanıcıya sorulmaz); izin uygulamanın manifest'ine katılır. İzni birleşik manifest'inden çıkaran bir uygulamada `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
 
 ```xml
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />

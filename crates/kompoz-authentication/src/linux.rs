@@ -8,12 +8,12 @@
 //! An action that is there but wouldn't ask the user (`yes`, an administrator's password, a kept authorization) isn't
 //! taken: its answer wouldn't say that the user proved it was them.
 
-use super::dbus::{Connection, Message, MessageType, Type, Value};
-use super::sys;
-use kompoz_ui::authentication::{
+use crate::{
     AllowedAuthenticators, AuthenticationAnswer, AuthenticationAvailability, AuthenticationCancel,
     AuthenticationFailure, AuthenticationRequest, AuthenticationResult,
 };
+use kompoz_platform_sys::linux::dbus::{Connection, Message, MessageType, Type, Value};
+use kompoz_platform_sys::linux::sys;
 use std::os::fd::{AsFd, OwnedFd};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -53,7 +53,7 @@ fn asks(bus: &mut Connection, action: &str) -> bool {
 
 /// [`availability_at`] of the app's own action, on the system bus.
 pub fn availability(allowed: AllowedAuthenticators, answer: AuthenticationAnswer<AuthenticationAvailability>) {
-    availability_at(system_bus_address(), action_id(&crate::system::app_id()), allowed, answer);
+    availability_at(system_bus_address(), action_id(&kompoz_platform_sys::system::app_id()), allowed, answer);
 }
 
 /// [`authenticate_at`] of the app's own action, on the system bus (its texts are the action's, not the request's).
@@ -61,7 +61,7 @@ pub fn authenticate(
     request: &AuthenticationRequest,
     answer: AuthenticationAnswer<AuthenticationResult>,
 ) -> Option<AuthenticationCancel> {
-    let action = action_id(&crate::system::app_id());
+    let action = action_id(&kompoz_platform_sys::system::app_id());
     authenticate_at(system_bus_address(), action, request.allowed_authenticators, answer)
 }
 

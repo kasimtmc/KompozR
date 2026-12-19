@@ -558,8 +558,6 @@ impl KompozHost {
                 crate::haptics::LocalHapticEngine
                     .provides(crate::haptics::HapticEngine::new(platform.clone(), dispatcher.clone())),
                 LocalClipboard.provides(Clipboard(platform.clone())),
-                crate::authentication::LocalAuthenticator
-                    .provides(crate::authentication::Authenticator(platform.clone())),
                 crate::camera::LocalCamera.provides(crate::camera::Camera(platform.clone())),
                 crate::notifications::LocalNotificationManager
                     .provides(crate::notifications::NotificationManager(platform.clone())),

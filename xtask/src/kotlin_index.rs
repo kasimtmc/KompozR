@@ -127,6 +127,7 @@ const API_CRATES: &[&str] = &[
     "kompoz-secrets",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    "kompoz-authentication",
     "kompoz-test",
 ];
 

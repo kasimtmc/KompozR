@@ -1,5 +1,6 @@
 package dev.kompozr
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -8,6 +9,7 @@ import android.content.res.AssetManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import java.lang.ref.WeakReference
 
 /**
  * (stage 19) KompozR's native side for the process, started without an activity as well as with one: the app's
@@ -62,6 +64,19 @@ object KompozRuntime {
     @JvmStatic
     val applicationContext: Context?
         get() = KompozContent.context
+
+    /**
+     * (stage 20) The app's activity while there is one (KompozActivity's latest, set as it is created; null without
+     * one, or once it is gone): what a KompozR library's own Android code shows its UI over (the authentication
+     * prompt, a permission's dialog).
+     */
+    @JvmStatic
+    val activity: Activity?
+        get() = currentActivity.get()
+
+    /** KompozActivity's, as it is created. */
+    @Volatile
+    internal var currentActivity: WeakReference<Activity> = WeakReference(null)
 
     /** Whether the native side started. */
     @JvmStatic

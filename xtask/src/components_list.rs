@@ -114,7 +114,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
     // (KompozR's own, no port's: their library is none, "")
     ("motion", &[("kompoz_motion", "")]),
     // (stage 20 WP4: the system services, each a KompozR library of its own: KompozR's own, no port's)
-    ("services", &[("kompoz_folder_watch", ""), ("kompoz_storage_volumes", "")]),
+    ("services", &[("kompoz_folder_watch", ""), ("kompoz_storage_volumes", ""), ("kompoz_authentication", "")]),
 ];
 
 /// An item of the index, the fields the list needs.

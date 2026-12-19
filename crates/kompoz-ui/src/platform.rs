@@ -585,28 +585,6 @@ pub trait PlatformCallbacks {
         let _ = request;
         done(crate::file_dialog::FileDialogResult::failed("kompoz: there are no file dialogs here"));
     }
-    /// Whether the system's authentication prompt can be shown for `allowed`, and whether something is enrolled: the
-    /// answer given once, from any thread. By default there is none.
-    fn authentication_availability(
-        &self,
-        allowed: crate::authentication::AllowedAuthenticators,
-        answer: crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationAvailability>,
-    ) {
-        let _ = allowed;
-        answer.give(crate::authentication::AuthenticationAvailability::NotAvailable);
-    }
-    /// The system's authentication prompt shown over the window: what came of it given once, from any thread (after
-    /// the prompt was taken away too). What it returns takes the prompt away. By default there is none.
-    fn authenticate(
-        &self,
-        request: &crate::authentication::AuthenticationRequest,
-        answer: crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationResult>,
-    ) -> Option<crate::authentication::AuthenticationCancel> {
-        let _ = request;
-        let reason = crate::authentication::AuthenticationFailure::NotAvailable;
-        answer.give(crate::authentication::AuthenticationResult::failed(reason, ""));
-        None
-    }
     /// (stage 19) The device's cameras ([`Camera`](crate::camera::Camera)'s); none: the platform has none for the
     /// app.
     fn camera(&self) -> Option<Rc<dyn crate::camera::PlatformCamera>> {

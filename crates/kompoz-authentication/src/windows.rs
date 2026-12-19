@@ -1,10 +1,15 @@
 //! (stage 18 D) The authentication prompt on Windows: Windows Hello's (`UserConsentVerifier`), over the app's window
-//! (`IUserConsentVerifierInterop`; Windows 10's own placing where it isn't there), asked and waited for on a thread of
+//! (`IUserConsentVerifierInterop`: the UI thread's active window as the prompt is asked for; Windows 10's own placing
+//! where there is none or the interop isn't there), asked and waited for on a thread of
 //! its own. Hello takes a face, a fingerprint or its PIN, as the user chooses: neither a biometric nor the PIN alone
 //! can be asked for.
 
 #![allow(unsafe_code)]
 
+use crate::{
+    AllowedAuthenticators, AuthenticationAnswer, AuthenticationAvailability, AuthenticationCancel,
+    AuthenticationFailure, AuthenticationRequest, AuthenticationResult,
+};
 use ::windows::Security::Credentials::UI::{
     UserConsentVerificationResult, UserConsentVerifier, UserConsentVerifierAvailability,
 };
@@ -12,11 +17,8 @@ use ::windows::Win32::Foundation::HWND;
 use ::windows::Win32::System::WinRT::{
     IUserConsentVerifierInterop, RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize,
 };
+use ::windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use ::windows::core::{HSTRING, factory};
-use kompoz_ui::authentication::{
-    AllowedAuthenticators, AuthenticationAnswer, AuthenticationAvailability, AuthenticationCancel,
-    AuthenticationFailure, AuthenticationRequest, AuthenticationResult,
-};
 use std::sync::{Arc, Mutex};
 
 /// `f` on a thread of its own in the multithreaded apartment; whether it started.
@@ -77,12 +79,14 @@ struct Prompt {
     cancel: Option<Box<dyn FnOnce() + Send>>,
 }
 
-/// Hello's prompt over the window `hwnd`; what it returns takes it away.
+/// Hello's prompt over the app's active window (asked for on the UI thread: its active window is the app's); what it
+/// returns takes it away.
 pub fn authenticate(
-    hwnd: isize,
     request: &AuthenticationRequest,
     answer: AuthenticationAnswer<AuthenticationResult>,
 ) -> Option<AuthenticationCancel> {
+    // SAFETY: a plain query of this thread's state.
+    let hwnd = unsafe { GetActiveWindow() }.0 as isize;
     if request.allowed_authenticators != AllowedAuthenticators::BiometricOrDeviceCredential {
         let why = "kompoz: Windows Hello can't ask for a biometric or the PIN alone";
         answer.give(AuthenticationResult::failed(AuthenticationFailure::NotAvailable, why));

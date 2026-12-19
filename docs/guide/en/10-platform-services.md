@@ -577,6 +577,7 @@ pub fn OpenNote() {
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.authentication.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
 import plyg.kompozr.material3.*
@@ -652,7 +653,7 @@ pub fn LockedNote(note: String) {
 }
 ```
 
-On Android, declare the prompt's permission in the app's `AndroidManifest.xml` (the user isn't asked for it). Without it `availability` and `authenticate` answer `MissingPermission`, and the log names the permission:
+The prompt is the KompozR library `kompoz-authentication` (the umbrella has it as `kompoz::authentication`). On Android its Gradle module, `:kompoz-authentication`, declares the prompt's permission (the user isn't asked for it), merged into the app's manifest. An app that takes it out of its merged manifest gets `MissingPermission` from `availability` and `authenticate`, and the log names the permission:
 
 ```xml
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />

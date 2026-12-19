@@ -79,6 +79,7 @@ open class KompozActivity : Activity() {
         KompozWebView.activity = java.lang.ref.WeakReference(this)
         KompozFiles.context = applicationContext
         KompozFiles.activity = java.lang.ref.WeakReference(this)
+        KompozRuntime.currentActivity = java.lang.ref.WeakReference(this)
         view = KompozView(this)
         setContentView(view)
         view.requestFocus()

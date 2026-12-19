@@ -6,7 +6,7 @@
 
 #![cfg_attr(target_os = "android", allow(unsafe_code))]
 
-use kompoz_ui::authentication::{AuthenticationAvailability, AuthenticationFailure, AuthenticationResult};
+use crate::{AuthenticationAvailability, AuthenticationFailure, AuthenticationResult};
 
 // BiometricPrompt's and BiometricManager's codes (android.hardware.biometrics.BiometricConstants).
 const SUCCESS: i32 = 0;
@@ -51,18 +51,16 @@ pub fn result_of(code: i32, message: String) -> AuthenticationResult {
 }
 
 #[cfg(target_os = "android")]
-pub(super) use java::{authenticate, availability, load};
+pub(crate) use java::{authenticate, availability, load};
 
 #[cfg(target_os = "android")]
 mod java {
     use super::{AuthenticationAvailability, AuthenticationResult, availability_of, result_of};
-    use crate::android::app::VM;
-    use crate::android::jni::{Env, Global, JNIEnv, JObject, MethodId, Vm, jint, jlong, jvalue, native};
-    use crate::android::log_error;
-    use crate::android::natives::{env, guard};
-    use kompoz_ui::authentication::{
+    use crate::{
         AllowedAuthenticators, AuthenticationAnswer, AuthenticationCancel, AuthenticationFailure, AuthenticationRequest,
     };
+    use kompoz_platform_sys::android::jni::{Env, Global, JNIEnv, JObject, MethodId, Vm, jint, jlong, jvalue, native};
+    use kompoz_platform_sys::android::{VM, env, guard, log_error};
     use std::cell::{Cell, OnceCell, RefCell};
     use std::collections::HashMap;
     use std::ffi::c_void;
@@ -84,9 +82,9 @@ mod java {
 
     /// KompozAuthentication found and its native registered (JNI_OnLoad); logged if it isn't there (the prompt is then
     /// not available).
-    pub(in crate::android) fn load(env: &Env<'_>) {
+    pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/KompozAuthentication")?;
+            let class = env.find_class(c"dev/kompozr/authentication/KompozAuthentication")?;
             let java = Java {
                 availability: env.static_method(&class, c"availability", c"(I)J")?,
                 show: env.static_method(&class, c"show", c"(JI[B[B[B[BZ)V")?,
@@ -107,7 +105,7 @@ mod java {
         JAVA.with(|j| f(&env, j.get()?))
     }
 
-    pub(in crate::android) fn availability(allowed: AllowedAuthenticators) -> AuthenticationAvailability {
+    pub(crate) fn availability(allowed: AllowedAuthenticators) -> AuthenticationAvailability {
         with_java(|env, java| {
             env.call_static_long(java.class.object(), java.availability, &[jvalue::from(allowed as i32)])
         })
@@ -115,12 +113,12 @@ mod java {
     }
 
     /// The prompt over the app's activity; what it returns takes it away.
-    pub(in crate::android) fn authenticate(
+    pub(crate) fn authenticate(
         request: &AuthenticationRequest,
         answer: AuthenticationAnswer<AuthenticationResult>,
     ) -> Option<AuthenticationCancel> {
         if JAVA.with(|j| j.get().is_none()) {
-            let why = "kompoz: dev.kompozr.KompozAuthentication isn't in the app";
+            let why = "kompoz: dev.kompozr.authentication.KompozAuthentication isn't in the app (its module, :kompoz-authentication)";
             answer.give(AuthenticationResult::failed(AuthenticationFailure::NotAvailable, why));
             return None;
         }

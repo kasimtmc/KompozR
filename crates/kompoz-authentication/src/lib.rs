@@ -1,4 +1,5 @@
-//! (stage 18 D) The system's authentication prompt: the user asked to prove it is them with what unlocks the device (a
+//! KompozR's authentication prompt, a KompozR library (stage 18 D; its own crate from stage 20): the system's
+//! authentication prompt: the user asked to prove it is them with what unlocks the device (a
 //! fingerprint, a face, the PIN, the pattern, the password), by the system's own dialog; the app learns only whether
 //! they did. [`LocalAuthenticator`]'s [`Authenticator`] answers whether it can be asked
 //! ([`availability`](Authenticator::availability): nothing to ask with, nothing enrolled) and asks it
@@ -6,20 +7,109 @@
 //! prompt away.
 //!
 //! Android: the framework's `BiometricPrompt` (Android 10 without an enrolled biometric: `KeyguardManager`'s
-//! credential screen); the app declares `android.permission.USE_BIOMETRIC` in its own manifest, else both answer
-//! `MissingPermission` and the log names it. Windows: Windows Hello (`UserConsentVerifier`). macOS: LocalAuthentication (Touch ID, the
-//! watch, the password). Linux: polkit, through the action the app's package installs. Not available on the web
+//! credential screen); `android.permission.USE_BIOMETRIC` is declared by this library's module (an app that took it
+//! out of its merged manifest gets `MissingPermission`, the log naming it). Windows: Windows Hello
+//! (`UserConsentVerifier`). macOS: LocalAuthentication (Touch ID, the watch, the password). Linux: polkit, through the action the app's package installs. Not available on the web
 //! (WebAuthn proves a user to a server that registered them, it has no prompt of its own for an app) and headless.
 //! See docs/limits.md.
 //!
 //! What it isn't: a key. The answer is the system's word to this process; nothing is unlocked or decrypted by it.
+//!
+//! What asks is the platform's [`PlatformAuthentication`] (the process's: [`set_authentication_backend`]), this
+//! library's own backends, set by its installer as the platform starts (`linux`, `windows`, `macos`; `android`, with the
+//! Kotlin half in this crate's `android/` Gradle module, :kompoz-authentication, whose manifest declares
+//! `USE_BIOMETRIC`). A test sets one of its own (or gives an authenticator one: [`Authenticator::with_backend`]).
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::authentication`, its names in the
+//! prelude); an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_authentication);`.
+//! The secure windows (`LocalActivity`'s `setRecentsScreenshotEnabled`, a window kept out of screenshots) are the
+//! core's: a window's, not the prompt's.
 
-use crate::platform::PlatformHandle;
+#![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
+// (Compose's names: `LocalAuthenticator`)
+#![allow(non_upper_case_globals)]
+
+// The platforms' backends (stage 20 WP4: kompoz-platform's until then); Android's answers are read on every host.
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod android;
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
+// (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
+mod kotlin_names;
+
+/// The platforms' prompts as the process's (the library's installer: a platform starting; Android's as its natives
+/// load, where the app's classes are found). None on the web and the headless platform.
+fn start(start: &kompoz_platform_sys::library::Start) {
+    #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
+    use kompoz_platform_sys::library::PlatformKind;
+    match start.platform {
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => set_authentication_backend(Some(Arc::new(System))),
+        #[cfg(windows)]
+        PlatformKind::Windows => set_authentication_backend(Some(Arc::new(System))),
+        #[cfg(target_os = "macos")]
+        PlatformKind::MacOs => set_authentication_backend(Some(Arc::new(System))),
+        _ => {}
+    }
+}
+
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    android::load(&load.env());
+    set_authentication_backend(Some(Arc::new(System)));
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-authentication").on_jni_load(jni_load).on_start(start)
+);
+#[cfg(not(target_os = "android"))]
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-authentication").on_start(start));
+
+/// The system's prompt of the platform this is built for.
+#[cfg(any(target_os = "linux", windows, target_os = "macos", target_os = "android"))]
+struct System;
+
+#[cfg(any(target_os = "linux", windows, target_os = "macos", target_os = "android"))]
+impl PlatformAuthentication for System {
+    fn availability(&self, allowed: AllowedAuthenticators, answer: AuthenticationAnswer<AuthenticationAvailability>) {
+        #[cfg(target_os = "linux")]
+        linux::availability(allowed, answer);
+        #[cfg(windows)]
+        windows::availability(allowed, answer);
+        #[cfg(target_os = "macos")]
+        answer.give(macos::availability(allowed));
+        #[cfg(target_os = "android")]
+        answer.give(android::availability(allowed));
+    }
+
+    fn authenticate(
+        &self,
+        request: &AuthenticationRequest,
+        answer: AuthenticationAnswer<AuthenticationResult>,
+    ) -> Option<AuthenticationCancel> {
+        #[cfg(target_os = "linux")]
+        return linux::authenticate(request, answer);
+        #[cfg(windows)]
+        return windows::authenticate(request, answer);
+        #[cfg(target_os = "macos")]
+        return macos::authenticate(request, answer);
+        #[cfg(target_os = "android")]
+        return android::authenticate(request, answer);
+    }
+}
+
 use kompoz_runtime::KompozitionLocal;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::task::{Context, Poll, Waker};
 
 /// What the user may authenticate with (androidx.biometric's `setAllowedAuthenticators`).
@@ -87,7 +177,7 @@ pub enum AuthenticationAvailability {
     NoneEnrolled,
     /// Not now: the sensor is busy or locked after too many tries.
     TemporarilyUnavailable,
-    /// Android: the app's manifest doesn't declare `android.permission.USE_BIOMETRIC`.
+    /// Android: the app's merged manifest doesn't have `android.permission.USE_BIOMETRIC`.
     MissingPermission,
     /// The platform, the device or its policy has no such prompt.
     #[default]
@@ -111,7 +201,7 @@ pub enum AuthenticationFailure {
     NotAvailable,
     /// Nothing is enrolled.
     NoneEnrolled,
-    /// Android: the app's manifest doesn't declare `android.permission.USE_BIOMETRIC`.
+    /// Android: the app's merged manifest doesn't have `android.permission.USE_BIOMETRIC`.
     MissingPermission,
     /// Too many wrong tries: the sensor is locked (for a while, or until the device's credential unlocks it).
     Lockout,
@@ -294,20 +384,70 @@ impl<T> Drop for Waiting<T> {
 /// A prompt of the app's is up (the systems show one at a time).
 static ASKING: AtomicBool = AtomicBool::new(false);
 
+/// What shows the system's prompt (a platform's, a test's): called on the UI thread.
+pub trait PlatformAuthentication: Send + Sync {
+    /// Whether the prompt can be shown for `allowed`, and whether something is enrolled: the answer given once, from
+    /// any thread.
+    fn availability(&self, allowed: AllowedAuthenticators, answer: AuthenticationAnswer<AuthenticationAvailability>);
+    /// The prompt shown over the app's window: what came of it given once, from any thread (after the prompt was taken
+    /// away too). What it returns takes the prompt away.
+    fn authenticate(
+        &self,
+        request: &AuthenticationRequest,
+        answer: AuthenticationAnswer<AuthenticationResult>,
+    ) -> Option<AuthenticationCancel>;
+}
+
+static BACKEND: RwLock<Option<Arc<dyn PlatformAuthentication>>> = RwLock::new(None);
+
+/// The platform's prompt (set as it starts; a test's).
+pub fn set_authentication_backend(backend: Option<Arc<dyn PlatformAuthentication>>) {
+    *BACKEND.write().unwrap_or_else(|e| e.into_inner()) = backend;
+}
+
+/// The platform's prompt, if it has one.
+pub fn authentication_backend() -> Option<Arc<dyn PlatformAuthentication>> {
+    BACKEND.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// The system's authentication prompt ([`LocalAuthenticator`]'s).
-#[derive(Clone, PartialEq, Default)]
-pub struct Authenticator(pub(crate) PlatformHandle);
+#[derive(Clone, Default)]
+pub struct Authenticator {
+    backend: Option<Arc<dyn PlatformAuthentication>>,
+}
+
+impl PartialEq for Authenticator {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.backend, &other.backend) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
 
 impl Authenticator {
+    /// This prompt asked of `backend` (a test's), not the platform's.
+    pub fn with_backend(backend: Arc<dyn PlatformAuthentication>) -> Authenticator {
+        Authenticator { backend: Some(backend) }
+    }
+
+    fn backend(&self) -> Option<Arc<dyn PlatformAuthentication>> {
+        self.backend.clone().or_else(authentication_backend)
+    }
+
     /// Whether the user can be asked for `allowed_authenticators`, and whether something is enrolled (androidx's
-    /// `BiometricManager.canAuthenticate`). On Android the app's manifest declares
-    /// `android.permission.USE_BIOMETRIC`; without it: [`MissingPermission`](AuthenticationAvailability::MissingPermission).
+    /// `BiometricManager.canAuthenticate`). On Android the app's merged manifest has
+    /// `android.permission.USE_BIOMETRIC` (this library's module declares it); without it: [`MissingPermission`](AuthenticationAvailability::MissingPermission).
     pub async fn availability(&self, allowed_authenticators: AllowedAuthenticators) -> AuthenticationAvailability {
-        let platform = self.0.get();
+        let backend = self.backend();
         Waiting::new(
             AuthenticationAvailability::NotAvailable,
             |answer| {
-                platform.authentication_availability(allowed_authenticators, answer);
+                match backend {
+                    Some(b) => b.availability(allowed_authenticators, answer),
+                    None => answer.give(AuthenticationAvailability::NotAvailable),
+                }
                 None
             },
             || {},
@@ -316,21 +456,27 @@ impl Authenticator {
     }
 
     /// Shows the prompt and waits for what comes of it. Cancelling the coroutine takes the prompt away; while one is
-    /// up, another fails ([`Busy`](AuthenticationFailure::Busy)). On Android the app's manifest declares
-    /// `android.permission.USE_BIOMETRIC`; without it: [`MissingPermission`](AuthenticationFailure::MissingPermission).
+    /// up, another fails ([`Busy`](AuthenticationFailure::Busy)). On Android the app's merged manifest has
+    /// `android.permission.USE_BIOMETRIC` (this library's module declares it); without it: [`MissingPermission`](AuthenticationFailure::MissingPermission).
     pub async fn authenticate(&self, request: AuthenticationRequest) -> AuthenticationResult {
         if ASKING.swap(true, Ordering::AcqRel) {
             return AuthenticationResult::failed(AuthenticationFailure::Busy, "");
         }
-        let platform = self.0.get();
+        let backend = self.backend();
         Waiting::new(
             AuthenticationResult::failed(AuthenticationFailure::Error, ""),
-            |answer| platform.authenticate(&request, answer),
+            |answer| match backend {
+                Some(b) => b.authenticate(&request, answer),
+                None => {
+                    answer.give(AuthenticationResult::failed(AuthenticationFailure::NotAvailable, ""));
+                    None
+                }
+            },
             || ASKING.store(false, Ordering::Release),
         )
         .await
     }
 }
 
-/// The system's authentication prompt: the host's platform's.
+/// The system's authentication prompt: the platform's (this library's backend, set as the platform starts).
 pub static LocalAuthenticator: KompozitionLocal<Authenticator> = KompozitionLocal::new_static(Authenticator::default);

@@ -92,8 +92,6 @@ features = [
     "Win32_Media_Audio",
     # (the camera: Media Foundation's capture devices and source reader)
     "Win32_Media_MediaFoundation",
-    # (stage 18 D) The authentication prompt: Windows Hello's UserConsentVerifier.
-    "Security_Credentials_UI",
     # (stage 19) The app's notifications: toasts (Windows.UI.Notifications), their XML (Windows.Data.Xml.Dom).
     "Data_Xml_Dom",
     "UI_Notifications",

@@ -4,11 +4,11 @@
 
 #![allow(unsafe_code)]
 
-use block2::RcBlock;
-use kompoz_ui::authentication::{
+use crate::{
     AllowedAuthenticators, AuthenticationAnswer, AuthenticationAvailability, AuthenticationCancel,
     AuthenticationFailure, AuthenticationRequest, AuthenticationResult,
 };
+use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{class, msg_send};
@@ -106,7 +106,8 @@ pub fn authenticate(
         return None;
     };
     // (an empty reason is an exception)
-    let reason = Some(request.message()).filter(|m| !m.trim().is_empty()).unwrap_or_else(crate::system::app_id);
+    let reason =
+        Some(request.message()).filter(|m| !m.trim().is_empty()).unwrap_or_else(kompoz_platform_sys::system::app_id);
     let answer = Mutex::new(Some(answer));
     let reply = RcBlock::new(move |succeeded: Bool, error: *mut NSError| {
         let Some(answer) = answer.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };

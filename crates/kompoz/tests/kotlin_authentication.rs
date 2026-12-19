@@ -6,13 +6,17 @@
 
 mod common;
 
+use kompoz::authentication::{
+    AuthenticationAnswer, AuthenticationCancel, PlatformAuthentication, set_authentication_backend,
+};
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::authentication::{AuthenticationAnswer, AuthenticationCancel};
 use kompoz::ui::platform::PlatformCallbacks;
 use kompoz::ui::window::Dialog;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 kompoz! {
     @Kompozable
@@ -72,34 +76,40 @@ kompoz! {
     }
 }
 
-/// The platform's prompt, as the test gives it.
+/// The platform's prompt, as the test gives it (kompoz-authentication's backend).
 #[derive(Default)]
 struct FakePrompt {
-    availability: Cell<AuthenticationAvailability>,
-    asked: RefCell<Vec<AuthenticationRequest>>,
-    answer: RefCell<Option<AuthenticationAnswer<AuthenticationResult>>>,
-    cancelled: Rc<Cell<u32>>,
-    recents: Cell<Option<bool>>,
+    availability: Mutex<AuthenticationAvailability>,
+    asked: Mutex<Vec<AuthenticationRequest>>,
+    answer: Mutex<Option<AuthenticationAnswer<AuthenticationResult>>>,
+    cancelled: Arc<AtomicU32>,
 }
 
-impl PlatformCallbacks for FakePrompt {
-    fn authentication_availability(
-        &self,
-        _: AllowedAuthenticators,
-        answer: AuthenticationAnswer<AuthenticationAvailability>,
-    ) {
-        answer.give(self.availability.get());
+impl PlatformAuthentication for FakePrompt {
+    fn availability(&self, _: AllowedAuthenticators, answer: AuthenticationAnswer<AuthenticationAvailability>) {
+        answer.give(*self.availability.lock().unwrap());
     }
     fn authenticate(
         &self,
         request: &AuthenticationRequest,
         answer: AuthenticationAnswer<AuthenticationResult>,
     ) -> Option<AuthenticationCancel> {
-        self.asked.borrow_mut().push(request.clone());
-        *self.answer.borrow_mut() = Some(answer);
+        self.asked.lock().unwrap().push(request.clone());
+        *self.answer.lock().unwrap() = Some(answer);
         let cancelled = self.cancelled.clone();
-        Some(Box::new(move || cancelled.set(cancelled.get() + 1)))
+        Some(Box::new(move || {
+            cancelled.fetch_add(1, Ordering::SeqCst);
+        }))
     }
+}
+
+/// The platform's activity, as the test gives it.
+#[derive(Default)]
+struct FakeActivity {
+    recents: Cell<Option<bool>>,
+}
+
+impl PlatformCallbacks for FakeActivity {
     fn set_recents_screenshot_enabled(&self, enabled: bool) {
         self.recents.set(Some(enabled));
     }
@@ -114,32 +124,34 @@ fn the_prompt_is_awaited() {
     let shows = |text: &str| {
         rule.on_node_with_text(&format!("kasa: {text}")).assert_exists();
     };
-    click("Aç"); // (a host without a platform: not available)
+    set_authentication_backend(None);
+    click("Aç"); // (a platform without the prompt: not available)
     shows("yok");
 
-    let prompt = Rc::new(FakePrompt::default());
-    rule.host().set_callbacks(prompt.clone());
-    prompt.availability.set(AuthenticationAvailability::NoneEnrolled);
+    let prompt = Arc::new(FakePrompt::default());
+    set_authentication_backend(Some(prompt.clone()));
+    *prompt.availability.lock().unwrap() = AuthenticationAvailability::NoneEnrolled;
     click("Aç");
     shows("kayıt yok");
-    assert!(prompt.asked.borrow().is_empty());
+    assert!(prompt.asked.lock().unwrap().is_empty());
 
-    prompt.availability.set(AuthenticationAvailability::Available);
+    *prompt.availability.lock().unwrap() = AuthenticationAvailability::Available;
     let answer = |result: AuthenticationResult| {
-        prompt.answer.borrow_mut().take().expect("a prompt").give(result);
+        let given = prompt.answer.lock().unwrap().take();
+        given.expect("a prompt").give(result);
         rule.wait_for_idle();
     };
     click("Aç");
     shows("kayıt yok");
     {
-        let asked = prompt.asked.borrow();
+        let asked = prompt.asked.lock().unwrap();
         assert_eq!(asked[0].message(), "Kasa\nNotları göster");
         assert!(!asked[0].confirmation_required);
         assert_eq!(asked[0].allowed_authenticators, AllowedAuthenticators::BiometricOrDeviceCredential);
     }
     click("İkinci"); // (one at a time)
     shows("ikinci: Busy");
-    assert_eq!(prompt.asked.borrow().len(), 1);
+    assert_eq!(prompt.asked.lock().unwrap().len(), 1);
     answer(AuthenticationResult::Succeeded);
     shows("açık");
 
@@ -150,21 +162,23 @@ fn the_prompt_is_awaited() {
     answer(AuthenticationResult::failed(AuthenticationFailure::Lockout, "çok deneme"));
     shows("olmadı: Lockout çok deneme");
     click("Aç");
-    drop(prompt.answer.borrow_mut().take()); // (a platform that lost it)
+    let lost = prompt.answer.lock().unwrap().take();
+    drop(lost); // (a platform that lost it)
     rule.wait_for_idle();
     shows("olmadı: Error ");
-    assert_eq!(prompt.cancelled.get(), 0);
+    assert_eq!(prompt.cancelled.load(Ordering::SeqCst), 0);
 
     // The coroutine cancelled: the prompt taken away; until the platform says it is gone, no other.
     click("Aç");
     click("Bırak");
-    assert_eq!(prompt.cancelled.get(), 1);
+    assert_eq!(prompt.cancelled.load(Ordering::SeqCst), 1);
     click("İkinci");
     shows("ikinci: Busy");
     answer(AuthenticationResult::Cancelled);
     click("Aç");
     answer(AuthenticationResult::Succeeded);
     shows("açık");
+    set_authentication_backend(None);
 }
 
 fn a_window_is_secure_while_any_content_is() {
@@ -186,7 +200,7 @@ fn a_window_is_secure_while_any_content_is() {
 
 fn the_top_resumed_activity_is_told() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| Secrets(false, false)));
-    let platform = Rc::new(FakePrompt::default());
+    let platform = Rc::new(FakeActivity::default());
     rule.host().set_callbacks(platform.clone());
     let told = |top: bool, multi_window: bool| {
         rule.host().set_top_resumed_activity(top, multi_window);

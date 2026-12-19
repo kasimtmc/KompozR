@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.authentication
 
 import android.Manifest
 import android.annotation.TargetApi
@@ -15,11 +15,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.util.Log
+import dev.kompozr.KompozRuntime
 import java.lang.ref.WeakReference
 
 /**
- * The system's authentication prompt for KompozR's Authenticator (kompoz-ui's authentication, kompoz-platform's
- * android::authentication its native side): the framework's BiometricPrompt over the app's activity. Android 10's
+ * The system's authentication prompt for KompozR's Authenticator (kompoz-authentication; its Rust `android` module
+ * the native side): the framework's BiometricPrompt over the app's activity. Android 10's
  * can't ask for the device's credential alone, nor without an enrolled biometric: [Credential] shows
  * KeyguardManager's screen there.
  *
@@ -27,7 +28,7 @@ import java.lang.ref.WeakReference
  * [ERROR_NO_PERMISSION]. Texts cross JNI as UTF-8 byte arrays. All of it on the UI thread.
  */
 internal object KompozAuthentication {
-    // What may be used (kompoz-ui's AllowedAuthenticators, in its order).
+    // What may be used (AllowedAuthenticators', in its order).
     private const val BIOMETRIC_OR_CREDENTIAL = 0
     private const val BIOMETRIC = 1
     private const val CREDENTIAL = 2
@@ -35,7 +36,7 @@ internal object KompozAuthentication {
     /** The prompt couldn't be shown at all. */
     private const val ERROR_NOT_SHOWN = -1
 
-    /** The app's manifest doesn't declare USE_BIOMETRIC (its own to declare: this module's doesn't). */
+    /** The app's merged manifest lacks USE_BIOMETRIC (this module declares it: the app took it out). */
     private const val ERROR_NO_PERMISSION = -2
     private const val NO_PERMISSION = "kompoz: the authentication prompt needs " +
         "<uses-permission android:name=\"android.permission.USE_BIOMETRIC\" /> in the app's AndroidManifest.xml"
@@ -52,7 +53,7 @@ internal object KompozAuthentication {
 
     /** Whether `allowed` can be asked for now: 0, BiometricManager's error or [ERROR_NO_PERMISSION] (logged). */
     private fun available(allowed: Int): Int {
-        val context = KompozFiles.context ?: return BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
+        val context = KompozRuntime.applicationContext ?: return BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
         // (asked for every kind, the credential screen's too, which would do without it: one rule on every version)
         if (context.checkSelfPermission(Manifest.permission.USE_BIOMETRIC) != PackageManager.PERMISSION_GRANTED) {
             Log.e("kompoz", NO_PERMISSION)
@@ -82,7 +83,7 @@ internal object KompozAuthentication {
     @JvmStatic
     fun show(request: Long, allowed: Int, title: ByteArray, subtitle: ByteArray, description: ByteArray,
              negative: ByteArray, confirmation: Boolean) {
-        val activity = KompozFiles.activity.get()
+        val activity = KompozRuntime.activity
         if (activity == null) {
             answer(request, ERROR_NOT_SHOWN, "kompoz: there is no activity to show the prompt over")
             return

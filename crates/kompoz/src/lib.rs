@@ -104,6 +104,9 @@ pub use kompoz_text as text;
 /// KompozR's UI core (kompoz-ui), and at their old paths the system services that left it for KompozR libraries of
 /// their own (stage 20 WP4: `kompoz::ui::secret_store` is kompoz-secrets, …).
 pub mod ui {
+    /// (stage 20 WP4) The authentication prompt: the KompozR library kompoz-authentication
+    /// ([`crate::authentication`]).
+    pub use kompoz_authentication as authentication;
     /// (stage 20 WP4) Folders watched: the KompozR library kompoz-folder-watch ([`crate::folder_watch`]).
     pub use kompoz_folder_watch as folder_watch;
     /// (stage 20 WP4) The system's secret store: the KompozR library kompoz-secrets ([`crate::secrets`]).
@@ -145,6 +148,8 @@ pub use kompoz_secrets as secrets;
 pub use kompoz_folder_watch as folder_watch;
 // (the storage volumes)
 pub use kompoz_storage_volumes as storage_volumes;
+// (the authentication prompt)
+pub use kompoz_authentication as authentication;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -160,6 +165,7 @@ kompoz_platform::link_libraries!(
     kompoz_secrets,
     kompoz_folder_watch,
     kompoz_storage_volumes,
+    kompoz_authentication,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
@@ -430,8 +436,8 @@ pub mod prelude {
     pub use kompoz_ui::focus::FocusRequester;
     pub use kompoz_ui::input::{KeyEvent, KeyEventType};
     pub use kompoz_ui::semantics::CustomAccessibilityAction;
-    // (stage 18 D: the system's authentication prompt)
-    pub use kompoz_ui::authentication::{
+    // (stage 18 D: the system's authentication prompt; stage 20 WP4: the KompozR library kompoz-authentication)
+    pub use kompoz_authentication::{
         AllowedAuthenticators, AuthenticationAvailability, AuthenticationFailure, AuthenticationRequest,
         AuthenticationResult, AuthenticationResultFailed, Authenticator, LocalAuthenticator,
     };

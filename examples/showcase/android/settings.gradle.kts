@@ -41,3 +41,6 @@ project(":kompoz-secrets").projectDir = file("../../../crates/kompoz-secrets/and
 // The storage volumes (KompozStorageVolumes).
 include(":kompoz-storage-volumes")
 project(":kompoz-storage-volumes").projectDir = file("../../../crates/kompoz-storage-volumes/android")
+// The authentication prompt (KompozAuthentication).
+include(":kompoz-authentication")
+project(":kompoz-authentication").projectDir = file("../../../crates/kompoz-authentication/android")

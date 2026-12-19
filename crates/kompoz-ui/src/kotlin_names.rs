@@ -93,52 +93,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::authentication::AllowedAuthenticators;
-    impl ::kompoz_runtime::kt::KtToString for AllowedAuthenticators {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::BiometricOrDeviceCredential => "BiometricOrDeviceCredential",
-                Self::Biometric => "Biometric",
-                Self::DeviceCredential => "DeviceCredential",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::authentication::AuthenticationAvailability;
-    impl ::kompoz_runtime::kt::KtToString for AuthenticationAvailability {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Available => "Available",
-                Self::NoneEnrolled => "NoneEnrolled",
-                Self::TemporarilyUnavailable => "TemporarilyUnavailable",
-                Self::MissingPermission => "MissingPermission",
-                Self::NotAvailable => "NotAvailable",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::authentication::AuthenticationFailure;
-    impl ::kompoz_runtime::kt::KtToString for AuthenticationFailure {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::NotAvailable => "NotAvailable",
-                Self::NoneEnrolled => "NoneEnrolled",
-                Self::MissingPermission => "MissingPermission",
-                Self::Lockout => "Lockout",
-                Self::Timeout => "Timeout",
-                Self::NotRecognized => "NotRecognized",
-                Self::Busy => "Busy",
-                Self::Error => "Error",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::camera::CameraFacing;
     impl ::kompoz_runtime::kt::KtToString for CameraFacing {
         fn kt_write(&self, out: &mut String) {

@@ -3274,20 +3274,6 @@ impl PlatformCallbacks for AppCallbacks {
         }
         taken
     }
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        self.platform.authentication_availability(allowed, answer);
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        self.platform.authenticate(request, answer)
-    }
     // The activity's window (Android's picture-in-picture, orientation and recents picture).
     fn set_recents_screenshot_enabled(&self, enabled: bool) {
         self.platform.set_recents_screenshot_enabled(enabled);

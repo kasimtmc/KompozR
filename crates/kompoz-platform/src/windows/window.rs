@@ -1690,22 +1690,6 @@ impl PlatformCallbacks for Win32Callbacks {
         }
     }
 
-    /// Windows Hello's prompt, over the window.
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        super::authentication::availability(allowed, answer);
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        super::authentication::authenticate(self.state.hwnd.get().value(), request, answer)
-    }
-
     /// Media Foundation's video capture sources.
     fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
         super::camera::camera()

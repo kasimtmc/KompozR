@@ -598,6 +598,7 @@ dependencies = [
  "kompoz-animation",
  "kompoz-animation-graphics",
  "kompoz-audio-player",
+ "kompoz-authentication",
  "kompoz-chiptextfield",
  "kompoz-coil",
  "kompoz-colorpicker",
@@ -701,6 +702,18 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-authentication"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]

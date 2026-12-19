@@ -58,3 +58,6 @@ project(":kompoz-secrets").projectDir = kompozCrate("kompoz-secrets").resolve("a
 // The storage volumes (KompozStorageVolumes).
 include(":kompoz-storage-volumes")
 project(":kompoz-storage-volumes").projectDir = kompozCrate("kompoz-storage-volumes").resolve("android")
+// The authentication prompt (KompozAuthentication).
+include(":kompoz-authentication")
+project(":kompoz-authentication").projectDir = kompozCrate("kompoz-authentication").resolve("android")

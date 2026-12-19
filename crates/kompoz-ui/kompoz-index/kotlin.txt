@@ -55,17 +55,9 @@ item	Ascii	Ascii	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Assertive	Assertive	Variant	semantics::properties	LiveRegionMode		None	LiveRegionMode	
 item	Assist	Assist	Constant	input::key	Key		None	Key	
 item	At	At	Constant	input::key	Key		None	Key	
-item	AuthenticationRequest	AuthenticationRequest	Function	authentication			None	AuthenticationRequest	NAMED|REACHABLE
-param	title	title	impl Into<String>	none		0
-param	subtitle	subtitle	Option<String>	rust	None	0
-param	description	description	Option<String>	rust	None	0
-param	negative_button_text	negativeButtonText	Option<String>	rust	None	0
-param	allowed_authenticators	allowedAuthenticators	AllowedAuthenticators	rust	AllowedAuthenticators::BiometricOrDeviceCredential	0
-param	confirmation_required	confirmationRequired	bool	rust	true	0
 item	Auto	Auto	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
 item	AvReceiverInput	AvReceiverInput	Constant	input::key	Key		None	Key	
 item	AvReceiverPower	AvReceiverPower	Constant	input::key	Key		None	Key	
-item	Available	Available	Variant	authentication	AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
 item	B	B	Constant	input::key	Key		None	Key	
 item	BLUETOOTH_ADVERTISE	BLUETOOTH_ADVERTISE	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	BLUETOOTH_CONNECT	BLUETOOTH_CONNECT	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -91,8 +83,6 @@ item	Bias	Bias	Variant	alignment	HorizontalAlignment		None	HorizontalAlignment	R
 param	0	0	f32	none		0
 item	Bias	Bias	Variant	alignment	VerticalAlignment		None	VerticalAlignment	REACHABLE
 param	0	0	f32	none		0
-item	Biometric	Biometric	Variant	authentication	AllowedAuthenticators		None	AllowedAuthenticators	REACHABLE
-item	BiometricOrDeviceCredential	BiometricOrDeviceCredential	Variant	authentication	AllowedAuthenticators		None	AllowedAuthenticators	REACHABLE
 item	BirthDateDay	BirthDateDay	Function	semantics::properties	ContentType		None	ContentType	
 item	BirthDateFull	BirthDateFull	Function	semantics::properties	ContentType		None	ContentType	
 item	BirthDateMonth	BirthDateMonth	Function	semantics::properties	ContentType		None	ContentType	
@@ -122,7 +112,6 @@ item	BringIntoView	BringIntoView	Constant	modifier::node	NodeKind		None	NodeKind
 item	Browser	Browser	Constant	input::key	Key		None	Key	
 item	BrushPainter	BrushPainter	Function	draw::painter			None	BrushPainter	REACHABLE
 param	brush	brush	impl Into<Brush>	none		0
-item	Busy	Busy	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	Button	Button	Variant	semantics::properties	Role		None	Role	
 item	Button1	Button1	Constant	input::key	Key		None	Key	
 item	Button10	Button10	Constant	input::key	Key		None	Key	
@@ -177,7 +166,6 @@ item	Call	Call	Constant	input::key	Key		None	Key
 item	Camera	Camera	Constant	input::key	Key		None	Key	
 item	Cancel	Cancel	Constant	focus::requester	FocusRequester		None	FocusRequester	
 item	CancelTraversal	CancelTraversal	Variant	modifier::node	TraversalDecision		None	TraversalDecision	
-item	Cancelled	Cancelled	Variant	authentication	AuthenticationResult		None	AuthenticationResult	REACHABLE
 item	Cancelled	Cancelled	Variant	notifications	ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Canvas	canvas_of_image	Function	draw::canvas			None	Canvas<'static>	
 param	image	image	&ImageBitmap	none		0
@@ -303,7 +291,6 @@ item	DeniedPermanently	DeniedPermanently	Variant	camera	CameraPermission		None	C
 item	DeniedPermanently	DeniedPermanently	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	Desktop	Desktop	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Desktop	Desktop	Variant	window	WindowBehavior		None	WindowBehavior	REACHABLE
-item	DeviceCredential	DeviceCredential	Variant	authentication	AllowedAuthenticators		None	AllowedAuthenticators	REACHABLE
 item	Dialog	Dialog	Function	window::dialog			None	()	KOMPOZABLE|NAMED
 param	on_dismiss_request	onDismissRequest	impl Fn() + 'static	none		0	Fn	0	()		0	0
 param	properties	properties	DialogProperties	rust	DialogProperties::default()	0
@@ -372,7 +359,6 @@ item	Enter	Enter	Variant	input::pointer	PointerEventType		None	PointerEventType
 item	Envelope	Envelope	Constant	input::key	Key		None	Key	
 item	Equals	Equals	Constant	input::key	Key		None	Key	
 item	Eraser	Eraser	Variant	input::pointer	PointerType		None	PointerType	
-item	Error	Error	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	Error	Error	Variant	camera	CameraEvent		None	CameraEvent	REACHABLE
 param	0	0	CameraError	none		0
 item	Error	Error	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
@@ -411,9 +397,6 @@ item	F8	F8	Constant	input::key	Key		None	Key
 item	F9	F9	Constant	input::key	Key		None	Key	
 item	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	FOREGROUND_JOB_CANCEL_ACTION	FOREGROUND_JOB_CANCEL_ACTION	Value	notifications			None	&str	REACHABLE
-item	Failed	Failed	Variant	authentication	AuthenticationResult		None	AuthenticationResult	REACHABLE
-param	reason	reason	AuthenticationFailure	none		0
-param	message	message	String	none		0
 item	Failed	Failed	Variant	camera	CameraError		None	CameraError	REACHABLE
 param	0	0	String	none		0
 item	Failed	Failed	Variant	notifications	ForegroundJobState		None	ForegroundJobState	REACHABLE
@@ -635,7 +618,6 @@ item	ListIndex	ListIndex	Variant	semantics::properties	FillableData		None	Fillab
 param	0	0	i32	none		0
 item	LiveRegion	LiveRegion	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<LiveRegionMode>	
 item	LocalAccessibilityManager	LocalAccessibilityManager	Value	platform			None	KompozitionLocal<Option<Rc<dyn AccessibilityManager>>>	REACHABLE
-item	LocalAuthenticator	LocalAuthenticator	Value	authentication			None	KompozitionLocal<Authenticator>	REACHABLE
 item	LocalAutofillManager	LocalAutofillManager	Value	autofill			None	KompozitionLocal<Option<AutofillManager>>	REACHABLE
 item	LocalCamera	LocalCamera	Value	camera			None	KompozitionLocal<Camera>	REACHABLE
 item	LocalClipboard	LocalClipboard	Value	platform			None	KompozitionLocal<Clipboard>	REACHABLE
@@ -676,7 +658,6 @@ item	LocalWindowFullscreen	LocalWindowFullscreen	Value	window::fullscreen			None
 item	LocalWindowInfo	LocalWindowInfo	Value	platform			None	KompozitionLocal<WindowInfo>	REACHABLE
 item	LocalWindowRegistry	LocalWindowRegistry	Value	window::application			None	KompozitionLocal<Option<WindowRegistry>>	REACHABLE
 item	Locals	Locals	Constant	modifier::node	NodeKind		None	NodeKind	
-item	Lockout	Lockout	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	LongClick	LongClick	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	LongMessage	LongMessage	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	LongPress	LongPress	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
@@ -739,8 +720,6 @@ item	MetaRight	MetaRight	Constant	input::key	Key		None	Key
 item	MicrophoneMute	MicrophoneMute	Constant	input::key	Key		None	Key	
 item	Min	Min	Variant	notifications	NotificationImportance		None	NotificationImportance	REACHABLE
 item	Minus	Minus	Constant	input::key	Key		None	Key	
-item	MissingPermission	MissingPermission	Variant	authentication	AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
-item	MissingPermission	MissingPermission	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	Modifier	Modifier	Value	modifier			None	Modifier	REACHABLE
 item	ModulateAlpha	ModulateAlpha	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
 item	Morph	Morph	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
@@ -799,18 +778,13 @@ item	None	None	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	None	None	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
 item	None	None	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	None	None	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
-item	NoneEnrolled	NoneEnrolled	Variant	authentication	AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
-item	NoneEnrolled	NoneEnrolled	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	Normal	Normal	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	NotAllowed	NotAllowed	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
-item	NotAvailable	NotAvailable	Variant	authentication	AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
-item	NotAvailable	NotAvailable	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	NotAvailable	NotAvailable	Variant	camera	CameraError		None	CameraError	REACHABLE
 item	NotDetermined	NotDetermined	Variant	camera	CameraPermission		None	CameraPermission	REACHABLE
 item	NotDetermined	NotDetermined	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	NotFound	NotFound	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	PathBuf	none		0
-item	NotRecognized	NotRecognized	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	Notification	Notification	Constant	input::key	Key		None	Key	
 item	Notification	Notification	Function	window::tray			None	Notification	NAMED|REACHABLE
 param	title	title	impl Into<String>	none		0
@@ -1174,7 +1148,6 @@ item	SubcomposeLayoutState	SubcomposeLayoutState	Function	layout::subcompose			N
 param	slot_reuse_policy	slotReusePolicy	Rc<dyn SubcomposeSlotReusePolicy>	kotlin	SubcomposeSlotReusePolicy(0)	0
 item	SubcomposeSlotReusePolicy	SubcomposeSlotReusePolicy	Function	layout::subcompose			None	Rc<dyn SubcomposeSlotReusePolicy>	
 param	max_slots_to_retain_for_reuse	maxSlotsToRetainForReuse	usize	none		0
-item	Succeeded	Succeeded	Variant	authentication	AuthenticationResult		None	AuthenticationResult	REACHABLE
 item	Success	Success	Variant	haptics	HapticEffect		None	HapticEffect	REACHABLE
 item	Switch	Switch	Variant	semantics::properties	Role		None	Role	
 item	SwitchCharset	SwitchCharset	Constant	input::key	Key		None	Key	
@@ -1197,7 +1170,6 @@ item	Tab	Tab	Variant	semantics::properties	Role		None	Role
 item	Tabletop	Tabletop	Variant	media_query	Posture		None	Posture	REACHABLE
 item	TappableElement	TappableElement	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	Templates	Templates	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
-item	TemporarilyUnavailable	TemporarilyUnavailable	Variant	authentication	AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
 item	Tertiary	Tertiary	Constant	input::pointer	PointerButton		None	PointerButton	
 item	TestTag	TestTag	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
 item	Text	Text	Variant	clipboard	ClipValue		None	ClipValue	REACHABLE
@@ -1222,7 +1194,6 @@ item	ThumbsDown	ThumbsDown	Constant	input::key	Key		None	Key
 item	ThumbsUp	ThumbsUp	Constant	input::key	Key		None	Key	
 item	Tick	Tick	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Time	Time	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
-item	Timeout	Timeout	Variant	authentication	AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	Toggle	Toggle	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	Toggle2D3D	Toggle2D3D	Constant	input::key	Key		None	Key	
 item	ToggleOff	ToggleOff	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
@@ -1582,14 +1553,6 @@ param	density	density	Density	none		0
 item	attachNodeBase	attach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
-item	authenticate	authenticate	Method	authentication	Authenticator		Ref	AuthenticationResult	REACHABLE|SUSPEND
-param	request	request	AuthenticationRequest	none		0
-item	authenticate	authenticate	Method	platform		PlatformCallbacks	Ref	Option<Box<dyn FnOnce()>>	REACHABLE
-param	request	request	&crate::authentication::AuthenticationRequest	none		0
-param	answer	answer	crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationResult>	none		0
-item	authenticationAvailability	authentication_availability	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
-param	allowed	allowed	crate::authentication::AllowedAuthenticators	none		0
-param	answer	answer	crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationAvailability>	none		0
 item	autofillDone	autofill_done	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	commit	commit	bool	none		0
 item	autofillFocus	autofill_focus	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -1605,8 +1568,6 @@ param	text	text	&str	none		0
 item	autofillVisibility	autofill_visibility	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	id	id	u64	none		0
 param	visible	visible	bool	none		0
-item	availability	availability	Method	authentication	Authenticator		Ref	AuthenticationAvailability	REACHABLE|SUSPEND
-param	allowed_authenticators	allowedAuthenticators	AllowedAuthenticators	none		0
 item	availableTimeNanos	available_time_nanos	Method	idle	IdleScope		Ref	i64	REACHABLE
 item	awaitCancellation	await_cancellation	Function	platform_text_input			None	Infallible	REACHABLE|SUSPEND
 item	awaitPointerEvent	await_pointer_event	Method	input::suspending	AwaitPointerEventScope		Ref	AwaitPointerEvent	SUSPEND
@@ -2653,9 +2614,6 @@ param	position	position	Offset	none		0
 item	externalDrop	external_drop	Method	host	KompozHost		Ref	bool	REACHABLE
 param	data	data	DragAndDropTransferData	none		0
 param	position	position	Offset	none		0
-item	failed	failed	Function	authentication	AuthenticationResult		None	AuthenticationResult	REACHABLE
-param	reason	reason	AuthenticationFailure	none		0
-param	message	message	impl Into<String>	none		0
 item	failed	failed	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 param	error	error	impl Into<String>	none		0
 item	fakeResolver	fake_resolver	Function	platform			None	Rc<dyn FontFamilyResolver>	REACHABLE
@@ -2832,8 +2790,6 @@ item	getText	get_text	Method	platform	ClipboardManager		Ref	Option<AnnotatedStri
 item	getTextLayoutResult	get_text_layout_result	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn(&mut Vec<TextLayoutResult>) -> bool + 'static	none		0	Fn	1	&mut Vec<TextLayoutResult>	bool		0	0
-item	give	give	Method	authentication	AuthenticationAnswer		Value	()	REACHABLE
-param	answer	answer	T	none		0
 item	give	give	Method	notifications	NotificationPermissionAnswer		Value	()	REACHABLE
 param	allowed	allowed	bool	none		0
 item	give	give	Method	permissions	PermissionAnswer		Value	()	REACHABLE
@@ -3108,7 +3064,6 @@ item	isAttached	is_attached	Method	modifier::node	NodeHandle		Ref	bool
 item	isAttached	is_attached	Method	modifier::node_base		ModifierNodeBase	Ref	bool	
 item	isAttached	is_attached	Method	modifier::node_base	ModifierNodeImpl		Ref	bool	
 item	isAttached	is_attached	Method	node::layout_node	LayoutNode		Ref	bool	
-item	isAvailable	is_available	Method	authentication	AuthenticationAvailability		Ref	bool	REACHABLE
 item	isAvailable	is_available	Method	camera	Camera		Ref	bool	REACHABLE
 item	isAvailable	is_available	Method	notifications	NotificationManager		Ref	bool	REACHABLE
 item	isBackPressed	is_back_pressed	Method	input::pointer	PointerButtons		Value	bool	
@@ -3144,7 +3099,6 @@ item	isEmpty	is_empty	Method	layout::subcompose	SlotIdsSet		Ref	bool
 item	isEmpty	is_empty	Method	modifier	Modifier		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method	semantics::configuration	SemanticsConfiguration		Ref	bool	
 item	isEmpty	is_empty	Method	window	Overlays		Ref	bool	REACHABLE
-item	isEnrolled	is_enrolled	Method	authentication	AuthenticationAvailability		Ref	bool	REACHABLE
 item	isExternalStorageManager	is_external_storage_manager	Method	permissions	Permissions		Ref	bool	REACHABLE
 item	isFake	is_fake	Method	semantics::node	SemanticsNode		Ref	bool	
 item	isFocusCaptured	is_focus_captured	Method	focus::owner	FocusOwner		Ref	bool	
@@ -3222,7 +3176,6 @@ item	isShiftPressed	is_shift_pressed	Method	input::key	KeyEvent		Ref	bool
 item	isShiftPressed	is_shift_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isSpecified	is_specified	Method	window::application	WindowPosition		Ref	bool	REACHABLE
 item	isStylusHandwritingSupported	is_stylus_handwriting_supported	Function	platform			None	bool	REACHABLE
-item	isSucceeded	is_succeeded	Method	authentication	AuthenticationResult		Ref	bool	REACHABLE
 item	isSupported	is_supported	Method	window::fullscreen	WindowFullscreen		Ref	bool	REACHABLE
 item	isSymPressed	is_sym_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isSystemInDarkTheme	is_system_in_dark_theme	Function	platform			None	bool	REACHABLE
@@ -3498,8 +3451,6 @@ param	child_value	childValue	T	none		0
 item	mergeChild	merge_child	Method	semantics::configuration	SemanticsConfiguration		RefMut	()	
 param	child	child	&SemanticsConfiguration	none		0
 item	mergingEnabled	merging_enabled	Method	semantics::node	SemanticsNode		Ref	bool	
-item	message	message	Method	authentication	AuthenticationRequest		Ref	String	REACHABLE
-item	message	message	Method	authentication	AuthenticationResultFailed		Ref	String	REACHABLE
 item	messageWithProgress	message_with_progress	Method	window::tray	Notification		Ref	String	REACHABLE
 item	mimeTypeCount	mime_type_count	Method	clipboard	ClipMetadata		Ref	usize	REACHABLE
 item	mimeTypes	mime_types	Method	clipboard	ClipItem		Ref	Vec<String>	REACHABLE
@@ -3599,9 +3550,6 @@ param	vertical_bias	verticalBias	f32	none		0
 item	new	new	Function	alignment	BiasAlignment		None	BiasAlignment	CONST|REACHABLE
 param	horizontal_bias	horizontalBias	f32	none		0
 param	vertical_bias	verticalBias	f32	none		0
-item	new	new	Function	authentication	AuthenticationAnswer		None	AuthenticationAnswer<T>	REACHABLE
-param	otherwise	otherwise	T	none		0
-param	send	send	impl FnOnce(T) + Send + 'static	none		0	FnOnce	1	T	()		0	0
 item	new	new	Function	camera	CameraFeed		None	CameraFeed	REACHABLE
 param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
 item	new	new	Function	clipboard	ClipEntry		None	ClipEntry	REACHABLE
@@ -4474,7 +4422,6 @@ item	readImage	read_image	Method	draganddrop	DragData		Ref	Option<BitmapPainter>
 item	readPlainText	read_plain_text	Method	clipboard	ClipEntry		Ref	Option<String>	REACHABLE
 item	readText	read_text	Method	clipboard	ClipEntry		Ref	Option<String>	REACHABLE
 item	readText	read_text	Method	draganddrop	DragData		Ref	String	REACHABLE
-item	reason	reason	Method	authentication	AuthenticationResultFailed		Ref	AuthenticationFailure	REACHABLE
 item	recomposeHighlighter	recompose_highlighter	Method	draw::recompose_highlighter	Modifier		Value	Modifier	
 item	record	record	Method	draw::graphics_layer	ContentDrawScope		RefMut	()	NAMED
 param	layer	layer	&GraphicsLayer	none		0
@@ -6176,7 +6123,6 @@ deref	WindowNavigationEventDispatcherOwner	NavigationEventDispatcherOwner
 deref	ZIndexElement	ModifierNodeElement
 deref	ZIndexNode	LayoutModifierNode
 deref	ZIndexNode	ModifierNode
-type	AuthenticationResult.Failed	AuthenticationResultFailed
 type	FileKitMacOSSettings	FileKitMacOSSettings
 type	FileKitType	FileKitType
 type	ForegroundJobState	ForegroundJobState
@@ -6194,7 +6140,6 @@ type	android.content.res.Configuration	Configuration
 type	android.content.res.Resources	Resources
 type	android.util.DisplayMetrics	DisplayMetrics
 generics	AccessibilityAction	1	F
-generics	AuthenticationAnswer	1	T
 generics	CollectionPreviewParameterProvider	1	T
 generics	DelegatedNode	1	T
 generics	ModifierLocal	1	T
@@ -6259,7 +6204,6 @@ fn-bounds	input::suspending	AwaitPointerEventScope	with_timeout	3	T		F	FnOnce(Aw
 fn-bounds	input::suspending	AwaitPointerEventScope	with_timeout_or_null	3	T		F	FnOnce(AwaitPointerEventScope) -> Fut	Fut	Future<Output = T>
 alias	ApproachIntrinsicMeasureScope	ApproachMeasureScope
 alias	ApproachMeasureBlock	Rc<dyn Fn(&ApproachMeasureScope, &dyn Measurable, Constraints) -> MeasureResult>
-alias	AuthenticationCancel	Box<dyn FnOnce()>
 alias	BackgroundNotificationActionHandler	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>
 alias	BoundsProvider	Rc<dyn Fn() -> Option<Rect>>
 alias	CameraSink	Arc<dyn Fn(CameraEvent) + Send + Sync>
@@ -6299,7 +6243,6 @@ package	ActionFn
 package	Alignment
 package	AlignmentLine
 package	AlignmentOffsetPositionProvider
-package	AllowedAuthenticators
 package	AnyElement
 package	ApplicationControl
 package	ApplicationScope
@@ -6308,13 +6251,6 @@ package	ApproachLayoutModifierNode
 package	ApproachLayoutModifierNodeImpl
 package	ApproachMeasureBlock
 package	ApproachMeasureScope
-package	AuthenticationAnswer
-package	AuthenticationAvailability
-package	AuthenticationCancel
-package	AuthenticationFailure
-package	AuthenticationRequest
-package	AuthenticationResult
-package	Authenticator
 package	AutofillManager
 package	AwaitPointerEvent
 package	AwaitPointerEventScope
@@ -6543,7 +6479,6 @@ package	LayoutNode
 package	LineBounds
 package	LiveRegionMode
 package	LocalAccessibilityManager
-package	LocalAuthenticator
 package	LocalAutofillManager
 package	LocalCamera
 package	LocalClipboard
@@ -6915,14 +6850,11 @@ package	asSoftKeyboardInterception
 package	asTraversable
 package	asUnplacedAware
 package	attachNodeBase
-package	authenticate
-package	authenticationAvailability
 package	autofillDone
 package	autofillFocus
 package	autofillRequest
 package	autofillValue
 package	autofillVisibility
-package	availability
 package	availableTimeNanos
 package	awaitCancellation
 package	awaitPointerEvent
@@ -7384,7 +7316,6 @@ package	isDragging
 package	isDraggingAndDropping
 package	isEditable
 package	isEmpty
-package	isEnrolled
 package	isExternalStorageManager
 package	isFake
 package	isFocusCaptured
@@ -7444,7 +7375,6 @@ package	isShiftPressed
 package	isShowingTextSubstitution
 package	isSpecified
 package	isStylusHandwritingSupported
-package	isSucceeded
 package	isSupported
 package	isSymPressed
 package	isSystemInDarkTheme
@@ -7809,7 +7739,6 @@ package	readFiles
 package	readImage
 package	readPlainText
 package	readText
-package	reason
 package	recentsScreenshotEnabled
 package	recomposeHighlighter
 package	record

@@ -6,6 +6,7 @@ crate	kompoz
 library	kompoz_animation	core	-	0
 library	kompoz_animation_graphics	resources	resources	0
 library	kompoz_audio_player	media	media	0
+library	kompoz_authentication	authentication	authentication	0
 library	kompoz_chiptextfield	chiptextfield	chiptextfield	0
 library	kompoz_coil	coil	coil	0
 library	kompoz_colorpicker	colorpicker	colorpicker	0
@@ -197,7 +198,7 @@ catalog	AlignmentOffsetPositionProvider	kompoz_ui
 catalog	AllInbox	kompoz_material_icons_extended
 catalog	AllInclusive	kompoz_material_icons_extended
 catalog	AllOut	kompoz_material_icons_extended
-catalog	AllowedAuthenticators	kompoz_ui
+catalog	AllowedAuthenticators	kompoz_authentication
 catalog	AlphaScope	kompoz_foundation
 catalog	AlphaSlider	kompoz_colorpicker
 catalog	AlphaTile	kompoz_colorpicker
@@ -366,13 +367,13 @@ catalog	AudioPlayerState	kompoz_audio_player
 catalog	AudioProcessor	kompoz_media_transformer
 catalog	AudioShape	kompoz_media_engine
 catalog	Audiotrack	kompoz_material_icons_extended
-catalog	AuthenticationAnswer	kompoz_ui
-catalog	AuthenticationAvailability	kompoz_ui
-catalog	AuthenticationCancel	kompoz_ui
-catalog	AuthenticationFailure	kompoz_ui
-catalog	AuthenticationRequest	kompoz_ui
-catalog	AuthenticationResult	kompoz_ui
-catalog	Authenticator	kompoz_ui
+catalog	AuthenticationAnswer	kompoz_authentication
+catalog	AuthenticationAvailability	kompoz_authentication
+catalog	AuthenticationCancel	kompoz_authentication
+catalog	AuthenticationFailure	kompoz_authentication
+catalog	AuthenticationRequest	kompoz_authentication
+catalog	AuthenticationResult	kompoz_authentication
+catalog	Authenticator	kompoz_authentication
 catalog	AutoAwesome	kompoz_material_icons_extended
 catalog	AutoAwesomeMosaic	kompoz_material_icons_extended
 catalog	AutoAwesomeMotion	kompoz_material_icons_extended
@@ -2707,7 +2708,7 @@ catalog	LocalActivity	kompoz_lifecycle
 catalog	LocalActivity	kompoz_material_icons_extended
 catalog	LocalAirport	kompoz_material_icons_extended
 catalog	LocalAtm	kompoz_material_icons_extended
-catalog	LocalAuthenticator	kompoz_ui
+catalog	LocalAuthenticator	kompoz_authentication
 catalog	LocalAutofillHighlightBrush	kompoz_foundation
 catalog	LocalAutofillHighlightColor	kompoz_foundation
 catalog	LocalAutofillManager	kompoz_ui
@@ -3710,6 +3711,7 @@ catalog	PlanarFrame	kompoz_video
 catalog	PlaneBytes	kompoz_graphics
 catalog	PlaneLayout	kompoz_graphics
 catalog	Platform	kompoz_graphics
+catalog	PlatformAuthentication	kompoz_authentication
 catalog	PlatformCallbacks	kompoz_ui
 catalog	PlatformCamera	kompoz_ui
 catalog	PlatformContext	kompoz_coil
@@ -5700,6 +5702,7 @@ catalog	action	kompoz_lifecycle
 catalog	action	kompoz_navigation
 catalog	action	kompoz_ui
 catalog	actionFor	kompoz_foundation
+catalog	actionId	kompoz_authentication
 catalog	actionLabel	kompoz_material3
 catalog	actionOnSingleClick	kompoz_ui
 catalog	actionSlot	kompoz_sonner
@@ -6162,8 +6165,9 @@ catalog	attributes	kompoz_secrets
 catalog	audioEffects	kompoz_media_engine
 catalog	audioEffectsCalls	kompoz_media_engine
 catalog	audioMimeType	kompoz_media_transformer
-catalog	authenticate	kompoz_ui
-catalog	authenticationAvailability	kompoz_ui
+catalog	authenticate	kompoz_authentication
+catalog	authenticateAt	kompoz_authentication
+catalog	authenticationBackend	kompoz_authentication
 catalog	autoAdvance	kompoz_test
 catalog	autoApplyTransformations	kompoz_zoomable
 catalog	autoCorrect	kompoz_foundation
@@ -6179,7 +6183,9 @@ catalog	autofillRequest	kompoz_ui
 catalog	autofillValue	kompoz_ui
 catalog	autofillVisibility	kompoz_ui
 catalog	av1	kompoz_media_engine
-catalog	availability	kompoz_ui
+catalog	availability	kompoz_authentication
+catalog	availabilityAt	kompoz_authentication
+catalog	availabilityOf	kompoz_authentication
 catalog	availableSubtitleTracks	kompoz_media_player
 catalog	availableTimeNanos	kompoz_foundation
 catalog	availableTimeNanos	kompoz_ui
@@ -8298,6 +8304,7 @@ catalog	getWidthMeasurementLabelValues	kompoz_vico
 catalog	getWordBoundary	kompoz_text
 catalog	getXDeltaGcd	kompoz_vico
 catalog	getYRange	kompoz_vico
+catalog	give	kompoz_authentication
 catalog	give	kompoz_ui
 catalog	globalSnapshotChanged	kompoz_runtime
 catalog	glyphBounds	kompoz_text
@@ -8788,6 +8795,7 @@ catalog	isAtLeastBreakpoint	kompoz_material3_adaptive
 catalog	isAttached	kompoz_navigation
 catalog	isAttached	kompoz_ui
 catalog	isAutoEnterEnabled	kompoz_lifecycle
+catalog	isAvailable	kompoz_authentication
 catalog	isAvailable	kompoz_mpv
 catalog	isAvailable	kompoz_storage_volumes
 catalog	isAvailable	kompoz_ui
@@ -8895,7 +8903,7 @@ catalog	isEnabled	kompoz_media_engine
 catalog	isEnabled	kompoz_navigationevent
 catalog	isEnabled	kompoz_test
 catalog	isEnded	kompoz_media_transformer
-catalog	isEnrolled	kompoz_ui
+catalog	isEnrolled	kompoz_authentication
 catalog	isEntireContainerSelected	kompoz_foundation
 catalog	isError	kompoz_coil
 catalog	isExactDeepLink	kompoz_navigation
@@ -9151,7 +9159,7 @@ catalog	isStretchableSpace	kompoz_text
 catalog	isStroke	kompoz_graphics
 catalog	isStyleOn	kompoz_text
 catalog	isStylusHandwritingSupported	kompoz_ui
-catalog	isSucceeded	kompoz_ui
+catalog	isSucceeded	kompoz_authentication
 catalog	isSuccess	kompoz_coil
 catalog	isSuccess	kompoz_coroutines
 catalog	isSupported	kompoz_graphics
@@ -9707,6 +9715,7 @@ catalog	mergeChild	kompoz_ui
 catalog	mergeWith	kompoz_graphics
 catalog	mergedHistory	kompoz_navigationevent
 catalog	mergingEnabled	kompoz_ui
+catalog	message	kompoz_authentication
 catalog	message	kompoz_coroutines
 catalog	message	kompoz_filekit
 catalog	message	kompoz_material3
@@ -10937,7 +10946,7 @@ catalog	readableWidth	kompoz_scaling
 catalog	ready	kompoz_media_engine
 catalog	readyDefault	kompoz_media_engine
 catalog	readyTurned	kompoz_media_engine
-catalog	reason	kompoz_ui
+catalog	reason	kompoz_authentication
 catalog	recalculateWindowInsets	kompoz_foundation
 catalog	receive	kompoz_coroutines
 catalog	receiveAsFlow	kompoz_coroutines
@@ -11331,6 +11340,7 @@ catalog	restoreState	kompoz_ui
 catalog	restoreState	kompoz_webview
 catalog	restoredState	kompoz_navigation
 catalog	result	kompoz_filekit
+catalog	resultOf	kompoz_authentication
 catalog	resume	kompoz_coroutines
 catalog	resume	kompoz_media_engine
 catalog	resume	kompoz_runtime
@@ -11752,6 +11762,7 @@ catalog	setAssetLoader	kompoz_text
 catalog	setAsyncLoader	kompoz_text
 catalog	setAudioEffects	kompoz_media_engine
 catalog	setAudioMimeType	kompoz_media_transformer
+catalog	setAuthenticationBackend	kompoz_authentication
 catalog	setAutoAdvance	kompoz_test
 catalog	setAutoApplyTransformations	kompoz_zoomable
 catalog	setAutoEnterEnabled	kompoz_lifecycle
@@ -12708,6 +12719,7 @@ catalog	synthesizesStyle	kompoz_text
 catalog	synthesizesWeight	kompoz_text
 catalog	systemBarsAppearance	kompoz_ui
 catalog	systemBarsPadding	kompoz_foundation
+catalog	systemBusAddress	kompoz_authentication
 catalog	systemDarkTheme	kompoz_ui
 catalog	systemEnvironment	kompoz_resources
 catalog	systemGestureExclusion	kompoz_ui

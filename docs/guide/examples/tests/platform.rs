@@ -794,32 +794,40 @@ fn media_probe_rust() {
 
 // ---- the authentication prompt --------------------------------------------------------------------------------------
 
-/// The platform's prompt: what comes of it, the test's.
-struct Prompt(RefCell<AuthenticationResult>);
+/// The platform's prompt: what comes of it, the test's (kompoz-authentication's backend).
+struct Prompt(std::sync::Mutex<AuthenticationResult>);
 
-impl PlatformCallbacks for Prompt {
+impl kompoz::authentication::PlatformAuthentication for Prompt {
+    fn availability(
+        &self,
+        _: AllowedAuthenticators,
+        answer: kompoz::authentication::AuthenticationAnswer<AuthenticationAvailability>,
+    ) {
+        answer.give(AuthenticationAvailability::Available);
+    }
     fn authenticate(
         &self,
         request: &AuthenticationRequest,
-        answer: kompoz::ui::authentication::AuthenticationAnswer<AuthenticationResult>,
-    ) -> Option<kompoz::ui::authentication::AuthenticationCancel> {
+        answer: kompoz::authentication::AuthenticationAnswer<AuthenticationResult>,
+    ) -> Option<kompoz::authentication::AuthenticationCancel> {
         assert_eq!(request.title, "Show the note");
-        answer.give(self.0.borrow().clone());
+        answer.give(self.0.lock().unwrap().clone());
         None
     }
 }
 
 fn locked_note(content: impl Content + 'static) {
     let rule = KompozTestRule::new(content);
-    let prompt = Rc::new(Prompt(RefCell::new(AuthenticationResult::failed(AuthenticationFailure::Lockout, ""))));
-    rule.host().set_callbacks(prompt.clone());
+    let lockout = AuthenticationResult::failed(AuthenticationFailure::Lockout, "");
+    let prompt = std::sync::Arc::new(Prompt(std::sync::Mutex::new(lockout)));
+    kompoz::authentication::set_authentication_backend(Some(prompt.clone()));
     let click = |text: &str| {
         rule.on_node_with_text(text).perform_click();
         rule.wait_for_idle();
     };
     click("Unlock");
     rule.on_node_with_text("Not unlocked: Lockout").assert_exists();
-    prompt.0.replace(AuthenticationResult::Succeeded);
+    *prompt.0.lock().unwrap() = AuthenticationResult::Succeeded;
     click("Unlock");
     rule.on_node_with_text("the secret").assert_exists();
     assert!(rule.host().secure_window());
@@ -828,6 +836,7 @@ fn locked_note(content: impl Content + 'static) {
     rule.on_node_with_text("•••").assert_exists();
     click("Lock");
     assert!(!rule.host().secure_window());
+    kompoz::authentication::set_authentication_backend(None);
 }
 
 fn authentication_kotlin() {
