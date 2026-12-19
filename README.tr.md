@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo/kompozr-256.png" width="160" alt="KompozR amblemi"></p>
 
-# KompozR
+<h1 align="center">KompozR</h1>
 
 **KompozR**, **Jetpack Compose**'un çalışma zamanını, Material 3'ü, gezinmeyi, yaşam döngüsünü ve araçlarını **Rust ile** ya da **derleme zamanında çevrilen Kotlin yazımıyla** yazılan uygulamalara getiren, çok platformlu bir **Rust** uygulama platformudur. Arada pencere ya da çizim ara katmanı olmadan, kendi Vulkan/Metal/WebGPU çizicisine dayanan kendi Linux, Windows, macOS, Android ve web katmanları üzerinde tek kod tabanından çalışır.
 
@@ -68,8 +68,8 @@ Sonra [rehberi](docs/guide/tr/README.md) okuyun: içindeki her örnek Kotlin yaz
 
 [`examples/showcase`](examples/showcase), KompozR'ın bileşenlerini her platformda, açık ve koyu temada gösterir. Sürekli tümleştirme ekranlarını ekransız çizer ve bu onaylanmış resimlerle karşılaştırır.
 
-| Açık | Koyu |
-| --- | --- |
+| Açık                                                                        | Koyu                                                                       |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | ![Vitrinin ana ekranı, açık](examples/showcase/reference/light-1x/home.png) | ![Vitrinin ana ekranı, koyu](examples/showcase/reference/dark-1x/home.png) |
 
 ```bash

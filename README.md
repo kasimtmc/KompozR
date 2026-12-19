@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo/kompozr-256.png" width="160" alt="KompozR logo"></p>
 
-# KompozR
+<h1 align="center">KompozR</h1>
 
 **KompozR** is a cross-platform application framework for **Rust** that brings **Jetpack Compose**'s runtime, Material 3, navigation, lifecycle, and tooling to apps written in **Rust** or in **Kotlin syntax compiled at build time**. Built without windowing or drawing middleware, it runs from a single codebase on its own Linux, Windows, macOS, Android, and web layers, backed by its own Vulkan/Metal/WebGPU renderer.
 
@@ -68,8 +68,8 @@ Then read [the guide](docs/guide/en/README.md): every example in it is shown in 
 
 [`examples/showcase`](examples/showcase) shows KompozR's components on every platform, in light and dark themes. CI draws its screens headless and compares them with these approved pictures.
 
-| Light | Dark |
-| --- | --- |
+| Light                                                                               | Dark                                                                              |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | ![The showcase's home screen, light](examples/showcase/reference/light-1x/home.png) | ![The showcase's home screen, dark](examples/showcase/reference/dark-1x/home.png) |
 
 ```bash
