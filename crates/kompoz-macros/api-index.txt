@@ -55,6 +55,8 @@ kompoz-material3/menus kompozable Anchored r crates/kompoz-material3/tests/menus
 * lambdas AndroidEmbeddedExternalSurface 5/4:on_init:F1 crates/kompoz-foundation/src/external_surface.rs
 * kompozable AndroidExternalSurface dddddr crates/kompoz-foundation/src/external_surface.rs
 * lambdas AndroidExternalSurface 6/5:on_init:F1 crates/kompoz-foundation/src/external_surface.rs
+* super AndroidMediaLibrary - PlatformMediaLibrary
+* super AndroidMediaSession - PlatformMediaSession
 * super AnimateBoundsElement - ModifierNodeElement
 * super AnimateBoundsNode - ApproachLayoutModifierNode
 * super AnimateBoundsNode - LayoutModifierNode
@@ -1956,6 +1958,7 @@ kompoz-foundation/text_input kompozable ModelField rr crates/kompoz-foundation/t
 * super MotionSchemeSpecs - KtClassOf
 * super MouseInjectionScope - InjectionScope
 * super MouseObserver - MouseSelectionObserver
+* super Mpris - MediaControlBackend
 * kompozable MpvPlayer rddd crates/kompoz-mpv/src/player.rs
 guide-examples/platform kompozable MpvScreen r docs/guide/examples/rs/platform/mpv.rs
 * super MsacContext - MsacAsmContext
@@ -2134,6 +2137,7 @@ guide-examples/material3 kompozable NotesScreen - docs/guide/examples/rs/materia
 * lambdas NotificationActionHandler 2/1:on_action:F1 crates/kompoz-ui/src/notifications.rs
 * fn NotificationChannel rrdd crates/kompoz-ui/src/notifications.rs
 * fn NotificationProgress rdd crates/kompoz-ui/src/notifications.rs
+* super NowPlaying - MediaControlBackend
 * super NullDevice - SoundDevice
 * kompozable NumberField rrdddddddddddddddddd crates/kompoz-material3/src/number_field.rs
 * lambdas NumberField 20/1:on_value_change:F1 crates/kompoz-material3/src/number_field.rs
@@ -2395,9 +2399,9 @@ kompoz-material3/snackbars_tooltips kompozable PlainTooltipWithManualInvocationS
 * super PlatformTextToolbar - TextToolbar
 * fn PlaybackStats ddd crates/kompoz-media-engine/src/types.rs
 * kompozable Player - examples/videowindow/src/lib.rs
+kompoz-media-player/video_surface kompozable Player rr crates/kompoz-media-player/tests/video_surface.rs
 kompoz-mpv/display kompozable Player - crates/kompoz-mpv/tests/display.rs
-kompoz-platform/video_surface kompozable Player rr crates/kompoz-platform/tests/video_surface.rs
-kompoz-platform/video_surface kompozable PlayerWhile rr crates/kompoz-platform/tests/video_surface.rs
+kompoz-media-player/video_surface kompozable PlayerWhile rr crates/kompoz-media-player/tests/video_surface.rs
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 * super PointTransformer - KtClassOf
 * super PointerEvent - PointerEventTransforms
@@ -3060,6 +3064,7 @@ guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smo
 guide-examples/layout lambdas SmoothShell 1/0:on_add:F0 docs/guide/examples/rs/layout/smooth_shell.rs
 * kompozable SmoothText dr crates/kompoz-foundation/src/text/text_transition.rs
 * lambdas SmoothText 2/1:content:F0 crates/kompoz-foundation/src/text/text_transition.rs
+* super Smtc - MediaControlBackend
 * kompozable Snackbar dddddddddr crates/kompoz-material3/src/snackbar.rs
 * lambdas Snackbar 10/9:content:F0 crates/kompoz-material3/src/snackbar.rs
 * super SnackbarData - KtClassOf
@@ -3737,6 +3742,7 @@ guide-examples/charts kompozable VisitsChart d docs/guide/examples/rs/charts/vis
 * super Weak - Instance
 * super WebCookieStore - KtClassOf
 * super WebEngine - KtClassOf
+* super WebMediaSession - PlatformMediaSession
 * fn WebRequest rdddd crates/kompoz-webview/src/types.rs
 * kompozable WebView rddddddd crates/kompoz-webview/src/web_view.rs
 * lambdas WebView 8/6:on_created:f0,7:on_dispose:F0 crates/kompoz-webview/src/web_view.rs

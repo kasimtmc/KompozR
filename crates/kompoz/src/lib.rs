@@ -134,6 +134,7 @@ kompoz_platform::link_libraries!(
     kompoz_mpv,
     kompoz_media,
     kompoz_media_control,
+    kompoz_media_session,
     kompoz_media_hls,
     kompoz_media_dash,
     kompoz_media_smoothstreaming,

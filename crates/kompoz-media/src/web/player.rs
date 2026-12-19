@@ -8,7 +8,7 @@
 //! - **Sources**: a URL as it is (http(s), `blob:`, `data:`, one relative to the page); the app's own files through
 //!   blob URLs — a resource's URI is already one (kompoz-resources' `Res.getUri` on the web), FileKit's picked files
 //!   (`content://kompoz/picked/…`) and the files the platform keeps (dropped, pasted, embedded with
-//!   [`embed_assets`](super::files::embed_assets): [`open_asset`](kompoz_media_engine::MediaPlaybackState::open_asset)
+//!   `kompoz_platform::web::embed_assets`: [`open_asset`](kompoz_media_engine::MediaPlaybackState::open_asset)
 //!   names one) are made blobs of their bytes. A media of another origin is asked for with CORS (`crossOrigin`), so
 //!   that its picture can be drawn; a server that doesn't allow it is asked again without, and the media plays, but
 //!   the browser forbids the page to read its picture (none is drawn; its sound plays).
@@ -34,12 +34,12 @@
 //! - **Thumbnails**: an element of their own, sought, drawn into a canvas fitted to the size asked for (a media of
 //!   another origin needs CORS).
 //!
-//! What an element does comes back as the page's `media` records (web.js's), handed here by the loop
+//! What an element does comes back as the page's `media` records (media.js's), handed here by the loop
 //! ([`record`]); the loop asks for new frames at each animation frame ([`tick`]).
 
 use kompoz_media_engine::{EqualizerBand, MediaInfo, MediaTrack, SessionErrorKind, TimedMetadata, TrackType};
 
-/// What a `media` record told (web.js's, for the element of a handle).
+/// What a `media` record told (media.js's, for the element of a handle).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum MediaRecord {
     Ready(MediaInfo),
@@ -102,7 +102,7 @@ pub(crate) fn parse_record(what: &str, fields: &[String]) -> Option<MediaRecord>
     })
 }
 
-/// What failed, by what web.js says: a `MediaError` code (1 aborted, 2 network, 3 decode, 4 source not supported,
+/// What failed, by what media.js says: a `MediaError` code (1 aborted, 2 network, 3 decode, 4 source not supported,
 /// `reachable` telling a server that answered from one that didn't, as the spec gives both code 4 — a source of
 /// the page's own, a blob's or a Media Source's, is always reachable), an HTTP status of a fetch with headers
 /// (100 + it), or 0 for a fetch nothing answered; the browser's message added. A code 4 whose message names a
@@ -158,7 +158,7 @@ pub(crate) fn mp4_codecs(src: &mut dyn kompoz_video::container::ByteSource) -> V
     Vec::new()
 }
 
-/// Tracks as web.js writes them (Nucleus's `decodeStreamTracks`): one a line, fields between tabs — `<v|a|t>:<index>`,
+/// Tracks as media.js writes them (Nucleus's `decodeStreamTracks`): one a line, fields between tabs — `<v|a|t>:<index>`,
 /// label, language, width, height, bitrate, selected (`1`).
 pub(crate) fn parse_tracks(encoded: &str) -> Vec<MediaTrack> {
     encoded
@@ -192,7 +192,7 @@ pub(crate) fn parse_tracks(encoded: &str) -> Vec<MediaTrack> {
         .collect()
 }
 
-/// Cues as web.js writes them (the active cues' texts, split by U+0001), each as plain text: WebVTT's tags (`<b>`,
+/// Cues as media.js writes them (the active cues' texts, split by U+0001), each as plain text: WebVTT's tags (`<b>`,
 /// `<v Speaker>`, `<00:01.000>`) gone, its character references read.
 pub(crate) fn parse_cues(encoded: &str) -> Vec<String> {
     if encoded.is_empty() {
@@ -228,14 +228,14 @@ fn cue_text(raw: &str) -> String {
     out.trim().to_string()
 }
 
-/// `start end` (ms) as web.js writes the element's seekable range; none when it has none.
+/// `start end` (ms) as media.js writes the element's seekable range; none when it has none.
 pub(crate) fn parse_range(text: &str) -> Option<std::ops::RangeInclusive<i64>> {
     let (a, b) = text.split_once(' ')?;
     let (a, b) = (a.parse::<f64>().ok()?, b.parse::<f64>().ok()?);
     (a.is_finite() && b.is_finite() && b > a && a >= 0.0).then(|| a.round() as i64..=b.round() as i64)
 }
 
-/// `total dropped ahead_ms` as web.js writes the element's stats: frames shown and dropped, ms buffered ahead.
+/// `total dropped ahead_ms` as media.js writes the element's stats: frames shown and dropped, ms buffered ahead.
 pub(crate) fn parse_stats(text: &str) -> kompoz_media_engine::PlaybackStats {
     let mut n = text.split(' ').map(|v| v.parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0).max(0.0));
     let (total, dropped, ahead) = (n.next().unwrap_or(0.0), n.next().unwrap_or(0.0), n.next().unwrap_or(0.0));
@@ -261,11 +261,11 @@ pub(crate) enum Source {
 
 /// Where `uri` is: `kept` tells whether the platform keeps a file of a path.
 pub(crate) fn source_of(uri: &str, kept: impl Fn(&str) -> bool) -> Source {
-    if uri.starts_with(super::filekit::PICKED) {
+    if uri.starts_with(kompoz_platform::backend::web::PICKED) {
         return Source::Picked(uri.to_string());
     }
     if let Some(path) = uri.strip_prefix("file://") {
-        let path = super::events::decoded(path);
+        let path = kompoz_platform::backend::web::decoded(path);
         return if kept(&path) {
             Source::Kept(path)
         } else {
@@ -314,7 +314,7 @@ pub(crate) struct FetchedEnds {
     pub tail: Vec<u8>,
 }
 
-/// web.js's `mediaProbe` answer: the file's length (8 bytes, little-endian as all), the head's length (4), flags (4: 1
+/// media.js's `mediaProbe` answer: the file's length (8 bytes, little-endian as all), the head's length (4), flags (4: 1
 /// ranges given, 2 the length told), the head, the tail.
 pub(crate) fn parse_probe(b: &[u8]) -> Option<FetchedEnds> {
     let number = |at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?));
@@ -324,18 +324,18 @@ pub(crate) fn parse_probe(b: &[u8]) -> Option<FetchedEnds> {
     Some(FetchedEnds { len, told: flags & 2 != 0, ranged: flags & 1 != 0, head: head.to_vec(), tail: tail.to_vec() })
 }
 
-/// Headers as web.js reads them: a `name\tvalue` line each.
+/// Headers as media.js reads them: a `name\tvalue` line each.
 pub(crate) fn header_lines(headers: &std::collections::BTreeMap<String, String>) -> String {
     let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
     headers.iter().map(|(n, v)| format!("{}\t{}", clean(n), clean(v))).collect::<Vec<_>>().join("\n")
 }
 
-/// Equalizer bands as web.js reads them: `hz,dB` each, `;` between.
+/// Equalizer bands as media.js reads them: `hz,dB` each, `;` between.
 pub(crate) fn bands_text(bands: &[EqualizerBand]) -> String {
     bands.iter().map(|b| format!("{},{}", b.frequency_hz, b.gain_db)).collect::<Vec<_>>().join(";")
 }
 
-/// The id web.js's lists have for a kind of track (0 video, 1 audio, 2 text).
+/// The id media.js's lists have for a kind of track (0 video, 1 audio, 2 text).
 pub(crate) fn kind_number(r#type: TrackType) -> u32 {
     match r#type {
         TrackType::VIDEO => 0,
@@ -353,9 +353,9 @@ pub(super) mod page {
         FetchedEnds, MediaRecord, Source, bands_text, header_lines, kind_number, mime_of, parse_range, parse_record,
         parse_stats,
     };
-    use crate::web::media_software::{self, Decoder, RemoteOrigin, SharedBytes, Soft, StreamPicture};
-    use crate::web::media_stream::{Manifest, Stream};
-    use crate::web::{filekit, files, sys};
+    use crate::web::software::{self, Decoder, RemoteOrigin, SharedBytes, Soft, StreamPicture};
+    use crate::web::stream::{Manifest, Stream};
+    use crate::web::sys;
     use kompoz_media_engine::engine::{FailedSession, MediaProbeLoader};
     use kompoz_media_engine::probe::{Budget, Fetched, ProbeOutcome, probe_source};
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
@@ -365,6 +365,7 @@ pub(super) mod page {
         PlaybackSession, PlaybackStats, SeekMode, SessionErrorKind, SessionListener, TrackType, VideoFrame,
         VideoOutput, set_playback_engine_factory,
     };
+    use kompoz_platform::backend::web as backend;
     use kompoz_video::container::Bytes;
     use std::cell::{Cell, RefCell};
     use std::collections::{BTreeMap, HashMap};
@@ -487,11 +488,11 @@ pub(super) mod page {
             SourceNext::Frame(f) => f.data,
             _ => Vec::new(),
         };
-        let codecs = media_software::codec_string(codec, &stream.config, &first);
-        let plays = media_software::element_types(info.container, info.webm, codec, codecs.as_deref())
+        let codecs = software::codec_string(codec, &stream.config, &first);
+        let plays = software::element_types(info.container, info.webm, codec, codecs.as_deref())
             .iter()
             .any(|t| sys::media_can_play(t));
-        media_software::uses_ours(mode, Some(codec), plays)
+        software::uses_ours(mode, Some(codec), plays)
     }
 
     /// (stage 18) Decides whether KompozR decodes the picture of the session of element `handle` (`ends`: its URL's
@@ -535,12 +536,12 @@ pub(super) mod page {
     }
 
     /// (stage 18) Whether the file the element of `handle` failed is of codecs the browser takes no more than now but
-    /// may take later ([`may_come_later`](super::super::media_stream::may_come_later): H.264, whose decoder a
+    /// may take later ([`may_come_later`](super::super::stream::may_come_later): H.264, whose decoder a
     /// fresh Firefox profile installs some 20 s after it started): waits for it (the browser asked again every
-    /// 250 ms, at most [`LATER_CODEC_WAIT_MS`](super::super::media_stream::LATER_CODEC_WAIT_MS)), then has the element
+    /// 250 ms, at most [`LATER_CODEC_WAIT_MS`](super::super::stream::LATER_CODEC_WAIT_MS)), then has the element
     /// play its source again, from where it was. False where it isn't such a file, or the codecs didn't come.
     async fn codec_comes_later(handle: u32) -> bool {
-        use super::super::media_stream::{LATER_CODEC_WAIT_MS, may_come_later};
+        use super::super::stream::{LATER_CODEC_WAIT_MS, may_come_later};
         let Some(ours) = LIVE.with(|l| l.borrow().get(&handle).map(|l| l.ours.clone())) else { return false };
         // (once: a failure after the source was played again is told)
         if ours.waited.replace(true) {
@@ -567,7 +568,7 @@ pub(super) mod page {
         if sys::media_can_play(&kind) {
             return false;
         }
-        crate::system::log(&format!(
+        kompoz_platform_sys::system::log(&format!(
             "kompoz: media: the browser plays no {kind} yet (a decoder it may install later: Firefox's OpenH264): \
              waiting for it, up to {} s",
             LATER_CODEC_WAIT_MS / 1000
@@ -580,7 +581,7 @@ pub(super) mod page {
                 return false;
             }
             if sys::media_can_play(&kind) {
-                crate::system::log(&format!(
+                kompoz_platform_sys::system::log(&format!(
                     "kompoz: media: the browser plays {kind} after {} ms: the element plays its source again",
                     now() - start
                 ));
@@ -591,7 +592,7 @@ pub(super) mod page {
         false
     }
 
-    /// A file's first and last MiB as web.js's `mediaProbe` (or, of a stored download, `mediaCachedRead`) reads
+    /// A file's first and last MiB as media.js's `mediaProbe` (or, of a stored download, `mediaCachedRead`) reads
     /// them: the parts, and the file's length where it is told.
     async fn probe_ends(origin: &Origin) -> Option<(kompoz_video::container::HeadAndTail, Option<u64>)> {
         let got = match origin {
@@ -701,7 +702,7 @@ pub(super) mod page {
             let Some(sound) = info.sound.iter().find(|s| s.codec.is_some_and(|c| c.decodes())) else { return false };
             let codec = sound.codec.expect("a codec");
             let browser_plays = !failed
-                && media_software::sound_types(info.container, info.webm, codec).iter().any(|t| sys::media_can_play(t));
+                && software::sound_types(info.container, info.webm, codec).iter().any(|t| sys::media_can_play(t));
             if !ours.mode.uses_ours(browser_plays, true) {
                 return false;
             }
@@ -709,7 +710,7 @@ pub(super) mod page {
             // module holds, where the page has no worker)
             let track = sound.id;
             let remote = match remote_origin(&origin, length) {
-                Some(o) => media_software::open_remote_sound(&o, track).await,
+                Some(o) => software::open_remote_sound(&o, track).await,
                 None => None,
             };
             if remote.is_none() && bytes.is_none() {
@@ -723,10 +724,10 @@ pub(super) mod page {
             };
             let state = (playing.get(), ours.rate.get(), ours.looping.get(), ours.to_key.get());
             let output = output.unwrap_or_else(VideoOutput::new);
-            let Some(soft) = media_software::start_sound(remote, bytes, info, handle, state, output, listener) else {
+            let Some(soft) = software::start_sound(remote, bytes, info, handle, state, output, listener) else {
                 return false;
             };
-            crate::system::log(&format!("kompoz: media: its sound ({}) KompozR's alone", codec.mime()));
+            kompoz_platform_sys::system::log(&format!("kompoz: media: its sound ({}) KompozR's alone", codec.mime()));
             soft.set_volume(ours.volume.get());
             *ours.soft.borrow_mut() = Some(Rc::new(soft));
             sys::request_frame();
@@ -746,21 +747,20 @@ pub(super) mod page {
                 _ => break,
             }
         }
-        let codecs = media_software::codec_string(codec, &stream.config, &first);
+        let codecs = software::codec_string(codec, &stream.config, &first);
         let browser_plays = !failed
-            && media_software::element_types(info.container, info.webm, codec, codecs.as_deref())
+            && software::element_types(info.container, info.webm, codec, codecs.as_deref())
                 .iter()
                 .any(|t| sys::media_can_play(t));
-        if !media_software::uses_ours(ours.mode, Some(codec), browser_plays) {
+        if !software::uses_ours(ours.mode, Some(codec), browser_plays) {
             return false;
         }
         // (WebCodecs where the browser has a decoder of it, else KompozR's: KOMPOZ_WEB_VIDEO_DECODER picks)
-        let forced =
-            media_software::forced_decoder(kompoz_runtime::environment::var("KOMPOZ_WEB_VIDEO_DECODER").as_deref());
+        let forced = software::forced_decoder(kompoz_runtime::environment::var("KOMPOZ_WEB_VIDEO_DECODER").as_deref());
         // (the decoding worker first: the file read there by ranges, decoded off the page's thread)
         let remote_origin = remote_origin(&origin, length);
         let remote = match &remote_origin {
-            Some(o) => media_software::open_remote(o, forced).await,
+            Some(o) => software::open_remote(o, forced).await,
             None => None,
         };
         // (no worker: on the page's thread, from the whole file)
@@ -801,7 +801,7 @@ pub(super) mod page {
             sys::media_source(handle, &url, &headers);
         }
         let Some(soft) =
-            media_software::start(bytes, remote_origin, remote, info, decoder, codecs, handle, state, output, listener)
+            software::start(bytes, remote_origin, remote, info, decoder, codecs, handle, state, output, listener)
         else {
             return false;
         };
@@ -857,7 +857,7 @@ pub(super) mod page {
     fn fetch(url: &str) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>>>> {
         let url = url.to_string();
         Box::pin(async move {
-            match super::source_of(&url, |p| files::read(p).is_some()) {
+            match super::source_of(&url, |p| backend::read_file(p).is_some()) {
                 Source::Url(url) => {
                     job(|id| {
                         sys::media_fetch(id, &url);
@@ -865,8 +865,8 @@ pub(super) mod page {
                     })
                     .await
                 }
-                Source::Picked(uri) => filekit::picked_bytes(&uri).map(|b| b.to_vec()),
-                Source::Kept(path) => files::read(&path),
+                Source::Picked(uri) => backend::picked_bytes(&uri).map(|b| b.to_vec()),
+                Source::Kept(path) => backend::read_file(&path),
                 Source::Unreadable(_) => None,
             }
         })
@@ -976,7 +976,7 @@ pub(super) mod page {
             // (the element fails to play the sound of a stream whose picture KompozR shows — a browser with no sound
             // output —: the picture goes on alone, on a clock of its own)
             MediaRecord::Error(_, message) if picture.as_ref().is_some_and(|p| p.sound()) => {
-                crate::system::log(&format!(
+                kompoz_platform_sys::system::log(&format!(
                     "kompoz: media: the element plays no sound ({message}): the stream's picture goes on alone"
                 ));
                 if let Some(p) = &picture {
@@ -1122,7 +1122,7 @@ pub(super) mod page {
             let decides = ours.mode != ExtensionRendererMode::OFF;
             // (stage 17 V6a) A stored download plays from Cache Storage: a stream by KompozR's player, a file by the
             // element.
-            if let Some((key, is_stream)) = crate::web::media_downloads::stored(uri) {
+            if let Some((key, is_stream)) = crate::web::downloads::stored(uri) {
                 match kompoz_media_engine::streaming::streaming_format_for(uri).filter(|_| is_stream) {
                     Some(format) => {
                         let stream = Stream::start(
@@ -1163,7 +1163,7 @@ pub(super) mod page {
                 }
                 return session;
             }
-            match super::source_of(uri, |p| files::read(p).is_some()) {
+            match super::source_of(uri, |p| backend::read_file(p).is_some()) {
                 // (stage 17 V6a) HLS, DASH and Smooth Streaming by KompozR's own player over Media Source Extensions
                 // (where the browser has them: else the element plays what it can, Safari's HLS). Whatever codecs its
                 // buffers take: each lane asks for its own (a browser without H.264 — a Linux Firefox without its
@@ -1230,7 +1230,7 @@ pub(super) mod page {
                         });
                     }
                 }
-                Source::Picked(uri) => match filekit::picked_bytes(&uri) {
+                Source::Picked(uri) => match backend::picked_bytes(&uri) {
                     Some(bytes) => {
                         if !self.audio_only {
                             container_colour(&mut kompoz_video::container::Bytes(&bytes), &listener, &log);
@@ -1244,7 +1244,7 @@ pub(super) mod page {
                     }
                     None => listener.on_error(SessionErrorKind::Source, format!("{uri}: no such picked file")),
                 },
-                Source::Kept(path) => match files::read(&path) {
+                Source::Kept(path) => match backend::read_file(&path) {
                     Some(bytes) => {
                         if !self.audio_only {
                             container_colour(&mut kompoz_video::container::Bytes(&bytes), &listener, &log);
@@ -1266,7 +1266,7 @@ pub(super) mod page {
         /// A file the platform keeps by that path (an asset embedded with `embed_assets`, a file dropped): its path,
         /// which [`open`](Self::open) plays from its bytes.
         fn asset_uri(&self, file_name: &str) -> Option<String> {
-            files::read(file_name).is_some().then(|| file_name.to_string())
+            backend::read_file(file_name).is_some().then(|| file_name.to_string())
         }
 
         /// A thumbnail: decoded by an element of its own, drawn into a canvas; (stage 18) by KompozR's decoders
@@ -1278,10 +1278,10 @@ pub(super) mod page {
                 let (uri, headers) = (uri.to_string(), header_lines(headers));
                 let (ms, max) = (position_ms.max(0) as f64, max_size.max(1) as u32);
                 Box::pin(async move {
-                    let source = super::source_of(&uri, |p| files::read(p).is_some());
+                    let source = super::source_of(&uri, |p| backend::read_file(p).is_some());
                     let known = match &source {
-                        Source::Picked(picked) => filekit::picked_bytes(picked).map(|b| Arc::new(b.to_vec())),
-                        Source::Kept(path) => files::read(path).map(Arc::new),
+                        Source::Picked(picked) => backend::picked_bytes(picked).map(|b| Arc::new(b.to_vec())),
+                        Source::Kept(path) => backend::read_file(path).map(Arc::new),
                         _ => None,
                     };
                     let us = position_ms.max(0) * 1000;
@@ -1304,7 +1304,7 @@ pub(super) mod page {
                             }
                             RemoteOrigin::Cached(key) => whole(&Origin::Cached(key.clone())).await?,
                         };
-                        media_software::decode_thumbnail(bytes, us, max as i32)
+                        software::decode_thumbnail(bytes, us, max as i32)
                     };
                     if let Some(b) = &known
                         && thumbnail_by_ours(mode, b)
@@ -1366,7 +1366,7 @@ pub(super) mod page {
         }
     }
 
-    /// A thumbnail's bytes as web.js gives them: its width and height (4 bytes each), then RGBA.
+    /// A thumbnail's bytes as media.js gives them: its width and height (4 bytes each), then RGBA.
     fn rgba_frame(found: Vec<u8>) -> Option<VideoFrame> {
         let head = |at: usize| Some(u32::from_le_bytes(found.get(at..at + 4)?.try_into().ok()?));
         let (w, h) = (head(0)?, head(4)?);
@@ -1378,10 +1378,10 @@ pub(super) mod page {
     /// page can't fetch or tell (another origin's without CORS) a media element may open.
     async fn probe(uri: String, headers: String) -> ProbeOutcome {
         let of_bytes = |b: &[u8]| probe_source(&mut Bytes(b), Budget::LOCAL);
-        if let Some((key, is_stream)) = crate::web::media_downloads::stored(&uri) {
+        if let Some((key, is_stream)) = crate::web::downloads::stored(&uri) {
             return if is_stream { ProbeOutcome::Unknown } else { probe_parts(&key, "", true, None).await };
         }
-        match super::source_of(&uri, |p| files::read(p).is_some()) {
+        match super::source_of(&uri, |p| backend::read_file(p).is_some()) {
             Source::Url(url) if kompoz_media_engine::streaming::streaming_format_for(&url).is_some() => {
                 ProbeOutcome::Unknown
             }
@@ -1396,8 +1396,8 @@ pub(super) mod page {
                     None => ProbeOutcome::Unknown,
                 }
             }
-            Source::Picked(picked) => filekit::picked_bytes(&picked).map_or(ProbeOutcome::Unreadable, |b| of_bytes(&b)),
-            Source::Kept(path) => files::read(&path).map_or(ProbeOutcome::Unreadable, |b| of_bytes(&b)),
+            Source::Picked(picked) => backend::picked_bytes(&picked).map_or(ProbeOutcome::Unreadable, |b| of_bytes(&b)),
+            Source::Kept(path) => backend::read_file(&path).map_or(ProbeOutcome::Unreadable, |b| of_bytes(&b)),
             Source::Unreadable(_) => ProbeOutcome::Unreadable,
         }
     }
@@ -1431,7 +1431,7 @@ pub(super) mod page {
                 true
             })
             .await;
-            match got.as_deref().and_then(crate::web::media_stream::parse_fetch) {
+            match got.as_deref().and_then(crate::web::stream::parse_fetch) {
                 Some((206, _, _, body)) if !body.is_empty() => file.add(at, body.to_vec()),
                 _ => file.end_at(at),
             }
@@ -1644,7 +1644,7 @@ pub(super) mod page {
                 sys::media_set(h, 3, preserves as u32 as f64);
             }
         }
-        /// Played fast (4×) rather than jumped over: the element can't look ahead (see web.js's `mediaSilence`).
+        /// Played fast (4×) rather than jumped over: the element can't look ahead (see media.js's `mediaSilence`).
         fn set_skip_silence(&self, skip: bool) {
             if let Some(h) = self.element() {
                 sys::media_set(h, 4, skip as u32 as f64);
@@ -1812,7 +1812,7 @@ mod tests {
         let codecs = mp4_codecs(&mut Bytes(&file));
         assert!(codecs.iter().any(|c| c.starts_with("avc1.")), "{codecs:?}");
         assert!(codecs.iter().any(|c| c.starts_with("mp4a.40.")), "{codecs:?}");
-        assert!(crate::web::media_stream::may_come_later(&codecs.join(",")));
+        assert!(crate::web::stream::may_come_later(&codecs.join(",")));
         // (its top boxes, moved: the index after the media, read from the file's last part)
         let mut top = Vec::new();
         let mut at = 0;
@@ -1861,7 +1861,7 @@ mod tests {
             (SessionErrorKind::Codec, "MediaError 4 (no decoder for it): Failed to init decoder".to_string())
         );
         assert_eq!(error_of(4, true, "DEMUXER_ERROR_NO_SUPPORTED_STREAMS").0, SessionErrorKind::Source);
-        // (as web.js tells a source of the page's own — a Media Source's, a blob's —: answered)
+        // (as media.js tells a source of the page's own — a Media Source's, a blob's —: answered)
         let (kind, message) = match parse_record("error", &["4".into(), "1".into(), "Failed to init decoder".into()]) {
             Some(MediaRecord::Error(kind, message)) => (kind, message),
             other => panic!("{other:?}"),
@@ -1914,7 +1914,7 @@ mod tests {
         assert_eq!(source_of("video/b.webm", kept), Source::Url("video/b.webm".into()), "relative to the page");
         assert_eq!(source_of("file:///drop/1/b.mp4", kept), Source::Kept("/drop/1/b.mp4".into()));
         assert!(matches!(source_of("file:///home/a.mp4", kept), Source::Unreadable(_)));
-        let picked = format!("{}3/klip.mkv", super::super::filekit::PICKED);
+        let picked = format!("{}3/klip.mkv", kompoz_platform::backend::web::PICKED);
         assert_eq!(source_of(&picked, kept), Source::Picked(picked.clone()));
         assert_eq!(mime_of("klip.MKV"), "video/x-matroska");
         assert_eq!(mime_of("https://x.org/a.mp4?t=1"), "video/mp4");

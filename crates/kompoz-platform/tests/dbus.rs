@@ -2445,7 +2445,6 @@ mod linux {
         assert_eq!(child_paths(&mut peer, ROOT), [WINDOW.to_string()]);
         desktop.stop();
     }
-
 }
 
 fn main() {

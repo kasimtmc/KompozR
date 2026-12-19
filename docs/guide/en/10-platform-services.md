@@ -104,9 +104,13 @@ and give it to the app as the getting-started programs (part 1) do: `App::new("H
 
 ## KompozR libraries and their installers
 
-Some KompozR libraries carry their own platform parts — mpv's player, the system's media controls, and as stage 20
-goes on the media engine, the WebView and the system services — and install them as the platform starts (on Android
-also registering their natives as the app's library loads). The core doesn't name them: a library registers itself
+Some KompozR libraries carry their own platform parts — mpv's player; the media engines of every platform
+(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 and MediaCodec, the web's `<video>` and KompozR's
+own player); the system's media controls (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
+Playing); the media sessions of Android and the web (`kompoz-media-session`); HLS, DASH and Smooth Streaming (each
+registering its format); and as stage 20 goes on the WebView and the system services — and install them as the
+platform starts (on Android also registering their natives as the app's library loads). The core platform names none
+of them, and an app without them builds none of them: a library is in the program only if the app depends on it. The core doesn't name them: a library registers itself
 by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by
 the library's rank, then its name), each once.
 
@@ -115,13 +119,32 @@ on the crates directly links the libraries it added once, in `main.rs` (or its A
 a library the program never names wouldn't be linked, and its installers wouldn't run:
 
 ```rust
-kompoz_platform::link_libraries!(kompoz_mpv);
+kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session);
 ```
+
+A library's other halves come with it the same way. On Android it has a Gradle module of its own beside its crate
+(`kompoz-media/android` is `:kompoz-media`, with its manifest's permissions and services; the app's
+settings.gradle.kts finds each crate's folder through `cargo metadata`, as `cargo xtask new --android` writes it). On
+the web it has a JavaScript module of its own, named in its manifest:
+
+```toml
+[package.metadata.kompoz.web]
+module = "src/web/media.js"            # a part of the page's glue: its `imports(glue)`
+files = ["src/web/decoder-worker.js"]  # served beside it
+```
+
+`cargo xtask web build` (and `package web`) walks the app's dependencies for such libraries, puts each module beside
+the page as `<crate>.js` and lists them in `libraries.js`, which the page loads after the platform's own part; the
+module's imports are those its crate's Rust declares, and what it tells the app comes back as records of its own kind
+(`kompoz_platform::backend::web::on_record`).
 
 Where a program can't be linked that way (a static library handed to another linker) or in a test, register one
 explicitly: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. A library's own crate writes `library!` once at its
 root, with the hooks it needs (`kompoz_platform_sys::library`: `on_register` once per process, `on_jni_load` on
 Android, `on_start` and `on_stop` per platform start); `KOMPOZ_LOG_LIBRARIES=1` logs the libraries a platform starts.
+What a library's backend needs of the core beyond kompoz-platform-sys's FFI helpers (the shared `dl` loader, JNI, the
+HTTP client …) is the documented `kompoz_platform::backend` module: the display's peak and HDR headroom, the active
+media the core's picture-in-picture controls show, the web page's records and turns.
 
 ## A single instance
 

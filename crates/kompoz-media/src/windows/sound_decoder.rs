@@ -157,9 +157,10 @@ impl SoundRegistration {
             };
             match done {
                 Ok(()) => r.factories[i] = Some(factory),
-                Err(e) => {
-                    kompoz_platform_sys::system::log(&format!("kompoz: media: {}'s decoder isn't registered ({e})", codec.mime()))
-                }
+                Err(e) => kompoz_platform_sys::system::log(&format!(
+                    "kompoz: media: {}'s decoder isn't registered ({e})",
+                    codec.mime()
+                )),
             }
         }
         SoundRegistration { registered }

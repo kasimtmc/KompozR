@@ -1672,8 +1672,7 @@ impl Shared {
                     let mut a = MediaTrack::new(format!("a:{i}"), TrackType::AUDIO);
                     a.sample_mime_type = stream_mime(ex, i);
                     // (stage 18) Windows' decoder or KompozR's, as the mode says
-                    a.playable =
-                        a.sample_mime_type.as_deref().is_none_or(|m| sound_decoder::plays_sound(self.mode, m));
+                    a.playable = a.sample_mime_type.as_deref().is_none_or(|m| sound_decoder::plays_sound(self.mode, m));
                     a.label = stream_string(ex, i, &MF_SD_STREAM_NAME);
                     a.language = stream_string(ex, i, &MF_SD_LANGUAGE);
                     if described {
@@ -3073,7 +3072,8 @@ fn own_container_of(
     let read_by_media_foundation = ogg
         && match &file {
             Some(path) => {
-                media_foundation_opens(path) || (engine && !kompoz_platform_sys::windows::sys::under_wine() && media_foundation_reads_ogg())
+                media_foundation_opens(path)
+                    || (engine && !kompoz_platform_sys::windows::sys::under_wine() && media_foundation_reads_ogg())
             }
             None => media_foundation_reads_ogg(),
         };
@@ -3082,8 +3082,8 @@ fn own_container_of(
     }
     use kompoz_media_engine::software_video::VideoCodec;
     let theora = decoder_pack::ogg_theora_layout(&head)?;
-    let ours = mode
-        .uses_ours(decoder_pack::windows_decodes(VideoCodec::Theora, Some(theora)), VideoCodec::Theora.decodes());
+    let ours =
+        mode.uses_ours(decoder_pack::windows_decodes(VideoCodec::Theora, Some(theora)), VideoCodec::Theora.decodes());
     if ours {
         media_log(|| format!("{uri}: its Theora ({:?}) decoded by KompozR's engine ({mode:?})", theora.chroma_shift));
     }
@@ -3344,9 +3344,7 @@ fn decode_frame_as(
                     ex.GetTransformForStream(video, 0, None, &mut decoder).ok()?;
                     decoder?.GetOutputCurrentType(0).ok()?.GetGUID(&MF_MT_SUBTYPE).ok()
                 })
-                .filter(|g| {
-                    decoder_pack::DecodedFormat::of_fourcc(g.data1).is_some() && *g != MFVideoFormat_RGB32
-                });
+                .filter(|g| decoder_pack::DecodedFormat::of_fourcc(g.data1).is_some() && *g != MFVideoFormat_RGB32);
             decoded = native.is_some_and(|g| wanted(&g).is_some());
             media_log(|| {
                 format!("thumbnail of {uri}: the decoder gives {:?}, taken: {decoded}", native.map(|g| g.data1))
@@ -3575,7 +3573,8 @@ mod tests {
         let resolved = media_foundation_opens(std::path::Path::new(&ogg));
         let on = ExtensionRendererMode::ON;
         assert_eq!(own_container_of(&ogg, &none, false, on).is_some(), !resolved);
-        let engine_reads = resolved || (!kompoz_platform_sys::windows::sys::under_wine() && media_foundation_reads_ogg());
+        let engine_reads =
+            resolved || (!kompoz_platform_sys::windows::sys::under_wine() && media_foundation_reads_ogg());
         assert_eq!(own_container_of(&ogg, &none, true, on).is_some(), !engine_reads);
         // (stage 18) an Ogg Media Foundation reads: its Theora KompozR's under PREFER, under ON where Windows' Theora
         // decoder gets the layout wrong (4:2:2, 4:4:4)

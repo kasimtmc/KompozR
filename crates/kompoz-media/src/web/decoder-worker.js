@@ -1,4 +1,4 @@
-// (stage 18) KompozR's decoding worker (kompoz-platform's web/decoder_worker.rs is its Rust side; web.js starts it
+// (stage 18) KompozR's decoding worker (kompoz-media's web/decoder_worker.rs is its Rust side; media.js starts it
 // and shows what it sends): a second instance of the app's own module — sent compiled by the page —, whose
 // `kompoz_dw_*` exports read a media file by ranges, demux it and decode it off the page's thread. The module's other
 // imports (the page's, the GPU's) are stand-ins here: nothing the worker calls uses them.

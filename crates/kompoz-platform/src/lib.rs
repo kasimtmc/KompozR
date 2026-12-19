@@ -37,12 +37,11 @@ pub mod android;
 pub mod app;
 pub mod build;
 // (stage 18 H) Haptic patterns as the platforms' vibrators take them: each uses its part, tested on every host.
+/// (stage 20) What the KompozR libraries' platform backends need of the core platform.
+pub mod backend;
 #[cfg(feature = "platform")]
 #[allow(dead_code)]
 mod haptics;
-/// (stage 20) What the KompozR libraries' platform backends need of the core platform.
-#[cfg(feature = "platform")]
-pub mod backend;
 #[cfg(feature = "platform")]
 pub mod headless;
 #[cfg(feature = "platform")]

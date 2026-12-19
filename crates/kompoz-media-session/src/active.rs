@@ -63,6 +63,7 @@ pub fn active_media_session() -> Option<ActiveMediaSession> {
 
 /// A binding of `playback` opened: the active session, until it closes. Its id.
 pub(crate) fn open(playback: MediaPlaybackState) -> u64 {
+    crate::provide_active_media();
     let id = NEXT_ID.with(|n| {
         let id = n.get();
         n.set(id + 1);

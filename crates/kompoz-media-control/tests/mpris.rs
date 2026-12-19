@@ -12,7 +12,6 @@ mod linux {
     use std::sync::{Arc, Mutex, mpsc};
     use std::time::{Duration, Instant};
 
-
     const TIMEOUT: Duration = Duration::from_secs(5);
 
     /// A dbus-daemon of the tests' own, on an abstract socket, stopped (and its directory gone) when dropped.
@@ -26,7 +25,8 @@ mod linux {
         /// One started; none without dbus-daemon (a failure with KOMPOZ_DBUS_REQUIRED=1).
         pub fn start() -> Option<TestBus> {
             static COUNT: AtomicUsize = AtomicUsize::new(0);
-            let name = format!("kompoz-media-control-tests-{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::SeqCst));
+            let name =
+                format!("kompoz-media-control-tests-{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::SeqCst));
             let address = format!("unix:abstract={name}");
             let dir = std::env::temp_dir().join(&name);
             std::fs::create_dir_all(&dir).unwrap();
@@ -95,7 +95,6 @@ mod linux {
         done()
     }
 
-
     // ---- The media controls (MPRIS) ----
 
     /// The app's MPRIS player (kompoz-media-control's backend) on the test's bus, where the test plays the desktop's
@@ -105,8 +104,8 @@ mod linux {
     /// Set told to the app as events, its introspection, an invalid name registering nothing without blocking, the
     /// name gone with stop.
     pub fn mpris_player_on_the_bus() {
-        use kompoz_media_control::{MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
         use kompoz_media_control::mpris::Mpris;
+        use kompoz_media_control::{MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
         const NAME: &str = "org.mpris.MediaPlayer2.kompoz_metadata_test";
         const PATH: &str = "/org/mpris/MediaPlayer2";
         const PLAYER: &str = "org.mpris.MediaPlayer2.Player";

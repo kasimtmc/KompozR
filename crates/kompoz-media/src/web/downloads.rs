@@ -64,8 +64,8 @@ pub(crate) use page::{install, stored};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
     use super::*;
-    use crate::web::media_player::page::job;
-    use crate::web::media_stream::parse_fetch;
+    use crate::web::player::page::job;
+    use crate::web::stream::parse_fetch;
     use crate::web::sys;
     use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, MutableStateFlow, StateFlow};
     use kompoz_media_engine::downloads::{DownloadsBackend, set_downloads_backend};
@@ -236,7 +236,7 @@ mod page {
                         });
                     }
                     Err(e) => {
-                        crate::system::log(&format!("kompoz: download of {uri} failed: {e}"));
+                        kompoz_platform_sys::system::log(&format!("kompoz: download of {uri} failed: {e}"));
                         self.set(MediaDownload {
                             bytes_downloaded: job.stored,
                             error: Some(e),

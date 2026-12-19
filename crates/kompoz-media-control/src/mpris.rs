@@ -16,9 +16,9 @@
 //! it 10 s at most (a stalled bus never holds the UI thread longer), saying whether it was had. An invalid name (not
 //! a legal well-known one) registers nothing and doesn't block.
 
+use crate::{EventSink, MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
 use kompoz_platform_sys::linux::dbus::{Connection, Message, MessageType, Type, Value, errors, session_bus_address};
 use kompoz_platform_sys::linux::sys;
-use crate::{EventSink, MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
 use std::os::fd::{AsFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};

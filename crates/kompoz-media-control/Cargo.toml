@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-control"
-description = "KompozR's desktop media controls (Nucleus's media-control: the system's media center told what plays — MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS — and its commands heard) over kompoz-platform's backends"
+description = "KompozR's desktop media controls (Nucleus's media-control: the system's media center told what plays — MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS — and its commands heard), a KompozR library installing its own backends"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -63,6 +63,15 @@ harness = false
 [[test]]
 name = "mpris"
 harness = false
+
+# (stage 20) The library linked as an app links it: its start hook gives it the app's identity (headless).
+[[test]]
+name = "linked"
+harness = false
+
+# (linked: an app run on the headless platform)
+[dev-dependencies]
+kompoz-platform = { path = "../kompoz-platform" }
 
 # (now_playing: the main thread's run loop run while the info and command centers change)
 [target.'cfg(target_os = "macos")'.dev-dependencies]

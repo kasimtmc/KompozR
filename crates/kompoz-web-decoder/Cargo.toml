@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-web-decoder"
-description = "KompozR's threaded decoding module on the web: the decoding worker's exports (kompoz-platform's) and the decoders, built with shared memory for a cross-origin isolated page (cargo xtask web build --threads)"
+description = "KompozR's threaded decoding module on the web: the decoding worker's exports (kompoz-media's) and the decoders, built with shared memory for a cross-origin isolated page (cargo xtask web build --threads)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,5 +15,7 @@ crate-type = ["cdylib"]
 
 # (only the web's: elsewhere the crate is empty)
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
-kompoz-platform = { path = "../kompoz-platform" }
+kompoz-media = { path = "../kompoz-media" }
+# (the decoders the worker runs on several threads: AV1's and VP9's above all; every codec, as the app's module has)
+kompoz-media-engine = { path = "../kompoz-media-engine", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
 kompoz-thread = { path = "../kompoz-thread" }

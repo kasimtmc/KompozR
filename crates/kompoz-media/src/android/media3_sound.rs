@@ -14,9 +14,9 @@
 #![allow(unsafe_code)]
 
 use super::jni::{JNIEnv, JObject, Local, jboolean, jint, jlong, native};
-use kompoz_platform_sys::android::{env, guard};
 use super::{log_error, log_line};
 use kompoz_media_engine::software_video::sound::{SoundCodec, SoundDecoder, decoder_config, decodes_sound_mime};
+use kompoz_platform_sys::android::{env, guard};
 use std::ffi::c_void;
 use std::sync::Mutex;
 

@@ -23,6 +23,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `kompoz-media-control` sets the app's identity through its own installer (the core no longer names it);
   `kompoz-mpv` is registered as a library. The previews' registry (`kompoz-preview`) uses the same linked sections.
 
+### Media and video leave the core (stage 20, second step)
+
+- `kompoz-video`, a new KompozR library: decoded video frames (their pixel formats, colours and HDR metadata), the
+  conversion pass the GPU draws them with — a plug-in of the renderer's (`kompoz_gpu::renderer::content`) — and the
+  native video layers' plans, with the AV1, VP8/VP9 and Theora decoders as its features. The core keeps what images
+  and devices need under general names (`kompoz_graphics::colorimetry`, `kompoz_graphics::external`).
+- `kompoz-media`, a new KompozR library: every platform's media engine (GStreamer on Linux, Media Foundation on
+  Windows, AVFoundation on macOS, Media3's ExoPlayer and the NDK's MediaCodec on Android, the web's `<video>`,
+  KompozR's own player with WebCodecs or its decoders in a worker, adaptive streams over Media Source Extensions, the
+  headless engine), the sound outputs and the downloads, installed by its own hooks. Its Android half is its Gradle
+  module `kompoz-media/android` (`:kompoz-media`, with `KompozMediaCodecSupport`), its web half `media.js` and
+  `decoder-worker.js`.
+- `kompoz-media-control` holds MPRIS, System Media Transport Controls and Now Playing; `kompoz-media-session` Android's
+  media session and library and the web's `navigator.mediaSession`; HLS, DASH and Smooth Streaming register their
+  formats as they are linked, their Android modules beside their crates. Codecs are features of
+  `kompoz-media-engine`, none by default; the umbrella `kompoz` enables them all and links every media library.
+- The core platform names no media crate, in any configuration: an app without media builds none of it. What the
+  libraries' backends need of it is the documented `kompoz_platform::backend` module (the display's peak and HDR
+  headroom, the active media the picture-in-picture window's controls show and drive, the web page's records and
+  turns); `kompoz-platform-sys` gains the cross-platform `dl` loader (kompoz-mpv's too) and Media Foundation's
+  start-up.
+- Web: a KompozR library ships a JavaScript module of its own (`[package.metadata.kompoz.web]` in its manifest);
+  `cargo xtask web build` and `package web` put the linked libraries' modules beside the page and list them in
+  `libraries.js`, which the page loads after the platform's part (`platform.js`'s `libraryPart`).
+- Android: the app template's `settings.gradle.kts` finds every KompozR crate's folder through `cargo metadata`
+  (`kompozCrate(name)`); the media modules moved (`crates/kompoz-media/android`, `crates/kompoz-media-hls/android`, …).
+- Paths that moved: `kompoz::platform::android::media_session` → `kompoz::media_session::android`,
+  `kompoz::platform::web::media_session` → `kompoz::media_session::web`; `PipMediaControl::command` returns the
+  core's `MediaCommand`, `pip_media_controls` takes an `ActiveMediaState`. The media fixtures are in
+  `crates/kompoz-media/tests/media`.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

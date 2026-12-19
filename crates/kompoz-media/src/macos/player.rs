@@ -53,7 +53,6 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_platform_sys::macos::exception::catch;
 use super::software_choice;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime};
@@ -72,6 +71,7 @@ use kompoz_media_engine::{
     ChromaSiting, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor, VideoPixelFormat,
 };
 use kompoz_media_engine::{EqualizerBand, ID3_SCHEME, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
+use kompoz_platform_sys::macos::exception::catch;
 use objc2::encode::{Encode, Encoding, RefEncode};
 use objc2::rc::{Allocated, Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, Bool, NSObject};

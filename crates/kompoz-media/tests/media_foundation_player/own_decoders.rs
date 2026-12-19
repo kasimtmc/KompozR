@@ -5,12 +5,12 @@
 //! whether Windows has a decoder of its own (a Store extension, the GPU's) is what OFF says: its track playable.
 
 use super::common::{self, PAUSE};
+use kompoz_media::windows::player::{
+    MfEngine, kompoz_decoders_opened, kompoz_engines_opened, kompoz_sound_decoders_opened,
+};
 use kompoz_media_engine::engine::{EngineConfig, PlaybackEngine};
 use kompoz_media_engine::{
     ExtensionRendererMode, MediaItem, MediaTrack, SeekMode, TrackType, VideoBuffer, VideoOutput, VideoPixelFormat,
-};
-use kompoz_media::windows::player::{
-    MfEngine, kompoz_decoders_opened, kompoz_engines_opened, kompoz_sound_decoders_opened,
 };
 
 /// How many times KompozR decoded a sound: its transform inside Media Foundation, or its own engine playing the

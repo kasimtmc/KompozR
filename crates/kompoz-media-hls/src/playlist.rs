@@ -332,18 +332,7 @@ fn parse_iv(text: &str) -> Option<[u8; 16]> {
 /// Updates a presentation's live state from a media playlist just read: ended (it has its end now), or how often to
 /// read it again.
 pub fn apply_media_info(presentation: &mut Presentation, info: MediaPlaylistInfo) {
-    if info.ended {
-        presentation.live = false;
-        presentation.refresh_us = None;
-        let end = presentation.tracks.iter().filter(|t| t.kind() != TrackType::TEXT).map(StreamTrack::end_us).max();
-        presentation.duration_us = end.filter(|e| *e > 0);
-    } else {
-        presentation.live = true;
-        let target = info.target_duration_us.max(1_000_000);
-        presentation.refresh_us = Some(presentation.refresh_us.map_or(target, |r| r.min(target)));
-        presentation.live_delay_us = Some(3 * target);
-        presentation.duration_us = None;
-    }
+    presentation.apply_media_info(info);
 }
 
 /// A URI a playlist references (Nucleus's `HlsPlaylists.Reference`); `is_playlist` for a variant or a rendition.

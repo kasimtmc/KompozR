@@ -1080,6 +1080,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-ui",
  "kompoz-video",
+ "kompoz-web",
  "libc",
  "objc2",
  "objc2-core-foundation",
@@ -1097,6 +1098,7 @@ dependencies = [
  "block2",
  "dispatch2",
  "kompoz-coroutines",
+ "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "objc2",
@@ -1179,12 +1181,17 @@ name = "kompoz-media-session"
 version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-lifecycle",
  "kompoz-media-control",
  "kompoz-media-engine",
+ "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+ "kompoz-web",
 ]
 
 [[package]]
@@ -1320,19 +1327,12 @@ dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
- "kompoz-media-control",
- "kompoz-media-dash",
- "kompoz-media-engine",
- "kompoz-media-hls",
- "kompoz-media-session",
- "kompoz-media-smoothstreaming",
  "kompoz-platform-sys",
  "kompoz-preview",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
- "kompoz-video",
  "kompoz-web",
  "kompoz-webview",
  "libc",
@@ -1662,7 +1662,8 @@ dependencies = [
 name = "kompoz-web-decoder"
 version = "0.3.0"
 dependencies = [
- "kompoz-platform",
+ "kompoz-media",
+ "kompoz-media-engine",
  "kompoz-thread",
 ]
 

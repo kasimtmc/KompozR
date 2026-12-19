@@ -29,7 +29,7 @@ use kompoz_media_engine::{ID3_SCHEME, TimedMetadata, TrackType};
 
 /// How far ahead of the position segments are fetched, in µs.
 pub(crate) const AHEAD_US: i64 = 30_000_000;
-/// What a fetch job brought: its status, the milliseconds it took, the URL answered and the body (web.js's
+/// What a fetch job brought: its status, the milliseconds it took, the URL answered and the body (media.js's
 /// `streamFetch`).
 pub(crate) fn parse_fetch(bytes: &[u8]) -> Option<(u16, u32, String, &[u8])> {
     let status = u16::from_le_bytes(bytes.get(0..2)?.try_into().ok()?);
@@ -197,8 +197,8 @@ pub(crate) use page::{Manifest, Stream};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
     use super::*;
-    use crate::web::media_player::page::job;
-    use crate::web::media_software::StreamPicture;
+    use crate::web::player::page::job;
+    use crate::web::software::StreamPicture;
     use crate::web::sys;
     use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, delay_ms};
     use kompoz_media_engine::streaming::{Presentation, Segment, StreamingFormat, apply_segment_index};
@@ -532,7 +532,7 @@ mod page {
                 let info = self.format.parse_media(&text, &answered, t).map_err(|e| (SessionErrorKind::Source, e))?;
                 // (kept to read again: parsing clears it)
                 t.attributes.insert("playlist".into(), url);
-                kompoz_media_hls::apply_media_info(&mut p, info);
+                p.apply_media_info(info);
             }
             if let Some(index) = index {
                 let range = index.range.map(|r| (r.offset, r.offset + r.length.max(1) - 1));
@@ -741,12 +741,12 @@ mod page {
                 .is_some_and(|c| self.mode.uses_ours(browser || track.muxed_audio, c.decodes()))
                 && (!track.muxed_audio || !browser);
             let Some(output) = self.output.clone().filter(|_| ours) else { return Ok(()) };
-            let forced = super::super::media_software::forced_decoder(
+            let forced = super::super::software::forced_decoder(
                 kompoz_runtime::environment::var("KOMPOZ_WEB_VIDEO_DECODER").as_deref(),
             );
             let force = match forced {
-                Some(super::super::media_software::Decoder::Wasm) => 1,
-                Some(super::super::media_software::Decoder::WebCodecs) => 2,
+                Some(super::super::software::Decoder::Wasm) => 1,
+                Some(super::super::software::Decoder::WebCodecs) => 2,
                 None => 0,
             };
             let handle = sys::remote_new(sys::RemoteSource::Fed, force, 0);
@@ -769,18 +769,18 @@ mod page {
                 match state {
                     None => delay_ms(5).await,
                     Some(1) => {
-                        path = Some(super::super::media_software::Decoder::Wasm);
+                        path = Some(super::super::software::Decoder::Wasm);
                         break;
                     }
                     Some(2) => {
-                        path = Some(super::super::media_software::Decoder::WebCodecs);
+                        path = Some(super::super::software::Decoder::WebCodecs);
                         break;
                     }
                     Some(_) => break,
                 }
             }
             let Some(path) = path else {
-                crate::system::log(&format!(
+                kompoz_platform_sys::system::log(&format!(
                     "kompoz: media: the decoding worker {} {}'s {codecs}{}",
                     if state.is_none() { "didn't answer in 20 s for" } else { "can't decode" },
                     self.format.name(),
@@ -804,12 +804,12 @@ mod page {
                 self.listener.clone(),
                 duration_us,
             ));
-            crate::system::log(&format!(
+            kompoz_platform_sys::system::log(&format!(
                 "kompoz: media: {}'s {codecs} decoded by {} in the decoding worker (the browser's buffers {})",
                 self.format.name(),
                 match path {
-                    super::super::media_software::Decoder::Wasm => "KompozR's decoders",
-                    super::super::media_software::Decoder::WebCodecs => "WebCodecs",
+                    super::super::software::Decoder::Wasm => "KompozR's decoders",
+                    super::super::software::Decoder::WebCodecs => "WebCodecs",
                 },
                 if browser { "take it too" } else { "don't take it" },
             ));
@@ -824,7 +824,7 @@ mod page {
         /// [`LATER_CODEC_WAIT_MS`], the browser asked again every 250 ms (or until the stream is let go).
         async fn wait_for_codec(&self, f: &Fetched) {
             let mime = buffer_mime(&f.track, &codecs_of(f));
-            crate::system::log(&format!(
+            kompoz_platform_sys::system::log(&format!(
                 "kompoz: media: the browser's buffers take no {mime} yet (a decoder it may install later: Firefox's \
                  OpenH264): waiting for it, up to {} s",
                 LATER_CODEC_WAIT_MS / 1000
@@ -833,7 +833,7 @@ mod page {
             while Self::now_ms() - start < LATER_CODEC_WAIT_MS && !self.released.get() {
                 delay_ms(250).await;
                 if sys::mse_supported(&mime) {
-                    crate::system::log(&format!(
+                    kompoz_platform_sys::system::log(&format!(
                         "kompoz: media: the browser's buffers take {mime} after {} ms",
                         Self::now_ms() - start
                     ));
@@ -1061,7 +1061,7 @@ mod page {
             let pictured = fetched.iter().any(|(video, _)| *video);
             if let Some(i) = fetched.iter().position(|(video, f)| !video && pictured && !buffers_take(f)) {
                 let (_, f) = fetched.remove(i);
-                crate::system::log(&format!(
+                kompoz_platform_sys::system::log(&format!(
                     "kompoz: media: the browser plays no {}: {}'s picture plays without its sound",
                     buffer_mime(&f.track, &codecs_of(&f)),
                     self.format.name()

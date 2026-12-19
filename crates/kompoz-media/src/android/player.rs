@@ -1,5 +1,5 @@
 //! The media player's engine on Android (Nucleus's AndroidPlaybackEngine): Media3's ExoPlayer, one player per opened
-//! source, through KompozMediaPlayer — a Kotlin class of kompoz-platform's `android-media` Gradle module (`:kompoz-media`,
+//! source, through KompozMediaPlayer — a Kotlin class of this library's `android` Gradle module (`:kompoz-media`,
 //! its own so that an app without media carries no ExoPlayer). The engine contract's session calls its methods on the
 //! UI thread (Java's main thread, ExoPlayer's application looper: no posting); what the player does comes back as its
 //! natives, by the session's id, into the session's [`SessionListener`] (from the main thread) and its
@@ -27,7 +27,6 @@
 use super::VM;
 use super::jni::{Env, Global, JNIEnv, JObject, Local, MethodId, jboolean, jint, jlong, jvalue, native};
 use super::media3;
-use kompoz_platform_sys::android::{env, guard};
 use super::{log_error, log_line};
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor};
 use kompoz_media_engine::engine::{
@@ -37,6 +36,7 @@ use kompoz_media_engine::engine::{
 use kompoz_media_engine::{
     AndroidEngine, EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType, default_android_engine,
 };
+use kompoz_platform_sys::android::{env, guard};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, c_void};

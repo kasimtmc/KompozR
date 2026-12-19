@@ -1,4 +1,4 @@
-//! (stage 18) The decoding of a picture KompozR shows, off the page's thread: a Web Worker (web.js's
+//! (stage 18) The decoding of a picture KompozR shows, off the page's thread: a Web Worker (media.js's
 //! `decoder-worker.js`) runs a second instance of the app's own module — the same decoders, the same demuxers, no
 //! build of their own — whose exports here read the file, demux it and decode it, while the page's instance only
 //! shows the frames it is sent at their times (media_software's `Remote`).
@@ -16,7 +16,7 @@
 //!   each demuxed with its initialization segment, their frames decoded in order.
 //! - **The frames' description** ([`FrameHeader`]): what a frame of planes is, as the page's instance makes it a
 //!   [`GpuVideoFrame`] again — its format, size, crop, turn, H.273's colour code points and HDR metadata, its planes'
-//!   offsets and strides; web.js writes the same for WebCodecs' planes.
+//!   offsets and strides; media.js writes the same for WebCodecs' planes.
 
 use kompoz_media_engine::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, DynamicHdr, GpuVideoFrame, HdrMetadata, PlaneLayout,
@@ -24,7 +24,7 @@ use kompoz_media_engine::{
 };
 use kompoz_video::software::StreamHints;
 
-/// A frame of planes described (module docs): what [`encode`](FrameHeader::encode) writes and web.js's
+/// A frame of planes described (module docs): what [`encode`](FrameHeader::encode) writes and media.js's
 /// `planesHeader` too.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FrameHeader {
@@ -270,12 +270,12 @@ pub(crate) fn matrix_code(m: YCbCrMatrix) -> u8 {
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     //! The worker's instance's exports (`kompoz_dw_*`, called by decoder-worker.js only: the page's instance never
-    //! calls them) and its imports (`web_dw_*`, web.js giving the page's instance stand-ins it never calls).
+    //! calls them) and its imports (`web_dw_*`, media.js giving the page's instance stand-ins it never calls).
 
     #![allow(unsafe_code)]
 
-    use super::super::media_software::{codec_string, fit, shrink};
     use super::super::ranges::{Got, RangeFile, RangeSource};
+    use super::super::software::{codec_string, fit, shrink};
     use super::FrameHeader;
     use kompoz_media_engine::VideoBuffer;
     use kompoz_media_engine::software_video::demux::VideoDemuxer;

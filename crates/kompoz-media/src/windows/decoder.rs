@@ -577,7 +577,9 @@ impl Registration {
                 };
                 match registered {
                     Ok(()) => r.factories[i] = Some(factory),
-                    Err(e) => kompoz_platform_sys::system::log(&format!("kompoz: media: {codec:?}'s decoder isn't registered ({e})")),
+                    Err(e) => kompoz_platform_sys::system::log(&format!(
+                        "kompoz: media: {codec:?}'s decoder isn't registered ({e})"
+                    )),
                 }
             }
         }

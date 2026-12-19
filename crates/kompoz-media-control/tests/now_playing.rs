@@ -5,8 +5,8 @@
 
 #[cfg(target_os = "macos")]
 mod macos {
-    use kompoz_media_control::{MediaControlBackend, MediaMetadata, MediaPlaybackStatus};
     use kompoz_media_control::now_playing::NowPlaying;
+    use kompoz_media_control::{MediaControlBackend, MediaMetadata, MediaPlaybackStatus};
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};

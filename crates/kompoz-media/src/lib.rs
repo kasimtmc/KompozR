@@ -9,6 +9,7 @@
 //! | Linux (Wayland, X11) | GStreamer's `playbin3`, loaded at run time (`linux`) |
 //! | Windows | Media Foundation's media engine in frame-server mode, KompozR's own decoders as its transforms (`windows`) |
 //! | macOS | AVFoundation's player, its frames through a video output, KompozR's own engine where it decodes nothing (`macos`) |
+//! | Web | an HTML `<video>` per session, KompozR's own player (WebCodecs, its decoders in a worker) where the browser decodes nothing, adaptive streams over Media Source Extensions (`web`; its JavaScript the page's as the library is linked) |
 //! | Android | Media3's ExoPlayer (the `:kompoz-media` Gradle module beside this crate), the NDK's MediaCodec for KompozR's own engine ([`android`]) |
 //! | headless | KompozR's own engine for what it decodes, the clock for the other local media ([`headless`]) |
 //!
@@ -21,6 +22,8 @@
 
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub mod android;
+// (the desktop's and Android's engines': the web's browser shows a media's colours itself)
+#[cfg_attr(not(any(target_os = "linux", windows, target_os = "macos", target_os = "android")), allow(dead_code))]
 pub mod color;
 pub mod downloads;
 pub mod headless;
@@ -36,6 +39,8 @@ pub mod windows;
 #[cfg(any(windows, target_os = "android", test))]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub mod text;
+#[cfg(any(all(target_family = "wasm", target_os = "unknown"), all(test, any(target_os = "linux", windows))))]
+pub mod web;
 
 // What KompozR's own decoder transform hands Media Foundation, worked out without it: tested on every host.
 #[cfg(all(test, not(windows)))]
@@ -69,6 +74,8 @@ fn start(start: &Start) {
         PlatformKind::Windows => windows::player::install_media_engine(),
         #[cfg(target_os = "macos")]
         PlatformKind::MacOs => macos::player::install_media_engine(),
+        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+        PlatformKind::Web => web::start(),
         #[cfg(target_os = "android")]
         PlatformKind::Android => {
             if let Some((env, context)) = start.android_context() {

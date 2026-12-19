@@ -15,16 +15,16 @@
 #![allow(unsafe_code)]
 
 use super::VM;
-use super::jni::{Env, Global, JNIEnv, JObject, Local, MethodId, jint, jlong, jvalue, native};
-use super::log_line;
-use super::library;
 use super::guard;
-use kompoz_coroutines::Dispatcher;
-use kompoz_media_control::{UiQueue, UiSender};
+use super::jni::{Env, Global, JNIEnv, JObject, Local, MethodId, jint, jlong, jvalue, native};
+use super::library;
+use super::log_line;
 use crate::{
     LibraryItem, LibraryPlayRequest, PlatformMediaLibrary, PlatformMediaSession, SessionCommand, SessionState,
     set_platform_media_library_factory, set_platform_media_session_factory,
 };
+use kompoz_coroutines::Dispatcher;
+use kompoz_media_control::{UiQueue, UiSender};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{CStr, c_void};
@@ -240,8 +240,7 @@ extern "system" fn native_play(_: *mut JNIEnv, _: JObject, numbers: JObject, sta
     guard("KompozMediaLibrary.nativePlay", (), || {
         let Some((env, _)) = java() else { return };
         let numbers = env.ints(numbers);
-        let request =
-            LIBRARY.with(|l| l.borrow().as_ref().and_then(|root| library::resolve(root, &numbers, start)));
+        let request = LIBRARY.with(|l| l.borrow().as_ref().and_then(|root| library::resolve(root, &numbers, start)));
         if let (Some(request), Some(sender)) = (request, PLAYS.with(|p| p.borrow().clone())) {
             sender.send(request);
         }

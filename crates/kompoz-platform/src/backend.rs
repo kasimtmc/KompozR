@@ -10,6 +10,8 @@
 //! - The app's active media: [`active_media`] (what the core's own media controls — the desktop's picture-in-picture
 //!   window's — show and drive), its provider set by the media session's library
 //!   ([`set_active_media_provider`]: kompoz-media-session's latest open binding); none without one.
+//! - The web's page ([`web`]): the page's records of a library's kind handed to it, a turn at each of the loop's
+//!   turns, and what of the page's files and storage a backend reads.
 
 use std::rc::Rc;
 use std::sync::RwLock;
@@ -98,4 +100,99 @@ pub fn set_active_media_provider(provider: Option<ActiveMediaProvider>) {
 pub fn active_media() -> Option<ActiveMedia> {
     let provider = *ACTIVE_MEDIA.read().unwrap_or_else(|e| e.into_inner());
     provider.and_then(|provider| provider())
+}
+
+/// The web platform's hooks for a KompozR library's backend: what the page tells it, a turn of its own at each of the
+/// loop's turns, the page's files. A library's JavaScript (its module, a part of the page's glue: `media.js` of
+/// kompoz-media's, …) sends records of its own kinds (`record("media", …)`: a line of tab-separated fields, as the
+/// platform's own), which the loop hands to the handler registered for that kind, on the UI thread, a frame then
+/// looked at.
+pub mod web {
+    /// Where FileKit's picked files are named (`content://kompoz/picked/<n>/<name>`): what a backend opening a URI
+    /// reads through [`picked_bytes`].
+    pub const PICKED: &str = "content://kompoz/picked/";
+
+    /// A record's field as the page writes it decoded: `%XX` escapes (of `%`, tabs and line ends) undone.
+    pub fn decoded(s: &str) -> String {
+        let bytes = s.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'%'
+                && let Some(b) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+            out.push(bytes[i]);
+            i += 1;
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    /// What handles the page's records of a kind: their fields after the kind, decoded.
+    pub type RecordHandler = fn(&[String]);
+
+    /// What a library does at each of the loop's turns (before its frames): whether it wants an animation frame
+    /// (a video playing).
+    pub type TurnHook = fn() -> bool;
+
+    static RECORDS: std::sync::RwLock<Vec<(&'static str, RecordHandler)>> = std::sync::RwLock::new(Vec::new());
+    static TURNS: std::sync::RwLock<Vec<TurnHook>> = std::sync::RwLock::new(Vec::new());
+
+    /// The page's records of `kind` handed to `handler` from now on (a library's start hook; again for a kind: the
+    /// latest handler).
+    pub fn on_record(kind: &'static str, handler: RecordHandler) {
+        let mut records = RECORDS.write().unwrap_or_else(|e| e.into_inner());
+        records.retain(|(k, _)| *k != kind);
+        records.push((kind, handler));
+    }
+
+    /// `hook` run at each of the loop's turns from now on.
+    pub fn on_turn(hook: TurnHook) {
+        TURNS.write().unwrap_or_else(|e| e.into_inner()).push(hook);
+    }
+
+    /// A record of `kind` to its handler (the platform's loop); whether one took it.
+    pub fn record(kind: &str, fields: &[String]) -> bool {
+        let handler = RECORDS.read().unwrap_or_else(|e| e.into_inner()).iter().find(|(k, _)| *k == kind).map(|r| r.1);
+        handler.inspect(|h| h(fields)).is_some()
+    }
+
+    /// The libraries' turns (the platform's loop): whether one wants an animation frame.
+    pub fn turn() -> bool {
+        let hooks = TURNS.read().unwrap_or_else(|e| e.into_inner()).clone();
+        hooks.into_iter().fold(false, |wants, hook| hook() | wants)
+    }
+
+    /// A file FileKit picked, by its URI ([`PICKED`]'s), while the app keeps it.
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn picked_bytes(uri: &str) -> Option<std::sync::Arc<[u8]>> {
+        crate::web::filekit_picked_bytes(uri)
+    }
+
+    /// One of the app's files (an embedded asset, or one it wrote: the page's storage), by its path.
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn read_file(path: &str) -> Option<Vec<u8>> {
+        crate::web::files::read(path)
+    }
+
+    /// The page's storage (localStorage, as the platform keeps the app's state): `key`'s bytes.
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn storage_get(key: &str) -> Option<Vec<u8>> {
+        crate::web::sys_storage_get(key)
+    }
+
+    /// The page's storage: `key`'s bytes set.
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn storage_set(key: &str, data: &[u8]) {
+        crate::web::sys_storage_set(key, data)
+    }
+
+    /// An animation frame asked for (a library's work done outside the loop's turn that changed what shows).
+    #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "platform"))]
+    pub fn request_frame() {
+        crate::web::sys_request_frame()
+    }
 }

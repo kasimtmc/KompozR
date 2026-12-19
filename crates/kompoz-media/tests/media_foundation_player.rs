@@ -34,8 +34,8 @@ fn main() {
     #[cfg(windows)]
     {
         use common::*;
-        use kompoz_media_engine::engine::PlaybackEngine;
         use kompoz_media::windows::player::{MfEngine, media_foundation_available};
+        use kompoz_media_engine::engine::PlaybackEngine;
         use std::rc::Rc;
         kompoz_runtime::set_ui_thread();
         if !media_foundation_available() {

@@ -968,7 +968,7 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_SMTC_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --lib windows::media_control
+        run: cargo test -p kompoz-media-control --lib smtc
       # (The WebView on WebView2, the runner's preinstalled Evergreen runtime found through EdgeUpdate's registry by our
       # own loader: HTML and its title, a script's result, the JS bridge both ways, the console, the history, cookies,
       # the interceptor rejecting and modifying navigations — its controller laid over the app's window.)

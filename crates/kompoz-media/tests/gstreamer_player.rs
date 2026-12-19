@@ -16,9 +16,9 @@ mod common;
 mod linux {
     use super::common;
     use kompoz_coroutines::Dispatcher;
+    use kompoz_media::linux::player::GstEngine;
     use kompoz_media_engine::engine::{PlaybackEngine, VideoOutput};
     use kompoz_media_engine::*;
-    use kompoz_media::linux::player::GstEngine;
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeMap;
     use std::io::{Read, Write};

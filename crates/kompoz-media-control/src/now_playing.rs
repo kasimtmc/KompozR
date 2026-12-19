@@ -11,9 +11,9 @@
 
 #![allow(unsafe_code)]
 
+use crate::{EventSink, MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
 use block2::RcBlock;
 use dispatch2::DispatchQueue;
-use crate::{EventSink, MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};

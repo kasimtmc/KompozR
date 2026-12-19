@@ -3,8 +3,10 @@
 //! - `build <app> [--release]`: the app (`counter`, `showcase`, or `<package>[:<binary>]`) built for the web
 //!   (wasm32-unknown-unknown on the web's pinned nightly, std rebuilt with unwinding, as `cargo check-web`) and put
 //!   with its page into target/web/<app>/: index.html and app.js (kompoz-platform's web/page), the glue's
-//!   JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js and its
-//!   decoding worker's decoder-worker.js), app.wasm.
+//!   JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js), app.wasm,
+//!   and the JavaScript of the KompozR libraries the app links (stage 20: each library's module, `<crate>.js` —
+//!   kompoz-media's, with its decoding worker's decoder-worker.js; kompoz-media-session's —, listed in
+//!   libraries.js, which app.js loads: [`web_libraries`]).
 //!   With `--threads` (stage 18) also the threaded decoding module, decoder-threads.wasm (kompoz-web-decoder built
 //!   with shared memory, in target/wasm-threads): where the page is cross-origin isolated KompozR's decoding worker
 //!   loads it and decodes AV1 and VP9 on several threads.
@@ -195,7 +197,7 @@ pub(crate) fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String
 pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
     let wasm = build_wasm(workspace, app, release)?;
     let dist = workspace.join("target").join("web").join(&app.name);
-    put_page(workspace, &wasm, &dist)?;
+    put_page(workspace, app, &wasm, &dist)?;
     Ok(dist)
 }
 
@@ -264,8 +266,10 @@ pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads:
     Ok(())
 }
 
-/// The page's files and the module `wasm` put into `dist`: everything the page is, served from one folder.
-pub(crate) fn put_page(workspace: &Path, wasm: &Path, dist: &Path) -> Result<(), String> {
+/// The page's files and the module `wasm` of `app` put into `dist`: everything the page is, served from one folder —
+/// the core's (index.html, app.js, the glue, platform.js) and the JavaScript of the KompozR libraries the app links
+/// (stage 20: [`web_libraries`]), listed in libraries.js, which app.js loads.
+pub(crate) fn put_page(workspace: &Path, app: &WebApp, wasm: &Path, dist: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dist).map_err(|e| format!("{}: {e}", dist.display()))?;
     let page = workspace.join("crates/kompoz-platform/src/web/page");
     for (from, to) in [
@@ -274,13 +278,135 @@ pub(crate) fn put_page(workspace: &Path, wasm: &Path, dist: &Path) -> Result<(),
         (workspace.join("crates/kompoz-web/js/kompoz.js"), "kompoz.js"),
         (workspace.join("crates/kompoz-gpu/src/device/webgpu/webgpu.js"), "webgpu.js"),
         (workspace.join("crates/kompoz-platform/src/web/web.js"), "platform.js"),
-        // (stage 18) KompozR's decoding worker: the app's module instantiated again off the page's thread
-        (workspace.join("crates/kompoz-platform/src/web/decoder-worker.js"), "decoder-worker.js"),
         (wasm.to_path_buf(), "app.wasm"),
     ] {
         std::fs::copy(&from, dist.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
     }
+    let libraries = web_libraries(workspace, app)?;
+    for library in &libraries {
+        for (from, to) in std::iter::once((&library.module, library.module_name())).chain(
+            library
+                .files
+                .iter()
+                .map(|f| (f, f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())),
+        ) {
+            std::fs::copy(from, dist.join(&to)).map_err(|e| format!("{}: {e}", from.display()))?;
+        }
+    }
+    let list = libraries_js(&libraries);
+    std::fs::write(dist.join("libraries.js"), list).map_err(|e| format!("{}: {e}", dist.display()))?;
     Ok(())
+}
+
+/// A KompozR library's JavaScript on the web (its manifest's `[package.metadata.kompoz.web]`): its module (`module`,
+/// a part of the page's glue: its `imports(glue)` the module's imports of its own) and the files served beside it
+/// (`files`: a worker's script, …).
+#[derive(Debug, PartialEq)]
+pub(crate) struct WebLibrary {
+    pub crate_name: String,
+    pub module: PathBuf,
+    pub files: Vec<PathBuf>,
+}
+
+impl WebLibrary {
+    /// The name its module is served by: `<crate>.js`.
+    fn module_name(&self) -> String {
+        format!("{}.js", self.crate_name)
+    }
+}
+
+/// The KompozR libraries with JavaScript of their own among what `app` links on the web: `cargo metadata`'s resolve
+/// (for wasm32-unknown-unknown) walked from the app's package, each package whose manifest names a web module.
+pub(crate) fn web_libraries(workspace: &Path, app: &WebApp) -> Result<Vec<WebLibrary>, String> {
+    let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    cargo.current_dir(workspace).args([
+        "metadata",
+        "--format-version",
+        "1",
+        "--offline",
+        "--filter-platform",
+        "wasm32-unknown-unknown",
+    ]);
+    if let Some(manifest) = &app.manifest {
+        cargo.arg("--manifest-path").arg(manifest);
+    }
+    let output = cargo.output().map_err(|e| format!("cargo metadata: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    let metadata = crate::package::json::parse(&String::from_utf8_lossy(&output.stdout))?;
+    Ok(web_libraries_of(&metadata, &app.package))
+}
+
+/// [`web_libraries`] of `cargo metadata`'s output: in the order the walk meets them (a library before those it links,
+/// the app's own dependencies first), each once.
+pub(crate) fn web_libraries_of(metadata: &crate::package::json::Json, package: &str) -> Vec<WebLibrary> {
+    use std::collections::{HashMap, HashSet, VecDeque};
+    let packages = metadata.get("packages").as_array();
+    let by_id: HashMap<&str, &crate::package::json::Json> =
+        packages.iter().filter_map(|p| Some((p.get("id").as_str()?, p))).collect();
+    let deps: HashMap<&str, Vec<&str>> = metadata
+        .get("resolve")
+        .get("nodes")
+        .as_array()
+        .iter()
+        .filter_map(|n| {
+            let id = n.get("id").as_str()?;
+            let deps = n
+                .get("deps")
+                .as_array()
+                .iter()
+                .filter(|d| {
+                    // (what the app is built with: normal dependencies, not a dev's or a build script's)
+                    let kinds = d.get("dep_kinds").as_array();
+                    kinds.is_empty() || kinds.iter().any(|k| k.get("kind").as_str().is_none())
+                })
+                .filter_map(|d| d.get("pkg").as_str())
+                .collect();
+            Some((id, deps))
+        })
+        .collect();
+    let Some(root) =
+        packages.iter().find(|p| p.get("name").as_str() == Some(package)).and_then(|p| p.get("id").as_str())
+    else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::from([root]);
+    let mut queue = VecDeque::from([root]);
+    let mut found = Vec::new();
+    while let Some(id) = queue.pop_front() {
+        if let Some(p) = by_id.get(id) {
+            let web = p.get("metadata").get("kompoz").get("web");
+            let dir = p.get("manifest_path").as_str().map(Path::new).and_then(Path::parent);
+            if let (Some(module), Some(dir), Some(name)) = (web.get("module").as_str(), dir, p.get("name").as_str()) {
+                found.push(WebLibrary {
+                    crate_name: name.to_string(),
+                    module: dir.join(module),
+                    files: web.get("files").strings().iter().map(|f| dir.join(f)).collect(),
+                });
+            }
+        }
+        for dep in deps.get(id).into_iter().flatten() {
+            if seen.insert(dep) {
+                queue.push_back(dep);
+            }
+        }
+    }
+    found
+}
+
+/// libraries.js: the page's list of the libraries' modules (app.js adds each one's `imports` to the glue's parts).
+pub(crate) fn libraries_js(libraries: &[WebLibrary]) -> String {
+    let mut out = String::from(
+        "// The KompozR libraries' JavaScript the app links (written by `cargo xtask web`: each library's module, a part\n\
+         // of the page's glue).\n",
+    );
+    for (i, l) in libraries.iter().enumerate() {
+        out.push_str(&format!("import * as library{i} from \"./{}\";\n", l.module_name()));
+    }
+    let names: Vec<String> = (0..libraries.len()).map(|i| format!("library{i}")).collect();
+    out.push_str(&format!("export const libraries = [{}];\n", names.join(", ")));
+    out
 }
 
 /// What the page sends.
@@ -1673,6 +1799,55 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_page_loads_the_linked_libraries_javascript() {
+        let metadata = crate::package::json::parse(
+            r#"{"packages":[
+                {"id":"app 0.1","name":"app","manifest_path":"/w/app/Cargo.toml","metadata":null},
+                {"id":"media 0.1","name":"kompoz-media","manifest_path":"/w/media/Cargo.toml",
+                 "metadata":{"kompoz":{"web":{"module":"src/web/media.js","files":["src/web/decoder-worker.js"]}}}},
+                {"id":"session 0.1","name":"kompoz-media-session","manifest_path":"/w/session/Cargo.toml",
+                 "metadata":{"kompoz":{"web":{"module":"src/web/session.js"}}}},
+                {"id":"test 0.1","name":"kompoz-test","manifest_path":"/w/test/Cargo.toml",
+                 "metadata":{"kompoz":{"web":{"module":"t.js"}}}},
+                {"id":"core 0.1","name":"kompoz-platform","manifest_path":"/w/core/Cargo.toml","metadata":null}],
+             "resolve":{"nodes":[
+                {"id":"app 0.1","deps":[{"pkg":"media 0.1","dep_kinds":[{"kind":null}]},
+                                        {"pkg":"test 0.1","dep_kinds":[{"kind":"dev"}]}]},
+                {"id":"media 0.1","deps":[{"pkg":"session 0.1","dep_kinds":[{"kind":null}]},
+                                          {"pkg":"core 0.1","dep_kinds":[{"kind":null}]}]},
+                {"id":"session 0.1","deps":[{"pkg":"core 0.1","dep_kinds":[{"kind":null}]}]},
+                {"id":"test 0.1","deps":[]},
+                {"id":"core 0.1","deps":[]}]}}"#,
+        )
+        .unwrap();
+        let found = super::web_libraries_of(&metadata, "app");
+        // (linked through another library too; a dev-dependency's not)
+        assert_eq!(
+            found,
+            [
+                super::WebLibrary {
+                    crate_name: "kompoz-media".into(),
+                    module: "/w/media/src/web/media.js".into(),
+                    files: vec!["/w/media/src/web/decoder-worker.js".into()],
+                },
+                super::WebLibrary {
+                    crate_name: "kompoz-media-session".into(),
+                    module: "/w/session/src/web/session.js".into(),
+                    files: vec![],
+                },
+            ]
+        );
+        assert_eq!(
+            super::libraries_js(&found).lines().skip(2).collect::<Vec<_>>(),
+            [
+                r#"import * as library0 from "./kompoz-media.js";"#,
+                r#"import * as library1 from "./kompoz-media-session.js";"#,
+                "export const libraries = [library0, library1];",
+            ]
+        );
+        assert!(super::web_libraries_of(&metadata, "none").is_empty());
+    }
     use super::*;
 
     #[test]

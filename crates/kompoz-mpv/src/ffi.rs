@@ -389,81 +389,21 @@ fn table(lib: library::Library, name: &str) -> Result<Api, String> {
     Ok(api)
 }
 
-/// A shared library opened by name or path (`dlopen`, `LoadLibraryW`).
+/// A shared library opened by name or path (kompoz-platform-sys's `dl`: `dlopen`, `LoadLibraryW`), kept open: the
+/// API's table and the GL loaders keep its symbols.
 pub(crate) mod library {
-    use std::ffi::c_void;
+    use std::ffi::{CStr, c_void};
 
-    pub struct Library(*mut c_void);
+    pub struct Library(kompoz_platform_sys::dl::Library);
 
-    // SAFETY: a library handle is the process's, usable from any thread.
-    unsafe impl Send for Library {}
-    // SAFETY: as above.
-    unsafe impl Sync for Library {}
-
-    #[cfg(unix)]
     impl Library {
         pub(crate) fn open(name: &str) -> Result<Library, String> {
-            let c = std::ffi::CString::new(name).map_err(|_| format!("{name}: a NUL in the name"))?;
-            // SAFETY: dlopen of a NUL-terminated name; RTLD_LOCAL keeps its symbols to itself.
-            let handle = unsafe { libc::dlopen(c.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-            if handle.is_null() {
-                // SAFETY: dlerror's text is valid until the next dl call on this thread; copied at once.
-                let why = unsafe { libc::dlerror() };
-                let why = if why.is_null() {
-                    format!("{name} can't be opened")
-                } else {
-                    // SAFETY: as above.
-                    unsafe { std::ffi::CStr::from_ptr(why) }.to_string_lossy().into_owned()
-                };
-                return Err(why);
-            }
-            Ok(Library(handle))
+            kompoz_platform_sys::dl::Library::open_kept(&[name]).map(Library)
         }
 
         /// A symbol's address (`name` NUL-terminated), none where it has none.
         pub(crate) fn symbol(&self, name: &str) -> Option<*mut c_void> {
-            // SAFETY: dlsym on an open handle with a NUL-terminated name.
-            let p = unsafe { libc::dlsym(self.0, name.as_ptr().cast()) };
-            (!p.is_null()).then_some(p)
-        }
-    }
-
-    #[cfg(windows)]
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn LoadLibraryW(name: *const u16) -> *mut c_void;
-        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
-        fn GetLastError() -> u32;
-    }
-
-    #[cfg(windows)]
-    impl Library {
-        pub(crate) fn open(name: &str) -> Result<Library, String> {
-            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-            // SAFETY: a NUL-terminated UTF-16 name.
-            let handle = unsafe { LoadLibraryW(wide.as_ptr()) };
-            if handle.is_null() {
-                // SAFETY: plain call.
-                return Err(format!("{name} can't be loaded (error {})", unsafe { GetLastError() }));
-            }
-            Ok(Library(handle))
-        }
-
-        pub(crate) fn symbol(&self, name: &str) -> Option<*mut c_void> {
-            // SAFETY: an open module and a NUL-terminated name.
-            let p = unsafe { GetProcAddress(self.0, name.as_ptr()) };
-            (!p.is_null()).then_some(p)
-        }
-    }
-
-    #[cfg(not(any(unix, windows)))]
-    impl Library {
-        pub(crate) fn open(name: &str) -> Result<Library, String> {
-            Err(format!("{name}: no shared libraries on this platform"))
-        }
-
-        pub(crate) fn symbol(&self, _name: &str) -> Option<*mut c_void> {
-            None
+            CStr::from_bytes_with_nul(name.as_bytes()).ok().and_then(|name| self.0.symbol(name))
         }
     }
 }

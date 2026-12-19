@@ -57,15 +57,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     }
     // (The WebView's engine: an iframe over the canvas.)
     super::webview::install();
-    // (The media player's engine: a <video> element per session.)
-    super::media_player::install();
-    // (stage 18) KompozR's own engine's sound on an AudioContext
-    kompoz_media_engine::software_video::sound::set_sound_device_opener(Some(super::sound_output::opener()));
-    // (stage 17 V6a) The adaptive streams' formats (KompozR's own player reads them) and the downloads (Cache Storage).
-    crate::media_streams::register_streaming_formats();
-    super::media_downloads::install();
-    // (The media session: navigator.mediaSession.)
-    super::media_session::install();
     // (FileKit's picked files and downloads: the page's.)
     super::filekit::install();
     // (stage 19: links opened with their answer: window.open.)
@@ -171,8 +162,9 @@ impl Loop {
         if self.quitting {
             return self.try_end();
         }
-        // (A video playing: its frames handed to its surface, and a turn at each animation frame while it plays.)
-        if super::media_player::tick() {
+        // (The libraries' turns — a video playing: its frames handed to its surface, and a turn at each animation
+        // frame while it plays: kompoz-media's.)
+        if crate::backend::web::turn() {
             self.need_frame = true;
         }
         self.windows.sync();
@@ -385,15 +377,12 @@ impl Loop {
                 super::filekit::picked(id, transfer, &error);
                 self.need_frame = true; // (a coroutine waiting for it, a launcher's block: a frame looks)
             }
-            Record::Media { handle, what, fields } => {
-                super::media_player::record(handle, &what, &fields);
-                // (what the player was told changes its state, wakes its coroutines: a frame looks)
-                self.need_frame = true;
-            }
-            Record::MediaSession { action, value } => {
-                super::media_session::record(&action, value);
-                // (the playback was told: its state changed, a frame looks)
-                self.need_frame = true;
+            Record::Library { kind, fields } => {
+                // (a library's record — kompoz-media's `media`, kompoz-media-session's `mediasession` —: what it was
+                // told changes a state, wakes its coroutines: a frame looks)
+                if crate::backend::web::record(&kind, &fields) {
+                    self.need_frame = true;
+                }
             }
             Record::WebView { id, what, fields } => {
                 super::webview::record(id, &what, &fields);

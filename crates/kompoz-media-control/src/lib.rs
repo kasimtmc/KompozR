@@ -29,10 +29,10 @@ mod model;
 pub mod mpris;
 #[cfg(target_os = "macos")]
 pub mod now_playing;
-#[cfg(windows)]
-pub mod smtc;
 mod queue;
 mod service;
+#[cfg(windows)]
+pub mod smtc;
 
 pub use model::{MediaControlEvent, MediaMetadata, MediaPlaybackState, MediaPlaybackStatus};
 pub use queue::{UiQueue, UiSender};

@@ -14,9 +14,9 @@ mod common;
 #[cfg(target_os = "macos")]
 mod macos {
     use super::common::*;
+    use kompoz_media::macos::player::AvEngine;
     use kompoz_media_engine::engine::PlaybackEngine;
     use kompoz_media_engine::*;
-    use kompoz_media::macos::player::AvEngine;
     use std::cell::Cell;
     use std::rc::Rc;
     use std::time::Duration;
@@ -79,9 +79,7 @@ fn main() {
         // (the formats and the platform's HTTP client, as the platform installs them: what the variants, the events
         // and the bridge are read with)
         common::register_streaming_formats();
-        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(
-            kompoz_media::macos::http::NsHttp,
-        )));
+        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_media::macos::http::NsHttp)));
         let x = macos::expect;
         let e = macos::engine;
         run(vec![

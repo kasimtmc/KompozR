@@ -53,7 +53,7 @@ pub(crate) enum Shown {
 }
 
 impl Shown {
-    /// As web.js's `codecsShow` returns it.
+    /// As media.js's `codecsShow` returns it.
     pub(crate) fn of(got: f64) -> Shown {
         match got {
             t if t >= 0.0 => Shown::Frame(t as i64),
@@ -667,7 +667,9 @@ mod page {
                             let frame = head?.into_frame(data, &self.hints).map(Arc::new);
                             if frame.is_none() && !self.failed_planes {
                                 self.failed_planes = true;
-                                crate::system::log(&format!("kompoz: media: planes that don't fit: {described}"));
+                                kompoz_platform_sys::system::log(&format!(
+                                    "kompoz: media: planes that don't fit: {described}"
+                                ));
                             }
                             frame
                         })
@@ -852,7 +854,7 @@ mod page {
             has_audio: has_sound || soft.own.borrow().is_some(),
             ..MediaInfo::new(soft.info.duration_us / 1000, w, h)
         };
-        crate::system::log(&format!(
+        kompoz_platform_sys::system::log(&format!(
             "kompoz: media: {}x{} {:?} decoded by {}{}, {}",
             w,
             h,
@@ -969,7 +971,7 @@ mod page {
             let decoder = match SoftwareVideoDecoder::new(codec, &stream.config, stream.hints, 0) {
                 Ok(d) => d,
                 Err(e) => {
-                    crate::system::log(&format!("kompoz: media: KompozR's decoder of {codec:?}: {e}"));
+                    kompoz_platform_sys::system::log(&format!("kompoz: media: KompozR's decoder of {codec:?}: {e}"));
                     return false;
                 }
             };
@@ -1015,7 +1017,9 @@ mod page {
                     (Box::new(source), SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels), None)
                 }
                 (None, None) => {
-                    crate::system::log("kompoz: media: no decoding worker for the sound KompozR would play");
+                    kompoz_platform_sys::system::log(
+                        "kompoz: media: no decoding worker for the sound KompozR would play",
+                    );
                     return false;
                 }
             };
@@ -1046,7 +1050,7 @@ mod page {
             *self.clock.own.lock().unwrap_or_else(|e| e.into_inner()) = Some(clock);
             let worker = failed.is_some();
             *self.own.borrow_mut() = Some(OwnSound { id: stream.id, sound, events, failed });
-            crate::system::log(&format!(
+            kompoz_platform_sys::system::log(&format!(
                 "kompoz: media: its sound ({}) KompozR's, decoded {}",
                 codec.mime(),
                 if worker { "in the decoding worker" } else { "on the page's thread" }
@@ -1059,7 +1063,9 @@ mod page {
             // (the decoding worker couldn't decode it: no sound then)
             if self.own.borrow().as_ref().is_some_and(|o| o.failed.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)))
             {
-                crate::system::log("kompoz: media: the decoding worker couldn't decode the sound KompozR plays");
+                kompoz_platform_sys::system::log(
+                    "kompoz: media: the decoding worker couldn't decode the sound KompozR plays",
+                );
                 if let Some(own) = self.own.borrow_mut().take() {
                     own.sound.release();
                 }
@@ -1083,7 +1089,9 @@ mod page {
             for event in events {
                 match event {
                     SoundEvent::Ended if self.picture_ended.get() => self.media_ended(),
-                    SoundEvent::Error(e) => crate::system::log(&format!("kompoz: media: sound decoder: {e}")),
+                    SoundEvent::Error(e) => {
+                        kompoz_platform_sys::system::log(&format!("kompoz: media: sound decoder: {e}"))
+                    }
                     _ => {}
                 }
             }
@@ -1170,7 +1178,7 @@ mod page {
             drop(was);
             let started = match (worker, &self.origin) {
                 (Some(Decoder::WebCodecs), Some(origin)) => {
-                    crate::system::log(
+                    kompoz_platform_sys::system::log(
                         "kompoz: media: WebCodecs' decoder failed: KompozR's decoder goes on in the worker",
                     );
                     let handle = sys::remote_new(origin.source(), force_code(Some(Decoder::Wasm)), 0);
@@ -1183,7 +1191,7 @@ mod page {
                     handle != 0
                 }
                 _ => {
-                    crate::system::log(
+                    kompoz_platform_sys::system::log(
                         "kompoz: media: the decoder failed: KompozR's decoder goes on on the page's thread",
                     );
                     self.start_wasm()
@@ -1241,7 +1249,7 @@ mod page {
                     }
                     self.media_ended();
                 }
-                PresenterEvent::Error(e) => crate::system::log(&format!("kompoz: media: decoder: {e}")),
+                PresenterEvent::Error(e) => kompoz_platform_sys::system::log(&format!("kompoz: media: decoder: {e}")),
             }
         }
 
@@ -1292,8 +1300,8 @@ mod page {
         }
 
         /// What the element told (its `media` record), as this session takes it.
-        pub(crate) fn record(&self, told: super::super::media_player::MediaRecord) {
-            use super::super::media_player::MediaRecord as R;
+        pub(crate) fn record(&self, told: super::super::player::MediaRecord) {
+            use super::super::player::MediaRecord as R;
             if self.released.get() || !self.sound.get() {
                 return;
             }
@@ -1315,7 +1323,7 @@ mod page {
                 }
                 R::Error(_, message) => {
                     // (the browser plays none of it: KompozR's, else the picture alone, on a clock of its own)
-                    crate::system::log(&format!("kompoz: media: the element plays no sound ({message})"));
+                    kompoz_platform_sys::system::log(&format!("kompoz: media: the element plays no sound ({message})"));
                     self.clock.lose_element();
                     self.sound.set(false);
                     self.start_own_sound();
@@ -1637,7 +1645,9 @@ mod page {
                         self.clock.set_playing(false);
                         self.listener.on_ended();
                     }
-                    PresenterEvent::Error(e) => crate::system::log(&format!("kompoz: media: decoder: {e}")),
+                    PresenterEvent::Error(e) => {
+                        kompoz_platform_sys::system::log(&format!("kompoz: media: decoder: {e}"))
+                    }
                 }
             }
             self.playing.get() || self.sound.get() || self.seek.get().is_some() || !self.first_shown.get()

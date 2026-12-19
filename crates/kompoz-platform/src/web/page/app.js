@@ -1,6 +1,8 @@
 // A KompozR app's page (kompoz-platform's web/page; `cargo xtask web` serves it with the app's module, app.wasm):
-// the module instantiated with the web glue (kompoz.js), the WebGPU device's part (webgpu.js) and the web
-// platform's (platform.js), the GPUDevice asked for first, then the app's `main`, which starts it in the canvas.
+// the module instantiated with the web glue (kompoz.js), the WebGPU device's part (webgpu.js), the web platform's
+// (platform.js) and the parts of the KompozR libraries the app links (libraries.js, which `cargo xtask web` writes:
+// each library's module, its `imports` after the platform's), the GPUDevice asked for first, then the app's `main`,
+// which starts it in the canvas.
 //
 // With `KOMPOZ_WEB_REPORT=1` in the query (`cargo xtask web test`'s runs) what the app logs, the files it writes
 // (a script's screenshots) and its end are sent to the server that served the page: /log, /file, /done. And
@@ -15,6 +17,7 @@
 import { instantiate } from "./kompoz.js";
 import { gpuImports, requestGpu } from "./webgpu.js";
 import { platformImports, runApp } from "./platform.js";
+import { libraries } from "./libraries.js";
 
 const status = document.getElementById("status");
 const report = new URLSearchParams(location.search).get("KOMPOZ_WEB_REPORT") === "1";
@@ -35,7 +38,7 @@ function show(text) {
 
 async function start() {
     const { glue } = await instantiate(fetch("app.wasm"), {
-        parts: [gpuImports, platformImports],
+        parts: [gpuImports, platformImports, ...libraries.map((library) => library.imports)],
         before: [requestGpu],
     });
     if (report) {

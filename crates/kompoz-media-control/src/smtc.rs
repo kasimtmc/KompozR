@@ -16,8 +16,7 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_platform_sys::windows::sys::wide;
-use kompoz_platform_sys::system::log;
+use crate::{EventSink, MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
 use ::windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
 use ::windows::Media::{
     MediaPlaybackStatus as SmtcStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs,
@@ -42,7 +41,8 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     WINDOW_EX_STYLE, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
 };
 use ::windows::core::{BSTR, HSTRING, PCWSTR, PWSTR, w};
-use crate::{EventSink, MediaControlBackend, MediaControlEvent, MediaMetadata, MediaPlaybackStatus};
+use kompoz_platform_sys::system::log;
+use kompoz_platform_sys::windows::sys::wide;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -507,7 +507,9 @@ mod tests {
     #[test]
     fn smtc_accepts_metadata_playback_and_volume() {
         if !smtc_available() {
-            assert!(kompoz_platform_sys::windows::sys::under_wine() || std::env::var_os("KOMPOZ_SMTC_REQUIRED").is_none());
+            assert!(
+                kompoz_platform_sys::windows::sys::under_wine() || std::env::var_os("KOMPOZ_SMTC_REQUIRED").is_none()
+            );
             return;
         }
         let smtc = Smtc::new();

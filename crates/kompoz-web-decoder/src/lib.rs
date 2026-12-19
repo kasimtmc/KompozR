@@ -1,5 +1,5 @@
-//! (stage 18) KompozR's threaded decoding module on the web: the decoding worker's side of kompoz-platform's web
-//! platform (its `kompoz_dw_*` exports, the decoders) and kompoz-thread's threads (`kompoz_thread_*`), built for
+//! (stage 18) KompozR's threaded decoding module on the web: the decoding worker's side of kompoz-media's web
+//! engines (its `kompoz_dw_*` exports, the decoders) and kompoz-thread's threads (`kompoz_thread_*`), built for
 //! wasm32 with shared memory (`+atomics,+bulk-memory`: `cargo xtask web build <app> --threads` puts it beside the
 //! app's module as `decoder-threads.wasm`).
 //!
@@ -10,6 +10,8 @@
 //! wait (a lock taken by another thread) would trap.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-extern crate kompoz_platform;
+extern crate kompoz_media;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+extern crate kompoz_media_engine;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 extern crate kompoz_thread;

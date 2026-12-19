@@ -8,9 +8,9 @@ mod library;
 mod session;
 
 #[cfg(target_os = "android")]
-pub use session::{control, library_check, library_check_result};
-#[cfg(target_os = "android")]
 pub(crate) use session::{attach, load};
+#[cfg(target_os = "android")]
+pub use session::{control, library_check, library_check_result};
 
 // (kompoz-platform-sys's: JNI, the process's VM, the log and the natives' guard, as the core's are)
 #[cfg(target_os = "android")]

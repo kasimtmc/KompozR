@@ -15,10 +15,10 @@
 
 use super::jni::{Env, Global, JNIEnv, JObject, MethodId, jvalue, native};
 use super::media3;
-use kompoz_platform_sys::android::{env, guard};
 use super::{log_line, thread_env};
 use kompoz_coroutines::{MutableStateFlow, StateFlow};
 use kompoz_media_engine::downloads::{DownloadsBackend, MediaDownload, set_downloads_backend};
+use kompoz_platform_sys::android::{env, guard};
 use std::collections::BTreeMap;
 use std::ffi::{CStr, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};

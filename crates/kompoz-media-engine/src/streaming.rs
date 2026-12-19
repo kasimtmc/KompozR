@@ -268,6 +268,23 @@ pub struct Presentation {
 }
 
 impl Presentation {
+    /// Its live state updated from a media playlist just read (`info`, a format's
+    /// [`parse_media`](StreamingFormat::parse_media)'s): ended (it has its end now), or how often to read it again.
+    pub fn apply_media_info(&mut self, info: MediaPlaylistInfo) {
+        if info.ended {
+            self.live = false;
+            self.refresh_us = None;
+            let end = self.tracks.iter().filter(|t| t.kind() != TrackType::TEXT).map(StreamTrack::end_us).max();
+            self.duration_us = end.filter(|e| *e > 0);
+        } else {
+            self.live = true;
+            let target = info.target_duration_us.max(1_000_000);
+            self.refresh_us = Some(self.refresh_us.map_or(target, |r| r.min(target)));
+            self.live_delay_us = Some(3 * target);
+            self.duration_us = None;
+        }
+    }
+
     /// Its tracks of `type`.
     pub fn tracks_of(&self, r#type: TrackType) -> impl Iterator<Item = &StreamTrack> {
         self.tracks.iter().filter(move |t| t.kind() == r#type)

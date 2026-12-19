@@ -38,7 +38,6 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_platform_sys::linux::sys::Library;
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
@@ -49,6 +48,7 @@ use kompoz_media_engine::{
     ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PicturePart,
     PlaybackStats, SeekMode, TimedMetadata, TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
 };
+use kompoz_platform_sys::linux::sys::Library;
 use kompoz_video::{DmaBufPlane, PlaneLayout, drm};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};

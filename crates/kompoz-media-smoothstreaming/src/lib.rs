@@ -31,7 +31,9 @@ fn register() {
     kompoz_media_engine::streaming::register_streaming_format(format());
 }
 
-kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-media-smoothstreaming").on_register(register));
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-media-smoothstreaming").on_register(register)
+);
 
 /// The format, to register.
 pub fn format() -> Arc<dyn StreamingFormat> {

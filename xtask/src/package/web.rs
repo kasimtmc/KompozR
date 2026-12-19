@@ -1,8 +1,8 @@
 //! `cargo xtask package web`: the app as a static page, `<package>-<version>-web.zip` holding one folder:
-//! index.html (titled with the app's name), app.js, the glue's JavaScript (kompoz.js, webgpu.js, platform.js) and
-//! app.wasm — `cargo xtask web build`'s files, built on the web's nightly (web_gpu_test.rs's toolchain). Put on any
-//! static server as it is (its paths are relative; `.wasm` served as application/wasm, which servers do); it needs a
-//! browser with WebGPU.
+//! index.html (titled with the app's name), app.js, the glue's JavaScript (kompoz.js, webgpu.js, platform.js; the
+//! linked KompozR libraries' modules and libraries.js) and app.wasm — `cargo xtask web build`'s files, built on the
+//! web's nightly (web_gpu_test.rs's toolchain). Put on any static server as it is (its paths are relative; `.wasm`
+//! served as application/wasm, which servers do); it needs a browser with WebGPU.
 
 use super::app::App;
 use super::{Options, archive};
@@ -27,7 +27,7 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
         let built = app.target_dir.join("wasm32-unknown-unknown").join(if release { "release" } else { "debug" });
         built.join(format!("{}.wasm", app.bin))
     };
-    crate::web::put_page(root, &wasm, &dist)?;
+    crate::web::put_page(root, &web_app, &wasm, &dist)?;
     // (the page's title the app's)
     let index = dist.join("index.html");
     let page = std::fs::read_to_string(&index).map_err(|e| format!("{}: {e}", index.display()))?;

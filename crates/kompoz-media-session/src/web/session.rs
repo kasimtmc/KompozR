@@ -1,11 +1,11 @@
 //! The media session on the web (kompoz-media-session's platform session; Nucleus's webMain `WebMediaSession`): the
 //! browser's `navigator.mediaSession` — what plays shown by the browser's media controls and the OS's (media keys,
-//! the lock screen, a headset, the tab's media hub), their actions sent back. The page's side is web.js's (its
+//! the lock screen, a headset, the tab's media hub), their actions sent back. The page's side is session.js's (this library's JavaScript module) (its
 //! `session…` calls); the actions come back as `mediasession` records, handed here by the loop ([`record`]), on the
 //! UI thread.
 
 use super::sys;
-use kompoz_media_session::{PlatformMediaSession, SessionCommand, SessionState, set_platform_media_session_factory};
+use crate::{PlatformMediaSession, SessionCommand, SessionState, set_platform_media_session_factory};
 use std::cell::RefCell;
 use std::rc::Rc;
 

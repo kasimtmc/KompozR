@@ -17,8 +17,8 @@
 //! segments, from a server of its own) waiting until they ended — 15 s on CI's runner, where on an address of its own
 //! the third played in under 4 s.
 
-use kompoz_platform_sys::windows::http;
 use kompoz_media_engine::loopback::LoopbackListener;
+use kompoz_platform_sys::windows::http;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::Arc;

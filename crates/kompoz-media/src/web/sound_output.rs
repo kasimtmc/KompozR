@@ -1,9 +1,9 @@
-//! (stage 18) Where KompozR's own engine plays its sound on the web: an `AudioContext` per stream (web.js's
+//! (stage 18) Where KompozR's own engine plays its sound on the web: an `AudioContext` per stream (media.js's
 //! `soundOpen`), the engine's [`SoundFeed`] read at each turn of the platform's loop (the module has no threads:
 //! [`SoundDevice::service`]) and scheduled on it as buffers one after another, a few hundred milliseconds ahead. The
 //! clock is the frame being heard: what was taken less what is scheduled and not played and the context's latency.
 //! While the page is hidden (no animation frames, its timers slowed) the turns come from a worker's timer and the
-//! sound is scheduled further ahead (web.js's `soundTicker`, `soundTarget`).
+//! sound is scheduled further ahead (media.js's `soundTicker`, `soundTarget`).
 //!
 //! A context that isn't heard — a browser with no sound output (Firefox's context doesn't start then, as its media
 //! elements fail to play), one the page's user hasn't allowed yet, or one whose time stands still — would hold that
@@ -152,7 +152,7 @@ mod device {
             match self.hearing.turn(time, self.now_us(), self.format.rate) {
                 Turn::Unheard { first, frames } => {
                     if first {
-                        crate::system::log(&format!(
+                        kompoz_platform_sys::system::log(&format!(
                             "kompoz: media: KompozR's sound isn't heard (its AudioContext {}): the picture goes on \
                              silent",
                             if time.is_some() { "runs, its time standing still" } else { "doesn't run" }
@@ -162,7 +162,9 @@ mod device {
                     self.drop_frames(frames);
                     return;
                 }
-                Turn::Heard { again: true } => crate::system::log("kompoz: media: KompozR's sound is heard again"),
+                Turn::Heard { again: true } => {
+                    kompoz_platform_sys::system::log("kompoz: media: KompozR's sound is heard again")
+                }
                 Turn::Heard { again: false } | Turn::Waiting => {}
             }
             // (the context not running yet: nothing taken, the clock waits)
@@ -193,7 +195,7 @@ mod device {
     }
 
     /// The sound output of KompozR's own engine on the web.
-    pub(in super::super) fn opener() -> SoundDeviceOpener {
+    pub(in crate::web) fn opener() -> SoundDeviceOpener {
         Arc::new(|format: SoundFormat, feed: Arc<SoundFeed>| {
             let format = SoundFormat { rate: format.rate, channels: format.channels.clamp(1, 2) };
             let handle = sys::sound_open(format.rate, format.channels as u32);

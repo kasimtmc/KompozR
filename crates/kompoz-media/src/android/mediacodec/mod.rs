@@ -35,8 +35,8 @@ mod thumbnail;
 pub(super) mod video_layer;
 
 use super::VM;
-use super::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jlong, jvalue, native};
 use super::guard;
+use super::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jlong, jvalue, native};
 use kompoz_media_engine::audio::AudioEffects;
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionListener, VideoOutput,
