@@ -1,3 +1,11 @@
+::kompoz::__kompoz_feature_scaling!("SmoothScaling");
+::kompoz::__kompoz_feature_material3!("Text");
+::kompoz::__kompoz_feature_scaling!("fluid");
+::kompoz::__kompoz_feature_scaling!("currentSmoothWindowSizeClass");
+::kompoz::__kompoz_feature_scaling!("AdaptiveRow");
+::kompoz::__kompoz_feature_material3!("Button");
+::kompoz::__kompoz_feature_material3!("TextButton");
+::kompoz::__kompoz_feature_scaling!("SmoothScalingPolicy");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn C(on_save: impl ::core::ops::Fn() + 'static) {

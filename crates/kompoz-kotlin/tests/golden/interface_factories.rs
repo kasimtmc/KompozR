@@ -1,3 +1,6 @@
+::kompoz::__kompoz_feature_material3!("BottomAppBarState");
+::kompoz::__kompoz_feature_material3!("TooltipState");
+::kompoz::__kompoz_feature_material3!("Text");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 pub trait Greeter: ::kompoz::runtime::kt::KtObject {

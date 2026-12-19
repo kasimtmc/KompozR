@@ -1,3 +1,4 @@
+::kompoz::__kompoz_feature_material3!("Text");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub fn gcd(a: i32, b: i32) -> i32 {
     #[allow(unused_imports)]
