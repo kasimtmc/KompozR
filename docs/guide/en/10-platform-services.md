@@ -955,7 +955,7 @@ pub fn Pairing(link: String) {
 }
 ```
 
-The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Camera2 on Android, AVFoundation on macOS, Media Foundation on Windows, V4L2 on Linux; the web and headless runs have none. On Android the app's manifest declares the permission (a dangerous one: the scanner asks the user at run time) and that the app runs without a camera; on macOS its Info.plist says why it uses one (`NSCameraUsageDescription`): without it the system would end the app as it asked, so KompozR doesn't ask, the camera is unavailable and the log says why:
+The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Camera2 on Android, AVFoundation on macOS, Media Foundation on Windows, V4L2 on Linux; the web and headless runs have none. The camera is the KompozR library `kompoz-camera` (the umbrella has it as `kompoz::camera`; `kompoz-qr` uses it). On Android its Gradle module, `:kompoz-camera`, declares the permission (a dangerous one: the scanner asks the user at run time) and that the app runs without a camera, merged into the app's manifest; on macOS its Info.plist says why it uses one (`NSCameraUsageDescription`): without it the system would end the app as it asked, so KompozR doesn't ask, the camera is unavailable and the log says why:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />

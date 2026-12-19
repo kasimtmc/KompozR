@@ -93,34 +93,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::camera::CameraFacing;
-    impl ::kompoz_runtime::kt::KtToString for CameraFacing {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Back => "Back",
-                Self::Front => "Front",
-                Self::External => "External",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::camera::CameraPermission;
-    impl ::kompoz_runtime::kt::KtToString for CameraPermission {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Granted => "Granted",
-                Self::NotDetermined => "NotDetermined",
-                Self::Denied => "Denied",
-                Self::DeniedPermanently => "DeniedPermanently",
-                Self::Unavailable => "Unavailable",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::file_dialog::FileKitTypeKind;
     impl ::kompoz_runtime::kt::KtToString for FileKitTypeKind {
         fn kt_write(&self, out: &mut String) {

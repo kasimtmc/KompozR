@@ -599,6 +599,7 @@ dependencies = [
  "kompoz-animation-graphics",
  "kompoz-audio-player",
  "kompoz-authentication",
+ "kompoz-camera",
  "kompoz-chiptextfield",
  "kompoz-coil",
  "kompoz-colorpicker",
@@ -734,6 +735,24 @@ dependencies = [
  "static_assertions",
  "strum",
  "zerocopy",
+]
+
+[[package]]
+name = "kompoz-camera"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]
@@ -1451,6 +1470,7 @@ dependencies = [
 name = "kompoz-qr"
 version = "0.3.0"
 dependencies = [
+ "kompoz-camera",
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",

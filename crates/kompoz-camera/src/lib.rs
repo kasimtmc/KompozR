@@ -1,21 +1,143 @@
-//! (stage 19) The device's cameras for the app's own use: their frames, each as a picture to show and its luminance to
+//! KompozR's cameras, a KompozR library (stage 19; its own crate from stage 20): the device's cameras for the app's own
+//! use: their frames, each as a picture to show and its luminance to
 //! read (a QR scanner's preview and what it decodes: kompoz-qr's `QrScanner`), and the permission to use them.
 //! [`LocalCamera`]'s [`Camera`] tells whether the app may use a camera ([`permission`](Camera::permission)), asks the
 //! user ([`request_permission`](Camera::request_permission), suspending), opens the system's settings where only they
 //! can allow it, and starts a camera ([`start`](Camera::start)): frames come from the camera's own thread until the
 //! [`CameraSession`] it returns is dropped.
 //!
-//! Android: Camera2 (`android.permission.CAMERA`, a dangerous permission: the app's own manifest declares it, the
-//! user is asked at run time). Linux: V4L2's capture devices (`/dev/video*`; their permission is the device file's).
-//! Windows: Media Foundation's video capture sources (the privacy setting "Let desktop apps access your camera").
-//! macOS: AVFoundation's capture session (the app's Info.plist says why, `NSCameraUsageDescription`; the user is asked
-//! once). Not available on the web and headless (see docs/limits.md).
+//! This library's own backends, set by its installer as the platform starts: Android (`android`, with the Kotlin half
+//! in this crate's `android/` Gradle module, :kompoz-camera): Camera2 (`android.permission.CAMERA`, a dangerous
+//! permission declared by the module, the user asked at run time through the core's run-time permissions). Linux
+//! (`linux`): V4L2's capture devices (`/dev/video*`; their permission is the device file's). Windows (`windows`): Media
+//! Foundation's video capture sources (the privacy setting "Let desktop apps access your camera"). macOS (`macos`):
+//! AVFoundation's capture session (the app's Info.plist says why, `NSCameraUsageDescription`; the user is asked once).
+//! Not available on the web and headless (see docs/limits.md). A test sets its own ([`set_camera_backend`]).
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::camera`); an app on the crates directly
+//! names it once: `kompoz_platform::link_libraries!(kompoz_camera);`. Where the platform asks for the camera itself
+//! (a desktop), the core's run-time permissions ask this library: its installer sets the CAMERA permission's
+//! [`PermissionProvider`](kompoz_ui::permissions::PermissionProvider). On Android the camera's permission is the core's
+//! run-time permissions' own. What the core keeps is whether a device has a camera at all (the media query's
+//! `hasCamera`, probed by the platform), not the camera.
 
-use crate::platform::PlatformHandle;
+#![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
+// (Compose's names: `LocalCamera`)
+#![allow(non_upper_case_globals)]
+
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod android;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
+// (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
+mod kotlin_names;
+
 use kompoz_graphics::ImageBitmap;
 use kompoz_runtime::KompozitionLocal;
+use kompoz_ui::permissions::{ManifestPermission, PermissionProvider, PermissionStatus, set_permission_provider};
+use std::cell::{Cell, RefCell};
 use std::fmt;
+use std::rc::Rc;
 use std::sync::Arc;
+
+kompoz_runtime::tls::thread_local! {
+    /// The platform's cameras (its installer's: on the UI thread), made as they are first asked for.
+    static SYSTEM: Cell<Option<fn() -> Option<Rc<dyn PlatformCamera>>>> = const { Cell::new(None) };
+    /// A test's, in place of the platform's.
+    static BACKEND: RefCell<Option<Rc<dyn PlatformCamera>>> = const { RefCell::new(None) };
+}
+
+/// The library's installer: the platform's cameras as a platform starts (on its UI thread), and the CAMERA
+/// permission's provider where the platform asks for it itself. None on the web and the headless platform.
+fn start(start: &kompoz_platform_sys::library::Start) {
+    #[cfg_attr(target_family = "wasm", allow(unused_imports))] // (none on the web)
+    use kompoz_platform_sys::library::PlatformKind;
+    let system: Option<fn() -> Option<Rc<dyn PlatformCamera>>> = match start.platform {
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => Some(linux::camera),
+        #[cfg(windows)]
+        PlatformKind::Windows => Some(windows::camera),
+        #[cfg(target_os = "macos")]
+        PlatformKind::MacOs => Some(macos::camera),
+        #[cfg(target_os = "android")]
+        PlatformKind::Android => Some(android::camera),
+        _ => None,
+    };
+    SYSTEM.with(|s| s.set(system));
+    set_permission_provider(ManifestPermission::CAMERA, Some(Rc::new(CameraPermissionProvider)));
+}
+
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    android::load(&load.env());
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-camera").on_jni_load(jni_load).on_start(start)
+);
+#[cfg(not(target_os = "android"))]
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-camera").on_start(start));
+
+/// The cameras in place of the platform's on this thread (a test's; none: the platform's again); the CAMERA
+/// permission's provider set too (a desktop's run-time permissions ask them).
+pub fn set_camera_backend(backend: Option<Rc<dyn PlatformCamera>>) {
+    BACKEND.with(|b| *b.borrow_mut() = backend);
+    set_permission_provider(ManifestPermission::CAMERA, Some(Rc::new(CameraPermissionProvider)));
+}
+
+/// The cameras of this thread: a test's, else the platform's.
+pub fn camera_backend() -> Option<Rc<dyn PlatformCamera>> {
+    BACKEND.with(|b| b.borrow().clone()).or_else(|| SYSTEM.with(Cell::get).and_then(|system| system()))
+}
+
+/// The CAMERA permission where the platform asks for it itself (a desktop's): the cameras' own.
+struct CameraPermissionProvider;
+
+impl PermissionProvider for CameraPermissionProvider {
+    fn status(&self) -> PermissionStatus {
+        camera_backend().map_or(PermissionStatus::Unavailable, |c| camera_status(c.permission()))
+    }
+    fn request(&self, done: Box<dyn FnOnce(PermissionStatus)>) {
+        match camera_backend() {
+            Some(c) => c.request_permission(Box::new(move |p| done(camera_status(p)))),
+            None => done(PermissionStatus::Unavailable),
+        }
+    }
+    fn open_settings(&self) -> bool {
+        camera_backend().is_some_and(|c| c.open_settings())
+    }
+}
+
+/// A camera's permission as a permission's status.
+pub fn camera_status(permission: CameraPermission) -> PermissionStatus {
+    use CameraPermission as C;
+    match permission {
+        C::Granted => PermissionStatus::Granted,
+        C::NotDetermined => PermissionStatus::NotDetermined,
+        C::Denied => PermissionStatus::Denied,
+        C::DeniedPermanently => PermissionStatus::DeniedPermanently,
+        C::Unavailable => PermissionStatus::Unavailable,
+    }
+}
+
+/// A permission's status as a camera's permission.
+pub fn camera_permission(status: PermissionStatus) -> CameraPermission {
+    use CameraPermission as C;
+    match status {
+        PermissionStatus::Granted => C::Granted,
+        PermissionStatus::NotDetermined => C::NotDetermined,
+        PermissionStatus::Denied => C::Denied,
+        PermissionStatus::DeniedPermanently => C::DeniedPermanently,
+        PermissionStatus::Unavailable => C::Unavailable,
+    }
+}
 
 /// Which way a camera looks.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -151,24 +273,51 @@ pub trait PlatformCamera {
     fn start(&self, request: &CameraRequest, sink: CameraSink) -> Result<Box<dyn CameraSession>, CameraError>;
 }
 
-/// The device's cameras ([`LocalCamera`]'s).
-#[derive(Clone, PartialEq, Default)]
-pub struct Camera(pub(crate) PlatformHandle);
+/// The device's cameras ([`LocalCamera`]'s): the platform's (this library's backend), else a test's
+/// ([`with_backend`](Self::with_backend)).
+#[derive(Clone, Default)]
+pub struct Camera {
+    backend: Option<Rc<dyn PlatformCamera>>,
+}
+
+impl PartialEq for Camera {
+    fn eq(&self, other: &Camera) -> bool {
+        match (&self.backend, &other.backend) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        }
+    }
+}
+
+impl fmt::Debug for Camera {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Camera").field("backend", &self.backend.is_some()).finish()
+    }
+}
 
 impl Camera {
+    /// These cameras given by `backend` (a test's), not the platform's.
+    pub fn with_backend(backend: Rc<dyn PlatformCamera>) -> Camera {
+        Camera { backend: Some(backend) }
+    }
+
+    fn platform(&self) -> Option<Rc<dyn PlatformCamera>> {
+        self.backend.clone().or_else(camera_backend)
+    }
+
     /// Whether the platform has cameras for the app at all.
     pub fn is_available(&self) -> bool {
-        self.0.get().camera().is_some()
+        self.platform().is_some()
     }
 
     /// Whether the app may use the cameras ([`Unavailable`](CameraPermission::Unavailable) where there are none).
     pub fn permission(&self) -> CameraPermission {
-        self.0.get().camera().map_or(CameraPermission::Unavailable, |c| c.permission())
+        self.platform().map_or(CameraPermission::Unavailable, |c| c.permission())
     }
 
     /// Asks the user for the cameras (the system's dialog, where the platform has one) and waits for the answer.
     pub async fn request_permission(&self) -> CameraPermission {
-        let Some(camera) = self.0.get().camera() else { return CameraPermission::Unavailable };
+        let Some(camera) = self.platform() else { return CameraPermission::Unavailable };
         let channel = kompoz_coroutines::Channel::<CameraPermission>::unlimited();
         let to = channel.clone();
         camera.request_permission(Box::new(move |answer| {
@@ -179,19 +328,19 @@ impl Camera {
 
     /// Opens the system's settings where the app's camera permission is changed: whether it could.
     pub fn open_settings(&self) -> bool {
-        self.0.get().camera().is_some_and(|c| c.open_settings())
+        self.platform().is_some_and(|c| c.open_settings())
     }
 
     /// Starts a camera, its events given to `sink` on the camera's thread, until what it returns is dropped.
     pub fn start(&self, request: &CameraRequest, sink: CameraSink) -> Result<Box<dyn CameraSession>, CameraError> {
-        match self.0.get().camera() {
+        match self.platform() {
             Some(c) => c.start(request, sink),
             None => Err(CameraError::NotAvailable),
         }
     }
 }
 
-/// The device's cameras: the host's platform's.
+/// The device's cameras: the platform's (this library's backend, set as the platform starts).
 pub static LocalCamera: KompozitionLocal<Camera> = KompozitionLocal::new_static(Camera::default);
 
 /// A camera given by its frames (a test's, a recording's): what [`PlatformCamera::start`] gives is fed to `frames`,
@@ -278,6 +427,13 @@ pub fn bgra_to_rgba(pixels: &mut [u8], luminance: &mut [u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn permissions_cross_over() {
+        for c in [CameraPermission::Granted, CameraPermission::Denied, CameraPermission::Unavailable] {
+            assert_eq!(camera_permission(camera_status(c)), c);
+        }
+    }
 
     #[test]
     fn yuv_converts_as_bt601_says() {

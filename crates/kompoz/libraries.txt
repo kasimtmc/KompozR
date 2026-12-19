@@ -53,6 +53,7 @@ library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics
+library camera camera kompoz_camera
 
 # pick <name> <crate> <its path in the crate>
 # (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a

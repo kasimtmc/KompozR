@@ -8,17 +8,18 @@
 
 #![allow(unsafe_code)]
 
-use block2::RcBlock;
-use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained};
-use kompoz_graphics::ImageBitmap;
-use kompoz_ui::camera::{
+use crate::{
     CameraError, CameraEvent, CameraFacing, CameraFrame, CameraPermission, CameraRequest, CameraSession, CameraSink,
     PlatformCamera, bgra_to_rgba,
 };
+use block2::RcBlock;
+use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained};
+use kompoz_graphics::ImageBitmap;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject};
 use objc2::{AnyThread, DefinedClass, define_class, msg_send};
-use objc2_foundation::{NSBundle, NSError, NSNumber, NSString};
+use objc2_app_kit::NSWorkspace;
+use objc2_foundation::{NSBundle, NSError, NSNumber, NSString, NSURL};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -98,7 +99,7 @@ fn may_ask() -> bool {
     // SAFETY: NSBundle's objectForInfoDictionaryKey:, an object or nil.
     let why: Option<Retained<AnyObject>> = unsafe { msg_send![&*bundle, objectForInfoDictionaryKey: &*key] };
     if why.is_none() {
-        crate::system::log("kompoz: the camera needs NSCameraUsageDescription in the app's Info.plist");
+        kompoz_platform_sys::system::log("kompoz: the camera needs NSCameraUsageDescription in the app's Info.plist");
     }
     why.is_some()
 }
@@ -184,7 +185,8 @@ impl PlatformCamera for MacCamera {
     }
 
     fn open_settings(&self) -> bool {
-        super::services::open_uri("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
+        let page = NSString::from_str("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera");
+        NSURL::URLWithString(&page).is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url))
     }
 
     fn start(&self, request: &CameraRequest, sink: CameraSink) -> Result<Box<dyn CameraSession>, CameraError> {

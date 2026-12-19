@@ -957,7 +957,7 @@ pub fn Pairing(link: String) {
 }
 ```
 
-Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Android'de Camera2, macOS'ta AVFoundation, Windows'ta Media Foundation, Linux'ta V4L2; web'de ve ekransız çalışmada kamera yoktur. Android'de izni ve uygulamanın kamerasız da çalıştığını uygulamanın kendi bildirim dosyası söyler (tehlikeli bir izindir: tarayıcı kullanıcıya çalışırken sorar); macOS'ta Info.plist kameranın neden kullanıldığını söyler (`NSCameraUsageDescription`); bu yokken sormak sistemin uygulamayı kapatmasına yol açacağından KompozR sormaz, kamera kullanılamaz ve günlük nedenini söyler:
+Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Android'de Camera2, macOS'ta AVFoundation, Windows'ta Media Foundation, Linux'ta V4L2; web'de ve ekransız çalışmada kamera yoktur. Kamera, KompozR kütüphanesi `kompoz-camera`'dır (şemsiye onu `kompoz::camera` olarak sunar; `kompoz-qr` onu kullanır). Android'de izni ve uygulamanın kamerasız da çalıştığını onun Gradle modülü `:kompoz-camera` bildirir (tehlikeli bir izindir: tarayıcı kullanıcıya çalışırken sorar); bunlar uygulamanın manifest'ine katılır; macOS'ta Info.plist kameranın neden kullanıldığını söyler (`NSCameraUsageDescription`); bu yokken sormak sistemin uygulamayı kapatmasına yol açacağından KompozR sormaz, kamera kullanılamaz ve günlük nedenini söyler:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />

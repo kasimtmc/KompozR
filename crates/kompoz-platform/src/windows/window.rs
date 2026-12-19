@@ -1690,11 +1690,6 @@ impl PlatformCallbacks for Win32Callbacks {
         }
     }
 
-    /// Media Foundation's video capture sources.
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        super::camera::camera()
-    }
-
     /// The common item dialogs, on a thread of their own, owned by the window.
     fn file_dialog(
         &self,

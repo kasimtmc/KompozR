@@ -70,8 +70,6 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         super::files::load(&env);
         // (stage 19: the app's run-time permissions, the camera's and the notifications' among them: KompozPermissions.)
         super::permissions::load(&env);
-        // (The cameras: KompozCamera.)
-        super::camera::load(&env);
         // (stage 19: the app's notifications and long jobs: KompozNotifications.)
         super::notifications::load(&env);
         // (The external surfaces: KompozExternalSurface's SurfaceViews, KompozEmbeddedSurface's SurfaceTextures.)

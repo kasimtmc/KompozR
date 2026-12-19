@@ -8,11 +8,11 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_graphics::ImageBitmap;
-use kompoz_ui::camera::{
+use crate::{
     CameraError, CameraEvent, CameraFrame, CameraPermission, CameraRequest, CameraSession, CameraSink, PlatformCamera,
     yuyv_to_rgba,
 };
+use kompoz_graphics::ImageBitmap;
 use std::ffi::c_void;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::fs::OpenOptionsExt;
@@ -180,7 +180,7 @@ fn open_capture() -> Result<OwnedFd, CameraError> {
         match open(&path) {
             Ok(fd) => {
                 use std::os::fd::AsFd;
-                if crate::linux::sys::v4l2_captures_video(fd.as_fd()).unwrap_or(false) {
+                if kompoz_platform_sys::linux::sys::v4l2_captures_video(fd.as_fd()).unwrap_or(false) {
                     return Ok(fd);
                 }
             }

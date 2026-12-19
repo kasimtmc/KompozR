@@ -105,6 +105,7 @@ kompoz-folder-watch = { path = "../kompoz-folder-watch" }
 kompoz-storage-volumes = { path = "../kompoz-storage-volumes" }
 kompoz-authentication = { path = "../kompoz-authentication" }
 kompoz-haptics = { path = "../kompoz-haptics" }
+kompoz-camera = { path = "../kompoz-camera" }
 # (stage 19: mpv in the window — libmpv loaded at run time — as an alternative to KompozR's own media engine)
 kompoz-mpv = { path = "../kompoz-mpv" }
 

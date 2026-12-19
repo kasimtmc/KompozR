@@ -7,7 +7,6 @@
 //! controls, MPRIS, are the media libraries' since stage 20: kompoz-media, kompoz-media-control.)
 
 pub mod atspi;
-pub mod camera;
 pub mod desktop;
 pub mod event_loop;
 pub mod file_chooser;

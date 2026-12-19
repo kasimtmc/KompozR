@@ -47,3 +47,6 @@ project(":kompoz-authentication").projectDir = file("../../../crates/kompoz-auth
 // The haptics engine (KompozHaptics).
 include(":kompoz-haptics")
 project(":kompoz-haptics").projectDir = file("../../../crates/kompoz-haptics/android")
+// The cameras (KompozCamera; kompoz-qr's QrScanner reads them).
+include(":kompoz-camera")
+project(":kompoz-camera").projectDir = file("../../../crates/kompoz-camera/android")

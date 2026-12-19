@@ -65,7 +65,6 @@ item	BODY_SENSORS	BODY_SENSORS	Constant	permissions	ManifestPermission		None	&'s
 item	BRIGHTNESS_OVERRIDE_FULL	BRIGHTNESS_OVERRIDE_FULL	Constant	activity_window	WindowManagerLayoutParams		None	f32	REACHABLE
 item	BRIGHTNESS_OVERRIDE_NONE	BRIGHTNESS_OVERRIDE_NONE	Constant	activity_window	WindowManagerLayoutParams		None	f32	REACHABLE
 item	BRIGHTNESS_OVERRIDE_OFF	BRIGHTNESS_OVERRIDE_OFF	Constant	activity_window	WindowManagerLayoutParams		None	f32	REACHABLE
-item	Back	Back	Variant	camera	CameraFacing		None	CameraFacing	REACHABLE
 item	Back	Back	Constant	input::key	Key		None	Key	
 item	Back	Back	Constant	input::pointer	PointerButton		None	PointerButton	
 item	BackHandler	BackHandler	Function	back			None	()	KOMPOZABLE|NAMED|REACHABLE
@@ -283,9 +282,7 @@ item	DefaultAlpha	DefaultAlpha	Value	draw::style			None	f32
 item	DefaultBlendMode	DefaultBlendMode	Value	draw::style			None	BlendMode	
 item	DefaultCameraDistance	DefaultCameraDistance	Value	layout::layer			None	f32	
 item	Delete	Delete	Constant	input::key	Key		None	Key	
-item	Denied	Denied	Variant	camera	CameraPermission		None	CameraPermission	REACHABLE
 item	Denied	Denied	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
-item	DeniedPermanently	DeniedPermanently	Variant	camera	CameraPermission		None	CameraPermission	REACHABLE
 item	DeniedPermanently	DeniedPermanently	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	Desktop	Desktop	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Desktop	Desktop	Variant	window	WindowBehavior		None	WindowBehavior	REACHABLE
@@ -312,7 +309,6 @@ item	DirectionUp	DirectionUp	Constant	input::key	Key		None	Key
 item	DirectionUpLeft	DirectionUpLeft	Constant	input::key	Key		None	Key	
 item	DirectionUpRight	DirectionUpRight	Constant	input::key	Key		None	Key	
 item	Disabled	Disabled	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
-item	Disconnected	Disconnected	Variant	camera	CameraError		None	CameraError	REACHABLE
 item	Dismiss	Dismiss	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	Dismiss	Dismiss	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	DisplayCutout	DisplayCutout	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
@@ -357,8 +353,6 @@ item	Enter	Enter	Variant	input::pointer	PointerEventType		None	PointerEventType
 item	Envelope	Envelope	Constant	input::key	Key		None	Key	
 item	Equals	Equals	Constant	input::key	Key		None	Key	
 item	Eraser	Eraser	Variant	input::pointer	PointerType		None	PointerType	
-item	Error	Error	Variant	camera	CameraEvent		None	CameraEvent	REACHABLE
-param	0	0	CameraError	none		0
 item	Error	Error	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
 item	Error	Error	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Escape	Escape	Constant	input::key	Key		None	Key	
@@ -366,7 +360,6 @@ item	Exit	Exit	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Exit	Exit	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	Expand	Expand	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	Expand	Expand	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
-item	External	External	Variant	camera	CameraFacing		None	CameraFacing	REACHABLE
 item	F	F	Constant	input::key	Key		None	Key	
 item	F1	F1	Constant	input::key	Key		None	Key	
 item	F10	F10	Constant	input::key	Key		None	Key	
@@ -394,8 +387,6 @@ item	F8	F8	Constant	input::key	Key		None	Key
 item	F9	F9	Constant	input::key	Key		None	Key	
 item	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	FOREGROUND_JOB_CANCEL_ACTION	FOREGROUND_JOB_CANCEL_ACTION	Value	notifications			None	&str	REACHABLE
-item	Failed	Failed	Variant	camera	CameraError		None	CameraError	REACHABLE
-param	0	0	String	none		0
 item	Failed	Failed	Variant	notifications	ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Failed	Failed	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
@@ -428,10 +419,7 @@ item	Focused	Focused	Constant	semantics::properties	SemanticsProperties		None	Se
 item	Forward	Forward	Constant	input::key	Key		None	Key	
 item	Forward	Forward	Constant	input::pointer	PointerButton		None	PointerButton	
 item	Four	Four	Constant	input::key	Key		None	Key	
-item	Frame	Frame	Variant	camera	CameraEvent		None	CameraEvent	REACHABLE
-param	0	0	CameraFrame	none		0
 item	Fresh	Fresh	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
-item	Front	Front	Variant	camera	CameraFacing		None	CameraFacing	REACHABLE
 item	Fullscreen	Fullscreen	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
 item	FullscreenEffect	FullscreenEffect	Function	window::fullscreen			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	enabled	enabled	bool	rust	true	0
@@ -445,7 +433,6 @@ item	GetScrollViewportLength	GetScrollViewportLength	Constant	semantics::propert
 item	GetTextLayoutResult	GetTextLayoutResult	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<dyn Fn(&mut Vec<TextLayoutResult>) -> bool>>	
 item	GlobalPositionAware	GlobalPositionAware	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Go	Go	Variant	platform	ImeAction		None	ImeAction	REACHABLE
-item	Granted	Granted	Variant	camera	CameraPermission		None	CameraPermission	REACHABLE
 item	Granted	Granted	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	Grave	Grave	Constant	input::key	Key		None	Key	
 item	Group	Group	Function	draw::vector			None	()	INLINE|KOMPOZABLE|NAMED|REACHABLE
@@ -499,7 +486,6 @@ item	Ime	Ime	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	ImeAction	ImeAction	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	ImeAction	ImeAction	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ImeAction>	
 item	InBackground	InBackground	Variant	clipboard_watch	ClipboardWatchSupport		None	ClipboardWatchSupport	REACHABLE
-item	InUse	InUse	Variant	camera	CameraError		None	CameraError	REACHABLE
 item	Inactive	Inactive	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	Indeterminate	Indeterminate	Constant	semantics::properties	ProgressBarRangeInfo		None	ProgressBarRangeInfo	
 item	Indeterminate	Indeterminate	Variant	state	ToggleableState		None	ToggleableState	REACHABLE
@@ -588,7 +574,6 @@ param	0	0	i32	none		0
 item	LiveRegion	LiveRegion	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<LiveRegionMode>	
 item	LocalAccessibilityManager	LocalAccessibilityManager	Value	platform			None	KompozitionLocal<Option<Rc<dyn AccessibilityManager>>>	REACHABLE
 item	LocalAutofillManager	LocalAutofillManager	Value	autofill			None	KompozitionLocal<Option<AutofillManager>>	REACHABLE
-item	LocalCamera	LocalCamera	Value	camera			None	KompozitionLocal<Camera>	REACHABLE
 item	LocalClipboard	LocalClipboard	Value	platform			None	KompozitionLocal<Clipboard>	REACHABLE
 item	LocalClipboardManager	LocalClipboardManager	Value	platform			None	KompozitionLocal<ClipboardManager>	REACHABLE
 item	LocalConfiguration	LocalConfiguration	Value	configuration			None	KompozitionLocal<Configuration>	REACHABLE
@@ -747,8 +732,6 @@ item	None	None	Variant	semantics::properties	ContentDataType		None	ContentDataTy
 item	None	None	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Normal	Normal	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	NotAllowed	NotAllowed	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
-item	NotAvailable	NotAvailable	Variant	camera	CameraError		None	CameraError	REACHABLE
-item	NotDetermined	NotDetermined	Variant	camera	CameraPermission		None	CameraPermission	REACHABLE
 item	NotDetermined	NotDetermined	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	NotFound	NotFound	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	PathBuf	none		0
@@ -877,7 +860,6 @@ param	trim_path_end	trimPathEnd	f32	rust	DefaultTrimPathEnd	0
 param	trim_path_offset	trimPathOffset	f32	rust	DefaultTrimPathOffset	0
 item	PathData	PathData	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	Period	Period	Constant	input::key	Key		None	Key	
-item	PermissionDenied	PermissionDenied	Variant	camera	CameraError		None	CameraError	REACHABLE
 item	PersonFirstName	PersonFirstName	Function	semantics::properties	ContentType		None	ContentType	
 item	PersonFullName	PersonFullName	Function	semantics::properties	ContentType		None	ContentType	
 item	PersonLastName	PersonLastName	Function	semantics::properties	ContentType		None	ContentType	
@@ -1233,7 +1215,6 @@ item	UI_MODE_TYPE_TELEVISION	UI_MODE_TYPE_TELEVISION	Constant	configuration	Conf
 item	UI_MODE_TYPE_UNDEFINED	UI_MODE_TYPE_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	UI_MODE_TYPE_VR_HEADSET	UI_MODE_TYPE_VR_HEADSET	Constant	configuration	Configuration		None	i32	REACHABLE
 item	UI_MODE_TYPE_WATCH	UI_MODE_TYPE_WATCH	Constant	configuration	Configuration		None	i32	REACHABLE
-item	Unavailable	Unavailable	Variant	camera	CameraPermission		None	CameraPermission	REACHABLE
 item	Unavailable	Unavailable	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	Unbounded	Unbounded	Variant	draw::modifiers	BlurredEdgeTreatment		None	BlurredEdgeTreatment	REACHABLE
 item	Unknown	Unknown	Variant	draganddrop	DragData		None	DragData	REACHABLE
@@ -1543,9 +1524,6 @@ param	viewport	viewport	Size	none		0
 item	beginNode	begin_node	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 param	node	node	u64	none		0
 item	bestMimeType	best_mime_type	Method	draganddrop	DragData		Ref	&str	REACHABLE
-item	bgraToRgba	bgra_to_rgba	Function	camera			None	()	REACHABLE
-param	pixels	pixels	&mut [u8]	none		0
-param	luminance	luminance	&mut [u8]	none		0
 item	blendMode	blend_mode	Property	draw::canvas	Paint		Ref	BlendMode	SETTER
 item	blendMode	blend_mode	Method	draw::graphics_layer	GraphicsLayer		Ref	BlendMode	
 item	blendMode	blend_mode	Property	draw::modifiers	ShadowScope		Ref	BlendMode	REACHABLE|SETTER
@@ -1625,13 +1603,8 @@ item	calculateVelocityMax	calculate_velocity_max	Method	input::velocity	Velocity
 param	maximum_velocity	maximumVelocity	Velocity	none		0
 item	calculateVelocityMax	calculate_velocity_max	Method	input::velocity	VelocityTracker1D		Ref	f32	
 param	maximum_velocity	maximumVelocity	f32	none		0
-item	camera	camera	Method	platform		PlatformCallbacks	Ref	Option<Rc<dyn crate::camera::PlatformCamera>>	REACHABLE
 item	cameraDistance	camera_distance	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
 item	cameraDistance	camera_distance	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
-item	cameraPermission	camera_permission	Function	permissions			None	crate::camera::CameraPermission	REACHABLE
-param	status	status	PermissionStatus	none		0
-item	cameraStatus	camera_status	Function	permissions			None	PermissionStatus	REACHABLE
-param	permission	permission	crate::camera::CameraPermission	none		0
 item	canControlIme	can_control_ime	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
 item	canFocus	can_focus	Method	focus	Focusability		Value	bool	REACHABLE
 param	cx	cx	&NodeCx	none		0
@@ -3003,7 +2976,6 @@ item	isAttached	is_attached	Method	modifier::node	NodeHandle		Ref	bool
 item	isAttached	is_attached	Method	modifier::node_base		ModifierNodeBase	Ref	bool	
 item	isAttached	is_attached	Method	modifier::node_base	ModifierNodeImpl		Ref	bool	
 item	isAttached	is_attached	Method	node::layout_node	LayoutNode		Ref	bool	
-item	isAvailable	is_available	Method	camera	Camera		Ref	bool	REACHABLE
 item	isAvailable	is_available	Method	notifications	NotificationManager		Ref	bool	REACHABLE
 item	isBackPressed	is_back_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isBetterCandidate	is_better_candidate	Function	focus::search			None	bool	
@@ -3045,7 +3017,6 @@ item	isFocused	is_focused	Method	focus	FocusState		Value	bool	REACHABLE
 item	isForwardPressed	is_forward_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isFullscreen	is_fullscreen	Method	window::fullscreen	WindowFullscreen		Ref	bool	REACHABLE
 item	isFunctionPressed	is_function_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
-item	isGranted	is_granted	Method	camera	CameraPermission		Ref	bool	REACHABLE
 item	isGranted	is_granted	Method	permissions	PermissionStatus		Ref	bool	REACHABLE
 item	isHandedOff	is_handed_off	Method	draganddrop	DragAndDropManager		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	platform	HdrCapabilities		Ref	bool	REACHABLE
@@ -3485,8 +3456,6 @@ param	vertical_bias	verticalBias	f32	none		0
 item	new	new	Function	alignment	BiasAlignment		None	BiasAlignment	CONST|REACHABLE
 param	horizontal_bias	horizontalBias	f32	none		0
 param	vertical_bias	verticalBias	f32	none		0
-item	new	new	Function	camera	CameraFeed		None	CameraFeed	REACHABLE
-param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
 item	new	new	Function	clipboard	ClipEntry		None	ClipEntry	REACHABLE
 param	items	items	Vec<ClipItem>	none		0
 item	new	new	Function	clipboard	ClipMetadata		None	ClipMetadata	REACHABLE
@@ -3965,8 +3934,7 @@ item	openAppSettings	open_app_settings	Method	permissions	Permissions		Ref	bool	
 item	openAppSettingsAndWait	open_app_settings_and_wait	Method	permissions	Permissions		Ref	bool	REACHABLE|SUSPEND
 item	openDeepLink	open_deep_link	Method	host	KompozHost		Ref	()	REACHABLE
 param	link	link	&str	none		0
-item	openSettings	open_settings	Method	camera		PlatformCamera	Ref	bool	REACHABLE
-item	openSettings	open_settings	Method	camera	Camera		Ref	bool	REACHABLE
+item	openSettings	open_settings	Method	permissions		PermissionProvider	Ref	bool	REACHABLE
 item	openUri	open_uri	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	uri	uri	&str	none		0
 item	openUri	open_uri	Method	platform	UriHandler		Ref	()	REACHABLE
@@ -4078,9 +4046,9 @@ param	action	action	SemanticsAction	none		0
 item	performSemanticsAction	perform_semantics_action	Method	semantics::accessibility	SemanticsOwner		Ref	bool	
 param	id	id	u64	none		0
 param	action	action	SemanticsAction	none		0
-item	permission	permission	Method	camera		PlatformCamera	Ref	CameraPermission	REACHABLE
-item	permission	permission	Method	camera	Camera		Ref	CameraPermission	REACHABLE
 item	permission	permission	Property	permissions	PermissionState		Ref	String	REACHABLE
+item	permissionProvider	permission_provider	Function	permissions			None	Option<Rc<dyn PermissionProvider>>	REACHABLE
+param	permission	permission	&str	none		0
 item	permissions	permissions	Property	permissions	MultiplePermissionsState		Ref	Vec<PermissionState>	REACHABLE
 item	permissionsBackend	permissions_backend	Function	permissions			None	Option<Arc<dyn PlatformPermissions>>	REACHABLE
 item	picture	picture	Method	draw::graphics_layer	GraphicsLayer		Ref	Option<Arc<Picture>>	
@@ -4476,6 +4444,8 @@ param	hidden	hidden	usize	none		0
 item	request	request	Method	idle	IdleWorkQueue		Ref	()	REACHABLE
 param	owner	owner	usize	none		0
 param	task	task	impl FnMut(&IdleScope) -> bool + 'static	none		0	FnMut	1	&IdleScope	bool	IdleScope	0	0
+item	request	request	Method	permissions		PermissionProvider	Ref	()	REACHABLE
+param	done	done	Box<dyn FnOnce(PermissionStatus)>	none		0	FnOnce	1	PermissionStatus	()		0	0
 item	request	request	Method	permissions		PlatformPermissions	Ref	()	REACHABLE
 param	permissions	permissions	&[String]	none		0
 param	answer	answer	PermissionAnswer	none		0
@@ -4506,9 +4476,6 @@ item	requestInputMode	request_input_mode	Method	platform	InputModeManager		Ref	b
 param	mode	mode	InputMode	none		0
 item	requestMove	request_move	Method	window::application	WindowRequest		Ref	()	REACHABLE
 param	at	at	Offset	none		0
-item	requestPermission	request_permission	Method	camera		PlatformCamera	Ref	()	REACHABLE
-param	done	done	Box<dyn FnOnce(CameraPermission)>	none		0	FnOnce	1	CameraPermission	()		0	0
-item	requestPermission	request_permission	Method	camera	Camera		Ref	CameraPermission	REACHABLE|SUSPEND
 item	requestPermission	request_permission	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
 param	answer	answer	NotificationPermissionAnswer	none		0
 item	requestPermission	request_permission	Method	notifications	NotificationManager		Ref	bool	REACHABLE|SUSPEND
@@ -4756,8 +4723,6 @@ item	semanticsOwner	semantics_owner	Method	host	KompozHost		Ref	SemanticsOwner	R
 item	semanticsWith	semantics_with	Method	semantics::modifier	Modifier		Value	Modifier	
 param	merge_descendants	mergeDescendants	bool	none		0
 param	properties	properties	impl Fn(&mut SemanticsConfiguration) + 'static	none		0	Fn	1	&mut SemanticsConfiguration	()	SemanticsConfiguration	0	0
-item	send	send	Method	camera	CameraFeed		Ref	()	REACHABLE
-param	event	event	CameraEvent	none		0
 item	sendEditCommands	send_edit_commands	Method	host	KompozHost		Ref	bool	REACHABLE
 param	commands	commands	&[EditCommand]	none		0
 item	sendIndirectPointerEvent	send_indirect_pointer_event	Method	host	KompozHost		Ref	bool	REACHABLE
@@ -4992,6 +4957,9 @@ item	setPaneTitle	set_pane_title	Method	semantics::properties	SemanticsConfigura
 param	title	title	impl Into<String>	none		0
 item	setPathOutline	set_path_outline	Method	draw::graphics_layer	GraphicsLayer		Ref	()	
 param	path	path	Path	none		0
+item	setPermissionProvider	set_permission_provider	Function	permissions			None	()	REACHABLE
+param	permission	permission	&str	none		0
+param	provider	provider	Option<Rc<dyn PermissionProvider>>	none		0
 item	setPermissionsBackend	set_permissions_backend	Function	permissions			None	()	REACHABLE
 param	backend	backend	Option<Arc<dyn PlatformPermissions>>	none		0
 item	setPivotOffset	set_pivot_offset	Method	draw::graphics_layer	GraphicsLayer		Ref	()	
@@ -5235,12 +5203,6 @@ param	containers	containers	&HashMap<u64, Vec<SemanticsNode>>	none		0
 item	spotShadowColor	spot_shadow_color	Method	draw::graphics_layer	GraphicsLayer		Ref	Color	
 item	spotShadowColor	spot_shadow_color	Property	layout::layer	GraphicsLayerScope		Ref	Color	SETTER
 item	spread	spread	Property	draw::modifiers	ShadowScope		Ref	f32	REACHABLE|SETTER
-item	start	start	Method	camera		PlatformCamera	Ref	Result<Box<dyn CameraSession>, CameraError>	REACHABLE
-param	request	request	&CameraRequest	none		0
-param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
-item	start	start	Method	camera	Camera		Ref	Result<Box<dyn CameraSession>, CameraError>	REACHABLE
-param	request	request	&CameraRequest	none		0
-param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
 item	start	start	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
 item	startDragAndDrop	start_drag_and_drop	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
 param	drag	drag	&crate::draganddrop::PlatformDragAndDrop	none		0
@@ -5280,6 +5242,7 @@ item	startStylusHandwriting	start_stylus_handwriting	Method	text_input	TextInput
 item	state	state	Method	notifications	ForegroundJob		Ref	ForegroundJobState	REACHABLE
 item	state	state	Method	window::application	WindowRequest		Ref	WindowState	REACHABLE
 item	stats	stats	Method	host	KompozHost		Ref	RecompositionStats	REACHABLE
+item	status	status	Method	permissions		PermissionProvider	Ref	PermissionStatus	REACHABLE
 item	status	status	Method	permissions		PlatformPermissions	Ref	PermissionStatus	REACHABLE
 param	permission	permission	&str	none		0
 item	status	status	Method	permissions	PermissionState		Ref	PermissionStatus	REACHABLE
@@ -5725,23 +5688,6 @@ item	x	x	Method	window::application	WindowPosition		Ref	Dp	REACHABLE
 item	xdgName	xdg_name	Method	user_dirs	UserDirectory		Value	Option<&'static str>	REACHABLE
 item	y	y	Property	unit	Velocity		Ref	f32	REACHABLE
 item	y	y	Method	window::application	WindowPosition		Ref	Dp	REACHABLE
-item	yuv420ToRgba	yuv420_to_rgba	Function	camera			None	()	REACHABLE
-param	width	width	usize	none		0
-param	height	height	usize	none		0
-param	y	y	&[u8]	none		0
-param	y_stride	yStride	usize	none		0
-param	u	u	&[u8]	none		0
-param	v	v	&[u8]	none		0
-param	uv_stride	uvStride	usize	none		0
-param	pixel_stride	pixelStride	usize	none		0
-param	out	out	&mut [u8]	none		0
-item	yuyvToRgba	yuyv_to_rgba	Function	camera			None	()	REACHABLE
-param	width	width	usize	none		0
-param	height	height	usize	none		0
-param	yuyv	yuyv	&[u8]	none		0
-param	stride	stride	usize	none		0
-param	out	out	&mut [u8]	none		0
-param	luminance	luminance	&mut [u8]	none		0
 item	zIndex	z_index	Method	layout::modifiers	Modifier		Value	Modifier	
 param	z_index	zIndex	f32	none		0
 item	zSortedChildren	z_sorted_children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNode>>	
@@ -6098,7 +6044,6 @@ alias	ApproachIntrinsicMeasureScope	ApproachMeasureScope
 alias	ApproachMeasureBlock	Rc<dyn Fn(&ApproachMeasureScope, &dyn Measurable, Constraints) -> MeasureResult>
 alias	BackgroundNotificationActionHandler	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>
 alias	BoundsProvider	Rc<dyn Fn() -> Option<Rect>>
-alias	CameraSink	Arc<dyn Fn(CameraEvent) + Send + Sync>
 alias	DrawDragDecoration	Rc<dyn Fn(&mut DrawScope<'_>)>
 alias	FileDialogDone	Box<dyn FnOnce(FileDialogResult) + Send>
 alias	FocusChangeCallback	Rc<dyn Fn(FocusState, FocusState)>
@@ -6166,16 +6111,6 @@ package	BringIntoViewModifierNode
 package	BrushPainter
 package	CacheDrawModifierNode
 package	CacheDrawScope
-package	Camera
-package	CameraError
-package	CameraEvent
-package	CameraFacing
-package	CameraFeed
-package	CameraFrame
-package	CameraPermission
-package	CameraRequest
-package	CameraSession
-package	CameraSink
 package	Canvas
 package	CanvasState
 package	CharacterBounds
@@ -6357,7 +6292,6 @@ package	LineBounds
 package	LiveRegionMode
 package	LocalAccessibilityManager
 package	LocalAutofillManager
-package	LocalCamera
 package	LocalClipboard
 package	LocalClipboardManager
 package	LocalConfiguration
@@ -6469,6 +6403,7 @@ package	ParentDataModifierNode
 package	Path
 package	PausedPrecomposition
 package	PermissionAnswer
+package	PermissionProvider
 package	PermissionState
 package	PermissionStatus
 package	Permissions
@@ -6481,7 +6416,6 @@ package	Placeable
 package	PlacementApproachInProgress
 package	PlacementScope
 package	PlatformCallbacks
-package	PlatformCamera
 package	PlatformDragAndDrop
 package	PlatformHandle
 package	PlatformImeOptions
@@ -6740,7 +6674,6 @@ package	backStarted
 package	begin
 package	beginNode
 package	bestMimeType
-package	bgraToRgba
 package	blendMode
 package	blocksInput
 package	blur
@@ -6765,10 +6698,7 @@ package	calculateRecommendedTimeoutMillis
 package	calculateVelocity
 package	calculateVelocityMax
 package	callbacks
-package	camera
 package	cameraDistance
-package	cameraPermission
-package	cameraStatus
 package	canControlIme
 package	canFocus
 package	canRequest
@@ -7501,7 +7431,7 @@ package	percent
 package	performAutofill
 package	performHapticFeedback
 package	performSemanticsAction
-package	permission
+package	permissionProvider
 package	permissionsBackend
 package	picture
 package	pictureInPictureAction
@@ -7728,7 +7658,6 @@ package	semanticsConfiguration
 package	semanticsId
 package	semanticsOwner
 package	semanticsWith
-package	send
 package	sendEditCommands
 package	sendIndirectPointerEvent
 package	sendKeyEvent
@@ -7833,6 +7762,7 @@ package	setOrientation
 package	setOverrideDescendants
 package	setPaneTitle
 package	setPathOutline
+package	setPermissionProvider
 package	setPermissionsBackend
 package	setPivotOffset
 package	setPlacement
@@ -7930,7 +7860,6 @@ package	slotHash
 package	smallestScreenWidthDp
 package	sortByGeometryGroupings
 package	spotShadowColor
-package	start
 package	startDragAndDrop
 package	startDragAndDropTransfer
 package	startForeground
@@ -8114,8 +8043,6 @@ package	withType
 package	x
 package	xdgName
 package	y
-package	yuv420ToRgba
-package	yuyvToRgba
 package	zIndex
 package	zSortedChildren
 package	zoom

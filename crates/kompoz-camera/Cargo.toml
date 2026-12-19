@@ -1,0 +1,43 @@
+[package]
+name = "kompoz-camera"
+description = "KompozR's cameras (Camera, LocalCamera: frames for the app's own use, the permission to use them), a KompozR library installing its own backends: Camera2 on Android, V4L2 on Linux, Media Foundation on Windows, AVFoundation on macOS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+# (a frame's picture; Linux's Motion JPEG decoded)
+kompoz-graphics = { path = "../kompoz-graphics" }
+# (its installer; the log; Linux's V4L2 query; Windows' Media Foundation and wide strings; Android's JNI)
+kompoz-platform-sys = { path = "../kompoz-platform-sys" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+# (the core's run-time permissions: the CAMERA permission's provider on a desktop, its requests on Android)
+kompoz-ui = { path = "../kompoz-ui" }
+
+# Linux's backend: V4L2's ioctls and mapped buffers.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+# Windows' backend: Media Foundation's capture sources and source reader; the privacy settings page opened.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# macOS's backend: AVFoundation's capture session (its delegate a class of this crate's), CoreMedia's sample buffers.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-foundation = "0.3.2"

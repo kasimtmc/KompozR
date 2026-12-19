@@ -1205,11 +1205,6 @@ impl PlatformCallbacks for MacCallbacks {
         super::notifications::notifications()
     }
 
-    /// AVFoundation's cameras.
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        super::camera::camera()
-    }
-
     /// Opened by the workspace.
     fn open_uri(&self, uri: &str) {
         if !services::open_uri(uri) {

@@ -26,9 +26,13 @@
 //! for good"); a permission the app's manifest doesn't declare is [`PermissionStatus::Unavailable`] (the log says
 //! why). The camera's and the notifications' permissions are asked this same way. Elsewhere a desktop app has the
 //! user's own rights: what Android asks for is granted there, but for what the platform asks itself — the camera
-//! (macOS: AVFoundation's authorization, as [`Camera`](crate::camera::Camera)'s), the notifications (macOS, the web:
-//! as [`NotificationManager`](crate::notifications::NotificationManager)'s), all files access (macOS: Full Disk
-//! Access, its pane of the System Settings). A test sets a [`FakePermissions`]. See docs/limits.md.
+//! (macOS: AVFoundation's authorization: the KompozR library kompoz-camera's [`PermissionProvider`]), the
+//! notifications (macOS, the web: as [`NotificationManager`](crate::notifications::NotificationManager)'s), all files
+//! access (macOS: Full Disk Access, its pane of the System Settings). A test sets a [`FakePermissions`]. See
+//! docs/limits.md.
+//!
+//! (stage 20) A KompozR library whose platform part decides a permission on a desktop sets its
+//! [`PermissionProvider`] ([`set_permission_provider`]); without one such a permission is unavailable there.
 
 use crate::platform::PlatformHandle;
 use kompoz_runtime::kt::KtMap;
@@ -205,6 +209,46 @@ pub fn permissions_backend() -> Option<Arc<dyn PlatformPermissions>> {
     BACKEND.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+// ---- A library's permissions on a desktop (stage 20) ----
+
+/// (stage 20) A permission that a KompozR library's platform part decides where the platform's
+/// [`PlatformPermissions`] doesn't (a desktop's camera: kompoz-camera's), on the UI thread.
+pub trait PermissionProvider {
+    /// Whether the app holds it.
+    fn status(&self) -> PermissionStatus;
+    /// Asks the user (the system's dialog), `done` given the answer on the UI thread; where nothing can be asked, at
+    /// once with [`status`](Self::status)'s.
+    fn request(&self, done: Box<dyn FnOnce(PermissionStatus)>) {
+        done(self.status());
+    }
+    /// Opens the system's settings where it is changed: whether it could.
+    fn open_settings(&self) -> bool {
+        false
+    }
+}
+
+kompoz_runtime::tls::thread_local! {
+    /// The libraries' providers by permission (the UI thread's).
+    static PROVIDERS: RefCell<Vec<(String, Rc<dyn PermissionProvider>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// (stage 20) `provider` decides `permission` on this thread (the UI thread) where the platform's permissions don't
+/// (none: no longer).
+pub fn set_permission_provider(permission: &str, provider: Option<Rc<dyn PermissionProvider>>) {
+    PROVIDERS.with(|p| {
+        let mut providers = p.borrow_mut();
+        providers.retain(|(name, _)| name != permission);
+        if let Some(provider) = provider {
+            providers.push((permission.to_string(), provider));
+        }
+    });
+}
+
+/// The provider of `permission` on this thread, if a library set one.
+pub fn permission_provider(permission: &str) -> Option<Rc<dyn PermissionProvider>> {
+    PROVIDERS.with(|p| p.borrow().iter().find(|(name, _)| name == permission).map(|(_, provider)| provider.clone()))
+}
+
 // ---- The app coming back (what a settings page's answer waits for, what the states read again at) ----
 
 /// What waits for the app to be resumed (from any thread).
@@ -302,17 +346,23 @@ impl fmt::Debug for Permissions {
     }
 }
 
-/// A desktop's (or a host's without a backend) answer for a permission, as the platform's camera or notifications
-/// say, else granted.
+/// A desktop's (or a host's without a backend) answer for a permission, as a library's provider or the platform's
+/// notifications say, else granted.
 enum Desktop {
-    Camera,
+    /// A library's ([`PermissionProvider`]).
+    Provided(Rc<dyn PermissionProvider>),
+    /// One that a library decides, which isn't there: unavailable.
+    Unprovided,
     Notifications,
     Granted,
 }
 
 fn desktop_kind(permission: &str) -> Desktop {
+    if let Some(provider) = permission_provider(permission) {
+        return Desktop::Provided(provider);
+    }
     match permission {
-        ManifestPermission::CAMERA => Desktop::Camera,
+        ManifestPermission::CAMERA => Desktop::Unprovided,
         ManifestPermission::POST_NOTIFICATIONS => Desktop::Notifications,
         _ => Desktop::Granted,
     }
@@ -344,10 +394,8 @@ impl Permissions {
             return b.status(permission);
         }
         match desktop_kind(permission) {
-            Desktop::Camera => match self.platform.get().camera() {
-                Some(c) => camera_status(c.permission()),
-                None => PermissionStatus::Unavailable,
-            },
+            Desktop::Provided(provider) => provider.status(),
+            Desktop::Unprovided => PermissionStatus::Unavailable,
             Desktop::Notifications => match self.platform.get().notifications() {
                 Some(n) if n.are_notifications_enabled() => PermissionStatus::Granted,
                 Some(_) => PermissionStatus::NotDetermined,
@@ -392,20 +440,19 @@ impl Permissions {
                 };
             }
         }
-        // A desktop's own: the camera's, the notifications'.
+        // A desktop's own: a library's (the camera's), the notifications'.
         for (i, p) in permissions.iter().enumerate() {
             if self.handled(p).is_some() || statuses[i].is_granted() {
                 continue;
             }
             match desktop_kind(p) {
-                Desktop::Camera => {
-                    if let Some(c) = self.platform.get().camera() {
-                        let answer = Once::<crate::camera::CameraPermission>::new();
-                        let send = answer.sender();
-                        c.request_permission(Box::new(send));
-                        statuses[i] = camera_status(answer.wait().await);
-                    }
+                Desktop::Provided(provider) => {
+                    let answer = Once::<PermissionStatus>::new();
+                    let send = answer.sender();
+                    provider.request(Box::new(send));
+                    statuses[i] = answer.wait().await;
                 }
+                Desktop::Unprovided => {}
                 Desktop::Notifications => {
                     let n = crate::notifications::NotificationManager(self.platform.clone());
                     if n.is_available() {
@@ -424,7 +471,7 @@ impl Permissions {
     pub fn open_app_settings(&self) -> bool {
         match self.backend() {
             Some(b) => b.open_app_settings(Box::new(|| {})),
-            None => self.platform.get().camera().is_some_and(|c| c.open_settings()),
+            None => PROVIDERS.with(|p| p.borrow().clone()).iter().any(|(_, provider)| provider.open_settings()),
         }
     }
 
@@ -457,30 +504,6 @@ impl Permissions {
 
 fn is_all_files(permission: &str) -> bool {
     permission == ManifestPermission::MANAGE_EXTERNAL_STORAGE
-}
-
-/// A camera's permission as a permission's status.
-pub fn camera_status(permission: crate::camera::CameraPermission) -> PermissionStatus {
-    use crate::camera::CameraPermission as C;
-    match permission {
-        C::Granted => PermissionStatus::Granted,
-        C::NotDetermined => PermissionStatus::NotDetermined,
-        C::Denied => PermissionStatus::Denied,
-        C::DeniedPermanently => PermissionStatus::DeniedPermanently,
-        C::Unavailable => PermissionStatus::Unavailable,
-    }
-}
-
-/// A permission's status as a camera's permission.
-pub fn camera_permission(status: PermissionStatus) -> crate::camera::CameraPermission {
-    use crate::camera::CameraPermission as C;
-    match status {
-        PermissionStatus::Granted => C::Granted,
-        PermissionStatus::NotDetermined => C::NotDetermined,
-        PermissionStatus::Denied => C::Denied,
-        PermissionStatus::DeniedPermanently => C::DeniedPermanently,
-        PermissionStatus::Unavailable => C::Unavailable,
-    }
 }
 
 /// The app's run-time permissions: the host's platform's.
@@ -785,13 +808,6 @@ mod tests {
         assert!(PermissionStatus::DeniedPermanently.is_permanently_denied());
         assert!(PermissionStatus::NotDetermined.can_request() && PermissionStatus::Denied.can_request());
         assert!(!PermissionStatus::Unavailable.can_request() && !PermissionStatus::DeniedPermanently.can_request());
-        for c in [
-            crate::camera::CameraPermission::Granted,
-            crate::camera::CameraPermission::Denied,
-            crate::camera::CameraPermission::Unavailable,
-        ] {
-            assert_eq!(camera_permission(camera_status(c)), c);
-        }
     }
 
     #[test]

@@ -7,15 +7,19 @@
 
 #![allow(unsafe_code)]
 
-use ::windows::Win32::Foundation::E_ACCESSDENIED;
-use ::windows::Win32::Media::MediaFoundation::*;
-use ::windows::Win32::System::Com::CoTaskMemFree;
-use kompoz_graphics::ImageBitmap;
-use kompoz_platform_sys::windows::media_foundation::media_foundation;
-use kompoz_ui::camera::{
+use crate::{
     CameraError, CameraEvent, CameraFacing, CameraFrame, CameraPermission, CameraRequest, CameraSession, CameraSink,
     PlatformCamera, bgra_to_rgba,
 };
+use ::windows::Win32::Foundation::E_ACCESSDENIED;
+use ::windows::Win32::Media::MediaFoundation::*;
+use ::windows::Win32::System::Com::CoTaskMemFree;
+use ::windows::Win32::UI::Shell::ShellExecuteW;
+use ::windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use ::windows::core::PCWSTR;
+use kompoz_graphics::ImageBitmap;
+use kompoz_platform_sys::windows::media_foundation::media_foundation;
+use kompoz_platform_sys::windows::sys::wide;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -66,7 +70,19 @@ impl PlatformCamera for WindowsCamera {
     }
 
     fn open_settings(&self) -> bool {
-        crate::windows::sys::shell_open("ms-settings:privacy-webcam")
+        let (verb, page) = (wide("open"), wide("ms-settings:privacy-webcam"));
+        // SAFETY: the strings live through the call; no window, parameters or directory.
+        let result = unsafe {
+            ShellExecuteW(
+                None,
+                PCWSTR(verb.as_ptr()),
+                PCWSTR(page.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        result.0 as isize > 32
     }
 
     fn start(&self, request: &CameraRequest, sink: CameraSink) -> Result<Box<dyn CameraSession>, CameraError> {
@@ -125,7 +141,7 @@ struct Reader {
 
 const VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
 
-fn error_of(e: ::windows_core::Error) -> CameraError {
+fn error_of(e: ::windows::core::Error) -> CameraError {
     if e.code() == E_ACCESSDENIED {
         CameraError::PermissionDenied
     } else if e.code() == MF_E_HW_MFT_FAILED_START_STREAMING || e.code() == MF_E_VIDEO_RECORDING_DEVICE_PREEMPTED {

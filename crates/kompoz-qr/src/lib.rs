@@ -14,7 +14,7 @@
 //! Its encoder and decoder are its own, in pure Rust (ISO/IEC 18004): versions 1 to 40, levels L, M, Q and H,
 //! numeric, alphanumeric, byte and ECI segments, the mask of least penalty; finder patterns found in a picture under
 //! perspective, alignment patterns, the format's and version's codes, Reed–Solomon's correction, UTF-8 or Latin-1
-//! text. [`QrScanner`] shows the camera (kompoz-ui's [`Camera`](kompoz_ui::camera::Camera)) and reads each frame as
+//! text. [`QrScanner`] shows the camera (kompoz-camera's [`Camera`](kompoz_camera::Camera)) and reads each frame as
 //! it comes, asking for the camera's permission itself.
 
 #![allow(non_snake_case, non_upper_case_globals, clippy::too_many_arguments)]
@@ -48,5 +48,5 @@ pub mod prelude {
         remember_qr_code_painter_parts,
     };
     // (QrScanner's camera: whether there is one, which one)
-    pub use kompoz_ui::camera::{CameraFacing, LocalCamera};
+    pub use kompoz_camera::{CameraFacing, LocalCamera};
 }

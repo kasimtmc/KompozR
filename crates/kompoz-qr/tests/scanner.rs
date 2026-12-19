@@ -2,16 +2,15 @@
 //! while resumed, each code read once while it stays in view, cancel. One after the other on one thread, made the UI
 //! thread (`harness = false`), as the UI runs.
 
+use kompoz_camera::{
+    CameraEvent, CameraFrame, CameraPermission, CameraRequest, CameraSession, CameraSink, PlatformCamera,
+};
 use kompoz_graphics::colorspace::ColorSpaces;
 use kompoz_graphics::{ImageBitmap, ImageBitmapConfig};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_qr::*;
 use kompoz_runtime::*;
 use kompoz_test::*;
-use kompoz_ui::camera::{
-    CameraEvent, CameraFrame, CameraPermission, CameraRequest, CameraSession, CameraSink, PlatformCamera,
-};
-use kompoz_ui::platform::PlatformCallbacks;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -53,26 +52,14 @@ impl PlatformCamera for FakeCamera {
         self.settings_opened.set(self.settings_opened.get() + 1);
         true
     }
-    fn start(
-        &self,
-        _: &CameraRequest,
-        sink: CameraSink,
-    ) -> Result<Box<dyn CameraSession>, kompoz_ui::camera::CameraError> {
+    fn start(&self, _: &CameraRequest, sink: CameraSink) -> Result<Box<dyn CameraSession>, kompoz_camera::CameraError> {
         if self.refuse.get() {
-            return Err(kompoz_ui::camera::CameraError::PermissionDenied);
+            return Err(kompoz_camera::CameraError::PermissionDenied);
         }
         *self.sink.borrow_mut() = Some(sink);
         self.started.set(self.started.get() + 1);
         self.running.set(true);
         Ok(Box::new(Session(self.running.clone())))
-    }
-}
-
-struct Platform(Rc<FakeCamera>);
-
-impl PlatformCallbacks for Platform {
-    fn camera(&self) -> Option<Rc<dyn PlatformCamera>> {
-        Some(self.0.clone())
     }
 }
 
@@ -88,7 +75,7 @@ fn screen(permission: CameraPermission, answer: CameraPermission) -> Screen {
     let camera = Rc::new(FakeCamera::default());
     camera.permission.set(permission);
     camera.answer.set(answer);
-    rule.host().set_callbacks(Rc::new(Platform(camera.clone())));
+    kompoz_camera::set_camera_backend(Some(camera.clone()));
     let (results, cancels) = (Rc::new(RefCell::new(Vec::new())), Rc::new(Cell::new(0)));
     let (r, c) = (results.clone(), cancels.clone());
     rule.set_content(kompozable_lambda!(move || {
@@ -203,6 +190,7 @@ fn cancel_and_close_call_on_cancel() {
 }
 
 fn without_a_camera_it_says_so() {
+    kompoz_camera::set_camera_backend(None);
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         QrScanner(|_: QrScanResult| {}, || {}, strings = QrScannerStrings::english());
     }));
@@ -215,7 +203,7 @@ fn a_camera_refused_at_its_start_is_a_no_for_good_until_the_app_resumes() {
         let camera = Rc::new(FakeCamera::default());
         camera.permission.set(CameraPermission::Granted);
         camera.refuse.set(true);
-        rule.host().set_callbacks(Rc::new(Platform(camera.clone())));
+        kompoz_camera::set_camera_backend(Some(camera.clone()));
         rule.set_content(kompozable_lambda!(|| {
             QrScanner(|_: QrScanResult| {}, || {}, strings = QrScannerStrings::english());
         }));

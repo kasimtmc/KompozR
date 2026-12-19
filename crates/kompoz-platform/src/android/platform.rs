@@ -311,9 +311,6 @@ impl PlatformCallbacks for AndroidCallbacks {
             s.haptic(kind);
         }
     }
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        super::camera::camera()
-    }
     fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         super::notifications::notifications()
     }

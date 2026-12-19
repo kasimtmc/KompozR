@@ -483,11 +483,6 @@ impl PlatformCallbacks for WaylandCallbacks {
         let _ = self.shared.connection.flush();
     }
 
-    /// V4L2's capture devices.
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        super::camera::camera()
-    }
-
     /// The desktop's notification server's (the portal's inside Flatpak).
     fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         crate::linux::notifications::notifications()

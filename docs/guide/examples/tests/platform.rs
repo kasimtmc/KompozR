@@ -188,27 +188,19 @@ fn haptics_rust() {
 
 /// A camera the user allows when asked, its frames the test's.
 #[derive(Default)]
-struct FakeCamera(RefCell<Option<kompoz::ui::camera::CameraSink>>);
+struct FakeCamera(RefCell<Option<kompoz::camera::CameraSink>>);
 
-impl kompoz::ui::camera::PlatformCamera for FakeCamera {
-    fn permission(&self) -> kompoz::ui::camera::CameraPermission {
-        kompoz::ui::camera::CameraPermission::Granted
+impl kompoz::camera::PlatformCamera for FakeCamera {
+    fn permission(&self) -> kompoz::camera::CameraPermission {
+        kompoz::camera::CameraPermission::Granted
     }
     fn start(
         &self,
-        _: &kompoz::ui::camera::CameraRequest,
-        sink: kompoz::ui::camera::CameraSink,
-    ) -> Result<Box<dyn kompoz::ui::camera::CameraSession>, kompoz::ui::camera::CameraError> {
+        _: &kompoz::camera::CameraRequest,
+        sink: kompoz::camera::CameraSink,
+    ) -> Result<Box<dyn kompoz::camera::CameraSession>, kompoz::camera::CameraError> {
         *self.0.borrow_mut() = Some(sink.clone());
-        Ok(Box::new(kompoz::ui::camera::CameraFeed::new(sink)))
-    }
-}
-
-struct WithCamera(Rc<FakeCamera>);
-
-impl PlatformCallbacks for WithCamera {
-    fn camera(&self) -> Option<Rc<dyn kompoz::ui::camera::PlatformCamera>> {
-        Some(self.0.clone())
+        Ok(Box::new(kompoz::camera::CameraFeed::new(sink)))
     }
 }
 
@@ -224,7 +216,7 @@ impl PlatformCallbacks for Notifier {
 }
 
 /// A camera's frame of `text`'s QR code, 4 px a module on white.
-fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
+fn frame_of(text: &str) -> kompoz::camera::CameraEvent {
     let code = kompoz::qr::QrCode::encode_text(text, kompoz::qr::QrErrorCorrection::M).expect("a code");
     let (n, side) = (code.size(), 240usize);
     let mut luminance = vec![255u8; side * side];
@@ -236,7 +228,7 @@ fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
             }
         }
     }
-    kompoz::ui::camera::CameraEvent::Frame(kompoz::ui::camera::CameraFrame {
+    kompoz::camera::CameraEvent::Frame(kompoz::camera::CameraFrame {
         width: side as i32,
         height: side as i32,
         rotation_degrees: 0,
@@ -250,7 +242,7 @@ fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
 fn pairs(content: impl Content + 'static) {
     let rule = KompozTestRule::new(content);
     let camera = Rc::new(FakeCamera::default());
-    rule.host().set_callbacks(Rc::new(WithCamera(camera.clone())));
+    kompoz::camera::set_camera_backend(Some(camera.clone()));
     // The link's code is shown.
     rule.on_node_with_content_description("Pairing code").assert_exists();
     // Scanning: the camera's frame of the other device's code.
@@ -262,6 +254,7 @@ fn pairs(content: impl Content + 'static) {
     rule.wait_for_idle();
     rule.on_node_with_text("Paired with kompoz://pair/9").assert_exists();
     rule.on_node_with_text("Scan").assert_exists();
+    kompoz::camera::set_camera_backend(None);
 }
 
 fn qr_kotlin() {

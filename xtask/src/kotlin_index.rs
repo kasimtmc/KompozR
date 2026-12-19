@@ -129,6 +129,7 @@ const API_CRATES: &[&str] = &[
     "kompoz-storage-volumes",
     "kompoz-authentication",
     "kompoz-haptics",
+    "kompoz-camera",
     "kompoz-test",
 ];
 

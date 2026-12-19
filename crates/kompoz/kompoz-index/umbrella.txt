@@ -7,6 +7,7 @@ library	kompoz_animation	core	-	0
 library	kompoz_animation_graphics	resources	resources	0
 library	kompoz_audio_player	media	media	0
 library	kompoz_authentication	authentication	authentication	0
+library	kompoz_camera	camera	camera	0
 library	kompoz_chiptextfield	chiptextfield	chiptextfield	0
 library	kompoz_coil	coil	coil	0
 library	kompoz_colorpicker	colorpicker	colorpicker	0
@@ -660,24 +661,24 @@ catalog	CallToAction	kompoz_material_icons_extended
 catalog	CallWith	kompoz_runtime
 catalog	Callback	kompoz_foundation
 catalog	Cam16	kompoz_graphics
+catalog	Camera	kompoz_camera
 catalog	Camera	kompoz_material_icons_extended
-catalog	Camera	kompoz_ui
 catalog	CameraAlt	kompoz_material_icons_extended
 catalog	CameraEnhance	kompoz_material_icons_extended
-catalog	CameraError	kompoz_ui
-catalog	CameraEvent	kompoz_ui
-catalog	CameraFacing	kompoz_ui
-catalog	CameraFeed	kompoz_ui
-catalog	CameraFrame	kompoz_ui
+catalog	CameraError	kompoz_camera
+catalog	CameraEvent	kompoz_camera
+catalog	CameraFacing	kompoz_camera
+catalog	CameraFeed	kompoz_camera
+catalog	CameraFrame	kompoz_camera
 catalog	CameraFront	kompoz_material_icons_extended
 catalog	CameraIndoor	kompoz_material_icons_extended
 catalog	CameraOutdoor	kompoz_material_icons_extended
-catalog	CameraPermission	kompoz_ui
+catalog	CameraPermission	kompoz_camera
 catalog	CameraRear	kompoz_material_icons_extended
-catalog	CameraRequest	kompoz_ui
+catalog	CameraRequest	kompoz_camera
 catalog	CameraRoll	kompoz_material_icons_extended
-catalog	CameraSession	kompoz_ui
-catalog	CameraSink	kompoz_ui
+catalog	CameraSession	kompoz_camera
+catalog	CameraSink	kompoz_camera
 catalog	Cameraswitch	kompoz_material_icons_extended
 catalog	Campaign	kompoz_material_icons_extended
 catalog	Cancel	kompoz_foundation
@@ -1217,6 +1218,7 @@ catalog	Dehaze	kompoz_material_icons_extended
 catalog	Delay	kompoz_coroutines
 catalog	DelayTime	kompoz_coroutines
 catalog	DelegatableNode	kompoz_ui
+catalog	DelegateIvars	kompoz_camera
 catalog	DelegatedNode	kompoz_ui
 catalog	Delete	kompoz_material_icons_core
 catalog	DeleteForever	kompoz_material_icons_extended
@@ -2686,6 +2688,7 @@ catalog	LinkAnnotation	kompoz_text
 catalog	LinkInteractionListener	kompoz_text
 catalog	LinkOff	kompoz_material_icons_extended
 catalog	LinkedCamera	kompoz_material_icons_extended
+catalog	LinuxCamera	kompoz_camera
 catalog	LinuxVolumes	kompoz_storage_volumes
 catalog	Liquor	kompoz_material_icons_extended
 catalog	List	kompoz_material_icons_core
@@ -2720,7 +2723,7 @@ catalog	LocalAutofillManager	kompoz_ui
 catalog	LocalBar	kompoz_material_icons_extended
 catalog	LocalBringIntoViewSpec	kompoz_foundation
 catalog	LocalCafe	kompoz_material_icons_extended
-catalog	LocalCamera	kompoz_ui
+catalog	LocalCamera	kompoz_camera
 catalog	LocalCarWash	kompoz_material_icons_extended
 catalog	LocalClipboard	kompoz_ui
 catalog	LocalClipboardManager	kompoz_ui
@@ -3603,6 +3606,7 @@ catalog	PermScanWifi	kompoz_material_icons_extended
 catalog	PermanentDrawerSheet	kompoz_material3
 catalog	PermanentNavigationDrawer	kompoz_material3
 catalog	PermissionAnswer	kompoz_ui
+catalog	PermissionProvider	kompoz_ui
 catalog	PermissionState	kompoz_ui
 catalog	PermissionStatus	kompoz_ui
 catalog	Permissions	kompoz_ui
@@ -3719,7 +3723,7 @@ catalog	PlaneLayout	kompoz_graphics
 catalog	Platform	kompoz_graphics
 catalog	PlatformAuthentication	kompoz_authentication
 catalog	PlatformCallbacks	kompoz_ui
-catalog	PlatformCamera	kompoz_ui
+catalog	PlatformCamera	kompoz_camera
 catalog	PlatformContext	kompoz_coil
 catalog	PlatformDragAndDrop	kompoz_ui
 catalog	PlatformFile	kompoz_filekit
@@ -6275,7 +6279,7 @@ catalog	beginNode	kompoz_ui
 catalog	bestMimeType	kompoz_ui
 catalog	between	kompoz_graphics
 catalog	beyondViewportPageCount	kompoz_foundation
-catalog	bgraToRgba	kompoz_ui
+catalog	bgraToRgba	kompoz_camera
 catalog	bitmapFactoryExifOrientationStrategy	kompoz_coil
 catalog	blend	kompoz_graphics
 catalog	blend	kompoz_test
@@ -6427,10 +6431,11 @@ catalog	call	kompoz_runtime
 catalog	callWith	kompoz_runtime
 catalog	callbacks	kompoz_ui
 catalog	camToColor	kompoz_graphics
-catalog	camera	kompoz_ui
+catalog	camera	kompoz_camera
+catalog	cameraBackend	kompoz_camera
 catalog	cameraDistance	kompoz_ui
-catalog	cameraPermission	kompoz_ui
-catalog	cameraStatus	kompoz_ui
+catalog	cameraPermission	kompoz_camera
+catalog	cameraStatus	kompoz_camera
 catalog	canBeSaved	kompoz_runtime
 catalog	canControlIme	kompoz_ui
 catalog	canCopy	kompoz_foundation
@@ -7609,6 +7614,7 @@ catalog	errorContainer	kompoz_graphics
 catalog	errorCorrection	kompoz_qr
 catalog	errorCorrectionLevel	kompoz_qr
 catalog	errorDim	kompoz_graphics
+catalog	errorOf	kompoz_camera
 catalog	errorOf	kompoz_secrets
 catalog	errorPaletteKeyColor	kompoz_graphics
 catalog	errorsForCurrentRequest	kompoz_webview
@@ -7682,6 +7688,7 @@ catalog	extras	kompoz_vico
 catalog	f32ToHalf	kompoz_media_transformer
 catalog	face	kompoz_text
 catalog	faceByName	kompoz_text
+catalog	facingCode	kompoz_camera
 catalog	fadeHighlightColorWith	kompoz_placeholder
 catalog	fadeIn	kompoz_animation
 catalog	fadeOut	kompoz_animation
@@ -8810,6 +8817,7 @@ catalog	isAttached	kompoz_navigation
 catalog	isAttached	kompoz_ui
 catalog	isAutoEnterEnabled	kompoz_lifecycle
 catalog	isAvailable	kompoz_authentication
+catalog	isAvailable	kompoz_camera
 catalog	isAvailable	kompoz_mpv
 catalog	isAvailable	kompoz_storage_volumes
 catalog	isAvailable	kompoz_ui
@@ -8947,6 +8955,7 @@ catalog	isFromSoftKeyboard	kompoz_foundation
 catalog	isFullscreen	kompoz_media_player
 catalog	isFullscreen	kompoz_ui
 catalog	isFunctionPressed	kompoz_ui
+catalog	isGranted	kompoz_camera
 catalog	isGranted	kompoz_ui
 catalog	isGraph	kompoz_navigation
 catalog	isGraphemeBoundary	kompoz_text
@@ -10291,6 +10300,7 @@ catalog	openDeepLink	kompoz_ui
 catalog	openFile	kompoz_media_engine
 catalog	openFile	kompoz_media_player
 catalog	openNodes	kompoz_jewel
+catalog	openSettings	kompoz_camera
 catalog	openSettings	kompoz_ui
 catalog	openSoundDevice	kompoz_media_engine
 catalog	openUri	kompoz_media_engine
@@ -10529,7 +10539,8 @@ catalog	performTextInputSelection	kompoz_test
 catalog	performTextReplacement	kompoz_test
 catalog	performTouchInput	kompoz_test
 catalog	performWith	kompoz_haptics
-catalog	permission	kompoz_ui
+catalog	permission	kompoz_camera
+catalog	permissionProvider	kompoz_ui
 catalog	permissionsBackend	kompoz_ui
 catalog	permitTransformDuringDeferredTransition	kompoz_animation
 catalog	pick	kompoz_runtime
@@ -11288,6 +11299,7 @@ catalog	requestInputMode	kompoz_ui
 catalog	requestInterceptor	kompoz_webview
 catalog	requestLogMessages	kompoz_mpv
 catalog	requestMove	kompoz_ui
+catalog	requestPermission	kompoz_camera
 catalog	requestPermission	kompoz_ui
 catalog	requestRedraw	kompoz_ui
 catalog	requestRelayout	kompoz_ui
@@ -11708,12 +11720,12 @@ catalog	semanticsConfiguration	kompoz_ui
 catalog	semanticsId	kompoz_ui
 catalog	semanticsOwner	kompoz_ui
 catalog	semanticsWith	kompoz_ui
+catalog	send	kompoz_camera
 catalog	send	kompoz_coroutines
 catalog	send	kompoz_folder_watch
 catalog	send	kompoz_media_control
 catalog	send	kompoz_media_engine
 catalog	send	kompoz_media_session
-catalog	send	kompoz_ui
 catalog	send	kompoz_webview
 catalog	sendEditCommands	kompoz_ui
 catalog	sendFrame	kompoz_coroutines
@@ -11795,6 +11807,7 @@ catalog	setBlueScale	kompoz_media_effect
 catalog	setBounds	kompoz_vico
 catalog	setBrightness	kompoz_colorpicker
 catalog	setCallbacks	kompoz_ui
+catalog	setCameraBackend	kompoz_camera
 catalog	setCameraDistance	kompoz_ui
 catalog	setChannels	kompoz_media_engine
 catalog	setCharacterPalette	kompoz_ui
@@ -12093,6 +12106,7 @@ catalog	setPathOutline	kompoz_ui
 catalog	setPattern	kompoz_qr
 catalog	setPausableContent	kompoz_runtime
 catalog	setPausableContentWithReuse	kompoz_runtime
+catalog	setPermissionProvider	kompoz_ui
 catalog	setPermissionsBackend	kompoz_ui
 catalog	setPictureInPicture	kompoz_media_engine
 catalog	setPictureInPictureParams	kompoz_lifecycle
@@ -12558,6 +12572,7 @@ catalog	srgbDecode	kompoz_graphics
 catalog	srgbEncode	kompoz_graphics
 catalog	stack	kompoz_navigation3
 catalog	standardFloatingToolbarColors	kompoz_material3
+catalog	start	kompoz_camera
 catalog	start	kompoz_coil
 catalog	start	kompoz_coroutines
 catalog	start	kompoz_graphics
@@ -12567,7 +12582,6 @@ catalog	start	kompoz_media_engine
 catalog	start	kompoz_media_session
 catalog	start	kompoz_media_transformer
 catalog	start	kompoz_runtime
-catalog	start	kompoz_ui
 catalog	startAngle	kompoz_graphics
 catalog	startAxis	kompoz_vico
 catalog	startDestDisplayName	kompoz_navigation
@@ -13577,8 +13591,8 @@ catalog	ycbcrToRgb	kompoz_video
 catalog	ycbcrToRgbConverted	kompoz_video
 catalog	yearRange	kompoz_material3
 catalog	yield	kompoz_coroutines
-catalog	yuv420ToRgba	kompoz_ui
-catalog	yuyvToRgba	kompoz_ui
+catalog	yuv420ToRgba	kompoz_camera
+catalog	yuyvToRgba	kompoz_camera
 catalog	z	kompoz_graphics
 catalog	zIndex	kompoz_foundation
 catalog	zIndex	kompoz_ui

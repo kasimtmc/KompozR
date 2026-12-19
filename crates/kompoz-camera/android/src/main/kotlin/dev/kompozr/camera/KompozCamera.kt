@@ -1,7 +1,8 @@
-package dev.kompozr
+package dev.kompozr.camera
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraAccessException
@@ -17,23 +18,21 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.view.Surface
+import dev.kompozr.KompozRuntime
 import java.nio.ByteBuffer
 import java.util.concurrent.Executor
 
 /**
- * The cameras for KompozR's Camera (kompoz-ui's camera, kompoz-platform's android::camera its native side; what
- * kompoz-qr's QrScanner reads): Camera2's device streaming YUV_420_888 frames into an ImageReader on a thread of the
- * camera's own, each frame's planes handed to native code as they are (direct buffers) and closed after. The camera
- * permission is the app's run-time permissions' ([KompozPermissions]: read and asked there).
+ * The cameras for KompozR's Camera (the KompozR library kompoz-camera's Android half, its `android` module the native
+ * side; what kompoz-qr's QrScanner reads): Camera2's device streaming YUV_420_888 frames into an ImageReader on a
+ * thread of the camera's own, each frame's planes handed to native code as they are (direct buffers) and closed after.
+ * It reaches the app through KompozRuntime only (its context and activity).
  *
- * android.permission.CAMERA is the app's own manifest's to declare (this module's doesn't); without it there is no
- * camera here, and the log says why. The permission's codes are KompozPermissions': [GRANTED], [UNAVAILABLE] and those
- * between.
+ * android.permission.CAMERA is declared by this module's manifest (merged into the app's); it is read and asked on the
+ * native side, through the core's run-time permissions, before a camera starts.
  */
 @Suppress("unused") // (the app's)
 internal object KompozCamera {
-    private const val GRANTED = KompozPermissions.GRANTED
-    private const val UNAVAILABLE = KompozPermissions.UNAVAILABLE
 
     // Errors (kompoz-ui's CameraError, in its order).
     private const val ERROR_NOT_AVAILABLE = 0
@@ -42,20 +41,16 @@ internal object KompozCamera {
     private const val ERROR_DISCONNECTED = 3
     private const val ERROR_FAILED = 4
 
-    /** [permission], for native code. */
+    /** Whether the device has a camera at all (for native code). */
     @JvmStatic
-    fun status(): Long = permission().toLong()
-
-    /**
-     * Whether the app may use the cameras, as the native side's codes: none without one; else the CAMERA permission
-     * as KompozPermissions reads it (asked through it too: kompoz-platform's android::camera; not declared in the app's
-     * manifest, unavailable and the log says why).
-     */
-    private fun permission(): Int {
-        val context = KompozFiles.context ?: return UNAVAILABLE
-        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) return UNAVAILABLE
-        return KompozPermissions.status(Manifest.permission.CAMERA)
+    fun hasCamera(): Boolean {
+        val context = KompozRuntime.applicationContext ?: return false
+        return context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     }
+
+    /** Whether the app holds the CAMERA permission (asked before, on the native side). */
+    private fun granted(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
     /** A camera streaming: its thread, device, session and reader. */
     private class Running(val id: Long, val thread: HandlerThread, val handler: Handler) {
@@ -96,8 +91,8 @@ internal object KompozCamera {
     @SuppressLint("MissingPermission") // (asked before: the native side checks the permission first)
     @JvmStatic
     fun start(id: Long, facing: Int, width: Int, height: Int): Boolean {
-        val context = KompozFiles.context
-        if (context == null || permission() != GRANTED) {
+        val context = KompozRuntime.applicationContext
+        if (context == null || !hasCamera() || !granted(context)) {
             nativeOnError(id, if (context == null) ERROR_NOT_AVAILABLE else ERROR_PERMISSION, ByteArray(0))
             return false
         }
@@ -191,7 +186,7 @@ internal object KompozCamera {
 
     /** The display's rotation, degrees. */
     private fun displayDegrees(): Int {
-        val activity = KompozFiles.activity.get() ?: return 0
+        val activity = KompozRuntime.activity ?: return 0
         @Suppress("DEPRECATION")
         val rotation = activity.display?.rotation ?: activity.windowManager.defaultDisplay.rotation
         return when (rotation) {

@@ -3182,9 +3182,6 @@ impl PlatformCallbacks for AppCallbacks {
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         self.platform.haptic_feedback(kind);
     }
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        self.platform.camera()
-    }
     fn notifications(&self) -> Option<Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         self.platform.notifications()
     }

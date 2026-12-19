@@ -107,6 +107,8 @@ pub mod ui {
     /// (stage 20 WP4) The authentication prompt: the KompozR library kompoz-authentication
     /// ([`crate::authentication`]).
     pub use kompoz_authentication as authentication;
+    /// (stage 20 WP4) The cameras: the KompozR library kompoz-camera ([`crate::camera`]).
+    pub use kompoz_camera as camera;
     /// (stage 20 WP4) Folders watched: the KompozR library kompoz-folder-watch ([`crate::folder_watch`]).
     pub use kompoz_folder_watch as folder_watch;
     /// (stage 20 WP4) The haptics engine: the KompozR library kompoz-haptics ([`crate::haptics`]).
@@ -154,6 +156,8 @@ pub use kompoz_storage_volumes as storage_volumes;
 pub use kompoz_authentication as authentication;
 // (the haptics engine)
 pub use kompoz_haptics as haptics;
+// (the cameras)
+pub use kompoz_camera as camera;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -171,6 +175,7 @@ kompoz_platform::link_libraries!(
     kompoz_storage_volumes,
     kompoz_authentication,
     kompoz_haptics,
+    kompoz_camera,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};

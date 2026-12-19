@@ -581,11 +581,6 @@ pub trait PlatformCallbacks {
         let _ = request;
         done(crate::file_dialog::FileDialogResult::failed("kompoz: there are no file dialogs here"));
     }
-    /// (stage 19) The device's cameras ([`Camera`](crate::camera::Camera)'s); none: the platform has none for the
-    /// app.
-    fn camera(&self) -> Option<Rc<dyn crate::camera::PlatformCamera>> {
-        None
-    }
 
     /// (stage 19) The app's notifications ([`NotificationManager`](crate::notifications::NotificationManager)'s):
     /// the process's, the same each time; none: the platform has none for the app.

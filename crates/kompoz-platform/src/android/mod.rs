@@ -42,7 +42,6 @@
 
 pub mod accessibility;
 pub mod autofill;
-pub mod camera;
 pub mod capture;
 pub mod clip;
 mod configuration;

@@ -1,23 +1,14 @@
-//! (stage 19) The cameras on Android: KompozCamera (a Kotlin object of this crate's `android/` module) streams Camera2's
-//! YUV_420_888 frames from its own thread; the CAMERA permission is the app's run-time permissions' (`permissions`:
-//! KompozPermissions asks for it); each frame's planes become here its luminance and an RGBA picture. What its codes mean is plain Rust, tested on every host.
+//! (stage 19) The cameras on Android: KompozCamera (a Kotlin object of this crate's `android/` module, the Gradle
+//! module :kompoz-camera) streams Camera2's YUV_420_888 frames from its own thread; the CAMERA permission is the app's
+//! run-time permissions' (the core's: read and asked through its public
+//! [`permissions_backend`](kompoz_ui::permissions::permissions_backend)); each frame's planes become here its
+//! luminance and an RGBA picture. What its codes mean is plain Rust, tested on every host.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
 #![cfg_attr(target_os = "android", allow(unsafe_code))]
 
-use kompoz_ui::camera::{CameraError, CameraPermission};
-
-/// What KompozCamera's `permission` says.
-pub fn permission_of(code: i32) -> CameraPermission {
-    match code {
-        0 => CameraPermission::Granted,
-        1 => CameraPermission::NotDetermined,
-        2 => CameraPermission::Denied,
-        3 => CameraPermission::DeniedPermanently,
-        _ => CameraPermission::Unavailable,
-    }
-}
+use crate::CameraError;
 
 /// What KompozCamera's `nativeOnError` says, with its text.
 pub fn error_of(code: i32, message: String) -> CameraError {
@@ -31,29 +22,30 @@ pub fn error_of(code: i32, message: String) -> CameraError {
 }
 
 /// A camera facing's code for KompozCamera's `start`.
-pub fn facing_code(facing: kompoz_ui::camera::CameraFacing) -> i32 {
+pub fn facing_code(facing: crate::CameraFacing) -> i32 {
     match facing {
-        kompoz_ui::camera::CameraFacing::Back => 0,
-        kompoz_ui::camera::CameraFacing::Front => 1,
-        kompoz_ui::camera::CameraFacing::External => 2,
+        crate::CameraFacing::Back => 0,
+        crate::CameraFacing::Front => 1,
+        crate::CameraFacing::External => 2,
     }
 }
 
 #[cfg(target_os = "android")]
-pub(super) use java::{camera, load};
+pub(crate) use java::{camera, load};
 
 #[cfg(target_os = "android")]
 mod java {
-    use super::{error_of, facing_code, permission_of};
-    use crate::android::app::VM;
-    use crate::android::jni::{Env, Global, JNIEnv, JObject, MethodId, Vm, jboolean, jint, jlong, jvalue, native};
-    use crate::android::log_error;
-    use crate::android::natives::{env, guard};
-    use kompoz_graphics::ImageBitmap;
-    use kompoz_ui::camera::{
+    use super::{error_of, facing_code};
+    use crate::{
         CameraError, CameraEvent, CameraFrame, CameraPermission, CameraRequest, CameraSession, CameraSink,
         PlatformCamera, yuv420_to_rgba,
     };
+    use kompoz_graphics::ImageBitmap;
+    use kompoz_platform_sys::android::jni::{
+        Env, Global, JNIEnv, JObject, MethodId, Vm, jboolean, jint, jlong, jvalue, native,
+    };
+    use kompoz_platform_sys::android::{VM, env, guard, log_error};
+    use kompoz_ui::permissions::{ManifestPermission, PermissionAnswer, PermissionStatus, permissions_backend};
     use std::cell::{Cell, OnceCell, RefCell};
     use std::collections::HashMap;
     use std::ffi::c_void;
@@ -63,7 +55,7 @@ mod java {
     /// KompozCamera's class and its static methods.
     struct Java {
         class: Global,
-        permission: MethodId,
+        has_camera: MethodId,
         start: MethodId,
         stop: MethodId,
     }
@@ -83,11 +75,11 @@ mod java {
     }
 
     /// KompozCamera found and its natives registered (JNI_OnLoad); logged if it isn't there (no camera then).
-    pub(in crate::android) fn load(env: &Env<'_>) {
+    pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/KompozCamera")?;
+            let class = env.find_class(c"dev/kompozr/camera/KompozCamera")?;
             let java = Java {
-                permission: env.static_method(&class, c"status", c"()J")?,
+                has_camera: env.static_method(&class, c"hasCamera", c"()Z")?,
                 start: env.static_method(&class, c"start", c"(JIII)Z")?,
                 stop: env.static_method(&class, c"stop", c"(J)V")?,
                 class: env.new_global(class.object())?,
@@ -114,34 +106,46 @@ mod java {
     }
 
     /// Android's cameras (where KompozCamera is there).
-    pub(in crate::android) fn camera() -> Option<Rc<dyn PlatformCamera>> {
+    pub(crate) fn camera() -> Option<Rc<dyn PlatformCamera>> {
         JAVA.with(|j| j.get().is_some()).then(|| Rc::new(AndroidCamera) as Rc<dyn PlatformCamera>)
     }
 
     struct AndroidCamera;
 
     impl PlatformCamera for AndroidCamera {
+        /// None without a camera; else the CAMERA permission as the app's run-time permissions read it (not declared in
+        /// the merged manifest: unavailable, and the log says why).
         fn permission(&self) -> CameraPermission {
-            with_java(|env, java| env.call_static_long(java.class.object(), java.permission, &[]))
-                .map_or(CameraPermission::Unavailable, |c| permission_of(c as i32))
+            let there = with_java(|env, java| Some(env.call_static_boolean(java.class.object(), java.has_camera, &[])));
+            if there != Some(true) {
+                return CameraPermission::Unavailable;
+            }
+            permissions_backend().map_or(CameraPermission::Unavailable, |b| {
+                crate::camera_permission(b.status(ManifestPermission::CAMERA))
+            })
         }
 
-        /// Asked as the app's other run-time permissions are (KompozPermissions' dialog), the answer on the UI thread
-        /// (where KompozPermissions' answers come); not asked where there is no camera or it is granted.
+        /// Asked as the app's other run-time permissions are (their dialog), the answer on the UI thread (where the
+        /// run-time permissions' answers come); not asked where there is no camera or it is granted.
         fn request_permission(&self, done: Box<dyn FnOnce(CameraPermission)>) {
             let now = self.permission();
-            if matches!(now, CameraPermission::Granted | CameraPermission::Unavailable) {
+            let Some(backend) = permissions_backend()
+                .filter(|_| !matches!(now, CameraPermission::Granted | CameraPermission::Unavailable))
+            else {
                 return done(now);
-            }
+            };
             let id = NEXT.with(|n| n.replace(n.get() + 1));
             PENDING.with(|p| p.borrow_mut().insert(id, done));
-            let camera = kompoz_ui::permissions::ManifestPermission::CAMERA.to_string();
-            crate::android::permissions::request_on_ui(vec![camera], move |statuses| {
-                let status = statuses.first().copied().unwrap_or_default();
+            let answer = PermissionAnswer::new(move |given: Option<Vec<PermissionStatus>>| {
+                let status = given.and_then(|s| s.first().copied()).unwrap_or_else(|| {
+                    permissions_backend()
+                        .map_or(PermissionStatus::Unavailable, |b| b.status(ManifestPermission::CAMERA))
+                });
                 if let Some(done) = PENDING.with(|p| p.borrow_mut().remove(&id)) {
-                    done(kompoz_ui::permissions::camera_permission(status));
+                    done(crate::camera_permission(status));
                 }
             });
+            backend.request(&[ManifestPermission::CAMERA.to_string()], answer);
         }
 
         fn open_settings(&self) -> bool {
@@ -253,11 +257,6 @@ mod tests {
 
     #[test]
     fn kompoz_cameras_codes_are_told_apart() {
-        assert_eq!(permission_of(0), CameraPermission::Granted);
-        assert_eq!(permission_of(1), CameraPermission::NotDetermined);
-        assert_eq!(permission_of(2), CameraPermission::Denied);
-        assert_eq!(permission_of(3), CameraPermission::DeniedPermanently);
-        assert_eq!(permission_of(4), CameraPermission::Unavailable);
         assert_eq!(error_of(2, "x".into()), CameraError::InUse);
         assert_eq!(error_of(9, "why".into()), CameraError::Failed("why".into()));
     }

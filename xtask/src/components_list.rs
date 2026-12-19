@@ -121,6 +121,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_storage_volumes", ""),
             ("kompoz_authentication", ""),
             ("kompoz_haptics", ""),
+            ("kompoz_camera", ""),
         ],
     ),
 ];
