@@ -32,7 +32,7 @@ test("kompoz-lsp is the newest built in a workspace target, else on PATH, else i
         assert.equal(none.server, undefined);  // (nothing to start)
         assert.equal(none.set, undefined);
         assert.deepEqual(none.looked, [path.join(folder, "target"), "PATH", ...installed]);
-        assert.match(notFoundMessage(none), /kompoz-lsp not found\. .*Looked in: .*target, PATH, .*\.cargo.bin.*cargo install --path crates\/kompoz-lsp.*kompozr\.server\.path/);
+        assert.match(notFoundMessage(none), /kompoz-lsp not found\. .*Looked in: .*target, PATH, .*\.cargo.bin.*cargo install --path editors\/kompoz-lsp.*kompozr\.server\.path/);
         const local = built(path.join(home, ".local", "bin", "kompoz-lsp"), 1000);
         assert.equal(findServer(where).server, local);
         const cargo = built(path.join(home, ".cargo", "bin", "kompoz-lsp"), 1000);
