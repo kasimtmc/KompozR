@@ -189,7 +189,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
     ("kompoz-haptics", &[Linux, Macos, Android, Web]),
-    ("kompoz-lsp", &[Linux, Macos, Android]),
+    ("kompoz-lsp", &[Linux, Windows, Macos, Android]),
     ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-media-control", &[Linux, Windows, Macos]),
     ("kompoz-media-dash", &[Android]),
@@ -1468,12 +1468,12 @@ mod tests {
 
     #[test]
     fn an_os_job_runs_for_its_code() {
-        // kompoz-lsp carries Linux's, macOS' and Android's code, not Windows'.
+        // kompoz-lsp carries Linux's, Windows' (its paths), macOS' and Android's code, nothing the GPU's.
         let lsp = jobs(&select(&["crates/kompoz-lsp/src/lib.rs"]));
-        for j in ["lsp", "macos", "android", "android-emulator", "cross", "linux-display", "package"] {
+        for j in ["lsp", "windows", "macos", "android", "android-emulator", "cross", "linux-display", "package"] {
             assert!(lsp.contains(&j), "{j} doesn't run: {lsp:?}");
         }
-        for j in ["windows", "gpu", "web-gpu"] {
+        for j in ["gpu", "web-gpu"] {
             assert!(!lsp.contains(&j), "{j} runs: {lsp:?}");
         }
         // A platform library: its OS jobs, and the showcase's pictures.
