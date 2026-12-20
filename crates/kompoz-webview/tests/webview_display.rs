@@ -787,13 +787,13 @@ mod on_platform {
             KEYEVENTF_UNICODE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, SendInput,
         };
         use windows::Win32::UI::WindowsAndMessaging::{
-            CURSOR_SUPPRESSED, CURSORINFO, EnumChildWindows, EnumWindows, FindWindowW, GA_ROOT, GW_HWNDPREV,
-            GetAncestor, GetClassNameW, GetClientRect, GetCursor, GetCursorInfo, GetCursorPos, GetForegroundWindow,
-            GetSystemMetrics, GetWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HCURSOR,
-            IDC_APPSTARTING, IDC_ARROW, IDC_CROSS, IDC_HAND, IDC_IBEAM, IDC_SIZENS, IDC_SIZEWE, IDC_WAIT, IsChild,
-            IsIconic, IsWindowVisible, LoadCursorW, PW_RENDERFULLCONTENT, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN,
-            SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SetCursorPos, SetForegroundWindow,
-            WindowFromPoint,
+            BringWindowToTop, CURSOR_SUPPRESSED, CURSORINFO, EnumChildWindows, EnumWindows, FindWindowW, GA_ROOT,
+            GW_HWNDPREV, GetAncestor, GetClassNameW, GetClientRect, GetCursor, GetCursorInfo, GetCursorPos,
+            GetForegroundWindow, GetSystemMetrics, GetWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+            HCURSOR, IDC_APPSTARTING, IDC_ARROW, IDC_CROSS, IDC_HAND, IDC_IBEAM, IDC_SIZENS, IDC_SIZEWE, IDC_WAIT,
+            IsChild, IsIconic, IsWindowVisible, LoadCursorW, PW_RENDERFULLCONTENT, SM_CXSCREEN, SM_CXVIRTUALSCREEN,
+            SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_RESTORE, SetCursorPos,
+            SetForegroundWindow, ShowWindow, WindowFromPoint,
         };
         use windows_core::{BOOL, PCWSTR, w};
 
@@ -893,6 +893,61 @@ mod on_platform {
                     let _ = SetForegroundWindow(window);
                     let _ = SetCursorPos(p.x, p.y);
                 }
+            }
+        }
+
+        /// The points the drawn check reads (the window's client area's): the page, the app's box over it, the
+        /// window's white beside it.
+        const DRAWN_POINTS: [(i32, i32); 3] = [(150, 170), (230, 40), (400, 100)];
+
+        /// Whether the screen shows the app's window at (`x`, `y`) of its client area: the window there (its
+        /// top-level one) the app's, the app's window neither minimized nor cloaked (DWM's: placed but not drawn).
+        fn shown_at(x: i32, y: i32) -> bool {
+            let (Some(app), Some(p)) = (window(), on_screen(x, y)) else { return false };
+            let mut cloaked = 0u32;
+            // SAFETY: queries of the windows' (the value written, its size told).
+            unsafe {
+                let _ = DwmGetWindowAttribute(
+                    app,
+                    DWMWA_CLOAKED,
+                    (&raw mut cloaked).cast::<c_void>(),
+                    size_of::<u32>() as u32,
+                );
+                cloaked == 0 && !IsIconic(app).as_bool() && GetAncestor(WindowFromPoint(p), GA_ROOT) == app
+            }
+        }
+
+        /// Whether the app's window is in front where the drawn check reads the screen: the foreground window, the
+        /// one the screen shows at each of the points.
+        fn in_front() -> bool {
+            // SAFETY: a query of the system's.
+            window().is_some_and(|app| unsafe { GetForegroundWindow() } == app)
+                && DRAWN_POINTS.iter().all(|&(x, y)| shown_at(x, y))
+        }
+
+        /// The app's window brought in front (restored if minimized, the foreground window, the top of the z-order),
+        /// the mouse over its white beside the WebView — as on the runs where the drawn check passed —, until it is
+        /// [`in_front`] (true) or `seconds` pass (false).
+        async fn bring_in_front(seconds: u64) -> bool {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+            loop {
+                if in_front() {
+                    return true;
+                }
+                if std::time::Instant::now() > deadline {
+                    return false;
+                }
+                if let Some(app) = window() {
+                    // SAFETY: the app's window shown and brought forward.
+                    unsafe {
+                        if IsIconic(app).as_bool() {
+                            let _ = ShowWindow(app, SW_RESTORE);
+                        }
+                        let _ = BringWindowToTop(app);
+                    }
+                }
+                move_mouse(400, 300);
+                kompoz_coroutines::delay_ms(100).await;
             }
         }
 
@@ -1121,7 +1176,7 @@ mod on_platform {
             lines.push(format!("the cursor at ({}, {}): {}", cursor.x, cursor.y, shown_cursor()));
             // SAFETY: a query of the system's.
             lines.push(format!("the foreground window: {}", window_line(unsafe { GetForegroundWindow() })));
-            for (x, y) in [(150, 170), (230, 40), (400, 100)] {
+            for (x, y) in DRAWN_POINTS {
                 let Some(p) = on_screen(x, y) else { continue };
                 // SAFETY: queries of the window at a point and of its top-level window.
                 let (at, root) = unsafe {
@@ -1285,36 +1340,38 @@ mod on_platform {
             check!("windows scene", loaded, format!("title {:?}", h.state.page_title()));
 
             // The page's pixels where the WebView is (its blue), the app's box drawn over it (red), the window's white
-            // beside it.
-            let drawn = until(30, || {
-                near(pixel(150, 170), (0, 128, 255))
-                    && near(pixel(230, 40), (255, 0, 0))
-                    && near(pixel(400, 100), (255, 255, 255))
-            })
-            .await;
+            // beside it — read from the screen (what DWM composes: WebView2's visual under the app's drawing), so the
+            // app's window is made to be what the screen shows there first. Until now nothing had brought it in front:
+            // on a run where it wasn't (run 50566420047) even the white beside the WebView read another window's
+            // light blue for the whole 30 s, a failure of the screen's, not of the drawing.
+            let front = bring_in_front(20).await;
+            let drawn = front
+                && until(30, || {
+                    near(pixel(150, 170), (0, 128, 255))
+                        && near(pixel(230, 40), (255, 0, 0))
+                        && near(pixel(400, 100), (255, 255, 255))
+                        && in_front()
+                })
+                .await;
             if !drawn {
                 // (what settles why on CI: the window, what is over it, the screen and the window's own drawing
-                // saved; then whether the window brought forward shows the scene — the step fails either way)
+                // saved — the step fails either way)
+                say(&format!("windows diagnosis: in front {front}, now {}", in_front()));
                 for line in diagnosis() {
                     say(&format!("windows diagnosis: {line}"));
                 }
                 save_shots("windows-drawn");
-                if let Some(app) = window() {
-                    // SAFETY: the app's window brought forward.
-                    let forward = unsafe { SetForegroundWindow(app) }.as_bool();
-                    kompoz_coroutines::delay_ms(1000).await;
-                    say(&format!(
-                        "windows diagnosis: brought forward ({forward}): page {:?}, box {:?}, beside {:?}",
-                        pixel(150, 170),
-                        pixel(230, 40),
-                        pixel(400, 100)
-                    ));
-                }
             }
             check!(
                 "windows drawn into the content",
                 drawn,
-                format!("page {:?}, box {:?}, beside {:?}", pixel(150, 170), pixel(230, 40), pixel(400, 100))
+                format!(
+                    "{}page {:?}, box {:?}, beside {:?}",
+                    if front { "" } else { "the app's window not brought in front in 20 s; " },
+                    pixel(150, 170),
+                    pixel(230, 40),
+                    pixel(400, 100)
+                )
             );
 
             // The hover: the page hears the mouse move where it is (CSS px = px here), its cursor the app's.

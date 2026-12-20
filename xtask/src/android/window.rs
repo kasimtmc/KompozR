@@ -114,12 +114,16 @@ fn pixel(picture: &png::Picture, x: i32, y: i32) -> Option<[u8; 3]> {
 /// Each of `want`'s probes the colour it should be on the screen (tried for ten seconds: the compositor's frame
 /// may lag the app's); the screen kept in `out` as `name.png`.
 ///
-/// On an emulator the system can say an app isn't responding as the app starts (the launcher, or the app itself:
-/// its first frame on the software GPU longer than the five seconds the system waits for its window's focus): its
-/// dialog dims the app and covers its middle (on CI's 320 × 640 emulator the picture was seen at 40 % magenta, the
-/// controls, the embedded picture and the background in the dialog's light grey, for the whole ten seconds). While
-/// the window with the focus is such a dialog, it is answered "Wait" (`dump_ui`) and the ten seconds start again
-/// (three dialogs at most); a failure says which window had the focus.
+/// On an emulator the system can say an app isn't responding as the app starts (the launcher, as the emulator's
+/// runner pressed a key into it before it had a window; or the app itself: its first frame on the software GPU longer
+/// than the five seconds the system waits for its window's focus): its dialog dims what is behind it to 40 % and
+/// covers its middle (on CI's 320 × 640 emulator the picture was seen at 40 % magenta, the controls, the embedded
+/// picture and the background in the dialog's light grey, for the whole ten seconds). While the probes are wrong,
+/// the screen's tree is looked at for such a dialog — by its "Wait" button, not by the window with the focus: in run
+/// 50581626932 `dumpsys window` named the launcher as focused with the dialog's dimming on the screen — and it is
+/// answered and the ten seconds start again (three dialogs at most). A failure says which window had the focus,
+/// which windows were visible and which apps the log says weren't responding; the window manager's dump and the
+/// screen's tree are kept in `out` beside the screen (`name-window.txt`, `name-ui.xml`).
 fn colours(
     o: &Options,
     details: &str,
@@ -128,7 +132,9 @@ fn colours(
     name: &str,
 ) -> Result<(), String> {
     let points = probes(details);
-    let mut until = Instant::now() + Duration::from_secs(10);
+    let emulator = super::is_emulator(o);
+    let started = Instant::now();
+    let mut until = started + Duration::from_secs(10);
     let mut answered = 0;
     loop {
         let picture = screen(o)?;
@@ -142,14 +148,20 @@ fn colours(
                 found => wrong.push(format!("{probe} at {x},{y}: {found:?}, not {colour:?}")),
             }
         }
-        let focus = if wrong.is_empty() { None } else { focused(o) };
-        if let Some(dialog) = focus.as_deref().filter(|f| not_responding(f))
-            && super::is_emulator(o)
+        // (a second's grace first: the compositor's frame lagging the app's is the common case, a dump costs seconds)
+        let ui = if !wrong.is_empty() && started.elapsed() > Duration::from_secs(1) {
+            super::dump_once(o).ok()
+        } else {
+            None
+        };
+        if emulator
             && answered < 3
+            && let Some(xml) = &ui
+            && let Some(title) = super::answer_not_responding(o, xml)?
         {
-            println!("  {name}: the system's dialog over the app ({dialog}) answered \"Wait\"");
-            let _ = super::dump_ui(o);
+            println!("  {name}: the system's dialog over the app ({title}) answered \"Wait\"");
             answered += 1;
+            std::thread::sleep(Duration::from_secs(1));
             until = Instant::now() + Duration::from_secs(10);
             continue;
         }
@@ -161,21 +173,59 @@ fn colours(
                 println!("  {name}: {want:?} as they should be");
                 return Ok(());
             }
-            let focus = focus.as_deref().unwrap_or("none");
-            return Err(format!("{name}: {} (the window with the focus: {focus})", wrong.join("; ")));
+            return Err(format!("{name}: {}{}", wrong.join("; "), why(o, out, name, ui.as_deref())));
         }
         std::thread::sleep(Duration::from_millis(500));
     }
 }
 
-/// The window with the focus now (`dumpsys window`'s `mCurrentFocus`), if any.
-fn focused(o: &Options) -> Option<String> {
-    super::ci::focused_window(&shell(o, "dumpsys window").ok()?).map(str::to_string)
+/// What a failed look at the screen says of the windows (for a failure's message): the one with the focus, the app
+/// with the focus, the visible windows (top first) and the apps the log says weren't responding; the window
+/// manager's dump and the screen's tree (`ui`) kept in `out`.
+fn why(o: &Options, out: &Option<PathBuf>, name: &str, ui: Option<&str>) -> String {
+    let windows = shell(o, "dumpsys window").unwrap_or_default();
+    let logcat = String::from_utf8_lossy(&adb_output(o, &["logcat", "-d"], None).unwrap_or_default()).into_owned();
+    if let Some(out) = out {
+        let _ = std::fs::write(out.join(format!("{name}-window.txt")), &windows);
+        if let Some(ui) = ui {
+            let _ = std::fs::write(out.join(format!("{name}-ui.xml")), ui);
+        }
+    }
+    let focus = super::ci::focused_window(&windows).unwrap_or("none");
+    let app = focused_app(&windows).unwrap_or("none");
+    format!(
+        " (the window with the focus: {focus}; the app with the focus: {app}; the visible windows, top first: {:?}; \
+         not responding, the log says: {:?})",
+        visible_windows(&windows),
+        super::ci::anr_dialogs(&logcat)
+    )
 }
 
-/// Whether the window `focus` (`mCurrentFocus`'s) is the system's dialog saying an app isn't responding.
-fn not_responding(focus: &str) -> bool {
-    focus.contains("Application Not Responding")
+/// The app with the focus (`dumpsys window`'s `mFocusedApp`), if any.
+fn focused_app(dump: &str) -> Option<&str> {
+    dump.lines().map(str::trim).find_map(|l| l.strip_prefix("mFocusedApp=")).filter(|w| *w != "null")
+}
+
+/// The windows `dumpsys window` says are visible, top first: each `Window #<n> Window{<id> u0 <title>}:` whose block
+/// says `isVisible=true`, its title.
+fn visible_windows(dump: &str) -> Vec<&str> {
+    let mut visible = Vec::new();
+    let mut current = None;
+    for line in dump.lines().map(str::trim) {
+        if line.starts_with("Window #") {
+            // ("Window{b177b11 u0 <title>}:": the title)
+            current = line
+                .split_once("Window{")
+                .and_then(|(_, w)| w.rsplit_once('}'))
+                .map(|(w, _)| w.splitn(3, ' ').nth(2).unwrap_or(w));
+        } else if let Some(title) = current
+            && line.split_whitespace().any(|w| w == "isVisible=true")
+        {
+            visible.push(title);
+            current = None;
+        }
+    }
+    visible
 }
 
 /// The picture-in-picture window's bounds in `dumpsys activity activities` (its pinned task's
@@ -366,14 +416,33 @@ mod tests {
         assert_eq!(pinned_bounds("* Task{1 mode=fullscreen}\n mBounds=Rect(0, 0 - 1080, 2340)\n"), None);
     }
 
+    /// As an API 34 emulator's `dumpsys window` says them (cut): a dialog over the app, the launcher focused.
     #[test]
-    fn a_dialog_saying_an_app_isnt_responding_is_told_from_the_app() {
-        let dialog = "  mCurrentFocus=Window{1a2b u0 Application Not Responding: com.android.systemui}\n";
-        let app =
-            "  mCurrentFocus=Window{7c3c u0 dev.kompozr.showcase.videowindow/dev.kompozr.showcase.MainActivity}\n";
-        assert!(super::super::ci::focused_window(dialog).is_some_and(not_responding));
-        assert!(super::super::ci::focused_window(app).is_some_and(|f| !not_responding(f)));
-        assert_eq!(super::super::ci::focused_window("  mCurrentFocus=null\n"), None);
+    fn the_windows_shown_and_focused_are_read() {
+        let dump = "  Window #0 Window{1a2b u0 Application Not Responding: com.google.android.apps.nexuslauncher}:\n\
+            \x20   mDisplayId=0 rootTaskId=1\n\
+            \x20   isOnScreen=true\n\
+            \x20   isVisible=true\n\
+            \x20 Window #1 Window{7c3c u0 dev.kompozr.showcase.videowindow/dev.kompozr.showcase.MainActivity}:\n\
+            \x20   isVisible=true\n\
+            \x20 Window #2 Window{b177b11 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}:\n\
+            \x20   isVisible=false\n\
+            \x20 mCurrentFocus=Window{b177b11 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}\n\
+            \x20 mFocusedApp=ActivityRecord{5d6e u0 dev.kompozr.showcase.videowindow/.MainActivity t9}\n";
+        assert_eq!(
+            visible_windows(dump),
+            [
+                "Application Not Responding: com.google.android.apps.nexuslauncher",
+                "dev.kompozr.showcase.videowindow/dev.kompozr.showcase.MainActivity"
+            ]
+        );
+        assert!(super::super::ci::focused_window(dump).is_some_and(|f| f.contains("NexusLauncherActivity")));
+        assert_eq!(
+            focused_app(dump),
+            Some("ActivityRecord{5d6e u0 dev.kompozr.showcase.videowindow/.MainActivity t9}")
+        );
+        assert_eq!(focused_app("  mFocusedApp=null\n"), None);
+        assert!(visible_windows("  mCurrentFocus=null\n").is_empty());
     }
 
     #[test]

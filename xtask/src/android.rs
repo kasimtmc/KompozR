@@ -652,18 +652,34 @@ fn dump_ui(o: &Options) -> Result<String, String> {
     let mut waited = 0;
     loop {
         let xml = dump_once(o)?;
-        let nodes = ui_nodes(&xml).unwrap_or_default();
-        match nodes.iter().find(|n| n.resource_id == ANR_WAIT) {
-            Some(wait) if emulator && waited < 5 => {
-                let (x, y) = wait.center();
-                println!("(the system says the app isn't responding: \"Wait\")");
-                adb(o, &["shell", "input", "tap", &x.to_string(), &y.to_string()])?;
-                waited += 1;
-                std::thread::sleep(Duration::from_secs(2));
-            }
-            _ => return Ok(xml),
+        if emulator && waited < 5 && answer_not_responding(o, &xml)?.is_some() {
+            waited += 1;
+            std::thread::sleep(Duration::from_secs(2));
+            continue;
         }
+        return Ok(xml);
     }
+}
+
+/// The system's dialog saying an app isn't responding, if `xml` (a [`dump_once`]) shows one: its "Wait" pressed, its
+/// title returned (the app it names). The dialog is found by its button on the screen, not by the window with the
+/// focus: CI's emulator showed one over the app while `dumpsys window` still named the launcher as focused.
+fn answer_not_responding(o: &Options, xml: &str) -> Result<Option<String>, String> {
+    let nodes = ui_nodes(xml).unwrap_or_default();
+    let Some(wait) = nodes.iter().find(|n| n.resource_id == ANR_WAIT) else { return Ok(None) };
+    let title = not_responding_title(&nodes);
+    let (x, y) = wait.center();
+    println!("(the system says {title}: \"Wait\")");
+    adb(o, &["shell", "input", "tap", &x.to_string(), &y.to_string()])?;
+    Ok(Some(title))
+}
+
+/// What the dialog saying an app isn't responding says (its title, "<app> isn't responding"), or that it says so.
+fn not_responding_title(nodes: &[UiNode]) -> String {
+    nodes
+        .iter()
+        .find(|n| n.resource_id == "android:id/alertTitle" && !n.text.is_empty())
+        .map_or_else(|| "an app isn't responding".to_string(), |n| format!("\"{}\"", n.text))
 }
 
 /// The "Wait" button of the system's dialog saying an app isn't responding.
@@ -833,8 +849,8 @@ fn compare(a: &Path, b: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        UiNode, apksigner_args, keytool_args, newest_build_tools, option_file, probe_report, quoted, ui_nodes,
-        ui_summary, zipalign_args,
+        ANR_WAIT, UiNode, apksigner_args, keytool_args, newest_build_tools, not_responding_title, option_file,
+        probe_report, quoted, ui_nodes, ui_summary, zipalign_args,
     };
     use std::path::Path;
 
@@ -930,6 +946,18 @@ mod tests {
         assert!(summary.check().is_ok());
         assert!(ui_summary(&nodes[4..]).check().is_err());
         assert!(ui_nodes("<hierarchy><node").is_err());
+    }
+
+    #[test]
+    fn the_not_responding_dialogs_title_is_read() {
+        let title = UiNode {
+            resource_id: "android:id/alertTitle".into(),
+            text: "Pixel Launcher isn't responding".into(),
+            ..UiNode::default()
+        };
+        let wait = UiNode { resource_id: ANR_WAIT.into(), text: "Wait".into(), ..UiNode::default() };
+        assert_eq!(not_responding_title(&[title, wait.clone()]), "\"Pixel Launcher isn't responding\"");
+        assert_eq!(not_responding_title(&[wait]), "an app isn't responding");
     }
 
     #[test]
