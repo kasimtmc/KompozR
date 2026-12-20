@@ -16,7 +16,7 @@ use std::ffi::c_void;
 
 /// A window's handle (its value): the platform's helper window, where the icons' callbacks come.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Hwnd(pub isize);
+pub(crate) struct Hwnd(pub isize);
 
 impl Hwnd {
     fn raw(self) -> HWND {
@@ -24,19 +24,19 @@ impl Hwnd {
     }
 
     /// A timer of the window's own: WM_TIMER with `id` every `ms`.
-    pub fn set_timer(self, id: usize, ms: u32) {
+    pub(crate) fn set_timer(self, id: usize, ms: u32) {
         // SAFETY: no timer procedure: WM_TIMER messages to the window.
         unsafe { SetTimer(Some(self.raw()), id, ms, None) };
     }
 
-    pub fn kill_timer(self, id: usize) {
+    pub(crate) fn kill_timer(self, id: usize) {
         // SAFETY: the window's own timer.
         let _ = unsafe { KillTimer(Some(self.raw()), id) };
     }
 
     /// Message `message` let in from processes of lower integrity too (an elevated app's window still hears the
     /// shell's "TaskbarCreated"); where Windows has no such filter (wine), nothing.
-    pub fn allow_message(self, message: u32) {
+    pub(crate) fn allow_message(self, message: u32) {
         use ::windows::Win32::UI::WindowsAndMessaging::{ChangeWindowMessageFilterEx, MSGFLT_ALLOW};
         // SAFETY: the window's own filter; no information asked back.
         let _ = unsafe { ChangeWindowMessageFilterEx(self.raw(), message, MSGFLT_ALLOW, None) };
@@ -57,12 +57,12 @@ fn instance() -> ::windows::Win32::Foundation::HINSTANCE {
 }
 
 /// The last Win32 error, as text (for the log).
-pub fn last_error() -> String {
+pub(crate) fn last_error() -> String {
     std::io::Error::last_os_error().to_string()
 }
 
 /// The system metric `index` at `dpi`.
-pub fn system_metric_for_dpi(index: SYSTEM_METRICS_INDEX, dpi: u32) -> i32 {
+pub(crate) fn system_metric_for_dpi(index: SYSTEM_METRICS_INDEX, dpi: u32) -> i32 {
     // SAFETY: a query.
     unsafe { ::windows::Win32::UI::HiDpi::GetSystemMetricsForDpi(index, dpi) }
 }
@@ -75,12 +75,12 @@ fn system_dpi() -> u32 {
 
 /// An icon made from straight RGBA pixels (a tray icon's picture), destroyed when it goes.
 #[derive(Debug)]
-pub struct Icon(HICON);
+pub(crate) struct Icon(HICON);
 
 impl Icon {
     /// `rgba` (`width` × `height`, the top row first) as an icon with an alpha channel (a 32-bit DIB with a mask
     /// all zeros); none if it can't be made.
-    pub fn from_rgba(width: i32, height: i32, rgba: &[u8]) -> Option<Icon> {
+    pub(crate) fn from_rgba(width: i32, height: i32, rgba: &[u8]) -> Option<Icon> {
         if width <= 0 || height <= 0 || rgba.len() < (width * height * 4) as usize {
             return None;
         }
@@ -127,7 +127,7 @@ impl Drop for Icon {
 
 impl Icon {
     /// The program's icon (its resource 1, else Windows' application icon) at `size` pixels, owned.
-    pub fn program(size: i32) -> Option<Icon> {
+    pub(crate) fn program(size: i32) -> Option<Icon> {
         use ::windows::Win32::UI::WindowsAndMessaging as w;
         // SAFETY: loads the program's own resource by id (MAKEINTRESOURCE(1)) as a new icon (not shared: destroyed by
         // its `Icon`), else copies Windows' shared application icon into one of ours.
@@ -152,7 +152,7 @@ impl Icon {
 }
 
 /// What an icon of the notification area is told (`Shell_NotifyIconW`): its picture, its tooltip, a notification.
-pub struct NotifyIcon<'a> {
+pub(crate) struct NotifyIcon<'a> {
     pub hwnd: Hwnd,
     pub id: u32,
     /// The message its callbacks come to the window as (NIF_MESSAGE).
@@ -206,7 +206,7 @@ impl NotifyIcon<'_> {
 
     /// Put in the notification area, then told it speaks NOTIFYICON_VERSION_4 (its callbacks' events and anchors);
     /// whether the shell took it.
-    pub fn add(&self) -> bool {
+    pub(crate) fn add(&self) -> bool {
         use ::windows::Win32::UI::Shell as s;
         let mut d = self.data();
         // SAFETY: `d` is a NOTIFYICONDATAW whose cbSize says so, its handles the caller's (alive through the call:
@@ -222,7 +222,7 @@ impl NotifyIcon<'_> {
     }
 
     /// What it says changed on the icon there (a notification shown); whether the shell took it.
-    pub fn modify(&self) -> bool {
+    pub(crate) fn modify(&self) -> bool {
         use ::windows::Win32::UI::Shell as s;
         let d = self.data();
         // SAFETY: as `add`'s.
@@ -230,7 +230,7 @@ impl NotifyIcon<'_> {
     }
 
     /// Taken out of the notification area.
-    pub fn delete(&self) -> bool {
+    pub(crate) fn delete(&self) -> bool {
         use ::windows::Win32::UI::Shell as s;
         let d = self.data();
         // SAFETY: as `add`'s.
@@ -239,14 +239,14 @@ impl NotifyIcon<'_> {
 }
 
 /// The number of the message named `name` (the same in every process of the session: "TaskbarCreated"); 0 if none.
-pub fn register_window_message(name: &str) -> u32 {
+pub(crate) fn register_window_message(name: &str) -> u32 {
     let name = wide(name);
     // SAFETY: the name lives through the call.
     unsafe { ::windows::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW(PCWSTR(name.as_ptr())) }
 }
 
 /// Whether a top-level window of class `class` is there (the taskbar's: "Shell_TrayWnd").
-pub fn window_of_class_exists(class: &str) -> bool {
+pub(crate) fn window_of_class_exists(class: &str) -> bool {
     let class = wide(class);
     // SAFETY: the class name lives through the call; no title asked for.
     unsafe { ::windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()) }
@@ -254,14 +254,14 @@ pub fn window_of_class_exists(class: &str) -> bool {
 }
 
 /// (stage 19) The system's double click time, ms (`GetDoubleClickTime`; 500 where it says none).
-pub fn double_click_time() -> u32 {
+pub(crate) fn double_click_time() -> u32 {
     // SAFETY: a query of the user's setting.
     let ms = unsafe { ::windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() };
     if ms > 0 { ms } else { 500 }
 }
 
 /// The primary monitor's DPI (where the taskbar's notification area is); the system's where it isn't told.
-pub fn primary_monitor_dpi() -> u32 {
+pub(crate) fn primary_monitor_dpi() -> u32 {
     use ::windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
     let (mut x, mut y) = (0u32, 0u32);
     // SAFETY: the primary monitor's handle (a query), the DPIs written.

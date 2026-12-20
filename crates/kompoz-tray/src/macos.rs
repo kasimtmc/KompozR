@@ -69,7 +69,7 @@ impl TrayTarget {
 
 /// What the status items share: the main thread, the application (its current event: how a button was pressed), the
 /// target of their buttons and menus' items.
-pub struct Shared {
+pub(crate) struct Shared {
     mtm: MainThreadMarker,
     app: Retained<NSApplication>,
     target: Retained<TrayTarget>,
@@ -154,7 +154,7 @@ struct Shown {
 
 /// The app's status items, and their menus' items by their tags (the tag less one: the tray icon and the path).
 #[derive(Default)]
-pub struct Trays {
+pub(crate) struct Trays {
     shown: RefCell<Vec<Shown>>,
     items: RefCell<Vec<(u64, Vec<usize>)>>,
 }
@@ -162,7 +162,7 @@ pub struct Trays {
 impl Trays {
     /// The tray icons as they are now: those gone taken out of the status bar, new ones put in it, changed ones
     /// made again in place (their picture, tooltip and menu); the menus' tags numbered afresh.
-    pub fn sync(&self, shared: &Shared, trays: &[TrayIcon]) {
+    pub(crate) fn sync(&self, shared: &Shared, trays: &[TrayIcon]) {
         let bar = NSStatusBar::systemStatusBar();
         let mut shown = self.shown.borrow_mut();
         shown.retain(|s| {
@@ -222,7 +222,7 @@ impl Trays {
     }
 
     /// Tray icon `id`'s button pressed (`statusItemClicked:`): its menu opened, or its action, as the click was.
-    pub fn clicked(&self, shared: &Shared, id: u64) {
+    pub(crate) fn clicked(&self, shared: &Shared, id: u64) {
         let (item, menu) = {
             let shown = self.shown.borrow();
             let Some(s) = shown.iter().find(|s| s.icon.id == id) else { return };
@@ -260,7 +260,7 @@ impl Trays {
     }
 
     /// An item of a tray icon's menu clicked (`trayMenuItemClicked:`, its tag): to the tray's request.
-    pub fn menu_clicked(&self, tag: isize) {
+    pub(crate) fn menu_clicked(&self, tag: isize) {
         let found = usize::try_from(tag - 1).ok().and_then(|i| self.items.borrow().get(i).cloned());
         if let Some((tray, path)) = found {
             crate::deliver(TrayEvent::MenuItem { tray, path });

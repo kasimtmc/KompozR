@@ -5,55 +5,9 @@ crate	kompoz_tray
 item	Action	Action	Variant		TrayEvent		None	TrayEvent	REACHABLE
 param	tray	tray	u64	none		0
 param	at	at	Option<IntOffset>	none		0
-item	Action	Action	Variant	macos_click	TrayClick		None	TrayClick	
-item	Action	Action	Variant	notification_area	Reaction		None	Reaction	
-item	Action	Action	Variant	windows::notification_area	Reaction		None	Reaction	
-item	INFO_TITLE_UNITS	INFO_TITLE_UNITS	Value	notification_area			None	usize	
-item	INFO_TITLE_UNITS	INFO_TITLE_UNITS	Value	windows::notification_area			None	usize	
-item	INFO_UNITS	INFO_UNITS	Value	notification_area			None	usize	
-item	INFO_UNITS	INFO_UNITS	Value	windows::notification_area			None	usize	
-item	Menu	Menu	Variant	macos_click	TrayClick		None	TrayClick	
-item	Menu	Menu	Variant	notification_area	Reaction		None	Reaction	
-item	Menu	Menu	Variant	windows::notification_area	Reaction		None	Reaction	
 item	MenuItem	MenuItem	Variant		TrayEvent		None	TrayEvent	REACHABLE
 param	tray	tray	u64	none		0
 param	path	path	Vec<usize>	none		0
-item	NIIF_ERROR	NIIF_ERROR	Value	notification_area			None	u32	
-item	NIIF_ERROR	NIIF_ERROR	Value	windows::notification_area			None	u32	
-item	NIIF_INFO	NIIF_INFO	Value	notification_area			None	u32	
-item	NIIF_INFO	NIIF_INFO	Value	windows::notification_area			None	u32	
-item	NIIF_LARGE_ICON	NIIF_LARGE_ICON	Value	notification_area			None	u32	
-item	NIIF_LARGE_ICON	NIIF_LARGE_ICON	Value	windows::notification_area			None	u32	
-item	NIIF_NONE	NIIF_NONE	Value	notification_area			None	u32	
-item	NIIF_NONE	NIIF_NONE	Value	windows::notification_area			None	u32	
-item	NIIF_USER	NIIF_USER	Value	notification_area			None	u32	
-item	NIIF_USER	NIIF_USER	Value	windows::notification_area			None	u32	
-item	NIIF_WARNING	NIIF_WARNING	Value	notification_area			None	u32	
-item	NIIF_WARNING	NIIF_WARNING	Value	windows::notification_area			None	u32	
-item	NIN_BALLOONHIDE	NIN_BALLOONHIDE	Value	notification_area			None	u32	
-item	NIN_BALLOONHIDE	NIN_BALLOONHIDE	Value	windows::notification_area			None	u32	
-item	NIN_BALLOONSHOW	NIN_BALLOONSHOW	Value	notification_area			None	u32	
-item	NIN_BALLOONSHOW	NIN_BALLOONSHOW	Value	windows::notification_area			None	u32	
-item	NIN_BALLOONTIMEOUT	NIN_BALLOONTIMEOUT	Value	notification_area			None	u32	
-item	NIN_BALLOONTIMEOUT	NIN_BALLOONTIMEOUT	Value	windows::notification_area			None	u32	
-item	NIN_BALLOONUSERCLICK	NIN_BALLOONUSERCLICK	Value	notification_area			None	u32	
-item	NIN_BALLOONUSERCLICK	NIN_BALLOONUSERCLICK	Value	windows::notification_area			None	u32	
-item	NIN_KEYSELECT	NIN_KEYSELECT	Value	notification_area			None	u32	
-item	NIN_KEYSELECT	NIN_KEYSELECT	Value	windows::notification_area			None	u32	
-item	NIN_SELECT	NIN_SELECT	Value	notification_area			None	u32	
-item	NIN_SELECT	NIN_SELECT	Value	windows::notification_area			None	u32	
-item	Nothing	Nothing	Variant	notification_area	Reaction		None	Reaction	
-item	Nothing	Nothing	Variant	windows::notification_area	Reaction		None	Reaction	
-item	NotificationClicked	NotificationClicked	Variant	notification_area	Reaction		None	Reaction	
-item	NotificationClicked	NotificationClicked	Variant	windows::notification_area	Reaction		None	Reaction	
-item	NotificationGone	NotificationGone	Variant	notification_area	Reaction		None	Reaction	
-item	NotificationGone	NotificationGone	Variant	windows::notification_area	Reaction		None	Reaction	
-item	Other	Other	Variant	macos_click	Press		None	Press	
-item	Primary	Primary	Variant	macos_click	Press		None	Press	
-item	RETRY_TIMER	RETRY_TIMER	Value	windows			None	usize	
-item	Secondary	Secondary	Variant	macos_click	Press		None	Press	
-item	TIP_UNITS	TIP_UNITS	Value	notification_area			None	usize	
-item	TIP_UNITS	TIP_UNITS	Value	windows::notification_area			None	usize	
 item	TRAY_SIZES	TRAY_SIZES	Value				None	[i32; 6]	REACHABLE
 item	Tray	Tray	Function				None	()	INLINE|KOMPOZABLE|NAMED|REACHABLE
 param	icon	icon	Rc<dyn Painter>	none		0
@@ -65,71 +19,25 @@ param	menu	menu	impl Fn(&MenuScope) + 'static	rust	| _: &MenuScope | { }	0	Fn	1	
 item	TrayAction	TrayAction	FunInterface				None	TrayAction	REACHABLE
 param	block	block	impl TrayAction	none		0	Fn	1	Option<IntOffset>	()		0	0
 item	TrayState	TrayState	Function				None	TrayState	REACHABLE
-item	WM_CONTEXTMENU	WM_CONTEXTMENU	Value	notification_area			None	u32	
-item	WM_CONTEXTMENU	WM_CONTEXTMENU	Value	windows::notification_area			None	u32	
-item	WM_LBUTTONDBLCLK	WM_LBUTTONDBLCLK	Value	notification_area			None	u32	
-item	WM_LBUTTONDBLCLK	WM_LBUTTONDBLCLK	Value	windows::notification_area			None	u32	
-item	WM_TRAY	WM_TRAY	Value	windows			None	u32	
 item	action	action	Method		TrayRequest		Ref	()	REACHABLE
 param	at	at	Option<IntOffset>	none		0
 item	actionOnSingleClick	action_on_single_click	Method		TrayRequest		Ref	bool	REACHABLE
-item	add	add	Method	windows::sys	NotifyIcon		Ref	bool	
-item	allowMessage	allow_message	Method	windows::sys	Hwnd		Value	()	
-param	message	message	u32	none		0
 item	available	available	Method	linux	StatusNotifier		Ref	bool	REACHABLE
-item	clicked	clicked	Method	macos	Trays		Ref	()	
-param	shared	shared	&Shared	none		0
-param	id	id	u64	none		0
-item	delete	delete	Method	windows::sys	NotifyIcon		Ref	bool	
 item	deliver	deliver	Function				None	()	REACHABLE
 param	event	event	TrayEvent	none		0
-item	displaysChanged	displays_changed	Method	windows	Trays		Ref	()	
-param	hwnd	hwnd	Hwnd	none		0
-item	doubleClickTime	double_click_time	Function	windows::sys			None	u32	
-item	field	field	Function	notification_area			None	Vec<u16>	
-param	text	text	&str	none		0
-param	units	units	usize	none		0
-item	field	field	Function	windows::notification_area			None	Vec<u16>	
-param	text	text	&str	none		0
-param	units	units	usize	none		0
-item	fromRgba	from_rgba	Function	windows::sys	Icon		None	Option<Icon>	
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	rgba	rgba	&[u8]	none		0
 item	handle	handle	Method		TrayRequest		Ref	()	REACHABLE
 param	event	event	&TrayEvent	none		0
 item	icon	icon	Method		TrayRequest		Ref	Rc<dyn Painter>	REACHABLE
 item	iconShown	icon_shown	Method		TrayRequest		Ref	TrayIcon	REACHABLE
 item	id	id	Method		TrayRequest		Ref	u64	REACHABLE
-item	infoFlags	info_flags	Function	notification_area			None	u32	
-param	kind	kind	NotificationType	none		0
-param	has_picture	hasPicture	bool	none		0
-item	infoFlags	info_flags	Function	windows::notification_area			None	u32	
-param	kind	kind	NotificationType	none		0
-param	has_picture	hasPicture	bool	none		0
 item	intoAction	into_action	Method			TrayAction	Value	Rc<dyn Fn(Option<IntOffset>)>	REACHABLE
 item	isTraySupported	is_tray_supported	Function				None	bool	REACHABLE
-item	killTimer	kill_timer	Method	windows::sys	Hwnd		Value	()	
-param	id	id	usize	none		0
-item	lastError	last_error	Function	windows::sys			None	String	
 item	menu	menu	Method		TrayRequest		Ref	Vec<MenuItem>	REACHABLE
-item	menuClicked	menu_clicked	Method	macos	Trays		Ref	()	
-param	tag	tag	isize	none		0
-item	message	message	Method	windows	Trays		Ref	Vec<TrayEvent>	
-param	hwnd	hwnd	Hwnd	none		0
-param	w	w	usize	none		0
-param	l	l	isize	none		0
-item	modify	modify	Method	windows::sys	NotifyIcon		Ref	bool	
 item	new	new	Function		TrayState		None	TrayState	REACHABLE
 item	new	new	Function	linux	StatusNotifier		None	StatusNotifier	REACHABLE
 param	app	app	&str	none		0
 param	address	address	Option<String>	none		0
 param	on_event	onEvent	Arc<dyn Fn(TrayEvent) + Send + Sync>	none		0	Fn	1	TrayEvent	()		0	0
-item	new	new	Function	windows	Trays		None	Trays	
-item	notificationTexts	notification_texts	Function	notification_area			None	(&str, &str)	
-param	n	n	&Notification	none		0
-item	notificationTexts	notification_texts	Function	windows::notification_area			None	(&str, &str)	
-param	n	n	&Notification	none		0
 item	notifications	notifications	Method		RecordingTray		Ref	Vec<(u64, Notification)>	REACHABLE
 item	notify	notify	Method			TrayBackend	Ref	()	REACHABLE
 param	tray	tray	&TrayIcon	none		0
@@ -137,168 +45,61 @@ param	notification	notification	&Notification	none		0
 item	notify	notify	Method	linux	StatusNotifier		Ref	()	REACHABLE
 param	tray	tray	&TrayIcon	none		0
 param	notification	notification	&Notification	none		0
-item	notify	notify	Method	windows	Trays		Ref	()	
-param	hwnd	hwnd	Hwnd	none		0
-param	tray	tray	&TrayIcon	none		0
-param	n	n	&Notification	none		0
-param	app_title	appTitle	&str	none		0
-item	of	of	Function	notification_area	Callback		None	Rc<dyn Fn()>	
-param	w	w	usize	none		0
-param	l	l	isize	none		0
-item	of	of	Function	windows::notification_area	Callback		None	Rc<dyn Fn()>	
-param	w	w	usize	none		0
-param	l	l	isize	none		0
-item	primaryMonitorDpi	primary_monitor_dpi	Function	windows::sys			None	u32	
-item	program	program	Function	windows::sys	Icon		None	Option<Icon>	
-param	size	size	i32	none		0
-item	reaction	reaction	Function	notification_area			None	Reaction	
-param	event	event	u32	none		0
-param	has_menu	hasMenu	bool	none		0
-param	single_click	singleClick	bool	none		0
-item	reaction	reaction	Function	windows::notification_area			None	Reaction	
-param	event	event	u32	none		0
-param	has_menu	hasMenu	bool	none		0
-param	single_click	singleClick	bool	none		0
-item	registerWindowMessage	register_window_message	Function	windows::sys			None	u32	
-param	name	name	&str	none		0
 item	rememberTrayState	remember_tray_state	Function				None	TrayState	KOMPOZABLE|REACHABLE
-item	retry	retry	Method	windows	Trays		Ref	()	
-param	hwnd	hwnd	Hwnd	none		0
 item	sendNotification	send_notification	Method		TrayState		Ref	()	REACHABLE
 param	notification	notification	Notification	none		0
-item	setTimer	set_timer	Method	windows::sys	Hwnd		Value	()	
-param	id	id	usize	none		0
-param	ms	ms	u32	none		0
 item	setTrayBackend	set_tray_backend	Function				None	()	REACHABLE
 param	backend	backend	Option<Rc<dyn TrayBackend>>	none		0
-item	singleClickRepeats	single_click_repeats	Function	notification_area			None	bool	
-param	since_ms	sinceMs	Option<u64>	none		0
-param	double_click_ms	doubleClickMs	u32	none		0
-item	singleClickRepeats	single_click_repeats	Function	windows::notification_area			None	bool	
-param	since_ms	sinceMs	Option<u64>	none		0
-param	double_click_ms	doubleClickMs	u32	none		0
 item	supported	supported	Method			TrayBackend	Ref	bool	REACHABLE
-item	supported	supported	Method	windows	Trays		Ref	bool	
 item	sync	sync	Method			TrayBackend	Ref	()	REACHABLE
 param	trays	trays	&[TrayIcon]	none		0
 item	sync	sync	Method	linux	StatusNotifier		Ref	()	REACHABLE
 param	trays	trays	&[TrayIcon]	none		0
-item	sync	sync	Method	macos	Trays		Ref	()	
-param	shared	shared	&Shared	none		0
-param	trays	trays	&[TrayIcon]	none		0
-item	sync	sync	Method	windows	Trays		Ref	()	
-param	hwnd	hwnd	Hwnd	none		0
-param	trays	trays	&[TrayIcon]	none		0
-item	systemMetricForDpi	system_metric_for_dpi	Function	windows::sys			None	i32	
-param	index	index	SYSTEM_METRICS_INDEX	none		0
-param	dpi	dpi	u32	none		0
 item	takeNotifications	take_notifications	Method		TrayRequest		Ref	Vec<Notification>	REACHABLE
 item	takeNotifications	take_notifications	Method		TrayState		Ref	Vec<Notification>	REACHABLE
-item	taskbarCreated	taskbar_created	Method	windows	Trays		Ref	u32	
-item	taskbarMade	taskbar_made	Method	windows	Trays		Ref	()	
-param	hwnd	hwnd	Hwnd	none		0
 item	tooltip	tooltip	Method		TrayRequest		Ref	Option<String>	REACHABLE
 item	tray	tray	Method		TrayEvent		Ref	u64	REACHABLE
 item	trayBackend	tray_backend	Function				None	Option<Rc<dyn TrayBackend>>	REACHABLE
-item	trayClick	tray_click	Function	macos_click			None	TrayClick	
-param	press	press	Press	none		0
-param	has_menu	hasMenu	bool	none		0
 item	trays	trays	Function				None	Vec<Rc<TrayRequest>>	REACHABLE
 item	trays	trays	Method		RecordingTray		Ref	Vec<TrayIcon>	REACHABLE
 item	version	version	Method		TrayRequest		Ref	u64	REACHABLE
-item	windowOfClassExists	window_of_class_exists	Function	windows::sys			None	bool	
-param	class	class	&str	none		0
 deref	Backend	TrayBackend
 deref	NoTrayAction	TrayAction
 deref	RecordingTray	TrayBackend
 deref	StatusNotifier	TrayBackend
 generics	TrayAction	1	M
-package	Callback
-package	Hwnd
-package	INFO_TITLE_UNITS
-package	INFO_UNITS
-package	Icon
-package	NIIF_ERROR
-package	NIIF_INFO
-package	NIIF_LARGE_ICON
-package	NIIF_NONE
-package	NIIF_USER
-package	NIIF_WARNING
-package	NIN_BALLOONHIDE
-package	NIN_BALLOONSHOW
-package	NIN_BALLOONTIMEOUT
-package	NIN_BALLOONUSERCLICK
-package	NIN_KEYSELECT
-package	NIN_SELECT
 package	NoTrayAction
-package	NotifyIcon
-package	Press
-package	RETRY_TIMER
-package	Reaction
 package	RecordingTray
-package	Shared
 package	StatusNotifier
-package	TIP_UNITS
 package	TRAY_SIZES
 package	Tray
 package	TrayAction
 package	TrayBackend
-package	TrayClick
 package	TrayEvent
 package	TrayIcon
 package	TrayRequest
 package	TrayState
-package	Trays
-package	WM_CONTEXTMENU
-package	WM_LBUTTONDBLCLK
-package	WM_TRAY
 package	action
 package	actionOnSingleClick
-package	add
-package	allowMessage
 package	available
-package	clicked
-package	delete
 package	deliver
-package	displaysChanged
-package	doubleClickTime
-package	field
 package	handle
 package	icon
 package	iconShown
 package	id
-package	infoFlags
 package	intoAction
 package	isTraySupported
-package	killTimer
-package	lastError
 package	menu
-package	menuClicked
-package	message
-package	modify
-package	notificationTexts
 package	notifications
 package	notify
-package	primaryMonitorDpi
-package	reaction
-package	registerWindowMessage
 package	rememberTrayState
-package	retry
 package	sendNotification
-package	setTimer
 package	setTrayBackend
-package	singleClickRepeats
 package	supported
 package	sync
-package	systemMetricForDpi
 package	takeNotifications
-package	taskbarCreated
-package	taskbarMade
-package	timer
 package	tooltip
 package	tray
 package	trayBackend
-package	trayClick
 package	trays
 package	version
-package	windowOfClassExists

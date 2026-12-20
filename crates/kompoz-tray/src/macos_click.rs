@@ -2,7 +2,7 @@
 
 /// How a status item's button was pressed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Press {
+pub(crate) enum Press {
     /// The left button.
     Primary,
     /// The right button, or the left with Control held (macOS's secondary click).
@@ -13,7 +13,7 @@ pub enum Press {
 
 /// What a press on a tray icon does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TrayClick {
+pub(crate) enum TrayClick {
     /// Its menu opens.
     Menu,
     /// Its `on_action`.
@@ -23,7 +23,7 @@ pub enum TrayClick {
 /// What `press` does on a tray icon with a menu or without one: Compose Desktop's Tray on macOS opens the menu on a
 /// left click and calls `on_action` on a right click; without a menu, `on_action` is the left click's too (it would
 /// do nothing else).
-pub fn tray_click(press: Press, has_menu: bool) -> TrayClick {
+pub(crate) fn tray_click(press: Press, has_menu: bool) -> TrayClick {
     match press {
         Press::Secondary => TrayClick::Action,
         Press::Primary | Press::Other if has_menu => TrayClick::Menu,

@@ -9,33 +9,33 @@
 use kompoz_notifications::{Notification, NotificationType};
 
 // The callbacks' events (winuser.h, shellapi.h).
-pub const WM_CONTEXTMENU: u32 = 0x007B;
-pub const WM_LBUTTONDBLCLK: u32 = 0x0203;
-pub const NIN_SELECT: u32 = 0x0400;
+pub(crate) const WM_CONTEXTMENU: u32 = 0x007B;
+pub(crate) const WM_LBUTTONDBLCLK: u32 = 0x0203;
+pub(crate) const NIN_SELECT: u32 = 0x0400;
 /// NIN_SELECT | NINF_KEY: Enter (or Space) on the icon the keyboard reached.
-pub const NIN_KEYSELECT: u32 = 0x0401;
-pub const NIN_BALLOONSHOW: u32 = 0x0402;
-pub const NIN_BALLOONHIDE: u32 = 0x0403;
-pub const NIN_BALLOONTIMEOUT: u32 = 0x0404;
-pub const NIN_BALLOONUSERCLICK: u32 = 0x0405;
+pub(crate) const NIN_KEYSELECT: u32 = 0x0401;
+pub(crate) const NIN_BALLOONSHOW: u32 = 0x0402;
+pub(crate) const NIN_BALLOONHIDE: u32 = 0x0403;
+pub(crate) const NIN_BALLOONTIMEOUT: u32 = 0x0404;
+pub(crate) const NIN_BALLOONUSERCLICK: u32 = 0x0405;
 
 // A notification's icon (shellapi.h's NIIF_*).
-pub const NIIF_NONE: u32 = 0;
-pub const NIIF_INFO: u32 = 1;
-pub const NIIF_WARNING: u32 = 2;
-pub const NIIF_ERROR: u32 = 3;
-pub const NIIF_USER: u32 = 4;
-pub const NIIF_LARGE_ICON: u32 = 0x20;
+pub(crate) const NIIF_NONE: u32 = 0;
+pub(crate) const NIIF_INFO: u32 = 1;
+pub(crate) const NIIF_WARNING: u32 = 2;
+pub(crate) const NIIF_ERROR: u32 = 3;
+pub(crate) const NIIF_USER: u32 = 4;
+pub(crate) const NIIF_LARGE_ICON: u32 = 0x20;
 
 /// How many UTF-16 units each of NOTIFYICONDATAW's texts holds, its terminating zero among them.
-pub const TIP_UNITS: usize = 128;
-pub const INFO_UNITS: usize = 256;
-pub const INFO_TITLE_UNITS: usize = 64;
+pub(crate) const TIP_UNITS: usize = 128;
+pub(crate) const INFO_UNITS: usize = 256;
+pub(crate) const INFO_TITLE_UNITS: usize = 64;
 
 /// A NOTIFYICON_VERSION_4 callback as it came: its event, its icon's id, where it happened (the screen's pixels: the
 /// pointer's, or the icon's for the keyboard's).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Callback {
+pub(crate) struct Callback {
     pub event: u32,
     pub icon: u32,
     pub x: i32,
@@ -45,7 +45,7 @@ pub struct Callback {
 impl Callback {
     /// The callback message's parameters: lParam's low word the event, its high word the icon; wParam the anchor's
     /// x and y (signed words: a monitor left of or above the primary one).
-    pub fn of(w: usize, l: isize) -> Callback {
+    pub(crate) fn of(w: usize, l: isize) -> Callback {
         let word = |v: usize, shift: u32| ((v >> shift) & 0xffff) as u16;
         Callback {
             event: word(l as usize, 0) as u32,
@@ -58,7 +58,7 @@ impl Callback {
 
 /// What a callback does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Reaction {
+pub(crate) enum Reaction {
     /// The icon's `on_action`.
     Action,
     /// Its menu opens at the callback's anchor.
@@ -76,7 +76,7 @@ pub enum Reaction {
 /// notification is `on_action` (AWT's ActionEvent of a message's click). With `single_click` (the tray's
 /// `action_on_single_click`), a click (NIN_SELECT, as its button comes up) is `on_action` and a double click's second
 /// click nothing more ([`single_click_repeats`] tells a double click's own NIN_SELECT apart).
-pub fn reaction(event: u32, has_menu: bool, single_click: bool) -> Reaction {
+pub(crate) fn reaction(event: u32, has_menu: bool, single_click: bool) -> Reaction {
     match event {
         NIN_SELECT if single_click => Reaction::Action,
         WM_LBUTTONDBLCLK if single_click => Reaction::Nothing,
@@ -93,13 +93,13 @@ pub fn reaction(event: u32, has_menu: bool, single_click: bool) -> Reaction {
 /// (stage 19) Whether a click acted on by a single click ([`reaction`]'s `single_click`) is the second of a double
 /// click — `since_ms` after the one before that acted, within the system's double click time —: one action for a
 /// double click (the shell sends a NIN_SELECT for each of its clicks).
-pub fn single_click_repeats(since_ms: Option<u64>, double_click_ms: u32) -> bool {
+pub(crate) fn single_click_repeats(since_ms: Option<u64>, double_click_ms: u32) -> bool {
     since_ms.is_some_and(|ms| ms <= u64::from(double_click_ms))
 }
 
 /// `text` as a NOTIFYICONDATAW field of `units` UTF-16 units: cut to fit with its zero (never between a surrogate
 /// pair's halves), then the zero.
-pub fn field(text: &str, units: usize) -> Vec<u16> {
+pub(crate) fn field(text: &str, units: usize) -> Vec<u16> {
     let mut out: Vec<u16> = Vec::with_capacity(units);
     let mut buffer = [0u16; 2];
     for c in text.chars() {
@@ -115,13 +115,13 @@ pub fn field(text: &str, units: usize) -> Vec<u16> {
 
 /// A notification's title and text as the shell shows them: the text is what makes a notification (an empty one
 /// takes it away), so a notification with a title only shows it as its text.
-pub fn notification_texts(n: &Notification) -> (&str, &str) {
+pub(crate) fn notification_texts(n: &Notification) -> (&str, &str) {
     if n.message.is_empty() { ("", n.title.as_str()) } else { (n.title.as_str(), n.message.as_str()) }
 }
 
 /// A notification's icon: its type's (Windows' information, warning and error icons), or for one without a type the
 /// tray icon's picture where there is one (`NIIF_USER`, large), as Linux's server shows it; else none.
-pub fn info_flags(kind: NotificationType, has_picture: bool) -> u32 {
+pub(crate) fn info_flags(kind: NotificationType, has_picture: bool) -> u32 {
     match kind {
         NotificationType::Info => NIIF_INFO,
         NotificationType::Warning => NIIF_WARNING,

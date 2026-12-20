@@ -33,11 +33,11 @@ use std::rc::Rc;
 use sys::{Hwnd, Icon, NotifyIcon};
 
 /// The message the notification area's callbacks come as.
-pub const WM_TRAY: u32 = wm::WM_APP + 0x63;
+pub(crate) const WM_TRAY: u32 = wm::WM_APP + 0x63;
 
 /// The timer that tries again to put in the icons the shell refused (a taskbar still starting: Explorer takes the
 /// notification area's icons only once its own is ready).
-pub const RETRY_TIMER: usize = 3;
+pub(crate) const RETRY_TIMER: usize = 3;
 const RETRY_MS: u32 = 2000;
 
 /// The ids of the icons put up for notifications sent through no tray icon shown start here (the tray icons' below).
@@ -64,7 +64,7 @@ struct Passing {
 }
 
 /// The app's icons in the notification area (the helper window's).
-pub struct Trays {
+pub(crate) struct Trays {
     shown: RefCell<Vec<Shown>>,
     passing: RefCell<Vec<Passing>>,
     next: Cell<u32>,
@@ -76,7 +76,7 @@ pub struct Trays {
 }
 
 impl Trays {
-    pub fn new() -> Trays {
+    pub(crate) fn new() -> Trays {
         Trays {
             shown: RefCell::new(Vec::new()),
             passing: RefCell::new(Vec::new()),
@@ -88,18 +88,18 @@ impl Trays {
     }
 
     /// The message Explorer broadcasts as its taskbar is made (0: none).
-    pub fn taskbar_created(&self) -> u32 {
+    pub(crate) fn taskbar_created(&self) -> u32 {
         self.taskbar_created
     }
 
     /// Whether a taskbar with its notification area is there (AWT's `SystemTray.isSupported`).
-    pub fn supported(&self) -> bool {
+    pub(crate) fn supported(&self) -> bool {
         sys::window_of_class_exists("Shell_TrayWnd")
     }
 
     /// The tray icons as they are now: those gone taken out, new ones put in, changed ones told (their picture,
     /// their tooltip; their menus are built as they open).
-    pub fn sync(&self, hwnd: Hwnd, trays: &[TrayIcon]) {
+    pub(crate) fn sync(&self, hwnd: Hwnd, trays: &[TrayIcon]) {
         let mut shown = self.shown.borrow_mut();
         shown.retain(|s| {
             let kept = trays.iter().any(|t| t.id == s.icon.id);
@@ -170,7 +170,7 @@ impl Trays {
 
     /// The retry timer's turn: the icons the shell refused put in again, while there is a taskbar (the timer again
     /// for those it still refuses).
-    pub fn retry(&self, hwnd: Hwnd) {
+    pub(crate) fn retry(&self, hwnd: Hwnd) {
         hwnd.kill_timer(RETRY_TIMER);
         if !self.supported() {
             return; // (no taskbar: its "TaskbarCreated" puts them in when one comes)
@@ -182,7 +182,7 @@ impl Trays {
 
     /// A notification sent through tray icon `tray` (`app_title`: the tooltip of an icon put up for it where that
     /// one isn't shown): its balloon, a toast on Windows 10 and 11.
-    pub fn notify(&self, hwnd: Hwnd, tray: &TrayIcon, n: &Notification, app_title: &str) {
+    pub(crate) fn notify(&self, hwnd: Hwnd, tray: &TrayIcon, n: &Notification, app_title: &str) {
         let (title, text) = area::notification_texts(n);
         let (title, text) = (area::field(title, area::INFO_TITLE_UNITS), area::field(text, area::INFO_UNITS));
         let large = sys::system_metric_for_dpi(wm::SM_CXICON, self.dpi.get());
@@ -240,7 +240,7 @@ impl Trays {
     /// A callback of the notification area (`WM_TRAY`): what it is for the app — its tray icon's action, an item of
     /// its menu picked (the menu shown here, modal, the app stepped meanwhile by the window's timer) —; an icon put up
     /// for a notification taken away as the notification goes.
-    pub fn message(&self, hwnd: Hwnd, w: usize, l: isize) -> Vec<TrayEvent> {
+    pub(crate) fn message(&self, hwnd: Hwnd, w: usize, l: isize) -> Vec<TrayEvent> {
         let c = Callback::of(w, l);
         if c.icon >= PASSING_FIRST {
             if matches!(
@@ -283,7 +283,7 @@ impl Trays {
 
     /// Explorer (re)started: the icons put in its new notification area (a notification's own gone with the old;
     /// any the shell still has taken out first: a broadcast of another app's).
-    pub fn taskbar_made(&self, hwnd: Hwnd) {
+    pub(crate) fn taskbar_made(&self, hwnd: Hwnd) {
         for p in self.passing.borrow_mut().drain(..) {
             notify_icon(hwnd, p.id).delete();
         }
@@ -298,7 +298,7 @@ impl Trays {
 
     /// The displays or their settings changed: the pictures made again at the notification area's DPI where it
     /// changed.
-    pub fn displays_changed(&self, hwnd: Hwnd) {
+    pub(crate) fn displays_changed(&self, hwnd: Hwnd) {
         let dpi = sys::primary_monitor_dpi();
         if self.dpi.replace(dpi) == dpi {
             return;
