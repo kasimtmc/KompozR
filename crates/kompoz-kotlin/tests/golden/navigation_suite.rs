@@ -5,6 +5,8 @@
 ::kompoz::__kompoz_feature_material3_adaptive!("NavigationSuiteScaffoldLayout");
 ::kompoz::__kompoz_feature_material3_adaptive!("currentWindowAdaptiveInfoV2");
 ::kompoz::__kompoz_feature_material3!("Badge");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Home");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Settings");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Suite(tab: i32, on_tab: impl ::core::ops::Fn(i32) + 'static) {

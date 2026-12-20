@@ -128,6 +128,27 @@ pub fn needs(name: &str, lib: &Library) -> String {
     }
 }
 
+/// (stage 20) The umbrella's feature a Material icon needs: `theme` the path after `Icons.` (`Outlined`,
+/// `AutoMirrored.Rounded`; `Default` is `Filled`), `Icons.Outlined.Search` → `icons-outlined`; an icon of the core
+/// set in a theme the `icons` library has (`Icons.Filled.Add`) that library's feature (`icons`, where the umbrella
+/// gates it); none for a theme the table hasn't.
+pub fn icon_feature(theme: &str, name: &str) -> Option<&'static str> {
+    let (mirrored, base) = match theme.strip_prefix("AutoMirrored.") {
+        Some(base) => (true, base),
+        None => (false, theme),
+    };
+    let base = if base == "Default" { "Filled" } else { base };
+    let ix = index();
+    let &(_, feature, core) = ix.icon_themes.iter().find(|(t, _, _)| *t == base)?;
+    if core {
+        let full = if mirrored { format!("AutoMirrored.{base}") } else { base.to_string() };
+        if ix.icon_core.binary_search_by(|&(t, n)| (t, n).cmp(&(full.as_str(), name))).is_ok() {
+            return library_of("kompoz_material_icons_core").filter(|l| l.gated).map(|l| l.feature);
+        }
+    }
+    Some(feature)
+}
+
 /// (stage 20 WP-IDX) The feature a name of the index needs where every crate whose package has it is of a library
 /// the umbrella's features gate (the Kotlin output then calls its marker: the error is rustc's where the feature is
 /// off); none where one of them is always there, or where it is only a member's name (`SemanticsMatcher.and`: a

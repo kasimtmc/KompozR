@@ -13715,3 +13715,64 @@ catalog	zoomSpec	kompoz_zoomable
 catalog	zoomTo	kompoz_zoomable
 catalog	zoomToWith	kompoz_zoomable
 catalog	zoomable	kompoz_zoomable
+icon-theme	Filled	icons-filled	1
+icon-theme	Outlined	icons-outlined	0
+icon-theme	Rounded	icons-rounded	0
+icon-theme	Sharp	icons-sharp	0
+icon-theme	TwoTone	icons-twotone	0
+icon-core	AutoMirrored.Filled	ArrowBack
+icon-core	AutoMirrored.Filled	ArrowForward
+icon-core	AutoMirrored.Filled	ExitToApp
+icon-core	AutoMirrored.Filled	KeyboardArrowLeft
+icon-core	AutoMirrored.Filled	KeyboardArrowRight
+icon-core	AutoMirrored.Filled	List
+icon-core	AutoMirrored.Filled	Send
+icon-core	Filled	AccountBox
+icon-core	Filled	AccountCircle
+icon-core	Filled	Add
+icon-core	Filled	AddCircle
+icon-core	Filled	ArrowBack
+icon-core	Filled	ArrowDropDown
+icon-core	Filled	ArrowForward
+icon-core	Filled	Build
+icon-core	Filled	Call
+icon-core	Filled	Check
+icon-core	Filled	CheckCircle
+icon-core	Filled	Clear
+icon-core	Filled	Close
+icon-core	Filled	Create
+icon-core	Filled	DateRange
+icon-core	Filled	Delete
+icon-core	Filled	Done
+icon-core	Filled	Edit
+icon-core	Filled	Email
+icon-core	Filled	ExitToApp
+icon-core	Filled	Face
+icon-core	Filled	Favorite
+icon-core	Filled	FavoriteBorder
+icon-core	Filled	Home
+icon-core	Filled	Info
+icon-core	Filled	KeyboardArrowDown
+icon-core	Filled	KeyboardArrowLeft
+icon-core	Filled	KeyboardArrowRight
+icon-core	Filled	KeyboardArrowUp
+icon-core	Filled	List
+icon-core	Filled	LocationOn
+icon-core	Filled	Lock
+icon-core	Filled	MailOutline
+icon-core	Filled	Menu
+icon-core	Filled	MoreVert
+icon-core	Filled	Notifications
+icon-core	Filled	Person
+icon-core	Filled	Phone
+icon-core	Filled	Place
+icon-core	Filled	PlayArrow
+icon-core	Filled	Refresh
+icon-core	Filled	Search
+icon-core	Filled	Send
+icon-core	Filled	Settings
+icon-core	Filled	Share
+icon-core	Filled	ShoppingCart
+icon-core	Filled	Star
+icon-core	Filled	ThumbUp
+icon-core	Filled	Warning

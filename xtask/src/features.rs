@@ -13,7 +13,9 @@
 //! feature, with each feature alone, with the key combinations (`libraries::KEY_COMBINATIONS`: the template's set
 //! among them) and with `full`; each example alone (its own features, not the workspace's union); and a crate of its
 //! own depending on `kompoz` without features, whose Kotlin and Rust uses of gated names must fail with the "needs the
-//! `material3` library (feature `material3` of `kompoz`)" messages. `--list` prints the matrix's steps; `--chunk K/N`
+//! `material3` library (feature `material3` of `kompoz`)" messages; and one with `icons` only, whose icons of the
+//! other themes must fail with "`Icons.Outlined.Search` needs the `icons-outlined` library …" and which builds with the
+//! themes' features. `--list` prints the matrix's steps; `--chunk K/N`
 //! runs the steps whose index is K-1 modulo N.
 
 use crate::libraries::{self, KEY_COMBINATIONS, Table};
@@ -85,6 +87,8 @@ enum Step {
     Example(&'static str),
     /// The crate without features whose gated names must fail with the messages.
     Missing,
+    /// The crate with `icons` whose icons of other themes must fail with the messages, and build with the themes.
+    MissingIconTheme,
 }
 
 impl Step {
@@ -94,6 +98,7 @@ impl Step {
             Step::Umbrella(f) => format!("kompoz --features {}", f.join(",")),
             Step::Example(e) => format!("example {e}"),
             Step::Missing => "a missing feature's messages".to_string(),
+            Step::MissingIconTheme => "a missing icon theme's messages".to_string(),
         }
     }
 
@@ -109,6 +114,7 @@ impl Step {
             }
             Step::Example(e) => cargo(root, &["check", "-p", e]),
             Step::Missing => missing_feature(root),
+            Step::MissingIconTheme => missing_icon_theme(root),
         }
     }
 }
@@ -132,6 +138,7 @@ fn steps(map: &BTreeMap<String, Vec<String>>) -> Vec<Step> {
     out.push(Step::Umbrella(vec!["full".to_string()]));
     out.extend(EXAMPLES.iter().map(|e| Step::Example(e)));
     out.push(Step::Missing);
+    out.push(Step::MissingIconTheme);
     out
 }
 
@@ -139,58 +146,146 @@ fn steps(map: &BTreeMap<String, Vec<String>>) -> Vec<Step> {
 /// `kompoz` without features: Kotlin's syntax naming `Text` (material3) and `VideoPlayerSurface` (media), Rust's
 /// prelude naming `Surface` (its placeholder's deprecation, denied).
 fn missing_feature(root: &Path) -> Result<(), String> {
-    let dir = root.join("target/features-probe");
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(dir.join("src/bin")).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let kompoz = root.join("crates/kompoz").to_string_lossy().replace('\\', "/");
-    let files = [
-        (
-            "Cargo.toml".to_string(),
-            format!(
-                "[package]\nname = \"features-probe\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n\
-                 [dependencies]\nkompoz = {{ path = \"{kompoz}\" }}\n\n[workspace]\n"
-            ),
-        ),
-        (
-            "src/bin/kotlin.rs".to_string(),
-            "use kompoz::prelude::*;\n\nkompoz! {\n    @Kompozable\n    fun Probe() {\n        Text(\"x\")\n        \
-             VideoPlayerSurface()\n    }\n}\n\nfn main() {}\n"
-                .to_string(),
-        ),
-        (
-            "src/bin/rust.rs".to_string(),
-            "#![deny(deprecated)]\nuse kompoz::prelude::*;\n\nfn main() {\n    let _surface = Surface;\n}\n"
-                .to_string(),
-        ),
-    ];
-    for (name, text) in &files {
-        fs::write(dir.join(name), text).map_err(|e| format!("{name}: {e}"))?;
-    }
-    // (the workspace's lock: the same versions, nothing fetched)
-    fs::copy(root.join("Cargo.lock"), dir.join("Cargo.lock")).map_err(|e| format!("Cargo.lock: {e}"))?;
-    let out = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["check", "--keep-going", "--bins", "--manifest-path"])
-        .arg(dir.join("Cargo.toml"))
-        .env("CARGO_TARGET_DIR", root.join("target"))
-        .output()
-        .map_err(|e| format!("cargo: {e}"))?;
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    let expected = [
-        "`Text` needs the `material3` library (feature `material3` of `kompoz`)",
-        "`VideoPlayerSurface` needs the `media` library (feature `media` of `kompoz`)",
-        "`Surface` needs the `material3` library (feature `material3` of `kompoz`)",
-    ];
-    let missing: Vec<&str> = expected.iter().copied().filter(|e| !stderr.contains(e)).collect();
-    if out.status.success() || !missing.is_empty() {
-        let tail: Vec<&str> = stderr.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect();
-        return Err(format!(
-            "the crate without features {}; missing: {missing:?}\n{}",
-            if out.status.success() { "built" } else { "failed otherwise" },
-            tail.join("\n")
-        ));
-    }
-    let _ = fs::remove_dir_all(&dir);
+    let probe = Probe::write(
+        root,
+        "features-probe",
+        "",
+        "",
+        "@Kompozable\n    fun Probe() {\n        Text(\"x\")\n        VideoPlayerSurface()\n    }",
+        "fn main() {}",
+        "let _surface = Surface;",
+    )?;
+    probe.fails_with(
+        "the crate without features",
+        &[],
+        &[
+            "`Text` needs the `material3` library (feature `material3` of `kompoz`)",
+            "`VideoPlayerSurface` needs the `media` library (feature `media` of `kompoz`)",
+            "`Surface` needs the `material3` library (feature `material3` of `kompoz`)",
+        ],
+        &[],
+    )?;
+    probe.remove();
     Ok(())
+}
+
+/// The messages of a missing icon theme, from a crate of its own depending on `kompoz` with `icons` (the core set's
+/// filled icons): Kotlin's `Icons.Outlined.Search` (`icons-outlined`) and `Icons.Filled.Alarm` (an extended icon,
+/// `icons-filled`), Rust's `Icons::Outlined::Search()` (its theme's placeholder's deprecation, denied); none for the
+/// core set's `Icons.Filled.Add` nor Kotlin's `List`, and the crate builds with the themes' features (no false
+/// positive).
+fn missing_icon_theme(root: &Path) -> Result<(), String> {
+    let probe = Probe::write(
+        root,
+        "features-probe-icons",
+        ", features = [\"icons\"]",
+        "\n[features]\nthemes = [\"kompoz/icons-outlined\", \"kompoz/icons-filled\"]\n",
+        "fun icons(): List<ImageVector> = listOf(Icons.Outlined.Search, Icons.Filled.Alarm, Icons.Filled.Add)\n    \
+         fun sizes(): Int = List(3) { it }.size",
+        "fn main() {\n    let _ = (icons(), sizes());\n}",
+        "let _search = Icons::Outlined::Search();",
+    )?;
+    probe.fails_with(
+        "the crate with `icons` only",
+        &[],
+        &[
+            "`Icons.Outlined.Search` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)",
+            "`Icons.Filled.Alarm` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)",
+            "`Icons::Outlined` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)",
+        ],
+        &["`Icons.Filled.Add` needs", "`List` needs"],
+    )?;
+    let out = probe.check(&["--features", "themes"])?;
+    if !out.status.success() {
+        return Err(format!("the crate with the themes failed:\n{}", tail(&String::from_utf8_lossy(&out.stderr))));
+    }
+    probe.remove();
+    Ok(())
+}
+
+/// A crate of its own in the workspace's target directory, depending on `kompoz`: a Kotlin bin and a Rust bin.
+struct Probe {
+    dir: std::path::PathBuf,
+    target: std::path::PathBuf,
+}
+
+impl Probe {
+    /// `kompoz` the dependency's extra keys (`, features = [...]`), `features` the crate's own `[features]`, `kotlin`
+    /// the `kompoz! {}` block's text and `kotlin_main` its bin's `main`, `rust` the Rust bin's `main`'s body (with
+    /// the prelude, `deprecated` denied).
+    fn write(
+        root: &Path,
+        name: &str,
+        kompoz: &str,
+        features: &str,
+        kotlin: &str,
+        kotlin_main: &str,
+        rust: &str,
+    ) -> Result<Probe, String> {
+        let dir = root.join("target").join(name);
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src/bin")).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let path = root.join("crates/kompoz").to_string_lossy().replace('\\', "/");
+        let files = [
+            (
+                "Cargo.toml",
+                format!(
+                    "[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n\
+                     [dependencies]\nkompoz = {{ path = \"{path}\"{kompoz} }}\n{features}\n[workspace]\n"
+                ),
+            ),
+            (
+                "src/bin/kotlin.rs",
+                format!("use kompoz::prelude::*;\n\nkompoz! {{\n    {kotlin}\n}}\n\n{kotlin_main}\n"),
+            ),
+            (
+                "src/bin/rust.rs",
+                format!("#![deny(deprecated)]\nuse kompoz::prelude::*;\n\nfn main() {{\n    {rust}\n}}\n"),
+            ),
+        ];
+        for (file, text) in &files {
+            fs::write(dir.join(file), text).map_err(|e| format!("{file}: {e}"))?;
+        }
+        // (the workspace's lock: the same versions, nothing fetched)
+        fs::copy(root.join("Cargo.lock"), dir.join("Cargo.lock")).map_err(|e| format!("Cargo.lock: {e}"))?;
+        Ok(Probe { dir, target: root.join("target") })
+    }
+
+    fn check(&self, args: &[&str]) -> Result<std::process::Output, String> {
+        Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+            .args(["check", "--keep-going", "--bins", "--manifest-path"])
+            .arg(self.dir.join("Cargo.toml"))
+            .args(args)
+            .env("CARGO_TARGET_DIR", &self.target)
+            .output()
+            .map_err(|e| format!("cargo: {e}"))
+    }
+
+    /// `cargo check` with `args` must fail, saying each of `expected` and none of `unexpected`.
+    fn fails_with(&self, what: &str, args: &[&str], expected: &[&str], unexpected: &[&str]) -> Result<(), String> {
+        let out = self.check(args)?;
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let missing: Vec<&str> = expected.iter().copied().filter(|e| !stderr.contains(e)).collect();
+        let wrong: Vec<&str> = unexpected.iter().copied().filter(|e| stderr.contains(e)).collect();
+        if out.status.success() || !missing.is_empty() || !wrong.is_empty() {
+            return Err(format!(
+                "{what} {}; missing: {missing:?}; said wrongly: {wrong:?}\n{}",
+                if out.status.success() { "built" } else { "failed otherwise" },
+                tail(&stderr)
+            ));
+        }
+        Ok(())
+    }
+
+    fn remove(&self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// The last 40 lines of a command's output.
+fn tail(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(40)..].join("\n")
 }
 
 /// The manifests' rules (see the module's docs).
@@ -364,6 +459,7 @@ mod tests {
         assert_eq!(names[1], "kompoz --features a");
         assert!(names.contains(&"kompoz --features full".to_string()));
         assert!(names.contains(&"kompoz --features material3".to_string()));
-        assert_eq!(names.last().map(String::as_str), Some("a missing feature's messages"));
+        assert!(names.contains(&"a missing feature's messages".to_string()));
+        assert_eq!(names.last().map(String::as_str), Some("a missing icon theme's messages"));
     }
 }

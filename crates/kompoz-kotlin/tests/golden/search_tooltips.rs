@@ -8,6 +8,9 @@
 ::kompoz::__kompoz_feature_material3!("TooltipBox");
 ::kompoz::__kompoz_feature_material3!("RichTooltip");
 ::kompoz::__kompoz_feature_material3!("TextButton");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Menu");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Person");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Info");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub const tip_text: &str = "Configure permissions. Visit go/permissions for details";
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]

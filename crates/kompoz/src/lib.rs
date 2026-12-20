@@ -318,8 +318,12 @@ pub use kompoz_runtime::{kompozable, kompozable_block, kompozable_lambda, named,
 /// `Icons.Filled.Add`. The `icons` feature has the core set's (kompoz-material-icons-core) filled icons; each theme's
 /// feature (`icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`) every icon of the
 /// theme, the core set's and the extended set's (kompoz-material-icons-extended) alike (as Compose's extended icons
-/// are extension properties of core's `Icons.Filled` …). An icon of a theme whose feature is off isn't found: its
-/// module's doc says which feature has it.
+/// are extension properties of core's `Icons.Filled` …). A theme whose feature is off is a placeholder, deprecated
+/// with what to enable: `Icons::Outlined::Search()` warns "`Icons::Outlined` needs the `icons-outlined` library
+/// (feature `icons-outlined` of `kompoz`)" beside rustc's "not found" (the Kotlin syntax's `Icons.Outlined.Search`
+/// fails with "`Icons.Outlined.Search` needs the `icons-outlined` library …", and its `Icons.Filled.Alarm`, an
+/// extended icon, with "… needs the `icons-filled` library …"; in Rust an extended filled icon without `icons-filled`
+/// is only not found: `Filled` has the core set's, and a placeholder an icon would be thousands of items).
 #[cfg(feature = "icons")]
 #[allow(non_snake_case)]
 pub mod Icons {
@@ -330,38 +334,50 @@ pub mod Icons {
         #[cfg(feature = "icons-filled")]
         pub use kompoz_material_icons_extended::Icons::Filled::*;
     }
-    /// Compose's `Icons.Outlined`: its icons with the `icons-outlined` feature of `kompoz` (without it the
-    /// module is empty).
+    /// Compose's `Icons.Outlined`: its icons, with the `icons-outlined` feature of `kompoz`.
+    #[cfg(feature = "icons-outlined")]
     pub mod Outlined {
-        #[cfg(feature = "icons-outlined")]
         pub use kompoz_material_icons_core::Icons::Outlined::*;
-        #[cfg(feature = "icons-outlined")]
         pub use kompoz_material_icons_extended::Icons::Outlined::*;
     }
-    /// Compose's `Icons.Rounded`: its icons with the `icons-rounded` feature of `kompoz` (without it the
-    /// module is empty).
+    /// Without the `icons-outlined` feature: a placeholder whose use says what to enable, beside
+    /// rustc's "not found".
+    #[cfg(not(feature = "icons-outlined"))]
+    #[deprecated(note = "`Icons::Outlined` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)")]
+    pub enum Outlined {}
+    /// Compose's `Icons.Rounded`: its icons, with the `icons-rounded` feature of `kompoz`.
+    #[cfg(feature = "icons-rounded")]
     pub mod Rounded {
-        #[cfg(feature = "icons-rounded")]
         pub use kompoz_material_icons_core::Icons::Rounded::*;
-        #[cfg(feature = "icons-rounded")]
         pub use kompoz_material_icons_extended::Icons::Rounded::*;
     }
-    /// Compose's `Icons.Sharp`: its icons with the `icons-sharp` feature of `kompoz` (without it the
-    /// module is empty).
+    /// Without the `icons-rounded` feature: a placeholder whose use says what to enable, beside
+    /// rustc's "not found".
+    #[cfg(not(feature = "icons-rounded"))]
+    #[deprecated(note = "`Icons::Rounded` needs the `icons-rounded` library (feature `icons-rounded` of `kompoz`)")]
+    pub enum Rounded {}
+    /// Compose's `Icons.Sharp`: its icons, with the `icons-sharp` feature of `kompoz`.
+    #[cfg(feature = "icons-sharp")]
     pub mod Sharp {
-        #[cfg(feature = "icons-sharp")]
         pub use kompoz_material_icons_core::Icons::Sharp::*;
-        #[cfg(feature = "icons-sharp")]
         pub use kompoz_material_icons_extended::Icons::Sharp::*;
     }
-    /// Compose's `Icons.TwoTone`: its icons with the `icons-twotone` feature of `kompoz` (without it the
-    /// module is empty).
+    /// Without the `icons-sharp` feature: a placeholder whose use says what to enable, beside
+    /// rustc's "not found".
+    #[cfg(not(feature = "icons-sharp"))]
+    #[deprecated(note = "`Icons::Sharp` needs the `icons-sharp` library (feature `icons-sharp` of `kompoz`)")]
+    pub enum Sharp {}
+    /// Compose's `Icons.TwoTone`: its icons, with the `icons-twotone` feature of `kompoz`.
+    #[cfg(feature = "icons-twotone")]
     pub mod TwoTone {
-        #[cfg(feature = "icons-twotone")]
         pub use kompoz_material_icons_core::Icons::TwoTone::*;
-        #[cfg(feature = "icons-twotone")]
         pub use kompoz_material_icons_extended::Icons::TwoTone::*;
     }
+    /// Without the `icons-twotone` feature: a placeholder whose use says what to enable, beside
+    /// rustc's "not found".
+    #[cfg(not(feature = "icons-twotone"))]
+    #[deprecated(note = "`Icons::TwoTone` needs the `icons-twotone` library (feature `icons-twotone` of `kompoz`)")]
+    pub enum TwoTone {}
     /// Compose's `Icons.Default`: the filled ones.
     pub use Filled as Default;
 
@@ -374,38 +390,58 @@ pub mod Icons {
             #[cfg(feature = "icons-filled")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Filled::*;
         }
-        /// Compose's `Icons.AutoMirrored.Outlined`: its icons with the `icons-outlined` feature of `kompoz` (without it the
-        /// module is empty).
+        /// Compose's `Icons.AutoMirrored.Outlined`: its icons, with the `icons-outlined` feature of `kompoz`.
+        #[cfg(feature = "icons-outlined")]
         pub mod Outlined {
-            #[cfg(feature = "icons-outlined")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Outlined::*;
-            #[cfg(feature = "icons-outlined")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Outlined::*;
         }
-        /// Compose's `Icons.AutoMirrored.Rounded`: its icons with the `icons-rounded` feature of `kompoz` (without it the
-        /// module is empty).
+        /// Without the `icons-outlined` feature: a placeholder whose use says what to enable, beside
+        /// rustc's "not found".
+        #[cfg(not(feature = "icons-outlined"))]
+        #[deprecated(
+            note = "`Icons::AutoMirrored::Outlined` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)"
+        )]
+        pub enum Outlined {}
+        /// Compose's `Icons.AutoMirrored.Rounded`: its icons, with the `icons-rounded` feature of `kompoz`.
+        #[cfg(feature = "icons-rounded")]
         pub mod Rounded {
-            #[cfg(feature = "icons-rounded")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Rounded::*;
-            #[cfg(feature = "icons-rounded")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Rounded::*;
         }
-        /// Compose's `Icons.AutoMirrored.Sharp`: its icons with the `icons-sharp` feature of `kompoz` (without it the
-        /// module is empty).
+        /// Without the `icons-rounded` feature: a placeholder whose use says what to enable, beside
+        /// rustc's "not found".
+        #[cfg(not(feature = "icons-rounded"))]
+        #[deprecated(
+            note = "`Icons::AutoMirrored::Rounded` needs the `icons-rounded` library (feature `icons-rounded` of `kompoz`)"
+        )]
+        pub enum Rounded {}
+        /// Compose's `Icons.AutoMirrored.Sharp`: its icons, with the `icons-sharp` feature of `kompoz`.
+        #[cfg(feature = "icons-sharp")]
         pub mod Sharp {
-            #[cfg(feature = "icons-sharp")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Sharp::*;
-            #[cfg(feature = "icons-sharp")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Sharp::*;
         }
-        /// Compose's `Icons.AutoMirrored.TwoTone`: its icons with the `icons-twotone` feature of `kompoz` (without it the
-        /// module is empty).
+        /// Without the `icons-sharp` feature: a placeholder whose use says what to enable, beside
+        /// rustc's "not found".
+        #[cfg(not(feature = "icons-sharp"))]
+        #[deprecated(
+            note = "`Icons::AutoMirrored::Sharp` needs the `icons-sharp` library (feature `icons-sharp` of `kompoz`)"
+        )]
+        pub enum Sharp {}
+        /// Compose's `Icons.AutoMirrored.TwoTone`: its icons, with the `icons-twotone` feature of `kompoz`.
+        #[cfg(feature = "icons-twotone")]
         pub mod TwoTone {
-            #[cfg(feature = "icons-twotone")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::TwoTone::*;
-            #[cfg(feature = "icons-twotone")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::TwoTone::*;
         }
+        /// Without the `icons-twotone` feature: a placeholder whose use says what to enable, beside
+        /// rustc's "not found".
+        #[cfg(not(feature = "icons-twotone"))]
+        #[deprecated(
+            note = "`Icons::AutoMirrored::TwoTone` needs the `icons-twotone` library (feature `icons-twotone` of `kompoz`)"
+        )]
+        pub enum TwoTone {}
         /// Compose's `Icons.AutoMirrored.Default`: the filled ones.
         pub use Filled as Default;
     }

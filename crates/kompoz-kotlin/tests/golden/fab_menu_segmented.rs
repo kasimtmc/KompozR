@@ -3,6 +3,8 @@
 ::kompoz::__kompoz_feature_material3!("MultiChoiceSegmentedButtonRow");
 ::kompoz::__kompoz_feature_material3!("FloatingActionButtonMenu");
 ::kompoz::__kompoz_feature_material3!("ToggleFloatingActionButton");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Add");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Edit");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Segments(pick: i32, bold: bool) {

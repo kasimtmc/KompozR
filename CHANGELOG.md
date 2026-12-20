@@ -290,6 +290,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Windows: `--no-mpv` where the app has no `mpv` and the manifest doesn't say.
 - The guide's packaging part says what's packaged follows the features.
 
+### Icon themes' messages; the binary size an enforced budget (stage 20)
+
+- The Kotlin syntax's icons of a theme whose feature is off say what to enable: `Icons.Outlined.Search` without
+  `icons-outlined` fails with "`Icons.Outlined.Search` needs the `icons-outlined` library (feature `icons-outlined`
+  of `kompoz`)", the same for `Icons.Rounded`, `Icons.Sharp`, `Icons.TwoTone` and their `Icons.AutoMirrored` forms,
+  for an extended filled icon without `icons-filled` (`Icons.Filled.Alarm`, `Icons.Default.Alarm`) and for a core
+  set's icon without `icons`. The themes are a table (`icon-theme` lines of `crates/kompoz/libraries.txt`; the
+  umbrella's `umbrella.txt` has each theme's feature and the core set's 56 filled icon names), not an item an icon:
+  the thousands of extended icons add nothing to a build. In Rust, a theme whose feature is off is a deprecated
+  placeholder: `Icons::Outlined::Search()` warns "`Icons::Outlined` needs the `icons-outlined` library …" beside
+  rustc's error.
+- Fixed: Kotlin's backing `field` (in a property's accessor) was taken for the tray library's `field` and failed to
+  build without the `tray` feature.
+- The features matrix has a crate with `icons` only, whose Kotlin and Rust icons of other themes must fail with
+  those messages and which builds with the themes' features (no false positive; Kotlin's `List`, a core icon's
+  name too, isn't one).
+- `cargo xtask budgets --size`: the counter's release binary, stripped, against its target's budget in
+  `xtask/budgets.txt` (15,870,720 bytes on x86_64 Linux, measured locally until CI records its own) plus a 3%
+  tolerance, failing above it where the number was measured (CI against CI's, a machine of one's own against its);
+  the release build's time (a clean build's) a warning above 1.5 times the recorded one, never a failure. CI's `linux` job runs it and writes the size, the delta and the lines to record
+  into its summary; `--size --update` rewrites the host's lines. CONTRIBUTING (both languages) says what the budgets
+  are and how one is changed on purpose.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

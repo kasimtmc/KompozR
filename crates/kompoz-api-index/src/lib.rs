@@ -70,12 +70,18 @@
 //! library <crate> <library> <feature> <gated>
 //! pick <name> <crate>
 //! catalog <name> <crate>
+//! icon-theme <theme> <feature> <core>
+//! icon-core <theme> <name>
 //! ```
 //!
 //! - `library`: the crate is part of `library`, enabled by the umbrella's `feature`; `gated` 1 when the umbrella
 //!   has the feature (else the crate is always there).
 //! - `pick`: where several crates' preludes have `name`, the umbrella's prelude means `crate`'s.
 //! - `catalog`: a name of a crate's Kotlin package, for every crate of the umbrella, enabled or not.
+//! - `icon-theme`: a Material icon theme (`Outlined`, Kotlin's `Icons.Outlined` and `Icons.AutoMirrored.Outlined`)
+//!   and the umbrella's feature having every icon of it; `core` 1 when the `icons` library has the core set's icons
+//!   of the theme (listed by `icon-core`), the feature only the rest.
+//! - `icon-core`: an icon of the core set in a `core` theme (`Filled`, `AutoMirrored.Filled`).
 
 pub mod discover;
 mod json;

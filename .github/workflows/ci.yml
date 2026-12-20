@@ -93,6 +93,10 @@ jobs:
           KOMPOZ_DBUS_REQUIRED: "1"
           KOMPOZ_CURL_REQUIRED: "1"
           KOMPOZ_GSTREAMER_REQUIRED: "1"
+      # (stage 20) The budgets' sizes: the counter's release binary (this job's target directory and cache), a
+      # stripped copy measured against xtask/budgets.txt — the bytes CI measured plus the line's tolerance, over it
+      # fails —; its build time a warning only. The numbers, and the lines to record, in the job's summary.
+      - run: cargo xtask budgets --size
 
   # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-webview's wpe_webview test:
   # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,

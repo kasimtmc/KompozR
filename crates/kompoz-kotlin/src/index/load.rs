@@ -29,6 +29,11 @@ pub struct Index {
     pub libraries: Vec<Library>,
     /// The umbrella's catalog: every library's Kotlin package names (name, crate), sorted.
     pub catalog: Vec<(&'static str, &'static str)>,
+    /// The umbrella's icon themes: (theme, feature having every icon of it, whether the `icons` library has the core
+    /// set's icons of it).
+    pub icon_themes: Vec<(&'static str, &'static str, bool)>,
+    /// The core set's icons of those themes (theme — `Filled`, `AutoMirrored.Filled` —, name), sorted.
+    pub icon_core: Vec<(&'static str, &'static str)>,
     /// The crates whose fragments were read, sorted.
     pub crates: Vec<&'static str>,
     /// What went wrong finding or reading the fragments.
@@ -366,6 +371,8 @@ impl Index {
                     }
                     (true, "pick") => this.prelude_picks.push((f.next()?, f.next()?)),
                     (true, "catalog") => this.catalog.push((f.next()?, f.next()?)),
+                    (true, "icon-theme") => this.icon_themes.push((f.next()?, f.next()?, f.flag()?)),
+                    (true, "icon-core") => this.icon_core.push((f.next()?, f.next()?)),
                     _ => return Err(format!("an unknown record `{record}`")),
                 }
                 Ok(())
@@ -400,6 +407,8 @@ impl Index {
         set(&mut self.packages);
         set(&mut self.prelude_picks);
         set(&mut self.catalog);
+        set(&mut self.icon_themes);
+        set(&mut self.icon_core);
         set(&mut self.crates);
         self.twin_bounds.sort_by_key(|b| (b.krate, b.module, b.owner, b.rust, b.param));
         self.twin_bounds.dedup();

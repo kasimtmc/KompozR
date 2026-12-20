@@ -12,6 +12,8 @@
 ::kompoz::__kompoz_feature_resources!("stringResource");
 ::kompoz::__kompoz_feature_material3!("HorizontalDivider");
 ::kompoz::__kompoz_feature_material3!("TextField");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Home");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Settings");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq, Route, :: kompoz :: runtime :: Saveable)]
