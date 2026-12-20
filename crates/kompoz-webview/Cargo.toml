@@ -92,7 +92,16 @@ objc2-core-graphics = { version = "0.3.2", default-features = false, features = 
 # (webview_display's Windows steps)
 [target.'cfg(windows)'.dev-dependencies.windows]
 version = "0.62.2"
-features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"]
+# (and, where the drawn check fails, its diagnosis: DWM's cloaking, the window's DPI, PrintWindow's shot)
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]
 
 # The WebView tests on an engine of the test's: what the state and the
 # navigator tell it, its frames drawn, its input, the JS bridge, the console, the interceptor, cookies, the saved
