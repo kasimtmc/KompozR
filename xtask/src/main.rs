@@ -79,6 +79,16 @@
 //!                                a package's cargo check with rustc's errors and warnings on its Kotlin's lines
 //!                                (.kt files, kompoz! blocks), rustc's way, the Rust's place a note; kompoz-lsp's
 //!                                mapping, `kompoz-lsp --check` (check.rs)
+//! cargo xtask versions [--check | --set <core|library|crate> <version>]
+//!                                the packages' versions and what each declares of the core it works with
+//!                                ([package.metadata.kompoz]), the requirements of their dependencies on each other,
+//!                                the tested set and the compatibility matrix, written or checked (versions.rs)
+//! cargo xtask compat [--list] [--all]
+//!                                the compatibility matrix's pairs built: the releases' packages with the
+//!                                workspace's core and the workspace's with the releases' cores (compat.rs)
+//! cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>]
+//!                                the packages on crates.io in dependency order: what would be published checked
+//!                                (nothing published), or published by a maintainer's decision (publish.rs)
 //! ```
 //!
 //! Std, and syn to read Rust sources (the workspace's own, already built for its macros): building the workspace
@@ -95,6 +105,7 @@ mod app_crate;
 mod budgets;
 mod check;
 mod ci_times;
+mod compat;
 mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;
@@ -113,9 +124,11 @@ mod package;
 mod pe;
 mod png;
 mod preview;
+mod publish;
 mod sha256;
 mod shaders;
 mod tzdata;
+mod versions;
 mod wayland;
 mod web;
 mod web_gpu_test;
@@ -138,7 +151,9 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] … | \
                      cargo xtask dev [desktop|web|android] -p <package> … | cargo xtask preview -p <package> \
                      [list | <preview> | render <dir>] | cargo xtask check [-p <package> | <dir>]... [-- <cargo \
-                     check's arguments>...]";
+                     check's arguments>...] | cargo xtask versions [--check | --set <what> <version>] | cargo xtask \
+                     compat [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from \
+                     <crate>]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -179,6 +194,9 @@ fn main() -> ExitCode {
         ["dev", rest @ ..] => dev::run(&workspace(), rest),
         ["preview", rest @ ..] => preview::run(&workspace(), rest),
         ["check", rest @ ..] => check::run(&workspace(), rest),
+        ["versions", rest @ ..] => versions::run(&workspace(), rest),
+        ["compat", rest @ ..] => compat::run(&workspace(), rest),
+        ["publish", rest @ ..] => publish::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())

@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.kompoz]
+part = "core"
+
 [lib]
 proc-macro = true
 
@@ -13,7 +16,7 @@ proc-macro = true
 workspace = true
 
 [dependencies]
-kompoz-kotlin = { path = "../kompoz-kotlin" }
+kompoz-kotlin = { path = "../kompoz-kotlin", version = "0.3.0" }
 proc-macro-crate = "3"
 proc-macro2.workspace = true
 quote.workspace = true

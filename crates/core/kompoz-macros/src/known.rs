@@ -15,6 +15,24 @@ use syn::*;
 /// which. A library's fragment changes with its sources only, which rebuild what depends on it.
 fn index() -> Result<&'static [Entry]> {
     static PARSED: OnceLock<std::result::Result<Vec<Entry>, String>> = OnceLock::new();
+    // (stage 20) The graph's KompozR libraries declare the core they work with (`[package.metadata.kompoz] core`):
+    // one this core (the macros' version is the core's) isn't is said once, at the crate's first expansion, before
+    // the errors a library built for another core would bring.
+    static VERSIONS: OnceLock<std::result::Result<(), String>> = OnceLock::new();
+    static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let versions = VERSIONS.get_or_init(|| match kompoz_api_index::discover::current_graph() {
+        Ok(found) => {
+            let dirs: Vec<(String, std::path::PathBuf)> =
+                found.iter().map(|f| (f.package.clone(), f.dir.clone())).collect();
+            kompoz_api_index::compat::check_dirs(&dirs, env!("CARGO_PKG_VERSION"))
+        }
+        Err(_) => Ok(()),
+    });
+    if let Err(e) = versions
+        && !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed)
+    {
+        return Err(Error::new(proc_macro2::Span::call_site(), format!("kompoz: {e}")));
+    }
     match PARSED.get_or_init(|| kompoz_api_index::discover::current_graph().map_err(str::to_string).and_then(merged)) {
         Ok(entries) => Ok(entries),
         Err(e) => Err(Error::new(proc_macro2::Span::call_site(), format!("kompoz: {e}"))),

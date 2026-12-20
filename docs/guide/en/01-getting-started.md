@@ -95,6 +95,15 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 
 KompozR's CI checks the core alone, each feature alone, the key combinations and `full` (`cargo xtask features`).
 
+## Versions and compatibility
+
+The core and each library have their own version, by semantic versioning: a patch fixes, a minor version adds what is compatible, a major version (in 0.x, a minor one) breaks. Each library says which core versions it works with, and its dependencies on the core's crates ask for exactly those, so Cargo itself picks versions that fit.
+
+- **The umbrella is the tested set.** `kompoz` with features takes the libraries' versions tested together with its core (Compose's BOM): an app that adds libraries through its features never meets an incompatibility. The set is published with `kompoz` (its `kompoz-set.txt`), and so is the matrix of every library version and core version CI has built together (`compat-matrix.txt`).
+- **Libraries one by one** are allowed too: `kompoz-media = "0.3"` beside `kompoz-runtime = "0.3"`. A library's manifest says which core it takes (`[package.metadata.kompoz] core = "0.3.0"`), and so do its Android module (its Maven artifacts and SDK levels), its JavaScript for the web, and the system libraries it loads at run time (libmpv 0.35 or later, GStreamer 1.22 or later, WPE WebKit 2.5x, …).
+- **One core per app.** A library made for another core fails as Cargo resolves the dependencies, before anything is built: the core's runtime `links` to `kompozr-core`, and Cargo allows one package of a `links` value in a build, so Cargo's message names both packages that want a core. A library whose declaration doesn't take your core (one whose Cargo requirement is wider than what it was tested with) is an error at the first macro of the build: "`kompoz-foo 1.2.0 works with KompozR's core 0.4.0, and this app's core is 0.3.0: use …`".
+- **Deprecations.** An API is marked deprecated for at least one minor version before it is removed; rustc warns at each use, Rust's or the Kotlin syntax's, with what to use instead (`#[deprecated(note = "…")]` on a composable, function or method; Kotlin's `@Deprecated("…", ReplaceWith("…"))`). `@Suppress("DEPRECATION")` on a Kotlin function, or `#[allow(deprecated)]`, keeps a use quiet.
+
 ## The two syntaxes
 
 The app's UI, as `cargo xtask new` writes it, in Kotlin's syntax: it is the Kotlin a Compose app writes, imports included.

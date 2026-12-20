@@ -10,7 +10,9 @@
 //! `string*/`, qualifiers on `files/`, an unknown type or qualifier, a qualifier twice, a region without a language
 //! or before it, a key twice, a values file that isn't valid) is a compile error here.
 
-#[path = "../../../libs/kompoz-resources/src/vector/xmldom.rs"]
+// (kompoz-resources' XML reader, `src/vector/xmldom.rs`, copied: the macros are published as a package of their
+// own, where a path outside it isn't there; `cargo xtask versions` writes the copy, `--check` keeps it the same)
+#[path = "xmldom.rs"]
 #[allow(dead_code)]
 mod xmldom;
 

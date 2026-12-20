@@ -1,10 +1,21 @@
 [package]
 name = "kompoz-filekit"
 description = "KompozR's file dialogs and files library (vinceglb's FileKit: rememberFilePickerLauncher, rememberFileSaverLauncher, rememberDirectoryPickerLauncher, FileKit's coroutine API, PlatformFile) and each platform's own dialogs it carries: the desktop portal, zenity or kdialog on Linux, the common item dialogs on Windows, NSOpenPanel/NSSavePanel, Android's document and photo pickers, the browser's; installed as the platform starts"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.filekit"
+min-sdk = 29
+compile-sdk = 36
+maven = []
 
 # (stage 20) Its JavaScript on the web: a part of the page's glue (`module`, its `imports` the page's), loaded as the
 # library is linked (`cargo xtask web`).
@@ -15,17 +26,17 @@ module = "src/web/filekit.js"
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
 # (the app's texts — a dialog's title where the request has none —, the web's page through the core's hooks)
-kompoz-platform = { path = "../../core/kompoz-platform", default-features = false, features = ["platform"] }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false, features = ["platform"] }
 # (the libraries' registry, its installers; D-Bus, JNI, Win32's helpers, the catch of Objective-C exceptions)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
-kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 
 # (the web's: a transfer of the page's let go of)
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../../core/kompoz-web" }
+kompoz-web = { path = "../../core/kompoz-web", version = "0.3.0" }
 
 # The Windows dialogs: the common item dialogs (IFileOpenDialog, IFileSaveDialog) through COM.
 [target.'cfg(windows)'.dependencies.windows]

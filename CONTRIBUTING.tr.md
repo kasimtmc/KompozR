@@ -75,8 +75,24 @@ Bir değişikliğin neleri çalıştıracağını görmek için `cargo xtask aff
 | `cargo xtask wayland` | Wayland protokollerinin Rust'ı | XML'leri |
 | `cargo xtask material3-tokens`, `material3-strings`, `adaptive-strings`, `compose-ui-strings`, `material-icons` | Material'ın belirteçleri, metinleri ve simgeleri | kitaplıkların kaynak jar'ları ve aar'ları |
 | `cargo xtask tzdata` | webin saat dilimi veritabanı | `/usr/share/zoneinfo` |
+| `cargo xtask versions` | her paketin `[package.metadata.kompoz]`'u (bölümü, çalıştığı çekirdek, `build.gradle.kts`'ten Android modülü), kütüphanelerin kendi sürümleri, başka bir KompozR paketine her bağımlılığın sürümü, şemsiyenin `kompoz-set.txt`'i ve `compat-matrix.txt`'i, kompoz-resources'un XML okuyucusunun kompoz-macros'taki kopyası | bildirimler: bir sürümü, bir bağımlılığı ya da bir Android modülünü değiştirdikten sonra çalıştırın |
 
-Öbürleri: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`.
+Öbürleri: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`, `compat`, `publish …`.
+
+## Sürümler ve yayımlama
+
+KompozR anlamlı sürümleme kuralına uyar (PLAN.md, 1. bölüm): çekirdek ve her kütüphane kendi sürümüyle yayımlanır; yama düzeltir, ara sürüm uyumlu yenilik getirir, ana sürüm (0.x'te ara sürüm) uyumu kırar.
+
+- **Çekirdek** `crates/core/*`'dır: tek sürüm, çalışma alanınınki (`[workspace.package] version`). `kompoz-runtime` `kompozr-core`'a `links` eder; bir uygulamanın bağımlılık çizgesinde tek çekirdek olur.
+- **Bir kütüphanenin** (`crates/libs/*`) bildiriminde kendi `version`'ı vardır; bir kütüphanenin paketleri (`crates/core/kompoz/libraries.txt`) tek sürümlüdür. `[package.metadata.kompoz]`'u `part = "library"` ve çalıştığı çekirdek sürümlerini, `core = "<gereksinim>"`'i söyler; çekirdeğin paketlerine bağımlılıkları bu gereksinimi, öbür kütüphanelere bağımlılıkları onların sürümlerini ister (geliştirme bağımlılıklarının sürümü yoktur: Cargo onları yayımlanan bildirimden çıkarır). Araç (`editors/kompoz-lsp`) da `part = "tool"` ile aynıdır.
+- **Cargo'nun görmediği** yanında bildirilir: `[package.metadata.kompoz.android]` (Android modülünün `build.gradle.kts`'inden yazılır: ad alanı, SDK düzeyleri ve Maven paketleri; her modülde tek SDK düzeyi ve bir Maven grubunun tek sürümü), `[package.metadata.kompoz.web]` (JavaScript'i), `[[package.metadata.kompoz.system]]` (çalışırken yüklediği her sistem kütüphanesi: adı, çalışan sürümleri, platformları, dosyaları, onsuz hata verip vermediği).
+- **Denenmiş takım** (`crates/core/kompoz/kompoz-set.txt`, şemsiyeyle yayımlanır) her paketin sürümünü ve bildirimini tutar; **uyumluluk tablosu** (`crates/core/kompoz/compat-matrix.txt`) CI'ın derlediği her (paket sürümü, çekirdek sürümü) çiftini: çalışma alanınınkiler ve her yayınla çaprazlananlar (ağacında takım olan bir `v*` etiketi). `cargo xtask compat` çaprazlananları derler (`linux` işi, etiketleri çektikten sonra; `--list` gösterir, `--all` çalışma alanınınkileri de derler); başarısız bir çift CI'ı başarısız kılar, çözüm ya paketin `core`'unu daraltmak ya da kodu düzeltmektir. kompoz-api-index'in `compat` modülü ikisini de `kompoz` aracı için okur (`kompoz add`, `kompoz doctor`).
+
+`cargo xtask versions` hepsini bildirimlerden yazar, `--check` (`linux` işi) bir fark olunca başarısız olur. Bir sürümü değiştirmek için: `cargo xtask versions --set core 0.4.0` (çekirdek; `core`'u yenisini almayan kütüphaneye yenisi yazılır, söylenir, derlenip sınanmalıdır), `--set media 0.3.1` (bir kütüphanenin paketleri), `--set kompoz-qr 0.3.1` (tek paket).
+
+**Kullanımdan kaldırma.** Herkese açık bir API kaldırılmadan önce en az bir ara sürüm boyunca `#[deprecated(note = "use X")]` ile işaretlenir (Kotlin dosyasında Kotlin'in `@Deprecated`'ı); `#[kompozable]` ve `#[named]` işareti çağıranların adlandırdığı öğeye koyar, her kullanım Rust'ta da Kotlin yazımında da uyarır. Kaldırmak uyumu kıran bir değişikliktir, CHANGELOG'a yazılır.
+
+**Yayımlamak** bir bakımcının kararıdır, CI'ın asla değil. `cargo xtask publish --list` paketleri bağımlılık sırasıyla yazar; `--dry-run` (`linux` işi) her paketin dosyalarını (dizin parçaları, Android modülü, web JavaScript'i; şemsiyenin takımı ve tablosu), açıklamasını ve lisansını denetler, her `.crate`'i (crates.io'nun 10 MiB'ının altında) yayımlamadan yapar; `--dry-run --verify`, `cargo publish`'in önce yaptığı gibi her birini `.crate`'inden derler de. `cargo xtask publish --yes` temiz bir ağaçtan bu sırayla yayımlar, crates.io'da zaten olan sürümü atlar (crates.io yeni paketlerin yayımlanma hızını sınırlar: durunca yeniden çalıştırın ya da `--from <paket>`). İki paketin derlediği bir kaynak her birine kopyalanır (paketin dışına giden `#[path]` yayımlanınca pakette yoktur); `cargo xtask versions` kopyaları aynı tutar.
 
 ## Bütçeler
 

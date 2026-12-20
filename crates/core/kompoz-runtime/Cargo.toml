@@ -5,6 +5,15 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+# (stage 20) One core in an app: Cargo allows one package of a `links` value in a graph, so a library built for
+# another core (a semver-incompatible one, which Cargo would otherwise build beside this) fails as Cargo resolves,
+# before anything is built, naming both. Its build script only says the core's version to dependents' build scripts
+# (`DEP_KOMPOZR_CORE_VERSION`).
+links = "kompozr-core"
+build = "build.rs"
+
+[package.metadata.kompoz]
+part = "core"
 
 [lints]
 workspace = true
@@ -25,7 +34,7 @@ icu_time = "2.4.0"
 libc = "0.2"
 
 [dependencies]
-kompoz-macros = { path = "../kompoz-macros" }
+kompoz-macros = { path = "../kompoz-macros", version = "0.3.0" }
 parking_lot.workspace = true
 # (stage 14 WPD) The kt shims' java.text.SimpleDateFormat and java.util.Calendar/Locale: CLDR's names, digits and
 # week data, as the JDK's locale data.

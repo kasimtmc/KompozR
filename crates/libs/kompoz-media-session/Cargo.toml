@@ -1,10 +1,14 @@
 [package]
 name = "kompoz-media-session"
 description = "KompozR's media session of a player (Nucleus's media-session: a MediaPlaybackState shown in the system's media controls — MPRIS, SMTC and Now Playing through kompoz-media-control on the desktop, Android's MediaSession, the web's navigator.mediaSession — and their commands sent back to it)"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
 
 # (stage 20) Its JavaScript on the web: a part of the page's glue, loaded as the library is linked (`cargo xtask web`).
 [package.metadata.kompoz.web]
@@ -14,18 +18,18 @@ module = "src/web/session.js"
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
-kompoz-media-control = { path = "../kompoz-media-control" }
-kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
+kompoz-media-control = { path = "../kompoz-media-control", version = "0.3.0" }
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.3.0" }
 # (stage 20: a KompozR library — its platform sessions installed by its hooks — over JNI on Android)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
 # (the core's backend hooks: the active media the picture-in-picture window's controls show, the web's records)
-kompoz-platform = { path = "../../core/kompoz-platform", default-features = false }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
 
 # (the web's session: the page through the web glue)
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../../core/kompoz-web" }
+kompoz-web = { path = "../../core/kompoz-web", version = "0.3.0" }
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }

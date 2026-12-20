@@ -6,6 +6,41 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.kompoz]
+part = "core"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
+[[package.metadata.kompoz.system]]
+name = "Wayland"
+platforms = ["linux"]
+files = ["libwayland-client.so.0", "libwayland-cursor.so.0", "libxkbcommon.so.0"]
+required = false
+note = "the Wayland session's window system; X11 where there is none"
+
+[[package.metadata.kompoz.system]]
+name = "X11"
+platforms = ["linux"]
+files = [
+    "libX11.so.6",
+    "libX11-xcb.so.1",
+    "libXcursor.so.1",
+    "libXi.so.6",
+    "libXrandr.so.2",
+    "libXfixes.so.3",
+    "libXext.so.6",
+    "libxkbcommon-x11.so.0",
+]
+required = false
+note = "the X11 session's window system (Xlib, XInput 2, RandR); one of Wayland and X11 is needed"
+
 [lints]
 workspace = true
 
@@ -38,17 +73,17 @@ platform = [
 ]
 
 [dependencies]
-kompoz-coroutines = { path = "../kompoz-coroutines", optional = true }
-kompoz-foundation = { path = "../kompoz-foundation", optional = true }
-kompoz-gpu = { path = "../kompoz-gpu", optional = true }
-kompoz-graphics = { path = "../kompoz-graphics", optional = true }
-kompoz-lifecycle = { path = "../kompoz-lifecycle", optional = true }
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.3.0", optional = true }
+kompoz-foundation = { path = "../kompoz-foundation", version = "0.3.0", optional = true }
+kompoz-gpu = { path = "../kompoz-gpu", version = "0.3.0", optional = true }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.3.0", optional = true }
+kompoz-lifecycle = { path = "../kompoz-lifecycle", version = "0.3.0", optional = true }
 # (stage 20 WP1) The platform internals the KompozR libraries' backends use too (the log, the app's id, HTTP, dlopen,
 # D-Bus, JNI, Win32 helpers…) and the libraries' link-time registry, whose installers the platforms call.
-kompoz-platform-sys = { path = "../kompoz-platform-sys", optional = true }
-kompoz-runtime = { path = "../kompoz-runtime", optional = true }
-kompoz-text = { path = "../kompoz-text", optional = true }
-kompoz-ui = { path = "../kompoz-ui", optional = true }
+kompoz-platform-sys = { path = "../kompoz-platform-sys", version = "0.3.0", optional = true }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0", optional = true }
+kompoz-text = { path = "../kompoz-text", version = "0.3.0", optional = true }
+kompoz-ui = { path = "../kompoz-ui", version = "0.3.0", optional = true }
 
 # The unix module (Linux and Android): eventfd, timerfd, poll, dlopen.
 [target.'cfg(unix)'.dependencies]
@@ -56,7 +91,7 @@ libc = { version = "0.2", optional = true }
 
 # (stage 15) The web platform: the page through our own JavaScript glue (kompoz-web), as the WebGPU device's.
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../kompoz-web", optional = true }
+kompoz-web = { path = "../kompoz-web", version = "0.3.0", optional = true }
 
 # (stage 15) The Windows platform: Win32 through the `windows` crate's bindings (the version fontique's DirectWrite
 # backend already brings), every behaviour our own (windows/).

@@ -1,15 +1,26 @@
 [package]
 name = "kompoz-media-hls"
 description = "KompozR's HLS (Nucleus's media-hls): m3u8 master and media playlists read into kompoz-media-engine's adaptive stream description, transport streams remuxed and AES-128 segments decrypted for Media Source Extensions, playlists stored for offline playback; Android's half is Media3's HLS module (the :kompoz-media-hls Gradle module)"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media.hls"
+min-sdk = 29
+compile-sdk = 36
+maven = ["androidx.media3:media3-exoplayer-hls:1.11.1"]
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.3.0" }
 # (stage 20: a KompozR library, registered as it is linked)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }

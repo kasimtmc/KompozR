@@ -6,11 +6,14 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.kompoz]
+part = "core"
+
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
 parking_lot.workspace = true
 
 [dev-dependencies]

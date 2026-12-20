@@ -1,6 +1,9 @@
 //! KompozR's per-library API index: what each library tells the macros and the Kotlin front end of its API, without
 //! them compiling it, and how they find it.
 //!
+//! (stage 20) Its [`compat`] module is the other thing each package tells the tools: the core versions it works with,
+//! the tested version set and the compatibility matrix.
+//!
 //! Every library ships its own part of the index, a *fragment*, in a `kompoz-index/` directory beside its
 //! `Cargo.toml` (published with the package): the macros and the Kotlin front end read the fragments of the
 //! packages the crate being compiled depends on ([`discover`]), so a crate sees the API of the libraries it has and
@@ -83,6 +86,7 @@
 //!   of the theme (listed by `icon-core`), the feature only the rest.
 //! - `icon-core`: an icon of the core set in a `core` theme (`Filled`, `AutoMirrored.Filled`).
 
+pub mod compat;
 pub mod discover;
 mod json;
 

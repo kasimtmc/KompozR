@@ -1,10 +1,21 @@
 [package]
 name = "kompoz-haptics"
 description = "KompozR's haptics engine (HapticEngine, LocalHapticEngine: ready-made effects and patterns of taps and vibrations, as Core Haptics has them), a KompozR library installing its own backends: Android's vibrator, the web's Vibration API, feedbackd on Linux, a Force Touch trackpad on macOS"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.haptics"
+min-sdk = 29
+compile-sdk = 36
+maven = []
 
 [package.metadata.kompoz.web]
 module = "src/web/haptics.js"
@@ -13,14 +24,14 @@ module = "src/web/haptics.js"
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
 # (the app's lifecycle: a hidden app's player stopped, through the core's hook)
-kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.3.0" }
 # (its installer; the app's id, the log; Linux's D-Bus client; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
 # (the core's hook on the app's lifecycle: kompoz_ui::host::on_lifecycle_changed)
-kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 
 # macOS's backend: the trackpad's feedback (NSHapticFeedbackManager).
 [target.'cfg(target_os = "macos")'.dependencies]
