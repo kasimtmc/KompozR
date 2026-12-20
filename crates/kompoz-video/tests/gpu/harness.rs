@@ -49,6 +49,8 @@ pub static QUAD_VERTEX: ShaderCode = ShaderCode {
     wgsl: include_str!("shaders/quad.wgsl"),
     #[cfg(windows)]
     hlsl: include_str!("shaders/quad.hlsl"),
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    glsl: "", // (not drawn through OpenGL ES: kompoz-gpu's own tests check that backend)
     entry: if MSL { "quad_vertex" } else { "main" },
 };
 pub static COLOR_FRAGMENT: ShaderCode = ShaderCode {
@@ -60,6 +62,8 @@ pub static COLOR_FRAGMENT: ShaderCode = ShaderCode {
     wgsl: include_str!("shaders/color.wgsl"),
     #[cfg(windows)]
     hlsl: include_str!("shaders/color.hlsl"),
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    glsl: "", // (not drawn through OpenGL ES: kompoz-gpu's own tests check that backend)
     entry: if MSL { "color_fragment" } else { "main" },
 };
 pub static TEXTURE_FRAGMENT: ShaderCode = ShaderCode {
@@ -71,6 +75,8 @@ pub static TEXTURE_FRAGMENT: ShaderCode = ShaderCode {
     wgsl: include_str!("shaders/texture.wgsl"),
     #[cfg(windows)]
     hlsl: include_str!("shaders/texture.hlsl"),
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    glsl: "", // (not drawn through OpenGL ES: kompoz-gpu's own tests check that backend)
     entry: if MSL { "texture_fragment" } else { "main" },
 };
 

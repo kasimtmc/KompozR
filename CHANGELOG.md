@@ -192,6 +192,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   cut short or not a whole DXBC container is a miss. `KOMPOZ_GPU_TRACE=1` logs the cache's hits and misses and the
   time spent compiling, to measure a Windows cold start.
 
+### OpenGL ES 3 and WebGL 2 for old hardware (stage 20)
+
+- `kompoz-gpu-gles`, a new KompozR library (the umbrella's `gles` feature): a GPU backend of OpenGL ES 3.0 through EGL
+  on Linux (Wayland, X11, and Mesa's surfaceless platform without a window) and Android, and WebGL 2 on the web (its
+  JavaScript, `webgl.js`, a part of the page's glue). It draws with the same shaders as the other backends: `cargo
+  xtask shaders` writes their GLSL ES 3.00 too (Slang to SPIR-V, then SPIRV-Cross from its pinned tag, checked by
+  glslang's validator), which a binary holds only with kompoz-gpu's `gles` feature (134 KB; the library turns it on:
+  an app without it carries none of it, its crate count and size unchanged).
+- `Backend::Gles` and `GpuBackend::Gles` (`KOMPOZ_GPU=gles`, also `webgl2`); a backend of another crate registers
+  with the device layer (`kompoz_gpu::device::register_backend`, `BackendFactory`; `has_backend` asks it). The
+  platforms' automatic order takes OpenGL ES after their own: Linux Vulkan on a GPU, then OpenGL ES, then Vulkan on
+  the CPU (lavapipe); Android Vulkan, then OpenGL ES; the web WebGPU, then WebGL 2. The Wayland, X11, Android, web and
+  headless platforms open their windows for it (`Surface::gles`: `GlesSurface`, `GlesWindow`).
+- What it hasn't (docs/limits.md): HDR, zero-copy video, GPU timing, pipelines made on another thread or kept between
+  runs; 16-bit normalized textures and float targets only where the driver has them.
+- The GPU tests run through it (`KOMPOZ_GPU=gles`; `cargo xtask web-gpu-test` passes `KOMPOZ_GPU` to the page): CI's
+  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox.
+
 ### `kompoz` is the core; each library is a feature (stage 20, breaking)
 
 - **Breaking:** the umbrella crate `kompoz` alone is now KompozR's core — the runtime, the UI, foundation, graphics,

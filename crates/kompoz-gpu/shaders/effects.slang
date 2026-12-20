@@ -148,17 +148,17 @@ float4 progressive(float2 c) {
         float2 offset = axis * ((i + high1 / w) * unit);
         for (int side = -1; side <= 1; side += 2) {
             float2 p = c + side * offset;
-            float along = dot(p, axis), in = step(low, along) * (1 - step(high, along));
-            weights += w * max(in, unbounded);
-            if (in > 0) sum += w * content(p);
+            float along = dot(p, axis), inside = step(low, along) * (1 - step(high, along));
+            weights += w * max(inside, unbounded);
+            if (inside > 0) sum += w * content(p);
         }
     }
     float odd = (r - 2 * floor(r / 2)) * (1 - step(150, r)), w = gaussian(r, sigma) * odd;
     for (int side = -1; side <= 1; side += 2) {
         float2 p = c + side * axis * (r * unit);
-        float along = dot(p, axis), in = step(low, along) * (1 - step(high, along));
-        weights += w * max(in, unbounded);
-        if (in > 0) sum += w * content(p);
+        float along = dot(p, axis), inside = step(low, along) * (1 - step(high, along));
+        weights += w * max(inside, unbounded);
+        if (inside > 0) sum += w * content(p);
     }
     return sum / weights;
 }

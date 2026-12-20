@@ -343,6 +343,14 @@ A package can be built for one backend: `cargo xtask windows-dist my-app --gpu-b
 
 On Direct3D 11 the app gets everything it gets on Vulkan: paths, clips, layers, effects and shadows, text and colour glyphs, images in their colour spaces, video frames shared with Windows' decoders without a copy (NV12, P010), HDR windows (HDR10 and scRGB while Windows' HDR is on), DirectComposition under native video layers, reading pixels back. A device Windows removes (a driver's reset, update or crash) is made again, and the window drawn again on it. See [the limits](../../limits.md).
 
+## OpenGL ES 3 and WebGL 2 for old hardware
+
+An app that must run where Vulkan or WebGPU can't be had — a GPU without a Vulkan driver, or with one KompozR passes over; a browser without WebGPU (Safari before 26, WebKit on Linux) — adds the `gles` library: `kompoz = { …, features = ["gles"] }` (an app on the crates directly adds `kompoz-gpu-gles` and names it once: `kompoz_platform::link_libraries!(kompoz_gpu_gles);`). It draws through OpenGL ES 3.0 (EGL on Linux — Wayland, X11 — and Android) and WebGL 2 on the web, with the same shaders as the other backends (their GLSL ES, generated from the same sources), the same pictures. An app without it carries none of it: neither the backend nor the shaders' GLSL ES.
+
+With it, the platform's automatic order takes it after its own backends: on Linux Vulkan on a GPU, then OpenGL ES, then Vulkan on the CPU (lavapipe); on Android Vulkan, then OpenGL ES; on the web WebGPU, then WebGL 2. The app can choose it too: `GpuBackend.Gles` (`GpuBackend::Gles`), with the fallback as above; `KOMPOZ_GPU=gles` overrides both. There is no desktop OpenGL, and nothing on Windows or Apple's systems (the library registers nothing there).
+
+It has less than the other backends: no HDR windows, no video frames shared with the decoders without a copy (they are uploaded; the web copies a `<video>`'s frames), no GPU timing, pipelines compiled from source as the app runs (none kept between runs), 16-bit video planes only where the driver has `EXT_texture_norm16`. See [the limits](../../limits.md).
+
 ## The clipboard
 
 `LocalClipboard` is the system's clipboard; reading and writing it suspend, as in Compose, so they run in a coroutine. Text, HTML, images and files go through each platform's formats.

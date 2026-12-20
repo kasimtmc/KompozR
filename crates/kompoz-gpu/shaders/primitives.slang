@@ -77,6 +77,11 @@ static const int COMPOSITE_PAINT = 5;  // two paints (each of the kinds above) c
 [vk::constant_id(3)] const int FILTERED = 1;   // through color filters (applyFilters)
 [vk::constant_id(4)] const int HOW = -1;       // how the coverage goes in (finish); -1: as uniforms.blend.y says
 [vk::constant_id(5)] const int FLAGS = 0x1ff;  // the instances' flags that may be set
+#ifdef KOMPOZ_GLSL_ES
+// OpenGL ES 3.0 can't ask a texture how many mipmap levels it has (textureQueryLevels is 3.1's): texture0's,
+// set by the backend for each draw (`cargo xtask shaders` makes this constant the uniform `kz_texture0_levels`).
+[vk::constant_id(15)] const int TEXTURE0_LEVELS = 1;
+#endif
 
 bool drawn(int kind) { return (KINDS & (1 << kind)) != 0; }
 bool paints(int paint) { return (PAINTS & (1 << paint)) != 0; }
@@ -676,7 +681,12 @@ float4 texelOf(int2 at, int level, int2 size) { return levelLoad(texture0, clamp
 // from one texture of all of it, bit for bit.
 float4 texelsAt(float2 g, float2 offset, int quality, float2 gx, float2 gy) {
     uint w0, h0, levels;
+#ifdef KOMPOZ_GLSL_ES
+    texture0.GetDimensions(w0, h0);
+    levels = uint(TEXTURE0_LEVELS);
+#else
     texture0.GetDimensions(0, w0, h0, levels);
+#endif
     if (quality == 2) return texelOf(int2(floor(g) - offset), 0, int2(w0, h0));
     if (quality == 1) {
         float2 t = g - 0.5, base = floor(t), f = t - base;

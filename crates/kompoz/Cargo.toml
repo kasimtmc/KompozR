@@ -23,6 +23,7 @@ full = [
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
     "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-streaming", "media-control", "secrets",
     "folder-watch", "storage-volumes", "authentication", "haptics", "camera", "single-instance", "notifications", "tray",
+    "gles",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -123,6 +124,9 @@ single-instance = ["dep:kompoz-single-instance"]
 notifications = ["dep:kompoz-notifications"]
 # (the tray shows its notifications through kompoz-notifications)
 tray = ["dep:kompoz-tray", "notifications"]
+# (stage 20) The OpenGL ES 3 / WebGL 2 GPU backend (Linux, Android, the web): old and limited hardware, browsers
+# without WebGPU
+gles = ["dep:kompoz-gpu-gles"]
 
 [dependencies]
 # The core (always there)
@@ -223,6 +227,8 @@ kompoz-single-instance = { path = "../kompoz-single-instance", optional = true }
 kompoz-notifications = { path = "../kompoz-notifications", optional = true }
 # (stage 20 WP4c: the tray icons, their menus and the notifications they show)
 kompoz-tray = { path = "../kompoz-tray", optional = true }
+# (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend)
+kompoz-gpu-gles = { path = "../kompoz-gpu-gles", optional = true }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`, and every library: the Kotlin goldens use them all)

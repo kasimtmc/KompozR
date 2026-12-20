@@ -49,6 +49,8 @@ pub static QUAD_VERTEX: ShaderCode = ShaderCode {
     wgsl: include_str!("shaders/quad.wgsl"),
     #[cfg(windows)]
     hlsl: include_str!("shaders/quad.hlsl"),
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    glsl: include_str!("shaders/quad.es.vert"),
     entry: if MSL { "quad_vertex" } else { "main" },
 };
 pub static COLOR_FRAGMENT: ShaderCode = ShaderCode {
@@ -60,6 +62,8 @@ pub static COLOR_FRAGMENT: ShaderCode = ShaderCode {
     wgsl: include_str!("shaders/color.wgsl"),
     #[cfg(windows)]
     hlsl: include_str!("shaders/color.hlsl"),
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    glsl: include_str!("shaders/color.es.frag"),
     entry: if MSL { "color_fragment" } else { "main" },
 };
 pub static TEXTURE_FRAGMENT: ShaderCode = ShaderCode {
@@ -71,6 +75,8 @@ pub static TEXTURE_FRAGMENT: ShaderCode = ShaderCode {
     wgsl: include_str!("shaders/texture.wgsl"),
     #[cfg(windows)]
     hlsl: include_str!("shaders/texture.hlsl"),
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    glsl: include_str!("shaders/texture.es.frag"),
     entry: if MSL { "texture_fragment" } else { "main" },
 };
 
@@ -409,9 +415,18 @@ pub fn render_by(
 }
 
 /// The backend the tests draw with: `KOMPOZ_GPU`'s (`d3d11` on Windows: Direct3D 11, `KOMPOZ_GPU_SOFTWARE=1` its
-/// WARP), else the target's own.
+/// WARP; (stage 20) `gles` on Linux and the web: OpenGL ES 3 / WebGL 2, kompoz-gpu-gles' — Mesa's llvmpipe with
+/// `LIBGL_ALWAYS_SOFTWARE=1`), else the target's own.
 pub fn backend() -> device::Backend {
-    std::env::var("KOMPOZ_GPU").ok().and_then(|n| device::Backend::from_name(&n)).unwrap_or(device::NATIVE_BACKEND)
+    // (The page's query on the web: `cargo xtask web-gpu-test` passes KOMPOZ_GPU on.)
+    let backend = kompoz_runtime::environment::var("KOMPOZ_GPU")
+        .and_then(|n| device::Backend::from_name(&n))
+        .unwrap_or(device::NATIVE_BACKEND);
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    if backend == device::Backend::Gles {
+        kompoz_gpu_gles::install();
+    }
+    backend
 }
 
 /// A device (one per process: the tests run in sequence on it), a renderer on it, and what the device tests draw
@@ -446,10 +461,12 @@ impl Gpu {
 
     /// Whether the device keeps its pipelines in the file it is given: Vulkan's where the driver's pipeline cache
     /// holds them (lavapipe's and SwiftShader's hold nothing), and Metal's (its binary archive, written there); the
-    /// browser keeps WebGPU's pipelines itself, out of the app's reach.
+    /// browser keeps WebGPU's pipelines itself, out of the app's reach; OpenGL ES keeps none (stage 20).
     pub fn keeps_pipelines(&self) -> bool {
         let name = self.device.device_name();
-        self.device.backend() != Backend::WebGpu && !name.contains("llvmpipe") && !name.contains("SwiftShader")
+        !matches!(self.device.backend(), Backend::WebGpu | Backend::Gles)
+            && !name.contains("llvmpipe")
+            && !name.contains("SwiftShader")
     }
 
     /// `draw` with the test pipelines on a w x h px target cleared to `clear` at `scale` px per dp, in a frame of its

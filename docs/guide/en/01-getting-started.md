@@ -87,6 +87,7 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3",
 | `single-instance` | A single instance | |
 | `notifications` | The app's notifications and long jobs | |
 | `tray` | Desktop tray icons, their menus and notifications (Linux, Windows, macOS) | enables `notifications` |
+| `gles` | The OpenGL ES 3 / WebGL 2 GPU backend for old hardware and browsers without WebGPU (Linux, Android, the web) | |
 | `test` | The test rule, `kompoz::test` (a dev-dependency's feature) | |
 | `full` | Every library above (not `test`) | |
 

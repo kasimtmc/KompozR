@@ -1165,7 +1165,7 @@ impl<P: Platform> AppCore<P> {
     }
 
     /// (stage 19) The devices tried, in turn, and what asked for them: `KOMPOZ_GPU` (a backend's name — vulkan,
-    /// d3d11, metal, webgpu — or software: that one only, the app's failure if it doesn't start; auto: the
+    /// d3d11, metal, webgpu, (stage 20) gles — or software: that one only, the app's failure if it doesn't start; auto: the
     /// platform's order), else the backend the package was built for (`cargo xtask windows-dist --gpu-backend`),
     /// else the app's [`AppConfig::gpu_backend`], with its [`AppConfig::gpu_fallback`].
     pub(crate) fn gpu_plan(&self) -> (Vec<GpuAttempt>, String) {
@@ -1190,7 +1190,7 @@ impl<P: Platform> AppCore<P> {
                     return (device::gpu_plan(choice, GpuFallback::Fail, &auto), format!("KOMPOZ_GPU={env}"));
                 }
                 None => self.logf(&format!(
-                    "kompoz: KOMPOZ_GPU={env}: not vulkan, d3d11, metal, webgpu, software or auto: the app's choice"
+                    "kompoz: KOMPOZ_GPU={env}: not vulkan, d3d11, metal, webgpu, gles, software or auto: the app's choice"
                 )),
             }
         }

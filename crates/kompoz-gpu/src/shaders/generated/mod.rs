@@ -14,6 +14,8 @@ pub const EFFECTS_VS: ShaderSource = ShaderSource {
     wgsl: include_str!("effects-vs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("effects-vs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("effects-vs.glsl"),
     entry: "vs",
 };
 
@@ -47,6 +49,8 @@ pub const EFFECTS_FS: ShaderSource = ShaderSource {
     wgsl: include_str!("effects-fs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("effects-fs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("effects-fs.glsl"),
     entry: "fs",
 };
 
@@ -71,8 +75,8 @@ pub const EFFECTS_FS_NAMES: InterfaceNames = InterfaceNames {
 };
 
 /// What effects.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
-/// MSL, WGSL and HLSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const EFFECTS_VERSION: u64 = 0x4c942db087431823;
+/// MSL, WGSL, HLSL and GLSL ES, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
+pub const EFFECTS_VERSION: u64 = 0xb628a204ae589e1a;
 
 /// path.slang's vertex entry point `vs`.
 pub const PATH_VS: ShaderSource = ShaderSource {
@@ -84,6 +88,8 @@ pub const PATH_VS: ShaderSource = ShaderSource {
     wgsl: include_str!("path-vs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("path-vs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("path-vs.glsl"),
     entry: "vs",
 };
 
@@ -114,6 +120,8 @@ pub const PATH_FS: ShaderSource = ShaderSource {
     wgsl: include_str!("path-fs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("path-fs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("path-fs.glsl"),
     entry: "fs",
 };
 
@@ -131,8 +139,8 @@ pub const PATH_FS_NAMES: InterfaceNames = InterfaceNames {
 };
 
 /// What path.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
-/// MSL, WGSL and HLSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const PATH_VERSION: u64 = 0xf4dea14235ba7f16;
+/// MSL, WGSL, HLSL and GLSL ES, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
+pub const PATH_VERSION: u64 = 0x4be3dcbed678a0c1;
 
 /// primitives.slang's vertex entry point `vs`.
 pub const PRIMITIVES_VS: ShaderSource = ShaderSource {
@@ -144,6 +152,8 @@ pub const PRIMITIVES_VS: ShaderSource = ShaderSource {
     wgsl: include_str!("primitives-vs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("primitives-vs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("primitives-vs.glsl"),
     entry: "vs",
 };
 
@@ -199,6 +209,8 @@ pub const PRIMITIVES_VS_MESH: ShaderSource = ShaderSource {
     wgsl: include_str!("primitives-vsMesh.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("primitives-vsMesh.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("primitives-vsMesh.glsl"),
     entry: "vsMesh",
 };
 
@@ -254,6 +266,8 @@ pub const PRIMITIVES_FS: ShaderSource = ShaderSource {
     wgsl: include_str!("primitives-fs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("primitives-fs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("primitives-fs.glsl"),
     entry: "fs",
 };
 
@@ -295,8 +309,8 @@ pub const PRIMITIVES_FS_NAMES: InterfaceNames = InterfaceNames {
 };
 
 /// What primitives.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
-/// MSL, WGSL and HLSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const PRIMITIVES_VERSION: u64 = 0x1a810867a57eaff3;
+/// MSL, WGSL, HLSL and GLSL ES, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
+pub const PRIMITIVES_VERSION: u64 = 0x7e34fa059befe3cf;
 
 /// stretch.slang's vertex entry point `vs`.
 pub const STRETCH_VS: ShaderSource = ShaderSource {
@@ -308,6 +322,8 @@ pub const STRETCH_VS: ShaderSource = ShaderSource {
     wgsl: include_str!("stretch-vs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("stretch-vs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("stretch-vs.glsl"),
     entry: "vs",
 };
 
@@ -353,6 +369,8 @@ pub const STRETCH_FS: ShaderSource = ShaderSource {
     wgsl: include_str!("stretch-fs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("stretch-fs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("stretch-fs.glsl"),
     entry: "fs",
 };
 
@@ -389,8 +407,8 @@ pub const STRETCH_FS_NAMES: InterfaceNames = InterfaceNames {
 };
 
 /// What stretch.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
-/// MSL, WGSL and HLSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const STRETCH_VERSION: u64 = 0x6e2cea314fb367dd;
+/// MSL, WGSL, HLSL and GLSL ES, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
+pub const STRETCH_VERSION: u64 = 0x9f1f8ed920b15fe5;
 
 /// video.slang's vertex entry point `vs`.
 pub const VIDEO_VS: ShaderSource = ShaderSource {
@@ -402,6 +420,8 @@ pub const VIDEO_VS: ShaderSource = ShaderSource {
     wgsl: include_str!("video-vs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("video-vs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("video-vs.glsl"),
     entry: "vs",
 };
 
@@ -435,6 +455,8 @@ pub const VIDEO_FS: ShaderSource = ShaderSource {
     wgsl: include_str!("video-fs.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("video-fs.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("video-fs.glsl"),
     entry: "fs",
 };
 
@@ -468,6 +490,8 @@ pub const VIDEO_PRESENT: ShaderSource = ShaderSource {
     wgsl: include_str!("video-present.wgsl"),
     #[cfg(any(test, windows))]
     hlsl: include_str!("video-present.hlsl"),
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    glsl: include_str!("video-present.glsl"),
     entry: "present",
 };
 
@@ -492,5 +516,5 @@ pub const VIDEO_PRESENT_NAMES: InterfaceNames = InterfaceNames {
 };
 
 /// What video.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
-/// MSL, WGSL and HLSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const VIDEO_VERSION: u64 = 0xa0708c0b7920856d;
+/// MSL, WGSL, HLSL and GLSL ES, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
+pub const VIDEO_VERSION: u64 = 0x706020155114240d;

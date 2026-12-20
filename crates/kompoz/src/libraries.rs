@@ -139,6 +139,21 @@ macro_rules! __kompoz_feature_folder_watch {
     };
 }
 
+#[cfg(feature = "gles")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_gles {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "gles"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_gles {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `gles` library (feature `gles` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "haptics")]
 #[doc(hidden)]
 #[macro_export]

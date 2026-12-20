@@ -356,7 +356,7 @@ jobs:
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-validationlayers \
-            fonts-dejavu-core libfontconfig1
+            fonts-dejavu-core libfontconfig1 libegl1 libegl-mesa0 libgles2
       - name: kompoz-gpu's tests (Vulkan on lavapipe, validated, against tests/golden)
         env:
           KOMPOZ_GPU_REQUIRED: "1"
@@ -364,6 +364,17 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-gpu
+      # (stage 20) The same tests through OpenGL ES 3 (kompoz-gpu-gles: EGL's surfaceless platform, Mesa's llvmpipe on
+      # the CPU), a GL error failing them, against the same goldens; and the backend's own tests.
+      - name: kompoz-gpu's tests through OpenGL ES 3 (Mesa's llvmpipe through EGL, validated, against tests/golden)
+        env:
+          KOMPOZ_GPU: gles
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          cargo test -p kompoz-gpu --test gpu
+          cargo test -p kompoz-gpu-gles
       # (stage 20 U4) Decoded video on the renderer, kompoz-video's plug-in: every layout, matrix, curve and HDR mode
       # against the model and FFmpeg's pictures (tests/video), native video layers' buffers, dmabuf imports.
       - name: kompoz-video's tests (Vulkan on lavapipe, validated)
@@ -449,9 +460,9 @@ jobs:
             target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 
-  # The shaders' generated SPIR-V, MSL, WGSL and HLSL are what the .slang sources compile to (cargo xtask shaders --check),
-  # with Slang's pinned release (its URL and SHA-256), cached, and
-  # SPIRV-Tools' spirv-val.
+  # The shaders' generated SPIR-V, MSL, WGSL, HLSL and (stage 20) GLSL ES are what the .slang sources compile to (cargo
+  # xtask shaders --check), with Slang's pinned release (its URL and SHA-256), cached, SPIRV-Tools' spirv-val, and for
+  # GLSL ES SPIRV-Cross built from its pinned tag (its source's SHA-256 checked; cached) and glslang's validator.
   shaders:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'shaders')
@@ -459,14 +470,35 @@ jobs:
     env:
       SLANG_VERSION: "2026.20"
       SLANG_SHA256: e863e568c204810d6e8bc31852f056aef6763c55ea9925db2db7affa060347c9
+      # (xtask/src/shaders.rs's SPIRV_CROSS_TAG)
+      SPIRV_CROSS_TAG: vulkan-sdk-1.4.363.0
+      SPIRV_CROSS_SHA256: f708982e88b763ef5b0394ed468fc2c3628f68cdab89f2e7a946cd628c04e721
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: SPIRV-Tools (spirv-val)
+      - name: SPIRV-Tools (spirv-val), glslang's validator
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
-          sudo apt-get install -y --no-install-recommends spirv-tools
+          sudo apt-get install -y --no-install-recommends spirv-tools glslang-tools
+      - name: SPIRV-Cross, cached
+        id: spirv-cross
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/spirv-cross-${{ env.SPIRV_CROSS_TAG }}
+          key: spirv-cross-${{ env.SPIRV_CROSS_TAG }}-${{ env.SPIRV_CROSS_SHA256 }}
+      - name: SPIRV-Cross built from its tag (pinned, its source's checksum checked)
+        if: steps.spirv-cross.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/spirv-cross.tar.gz" \
+            "https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/${SPIRV_CROSS_TAG}.tar.gz"
+          echo "${SPIRV_CROSS_SHA256}  $RUNNER_TEMP/spirv-cross.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/spirv-cross.tar.gz" -C "$RUNNER_TEMP"
+          cmake -S "$RUNNER_TEMP/SPIRV-Cross-${SPIRV_CROSS_TAG}" -B "$RUNNER_TEMP/spirv-cross-build" \
+            -DCMAKE_BUILD_TYPE=Release -DSPIRV_CROSS_ENABLE_TESTS=OFF
+          cmake --build "$RUNNER_TEMP/spirv-cross-build" --target spirv-cross -j "$(nproc)"
+          mkdir -p "$HOME/.cache/spirv-cross-${SPIRV_CROSS_TAG}"
+          cp "$RUNNER_TEMP/spirv-cross-build/spirv-cross" "$HOME/.cache/spirv-cross-${SPIRV_CROSS_TAG}/"
       - name: Slang, cached
         id: slang
         uses: actions/cache@v4
@@ -484,6 +516,7 @@ jobs:
       - name: cargo xtask shaders --check
         run: |
           export KOMPOZ_SLANGC="$HOME/.cache/slang-${SLANG_VERSION}/bin/slangc"
+          export KOMPOZ_SPIRV_CROSS="$HOME/.cache/spirv-cross-${SPIRV_CROSS_TAG}/spirv-cross"
           cargo xtask shaders --check
 
   # The unsafe code of the pure crates under Miri, the quick runs (a few minutes); the slower ones (the decoders on
@@ -1518,6 +1551,12 @@ jobs:
       - name: kompoz-video's GPU tests in ${{ matrix.browser }}
         if: success() || failure()
         run: cargo xtask web-gpu-test -p kompoz-video ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      # (stage 20) The GPU tests through WebGL 2 (kompoz-gpu-gles), the browser's own GL on the CPU.
+      - name: The GPU tests through WebGL 2 in ${{ matrix.browser }}
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU: gles
+        run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - name: The apps in ${{ matrix.browser }}
         run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)

@@ -188,6 +188,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
+    ("kompoz-gpu-gles", &[Linux, Android, Web]),
     ("kompoz-haptics", &[Linux, Macos, Android, Web]),
     ("kompoz-lsp", &[Linux, Macos, Android]),
     ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
@@ -273,8 +274,16 @@ const FEATURES: &[&str] = &["kompoz", "counter", "counter-kotlin", "filekit", "v
 const NATIVE_LAYER_SCRIPT: &str = "scripts/check-native-layer.py";
 /// The gpu job's: the renderer's and the video plug-in's goldens, the app core and the video surface, the Counters'
 /// and the showcase's headless runs (the showcase shows every library: its pages against their approved pictures).
-const GPU: &[&str] =
-    &["kompoz-gpu", "kompoz-video", "kompoz-platform", "kompoz-media-player", "counter", "counter-kotlin", "showcase"];
+const GPU: &[&str] = &[
+    "kompoz-gpu",
+    "kompoz-gpu-gles",
+    "kompoz-video",
+    "kompoz-platform",
+    "kompoz-media-player",
+    "counter",
+    "counter-kotlin",
+    "showcase",
+];
 /// The system-facing crates the cross job checks on the other ABIs (Android's x86_64, Intel macOS).
 const CROSS_ABIS: &[&str] = &[
     "kompoz-runtime",

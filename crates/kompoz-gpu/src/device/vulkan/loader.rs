@@ -268,7 +268,7 @@ fn system_has_device(extensions: &[&'static CStr]) -> bool {
 /// (stage 19) Whether the system's drivers have a Vulkan 1.1 device on a GPU (not the CPU's, nor a
 /// [`blocked`](crate::device::blocked) one): the backends' automatic order's question (Vulkan first if so, else
 /// Direct3D 11). A throwaway instance's answer.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn has_hardware_device() -> bool {
     let Ok(entry) = entry() else { return false };
     // SAFETY: an instance made without extensions on the loader just loaded, queried, destroyed before it goes.

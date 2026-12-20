@@ -6,6 +6,7 @@ item	Auto	Auto	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
 item	Auto	Auto	Variant	device::choice	GpuFallback		None	GpuFallback	REACHABLE
 item	Direct3D11	Direct3D11	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
 item	Fail	Fail	Variant	device::choice	GpuFallback		None	GpuFallback	REACHABLE
+item	Gles	Gles	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
 item	Software	Software	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
 item	Vulkan	Vulkan	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
 item	backend	backend	Method	device::choice	GpuBackend		Value	Option<Backend>	REACHABLE

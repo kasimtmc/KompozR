@@ -18,6 +18,7 @@ library	kompoz_fluent	fluent	fluent	1
 library	kompoz_folder_watch	folder-watch	folder-watch	1
 library	kompoz_foundation	core	-	0
 library	kompoz_gpu	core	-	0
+library	kompoz_gpu_gles	gles	gles	1
 library	kompoz_graphics	core	-	0
 library	kompoz_haptics	haptics	haptics	1
 library	kompoz_jewel	jewel	jewel	1

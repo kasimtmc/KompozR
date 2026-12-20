@@ -39,7 +39,8 @@ mod selection;
 use self::dnd::XdndTarget;
 use self::drag::{OutgoingDrag, PointerAt};
 use self::ffi::{
-    Atom, Cursor, Decoded, Display, InputMethod, NONE, Time, Window, XEvent, XPoint, XiEvent, vulkan_surface,
+    Atom, Cursor, Decoded, Display, InputMethod, NONE, Time, Window, XEvent, XPoint, XiEvent, gles_surface,
+    vulkan_surface,
 };
 use self::input::{Devices, Input};
 use self::keyboard::X11Keyboard;
@@ -1758,8 +1759,9 @@ impl Platform for X11Platform {
         sys::monotonic_now()
     }
 
+    /// Vulkan, and (stage 20) OpenGL ES where kompoz-gpu-gles registered it: in the platform's order.
     fn backends(&self) -> Vec<Backend> {
-        vec![Backend::Vulkan]
+        kompoz_gpu::device::platform_auto_order()
     }
 
     /// The window: its names, its process, what it answers (closing, the window manager's
@@ -1767,7 +1769,7 @@ impl Platform for X11Platform {
     /// the core ones, which the input method filters); where it goes, how it is placed, whether it is decorated,
     /// takes the focus, may be resized, stays on top; then shown.
     fn open_window(&mut self, app: &WindowSpec, backend: Backend) -> Result<Surface, String> {
-        if backend != Backend::Vulkan {
+        if backend != Backend::Vulkan && backend != Backend::Gles {
             return Err(format!("no {} on X11", backend.name()));
         }
         self.win.title = app.title.clone();
@@ -1888,11 +1890,22 @@ impl Platform for X11Platform {
         }
         self.win.events.push_back(Event::Shown);
         let size = self.win.size.clone();
+        let transparent = self.win.colormap != NONE;
+        if backend == Backend::Gles {
+            // (stage 20) OpenGL ES through EGL's X11 platform: the display (open while the device lives) and the
+            // window.
+            return Ok(Surface {
+                gles: Some(gles_surface(&d, window)),
+                drawable_size: Some(Box::new(move || size.get())),
+                transparent,
+                ..Surface::default()
+            });
+        }
         Ok(Surface {
             vulkan: Some(vulkan_surface(&d, window)),
             drawable_size: Some(Box::new(move || size.get())),
-            pipeline_cache: None,
-            transparent: self.win.colormap != NONE,
+            transparent,
+            ..Surface::default()
         })
     }
 
@@ -2343,7 +2356,7 @@ impl Platform for X11Window {
         sys::monotonic_now()
     }
     fn backends(&self) -> Vec<Backend> {
-        vec![Backend::Vulkan]
+        self.on().backends()
     }
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
         self.on().open_window(window, backend)

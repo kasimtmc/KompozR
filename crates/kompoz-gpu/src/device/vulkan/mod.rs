@@ -27,7 +27,7 @@ mod texture;
 mod timing;
 
 pub use ash;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) use loader::has_hardware_device;
 
 use self::alloc::GpuAllocator;

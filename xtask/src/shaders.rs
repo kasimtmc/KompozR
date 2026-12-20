@@ -3,13 +3,18 @@
 //! (crates/kompoz-gpu/src/shaders/generated/): building KompozR needs none of the tools, only changing a shader does.
 //!
 //! Each entry point of each shader is compiled by Slang to SPIR-V 1.3 (Vulkan 1.1), checked by spirv-val, to MSL
-//! (Metal), to WGSL (WebGPU, rebound as the WebGPU backend binds it) and to HLSL (Direct3D 11, rewritten as its
-//! backend compiles it: [`rewrite_hlsl`]), as `{stem}-{entry}.{spv,metal,wgsl,hlsl}`; a generated `mod.rs` includes them (each form only on the targets that read it: [`FORMS`]), with each shader's version (what all its entry points compiled to, in eight
-//! bytes). `--check` compiles them elsewhere and fails if what is committed differs (CI).
+//! (Metal), to WGSL (WebGPU, rebound as the WebGPU backend binds it), to HLSL (Direct3D 11, rewritten as its
+//! backend compiles it: [`rewrite_hlsl`]) and (stage 20) to GLSL ES 3.00 (OpenGL ES 3 and WebGL 2: from a SPIR-V of
+//! its own through SPIRV-Cross, bound as kompoz-gpu-gles binds it: [`glsl_es`]; checked by glslang), as
+//! `{stem}-{entry}.{spv,metal,wgsl,hlsl,glsl}`; a generated `mod.rs` includes them (each form only on the targets that
+//! read it: [`FORMS`]), with each shader's version (what all its entry points compiled to, in eight bytes). `--check`
+//! compiles them elsewhere and fails if what is committed differs (CI).
 //!
 //! Nothing is downloaded: Slang 2026.20's slangc is `KOMPOZ_SLANGC`, or
 //! ~/Projects/kompoz/third_party/.tools/slang-2026.20/bin/slangc where there is one; spirv-val is `KOMPOZ_SPIRV_VAL`,
-//! or the one on the PATH (SPIRV-Tools).
+//! or the one on the PATH (SPIRV-Tools); SPIRV-Cross (built from its vulkan-sdk-1.4.363.0 tag) is
+//! `KOMPOZ_SPIRV_CROSS`, or ~/Projects/kompoz/third_party/.tools/SPIRV-Cross-vulkan-sdk-1.4.363.0/build/spirv-cross;
+//! glslang's validator is `KOMPOZ_GLSLANG`, or glslangValidator on the PATH.
 
 use crate::sha256::Sha256;
 use std::collections::BTreeSet;
@@ -19,6 +24,8 @@ use std::process::Command;
 
 /// The Slang release the shaders are compiled with (its output is what is committed: another one's differs).
 const SLANG_VERSION: &str = "2026.20";
+/// SPIRV-Cross' tag the GLSL ES is written with (CI builds it from this tag's source, its checksum checked).
+const SPIRV_CROSS_TAG: &str = "vulkan-sdk-1.4.363.0";
 
 const SOURCES: &str = "crates/kompoz-gpu/shaders";
 const GENERATED: &str = "crates/kompoz-gpu/src/shaders/generated";
@@ -34,22 +41,30 @@ struct Compiled {
     msl: Vec<u8>,
     wgsl: Vec<u8>,
     hlsl: Vec<u8>,
+    glsl: Vec<u8>,
+}
+
+/// The tools a shader is compiled with.
+struct Tools {
+    slangc: PathBuf,
+    spirv_val: PathBuf,
+    spirv_cross: PathBuf,
+    glslang: PathBuf,
 }
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
-    let slangc = slangc()?;
-    let spirv_val = spirv_val()?;
+    let tools = Tools { slangc: slangc()?, spirv_val: spirv_val()?, spirv_cross: spirv_cross()?, glslang: glslang()? };
     let work = std::env::temp_dir().join(format!("kompoz-xtask-shaders-{}", std::process::id()));
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    let result = generate(root, &slangc, &spirv_val, &work, check);
+    let result = generate(root, &tools, &work, check);
     let _ = fs::remove_dir_all(&work);
     result
 }
 
 /// Compiles every shader into `work`, then writes what changed into the generated directory (or, checking, lists
 /// what differs there).
-fn generate(root: &Path, slangc: &Path, spirv_val: &Path, work: &Path, check: bool) -> Result<(), String> {
+fn generate(root: &Path, tools: &Tools, work: &Path, check: bool) -> Result<(), String> {
     let sources_dir = root.join(SOURCES);
     let mut sources: Vec<PathBuf> = fs::read_dir(&sources_dir)
         .map_err(|e| format!("{}: {e}", sources_dir.display()))?
@@ -73,18 +88,19 @@ fn generate(root: &Path, slangc: &Path, spirv_val: &Path, work: &Path, check: bo
         let mut compiled = Vec::new();
         let mut everything = Sha256::new();
         for (stage, entry) in entries {
-            let mut c = compile(slangc, spirv_val, source, &stem, &stage, &entry, work)?;
+            let mut c = compile(tools, source, &stem, &stage, &entry, work)?;
             let hlsl = String::from_utf8(std::mem::take(&mut c.hlsl)).map_err(|_| "HLSL that isn't UTF-8")?;
             c.hlsl = rewrite_hlsl(&hlsl, &stage, &entry, &constants, &bindings)
                 .map_err(|e| format!("{stem}.slang ({entry}): {e}"))?
                 .into_bytes();
-            for data in [&c.spirv, &c.msl, &c.wgsl, &c.hlsl] {
+            for data in [&c.spirv, &c.msl, &c.wgsl, &c.hlsl, &c.glsl] {
                 everything.update(data);
             }
             files.push((format!("{stem}-{entry}.spv"), c.spirv.clone()));
             files.push((format!("{stem}-{entry}.metal"), c.msl.clone()));
             files.push((format!("{stem}-{entry}.wgsl"), c.wgsl.clone()));
             files.push((format!("{stem}-{entry}.hlsl"), c.hlsl.clone()));
+            files.push((format!("{stem}-{entry}.glsl"), c.glsl.clone()));
             compiled.push(c);
         }
         let digest = everything.digest();
@@ -175,6 +191,40 @@ fn spirv_val() -> Result<PathBuf, String> {
     }
 }
 
+/// SPIRV-Cross: `KOMPOZ_SPIRV_CROSS`, else the one built under ~/Projects/kompoz/third_party/.tools (from
+/// [`SPIRV_CROSS_TAG`]'s source).
+fn spirv_cross() -> Result<PathBuf, String> {
+    let home_tool = std::env::var_os("HOME").map(|home| {
+        PathBuf::from(home)
+            .join(format!("Projects/kompoz/third_party/.tools/SPIRV-Cross-{SPIRV_CROSS_TAG}/build/spirv-cross"))
+    });
+    let path = match std::env::var_os("KOMPOZ_SPIRV_CROSS") {
+        Some(path) => Some(PathBuf::from(path)),
+        None => home_tool,
+    };
+    path.filter(|p| p.is_file()).ok_or_else(|| {
+        format!(
+            "spirv-cross not found: set KOMPOZ_SPIRV_CROSS to SPIRV-Cross built from its {SPIRV_CROSS_TAG} tag \
+             (https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/{SPIRV_CROSS_TAG}.tar.gz, built with \
+             cmake), or put it at ~/Projects/kompoz/third_party/.tools/SPIRV-Cross-{SPIRV_CROSS_TAG}/build/\
+             spirv-cross. Nothing is downloaded."
+        )
+    })
+}
+
+/// glslang's validator: `KOMPOZ_GLSLANG`, else glslangValidator on the PATH.
+fn glslang() -> Result<PathBuf, String> {
+    let path = std::env::var_os("KOMPOZ_GLSLANG").map_or_else(|| PathBuf::from("glslangValidator"), PathBuf::from);
+    match Command::new(&path).arg("--version").output() {
+        Ok(output) if output.status.success() => Ok(path),
+        _ => Err(format!(
+            "glslangValidator not found ({}): install glslang (glslang-tools) or set KOMPOZ_GLSLANG. Nothing is \
+             downloaded.",
+            path.display()
+        )),
+    }
+}
+
 /// (stage, entry name) for each `[shader("...")]` function of a Slang file, in order (shaders.py's regex:
 /// `\[shader\("(\w+)"\)\]\s*(?:\[[^\]]*\]\s*)*[\w<>, ]+?\s+(\w+)\s*\(`).
 fn entry_points(text: &str) -> Vec<(String, String)> {
@@ -212,14 +262,14 @@ fn entry_points(text: &str) -> Vec<(String, String)> {
 
 /// One entry point compiled for every target (shaders.py's compile_shader).
 fn compile(
-    slangc: &Path,
-    spirv_val: &Path,
+    tools: &Tools,
     source: &Path,
     stem: &str,
     stage: &str,
     entry: &str,
     work: &Path,
 ) -> Result<Compiled, String> {
+    let (slangc, spirv_val) = (&tools.slangc, &tools.spirv_val);
     let base = work.join(format!("{stem}-{entry}"));
     let run = |command: &mut Command| -> Result<(), String> {
         let output = command.output().map_err(|e| format!("{stem}.slang ({entry}): {e}"))?;
@@ -235,10 +285,14 @@ fn compile(
     };
     let slang = |target: &str, suffix: &str, extra: &[&str]| -> Result<Vec<u8>, String> {
         let out = base.with_extension(suffix);
+        // (-O2 unless `extra` says otherwise: GLSL ES's SPIR-V is -O0's, see below.)
+        let level = if extra.iter().any(|a| a.starts_with("-O")) { None } else { Some("-O2") };
         // No #line directives: they would carry this machine's path into the sources.
         run(Command::new(slangc)
             .arg(source)
-            .args(["-entry", entry, "-stage", stage, "-target", target, "-O2", "-matrix-layout-row-major"])
+            .args(["-entry", entry, "-stage", stage, "-target", target])
+            .args(level)
+            .arg("-matrix-layout-row-major")
             .args(["-line-directive-mode", "none", "-o"])
             .arg(&out)
             .args(extra))?;
@@ -258,6 +312,13 @@ fn compile(
     let wgsl = rebind_wgsl(&String::from_utf8(slang("wgsl", "wgsl", &[])?).map_err(|_| "WGSL that isn't UTF-8")?)
         .map_err(|e| format!("{stem}.slang ({entry}): {e}"))?;
     let hlsl = slang("hlsl", "hlsl", &[])?;
+    // GLSL ES 3.00 from a SPIR-V of its own: KOMPOZ_GLSL_ES says what OpenGL ES 3.0 can't do (textureQueryLevels),
+    // and unoptimized — Slang's -O2 inlines every function, which SPIRV-Cross writes out nine times as long (600 KB
+    // of primitives.slang's fragment shader); the driver's compiler optimizes what it is given.
+    let es = ["-DKOMPOZ_SPIRV", "-DKOMPOZ_GLSL_ES", "-O0", "-profile", "spirv_1_3", "-fvk-use-entrypoint-name"];
+    slang("spirv", "es.spv", &es)?;
+    let glsl = glsl_es(tools, &base.with_extension("es.spv"), stage, &run)
+        .map_err(|e| format!("{stem}.slang ({entry}): {e}"))?;
     Ok(Compiled {
         stage: stage.to_string(),
         entry: entry.to_string(),
@@ -267,7 +328,163 @@ fn compile(
         msl,
         wgsl: wgsl.into_bytes(),
         hlsl,
+        glsl: glsl.into_bytes(),
     })
+}
+
+/// (stage 20) GLSL ES 3.00 of an entry point's SPIR-V (`spv`, with its debug names) through SPIRV-Cross, bound as the
+/// OpenGL ES backend (kompoz-gpu-gles) binds it, then checked by glslang:
+/// - the uniforms (Vulkan's push constants) a std140 uniform block (the same layout: WGSL's uniform buffers take
+///   them so already), the program's only block: the backend binds it to binding 0;
+/// - the stages' varyings named by their location, `kz_v<location>` (GLSL ES 3.00 matches them by name, not location);
+/// - each texture named by its slot (its binding less one), `kz_texture<slot>`: the backend sets each to its unit;
+/// - the specialization constants SPIRV-Cross' macros (`SPIRV_CROSS_CONSTANT_ID_<id>`, their defaults the source's):
+///   a pipeline's values are `#define`d after the `#version` line;
+/// - `TEXTURE0_LEVELS` (primitives.slang's, under KOMPOZ_GLSL_ES: texture0's mipmap levels, which OpenGL ES 3.0 can't
+///   ask a texture) the uniform `kz_texture0_levels`, set by the backend for each draw, and the constants made from
+///   it macros;
+/// - min, max and clamp as GLSL has them (`--relax-nan-checks`: SPIRV-Cross' NaN-safe forms are longer, and no other
+///   backend's are NaN-safe either).
+fn glsl_es(
+    tools: &Tools,
+    spv: &Path,
+    stage: &str,
+    run: &dyn Fn(&mut Command) -> Result<(), String>,
+) -> Result<String, String> {
+    let bytes = fs::read(spv).map_err(|e| format!("{}: {e}", spv.display()))?;
+    let interface = es_interface(&spirv_words(&bytes)?);
+    let vertex = stage == "vertex";
+    let out = spv.with_extension("glsl");
+    let mut command = Command::new(&tools.spirv_cross);
+    command.arg(spv).args(["--es", "--version", "300", "--glsl-emit-push-constant-as-ubo", "--relax-nan-checks"]);
+    // (A vertex shader's outputs and a fragment shader's inputs: its varyings.)
+    for &location in if vertex { &interface.outputs } else { &interface.inputs } {
+        command.args(["--rename-interface-variable", if vertex { "out" } else { "in" }]);
+        command.arg(location.to_string()).arg(format!("kz_v{location}"));
+    }
+    run(command.arg("--output").arg(&out))?;
+    let text = String::from_utf8(fs::read(&out).map_err(|e| format!("{}: {e}", out.display()))?)
+        .map_err(|_| "GLSL that isn't UTF-8")?;
+    let text = rebind_glsl(&text, &interface.textures)?;
+    let checked = spv.with_extension(if vertex { "vert" } else { "frag" });
+    fs::write(&checked, &text).map_err(|e| format!("{}: {e}", checked.display()))?;
+    run(Command::new(&tools.glslang).arg(&checked))?;
+    Ok(text)
+}
+
+/// What an entry point's SPIR-V has at locations and bindings: its inputs' and outputs' locations (built-ins have
+/// none), and its textures' (combined samplers') names and bindings.
+#[derive(Debug, Default, PartialEq)]
+struct EsInterface {
+    inputs: Vec<u32>,
+    outputs: Vec<u32>,
+    textures: Vec<(String, u32)>,
+}
+
+/// [`EsInterface`] of a module's words (its debug names kept).
+fn es_interface(words: &[u32]) -> EsInterface {
+    const OP_VARIABLE: u32 = 59;
+    const BINDING: u32 = 33;
+    // (Storage classes.)
+    const UNIFORM_CONSTANT: u32 = 0;
+    const INPUT: u32 = 1;
+    const OUTPUT: u32 = 3;
+    let mut locations = std::collections::BTreeMap::new();
+    let mut bindings = std::collections::BTreeMap::new();
+    let mut names = std::collections::BTreeMap::new();
+    for (op, w) in instructions(words) {
+        match op {
+            OP_DECORATE if w.len() >= 3 && w[1] == LOCATION => {
+                locations.insert(w[0], w[2]);
+            }
+            OP_DECORATE if w.len() >= 3 && w[1] == BINDING => {
+                bindings.insert(w[0], w[2]);
+            }
+            OP_NAME if !w.is_empty() => {
+                names.insert(w[0], literal(&w[1..]));
+            }
+            _ => {}
+        }
+    }
+    let mut out = EsInterface::default();
+    for (op, w) in instructions(words) {
+        if op != OP_VARIABLE || w.len() < 3 {
+            continue;
+        }
+        let (id, class) = (w[1], w[2]);
+        match (class, locations.get(&id), bindings.get(&id), names.get(&id)) {
+            (INPUT, Some(&l), ..) => out.inputs.push(l),
+            (OUTPUT, Some(&l), ..) => out.outputs.push(l),
+            (UNIFORM_CONSTANT, _, Some(&b), Some(name)) => out.textures.push((name.clone(), b)),
+            _ => {}
+        }
+    }
+    out.inputs.sort();
+    out.outputs.sort();
+    out.textures.sort();
+    out
+}
+
+/// SPIRV-Cross' GLSL ES made what the backend binds ([`glsl_es`]): each texture renamed by its slot
+/// (`kz_texture<slot>`, whole words only; one not found is an error), and `TEXTURE0_LEVELS` a uniform.
+fn rebind_glsl(text: &str, textures: &[(String, u32)]) -> Result<String, String> {
+    let mut s = text.replace("\r\n", "\n");
+    for (name, binding) in textures {
+        let slot = binding.checked_sub(1).ok_or_else(|| format!("GLSL: texture `{name}` at binding 0"))?;
+        let (renamed, n) = replace_word(&s, name, &format!("kz_texture{slot}"));
+        if n == 0 {
+            return Err(format!("GLSL: texture `{name}` not found"));
+        }
+        s = renamed;
+    }
+    // texture0's levels: the constant, and those made from it, macros of the uniform.
+    const LEVELS: &str = "TEXTURE0_LEVELS";
+    if s.contains(&format!("const int {LEVELS} = ")) {
+        let mut dynamic = vec![LEVELS.to_string()];
+        let mut out = String::with_capacity(s.len() + 64);
+        for line in s.split_inclusive('\n') {
+            let declared = line.strip_prefix("const ").and_then(|rest| {
+                let (_, rest) = rest.split_once(' ')?;
+                let (name, value) = rest.split_once(" = ")?;
+                Some((name.to_string(), value.trim_end().strip_suffix(';')?.to_string()))
+            });
+            match declared {
+                Some((name, _)) if name == LEVELS => {
+                    out.push_str("uniform highp int kz_texture0_levels;\n#define TEXTURE0_LEVELS kz_texture0_levels\n");
+                }
+                Some((name, value)) if dynamic.iter().any(|d| replace_word(&value, d, "").1 > 0) => {
+                    out.push_str(&format!("#define {name} ({value})\n"));
+                    dynamic.push(name);
+                }
+                _ => out.push_str(line),
+            }
+        }
+        s = out;
+    }
+    Ok(s)
+}
+
+/// `text` with each whole word `word` (not part of a longer identifier) replaced by `by`, and how many were.
+fn replace_word(text: &str, word: &str, by: &str) -> (String, usize) {
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut out = String::with_capacity(text.len());
+    let mut n = 0;
+    let mut at = 0;
+    while let Some(found) = text[at..].find(word).map(|i| at + i) {
+        let end = found + word.len();
+        let whole =
+            !text[..found].chars().next_back().is_some_and(ident) && !text[end..].chars().next().is_some_and(ident);
+        out.push_str(&text[at..found]);
+        if whole {
+            out.push_str(by);
+            n += 1;
+        } else {
+            out.push_str(word);
+        }
+        at = end;
+    }
+    out.push_str(&text[at..]);
+    (out, n)
 }
 
 /// The magic number a SPIR-V module starts with.
@@ -633,13 +850,21 @@ fn rewrite_hlsl(
 
 /// Each form of an entry point's code in the generated `mod.rs`: its [`ShaderSource`] field, how it's included, its
 /// file's extension, and the targets whose backends read it (a binary includes only those: Vulkan's SPIR-V wherever
-/// there is Vulkan, Metal's MSL on Apple's systems, WebGPU's WGSL on the web, Direct3D 11's HLSL on Windows; the
-/// crate's tests, which check them, include all four). device::ShaderCode's fields are under the same cfgs.
-const FORMS: [(&str, &str, &str, &str); 4] = [
+/// there is Vulkan, Metal's MSL on Apple's systems, WebGPU's WGSL on the web, Direct3D 11's HLSL on Windows, (stage
+/// 20) OpenGL ES 3's GLSL ES on Linux, Android and the web where kompoz-gpu's `gles` feature is on (kompoz-gpu-gles
+/// enables it); the crate's tests, which check them, include all five). device::ShaderCode's fields are under the
+/// same cfgs (its `glsl` on those targets whatever the feature: empty without it).
+const FORMS: [(&str, &str, &str, &str); 5] = [
     ("spirv", "include_bytes", "spv", "not(any(target_family = \"wasm\", target_vendor = \"apple\"))"),
     ("msl", "include_str", "metal", "target_vendor = \"apple\""),
     ("wgsl", "include_str", "wgsl", "target_family = \"wasm\""),
     ("hlsl", "include_str", "hlsl", "windows"),
+    (
+        "glsl",
+        "include_str",
+        "glsl",
+        "all(feature = \"gles\", any(target_os = \"linux\", target_os = \"android\", target_family = \"wasm\"))",
+    ),
 ];
 
 /// The generated `mod.rs`: each entry point's code (a [`ShaderSource`] of the files, each form under the cfg of the
@@ -685,7 +910,7 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
         }
         s.push_str(&format!(
             "\n/// What {stem}.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their \
-             SPIR-V,\n/// MSL, WGSL and HLSL, little-endian): pipelines made from other code (an older build's, kept in a \
+             SPIR-V,\n/// MSL, WGSL, HLSL and GLSL ES, little-endian): pipelines made from other code (an older build's, kept in a \
              cache) aren't these.\n\
              pub const {}_VERSION: u64 = 0x{version:016x};\n",
             stem.to_uppercase()
@@ -709,9 +934,36 @@ fn screaming(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        bindings, constants, entry_points, interface_names, rebind_wgsl, rewrite_hlsl, screaming, spirv_words,
-        strip_debug,
+        bindings, constants, entry_points, interface_names, rebind_glsl, rebind_wgsl, replace_word, rewrite_hlsl,
+        screaming, spirv_words, strip_debug,
     };
+
+    #[test]
+    fn glsl_es_is_bound_as_the_gles_backend_binds_it() {
+        assert_eq!(
+            replace_word("table tables _table table_ (table)", "table", "x"),
+            ("x tables _table table_ (x)".into(), 2)
+        );
+        let text = "#version 300 es\n\
+                    const int FLAGS = SPIRV_CROSS_CONSTANT_ID_5;\n\
+                    #ifndef SPIRV_CROSS_CONSTANT_ID_15\n#define SPIRV_CROSS_CONSTANT_ID_15 1\n#endif\n\
+                    const int TEXTURE0_LEVELS = SPIRV_CROSS_CONSTANT_ID_15;\n\
+                    const uint _12 = (uint(TEXTURE0_LEVELS) + 0u);\n\
+                    const int _13 = (int(_12) - 1);\n\
+                    const bool _14 = (FLAGS != 0);\n\
+                    uniform highp sampler2D table;\n\
+                    uniform highp sampler2D source;\n\
+                    void main() { texture(table, vec2(0)); texture(source, vec2(float(_13))); }\n";
+        let out = rebind_glsl(text, &[("source".into(), 2), ("table".into(), 1)]).unwrap();
+        assert!(out.contains("uniform highp sampler2D kz_texture0;\nuniform highp sampler2D kz_texture1;\n"), "{out}");
+        assert!(out.contains("texture(kz_texture0, vec2(0)); texture(kz_texture1, vec2(float(_13)))"), "{out}");
+        assert!(out.contains("uniform highp int kz_texture0_levels;\n#define TEXTURE0_LEVELS kz_texture0_levels\n"));
+        assert!(out.contains("#define _12 ((uint(TEXTURE0_LEVELS) + 0u))\n#define _13 ((int(_12) - 1))\n"), "{out}");
+        assert!(out.contains("const int FLAGS = SPIRV_CROSS_CONSTANT_ID_5;\n") && out.contains("const bool _14 ="));
+        // A texture the GLSL doesn't name, or one at binding 0 (the uniforms'): an error.
+        assert!(rebind_glsl(text, &[("missing".into(), 1)]).is_err());
+        assert!(rebind_glsl(text, &[("table".into(), 0)]).is_err());
+    }
 
     #[test]
     fn hlsl_is_rewritten_as_the_d3d11_backend_compiles_it() {

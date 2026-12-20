@@ -390,16 +390,28 @@ impl Platform for AndroidPlatform {
         crate::unix::sys::monotonic_now()
     }
 
-    /// Vulkan alone: Android 10 (the app's minSdk) has Vulkan 1.1 on every 64-bit device it launched on.
+    /// Vulkan (Android 10, the app's minSdk, has Vulkan 1.1 on every 64-bit device it launched on), then (stage 20)
+    /// OpenGL ES 3 where kompoz-gpu-gles registered it (a device whose Vulkan driver is on the broken-driver list).
     fn backends(&self) -> Vec<Backend> {
-        vec![Backend::Vulkan]
+        kompoz_gpu::device::platform_auto_order()
     }
 
     fn open_window(&mut self, _: &WindowSpec, backend: Backend) -> Result<Surface, String> {
-        if backend != Backend::Vulkan {
+        if backend != Backend::Vulkan && backend != Backend::Gles {
             return Err(format!("no {} on Android", backend.name()));
         }
         let size = self.shared.size.clone();
+        if backend == Backend::Gles {
+            // (stage 20) OpenGL ES through EGL: the SurfaceView's window now (none in the background), asked before
+            // each frame as Vulkan's is.
+            let window = self.shared.window.clone();
+            let now = Box::new(move || window.load(std::sync::atomic::Ordering::Acquire));
+            return Ok(Surface {
+                gles: Some(kompoz_gpu::device::GlesSurface { window: kompoz_gpu::device::GlesWindow::Android(now) }),
+                drawable_size: Some(Box::new(move || size.get())),
+                ..Surface::default()
+            });
+        }
         Ok(Surface {
             vulkan: Some(vulkan::surface(self.shared.window.clone())),
             drawable_size: Some(Box::new(move || size.get())),

@@ -1,4 +1,5 @@
-//! (stage 19) Which backend draws, where a platform has more than one (Windows: Vulkan and Direct3D 11): the app's
+//! (stage 19) Which backend draws, where a platform has more than one (Windows: Vulkan and Direct3D 11; (stage 20)
+//! Linux, Android and the web OpenGL ES 3 / WebGL 2 beside their own where the app added kompoz-gpu-gles): the app's
 //! choice ([`GpuBackend`]), what happens when it can't be had ([`GpuFallback`]), and the platform's automatic order
 //! ([`platform_auto_order`]), made into the devices tried in turn ([`gpu_plan`]). A list of backends, not a pair: a
 //! backend added later (Direct3D 12, say) is another entry in the order and another choice.
@@ -25,6 +26,10 @@ pub enum GpuBackend {
     Vulkan,
     /// Direct3D 11 (Windows only): a GPU of feature level 11_0 or later, else WARP.
     Direct3D11,
+    /// (stage 20) OpenGL ES 3.0 through EGL on Linux and Android, WebGL 2 on the web: where the app added the `gles`
+    /// library (kompoz-gpu-gles), for old and limited hardware (no Vulkan driver, a broken one, a browser without
+    /// WebGPU).
+    Gles,
     /// On the CPU: WARP (Direct3D 11's) then lavapipe on Windows; elsewhere Vulkan's CPU driver (llvmpipe,
     /// lavapipe) where the system has one.
     Software,
@@ -37,6 +42,7 @@ impl GpuBackend {
             GpuBackend::Auto => "auto",
             GpuBackend::Vulkan => "vulkan",
             GpuBackend::Direct3D11 => "d3d11",
+            GpuBackend::Gles => "gles",
             GpuBackend::Software => "software",
         }
     }
@@ -47,6 +53,7 @@ impl GpuBackend {
             "" | "auto" => GpuBackend::Auto,
             "vulkan" => GpuBackend::Vulkan,
             "d3d11" | "direct3d11" => GpuBackend::Direct3D11,
+            "gles" | "gles3" | "opengles" | "webgl" | "webgl2" => GpuBackend::Gles,
             "software" | "cpu" => GpuBackend::Software,
             _ => return None,
         })
@@ -57,6 +64,7 @@ impl GpuBackend {
         match self {
             GpuBackend::Vulkan => Some(Backend::Vulkan),
             GpuBackend::Direct3D11 => Some(Backend::D3D11),
+            GpuBackend::Gles => Some(Backend::Gles),
             GpuBackend::Auto | GpuBackend::Software => None,
         }
     }
@@ -144,9 +152,27 @@ pub(crate) fn windows_order(vulkan_on_a_gpu: bool) -> Vec<Backend> {
     if vulkan_on_a_gpu { vec![Backend::Vulkan, Backend::D3D11] } else { vec![Backend::D3D11, Backend::Vulkan] }
 }
 
+/// (stage 20) Where OpenGL ES 3 goes among a platform's own backends (`native`, its own order), when kompoz-gpu-gles
+/// is there (`gles`): Linux after Vulkan on a GPU and before Vulkan on the CPU (lavapipe) —
+/// `vulkan_on_a_gpu` says whether a GPU has a Vulkan driver, else OpenGL ES first —; Android after Vulkan; the web
+/// after WebGPU (WebGL 2). Without it, the platform's own.
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) fn with_gles(native: Backend, gles: bool, vulkan_on_a_gpu: impl FnOnce() -> bool) -> Vec<Backend> {
+    if !gles {
+        return vec![native];
+    }
+    if cfg!(target_os = "linux") && native == Backend::Vulkan && !vulkan_on_a_gpu() {
+        return vec![Backend::Gles, native];
+    }
+    vec![native, Backend::Gles]
+}
+
 /// The backends this platform tries, in its own order (the app's `GpuBackend::Auto`): the one place each platform's
-/// order is set (a backend added later, OpenGL ES say, takes its place here). Asked once (on Windows it
-/// looks for a GPU with a Vulkan driver: a throwaway instance).
+/// order is set. Windows: Vulkan on a GPU, Direct3D 11, then the CPU's ([`windows_order`]); (stage 20) Linux:
+/// Vulkan on a GPU, OpenGL ES 3, then Vulkan on the CPU (lavapipe); Android: Vulkan, OpenGL ES 3; the web: WebGPU,
+/// WebGL 2 — OpenGL ES only where kompoz-gpu-gles registered it ([`with_gles`]); Apple's: Metal. Windows' asked
+/// once (it looks for a GPU with a Vulkan driver: a throwaway instance), Linux's each time (the backend may register
+/// after a first look).
 pub fn platform_auto_order() -> Vec<Backend> {
     #[cfg(windows)]
     {
@@ -154,7 +180,23 @@ pub fn platform_auto_order() -> Vec<Backend> {
         ORDER.get_or_init(|| windows_order(super::vulkan::has_hardware_device())).clone()
     }
     #[cfg(not(windows))]
-    vec![super::NATIVE_BACKEND]
+    {
+        let gles = cfg!(any(target_os = "linux", target_os = "android", target_family = "wasm"))
+            && super::registered(Backend::Gles).is_some();
+        with_gles(super::NATIVE_BACKEND, gles, vulkan_on_a_gpu)
+    }
+}
+
+/// Whether a GPU has a Vulkan driver here (Linux's question, asked once: a throwaway instance).
+#[cfg(not(windows))]
+fn vulkan_on_a_gpu() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        static ON_A_GPU: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON_A_GPU.get_or_init(super::vulkan::has_hardware_device)
+    }
+    #[cfg(not(target_os = "linux"))]
+    true
 }
 
 static SOFTWARE: AtomicBool = AtomicBool::new(false);
@@ -304,8 +346,33 @@ mod tests {
     }
 
     #[test]
+    fn gles_goes_between_a_gpus_vulkan_and_the_cpus() {
+        // (Without kompoz-gpu-gles, the platform's own.)
+        assert_eq!(with_gles(Backend::Vulkan, false, || unreachable!()), [Backend::Vulkan]);
+        assert_eq!(with_gles(Backend::WebGpu, true, || true), [Backend::WebGpu, Backend::Gles]);
+        assert_eq!(with_gles(Backend::Vulkan, true, || true), [Backend::Vulkan, Backend::Gles]);
+        // (Linux without a GPU's Vulkan driver: OpenGL ES first, lavapipe after it; Android's Vulkan always first.)
+        let no_gpu = with_gles(Backend::Vulkan, true, || false);
+        if cfg!(target_os = "linux") {
+            assert_eq!(no_gpu, [Backend::Gles, Backend::Vulkan]);
+        } else {
+            assert_eq!(no_gpu, [Backend::Vulkan, Backend::Gles]);
+        }
+        // Chosen, it comes first; the fallback the platform's order; never on the CPU.
+        let order = [Backend::Vulkan, Backend::Gles];
+        let plan = gpu_plan(GpuBackend::Gles, GpuFallback::Auto, &order);
+        assert_eq!(backends(&plan), [(Backend::Gles, false), (Backend::Vulkan, false)]);
+        assert_eq!(backends(&gpu_plan(GpuBackend::Software, GpuFallback::Fail, &order)), [(Backend::Vulkan, true)]);
+        assert!(gpu_plan(GpuBackend::Gles, GpuFallback::Fail, LINUX).is_empty());
+    }
+
+    #[test]
     fn names_go_both_ways() {
-        for choice in [GpuBackend::Auto, GpuBackend::Vulkan, GpuBackend::Direct3D11, GpuBackend::Software] {
+        assert_eq!(GpuBackend::from_name("WebGL2"), Some(GpuBackend::Gles));
+        assert_eq!(GpuBackend::Gles.backend(), Some(Backend::Gles));
+        for choice in
+            [GpuBackend::Auto, GpuBackend::Vulkan, GpuBackend::Direct3D11, GpuBackend::Gles, GpuBackend::Software]
+        {
             assert_eq!(GpuBackend::from_name(choice.name()), Some(choice));
         }
         assert_eq!(GpuBackend::from_name("Direct3D11"), Some(GpuBackend::Direct3D11));

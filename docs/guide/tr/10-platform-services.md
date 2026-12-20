@@ -349,6 +349,14 @@ Bir paket tek bir arka uç için derlenebilir: `cargo xtask windows-dist uygulam
 
 Direct3D 11'de uygulama Vulkan'da aldığı her şeyi alır: yollar, kırpmalar, katmanlar, efektler ve gölgeler, yazılar ve renkli glifler, kendi renk uzaylarında resimler, Windows'un çözücüleriyle kopyasız paylaşılan video kareleri (NV12, P010), HDR pencereler (Windows'un HDR'ı açıkken HDR10 ve scRGB), yerel video katmanlarının altında DirectComposition, pikselleri geri okumak. Windows'un kaldırdığı bir aygıt (sürücünün sıfırlanması, güncellenmesi ya da çökmesi) yeniden yapılır, pencere onda yeniden çizilir. Bkz. [sınırlar](../../limits.tr.md).
 
+## Eski donanım için OpenGL ES 3 ve WebGL 2
+
+Vulkan'ın ya da WebGPU'nun bulunamadığı yerde de çalışması gereken bir uygulama — Vulkan sürücüsü olmayan ya da KompozR'ın atladığı bir sürücüsü olan bir GPU; WebGPU'su olmayan bir tarayıcı (26'dan önceki Safari, Linux'ta WebKit) — `gles` kütüphanesini ekler: `kompoz = { …, features = ["gles"] }` (doğrudan sandıklar üzerindeki bir uygulama `kompoz-gpu-gles`'i ekler ve bir kez adını verir: `kompoz_platform::link_libraries!(kompoz_gpu_gles);`). OpenGL ES 3.0 ile (Linux'ta — Wayland, X11 — ve Android'de EGL üzerinden) ve web'de WebGL 2 ile çizer; öteki arka uçlarla aynı gölgelendiriciler (aynı kaynaklardan üretilen GLSL ES'leri), aynı resimler. Onu eklemeyen uygulama ondan hiçbir şey taşımaz: ne arka ucu ne gölgelendiricilerin GLSL ES'ini.
+
+Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından sonra alır: Linux'ta GPU'da Vulkan, sonra OpenGL ES, sonra işlemcide Vulkan (lavapipe); Android'de Vulkan, sonra OpenGL ES; web'de WebGPU, sonra WebGL 2. Uygulama da onu seçebilir: `GpuBackend.Gles` (`GpuBackend::Gles`), yedek seçim yukarıdaki gibi; `KOMPOZ_GPU=gles` ikisinin de önüne geçer. Masaüstü OpenGL yoktur; Windows'ta ve Apple'ın sistemlerinde de bir şey yoktur (kütüphane orada hiçbir şey kaydetmez).
+
+Öteki arka uçlardan eksiği vardır: HDR pencere yok, çözücülerle kopyasız paylaşılan video kareleri yok (yüklenirler; web bir `<video>`'nun karelerini kopyalar), GPU zamanlaması yok, ardışık düzenler uygulama çalışırken kaynaktan derlenir (çalıştırmalar arasında saklanmaz), 16 bitlik video düzlemleri yalnızca sürücüde `EXT_texture_norm16` varsa. Bkz. [sınırlar](../../limits.tr.md).
+
 ## Pano
 
 `LocalClipboard` sistemin panosudur; Compose'daki gibi okuması ve yazması askıya alınır (suspend), bu yüzden bir eşyordamda çalışırlar. Metin, HTML, resimler ve dosyalar her platformun biçimlerinden geçer.
