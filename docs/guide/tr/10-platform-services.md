@@ -156,16 +156,24 @@ web sayfasının kayıtları ve turları, seçilen dosyaları ve indirmeleri, bi
 uygulamaya çekirdek modülün herkese açık `KompozRuntime.applicationContext` ve `KompozRuntime.activity`'siyle ulaşır
 (görünümü `KompozActivity.kompozView()`).
 
+Her Android parçasının tek bir Kotlin paketi vardır: çekirdeğinki (`KompozRuntime`, `KompozActivity`, `KompozService`,
+…) `dev.kompozr`, bir kütüphaneninki `dev.kompozr.<kütüphane>`'dir (`dev.kompozr.webview.KompozWebView`,
+`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.KompozMediaPlayer`); crate adının her sözcüğü için bir nokta
+(`kompoz-storage-volumes`: `dev.kompozr.storage.volumes`, `kompoz-media-dash`: `dev.kompozr.media.dash`). Gradle
+modülünün `namespace`'i o pakettir; `cargo xtask android-packages --check` ikisini de ve Rust tarafının adını verdiği
+her sınıfın (`find_class`, bir JNI imzasının `Ldev/kompozr/…;`'u, bir `Java_dev_kompozr_…` sembolü) var olduğunu
+denetler.
+
 20. aşamanın üçüncü adımında çekirdekten çıkanlar ve değişen yollar:
 
 | Eskiden | Şimdi |
 |---|---|
 | `kompoz_platform::linux::webview` (WPE WebKit), Windows, macOS, Android ve web motorları, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, kompoz-webview'un başlangıç kancasıyla kurulur |
-| Çekirdeğin Gradle modülündeki `KompozWebView.kt` | `crates/kompoz-webview/android` (`:kompoz-webview`) |
+| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozWebView` | `crates/kompoz-webview/android`'daki `dev.kompozr.webview.KompozWebView` (`:kompoz-webview`) |
 | `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` ve türü paketin kökünde de) |
 | `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, her arayüz iş parçacığında `set_file_dialogs` ile kurulur (platformunki yerine bir sınamanınki) |
 | `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
-| Çekirdeğin Gradle modülündeki `KompozFiles.kt` ve manifesto girdisi | `crates/kompoz-filekit/android` (`:kompoz-filekit`) |
+| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozFiles` ve manifesto girdisi | `crates/kompoz-filekit/android`'daki `dev.kompozr.filekit.KompozFiles` (`:kompoz-filekit`) |
 | `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, `backend::set_entry_hook` üzerinden çalışır |
 | `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (eski yerinden de dışa aktarılır) |
 

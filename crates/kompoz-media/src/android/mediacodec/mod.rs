@@ -194,7 +194,7 @@ pub(super) fn container_color(uri: &str, headers: &[u8]) -> crate::color::MediaC
 /// KompozMediaCodecSupport found and its native registered (JNI_OnLoad, on the UI thread).
 pub(super) fn load(env: &Env<'_>) {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/KompozMediaCodecSupport")?;
+        let class = env.find_class(c"dev/kompozr/media/KompozMediaCodecSupport")?;
         let s = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         let java = Java {
             open_content: s(c"openContent", c"([B)[J")?,

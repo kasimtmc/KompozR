@@ -62,6 +62,9 @@
 //! cargo xtask components-list [--check]
 //!                                docs/components.md (and .tr.md): every composable, modifier and state function,
 //!                                from the API index (components_list.rs)
+//! cargo xtask android-packages [--check]
+//!                                the Android parts' Kotlin packages (`dev.kompozr`, `dev.kompozr.<library>`) and
+//!                                the classes the Rust side names, checked (android_packages.rs)
 //! cargo xtask new <name> [--kotlin | --rust] [--path <dir>] [--git] [--android] [--web]
 //!                                a new app's crate: its manifest, its UI (a .kt file or Rust), its icons and Windows
 //!                                resources, its package metadata; its Android project and web page with the
@@ -74,6 +77,7 @@
 // (the API index's text format, shared with kompoz-macros, which reads it)
 mod adaptive_strings;
 mod android;
+mod android_packages;
 #[path = "../../crates/kompoz-macros/src/api_index.rs"]
 mod api_index;
 mod app_crate;
@@ -112,7 +116,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
                      [--note <text>] | cargo xtask docs [--check] | cargo xtask features [--check] [--list] [--chunk K/N] | cargo xtask \
-                     budgets [--check] | cargo xtask components-list [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
+                     budgets [--check] | cargo xtask components-list [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox|--webkit] \
                      [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
@@ -156,6 +160,7 @@ fn main() -> ExitCode {
         ["budgets", "--check"] => budgets::run(&workspace(), true),
         ["components-list"] => components_list::run(&workspace(), false),
         ["components-list", "--check"] => components_list::run(&workspace(), true),
+        ["android-packages"] | ["android-packages", "--check"] => android_packages::run(&workspace()),
         ["dev", rest @ ..] => dev::run(&workspace(), rest),
         ["preview", rest @ ..] => preview::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {

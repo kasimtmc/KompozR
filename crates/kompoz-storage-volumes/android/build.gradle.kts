@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.kompozr.storage"
+    namespace = "dev.kompozr.storage.volumes"
     compileSdk {
         version = release(36)
     }

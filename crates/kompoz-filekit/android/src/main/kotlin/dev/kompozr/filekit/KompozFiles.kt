@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.filekit
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.MimeTypeMap
+import dev.kompozr.KompozRuntime
 import java.util.Locale
 
 /**
@@ -141,7 +142,7 @@ class KompozFiles : Activity() {
                 @Suppress("DEPRECATION")
                 from.overridePendingTransition(0, 0)
             } catch (e: ActivityNotFoundException) {
-                nativeOnResult(request, null, "kompoz: dev.kompozr.KompozFiles isn't in the app's manifest")
+                nativeOnResult(request, null, "kompoz: dev.kompozr.filekit.KompozFiles isn't in the app's manifest")
             }
         }
 

@@ -47,7 +47,7 @@ static NEXT: AtomicI64 = AtomicI64::new(1);
 /// content files set; logged if it isn't there (the dialogs then say why).
 pub(crate) fn load(env: &Env<'_>) {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/KompozFiles")?;
+        let class = env.find_class(c"dev/kompozr/filekit/KompozFiles")?;
         let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
         let java = Java {
             show: s(c"show", c"(JII[Ljava/lang/String;ZILjava/lang/String;Ljava/lang/String;)V")?,
@@ -169,7 +169,7 @@ fn take(id: jlong) -> Option<FileDialogDone> {
 /// gave.
 pub(crate) fn show(request: &FileDialogRequest, done: FileDialogDone) {
     if JAVA.get().is_none() {
-        return done(FileDialogResult::failed("kompoz: dev.kompozr.KompozFiles isn't in the app"));
+        return done(FileDialogResult::failed("kompoz: dev.kompozr.filekit.KompozFiles isn't in the app"));
     }
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     PENDING.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(id, done);
