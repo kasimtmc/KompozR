@@ -203,8 +203,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `Backend::Gles` and `GpuBackend::Gles` (`KOMPOZ_GPU=gles`, also `webgl2`); a backend of another crate registers
   with the device layer (`kompoz_gpu::device::register_backend`, `BackendFactory`; `has_backend` asks it). The
   platforms' automatic order takes OpenGL ES after their own: Linux Vulkan on a GPU, then OpenGL ES, then Vulkan on
-  the CPU (lavapipe); Android Vulkan, then OpenGL ES; the web WebGPU, then WebGL 2. The Wayland, X11, Android, web and
-  headless platforms open their windows for it (`Surface::gles`: `GlesSurface`, `GlesWindow`).
+  the CPU (lavapipe); Android Vulkan, then OpenGL ES; the web WebGPU, then WebGL 2; the headless platform keeps its
+  native backend first (its pictures the tests' and shots'). The Wayland, X11, Android, web and headless platforms
+  open their windows for it (`Surface::gles`: `GlesSurface`, `GlesWindow`). A device makes its context current on
+  its thread before each use, so two (an app's windows) share the render thread.
 - What it hasn't (docs/limits.md): HDR, zero-copy video, GPU timing, pipelines made on another thread or kept between
   runs; 16-bit normalized textures and float targets only where the driver has them.
 - The GPU tests run through it (`KOMPOZ_GPU=gles`; `cargo xtask web-gpu-test` passes `KOMPOZ_GPU` to the page): CI's

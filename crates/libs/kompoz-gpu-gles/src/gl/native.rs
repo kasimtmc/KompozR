@@ -502,10 +502,11 @@ impl Gl {
         gl!(self.FenceSync(super::SYNC_GPU_COMMANDS_COMPLETE, 0)) as usize
     }
 
-    /// Waits up to `nanos` for a fence; whether it signaled.
+    /// Waits up to `nanos` for a fence; whether the wait is over (signaled, or failed: a wait that failed —
+    /// GL_WAIT_FAILED, no context current — never ends by waiting again).
     pub(crate) fn wait_fence(&self, fence: usize, nanos: u64) -> bool {
         let r = gl!(self.ClientWaitSync(fence as *mut c_void, super::SYNC_FLUSH_COMMANDS_BIT, nanos));
-        r == super::ALREADY_SIGNALED || r == super::CONDITION_SATISFIED
+        r != super::TIMEOUT_EXPIRED
     }
 
     pub(crate) fn delete_fence(&self, fence: usize) {

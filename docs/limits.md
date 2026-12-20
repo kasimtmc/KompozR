@@ -129,7 +129,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `_half_float`, OpenGL ES 3.2); the window drawn into a texture and copied to the window's buffer at each frame's
   end (no age of the buffer kept: every frame drawn whole); WebGL can't wait for the GPU (its frames are the
   browser's to pace). Linux's automatic order takes it after Vulkan on a GPU and before Vulkan on the CPU (lavapipe);
-  Android's after Vulkan; the web's after WebGPU. It has run the GPU tests on Linux (Mesa's Intel driver and
+  Android's after Vulkan; the web's after WebGPU; the headless platform's (tests, shots) keeps Vulkan first.
+  It has run the GPU tests on Linux (Mesa's Intel driver and
   llvmpipe, NVIDIA's), on the web in headless Chrome and WebKit; never on an Android device; its windows
   (Wayland's, X11's, Android's) are untried beyond what the tests draw into textures.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its

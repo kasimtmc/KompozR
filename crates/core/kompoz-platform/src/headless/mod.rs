@@ -325,9 +325,15 @@ impl Platform for HeadlessPlatform {
 
     /// The target's own: Vulkan, Metal on Apple's systems, WebGPU on the web;
     /// (stage 19) on Windows Vulkan and Direct3D 11, (stage 20) on Linux, Android and the web OpenGL ES 3 / WebGL 2
-    /// where kompoz-gpu-gles registered it, in the platform's order.
+    /// where kompoz-gpu-gles registered it, in the platform's order — but OpenGL ES never first: headless runs are
+    /// the tests' and the shots', whose pictures are the native backend's (lavapipe's, where Linux's order would
+    /// take OpenGL ES before the CPU's Vulkan); OpenGL ES where that fails, or chosen (`KOMPOZ_GPU=gles`).
     fn backends(&self) -> Vec<Backend> {
-        kompoz_gpu::device::platform_auto_order()
+        let mut order = kompoz_gpu::device::platform_auto_order();
+        if order.first() == Some(&Backend::Gles) {
+            order.rotate_left(1);
+        }
+        order
     }
 
     /// The window is its size (a dp a pixel), given the focus (the one that had it told it lost it), at

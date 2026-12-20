@@ -433,6 +433,8 @@ fn open(surface: Option<GlesSurface>, transparent: bool) -> Result<(Gl, Window),
 
 #[cfg(target_family = "wasm")]
 impl Canvas {
+    /// (WebGL's calls each name their context: none is current.)
+    fn current(&mut self) {}
     fn has_window(&mut self) -> bool {
         self.present
     }
@@ -546,6 +548,7 @@ impl Device for GlesDevice {
     }
 
     fn create_texture(&mut self, width: i32, height: i32, format: Format, usage: TextureUsage) -> Option<Texture> {
+        self.window.current();
         if width <= 0 || height <= 0 || width > self.max_texture || height > self.max_texture {
             return None;
         }
@@ -573,6 +576,7 @@ impl Device for GlesDevice {
     }
 
     fn create_pipeline(&mut self, desc: &PipelineDesc<'_>) -> Option<Pipeline> {
+        self.window.current();
         let (program, levels) = self.program(desc)?;
         let vertex_array = self.gl.create_vertex_array();
         self.gl.bind_vertex_array(vertex_array);
@@ -618,6 +622,7 @@ impl Device for GlesDevice {
     }
 
     fn begin_frame(&mut self) {
+        self.window.current();
         let index = self.frame % FRAMES_IN_FLIGHT;
         let fence = std::mem::take(&mut self.frames[index].fence);
         if fence != 0 {
@@ -646,6 +651,7 @@ impl Device for GlesDevice {
     }
 
     fn swapchain_texture(&mut self) -> Option<TextureId> {
+        self.window.current();
         if !self.window.has_window() {
             return None;
         }
@@ -676,6 +682,7 @@ impl Device for GlesDevice {
     }
 
     fn surface_changed(&mut self) {
+        self.window.current();
         self.window.surface_changed();
     }
 
@@ -688,6 +695,7 @@ impl Device for GlesDevice {
     }
 
     fn upload(&mut self, texture: TextureId, region: IRect, pixels: &[u8], row_bytes: usize) {
+        self.window.current();
         let Some(tex) = self.texture(texture) else { return };
         if region.is_empty() {
             return;
@@ -737,6 +745,7 @@ impl Device for GlesDevice {
     }
 
     fn begin_pass(&mut self, target: TextureId, clear: Option<ClearColor>, _reads: &[TextureId], area: Option<IRect>) {
+        self.window.current();
         self.end_pass_now();
         if !self.bind_framebuffer(target, gl::FRAMEBUFFER) {
             return;
@@ -859,6 +868,7 @@ impl Device for GlesDevice {
     }
 
     fn generate_mipmaps(&mut self, texture: TextureId) {
+        self.window.current();
         let Some(tex) = self.texture(texture) else { return };
         if tex.levels <= 1 {
             return;
@@ -870,6 +880,7 @@ impl Device for GlesDevice {
     }
 
     fn discard(&mut self, texture: TextureId) {
+        self.window.current();
         if self.bind_framebuffer(texture, gl::FRAMEBUFFER) {
             self.gl.invalidate_framebuffer(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0);
         }
@@ -877,6 +888,7 @@ impl Device for GlesDevice {
 
     #[cfg(target_family = "wasm")]
     fn copy_external_image(&mut self, source: u32, texture: TextureId) -> bool {
+        self.window.current();
         let Some(name) = self.texture(texture).map(|t| t.name) else { return false };
         self.gl.active_texture(0);
         self.gl.bind_texture(gl::TEXTURE_2D, name);
@@ -895,6 +907,7 @@ impl Device for GlesDevice {
     }
 
     fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) {
+        self.window.current();
         if region.is_empty() || !self.bind_framebuffer(source, gl::READ_FRAMEBUFFER) {
             return;
         }
@@ -912,6 +925,7 @@ impl Device for GlesDevice {
     }
 
     fn read_pixels(&mut self, texture: TextureId, region: IRect) -> Vec<u8> {
+        self.window.current();
         if region.is_empty() || !self.bind_framebuffer(texture, gl::READ_FRAMEBUFFER) {
             return Vec::new();
         }
@@ -963,6 +977,7 @@ impl Device for GlesDevice {
     }
 
     fn end_frame(&mut self, present: bool) {
+        self.window.current();
         self.end_pass_now();
         if present
             && self.presenting
@@ -991,12 +1006,14 @@ impl Device for GlesDevice {
     }
 
     fn wait_idle(&mut self) {
+        self.window.current();
         self.gl.finish();
     }
 }
 
 impl Drop for GlesDevice {
     fn drop(&mut self) {
+        self.window.current();
         self.gl.finish();
         for frame in &mut self.frames {
             frame.kept.clear();

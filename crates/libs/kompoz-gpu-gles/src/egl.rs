@@ -51,6 +51,7 @@ struct Functions {
     destroy_surface: unsafe extern "C" fn(EglDisplay, EglSurface) -> u32,
     query_surface: unsafe extern "C" fn(EglDisplay, EglSurface, i32, *mut i32) -> u32,
     make_current: unsafe extern "C" fn(EglDisplay, EglSurface, EglSurface, EglContext) -> u32,
+    get_current_context: unsafe extern "C" fn() -> EglContext,
     swap_buffers: unsafe extern "C" fn(EglDisplay, EglSurface) -> u32,
     swap_interval: unsafe extern "C" fn(EglDisplay, i32) -> u32,
     get_error: unsafe extern "C" fn() -> i32,
@@ -120,6 +121,7 @@ impl Egl {
                 destroy_surface: function(&egl, c"eglDestroySurface")?,
                 query_surface: function(&egl, c"eglQuerySurface")?,
                 make_current: function(&egl, c"eglMakeCurrent")?,
+                get_current_context: function(&egl, c"eglGetCurrentContext")?,
                 swap_buffers: function(&egl, c"eglSwapBuffers")?,
                 swap_interval: function(&egl, c"eglSwapInterval")?,
                 get_error: function(&egl, c"eglGetError")?,
@@ -282,6 +284,15 @@ impl Egl {
         !self.surface.is_null()
     }
 
+    /// The context made current on this thread again if another's is (a thread's one current context: two devices
+    /// on one thread, as an app's windows and its bitmaps' on the render thread, each make theirs current first).
+    pub(crate) fn current(&mut self) {
+        // SAFETY: eglGetCurrentContext takes nothing and reads the thread's EGL state.
+        if unsafe { (self.f.get_current_context)() } != self.context {
+            let _ = self.make_current();
+        }
+    }
+
     /// The window's surface sized `size` (Wayland's resized; the others follow their windows).
     pub(crate) fn resize(&mut self, size: (i32, i32)) {
         if size == self.size {
@@ -355,8 +366,11 @@ impl Drop for Egl {
     fn drop(&mut self) {
         // SAFETY: the display's context and surface, made by this and let go of once; the display itself is left
         // initialized (another of the process's may share it: EGL counts no references).
+        // (The thread's current context let go of only if it is this one: another device's stays current.)
         unsafe {
-            (self.f.make_current)(self.display, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+            if (self.f.get_current_context)() == self.context {
+                (self.f.make_current)(self.display, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+            }
             if !self.surface.is_null() {
                 (self.f.destroy_surface)(self.display, self.surface);
             }

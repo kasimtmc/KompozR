@@ -138,7 +138,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sürücü onlara çizebiliyorsa (`EXT_color_buffer_float` ya da `_half_float`, OpenGL ES 3.2); pencere bir dokuya
   çizilir ve her karenin sonunda pencerenin arabelleğine kopyalanır (arabelleğin yaşı tutulmaz: her kare baştan
   çizilir); WebGL GPU'yu bekleyemez (kareleri tarayıcı ayarlar). Linux'un kendiliğinden sırası onu GPU'da Vulkan'dan
-  sonra ve işlemcide Vulkan'dan (lavapipe) önce alır; Android'inki Vulkan'dan, web'inki WebGPU'dan sonra. GPU
+  sonra ve işlemcide Vulkan'dan (lavapipe) önce alır; Android'inki Vulkan'dan, web'inki WebGPU'dan sonra; ekransız
+  platformunki (testler, ekran görüntüleri) Vulkan'ı önde tutar. GPU
   testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız Chrome'da ve WebKit'te
   çalıştı; Android aygıtında hiç çalışmadı; pencereleri (Wayland'inki, X11'inki, Android'inki) testlerin dokulara
   çizdiklerinin ötesinde denenmedi.
