@@ -352,6 +352,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   jobs in about 8 minutes.
   The last job, `ci-times`, measures each run against its kind's target and warns above it.
 
+### The repository's layout: the core and the libraries (stage 20)
+
+- One workspace, the crates in two folders: `crates/core/*` is the core every app gets (`kompoz`, the runtime, the
+  coroutines, the UI, foundation, graphics, text, animation, lifecycle, navigation events, the platform and
+  `kompoz-platform-sys`, the GPU renderer, the web's glue, the core count, the macros, the Kotlin syntax and its
+  macro, the API index, the test support); `crates/libs/*` are the add-on libraries (Material 3 and its ripples,
+  the icons, navigation and Navigation 3, resources and animated vectors, Coil, the components' libraries, WebView,
+  FileKit, previews, video, mpv, media with its streaming, controls and codecs, the decoders' threads, the web's
+  decoding module, the system services, the tray). The language server is `editors/kompoz-lsp`, beside the
+  editors' plugins that start it (`cargo install --path editors/kompoz-lsp`).
+- The crates moved with their history (`git mv`); nothing else changed. Every path follows: the workspace's
+  members and the path dependencies, the tests' fixtures, `include_str!`/`#[path]`, xtask's commands (`crate_dirs`:
+  the Android modules, the features' manifests, packaging's left-out modules, `new`'s paths), CI's artifacts, the
+  docs. An app depending on a checkout by path changes `crates/kompoz` to `crates/core/kompoz`; an app depending on
+  the repository by git needs no change.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows
