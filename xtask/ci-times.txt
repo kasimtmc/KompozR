@@ -49,14 +49,17 @@ assume ci-times  2
 # target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's
 # load are noise; a target only goes down by a commit, or up with its reason in the commit message).
 # - full: everything (main, a tag, by hand; a change to the core, the build, the workflow): the time before.
-# - platform: another platform's job runs (Windows', macOS', Android's, the browsers'), as a package it tests or
-#   builds is affected: nearly every library, since the showcase shows it (kompoz-sonner: 17 jobs, estimated 188 and
-#   770 — the packages job, 114 runner minutes, by hand only; on a pull request no packages, emulator or JetBrains).
-# - packages: the Linux jobs only (a guide example: linux, docs, web-check).
+# - platform: an OS job runs (Windows', macOS', Android's, cross, the Linux display's, the packages'): a changed
+#   package carries that OS's code (kompoz-webview: 18 jobs, estimated 188 and 772; the packages job's 114 runner
+#   minutes by hand only, and on a pull request no packages, emulator or JetBrains).
+# - packages: a library without an OS's code: the Linux jobs and the showcase's pictures on lavapipe and in both
+#   browsers (gpu, web-gpu), as the showcase shows the library (kompoz-sonner: 9 jobs, estimated 63 and 167; the
+#   most, with miri, 63 and 173). The runner target was 120 before gpu and web-gpu ran for a library (their ~86
+#   minutes); 180 now.
 # - docs: the docs checks only.
 # - other: a job's own files only (the editors' extensions, a script).
 target full      240   900
 target platform  240   800
-target packages   75   120
+target packages   75   180
 target docs       10    10
 target other      60    90

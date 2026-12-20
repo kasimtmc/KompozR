@@ -16,14 +16,18 @@
 //!   that enable it, not an app that doesn't.
 //! - A change of the core (the umbrella's own build, no feature: [`CORE_ROOT`]) or of xtask means everything.
 //! - The jobs: [`JOBS`], one table, what each tests or builds (from its steps in ci.yml: every `-p`, example and
-//!   xtask command that builds an app; `--check` holds the table to them); a job runs if one of its entries holds. A
-//!   job runs when a package it tests or builds is affected, on the job's own platform (its build of the package
-//!   follows that target's dependencies: [`cfg_holds`]), so a library the showcase shows runs every job that renders
-//!   the showcase (the GPU goldens, the browsers, Windows, macOS, Android). The platform is the job's, not a filter on
-//!   the changed package; it narrows one thing only: a step over the affected packages on another platform
-//!   (`$CARGO_ARGS`: [`Covers::Workspace`]) counts those that carry the platform's code ([`PLATFORMS`], checked
-//!   against the code by `--check`), as a package without it compiles to the same code there, which the linux job
-//!   tests.
+//!   xtask command that builds an app; `--check` holds the table to them); a job runs if one of its entries holds.
+//!   - A job runs when a package it tests or builds is affected, on the job's own platform (its build of the package
+//!     follows that target's dependencies: [`cfg_holds`]). The gpu and web-gpu jobs render the showcase, which shows
+//!     every library: a library's change runs them, and their approved pictures catch its broken look.
+//!   - The OS jobs (Windows, macOS, Android and its emulator, cross, the Linux display, the packages) are selected by
+//!     their platform instead ([`Covers::Carries`]): a changed package carrying that OS's code ([`PLATFORMS`], checked
+//!     against the code by `--check`; the core carries every one), or a file of their own. Their tested sets are still
+//!     declared and checked, but don't select them. A library without an OS's code compiles to the same code on
+//!     every OS (the linux job tests it, the gpu and web-gpu jobs render it); what differs by OS — fonts, the GPU
+//!     backend, windowing — is the core's or a platform library's, and a change there runs these jobs.
+//!   - A step over the affected packages on another platform (`$CARGO_ARGS`: [`Covers::Workspace`]) tests them all
+//!     when its job runs.
 //!
 //! On a push to main, a tag and a run by hand (by default) CI asks for `--full`: every job, every package. The output
 //! is text, or JSON (`--json`), and GitHub Actions' outputs (`--github-output "$GITHUB_OUTPUT"`): `full`, `jobs` and
@@ -229,10 +233,17 @@ pub(crate) enum Covers {
     /// of them affected there (its build for the platform, with every feature and its dev-dependencies, has a changed
     /// package).
     Packages(Platform, &'static [&'static str]),
-    /// The job's steps over the affected packages on the platform (`$CARGO_ARGS`, or `--workspace`): an affected
-    /// package there that carries the platform's code ([`PLATFORMS`]; a core crate every platform's, but the
-    /// umbrella, which is in [`PLATFORMS`]). One without it compiles to the same code as on Linux, where the linux job tests it.
+    /// The job's steps over the affected packages on the platform (`$CARGO_ARGS`, or `--workspace`), every affected
+    /// package tested there when the job runs. Only OS jobs have it, selected by their [`Covers::Carries`]: this says
+    /// what their steps build (`--check`).
     Workspace(Platform),
+    /// An OS job's selection: a changed package carrying the platform's code ([`PLATFORMS`]; the core's crates every
+    /// platform's). A job with this entry is selected by it and its [`Covers::Files`] alone: its
+    /// [`Covers::Packages`], [`Covers::Workspace`] and [`Covers::Core`] say what its steps build (`--check` holds them
+    /// to the steps), not when it runs. A library without the OS's code compiles to the same code on every OS (the
+    /// linux job tests it, the gpu and web-gpu jobs render it); what differs by OS — fonts, the GPU backend,
+    /// windowing — is the core's or a platform library's, which carry the OS's code and run the job.
+    Carries(Platform),
     /// The umbrella's core alone (`-p kompoz` without features): a change to it runs everything, so this entry never
     /// selects a job by itself; it says what the steps build (`--check`).
     Core,
@@ -324,7 +335,8 @@ const WEB_GPU_NATIVE: &[&str] = &["counter", "showcase"];
 const FINAL: &[&str] = &["ci-ok", "ci-times"];
 
 /// CI's jobs: the one table the selection is computed from. Each says what its steps test or build (`--check` holds
-/// it to ci.yml's steps: [`step_packages`]).
+/// it to ci.yml's steps: [`step_packages`]); a job runs when one of those is affected, but an OS job (one with
+/// [`Covers::Carries`]) runs when a changed package carries its OS's code, or a file of its own changed.
 pub(crate) const JOBS: &[Job] = &[
     Job { name: "changes", covers: &[Covers::Always] },
     // The workspace's format, generators' checks, clippy and tests (of the affected packages), budgets (the
@@ -338,6 +350,7 @@ pub(crate) const JOBS: &[Job] = &[
     Job {
         name: "linux-display",
         covers: &[
+            Covers::Carries(Linux),
             Covers::Packages(Linux, &["counter", "showcase", "kompoz-platform"]),
             Covers::Files(&[NATIVE_LAYER_SCRIPT]),
         ],
@@ -351,6 +364,9 @@ pub(crate) const JOBS: &[Job] = &[
     Job {
         name: "cross",
         covers: &[
+            Covers::Carries(Windows),
+            Covers::Carries(Android),
+            Covers::Carries(Macos),
             Covers::Workspace(Windows),
             Covers::Workspace(Android),
             Covers::Workspace(Macos),
@@ -359,15 +375,23 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Packages(Macos, CROSS_ABIS),
         ],
     },
-    Job { name: "android", covers: &[Covers::Workspace(Android), Covers::Packages(Android, ANDROID_APPS)] },
+    Job {
+        name: "android",
+        covers: &[Covers::Carries(Android), Covers::Workspace(Android), Covers::Packages(Android, ANDROID_APPS)],
+    },
     // (the android job's APKs on the emulator, the showcase's headless program for x86_64, xtask driving it)
     Job {
         name: "android-emulator",
-        covers: &[Covers::Packages(Android, ANDROID_APPS), Covers::Packages(Linux, &["xtask"])],
+        covers: &[
+            Covers::Carries(Android),
+            Covers::Packages(Android, ANDROID_APPS),
+            Covers::Packages(Linux, &["xtask"]),
+        ],
     },
     Job {
         name: "windows",
         covers: &[
+            Covers::Carries(Windows),
             Covers::Workspace(Windows),
             Covers::Packages(Windows, WINDOWS),
             Covers::Files(&[NATIVE_LAYER_SCRIPT, "LICENSE", "NOTICE"]),
@@ -375,7 +399,12 @@ pub(crate) const JOBS: &[Job] = &[
     },
     Job {
         name: "macos",
-        covers: &[Covers::Workspace(Macos), Covers::Packages(Macos, MACOS), Covers::Files(&[NATIVE_LAYER_SCRIPT])],
+        covers: &[
+            Covers::Carries(Macos),
+            Covers::Workspace(Macos),
+            Covers::Packages(Macos, MACOS),
+            Covers::Files(&[NATIVE_LAYER_SCRIPT]),
+        ],
     },
     // The workspace for wasm32 (clippy): the one 32-bit target, where code no platform gates can still differ.
     Job { name: "web-check", covers: &[Covers::AnyPackage] },
@@ -391,12 +420,21 @@ pub(crate) const JOBS: &[Job] = &[
     // `full` has: the showcase stands for them — made by xtask's test)
     Job {
         name: "package",
-        covers: &[Covers::Packages(Linux, &["showcase", "xtask"]), Covers::Files(&["LICENSE", "NOTICE"])],
+        covers: &[
+            Covers::Carries(Linux),
+            Covers::Packages(Linux, &["showcase", "xtask"]),
+            Covers::Files(&["LICENSE", "NOTICE"]),
+        ],
     },
     // (by hand only, as before: the release workflow's packages, the showcase's on each platform, as a dry run)
     Job {
         name: "packages",
         covers: &[
+            Covers::Carries(Linux),
+            Covers::Carries(Windows),
+            Covers::Carries(Macos),
+            Covers::Carries(Android),
+            Covers::Carries(Web),
             Covers::Packages(Linux, &["showcase"]),
             Covers::Packages(Windows, &["showcase"]),
             Covers::Packages(Macos, &["showcase"]),
@@ -824,20 +862,22 @@ impl Workspace {
             Platform::ALL.iter().map(|&p| (p, affected_on(Some(p)))).collect();
         let mut jobs = BTreeMap::new();
         for job in JOBS {
+            // (an OS job: selected by its platforms' code and its files; what it builds is declared, not selecting)
+            let os = job.covers.iter().any(|c| matches!(c, Covers::Carries(_)));
             let why = job.covers.iter().find_map(|covers| match covers {
                 Covers::Always => Some("always".to_string()),
                 Covers::AnyPackage => changed.first().or(affected.first()).map(|p| format!("{p} affected")),
                 Covers::Docs => docs.then(|| "the docs changed".to_string()),
-                Covers::Packages(platform, list) => list
+                Covers::Packages(platform, list) if !os => list
                     .iter()
                     .find(|p| on[platform].contains(**p))
                     .map(|p| format!("{p} affected (its {} build)", platform.name())),
-                Covers::Workspace(platform) => on[platform]
+                Covers::Carries(platform) => changed
                     .iter()
                     .find(|p| Self::carries(&core, p, *platform))
-                    .map(|p| format!("{p} affected, carries {} code", platform.name())),
-                // (a change to the core is a full run: never here)
-                Covers::Core => None,
+                    .map(|p| format!("{p} carries {} code", platform.name())),
+                // (an OS job's declarations; the core's change is a full run)
+                Covers::Packages(..) | Covers::Workspace(_) | Covers::Core => None,
                 Covers::Files(_) => job_files.get(job.name).cloned(),
             });
             if let Some(why) = why {
@@ -850,18 +890,13 @@ impl Workspace {
 
 impl Selection {
     /// The kind of change, as `xtask/ci-times.txt`'s targets name them: `full` (everything: the core, the build),
-    /// `platform` (another platform's job runs: Windows', macOS', Android's, the browsers'; a package one of them
-    /// tests or builds is affected — any library the showcase shows), `packages` (the Linux jobs only: packages no
-    /// other platform's job reaches), `docs` (the docs checks only), `other` (a job's own files only).
+    /// `platform` (an OS job runs: a changed package carries an OS's code), `packages` (affected packages without an
+    /// OS job: a library's change, the Linux jobs and the showcase's pictures — gpu, web-gpu), `docs` (the docs
+    /// checks only), `other` (a job's own files only).
     pub(crate) fn kind(&self) -> &'static str {
-        let platform_job = JOBS.iter().any(|j| {
-            self.jobs.contains_key(j.name)
-                && j.covers.iter().any(|c| match c {
-                    Covers::Workspace(_) => true,
-                    Covers::Packages(p, _) => *p != Linux,
-                    _ => false,
-                })
-        });
+        let platform_job = JOBS
+            .iter()
+            .any(|j| self.jobs.contains_key(j.name) && j.covers.iter().any(|c| matches!(c, Covers::Carries(_))));
         if self.full.is_some() {
             "full"
         } else if platform_job && !self.affected.is_empty() {
@@ -1279,6 +1314,21 @@ pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
         if workspace && !wide {
             errors.push(format!("JOBS' {}: Workspace, but no step runs over the affected packages", job.name));
         }
+        // (Workspace and Core select nothing: an OS job's, selected by its platforms' Carries)
+        let carries: BTreeSet<Platform> =
+            job.covers.iter().filter_map(|c| if let Covers::Carries(p) = c { Some(*p) } else { None }).collect();
+        for c in job.covers {
+            match c {
+                Covers::Workspace(p) if !carries.contains(p) => errors.push(format!(
+                    "JOBS' {}: Workspace({p:?}) without Carries({p:?}): the job would never run for it",
+                    job.name
+                )),
+                Covers::Core if carries.is_empty() => {
+                    errors.push(format!("JOBS' {}: Core outside an OS job (one with Carries)", job.name))
+                }
+                _ => {}
+            }
+        }
         if any {
             continue;
         }
@@ -1388,31 +1438,12 @@ mod tests {
         for p in ["counter", "counter-kotlin", "kompoz-material3", "kompoz-runtime"] {
             assert!(!s.affected.contains(p), "{p} affected");
         }
-        let jobs = jobs(&s);
-        // (the showcase shows sonner: every job that renders the showcase runs, on every platform)
-        for j in [
-            "changes",
-            "linux",
-            "docs",
-            "features",
-            "web-check",
-            "gpu",
-            "web-gpu",
-            "linux-display",
-            "windows",
-            "macos",
-            "android",
-            "android-emulator",
-            "cross",
-            "package",
-            "ci-ok",
-        ] {
-            assert!(jobs.contains(&j), "{j} doesn't run: {jobs:?}");
-        }
-        for j in ["miri", "lsp", "shaders", "linux-wpe", "vscode", "jetbrains"] {
-            assert!(!jobs.contains(&j), "{j} runs: {jobs:?}");
-        }
-        assert_eq!(s.kind(), "platform");
+        // (the showcase shows sonner: the jobs comparing its pictures run; sonner carries no OS's code: no OS job)
+        assert_eq!(
+            jobs(&s),
+            ["changes", "ci-ok", "ci-times", "docs", "features", "gpu", "linux", "web-check", "web-gpu"]
+        );
+        assert_eq!(s.kind(), "packages");
         assert!(s.cargo_args(&[]).contains("-p kompoz-sonner"));
         assert!(!s.cargo_args(&["showcase"]).contains("showcase"));
     }
@@ -1433,14 +1464,27 @@ mod tests {
         for j in ["gpu", "windows", "macos", "android", "cross", "linux-display", "package"] {
             assert!(!web.contains(&j), "{j} runs: {web:?}");
         }
-        // A step over the affected packages on another platform counts those carrying its code: kompoz-lsp's has
-        // macOS' and Android's, not Windows'.
+    }
+
+    #[test]
+    fn an_os_job_runs_for_its_code() {
+        // kompoz-lsp carries Linux's, macOS' and Android's code, not Windows'.
         let lsp = jobs(&select(&["crates/kompoz-lsp/src/lib.rs"]));
-        for j in ["lsp", "macos", "android", "cross"] {
+        for j in ["lsp", "macos", "android", "android-emulator", "cross", "linux-display", "package"] {
             assert!(lsp.contains(&j), "{j} doesn't run: {lsp:?}");
         }
         for j in ["windows", "gpu", "web-gpu"] {
             assert!(!lsp.contains(&j), "{j} runs: {lsp:?}");
+        }
+        // A platform library: its OS jobs, and the showcase's pictures.
+        let s = select(&["crates/kompoz-media-dash/src/lib.rs"]);
+        assert_eq!(s.kind(), "platform");
+        let dash = jobs(&s);
+        for j in ["android", "android-emulator", "cross", "gpu", "web-gpu", "packages"] {
+            assert!(dash.contains(&j), "{j} doesn't run: {dash:?}");
+        }
+        for j in ["windows", "macos", "linux-display", "package"] {
+            assert!(!dash.contains(&j), "{j} runs: {dash:?}");
         }
     }
 

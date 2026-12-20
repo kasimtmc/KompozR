@@ -322,16 +322,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - A job runs when a package it tests or builds is affected, in its build for the job's platform (that target's
   dependencies). What a job tests or builds comes from its steps: every `-p`, example and xtask command that builds
   an app. The gpu and web-gpu jobs compare the showcase's pages with approved pictures, and the showcase shows every
-  library, so a change to a library such as kompoz-sonner runs them, and Windows, macOS, Android and the Linux
-  display and packages jobs as well, since they render the showcase too.
+  library, so a change to any library, such as kompoz-sonner, runs them and they catch its broken look.
+- The OS jobs (Windows, macOS, Android and its emulator, cross, the Linux display and the packages) run when a
+  changed package carries that OS's code (the core carries every platform), or when a file of their own changes.
+  Their tested sets are declared and checked too, but don't select them: a library without an OS's code compiles
+  to the same code on every OS, and what differs by OS (fonts, the GPU backend, windowing) lives in the core or in
+  the platform libraries, whose changes run these jobs.
   A change to the core, to xtask or to the build (`ci.yml`, the root manifest and lock file, the toolchain,
   `.cargo/`) runs everything. Docs-only changes run the new `docs` job only (`docs --check`,
   `components-list --check`, moved out of the linux job).
 - The linux job's clippy and tests run on the affected packages (`-p …`), and so do the cross, Android, Windows,
-  macOS and web-check jobs' workspace steps. A full run keeps `--workspace`. On another platform such a step counts
-  the affected packages that carry that platform's code (the core carries every platform): a package without it
-  compiles to the same code as on Linux, where the linux job tests it. A change that reaches none of the platform
-  jobs' apps, such as a guide example, runs the Linux jobs only.
+  macOS and web-check jobs' workspace steps when their jobs run. A full run keeps `--workspace`. A change that
+  reaches no app gpu or web-gpu render and carries no OS's code, such as a guide example, runs the Linux jobs only.
 - Everything runs on a push to main, on a tag, and on a run by hand by default. The new `selection` input
   (`gh workflow run ci.yml -f selection=affected`) runs only the branch's change against main.
 - One table, `JOBS` in `xtask/src/affected.rs`, says what each job tests or builds, and `PLATFORMS` says which
@@ -343,10 +345,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   skipped job passes).
 - `xtask/ci-times.txt` holds the jobs' times on five full runs before this change. A full run had a median of 192
   minutes of wall clock and 747 runner minutes; Windows took 183 minutes and macOS 140. It also holds targets for
-  each kind of change: full 240/900, platform 240/800, packages 75/120, docs 10/10, other 60/90 (wall/runner
-  minutes). `cargo xtask affected` estimates a change's time from them; for example, kompoz-sonner's change runs 17
-  of 23 jobs, about 188 minutes of wall clock and 770 runner minutes (a core change runs all 23: 188 and 787), a
-  guide example runs 6 jobs in about 63 minutes, and a docs page runs 4 jobs in about 8 minutes.
+  each kind of change: full 240/900, platform 240/800, packages 75/180, docs 10/10, other 60/90 (wall/runner
+  minutes). `cargo xtask affected` estimates a change's time from them; for example, kompoz-sonner's change runs 9
+  of 23 jobs, about 63 minutes of wall clock and 167 runner minutes; kompoz-webview's runs 18, about 188 and 772 (a
+  core change runs all 23: 188 and 787); a guide example runs 6 jobs in about 63 minutes, and a docs page runs 4
+  jobs in about 8 minutes.
   The last job, `ci-times`, measures each run against its kind's target and warns above it.
 
 ## [0.3.0] - 2026-12-19
