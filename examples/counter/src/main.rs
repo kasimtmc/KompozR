@@ -15,6 +15,10 @@ use kompoz_graphics::UnitExt;
 use kompoz_platform::App;
 use std::process::ExitCode;
 
+// (stage 20) The OpenGL ES backend, where the `gles` feature adds it (`KOMPOZ_GPU=gles`).
+#[cfg(feature = "gles")]
+kompoz_platform::link_libraries!(kompoz_gpu_gles);
+
 fn main() -> ExitCode {
     App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter)
 }

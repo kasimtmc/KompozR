@@ -81,23 +81,63 @@ pub enum GpuFallback {
     Fail,
 }
 
-/// A device to try: its backend, and whether on the CPU (WARP for Direct3D 11, lavapipe or llvmpipe for Vulkan).
+/// A device to try: its backend, whether on the CPU (WARP for Direct3D 11, lavapipe or llvmpipe for Vulkan), and
+/// (stage 20) whether only a GPU's will do (`gpu_only`: the device refuses a renderer on the CPU — OpenGL ES on
+/// llvmpipe, softpipe, SwiftShader —, as Linux's automatic order tries OpenGL ES on a GPU ahead of Vulkan on the CPU,
+/// lavapipe, the CPU's tested renderer; [`Surface::gpu_only`](super::Surface::gpu_only) tells the device).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct GpuAttempt {
     pub backend: Backend,
     pub software: bool,
+    pub gpu_only: bool,
 }
 
 impl GpuAttempt {
-    fn on(backend: Backend, software: bool) -> GpuAttempt {
-        GpuAttempt { backend, software }
+    /// `backend`'s device, on the CPU where `software`, taking what the system has.
+    pub fn on(backend: Backend, software: bool) -> GpuAttempt {
+        GpuAttempt { backend, software, gpu_only: false }
+    }
+
+    /// Whether `self` is tried already by `earlier` (the same device, and `earlier` takes at least what it takes):
+    /// a plan tries each once.
+    fn covered_by(self, earlier: GpuAttempt) -> bool {
+        earlier.backend == self.backend && earlier.software == self.software && (!earlier.gpu_only || self.gpu_only)
+    }
+
+    /// How the log names it: its backend's name, then "(on the CPU)" or "(a GPU's only)" where it says so.
+    pub fn describe(self) -> String {
+        let how = if self.software {
+            " (on the CPU)"
+        } else if self.gpu_only {
+            " (a GPU's only)"
+        } else {
+            ""
+        };
+        format!("{}{how}", self.backend.name())
     }
 }
 
+/// The platform's automatic order (`auto`) as devices to try: each backend as it is, but (stage 20) OpenGL ES ahead
+/// of a backend that draws on the CPU where there is no GPU (Vulkan's lavapipe, Direct3D 11's WARP) takes a GPU's
+/// only — the CPU's renderer KompozR tests is lavapipe, not OpenGL ES on llvmpipe —, and is tried again, on whatever
+/// the system has, after them all (a system with no Vulkan driver at all still draws).
+fn automatic(auto: &[Backend]) -> Vec<GpuAttempt> {
+    let mut plan = Vec::with_capacity(auto.len() + 1);
+    for (i, &backend) in auto.iter().enumerate() {
+        let cpu_after = auto[i + 1..].iter().any(|b| matches!(b, Backend::Vulkan | Backend::D3D11));
+        plan.push(GpuAttempt { backend, software: false, gpu_only: backend == Backend::Gles && cpu_after });
+    }
+    let last_resort: Vec<GpuAttempt> =
+        plan.iter().filter(|a| a.gpu_only).map(|a| GpuAttempt { gpu_only: false, ..*a }).collect();
+    plan.extend(last_resort);
+    plan
+}
+
 /// The devices to try, in turn, for `choice` with `fallback`, where the platform's automatic order is `auto` (the
-/// backends it has: [`platform_auto_order`]'s). The first that starts draws.
+/// backends it has: [`platform_auto_order`]'s). The first that starts draws. A backend chosen by name takes what the
+/// system has (OpenGL ES on llvmpipe too); the automatic order's OpenGL ES may take a GPU's only ([`GpuAttempt`]).
 pub fn gpu_plan(choice: GpuBackend, fallback: GpuFallback, auto: &[Backend]) -> Vec<GpuAttempt> {
-    let automatic = || auto.iter().map(|&b| GpuAttempt::on(b, false)).collect::<Vec<_>>();
+    let automatic = || automatic(auto);
     let mut plan = match choice {
         GpuBackend::Auto => return automatic(),
         GpuBackend::Software => {
@@ -118,7 +158,7 @@ pub fn gpu_plan(choice: GpuBackend, fallback: GpuFallback, auto: &[Backend]) -> 
     };
     if fallback == GpuFallback::Auto {
         for attempt in automatic() {
-            if !plan.contains(&attempt) {
+            if !plan.iter().any(|&earlier| attempt.covered_by(earlier)) {
                 plan.push(attempt);
             }
         }
@@ -154,8 +194,9 @@ pub(crate) fn windows_order(vulkan_on_a_gpu: bool) -> Vec<Backend> {
 
 /// (stage 20) Where OpenGL ES 3 goes among a platform's own backends (`native`, its own order), when kompoz-gpu-gles
 /// is there (`gles`): Linux after Vulkan on a GPU and before Vulkan on the CPU (lavapipe) —
-/// `vulkan_on_a_gpu` says whether a GPU has a Vulkan driver, else OpenGL ES first —; Android after Vulkan; the web
-/// after WebGPU (WebGL 2). Without it, the platform's own.
+/// `vulkan_on_a_gpu` says whether a GPU has a Vulkan driver, else OpenGL ES first: a GPU's only, OpenGL ES on the
+/// CPU after lavapipe ([`gpu_plan`]) —; Android after Vulkan; the web after WebGPU (WebGL 2). Without it, the
+/// platform's own.
 #[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn with_gles(native: Backend, gles: bool, vulkan_on_a_gpu: impl FnOnce() -> bool) -> Vec<Backend> {
     if !gles {
@@ -169,7 +210,8 @@ pub(crate) fn with_gles(native: Backend, gles: bool, vulkan_on_a_gpu: impl FnOnc
 
 /// The backends this platform tries, in its own order (the app's `GpuBackend::Auto`): the one place each platform's
 /// order is set. Windows: Vulkan on a GPU, Direct3D 11, then the CPU's ([`windows_order`]); (stage 20) Linux:
-/// Vulkan on a GPU, OpenGL ES 3, then Vulkan on the CPU (lavapipe); Android: Vulkan, OpenGL ES 3; the web: WebGPU,
+/// Vulkan on a GPU, OpenGL ES 3 on a GPU, then Vulkan on the CPU (lavapipe), then OpenGL ES on the CPU (the plan's:
+/// [`gpu_plan`]); Android: Vulkan, OpenGL ES 3; the web: WebGPU,
 /// WebGL 2 — OpenGL ES only where kompoz-gpu-gles registered it ([`with_gles`]); Apple's: Metal. Windows' asked
 /// once (it looks for a GPU with a Vulkan driver: a throwaway instance), Linux's each time (the backend may register
 /// after a first look).
@@ -364,6 +406,47 @@ mod tests {
         assert_eq!(backends(&plan), [(Backend::Gles, false), (Backend::Vulkan, false)]);
         assert_eq!(backends(&gpu_plan(GpuBackend::Software, GpuFallback::Fail, &order)), [(Backend::Vulkan, true)]);
         assert!(gpu_plan(GpuBackend::Gles, GpuFallback::Fail, LINUX).is_empty());
+    }
+
+    fn gpu_only(plan: &[GpuAttempt]) -> Vec<(Backend, bool)> {
+        plan.iter().map(|a| (a.backend, a.gpu_only)).collect()
+    }
+
+    #[test]
+    fn automatic_gles_ahead_of_lavapipe_takes_a_gpus_only() {
+        // (Linux without a GPU's Vulkan driver: OpenGL ES on a GPU, else lavapipe, else OpenGL ES on what there is —
+        // llvmpipe where the system has no Vulkan driver at all.)
+        let no_gpu = [Backend::Gles, Backend::Vulkan];
+        let plan = gpu_plan(GpuBackend::Auto, GpuFallback::Auto, &no_gpu);
+        assert_eq!(gpu_only(&plan), [(Backend::Gles, true), (Backend::Vulkan, false), (Backend::Gles, false)]);
+        assert!(plan.iter().all(|a| !a.software));
+        // (After a GPU's Vulkan, Android's Vulkan, the web's WebGPU: the last tried, on what there is.)
+        for order in [[Backend::Vulkan, Backend::Gles], [Backend::WebGpu, Backend::Gles]] {
+            let plan = gpu_plan(GpuBackend::Auto, GpuFallback::Fail, &order);
+            assert_eq!(gpu_only(&plan), [(order[0], false), (Backend::Gles, false)]);
+        }
+    }
+
+    #[test]
+    fn chosen_gles_takes_the_cpus_too() {
+        // (GpuBackend::Gles, KOMPOZ_GPU=gles: OpenGL ES on llvmpipe as CI's GPU tests run it; then the automatic
+        // order without OpenGL ES again, already tried with no less.)
+        let no_gpu = [Backend::Gles, Backend::Vulkan];
+        let plan = gpu_plan(GpuBackend::Gles, GpuFallback::Auto, &no_gpu);
+        assert_eq!(gpu_only(&plan), [(Backend::Gles, false), (Backend::Vulkan, false)]);
+        assert_eq!(gpu_only(&gpu_plan(GpuBackend::Gles, GpuFallback::Fail, &no_gpu)), [(Backend::Gles, false)]);
+        // (Vulkan chosen: the automatic order's OpenGL ES after it, a GPU's first.)
+        let plan = gpu_plan(GpuBackend::Vulkan, GpuFallback::Auto, &no_gpu);
+        assert_eq!(gpu_only(&plan), [(Backend::Vulkan, false), (Backend::Gles, true), (Backend::Gles, false)]);
+        // (On the CPU: lavapipe, then the automatic order.)
+        let plan = gpu_plan(GpuBackend::Software, GpuFallback::Auto, &no_gpu);
+        assert_eq!(
+            backends(&plan),
+            [(Backend::Vulkan, true), (Backend::Gles, false), (Backend::Vulkan, false), (Backend::Gles, false)]
+        );
+        assert_eq!(plan[1].describe(), "gles (a GPU's only)");
+        assert_eq!(plan[0].describe(), "vulkan (on the CPU)");
+        assert_eq!(plan[3].describe(), "gles");
     }
 
     #[test]

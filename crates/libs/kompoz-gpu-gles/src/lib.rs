@@ -7,8 +7,9 @@
 //!
 //! Registered as the platform starts ([`install`]: `Backend::Gles`, kompoz-gpu's [`register_backend`]), it is the
 //! app's to choose (`GpuBackend::Gles`, `KOMPOZ_GPU=gles`) and the platform's automatic order's after its own:
-//! Linux Vulkan on a GPU, then OpenGL ES, then Vulkan on the CPU (lavapipe); Android Vulkan, then OpenGL ES; the web
-//! WebGPU, then WebGL 2. Elsewhere (Windows, Apple's systems) it registers nothing.
+//! Linux Vulkan on a GPU, then OpenGL ES on a GPU (a renderer on the CPU refused there: `Surface::gpu_only`), then
+//! Vulkan on the CPU (lavapipe), then OpenGL ES on whatever there is; Android Vulkan, then OpenGL ES; the web WebGPU,
+//! then WebGL 2. Elsewhere (Windows, Apple's systems) it registers nothing.
 //!
 //! What it can't, beside the core's backends (docs/limits.md): HDR, zero-copy video (decoded frames are uploaded;
 //! the web copies a `<video>`'s frames), GPU timing, pipelines made on another thread; 16-bit normalized textures

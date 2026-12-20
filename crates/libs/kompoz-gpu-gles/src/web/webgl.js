@@ -43,21 +43,44 @@ export function imports(glue) {
         }
     };
 
+    // Why the last context wasn't made: the browser's `webglcontextcreationerror` message (its blocklist's reason, a
+    // driver's failure), held for gl_context_error.
+    let contextError = "";
+
     const calls = {
         gl_context: (canvas, alpha) => {
             const c = canvas ? get(canvas) : new OffscreenCanvas(1, 1);
-            const gl = c.getContext("webgl2", {
-                alpha: alpha !== 0,
-                premultipliedAlpha: true,
-                antialias: false,
-                depth: false,
-                stencil: false,
-                preserveDrawingBuffer: false,
-            });
-            if (!gl) return 0;
+            contextError = "";
+            const told = (event) => {
+                contextError = event.statusMessage || "";
+            };
+            c.addEventListener("webglcontextcreationerror", told);
+            let gl = null;
+            try {
+                gl = c.getContext("webgl2", {
+                    alpha: alpha !== 0,
+                    premultipliedAlpha: true,
+                    antialias: false,
+                    depth: false,
+                    stencil: false,
+                    preserveDrawingBuffer: false,
+                });
+            } catch (e) {
+                contextError = (e && e.message) || String(e);
+            } finally {
+                c.removeEventListener("webglcontextcreationerror", told);
+            }
+            if (!gl) {
+                if (!contextError && typeof WebGL2RenderingContext !== "function") contextError = "no WebGL 2 here";
+                glue.log(2, `WebGL 2: no context${contextError ? `: ${contextError}` : ""}`);
+                return 0;
+            }
             gl.kompozCanvas = c;
             return glue.add(gl);
         },
+        gl_context_error: () => glue.hold(contextError),
+        // (stage 17 V7's native layers: the page's count of those under the canvas, as WebGPU's canvas reads it)
+        gl_canvas_layered: (context) => (Number(get(context).kompozCanvas.dataset?.kompozLayers || 0) > 0 ? 1 : 0),
         gl_release: (context) => glue.release(context),
         gl_extension: (context, pointer, length) => (get(context).getExtension(glue.string(pointer, length)) ? 1 : 0),
         gl_get_error: (context) => get(context).getError(),
@@ -186,6 +209,8 @@ export function imports(glue) {
         gl_finish: (context) => get(context).finish(),
     };
     const guarded = {};
-    for (const [name, f] of Object.entries(calls)) guarded[name] = guard(f, name === "gl_get_string" ? -1 : 0);
+    for (const [name, f] of Object.entries(calls)) {
+        guarded[name] = guard(f, name === "gl_get_string" || name === "gl_context_error" ? -1 : 0);
+    }
     return guarded;
 }

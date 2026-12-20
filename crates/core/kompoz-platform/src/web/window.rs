@@ -457,6 +457,7 @@ impl Platform for WebWindow {
             return Ok(Surface {
                 gles: Some(kompoz_gpu::device::GlesSurface {
                     window: kompoz_gpu::device::GlesWindow::Canvas(canvas.raw()),
+                    transparent: None,
                 }),
                 drawable_size: Some(Box::new(move || drawable.get())),
                 transparent: window.transparent,

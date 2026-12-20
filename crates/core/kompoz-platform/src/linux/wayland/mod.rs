@@ -1551,11 +1551,16 @@ impl Platform for WaylandPlatform {
         let transparent = window.transparent;
         if backend == Backend::Gles {
             // (stage 20) OpenGL ES through EGL's Wayland platform: libwayland's display and the window's surface,
-            // alive while the device is (the app core lets it go before the window).
+            // alive while the device is (the app core lets it go before the window); its frames' alpha the
+            // compositor's while it is transparent or has a native layer under it (EGL's buffers ARGB8888).
             let display = self.connection.as_ptr() as usize;
             let surface = w.surface.proxy().as_ptr() as usize;
+            let with_alpha = move || transparent || layers.load(std::sync::atomic::Ordering::Acquire) > 0;
             return Ok(Surface {
-                gles: Some(GlesSurface { window: GlesWindow::Wayland { display, surface } }),
+                gles: Some(GlesSurface {
+                    window: GlesWindow::Wayland { display, surface },
+                    transparent: Some(Box::new(with_alpha)),
+                }),
                 drawable_size: Some(Box::new(move || size.get())),
                 transparent,
                 ..Surface::default()

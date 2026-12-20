@@ -1801,6 +1801,7 @@ impl Platform for Win32Window {
             drawable_size: Some(Box::new(move || size.get())),
             pipeline_cache: None,
             transparent: spec.transparent,
+            gpu_only: false,
         })
     }
 

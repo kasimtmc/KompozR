@@ -881,6 +881,7 @@ struct X11Functions {
     query_tree: unsafe extern "C" fn(D, Window, *mut Window, *mut Window, *mut *mut Window, *mut c_uint) -> Status,
     get_window_attributes: unsafe extern "C" fn(D, Window, *mut XWindowAttributes) -> Status,
     match_visual_info: unsafe extern "C" fn(D, c_int, c_int, c_int, *mut XVisualInfo) -> Status,
+    visual_id_from_visual: unsafe extern "C" fn(*mut c_void) -> c_ulong,
     create_colormap: unsafe extern "C" fn(D, Window, *mut c_void, c_int) -> Colormap,
     free_colormap: unsafe extern "C" fn(D, Colormap) -> c_int,
     create_pixmap: unsafe extern "C" fn(D, Xid, c_uint, c_uint, c_uint) -> Pixmap,
@@ -1052,6 +1053,7 @@ impl Xlib {
                 query_tree: function(l, c"XQueryTree")?,
                 get_window_attributes: function(l, c"XGetWindowAttributes")?,
                 match_visual_info: function(l, c"XMatchVisualInfo")?,
+                visual_id_from_visual: function(l, c"XVisualIDFromVisual")?,
                 create_colormap: function(l, c"XCreateColormap")?,
                 free_colormap: function(l, c"XFreeColormap")?,
                 create_pixmap: function(l, c"XCreatePixmap")?,
@@ -1185,10 +1187,24 @@ pub fn vulkan_surface(display: &Rc<Display>, window: Window) -> VulkanSurface {
 }
 
 /// (stage 20) What presenting to `window` with OpenGL ES needs (EGL's X11 platform): the display's address (open, as
-/// for Vulkan, until the device is gone; XInitThreads'd) and the window.
+/// for Vulkan, until the device is gone; XInitThreads'd), the window and its visual (EGL's configuration is that
+/// visual's: a transparent window's 32-bit one has the alpha a compositing manager shows it with). Its alpha the
+/// visual's for good (a native layer on X11 is a child window over the app's, needing none).
 pub fn gles_surface(display: &Rc<Display>, window: Window) -> kompoz_gpu::device::GlesSurface {
+    // SAFETY: an all-zero XWindowAttributes is a valid out struct.
+    let mut a: XWindowAttributes = unsafe { std::mem::zeroed() };
+    // SAFETY: the display is open; `a` a valid out struct; its visual (when asked) the server's, alive with the
+    // display.
+    let visual = unsafe {
+        if (display.x.x.get_window_attributes)(display.raw, window, &mut a) != 0 && !a.visual.is_null() {
+            (display.x.x.visual_id_from_visual)(a.visual) as u64
+        } else {
+            0
+        }
+    };
     kompoz_gpu::device::GlesSurface {
-        window: kompoz_gpu::device::GlesWindow::X11 { display: display.raw as usize, window },
+        window: kompoz_gpu::device::GlesWindow::X11 { display: display.raw as usize, window, visual },
+        transparent: None,
     }
 }
 

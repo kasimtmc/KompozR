@@ -210,7 +210,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - What it hasn't (docs/limits.md): HDR, zero-copy video, GPU timing, pipelines made on another thread or kept between
   runs; 16-bit normalized textures and float targets only where the driver has them.
 - The GPU tests run through it (`KOMPOZ_GPU=gles`; `cargo xtask web-gpu-test` passes `KOMPOZ_GPU` to the page): CI's
-  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox.
+  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox (headless Firefox
+  told to take WebGL on the CPU: `webgl.force-enabled`, `webgl.forbid-software` off; a context refused says the
+  browser's reason).
+- Linux's automatic order takes OpenGL ES ahead of lavapipe on a GPU only: `GpuAttempt::gpu_only` (and
+  `Surface::gpu_only`, which the OpenGL ES device reads) makes it refuse a renderer on the CPU (llvmpipe, softpipe,
+  swrast, SwiftShader), the log saying so ("gles (a GPU's only) didn't start: vulkan next"); OpenGL ES on the CPU is
+  tried after lavapipe, for a system without any Vulkan driver. Chosen (`GpuBackend::Gles`, `KOMPOZ_GPU=gles`), it
+  takes what the system has.
+- OpenGL ES windows show a native video layer under them: their frames' alpha is presented while the window shows
+  what is behind it (`GlesSurface::transparent`, asked each frame: Wayland's while a layer is under the window,
+  Android's while KompozView is translucent; the web's canvas, always with alpha, while the page has a layer under
+  it); an X11 window's EGL configuration is its visual's (`GlesWindow::X11`'s `visual`). CI's linux-display job runs
+  the Counter (`--features gles`) and the showcase's native layer on Weston and Xvfb through OpenGL ES too.
 
 ### `kompoz` is the core; each library is a feature (stage 20, breaking)
 
