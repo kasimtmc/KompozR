@@ -89,6 +89,7 @@ mod android_packages;
 mod api_index;
 mod app_crate;
 mod budgets;
+mod ci_times;
 mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;

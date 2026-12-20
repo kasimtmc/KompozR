@@ -1,0 +1,61 @@
+# (stage 20) CI's times per kind of change: the change-based selection's budget (xtask/src/ci_times.rs reads it;
+# `cargo xtask affected` estimates a change's time from it, CI's ci-times job measures each run against its target).
+#
+# "Before": the jobs of the last full runs before the selection, every job run (minutes: median, max, how many runs
+# it passed in; a failed job's time left out): 50581626932 (2026-12-20, stage20, green), 50566420047 (2026-12-20,
+# stage20, windows failed), 50483239845 (2026-12-19, stage20, green), 50416887912 (2026-12-19, main, green; no
+# packages), 50383004311 (2026-12-18, stage19, green). All by hand (workflow_dispatch) but main's: the packages and
+# jetbrains jobs ran in four of them.
+#
+# before <job>                 <median> <max> <runs>
+before linux                   58.0   70.4   5
+before linux-wpe                1.8    2.1   5
+before linux-display           12.2   12.4   5
+before gpu                     19.1   28.3   5
+before shaders                  0.8    0.9   5
+before miri (runtime)           2.8    2.9   2
+before miri (decoders)          3.0    3.2   2
+before lsp                      3.7    4.0   5
+before features (1)             1.9    1.9   2
+before features (2)             2.1    2.4   2
+before features (3)             2.4    2.5   2
+before features (4)             2.3    2.6   2
+before cross                   36.5   44.9   5
+before android                 60.0   66.9   5
+before android-emulator        33.5   37.8   5
+before windows                182.9  208.1   4
+before macos                  139.8  157.9   5
+before web-check                6.0    6.4   5
+before web-gpu (chrome)        35.6   38.9   5
+before web-gpu (firefox)       31.7   45.8   5
+before package                 23.6   26.2   5
+before packages / linux        21.8   23.4   4
+before packages / windows      24.0   29.4   4
+before packages / macos        22.0   23.1   4
+before packages / android      34.9   39.3   4
+before packages / web          11.4   14.0   4
+before vscode                   0.3    0.5   5
+before jetbrains                5.1    5.5   4
+# The runs' wall clock (the first job's start to the last one's end: 158, 192, 312, 154, 241; the windows and macOS
+# jobs, and their runners' queues, are its length) and runner minutes (718, 647, 747, 777, 785), medians:
+before-run 192 747
+
+# The jobs new with the selection, until their own times are measured (xtask built from its cache, then a check).
+assume changes   3
+assume docs      3
+assume ci-ok     0.2
+assume ci-times  2
+
+# target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's
+# load are noise; a target only goes down by a commit, or up with its reason in the commit message).
+# - full: everything (main, a tag, by hand; a change to the core, the build, the workflow): the time before.
+# - platform: a package carrying a platform's code changed, so that platform's jobs run (Windows' and macOS' the
+#   longest).
+# - packages: a library without platform code (kompoz-sonner): the linux, docs, features, web-check jobs.
+# - docs: the docs checks only.
+# - other: a job's own files only (the editors' extensions, a script).
+target full      240   900
+target platform  240   800
+target packages   75   120
+target docs       10    10
+target other      60    90

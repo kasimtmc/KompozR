@@ -168,6 +168,9 @@ const MIRI: &[&str] = &[
 const FEATURES: &[&str] = &["kompoz", "counter", "counter-kotlin", "filekit", "videowindow", "webview", "showcase"];
 const NATIVE_LAYER_SCRIPT: &str = "scripts/check-native-layer.py";
 
+/// The jobs that wait for every other: the check branch protection requires, and the times'.
+const FINAL: &[&str] = &["ci-ok", "ci-times"];
+
 /// CI's jobs: the one table the selection is computed from.
 pub(crate) const JOBS: &[Job] = &[
     Job { name: "changes", covers: &[Covers::Always] },
@@ -211,6 +214,8 @@ pub(crate) const JOBS: &[Job] = &[
     // (by hand only, as before)
     Job { name: "jetbrains", covers: &[Covers::Files(&["editors/jetbrains-kompozr/**"])] },
     Job { name: "ci-ok", covers: &[Covers::Always] },
+    // The run's times against its kind's target (xtask/ci-times.txt), after ci-ok: a warning, never a failure.
+    Job { name: "ci-times", covers: &[Covers::Always] },
 ];
 
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
@@ -219,6 +224,8 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let mut full = false;
     let mut as_json = false;
     let mut github_output = None;
+    let mut times_file = None;
+    let mut kind = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match *arg {
@@ -228,13 +235,24 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
             "--json" => as_json = true,
             "--github-output" => github_output = Some(*rest.next().ok_or("affected: --github-output needs a file")?),
             "--files" => files = Some(rest.by_ref().map(|f| f.to_string()).collect()),
+            "--times" => {
+                times_file = Some(*rest.next().ok_or("affected: --times needs a file (gh run view --json jobs)")?)
+            }
+            "--kind" => kind = Some(*rest.next().ok_or("affected: --kind needs a kind")?),
             other => {
                 return Err(format!(
                     "affected: unknown argument {other:?} (usage: cargo xtask affected [--base <ref> | --files \
-                     <path>… | --full] [--json] [--github-output <file>] | cargo xtask affected --check)"
+                     <path>… | --full] [--json] [--github-output <file>] | cargo xtask affected --check | cargo xtask affected \
+                     --times <jobs.json> --kind <kind>)"
                 ));
             }
         }
+    }
+    if let Some(path) = times_file {
+        let run = json::parse(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)?;
+        let kind = kind.ok_or("affected: --times needs --kind")?;
+        print!("{}", crate::ci_times::check_run(&crate::ci_times::Times::read(root)?, &run, kind)?);
+        return Ok(());
     }
     let ws = Workspace::read(root)?;
     let selection = if full {
@@ -254,7 +272,21 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
             std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|e| format!("{path}: {e}"))?;
         file.write_all(selection.github_output().as_bytes()).map_err(|e| format!("{path}: {e}"))?;
     }
-    print!("{}", if as_json { selection.json() + "\n" } else { selection.text() });
+    if as_json {
+        println!("{}", selection.json());
+    } else {
+        print!("{}", selection.text());
+        if let Ok(times) = crate::ci_times::Times::read(root) {
+            let jobs: Vec<&str> = selection.jobs.keys().copied().collect();
+            let (wall, runner) = times.estimate(&jobs);
+            let target = times.targets.get(selection.kind());
+            println!(
+                "estimate (the jobs' medians before, {}): wall ~{wall:.0} min, runner ~{runner:.0} min{}",
+                crate::ci_times::FILE,
+                target.map_or(String::new(), |(w, r)| format!(" (the {} target: {w:.0}, {r:.0})", selection.kind()))
+            );
+        }
+    }
     Ok(())
 }
 
@@ -594,9 +626,17 @@ impl Workspace {
 }
 
 impl Selection {
-    fn kind(&self) -> &'static str {
+    /// The kind of change, as `xtask/ci-times.txt`'s targets name them: `full` (everything: the core, the build),
+    /// `platform` (a platform's job runs: a package carrying its code changed), `packages` (the Linux jobs for
+    /// packages that carry no platform's code), `docs` (the docs checks only), `other` (a job's own files only).
+    pub(crate) fn kind(&self) -> &'static str {
+        let platform_job = JOBS
+            .iter()
+            .any(|j| self.jobs.contains_key(j.name) && j.covers.iter().any(|c| matches!(c, Covers::Platform(_))));
         if self.full.is_some() {
             "full"
+        } else if platform_job && !self.affected.is_empty() {
+            "platform"
         } else if !self.affected.is_empty() {
             "packages"
         } else if self.docs {
@@ -879,7 +919,7 @@ pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
         errors.push(format!("JOBS' {} isn't a job of {WORKFLOW}", job.name));
     }
     for (name, block) in &blocks {
-        if name == "changes" || name == "ci-ok" {
+        if name == "changes" || FINAL.contains(&name.as_str()) {
             continue;
         }
         if !block.lines().any(|l| l.starts_with("    needs: ") && l.contains("changes")) {
@@ -895,8 +935,17 @@ pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
         .and_then(|l| l.strip_suffix(']'))
         .map(|l| l.split(',').map(|n| n.trim().to_string()).collect())
         .unwrap_or_default();
-    for name in blocks.keys().filter(|n| *n != "ci-ok" && !ci_ok_needs.contains(*n)) {
+    for name in blocks.keys().filter(|n| !FINAL.contains(&n.as_str()) && !ci_ok_needs.contains(*n)) {
         errors.push(format!("{WORKFLOW}: ci-ok doesn't need {name}"));
+    }
+    for name in FINAL.iter().filter(|n| blocks.get(**n).is_none_or(|b| !b.contains("changes"))) {
+        errors.push(format!("{WORKFLOW}: {name} doesn't need the changes job"));
+    }
+    for (job, before) in crate::ci_times::CHAINS {
+        let needs = blocks.get(*job).and_then(|b| b.lines().find(|l| l.starts_with("    needs: ")));
+        if !needs.is_some_and(|l| l.contains(before)) {
+            errors.push(format!("{WORKFLOW}: {job} doesn't need {before} (ci_times::CHAINS says it does)"));
+        }
     }
     let names: BTreeSet<&str> = ws.packages.iter().map(|p| p.name.as_str()).collect();
     for job in JOBS {
@@ -1036,7 +1085,7 @@ mod tests {
         let s = select(&["docs/guide/en/start.md", "README.md", "CHANGELOG.md", "docs/limits.tr.md"]);
         assert!(s.full.is_none());
         assert!(s.affected.is_empty());
-        assert_eq!(jobs(&s), ["changes", "ci-ok", "docs"]);
+        assert_eq!(jobs(&s), ["changes", "ci-ok", "ci-times", "docs"]);
     }
 
     #[test]
@@ -1060,12 +1109,12 @@ mod tests {
     #[test]
     fn a_jobs_own_files_run_it() {
         let s = select(&["editors/vscode-kompozr/package.json"]);
-        assert_eq!(jobs(&s), ["changes", "ci-ok", "vscode"]);
+        assert_eq!(jobs(&s), ["changes", "ci-ok", "ci-times", "vscode"]);
         let s = select(&["scripts/web-native-check.py"]);
-        assert_eq!(jobs(&s), ["changes", "ci-ok", "web-gpu"]);
+        assert_eq!(jobs(&s), ["changes", "ci-ok", "ci-times", "web-gpu"]);
         let s = select(&[".github/workflows/release.yml"]);
-        assert_eq!(jobs(&s), ["changes", "ci-ok", "packages"]);
-        assert!(select(&[".gitignore"]).jobs.len() == 2);
+        assert_eq!(jobs(&s), ["changes", "ci-ok", "ci-times", "packages"]);
+        assert!(select(&[".gitignore"]).jobs.len() == 3);
     }
 
     #[test]

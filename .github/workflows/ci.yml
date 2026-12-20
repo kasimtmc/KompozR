@@ -26,11 +26,12 @@ jobs:
   # each job covers is one table, xtask/src/affected.rs's JOBS). Everything on a push to main or a tag, and on a run
   # by hand unless its `selection` input is `affected`; a pull request's change against its base, any other run's
   # against main. Every other job needs this one and runs if its `jobs` output names it; ci-ok, last, is the check
-  # branch protection requires.
+  # branch protection requires; ci-times, after it, the run's times against its kind's target (xtask/ci-times.txt).
   changes:
     runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.affected.outputs.full }}
+      kind: ${{ steps.affected.outputs.kind }}
       jobs: ${{ steps.affected.outputs.jobs }}
       packages: ${{ steps.affected.outputs.packages }}
       cargo-args: ${{ steps.affected.outputs.cargo-args }}
@@ -44,7 +45,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: changes
+          # (xtask's build, the ci-times job's too)
+          shared-key: xtask
       - name: cargo xtask affected
         id: affected
         env:
@@ -1650,3 +1652,29 @@ jobs:
           for result in $RESULTS; do
             case "$result" in success | skipped) ;; *) exit 1 ;; esac
           done
+
+  # (stage 20) The run's times against its kind's target (xtask/ci-times.txt: wall clock and runner minutes, from the
+  # run's own jobs as GitHub has them): over a target is a warning in the summary, never a failure (a queue's and a
+  # runner's noise). After every other job; not a required check.
+  ci-times:
+    needs: [changes, ci-ok]
+    if: always() && needs.changes.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: xtask
+          save-if: false
+      - name: cargo xtask affected --times
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: ${{ needs.changes.outputs.kind }}
+        run: |
+          gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > jobs.json
+          cargo xtask affected --times jobs.json --kind "$KIND" | tee times.txt
+          grep -v '^::' times.txt >> "$GITHUB_STEP_SUMMARY"
