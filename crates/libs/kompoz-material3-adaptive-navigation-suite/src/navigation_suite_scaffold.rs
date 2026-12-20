@@ -27,7 +27,9 @@ use kompoz_material3::{
     WideNavigationRailDefaults, WideNavigationRailItem, WideNavigationRailItemDefaults, WideNavigationRailValue,
     content_color_for, remember_wide_navigation_rail_state,
 };
-use kompoz_material3_adaptive::{WindowAdaptiveInfo, current_window_adaptive_info};
+use kompoz_material3_adaptive::WindowAdaptiveInfo;
+#[allow(deprecated)] // (`WindowAdaptiveInfoDefault`'s, as Compose's)
+use kompoz_material3_adaptive::current_window_adaptive_info;
 use kompoz_runtime::kt::KtToString;
 use kompoz_runtime::{
     DerivedState, KompozitionLocalProvider, MovableContent, Saveable, SavedValue, Saver, State, derived_state_of,

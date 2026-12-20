@@ -6,6 +6,8 @@
 //! form — each composed and used as a user does, the icon button anchors in their TooltipBox. (GroupedMenuSample's
 //! ButtonGroup, WP1b's, is as written.) Density 1: dp are px.
 
+// (Compose's deprecated overloads are tested too: their uses warn since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 // (GroupedMenuSample leaves its `homeChecked` state unused, as Compose's sample does)
 #![allow(non_snake_case, non_upper_case_globals, unused_variables)]
 

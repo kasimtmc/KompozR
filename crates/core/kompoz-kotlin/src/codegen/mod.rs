@@ -1280,6 +1280,9 @@ impl<'a, 'd> Gen<'a, 'd> {
         if suppresses(&f.annotations, "DEPRECATION") {
             allow.extend(quote_spanned!(span=> #[allow(deprecated)]));
         }
+        // ((stage 20) Kotlin's `@Deprecated("…", ReplaceWith("…"))`: Rust's `#[deprecated(note = …)]`, on what its
+        // callers name — rustc warns at each use, Kotlin's or Rust's, as Kotlin's compiler does)
+        let deprecated = deprecated_attr(&f.annotations, span);
         let has_defaults = info.params.iter().any(|p| p.default != PDefault::None);
         // (stage 14 WPA) A generic function's type parameters, bounded by their uses (an extension's: its impl's)
         let generics = self.fn_generics(f, span);
@@ -1315,6 +1318,7 @@ impl<'a, 'd> Gen<'a, 'd> {
                     #allow
                     #[#rt::named(#trait_vis trait #trait_name)]
                     impl #generics #self_ty {
+                        #deprecated
                         #[track_caller]
                         #fn_kw #name(&self, #(#params),*) #ret {
                             let __kz_receiver = ::core::clone::Clone::clone(self);
@@ -1361,6 +1365,7 @@ impl<'a, 'd> Gen<'a, 'd> {
                 #[#rt::named(#trait_vis trait #trait_name)]
                 impl #generics #self_ty {
                     #async_allow
+                    #deprecated
                     #asyncness #fn_kw #name(#receiver, #(#params),*) #ret #body
                 }
                 #twin
@@ -1387,6 +1392,7 @@ impl<'a, 'd> Gen<'a, 'd> {
         quote_spanned! {span=>
             #allow
             #previews
+            #deprecated
             #attr
             #vis #asyncness #fn_kw #name #generics (#(#params),*) #ret #body
             #twin
@@ -1845,6 +1851,39 @@ fn suppresses(annotations: &[Annotation], name: &str) -> bool {
         matches!(&arg.value.kind, ExprKind::String(s)
             if matches!(s.parts.as_slice(), [StringPart::Text { text, .. }] if text == name))
     })
+}
+
+/// Kotlin's `@Deprecated(message, replaceWith = ReplaceWith(expression))` as Rust's `#[deprecated(note = …)]` (its
+/// `level` is a warning in Rust whatever it is: rustc has no deprecation error); nothing without the annotation.
+pub(crate) fn deprecated_attr(annotations: &[Annotation], span: Span) -> TokenStream {
+    let Some(a) = annotations.iter().find(|a| a.name.last().name == "Deprecated" && a.use_site.is_none()) else {
+        return quote!();
+    };
+    let text = |e: &Expr| match &e.kind {
+        ExprKind::String(s) => match s.parts.as_slice() {
+            [StringPart::Text { text, .. }] => Some(text.clone()),
+            [] => Some(String::new()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let args = a.args.as_deref().unwrap_or(&[]);
+    let named = |n: &str| args.iter().find(|arg| arg.name.as_ref().is_some_and(|i| i.name == n));
+    let positional: Vec<&Arg> = args.iter().filter(|arg| arg.name.is_none()).collect();
+    let message = named("message").or(positional.first().copied()).and_then(|arg| text(&arg.value));
+    let replace = named("replaceWith").or(positional.get(1).copied()).and_then(|arg| match &arg.value.kind {
+        ExprKind::Call { callee, args, .. } if matches!(&callee.kind, ExprKind::Name(n) if n.name == "ReplaceWith") => {
+            args.iter().find(|a| a.name.as_ref().is_none_or(|i| i.name == "expression")).and_then(|a| text(&a.value))
+        }
+        _ => None,
+    });
+    let note = match (message.filter(|m| !m.is_empty()), replace.filter(|r| !r.is_empty())) {
+        (Some(m), Some(r)) => format!("{m} (replace with `{r}`)"),
+        (Some(m), None) => m,
+        (None, Some(r)) => format!("replace with `{r}`"),
+        (None, None) => return quote_spanned!(span=> #[deprecated]),
+    };
+    quote_spanned!(span=> #[deprecated(note = #note)])
 }
 
 /// The lints generated code may trip that the Kotlin it comes from doesn't make wrong: it is written for Kotlin's

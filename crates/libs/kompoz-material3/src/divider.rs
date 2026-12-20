@@ -1,9 +1,6 @@
 //! Material's dividers, as Compose's Divider.kt: a thin line across ([`HorizontalDivider`]) or down
 //! ([`VerticalDivider`]) in the scheme's outline variant, 1 dp thick.
 
-// (the deprecated `Divider`'s own generated items name it)
-#![allow(deprecated)]
-
 use crate::tokens::DividerTokens;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Dp, Offset};

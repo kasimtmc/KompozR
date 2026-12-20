@@ -73,6 +73,8 @@
 //!   forms' TopAppBar and AppBarRow in kotlin_scaffold.rs, its AppBarWithSearch in kotlin_search_carousel.rs.
 
 #![allow(non_snake_case, non_upper_case_globals)]
+// (Compose's deprecated overloads are tested too: their uses warn since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 mod common;
 
