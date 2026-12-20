@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "examples/*", "docs/guide/examples", "xtask"]
+members = ["crates/core/*", "crates/libs/*", "editors/kompoz-lsp", "examples/*", "docs/guide/examples", "xtask"]
 
 [workspace.package]
 version = "0.3.0"

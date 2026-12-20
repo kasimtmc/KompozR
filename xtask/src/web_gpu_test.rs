@@ -63,11 +63,11 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the test server: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let files = Files {
-        index: workspace.join("crates/kompoz-gpu/tests/gpu/web/index.html"),
-        runner: workspace.join("crates/kompoz-gpu/tests/gpu/web/runner.js"),
-        glue: workspace.join("crates/kompoz-web/js/kompoz.js"),
-        webgpu: workspace.join("crates/kompoz-gpu/src/device/webgpu/webgpu.js"),
-        webgl: workspace.join("crates/kompoz-gpu-gles/src/web/webgl.js"),
+        index: workspace.join("crates/core/kompoz-gpu/tests/gpu/web/index.html"),
+        runner: workspace.join("crates/core/kompoz-gpu/tests/gpu/web/runner.js"),
+        glue: workspace.join("crates/core/kompoz-web/js/kompoz.js"),
+        webgpu: workspace.join("crates/core/kompoz-gpu/src/device/webgpu/webgpu.js"),
+        webgl: workspace.join("crates/libs/kompoz-gpu-gles/src/web/webgl.js"),
         wasm,
         out: out.clone(),
     };

@@ -1,0 +1,49 @@
+[package]
+name = "kompoz-material3-adaptive"
+description = "KompozR's Material 3 adaptive layouts (androidx.compose.material3.adaptive 1.4.0-alpha03 and androidx.window's window-core 1.5.0 size classes): the window's size class and posture, the three-pane scaffolds (list-detail, supporting pane) with their directives, values, motion and draggable pane expansion, and their navigators"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../../core/kompoz-animation" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-text = { path = "../../core/kompoz-text" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+
+[dev-dependencies]
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
+kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
+# (NavigableListDetailPaneScaffoldSample's NavHost)
+kompoz-navigation = { path = "../kompoz-navigation" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# The window's size classes and adaptive info (window-core's samples, Compose's behaviour).
+[[test]]
+name = "window"
+harness = false
+
+# The three-pane scaffolds: list-detail and supporting pane scaffolds, Compose's behaviour of values, directives,
+# strategies, navigators, levitated panes and preferred sizes.
+[[test]]
+name = "pane_scaffolds"
+harness = false
+
+# The pane expansion through its public API: on the scaffolds (a VerticalDragHandle made draggable), Compose's behaviour
+# of the state's members.
+[[test]]
+name = "pane_expansion"
+harness = false
+
+# The adaptive-layout samples (Compose's ThreePaneScaffoldSample.kt) as written, their behaviour checked.
+[[test]]
+name = "samples"
+harness = false

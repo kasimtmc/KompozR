@@ -1,0 +1,168 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_storage_volumes's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_storage_volumes
+item	BUS_MMC	BUS_MMC	Value	windows			None	u32	
+item	BUS_SD	BUS_SD	Value	windows			None	u32	
+item	BUS_USB	BUS_USB	Value	windows			None	u32	
+item	BadRemoval	BadRemoval	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	Changed	Changed	Variant		StorageVolumeChange		None	StorageVolumeChange	REACHABLE
+param	0	0	StorageVolume	none		0
+item	Checking	Checking	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	DRIVE_CDROM	DRIVE_CDROM	Value	windows			None	u32	
+item	DRIVE_FIXED	DRIVE_FIXED	Value	windows			None	u32	
+item	DRIVE_RAMDISK	DRIVE_RAMDISK	Value	windows			None	u32	
+item	DRIVE_REMOTE	DRIVE_REMOTE	Value	windows			None	u32	
+item	DRIVE_REMOVABLE	DRIVE_REMOVABLE	Value	windows			None	u32	
+item	EMULATED	EMULATED	Value	android			None	i32	
+item	Ejecting	Ejecting	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	FIELDS	FIELDS	Value	android			None	usize	
+item	Internal	Internal	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
+item	LocalStorageManager	LocalStorageManager	Value				None	KompozitionLocal<StorageManager>	REACHABLE
+item	Mounted	Mounted	Variant		StorageVolumeChange		None	StorageVolumeChange	REACHABLE
+param	0	0	StorageVolume	none		0
+item	Mounted	Mounted	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	MountedReadOnly	MountedReadOnly	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	Network	Network	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
+item	Optical	Optical	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
+item	Other	Other	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
+item	PRIMARY	PRIMARY	Value	android			None	i32	
+item	REMOVABLE	REMOVABLE	Value	android			None	i32	
+item	Removed	Removed	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	SdCard	SdCard	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
+item	StorageVolumeChangeHandler	StorageVolumeChangeHandler	Function				None	()	KOMPOZABLE|REACHABLE
+param	on_change	onChange	impl Fn(StorageVolumeChange) + 'static	none		0	Fn	1	StorageVolumeChange	()		0	0
+item	Unknown	Unknown	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	Unmountable	Unmountable	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	Unmounted	Unmounted	Variant		StorageVolumeChange		None	StorageVolumeChange	REACHABLE
+param	0	0	StorageVolume	none		0
+item	Unmounted	Unmounted	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
+item	Usb	Usb	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
+item	decode	decode	Function	android			None	Vec<StorageVolume>	
+param	bytes	bytes	&[u8]	none		0
+item	description	description	Property		StorageVolume		Ref	String	REACHABLE
+item	descriptionOf	description_of	Function	windows			None	String	
+param	label	label	&str	none		0
+param	kind	kind	StorageVolumeKind	none		0
+item	directory	directory	Property		StorageVolume		Ref	Option<String>	REACHABLE
+item	fileSystem	file_system	Property		StorageVolume		Ref	String	REACHABLE
+item	freeBytes	free_bytes	Property		StorageVolume		Ref	i64	REACHABLE
+item	id	id	Property		StorageVolume		Ref	String	REACHABLE
+item	install	install	Function	linux			None	()	
+item	install	install	Function	macos			None	()	
+item	install	install	Function	windows::win32			None	()	
+item	isAvailable	is_available	Method		StorageManager		Ref	bool	REACHABLE
+item	isEmulated	is_emulated	Property		StorageVolume		Ref	bool	REACHABLE
+item	isMounted	is_mounted	Method		StorageVolume		Ref	bool	REACHABLE
+item	isMounted	is_mounted	Method		StorageVolumeChange		Ref	bool	REACHABLE
+item	isMounted	is_mounted	Method		StorageVolumeState		Ref	bool	REACHABLE
+item	isPrimary	is_primary	Property		StorageVolume		Ref	bool	REACHABLE
+item	isRemovable	is_removable	Property		StorageVolume		Ref	bool	REACHABLE
+item	isShown	is_shown	Function	linux			None	bool	
+param	m	m	&Mount	none		0
+param	info	info	&DeviceInfo	none		0
+param	home	home	Option<&str>	none		0
+item	isUnmounted	is_unmounted	Method		StorageVolumeChange		Ref	bool	REACHABLE
+item	kind	kind	Property		StorageVolume		Ref	StorageVolumeKind	REACHABLE
+item	kindOf	kind_of	Function	windows			None	(StorageVolumeKind, bool)	
+param	drive_type	driveType	u32	none		0
+param	bus	bus	Option<u32>	none		0
+item	listenStorageVolumes	listen_storage_volumes	Function				None	StorageVolumesListener	REACHABLE
+param	listener	listener	impl Fn(&[StorageVolumeChange]) + Send + Sync + 'static	none		0	Fn	1	&[StorageVolumeChange]	()		0	0
+item	new	new	Function		FakeStorageVolumes		None	FakeStorageVolumes	REACHABLE
+param	volumes	volumes	Vec<StorageVolume>	none		0
+item	parseMountinfo	parse_mountinfo	Function	linux			None	Vec<Mount>	
+param	text	text	&str	none		0
+item	primaryStorageVolume	primary_storage_volume	Method		StorageManager		Ref	Option<StorageVolume>	REACHABLE
+item	rememberStorageVolumes	remember_storage_volumes	Function				None	State<Vec<StorageVolume>>	KOMPOZABLE|REACHABLE
+item	set	set	Method		FakeStorageVolumes		Ref	()	REACHABLE
+param	volumes	volumes	Vec<StorageVolume>	none		0
+item	setStorageVolumesBackend	set_storage_volumes_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn PlatformStorageVolumes>>	none		0
+item	state	state	Property		StorageVolume		Ref	StorageVolumeState	REACHABLE
+item	storageVolumeOf	storage_volume_of	Method		StorageManager		Ref	Option<StorageVolume>	REACHABLE
+param	path	path	&str	none		0
+item	storageVolumes	storage_volumes	Method		StorageManager		Ref	Vec<StorageVolume>	REACHABLE
+item	storageVolumesBackend	storage_volumes_backend	Function				None	Option<Arc<dyn PlatformStorageVolumes>>	REACHABLE
+item	totalBytes	total_bytes	Property		StorageVolume		Ref	i64	REACHABLE
+item	usedBytes	used_bytes	Method		StorageVolume		Ref	i64	REACHABLE
+item	uuid	uuid	Property		StorageVolume		Ref	Option<String>	REACHABLE
+item	volume	volume	Method		StorageVolumeChange		Ref	&StorageVolume	REACHABLE
+item	volumeChanges	volume_changes	Function				None	Vec<StorageVolumeChange>	REACHABLE
+param	before	before	&[StorageVolume]	none		0
+param	after	after	&[StorageVolume]	none		0
+item	volumes	volumes	Method			PlatformStorageVolumes	Ref	Vec<StorageVolume>	REACHABLE
+item	volumesOf	volumes_of	Function	linux			None	Vec<StorageVolume>	
+param	mounts	mounts	&[Mount]	none		0
+param	info	info	impl Fn(&Mount) -> DeviceInfo	none		0	Fn	1	&Mount	DeviceInfo		0	0
+param	space	space	impl Fn(&str) -> Option<(u64, u64)>	none		0	Fn	1	&str	Option<(u64, u64)>		0	0
+param	home	home	Option<&str>	none		0
+item	watch	watch	Method			PlatformStorageVolumes	Ref	Option<Box<dyn VolumeWatch>>	REACHABLE
+param	changed	changed	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
+item	watching	watching	Method		FakeStorageVolumes		Ref	usize	REACHABLE
+item	withBackend	with_backend	Function		StorageManager		None	StorageManager	REACHABLE
+param	backend	backend	Arc<dyn PlatformStorageVolumes>	none		0
+deref	AndroidVolumes	PlatformStorageVolumes
+deref	ComposedListener	RememberObserver
+deref	FakeStorageVolumes	PlatformStorageVolumes
+deref	LinuxVolumes	PlatformStorageVolumes
+deref	MacVolumes	PlatformStorageVolumes
+deref	WindowsVolumes	PlatformStorageVolumes
+type	StorageVolumeChange	StorageVolumeChange
+type	StorageVolumeKind	StorageVolumeKind
+type	StorageVolumeState	StorageVolumeState
+alias	VolumesChanged	Arc<dyn Fn() + Send + Sync>
+thread-safe	PlatformStorageVolumes
+thread-safe	VolumeWatch
+supertraits-only	VolumeWatch
+package	BUS_MMC
+package	BUS_SD
+package	BUS_USB
+package	DRIVE_CDROM
+package	DRIVE_FIXED
+package	DRIVE_RAMDISK
+package	DRIVE_REMOTE
+package	DRIVE_REMOVABLE
+package	DeviceInfo
+package	EMULATED
+package	FIELDS
+package	FakeStorageVolumes
+package	LinuxVolumes
+package	LocalStorageManager
+package	Mount
+package	PRIMARY
+package	PlatformStorageVolumes
+package	REMOVABLE
+package	StorageManager
+package	StorageVolume
+package	StorageVolumeChange
+package	StorageVolumeChangeHandler
+package	StorageVolumeKind
+package	StorageVolumeState
+package	StorageVolumesListener
+package	VolumeWatch
+package	VolumesChanged
+package	decode
+package	descriptionOf
+package	install
+package	isAvailable
+package	isMounted
+package	isShown
+package	isUnmounted
+package	kindOf
+package	listenStorageVolumes
+package	parseMountinfo
+package	primaryStorageVolume
+package	rememberStorageVolumes
+package	set
+package	setStorageVolumesBackend
+package	storageVolumeOf
+package	storageVolumes
+package	storageVolumesBackend
+package	usedBytes
+package	volume
+package	volumeChanges
+package	volumes
+package	volumesOf
+package	watch
+package	watching

@@ -1,0 +1,32 @@
+[package]
+name = "kompoz-haptics"
+description = "KompozR's haptics engine (HapticEngine, LocalHapticEngine: ready-made effects and patterns of taps and vibrations, as Core Haptics has them), a KompozR library installing its own backends: Android's vibrator, the web's Vibration API, feedbackd on Linux, a Force Touch trackpad on macOS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz.web]
+module = "src/web/haptics.js"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+# (the app's lifecycle: a hidden app's player stopped, through the core's hook)
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+# (its installer; the app's id, the log; Linux's D-Bus client; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+# (the core's hook on the app's lifecycle: kompoz_ui::host::on_lifecycle_changed)
+kompoz-ui = { path = "../../core/kompoz-ui" }
+
+# macOS's backend: the trackpad's feedback (NSHapticFeedbackManager).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSHapticFeedback"] }
+
+# feedbackd's part on a D-Bus of the test's own (Linux; skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
+[[test]]
+name = "feedbackd"
+harness = false

@@ -1,0 +1,78 @@
+[package]
+name = "kompoz-gpu"
+description = "KompozR's GPU renderer: the device layer (Vulkan, Metal, WebGPU) and the renderer core that draws a frame's display list"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# (stage 20) The shaders' GLSL ES 3.00 on Linux, Android and the web, for the OpenGL ES 3 / WebGL 2 backend: turned on
+# by kompoz-gpu-gles (the `gles` library), which has that backend; without it a binary carries no GLSL ES.
+gles = []
+
+[dependencies]
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-text = { path = "../kompoz-text" }
+kompoz-ui = { path = "../kompoz-ui" }
+skrifa = "0.50.0"
+
+# (stage 15) Vulkan where it is the target's API: not on Apple's systems (Metal is), nor on the web (no Vulkan loader:
+# ash's `loaded` loader is libloading's, which has no library to load there).
+[target.'cfg(not(any(target_family = "wasm", target_vendor = "apple")))'.dependencies]
+ash = "0.38.0"
+
+# (stage 15 W8) Windows: the loader by its full path (System32's first, the one shipped beside the program second), the
+# process's integrity level (an elevated process's loader ignores VK_DRIVER_FILES), and the shipped lavapipe loaded
+# to be handed to the loader directly there (device/vulkan/loader.rs). libloading is ash's own loader's.
+[target.'cfg(windows)'.dependencies]
+libloading = "0.8.9"
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
+# (stage 19) The Direct3D 11 backend (device/d3d11): Direct3D 11, DXGI's swapchains and adapters, and the shader
+# compiler's types (D3DCompile itself loaded from d3dcompiler_47.dll at run time: device/d3d11/shader.rs).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Threading",
+]
+
+# (stage 15) Metal on Apple's systems, through objc2's thin bindings of its Objective-C API (the device, the
+# CAMetalLayer it presents to, and blocks for command buffers' completion handlers).
+[target.'cfg(target_vendor = "apple")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-core-foundation = "0.3.2"
+objc2-foundation = "0.3.2"
+objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
+# (stage 17 V7) Decoders' frames sampled where they are: textures over a CVPixelBuffer's IOSurface.
+objc2-io-surface = { version = "0.3.2", default-features = false, features = ["std", "IOSurfaceRef", "IOSurfaceTypes", "objc2"] }
+objc2-quartz-core = "0.3.2"
+# (stage 17 V7) An EDR layer's extended linear sRGB color space.
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CGColorSpace"] }
+
+# (stage 15) The web's: WebGPU through our own JavaScript glue (kompoz-web).
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../kompoz-web" }
+
+
+# The GPU tests: one binary on one device, the tests in sequence (harness = false).
+[[test]]
+name = "gpu"
+path = "tests/gpu/main.rs"
+harness = false
+
+# (stage 20) The GPU tests through OpenGL ES 3 / WebGL 2 too (`KOMPOZ_GPU=gles`): the backend kompoz-gpu-gles registers.
+[target.'cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))'.dev-dependencies]
+kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles" }

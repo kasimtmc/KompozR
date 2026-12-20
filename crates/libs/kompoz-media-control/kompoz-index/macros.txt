@@ -1,0 +1,11 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* fn MediaMetadata ddddd crates/libs/kompoz-media-control/src/model.rs
+* fn MediaPlaybackState rd crates/libs/kompoz-media-control/src/model.rs
+* super Mpris - MediaControlBackend
+* super NowPlaying - MediaControlBackend
+* super Smtc - MediaControlBackend
+* method-lambdas attach 1/0:callback:F1 crates/libs/kompoz-media-control/src/service.rs MediaControlService
+* method-lambdas start 2/1:handler:F1 crates/libs/kompoz-media-control/src/queue.rs UiQueue

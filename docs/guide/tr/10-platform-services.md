@@ -169,11 +169,11 @@ denetler.
 | Eskiden | Şimdi |
 |---|---|
 | `kompoz_platform::linux::webview` (WPE WebKit), Windows, macOS, Android ve web motorları, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, kompoz-webview'un başlangıç kancasıyla kurulur |
-| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozWebView` | `crates/kompoz-webview/android`'daki `dev.kompozr.webview.KompozWebView` (`:kompoz-webview`) |
+| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozWebView` | `crates/libs/kompoz-webview/android`'daki `dev.kompozr.webview.KompozWebView` (`:kompoz-webview`) |
 | `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` ve türü paketin kökünde de) |
 | `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, her arayüz iş parçacığında `set_file_dialogs` ile kurulur (platformunki yerine bir sınamanınki) |
 | `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
-| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozFiles` ve manifesto girdisi | `crates/kompoz-filekit/android`'daki `dev.kompozr.filekit.KompozFiles` (`:kompoz-filekit`) |
+| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozFiles` ve manifesto girdisi | `crates/libs/kompoz-filekit/android`'daki `dev.kompozr.filekit.KompozFiles` (`:kompoz-filekit`) |
 | `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, `backend::set_entry_hook` üzerinden çalışır |
 | `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (eski yerinden de dışa aktarılır) |
 

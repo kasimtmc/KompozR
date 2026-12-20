@@ -1,0 +1,75 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+kompoz-coroutines/coroutines kompozable Column rr crates/core/kompoz-runtime/tests/common/mod.rs
+kompoz-coroutines/coroutines lambdas Column 2/1:content:f0 crates/core/kompoz-runtime/tests/common/mod.rs
+* super Duration - DelayTime
+* super Flow - AsFlow
+kompoz-coroutines/coroutines kompozable FlowReader r crates/core/kompoz-coroutines/tests/coroutines.rs
+* kompozable LaunchedEffect rr crates/core/kompoz-coroutines/src/compose.rs
+* lambdas LaunchedEffect 2/1:effect:A crates/core/kompoz-coroutines/src/compose.rs
+* super MutableSharedFlow - AsFlow
+* super MutableSharedFlow - SharedFlow
+* super MutableStateFlow - AsFlow
+* super MutableStateFlow - StateFlow
+* super ProduceStateScope - MutableState
+* super ProducerScope - CoroutineScope
+* super ScopeHolder - RememberObserver
+* super SharedFlow - AsFlow
+* super StateFlow - AsFlow
+kompoz-coroutines/coroutines kompozable Text r crates/core/kompoz-runtime/tests/common/mod.rs
+* method async dr crates/core/kompoz-coroutines/src/executor.rs CoroutineScope
+* method-lambdas async 2/1:coroutine:A crates/core/kompoz-coroutines/src/executor.rs CoroutineScope
+* method-lambdas await_dispose 1/0:on_dispose:F0 crates/core/kompoz-coroutines/src/compose.rs ProduceStateScope
+* lambdas catch_cancellation 1/0:block:s1 crates/core/kompoz-coroutines/src/scope.rs
+* method-lambdas collect 1/0:on_value:F1 crates/core/kompoz-coroutines/src/flow.rs Flow
+* method-lambdas collect 1/0:on_value:F1 crates/core/kompoz-coroutines/src/hot.rs AsFlow
+* method-lambdas collect_async 1/0:on_value:S1 crates/core/kompoz-coroutines/src/flow.rs Flow
+* method-lambdas collect_async 1/0:on_value:S1 crates/core/kompoz-coroutines/src/hot.rs AsFlow
+* method-lambdas collect_latest 1/0:on_value:S1 crates/core/kompoz-coroutines/src/flow.rs Flow
+* lambdas combine 3/2:combine:V2 crates/core/kompoz-coroutines/src/flow.rs
+* method-lambdas consume_each 1/0:on_element:f1 crates/core/kompoz-coroutines/src/channel.rs Channel
+* lambdas coroutine_scope 1/0:block:s1 crates/core/kompoz-coroutines/src/scope.rs
+* method-lambdas filter 1/0:keep:V1 crates/core/kompoz-coroutines/src/flow.rs Flow
+* method-lambdas filter 1/0:keep:V1 crates/core/kompoz-coroutines/src/hot.rs AsFlow
+* method-lambdas flat_map_latest 1/0:transform:V1 crates/core/kompoz-coroutines/src/flow.rs Flow
+* method-lambdas flat_map_latest 1/0:transform:V1 crates/core/kompoz-coroutines/src/hot.rs AsFlow
+* lambdas flow 1/0:producer:S1 crates/core/kompoz-coroutines/src/flow.rs
+* super i32 - DelayTime
+* super i64 - DelayTime
+* method-lambdas invoke_on_completion 1/0:handler:F0 crates/core/kompoz-coroutines/src/executor.rs CoroutineScope
+* method-lambdas invoke_on_completion 1/0:handler:F0 crates/core/kompoz-coroutines/src/executor.rs Job
+* method launch dr crates/core/kompoz-coroutines/src/executor.rs CoroutineScope
+* method-lambdas launch 2/1:coroutine:A crates/core/kompoz-coroutines/src/executor.rs CoroutineScope
+* method-lambdas map 1/0:f:V1 crates/core/kompoz-coroutines/src/flow.rs Flow
+* method-lambdas map 1/0:f:V1 crates/core/kompoz-coroutines/src/hot.rs AsFlow
+* method-lambdas new 1/0:may_run:V1 crates/core/kompoz-coroutines/src/context.rs DispatchGate
+* method-lambdas on_closed 1/0:action:f0 crates/core/kompoz-coroutines/src/channel.rs ChannelResult
+* method-lambdas on_each 1/0:action:F1 crates/core/kompoz-coroutines/src/flow.rs Flow
+* method-lambdas on_each 1/0:action:F1 crates/core/kompoz-coroutines/src/hot.rs AsFlow
+* method-lambdas on_failure 1/0:action:f0 crates/core/kompoz-coroutines/src/channel.rs ChannelResult
+* method-lambdas on_success 1/0:action:f1 crates/core/kompoz-coroutines/src/channel.rs ChannelResult
+* method produce dr crates/core/kompoz-coroutines/src/channel.rs CoroutineScope
+* lambdas produce 3/2:producer:s1 crates/core/kompoz-coroutines/src/channel.rs
+* method-lambdas produce 2/1:block:s1 crates/core/kompoz-coroutines/src/channel.rs CoroutineScope
+* kompozable produce_state rrr crates/core/kompoz-coroutines/src/compose.rs
+* lambdas produce_state 3/2:producer:s1 crates/core/kompoz-coroutines/src/compose.rs
+* lambdas run_catching 1/0:future:a crates/core/kompoz-coroutines/src/executor.rs
+* lambdas run_in_background 1/0:work:F0 crates/core/kompoz-coroutines/src/background.rs
+* method-lambdas run_woken_by 1/0:f:v0 crates/core/kompoz-coroutines/src/executor.rs Dispatcher
+* method-lambdas set_notify 1/0:notify:F0 crates/core/kompoz-coroutines/src/executor.rs Dispatcher
+* lambdas snapshot_flow 1/0:block:V0 crates/core/kompoz-coroutines/src/compose.rs
+* lambdas supervisor_scope 1/0:block:s1 crates/core/kompoz-coroutines/src/scope.rs
+* method-lambdas transform 1/0:transform:S2 crates/core/kompoz-coroutines/src/flow.rs Flow
+* super u64 - DelayTime
+* method-lambdas update 1/0:transform:v1 crates/core/kompoz-coroutines/src/hot.rs MutableStateFlow
+* lambdas with_background 1/0:work:V0 crates/core/kompoz-coroutines/src/background.rs
+* lambdas with_context 2/1:block:a crates/core/kompoz-coroutines/src/context.rs
+* lambdas with_context_background 2/1:block:S0 crates/core/kompoz-coroutines/src/background.rs
+* lambdas with_context_main 2/1:block:a crates/core/kompoz-coroutines/src/background.rs
+* lambdas with_frame_millis 1/0:on_frame:v1 crates/core/kompoz-coroutines/src/time.rs
+* lambdas with_frame_nanos 1/0:on_frame:v1 crates/core/kompoz-coroutines/src/time.rs
+* method-lambdas with_lock 2/1:action:S0 crates/core/kompoz-coroutines/src/sync.rs Mutex
+* lambdas with_timeout 2/1:block:s1 crates/core/kompoz-coroutines/src/scope.rs
+* lambdas with_timeout_or_null 2/1:block:s1 crates/core/kompoz-coroutines/src/scope.rs

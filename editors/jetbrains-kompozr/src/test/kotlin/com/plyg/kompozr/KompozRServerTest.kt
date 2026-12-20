@@ -58,7 +58,7 @@ class KompozRServerTest {
         assertEquals(listOf(File(project, "target").path, "PATH") + installed.map { it.path }, none.looked)
         val message = KompozRServer.notFoundMessage(none)
         assertTrue(message, message.contains("Looked in: ${File(project, "target").path}, PATH, ${installed[0].path}"))
-        assertTrue(message, message.contains("<code>cargo install --path crates/kompoz-lsp</code>") && message.contains("Settings, Tools, KompozR"))
+        assertTrue(message, message.contains("<code>cargo install --path editors/kompoz-lsp</code>") && message.contains("Settings, Tools, KompozR"))
         val local = built(File(home, ".local/bin/kompoz-lsp"), 1_000_000)
         assertEquals(local.path, KompozRServer.find("", env, project, linux, installed).server)
         val cargo = built(File(home, ".cargo/bin/kompoz-lsp"), 1_000_000)

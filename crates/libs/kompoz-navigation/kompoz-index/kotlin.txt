@@ -1,0 +1,1549 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_navigation's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_navigation
+item	BoolArrayType	BoolArrayType	Constant	nav_type	NavType		None	NavType	
+item	BoolListType	BoolListType	Constant	nav_type	NavType		None	NavType	
+item	BoolType	BoolType	Constant	nav_type	NavType		None	NavType	
+item	Class	Class	Variant	builder	StartDestination		None	StartDestination	
+param	0	0	RouteClass	none		0
+item	DialogHost	DialogHost	Function	compose::dialog			None	()	KOMPOZABLE
+param	dialog_navigator	dialogNavigator	Rc<DialogNavigator>	none		0
+item	DialogNavigator.Destination	new	Function	compose::dialog	DialogNavigatorDestination		None	DialogNavigatorDestination	
+param	navigator	navigator	&DialogNavigator	none		0
+param	dialog_properties	dialogProperties	DialogProperties	kotlin	DialogProperties()	0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	EnumType	EnumType	Function	nav_type	NavType		None	NavType	TURBOFISH
+item	FloatArrayType	FloatArrayType	Constant	nav_type	NavType		None	NavType	
+item	FloatListType	FloatListType	Constant	nav_type	NavType		None	NavType	
+item	FloatType	FloatType	Constant	nav_type	NavType		None	NavType	
+item	Id	Id	Variant	controller	DestinationTarget		None	DestinationTarget	
+param	0	0	i32	none		0
+item	IntArrayType	IntArrayType	Constant	nav_type	NavType		None	NavType	
+item	IntListType	IntListType	Constant	nav_type	NavType		None	NavType	
+item	IntType	IntType	Constant	nav_type	NavType		None	NavType	
+item	KompozNavigator.Destination	new	Function	compose::navigator	KompozNavigatorDestination		None	KompozNavigatorDestination	
+param	navigator	navigator	&KompozNavigator	none		0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	LocalOwnersProvider	LocalOwnersProvider	Method	compose::provider	NavBackStackEntry		Ref	()	
+param	saveable_state_holder	saveableStateHolder	&SaveableStateHolder	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	LongArrayType	LongArrayType	Constant	nav_type	NavType		None	NavType	
+item	LongListType	LongListType	Constant	nav_type	NavType		None	NavType	
+item	LongType	LongType	Constant	nav_type	NavType		None	NavType	
+item	NAME	NAME	Constant	compose::dialog	DialogNavigator		None	&'static str	
+item	NAME	NAME	Constant	compose::navigator	KompozNavigator		None	&'static str	
+item	NAME	NAME	Constant	navigator	NavGraphNavigator		None	&'static str	
+item	NavBackStackEntryInfo	NavBackStackEntryInfo	Function	compose::host			None	NavBackStackEntryInfo	
+param	visible_entry	visibleEntry	Option<NavBackStackEntry>	none		0
+item	NavHost	NavHost	Function	compose::host			None	()	INLINE|KOMPOZABLE|NAMED
+param	nav_controller	navController	NavController	none		0
+param	start_destination	startDestination	&str	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content_alignment	contentAlignment	Alignment	rust	Alignment::TopStart	0
+param	route	route	Option<String>	rust	None	0
+param	enter_transition	enterTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>,) -> EnterTransition + 'static	rust	DefaultNavTransitions::enter_transition	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>,) -> ExitTransition + 'static	rust	DefaultNavTransitions::exit_transition	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
+param	predictive_pop_enter_transition	predictivePopEnterTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> EnterTransition + 'static	rust	DefaultNavTransitions::predictive_pop_enter_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	EnterTransition	AnimatedContentTransitionScope	0	0
+param	predictive_pop_exit_transition	predictivePopExitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> ExitTransition + 'static	rust	DefaultNavTransitions::predictive_pop_exit_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	ExitTransition	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	DefaultNavTransitions::size_transform()	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	builder	builder	impl Fn(&mut NavGraphBuilder)	none		0	Fn	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	NavHost	NavHost_graph	Function	compose::host			None	()	INLINE|KOMPOZABLE|NAMED
+param	nav_controller	navController	NavController	none		0
+param	graph	graph	NavGraph	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content_alignment	contentAlignment	Alignment	rust	Alignment::TopStart	0
+param	enter_transition	enterTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>,) -> EnterTransition + 'static	rust	DefaultNavTransitions::enter_transition	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>,) -> ExitTransition + 'static	rust	DefaultNavTransitions::exit_transition	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
+param	predictive_pop_enter_transition	predictivePopEnterTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> EnterTransition + 'static	rust	DefaultNavTransitions::predictive_pop_enter_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	EnterTransition	AnimatedContentTransitionScope	0	0
+param	predictive_pop_exit_transition	predictivePopExitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> ExitTransition + 'static	rust	DefaultNavTransitions::predictive_pop_exit_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	ExitTransition	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	DefaultNavTransitions::size_transform()	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+item	NavHost	NavHost_of	Function	compose::host			None	()	INLINE|KOMPOZABLE|NAMED
+param	nav_controller	navController	NavController	none		0
+param	start_destination	startDestination	impl IntoStartDestination	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content_alignment	contentAlignment	Alignment	rust	Alignment::TopStart	0
+param	route	route	Option<RouteClass>	rust	None	0
+param	type_map	typeMap	TypeMap	rust	TypeMap::default()	0
+param	enter_transition	enterTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>,) -> EnterTransition + 'static	rust	DefaultNavTransitions::enter_transition	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>,) -> ExitTransition + 'static	rust	DefaultNavTransitions::exit_transition	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
+param	predictive_pop_enter_transition	predictivePopEnterTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> EnterTransition + 'static	rust	DefaultNavTransitions::predictive_pop_enter_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	EnterTransition	AnimatedContentTransitionScope	0	0
+param	predictive_pop_exit_transition	predictivePopExitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> ExitTransition + 'static	rust	DefaultNavTransitions::predictive_pop_exit_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	ExitTransition	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	DefaultNavTransitions::size_transform()	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	builder	builder	impl Fn(&mut NavGraphBuilder)	none		0	Fn	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	NavUri	NavUri	Function	uri			None	NavUri	
+param	uri_string	uriString	impl Into<String>	none		0
+item	NavViewModelStoreProvider	NavViewModelStoreProvider	Function	entry			None	Rc<dyn NavViewModelStoreProvider>	
+param	view_model_store	viewModelStore	Option<ViewModelStore>	none		0
+item	Object	Object	Variant	builder	StartDestination		None	StartDestination	
+param	0	0	Rc<dyn AnyRoute>	none		0
+item	Object	Object	Variant	controller	DestinationTarget		None	DestinationTarget	
+param	0	0	Rc<dyn AnyRoute>	none		0
+item	Object	Object	Variant	controller	NavTarget		None	NavTarget	
+param	0	0	Rc<dyn AnyRoute>	none		0
+item	OnDestinationChangedListener	OnDestinationChangedListener	FunInterface	controller			None	OnDestinationChangedListener	
+param	block	block	impl OnDestinationChangedListener	none		0	Fn	3	&NavController	&NavDestination	Option<&SavedState>	()		0	0
+item	Request	Request	Variant	controller	NavTarget		None	NavTarget	
+param	0	0	NavDeepLinkRequest	none		0
+item	Route	Route	Variant	controller	DestinationTarget		None	DestinationTarget	
+param	0	0	String	none		0
+item	Route	Route	Variant	controller	NavTarget		None	NavTarget	
+param	0	0	String	none		0
+item	StringArrayType	StringArrayType	Constant	nav_type	NavType		None	NavType	
+item	StringListType	StringListType	Constant	nav_type	NavType		None	NavType	
+item	StringType	StringType	Constant	nav_type	NavType		None	NavType	
+item	Uri	Uri	Variant	controller	NavTarget		None	NavTarget	
+param	0	0	NavUri	none		0
+item	Uri.decode	decode	Function	uri	Uri		None	String	
+param	s	s	&str	none		0
+item	Uri.encode	encode	Function	uri	Uri		None	String	
+param	s	s	&str	none		0
+param	allow	allow	Option<&str>	kotlin	null	0
+item	action	action	Method	deep_link	NavDeepLink		Ref	Option<String>	
+item	action	action	Method	deep_link	NavDeepLinkDslBuilder		Ref	Option<String>	
+item	action	action	Method	deep_link	NavDeepLinkRequest		Ref	Option<String>	
+item	addAll	add_all	Method	destination	NavGraph		Ref	()	
+param	other	other	&NavGraph	none		0
+item	addArgument	add_argument	Method	destination	NavDestination		Ref	()	
+param	name	name	impl Into<String>	none		0
+param	argument	argument	NavArgument	none		0
+item	addDeepLink	add_deep_link	Method	destination	NavDestination		Ref	()	
+param	uri_pattern	uriPattern	impl Into<String>	none		0
+item	addDestination	add_destination	Method	builder	NavGraphBuilder		RefMut	()	
+param	destination	destination	NavDestination	none		0
+item	addDestination	add_destination	Method	destination	NavGraph		Ref	()	
+param	node	node	NavDestination	none		0
+item	addDestinations	add_destinations	Method	destination	NavGraph		Ref	()	
+param	nodes	nodes	impl IntoIterator<Item = NavDestination>	none		0
+item	addInDefaultArgs	add_in_default_args	Method	destination	NavDestination		Ref	Option<SavedState>	
+param	args	args	Option<&SavedState>	none		0
+item	addNavDeepLink	add_nav_deep_link	Method	destination	NavDestination		Ref	()	
+param	deep_link	deepLink	NavDeepLink	none		0
+item	addNavigator	add_navigator	Method	navigator	NavigatorProvider		Ref	Option<Rc<dyn Navigator>>	
+param	navigator	navigator	Rc<N>	none		0
+item	addNavigatorNamed	add_navigator_named	Method	navigator	NavigatorProvider		Ref	Option<Rc<dyn Navigator>>	
+param	name	name	&str	none		0
+param	navigator	navigator	Rc<dyn Navigator>	none		0
+item	addOnDestinationChangedListener	add_on_destination_changed_listener	Method	controller	NavController		Ref	()	
+param	listener	listener	Rc<dyn OnDestinationChangedListener>	none		0	Fn	3	&NavController	&NavDestination	Option<&SavedState>	()		0	0
+item	androidIntentUri	android_intent_uri	Function	app_link			None	String	
+param	link	link	&str	none		0
+param	application_id	applicationId	&str	none		0
+item	answersDeepLink	answers_deep_link	Method	controller	NavController		Ref	bool	
+param	link	link	&str	none		0
+item	args	args	Method	entry	NavBackStackEntryState		Ref	Option<SavedState>	
+item	argument	argument	Method	argument	NamedNavArgument		Ref	NavArgument	
+item	argument	argument	Method	builder	NavDestinationBuilder		RefMut	()	
+param	name	name	&str	none		0
+param	argument_builder	argumentBuilder	impl FnOnce(&mut NavArgumentBuilder)	none		0	FnOnce	1	&mut NavArgumentBuilder	()	NavArgumentBuilder	0	0
+item	argumentValue	argument_value	Method	builder	NavDestinationBuilder		RefMut	()	
+param	name	name	&str	none		0
+param	argument	argument	NavArgument	none		0
+item	arguments	arguments	Method	destination	NavDestination		Ref	NavArguments	
+item	arguments	arguments	Method	entry	NavBackStackEntry		Ref	Option<SavedState>	
+item	arrayNavType	array_nav_type	Function	serialization		RouteValue	None	Option<NavType>	
+item	asCollection	as_collection	Method	nav_type		NavTypeImpl	Ref	Option<&dyn CollectionNavType<Value = Self::Value>>	
+item	asDestination	as_destination	Method	compose::navigator	KompozNavigatorDestination		Ref	NavDestination	
+item	asDestination	as_destination	Method	destination	NavGraph		Ref	NavDestination	
+item	asGraph	as_graph	Method	destination	NavDestination		Ref	Option<NavGraph>	
+item	asLifecycleOwner	as_lifecycle_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn LifecycleOwner>	
+item	asSavedStateRegistryOwner	as_saved_state_registry_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn SavedStateRegistryOwner>	
+item	asStr	as_str	Method	uri	NavUri		Ref	&str	
+item	asViewModelStoreOwner	as_view_model_store_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn ViewModelStoreOwner>	
+item	attach	attach	Method	navigator	NavigatorBase		Ref	()	
+param	state	state	NavigatorState	none		0
+item	backQueue	back_queue	Method	controller	NavController		Ref	Vec<NavBackStackEntry>	
+item	backStack	back_stack	Method	compose::navigator	KompozNavigator		Ref	StateFlow<Vec<NavBackStackEntry>>	
+item	backStack	back_stack	Method	navigator	NavGraphNavigator		Ref	StateFlow<Vec<NavBackStackEntry>>	
+item	backStack	back_stack	Method	navigator	NavigatorState		Ref	StateFlow<Vec<NavBackStackEntry>>	
+item	base	base	Method	navigator		Navigator	Ref	&NavigatorBase	
+item	baseMarkTransitionComplete	base_mark_transition_complete	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	baseOnLaunchSingleTop	base_on_launch_single_top	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	baseOnLaunchSingleTopWithTransition	base_on_launch_single_top_with_transition	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	basePop	base_pop	Method	navigator	NavigatorState		Ref	()	
+param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
+param	save_state	saveState	bool	none		0
+item	basePopWithTransition	base_pop_with_transition	Method	navigator	NavigatorState		Ref	()	
+param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
+param	save_state	saveState	bool	none		0
+item	basePrepareForTransition	base_prepare_for_transition	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	basePush	base_push	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	basePushWithTransition	base_push_with_transition	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	build	build	Method	argument	NavArgumentBuilder		Ref	NavArgument	
+item	build	build	Method	argument	NavArgumentBuilderBase		Ref	NavArgument	
+item	build	build	Method	builder	NavDestinationBuilder		Value	NavDestination	
+item	build	build	Method	builder	NavGraphBuilder		Value	NavGraph	
+item	build	build	Method	compose::builder	DialogNavigatorDestinationBuilder		Value	DialogNavigatorDestination	
+item	build	build	Method	compose::builder	KompozNavigatorDestinationBuilder		Value	KompozNavigatorDestination	
+item	build	build	Method	deep_link	NavDeepLinkBuilder		Ref	NavDeepLink	
+item	build	build	Method	deep_link	NavDeepLinkRequestBuilder		Ref	NavDeepLinkRequest	
+item	build	build	Method	options	NavOptionsBuilderBase		Ref	NavOptions	
+item	buildDeepLinkIds	build_deep_link_ids	Method	destination	NavDestination		Ref	Vec<i32>	
+param	previous_destination	previousDestination	Option<&NavDestination>	none		0
+item	buildDestination	build_destination	Method	builder		DestinationBuilder	Value	NavDestination	
+item	buildWith	build_with	Method	builder	NavDestinationBuilder		Value	NavDestination	
+param	destination	destination	NavDestination	none		0
+item	builder	builder	Function	options	NavOptions		None	NavOptionsBuilderBase	
+item	childHierarchy	child_hierarchy	Method	destination	NavGraph		Ref	Vec<NavDestination>	
+item	clear	clear	Method	destination	NavGraph		Ref	()	
+item	clear	clear	Method	entry		NavViewModelStoreProvider	Ref	()	
+param	key	key	&str	none		0
+item	clearBackStack	clear_back_stack	Method	controller	NavController		Ref	bool	
+param	route	route	impl IntoDestinationTarget	none		0
+item	clearBackStack	clear_back_stack_of	Method	controller	NavController		Ref	bool	TURBOFISH
+item	clearBackStackClass	clear_back_stack_class	Method	controller	NavController		Ref	bool	
+param	route	route	RouteClass	none		0
+item	component1	component1	Method	argument	NamedNavArgument		Ref	String	
+item	component2	component2	Method	argument	NamedNavArgument		Ref	NavArgument	
+item	containsKey	contains_key	Method	argument	NavArguments		Ref	bool	
+param	name	name	&str	none		0
+item	containsKey	contains_key	Method	saved_state		BundleGetters	Ref	bool	
+param	key	key	&str	none		0
+item	create	create	Function	entry	NavBackStackEntry		None	NavBackStackEntry	
+param	destination	destination	NavDestination	none		0
+param	arguments	arguments	Option<SavedState>	none		0
+param	host_lifecycle_state	hostLifecycleState	LifecycleState	none		0
+param	view_model_store_provider	viewModelStoreProvider	Option<Rc<dyn NavViewModelStoreProvider>>	none		0
+param	id	id	Option<String>	none		0
+param	saved_state	savedState	Option<SavedState>	none		0
+item	createBackStackEntry	create_back_stack_entry	Method	navigator		NavigatorStateImpl	Ref	NavBackStackEntry	
+param	state	state	&NavigatorState	none		0
+param	destination	destination	&NavDestination	none		0
+param	arguments	arguments	Option<SavedState>	none		0
+item	createBackStackEntry	create_back_stack_entry	Method	navigator	NavigatorState		Ref	NavBackStackEntry	
+param	destination	destination	&NavDestination	none		0
+param	arguments	arguments	Option<SavedState>	none		0
+item	createDestination	create_destination	Method	navigator		Navigator	Ref	NavDestination	
+item	createFrom	create_from	Function	entry	NavBackStackEntry		None	NavBackStackEntry	
+param	entry	entry	&NavBackStackEntry	none		0
+param	arguments	arguments	Option<SavedState>	none		0
+item	createGraph	create_graph	Method	builder	NavController		Ref	NavGraph	
+param	start_destination	startDestination	&str	none		0
+param	route	route	Option<&str>	none		0
+param	builder	builder	impl FnOnce(&mut NavGraphBuilder)	none		0	FnOnce	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	createGraphTyped	create_graph_typed	Method	builder	NavController		Ref	NavGraph	
+param	start_destination	startDestination	impl IntoStartDestination	none		0
+param	route	route	Option<RouteClass>	none		0
+param	type_map	typeMap	TypeMap	none		0
+param	builder	builder	impl FnOnce(&mut NavGraphBuilder)	none		0	FnOnce	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	createRoute	create_route	Function	destination			None	String	
+param	route	route	Option<&str>	none		0
+item	currentBackStack	current_back_stack	Method	controller	NavController		Ref	StateFlow<Vec<NavBackStackEntry>>	
+item	currentBackStackEntry	current_back_stack_entry	Method	controller	NavController		Ref	Option<NavBackStackEntry>	
+item	currentBackStackEntryAsState	current_back_stack_entry_as_state	Method	compose::host	NavController		Ref	State<Option<NavBackStackEntry>>	
+item	currentBackStackEntryFlow	current_back_stack_entry_flow	Method	controller	NavController		Ref	SharedFlow<NavBackStackEntry>	
+item	currentDestination	current_destination	Method	controller	NavController		Ref	Option<NavDestination>	
+item	decode	decode	Function	uri			None	String	
+param	s	s	&str	none		0
+item	decodeArguments	decode_arguments	Function	serialization			None	T	TURBOFISH
+param	bundle	bundle	&SavedState	none		0
+param	type_map	typeMap	&[(String, NavType)]	none		0
+item	deepLink	deep_link	Method	builder	NavDestinationBuilder		RefMut	()	
+param	uri_pattern	uriPattern	&str	none		0
+item	deepLink	deep_link_of	Method	builder	NavDestinationBuilder		RefMut	()	TURBOFISH
+param	base_path	basePath	&str	none		0
+item	deepLink	deep_link_of_with	Method	builder	NavDestinationBuilder		RefMut	()	TURBOFISH
+param	base_path	basePath	&str	none		0
+param	nav_deep_link_builder	navDeepLink	impl FnOnce(&mut NavDeepLinkDslBuilder)	none		0	FnOnce	1	&mut NavDeepLinkDslBuilder	()	NavDeepLinkDslBuilder	0	0
+item	deepLinkHandled	deep_link_handled	Method	controller	NavController		Ref	bool	
+item	deepLinkTo	deep_link_to	Method	controller	NavController		Ref	Option<String>	
+param	route	route	impl IntoNavTarget	none		0
+item	deepLinkValue	deep_link_value	Method	builder	NavDestinationBuilder		RefMut	()	
+param	nav_deep_link	navDeepLink	NavDeepLink	none		0
+item	deepLinkWith	deep_link_with	Method	builder	NavDestinationBuilder		RefMut	()	
+param	nav_deep_link_builder	navDeepLinkBuilder	impl FnOnce(&mut NavDeepLinkDslBuilder)	none		0	FnOnce	1	&mut NavDeepLinkDslBuilder	()	NavDeepLinkDslBuilder	0	0
+item	deepLinks	deep_links	Method	destination	NavDestination		Ref	Vec<NavDeepLink>	
+item	defaultValue	default_value	Method	argument	NavArgument		Ref	Option<Rc<dyn Any>>	
+item	defaultValue	default_value	Method	argument	NavArgumentBuilder		Ref	Option<Rc<dyn Any>>	
+item	defaultViewModelCreationExtras	default_view_model_creation_extras	Method	entry	NavBackStackEntry		Ref	CreationExtras	
+item	defaultViewModelProviderFactory	default_view_model_provider_factory	Method	entry	NavBackStackEntry		Ref	Rc<dyn ViewModelProviderFactory>	
+item	destination	destination	Method	builder	NavGraphBuilder		RefMut	()	
+param	navigator_destination	navigatorDestination	impl DestinationBuilder	none		0
+item	destination	destination	Method	destination	DeepLinkMatch		Ref	NavDestination	
+item	destination	destination	Method	entry	NavBackStackEntry		Ref	NavDestination	
+item	destinationBuilder	destination_builder	Method	builder	NavGraphBuilder		RefMut	&mut NavDestinationBuilder	
+item	destinationCountOnBackStack	destination_count_on_back_stack	Method	controller	NavController		Ref	usize	
+item	destinationId	destination_id	Method	entry	NavBackStackEntryState		Ref	i32	
+item	dialog	dialog	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
+param	route	route	&str	none		0
+param	arguments	arguments	Vec<NamedNavArgument>	rust	Vec::new()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	dialog_properties	dialogProperties	DialogProperties	rust	DialogProperties::default()	0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	dialog	dialog_class	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
+param	route	route	RouteClass	none		0
+param	type_map	typeMap	TypeMap	rust	TypeMap::default()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	dialog_properties	dialogProperties	DialogProperties	rust	DialogProperties::default()	0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	dialog	dialog_of	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED|TURBOFISH
+param	type_map	typeMap	TypeMap	rust	TypeMap::default()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	dialog_properties	dialogProperties	DialogProperties	rust	DialogProperties::default()	0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	dialogProperties	dialog_properties	Method	compose::dialog	DialogNavigatorDestination		Ref	DialogProperties	
+item	displayName	display_name	Method	destination	NavDestination		Ref	String	
+item	downcastRef	downcast_ref	Method	nav_type	NavType		Ref	Option<&N>	TURBOFISH
+item	emptyCollection	empty_collection	Method	nav_type		CollectionNavType	Ref	Self::Value	
+item	enableDeepLinkSaveState	enable_deep_link_save_state	Function	controller	NavController		None	()	
+param	save_state	saveState	bool	none		0
+item	encode	encode	Function	uri			None	String	
+param	s	s	&str	none		0
+param	allow	allow	Option<&str>	none		0
+item	enterTransition	enter_transition	Function	compose::host	DefaultNavTransitions		None	EnterTransition	
+param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
+item	entries	entries	Function	nav_type		NavEnum	None	&'static [Self]	
+item	exitTransition	exit_transition	Function	compose::host	DefaultNavTransitions		None	ExitTransition	
+param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
+item	extra	extra	Method	destination	NavDestination		Ref	Option<Rc<T>>	TURBOFISH
+item	findDestination	find_destination	Method	controller	NavController		Ref	Option<NavDestination>	
+param	route	route	&str	none		0
+item	findDestinationId	find_destination_id	Method	controller	NavController		Ref	Option<NavDestination>	
+param	destination_id	destinationId	i32	none		0
+param	matching_dest	matchingDest	Option<&NavDestination>	none		0
+item	findNode	find_node	Method	destination	NavGraph		Ref	Option<NavDestination>	
+param	route	route	Option<&str>	none		0
+item	findNodeClass	find_node_class	Method	destination	NavGraph		Ref	Option<NavDestination>	
+param	route	route	RouteClass	none		0
+item	findNodeComprehensive	find_node_comprehensive	Method	destination	NavGraph		Ref	Option<NavDestination>	
+param	res_id	resId	i32	none		0
+param	last_visited	lastVisited	Option<&NavDestination>	none		0
+param	search_children	searchChildren	bool	none		0
+param	matching_dest	matchingDest	Option<&NavDestination>	none		0
+item	findNodeId	find_node_id	Method	destination	NavGraph		Ref	Option<NavDestination>	
+param	id	id	i32	none		0
+item	findNodeObject	find_node_object	Method	destination	NavGraph		Ref	Option<NavDestination>	
+param	route	route	&dyn AnyRoute	none		0
+item	findNodeOf	find_node_of	Method	destination	NavGraph		Ref	Option<NavDestination>	TURBOFISH
+item	findNodeSearching	find_node_searching	Method	destination	NavGraph		Ref	Option<NavDestination>	
+param	route	route	&str	none		0
+param	search_parents	searchParents	bool	none		0
+item	findStartDestination	find_start_destination	Method	destination	NavGraph		Ref	NavDestination	
+item	fromAction	from_action	Function	deep_link	NavDeepLinkBuilder		None	Self	
+param	action	action	impl Into<String>	none		0
+item	fromAction	from_action	Function	deep_link	NavDeepLinkRequestBuilder		None	Self	
+param	action	action	impl Into<String>	none		0
+item	fromArgType	from_arg_type	Function	nav_type	NavType		None	NavType	
+param	type_	type	Option<&str>	none		0
+param	package_name	packageName	Option<&str>	none		0
+item	fromDestination	from_destination	Function	compose::dialog	DialogNavigatorDestination		None	Option<DialogNavigatorDestination>	
+param	destination	destination	&NavDestination	none		0
+item	fromDestination	from_destination	Function	compose::navigator	KompozNavigatorDestination		None	Option<KompozNavigatorDestination>	
+param	destination	destination	&NavDestination	none		0
+item	fromMimeType	from_mime_type	Function	deep_link	NavDeepLinkBuilder		None	Self	
+param	mime_type	mimeType	impl Into<String>	none		0
+item	fromMimeType	from_mime_type	Function	deep_link	NavDeepLinkRequestBuilder		None	Self	
+param	mime_type	mimeType	impl Into<String>	none		0
+item	fromNavValue	from_nav_value	Function	serialization		RouteValue	None	Option<Self>	
+param	value	value	Option<Box<dyn Any>>	none		0
+item	fromState	from_state	Function	entry	NavBackStackEntryState		None	NavBackStackEntryState	
+param	state	state	&SavedState	none		0
+item	fromUri	from_uri	Function	deep_link	NavDeepLinkRequestBuilder		None	Self	
+param	uri	uri	NavUri	none		0
+item	fromUriPattern	from_uri_pattern	Function	deep_link	NavDeepLink		None	NavDeepLink	
+param	uri	uri	impl Into<String>	none		0
+item	fromUriPattern	from_uri_pattern	Function	deep_link	NavDeepLinkBuilder		None	Self	
+param	uri_pattern	uriPattern	impl Into<String>	none		0
+item	fromUriPatternOf	from_uri_pattern_of	Function	deep_link	NavDeepLinkBuilder		None	Self	TURBOFISH
+param	base_path	basePath	&str	none		0
+param	type_map	typeMap	&TypeMap	none		0
+item	generateHashCode	generate_hash_code	Function	serialization			None	i32	TURBOFISH
+item	generateNavArguments	generate_nav_arguments	Function	serialization			None	Vec<NamedNavArgument>	TURBOFISH
+param	type_map	typeMap	&TypeMap	none		0
+item	generateRoutePattern	generate_route_pattern	Function	serialization			None	String	TURBOFISH
+param	type_map	typeMap	&TypeMap	none		0
+param	path	path	Option<&str>	none		0
+item	generateRouteWithArgs	generate_route_with_args	Function	serialization			None	String	
+param	route	route	&dyn AnyRoute	none		0
+param	type_map	typeMap	&[(String, NavType)]	none		0
+item	get	get	Method	argument	NavArguments		Ref	Option<&NavArgument>	
+param	name	name	&str	none		0
+item	get	get	Method	entry		NavViewModelStoreProvider	Ref	ViewModelStore	
+param	key	key	&str	none		0
+item	get	get	Method	nav_type		NavTypeImpl	Ref	Option<Self::Value>	
+param	bundle	bundle	&SavedState	none		0
+param	key	key	&str	none		0
+item	get	get	Method	nav_type	NavType		Ref	Option<T>	TURBOFISH
+param	bundle	bundle	&SavedState	none		0
+param	key	key	&str	none		0
+item	getBackStackEntry	get_back_stack_entry	Method	controller	NavController		Ref	NavBackStackEntry	
+param	route	route	impl IntoDestinationTarget	none		0
+item	getBackStackEntry	get_back_stack_entry_of	Method	controller	NavController		Ref	NavBackStackEntry	TURBOFISH
+item	getBackStackEntryClass	get_back_stack_entry_class	Method	controller	NavController		Ref	NavBackStackEntry	
+param	route	route	RouteClass	none		0
+item	getBoolean	get_boolean	Method	saved_state		BundleGetters	Ref	bool	
+param	key	key	&str	none		0
+item	getBooleanArray	get_boolean_array	Method	saved_state		BundleGetters	Ref	Option<Vec<bool>>	
+param	key	key	&str	none		0
+item	getDouble	get_double	Method	saved_state		BundleGetters	Ref	f64	
+param	key	key	&str	none		0
+item	getEncodedPath	get_encoded_path	Method	uri	NavUri		Ref	Option<String>	
+item	getEncodedQuery	get_encoded_query	Method	uri	NavUri		Ref	Option<String>	
+item	getFloat	get_float	Method	saved_state		BundleGetters	Ref	f32	
+param	key	key	&str	none		0
+item	getFloatArray	get_float_array	Method	saved_state		BundleGetters	Ref	Option<Vec<f32>>	
+param	key	key	&str	none		0
+item	getFragment	get_fragment	Method	uri	NavUri		Ref	Option<String>	
+item	getInt	get_int	Method	saved_state		BundleGetters	Ref	i32	
+param	key	key	&str	none		0
+item	getIntArray	get_int_array	Method	saved_state		BundleGetters	Ref	Option<Vec<i32>>	
+param	key	key	&str	none		0
+item	getLong	get_long	Method	saved_state		BundleGetters	Ref	i64	
+param	key	key	&str	none		0
+item	getLongArray	get_long_array	Method	saved_state		BundleGetters	Ref	Option<Vec<i64>>	
+param	key	key	&str	none		0
+item	getMatchingArguments	get_matching_arguments	Method	deep_link	NavDeepLink		Ref	Option<SavedState>	
+param	deep_link	deepLink	&NavUri	none		0
+param	arguments	arguments	&NavArguments	none		0
+item	getMimeTypeMatchRating	get_mime_type_match_rating	Method	deep_link	NavDeepLink		Ref	i32	
+param	mime_type	mimeType	&str	none		0
+item	getNavigator	get_navigator	Method	navigator	NavigatorProvider		Ref	Rc<dyn Navigator>	
+param	name	name	&str	none		0
+item	getNavigatorOf	get_navigator_of	Method	navigator	NavigatorProvider		Ref	Rc<N>	TURBOFISH
+item	getPath	get_path	Method	uri	NavUri		Ref	Option<String>	
+item	getPathSegments	get_path_segments	Method	uri	NavUri		Ref	Vec<String>	
+item	getQuery	get_query	Method	uri	NavUri		Ref	Option<String>	
+item	getQueryParameter	get_query_parameter	Method	uri	NavUri		Ref	Option<String>	
+param	key	key	&str	none		0
+item	getQueryParameterNames	get_query_parameter_names	Method	uri	NavUri		Ref	Vec<String>	
+item	getQueryParameters	get_query_parameters	Method	uri	NavUri		Ref	Vec<String>	
+param	key	key	&str	none		0
+item	getScheme	get_scheme	Method	uri	NavUri		Ref	Option<String>	
+item	getString	get_string	Method	saved_state		BundleGetters	Ref	Option<String>	
+param	key	key	&str	none		0
+item	getStringArray	get_string_array	Method	saved_state		BundleGetters	Ref	Option<Vec<String>>	
+param	key	key	&str	none		0
+item	getViewModelStoreOwner	get_view_model_store_owner	Method	controller	NavController		Ref	NavBackStackEntry	
+param	nav_graph_id	navGraphId	i32	none		0
+item	graph	graph	Method	controller	NavController		Ref	NavGraph	
+item	handleDeepLink	handle_deep_link	Method	controller	NavController		Ref	bool	
+param	request	request	&NavDeepLinkRequest	none		0
+item	handleDeepLinkUri	handle_deep_link_uri	Method	controller	NavController		Ref	bool	
+param	link	link	&str	none		0
+item	handleLifecycleEvent	handle_lifecycle_event	Method	entry	NavBackStackEntry		Ref	()	
+param	event	event	LifecycleEvent	none		0
+item	hasDeepLink	has_deep_link	Method	destination	NavDestination		Ref	bool	
+param	deep_link	deepLink	&NavUri	none		0
+item	hasDeepLinkRequest	has_deep_link_request	Method	destination	NavDestination		Ref	bool	
+param	request	request	&NavDeepLinkRequest	none		0
+item	hasMatchingArgs	has_matching_args	Method	destination	DeepLinkMatch		Ref	bool	
+param	arguments	arguments	Option<&SavedState>	none		0
+item	hasRoute	has_route	Method	destination	NavDestination		Ref	bool	TURBOFISH
+item	hasRouteClass	has_route_class	Method	destination	NavDestination		Ref	bool	
+param	route	route	RouteClass	none		0
+item	hasRouteOf	has_route_of	Method	destination	NavDestination		Ref	bool	
+param	route	route	&dyn AnyRoute	none		0
+item	hasRouteWith	has_route_with	Method	destination	NavDestination		Ref	bool	
+param	route	route	&str	none		0
+param	arguments	arguments	Option<&SavedState>	none		0
+item	hashCode	hash_code	Method	serialization	RouteClass		Ref	i32	
+item	hierarchy	hierarchy	Method	destination		NavDestinationExt	Ref	Vec<NavDestination>	
+item	hierarchy	hierarchy	Method	destination	NavDestination		Ref	Vec<NavDestination>	
+item	hostLifecycleState	host_lifecycle_state	Method	entry	NavBackStackEntry		Ref	LifecycleState	
+item	id	id	Method	builder	NavDestinationBuilder		Ref	i32	
+item	id	id	Method	destination	NavDestination		Ref	i32	
+item	id	id	Method	entry	NavBackStackEntry		Ref	String	
+item	id	id	Method	entry	NavBackStackEntryState		Ref	String	
+item	imp	imp	Method	navigator	NavigatorState		Ref	Rc<dyn NavigatorStateImpl>	
+item	inclusive	inclusive	Method	options	PopUpToBuilder		Ref	bool	
+item	inferFromValue	infer_from_value	Function	nav_type	NavType		None	NavType	
+param	value	value	&str	none		0
+item	inferFromValueType	infer_from_value_type	Function	nav_type	NavType		None	NavType	
+param	value	value	Option<&dyn Any>	none		0
+item	insert	insert	Method	argument	NavArguments		RefMut	()	
+param	name	name	impl Into<String>	none		0
+param	argument	argument	NavArgument	none		0
+item	instantiate	instantiate	Method	entry	NavBackStackEntryState		Ref	NavBackStackEntry	
+param	destination	destination	NavDestination	none		0
+param	host_lifecycle_state	hostLifecycleState	LifecycleState	none		0
+param	view_model_store_provider	viewModelStoreProvider	Option<Rc<dyn NavViewModelStoreProvider>>	none		0
+item	intoDestinationTarget	into_destination_target	Method	controller		IntoDestinationTarget	Value	DestinationTarget	
+item	intoNavTarget	into_nav_target	Method	controller		IntoNavTarget	Value	NavTarget	
+item	intoStartDestination	into_start_destination	Method	builder		IntoStartDestination	Value	StartDestination	
+item	isAttached	is_attached	Method	navigator		Navigator	Ref	bool	
+item	isAttached	is_attached	Method	navigator	NavigatorBase		Ref	bool	
+item	isCollection	is_collection	Method	nav_type	NavType		Ref	bool	
+item	isDefaultValuePresent	is_default_value_present	Method	argument	NavArgument		Ref	bool	
+item	isEmpty	is_empty	Method	argument	NavArguments		Ref	bool	
+item	isExactDeepLink	is_exact_deep_link	Method	deep_link	NavDeepLink		Ref	bool	
+item	isFloatingWindow	is_floating_window	Method	destination	NavDestination		Ref	bool	
+item	isGraph	is_graph	Method	destination	NavDestination		Ref	bool	
+item	isHierarchical	is_hierarchical	Method	uri	NavUri		Ref	bool	
+item	isNavigating	is_navigating	Method	navigator	NavigatorState		Ref	bool	
+item	isNullable	is_nullable	Method	argument	NavArgument		Ref	bool	
+item	isNullableAllowed	is_nullable_allowed	Method	nav_type		NavTypeImpl	Ref	bool	
+item	isNullableAllowed	is_nullable_allowed	Method	nav_type	NavType		Ref	bool	
+item	isPopUpToInclusive	is_pop_up_to_inclusive	Method	options	NavOptions		Ref	bool	
+item	isSavedStateRegistryAttached	is_saved_state_registry_attached	Method	entry	NavBackStackEntry		Ref	bool	
+item	isSupportingPane	is_supporting_pane	Method	destination	NavDestination		Ref	bool	
+item	iter	iter	Method	argument	NavArguments		Ref	impl Iterator<Item = (&String, &NavArgument)>	
+item	iter	iter	Method	destination	NavGraph		Ref	std::vec::IntoIter<NavDestination>	
+item	keySet	key_set	Method	saved_state		BundleGetters	Ref	Vec<String>	
+item	keys	keys	Method	argument	NavArguments		Ref	impl Iterator<Item = &String>	
+item	kompozable	kompozable	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
+param	route	route	&str	none		0
+param	arguments	arguments	Vec<NamedNavArgument>	rust	Vec::new()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	enter_transition	enterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	kompozable	kompozable_class	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
+param	route	route	RouteClass	none		0
+param	type_map	typeMap	TypeMap	rust	TypeMap::default()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	enter_transition	enterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	kompozable	kompozable_of	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED|TURBOFISH
+param	type_map	typeMap	TypeMap	rust	TypeMap::default()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	enter_transition	enterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	label	label	Method	builder	NavDestinationBuilder		Ref	Option<String>	
+item	label	label	Method	destination	NavDestination		Ref	Option<String>	
+item	launchSingleTop	launch_single_top	Method	options	NavOptionsBuilder		Ref	bool	
+item	len	len	Method	argument	NavArguments		Ref	usize	
+item	listNavType	list_nav_type	Function	serialization		RouteValue	None	Option<NavType>	
+item	markTransitionComplete	mark_transition_complete	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	entry	entry	&NavBackStackEntry	none		0
+item	markTransitionComplete	mark_transition_complete	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	matchDeepLink	match_deep_link	Method	destination	NavDestination		Ref	Option<DeepLinkMatch>	
+param	request	request	&NavDeepLinkRequest	none		0
+item	matchDeepLinkComprehensive	match_deep_link_comprehensive	Method	destination	NavGraph		Ref	Option<DeepLinkMatch>	
+param	request	request	&NavDeepLinkRequest	none		0
+param	search_children	searchChildren	bool	none		0
+param	search_parent	searchParent	bool	none		0
+param	last_visited	lastVisited	&NavDestination	none		0
+item	matchRoute	match_route	Method	destination	NavDestination		Ref	Option<DeepLinkMatch>	
+param	route	route	&str	none		0
+item	matchRouteComprehensive	match_route_comprehensive	Method	destination	NavGraph		Ref	Option<DeepLinkMatch>	
+param	route	route	&str	none		0
+param	search_children	searchChildren	bool	none		0
+param	search_parent	searchParent	bool	none		0
+param	last_visited	lastVisited	&NavDestination	none		0
+item	matchingArgs	matching_args	Method	destination	DeepLinkMatch		Ref	Option<SavedState>	
+item	maxLifecycle	max_lifecycle	Method	entry	NavBackStackEntry		Ref	LifecycleState	
+item	mimeType	mime_type	Method	deep_link	NavDeepLink		Ref	Option<String>	
+item	mimeType	mime_type	Method	deep_link	NavDeepLinkDslBuilder		Ref	Option<String>	
+item	mimeType	mime_type	Method	deep_link	NavDeepLinkRequest		Ref	Option<String>	
+item	name	name	Method	argument	NamedNavArgument		Ref	String	
+item	name	name	Method	nav_type		NavEnum	Ref	&'static str	
+item	name	name	Method	nav_type		NavTypeImpl	Ref	String	
+item	name	name	Method	nav_type	NavType		Ref	String	
+item	name	name	Method	navigator		Navigator	Ref	String	
+item	navArgument	nav_argument	Function	argument			None	NamedNavArgument	
+param	name	name	impl Into<String>	none		0
+param	builder	builder	impl FnOnce(&mut NavArgumentBuilder)	none		0	FnOnce	1	&mut NavArgumentBuilder	()	NavArgumentBuilder	0	0
+item	navDeepLink	nav_deep_link	Function	deep_link			None	NavDeepLink	
+param	deep_link_builder	deepLinkBuilder	impl FnOnce(&mut NavDeepLinkDslBuilder)	none		0	FnOnce	1	&mut NavDeepLinkDslBuilder	()	NavDeepLinkDslBuilder	0	0
+item	navDeepLink	nav_deep_link_of	Function	deep_link			None	NavDeepLink	TURBOFISH
+param	base_path	basePath	&str	none		0
+item	navDeepLink	nav_deep_link_of_with	Function	deep_link			None	NavDeepLink	TURBOFISH
+param	base_path	basePath	&str	none		0
+param	type_map	typeMap	TypeMap	kotlin	emptyMap()	0
+param	deep_link_builder	deepLinkBuilder	impl FnOnce(&mut NavDeepLinkDslBuilder)	kotlin	{}	0	FnOnce	1	&mut NavDeepLinkDslBuilder	()	NavDeepLinkDslBuilder	0	0
+item	navOptions	nav_options	Function	options			None	NavOptions	
+param	options_builder	optionsBuilder	impl FnOnce(&mut NavOptionsBuilder)	none		0	FnOnce	1	&mut NavOptionsBuilder	()	NavOptionsBuilder	0	0
+item	navType	nav_type	Function	serialization		RouteValue	None	Option<NavType>	
+item	navigate	navigate	Method	controller	NavController		Ref	()	
+param	route	route	impl IntoNavTarget	none		0
+item	navigate	navigate_options	Method	controller	NavController		Ref	()	
+param	route	route	impl IntoNavTarget	none		0
+param	nav_options	navOptions	Option<NavOptions>	kotlin	null	0
+param	navigator_extras	navigatorExtras	Option<Rc<dyn NavigatorExtras>>	kotlin	null	0
+item	navigate	navigate_with	Method	controller	NavController		Ref	()	
+param	route	route	impl IntoNavTarget	none		0
+param	builder	builder	impl FnOnce(&mut NavOptionsBuilder)	none		0	FnOnce	1	&mut NavOptionsBuilder	()	NavOptionsBuilder	0	0
+item	navigate	navigate	Method	navigator		Navigator	Ref	()	
+param	entries	entries	Vec<NavBackStackEntry>	none		0
+param	nav_options	navOptions	Option<&NavOptions>	none		0
+param	navigator_extras	navigatorExtras	Option<&dyn NavigatorExtras>	none		0
+item	navigateTo	navigate_to	Method	navigator		Navigator	Ref	Option<NavDestination>	
+param	destination	destination	&NavDestination	none		0
+param	args	args	Option<&SavedState>	none		0
+param	nav_options	navOptions	Option<&NavOptions>	none		0
+param	navigator_extras	navigatorExtras	Option<&dyn NavigatorExtras>	none		0
+item	navigateUp	navigate_up	Method	controller	NavController		Ref	bool	
+item	navigation	navigation	Method	builder	NavigatorProvider		Ref	NavGraph	
+param	start_destination	startDestination	&str	none		0
+param	route	route	Option<&str>	none		0
+param	builder	builder	impl FnOnce(&mut NavGraphBuilder)	none		0	FnOnce	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	navigation	navigation	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
+param	start_destination	startDestination	&str	none		0
+param	route	route	&str	none		0
+param	arguments	arguments	Vec<NamedNavArgument>	rust	Vec::new()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	enter_transition	enterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	builder	builder	impl FnOnce(&mut NavGraphBuilder)	none		0	FnOnce	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	navigation	navigation_class	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
+param	start_destination	startDestination	impl IntoStartDestination	none		0
+param	route	route	RouteClass	none		0
+param	type_map	typeMap	TypeMap	rust	TypeMap::default()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	enter_transition	enterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	builder	builder	impl FnOnce(&mut NavGraphBuilder)	none		0	FnOnce	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	navigation	navigation_of	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED|TURBOFISH
+param	start_destination	startDestination	impl IntoStartDestination	none		0
+param	type_map	typeMap	TypeMap	rust	TypeMap::default()	0
+param	deep_links	deepLinks	Vec<NavDeepLink>	rust	Vec::new()	0
+param	enter_transition	enterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	exit_transition	exitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	pop_enter_transition	popEnterTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<EnterTransition>	AnimatedContentTransitionScope	0	0
+param	pop_exit_transition	popExitTransition	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<ExitTransition>	AnimatedContentTransitionScope	0	0
+param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	None	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
+param	builder	builder	impl FnOnce(&mut NavGraphBuilder)	none		0	FnOnce	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	navigationTyped	navigation_typed	Method	builder	NavigatorProvider		Ref	NavGraph	
+param	start_destination	startDestination	impl IntoStartDestination	none		0
+param	route	route	Option<RouteClass>	none		0
+param	type_map	typeMap	TypeMap	none		0
+param	builder	builder	impl FnOnce(&mut NavGraphBuilder)	none		0	FnOnce	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	navigator	navigator	Method	builder	NavDestinationBuilder		Ref	Rc<dyn Navigator>	
+item	navigatorName	navigator_name	Method	destination	NavDestination		Ref	String	
+item	navigatorProvider	navigator_provider	Method	controller	NavController		Ref	NavigatorProvider	
+item	navigators	navigators	Method	navigator	NavigatorProvider		Ref	Vec<(String, Rc<dyn Navigator>)>	
+item	new	new	Function	argument	NavArgumentBuilder		None	Self	
+item	new	new	Function	argument	NavArgumentBuilderBase		None	Self	
+item	new	new	Function	argument	NavArguments		None	Self	
+item	new	new	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	
+param	navigator	navigator	Rc<dyn Navigator>	none		0
+param	route	route	Option<String>	none		0
+item	new	new	Function	builder	NavGraphBuilder		None	NavGraphBuilder	
+param	provider	provider	&NavigatorProvider	none		0
+param	start_destination	startDestination	&str	none		0
+param	route	route	Option<&str>	none		0
+item	new	new	Function	compose::builder	DialogNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<DialogNavigator>	none		0
+param	route	route	&str	none		0
+param	dialog_properties	dialogProperties	DialogProperties	none		0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	new	new	Function	compose::builder	KompozNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<KompozNavigator>	none		0
+param	route	route	&str	none		0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	new	new	Function	compose::dialog	DialogNavigator		None	DialogNavigator	
+item	new	new	Function	compose::navigator	KompozNavigator		None	KompozNavigator	
+item	new	new	Function	controller	NavController		None	NavController	
+item	new	new	Function	deep_link	NavDeepLink		None	NavDeepLink	
+param	uri_pattern	uriPattern	Option<String>	none		0
+param	action	action	Option<String>	none		0
+param	mime_type	mimeType	Option<String>	none		0
+item	new	new	Function	deep_link	NavDeepLinkBuilder		None	Self	
+item	new	new	Function	deep_link	NavDeepLinkDslBuilder		None	Self	
+item	new	new	Function	deep_link	NavDeepLinkRequest		None	NavDeepLinkRequest	
+param	uri	uri	Option<NavUri>	none		0
+param	action	action	Option<String>	none		0
+param	mime_type	mimeType	Option<String>	none		0
+item	new	new	Function	destination	NavDestination		None	NavDestination	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+item	new	new	Function	destination	NavGraph		None	NavGraph	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+item	new	new	Function	entry	NavBackStackEntryState		None	NavBackStackEntryState	
+param	entry	entry	&NavBackStackEntry	none		0
+item	new	new	Function	nav_type	NavType		None	NavType	
+param	imp	imp	impl NavTypeImpl	none		0
+item	new	new	Function	navigator	NavGraphNavigator		None	NavGraphNavigator	
+param	navigator_provider	navigatorProvider	&NavigatorProvider	none		0
+item	new	new	Function	navigator	NavigatorBase		None	Self	
+item	new	new	Function	navigator	NavigatorProvider		None	NavigatorProvider	
+item	new	new	Function	navigator	NavigatorState		None	NavigatorState	
+param	imp	imp	impl NavigatorStateImpl	none		0
+item	new	new	Function	navigator	NoOpNavigator		None	NoOpNavigator	
+item	new	new	Function	options	NavOptionsBuilder		None	Self	
+item	new	new	Function	options	NavOptionsBuilderBase		None	Self	
+item	new	new	Function	uri	NavUri		None	NavUri	
+param	uri_string	uriString	impl Into<String>	none		0
+item	newClass	new_class	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	
+param	navigator	navigator	Rc<dyn Navigator>	none		0
+param	route	route	Option<RouteClass>	none		0
+param	type_map	typeMap	TypeMap	none		0
+item	newClass	new_class	Function	compose::builder	DialogNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<DialogNavigator>	none		0
+param	route	route	RouteClass	none		0
+param	type_map	typeMap	TypeMap	none		0
+param	dialog_properties	dialogProperties	DialogProperties	none		0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	newClass	new_class	Function	compose::builder	KompozNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<KompozNavigator>	none		0
+param	route	route	RouteClass	none		0
+param	type_map	typeMap	TypeMap	none		0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	newOf	new_of	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	TURBOFISH
+param	navigator	navigator	Rc<dyn Navigator>	none		0
+param	type_map	typeMap	TypeMap	none		0
+item	newTyped	new_typed	Function	builder	NavGraphBuilder		None	NavGraphBuilder	
+param	provider	provider	&NavigatorProvider	none		0
+param	start_destination	startDestination	impl IntoStartDestination	none		0
+param	route	route	Option<RouteClass>	none		0
+param	type_map	typeMap	TypeMap	none		0
+item	newWithId	new_with_id	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	
+param	navigator	navigator	Rc<dyn Navigator>	none		0
+param	id	id	i32	none		0
+item	newWithIds	new_with_ids	Function	builder	NavGraphBuilder		None	NavGraphBuilder	
+param	provider	provider	&NavigatorProvider	none		0
+param	id	id	i32	none		0
+param	start_destination	startDestination	i32	none		0
+item	node	node	Method	destination	NavGraph		Ref	Option<NavDestination>	
+param	id	id	i32	none		0
+item	nodes	nodes	Method	destination	NavGraph		Ref	Vec<NavDestination>	
+item	nullable	nullable	Method	argument	NavArgumentBuilder		Ref	bool	
+item	nullableArrayNavType	nullable_array_nav_type	Function	serialization		RouteValue	None	Option<NavType>	
+item	nullableListNavType	nullable_list_nav_type	Function	serialization		RouteValue	None	Option<NavType>	
+item	nullableNavType	nullable_nav_type	Function	serialization		RouteValue	None	Option<NavType>	
+item	of	of	Function	serialization	RouteClass		None	RouteClass	TURBOFISH
+item	ofKind	of_kind	Function	destination	NavDestination		None	NavDestination	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+param	kind	kind	NavDestinationKind	none		0
+item	ofKind	of_kind	Function	destination	NavGraph		None	NavGraph	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+param	kind	kind	NavDestinationKind	none		0
+item	ofObject	of_object	Function	nav_type	NavType		None	NavType	CONST
+param	imp	imp	&'static N	none		0
+item	onAttach	on_attach	Method	navigator		Navigator	Ref	()	
+param	state	state	NavigatorState	none		0
+item	onDestinationChanged	on_destination_changed	Method	controller		OnDestinationChangedListener	Ref	()	
+param	controller	controller	&NavController	none		0
+param	destination	destination	&NavDestination	none		0
+param	arguments	arguments	Option<&SavedState>	none		0
+item	onLaunchSingleTop	on_launch_single_top	Method	navigator		Navigator	Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	onLaunchSingleTop	on_launch_single_top	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	entry	entry	&NavBackStackEntry	none		0
+item	onLaunchSingleTop	on_launch_single_top	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	onLaunchSingleTopWithTransition	on_launch_single_top_with_transition	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	entry	entry	&NavBackStackEntry	none		0
+item	onLaunchSingleTopWithTransition	on_launch_single_top_with_transition	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	onRestoreState	on_restore_state	Method	navigator		Navigator	Ref	()	
+param	saved_state	savedState	SavedState	none		0
+item	onSaveState	on_save_state	Method	navigator		Navigator	Ref	Option<SavedState>	
+item	onTransitionComplete	on_transition_complete	Method	compose::navigator	KompozNavigator		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	parent	parent	Method	destination	NavDestination		Ref	Option<NavGraph>	
+item	parseAndPut	parse_and_put	Method	nav_type	NavType		Ref	Result<(), NavTypeError>	
+param	bundle	bundle	&SavedState	none		0
+param	key	key	&str	none		0
+param	value	value	&str	none		0
+item	parseValue	parse_value	Method	nav_type		NavTypeImpl	Ref	Result<Option<Self::Value>, NavTypeError>	
+param	value	value	&str	none		0
+item	parseValue	parse_value	Method	nav_type	NavType		Ref	Result<Option<T>, NavTypeError>	TURBOFISH
+param	value	value	&str	none		0
+item	parseValueWith	parse_value_with	Method	nav_type		NavTypeImpl	Ref	Result<Option<Self::Value>, NavTypeError>	
+param	value	value	&str	none		0
+param	previous	previous	Option<&Self::Value>	none		0
+item	pop	pop	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
+param	save_state	saveState	bool	none		0
+item	pop	pop	Method	navigator	NavigatorState		Ref	()	
+param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
+param	save_state	saveState	bool	none		0
+item	popBackStack	pop_back_stack	Method	controller	NavController		Ref	bool	
+item	popBackStack	pop_back_stack_class	Method	controller	NavController		Ref	bool	
+param	route	route	RouteClass	none		0
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	kotlin	false	0
+item	popBackStack	pop_back_stack_of	Method	controller	NavController		Ref	bool	TURBOFISH
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	kotlin	false	0
+item	popBackStack	pop_back_stack_to	Method	controller	NavController		Ref	bool	
+param	route	route	impl IntoDestinationTarget	none		0
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	kotlin	false	0
+item	popBackStack	pop_back_stack	Method	navigator		Navigator	Ref	bool	
+item	popBackStackTo	pop_back_stack_to	Method	navigator		Navigator	Ref	()	
+param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
+param	saved_state	savedState	bool	none		0
+item	popEnterTransition	pop_enter_transition	Function	compose::host	DefaultNavTransitions		None	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>	
+param	enter_transition	enterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>	none		0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+item	popExitTransition	pop_exit_transition	Function	compose::host	DefaultNavTransitions		None	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>	
+param	exit_transition	exitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>	none		0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
+item	popUpTo	pop_up_to	Method	options	NavOptionsBuilder		RefMut	()	
+param	route	route	&str	none		0
+param	pop_up_to_builder	popUpToBuilder	impl FnOnce(&mut PopUpToBuilder)	kotlin	{}	0	FnOnce	1	&mut PopUpToBuilder	()	PopUpToBuilder	0	0
+item	popUpTo	pop_up_to_object	Method	options	NavOptionsBuilder		RefMut	()	
+param	route	route	T	none		0
+param	pop_up_to_builder	popUpToBuilder	impl FnOnce(&mut PopUpToBuilder)	kotlin	{}	0	FnOnce	1	&mut PopUpToBuilder	()	PopUpToBuilder	0	0
+item	popUpTo	pop_up_to_of	Method	options	NavOptionsBuilder		RefMut	()	TURBOFISH
+param	pop_up_to_builder	popUpToBuilder	impl FnOnce(&mut PopUpToBuilder)	kotlin	{}	0	FnOnce	1	&mut PopUpToBuilder	()	PopUpToBuilder	0	0
+item	popUpToClass	pop_up_to_class	Method	options	NavOptionsBuilder		RefMut	()	
+param	route	route	RouteClass	none		0
+param	pop_up_to_builder	popUpToBuilder	impl FnOnce(&mut PopUpToBuilder)	none		0	FnOnce	1	&mut PopUpToBuilder	()	PopUpToBuilder	0	0
+item	popUpToId	pop_up_to_id	Method	options	NavOptions		Ref	i32	
+item	popUpToId	pop_up_to_id	Method	options	NavOptionsBuilder		Ref	i32	
+item	popUpToIdWith	pop_up_to_id_with	Method	options	NavOptionsBuilder		RefMut	()	
+param	id	id	i32	none		0
+param	pop_up_to_builder	popUpToBuilder	impl FnOnce(&mut PopUpToBuilder)	none		0	FnOnce	1	&mut PopUpToBuilder	()	PopUpToBuilder	0	0
+item	popUpToRoute	pop_up_to_route	Method	options	NavOptions		Ref	Option<String>	
+item	popUpToRoute	pop_up_to_route	Method	options	NavOptionsBuilder		Ref	Option<String>	
+item	popUpToRouteClass	pop_up_to_route_class	Method	options	NavOptions		Ref	Option<RouteClass>	
+item	popUpToRouteClass	pop_up_to_route_class	Method	options	NavOptionsBuilder		Ref	Option<RouteClass>	
+item	popUpToRouteObject	pop_up_to_route_object	Method	options	NavOptions		Ref	Option<Rc<dyn AnyRoute>>	
+item	popUpToRouteObject	pop_up_to_route_object	Method	options	NavOptionsBuilder		Ref	Option<Rc<dyn AnyRoute>>	
+item	popWithTransition	pop_with_transition	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
+param	save_state	saveState	bool	none		0
+item	popWithTransition	pop_with_transition	Method	navigator	NavigatorState		Ref	()	
+param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
+param	save_state	saveState	bool	none		0
+item	predictivePopEnterTransition	predictive_pop_enter_transition	Function	compose::host	DefaultNavTransitions		None	EnterTransition	
+param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
+param	_swipe_edge	swipeEdge	i32	none		0
+item	predictivePopExitTransition	predictive_pop_exit_transition	Function	compose::host	DefaultNavTransitions		None	ExitTransition	
+param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
+param	_swipe_edge	swipeEdge	i32	none		0
+item	prepareForTransition	prepare_for_transition	Method	compose::navigator	KompozNavigator		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	prepareForTransition	prepare_for_transition	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	entry	entry	&NavBackStackEntry	none		0
+item	prepareForTransition	prepare_for_transition	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	previousBackStackEntry	previous_back_stack_entry	Method	controller	NavController		Ref	Option<NavBackStackEntry>	
+item	provider	provider	Method	builder	NavGraphBuilder		Ref	NavigatorProvider	
+item	push	push	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	entry	entry	&NavBackStackEntry	none		0
+item	push	push	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	pushWithTransition	push_with_transition	Method	navigator		NavigatorStateImpl	Ref	()	
+param	state	state	&NavigatorState	none		0
+param	entry	entry	&NavBackStackEntry	none		0
+item	pushWithTransition	push_with_transition	Method	navigator	NavigatorState		Ref	()	
+param	entry	entry	&NavBackStackEntry	none		0
+item	put	put	Method	nav_type		NavTypeImpl	Ref	()	
+param	bundle	bundle	&SavedState	none		0
+param	key	key	&str	none		0
+param	value	value	Option<&Self::Value>	none		0
+item	put	put	Method	nav_type	NavType		Ref	()	
+param	bundle	bundle	&SavedState	none		0
+param	key	key	&str	none		0
+param	value	value	Option<&T>	none		0
+item	putBoolean	put_boolean	Method	saved_state		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	bool	none		0
+item	putDefaultValue	put_default_value	Method	argument	NavArgument		Ref	()	
+param	name	name	&str	none		0
+param	bundle	bundle	&SavedState	none		0
+item	putDouble	put_double	Method	saved_state		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	f64	none		0
+item	putFloat	put_float	Method	saved_state		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	f32	none		0
+item	putInt	put_int	Method	saved_state		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	i32	none		0
+item	putLong	put_long	Method	saved_state		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	i64	none		0
+item	putString	put_string	Method	saved_state		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	Option<String>	none		0
+item	rememberNavController	remember_nav_controller	Function	compose::host			None	NavController	KOMPOZABLE|NAMED
+param	navigators	navigators	&[Rc<dyn Navigator>]	rust	&[]	1
+item	remove	remove	Method	argument	NavArguments		RefMut	Option<NavArgument>	
+param	name	name	&str	none		0
+item	remove	remove	Method	destination	NavGraph		Ref	()	
+param	node	node	&NavDestination	none		0
+item	removeArgument	remove_argument	Method	destination	NavDestination		Ref	()	
+param	name	name	&str	none		0
+item	removeOnDestinationChangedListener	remove_on_destination_changed_listener	Method	controller	NavController		Ref	()	
+param	listener	listener	&Rc<dyn OnDestinationChangedListener>	none		0	Fn	3	&NavController	&NavDestination	Option<&SavedState>	()		0	0
+item	restoreState	restore_state	Method	controller	NavController		Ref	()	
+param	nav_state	navState	Option<SavedState>	none		0
+item	restoreState	restore_state	Method	options	NavOptionsBuilder		Ref	bool	
+item	restoredState	restored_state	Method	entry	NavBackStackEntry		Ref	Option<SavedState>	
+item	route	route	Method	builder	NavDestinationBuilder		Ref	Option<String>	
+item	route	route	Method	destination	NavDestination		Ref	Option<String>	
+item	routeTypeName	route_type_name	Method	serialization		AnyRoute	Ref	&'static str	
+item	same	same	Method	destination	NavDestination		Ref	bool	
+param	other	other	&NavDestination	none		0
+item	saveState	save_state	Method	controller	NavController		Ref	Option<SavedState>	
+item	saveState	save_state	Method	entry	NavBackStackEntry		Ref	()	
+param	out_bundle	outBundle	&SavedState	none		0
+item	saveState	save_state	Method	options	PopUpToBuilder		Ref	bool	
+item	savedState	saved_state	Method	entry	NavBackStackEntryState		Ref	SavedState	
+item	savedStateHandle	saved_state_handle	Method	entry	NavBackStackEntry		Ref	SavedStateHandle	
+item	savedStateRegistry	saved_state_registry	Method	entry	NavBackStackEntry		Ref	SavedStateRegistry	
+item	serializeAsValue	serialize_as_value	Method	nav_type		NavTypeImpl	Ref	String	
+param	value	value	Option<&Self::Value>	none		0
+item	serializeAsValue	serialize_as_value	Method	nav_type	NavType		Ref	String	
+param	value	value	Option<&T>	none		0
+item	serializeAsValues	serialize_as_values	Method	nav_type		CollectionNavType	Ref	Vec<String>	
+param	value	value	Option<&Self::Value>	none		0
+item	serializeAsValues	serialize_as_values	Method	nav_type	NavType		Ref	Option<Vec<String>>	
+param	value	value	Option<&T>	none		0
+item	setAction	set_action	Method	deep_link	NavDeepLinkBuilder		RefMut	&mut Self	
+param	action	action	impl Into<String>	none		0
+item	setAction	set_action	Method	deep_link	NavDeepLinkDslBuilder		RefMut	()	
+param	value	value	Option<String>	none		0
+item	setAction	set_action	Method	deep_link	NavDeepLinkRequestBuilder		RefMut	&mut Self	
+param	action	action	impl Into<String>	none		0
+item	setDeepLinks	set_deep_links	Method	controller	NavController		Ref	()	
+param	deep_links	deepLinks	Option<DeepLinks>	none		0
+item	setDefaultValue	set_default_value	Method	argument	NavArgumentBuilder		RefMut	()	
+param	value	value	T	none		0
+item	setDefaultValue	set_default_value	Method	argument	NavArgumentBuilderBase		RefMut	&mut Self	
+param	value	value	T	none		0
+item	setDefaultValueNull	set_default_value_null	Method	argument	NavArgumentBuilder		RefMut	()	
+item	setDefaultValueNull	set_default_value_null	Method	argument	NavArgumentBuilderBase		RefMut	&mut Self	
+item	setGraph	set_graph	Method	controller	NavController		Ref	()	
+param	graph	graph	NavGraph	none		0
+item	setGraphWithArgs	set_graph_with_args	Method	controller	NavController		Ref	()	
+param	graph	graph	NavGraph	none		0
+param	start_destination_args	startDestinationArgs	Option<SavedState>	none		0
+item	setId	set_id	Method	destination	NavDestination		Ref	()	
+param	id	id	i32	none		0
+item	setInclusive	set_inclusive	Method	options	PopUpToBuilder		RefMut	()	
+param	value	value	bool	none		0
+item	setIsNavigating	set_is_navigating	Method	navigator	NavigatorState		Ref	()	
+param	value	value	bool	none		0
+item	setIsNullable	set_is_nullable	Method	argument	NavArgumentBuilderBase		RefMut	&mut Self	
+param	is_nullable	isNullable	bool	none		0
+item	setLabel	set_label	Method	builder	NavDestinationBuilder		RefMut	()	
+param	label	label	Option<String>	none		0
+item	setLabel	set_label	Method	destination	NavDestination		Ref	()	
+param	label	label	Option<String>	none		0
+item	setLaunchSingleTop	set_launch_single_top	Method	options	NavOptionsBuilder		RefMut	()	
+param	value	value	bool	none		0
+item	setLaunchSingleTop	set_launch_single_top	Method	options	NavOptionsBuilderBase		RefMut	&mut Self	
+param	single_top	singleTop	bool	none		0
+item	setLifecycleOwner	set_lifecycle_owner	Method	controller	NavController		Ref	()	
+param	owner	owner	Rc<dyn LifecycleOwner>	none		0
+item	setMaxLifecycle	set_max_lifecycle	Method	entry	NavBackStackEntry		Ref	()	
+param	state	state	LifecycleState	none		0
+item	setMimeType	set_mime_type	Method	deep_link	NavDeepLinkBuilder		RefMut	&mut Self	
+param	mime_type	mimeType	impl Into<String>	none		0
+item	setMimeType	set_mime_type	Method	deep_link	NavDeepLinkDslBuilder		RefMut	()	
+param	value	value	Option<String>	none		0
+item	setMimeType	set_mime_type	Method	deep_link	NavDeepLinkRequestBuilder		RefMut	&mut Self	
+param	mime_type	mimeType	impl Into<String>	none		0
+item	setNavigatorProvider	set_navigator_provider	Method	controller	NavController		Ref	()	
+param	navigator_provider	navigatorProvider	NavigatorProvider	none		0
+item	setNullable	set_nullable	Method	argument	NavArgumentBuilder		RefMut	()	
+param	value	value	bool	none		0
+item	setPopUpTo	set_pop_up_to	Method	options	NavOptionsBuilderBase		RefMut	&mut Self	
+param	route	route	Option<String>	none		0
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	none		0
+item	setPopUpToClass	set_pop_up_to_class	Method	options	NavOptionsBuilderBase		RefMut	&mut Self	
+param	route	route	RouteClass	none		0
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	none		0
+item	setPopUpToId	set_pop_up_to_id	Method	options	NavOptionsBuilderBase		RefMut	&mut Self	
+param	destination_id	destinationId	i32	none		0
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	none		0
+item	setPopUpToObject	set_pop_up_to_object	Method	options	NavOptionsBuilderBase		RefMut	&mut Self	
+param	route	route	Rc<dyn AnyRoute>	none		0
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	none		0
+item	setPopUpToOf	set_pop_up_to_of	Method	options	NavOptionsBuilderBase		RefMut	&mut Self	TURBOFISH
+param	inclusive	inclusive	bool	none		0
+param	save_state	saveState	bool	none		0
+item	setRestoreState	set_restore_state	Method	options	NavOptionsBuilder		RefMut	()	
+param	value	value	bool	none		0
+item	setRestoreState	set_restore_state	Method	options	NavOptionsBuilderBase		RefMut	&mut Self	
+param	restore_state	restoreState	bool	none		0
+item	setRoute	set_route	Method	destination	NavDestination		Ref	()	
+param	route	route	Option<String>	none		0
+item	setSaveState	set_save_state	Method	options	PopUpToBuilder		RefMut	()	
+param	value	value	bool	none		0
+item	setStartDestination	set_start_destination	Method	destination	NavGraph		Ref	()	
+param	start_dest_route	startDestRoute	impl Into<String>	none		0
+item	setStartDestinationClass	set_start_destination_class	Method	destination	NavGraph		Ref	()	
+param	route	route	RouteClass	none		0
+item	setStartDestinationId	set_start_destination_id	Method	destination	NavGraph		Ref	()	
+param	start_dest_id	startDestId	i32	none		0
+item	setStartDestinationObject	set_start_destination_object	Method	destination	NavGraph		Ref	()	
+param	route	route	&dyn AnyRoute	none		0
+item	setStartDestinationOf	set_start_destination_of	Method	destination	NavGraph		Ref	()	TURBOFISH
+item	setType	set_type	Method	argument	NavArgumentBuilder		RefMut	()	
+param	value	value	NavType	none		0
+item	setType	set_type	Method	argument	NavArgumentBuilderBase		RefMut	&mut Self	
+param	type_	type	NavType	none		0
+item	setUri	set_uri	Method	deep_link	NavDeepLinkRequestBuilder		RefMut	&mut Self	
+param	uri	uri	NavUri	none		0
+item	setUriPattern	set_uri_pattern	Method	deep_link	NavDeepLinkBuilder		RefMut	&mut Self	
+param	uri_pattern	uriPattern	impl Into<String>	none		0
+item	setUriPattern	set_uri_pattern	Method	deep_link	NavDeepLinkDslBuilder		RefMut	()	
+param	value	value	Option<String>	none		0
+item	setUriPatternOf	set_uri_pattern_of	Method	deep_link	NavDeepLinkBuilder		RefMut	&mut Self	TURBOFISH
+param	base_path	basePath	&str	none		0
+param	type_map	typeMap	&TypeMap	none		0
+item	setViewModelStore	set_view_model_store	Method	controller	NavController		Ref	()	
+param	view_model_store	viewModelStore	kompoz_lifecycle::ViewModelStore	none		0
+item	setViewModelStoreProvider	set_view_model_store_provider	Method	controller	NavController		Ref	()	
+param	provider	provider	Rc<dyn NavViewModelStoreProvider>	none		0
+item	shouldLaunchSingleTop	should_launch_single_top	Method	options	NavOptions		Ref	bool	
+item	shouldPopUpToSaveState	should_pop_up_to_save_state	Method	options	NavOptions		Ref	bool	
+item	shouldRestoreState	should_restore_state	Method	options	NavOptions		Ref	bool	
+item	simpleName	simple_name	Method	serialization	RouteClass		Ref	&'static str	
+item	sizeTransform	size_transform	Function	compose::host	DefaultNavTransitions		None	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	
+item	startDestDisplayName	start_dest_display_name	Method	destination	NavGraph		Ref	String	
+item	startDestinationId	start_destination_id	Method	destination	NavGraph		Ref	i32	
+item	startDestinationRoute	start_destination_route	Method	destination	NavGraph		Ref	Option<String>	
+item	state	state	Method	navigator		Navigator	Ref	NavigatorState	
+item	state	state	Method	navigator	NavigatorBase		Ref	NavigatorState	
+item	toNavValue	to_nav_value	Method	serialization		RouteValue	Ref	Option<Box<dyn Any>>	
+item	toRoute	to_route	Method	entry	NavBackStackEntry		Ref	T	TURBOFISH
+item	toRoute	to_route	Method	serialization		SavedStateHandleRoutes	Ref	T	TURBOFISH
+param	type_map	typeMap	TypeMap	kotlin	emptyMap()	0
+item	transitionsInProgress	transitions_in_progress	Method	compose::navigator	KompozNavigator		Ref	StateFlow<Vec<NavBackStackEntry>>	
+item	transitionsInProgress	transitions_in_progress	Method	navigator	NavigatorState		Ref	StateFlow<Vec<NavBackStackEntry>>	
+item	type	type	Method	argument	NavArgument		Ref	NavType	
+item	type	type	Method	argument	NavArgumentBuilder		Ref	NavType	
+item	typeName	type_name	Function	nav_type		NavEnum	None	&'static str	
+item	types	types	Method	argument	NavArguments		Ref	Vec<(String, NavType)>	
+item	updateState	update_state	Method	entry	NavBackStackEntry		Ref	()	
+item	uri	uri	Method	deep_link	NavDeepLinkRequest		Ref	Option<NavUri>	
+item	uriPattern	uri_pattern	Method	deep_link	NavDeepLink		Ref	Option<String>	
+item	uriPattern	uri_pattern	Method	deep_link	NavDeepLinkDslBuilder		Ref	Option<String>	
+item	valueEquals	value_equals	Method	nav_type		NavTypeImpl	Ref	bool	
+param	value	value	Option<&Self::Value>	none		0
+param	other	other	Option<&Self::Value>	none		0
+item	valueEquals	value_equals	Method	nav_type	NavType		Ref	bool	
+param	value	value	Option<&T>	none		0
+param	other	other	Option<&T>	none		0
+item	verify	verify	Method	argument	NavArgument		Ref	bool	
+param	name	name	&str	none		0
+param	bundle	bundle	&SavedState	none		0
+item	viewModelStore	view_model_store	Method	entry	NavBackStackEntry		Ref	ViewModelStore	
+item	viewModelStoreProvider	view_model_store_provider	Method	controller	NavController		Ref	Option<Rc<dyn NavViewModelStoreProvider>>	
+item	viewModelStoreProvider	view_model_store_provider	Method	entry	NavBackStackEntry		Ref	Option<Rc<dyn NavViewModelStoreProvider>>	
+item	visibleEntries	visible_entries	Method	controller	NavController		Ref	StateFlow<Vec<NavBackStackEntry>>	
+item	webAddress	web_address	Function	app_link			None	String	
+param	page	page	&str	none		0
+param	link	link	&str	none		0
+item	writeToState	write_to_state	Method	entry	NavBackStackEntryState		Ref	SavedState	
+deref	BackStackEntryIdViewModel	ViewModel
+deref	CollectionNavType	NavTypeImpl
+deref	ControllerNavigatorState	NavigatorStateImpl
+deref	DestinationBuilder	KtClassOf
+deref	DialogNavigator	Navigator
+deref	DialogNavigatorDestination	NavDestination
+deref	DialogNavigatorDestinationBuilder	DestinationBuilder
+deref	DialogNavigatorDestinationBuilder	NavDestinationBuilder
+deref	EntryData	HasDefaultViewModelProviderFactory
+deref	EntryData	LifecycleOwner
+deref	EntryData	SavedStateRegistryOwner
+deref	EntryData	ViewModelStoreOwner
+deref	EnumListNavType	CollectionNavType
+deref	EnumListNavType	NavTypeImpl
+deref	EnumNavType	NavTypeImpl
+deref	EnumNullableNavType	NavTypeImpl
+deref	HandlerCallbacks	NavigationEventHandlerCallbacks
+deref	KompozNavGraphNavigator	Navigator
+deref	KompozNavigator	Navigator
+deref	KompozNavigatorDestination	NavDestination
+deref	KompozNavigatorDestinationBuilder	DestinationBuilder
+deref	KompozNavigatorDestinationBuilder	NavDestinationBuilder
+deref	NavBackStackEntry	LifecycleOwner
+deref	NavDeepLinkRequest	IntoNavTarget
+deref	NavDestinationBuilder	DestinationBuilder
+deref	NavGraph	NavDestination
+deref	NavGraphBuilder	DestinationBuilder
+deref	NavGraphNavigator	Navigator
+deref	NavTarget	IntoNavTarget
+deref	NavTypeImpl	KtClassOf
+deref	NavUri	IntoNavTarget
+deref	NavViewModelStoreProvider	KtClassOf
+deref	Navigator	KtClassOf
+deref	NavigatorExtras	KtClassOf
+deref	NavigatorStateImpl	KtClassOf
+deref	NoOpNavigator	Navigator
+deref	OnDestinationChangedListener	KtClassOf
+deref	Option	RouteValue
+deref	RouteClass	IntoStartDestination
+deref	SavedState	BundleGetters
+deref	SavedState	BundleSetters
+deref	SavedStateHandle	SavedStateHandleRoutes
+deref	SavedStateViewModel	ViewModel
+deref	String	IntoDestinationTarget
+deref	String	IntoNavTarget
+deref	String	RouteValue
+deref	StringNonNullableNavType	NavTypeImpl
+deref	UUID	RouteValue
+deref	Vec	RouteValue
+deref	char	RouteValue
+deref	i16	RouteValue
+deref	i32	IntoDestinationTarget
+deref	i8	RouteValue
+type	DialogNavigator.Destination	DialogNavigatorDestination
+type	KompozNavigator.Destination	KompozNavigatorDestination
+type	NavDeepLink.Builder	NavDeepLinkBuilder
+type	NavDeepLinkRequest.Builder	NavDeepLinkRequestBuilder
+type	NavOptions.Builder	NavOptionsBuilderBase
+fn-bounds	nav_type	NavType	EnumType	1	E	NavEnum
+fn-bounds	navigator	NavigatorProvider	add_navigator	1	N	Navigator
+fn-bounds	controller	NavController	clear_back_stack_of	1	T	Route
+fn-bounds	serialization		decode_arguments	1	T	Route
+fn-bounds	builder	NavDestinationBuilder	deep_link_of	1	T	Route
+fn-bounds	builder	NavDestinationBuilder	deep_link_of_with	1	T	Route
+fn-bounds	compose::builder	NavGraphBuilder	dialog_of	1	T	Route
+fn-bounds	nav_type	NavType	downcast_ref	1	N	NavTypeImpl
+fn-bounds	destination	NavGraph	find_node_of	1	T	Route
+fn-bounds	deep_link	NavDeepLinkBuilder	from_uri_pattern_of	1	T	Route
+fn-bounds	serialization		generate_hash_code	1	T	Route
+fn-bounds	serialization		generate_nav_arguments	1	T	Route
+fn-bounds	serialization		generate_route_pattern	1	T	Route
+fn-bounds	controller	NavController	get_back_stack_entry_of	1	T	Route
+fn-bounds	navigator	NavigatorProvider	get_navigator_of	1	N	Navigator
+fn-bounds	destination	NavDestination	has_route	1	T	Route
+fn-bounds	compose::builder	NavGraphBuilder	kompozable_of	1	T	Route
+fn-bounds	deep_link		nav_deep_link_of	1	T	Route
+fn-bounds	deep_link		nav_deep_link_of_with	1	T	Route
+fn-bounds	compose::builder	NavGraphBuilder	navigation_of	1	T	Route
+fn-bounds	builder	NavDestinationBuilder	new_of	1	T	Route
+fn-bounds	serialization	RouteClass	of	1	T	Route
+fn-bounds	nav_type	NavType	of_object	1	N	NavTypeImpl
+fn-bounds	controller	NavController	pop_back_stack_of	1	T	Route
+fn-bounds	options	NavOptionsBuilder	pop_up_to_object	1	T	Route
+fn-bounds	options	NavOptionsBuilder	pop_up_to_of	1	T	Route
+fn-bounds	options	NavOptionsBuilderBase	set_pop_up_to_of	1	T	Route
+fn-bounds	destination	NavGraph	set_start_destination_of	1	T	Route
+fn-bounds	deep_link	NavDeepLinkBuilder	set_uri_pattern_of	1	T	Route
+fn-bounds	entry	NavBackStackEntry	to_route	1	T	Route
+fn-bounds	serialization		to_route	1	T	Route
+alias	Bundle	SavedState
+alias	DestinationContent	Rc<dyn Fn(&AnimatedContentScope, NavBackStackEntry)>
+alias	DestinationEnterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>
+alias	DestinationExitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>
+alias	DestinationPredictiveEnterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> Option<EnterTransition>>
+alias	DestinationPredictiveExitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> Option<ExitTransition>>
+alias	DestinationSizeTransform	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>
+alias	NavHostController	NavController
+alias	NavHostEnterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>
+alias	NavHostExitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>
+alias	NavHostSizeTransform	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>
+alias	NavTransitionScope	AnimatedContentTransitionScope<NavBackStackEntry>
+alias	TypeMap	KtMap<KType, NavType>
+base	NavType	NavTypeImpl	0	NavType	5	is_nullable_allowed	put	get	parse_value	serialize_as_value	1	isNullableAllowed	1	Value
+supertraits-only	NavigatorExtras
+package	AnyRoute
+package	Bundle
+package	BundleGetters
+package	BundleSetters
+package	CollectionNavType
+package	DeepLinkMatch
+package	DefaultNavTransitions
+package	DestinationBuilder
+package	DestinationContent
+package	DestinationEnterTransition
+package	DestinationExitTransition
+package	DestinationPredictiveEnterTransition
+package	DestinationPredictiveExitTransition
+package	DestinationSizeTransform
+package	DestinationTarget
+package	DialogHost
+package	DialogNavigator
+package	DialogNavigatorDestinationBuilder
+package	IntoDestinationTarget
+package	IntoNavTarget
+package	IntoStartDestination
+package	KompozNavigator
+package	KompozNavigatorDestinationBuilder
+package	LocalOwnersProvider
+package	NamedNavArgument
+package	NavArgument
+package	NavArgumentBuilder
+package	NavArgumentBuilderBase
+package	NavArguments
+package	NavBackStackEntry
+package	NavBackStackEntryInfo
+package	NavBackStackEntryState
+package	NavController
+package	NavDeepLink
+package	NavDeepLinkDslBuilder
+package	NavDeepLinkRequest
+package	NavDestination
+package	NavDestinationBuilder
+package	NavDestinationExt
+package	NavDestinationKind
+package	NavEnum
+package	NavGraph
+package	NavGraphBuilder
+package	NavGraphNavigator
+package	NavHost
+package	NavHostController
+package	NavHostEnterTransition
+package	NavHostExitTransition
+package	NavHostSizeTransform
+package	NavOptions
+package	NavOptionsBuilder
+package	NavTarget
+package	NavTransitionScope
+package	NavType
+package	NavTypeError
+package	NavTypeImpl
+package	NavUri
+package	NavViewModelStoreProvider
+package	Navigator
+package	NavigatorBase
+package	NavigatorExtras
+package	NavigatorProvider
+package	NavigatorState
+package	NavigatorStateImpl
+package	NoOpNavigator
+package	OnDestinationChangedListener
+package	PopUpToBuilder
+package	Route
+package	RouteClass
+package	RouteValue
+package	SavedStateHandleRoutes
+package	StartDestination
+package	TypeMap
+package	Uri
+package	action
+package	addAll
+package	addArgument
+package	addDeepLink
+package	addDestination
+package	addDestinations
+package	addInDefaultArgs
+package	addNavDeepLink
+package	addNavigator
+package	addNavigatorNamed
+package	addOnDestinationChangedListener
+package	androidIntentUri
+package	answersDeepLink
+package	args
+package	argument
+package	argumentValue
+package	arguments
+package	arrayNavType
+package	asCollection
+package	asDestination
+package	asGraph
+package	asLifecycleOwner
+package	asSavedStateRegistryOwner
+package	asStr
+package	asViewModelStoreOwner
+package	attach
+package	backQueue
+package	backStack
+package	base
+package	baseMarkTransitionComplete
+package	baseOnLaunchSingleTop
+package	baseOnLaunchSingleTopWithTransition
+package	basePop
+package	basePopWithTransition
+package	basePrepareForTransition
+package	basePush
+package	basePushWithTransition
+package	build
+package	buildDeepLinkIds
+package	buildDestination
+package	buildWith
+package	childHierarchy
+package	clear
+package	clearBackStack
+package	clearBackStackClass
+package	component1
+package	component2
+package	containsKey
+package	createBackStackEntry
+package	createDestination
+package	createGraph
+package	createGraphTyped
+package	createRoute
+package	currentBackStack
+package	currentBackStackEntry
+package	currentBackStackEntryAsState
+package	currentBackStackEntryFlow
+package	currentDestination
+package	decode
+package	decodeArguments
+package	deepLink
+package	deepLinkHandled
+package	deepLinkTo
+package	deepLinkValue
+package	deepLinkWith
+package	deepLinks
+package	defaultValue
+package	defaultValueNull
+package	defaultViewModelCreationExtras
+package	defaultViewModelProviderFactory
+package	destination
+package	destinationBuilder
+package	destinationCountOnBackStack
+package	destinationId
+package	dialog
+package	dialogProperties
+package	displayName
+package	downcastRef
+package	emptyCollection
+package	encode
+package	entries
+package	extra
+package	findDestination
+package	findDestinationId
+package	findNode
+package	findNodeClass
+package	findNodeComprehensive
+package	findNodeId
+package	findNodeObject
+package	findNodeOf
+package	findNodeSearching
+package	findStartDestination
+package	fromNavValue
+package	generateHashCode
+package	generateNavArguments
+package	generateRoutePattern
+package	generateRouteWithArgs
+package	get
+package	getBackStackEntry
+package	getBackStackEntryClass
+package	getBoolean
+package	getBooleanArray
+package	getDouble
+package	getEncodedPath
+package	getEncodedQuery
+package	getFloat
+package	getFloatArray
+package	getFragment
+package	getInt
+package	getIntArray
+package	getLong
+package	getLongArray
+package	getMatchingArguments
+package	getMimeTypeMatchRating
+package	getNavigator
+package	getNavigatorOf
+package	getPath
+package	getPathSegments
+package	getQuery
+package	getQueryParameter
+package	getQueryParameterNames
+package	getQueryParameters
+package	getScheme
+package	getString
+package	getStringArray
+package	getViewModelStoreOwner
+package	graph
+package	graphWithArgs
+package	handleDeepLink
+package	handleDeepLinkUri
+package	handleLifecycleEvent
+package	hasDeepLink
+package	hasDeepLinkRequest
+package	hasMatchingArgs
+package	hasRoute
+package	hasRouteClass
+package	hasRouteOf
+package	hasRouteWith
+package	hashCode
+package	hierarchy
+package	hostLifecycleState
+package	id
+package	imp
+package	inclusive
+package	insert
+package	instantiate
+package	intoDestinationTarget
+package	intoNavTarget
+package	intoStartDestination
+package	isAttached
+package	isCollection
+package	isDefaultValuePresent
+package	isEmpty
+package	isExactDeepLink
+package	isFloatingWindow
+package	isGraph
+package	isHierarchical
+package	isNavigating
+package	isNullable
+package	isNullableAllowed
+package	isPopUpToInclusive
+package	isSavedStateRegistryAttached
+package	isSupportingPane
+package	iter
+package	keySet
+package	keys
+package	kompozable
+package	label
+package	launchSingleTop
+package	len
+package	lifecycleOwner
+package	listNavType
+package	markTransitionComplete
+package	matchDeepLink
+package	matchDeepLinkComprehensive
+package	matchRoute
+package	matchRouteComprehensive
+package	matchingArgs
+package	maxLifecycle
+package	mimeType
+package	name
+package	navArgument
+package	navDeepLink
+package	navOptions
+package	navType
+package	navigate
+package	navigateTo
+package	navigateUp
+package	navigation
+package	navigationTyped
+package	navigator
+package	navigatorName
+package	navigatorProvider
+package	navigators
+package	node
+package	nodes
+package	nullable
+package	nullableArrayNavType
+package	nullableListNavType
+package	nullableNavType
+package	onAttach
+package	onDestinationChanged
+package	onLaunchSingleTop
+package	onLaunchSingleTopWithTransition
+package	onRestoreState
+package	onSaveState
+package	onTransitionComplete
+package	parent
+package	parseAndPut
+package	parseValue
+package	parseValueWith
+package	pop
+package	popBackStack
+package	popBackStackTo
+package	popUpTo
+package	popUpToClass
+package	popUpToId
+package	popUpToIdWith
+package	popUpToObject
+package	popUpToOf
+package	popUpToRoute
+package	popUpToRouteClass
+package	popUpToRouteObject
+package	popWithTransition
+package	prepareForTransition
+package	previousBackStackEntry
+package	provider
+package	push
+package	pushWithTransition
+package	put
+package	putBoolean
+package	putDefaultValue
+package	putDouble
+package	putFloat
+package	putInt
+package	putLong
+package	putString
+package	rememberNavController
+package	remove
+package	removeArgument
+package	removeOnDestinationChangedListener
+package	restoreState
+package	restoredState
+package	route
+package	routeTypeName
+package	same
+package	saveState
+package	savedState
+package	savedStateHandle
+package	savedStateRegistry
+package	serializeAsValue
+package	serializeAsValues
+package	setAction
+package	setDeepLinks
+package	setDefaultValue
+package	setDefaultValueNull
+package	setGraph
+package	setGraphWithArgs
+package	setId
+package	setInclusive
+package	setIsNavigating
+package	setIsNullable
+package	setLabel
+package	setLaunchSingleTop
+package	setLifecycleOwner
+package	setMaxLifecycle
+package	setMimeType
+package	setNavigatorProvider
+package	setNullable
+package	setPopUpTo
+package	setPopUpToClass
+package	setPopUpToId
+package	setPopUpToObject
+package	setPopUpToOf
+package	setRestoreState
+package	setRoute
+package	setSaveState
+package	setStartDestination
+package	setStartDestinationClass
+package	setStartDestinationId
+package	setStartDestinationObject
+package	setStartDestinationOf
+package	setType
+package	setUri
+package	setUriPattern
+package	setUriPatternOf
+package	setViewModelStore
+package	setViewModelStoreProvider
+package	shouldLaunchSingleTop
+package	shouldPopUpToSaveState
+package	shouldRestoreState
+package	simpleName
+package	startDestDisplayName
+package	startDestination
+package	startDestinationClass
+package	startDestinationId
+package	startDestinationObject
+package	startDestinationOf
+package	startDestinationRoute
+package	state
+package	toNavValue
+package	toRoute
+package	transitionsInProgress
+package	type
+package	typeName
+package	types
+package	updateState
+package	uri
+package	uriPattern
+package	uriPatternOf
+package	valueEquals
+package	verify
+package	viewModelStore
+package	viewModelStoreProvider
+package	visibleEntries
+package	webAddress
+package	writeToState

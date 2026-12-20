@@ -1,0 +1,160 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_markdown's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_markdown
+item	BlockQuote	BlockQuote	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	Center	Center	Variant	parser	TableAlign		None	TableAlign	REACHABLE
+item	Code	Code	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	CodeBlock	CodeBlock	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	Emphasis	Emphasis	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	HardBreak	HardBreak	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	Heading	Heading	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	Html	Html	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	HtmlBlock	HtmlBlock	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	Image	Image	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	Left	Left	Variant	parser	TableAlign		None	TableAlign	REACHABLE
+item	Link	Link	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	List	List	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	ListItem	ListItem	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	Markdown	Markdown	Function	markdown			None	()	KOMPOZABLE|NAMED
+param	content	content	impl Into<String>	none		0
+param	colors	colors	MarkdownColors	rust	MarkdownColors::default()	0
+param	typography	typography	MarkdownTypography	rust	markdown_typography()	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	padding	padding	MarkdownPadding	rust	MarkdownPadding::default()	0
+param	components	components	MarkdownComponents	rust	MarkdownComponents::default()	0
+item	MarkdownBlocks	MarkdownBlocks	Function	markdown			None	()	
+param	model	model	&MarkdownComponentModel	none		0
+item	None	None	Variant	parser	TableAlign		None	TableAlign	REACHABLE
+item	Paragraph	Paragraph	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	Right	Right	Variant	parser	TableAlign		None	TableAlign	REACHABLE
+item	SoftBreak	SoftBreak	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	Strikethrough	Strikethrough	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	Strong	Strong	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	Table	Table	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	Text	Text	Variant	parser	InlineKind		None	InlineKind	REACHABLE
+item	ThematicBreak	ThematicBreak	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+item	alt	alt	Property	model	MarkdownComponentModel		Ref	String	
+item	block	block	Property	model	MarkdownPadding		Ref	Dp	
+item	blockQuote	block_quote	Property	model	MarkdownPadding		Ref	PaddingValues	
+item	blockQuoteText	block_quote_text	Property	model	MarkdownPadding		Ref	Dp	
+item	buildMarkdownAnnotatedString	build_markdown_annotated_string	Function	markdown			None	AnnotatedString	KOMPOZABLE
+param	inlines	inlines	&[Inline]	none		0
+item	bullet	bullet	Property	model	MarkdownTypography		Ref	TextStyle	
+item	code	code	Property	model	MarkdownTypography		Ref	TextStyle	
+item	codeBackground	code_background	Property	model	MarkdownColors		Ref	Color	
+item	codeBlock	code_block	Property	model	MarkdownPadding		Ref	PaddingValues	
+item	codeText	code_text	Property	model	MarkdownColors		Ref	Color	
+item	content	content	Property	model	MarkdownComponentModel		Ref	String	
+item	dividerColor	divider_color	Property	model	MarkdownColors		Ref	Color	
+item	h1	h1	Property	model	MarkdownTypography		Ref	TextStyle	
+item	h2	h2	Property	model	MarkdownTypography		Ref	TextStyle	
+item	h3	h3	Property	model	MarkdownTypography		Ref	TextStyle	
+item	h4	h4	Property	model	MarkdownTypography		Ref	TextStyle	
+item	h5	h5	Property	model	MarkdownTypography		Ref	TextStyle	
+item	h6	h6	Property	model	MarkdownTypography		Ref	TextStyle	
+item	inlineCode	inline_code	Property	model	MarkdownTypography		Ref	TextStyle	
+item	inlineCodeBackground	inline_code_background	Property	model	MarkdownColors		Ref	Color	
+item	inlineCodeText	inline_code_text	Property	model	MarkdownColors		Ref	Color	
+item	linkText	link_text	Property	model	MarkdownColors		Ref	Color	
+item	list	list	Property	model	MarkdownPadding		Ref	Dp	
+item	list	list	Property	model	MarkdownTypography		Ref	TextStyle	
+item	listIndent	list_indent	Property	model	MarkdownPadding		Ref	Dp	
+item	listItemBottom	list_item_bottom	Property	model	MarkdownPadding		Ref	Dp	
+item	listItemTop	list_item_top	Property	model	MarkdownPadding		Ref	Dp	
+item	markdownColor	markdown_color	Function	model			None	MarkdownColors	KOMPOZABLE|NAMED
+param	text	text	Color	rust	Color::Unspecified	0
+param	code_text	codeText	Color	rust	Color::Unspecified	0
+param	inline_code_text	inlineCodeText	Color	rust	Color::Unspecified	0
+param	link_text	linkText	Color	rust	Color::Unspecified	0
+param	code_background	codeBackground	Color	rust	Color::Unspecified	0
+param	inline_code_background	inlineCodeBackground	Color	rust	Color::Unspecified	0
+param	divider_color	dividerColor	Color	rust	Color::Unspecified	0
+param	table_text	tableText	Color	rust	Color::Unspecified	0
+param	table_background	tableBackground	Color	rust	Color::Unspecified	0
+item	markdownComponents	markdown_components	Function	model			None	MarkdownComponents	KOMPOZABLE|NAMED
+param	paragraph	paragraph	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	heading1	heading1	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	heading2	heading2	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	heading3	heading3	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	heading4	heading4	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	heading5	heading5	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	heading6	heading6	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	block_quote	blockQuote	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	code_fence	codeFence	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	code_block	codeBlock	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	ordered_list	orderedList	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	unordered_list	unorderedList	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	image	image	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	horizontal_rule	horizontalRule	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	table	table	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+param	checkbox	checkbox	Option<Rc<dyn Fn(&MarkdownComponentModel)>>	rust	None	0	Fn	1	&MarkdownComponentModel	()		0	0
+item	markdownPadding	markdown_padding	Function	model			None	MarkdownPadding	KOMPOZABLE|NAMED
+param	block	block	Dp	rust	Dp(8.0)	0
+param	list	list	Dp	rust	Dp(0.0)	0
+param	list_item_top	listItemTop	Dp	rust	Dp(4.0)	0
+param	list_item_bottom	listItemBottom	Dp	rust	Dp(0.0)	0
+param	list_indent	listIndent	Dp	rust	Dp(8.0)	0
+param	code_block	codeBlock	PaddingValues	rust	PaddingValues::all(Dp(16.0))	0
+param	block_quote	blockQuote	PaddingValues	rust	PaddingValues::hv(Dp(16.0), Dp(0.0))	0
+param	block_quote_text	blockQuoteText	Dp	rust	Dp(4.0)	0
+item	markdownTypography	markdown_typography	Function	model			None	MarkdownTypography	KOMPOZABLE|NAMED
+param	h1	h1	Option<TextStyle>	rust	None	0
+param	h2	h2	Option<TextStyle>	rust	None	0
+param	h3	h3	Option<TextStyle>	rust	None	0
+param	h4	h4	Option<TextStyle>	rust	None	0
+param	h5	h5	Option<TextStyle>	rust	None	0
+param	h6	h6	Option<TextStyle>	rust	None	0
+param	text	text	Option<TextStyle>	rust	None	0
+param	code	code	Option<TextStyle>	rust	None	0
+param	inline_code	inlineCode	Option<TextStyle>	rust	None	0
+param	quote	quote	Option<TextStyle>	rust	None	0
+param	paragraph	paragraph	Option<TextStyle>	rust	None	0
+param	ordered	ordered	Option<TextStyle>	rust	None	0
+param	bullet	bullet	Option<TextStyle>	rust	None	0
+param	list	list	Option<TextStyle>	rust	None	0
+param	text_link	textLink	Option<TextLinkStyles>	rust	None	0
+param	table	table	Option<TextStyle>	rust	None	0
+item	node	node	Property	model	MarkdownComponentModel		Ref	Block	
+item	ordered	ordered	Property	model	MarkdownTypography		Ref	TextStyle	
+item	paragraph	paragraph	Property	model	MarkdownTypography		Ref	TextStyle	
+item	parse	parse	Function	parser			None	Vec<Block>	REACHABLE
+param	markdown	markdown	&str	none		0
+item	parseInlines	parse_inlines	Function	parser			None	Vec<Inline>	REACHABLE
+param	text	text	&str	none		0
+item	plainText	plain_text	Function	parser			None	String	REACHABLE
+param	inlines	inlines	&[Inline]	none		0
+item	quote	quote	Property	model	MarkdownTypography		Ref	TextStyle	
+item	table	table	Property	model	MarkdownTypography		Ref	TextStyle	
+item	tableBackground	table_background	Property	model	MarkdownColors		Ref	Color	
+item	tableText	table_text	Property	model	MarkdownColors		Ref	Color	
+item	text	text	Property	model	MarkdownColors		Ref	Color	
+item	text	text	Property	model	MarkdownTypography		Ref	TextStyle	
+item	text	text	Function	parser	Inline		None	Inline	REACHABLE
+param	text	text	impl Into<String>	none		0
+item	textLink	text_link	Property	model	MarkdownTypography		Ref	TextLinkStyles	
+item	typography	typography	Property	model	MarkdownComponentModel		Ref	MarkdownTypography	
+item	url	url	Property	model	MarkdownComponentModel		Ref	String	
+alias	MarkdownComponent	Rc<dyn Fn(&MarkdownComponentModel)>
+package	Block
+package	BlockKind
+package	Inline
+package	InlineKind
+package	Markdown
+package	MarkdownBlocks
+package	MarkdownColors
+package	MarkdownComponent
+package	MarkdownComponentModel
+package	MarkdownComponents
+package	MarkdownContext
+package	MarkdownPadding
+package	MarkdownTypography
+package	TableAlign
+package	buildMarkdownAnnotatedString
+package	markdownColor
+package	markdownComponents
+package	markdownPadding
+package	markdownTypography
+package	parse
+package	parseInlines
+package	plainText

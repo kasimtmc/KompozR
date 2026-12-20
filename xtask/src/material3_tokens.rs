@@ -1,5 +1,5 @@
 //! `cargo xtask material3-tokens [--check]`: material3's design tokens (Compose's generated `tokens/*.kt`, every
-//! file of material3 1.6.0-alpha01's) converted to Rust, into `crates/kompoz-material3/src/tokens/` (committed): a
+//! file of material3 1.6.0-alpha01's) converted to Rust, into `crates/libs/kompoz-material3/src/tokens/` (committed): a
 //! file a token object (`internal object ButtonSmallTokens { val ContainerHeight = 40.0.dp … }` → a unit struct
 //! with associated constants), the key enums (`ColorSchemeKeyTokens`, `ShapeKeyTokens`, `TypographyKeyTokens`,
 //! `MotionSchemeKeyTokens`) as Rust enums, `TypographyTokens` (a class of a font family) with its styles as methods,
@@ -21,7 +21,7 @@ use std::fmt::Write as _;
 
 use std::path::Path;
 
-const OUT: &str = "crates/kompoz-material3/src/tokens";
+const OUT: &str = "crates/libs/kompoz-material3/src/tokens";
 const GROUP: &str = "androidx.compose.material3";
 const ARTIFACT: &str = "material3-android";
 pub const VERSION: &str = "1.6.0-alpha01";

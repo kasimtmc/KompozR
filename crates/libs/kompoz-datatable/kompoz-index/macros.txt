@@ -1,0 +1,18 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* fn DataColumn ddddr crates/libs/kompoz-datatable/src/lib.rs
+* lambdas DataColumn 5/4:header:F0 crates/libs/kompoz-datatable/src/lib.rs
+* kompozable DataTable rddddddddddr crates/libs/kompoz-datatable/src/lib.rs
+* lambdas DataTable 12/11:content:F1 crates/libs/kompoz-datatable/src/lib.rs
+* super DataTableState - Saveable
+* kompozable FrozenBackdrop rr crates/libs/kompoz-datatable/src/lib.rs
+* super LazyListScope - DataTableRows
+* kompozable TableHeader rr crates/libs/kompoz-datatable/src/lib.rs
+* kompozable data_table_cell dr crates/libs/kompoz-datatable/src/lib.rs
+* lambdas data_table_cell 2/1:content:F0 crates/libs/kompoz-datatable/src/lib.rs
+* kompozable data_table_row ddr crates/libs/kompoz-datatable/src/lib.rs
+* lambdas data_table_row 3/2:content:F0 crates/libs/kompoz-datatable/src/lib.rs
+* kompozable remember_data_table_state - crates/libs/kompoz-datatable/src/lib.rs
+* method-lambdas row_item 3/2:content:F0 crates/libs/kompoz-datatable/src/lib.rs DataTableRows

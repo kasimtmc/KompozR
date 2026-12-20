@@ -405,7 +405,7 @@ mod tests {
 
     #[test]
     fn crates_are_counted_once() {
-        let tree = "counter v0.3.0 (/w/examples/counter)\nlibc v0.2.1\nkompoz-ui v0.3.0 (/w/crates/kompoz-ui)\n\
+        let tree = "counter v0.3.0 (/w/examples/counter)\nlibc v0.2.1\nkompoz-ui v0.3.0 (/w/crates/core/kompoz-ui)\n\
                     libc v0.2.1\nlibc v0.2.1 (*)\n";
         assert_eq!(count(tree), 3);
     }

@@ -1,0 +1,334 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_media_effect's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_media_effect
+item	Bitmap	Bitmap	Variant	overlay	OverlayKind		None	OverlayKind	REACHABLE
+param	0	0	BitmapOverlay	none		0
+item	BitmapOverlay.createStaticBitmapOverlay	create_static_bitmap_overlay	Function	overlay	BitmapOverlay		None	BitmapOverlay	REACHABLE
+param	overlay_bitmap	overlayBitmap	ImageBitmap	none		0
+param	overlay_settings	overlaySettings	StaticOverlaySettings	none		0
+item	Brightness	Brightness	Function	color			None	RgbMatrix	REACHABLE
+param	brightness	brightness	f32	none		0
+item	Contrast	Contrast	Function	color			None	RgbMatrix	REACHABLE
+param	contrast	contrast	f32	none		0
+item	Crop	Crop	Variant		Effect		None	Effect	REACHABLE
+param	0	0	Crop	none		0
+item	Crop	new	Function	geometry	Crop		None	Crop	REACHABLE
+param	left	left	f32	none		0
+param	right	right	f32	none		0
+param	bottom	bottom	f32	none		0
+param	top	top	f32	none		0
+item	Dynamic	Dynamic	Variant	overlay	BitmapSource		None	BitmapSource	REACHABLE
+param	0	0	Arc<dyn Fn(i64) -> Option<ImageBitmap> + Send + Sync>	none		0
+item	Dynamic	Dynamic	Variant	overlay	TextSource		None	TextSource	REACHABLE
+param	0	0	Arc<dyn Fn(i64) -> AnnotatedString + Send + Sync>	none		0
+item	Hsl	Hsl	Variant		Effect		None	Effect	REACHABLE
+param	0	0	HslAdjustment	none		0
+item	Hsl	Hsl	Variant	color	ColorStep		None	ColorStep	REACHABLE
+param	0	0	&'a HslAdjustment	none		0
+item	HslAdjustment.Builder	Builder	Function	color	HslAdjustment		None	HslAdjustmentBuilder	REACHABLE
+item	IDENTITY	IDENTITY	Constant	color	RgbMatrix		None	[f32; 16]	REACHABLE
+item	IDENTITY	IDENTITY	Constant	geometry	Affine		None	Affine	REACHABLE
+item	LAYOUT_SCALE_TO_FIT	LAYOUT_SCALE_TO_FIT	Constant	geometry	Presentation		None	PresentationLayout	REACHABLE
+item	LAYOUT_SCALE_TO_FIT_WITH_CROP	LAYOUT_SCALE_TO_FIT_WITH_CROP	Constant	geometry	Presentation		None	PresentationLayout	REACHABLE
+item	LAYOUT_STRETCH_TO_FIT	LAYOUT_STRETCH_TO_FIT	Constant	geometry	Presentation		None	PresentationLayout	REACHABLE
+item	Lut	Lut	Variant		Effect		None	Effect	REACHABLE
+param	0	0	SingleColorLut	none		0
+item	Lut	Lut	Variant	color	ColorStep		None	ColorStep	REACHABLE
+param	0	0	&'a SingleColorLut	none		0
+item	Matrix	Matrix	Variant		Effect		None	Effect	REACHABLE
+param	0	0	MatrixTransformation	none		0
+item	Matrix	Matrix	Variant	color	ColorStep		None	ColorStep	REACHABLE
+param	0	0	&'a RgbMatrix	none		0
+item	Overlay	Overlay	Variant		Effect		None	Effect	REACHABLE
+param	0	0	OverlayEffect	none		0
+item	OverlayEffect	new	Function	overlay	OverlayEffect		None	OverlayEffect	REACHABLE
+param	texture_overlays	textureOverlays	Vec<TextureOverlay>	none		0
+item	Presentation	Presentation	Variant		Effect		None	Effect	REACHABLE
+param	0	0	Presentation	none		0
+item	Presentation.createForAspectRatio	create_for_aspect_ratio	Function	geometry	Presentation		None	Presentation	REACHABLE
+param	aspect_ratio	aspectRatio	f32	none		0
+param	layout	layout	PresentationLayout	none		0
+item	Presentation.createForHeight	create_for_height	Function	geometry	Presentation		None	Presentation	REACHABLE
+param	height	height	i32	none		0
+item	Presentation.createForShortSide	create_for_short_side	Function	geometry	Presentation		None	Presentation	REACHABLE
+param	short_side	shortSide	i32	none		0
+item	Presentation.createForWidthAndHeight	create_for_width_and_height	Function	geometry	Presentation		None	Presentation	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	layout	layout	PresentationLayout	none		0
+item	RgbAdjustment.Builder	Builder	Function	color	RgbAdjustment		None	RgbAdjustmentBuilder	REACHABLE
+item	RgbFilter.createGrayscaleFilter	create_grayscale_filter	Function	color	RgbFilter		None	RgbMatrix	REACHABLE
+item	RgbFilter.createInvertedFilter	create_inverted_filter	Function	color	RgbFilter		None	RgbMatrix	REACHABLE
+item	RgbMatrix	RgbMatrix	Variant		Effect		None	Effect	REACHABLE
+param	0	0	RgbMatrix	none		0
+item	ScaleAndRotate	ScaleAndRotate	Variant		Effect		None	Effect	REACHABLE
+param	0	0	ScaleAndRotateTransformation	none		0
+item	ScaleAndRotateTransformation.Builder	Builder	Function	geometry	ScaleAndRotateTransformation		None	ScaleAndRotateTransformationBuilder	REACHABLE
+item	ScaleToFit	ScaleToFit	Variant	geometry	PresentationLayout		None	PresentationLayout	REACHABLE
+item	ScaleToFitWithCrop	ScaleToFitWithCrop	Variant	geometry	PresentationLayout		None	PresentationLayout	REACHABLE
+item	SingleColorLut.createFromCube	create_from_cube	Function	color	SingleColorLut		None	Result<SingleColorLut, String>	REACHABLE
+param	lut_cube	lutCube	&[Vec<Vec<i32>>]	none		0
+item	Static	Static	Variant	overlay	BitmapSource		None	BitmapSource	REACHABLE
+param	0	0	ImageBitmap	none		0
+item	Static	Static	Variant	overlay	TextSource		None	TextSource	REACHABLE
+param	0	0	AnnotatedString	none		0
+item	StaticOverlaySettings.Builder	Builder	Function	overlay	StaticOverlaySettings		None	StaticOverlaySettingsBuilder	REACHABLE
+item	StretchToFit	StretchToFit	Variant	geometry	PresentationLayout		None	PresentationLayout	REACHABLE
+item	TEXT_SIZE_PIXELS	TEXT_SIZE_PIXELS	Value	overlay			None	f32	REACHABLE
+item	Text	Text	Variant	overlay	OverlayKind		None	OverlayKind	REACHABLE
+param	0	0	Box<TextOverlay>	none		0
+item	TextOverlay.createStaticTextOverlay	create_static_text_overlay	Function	overlay	TextOverlay		None	TextOverlay	REACHABLE
+param	overlay_text	overlayText	impl Into<AnnotatedString>	none		0
+param	overlay_settings	overlaySettings	StaticOverlaySettings	none		0
+item	adjustHue	adjust_hue	Method	color	HslAdjustmentBuilder		Value	Self	REACHABLE
+param	hue_adjustment_degrees	hueAdjustmentDegrees	f32	none		0
+item	adjustLightness	adjust_lightness	Method	color	HslAdjustmentBuilder		Value	Self	REACHABLE
+param	lightness_adjustment	lightnessAdjustment	f32	none		0
+item	adjustSaturation	adjust_saturation	Method	color	HslAdjustmentBuilder		Value	Self	REACHABLE
+param	saturation_adjustment	saturationAdjustment	f32	none		0
+item	apply	apply	Method	color	ColorStep		Ref	[f32; 3]	REACHABLE
+param	c	c	[f32; 3]	none		0
+item	apply	apply	Method	color	HslAdjustment		Ref	[f32; 3]	REACHABLE
+param	c	c	[f32; 3]	none		0
+item	apply	apply	Method	color	RgbMatrix		Ref	[f32; 3]	REACHABLE
+param	c	c	[f32; 3]	none		0
+item	bakeLook	bake_look	Function	color			None	Option<VideoLook>	REACHABLE
+param	steps	steps	&[ColorStep<'_>]	none		0
+param	hdr	hdr	LookHdr	none		0
+item	bounds	bounds	Method	geometry	Affine		Value	(f32, f32, f32, f32)	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+item	build	build	Method	color	HslAdjustmentBuilder		Value	HslAdjustment	REACHABLE
+item	build	build	Method	color	RgbAdjustmentBuilder		Value	RgbMatrix	REACHABLE
+item	build	build	Method	geometry	ScaleAndRotateTransformationBuilder		Value	ScaleAndRotateTransformation	REACHABLE
+item	build	build	Method	overlay	StaticOverlaySettingsBuilder		Value	StaticOverlaySettings	REACHABLE
+item	color	color	Method		Effect		Ref	Option<ColorStep<'_>>	REACHABLE
+item	configure	configure	Method	geometry	Crop		Ref	GeometryStep	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+item	configure	configure	Method	geometry	MatrixTransformation		Ref	GeometryStep	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+param	presentation_time_us	presentationTimeUs	i64	none		0
+item	configure	configure	Method	geometry	Presentation		Ref	GeometryStep	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+item	configure	configure	Method	geometry	ScaleAndRotateTransformation		Ref	GeometryStep	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+item	createDynamicBitmapOverlay	create_dynamic_bitmap_overlay	Function	overlay	BitmapOverlay		None	BitmapOverlay	REACHABLE
+param	bitmap	bitmap	impl Fn(i64) -> Option<ImageBitmap> + Send + Sync + 'static	none		0	Fn	1	i64	Option<ImageBitmap>		0	0
+param	overlay_settings	overlaySettings	StaticOverlaySettings	none		0
+item	createDynamicTextOverlay	create_dynamic_text_overlay	Function	overlay	TextOverlay		None	TextOverlay	REACHABLE
+param	text	text	impl Fn(i64) -> AnnotatedString + Send + Sync + 'static	none		0	Fn	1	i64	AnnotatedString		0	0
+param	overlay_settings	overlaySettings	StaticOverlaySettings	none		0
+item	createFromCubeFile	create_from_cube_file	Function	color	SingleColorLut		None	Result<SingleColorLut, String>	REACHABLE
+param	path	path	impl AsRef<std::path::Path>	none		0
+item	createFromCubeText	create_from_cube_text	Function	color	SingleColorLut		None	Result<SingleColorLut, String>	REACHABLE
+param	text	text	&str	none		0
+item	draw	draw	Method		VideoEffects		Ref	()	REACHABLE
+param	ctx	ctx	&mut dyn GraphicsContext	none		0
+param	frame	frame	Option<&ImageBitmap>	none		0
+param	plan	plan	&FramePlan	none		0
+param	place	place	Affine	none		0
+param	t_us	tUs	i64	none		0
+param	background	background	bool	none		0
+param	text	text	&OverlayText	none		0
+item	effects	effects	Method		VideoEffects		Ref	&[Effect]	REACHABLE
+item	fromLut	from_lut	Function	color	SingleColorLut		None	SingleColorLut	REACHABLE
+param	lut	lut	Arc<Lut3d>	none		0
+item	geometry	geometry	Method		Effect		Ref	Option<GeometryStep>	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+param	t_us	tUs	i64	none		0
+item	getBitmap	get_bitmap	Method	overlay	BitmapOverlay		Ref	Option<ImageBitmap>	REACHABLE
+param	presentation_time_us	presentationTimeUs	i64	none		0
+item	getLength	get_length	Method	color	SingleColorLut		Ref	i32	REACHABLE
+param	_presentation_time_us	presentationTimeUs	i64	none		0
+item	getMatrix	get_matrix	Method	color	RgbMatrix		Ref	[f32; 16]	REACHABLE
+param	_presentation_time_us	presentationTimeUs	i64	none		0
+param	_use_hdr	useHdr	bool	none		0
+item	getText	get_text	Method	overlay	TextOverlay		Ref	AnnotatedString	REACHABLE
+param	presentation_time_us	presentationTimeUs	i64	none		0
+item	hasOverlaysAt	has_overlays_at	Method		VideoEffects		Ref	bool	REACHABLE
+param	t_us	tUs	i64	none		0
+item	hslToRgb	hsl_to_rgb	Function	color			None	[f32; 3]	REACHABLE
+param	h	h	f32	none		0
+param	s	s	f32	none		0
+param	l	l	f32	none		0
+item	identity	identity	Function	geometry	FramePlan		None	FramePlan	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+item	invert	invert	Method	geometry	Affine		Value	Affine	REACHABLE
+item	isAxisAligned	is_axis_aligned	Method	geometry	FramePlan		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method		VideoEffects		Ref	bool	REACHABLE
+item	look	look	Method		VideoEffects		Ref	Option<VideoLook>	REACHABLE
+param	hdr	hdr	LookHdr	none		0
+item	lookSize	look_size	Function	color			None	usize	REACHABLE
+param	steps	steps	&[ColorStep<'_>]	none		0
+item	map	map	Method	geometry	Affine		Value	(f32, f32)	REACHABLE
+param	(x, y)	(x, y)	(f32, f32)	none		0
+item	new	new	Function		VideoEffects		None	VideoEffects	REACHABLE
+param	effects	effects	Vec<Effect>	none		0
+item	new	new	Function	color	RgbMatrix		None	RgbMatrix	REACHABLE
+param	matrix	matrix	[f32; 16]	none		0
+item	new	new	Function	geometry	MatrixTransformation		None	MatrixTransformation	REACHABLE
+param	matrix	matrix	impl Fn(i64) -> Affine + Send + Sync + 'static	none		0	Fn	1	i64	Affine		0	0
+item	outputSize	output_size	Method	geometry	FramePlan		Ref	(f32, f32)	REACHABLE
+item	pixelsToNdc	pixels_to_ndc	Function	geometry			None	Affine	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+item	placement	placement	Method	overlay	StaticOverlaySettings		Ref	Affine	REACHABLE
+param	size	size	(f32, f32)	none		0
+param	frame	frame	(f32, f32)	none		0
+item	plan	plan	Method		VideoEffects		Ref	FramePlan	REACHABLE
+param	w	w	f32	none		0
+param	h	h	f32	none		0
+param	t_us	tUs	i64	none		0
+item	rgbToHsl	rgb_to_hsl	Function	color			None	(f32, f32, f32)	REACHABLE
+param	c	c	[f32; 3]	none		0
+item	rotate	rotate	Function	geometry	Affine		None	Affine	REACHABLE
+param	degrees	degrees	f32	none		0
+item	scale	scale	Function	geometry	Affine		None	Affine	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+item	setAlphaScale	set_alpha_scale	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
+param	alpha_scale	alphaScale	f32	none		0
+item	setBackgroundFrameAnchor	set_background_frame_anchor	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+item	setBlueScale	set_blue_scale	Method	color	RgbAdjustmentBuilder		Value	Self	REACHABLE
+param	blue_scale	blueScale	f32	none		0
+item	setGreenScale	set_green_scale	Method	color	RgbAdjustmentBuilder		Value	Self	REACHABLE
+param	green_scale	greenScale	f32	none		0
+item	setOverlayFrameAnchor	set_overlay_frame_anchor	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+item	setRedScale	set_red_scale	Method	color	RgbAdjustmentBuilder		Value	Self	REACHABLE
+param	red_scale	redScale	f32	none		0
+item	setRotationDegrees	set_rotation_degrees	Method	geometry	ScaleAndRotateTransformationBuilder		Value	Self	REACHABLE
+param	rotation_degrees	rotationDegrees	f32	none		0
+item	setRotationDegrees	set_rotation_degrees	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
+param	rotation_degrees	rotationDegrees	f32	none		0
+item	setScale	set_scale	Method	geometry	ScaleAndRotateTransformationBuilder		Value	Self	REACHABLE
+param	scale_x	scaleX	f32	none		0
+param	scale_y	scaleY	f32	none		0
+item	setScale	set_scale	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+item	settings	settings	Method	overlay	TextureOverlay		Ref	&StaticOverlaySettings	REACHABLE
+item	showsAt	shows_at	Method	overlay	TextureOverlay		Ref	bool	REACHABLE
+param	presentation_time_us	presentationTimeUs	i64	none		0
+item	system	system	Function		OverlayText		None	OverlayText	REACHABLE
+item	then	then	Method	geometry	Affine		Value	Affine	REACHABLE
+param	next	next	Affine	none		0
+item	toMatrix	to_matrix	Method	geometry	Affine		Value	kompoz_graphics::Matrix	REACHABLE
+item	transform	transform	Method	geometry	FramePlan		Ref	Affine	REACHABLE
+item	translate	translate	Function	geometry	Affine		None	Affine	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+item	with	with	Function		OverlayText		None	OverlayText	REACHABLE
+param	resolver	resolver	std::rc::Rc<dyn kompoz_text::FontFamilyResolver>	none		0
+item	withSize	with_size	Function	geometry	MatrixTransformation		None	MatrixTransformation	REACHABLE
+param	configure	configure	impl Fn(i32, i32) -> (i32, i32) + Send + Sync + 'static	none		0	Fn	2	i32	i32	(i32, i32)		0	0
+param	matrix	matrix	impl Fn(i64) -> Affine + Send + Sync + 'static	none		0	Fn	1	i64	Affine		0	0
+item	withStyle	with_style	Method	overlay	TextOverlay		Value	TextOverlay	REACHABLE
+param	style	style	TextStyle	none		0
+item	withTimeRange	with_time_range	Method	overlay	TextureOverlay		Value	TextureOverlay	REACHABLE
+param	start_us	startUs	i64	none		0
+param	end_us	endUs	i64	none		0
+subtype	BitmapOverlay	TextureOverlay
+subtype	Crop	Effect
+subtype	HslAdjustment	Effect
+subtype	MatrixTransformation	Effect
+subtype	OverlayEffect	Effect
+subtype	Presentation	Effect
+subtype	RgbMatrix	Effect
+subtype	ScaleAndRotateTransformation	Effect
+subtype	SingleColorLut	Effect
+subtype	TextOverlay	TextureOverlay
+package	Affine
+package	BitmapOverlay
+package	BitmapSource
+package	Brightness
+package	ColorStep
+package	Contrast
+package	Crop
+package	Effect
+package	FramePlan
+package	GeometryStep
+package	HslAdjustment
+package	HslAdjustmentBuilder
+package	MatrixTransformation
+package	OverlayEffect
+package	OverlayKind
+package	OverlayText
+package	Presentation
+package	PresentationLayout
+package	RgbAdjustment
+package	RgbAdjustmentBuilder
+package	RgbFilter
+package	RgbMatrix
+package	ScaleAndRotateTransformation
+package	ScaleAndRotateTransformationBuilder
+package	SingleColorLut
+package	StaticOverlaySettings
+package	StaticOverlaySettingsBuilder
+package	TEXT_SIZE_PIXELS
+package	TextOverlay
+package	TextSource
+package	TextureOverlay
+package	VideoEffects
+package	adjustHue
+package	adjustLightness
+package	adjustSaturation
+package	alphaScale
+package	apply
+package	backgroundFrameAnchor
+package	bakeLook
+package	blueScale
+package	bounds
+package	build
+package	color
+package	configure
+package	draw
+package	effects
+package	geometry
+package	getBitmap
+package	getLength
+package	getMatrix
+package	getText
+package	greenScale
+package	hasOverlaysAt
+package	hslToRgb
+package	invert
+package	isAxisAligned
+package	isEmpty
+package	look
+package	lookSize
+package	map
+package	outputSize
+package	overlayFrameAnchor
+package	pixelsToNdc
+package	placement
+package	plan
+package	redScale
+package	rgbToHsl
+package	rotationDegrees
+package	scale
+package	setAlphaScale
+package	setBackgroundFrameAnchor
+package	setBlueScale
+package	setGreenScale
+package	setOverlayFrameAnchor
+package	setRedScale
+package	setRotationDegrees
+package	setScale
+package	settings
+package	showsAt
+package	then
+package	toMatrix
+package	transform
+package	withStyle
+package	withTimeRange

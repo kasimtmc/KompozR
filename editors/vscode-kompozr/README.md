@@ -22,7 +22,7 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
 ## Setting up
 
 Install the toolchain's rust-analyzer (`rustup component add rust-analyzer`) and build `kompoz-lsp`
-(`cargo install --path crates/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp` in it). The
+(`cargo install --path editors/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp` in it). The
 extension finds `kompoz-lsp` in this order:
 
 1. the `kompozr.server.path` setting;

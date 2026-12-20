@@ -6,7 +6,7 @@
 //!   isn't empty: the AV1 leak of stage 19, the icons' every theme);
 //! - each library's feature of the umbrella enables the features of the libraries its crates depend on (`qr` →
 //!   `camera`: the umbrella's re-exports of a library come with the library);
-//! - every library of `crates/kompoz/libraries.txt` has its feature, `full` has every feature but `test`, every
+//! - every library of `crates/core/kompoz/libraries.txt` has its feature, `full` has every feature but `test`, every
 //!   optional dependency of the umbrella is a feature's (`dep:…`).
 //!
 //! Without `--check` it also builds the matrix (CI's features job, in chunks): `cargo check -p kompoz` with no
@@ -24,7 +24,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-const UMBRELLA: &str = "crates/kompoz/Cargo.toml";
+const UMBRELLA: &str = "crates/core/kompoz/Cargo.toml";
 /// The examples the matrix checks one by one (the showcase is `full`'s, checked with the workspace).
 const EXAMPLES: &[&str] = &["counter", "counter-kotlin", "filekit", "videowindow", "webview"];
 
@@ -225,7 +225,7 @@ impl Probe {
         let dir = root.join("target").join(name);
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("src/bin")).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let path = root.join("crates/kompoz").to_string_lossy().replace('\\', "/");
+        let path = root.join("crates/core/kompoz").to_string_lossy().replace('\\', "/");
         let files = [
             (
                 "Cargo.toml",
@@ -303,7 +303,7 @@ pub fn check(root: &Path) -> Result<(), String> {
                 && !d.no_default
             {
                 errors.push(format!(
-                    "crates/{}/Cargo.toml: `{}` takes its default features ({}): `default-features = false`, and \
+                    "{}/Cargo.toml: `{}` takes its default features ({}): `default-features = false`, and \
                      the features it needs named",
                     c.dir,
                     d.name,
@@ -375,23 +375,22 @@ struct Dep {
     optional: bool,
 }
 
-/// The crates under `crates/`, by package name.
+/// KompozR's crates (`crates/core/*`, `crates/libs/*` and the language server's `editors/kompoz-lsp`), by package name.
 fn workspace_crates(root: &Path) -> Result<BTreeMap<String, Crate>, String> {
     let mut out = BTreeMap::new();
-    let dir = root.join("crates");
-    let mut entries: Vec<_> = fs::read_dir(&dir).map_err(|e| format!("crates: {e}"))?.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
-    for e in entries {
-        let path = e.path().join("Cargo.toml");
-        let Ok(text) = fs::read_to_string(&path) else { continue };
-        let c = parse_crate(&text, &e.file_name().to_string_lossy());
+    let mut dirs = crate::crate_dirs(root)?;
+    dirs.push(root.join("editors/kompoz-lsp"));
+    for d in dirs {
+        let Ok(text) = fs::read_to_string(d.join("Cargo.toml")) else { continue };
+        let shown = d.strip_prefix(root).unwrap_or(&d).to_string_lossy().replace('\\', "/");
+        let c = parse_crate(&text, &shown);
         out.insert(c.name.clone(), c);
     }
     Ok(out)
 }
 
 fn parse_crate(text: &str, dir: &str) -> Crate {
-    let mut name = dir.to_string();
+    let mut name = dir.rsplit('/').next().unwrap_or(dir).to_string();
     let mut section = String::new();
     let mut deps = Vec::new();
     for line in text.lines().map(str::trim) {

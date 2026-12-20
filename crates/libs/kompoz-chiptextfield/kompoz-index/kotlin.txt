@@ -1,0 +1,162 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_chiptextfield's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_chiptextfield
+item	BasicChipTextField	BasicChipTextField	Function	field			None	()	KOMPOZABLE|NAMED
+param	state	state	ChipTextFieldState<T>	none		0
+param	on_submit	onSubmit	impl Fn(String) -> Option<T> + 'static	none		0	Fn	1	String	Option<T>		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	inner_modifier	innerModifier	Modifier	rust	Modifier	0
+param	value	value	Option<String>	rust	None	0
+param	on_value_change	onValueChange	Option<Rc<dyn Fn(String)>>	rust	None	0	Fn	1	String	()		0	0
+param	enabled	enabled	bool	rust	true	0
+param	read_only	readOnly	bool	rust	false	0
+param	read_only_chips	readOnlyChips	Option<bool>	rust	None	0
+param	keyboard_options	keyboardOptions	KeyboardOptions	rust	KeyboardOptions::Default	0
+param	text_style	textStyle	TextStyle	rust	TextStyle::Default	0
+param	chip_style	chipStyle	Option<ChipStyle>	rust	None	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+param	chip_vertical_spacing	chipVerticalSpacing	Dp	rust	Dp(4.0)	0
+param	chip_horizontal_spacing	chipHorizontalSpacing	Dp	rust	Dp(4.0)	0
+param	chip_leading_icon	chipLeadingIcon	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	chip_trailing_icon	chipTrailingIcon	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	on_chip_click	onChipClick	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	on_chip_long_click	onChipLongClick	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	content_padding	contentPadding	Option<PaddingValues>	rust	None	0
+param	decoration_box	decorationBox	Option<Rc<dyn Fn(&dyn Fn())>>	rust	None	0	Fn	1	&dyn Fn()	()		0	0
+item	Chip	Chip	Function				None	ChipImpl	REACHABLE
+param	text	text	impl Into<String>	none		0
+item	ChipTextField	ChipTextField	Function	field			None	()	KOMPOZABLE|NAMED
+param	state	state	ChipTextFieldState<T>	none		0
+param	on_submit	onSubmit	impl Fn(String) -> Option<T> + 'static	none		0	Fn	1	String	Option<T>		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	value	value	Option<String>	rust	None	0
+param	on_value_change	onValueChange	Option<Rc<dyn Fn(String)>>	rust	None	0	Fn	1	String	()		0	0
+param	enabled	enabled	bool	rust	true	0
+param	read_only	readOnly	bool	rust	false	0
+param	read_only_chips	readOnlyChips	Option<bool>	rust	None	0
+param	is_error	isError	bool	rust	false	0
+param	keyboard_options	keyboardOptions	KeyboardOptions	rust	KeyboardOptions::Default	0
+param	text_style	textStyle	TextStyle	rust	LocalTextStyle.current()	0
+param	chip_style	chipStyle	Option<ChipStyle>	rust	None	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+param	label	label	Option<Rc<dyn Fn(&dyn TextFieldLabelScope)>>	rust	None	0	Fn	1	&dyn TextFieldLabelScope	()	TextFieldLabelScope	0	0
+param	placeholder	placeholder	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	leading_icon	leadingIcon	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	trailing_icon	trailingIcon	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	chip_vertical_spacing	chipVerticalSpacing	Dp	rust	Dp(4.0)	0
+param	chip_horizontal_spacing	chipHorizontalSpacing	Dp	rust	Dp(4.0)	0
+param	chip_leading_icon	chipLeadingIcon	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	chip_trailing_icon	chipTrailingIcon	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	on_chip_click	onChipClick	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	on_chip_long_click	onChipLongClick	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	colors	colors	Option<TextFieldColors>	rust	None	0
+param	shape	shape	Option<Arc<dyn Shape>>	rust	None	0
+param	content_padding	contentPadding	Option<PaddingValues>	rust	None	0
+item	ChipTextFieldState	new	Function		ChipTextFieldState		None	ChipTextFieldState<T>	REACHABLE
+param	chips	chips	Vec<T>	kotlin	emptyList()	0
+item	CloseButton	CloseButton	Function	field			None	()	KOMPOZABLE
+param	state	state	ChipTextFieldState<T>	none		0
+param	chip	chip	T	none		0
+item	OutlinedChipTextField	OutlinedChipTextField	Function	field			None	()	KOMPOZABLE|NAMED
+param	state	state	ChipTextFieldState<T>	none		0
+param	on_submit	onSubmit	impl Fn(String) -> Option<T> + 'static	none		0	Fn	1	String	Option<T>		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	value	value	Option<String>	rust	None	0
+param	on_value_change	onValueChange	Option<Rc<dyn Fn(String)>>	rust	None	0	Fn	1	String	()		0	0
+param	enabled	enabled	bool	rust	true	0
+param	read_only	readOnly	bool	rust	false	0
+param	read_only_chips	readOnlyChips	Option<bool>	rust	None	0
+param	is_error	isError	bool	rust	false	0
+param	keyboard_options	keyboardOptions	KeyboardOptions	rust	KeyboardOptions::Default	0
+param	text_style	textStyle	TextStyle	rust	LocalTextStyle.current()	0
+param	chip_style	chipStyle	Option<ChipStyle>	rust	None	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+param	label	label	Option<Rc<dyn Fn(&dyn TextFieldLabelScope)>>	rust	None	0	Fn	1	&dyn TextFieldLabelScope	()	TextFieldLabelScope	0	0
+param	placeholder	placeholder	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	leading_icon	leadingIcon	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	trailing_icon	trailingIcon	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	chip_vertical_spacing	chipVerticalSpacing	Dp	rust	Dp(4.0)	0
+param	chip_horizontal_spacing	chipHorizontalSpacing	Dp	rust	Dp(4.0)	0
+param	chip_leading_icon	chipLeadingIcon	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	chip_trailing_icon	chipTrailingIcon	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	on_chip_click	onChipClick	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	on_chip_long_click	onChipLongClick	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
+param	colors	colors	Option<TextFieldColors>	rust	None	0
+param	shape	shape	Option<Arc<dyn Shape>>	rust	None	0
+param	content_padding	contentPadding	Option<PaddingValues>	rust	None	0
+item	addChip	add_chip	Method		ChipTextFieldState		Ref	()	REACHABLE
+param	chip	chip	T	none		0
+item	chipImpl	chip_impl	Method			Chip	Ref	&ChipImpl	REACHABLE
+item	chipStyle	chip_style	Method		ChipTextFieldDefaults		Ref	ChipStyle	NAMED|REACHABLE
+param	shape	shape	Option<Arc<dyn Shape>>	rust	None	0
+param	cursor_color	cursorColor	Option<Color>	rust	None	0
+param	focused_border_width	focusedBorderWidth	Option<Dp>	rust	None	0
+param	unfocused_border_width	unfocusedBorderWidth	Option<Dp>	rust	None	0
+param	disabled_border_width	disabledBorderWidth	Option<Dp>	rust	None	0
+param	focused_border_color	focusedBorderColor	Option<Color>	rust	None	0
+param	unfocused_border_color	unfocusedBorderColor	Option<Color>	rust	None	0
+param	disabled_border_color	disabledBorderColor	Option<Color>	rust	None	0
+param	focused_text_color	focusedTextColor	Option<Color>	rust	None	0
+param	unfocused_text_color	unfocusedTextColor	Option<Color>	rust	None	0
+param	disabled_text_color	disabledTextColor	Option<Color>	rust	None	0
+param	focused_background_color	focusedBackgroundColor	Option<Color>	rust	None	0
+param	unfocused_background_color	unfocusedBackgroundColor	Option<Color>	rust	None	0
+param	disabled_background_color	disabledBackgroundColor	Option<Color>	rust	None	0
+item	chips	chips	Method		ChipTextFieldState		Ref	Vec<T>	REACHABLE
+item	clearChipFocus	clear_chip_focus	Method		ChipTextFieldState		Ref	()	REACHABLE
+param	index	index	i32	none		0
+item	clearTextFieldFocus	clear_text_field_focus	Method		ChipTextFieldState		Ref	()	REACHABLE
+item	focusChip	focus_chip	Method		ChipTextFieldState		Ref	()	REACHABLE
+param	index	index	i32	none		0
+item	focusTextField	focus_text_field	Method		ChipTextFieldState		Ref	()	REACHABLE
+item	focusedChipIndex	focused_chip_index	Method		ChipTextFieldState		Ref	i32	REACHABLE
+item	isTextFieldFocused	is_text_field_focused	Method		ChipTextFieldState		Ref	bool	REACHABLE
+item	new	new	Function		ChipImpl		None	ChipImpl	REACHABLE
+param	text	text	impl Into<String>	none		0
+item	ptrEq	ptr_eq	Method		ChipImpl		Ref	bool	REACHABLE
+param	other	other	&ChipImpl	none		0
+item	rememberChipTextFieldState	remember_chip_text_field_state	Function				None	ChipTextFieldState<T>	KOMPOZABLE|NAMED|REACHABLE
+param	chips	chips	Vec<T>	rust	Vec::new()	0
+item	removeChip	remove_chip	Method		ChipTextFieldState		Ref	()	REACHABLE
+param	chip	chip	&T	none		0
+item	setChips	set_chips	Method		ChipTextFieldState		Ref	()	REACHABLE
+param	chips	chips	Vec<T>	none		0
+item	setText	set_text	Method			Chip	Ref	()	REACHABLE
+param	text	text	String	none		0
+item	text	text	Method			Chip	Ref	String	REACHABLE
+deref	Chip	KtClassOf
+deref	ChipImpl	Chip
+generics	ChipTextFieldState	1	T
+fn-bounds	field		BasicChipTextField	1	T	Chip + Clone
+fn-bounds	field		ChipTextField	1	T	Chip + Clone
+fn-bounds	field		CloseButton	1	T	Chip + Clone
+fn-bounds	field		OutlinedChipTextField	1	T	Chip + Clone
+fn-bounds			remember_chip_text_field_state	1	T	Chip + Clone
+base	Chip	Chip	1		1	chip_impl	0	0
+param-bounds	ChipTextFieldState	1	1	Chip
+package	BasicChipTextField
+package	Chip
+package	ChipImpl
+package	ChipStyle
+package	ChipTextField
+package	ChipTextFieldDefaults
+package	ChipTextFieldState
+package	CloseButton
+package	OutlinedChipTextField
+package	addChip
+package	chipImpl
+package	chipStyle
+package	chips
+package	clearChipFocus
+package	clearTextFieldFocus
+package	focusChip
+package	focusTextField
+package	focusedChipIndex
+package	isTextFieldFocused
+package	ptrEq
+package	rememberChipTextFieldState
+package	removeChip
+package	setChips
+package	setText
+package	text

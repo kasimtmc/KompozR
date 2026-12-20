@@ -27,7 +27,7 @@ AV1 patentli bir biçimdir. Bilinenler (Aralık 2026):
 - **Alliance for Open Media Patent License 1.0**, AOMedia üyelerinden gelir. Üyelerin AV1 için gereken patentlerini,
   kim yazmış olursa olsun AV1 belirtimine uyan her çözücü için kapsar; dolayısıyla bunu da kapsar.
   - Karşılığında iki şey ister. Lisans alan, AV1 için gereken kendi patentlerini aynı koşullarla lisanslamalıdır.
-    Lisansın metni de çözücüyle birlikte gitmelidir: KompozR'ın `NOTICE` dosyasında (ve `crates/kompoz-av1/PATENTS`
+    Lisansın metni de çözücüyle birlikte gitmelidir: KompozR'ın `NOTICE` dosyasında (ve `crates/libs/kompoz-av1/PATENTS`
     dosyasında) ve uygulamanın yasal bildirimlerinde.
   - Bu patentler yüzünden bir AV1 uygulamasına dava açanın lisansı sona erer.
 - **AOMedia dışındaki patent sahipleri bu lisansla bağlı değildir.** Bunların bir kısmı AV1'i Sisvel'in AV1 havuzu

@@ -1,0 +1,37 @@
+[package]
+name = "kompoz-authentication"
+description = "KompozR's authentication prompt (Authenticator, LocalAuthenticator: the user asked to prove it is them by the system's own dialog), a KompozR library installing its own backends: polkit on Linux, Windows Hello on Windows, LocalAuthentication on macOS, BiometricPrompt on Android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; the app's id; Linux's D-Bus client and eventfds; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+
+# Windows' backend: Windows Hello's UserConsentVerifier, over the app's active window (its interop).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Foundation",
+    "Security_Credentials_UI",
+    "Win32_Foundation",
+    "Win32_System_WinRT",
+    "Win32_UI_Input_KeyboardAndMouse",
+]
+
+# macOS's backend: LocalAuthentication's LAContext through objc2's messages.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+
+# polkit's part on a D-Bus of the test's own (Linux; skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
+[[test]]
+name = "polkit"
+harness = false

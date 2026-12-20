@@ -1,0 +1,18 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* kompozable BasicChipTextField rrddddddddddddddddddd crates/libs/kompoz-chiptextfield/src/field.rs
+* lambdas BasicChipTextField 21/1:on_submit:V1 crates/libs/kompoz-chiptextfield/src/field.rs
+* super Chip - KtClassOf
+* kompozable ChipCloseButton rr crates/libs/kompoz-chiptextfield/src/field.rs
+* kompozable ChipField rrrrr crates/libs/kompoz-chiptextfield/src/field.rs
+* super ChipImpl - Chip
+* kompozable ChipTextField rrdddddddddddddddddddddddd crates/libs/kompoz-chiptextfield/src/field.rs
+* lambdas ChipTextField 26/1:on_submit:V1 crates/libs/kompoz-chiptextfield/src/field.rs
+* kompozable ChipView rrrr crates/libs/kompoz-chiptextfield/src/field.rs
+* kompozable CloseButton rr crates/libs/kompoz-chiptextfield/src/field.rs
+* kompozable OutlinedChipTextField rrdddddddddddddddddddddddd crates/libs/kompoz-chiptextfield/src/field.rs
+* lambdas OutlinedChipTextField 26/1:on_submit:V1 crates/libs/kompoz-chiptextfield/src/field.rs
+* method chip_style dddddddddddddd crates/libs/kompoz-chiptextfield/src/lib.rs ChipTextFieldDefaults
+* kompozable remember_chip_text_field_state d crates/libs/kompoz-chiptextfield/src/lib.rs

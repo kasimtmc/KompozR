@@ -18,7 +18,7 @@ id = "org.example.hello"
 
 [dependencies]
 # (the guide shows every library: its chapters' examples need them all)
-kompoz = { path = "../../../crates/kompoz", features = ["test", "full"] }
+kompoz = { path = "../../../crates/core/kompoz", features = ["test", "full"] }
 
 # One test per part of the guide: each composes the part's examples, the Kotlin one and the Rust one, headless
 # (kompoz::test) and checks that both do what the page says. Composition is single-threaded: each file's `main` runs

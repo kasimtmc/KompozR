@@ -1,0 +1,128 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_authentication's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_authentication
+item	AuthenticationRequest	AuthenticationRequest	Function				None	AuthenticationRequest	NAMED|REACHABLE
+param	title	title	impl Into<String>	none		0
+param	subtitle	subtitle	Option<String>	rust	None	0
+param	description	description	Option<String>	rust	None	0
+param	negative_button_text	negativeButtonText	Option<String>	rust	None	0
+param	allowed_authenticators	allowedAuthenticators	AllowedAuthenticators	rust	AllowedAuthenticators::BiometricOrDeviceCredential	0
+param	confirmation_required	confirmationRequired	bool	rust	true	0
+item	Available	Available	Variant		AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
+item	Biometric	Biometric	Variant		AllowedAuthenticators		None	AllowedAuthenticators	REACHABLE
+item	BiometricOrDeviceCredential	BiometricOrDeviceCredential	Variant		AllowedAuthenticators		None	AllowedAuthenticators	REACHABLE
+item	Busy	Busy	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	Cancelled	Cancelled	Variant		AuthenticationResult		None	AuthenticationResult	REACHABLE
+item	DeviceCredential	DeviceCredential	Variant		AllowedAuthenticators		None	AllowedAuthenticators	REACHABLE
+item	Error	Error	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	Failed	Failed	Variant		AuthenticationResult		None	AuthenticationResult	REACHABLE
+param	reason	reason	AuthenticationFailure	none		0
+param	message	message	String	none		0
+item	LocalAuthenticator	LocalAuthenticator	Value				None	KompozitionLocal<Authenticator>	REACHABLE
+item	Lockout	Lockout	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	MissingPermission	MissingPermission	Variant		AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
+item	MissingPermission	MissingPermission	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	NoneEnrolled	NoneEnrolled	Variant		AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
+item	NoneEnrolled	NoneEnrolled	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	NotAvailable	NotAvailable	Variant		AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
+item	NotAvailable	NotAvailable	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	NotRecognized	NotRecognized	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	Succeeded	Succeeded	Variant		AuthenticationResult		None	AuthenticationResult	REACHABLE
+item	TemporarilyUnavailable	TemporarilyUnavailable	Variant		AuthenticationAvailability		None	AuthenticationAvailability	REACHABLE
+item	Timeout	Timeout	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
+item	actionId	action_id	Function	linux			None	String	REACHABLE
+param	app_id	appId	&str	none		0
+item	authenticate	authenticate	Method			PlatformAuthentication	Ref	Option<Box<dyn FnOnce()>>	REACHABLE
+param	request	request	&AuthenticationRequest	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
+item	authenticate	authenticate	Method		Authenticator		Ref	AuthenticationResult	REACHABLE|SUSPEND
+param	request	request	AuthenticationRequest	none		0
+item	authenticate	authenticate	Function	linux			None	Option<Box<dyn FnOnce()>>	REACHABLE
+param	request	request	&AuthenticationRequest	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
+item	authenticate	authenticate	Function	macos			None	Option<Box<dyn FnOnce()>>	
+param	request	request	&AuthenticationRequest	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
+item	authenticate	authenticate	Function	windows			None	Option<Box<dyn FnOnce()>>	
+param	request	request	&AuthenticationRequest	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
+item	authenticateAt	authenticate_at	Function	linux			None	Option<Box<dyn FnOnce()>>	REACHABLE
+param	address	address	String	none		0
+param	action	action	String	none		0
+param	allowed	allowed	AllowedAuthenticators	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
+item	authenticationBackend	authentication_backend	Function				None	Option<Arc<dyn PlatformAuthentication>>	REACHABLE
+item	availability	availability	Method			PlatformAuthentication	Ref	()	REACHABLE
+param	allowed	allowed	AllowedAuthenticators	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
+item	availability	availability	Method		Authenticator		Ref	AuthenticationAvailability	REACHABLE|SUSPEND
+param	allowed_authenticators	allowedAuthenticators	AllowedAuthenticators	none		0
+item	availability	availability	Function	linux			None	()	REACHABLE
+param	allowed	allowed	AllowedAuthenticators	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
+item	availability	availability	Function	macos			None	AuthenticationAvailability	
+param	allowed	allowed	AllowedAuthenticators	none		0
+item	availability	availability	Function	windows			None	()	
+param	allowed	allowed	AllowedAuthenticators	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
+item	availabilityAt	availability_at	Function	linux			None	()	REACHABLE
+param	address	address	String	none		0
+param	action	action	String	none		0
+param	allowed	allowed	AllowedAuthenticators	none		0
+param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
+item	availabilityOf	availability_of	Function	android			None	AuthenticationAvailability	
+param	code	code	i32	none		0
+item	failed	failed	Function		AuthenticationResult		None	AuthenticationResult	REACHABLE
+param	reason	reason	AuthenticationFailure	none		0
+param	message	message	impl Into<String>	none		0
+item	give	give	Method		AuthenticationAnswer		Value	()	REACHABLE
+param	answer	answer	T	none		0
+item	isAvailable	is_available	Method		AuthenticationAvailability		Ref	bool	REACHABLE
+item	isEnrolled	is_enrolled	Method		AuthenticationAvailability		Ref	bool	REACHABLE
+item	isSucceeded	is_succeeded	Method		AuthenticationResult		Ref	bool	REACHABLE
+item	message	message	Method		AuthenticationRequest		Ref	String	REACHABLE
+item	message	message	Method		AuthenticationResultFailed		Ref	String	REACHABLE
+item	new	new	Function		AuthenticationAnswer		None	AuthenticationAnswer<T>	REACHABLE
+param	otherwise	otherwise	T	none		0
+param	send	send	impl FnOnce(T) + Send + 'static	none		0	FnOnce	1	T	()		0	0
+item	reason	reason	Method		AuthenticationResultFailed		Ref	AuthenticationFailure	REACHABLE
+item	resultOf	result_of	Function	android			None	AuthenticationResult	
+param	code	code	i32	none		0
+param	message	message	String	none		0
+item	setAuthenticationBackend	set_authentication_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn PlatformAuthentication>>	none		0
+item	systemBusAddress	system_bus_address	Function	linux			None	String	REACHABLE
+item	withBackend	with_backend	Function		Authenticator		None	Authenticator	REACHABLE
+param	backend	backend	Arc<dyn PlatformAuthentication>	none		0
+deref	System	PlatformAuthentication
+type	AuthenticationResult.Failed	AuthenticationResultFailed
+generics	AuthenticationAnswer	1	T
+alias	AuthenticationCancel	Box<dyn FnOnce()>
+thread-safe	PlatformAuthentication
+package	AllowedAuthenticators
+package	AuthenticationAnswer
+package	AuthenticationAvailability
+package	AuthenticationCancel
+package	AuthenticationFailure
+package	AuthenticationRequest
+package	AuthenticationResult
+package	Authenticator
+package	LocalAuthenticator
+package	PlatformAuthentication
+package	actionId
+package	authenticate
+package	authenticateAt
+package	authenticationBackend
+package	availability
+package	availabilityAt
+package	availabilityOf
+package	give
+package	isAvailable
+package	isEnrolled
+package	isSucceeded
+package	message
+package	reason
+package	resultOf
+package	setAuthenticationBackend
+package	systemBusAddress

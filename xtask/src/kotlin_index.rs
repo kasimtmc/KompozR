@@ -1,14 +1,14 @@
 //! `cargo xtask kotlin-index [--check]`: the API index, from the workspace's sources (read with syn, nothing
 //! compiled), into files that are committed. (stage 20 WP-IDX) Each package's part is its own, a fragment in its
 //! `kompoz-index/` (the format, and how a build finds the fragments of the packages it depends on:
-//! crates/kompoz-api-index), plain text read at macro time, no Rust compiled of it:
+//! crates/core/kompoz-api-index), plain text read at macro time, no Rust compiled of it:
 //!
 //! - `kompoz-index/macros.txt`, what the macros read (its format and its writer:
-//!   `crates/kompoz-macros/src/api_index.rs`, shared here by `#[path]`): every `#[named]` and `#[kompozable]`
+//!   `crates/core/kompoz-macros/src/api_index.rs`, shared here by `#[path]`): every `#[named]` and `#[kompozable]`
 //!   function and every `#[named]` impl's method with a defaulted or `#[memoized]` parameter, of every target of every
 //!   package, with which of their parameters have defaults and which are memoized;
 //! - `kompoz-index/kotlin.txt`, what the Kotlin syntax's generator reads (its types:
-//!   `crates/kompoz-kotlin/src/index/mod.rs`, read by its `load`): the public API of the crates Kotlin code calls — functions,
+//!   `crates/core/kompoz-kotlin/src/index/mod.rs`, read by its `load`): the public API of the crates Kotlin code calls — functions,
 //!   methods, extension traits' methods, associated functions, properties (`#[derive(KotlinProperties)]`), value
 //!   objects (`Modifier`, `LocalDensity`), constants and enum entries (`Color::Red`, `TextAlign::Center`) — each
 //!   with its Kotlin name (Rust's in camelCase, or what a doc line ``Kotlin: `name(…)` `` says), its parameters in
@@ -23,9 +23,10 @@
 //!   constructor takes; the parameters suspending twins bound by a narrower trait than their functions do, with the
 //!   types each trait is implemented for (`TWIN_BOUNDS`: Kotlin's overloads taking their lambda `crossinline`).
 //!
-//! - the umbrella's (`libraries`, from crates/kompoz/libraries.txt): `crates/kompoz/kompoz-index/umbrella.txt`
-//!   (each crate's library and feature, the prelude's picks, every library's names), `crates/kompoz/src/
-//!   prelude_picks.rs` and `crates/kompoz/src/libraries.rs` (the features' markers); the prelude checked additive.
+//! - the umbrella's (`libraries`, from crates/core/kompoz/libraries.txt):
+//!   `crates/core/kompoz/kompoz-index/umbrella.txt` (each crate's library and feature, the prelude's picks, every
+//!   library's names), `crates/core/kompoz/src/prelude_picks.rs` and `crates/core/kompoz/src/libraries.rs` (the
+//!   features' markers); the prelude checked additive.
 //!
 //! `--check` builds them all and fails if what is committed differs, or a fragment is left of a package that has
 //! none now (CI).
@@ -44,7 +45,7 @@ use syn::{
 };
 
 /// (stage 18) The API's types Kotlin names otherwise, for a value's `::class` at run time.
-const CLASS_NAMES: &str = "crates/kompoz-runtime/src/kt/class_names.rs";
+const CLASS_NAMES: &str = "crates/core/kompoz-runtime/src/kt/class_names.rs";
 
 /// The crates Kotlin code calls into: their library's public API goes into the Kotlin index.
 const API_CRATES: &[&str] = &[
@@ -1078,7 +1079,7 @@ fn write_tokens(ts: TokenStream, out: &mut String) {
 
 // ---- The Kotlin index ----
 
-/// What the generator gets of an item (the types of crates/kompoz-kotlin/src/index/mod.rs, as text).
+/// What the generator gets of an item (the types of crates/core/kompoz-kotlin/src/index/mod.rs, as text).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct KItem {
     kotlin: String,
@@ -2866,7 +2867,7 @@ fn render_fragments(items: &[KItem], scan: &Scan, packages: &BTreeSet<(String, S
         .map(|(krate, lines)| {
             let mut text = format!(
                 "{}\n# KompozR's API index for the Kotlin front end: {krate}'s fragment. Written by `cargo xtask kotlin-index`\n\
-                 # from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.\n\
+                 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.\n\
                  crate\t{krate}\n",
                 kompoz_api_index::KOTLIN_HEADER
             );
@@ -2977,8 +2978,8 @@ fn package_names(
         }
     }
     for (krate, dir) in [
-        ("kompoz_material_icons_core", "crates/kompoz-material-icons-core/src/generated"),
-        ("kompoz_material_icons_extended", "crates/kompoz-material-icons-extended/src/generated"),
+        ("kompoz_material_icons_core", "crates/libs/kompoz-material-icons-core/src/generated"),
+        ("kompoz_material_icons_extended", "crates/libs/kompoz-material-icons-extended/src/generated"),
     ] {
         let mut files: Vec<PathBuf> = fs::read_dir(root.join(dir))
             .map_err(|e| format!("{dir}: {e}"))?

@@ -1,0 +1,235 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super AbsoluteCandleProvider - CandleProvider
+* super AbsolutePixels - AbsoluteScroll
+* super AbsoluteRelativeCandleProvider - CandleProvider
+* super AbsoluteX - AbsoluteScroll
+* super AlignedItemPlacer - HorizontalAxisItemPlacer
+* super AutoRangeProvider - CartesianLayerRangeProvider
+* fn Candle rdd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* fn CandlestickCartesianLayer rddddddd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* super CandlestickCartesianLayer - CartesianLayer
+* fn CandlestickCartesianLayerColors rrr crates/libs/kompoz-vico/src/common/theme.rs
+* super CandlestickCartesianLayerModel - CartesianLayerModel
+* fn CandlestickCartesianLayerModelEntry rrrrrrr crates/libs/kompoz-vico/src/cartesian/data/candlestick.rs
+* super CandlestickDrawingModelInterpolator - CartesianLayerDrawingModelInterpolator
+* kompozable CartesianChartHost rrddddddd crates/libs/kompoz-vico/src/cartesian/host.rs
+* lambdas CartesianChartHost 9/8:placeholder:F0 crates/libs/kompoz-vico/src/cartesian/host.rs
+* kompozable CartesianChartHostOfModel rrdddd crates/libs/kompoz-vico/src/cartesian/host.rs
+* super CartesianDrawingContext - CartesianMeasuringContext
+* fn CartesianLayerPadding dddd crates/libs/kompoz-vico/src/cartesian/context.rs
+* super CartesianMeasuringContext - MeasuringContext
+* super CatmullRomInterpolator - LineInterpolator
+* super ColorScaleAreaFill - AreaFill
+* super ColorScaleLineFill - LineFill
+* fn ColumnCartesianLayer rddddddddddd crates/libs/kompoz-vico/src/cartesian/layer/column.rs
+* super ColumnCartesianLayer - CartesianLayer
+* super ColumnDrawingModelInterpolator - CartesianLayerDrawingModelInterpolator
+* super ContentZoom - Zoom
+* super CountItemPlacer - VerticalAxisItemPlacer
+* super CubicInterpolator - LineInterpolator
+* fn DashedShape dddd crates/libs/kompoz-vico/src/common/dashed_shape.rs
+* super DashedShape - Shape
+* super DecimalValueFormatter - CartesianValueFormatter
+* fn DefaultCartesianMarker rddddd crates/libs/kompoz-vico/src/cartesian/marker/default.rs
+* super DefaultCartesianMarker - CartesianMarker
+* super DefaultMarkerValueFormatter - MarkerValueFormatter
+* super DefaultRangeProvider - CartesianLayerRangeProvider
+* super DoubleAreaFill - AreaFill
+* super DoubleLineFill - LineFill
+* super DrawingContext - MeasuringContext
+* super EndScroll - AbsoluteScroll
+* super Extreme - Zoom
+* super ExtremesItemPlacer - HorizontalAxisItemPlacer
+* fn FadingEdges dddd crates/libs/kompoz-vico/src/cartesian/fading_edges.rs
+* super FillPieSize - PieSize
+* super FixedMinWidth - MinWidth
+* super FixedPieSize - PieSize
+* super FixedRangeProvider - CartesianLayerRangeProvider
+* super FixedZoom - Zoom
+* super GroupedStackKeyProvider - StackKeyProvider
+* fn HorizontalBox rrdddddd crates/libs/kompoz-vico/src/cartesian/decoration.rs
+* super HorizontalBox - Decoration
+* lambdas HorizontalBox 8/0:y:V1 crates/libs/kompoz-vico/src/cartesian/decoration.rs
+* fn HorizontalLegend rddddd crates/libs/kompoz-vico/src/common/legend.rs
+* super HorizontalLegend - Legend
+* lambdas HorizontalLegend 6/0:items:F2 crates/libs/kompoz-vico/src/common/legend.rs
+* fn HorizontalLine rrdddddd crates/libs/kompoz-vico/src/cartesian/decoration.rs
+* super HorizontalLine - Decoration
+* lambdas HorizontalLine 8/0:y:V1 crates/libs/kompoz-vico/src/cartesian/decoration.rs
+* super IntrinsicRangeProvider - CartesianLayerRangeProvider
+* fn LayeredComponent rrdd crates/libs/kompoz-vico/src/common/legend.rs
+* super LayeredComponent - Component
+* fn LegendItem rrr crates/libs/kompoz-vico/src/common/legend.rs
+* fn LineCartesianLayer rddddd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* super LineCartesianLayer - CartesianLayer
+* fn LineCartesianLayerLine rdddddddd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* fn LineCartesianLayerPoint rd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* fn LineComponent rdddddd crates/libs/kompoz-vico/src/common/component.rs
+* super LineComponent - Component
+* super LineDrawingModelInterpolator - CartesianLayerDrawingModelInterpolator
+* fn MarkerCornerBasedShape rd crates/libs/kompoz-vico/src/common/marker_shape.rs
+* super MarkerCornerBasedShape - Shape
+* super MeasuringContext - Density
+* super NeverAutoScroll - AutoScrollCondition
+* super OnModelGrowthAutoScroll - AutoScrollCondition
+* fn PieChart rddddd crates/libs/kompoz-vico/src/pie/chart.rs
+* super PieChartDrawingContext - PieChartMeasuringContext
+* kompozable PieChartHost rrdddddd crates/libs/kompoz-vico/src/pie/host.rs
+* lambdas PieChartHost 8/7:placeholder:F0 crates/libs/kompoz-vico/src/pie/host.rs
+* kompozable PieChartHostOfModel rrddd crates/libs/kompoz-vico/src/pie/host.rs
+* super PieChartMeasuringContext - MeasuringContext
+* fn PieChartModelEntry r crates/libs/kompoz-vico/src/pie/model.rs
+* fn PieChartSlice ddddd crates/libs/kompoz-vico/src/pie/chart.rs
+* super PieSizeInner - PieSize
+* super PieSizeOuter - PieSize
+* kompozable ProvideVicoTheme rr crates/libs/kompoz-vico/src/common/theme.rs
+* lambdas ProvideVicoTheme 2/1:content:F0 crates/libs/kompoz-vico/src/common/theme.rs
+* super RelativePixels - RelativeScroll
+* super RelativeX - RelativeScroll
+* super Saved - DrawScope
+* super SegmentedItemPlacer - HorizontalAxisItemPlacer
+* super SeriesColumnProvider - ColumnProvider
+* super SeriesLineProvider - LineProvider
+* super SeriesSliceProvider - PieChartSliceProvider
+* fn ShapeComponent dddddd crates/libs/kompoz-vico/src/common/component.rs
+* super ShapeComponent - Component
+* super SharpInterpolator - LineInterpolator
+* super ShowOnHover - CartesianMarkerController
+* super ShowOnPress - CartesianMarkerController
+* super SingleAreaFill - AreaFill
+* super SingleLineFill - LineFill
+* super SinglePointProvider - LinePointProvider
+* super SnapFlingBehavior - FlingBehavior
+* super StackedStackKeyProvider - StackKeyProvider
+* super StartScroll - AbsoluteScroll
+* super StepItemPlacer - VerticalAxisItemPlacer
+* fn TextComponent ddddddd crates/libs/kompoz-vico/src/common/text_component.rs
+* super TextMinWidth - MinWidth
+* super ToggleOnTap - CartesianMarkerController
+* super ValuePieValueFormatter - PieValueFormatter
+* fn VerticalLegend rdddd crates/libs/kompoz-vico/src/common/legend.rs
+* super VerticalLegend - Legend
+* lambdas VerticalLegend 5/0:items:F2 crates/libs/kompoz-vico/src/common/legend.rs
+* fn VicoFill r crates/libs/kompoz-vico/src/common/mod.rs
+* fn VicoScrollState ddddddd crates/libs/kompoz-vico/src/cartesian/scroll.rs
+* fn VicoTheme rrddrr crates/libs/kompoz-vico/src/common/theme.rs
+* super XZoom - Zoom
+* super YPercentValueFormatter - CartesianValueFormatter
+* super ZeroPieSize - PieSize
+* fn absolute_candle_provider rdd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* fn absolute_x_scroll rd crates/libs/kompoz-vico/src/cartesian/scroll.rs
+* fn aligned_item_placer ddddd crates/libs/kompoz-vico/src/cartesian/axis/horizontal_placer.rs
+* lambdas aligned_item_placer 5/0:spacing:V1,1:offset:V1 crates/libs/kompoz-vico/src/cartesian/axis/horizontal_placer.rs
+* method animate_scroll rd crates/libs/kompoz-vico/src/cartesian/scroll.rs VicoScrollState
+* method animate_zoom rdd crates/libs/kompoz-vico/src/cartesian/zoom.rs VicoZoomState
+* fn auto_axis_size dd crates/libs/kompoz-vico/src/cartesian/axis/mod.rs
+* method-lambdas build 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/model.rs ColumnCartesianLayerModel
+* method-lambdas build 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/model.rs LineCartesianLayerModel
+* method candlestick_model rrrrrd crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* fn candlestick_model_build rrrrrd crates/libs/kompoz-vico/src/cartesian/data/candlestick.rs
+* fn candlestick_model_build_indexed rrrrd crates/libs/kompoz-vico/src/cartesian/data/candlestick.rs
+* method candlestick_model_indexed rrrrd crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* method candlestick_series rrrrrd crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* method candlestick_series_indexed rrrrd crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* fn catmull_rom_interpolator d crates/libs/kompoz-vico/src/cartesian/layer/interpolator.rs
+* fn color_scale_area_fill dr crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* lambdas color_scale_area_fill 2/1:colors:F1 crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* fn color_scale_line_fill dr crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* lambdas color_scale_line_fill 2/1:colors:F1 crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* method-lambdas column_model 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* method-lambdas column_series 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* fn continuous_stroke dd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* method copy dddddd crates/libs/kompoz-vico/src/common/component.rs ShapeComponent
+* method copy dddddd crates/libs/kompoz-vico/src/common/theme.rs VicoTheme
+* method copy ddddddd crates/libs/kompoz-vico/src/common/component.rs LineComponent
+* fn count_item_placer dd crates/libs/kompoz-vico/src/cartesian/axis/vertical_placer.rs
+* lambdas count_item_placer 2/0:count:V1 crates/libs/kompoz-vico/src/cartesian/axis/vertical_placer.rs
+* fn cubic_interpolator d crates/libs/kompoz-vico/src/cartesian/layer/interpolator.rs
+* fn dashed_stroke dddd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* fn decimal_value_formatter ddddd crates/libs/kompoz-vico/src/cartesian/data/formatter.rs
+* fn default_marker_value_formatter dddddd crates/libs/kompoz-vico/src/cartesian/marker/default.rs
+* fn double_area_fill rrd crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* lambdas double_area_fill 3/2:split_y:V1 crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* fn double_line_fill rrd crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* lambdas double_line_fill 3/2:split_y:V1 crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* method-lambdas extras 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* method-lambdas extras 1/0:block:f1 crates/libs/kompoz-vico/src/pie/model.rs PieChartModelTransaction
+* fn extremes_item_placer d crates/libs/kompoz-vico/src/cartesian/axis/horizontal_placer.rs
+* fn fading_edges_of_width ddd crates/libs/kompoz-vico/src/cartesian/fading_edges.rs
+* fn fixed_axis_size r crates/libs/kompoz-vico/src/cartesian/axis/mod.rs
+* fn fixed_min_width d crates/libs/kompoz-vico/src/common/text_component.rs
+* fn fixed_range_provider dddd crates/libs/kompoz-vico/src/cartesian/data/ranges.rs
+* fn fixed_zoom d crates/libs/kompoz-vico/src/cartesian/zoom.rs
+* kompozable host_impl rrrrrrrr crates/libs/kompoz-vico/src/cartesian/host.rs
+* fn inside_slice_label d crates/libs/kompoz-vico/src/pie/chart.rs
+* fn line_drawing_model_interpolator d crates/libs/kompoz-vico/src/cartesian/data/drawing.rs
+* method-lambdas line_model 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* method-lambdas line_series 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
+* fn outside_slice_label dddddd crates/libs/kompoz-vico/src/pie/chart.rs
+* kompozable pie_host_impl rrrrrr crates/libs/kompoz-vico/src/pie/host.rs
+* method-lambdas pie_model 1/0:block:f1 crates/libs/kompoz-vico/src/pie/model.rs PieChartModelTransaction
+* method-lambdas pie_series 1/0:block:f1 crates/libs/kompoz-vico/src/pie/model.rs PieChartModelTransaction
+* kompozable remember_absolute_candle_provider ddd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* kompozable remember_absolute_relative_candle_provider ddddddddd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* kompozable remember_axis_guideline_component ddddddd crates/libs/kompoz-vico/src/cartesian/axis/mod.rs
+* kompozable remember_axis_label_component ddddddd crates/libs/kompoz-vico/src/cartesian/axis/mod.rs
+* kompozable remember_axis_line_component ddddddd crates/libs/kompoz-vico/src/cartesian/axis/mod.rs
+* kompozable remember_axis_tick_component ddddddd crates/libs/kompoz-vico/src/cartesian/axis/mod.rs
+* kompozable remember_bottom_axis dddddddddddddd crates/libs/kompoz-vico/src/cartesian/axis/horizontal.rs
+* lambdas remember_bottom_axis 14/10:title:V1 crates/libs/kompoz-vico/src/cartesian/axis/horizontal.rs
+* kompozable remember_candlestick_cartesian_layer ddddddd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* kompozable remember_cartesian_chart rddddddddddddd crates/libs/kompoz-vico/src/cartesian/chart.rs
+* lambdas remember_cartesian_chart 14/7:layer_padding:V1,12:get_x_step:V3 crates/libs/kompoz-vico/src/cartesian/chart.rs
+* kompozable remember_column_cartesian_layer ddddddddddd crates/libs/kompoz-vico/src/cartesian/layer/column.rs
+* kompozable remember_default_cartesian_marker rddddd crates/libs/kompoz-vico/src/cartesian/marker/default.rs
+* kompozable remember_default_vico_zoom_state r crates/libs/kompoz-vico/src/cartesian/zoom.rs
+* kompozable remember_end_axis dddddddddddddddd crates/libs/kompoz-vico/src/cartesian/axis/vertical.rs
+* lambdas remember_end_axis 16/12:title:V1 crates/libs/kompoz-vico/src/cartesian/axis/vertical.rs
+* kompozable remember_fading_edges dddd crates/libs/kompoz-vico/src/cartesian/fading_edges.rs
+* kompozable remember_fading_edges_of_width ddd crates/libs/kompoz-vico/src/cartesian/fading_edges.rs
+* kompozable remember_horizontal_legend rddddd crates/libs/kompoz-vico/src/common/legend.rs
+* lambdas remember_horizontal_legend 6/0:items:F2 crates/libs/kompoz-vico/src/common/legend.rs
+* kompozable remember_line ddddddddd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* kompozable remember_line_cartesian_layer ddddd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* kompozable remember_line_component ddddddd crates/libs/kompoz-vico/src/common/component.rs
+* kompozable remember_m3_vico_theme dddddd crates/libs/kompoz-vico/src/common/theme.rs
+* kompozable remember_pie_chart dddddd crates/libs/kompoz-vico/src/pie/chart.rs
+* kompozable remember_pie_rotation_state dd crates/libs/kompoz-vico/src/pie/host.rs
+* kompozable remember_shape_component dddddd crates/libs/kompoz-vico/src/common/component.rs
+* kompozable remember_show_on_hover - crates/libs/kompoz-vico/src/cartesian/marker/mod.rs
+* kompozable remember_show_on_press d crates/libs/kompoz-vico/src/cartesian/marker/mod.rs
+* kompozable remember_start_axis dddddddddddddddd crates/libs/kompoz-vico/src/cartesian/axis/vertical.rs
+* lambdas remember_start_axis 16/12:title:V1 crates/libs/kompoz-vico/src/cartesian/axis/vertical.rs
+* kompozable remember_text_component ddddddd crates/libs/kompoz-vico/src/common/text_component.rs
+* kompozable remember_toggle_on_tap - crates/libs/kompoz-vico/src/cartesian/marker/mod.rs
+* kompozable remember_top_axis dddddddddddddd crates/libs/kompoz-vico/src/cartesian/axis/horizontal.rs
+* lambdas remember_top_axis 14/10:title:V1 crates/libs/kompoz-vico/src/cartesian/axis/horizontal.rs
+* kompozable remember_vertical_legend rdddd crates/libs/kompoz-vico/src/common/legend.rs
+* lambdas remember_vertical_legend 5/0:items:F2 crates/libs/kompoz-vico/src/common/legend.rs
+* kompozable remember_vico_scroll_state ddddddd crates/libs/kompoz-vico/src/cartesian/scroll.rs
+* kompozable remember_vico_zoom_state dddd crates/libs/kompoz-vico/src/cartesian/zoom.rs
+* method-lambdas run_transaction 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelProducer
+* method-lambdas run_transaction 1/0:block:f1 crates/libs/kompoz-vico/src/pie/model.rs PieChartModelProducer
+* fn segmented_item_placer d crates/libs/kompoz-vico/src/cartesian/axis/horizontal_placer.rs
+* method series rd crates/libs/kompoz-vico/src/cartesian/data/model.rs SeriesModelScope
+* method series_of rd crates/libs/kompoz-vico/src/cartesian/data/model.rs SeriesModelScope
+* method series_xy rrd crates/libs/kompoz-vico/src/cartesian/data/model.rs SeriesModelScope
+* fn sharp_filled_candle rd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* fn sharp_hollow_candle rdd crates/libs/kompoz-vico/src/cartesian/layer/candlestick.rs
+* fn single_area_fill rd crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* lambdas single_area_fill 2/1:split_y:V1 crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* fn single_line_fill r crates/libs/kompoz-vico/src/cartesian/layer/fill.rs
+* fn single_point_provider r crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* fn step_item_placer dd crates/libs/kompoz-vico/src/cartesian/axis/vertical_placer.rs
+* lambdas step_item_placer 2/0:step:V1 crates/libs/kompoz-vico/src/cartesian/axis/vertical_placer.rs
+* fn text_axis_size r crates/libs/kompoz-vico/src/cartesian/axis/mod.rs
+* kompozable theme_columns - crates/libs/kompoz-vico/src/cartesian/layer/column.rs
+* kompozable theme_lines - crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* kompozable theme_slices - crates/libs/kompoz-vico/src/pie/chart.rs
+* method-lambdas transact 1/0:block:f1 crates/libs/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelProducer
+* method-lambdas transact 1/0:block:f1 crates/libs/kompoz-vico/src/pie/model.rs PieChartModelProducer
+* kompozable vico_theme - crates/libs/kompoz-vico/src/common/theme.rs
+* fn y_percent_value_formatter ddddd crates/libs/kompoz-vico/src/cartesian/data/formatter.rs

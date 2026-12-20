@@ -97,7 +97,7 @@ The Kotlin syntax has its language server, `kompoz-lsp`: errors on the Kotlin's 
 - **RustRover and CLion**: the plugin in [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md): the language server for the Kotlin, `.kt` highlighting, the KompozR Previews tool window.
 - **Kate**: `kompoz-lsp --kate` installs its language server settings and a command that opens a source's previews.
 
-Build the server with `cargo install --path crates/kompoz-lsp` in KompozR's checkout.
+Build the server with `cargo install --path editors/kompoz-lsp` in KompozR's checkout.
 
 ## Packaging
 

@@ -1,0 +1,126 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_audio_player's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_audio_player
+item	AudioPlayer	AudioPlayer	Function				None	AudioPlayer	NAMED|REACHABLE
+param	audio_mode	audioMode	AudioMode	rust	AudioMode::default()	0
+param	cache_config	cacheConfig	CacheConfig	rust	CacheConfig::default()	0
+item	BUFFERING	BUFFERING	Variant		AudioPlayerState		None	AudioPlayerState	REACHABLE
+item	ErrorListener	ErrorListener	FunInterface				None	ErrorListener	REACHABLE
+param	block	block	impl ErrorListener	none		0	Fn	1	Option<String>	()		0	0
+item	IDLE	IDLE	Variant		AudioPlayerState		None	AudioPlayerState	REACHABLE
+item	PAUSED	PAUSED	Variant		AudioPlayerState		None	AudioPlayerState	REACHABLE
+item	PLAYING	PLAYING	Variant		AudioPlayerState		None	AudioPlayerState	REACHABLE
+item	currentDuration	current_duration	Method		AudioPlayer		Ref	Option<i64>	REACHABLE
+item	currentIndex	current_index	Method		AudioPlayer		Ref	i32	REACHABLE
+item	currentPlayerState	current_player_state	Method		AudioPlayer		Ref	AudioPlayerState	REACHABLE
+item	currentPosition	current_position	Method		AudioPlayer		Ref	Option<i64>	REACHABLE
+item	currentVolume	current_volume	Method		AudioPlayer		Ref	f32	REACHABLE
+item	duration	duration	Property		ComposeAudioPlayerLiveState		Ref	i64	REACHABLE
+item	durationMs	duration_ms	Method		AudioPlayer		Ref	i64	REACHABLE
+item	error	error	Method		AudioPlayer		Ref	Option<VideoPlayerError>	REACHABLE
+item	isLive	is_live	Method		AudioPlayer		Ref	bool	REACHABLE
+item	isPlaying	is_playing	Method		AudioPlayer		Ref	bool	REACHABLE
+item	loop	loop	Method		AudioPlayer		Ref	bool	REACHABLE
+item	new	new	Function		AudioPlayer		None	AudioPlayer	REACHABLE
+param	audio_mode	audioMode	AudioMode	none		0
+param	cache_config	cacheConfig	CacheConfig	none		0
+item	next	next	Method		AudioPlayer		Ref	()	REACHABLE
+item	onError	on_error	Method			ErrorListener	Ref	()	REACHABLE
+param	message	message	Option<String>	none		0
+item	onItemChanged	on_item_changed	Method		AudioPlayer		Ref	Option<Rc<dyn Fn(i32)>>	REACHABLE
+item	pause	pause	Method		AudioPlayer		Ref	()	REACHABLE
+item	play	play	Method		AudioPlayer		Ref	()	REACHABLE
+item	play	play_items	Method		AudioPlayer		Ref	()	NAMED|REACHABLE
+param	items	items	Vec<MediaItem>	none		0
+param	start_index	startIndex	i32	rust	0	0
+item	play	play_url	Method		AudioPlayer		Ref	()	NAMED|REACHABLE
+param	url	url	impl Into<String>	none		0
+param	loop	loop	bool	rust	false	0
+item	playback	playback	Method		AudioPlayer		Ref	MediaPlaybackState	REACHABLE
+item	player	player	Property		ComposeAudioPlayerLiveState		Ref	AudioPlayer	REACHABLE
+item	playlist	playlist	Method		AudioPlayer		Ref	Vec<MediaItem>	REACHABLE
+item	position	position	Property		ComposeAudioPlayerLiveState		Ref	i64	REACHABLE
+item	positionMs	position_ms	Method		AudioPlayer		Ref	i64	REACHABLE
+item	previous	previous	Method		AudioPlayer		Ref	()	REACHABLE
+item	rate	rate	Method		AudioPlayer		Ref	f32	REACHABLE
+item	release	release	Method		AudioPlayer		Ref	()	REACHABLE
+item	rememberAudioPlayerLiveState	remember_audio_player_live_state	Function				None	ComposeAudioPlayerLiveState	KOMPOZABLE|NAMED|REACHABLE
+param	audio_mode	audioMode	AudioMode	rust	AudioMode::default()	0
+param	cache_config	cacheConfig	CacheConfig	rust	CacheConfig::default()	0
+item	repeatMode	repeat_mode	Method		AudioPlayer		Ref	RepeatMode	REACHABLE
+item	seekTo	seek_to	Method		AudioPlayer		Ref	()	REACHABLE
+param	time	time	i64	none		0
+item	selectTrack	select_track	Method		AudioPlayer		Ref	()	REACHABLE
+param	track	track	&MediaTrack	none		0
+item	setLoop	set_loop	Method		AudioPlayer		Ref	()	REACHABLE
+param	value	value	bool	none		0
+item	setOnErrorListener	set_on_error_listener	Method		AudioPlayer		Ref	()	REACHABLE
+param	listener	listener	Option<Rc<dyn ErrorListener>>	none		0	Fn	1	Option<String>	()		0	0
+item	setOnItemChanged	set_on_item_changed	Method		AudioPlayer		Ref	()	REACHABLE
+param	value	value	Option<Rc<dyn Fn(i32)>>	none		0	Fn	1	i32	()		0	0
+item	setRate	set_rate	Method		AudioPlayer		Ref	()	REACHABLE
+param	rate	rate	f32	none		0
+item	setRepeatMode	set_repeat_mode	Method		AudioPlayer		Ref	()	REACHABLE
+param	value	value	RepeatMode	none		0
+item	setShuffle	set_shuffle	Method		AudioPlayer		Ref	()	REACHABLE
+param	value	value	bool	none		0
+item	setVolume	set_volume	Method		AudioPlayer		Ref	()	REACHABLE
+param	volume	volume	f32	none		0
+item	shuffle	shuffle	Method		AudioPlayer		Ref	bool	REACHABLE
+item	skipTo	skip_to	Method		AudioPlayer		Ref	()	REACHABLE
+param	index	index	i32	none		0
+item	state	state	Method		AudioPlayer		Ref	AudioPlayerState	REACHABLE
+item	state	state	Property		ComposeAudioPlayerLiveState		Ref	AudioPlayerState	REACHABLE
+item	stop	stop	Method		AudioPlayer		Ref	()	REACHABLE
+item	tracks	tracks	Method		AudioPlayer		Ref	Vec<MediaTrack>	REACHABLE
+item	volume	volume	Method		AudioPlayer		Ref	f32	REACHABLE
+item	volume	volume	Property		ComposeAudioPlayerLiveState		Ref	f32	REACHABLE
+item	withPlayback	with_playback	Function		AudioPlayer		None	AudioPlayer	REACHABLE
+param	playback	playback	MediaPlaybackState	none		0
+type	AudioPlayer	AudioPlayer
+type	AudioPlayerState	AudioPlayerState
+type	ErrorListener	ErrorListener
+package	AudioPlayer
+package	AudioPlayerState
+package	ComposeAudioPlayerLiveState
+package	ErrorListener
+package	currentDuration
+package	currentIndex
+package	currentPlayerState
+package	currentPosition
+package	currentVolume
+package	durationMs
+package	error
+package	isLive
+package	isPlaying
+package	loop
+package	next
+package	onError
+package	onErrorListener
+package	onItemChanged
+package	pause
+package	play
+package	playback
+package	playlist
+package	positionMs
+package	previous
+package	rate
+package	release
+package	rememberAudioPlayerLiveState
+package	repeatMode
+package	seekTo
+package	selectTrack
+package	setLoop
+package	setOnErrorListener
+package	setOnItemChanged
+package	setRate
+package	setRepeatMode
+package	setShuffle
+package	setVolume
+package	shuffle
+package	skipTo
+package	state
+package	stop
+package	tracks
+package	volume
