@@ -105,3 +105,15 @@ none Sealed
 only WindowHeightSizeClass kompoz_material3_adaptive
 only WindowSizeClass kompoz_material3_adaptive
 only WindowWidthSizeClass kompoz_material3_adaptive
+
+# icon-theme <Kotlin theme> <feature> [core]
+# (stage 20: Material's icon themes, `Icons.Outlined` and `Icons.AutoMirrored.Outlined`, and the umbrella's feature
+# having every icon of one; `core`: the `icons` library has the core set's icons of the theme — their names are
+# kompoz-material-icons-core's data (`data/<theme>.txt`, `data/auto_mirrored_<theme>.txt`) —, the feature the rest.
+# The Kotlin syntax's `Icons.Outlined.Search` without `icons-outlined` calls the theme's marker: "`Icons.Outlined.Search`
+# needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)"; a table, not an item an icon)
+icon-theme Filled icons-filled core
+icon-theme Outlined icons-outlined
+icon-theme Rounded icons-rounded
+icon-theme Sharp icons-sharp
+icon-theme TwoTone icons-twotone

@@ -10,7 +10,12 @@
 //!   another crate's item when a feature is off);
 //! - `crates/kompoz/src/libraries.rs`: for each gated feature, the marker the Kotlin output calls at a use of its
 //!   names (`::kompoz::__kompoz_feature_media!("VideoPlayerSurface")`: nothing with the feature, the "needs the
-//!   `media` library" error without it).
+//!   `media` library" error without it), and for each icon theme's feature (`icon-theme` lines) the marker of
+//!   the Kotlin syntax's icons of the theme (`::kompoz::__kompoz_feature_icons_outlined!("Icons.Outlined.Search")`).
+//!
+//! The icon themes are a table, not an item an icon: `umbrella.txt` has each theme's feature and the names of the
+//! core set's icons the `icons` library has (kompoz-material-icons-core's data), a few dozen lines the Kotlin front
+//! end reads at expansion; the thousands of extended icons cost nothing there.
 //!
 //! And it checks the prelude (`crates/kompoz/src/lib.rs`): a name several crates' packages have is picked by the
 //! table, never by a hand-written `use` (nor by which glob comes first); a gated crate's `pub use` is under its
@@ -28,6 +33,8 @@ const PRELUDE_PICKS: &str = "crates/kompoz/src/prelude_picks.rs";
 const MARKERS: &str = "crates/kompoz/src/libraries.rs";
 const UMBRELLA_LIB: &str = "crates/kompoz/src/lib.rs";
 const UMBRELLA_MANIFEST: &str = "crates/kompoz/Cargo.toml";
+/// kompoz-material-icons-core's data: a theme's icons, a file a theme.
+const ICONS_CORE_DATA: &str = "crates/kompoz-material-icons-core/data";
 
 /// A library of the table.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,9 +54,34 @@ pub struct Pick {
     pub path: String,
 }
 
+/// An icon theme of the table: its Kotlin name (`Outlined`), the umbrella's feature having every icon of it, and
+/// whether the `icons` library has the core set's icons of it (`Filled`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IconTheme {
+    pub theme: String,
+    pub feature: String,
+    pub core: bool,
+}
+
+impl IconTheme {
+    /// Its data files' name (`TwoTone` → `two_tone`).
+    fn snake(&self) -> String {
+        let mut out = String::new();
+        for (i, c) in self.theme.chars().enumerate() {
+            if c.is_ascii_uppercase() && i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        }
+        out
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Table {
     pub libraries: Vec<Library>,
+    /// Material's icon themes (`icon-theme` lines).
+    pub icon_themes: Vec<IconTheme>,
     pub picks: Vec<Pick>,
     /// The names the packages' catalogs have that no crate's prelude has as an item (a method's, a variant's, a
     /// private module's): never the prelude's.
@@ -80,7 +112,15 @@ impl Table {
                 }
                 ["none", name] => t.nones.push(name.to_string()),
                 ["only", name, krate] => t.onlys.push((name.to_string(), krate.to_string())),
-                _ => return Err(format!("{TABLE}:{}: neither `library …`, `pick …` nor `none …`: {line}", n + 1)),
+                ["icon-theme", theme, feature, ref rest @ ..] if matches!(rest, [] | ["core"]) => t
+                    .icon_themes
+                    .push(IconTheme { theme: theme.to_string(), feature: feature.to_string(), core: !rest.is_empty() }),
+                _ => {
+                    return Err(format!(
+                        "{TABLE}:{}: neither `library …`, `pick …`, `none …`, `only …` nor `icon-theme …`: {line}",
+                        n + 1
+                    ));
+                }
             }
         }
         let mut seen = BTreeSet::new();
@@ -195,16 +235,43 @@ pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Ve
         return Err(format!("{TABLE}: {k} isn't a dependency of the umbrella ({UMBRELLA_MANIFEST})"));
     }
     let gated = |l: &Library| l.feature.as_ref().is_some_and(|f| features.contains(f));
+    if let Some(t) = table.icon_themes.iter().find(|t| !features.contains(&t.feature)) {
+        return Err(format!("{TABLE}: the icon theme {}'s feature {} isn't the umbrella's", t.theme, t.feature));
+    }
+    let icons = icon_core(root, &table)?;
     let lib = read(UMBRELLA_LIB)?;
     check_prelude(&table, &lib, packages, &feature_map)?;
     Ok(vec![
-        (UMBRELLA_INDEX.to_string(), render_umbrella(&table, packages, &gated)),
+        (UMBRELLA_INDEX.to_string(), render_umbrella(&table, packages, &icons, &gated)),
         (PRELUDE_PICKS.to_string(), render_picks(&table, &gated)),
         (MARKERS.to_string(), render_markers(&table, &gated)),
     ])
 }
 
-fn render_umbrella(table: &Table, packages: &BTreeSet<(String, String)>, gated: &dyn Fn(&Library) -> bool) -> String {
+/// The core set's icons of the themes the `icons` library has (`core`): (theme — `Filled`, `AutoMirrored.Filled` —,
+/// name), from kompoz-material-icons-core's data files (an icon a line, its name first).
+fn icon_core(root: &Path, table: &Table) -> Result<BTreeSet<(String, String)>, String> {
+    let mut out = BTreeSet::new();
+    for t in table.icon_themes.iter().filter(|t| t.core) {
+        for (theme, file) in [
+            (t.theme.clone(), format!("{ICONS_CORE_DATA}/{}.txt", t.snake())),
+            (format!("AutoMirrored.{}", t.theme), format!("{ICONS_CORE_DATA}/auto_mirrored_{}.txt", t.snake())),
+        ] {
+            let text = fs::read_to_string(root.join(&file)).map_err(|e| format!("{file}: {e}"))?;
+            for line in text.lines().filter(|l| !l.is_empty()) {
+                out.insert((theme.clone(), line.split('|').next().unwrap_or_default().to_string()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn render_umbrella(
+    table: &Table,
+    packages: &BTreeSet<(String, String)>,
+    icons: &BTreeSet<(String, String)>,
+    gated: &dyn Fn(&Library) -> bool,
+) -> String {
     let rec = |fields: &[&str]| fields.iter().map(|f| kompoz_api_index::escape(f)).collect::<Vec<_>>().join("\t");
     let mut out = format!(
         "{}\n# The umbrella crate's libraries, the prelude's picks and every library's Kotlin package names. Written by\n\
@@ -228,6 +295,12 @@ fn render_umbrella(table: &Table, packages: &BTreeSet<(String, String)>, gated: 
         if table.library_of(krate).is_some() {
             let _ = writeln!(out, "{}", rec(&["catalog", name, krate]));
         }
+    }
+    for t in &table.icon_themes {
+        let _ = writeln!(out, "{}", rec(&["icon-theme", &t.theme, &t.feature, if t.core { "1" } else { "0" }]));
+    }
+    for (theme, name) in icons {
+        let _ = writeln!(out, "{}", rec(&["icon-core", theme, name]));
     }
     out
 }
@@ -270,7 +343,8 @@ fn render_markers(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
         "//! @generated by `cargo xtask kotlin-index` from crates/kompoz/libraries.txt (do not edit): for each library\n\
          //! the umbrella's features gate, the marker the Kotlin syntax's output calls where it uses one of the library's\n\
          //! names (`::kompoz::__kompoz_feature_media!(\"VideoPlayerSurface\")`): nothing with the feature, a clear\n\
-         //! error without it; and the placeholders the prelude has for a gated library's picks without its feature.\n",
+         //! error without it (an icon theme's feature's too: `__kompoz_feature_icons_outlined!(\"Icons.Outlined.Search\")`);\n\
+         //! and the placeholders the prelude has for a gated library's picks without its feature.\n",
     );
     let mut features: Vec<(&str, &str)> = table
         .libraries
@@ -278,6 +352,8 @@ fn render_markers(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
         .filter(|l| gated(l))
         .filter_map(|l| l.feature.as_deref().map(|f| (f, l.name.as_str())))
         .collect();
+    // (an icon theme's feature: "`Icons.Outlined.Search` needs the `icons-outlined` library")
+    features.extend(table.icon_themes.iter().map(|t| (t.feature.as_str(), t.feature.as_str())));
     features.sort();
     features.dedup();
     for (f, name) in &features {
@@ -589,12 +665,46 @@ mod tests {
         assert!(markers.contains("macro_rules! __kompoz_feature_material3"));
         assert!(markers.contains("needs the `material3` library (feature `material3` of `kompoz`)"));
         assert!(markers.contains("pub struct Surface;"));
-        let umbrella =
-            render_umbrella(&t, &packages(&[("Surface", "kompoz_material3"), ("Other", "kompoz_x")]), &material);
+        let umbrella = render_umbrella(
+            &t,
+            &packages(&[("Surface", "kompoz_material3"), ("Other", "kompoz_x")]),
+            &BTreeSet::new(),
+            &material,
+        );
         assert!(umbrella.contains("library\tkompoz_material3\tmaterial3\tmaterial3\t1\n"));
         assert!(umbrella.contains("library\tkompoz_ui\tcore\t-\t0\n"));
         assert!(umbrella.contains("pick\tSurface\tkompoz_material3\n"));
         assert!(umbrella.contains("catalog\tSurface\tkompoz_material3\n") && !umbrella.contains("Other"));
+        assert!(!umbrella.contains("icon-"));
+    }
+
+    #[test]
+    fn icon_themes_have_markers_and_a_table() {
+        let t = Table::parse(&format!(
+            "{TABLE_TEXT}library icons icons kompoz_material_icons_core\n\
+             icon-theme Filled icons-filled core\nicon-theme TwoTone icons-twotone\n"
+        ))
+        .unwrap();
+        assert_eq!(t.icon_themes[0], IconTheme { theme: "Filled".into(), feature: "icons-filled".into(), core: true });
+        assert_eq!(t.icon_themes[1].snake(), "two_tone");
+        assert!(Table::parse("icon-theme Filled icons-filled extra\n").is_err());
+        let markers = render_markers(&t, &|_| true);
+        assert!(markers.contains("macro_rules! __kompoz_feature_icons_twotone"));
+        assert!(markers.contains("needs the `icons-twotone` library (feature `icons-twotone` of `kompoz`)"));
+        let icons = BTreeSet::from([
+            ("AutoMirrored.Filled".to_string(), "ArrowBack".to_string()),
+            ("Filled".to_string(), "Add".to_string()),
+        ]);
+        let umbrella = render_umbrella(&t, &BTreeSet::new(), &icons, &|_| true);
+        assert!(umbrella.contains("icon-theme\tFilled\ticons-filled\t1\nicon-theme\tTwoTone\ticons-twotone\t0\n"));
+        assert!(umbrella.contains("icon-core\tAutoMirrored.Filled\tArrowBack\nicon-core\tFilled\tAdd\n"));
+        // (the real table's core set: kompoz-material-icons-core's data)
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let real = Table::parse(&fs::read_to_string(root.join(TABLE)).unwrap()).unwrap();
+        let core = icon_core(root, &real).unwrap();
+        assert!(core.contains(&("Filled".to_string(), "Search".to_string())));
+        assert!(core.contains(&("AutoMirrored.Filled".to_string(), "ArrowBack".to_string())));
+        assert!(!core.iter().any(|(theme, _)| theme.contains("Outlined")));
     }
 
     #[test]

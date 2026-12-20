@@ -6,6 +6,8 @@
 ::kompoz::__kompoz_feature_material3!("IconButton");
 ::kompoz::__kompoz_feature_material3!("clickableItem");
 ::kompoz::__kompoz_feature_material3!("toggleableItem");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.MoreVert");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Add");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Groups(source: MutableInteractionSource, bold: bool) {

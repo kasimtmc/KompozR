@@ -9,6 +9,12 @@
 //! feature (`::kompoz::__kompoz_feature_media!("VideoPlayerSurface");`), nothing where the feature is on, the same
 //! error where it is off.
 //!
+//! Material's icons are a table, not items of the index: an icon of a theme a feature of its own has
+//! (`Icons.Outlined.Search`, `icons-outlined`; `Icons.Filled.Alarm`, `icons-filled`, where the core set's filled
+//! icons are the `icons` library's) is used beside the theme feature's marker
+//! (`::kompoz::__kompoz_feature_icons_outlined!("Icons.Outlined.Search");`), from the umbrella's `icon-theme` and
+//! `icon-core` records.
+//!
 //! What is read: the names of the text as written (not a member's after `.`, not an import's: those are the
 //! imports' check), each once, that the text and its crate don't declare.
 
@@ -59,7 +65,70 @@ pub(crate) fn check(
             diags.push(d);
         }
     }
+    // (a Material icon: its theme's feature's marker — `Icons.Outlined.Search`, `icons-outlined`'s —, the `icons`
+    // library's for the core set's filled icons; not where the text or the crate has an `Icons` of its own)
+    if let Some(umbrella) = umbrella
+        && !own.contains("Icons")
+        && !declared("Icons")
+    {
+        let mut icons = Vec::new();
+        icons_in(tokens, &mut icons);
+        let mut seen = BTreeSet::new();
+        for (theme, name, loc) in icons {
+            let Some(feature) = crate::index::icon_feature(&theme, &name) else { continue };
+            let written = format!("Icons.{theme}.{name}");
+            if !seen.insert(written.clone()) {
+                continue;
+            }
+            let span = spans.span_of(loc);
+            let marker = Ident::new(&format!("__kompoz_feature_{}", feature.replace('-', "_")), span);
+            let umbrella = crate::codegen::respan(umbrella.clone(), span);
+            markers.extend(quote_spanned!(span=> #umbrella::#marker!(#written);));
+        }
+    }
     markers
+}
+
+/// The Material icons the text names: `Icons.<theme>.<name>` and `Icons.AutoMirrored.<theme>.<name>` — (theme as
+/// written after `Icons.`, name, where from `Icons` to the name) —, `Icons` not a member's (`x.Icons`), not in an
+/// `import` or `package` line; a string template's too.
+fn icons_in(tokens: &[Token], out: &mut Vec<(String, String, Loc)>) {
+    const THEMES: &[&str] = &["Filled", "Outlined", "Rounded", "Sharp", "TwoTone", "Default"];
+    let mut header = false;
+    let dot = |k: usize| tokens.get(k).is_some_and(|t| t.is_op("."));
+    let word = |k: usize| tokens.get(k).filter(|t| t.kind == (TokenKind::Ident { backticked: false }));
+    for k in 0..tokens.len() {
+        let t = &tokens[k];
+        if k == 0 || tokens[k - 1].kind == TokenKind::Newline {
+            header = t.is_word("import") || t.is_word("package");
+        }
+        if header {
+            continue;
+        }
+        if let TokenKind::String { pieces, .. } = &t.kind {
+            for p in pieces {
+                if let StringPiece::Expr { tokens, .. } = p {
+                    icons_in(tokens, out);
+                }
+            }
+            continue;
+        }
+        let member = k > 0 && [".", "?.", "::"].iter().any(|op| tokens[k - 1].is_op(op));
+        if !t.is_word("Icons") || member || !dot(k + 1) {
+            continue;
+        }
+        let (theme, at) = match word(k + 2) {
+            Some(m) if m.text == "AutoMirrored" && dot(k + 3) => match word(k + 4) {
+                Some(th) if THEMES.contains(&th.text.as_str()) => (format!("AutoMirrored.{}", th.text), k + 5),
+                _ => continue,
+            },
+            Some(th) if THEMES.contains(&th.text.as_str()) => (th.text.clone(), k + 3),
+            _ => continue,
+        };
+        if let (true, Some(name)) = (dot(at), word(at + 1)) {
+            out.push((theme, name.text.clone(), t.loc.to(name.loc)));
+        }
+    }
 }
 
 /// The names the text declares: functions, values, classes, parameters (`x: T`), lambdas' parameters (`x ->`).
@@ -118,7 +187,10 @@ fn names_in(tokens: &[Token], out: &mut Vec<(String, Loc)>) {
         const INFIX: &[&str] =
             &["step", "until", "downTo", "to", "and", "or", "xor", "shl", "shr", "ushr", "rangeTo", "rangeUntil"];
         let infix = INFIX.contains(&t.text.as_str()) && k > 0 && !tokens[k - 1].is_op("(") && !tokens[k - 1].is_op(",");
-        if !member && !label && !infix {
+        // (Kotlin's own names: a property accessor's backing `field` — the tray library has a function `field` —, a
+        // lambda's `it`)
+        let kotlins = matches!(t.text.as_str(), "field" | "it");
+        if !member && !label && !infix && !kotlins {
             out.push((t.text.clone(), t.loc));
         }
     }
@@ -140,15 +212,18 @@ mod tests {
         .unwrap();
         ix.add(
             "kompoz-kotlin-index 1\ncrate\tkompoz_extras\n\
-             item\tSparkle\tSparkle\tFunction\t\t\t\tNone\t()\tKOMPOZABLE|REACHABLE\npackage\tSparkle\n",
+             item\tSparkle\tSparkle\tFunction\t\t\t\tNone\t()\tKOMPOZABLE|REACHABLE\npackage\tSparkle\n\
+             item\tfield\tfield\tFunction\t\t\t\tNone\t()\tREACHABLE\npackage\tfield\n",
             false,
         )
         .unwrap();
         ix.add(
             "kompoz-umbrella-index 1\ncrate\tkompoz\n\
              library\tkompoz_ui\tcore\t-\t0\nlibrary\tkompoz_media_player\tmedia\tmedia\t0\n\
-             library\tkompoz_extras\textras\textras\t1\n\
-             catalog\tModifier\tkompoz_ui\ncatalog\tVideoPlayerSurface\tkompoz_media_player\ncatalog\tSparkle\tkompoz_extras\n",
+             library\tkompoz_extras\textras\textras\t1\nlibrary\tkompoz_material_icons_core\ticons\ticons\t1\n\
+             catalog\tModifier\tkompoz_ui\ncatalog\tVideoPlayerSurface\tkompoz_media_player\ncatalog\tSparkle\tkompoz_extras\n\
+             icon-theme\tFilled\ticons-filled\t1\nicon-theme\tOutlined\ticons-outlined\t0\n\
+             icon-core\tAutoMirrored.Filled\tArrowBack\nicon-core\tFilled\tAdd\n",
             true,
         )
         .unwrap();
@@ -160,11 +235,11 @@ mod tests {
     fn a_fragment_reads() {
         let ix = index();
         assert_eq!(ix.crates, ["kompoz_extras", "kompoz_ui"]);
-        assert_eq!(ix.items.len(), 2);
+        assert_eq!(ix.items.len(), 3);
         assert_eq!(ix.items[0].kotlin, "Modifier");
         assert_eq!(ix.items[1].flags, crate::index::flags::KOMPOZABLE | crate::index::flags::REACHABLE);
         assert_eq!(
-            ix.libraries[1],
+            ix.libraries[2],
             Library { krate: "kompoz_media_player", library: "media", feature: "media", gated: false }
         );
         let mut bad = Index::default();
@@ -229,5 +304,60 @@ mod tests {
         assert!(!translate("@Kompozable fun A() { Sparkle() }", false).tokens.to_string().contains("__kompoz_feature"));
         // (a core name: none)
         assert!(!translate("val m = Modifier", true).tokens.to_string().contains("__kompoz_feature"));
+    }
+
+    fn markers(text: &str) -> Vec<String> {
+        let out = translate(text, true).tokens.to_string();
+        out.split(';')
+            .filter(|s| s.contains("__kompoz_feature_icons"))
+            .map(|s| s.trim().replace(":: kompoz :: ", "").replace(" ! ", "!"))
+            .collect()
+    }
+
+    #[test]
+    fn an_icon_of_a_themes_feature_calls_its_marker() {
+        assert_eq!(
+            markers(
+                "val a = Icons.Outlined.Search\nval b = Icons.Outlined.Search\nval c = Icons.AutoMirrored.Outlined.Send"
+            ),
+            [
+                "__kompoz_feature_icons_outlined!(\"Icons.Outlined.Search\")",
+                "__kompoz_feature_icons_outlined!(\"Icons.AutoMirrored.Outlined.Send\")"
+            ],
+            "once a name"
+        );
+        // (the core set's filled icons are the `icons` library's; the rest `icons-filled`'s, `Default` is `Filled`)
+        assert_eq!(
+            markers(
+                "val a = Icons.Filled.Add\nval b = Icons.AutoMirrored.Filled.ArrowBack\nval c = Icons.Default.Alarm\n\
+                 val d = \"${Icons.Filled.Alarm}\""
+            ),
+            [
+                "__kompoz_feature_icons!(\"Icons.Filled.Add\")",
+                "__kompoz_feature_icons!(\"Icons.AutoMirrored.Filled.ArrowBack\")",
+                "__kompoz_feature_icons_filled!(\"Icons.Default.Alarm\")",
+                "__kompoz_feature_icons_filled!(\"Icons.Filled.Alarm\")"
+            ]
+        );
+        // (a theme the table hasn't: none)
+        assert!(markers("val a = Icons.Rounded.Search").is_empty());
+    }
+
+    #[test]
+    fn names_that_only_look_like_icons_call_no_marker() {
+        // (Kotlin's `List`, a core icon's name too; a member `Icons`; the file's own `Icons`; an import)
+        for text in [
+            "val l = List(3) { it }\nval m = listOf(Search)",
+            "fun f(x: Holder) = x.Icons.Outlined.Search",
+            "object Icons { object Outlined { val Search = 1 } }\nval s = Icons.Outlined.Search",
+            "import androidx.compose.material.icons.outlined.Search\nfun f() {}",
+        ] {
+            assert!(markers(text).is_empty(), "{text}: {:?}", markers(text));
+        }
+        // (Kotlin's backing `field`, a gated library's catalog name too: no marker)
+        let field = translate("var n: Int = 0\n    set(value) { field = value }\nval s = Sparkle", true);
+        assert!(!field.tokens.to_string().contains("\"field\""), "{}", field.tokens);
+        // (no umbrella: no marker, rustc's error)
+        assert!(!translate("val a = Icons.Outlined.Search", false).tokens.to_string().contains("__kompoz_feature"));
     }
 }

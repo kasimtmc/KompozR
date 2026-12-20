@@ -2,6 +2,8 @@
 ::kompoz::__kompoz_feature_material3!("Text");
 ::kompoz::__kompoz_feature_material3!("ShortNavigationBar");
 ::kompoz::__kompoz_feature_material3!("ShortNavigationBarItem");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Home");
+::kompoz::__kompoz_feature_icons!("Icons.Filled.Star");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Bars(selected: i32, on_select: impl ::core::ops::Fn(i32) + 'static) {
