@@ -4,8 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
-  # (by hand: the JetBrains plugin's build too, which downloads the IDEs it is built and verified against)
+  # (by hand: the JetBrains plugin's build too, which downloads the IDEs it is built and verified against; every job
+  # by default, or the change's jobs against main: `gh workflow run ci.yml --ref <branch> -f selection=affected`)
   workflow_dispatch:
+    inputs:
+      selection:
+        description: "full: every job; affected: the jobs the branch's change against main needs (cargo xtask affected)"
+        type: choice
+        options: [full, affected]
+        default: full
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,7 +22,54 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
+  # (stage 20) Change-based CI: which jobs this run needs, from the files it changes (`cargo xtask affected`; what
+  # each job covers is one table, xtask/src/affected.rs's JOBS). Everything on a push to main or a tag, and on a run
+  # by hand unless its `selection` input is `affected`; a pull request's change against its base, any other run's
+  # against main. Every other job needs this one and runs if its `jobs` output names it; ci-ok, last, is the check
+  # branch protection requires; ci-times, after it, the run's times against its kind's target (xtask/ci-times.txt).
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.affected.outputs.full }}
+      kind: ${{ steps.affected.outputs.kind }}
+      jobs: ${{ steps.affected.outputs.jobs }}
+      packages: ${{ steps.affected.outputs.packages }}
+      cargo-args: ${{ steps.affected.outputs.cargo-args }}
+      cargo-args-no-showcase: ${{ steps.affected.outputs.cargo-args-no-showcase }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # (the history for the merge base, the files' contents only where they are checked out)
+          fetch-depth: 0
+          filter: blob:none
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # (xtask's build, the ci-times job's too)
+          shared-key: xtask
+      - name: cargo xtask affected
+        id: affected
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SELECTION: ${{ inputs.selection }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$REF" = refs/heads/main ] || [[ "$REF" == refs/tags/* ]]; then
+            args=(--full)
+          elif [ "$EVENT" = workflow_dispatch ] && [ "$SELECTION" != affected ]; then
+            args=(--full)
+          elif [ "$EVENT" = pull_request ]; then
+            args=(--base "origin/$BASE_REF")
+          else
+            args=(--base origin/main)
+          fi
+          cargo xtask affected "${args[@]}" --github-output "$GITHUB_OUTPUT" | tee "$RUNNER_TEMP/affected.txt"
+          { echo '```'; cat "$RUNNER_TEMP/affected.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   linux:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -44,11 +98,10 @@ jobs:
       # the features job's); the budgets: the crates the counter example and the umbrella's core build.
       - run: cargo xtask features --check
       - run: cargo xtask budgets --check
-      # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
-      # (which `cargo test --workspace` below compiles and runs, both syntaxes), each in both languages' pages; the
-      # components list (docs/components.md, .tr.md) the API index's.
-      - run: cargo xtask docs --check
-      - run: cargo xtask components-list --check
+      # (stage 20) The change-based selection's tables as the workflow and the code say: every job here is in
+      # xtask/src/affected.rs's JOBS (and needs the changes job, asks it for its name), every platform the code
+      # gates is declared in its PLATFORMS.
+      - run: cargo xtask affected --check
       # (stage 20) The Android parts' Kotlin packages: the core's `dev.kompozr`, each library's `dev.kompozr.<library>`
       # (namespace, package lines, manifest entries, keep rules), and every class the Rust side names is there.
       - run: cargo xtask android-packages --check
@@ -86,9 +139,13 @@ jobs:
           cargo xtask adaptive-strings --check
           cargo xtask compose-ui-strings --check
           cargo xtask material-icons --check
-      - run: cargo clippy --workspace --all-targets
-      - run: cargo test --workspace
+      # (stage 20) The affected packages' (`--workspace` on a full run: the changes job's `cargo-args`)
+      - run: cargo clippy $CARGO_ARGS --all-targets
         env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+      - run: cargo test $CARGO_ARGS
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
           KOMPOZ_XKB_REQUIRED: "1"
           KOMPOZ_DBUS_REQUIRED: "1"
           KOMPOZ_CURL_REQUIRED: "1"
@@ -97,6 +154,23 @@ jobs:
       # stripped copy measured against xtask/budgets.txt — the bytes CI measured plus the line's tolerance, over it
       # fails —; its build time a warning only. The numbers, and the lines to record, in the job's summary.
       - run: cargo xtask budgets --size
+        if: contains(fromJSON(needs.changes.outputs.packages), 'counter')
+
+  # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
+  # (which the linux job's tests compile and run, both syntaxes), each in both languages' pages; the components list
+  # (docs/components.md, .tr.md) the API index's. (stage 20: its own job, the one a docs-only change runs)
+  docs:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: docs
+      - run: cargo xtask docs --check
+      - run: cargo xtask components-list --check
 
   # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-webview's wpe_webview test:
   # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,
@@ -104,6 +178,8 @@ jobs:
   # wpewebkit was removed in 2022), so it runs in an Arch Linux container, whose wpewebkit is the current one (as
   # the machine it was written on).
   linux-wpe:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'linux-wpe')
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
@@ -125,6 +201,8 @@ jobs:
   # headless backend has no input a client can make: the Wayland drags run on kwin, locally). The wallpaper isn't looked for (the same shots everywhere), nor the desktop's services
   # (no session bus).
   linux-display:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'linux-display')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -266,6 +344,8 @@ jobs:
   # The GPU renderer's tests on Vulkan on lavapipe (Mesa's, on the CPU), with the validation layers: no device is a
   # failure, so is an error the layers report; the scenes against tests/golden (lavapipe's pictures).
   gpu:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'gpu')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -372,6 +452,8 @@ jobs:
   # with Slang's pinned release (its URL and SHA-256), cached, and
   # SPIRV-Tools' spirv-val.
   shaders:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'shaders')
     runs-on: ubuntu-latest
     env:
       SLANG_VERSION: "2026.20"
@@ -406,6 +488,8 @@ jobs:
   # The unsafe code of the pure crates under Miri, the quick runs (a few minutes); the slower ones (the decoders on
   # real streams, the GPU crate's pure parts) run weekly in miri-weekly.yml.
   miri:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'miri')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -440,6 +524,8 @@ jobs:
   # the run instead of skipping): the toolchain's rust-analyzer behind it and behind the shadow project (rustc's
   # errors on Kotlin lines), KSyntaxHighlighting's command line highlighter for Kate's KompozR.
   lsp:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'lsp')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -469,6 +555,8 @@ jobs:
   # features whose gated names must fail with the "needs the `material3` library (feature `material3` of `kompoz`)"
   # messages. `cargo xtask features --list` shows the steps.
   features:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'features')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -484,6 +572,8 @@ jobs:
         run: cargo xtask features --chunk ${{ matrix.chunk }}/4
 
   cross:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'cross')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -497,12 +587,19 @@ jobs:
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends binutils-mingw-w64-x86-64
+      # (stage 20) The affected packages (`--workspace` on a full run)
       - name: Windows (x86_64-pc-windows-gnu)
-        run: cargo clippy --workspace --all-targets --target x86_64-pc-windows-gnu
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+        run: cargo clippy $CARGO_ARGS --all-targets --target x86_64-pc-windows-gnu
       - name: Android (aarch64-linux-android)
-        run: cargo clippy --workspace --all-targets --target aarch64-linux-android -- -A clippy::missing_const_for_thread_local
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+        run: cargo clippy $CARGO_ARGS --all-targets --target aarch64-linux-android -- -A clippy::missing_const_for_thread_local
       - name: macOS (aarch64-apple-darwin)
-        run: cargo clippy --workspace --all-targets --target aarch64-apple-darwin
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+        run: cargo clippy $CARGO_ARGS --all-targets --target aarch64-apple-darwin
       # (stage 20 U6) The umbrella's core alone on each (the workspace above has every library: the showcase's
       # `full`).
       - name: The umbrella's core alone (Windows, Android, macOS)
@@ -528,6 +625,8 @@ jobs:
   # build, in the `android` profile), kept as an artifact. Running it on an emulator is the android-emulator job's
   # (A4).
   android:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'android')
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: "29.0.14206865"
@@ -539,10 +638,12 @@ jobs:
           components: clippy
           targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy (aarch64-linux-android, x86_64-linux-android)
+      - name: Clippy (aarch64-linux-android, x86_64-linux-android; the affected packages, `--workspace` on a full run)
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
         run: |
           for target in aarch64-linux-android x86_64-linux-android; do
-            cargo clippy --workspace --all-targets --target "$target" -- -D warnings -A clippy::missing_const_for_thread_local
+            cargo clippy $CARGO_ARGS --all-targets --target "$target" -- -D warnings -A clippy::missing_const_for_thread_local
           done
       # (Java, Gradle's caches saved from this branch too, Maven Central through Google's mirror, Gradle's retries:
       # .github/actions/gradle)
@@ -627,8 +728,8 @@ jobs:
   # verdicts). Logcat and the shots kept as an artifact.
   # On main and by hand only (about 20 minutes); the system image and the AVD (with its booted snapshot) cached.
   android-emulator:
-    if: github.event_name != 'pull_request'
-    needs: android
+    needs: [changes, android]
+    if: github.event_name != 'pull_request' && contains(fromJSON(needs.changes.outputs.jobs), 'android-emulator')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -830,6 +931,8 @@ jobs:
   # Direct3D 11 has its own steps: kompoz-gpu's tests on WARP against the same goldens, and the showcase packaged for
   # Direct3D 11 alone (`--gpu-backend d3d11`: no lavapipe, no loader) run from its folder on WARP.
   windows:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'windows')
     runs-on: windows-latest
     defaults:
       run:
@@ -849,8 +952,10 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy (Windows' cfg)
-        run: cargo clippy --workspace --all-targets
+      - name: Clippy (Windows' cfg; the affected packages, `--workspace` on a full run)
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+        run: cargo clippy $CARGO_ARGS --all-targets
       - uses: actions/cache@v4
         id: mesa
         with:
@@ -910,12 +1015,17 @@ jobs:
           if ($feature -and $feature.InstallState -ne 'Installed') { Install-WindowsFeature Server-Media-Foundation | Format-List }
           Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue | Format-List Name, InstallState
           Get-ChildItem C:\Windows\System32\mfmediaengine.dll, C:\Windows\System32\mfplat.dll | Format-List Name, Length
-      - name: The workspace's tests (GPU tests on lavapipe)
+      - name: The workspace's tests (GPU tests on lavapipe; the affected packages, the whole workspace on a full run)
         if: success() || failure()
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args-no-showcase }}
+          SHOWCASE: ${{ contains(fromJSON(needs.changes.outputs.packages), 'showcase') }}
         run: |
-          cargo test --workspace --no-fail-fast --exclude showcase
-          cargo test -p showcase --lib
-          cargo test -p showcase --test headless
+          if [ -n "$CARGO_ARGS" ]; then cargo test $CARGO_ARGS --no-fail-fast; fi
+          if [ "$SHOWCASE" = true ]; then
+            cargo test -p showcase --lib
+            cargo test -p showcase --test headless
+          fi
       # (stage 19) The renderer on Direct3D 11's WARP (Windows' own, on the CPU), its shaders' HLSL compiled by the
       # system's d3dcompiler_47.dll: every test and scene against tests/golden, as on lavapipe; the debug layer where
       # the runner has it (its errors fail the tests).
@@ -1144,6 +1254,8 @@ jobs:
   # the Counter by CI's script), then the workspace's tests. Each step runs
   # whether those before failed or not (each tells something of its own); the pictures that differ are kept.
   macos:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -1299,9 +1411,11 @@ jobs:
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(sips -g pixelWidth -g pixelHeight shots/before.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 360x480
           test "$(sips -g pixelWidth -g pixelHeight shots/resized.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 500x400
-      - name: The workspace's tests
+      - name: The workspace's tests (the affected packages, the whole workspace on a full run)
         if: success() || failure()
-        run: cargo test --workspace --no-fail-fast
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+        run: cargo test $CARGO_ARGS --no-fail-fast
       - name: The Counter's shots, and the pictures that differ from their goldens
         if: always()
         uses: actions/upload-artifact@v4
@@ -1325,6 +1439,8 @@ jobs:
   # exceptions and jumps unwind), with the standard exception-handling instructions. The same pin and flags are the
   # `cargo check-web` alias's (.cargo/config.toml).
   web-check:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'web-check')
     runs-on: ubuntu-latest
     env:
       WEB_NIGHTLY: nightly-2026-11-13
@@ -1336,7 +1452,10 @@ jobs:
           toolchain: ${{ env.WEB_NIGHTLY }}
           components: rust-src, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy --workspace --target wasm32-unknown-unknown -Zbuild-std=std,panic_unwind
+      # (stage 20) The affected packages (`--workspace` on a full run)
+      - run: cargo clippy $CARGO_ARGS --target wasm32-unknown-unknown -Zbuild-std=std,panic_unwind
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
 
   # kompoz-gpu's GPU tests in browsers, on WebGPU (`cargo xtask web-gpu-test`): built for the web on its pinned
   # nightly (std rebuilt with unwinding), served from 127.0.0.1 and run headless; every test and all of tests/golden
@@ -1346,6 +1465,8 @@ jobs:
   # Then the web platform (`cargo xtask web test`): the Counter and the showcase in the browser, run by scripts, their
   # shots against their headless runs' on lavapipe (the same scripts, fonts and environment), within the goldens' three.
   web-gpu:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'web-gpu')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -1422,6 +1543,8 @@ jobs:
   # AppStream metadata validated), and `cargo xtask new` for real: a Kotlin-syntax app and a Rust one made outside the workspace, built,
   # run headless (a click changing the shot) and packaged from their own manifest.
   package:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'package')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -1463,7 +1586,8 @@ jobs:
   # The other platforms' packages (Windows, macOS, Android, the web) by hand: the release workflow's jobs as a dry
   # run (its packages kept as artifacts; a release only ever from a pushed tag).
   packages:
-    if: github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON(needs.changes.outputs.jobs), 'packages')
     uses: ./.github/workflows/release.yml
     # (what the called workflow's jobs may ask for, its release job's included: a called workflow can't be given
     # less than it declares; that job runs only on a pushed tag, never from here)
@@ -1472,6 +1596,8 @@ jobs:
 
   # The VS Code extension: its unit and grammar tests, and its package (kept as an artifact; publishing is by hand).
   vscode:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'vscode')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1494,7 +1620,8 @@ jobs:
   # The JetBrains plugin (CLion, RustRover): built, tested and verified against the IDEs it downloads (several GB:
   # by hand only).
   jetbrains:
-    if: github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON(needs.changes.outputs.jobs), 'jetbrains')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1510,3 +1637,45 @@ jobs:
         with:
           name: kompozr-jetbrains
           path: editors/jetbrains-kompozr/build/distributions/*.zip
+
+  # (stage 20) The one check branch protection requires: it passes when no job failed or was cancelled (a job the
+  # change doesn't need is skipped, and a skipped job passes), and fails when the selection itself failed.
+  ci-ok:
+    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, features, cross, android, android-emulator, windows, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done
+
+  # (stage 20) The run's times against its kind's target (xtask/ci-times.txt: wall clock and runner minutes, from the
+  # run's own jobs as GitHub has them): over a target is a warning in the summary, never a failure (a queue's and a
+  # runner's noise). After every other job; not a required check.
+  ci-times:
+    needs: [changes, ci-ok]
+    if: always() && needs.changes.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: xtask
+          save-if: false
+      - name: cargo xtask affected --times
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: ${{ needs.changes.outputs.kind }}
+        run: |
+          gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$RUNNER_TEMP/jobs.json"
+          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" | tee "$RUNNER_TEMP/times.txt"
+          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY"
