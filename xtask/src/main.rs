@@ -87,6 +87,7 @@ mod features;
 mod jar;
 mod kotlin_index;
 mod libraries;
+mod linked;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;
