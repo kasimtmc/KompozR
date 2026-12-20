@@ -414,6 +414,22 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         &format!("hover on an API composable: its signature and Rust ({h:?})"),
         h.contains("fun Text(") && h.contains("kompoz_material3"),
     );
+    // ((stage 20) Kotlin's types and defaults, not Rust's)
+    client.check(
+        &format!("hover on an API composable: Kotlin's declaration ({h:?})"),
+        h.contains(
+            "@Kompozable fun Text(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified",
+        ) && h.contains("onTextLayout: ((TextLayoutResult) -> Unit)? = null")
+            && h.contains("maxLines: Int = Int.MAX_VALUE")
+            && !h.contains("impl Into"),
+    );
+    // ((stage 20) signature help: the same declaration, the argument being written its active parameter)
+    let s = client.request("textDocument/signatureHelp", rs.params(rs.at("Text(\"$prefix", 6)));
+    let label = s["signatures"][s["activeSignature"].int() as usize]["label"].str().to_string();
+    client.check(
+        &format!("signature help in a call: Kotlin's declaration, its first parameter ({})", s.dump()),
+        label.starts_with("@Kompozable fun Text(text: String") && s["activeParameter"].int() == 0,
+    );
     let h = hover(client, &rs, "+ Shout", 3);
     client.check(
         &format!("hover on the .kt file's val: its header ({h:?})"),

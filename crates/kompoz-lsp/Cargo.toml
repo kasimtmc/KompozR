@@ -19,6 +19,8 @@ path = "src/main.rs"
 
 [dependencies]
 kompoz-kotlin = { path = "../kompoz-kotlin" }
+# (stage 20: the crates a package depends on, its completion's names first)
+kompoz-api-index = { path = "../kompoz-api-index" }
 proc-macro2 = { workspace = true, features = ["span-locations"] }
 quote.workspace = true
 

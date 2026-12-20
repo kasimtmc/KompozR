@@ -676,42 +676,121 @@ const KEYWORDS: &[&str] = &[
     "lateinit",
 ];
 
-/// The most items a list gives (it says it is incomplete past them: the editor asks again as more is typed).
-const MOST: usize = 400;
-
-struct Items {
-    list: Vec<Json>,
+/// A completion list being made: every matching item with its rank ([`crate::rank`]), the best given.
+pub struct Items {
+    list: Vec<(Json, Rank)>,
     seen: std::collections::HashSet<String>,
     prefix: String,
-    incomplete: bool,
+    /// A composable can be called where the list is asked for.
+    composable_here: bool,
+    /// The crates the document's package depends on (none: not known, every crate of the index the same).
+    deps: Option<Arc<std::collections::HashSet<String>>>,
+    /// The document's own composables' names.
+    composables: std::collections::HashSet<String>,
+}
+
+/// An item's rank: how it matches, whether it is a composable here or one that can't be called here, where it comes
+/// from (`sort`: `0` locals and members, `1` the crate's Kotlin and the API's members, `2` the crate's Rust, `3` the
+/// API of the libraries the package depends on, `4` keywords, `5` the API's other libraries, `6` the libraries not
+/// there), then the label.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Rank {
+    hump: bool,
+    context: u8,
+    group: u8,
+    other_case: bool,
+    len: usize,
+    label: String,
 }
 
 impl Items {
-    fn matches(&self, label: &str) -> bool {
-        label.to_lowercase().starts_with(&self.prefix.to_lowercase())
+    pub fn new(prefix: &str, composable_here: bool, deps: Option<Arc<std::collections::HashSet<String>>>) -> Items {
+        Items {
+            list: Vec::new(),
+            seen: Default::default(),
+            prefix: prefix.to_string(),
+            composable_here,
+            deps,
+            composables: Default::default(),
+        }
     }
 
-    /// Adds an item (unless it doesn't match, is there already, or the list is full): it, for more of its fields.
+    /// Adds an item (unless it doesn't match or is there already): it, for more of its fields. `sort`: its group
+    /// (see [`Rank`]).
     fn add(&mut self, label: &str, kind: i64, detail: &str, doc: Option<String>, sort: &str) -> Option<&mut Json> {
-        if label.is_empty() || !self.matches(label) || !self.seen.insert(format!("{label}\u{0}{detail}")) {
+        if label.is_empty() {
             return None;
         }
-        if self.list.len() >= MOST {
-            self.incomplete = true;
+        let m = crate::rank::matches(&self.prefix, label)?;
+        if !self.seen.insert(format!("{label}\u{0}{detail}")) {
             return None;
         }
+        let composable =
+            detail.contains("@Kompozable") || detail.contains("@Composable") || self.composables.contains(label);
+        let context = match (composable, self.composable_here) {
+            (true, true) => 0,
+            (false, _) => 1,
+            // (a composable where none can be called: last of its kind)
+            (true, false) => 2,
+        };
+        let rank = Rank {
+            hump: m == crate::rank::Match::Hump,
+            context,
+            group: sort.parse().unwrap_or(9),
+            other_case: m != crate::rank::Match::Exact,
+            len: label.len(),
+            label: label.to_string(),
+        };
         let mut item = Json::object([
             ("label", label.into()),
             ("kind", kind.into()),
             ("detail", detail.into()),
-            ("sortText", format!("{sort}{label}").into()),
             ("data", Json::object([("kompoz", true.into())])),
         ]);
         if let Some(d) = doc {
             item.set("documentation", Json::object([("kind", "markdown".into()), ("value", d.into())]));
         }
-        self.list.push(item);
-        self.list.last_mut()
+        self.list.push((item, rank));
+        self.list.last_mut().map(|(i, _)| i)
+    }
+
+    /// The group of an API item of `krate` (`sort` its own): after the libraries the package depends on where it
+    /// doesn't.
+    fn api_sort<'s>(&self, krate: &str, sort: &'s str) -> &'s str {
+        match &self.deps {
+            Some(d) if !d.contains(krate) => "5",
+            _ => sort,
+        }
+    }
+
+    /// The names of the libraries the package doesn't have (the umbrella's catalog), each saying which it needs.
+    fn absent_libraries(&mut self) {
+        for (name, _) in index::index().catalog.iter() {
+            if crate::rank::matches(&self.prefix, name).is_none() {
+                continue;
+            }
+            if let Some(lib) = index::absent_library(name) {
+                let kind = if name.starts_with(char::is_uppercase) { item_kind::CLASS } else { item_kind::FUNCTION };
+                self.add(name, kind, &index::needs(name, lib), None, "6");
+            }
+        }
+    }
+
+    /// The list: its best [`crate::rank::MOST`] items in order, `isIncomplete` where more matched.
+    pub fn finish(mut self) -> Json {
+        self.list.sort_by(|a, b| a.1.cmp(&b.1));
+        let incomplete = self.list.len() > crate::rank::MOST;
+        self.list.truncate(crate::rank::MOST);
+        let items = self
+            .list
+            .into_iter()
+            .enumerate()
+            .map(|(n, (mut item, _))| {
+                item.set("sortText", format!("{n:04}"));
+                item
+            })
+            .collect();
+        Json::object([("isIncomplete", incomplete.into()), ("items", Json::Array(items))])
     }
 }
 
@@ -851,24 +930,38 @@ fn kt_traits(base: &str) -> &'static [&'static str] {
 
 /// The completion list at a document offset in the Kotlin (`snippets`: the editor takes snippets, LSP's
 /// `snippetSupport`).
-pub fn completion(doc: &Doc, offset: usize, table: Option<Arc<ModuleTable>>, snippets: bool) -> Json {
+pub fn completion(
+    doc: &Doc,
+    offset: usize,
+    table: Option<Arc<ModuleTable>>,
+    snippets: bool,
+    deps: Option<Arc<std::collections::HashSet<String>>>,
+) -> Json {
     let empty = Json::object([("isIncomplete", false.into()), ("items", Json::Array(Vec::new()))]);
     let Some((region, k)) = doc.region_at(offset) else { return empty };
     let text = doc.kotlin(region);
     let s = spot(text, k);
-    let mut items = Items { list: Vec::new(), seen: Default::default(), prefix: s.prefix.clone(), incomplete: false };
+    let mut items = Items::new(&s.prefix, crate::rank::composable_context(doc, region, s.start), deps);
+    for t in &doc.translated {
+        items
+            .composables
+            .extend(t.declarations.iter().filter(|d| d.kind == DeclKind::Composable).map(|d| d.kotlin.clone()));
+    }
+    items
+        .composables
+        .extend(doc.module_decls.iter().filter(|m| m.decl.kind == DeclKind::Composable).map(|m| m.decl.kotlin.clone()));
     // (an import line's path: KompozR's packages, then a package's names)
     if let Some(list) = names::import_completion(text, k) {
         for i in list {
             items.add(&i.label, i.kind, &i.detail, None, "0");
         }
-        return Json::object([("isIncomplete", items.incomplete.into()), ("items", Json::Array(items.list))]);
+        return items.finish();
     }
     let importer = Importer::new(doc, region);
     // (after `@`: the annotations)
     if s.receiver_end.is_none() && text[..s.start].ends_with('@') {
         annotations(doc, &importer, &mut items);
-        return Json::object([("isIncomplete", items.incomplete.into()), ("items", Json::Array(items.list))]);
+        return items.finish();
     }
     let a = settled(doc, region, &s, k, table.clone());
     let current = doc.translated.get(region).map(|t| &t.analysis);
@@ -881,7 +974,7 @@ pub fn completion(doc: &Doc, offset: usize, table: Option<Arc<ModuleTable>>, sni
             names(doc, region, &a, current, s.start, table.as_deref(), &importer, &mut items)
         }
     }
-    Json::object([("isIncomplete", items.incomplete.into()), ("items", Json::Array(items.list))])
+    items.finish()
 }
 
 /// The annotations after `@`: KompozR's and Kotlin's the generator reads ([`names::ANNOTATIONS`]), with their
@@ -1013,7 +1106,8 @@ fn members(
         }
         let label = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
         let path = item_path(i.krate, i.module, i.owner, i.rust);
-        let item = items.add(label, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), "1");
+        let sort = items.api_sort(i.krate, "1");
+        let item = items.add(label, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), sort);
         // (an extension, imported as Kotlin imports one: `Modifier.padding`'s `padding`)
         if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
             importer.add_to(item, &[import]);
@@ -1118,7 +1212,8 @@ fn names(
             continue;
         }
         let path = item_path(i.krate, i.module, i.owner, i.rust);
-        let item = items.add(i.kotlin, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), "3");
+        let sort = items.api_sort(i.krate, "3");
+        let item = items.add(i.kotlin, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), sort);
         if let (Some(item), Some(import)) = (item, names::import_of(i)) {
             importer.add_to(item, &[import]);
         }
@@ -1126,6 +1221,7 @@ fn names(
     for k in KEYWORDS {
         items.add(k, item_kind::KEYWORD, "", None, "4");
     }
+    items.absent_libraries();
 }
 
 #[cfg(test)]
@@ -1222,5 +1318,67 @@ mod tests {
         let got = pick_symbol(&symbols, "padding", "/kompoz-foundation/", "layout::padding", "Modifier").unwrap();
         assert_eq!(got["uri"].str(), "file:///w/crates/kompoz-foundation/src/layout/padding.rs");
         assert!(pick_symbol(&symbols, "padding", "/kompoz-text/", "", "").is_none());
+    }
+
+    fn labels(list: &Json) -> Vec<String> {
+        list["items"].array().iter().map(|i| i["label"].str().to_string()).collect()
+    }
+
+    /// (stage 20) Ranked: prefix matches before hump matches, composables first where they can be called (last where
+    /// they can't), then locals, the crate's own, the libraries the package depends on, the others.
+    #[test]
+    fn completion_ranked_by_relevance() {
+        let deps: Arc<std::collections::HashSet<String>> = Arc::new(["kompoz_foundation".to_string()].into());
+        let fill = |items: &mut Items| {
+            items.add("fooItem", item_kind::FUNCTION, "fun fooItem()", None, "3");
+            let sort = items.api_sort("kompoz_animation", "3");
+            items.add("fillAnimated", item_kind::FUNCTION, "fun fillAnimated()", None, sort);
+            let sort = items.api_sort("kompoz_foundation", "3");
+            items.add("fillMaxSize", item_kind::METHOD, "fun Modifier.fillMaxSize(fraction: Float = 1f)", None, sort);
+            items.add("FilledButton", item_kind::FUNCTION, "@Kompozable fun FilledButton()", None, "3");
+            items.add("first", item_kind::VARIABLE, "val first: Int", None, "0");
+            items.add("nothing", item_kind::VARIABLE, "val nothing: Int", None, "0");
+        };
+        let mut items = Items::new("fi", true, Some(deps.clone()));
+        fill(&mut items);
+        let list = items.finish();
+        assert_eq!(labels(&list), ["FilledButton", "first", "fillMaxSize", "fillAnimated", "fooItem"]);
+        assert_eq!(list["isIncomplete"].as_bool(), Some(false));
+        assert_eq!(list["items"][0]["sortText"].str(), "0000");
+        // (outside a composable: the composable last of the prefix matches)
+        let mut items = Items::new("fi", false, Some(deps));
+        fill(&mut items);
+        assert_eq!(labels(&items.finish()), ["first", "fillMaxSize", "fillAnimated", "FilledButton", "fooItem"]);
+        // (humps: `fMS`)
+        let mut items = Items::new("fMS", false, None);
+        fill(&mut items);
+        assert_eq!(labels(&items.finish()), ["fillMaxSize"]);
+    }
+
+    /// (stage 20) The list cut to its best, `isIncomplete` saying more matched.
+    #[test]
+    fn completion_cut_with_is_incomplete() {
+        let mut items = Items::new("", false, None);
+        for n in 0..crate::rank::MOST + 20 {
+            items.add(&format!("name{n:03}"), item_kind::VARIABLE, "", None, "0");
+        }
+        let list = items.finish();
+        assert_eq!(list["items"].array().len(), crate::rank::MOST);
+        assert_eq!(list["isIncomplete"].as_bool(), Some(true));
+        assert_eq!(list["items"][0]["label"].str(), "name000");
+    }
+
+    /// (stage 20) Composables first inside a composable's body and its content lambdas, not in a callback's.
+    #[test]
+    fn composable_contexts() {
+        let text = "@Kompozable\nfun Screen() {\n    Column {\n        Button(onClick = { A }) { B }\n    }\n    C\n}\n\
+                    fun plain() {\n    D\n}\n";
+        let mut doc = Doc::new("file:///w/src/a.kt", text.to_string(), 1);
+        doc.translate(None);
+        let here = |needle: &str| crate::rank::composable_context(&doc, 0, text.find(needle).unwrap());
+        assert!(here("C\n"), "a composable's body");
+        assert!(!here("A }"), "a callback");
+        assert!(!here("D\n"), "a plain function's body");
+        assert!(here("B }"), "a button's content");
     }
 }

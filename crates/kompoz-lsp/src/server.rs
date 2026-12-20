@@ -114,6 +114,9 @@ pub struct Server {
     /// The source whose previews are being drawn, and those to draw after it (each once).
     rendering: Option<String>,
     render_queue: Vec<String>,
+    /// (stage 20) The crates each package depends on, by its directory (completion ranks their names first; none:
+    /// cargo's resolve couldn't be read).
+    deps: HashMap<PathBuf, Option<Arc<std::collections::HashSet<String>>>>,
 }
 
 /// Runs the server on stdin/stdout until the editor's `exit`; the process's exit code.
@@ -158,6 +161,7 @@ impl Server {
             previews: false,
             rendering: None,
             render_queue: Vec::new(),
+            deps: HashMap::new(),
         }
     }
 
@@ -804,8 +808,9 @@ impl Server {
                     self.init["capabilities"]["textDocument"]["completion"]["completionItem"]["snippetSupport"]
                         .as_bool()
                         == Some(true);
+                let deps = self.deps_of(&uri);
                 let Some(doc) = self.docs.get(&uri) else { return };
-                let list = kotlin::completion(doc, at.unwrap_or(0), table, snippets);
+                let list = kotlin::completion(doc, at.unwrap_or(0), table, snippets, deps);
                 self.respond(&id, list);
             }
             "textDocument/codeAction" if lang == Lang::Kotlin || touches_kotlin(doc, &m["params"]["range"]) => {
@@ -900,6 +905,18 @@ impl Server {
                 self.forward_request(m, &uri);
             }
         }
+    }
+
+    /// The crates the package of a document depends on (itself included), from cargo's resolve, once per package.
+    fn deps_of(&mut self, uri: &str) -> Option<Arc<std::collections::HashSet<String>>> {
+        let dir = self.docs.get(uri)?.manifest.clone()?;
+        self.deps
+            .entry(dir)
+            .or_insert_with_key(|dir| {
+                let found = kompoz_api_index::discover::for_package(dir).ok()?;
+                Some(Arc::new(found.iter().map(|f| f.package.replace('-', "_")).collect()))
+            })
+            .clone()
     }
 
     fn hierarchical_symbols(&self) -> bool {

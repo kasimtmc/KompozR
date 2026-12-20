@@ -255,7 +255,8 @@ impl TypeParser<'_> {
             "u64" | "u128" => Kt::plain("ULong"),
             "bool" => Kt::plain("Boolean"),
             "char" => Kt::plain("Char"),
-            "str" | "String" | "Cow" | "OsStr" | "OsString" | "Rc_str" => Kt::plain("String"),
+            // (`BasicTextValue`: what `Text` takes, a `String` or an `AnnotatedString`, Kotlin's overloads)
+            "str" | "String" | "Cow" | "OsStr" | "OsString" | "BasicTextValue" => Kt::plain("String"),
             "Self" => Kt::plain(if self.this.is_empty() { "Self" } else { self.this }),
             "Option" => first().nullable(),
             "Box" | "Rc" | "Arc" | "RefCell" | "Cell" | "Pin" | "Into" | "AsRef" | "Borrow" | "ToOwned" | "Mutex"
@@ -564,53 +565,7 @@ pub struct CallAt {
 /// brace or bracket is open inside it: a lambda's body, an index).
 pub fn call_at(text: &str, k: usize) -> Option<CallAt> {
     let k = crate::text::floor_char(text, k.min(text.len()));
-    let b = text.as_bytes();
-    let mut stack: Vec<(u8, usize)> = Vec::new();
-    let mut i = 0;
-    while i < k {
-        match b[i] {
-            b'/' if b.get(i + 1) == Some(&b'/') => {
-                while i < k && b[i] != b'\n' {
-                    i += 1;
-                }
-                continue;
-            }
-            b'/' if b.get(i + 1) == Some(&b'*') => {
-                i += 2;
-                while i < k && !(b[i] == b'*' && b.get(i + 1) == Some(&b'/')) {
-                    i += 1;
-                }
-                i += 2;
-                continue;
-            }
-            q @ (b'"' | b'\'') => {
-                let triple = q == b'"' && text[i..].starts_with("\"\"\"");
-                i += if triple { 3 } else { 1 };
-                while i < k {
-                    if triple && text[i..].starts_with("\"\"\"") {
-                        i += 3;
-                        break;
-                    }
-                    if !triple && b[i] == b'\\' {
-                        i += 2;
-                        continue;
-                    }
-                    if !triple && (b[i] == q || b[i] == b'\n') {
-                        i += 1;
-                        break;
-                    }
-                    i += 1;
-                }
-                continue;
-            }
-            c @ (b'(' | b'{' | b'[') => stack.push((c, i)),
-            b')' | b'}' | b']' => {
-                stack.pop();
-            }
-            _ => {}
-        }
-        i += 1;
-    }
+    let stack = crate::rank::open_brackets(text, k);
     let &(c, open) = stack.last()?;
     if c != b'(' {
         return None;
