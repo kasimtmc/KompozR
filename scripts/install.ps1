@@ -1,7 +1,8 @@
 # KompozR's installer for Windows: what building and running a KompozR app needs (Rust's toolchain through rustup,
 # Visual Studio's C++ build tools for its linker, git, the targets you want), KompozR itself (this checkout, or a
-# clone of it), then a new app (`cargo xtask new`). Its messages are English or Turkish, as Windows' display language
-# (or LANG) is. Every step asks first; an installer that needs an administrator shows Windows' own prompt.
+# clone of it), the kompoz tool (`cargo xtask tool install`), then a new app (`kompoz new`). Its messages are English
+# or Turkish, as Windows' display language (or LANG) is. Every step asks first; an installer that needs an
+# administrator shows Windows' own prompt.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\install.ps1 [-Check] [new's options: <name> [--rust] …]
 #
@@ -115,7 +116,7 @@ if ((Have 'rustup') -and -not $Check) {
 }
 
 # ---- KompozR -------------------------------------------------------------------------------------------------------
-function Is-KompozR([string]$Dir) { return (Test-Path (Join-Path $Dir 'Cargo.toml')) -and (Test-Path (Join-Path $Dir 'xtask\src\new.rs')) }
+function Is-KompozR([string]$Dir) { return (Test-Path (Join-Path $Dir 'Cargo.toml')) -and (Test-Path (Join-Path $Dir 'xtask\src\tool.rs')) }
 $here = Split-Path -Parent $PSScriptRoot
 if ($here -and (Is-KompozR $here)) {
     $kompozr = $here
@@ -168,5 +169,12 @@ for ($i = 0; $i -lt $NewArgs.Count - 1; $i++) {
 }
 if (-not ($NewArgs -contains '--path')) { $NewArgs += @('--path', (Get-Location).Path) }
 $manifest = Join-Path $kompozr 'xtask\Cargo.toml'
+# (the kompoz tool, which makes the app: KompozR's xtask runs it, KompozR taken from this checkout)
+$cargoBin = Join-Path $(if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }) 'bin'
+if (-not (Get-Command kompoz -ErrorAction SilentlyContinue) -and -not (Test-Path (Join-Path $cargoBin 'kompoz.exe'))) {
+    if (Ask 'Install the kompoz tool (cargo install, the revision KompozR pins)?' "kompoz aracı kurulsun mu (cargo install, KompozR'ın sabitlediği sürüm)?") {
+        if (-not (Run 'cargo' @('run', '--manifest-path', $manifest, '--', 'tool', 'install'))) { exit 1 }
+    } else { exit 1 }
+}
 if (-not (Run 'cargo' (@('run', '--manifest-path', $manifest, '--', 'new') + $NewArgs))) { exit 1 }
-Msg "Done. In the app's folder: cargo run" 'Bitti. Uygulamanın klasöründe: cargo run'
+Msg "Done. In the app's folder: kompoz dev (or cargo run)" 'Bitti. Uygulamanın klasöründe: kompoz dev (ya da cargo run)'

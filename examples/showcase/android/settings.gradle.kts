@@ -35,8 +35,8 @@ val kompozrManifest: File = rootDir.resolve("../../../Cargo.toml").canonicalFile
 // other under its crate's name (`:kompoz-media`, `:kompoz-camera`, …) — and the app depends on each
 // (app/build.gradle.kts: `kompozrModules`). A module's manifest (its permissions, services, receivers) is merged
 // into the app's only when it is included: an app without the camera asks for no CAMERA. The list is written to
-// build/kompozr-modules.txt, a crate's name per line (`cargo xtask package android --check` compares it with
-// xtask's own, linked.rs). The same block is in the settings `cargo xtask new --android` writes.
+// build/kompozr-modules.txt, a crate's name per line (`kompoz package android --check` compares it with the kompoz
+// tool's own). The same block is in the settings `kompoz new --android` writes.
 val kompozrModules: List<Triple<String, String, File>> = run {
     fun cargo(vararg args: String): String {
         val command = mutableListOf("cargo", *args, "--manifest-path", kompozrManifest.path)

@@ -109,7 +109,7 @@ takes the track under the mode. How each engine places them:
 On the web the decoders run on threads where the page is cross-origin isolated (`crossOriginIsolated`). The worker
 then loads the threaded decoding module, `decoder-threads.wasm`: kompoz-web-decoder (the worker's side of the web
 platform and the decoders) built for wasm32 with shared memory (`+atomics,+bulk-memory`, its own std).
-`cargo xtask web build <app> --threads` puts it beside the app's module, and `web serve --threads` or
+`kompoz web build --threads` puts it beside the app's module, and `web serve --threads` or
 `dev web --threads` serve the page isolated. The decoders' threads (`kompoz-thread`, std's threads natively) are
 Workers running the same module over the same memory, each with its own stack and thread-locals. They are started
 before the decoders that use them, because a Worker starts only once its maker is back in its event loop. A decoder

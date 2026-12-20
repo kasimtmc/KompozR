@@ -129,7 +129,7 @@ kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session,
 Kütüphanenin öbür yarıları da onunla aynı yoldan gelir. Android'de paketinin yanında kendi Gradle modülü vardır
 (`kompoz-media/android`, `:kompoz-media`'dır; manifestosunun izinleri ve servisleriyle; `kompoz-webview/android`
 `:kompoz-webview`, `kompoz-filekit/android` FileKit'in pencere etkinliğiyle `:kompoz-filekit`'tir); uygulamanın
-settings.gradle.kts'i, `cargo xtask new --android`'in yazdığı gibi, her paketin klasörünü `cargo metadata` ile bulur.
+settings.gradle.kts'i, `kompoz new --android`'in yazdığı gibi, her paketin klasörünü `cargo metadata` ile bulur.
 Web'de manifestosunda adı geçen kendi JavaScript modülü vardır:
 
 ```toml
@@ -138,7 +138,7 @@ module = "src/web/media.js"            # sayfanın yapıştırıcısının bir p
 files = ["src/web/decoder-worker.js"]  # yanında sunulur
 ```
 
-`cargo xtask web build` (ve `package web`) uygulamanın bağımlılıklarında böyle kütüphaneleri arar, her modülü
+`kompoz web build` (ve `package web`) uygulamanın bağımlılıklarında böyle kütüphaneleri arar, her modülü
 sayfanın yanına `<paket>.js` olarak koyar ve onları sayfanın platformun kendi parçasından sonra yüklediği
 `libraries.js`'te sayar; modülün içe aktarımları paketinin Rust'ının bildirdikleridir, uygulamaya söyledikleri de kendi
 türünden kayıtlar olarak döner (`kompoz_platform::backend::web::on_record`).
@@ -345,7 +345,7 @@ pub fn DrawnWith() {
 
 `activeGpuName()` (`active_gpu_name()`) neyin çizdiğini adıyla verir: "Direct3D 11 · AMD Radeon RX 6600, feature level 11_1"; `active_gpu()` arayüzü ve aygıtın adını değer olarak verir. Pencere açılırken günlük de yazar: `kompoz: renderer: KompozR on d3d11 (…)`.
 
-Bir paket tek bir arka uç için derlenebilir: `cargo xtask windows-dist uygulamam --gpu-backend d3d11` (ya da `vulkan`, `software`, `auto`) programı bu seçimle derler; bu seçim uygulamanın kendi seçiminin önüne geçer. Direct3D 11 paketi yazılım Vulkan'ı getirmez (lavapipe ve `vulkan-1.dll` yok): Direct3D 11 de WARP da Windows'un parçasıdır. Ortam ikisinin de önüne geçer, kullanıcılar ve hata ayıklama için: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` ya da `auto` (orada adı verilen arka uç tek denenendir), `KOMPOZ_GPU_SOFTWARE=1` (işlemcide: Direct3D 11 için WARP, Vulkan için lavapipe), `KOMPOZ_GPU_DEVICE=<adın bir parçası>` (hangi GPU), `KOMPOZ_GPU_VALIDATION=1` (Windows'un isteğe bağlı Grafik Araçları kuruluysa Direct3D'nin hata ayıklama katmanı). KompozR yanlış çizdiğini bildiği sürücüleri atlar (henüz listede sürücü yok; `KOMPOZ_GPU_BLOCK=<adın bir parçası>` bu yolu dener).
+Bir paket tek bir arka uç için derlenebilir: `kompoz windows-dist --gpu-backend d3d11` (ya da `vulkan`, `software`, `auto`) programı bu seçimle derler; bu seçim uygulamanın kendi seçiminin önüne geçer. Direct3D 11 paketi yazılım Vulkan'ı getirmez (lavapipe ve `vulkan-1.dll` yok): Direct3D 11 de WARP da Windows'un parçasıdır. Ortam ikisinin de önüne geçer, kullanıcılar ve hata ayıklama için: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` ya da `auto` (orada adı verilen arka uç tek denenendir), `KOMPOZ_GPU_SOFTWARE=1` (işlemcide: Direct3D 11 için WARP, Vulkan için lavapipe), `KOMPOZ_GPU_DEVICE=<adın bir parçası>` (hangi GPU), `KOMPOZ_GPU_VALIDATION=1` (Windows'un isteğe bağlı Grafik Araçları kuruluysa Direct3D'nin hata ayıklama katmanı). KompozR yanlış çizdiğini bildiği sürücüleri atlar (henüz listede sürücü yok; `KOMPOZ_GPU_BLOCK=<adın bir parçası>` bu yolu dener).
 
 Direct3D 11'de uygulama Vulkan'da aldığı her şeyi alır: yollar, kırpmalar, katmanlar, efektler ve gölgeler, yazılar ve renkli glifler, kendi renk uzaylarında resimler, Windows'un çözücüleriyle kopyasız paylaşılan video kareleri (NV12, P010), HDR pencereler (Windows'un HDR'ı açıkken HDR10 ve scRGB), yerel video katmanlarının altında DirectComposition, pikselleri geri okumak. Windows'un kaldırdığı bir aygıt (sürücünün sıfırlanması, güncellenmesi ya da çökmesi) yeniden yapılır, pencere onda yeniden çizilir. Bkz. [sınırlar](../../limits.tr.md).
 
@@ -746,7 +746,7 @@ pub fn LockedNote(note: String) {
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 ```
 
-Linux'ta istem, uygulamanın paketinin kurduğu kendi polkit eylemidir. İstemin ne diyeceğini uygulamanın `Cargo.toml`'una yazın; `cargo xtask package linux` (13. bölüm) eylemi ekler. polkit onu `/usr/share/polkit-1/actions` altından okur, bu yüzden derleme klasöründen çalıştırılan bir programın istemi yoktur:
+Linux'ta istem, uygulamanın paketinin kurduğu kendi polkit eylemidir. İstemin ne diyeceğini uygulamanın `Cargo.toml`'una yazın; `kompoz package linux` (13. bölüm) eylemi ekler. polkit onu `/usr/share/polkit-1/actions` altından okur, bu yüzden derleme klasöründen çalıştırılan bir programın istemi yoktur:
 
 ```toml
 [package.metadata.kompoz]
@@ -1619,7 +1619,7 @@ izi o zaman oynatılamaz diye bildirilir).
   çözemediği HLS ve DASH sürümleri (Media Source Extensions'ının almadığı AV1 ya da VP9) aynı çözücülerle oynar,
   kaydedilmiş indirmeler de Cache Storage'dan çevrimdışı oynar. Çapraz köken yalıtımlı bir sayfada
   (`Cross-Origin-Opener-Policy: same-origin` ve `Cross-Origin-Embedder-Policy: require-corp` başlıklarıyla sunulan,
-  uygulaması `cargo xtask web build --threads` ile derlenmiş) AV1 ve VP9 birden çok iş parçacığında çözülür, böylece
+  uygulaması `kompoz web build --threads` ile derlenmiş) AV1 ve VP9 birden çok iş parçacığında çözülür, böylece
   1080p yetişir; başka yerlerde işçinin tek iş parçacığında. Barındırma için
   [başvuruya](../../reference/tr/software-video-decoders.md) bakın.
 - **Başsız (headless)**: bu kodekleri KompozR'ın kendi motoru oynatır, her makinede aynı.
@@ -1964,8 +1964,8 @@ desteklenmediğini söyler (sınırlara bakın).
 süzgeçleri, altyazı çizicisi ve seçenekleri, resmi uygulamanın penceresinin içinde. libmpv bağlanmaz: uygulama
 çalışırken yüklenir (`libmpv.so.2`; Windows'ta `libmpv-2.dll`; macOS'ta `libmpv.2.dylib`, Homebrew'un yerleri de),
 böylece bir uygulama kurulu olmadığı yerde de derlenir ve çalışır, orada bunu söyler. Linux'ta bir uygulamanın
-AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`cargo xtask package linux`), önce o yüklenir;
-Windows'ta klasörü ve zip'i programın yanında `libmpv-2.dll`'yi taşır (`--mpv` ile `cargo xtask windows-dist` ve
+AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`kompoz package linux`), önce o yüklenir;
+Windows'ta klasörü ve zip'i programın yanında `libmpv-2.dll`'yi taşır (`--mpv` ile `kompoz windows-dist` ve
 `package windows`: araçlar bölümünün paketleme kısmına bakın), Windows önce onu yükler. `KOMPOZ_MPV_LIBRARY=<dosya>`
 başka bir dosyayı yükler, `KOMPOZ_NO_MPV=1` hiçbirini.
 

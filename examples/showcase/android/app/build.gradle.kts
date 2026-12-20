@@ -16,7 +16,7 @@ val rustAbis: List<String> =
 val rustCrate: String = providers.gradleProperty("kompozr.crate").orElse("showcase").get()
 // (its library's name, and a name an application id takes: a package's `-` is `_` there, `my-app`'s libmy_app.so)
 val rustLibrary: String = rustCrate.replace('-', '_')
-// Another app packaged in this project (`cargo xtask package android --package <crate>`): its own id, name and version
+// Another app packaged in this project (`kompoz package android --package <crate>`): its own id, name and version
 // (its [package.metadata.kompoz]), else the showcase's id with the crate's name after it.
 val appId: String? = providers.gradleProperty("kompozr.applicationId").orNull
 val appLabel: String = providers.gradleProperty("kompozr.label").orElse("KompozR").get()

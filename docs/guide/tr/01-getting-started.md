@@ -15,17 +15,22 @@ scripts\install.ps1 -Check      # Windows
 
 İletileri, sisteminizin diline göre İngilizce ya da Türkçedir.
 
-## Yeni bir uygulama
-
-KompozR'ın bir kopyasının içinden:
+Ardından KompozR'ın komut satırı aracı `kompoz`, kendi deposundan ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): yeni uygulamalar yapar, onlara kütüphane ekler, onları çalıştırır, önizler ve paketler; bilgisayarınızda her platform için neyin eksik olduğunu da söyler:
 
 ```bash
-cargo xtask new my-app                    # arayüzü Kotlin yazımıyla (src/app.kt)
-cargo xtask new my-app --rust             # arayüzü Rust ile (src/lib.rs)
-cargo xtask new my-app --android --web    # Android projesi ve web sayfasıyla birlikte
+cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # crates.io'ya çıkınca: cargo install kompoz-tool
+kompoz doctor                   # her platformun istedikleri: neyin olup neyin eksik olduğu
 ```
 
-Uygulama bulunduğunuz klasörde, ya da `--path <klasör>` ile verilen klasörde yapılır. Kopyanın `examples/` klasöründe yapılırsa (`--path examples`) KompozR'ın çalışma alanının bir paketi olur ve aşağıdaki görevler onu adıyla bulur; başka her yerde kendi çalışma alanıdır.
+## Yeni bir uygulama
+
+```bash
+kompoz new my-app                    # arayüzü Kotlin yazımıyla (src/app.kt)
+kompoz new my-app --rust             # arayüzü Rust ile (src/lib.rs)
+kompoz new my-app --android --web    # Android projesi ve web sayfasıyla birlikte
+```
+
+Uygulama bulunduğunuz klasörde, ya da `--path <klasör>` ile verilen klasörde, kendi çalışma alanı olarak yapılır. KompozR'ı `--framework`'ün söylediği yerden alır: `git` (KompozR'ın deposu, aracın bildiği sürüm etiketinde: KompozR crates.io'ya çıkana dek varsayılan budur; `git:<adres>#tag=…`, `#branch=…` ya da `#rev=…` başkasını adlandırır), `path:<kopya>` (sizin bir KompozR kopyanız) ya da `crates-io[:<sürüm>]`.
 
 Yeni paket; bildirim dosyasını (`[package.metadata.kompoz]` ile: uygulamanın adı, kimliği, simgeleri, paketlerin onun için söyledikleri), simgelerini, Windows kaynaklarını ve tıklamaları sayan bir arayüzü içerir. `cargo run` ile çalışır; ekran yoksa `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` onu bir PNG'ye çizer.
 
@@ -38,9 +43,11 @@ Yeni paket; bildirim dosyasını (`[package.metadata.kompoz]` ile: uygulamanın 
 kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
 ```
 
+`kompoz add` onları sizin için açar: `kompoz add navigation icons` özellikleri `kompoz`'un `features` listesine, bildirim dosyasının yorumlarını ve düzenini koruyarak yazar; uygulamanın ardından çözülen KompozR paketlerinin birbiriyle uyduğunu denetler; onlarla hangi Android modüllerinin ve izinlerinin geldiğini söyler; bir kütüphanenin bu bilgisayarda istediği önceden derlenmiş parçaları indirmeyi önerir (örneğin Linux'ta `media` için GStreamer). `kompoz remove navigation` birini yeniden çıkarır (13. bölüm).
+
 KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki `crates/libs/` altındadır (tek çalışma alanı).
 
-`full` bütün kütüphaneleri açar (KompozR'ın vitrin uygulaması ve bu kılavuzun örnekleri onu kullanır). `cargo xtask new`, şablonu Material 3 kullandığı için uygulamayı `material3` ile yapar. Bir kütüphanenin özelliği, kütüphanenin üstüne kurulduğu kütüphaneleri de açar (`qr`, `camera`'yı; `media`, `video`'yu ve `filekit`'i açar); bir özelliği açmak yalnızca ad ekler: kullandığınız bir ad, başka neyi açarsanız açın aynı ögeyi anlatır. Özelliği kapalı bir kütüphanenin adı, hangi özelliğin açılacağını söyleyen bir hatadır: Kotlin yazımında "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; Rust'ta prelude'un adı, kullanımdan kaldırma notu aynısını söyleyen bir yer tutucudur, bir modülün ya da bir simgenin yolu ise bulunamaz (`Icons` temalarının modülleri, simgelerinin hangi özellikte olduğunu söyler).
+`full` bütün kütüphaneleri açar (KompozR'ın vitrin uygulaması ve bu kılavuzun örnekleri onu kullanır). `kompoz new`, şablonu Material 3 kullandığı için uygulamayı `material3` ile yapar. Bir kütüphanenin özelliği, kütüphanenin üstüne kurulduğu kütüphaneleri de açar (`qr`, `camera`'yı; `media`, `video`'yu ve `filekit`'i açar); bir özelliği açmak yalnızca ad ekler: kullandığınız bir ad, başka neyi açarsanız açın aynı ögeyi anlatır. Özelliği kapalı bir kütüphanenin adı, hangi özelliğin açılacağını söyleyen bir hatadır: Kotlin yazımında "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; Rust'ta prelude'un adı, kullanımdan kaldırma notu aynısını söyleyen bir yer tutucudur, bir modülün ya da bir simgenin yolu ise bulunamaz (`Icons` temalarının modülleri, simgelerinin hangi özellikte olduğunu söyler).
 
 | Özellik | Getirdiği | Alt özellikleri ve açtıkları |
 |---|---|---|
@@ -97,7 +104,7 @@ KompozR'ın CI'ı çekirdeği tek başına, her özelliği tek başına, önemli
 
 ## İki yazım
 
-`cargo xtask new`'in yazdığı arayüz, Kotlin yazımıyla: bir Compose uygulamasının yazdığı Kotlin'in ta kendisi, içe aktarmalarıyla birlikte.
+`kompoz new`'un yazdığı arayüz, Kotlin yazımıyla: bir Compose uygulamasının yazdığı Kotlin'in ta kendisi, içe aktarmalarıyla birlikte.
 
 <!-- example: kt/getting_started/app.kt -->
 ```kotlin
@@ -207,12 +214,12 @@ fn main() -> ExitCode {
 
 ```bash
 cargo run                                          # bu bilgisayar: Wayland ya da X11, Windows, macOS
-cargo xtask dev -p my-app                          # her kaydedişte yeniden derlenip başlatılır (13. bölüm)
-cargo xtask dev web -p my-app                      # web: http://127.0.0.1:8765/ adresinde
-cargo xtask dev android -p my-app                  # Android, bir cihazda ya da öykünücüde (adb ile)
-cargo xtask package linux --package my-app         # dağıtacağınız paketler (13. bölüm)
+kompoz dev                                         # her kaydedişte yeniden derlenip başlatılır (13. bölüm)
+kompoz dev web                                     # web: http://127.0.0.1:8765/ adresinde
+kompoz dev android                                 # Android, bir cihazda ya da öykünücüde (adb ile)
+kompoz package linux                               # dağıtacağınız paketler (13. bölüm)
 ```
 
-`-p` ve `--package`, KompozR'ın çalışma alanındaki bir paketi adlandırır: `--path examples` ile yapılmış bir uygulamayı. Başka bir yerde yapılmış bir uygulamanın kendi klasöründe `cargo kompoz …` vardır (kopyaya yol ile bağlıysa, kopyanın görevleri) ve görevler onu bildirim dosyasından alır: orada çalıştırılan `cargo kompoz dev`, `cargo kompoz dev web`, `cargo kompoz dev android` ve `cargo kompoz preview` klasörün kendi uygulamasını alır (`--manifest-path <Cargo.toml>` başkasını adlandırır), paketleri de `cargo kompoz package linux --manifest-path Cargo.toml` ile yapılır. Sıcak yeniden başlatma uygulamanın kendi çalışma alanını izler; `dev android` uygulamanın kendi Android projesini (`new --android`'in yaptığı `android/` klasörü) derler.
+Araç, içinde çalıştığı klasörün uygulamasıyla çalışır; uygulama KompozR'ı bir yoldan, Git'ten ya da crates.io'dan alıyor olabilir. Birkaç paketli bir çalışma alanında `-p <paket>` birini adlandırır (KompozR'ın kopyasında `-p showcase`), `--manifest-path <Cargo.toml>` ise herhangi bir yerdeki bir uygulamayı. Sıcak yeniden başlatma uygulamanın kendi çalışma alanını izler; `dev android` uygulamanın kendi Android projesini (`new --android`'in yaptığı `android/` klasörü), böyle bir projesi olmayan uygulama içinse aracın onun hedef dizininde yaptığı projeyi derler.
 
 Her platform KompozR'ın kendisinindir: Wayland ve X11 (XDG portalları ve AT-SPI ile), Win32 (UI Automation ile), AppKit (NSAccessibility ile), Android (etkinliği, giriş bağlantısı ve erişilebilirliği) ve web (WebGPU, DOM'un girişi ve erişilebilirliği). Çizici Vulkan, Metal ya da WebGPU ile, Windows'ta Direct3D 11 ile de çizer (10. bölüm).

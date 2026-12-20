@@ -1,5 +1,14 @@
 # Changes
 
+## Unreleased
+
+- The kompoz tool's commands (KompozR's command line, its own repository: kompoz-tool): **KompozR: New App**
+  (`kompoz new`, its name, syntax, Android and web asked, then opened), **Add Library** and **Remove Library**
+  (`kompoz add|remove` in the active file's app), **Doctor** (`kompoz doctor`: the toolchain and whether the app's
+  KompozR packages go together) and **Package App** (`kompoz package <platform> [--check]`), each run as a task in
+  the terminal, where the tool asks before it installs or downloads anything. `kompozr.tool.path` names the tool;
+  empty: `KOMPOZ_TOOL`, `PATH`, `~/.cargo/bin`.
+
 ## 0.2.0
 
 - KompozR's own names in the Kotlin: `@Kompozable` and imports of `plyg.kompozr.<crate>` (`kompoz-material3`'s

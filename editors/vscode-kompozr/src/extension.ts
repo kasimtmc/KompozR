@@ -4,7 +4,8 @@
 // the Kotlin's lines (rustc's too, through its shadow-project bridge), hovers, completion, going to definitions.
 // In front of the toolchain's rust-analyzer it answers for the Rust around it as well, unless the rust-analyzer
 // extension is installed, which then keeps the Rust (kompozr.rustAnalyzer.mode). The preview pane (previewPanel.ts)
-// shows a source's previews (#[preview], @Preview) as kompoz-lsp draws them on each save.
+// shows a source's previews (#[preview], @Preview) as kompoz-lsp draws them on each save. The kompoz tool (tool.ts)
+// runs the app commands: a new app, a library added or removed, the toolchain's report (doctor), a package made.
 
 import * as path from "path";
 import * as vscode from "vscode";
@@ -12,6 +13,7 @@ import { LanguageClient, LanguageClientOptions, ServerOptions, State } from "vsc
 import { PreviewsMessage } from "./preview";
 import { PreviewPanel } from "./previewPanel";
 import { findServer, notFoundMessage, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer } from "./server";
+import * as tool from "./tool";
 
 const rustAnalyzerExtension = "rust-lang.rust-analyzer";
 let client: LanguageClient | undefined;
@@ -57,6 +59,11 @@ export function activate(context: vscode.ExtensionContext): void {
             await start(true);
             previews.show(document);
         }),
+        vscode.commands.registerCommand("kompozr.newApp", newApp),
+        vscode.commands.registerCommand("kompozr.addLibrary", () => library("add")),
+        vscode.commands.registerCommand("kompozr.removeLibrary", () => library("remove")),
+        vscode.commands.registerCommand("kompozr.doctor", () => runTool("doctor", ["doctor"], appFolderNow())),
+        vscode.commands.registerCommand("kompozr.package", packageApp),
         vscode.window.onDidChangeActiveTextEditor((editor) => previews.follow(editor)),
         previews,
         { dispose: () => void client?.stop() },
@@ -167,4 +174,104 @@ async function restart(always = false): Promise<void> {
     if (always || vscode.workspace.textDocuments.some((d) => d.uri.scheme === "file" && startsServer(d.languageId, () => d.getText(), proxied))) {
         await start(always);
     }
+}
+
+// The kompoz tool's commands (tool.ts): each run as a task in the terminal, where it says what it does and asks
+// before it installs or downloads anything.
+
+/** The folder the app commands run in: the active file's crate, else the first workspace folder. */
+function appFolderNow(): string | undefined {
+    const file = vscode.window.activeTextEditor?.document.uri;
+    const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+    return tool.appFolder(file?.scheme === "file" ? file.fsPath : undefined, folders);
+}
+
+/** `kompoz <args>` run in `cwd` as a task; resolves with its exit code (undefined: not run). */
+async function runTool(name: string, args: string[], cwd: string | undefined): Promise<number | undefined> {
+    const program = tool.findTool({ setting: settings().get<string>("tool.path", ""), env: process.env, platform: process.platform });
+    if (!program) {
+        const message = tool.notFoundMessage();
+        output.appendLine(message);
+        const choice = await vscode.window.showWarningMessage(message, "Copy the command", "Settings");
+        if (choice === "Copy the command") await vscode.env.clipboard.writeText(tool.INSTALL);
+        if (choice === "Settings") void vscode.commands.executeCommand("workbench.action.openSettings", "kompozr.tool.path");
+        return undefined;
+    }
+    if (!cwd) {
+        void vscode.window.showWarningMessage("KompozR: open the app's folder first.");
+        return undefined;
+    }
+    output.appendLine(`running ${program} ${args.join(" ")} in ${cwd}`);
+    const task = new vscode.Task(
+        { type: "kompozr", command: name },
+        vscode.TaskScope.Workspace,
+        `kompoz ${args.join(" ")}`,
+        "KompozR",
+        new vscode.ProcessExecution(program, args, { cwd }),
+    );
+    task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: true, clear: true };
+    const execution = await vscode.tasks.executeTask(task);
+    return new Promise((resolve) => {
+        const done = vscode.tasks.onDidEndTaskProcess((e) => {
+            if (e.execution === execution) {
+                done.dispose();
+                resolve(e.exitCode);
+            }
+        });
+    });
+}
+
+/** KompozR: New App — `kompoz new`, then the app opened. */
+async function newApp(): Promise<void> {
+    const name = await vscode.window.showInputBox({ prompt: "The app's name (its crate's)", placeHolder: "my-app", validateInput: (v) => tool.validAppName(v.trim()) });
+    if (!name) return;
+    const syntax = await vscode.window.showQuickPick(
+        [{ label: "Kotlin", description: "its UI in Kotlin's syntax (src/app.kt)", value: "kotlin" as const }, { label: "Rust", description: "its UI in Rust (src/lib.rs)", value: "rust" as const }],
+        { placeHolder: "The UI's syntax" },
+    );
+    if (!syntax) return;
+    const extras = await vscode.window.showQuickPick(
+        [{ label: "Android", description: "its Android project (android/)", picked: false }, { label: "Web", description: "its web page", picked: false }],
+        { placeHolder: "With (none: the desktops only)", canPickMany: true },
+    );
+    if (!extras) return;
+    const folder = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: "Make it here" });
+    if (!folder?.[0]) return;
+    const app: tool.NewApp = {
+        name: name.trim(),
+        folder: folder[0].fsPath,
+        syntax: syntax.value,
+        android: extras.some((e) => e.label === "Android"),
+        web: extras.some((e) => e.label === "Web"),
+    };
+    const code = await runTool("new", tool.newArguments(app), app.folder);
+    if (code !== 0) return;
+    const open = await vscode.window.showInformationMessage(`KompozR: ${app.name} made.`, "Open", "Open in a new window");
+    if (open) {
+        const uri = vscode.Uri.file(path.join(app.folder, app.name));
+        void vscode.commands.executeCommand("vscode.openFolder", uri, { forceNewWindow: open !== "Open" });
+    }
+}
+
+/** KompozR: Add Library / Remove Library — `kompoz add|remove` in the active file's app. */
+async function library(verb: "add" | "remove"): Promise<void> {
+    const typed = await vscode.window.showInputBox({
+        prompt: verb === "add"
+            ? "The libraries to add (KompozR's: media, camera, icons…; a feature; or any crate, name@version)"
+            : "The libraries to remove",
+        placeHolder: verb === "add" ? "media camera" : "camera",
+    });
+    if (!typed) return;
+    const args = tool.libraryArguments(verb, typed);
+    if (args.length === 0) return;
+    await runTool(verb, args, appFolderNow());
+}
+
+/** KompozR: Package App — `kompoz package <platform>` in the active file's app. */
+async function packageApp(): Promise<void> {
+    const platform = await vscode.window.showQuickPick([...tool.PLATFORMS], { placeHolder: "Package for" });
+    if (!platform) return;
+    const check = await vscode.window.showQuickPick(["Make them", "Make them and run each as a user gets it (--check)"], { placeHolder: "Check them?" });
+    if (!check) return;
+    await runTool("package", tool.packageArguments(platform, check.includes("--check")), appFolderNow());
 }

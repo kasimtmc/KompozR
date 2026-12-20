@@ -58,8 +58,9 @@ pub fn Counter() {
 ```bash
 scripts/install.sh --check        # Linux, macOS: neyin olup neyin eksik olduğu (Windows: scripts\install.ps1 -Check)
 scripts/install.sh my-app         # eksikleri (önce sorarak) kurar, sonra yeni bir uygulama yapar
-cargo xtask new my-app            # yeni uygulama: arayüzü Kotlin yazımıyla (--rust: Rust ile; --android, --web)
-cd my-app && cargo run
+cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # kompoz aracı
+kompoz new my-app                 # yeni uygulama: arayüzü Kotlin yazımıyla (--rust: Rust ile; --android, --web)
+cd my-app && cargo run            # sonra: kompoz add <kütüphane>, kompoz dev, kompoz package <platform>
 ```
 
 Sonra [rehberi](docs/guide/tr/README.md) okuyun: içindeki her örnek Kotlin yazımıyla ve Rust ile gösterilir; sürekli tümleştirme her birini derler ve çalıştırır.
@@ -82,7 +83,7 @@ cargo xtask android install             # bir Android cihazında ya da öykünü
 
 - [Rehber](docs/guide/tr/README.md) (Türkçe) · [The guide](docs/guide/en/README.md) (English)
 - [Bileşenler listesi](docs/components.tr.md) · [Bilinen sınırlar](docs/limits.tr.md) · [Değişiklik günlüğü](CHANGELOG.md) (İngilizce)
-- Araçlar: [sıcak yeniden başlatma](docs/reference/tr/hot-restart.md), [önizlemeler](docs/reference/tr/previews.md), paketleme (`cargo xtask package`), düzenleyiciler ([VS Code](editors/vscode-kompozr/README.md), [RustRover ve CLion](editors/jetbrains-kompozr/README.md), `kompoz-lsp --kate` ile Kate)
+- Araçlar: [sıcak yeniden başlatma](docs/reference/tr/hot-restart.md), [önizlemeler](docs/reference/tr/previews.md), [`kompoz` aracı](https://github.com/kasimtmc/kompoz-tool) (yeni uygulamalar, kütüphaneler, paketleme, `kompoz doctor`), düzenleyiciler ([VS Code](editors/vscode-kompozr/README.md), [RustRover ve CLion](editors/jetbrains-kompozr/README.md), `kompoz-lsp --kate` ile Kate)
 - Video: [AV1 çözücüsü](docs/reference/tr/av1-decoder.md), lisansı ve patentleri; ses: [yazılım ses çözücüleri](docs/reference/tr/software-sound-decoders.md) (Opus, Vorbis, FLAC, MPEG sesi)
 - [Katkı rehberi](CONTRIBUTING.tr.md)
 

@@ -425,14 +425,14 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Files(&["scripts/web-native-check.py"]),
         ],
     },
-    // (the showcase's Linux packages; `cargo xtask new`'s apps — the umbrella with material3, which the showcase's
-    // `full` has: the showcase stands for them — made by xtask's test)
+    // (the showcase's Linux packages; `kompoz new`'s apps — the umbrella with material3, which the showcase's `full`
+    // has: the showcase stands for them — made by the kompoz tool's test; the tool's pin, xtask/kompoz-tool.toml)
     Job {
         name: "package",
         covers: &[
             Covers::Carries(Linux),
-            Covers::Packages(Linux, &["showcase", "xtask"]),
-            Covers::Files(&["LICENSE", "NOTICE"]),
+            Covers::Packages(Linux, &["showcase"]),
+            Covers::Files(&["LICENSE", "NOTICE", "xtask/kompoz-tool.toml"]),
         ],
     },
     // (by hand only, as before: the release workflow's packages, the showcase's on each platform, as a dry run)

@@ -91,7 +91,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   activity's own objects of an app's Java or Kotlin code (fields of its `KompozActivity` subclass) is the activity's,
   made anew. A process the system kills is started again from nothing (the saved state of `rememberSaveable` aside).
 - The accessibility tree of what shows doesn't leave out nodes covered by their siblings.
-- Hot restart (`cargo xtask dev android`) has not been run on a device or emulator yet.
+- Hot restart (`kompoz dev android`) has not been run on a device or emulator yet.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
 - Precision pointer sizing (smaller components while a mouse and keyboard are attached) isn't turned on: Android's
   input devices aren't listened to, so it stays off as on the desktop.
@@ -111,7 +111,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - An app's drag can leave the page only when it began with the browser's `dragstart` (a press held and moved), not
   when it leaves the canvas later.
 - The file pickers have not been opened in a real browser (headless browsers can't show them).
-- Hot restart (`cargo xtask dev web`) has not been run in a real browser yet.
+- Hot restart (`kompoz dev web`) has not been run in a real browser yet.
 - A pen's tilt is not passed on.
 
 ## GPU and rendering
@@ -254,7 +254,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Compose's Android controller relaunches its activity with it.
 - KompozR has no notifications of its own: an app makes its notification's `PendingIntent` from `androidIntentUri`'s
   intent (`Intent.parseUri`) in its own Android code. The app's activity needs an intent filter for its links' scheme
-  (the showcase's has `kompoz`; `cargo xtask new --android`'s has none until the app adds its own).
+  (the showcase's has `kompoz`; `kompoz new --android`'s has none until the app adds its own).
 - A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
 
 ## Rust syntax
@@ -340,7 +340,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
   formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
   error saying so. Android's is Media3's ExoPlayer (1.11), from KompozR's `:kompoz-media` Gradle module (the
-  showcase's and `cargo xtask new --android`'s include it), or KompozR's own MediaCodec engine (in an app without
+  showcase's and `kompoz new --android`'s include it), or KompozR's own MediaCodec engine (in an app without
   it, or when asked for: "Android has two engines" below). Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
   `<video>` per session.
@@ -728,7 +728,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - `AndroidEmbeddedExternalSurface`'s frames are drawn by GLES into an RGBA image, copied and uploaded (as the media
   player's Android frames are): dearer than the other one, for a picture that must take part in the UI's effects.
 - Picture-in-picture: the app's manifest must allow it (`android:supportsPictureInPicture="true"` on its activity:
-  the showcase's does, `cargo xtask new`'s template says where); an aspect ratio outside Android's 1:2.39 to 2.39:1 is
+  the showcase's does, `kompoz new`'s template says where); an aspect ratio outside Android's 1:2.39 to 2.39:1 is
   brought within it; an action's icon is an encoded image or a drawable named by its package and name (the system's
   `android` media icons), not a vector; auto-enter before Android 12 is KompozActivity's `onUserLeaveHint`. The title,
   subtitle, close action and expanded aspect ratio need Android 13; auto-enter and seamless resize Android 12.
@@ -1152,10 +1152,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
   directory.
 - Hot restart and previews: file watchers on Windows and macOS are compiled but have not run on those systems.
-- `cargo xtask dev` and `cargo xtask preview` take packages of KompozR's own workspace only (an app made with
-  `cargo xtask new --path examples`): an app made elsewhere is packaged through `cargo kompoz package …
-  --manifest-path Cargo.toml`, but has no hot restart or previews. `cargo xtask dev android` builds the showcase's
-  Gradle project with the app's code, not an app's own `android/` project.
+- The `kompoz` tool is installed from its Git repository until it is published on crates.io, and a new app takes
+  KompozR from Git at a release tag until KompozR is published there (`kompoz new --framework` names another source).
 
 ## Packaging and release
 

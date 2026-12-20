@@ -19,7 +19,7 @@
 //! - [`rank`]: the Kotlin's completion ranked: prefix and hump matches, composables where they can be called, the
 //!   libraries the package depends on first.
 //! - [`signature`]: the API's items as Kotlin declares them (Kotlin's types and defaults), signature help.
-//! - [`check`]: `kompoz-lsp --check` (`cargo xtask check`): a package's `cargo check` with rustc's errors and warnings
+//! - [`check`]: `kompoz-lsp --check` (`kompoz check`): a package's `cargo check` with rustc's errors and warnings
 //!   on the Kotlin's lines, through its shadow project.
 
 pub mod bridge;

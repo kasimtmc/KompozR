@@ -1,5 +1,5 @@
 //! The tools part: previews in Kotlin's syntax (`@Preview`) and in Rust (`#[preview]`), registered in the program
-//! (what `cargo xtask preview` and the editors list) with their parameters, and each composed headless.
+//! (what `kompoz preview` and the editors list) with their parameters, and each composed headless.
 
 #![allow(non_snake_case)]
 

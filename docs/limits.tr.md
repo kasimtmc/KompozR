@@ -98,7 +98,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Kotlin kodunun etkinliğin kendi nesnelerinde tuttuğu (`KompozActivity` alt sınıfının alanları) etkinliğindir, yeniden
   yapılır. Sistemin öldürdüğü bir süreç sıfırdan başlar (`rememberSaveable`'ın kaydedilen durumu dışında).
 - Görünenlerin erişilebilirlik ağacı, kardeşlerinin altında kalan düğümleri dışarıda bırakmaz.
-- Sıcak yeniden başlatma (`cargo xtask dev android`) henüz bir aygıtta ya da öykünücüde çalıştırılmadı.
+- Sıcak yeniden başlatma (`kompoz dev android`) henüz bir aygıtta ya da öykünücüde çalıştırılmadı.
 - Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
   masaüstündeki gibi.
 - Hassas işaretçi boyutlandırması (fare ve klavye takılıyken daha küçük bileşenler) açılmaz: Android'in giriş
@@ -120,7 +120,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Uygulamanın bir sürüklemesi sayfadan yalnızca tarayıcının `dragstart`'ıyla başladıysa (basılı tutulup
   kaydırılınca) çıkabilir; tuvalden sonradan çıkan bir sürükleme çıkamaz.
 - Dosya seçiciler gerçek bir tarayıcıda açılmadı (başsız tarayıcılar onları gösteremez).
-- Sıcak yeniden başlatma (`cargo xtask dev web`) henüz gerçek bir tarayıcıda çalıştırılmadı.
+- Sıcak yeniden başlatma (`kompoz dev web`) henüz gerçek bir tarayıcıda çalıştırılmadı.
 - Kalemin eğimi iletilmez.
 
 ## GPU ve çizim
@@ -270,7 +270,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   grafiğin yığınına gider.
 - KompozR'ın kendi bildirimleri yoktur: uygulama bildiriminin `PendingIntent`'ini `androidIntentUri`'nin niyetinden
   (`Intent.parseUri`) kendi Android kodunda yapar. Uygulamanın etkinliğinin, bağlantılarının şeması için bir niyet
-  süzgeci olmalıdır (vitrininkinde `kompoz` vardır; `cargo xtask new --android`'in yaptığında, uygulama kendininkini
+  süzgeci olmalıdır (vitrininkinde `kompoz` vardır; `kompoz new --android`'in yaptığında, uygulama kendininkini
   ekleyene kadar yoktur).
 - Bir `NavType`'ın float ve double bağımsız değişkenleri Java'nın on altılık kayan noktalı sayılarını (`0x1.8p1`)
   okumaz.
@@ -364,7 +364,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Linux'un motoru GStreamer'dır (`playbin3` ile 1.22 ya da sonrası; yaygın biçimler için gst-plugins-base ve -good,
   H.264 ve ötekiler için gst-libav ya da -bad), çalışırken yüklenir: yoksa bir ortam açmak bunu söyleyen bir hatayla
   biter. Android'inki Media3'ün ExoPlayer'ıdır (1.11), KompozR'ın `:kompoz-media` Gradle modülünden (vitrininki ve
-  `cargo xtask new --android`'inki içerir), ya da KompozR'ın kendi MediaCodec motoru (onu içermeyen bir uygulamada,
+  `kompoz new --android`'inki içerir), ya da KompozR'ın kendi MediaCodec motoru (onu içermeyen bir uygulamada,
   ya da istendiğinde: aşağıda "Android'in iki motoru"). Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
   Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
   oturum için bir HTML `<video>`.
@@ -760,7 +760,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - `AndroidEmbeddedExternalSurface`'ın kareleri GLES ile bir RGBA görüntüsüne çizilir, kopyalanır ve yüklenir (ortam
   oynatıcısının Android kareleri gibi): ötekinden pahalıdır; arayüzün efektlerine katılması gereken bir görüntü için.
 - Resim içinde resim: uygulamanın manifest'i buna izin vermelidir (etkinliğinde
-  `android:supportsPictureInPicture="true"`: vitrininkinde var, `cargo xtask new`'ün şablonu nereye yazılacağını
+  `android:supportsPictureInPicture="true"`: vitrininkinde var, `kompoz new`'un şablonu nereye yazılacağını
   söyler); Android'in 1:2.39 ile 2.39:1 aralığı dışındaki bir en-boy oranı aralığa getirilir; bir eylemin simgesi
   kodlanmış bir görüntü ya da paketi ve adıyla anılan bir drawable'dır (sistemin `android` ortam simgeleri), vektör
   değil; Android 12'den önce kendiliğinden girme KompozActivity'nin `onUserLeaveHint`'idir. Başlık, alt başlık,
@@ -1204,10 +1204,8 @@ Android telefon).
   dizini kullanılır.
 - Sıcak yeniden başlatma ve önizlemeler: Windows ve macOS'taki dosya izleyiciler derlenir ama o sistemlerde
   çalıştırılmadı.
-- `cargo xtask dev` ve `cargo xtask preview` yalnızca KompozR'ın kendi çalışma alanının paketlerini alır
-  (`cargo xtask new --path examples` ile yapılan bir uygulama): başka yerde yapılan bir uygulama `cargo kompoz package …
-  --manifest-path Cargo.toml` ile paketlenir, ama sıcak yeniden başlatması ve önizlemeleri yoktur. `cargo xtask dev
-  android` uygulamanın kendi `android/` projesini değil, uygulamanın koduyla vitrinin Gradle projesini derler.
+- `kompoz` aracı crates.io'da yayımlanana dek Git deposundan kurulur; yeni bir uygulama da KompozR'ı, KompozR orada
+  yayımlanana dek Git'ten bir sürüm etiketinde alır (`kompoz new --framework` başka bir kaynak adlandırır).
 
 ## Paketleme ve yayın
 

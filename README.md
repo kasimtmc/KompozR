@@ -58,8 +58,9 @@ Both are run on every platform by the same program: `App::new("Counter").run(Cou
 ```bash
 scripts/install.sh --check        # Linux, macOS: what is there and what is missing (Windows: scripts\install.ps1 -Check)
 scripts/install.sh my-app         # installs what is missing (asking first), then makes a new app
-cargo xtask new my-app            # a new app: its UI in Kotlin's syntax (--rust: in Rust; --android, --web)
-cd my-app && cargo run
+cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # the kompoz tool
+kompoz new my-app                 # a new app: its UI in Kotlin's syntax (--rust: in Rust; --android, --web)
+cd my-app && cargo run            # then: kompoz add <library>, kompoz dev, kompoz package <platform>
 ```
 
 Then read [the guide](docs/guide/en/README.md): every example in it is shown in Kotlin's syntax and in Rust, and CI compiles and runs each of them.
@@ -82,7 +83,7 @@ cargo xtask android install             # on an Android device or emulator
 
 - [The guide](docs/guide/en/README.md) (English) · [Rehber](docs/guide/tr/README.md) (Türkçe)
 - [Components list](docs/components.md) · [Known limits](docs/limits.md) · [Changelog](CHANGELOG.md)
-- Tools: [hot restart](docs/reference/en/hot-restart.md), [previews](docs/reference/en/previews.md), packaging (`cargo xtask package`), the editors ([VS Code](editors/vscode-kompozr/README.md), [RustRover and CLion](editors/jetbrains-kompozr/README.md), Kate through `kompoz-lsp --kate`)
+- Tools: [hot restart](docs/reference/en/hot-restart.md), [previews](docs/reference/en/previews.md), the [`kompoz` tool](https://github.com/kasimtmc/kompoz-tool) (new apps, libraries, packaging, `kompoz doctor`), the editors ([VS Code](editors/vscode-kompozr/README.md), [RustRover and CLion](editors/jetbrains-kompozr/README.md), Kate through `kompoz-lsp --kate`)
 - Video: [the AV1 decoder](docs/reference/en/av1-decoder.md), its license and patents; sound: [the software sound decoders](docs/reference/en/software-sound-decoders.md) (Opus, Vorbis, FLAC, MPEG audio)
 - [Contributing](CONTRIBUTING.md)
 

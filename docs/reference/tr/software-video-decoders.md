@@ -112,7 +112,7 @@ biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
 Webde çözücüler, sayfa çapraz köken yalıtımlıysa (`crossOriginIsolated`) birden çok iş parçacığında çalışır. İşçi o
 zaman iş parçacıklı çözme modülünü, `decoder-threads.wasm`'ı yükler: paylaşılan bellekle (`+atomics,+bulk-memory`,
 kendi std'siyle) wasm32 için derlenmiş kompoz-web-decoder (web platformunun işçi tarafı ve çözücüler).
-`cargo xtask web build <uygulama> --threads` onu uygulamanın modülünün yanına koyar; `web serve --threads` ya da
+`kompoz web build --threads` onu uygulamanın modülünün yanına koyar; `web serve --threads` ya da
 `dev web --threads` sayfayı yalıtımlı sunar. Çözücülerin iş parçacıkları (`kompoz-thread`; yerelde std'nin iş
 parçacıkları), aynı belleğin üzerinde aynı modülü çalıştıran Worker'lardır; her birinin kendi yığını ve iş
 parçacığına özgü değişkenleri vardır. Onları kullanan çözücülerden önce başlatılırlar, çünkü bir Worker ancak onu
