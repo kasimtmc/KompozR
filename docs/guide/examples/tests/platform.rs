@@ -749,7 +749,8 @@ fn software_decoders_rust() {
 
 /// (stage 17 P1) A gallery's caption of a video, from the file itself.
 fn captions<C: Content + 'static>(caption: fn(String) -> C) {
-    let media = |name: &str| format!("{}/../../../crates/kompoz-media/tests/media/{name}", env!("CARGO_MANIFEST_DIR"));
+    let media =
+        |name: &str| format!("{}/../../../crates/libs/kompoz-media/tests/media/{name}", env!("CARGO_MANIFEST_DIR"));
     for (name, text) in [
         ("hdr10plus.mp4", "128 × 96, 1 s, HDR10+"),
         ("dv-p81.mkv", "128 × 96, 1 s, Dolby Vision 8"),

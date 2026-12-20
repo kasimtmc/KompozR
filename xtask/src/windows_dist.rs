@@ -885,7 +885,7 @@ mod tests {
     fn the_tree_gives_the_registry_crates_once() {
         let tree = "showcase v0.1.0 (/w/examples/showcase)\tApache-2.0\t\n\
                     ash v0.38.0+1.3.281\tMIT OR Apache-2.0\thttps://github.com/ash-rs/ash\n\
-                    kompoz-gpu v0.1.0 (C:\\w\\crates\\kompoz-gpu)\tApache-2.0\t\n\
+                    kompoz-gpu v0.1.0 (C:\\w\\crates\\core\\kompoz-gpu)\tApache-2.0\t\n\
                     ash v0.38.0+1.3.281\tMIT OR Apache-2.0\thttps://github.com/ash-rs/ash (*)\n\
                     windows-implement v0.60.2 (proc-macro)\tMIT OR Apache-2.0\thttps://github.com/microsoft/windows-rs\n";
         let crates = parse_tree(tree);

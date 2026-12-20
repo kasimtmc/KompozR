@@ -27,7 +27,7 @@ AV1 is a patented format. What is known (December 2026):
 - **The Alliance for Open Media Patent License 1.0** comes from AOMedia's members. It covers their patents that AV1
   needs, for any decoder that conforms to the AV1 specification, whoever wrote it, so it covers this one.
   - It asks two things in return. The licensee must license its own patents that AV1 needs on the same terms. And the
-    license's text must go with the decoder: KompozR's `NOTICE` (and `crates/kompoz-av1/PATENTS`), and an app's
+    license's text must go with the decoder: KompozR's `NOTICE` (and `crates/libs/kompoz-av1/PATENTS`), and an app's
     legal notices.
   - It ends for anyone who sues over those patents against an AV1 implementation.
 - **Patent holders outside AOMedia are not bound by it.** Some of them license AV1 through Sisvel's AV1 pool, which

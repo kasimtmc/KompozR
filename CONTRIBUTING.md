@@ -11,6 +11,7 @@ cargo test                     # its tests
 cargo run -p counter           # a small example; cargo run -p showcase --release for all the components
 ```
 
+- One workspace: `crates/core/*` is the core every app gets (the runtime, UI, foundation, graphics, text, animation, lifecycle, navigation events, the platform and its `-sys` crate, the GPU renderer, the macros and the Kotlin syntax, the test support, and the `kompoz` umbrella); `crates/libs/*` are the add-on libraries (Material 3, the icons, navigation, resources, media and its codecs, WebView, FileKit, the system services, the components' libraries …), each enabled by its feature of `kompoz`; `editors/` holds the language server (`kompoz-lsp`) and the editors' plugins, `examples/` the apps, `xtask/` the development commands.
 - Rust's stable toolchain builds everything but the web, which uses a nightly with `rust-src`: `cargo +nightly check-web --workspace` (an alias in `.cargo/config.toml`).
 - Cross-checks for other targets: `cargo clippy --target x86_64-pc-windows-gnu`, `aarch64-linux-android`, `aarch64-apple-darwin` (see the `cross` job in `.github/workflows/ci.yml` for the packages each covers).
 - The workspace is large. Use as many jobs as your machine affords; the project's own notes about limiting `cargo -j` are for its maintainers' shared machine, not for you.
@@ -21,7 +22,7 @@ cargo run -p counter           # a small example; cargo run -p showcase --releas
 
 | Variable | What the tests then require |
 | --- | --- |
-| `KOMPOZ_GPU_REQUIRED=1` | a Vulkan device (Mesa's lavapipe, a software driver, is enough); the renderer's tests against `crates/kompoz-gpu/tests/golden` |
+| `KOMPOZ_GPU_REQUIRED=1` | a Vulkan device (Mesa's lavapipe, a software driver, is enough); the renderer's tests against `crates/core/kompoz-gpu/tests/golden` |
 | `KOMPOZ_DISPLAY_TESTS=1` | a real display: Wayland (Weston), X11 (Xvfb), Windows' and macOS's windows |
 | `KOMPOZ_XKB_REQUIRED=1`, `KOMPOZ_DBUS_REQUIRED=1`, `KOMPOZ_CURL_REQUIRED=1` | libxkbcommon, a D-Bus daemon, libcurl on Linux |
 | `KOMPOZ_WPE_REQUIRED=1` | WPE WebKit (the Linux WebView) |
@@ -67,10 +68,10 @@ To see what a change would run: `cargo xtask affected` (against `origin/main`, t
 
 | Command | Writes | From |
 | --- | --- | --- |
-| `cargo xtask kotlin-index` | the API index: each package's fragments (`kompoz-index/macros.txt`, `kompoz-index/kotlin.txt`), the umbrella's `kompoz-index/umbrella.txt`, `src/prelude_picks.rs` and `src/libraries.rs` (from `crates/kompoz/libraries.txt`) | the public API's sources: run it after changing any public function, method or type |
+| `cargo xtask kotlin-index` | the API index: each package's fragments (`kompoz-index/macros.txt`, `kompoz-index/kotlin.txt`), the umbrella's `kompoz-index/umbrella.txt`, `src/prelude_picks.rs` and `src/libraries.rs` (from `crates/core/kompoz/libraries.txt`) | the public API's sources: run it after changing any public function, method or type |
 | `cargo xtask docs` | the guide's and the READMEs' quoted examples | `docs/guide/examples` |
 | `cargo xtask components-list` | `docs/components.md`, `docs/components.tr.md` | the API index |
-| `cargo xtask shaders` | the compiled shaders (SPIR-V, MSL, WGSL) | `crates/kompoz-gpu/shaders/*.slang` (needs Slang) |
+| `cargo xtask shaders` | the compiled shaders (SPIR-V, MSL, WGSL) | `crates/core/kompoz-gpu/shaders/*.slang` (needs Slang) |
 | `cargo xtask wayland` | the Wayland protocols' Rust | their XML |
 | `cargo xtask material3-tokens`, `material3-strings`, `adaptive-strings`, `compose-ui-strings`, `material-icons` | Material's tokens, texts and icons | the libraries' sources jars and aars |
 | `cargo xtask tzdata` | the web's time zone database | `/usr/share/zoneinfo` |
@@ -93,7 +94,7 @@ A budget goes down by a commit whenever it can. Raising one is a decision: make 
 - **Every public API works from plain Rust** as well as from `#[kompozable]` bodies and Kotlin: `#[named]` gives Compose's named and default parameters, and a plain entry point (a `_with` form, a builder) takes every argument.
 - **Comments explain why**: what something is and does, and why it is done this way, in English, tersely, in the voice of the crate around them. Don't narrate what the next line obviously does.
 - **No stubs.** No `todo!()`, `unimplemented!()`, TODO comments or placeholder behaviour in what you submit: finish what you start, or leave it out and say what is missing in the pull request.
-- **Both syntaxes.** A new component gets tests in Rust and in Kotlin's syntax (`crates/kompoz/tests/kotlin_*.rs`); a new public API needs `cargo xtask kotlin-index`.
+- **Both syntaxes.** A new component gets tests in Rust and in Kotlin's syntax (`crates/core/kompoz/tests/kotlin_*.rs`); a new public API needs `cargo xtask kotlin-index`.
 - **Android's Kotlin packages.** A library's Android classes are in `dev.kompozr.<library>` (a dot for each word of its crate's name: `kompoz-storage-volumes` is `dev.kompozr.storage.volumes`), its Gradle module's namespace the same; only the core's are in `dev.kompozr`. `cargo xtask android-packages --check` checks that and that every class the Rust side names (`find_class`, JNI signatures, `Java_dev_kompozr_…` symbols) is there.
 - **Tests come with the change**: a bug fix with a test that failed before it.
 - `cargo fmt --all` (the repository's `rustfmt.toml`) and `cargo clippy --workspace --all-targets -- -D warnings` clean.
@@ -106,7 +107,7 @@ A budget goes down by a commit whenever it can. Raising one is a decision: make 
 
 ## Reference pictures
 
-Some tests compare what is drawn with approved pictures: the renderer's goldens (`crates/kompoz-gpu/tests/golden`), the showcase's (`examples/showcase/reference`, light and dark, 1× and 2×; `REVISION` says when and from what they were made), the Counter's and the platforms' shots. A picture is approved by a maintainer, never by the change that alters it:
+Some tests compare what is drawn with approved pictures: the renderer's goldens (`crates/core/kompoz-gpu/tests/golden`), the showcase's (`examples/showcase/reference`, light and dark, 1× and 2×; `REVISION` says when and from what they were made), the Counter's and the platforms' shots. A picture is approved by a maintainer, never by the change that alters it:
 
 1. Make the change; run `cargo xtask showcase-shots compare` (or the test that compares). The differing pictures and their differences are written beside the run (CI uploads them as artifacts).
 2. If the new pictures are right, say so in the pull request with the differences attached; don't replace the references in it.

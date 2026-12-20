@@ -78,7 +78,9 @@ ilk tasarımdır; bugün bunlara medya, çözücü, WebView, FileKit, ikon, QR v
 (`crates/`). 20. aşamada paketler çekirdek ve eklenti kütüphaneleri olarak yeniden düzenlenir (1. bölümdeki
 ilkeler): `kompoz` şemsiye paketi o zaman her şeyi değil, ince varsayılanda yalnız çekirdeği dışa verir, öbürleri
 özellik olarak açılır; `kompoz-platform`'un medya, WebView ve çekirdek dışı platform hizmetleri kendi
-kütüphanelerine taşınır; Material 3'ün simgeleri ayrı ikon paketlerindedir.
+kütüphanelerine taşınır; Material 3'ün simgeleri ayrı ikon paketlerindedir. Depo düzeni (20. aşama): tek çalışma
+alanı, çekirdeğin paketleri `crates/core/*`, eklenti kütüphaneleri `crates/libs/*`, dil sunucusu düzenleyici
+eklentilerinin yanında `editors/kompoz-lsp`.
 
 ```
 kompoz                  şemsiye paket, `use kompoz::prelude::*` (20. aşamada: ince varsayılan = çekirdek)

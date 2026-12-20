@@ -38,6 +38,8 @@ Yeni paket; bildirim dosyasını (`[package.metadata.kompoz]` ile: uygulamanın 
 kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
 ```
 
+KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki `crates/libs/` altındadır (tek çalışma alanı).
+
 `full` bütün kütüphaneleri açar (KompozR'ın vitrin uygulaması ve bu kılavuzun örnekleri onu kullanır). `cargo xtask new`, şablonu Material 3 kullandığı için uygulamayı `material3` ile yapar. Bir kütüphanenin özelliği, kütüphanenin üstüne kurulduğu kütüphaneleri de açar (`qr`, `camera`'yı; `media`, `video`'yu ve `filekit`'i açar); bir özelliği açmak yalnızca ad ekler: kullandığınız bir ad, başka neyi açarsanız açın aynı ögeyi anlatır. Özelliği kapalı bir kütüphanenin adı, hangi özelliğin açılacağını söyleyen bir hatadır: Kotlin yazımında "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; Rust'ta prelude'un adı, kullanımdan kaldırma notu aynısını söyleyen bir yer tutucudur, bir modülün ya da bir simgenin yolu ise bulunamaz (`Icons` temalarının modülleri, simgelerinin hangi özellikte olduğunu söyler).
 
 | Özellik | Getirdiği | Alt özellikleri ve açtıkları |

@@ -9,7 +9,7 @@
 //! on the build's machine and ships nothing; a dev-dependency isn't built into the app), as the program's licenses
 //! are listed (windows_dist.rs). Where each is (a path's folder, a git checkout's, the registry's) and its
 //! `[package.metadata.kompoz]` come from `cargo metadata`; which library a crate is part of from the umbrella's
-//! table (`crates/kompoz/libraries.txt`).
+//! table (`crates/core/kompoz/libraries.txt`).
 //!
 //! A crate's platform parts:
 //! - Android: its Gradle module, `android/` beside its manifest (kompoz-platform's is `:kompoz`, the others' their
@@ -211,14 +211,15 @@ mod tests {
         let mut packages = vec![package(app, root.join("examples").join(app), "null")];
         let mut tree = format!("{app} v0.3.0 (/w/{app})\n");
         for c in crates {
-            let manifest = std::fs::read_to_string(root.join("crates").join(c).join("Cargo.toml")).unwrap();
+            let rel = crate::crate_dir(&root, c).unwrap();
+            let manifest = std::fs::read_to_string(root.join(&rel).join("Cargo.toml")).unwrap();
             let web = if manifest.contains("[package.metadata.kompoz.web]") {
                 r#"{"kompoz":{"web":{"module":"src/web/x.js"}}}"#
             } else {
                 "null"
             };
-            packages.push(package(c, root.join("crates").join(c), web));
-            tree.push_str(&format!("{c} v0.3.0 (/w/crates/{c})\n{c} v0.3.0 (/w/crates/{c}) (*)\n"));
+            packages.push(package(c, root.join(&rel), web));
+            tree.push_str(&format!("{c} v0.3.0 (/w/{rel})\n{c} v0.3.0 (/w/{rel}) (*)\n"));
         }
         // (a registry crate: no KompozR library's)
         packages.push(r#"{"name":"libc","version":"0.2.1","id":"libc","manifest_path":"/r/libc/Cargo.toml"}"#.into());
@@ -269,11 +270,11 @@ mod tests {
         assert!(web.crates.iter().all(|c| c.web_module.is_none()), "{:?}", web.crates);
         // (every library with an Android module: the crates' android/ folders)
         let showcase = linked(&root, None, "showcase", ANDROID_TARGET).unwrap();
-        let all: BTreeSet<String> = std::fs::read_dir(root.join("crates"))
+        let all: BTreeSet<String> = crate::crate_dirs(&root)
             .unwrap()
-            .flatten()
-            .filter(|e| e.path().join("android/build.gradle.kts").is_file())
-            .map(|e| project_of(&e.file_name().to_string_lossy()))
+            .into_iter()
+            .filter(|d| d.join("android/build.gradle.kts").is_file())
+            .map(|d| project_of(&d.file_name().unwrap().to_string_lossy()))
             .collect();
         let modules: BTreeSet<String> = showcase.android_modules().into_iter().map(|m| m.project).collect();
         assert_eq!(modules, all);
@@ -283,14 +284,13 @@ mod tests {
         let web = linked(&root, None, "showcase", WEB_TARGET).unwrap();
         let modules: BTreeSet<&str> =
             web.crates.iter().filter(|c| c.web_module.is_some()).map(|c| c.name.as_str()).collect();
-        let declared: BTreeSet<String> = std::fs::read_dir(root.join("crates"))
+        let declared: BTreeSet<String> = crate::crate_dirs(&root)
             .unwrap()
-            .flatten()
-            .filter(|e| {
-                std::fs::read_to_string(e.path().join("Cargo.toml"))
-                    .is_ok_and(|m| m.contains("[package.metadata.kompoz.web]"))
+            .into_iter()
+            .filter(|d| {
+                std::fs::read_to_string(d.join("Cargo.toml")).is_ok_and(|m| m.contains("[package.metadata.kompoz.web]"))
             })
-            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .map(|d| d.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
         assert_eq!(modules, declared.iter().map(String::as_str).collect());
     }

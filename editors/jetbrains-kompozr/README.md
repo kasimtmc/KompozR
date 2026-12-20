@@ -28,7 +28,7 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
 
 ## Setting up
 
-Build `kompoz-lsp` (`cargo install --path crates/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp`
+Build `kompoz-lsp` (`cargo install --path editors/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp`
 in it). The plugin finds it in this order:
 
 1. Settings, Tools, KompozR;

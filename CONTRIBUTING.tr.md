@@ -11,6 +11,7 @@ cargo test                     # sınamaları
 cargo run -p counter           # küçük bir örnek; bütün bileşenler için cargo run -p showcase --release
 ```
 
+- Tek çalışma alanı: `crates/core/*` her uygulamanın aldığı çekirdektir (çalışma zamanı, arayüz, foundation, grafikler, metin, animasyon, yaşam döngüsü, gezinme olayları, platform ve onun `-sys` paketi, GPU çizicisi, makrolar ve Kotlin yazımı, sınama desteği, `kompoz` şemsiye paketi); `crates/libs/*` eklenti kütüphaneleridir (Material 3, simgeler, gezinme, kaynaklar, medya ve çözücüleri, WebView, FileKit, sistem hizmetleri, bileşen kütüphaneleri …), her biri `kompoz`'un kendi özelliğiyle açılır; `editors/` dil sunucusunu (`kompoz-lsp`) ve düzenleyici eklentilerini, `examples/` uygulamaları, `xtask/` geliştirme komutlarını tutar.
 - Rust'ın kararlı araç takımı web dışında her şeyi derler; web, `rust-src` ile birlikte gecelik (nightly) bir araç takımı kullanır: `cargo +nightly check-web --workspace` (`.cargo/config.toml`'daki bir kısayol).
 - Öbür hedefler için denetimler: `cargo clippy --target x86_64-pc-windows-gnu`, `aarch64-linux-android`, `aarch64-apple-darwin` (her birinin hangi paketleri kapsadığı için `.github/workflows/ci.yml`'daki `cross` işine bakın).
 - Çalışma alanı büyüktür. Bilgisayarınızın kaldırdığı kadar iş kullanın; projenin kendi notlarındaki `cargo -j` sınırları, bakımcıların ortak kullanılan bilgisayarı içindir, sizin için değil.
@@ -21,7 +22,7 @@ cargo run -p counter           # küçük bir örnek; bütün bileşenler için 
 
 | Değişken | Sınamaların o zaman istediği |
 | --- | --- |
-| `KOMPOZ_GPU_REQUIRED=1` | bir Vulkan aygıtı (Mesa'nın yazılım sürücüsü lavapipe yeter); çizicinin `crates/kompoz-gpu/tests/golden` ile karşılaştırılan sınamaları |
+| `KOMPOZ_GPU_REQUIRED=1` | bir Vulkan aygıtı (Mesa'nın yazılım sürücüsü lavapipe yeter); çizicinin `crates/core/kompoz-gpu/tests/golden` ile karşılaştırılan sınamaları |
 | `KOMPOZ_DISPLAY_TESTS=1` | gerçek bir ekran: Wayland (Weston), X11 (Xvfb), Windows'un ve macOS'un pencereleri |
 | `KOMPOZ_XKB_REQUIRED=1`, `KOMPOZ_DBUS_REQUIRED=1`, `KOMPOZ_CURL_REQUIRED=1` | Linux'ta libxkbcommon, bir D-Bus hizmeti, libcurl |
 | `KOMPOZ_WPE_REQUIRED=1` | WPE WebKit (Linux'un WebView'ı) |
@@ -67,10 +68,10 @@ Bir değişikliğin neleri çalıştıracağını görmek için `cargo xtask aff
 
 | Komut | Yazdığı | Kaynağı |
 | --- | --- | --- |
-| `cargo xtask kotlin-index` | API dizini: her paketin parçaları (`kompoz-index/macros.txt`, `kompoz-index/kotlin.txt`), şemsiye paketin `kompoz-index/umbrella.txt`, `src/prelude_picks.rs` ve `src/libraries.rs` dosyaları (`crates/kompoz/libraries.txt` tablosundan) | herkese açık API'nin kaynakları: herkese açık bir işlevi, yöntemi ya da türü değiştirdikten sonra çalıştırın |
+| `cargo xtask kotlin-index` | API dizini: her paketin parçaları (`kompoz-index/macros.txt`, `kompoz-index/kotlin.txt`), şemsiye paketin `kompoz-index/umbrella.txt`, `src/prelude_picks.rs` ve `src/libraries.rs` dosyaları (`crates/core/kompoz/libraries.txt` tablosundan) | herkese açık API'nin kaynakları: herkese açık bir işlevi, yöntemi ya da türü değiştirdikten sonra çalıştırın |
 | `cargo xtask docs` | rehberin ve README'lerin alıntıladığı örnekler | `docs/guide/examples` |
 | `cargo xtask components-list` | `docs/components.md`, `docs/components.tr.md` | API dizini |
-| `cargo xtask shaders` | derlenmiş gölgelendiriciler (SPIR-V, MSL, WGSL) | `crates/kompoz-gpu/shaders/*.slang` (Slang ister) |
+| `cargo xtask shaders` | derlenmiş gölgelendiriciler (SPIR-V, MSL, WGSL) | `crates/core/kompoz-gpu/shaders/*.slang` (Slang ister) |
 | `cargo xtask wayland` | Wayland protokollerinin Rust'ı | XML'leri |
 | `cargo xtask material3-tokens`, `material3-strings`, `adaptive-strings`, `compose-ui-strings`, `material-icons` | Material'ın belirteçleri, metinleri ve simgeleri | kitaplıkların kaynak jar'ları ve aar'ları |
 | `cargo xtask tzdata` | webin saat dilimi veritabanı | `/usr/share/zoneinfo` |
@@ -93,7 +94,7 @@ Bir bütçe, düşebildiğinde bir işlemeyle düşer. Yükseltmek bir karardır
 - **Her herkese açık API düz Rust'tan da çalışır**, `#[kompozable]` gövdelerinden ve Kotlin'den olduğu gibi: `#[named]` Compose'un adlı ve varsayılan parametrelerini verir, düz bir giriş noktası (bir `_with` biçimi, bir kurucu) her bağımsız değişkeni alır.
 - **Yorumlar nedenini anlatır**: bir şeyin ne olduğunu, ne yaptığını ve neden böyle yapıldığını; İngilizce, kısa, çevresindeki paketin dilinde. Bir sonraki satırın apaçık yaptığını anlatmayın.
 - **Yarım iş yok.** Gönderdiğiniz şeyde `todo!()`, `unimplemented!()`, TODO yorumu ya da yer tutucu davranış olmasın: başladığınızı bitirin, ya da dışarıda bırakıp çekme isteğinde neyin eksik olduğunu söyleyin.
-- **İki yazım.** Yeni bir bileşen Rust'ta ve Kotlin yazımıyla sınanır (`crates/kompoz/tests/kotlin_*.rs`); yeni bir herkese açık API `cargo xtask kotlin-index` ister.
+- **İki yazım.** Yeni bir bileşen Rust'ta ve Kotlin yazımıyla sınanır (`crates/core/kompoz/tests/kotlin_*.rs`); yeni bir herkese açık API `cargo xtask kotlin-index` ister.
 - **Android'in Kotlin paketleri.** Bir kütüphanenin Android sınıfları `dev.kompozr.<kütüphane>` paketindedir (crate adının her sözcüğü için bir nokta: `kompoz-storage-volumes` `dev.kompozr.storage.volumes`'tur), Gradle modülünün namespace'i de aynısıdır; yalnızca çekirdeğinkiler `dev.kompozr`'dadır. `cargo xtask android-packages --check` bunu ve Rust tarafının adını verdiği her sınıfın (`find_class`, JNI imzaları, `Java_dev_kompozr_…` sembolleri) var olduğunu denetler.
 - **Sınamalar değişiklikle gelir**: bir hata düzeltmesi, düzeltmeden önce başarısız olan bir sınamayla.
 - `cargo fmt --all` (deponun `rustfmt.toml`'u) ve `cargo clippy --workspace --all-targets -- -D warnings` temiz.
@@ -106,7 +107,7 @@ Bir bütçe, düşebildiğinde bir işlemeyle düşer. Yükseltmek bir karardır
 
 ## Başvuru resimleri
 
-Bazı sınamalar çizileni onaylanmış resimlerle karşılaştırır: çizicinin altın resimleri (`crates/kompoz-gpu/tests/golden`), vitrininkiler (`examples/showcase/reference`, açık ve koyu, 1× ve 2×; ne zaman ve neyden yapıldıklarını `REVISION` söyler), Sayaç'ın ve platformların görüntüleri. Bir resmi bir bakımcı onaylar, onu değiştiren değişiklik asla onaylamaz:
+Bazı sınamalar çizileni onaylanmış resimlerle karşılaştırır: çizicinin altın resimleri (`crates/core/kompoz-gpu/tests/golden`), vitrininkiler (`examples/showcase/reference`, açık ve koyu, 1× ve 2×; ne zaman ve neyden yapıldıklarını `REVISION` söyler), Sayaç'ın ve platformların görüntüleri. Bir resmi bir bakımcı onaylar, onu değiştiren değişiklik asla onaylamaz:
 
 1. Değişikliği yapın; `cargo xtask showcase-shots compare`'i (ya da karşılaştıran sınamayı) çalıştırın. Farklı çıkan resimler ve farkları çalıştırmanın yanına yazılır (sürekli tümleştirme onları yapıt olarak yükler).
 2. Yeni resimler doğruysa bunu çekme isteğinde, farkları ekleyerek söyleyin; başvuru resimlerini isteğin içinde değiştirmeyin.

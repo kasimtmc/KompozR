@@ -1,0 +1,111 @@
+[package]
+name = "kompoz-media"
+description = "KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, Media3's ExoPlayer and the NDK's MediaCodec on Android, the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# (stage 20) Its JavaScript on the web: a part of the page's glue (`module`, its `imports` the page's), loaded as the
+# library is linked, and the files served beside it (`cargo xtask web`).
+[package.metadata.kompoz.web]
+module = "src/web/media.js"
+files = ["src/web/decoder-worker.js"]
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+# (the native video layers' frames drawn by KompozR's renderer: Windows', Android's)
+kompoz-gpu = { path = "../../core/kompoz-gpu" }
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-platform = { path = "../../core/kompoz-platform", default-features = false, features = ["platform"] }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-video = { path = "../kompoz-video" }
+
+# The Windows engine: Media Foundation's media engine (frame-server mode) over a Direct3D 11 device, its source
+# reader (thumbnails, the media's own subtitles), KompozR's decoders as transforms (COM objects of our own:
+# `windows-core`'s `#[implement]`), the video layer's DirectComposition swapchain, WASAPI for the own engine's sound,
+# WinHTTP for the downloads.
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62.2"
+windows-numerics = "0.3.1"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectComposition",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_MediaFoundation",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# The macOS engine: AVFoundation through objc2's thin bindings (message sends of our own), Grand Central Dispatch's
+# queues, Core Video's pixel buffers (their colour attachments), Core Foundation's types.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-core-foundation = "0.3.2"
+objc2-core-video = { version = "0.3.2", default-features = false, features = ["std", "objc2", "bitflags", "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
+objc2-foundation = "0.3.2"
+
+# (the web's: the page through the web glue, as the core's)
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../../core/kompoz-web" }
+
+# (Android's MediaCodec engine: the NDK's C types, its file descriptors)
+[target.'cfg(target_os = "android")'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# (the engines' tests decode with KompozR's own decoders too)
+kompoz-media-engine = { path = "../kompoz-media-engine", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
+kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+# (the adaptive streams' fixtures, tests/media/streams, read by their formats)
+kompoz-media-dash = { path = "../kompoz-media-dash" }
+kompoz-media-hls = { path = "../kompoz-media-hls" }
+kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
+
+# (stage 17) The media player on Linux's engine, GStreamer, for real (fixtures made with gst-launch-1.0, the sound
+# into a fake sink): playback, seeks, tracks, subtitles, the end, loops, speed, a playlist, errors, HTTP headers, a
+# thumbnail, release (skipped without GStreamer unless KOMPOZ_GSTREAMER_REQUIRED=1).
+[[test]]
+name = "gstreamer_player"
+harness = false
+
+# (stage 17 V3) The media player on macOS's engine, AVFoundation, for real (the bundled fixtures, tests/media/):
+# playback, seeks (exact and key frames), a turned picture, tracks, subtitles, the end, loops, speed, a playlist
+# going on gaplessly, errors, HTTP headers, thumbnails, release. macOS only (skipped elsewhere).
+[[test]]
+name = "avfoundation_player"
+harness = false
+
+# (stage 17 V3) The media player on Windows' engine, Media Foundation, for real (the bundled fixtures, tests/media/):
+# playback, seeks (exact and key frames), a turned picture, tracks, subtitles, the end, loops, speed, a playlist,
+# errors, HTTP headers through the header proxy, thumbnails, release (skipped without Media Foundation's media engine
+# unless KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1; Windows only).
+[[test]]
+name = "media_foundation_player"
+harness = false
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"

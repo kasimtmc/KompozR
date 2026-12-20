@@ -1,0 +1,84 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_reorderable's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_reorderable
+item	LongPress	LongPress	Variant	handle	DragGestureDetector		None	DragGestureDetector	
+item	Press	Press	Variant	handle	DragGestureDetector		None	DragGestureDetector	
+item	ReorderableColumn	ReorderableColumn	Function	linear			None	()	KOMPOZABLE|NAMED
+param	list	list	Vec<T>	none		0
+param	on_settle	onSettle	impl Fn(i32, i32) + 'static	none		0	Fn	2	i32	i32	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	on_move	onMove	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	vertical_arrangement	verticalArrangement	VerticalArrangement	rust	Arrangement::Top	0
+param	horizontal_alignment	horizontalAlignment	HorizontalAlignment	rust	Alignment::Start	0
+param	content	content	impl Fn(i32, &T, bool) + 'static	none		0	Fn	3	i32	&T	bool	()		0	0
+item	ReorderableItem	ReorderableItem	Function	collection			None	()	KOMPOZABLE|NAMED
+param	state	state	ReorderableLazyCollectionState	none		0
+param	key	key	impl Into<LazyKey>	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enabled	enabled	bool	rust	true	0
+param	animate_item_modifier	animateItemModifier	Option<Modifier>	rust	None	0
+param	content	content	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
+item	ReorderableItem	ReorderableLinearItem	Function	linear			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enabled	enabled	bool	rust	true	0
+param	content	content	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
+item	ReorderableRow	ReorderableRow	Function	linear			None	()	KOMPOZABLE|NAMED
+param	list	list	Vec<T>	none		0
+param	on_settle	onSettle	impl Fn(i32, i32) + 'static	none		0	Fn	2	i32	i32	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	on_move	onMove	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	horizontal_arrangement	horizontalArrangement	HorizontalArrangement	rust	Arrangement::Start	0
+param	vertical_alignment	verticalAlignment	VerticalAlignment	rust	Alignment::Top	0
+param	content	content	impl Fn(i32, &T, bool) + 'static	none		0	Fn	3	i32	&T	bool	()		0	0
+item	ScrollThreshold	ScrollThreshold	Constant	collection	ReorderableLazyCollectionDefaults		None	Dp	
+item	draggableHandle	draggable_handle	Method	handle	Modifier	ReorderableHandleModifiers	Value	Modifier	NAMED
+param	enabled	enabled	bool	rust	true	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+param	on_drag_started	onDragStarted	impl Fn(Offset) + 'static	rust	| _: Offset | { }	0	Fn	1	Offset	()		0	0
+param	on_drag_stopped	onDragStopped	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	drag_gesture_detector	dragGestureDetector	DragGestureDetector	rust	DragGestureDetector::Press	0
+item	isAnyItemDragging	is_any_item_dragging	Method	collection	ReorderableLazyCollectionState		Ref	bool	
+item	longPressDraggableHandle	long_press_draggable_handle	Method	handle	Modifier	ReorderableHandleModifiers	Value	Modifier	NAMED
+param	enabled	enabled	bool	rust	true	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+param	on_drag_started	onDragStarted	impl Fn(Offset) + 'static	rust	| _: Offset | { }	0	Fn	1	Offset	()		0	0
+param	on_drag_stopped	onDragStopped	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	rememberReorderableLazyGridState	remember_reorderable_lazy_grid_state	Function	collection			None	ReorderableLazyGridState	KOMPOZABLE|NAMED
+param	lazy_grid_state	lazyGridState	LazyGridState	none		0
+param	scroll_threshold_padding	scrollThresholdPadding	PaddingValues	rust	PaddingValues::Zero	0
+param	scroll_threshold	scrollThreshold	Dp	rust	ReorderableLazyCollectionDefaults::ScrollThreshold	0
+param	on_move	onMove	impl Fn(LazyGridItemInfo, LazyGridItemInfo) -> Fut + 'static	none		0	Fn	2	LazyGridItemInfo	LazyGridItemInfo	()		1	0
+item	rememberReorderableLazyListState	remember_reorderable_lazy_list_state	Function	collection			None	ReorderableLazyListState	KOMPOZABLE|NAMED
+param	lazy_list_state	lazyListState	LazyListState	none		0
+param	scroll_threshold_padding	scrollThresholdPadding	PaddingValues	rust	PaddingValues::Zero	0
+param	scroll_threshold	scrollThreshold	Dp	rust	ReorderableLazyCollectionDefaults::ScrollThreshold	0
+param	on_move	onMove	impl Fn(LazyListItemInfo, LazyListItemInfo) -> Fut + 'static	none		0	Fn	2	LazyListItemInfo	LazyListItemInfo	()		1	0
+item	rememberReorderableLazyStaggeredGridState	remember_reorderable_lazy_staggered_grid_state	Function	collection			None	ReorderableLazyStaggeredGridState	KOMPOZABLE|NAMED
+param	lazy_staggered_grid_state	lazyStaggeredGridState	LazyStaggeredGridState	none		0
+param	scroll_threshold_padding	scrollThresholdPadding	PaddingValues	rust	PaddingValues::Zero	0
+param	scroll_threshold	scrollThreshold	Dp	rust	ReorderableLazyCollectionDefaults::ScrollThreshold	0
+param	on_move	onMove	impl Fn(LazyStaggeredGridItemInfo, LazyStaggeredGridItemInfo) -> Fut + 'static	none		0	Fn	2	LazyStaggeredGridItemInfo	LazyStaggeredGridItemInfo	()		1	0
+fn-bounds	linear		ReorderableColumn	1	T	Clone
+fn-bounds	linear		ReorderableRow	1	T	Clone
+fn-bounds	collection		remember_reorderable_lazy_grid_state	1	Fut	Future<Output = ()>
+fn-bounds	collection		remember_reorderable_lazy_list_state	1	Fut	Future<Output = ()>
+fn-bounds	collection		remember_reorderable_lazy_staggered_grid_state	1	Fut	Future<Output = ()>
+alias	ReorderableLazyGridState	ReorderableLazyCollectionState
+alias	ReorderableLazyListState	ReorderableLazyCollectionState
+alias	ReorderableLazyStaggeredGridState	ReorderableLazyCollectionState
+package	DragGestureDetector
+package	ReorderableColumn
+package	ReorderableItem
+package	ReorderableLazyCollectionDefaults
+package	ReorderableLazyCollectionState
+package	ReorderableLazyGridState
+package	ReorderableLazyListState
+package	ReorderableLazyStaggeredGridState
+package	ReorderableRow
+package	draggableHandle
+package	isAnyItemDragging
+package	longPressDraggableHandle
+package	rememberReorderableLazyGridState
+package	rememberReorderableLazyListState
+package	rememberReorderableLazyStaggeredGridState

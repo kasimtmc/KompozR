@@ -1,14 +1,15 @@
 //! `cargo xtask android-packages [--check]` (stage 20): the Android parts' Kotlin packages, one scheme for all, and
 //! the Rust side's names of their classes. Nothing is written: both forms check (CI runs `--check`).
 //!
-//! The scheme: the core's Android part (`crates/kompoz-platform/android`, every crate of the `core` library of
-//! `crates/kompoz/libraries.txt`) is `dev.kompozr`; a library's crate is `dev.kompozr.<crate>`, its name without
+//! The scheme: the core's Android part (`crates/core/kompoz-platform/android`, every crate of the `core` library of
+//! `crates/core/kompoz/libraries.txt`) is `dev.kompozr`; a library's crate is `dev.kompozr.<crate>`, its name without
 //! `kompoz-` and with a dot for each `-` (`kompoz-webview`: `dev.kompozr.webview`, `kompoz-storage-volumes`:
 //! `dev.kompozr.storage.volumes`, `kompoz-media-dash`, part of `media-streaming`: `dev.kompozr.media.dash`), which
 //! for a library's own crate is `dev.kompozr.<library>`. What it checks:
 //!
-//! - each `crates/<crate>/android` module: the crate is in the table; its Gradle `namespace` is its package; every
-//!   Kotlin and Java file of its source sets declares that package (or one under it) and sits in its folder;
+//! - each `crates/{core,libs}/<crate>/android` module: the crate is in the table; its Gradle `namespace` is its
+//!   package; every Kotlin and Java file of its source sets declares that package (or one under it) and sits in its
+//!   folder;
 //! - its manifest: each component it names under `dev.kompozr` (`android:name="dev.kompozr.filekit.KompozFiles"`)
 //!   is a class of the module; its R8 keep rules: a class kept is the module's, a package kept (`….**`) its own;
 //! - the Rust side (`crates/`, `examples/`): each class it names (`find_class(c"dev/kompozr/filekit/KompozFiles")`,
@@ -29,9 +30,7 @@ pub fn run(root: &Path) -> Result<(), String> {
     let mut classes = BTreeSet::new();
     let mut modules = 0;
 
-    let mut crate_dirs: Vec<PathBuf> = read_dir(&root.join("crates"))?.into_iter().filter(|d| d.is_dir()).collect();
-    crate_dirs.sort();
-    for dir in crate_dirs {
+    for dir in crate::crate_dirs(root)? {
         let android = dir.join("android");
         let Some(gradle) = ["build.gradle.kts", "build.gradle"].iter().map(|f| android.join(f)).find(|f| f.is_file())
         else {
@@ -39,7 +38,7 @@ pub fn run(root: &Path) -> Result<(), String> {
         };
         modules += 1;
         let name = dir.file_name().unwrap().to_string_lossy().into_owned();
-        let shown = format!("crates/{name}/android");
+        let shown = format!("{}/android", dir.strip_prefix(root).unwrap_or(&dir).display());
         let Some(package) = package_of(&table, &name) else {
             errors.push(format!("{shown}: the crate {name} isn't in {TABLE}"));
             continue;
@@ -102,7 +101,7 @@ pub fn run(root: &Path) -> Result<(), String> {
         classes.extend(own);
     }
     if modules == 0 {
-        return Err("android-packages: no crates/*/android module found".into());
+        return Err("android-packages: no crates/{core,libs}/*/android module found".into());
     }
     // (the examples' apps: classes the Rust side may name too)
     let mut examples: Vec<PathBuf> = read_dir(&root.join("examples"))?.into_iter().filter(|d| d.is_dir()).collect();
@@ -118,6 +117,7 @@ pub fn run(root: &Path) -> Result<(), String> {
 
     let mut rust = Vec::new();
     rust_files(&root.join("crates"), &mut rust)?;
+    rust_files(&root.join("editors/kompoz-lsp"), &mut rust)?;
     rust_files(&root.join("examples"), &mut rust)?;
     rust.sort();
     let mut references = 0;

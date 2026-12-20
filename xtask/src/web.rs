@@ -271,13 +271,13 @@ pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads:
 /// (stage 20: [`web_libraries`]), listed in libraries.js, which app.js loads.
 pub(crate) fn put_page(workspace: &Path, app: &WebApp, wasm: &Path, dist: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dist).map_err(|e| format!("{}: {e}", dist.display()))?;
-    let page = workspace.join("crates/kompoz-platform/src/web/page");
+    let page = workspace.join("crates/core/kompoz-platform/src/web/page");
     for (from, to) in [
         (page.join("index.html"), "index.html"),
         (page.join("app.js"), "app.js"),
-        (workspace.join("crates/kompoz-web/js/kompoz.js"), "kompoz.js"),
-        (workspace.join("crates/kompoz-gpu/src/device/webgpu/webgpu.js"), "webgpu.js"),
-        (workspace.join("crates/kompoz-platform/src/web/web.js"), "platform.js"),
+        (workspace.join("crates/core/kompoz-web/js/kompoz.js"), "kompoz.js"),
+        (workspace.join("crates/core/kompoz-gpu/src/device/webgpu/webgpu.js"), "webgpu.js"),
+        (workspace.join("crates/core/kompoz-platform/src/web/web.js"), "platform.js"),
         (wasm.to_path_buf(), "app.wasm"),
     ] {
         std::fs::copy(&from, dist.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
@@ -700,7 +700,7 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                         .into(),
                     "33:click:70,70;74:aria:c.aria.txt;80:ariaclick:button:+1;104:aria:d.aria.txt".into(),
                 )),
-                fonts: workspace.join("crates/kompoz-platform/src/web/fonts"),
+                fonts: workspace.join("crates/core/kompoz-platform/src/web/fonts"),
                 shots: vec!["a.png", "b.png", "c.png", "d.png"],
                 aria: vec![
                     ("c.aria.txt", vec!["button \"+1\" @24,24 120x80", "\"Sayaç: 1\""]),
@@ -1027,7 +1027,7 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     // A server for each pass: the full check's stream steps stop theirs (its downloads played with the server
     // stopped), and a later pass asks its own.
     use crate::android::media::{Files, Seen, server};
-    let streams = workspace.join("crates/kompoz-media/tests/media/streams");
+    let streams = workspace.join("crates/libs/kompoz-media/tests/media/streams");
     let stream_server = || {
         server(
             Files::Folder(streams.clone()),
@@ -1368,7 +1368,7 @@ fn media_fixture(name: &str) -> Option<(Vec<u8>, &'static str)> {
         return None;
     }
     // (the showcase's clips, else the media tests' — the HDR clips —)
-    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/kompoz-media/tests/media");
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/libs/kompoz-media/tests/media");
     let bytes = std::fs::read(MEDIA_FIXTURES.get()?.join(name))
         .or_else(|_| std::fs::read(tests.join(name)))
         .or_else(|e| BIG_FIXTURES.get().map_or(Err(e), |big| std::fs::read(big.join(name))))
@@ -1589,9 +1589,9 @@ fn notifications_check(workspace: &Path, engine: Browser) -> Result<(), String> 
     let page = dir.join("page");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&page).map_err(|e| format!("{}: {e}", page.display()))?;
-    let platform = workspace.join("crates/kompoz-platform/src/web/web.js");
+    let platform = workspace.join("crates/core/kompoz-platform/src/web/web.js");
     std::fs::copy(&platform, page.join("platform.js")).map_err(|e| format!("{}: {e}", platform.display()))?;
-    let notifications = workspace.join("crates/kompoz-notifications/src/web/notifications.js");
+    let notifications = workspace.join("crates/libs/kompoz-notifications/src/web/notifications.js");
     std::fs::copy(&notifications, page.join("notifications.js"))
         .map_err(|e| format!("{}: {e}", notifications.display()))?;
     let written = [

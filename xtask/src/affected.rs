@@ -576,7 +576,7 @@ struct Dep {
 #[derive(Clone, Debug)]
 pub(crate) struct Package {
     pub name: String,
-    /// Its folder, relative to the workspace's (`crates/kompoz-sonner`).
+    /// Its folder, relative to the workspace's (`crates/libs/kompoz-sonner`).
     pub dir: String,
     features: BTreeMap<String, Vec<String>>,
     deps: Vec<Dep>,
@@ -1393,9 +1393,9 @@ mod tests {
         assert!(matches("docs/**", "docs/guide/en/start.md"));
         assert!(!matches("docs/**", "docsx/a"));
         assert!(matches("*.md", "README.md"));
-        assert!(!matches("*.md", "crates/kompoz/README.md"));
+        assert!(!matches("*.md", "crates/core/kompoz/README.md"));
         assert!(matches("Cargo.toml", "Cargo.toml"));
-        assert!(!matches("Cargo.toml", "crates/kompoz/Cargo.toml"));
+        assert!(!matches("Cargo.toml", "crates/core/kompoz/Cargo.toml"));
     }
 
     /// The tables as ci.yml and the code say (`cargo xtask affected --check`, CI's linux job).
@@ -1419,7 +1419,7 @@ mod tests {
 
     #[test]
     fn a_core_file_runs_everything() {
-        let s = select(&["crates/kompoz-runtime/src/lib.rs"]);
+        let s = select(&["crates/core/kompoz-runtime/src/lib.rs"]);
         assert!(s.full.is_some());
         assert_eq!(s.jobs.len(), JOBS.len());
         assert_eq!(s.cargo_args(&[]), "--workspace");
@@ -1428,7 +1428,7 @@ mod tests {
 
     #[test]
     fn a_library_file_runs_it_and_its_dependents() {
-        let s = select(&["crates/kompoz-sonner/src/lib.rs"]);
+        let s = select(&["crates/libs/kompoz-sonner/src/lib.rs"]);
         assert!(s.full.is_none(), "{:?}", s.full);
         assert_eq!(s.changed, BTreeSet::from(["kompoz-sonner".to_string()]));
         for p in ["kompoz-sonner", "kompoz", "showcase", "guide-examples"] {
@@ -1459,7 +1459,7 @@ mod tests {
     #[test]
     fn a_job_runs_for_what_it_builds_on_its_platform() {
         // The web's decoder module: the browsers' showcase builds it, no native build does.
-        let web = jobs(&select(&["crates/kompoz-web-decoder/src/lib.rs"]));
+        let web = jobs(&select(&["crates/libs/kompoz-web-decoder/src/lib.rs"]));
         assert!(web.contains(&"web-gpu"), "{web:?}");
         for j in ["gpu", "windows", "macos", "android", "cross", "linux-display", "package"] {
             assert!(!web.contains(&j), "{j} runs: {web:?}");
@@ -1469,7 +1469,7 @@ mod tests {
     #[test]
     fn an_os_job_runs_for_its_code() {
         // kompoz-lsp carries Linux's, Windows' (its paths), macOS' and Android's code, nothing the GPU's.
-        let lsp = jobs(&select(&["crates/kompoz-lsp/src/lib.rs"]));
+        let lsp = jobs(&select(&["editors/kompoz-lsp/src/lib.rs"]));
         for j in ["lsp", "windows", "macos", "android", "android-emulator", "cross", "linux-display", "package"] {
             assert!(lsp.contains(&j), "{j} doesn't run: {lsp:?}");
         }
@@ -1477,7 +1477,7 @@ mod tests {
             assert!(!lsp.contains(&j), "{j} runs: {lsp:?}");
         }
         // A platform library: its OS jobs, and the showcase's pictures.
-        let s = select(&["crates/kompoz-media-dash/src/lib.rs"]);
+        let s = select(&["crates/libs/kompoz-media-dash/src/lib.rs"]);
         assert_eq!(s.kind(), "platform");
         let dash = jobs(&s);
         for j in ["android", "android-emulator", "cross", "gpu", "web-gpu", "packages"] {
@@ -1583,7 +1583,7 @@ mod tests {
         let cross = cross_reads(&root, &ws);
         // kompoz-sonner's test includes kompoz-foundation's test helpers.
         assert!(
-            cross.iter().any(|(t, r)| t.starts_with("crates/kompoz-foundation/tests") && r == "kompoz-sonner"),
+            cross.iter().any(|(t, r)| t.starts_with("crates/core/kompoz-foundation/tests") && r == "kompoz-sonner"),
             "{cross:?}"
         );
     }

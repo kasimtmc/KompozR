@@ -1,0 +1,27 @@
+[package]
+name = "kompoz-material-ripple"
+description = "KompozR's ripple (androidx.compose.material.ripple): the ripple node design systems make their ripple indications of, spreading from a press and fading, with its hover, focus and drag state layer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../../core/kompoz-animation" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+
+[dev-dependencies]
+# (material3's ripple(), the ripple indication its tests give)
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+[[test]]
+name = "ripple"
+harness = false

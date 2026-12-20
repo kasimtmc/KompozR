@@ -2,7 +2,7 @@
 //! expansion drag handle's and drag-to-resize descriptions) in every language Compose for desktop translates them to
 //! (CMP adaptive-layout-desktop 1.2.0's skikoMain: `layout/internal/Strings.skiko.kt`'s ids, `l10n/*.kt`'s
 //! translations and `l10n/Translations.kt`'s locale tags), converted to Rust data into
-//! `crates/kompoz-material3-adaptive/src/layout/internal/l10n/` (committed) by the converter `material3-strings`
+//! `crates/libs/kompoz-material3-adaptive/src/layout/internal/l10n/` (committed) by the converter `material3-strings`
 //! uses (crate::compose_l10n).
 //!
 //! Its sources jar isn't in Gradle's cache: it is read from `~/.cache/compose-src/cmp-adaptive-1.2.0/` (or found as the
@@ -13,7 +13,7 @@ use crate::compose_l10n::{Spec, convert};
 use crate::jar::Jar;
 use std::path::{Path, PathBuf};
 
-const OUT: &str = "crates/kompoz-material3-adaptive/src/layout/internal/l10n";
+const OUT: &str = "crates/libs/kompoz-material3-adaptive/src/layout/internal/l10n";
 /// The sources jar, under the home directory.
 const JAR: &str = ".cache/compose-src/cmp-adaptive-1.2.0/adaptive-layout-desktop-1.2.0-sources.jar";
 /// Its Maven coordinates (where else it is looked for: CI fetches it into `~/.cache/compose-src/ci/`).

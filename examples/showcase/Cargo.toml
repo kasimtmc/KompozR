@@ -12,14 +12,14 @@ workspace = true
 
 [dependencies]
 # (the showcase shows every library)
-kompoz = { path = "../../crates/kompoz", features = ["full"] }
+kompoz = { path = "../../crates/core/kompoz", features = ["full"] }
 
 # The program's Windows resources (icon, manifest, version): kompoz-platform's build helper alone (no platforms).
 [build-dependencies]
-kompoz-platform = { path = "../../crates/kompoz-platform", default-features = false }
+kompoz-platform = { path = "../../crates/core/kompoz-platform", default-features = false }
 
 [dev-dependencies]
-kompoz = { path = "../../crates/kompoz", features = ["test"] }
+kompoz = { path = "../../crates/core/kompoz", features = ["test"] }
 
 # What its packages say of it (`cargo xtask package <platform>`): its name, id, icons, menu categories, and the
 # license of the fonts it brings.

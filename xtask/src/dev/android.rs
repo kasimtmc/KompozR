@@ -228,16 +228,16 @@ pub(super) fn session(workspace: &Path, app_crate: &AppCrate, o: &Options) -> Re
         o,
         &[
             app.project.clone(),
-            workspace.join("crates/kompoz-platform/android"),
-            workspace.join("crates/kompoz-media/android"),
-            workspace.join("crates/kompoz-webview/android"),
-            workspace.join("crates/kompoz-filekit/android"),
-            workspace.join("crates/kompoz-secrets/android"),
-            workspace.join("crates/kompoz-storage-volumes/android"),
-            workspace.join("crates/kompoz-authentication/android"),
-            workspace.join("crates/kompoz-haptics/android"),
-            workspace.join("crates/kompoz-camera/android"),
-            workspace.join("crates/kompoz-notifications/android"),
+            workspace.join("crates/core/kompoz-platform/android"),
+            workspace.join("crates/libs/kompoz-media/android"),
+            workspace.join("crates/libs/kompoz-webview/android"),
+            workspace.join("crates/libs/kompoz-filekit/android"),
+            workspace.join("crates/libs/kompoz-secrets/android"),
+            workspace.join("crates/libs/kompoz-storage-volumes/android"),
+            workspace.join("crates/libs/kompoz-authentication/android"),
+            workspace.join("crates/libs/kompoz-haptics/android"),
+            workspace.join("crates/libs/kompoz-camera/android"),
+            workspace.join("crates/libs/kompoz-notifications/android"),
         ],
     )?;
     let mut installed = false;
@@ -332,7 +332,8 @@ mod tests {
     #[test]
     fn a_gradle_project_s_change_reinstalls() {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let kotlin = workspace.join("crates/kompoz-platform/android/src/main/kotlin/dev/kompozr/KompozActivity.kt");
+        let kotlin =
+            workspace.join("crates/core/kompoz-platform/android/src/main/kotlin/dev/kompozr/KompozActivity.kt");
         assert_eq!(rebuild_for(&[kotlin]), Rebuild::Install);
         let manifest = workspace.join("examples/showcase/android/app/src/main/AndroidManifest.xml");
         assert_eq!(rebuild_for(&[manifest]), Rebuild::Install);
@@ -341,6 +342,6 @@ mod tests {
             [workspace.join("examples/showcase/src/main.rs"), workspace.join("examples/counter-kotlin/src/counter.kt")];
         assert_eq!(rebuild_for(&rust), Rebuild::Library);
         // (the platform's Rust for Android isn't a Gradle project's)
-        assert_eq!(rebuild_for(&[workspace.join("crates/kompoz-platform/src/android/app.rs")]), Rebuild::Library);
+        assert_eq!(rebuild_for(&[workspace.join("crates/core/kompoz-platform/src/android/app.rs")]), Rebuild::Library);
     }
 }

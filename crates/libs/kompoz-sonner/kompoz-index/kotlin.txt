@@ -1,0 +1,124 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_sonner's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_sonner
+item	All	All	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	Down	Down	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	DurationDefault	DurationDefault	Constant	state	ToasterDefaults		None	Duration	
+item	DurationLong	DurationLong	Constant	state	ToasterDefaults		None	Duration	
+item	DurationShort	DurationShort	Constant	state	ToasterDefaults		None	Duration	
+item	Elevation	Elevation	Constant	state	ToasterDefaults		None	Dp	
+item	Error	Error	Variant	state	ToastType		None	ToastType	
+item	Horizontal	Horizontal	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	Info	Info	Variant	state	ToastType		None	ToastType	
+item	Left	Left	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	LocalToastBackground	LocalToastBackground	Value	toaster			None	KompozitionLocal<Brush>	
+item	LocalToastBorderStroke	LocalToastBorderStroke	Value	toaster			None	KompozitionLocal<BorderStroke>	
+item	LocalToastContentColor	LocalToastContentColor	Value	toaster			None	KompozitionLocal<Color>	
+item	Never	Never	Variant	toaster	ToastDismissPause		None	ToastDismissPause	
+item	None	None	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	Normal	Normal	Variant	state	ToastType		None	ToastType	
+item	Number	Number	Variant	state	ToastId		None	ToastId	
+param	0	0	i64	none		0
+item	OnInvisible	OnInvisible	Variant	toaster	ToastDismissPause		None	ToastDismissPause	
+item	OnNotFront	OnNotFront	Variant	toaster	ToastDismissPause		None	ToastDismissPause	
+item	Right	Right	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	Shape	Shape	Function	state	ToasterDefaults		None	Arc<dyn Shape>	
+item	Success	Success	Variant	state	ToastType		None	ToastType	
+item	Text	Text	Variant	state	ToastId		None	ToastId	
+param	0	0	String	none		0
+item	TextToastAction	TextToastAction	Function	state			None	TextToastAction	
+param	text	text	impl Into<String>	none		0
+param	on_click	onClick	impl Fn(Toast) + 'static	none		0	Fn	1	Toast	()		0	0
+item	ToastCloseButton	ToastCloseButton	Function	toaster			None	()	KOMPOZABLE|NAMED
+param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+item	ToastWidthPolicy	new	Function	toaster	ToastWidthPolicy		None	ToastWidthPolicy	
+param	min	min	Dp	kotlin	0.dp	0
+param	max	max	Dp	kotlin	380.dp	0
+param	fill_max_width	fillMaxWidth	bool	kotlin	true	0
+item	Toaster	Toaster	Function	toaster			None	()	KOMPOZABLE|NAMED
+param	state	state	ToasterState	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	max_visible_toasts	maxVisibleToasts	i32	rust	3	0
+param	expanded	expanded	bool	rust	false	0
+param	swipeable	swipeable	bool	rust	true	0
+param	rich_colors	richColors	bool	rust	false	0
+param	dark_theme	darkTheme	bool	rust	false	0
+param	show_close_button	showCloseButton	bool	rust	false	0
+param	content_color	contentColor	Option<Rc<dyn Fn(&Toast) -> Color>>	rust	None	0	Fn	1	&Toast	Color		0	0
+param	border	border	Option<Rc<dyn Fn(&Toast) -> BorderStroke>>	rust	None	0	Fn	1	&Toast	BorderStroke		0	0
+param	background	background	Option<Rc<dyn Fn(&Toast) -> Brush>>	rust	None	0	Fn	1	&Toast	Brush		0	0
+param	shape	shape	Option<Rc<dyn Fn(&Toast) -> Arc<dyn Shape>>>	rust	None	0	Fn	1	&Toast	Arc<dyn Shape>		0	0
+param	elevation	elevation	Dp	rust	ToasterDefaults::Elevation	0
+param	shadow_ambient_color	shadowAmbientColor	Option<Color>	rust	None	0
+param	shadow_spot_color	shadowSpotColor	Option<Color>	rust	None	0
+param	container_padding	containerPadding	PaddingValues	rust	PaddingValues::Zero	0
+param	content_padding	contentPadding	Option<Rc<dyn Fn(&Toast) -> PaddingValues>>	rust	None	0	Fn	1	&Toast	PaddingValues		0	0
+param	width_policy	widthPolicy	Option<Rc<dyn Fn(&Toast) -> ToastWidthPolicy>>	rust	None	0	Fn	1	&Toast	ToastWidthPolicy		0	0
+param	alignment	alignment	Alignment	rust	Alignment::BottomCenter	0
+param	offset	offset	IntOffset	rust	IntOffset::Zero	0
+param	enter_transition_duration	enterTransitionDuration	i32	rust	300	0
+param	exit_transition_duration	exitTransitionDuration	i32	rust	255	0
+param	dismiss_pause	dismissPause	ToastDismissPause	rust	ToastDismissPause::OnInvisible	0
+param	swipe_directions	swipeDirections	ToastSwipeDirections	rust	ToastSwipeDirections::Down	0
+param	icon_slot	iconSlot	Option<Rc<dyn Fn(&Toast)>>	rust	None	0	Fn	1	&Toast	()		0	0
+param	message_slot	messageSlot	Option<Rc<dyn Fn(&Toast)>>	rust	None	0	Fn	1	&Toast	()		0	0
+param	action_slot	actionSlot	Option<Rc<dyn Fn(&Toast)>>	rust	None	0	Fn	1	&Toast	()		0	0
+param	close_button	closeButton	Option<Rc<dyn Fn(&Toast)>>	rust	None	0	Fn	1	&Toast	()		0	0
+param	toast_box	toastBox	Option<Rc<dyn Fn(&Toast, &dyn Fn())>>	rust	None	0	Fn	2	&Toast	&dyn Fn()	()		0	0
+item	Up	Up	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	Vertical	Vertical	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
+item	Warning	Warning	Variant	state	ToastType		None	ToastType	
+item	actionSlot	action_slot	Method	state	ToasterDefaults		Ref	()	
+param	toast	toast	&Toast	none		0
+item	contains	contains	Method	toaster	ToastSwipeDirections		Ref	bool	
+param	other	other	ToastSwipeDirections	none		0
+item	dismiss	dismiss	Method	state	ToasterState		Ref	()	NAMED
+param	toast	toast	&Toast	none		0
+item	dismiss	dismiss_id	Method	state	ToasterState		Ref	()	NAMED
+param	id	id	impl Into<ToastId>	none		0
+item	dismissAll	dismiss_all	Method	state	ToasterState		Ref	()	NAMED
+item	iconSlot	icon_slot	Method	state	ToasterDefaults		Ref	()	
+param	toast	toast	&Toast	none		0
+item	isEmpty	is_empty	Method	toaster	ToastSwipeDirections		Ref	bool	
+item	messageSlot	message_slot	Method	state	ToasterDefaults		Ref	()	
+param	toast	toast	&Toast	none		0
+item	new	new	Function	state	ToastId		None	ToastId	
+item	rememberToasterState	remember_toaster_state	Function	state			None	ToasterState	KOMPOZABLE|NAMED
+param	on_toast_dismissed	onToastDismissed	Option<Rc<dyn Fn(&Toast)>>	rust	None	0	Fn	1	&Toast	()		0	0
+item	show	show	Method	state	ToasterState		Ref	Toast	NAMED
+param	message	message	impl Into<String>	none		0
+param	id	id	ToastId	rust	ToastId::new()	0
+param	icon	icon	Option<ImageVector>	rust	None	0
+param	action	action	Option<TextToastAction>	rust	None	0
+param	type	type	ToastType	rust	ToastType::Normal	0
+param	duration	duration	Duration	rust	ToasterDefaults::DurationDefault	0
+item	show	show_toast	Method	state	ToasterState		Ref	()	NAMED
+param	toast	toast	Toast	none		0
+item	toasts	toasts	Method	state	ToasterState		Ref	Vec<Toast>	NAMED
+deref	InWindow	PopupPositionProvider
+package	LocalToastBackground
+package	LocalToastBorderStroke
+package	LocalToastContentColor
+package	TextToastAction
+package	Toast
+package	ToastCloseButton
+package	ToastDismissPause
+package	ToastId
+package	ToastSwipeDirections
+package	ToastType
+package	ToastWidthPolicy
+package	Toaster
+package	ToasterDefaults
+package	ToasterState
+package	actionSlot
+package	contains
+package	dismiss
+package	dismissAll
+package	iconSlot
+package	isEmpty
+package	messageSlot
+package	rememberToasterState
+package	show
+package	toasts
