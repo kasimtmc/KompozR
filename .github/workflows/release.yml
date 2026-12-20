@@ -53,6 +53,7 @@ jobs:
         run: cargo xtask package linux --flatpak --deb --rpm --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-linux
           path: |
             dist/*.tar.gz
@@ -117,6 +118,7 @@ jobs:
         run: cargo xtask package windows --check --no-mpv --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-windows
           path: dist/*.zip
           if-no-files-found: error
@@ -133,6 +135,7 @@ jobs:
         run: cargo xtask package macos --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-macos
           path: |
             dist/*.zip
@@ -171,6 +174,7 @@ jobs:
         run: gradle-retry-on-429 cargo xtask package android --online --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-android
           path: dist/*.apk
           if-no-files-found: error
@@ -198,6 +202,7 @@ jobs:
         run: cargo xtask package web --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-web
           path: dist/*.zip
           if-no-files-found: error
