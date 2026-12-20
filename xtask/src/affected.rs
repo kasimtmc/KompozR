@@ -394,7 +394,7 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Carries(Windows),
             Covers::Workspace(Windows),
             Covers::Packages(Windows, WINDOWS),
-            Covers::Files(&[NATIVE_LAYER_SCRIPT, "LICENSE", "NOTICE"]),
+            Covers::Files(&[NATIVE_LAYER_SCRIPT, "scripts/windows-clear-desktop.ps1", "LICENSE", "NOTICE"]),
         ],
     },
     Job {

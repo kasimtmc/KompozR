@@ -1050,6 +1050,7 @@ jobs:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
         run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo test -p counter --test windows
           cargo test -p counter-kotlin --test windows
           cargo test -p showcase --test windows
@@ -1061,7 +1062,9 @@ jobs:
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --test uia_windows
+        run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
+          cargo test -p kompoz-platform --test uia_windows
       # (Drops through the window's registered drop target as a source makes them, the effect the app's answer; the
       # app's drag out by DoDragDrop to a window of the test's.)
       - name: OLE drag and drop both ways with the app in its window (lavapipe)
@@ -1069,7 +1072,9 @@ jobs:
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --test ole_windows
+        run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
+          cargo test -p kompoz-platform --test ole_windows
       # (The runner has no touch screen nor pen: a synthetic digitizer's fingers and pen, InjectSyntheticPointerInput,
       # as WM_POINTER messages to the app's window: a tap clicks once, a pen presses with its pressure and leaves.)
       - name: Fingers and a pen injected into the app in its window (lavapipe)
@@ -1077,7 +1082,9 @@ jobs:
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --test pointer_windows
+        run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
+          cargo test -p kompoz-platform --test pointer_windows
       # (The desktop's services: the app in its window following the apps' theme, DWM's accent and the text size
       # written to the registry and the wallpaper set, each put back after; the lib's own test, with the workspace's,
       # follows the animations, the mouse's settings, "intl" and the time too.)
@@ -1086,7 +1093,9 @@ jobs:
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --test desktop_windows
+        run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
+          cargo test -p kompoz-platform --test desktop_windows
       # (The frames through the app core: Windows' menu bar, a layered transparent window's frames, KompozR's own
       # title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check WM_NCCALCSIZE,
       # WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators and UpdateLayeredWindow on a real DWM.)
@@ -1095,7 +1104,9 @@ jobs:
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --test chrome_windows
+        run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
+          cargo test -p kompoz-platform --test chrome_windows
       # (stage 17) The media player on Media Foundation for real, the bundled fixtures (tests/media/): playback, exact
       # and key-frame seeks, a turned picture, tracks and the Matroska clip's subtitle cues, the end, loops, speed, a
       # playlist, errors in their kinds, HTTP headers through the loopback proxy, thumbnails, release; (stage 17 V6a)
@@ -1118,6 +1129,7 @@ jobs:
       - name: The video's native layer (a DirectComposition visual under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo build -p showcase
           mkdir -p target/tmp/native-layer
           KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
@@ -1153,7 +1165,9 @@ jobs:
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
-        run: cargo test -p kompoz-webview --test webview_display
+        run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
+          cargo test -p kompoz-webview --test webview_display
       # (Windows' file dialogs, the common item dialogs on a thread of their own, owned by a window of the test's:
       # a name typed into a save dialog and saved, a file opened through the type box's filter, a folder picker
       # cancelled.)
@@ -1161,12 +1175,15 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
-        run: cargo test -p kompoz-filekit --test file_dialog_display
+        run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
+          cargo test -p kompoz-filekit --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized (lavapipe)
         if: success() || failure()
         env:
           KOMPOZ_SCALE: "1"
         run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo build -p counter
           mkdir -p shots
           KOMPOZ_SCRIPT="wait 30;shot shots/before.png;click 70 70;wait 30;shot shots/after.png;resize 500 400;sleep 1500;wait 10;shot shots/resized.png;quit" \
@@ -1187,6 +1204,7 @@ jobs:
           KOMPOZ_LAVAPIPE: mesa
           KOMPOZ_VULKAN_LOADER: vulkan-sdk/runtime/vulkan-1.dll
         run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo xtask windows-dist showcase --no-mpv --license fonts/OFL.txt --out dist/showcase
           for f in showcase.exe vulkan_lvp.dll lvp_icd.x86_64.json vulkan-1.dll NOTICE.txt README.txt \
             licenses/KompozR/LICENSE.txt licenses/lavapipe/mesa.txt licenses/vulkan-loader/Apache-2.0.txt \
@@ -1209,6 +1227,7 @@ jobs:
         env:
           KOMPOZ_GPU: ""
         run: |
+          pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo xtask windows-dist showcase --gpu-backend d3d11 --no-mpv --license fonts/OFL.txt --out dist/showcase-d3d11
           for f in vulkan_lvp.dll vulkan-1.dll; do
             test ! -e "dist/showcase-d3d11/$f" || { echo "$f shipped for Direct3D 11"; exit 1; }
