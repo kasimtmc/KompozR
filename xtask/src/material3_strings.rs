@@ -3,8 +3,9 @@
 //! `l10n/*.kt`'s translations, `l10n/Translations.kt`'s locale tags), with the texts material3 1.6.0-alpha01 added
 //! that Compose for desktop's l10n doesn't have yet taken from the material3-android 1.6.0-alpha01 aar's
 //! `res/values*/values*.xml` (the same languages: the l10n is made of Android's resources), converted to Rust data
-//! into `crates/kompoz-material3/src/internal/l10n/` (committed): `mod.rs` with the ids (`Strings::NavigationMenu`…)
-//! and `translation_for(tag)`, a file per Kotlin file, each translation an array of the texts by id.
+//! into `crates/libs/kompoz-material3/src/internal/l10n/` (committed): `mod.rs` with the ids
+//! (`Strings::NavigationMenu`…) and `translation_for(tag)`, a file per Kotlin file, each translation an array of the
+//! texts by id.
 //!
 //! It reads the sources jar and the aar from Gradle's cache or `~/.cache/compose-src/` (crate::jar); `--check`
 //! converts and compares where they are, and says it skipped where they aren't (a failure with
@@ -17,7 +18,7 @@ use crate::xml;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-const OUT: &str = "crates/kompoz-material3/src/internal/l10n";
+const OUT: &str = "crates/libs/kompoz-material3/src/internal/l10n";
 const GROUP: &str = "org.jetbrains.compose.material3";
 const ARTIFACT: &str = "material3-desktop";
 const VERSION: &str = "1.11.0-alpha07";

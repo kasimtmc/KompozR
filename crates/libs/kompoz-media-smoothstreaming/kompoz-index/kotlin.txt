@@ -1,0 +1,29 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_media_smoothstreaming's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_media_smoothstreaming
+item	SMOOTH_MIME_TYPE	SMOOTH_MIME_TYPE	Value				None	&str	REACHABLE
+item	expandUrl	expand_url	Function				None	String	REACHABLE
+param	template	template	&str	none		0
+param	bitrate	bitrate	u64	none		0
+param	start	start	u64	none		0
+item	finishFragment	finish_fragment	Function				None	Result<Vec<u8>, String>	REACHABLE
+param	fragment	fragment	&[u8]	none		0
+param	time	time	u64	none		0
+item	format	format	Function				None	Arc<dyn StreamingFormat>	REACHABLE
+item	initSegment	init_segment	Function				None	Result<Vec<u8>, String>	REACHABLE
+param	track	track	&StreamTrack	none		0
+item	isSmoothUri	is_smooth_uri	Function				None	bool	REACHABLE
+param	uri	uri	&str	none		0
+item	parseManifest	parse_manifest	Function				None	Result<Presentation, String>	REACHABLE
+param	text	text	&str	none		0
+param	url	url	&str	none		0
+deref	SmoothFormat	StreamingFormat
+package	SMOOTH_MIME_TYPE
+package	SmoothFormat
+package	expandUrl
+package	finishFragment
+package	format
+package	initSegment
+package	isSmoothUri
+package	parseManifest

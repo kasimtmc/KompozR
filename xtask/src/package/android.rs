@@ -80,16 +80,11 @@ fn check_modules(root: &Path, app: &App, project: &Path) -> Result<(), String> {
         return Err(format!("{}: Gradle's modules {theirs:?}, the app's crates' {ours:?}", list.display()));
     }
     // (every KompozR module this checkout has, the app's left out)
-    let left_out: Vec<AndroidModule> = std::fs::read_dir(root.join("crates"))
-        .map_err(|e| format!("crates: {e}"))?
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|c| !ours.contains(c) && root.join("crates").join(c).join("android/build.gradle.kts").is_file())
-        .map(|c| AndroidModule {
-            project: linked::project_of(&c),
-            dir: root.join("crates").join(&c).join("android"),
-            krate: c,
-        })
+    let left_out: Vec<AndroidModule> = crate::crate_dirs(root)?
+        .into_iter()
+        .map(|d| (d.file_name().unwrap_or_default().to_string_lossy().into_owned(), d))
+        .filter(|(c, d)| !ours.contains(c) && d.join("android/build.gradle.kts").is_file())
+        .map(|(c, d)| AndroidModule { project: linked::project_of(&c), dir: d.join("android"), krate: c })
         .collect();
     let own = project.join("app/src/main/AndroidManifest.xml");
     let mut kept = linked::module_permissions(&modules)?;

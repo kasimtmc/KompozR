@@ -1,0 +1,1930 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_vico's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_vico
+item	AbovePoint	AbovePoint	Variant	cartesian::marker::default	LabelPosition		None	LabelPosition	
+item	AbsoluteScroll	AbsoluteScroll	FunInterface	cartesian::scroll			None	AbsoluteScroll	
+param	block	block	impl AbsoluteScroll	none		0	Fn	4	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32	f32		0	0
+item	AroundPoint	AroundPoint	Variant	cartesian::marker::default	LabelPosition		None	LabelPosition	
+item	Auto	Auto	Variant	cartesian::axis	BaseAxisSize		None	BaseAxisSize	
+param	0	0	Dp	none		0
+param	1	1	Dp	none		0
+item	AutoScrollCondition	AutoScrollCondition	FunInterface	cartesian::scroll			None	AutoScrollCondition	
+param	block	block	impl AutoScrollCondition	none		0	Fn	2	Option<&CartesianChartModel>	&CartesianChartModel	bool		0	0
+item	BaseAxis.Size.Auto	auto_axis_size	Function	cartesian::axis			None	BaseAxisSize	NAMED
+param	min	min	Dp	rust	Dp(0.0)	0
+param	max	max	Dp	rust	Dp::Infinity	0
+item	BaseAxis.Size.Fixed	fixed_axis_size	Function	cartesian::axis			None	BaseAxisSize	NAMED
+param	value	value	Dp	none		0
+item	BaseAxis.Size.Text	text_axis_size	Function	cartesian::axis			None	BaseAxisSize	NAMED
+param	text	text	impl Into<AnnotatedString>	none		0
+item	Bearish	Bearish	Variant	cartesian::data::candlestick	Change		None	Change	
+item	BelowPoint	BelowPoint	Variant	cartesian::marker::default	LabelPosition		None	LabelPosition	
+item	Black	Black	Constant	common	VicoFill		None	VicoFill	
+item	Bottom	Bottom	Variant	cartesian::axis	AxisPositionHorizontal		None	AxisPositionHorizontal	
+item	Bottom	Bottom	Variant	cartesian::marker::default	LabelPosition		None	LabelPosition	
+item	Bottom	Bottom	Variant	common	PositionVertical		None	PositionVertical	
+item	Bottom	Bottom	Variant	common::marker_shape	MarkerTickPosition		None	MarkerTickPosition	
+item	Bullish	Bullish	Variant	cartesian::data::candlestick	Change		None	Change	
+item	CandlestickCartesianLayer	CandlestickCartesianLayer	Function	cartesian::layer::candlestick			None	CandlestickCartesianLayer	NAMED
+param	candles	candles	Rc<dyn CandleProvider>	none		0
+param	min_candle_body_height	minCandleBodyHeight	Dp	rust	Dp(1.0)	0
+param	candle_spacing	candleSpacing	Dp	rust	Dp(4.0)	0
+param	scale_candle_wicks	scaleCandleWicks	bool	rust	false	0
+param	range_provider	rangeProvider	Rc<dyn CartesianLayerRangeProvider>	rust	auto_range_provider()	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	drawing_model_interpolator	drawingModelInterpolator	Rc<dyn CartesianLayerDrawingModelInterpolator<CandlestickCartesianLayerDrawingModel>>	rust	candlestick_drawing_model_interpolator()	0
+param	drawing_model_key	drawingModelKey	ExtraStoreKey<CandlestickCartesianLayerDrawingModel>	rust	ExtraStoreKey::new()	0
+item	CandlestickCartesianLayer.Candle	Candle	Function	cartesian::layer::candlestick			None	Candle	NAMED
+param	body	body	LineComponent	none		0
+param	top_wick	topWick	LineComponent	rust	as_wick(body)	0
+param	bottom_wick	bottomWick	LineComponent	rust	top_wick.clone()	0
+item	CandlestickCartesianLayer.Candle.sharpFilledCandle	sharp_filled_candle	Function	cartesian::layer::candlestick			None	Candle	NAMED
+param	color	color	Color	none		0
+param	thickness	thickness	Dp	rust	BodyThickness	0
+item	CandlestickCartesianLayer.Candle.sharpHollowCandle	sharp_hollow_candle	Function	cartesian::layer::candlestick			None	Candle	NAMED
+param	color	color	Color	none		0
+param	thickness	thickness	Dp	rust	BodyThickness	0
+param	stroke_thickness	strokeThickness	Dp	rust	HollowStrokeThickness	0
+item	CandlestickCartesianLayer.CandleProvider.absolute	absolute_candle_provider	Function	cartesian::layer::candlestick			None	Rc<dyn CandleProvider>	NAMED
+param	bullish	bullish	Candle	none		0
+param	neutral	neutral	Candle	rust	bullish.copy_with_color(Color::Gray)	0
+param	bearish	bearish	Candle	rust	bullish.copy_with_color(Color::Red)	0
+item	CandlestickCartesianLayer.CandleProvider.absoluteRelative	absolute_relative_candle_provider	Function	cartesian::layer::candlestick			None	Rc<dyn CandleProvider>	
+param	absolutely_bullish_relatively_bullish	absolutelyBullishRelativelyBullish	Candle	none		0
+param	absolutely_bullish_relatively_neutral	absolutelyBullishRelativelyNeutral	Candle	none		0
+param	absolutely_bullish_relatively_bearish	absolutelyBullishRelativelyBearish	Candle	none		0
+param	absolutely_neutral_relatively_bullish	absolutelyNeutralRelativelyBullish	Candle	none		0
+param	absolutely_neutral_relatively_neutral	absolutelyNeutralRelativelyNeutral	Candle	none		0
+param	absolutely_neutral_relatively_bearish	absolutelyNeutralRelativelyBearish	Candle	none		0
+param	absolutely_bearish_relatively_bullish	absolutelyBearishRelativelyBullish	Candle	none		0
+param	absolutely_bearish_relatively_neutral	absolutelyBearishRelativelyNeutral	Candle	none		0
+param	absolutely_bearish_relatively_bearish	absolutelyBearishRelativelyBearish	Candle	none		0
+item	CandlestickCartesianLayer.CandleProvider.rememberAbsolute	remember_absolute_candle_provider	Function	cartesian::layer::candlestick			None	Rc<dyn CandleProvider>	KOMPOZABLE|NAMED
+param	bullish	bullish	Candle	rust	sharp_filled_candle(vico_theme().candlestick_cartesian_layer_colors.bullish)	0
+param	neutral	neutral	Candle	rust	bullish.copy_with_color(vico_theme().candlestick_cartesian_layer_colors.neutral)	0
+param	bearish	bearish	Candle	rust	bullish.copy_with_color(vico_theme().candlestick_cartesian_layer_colors.bearish)	0
+item	CandlestickCartesianLayer.CandleProvider.rememberAbsoluteRelative	remember_absolute_relative_candle_provider	Function	cartesian::layer::candlestick			None	Rc<dyn CandleProvider>	KOMPOZABLE|NAMED
+param	absolutely_bullish_relatively_bullish	absolutelyBullishRelativelyBullish	Candle	rust	sharp_hollow_candle(vico_theme().candlestick_cartesian_layer_colors.bullish)	0
+param	absolutely_bullish_relatively_neutral	absolutelyBullishRelativelyNeutral	Candle	rust	absolutely_bullish_relatively_bullish.copy_with_color(vico_theme().candlestick_cartesian_layer_colors.neutral)	0
+param	absolutely_bullish_relatively_bearish	absolutelyBullishRelativelyBearish	Candle	rust	absolutely_bullish_relatively_bullish.copy_with_color(vico_theme().candlestick_cartesian_layer_colors.bearish)	0
+param	absolutely_neutral_relatively_bullish	absolutelyNeutralRelativelyBullish	Candle	rust	sharp_filled_candle(vico_theme().candlestick_cartesian_layer_colors.bullish)	0
+param	absolutely_neutral_relatively_neutral	absolutelyNeutralRelativelyNeutral	Candle	rust	absolutely_neutral_relatively_bullish.copy_with_color(vico_theme().candlestick_cartesian_layer_colors.neutral)	0
+param	absolutely_neutral_relatively_bearish	absolutelyNeutralRelativelyBearish	Candle	rust	absolutely_neutral_relatively_bullish.copy_with_color(vico_theme().candlestick_cartesian_layer_colors.bearish)	0
+param	absolutely_bearish_relatively_bullish	absolutelyBearishRelativelyBullish	Candle	rust	absolutely_neutral_relatively_bullish.clone()	0
+param	absolutely_bearish_relatively_neutral	absolutelyBearishRelativelyNeutral	Candle	rust	absolutely_neutral_relatively_neutral.clone()	0
+param	absolutely_bearish_relatively_bearish	absolutelyBearishRelativelyBearish	Candle	rust	absolutely_neutral_relatively_bearish.clone()	0
+item	CandlestickCartesianLayerModel	new	Function	cartesian::data::candlestick	CandlestickCartesianLayerModel		None	CandlestickCartesianLayerModel	
+param	series	series	Vec<CandlestickCartesianLayerModelEntry>	none		0
+param	key	key	impl Into<SeriesKey>	kotlin	0	0
+item	CandlestickCartesianLayerModel.Entry	CandlestickCartesianLayerModelEntry	Function	cartesian::data::candlestick			None	CandlestickCartesianLayerModelEntry	NAMED
+param	x	x	impl Into<SeriesValue>	none		0
+param	opening	opening	impl Into<SeriesValue>	none		0
+param	closing	closing	impl Into<SeriesValue>	none		0
+param	low	low	impl Into<SeriesValue>	none		0
+param	high	high	impl Into<SeriesValue>	none		0
+param	absolute_change	absoluteChange	Change	none		0
+param	relative_change	relativeChange	Change	none		0
+item	CandlestickCartesianLayerModel.build	candlestick_model_build	Function	cartesian::data::candlestick			None	CandlestickCartesianLayerModel	NAMED
+param	x	x	impl IntoIterator<Item = X>	none		0
+param	opening	opening	impl IntoIterator<Item = O>	none		0
+param	closing	closing	impl IntoIterator<Item = C>	none		0
+param	low	low	impl IntoIterator<Item = L>	none		0
+param	high	high	impl IntoIterator<Item = H>	none		0
+param	key	key	impl Into<SeriesKey>	rust	DefaultCandlestickKey	0
+item	CandlestickCartesianLayerModel.build	candlestick_model_build_indexed	Function	cartesian::data::candlestick			None	CandlestickCartesianLayerModel	NAMED
+param	opening	opening	impl IntoIterator<Item = O>	none		0
+param	closing	closing	impl IntoIterator<Item = C>	none		0
+param	low	low	impl IntoIterator<Item = L>	none		0
+param	high	high	impl IntoIterator<Item = H>	none		0
+param	key	key	impl Into<SeriesKey>	rust	DefaultCandlestickKey	0
+item	CartesianChartHost	CartesianChartHost	Function	cartesian::host			None	()	KOMPOZABLE|NAMED
+param	chart	chart	CartesianChart	none		0
+param	model_producer	modelProducer	CartesianChartModelProducer	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	scroll_state	scrollState	VicoScrollState	rust	remember_vico_scroll_state()	0
+param	zoom_state	zoomState	VicoZoomState	rust	remember_default_vico_zoom_state(scroll_state.scroll_enabled())	0
+param	animation_spec	animationSpec	Option<Arc<dyn AnimationSpec<f32>>>	rust	default_diff_animation_spec()	0
+param	initial_animation_spec	initialAnimationSpec	Option<Arc<dyn AnimationSpec<f32>>>	rust	animation_spec.clone()	0
+param	chart_area_height	chartAreaHeight	Dp	rust	ChartAreaHeight	0
+param	placeholder	placeholder	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	CartesianChartHost	CartesianChartHostOfModel	Function	cartesian::host			None	()	KOMPOZABLE|NAMED
+param	chart	chart	CartesianChart	none		0
+param	model	model	CartesianChartModel	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	scroll_state	scrollState	VicoScrollState	rust	remember_vico_scroll_state()	0
+param	zoom_state	zoomState	VicoZoomState	rust	remember_default_vico_zoom_state(scroll_state.scroll_enabled())	0
+param	chart_area_height	chartAreaHeight	Dp	rust	ChartAreaHeight	0
+item	CartesianChartModel	new	Function	cartesian::data::model	CartesianChartModel		None	CartesianChartModel	
+param	models	models	Vec<Arc<dyn CartesianLayerModel>>	none		0
+param	extra_store	extraStore	ExtraStore	kotlin	ExtraStore()	0
+item	CartesianChartModel	of	Function	cartesian::data::model	CartesianChartModel		None	CartesianChartModel	
+param	models	models	Vec<Arc<dyn CartesianLayerModel>>	none		1
+item	CartesianChartModelProducer	new	Function	cartesian::data::producer	CartesianChartModelProducer		None	CartesianChartModelProducer	
+item	CartesianLayerDrawingModelInterpolator.candlestick	candlestick_drawing_model_interpolator	Function	cartesian::data::drawing			None	std::rc::Rc<dyn CartesianLayerDrawingModelInterpolator<CandlestickCartesianLayerDrawingModel>>	
+item	CartesianLayerDrawingModelInterpolator.column	column_drawing_model_interpolator	Function	cartesian::data::drawing			None	std::rc::Rc<dyn CartesianLayerDrawingModelInterpolator<ColumnCartesianLayerDrawingModel>>	
+item	CartesianLayerDrawingModelInterpolator.line	line_drawing_model_interpolator	Function	cartesian::data::drawing			None	std::rc::Rc<dyn CartesianLayerDrawingModelInterpolator<LineCartesianLayerDrawingModel>>	NAMED
+param	sweep	sweep	bool	rust	false	0
+item	CartesianLayerPadding	CartesianLayerPadding	Function	cartesian::context			None	CartesianLayerPadding	NAMED
+param	scalable_start	scalableStart	Dp	rust	Dp(0.0)	0
+param	scalable_end	scalableEnd	Dp	rust	Dp(0.0)	0
+param	unscalable_start	unscalableStart	Dp	rust	Dp(0.0)	0
+param	unscalable_end	unscalableEnd	Dp	rust	Dp(0.0)	0
+item	CartesianLayerRangeProvider.auto	auto_range_provider	Function	cartesian::data::ranges			None	Rc<dyn CartesianLayerRangeProvider>	
+item	CartesianLayerRangeProvider.fixed	fixed_range_provider	Function	cartesian::data::ranges			None	Rc<dyn CartesianLayerRangeProvider>	NAMED
+param	min_x	minX	Option<f64>	rust	None	0
+param	max_x	maxX	Option<f64>	rust	None	0
+param	min_y	minY	Option<f64>	rust	None	0
+param	max_y	maxY	Option<f64>	rust	None	0
+item	CartesianMarkerController	CartesianMarkerController	FunInterface	cartesian::marker			None	CartesianMarkerController	
+param	block	block	impl CartesianMarkerController	none		0	Fn	2	&CartesianMarkerInteraction	&[Rc<dyn CartesianMarkerTarget>]	bool		0	0
+item	CartesianMarkerController.rememberShowOnHover	remember_show_on_hover	Function	cartesian::marker			None	Rc<dyn CartesianMarkerController>	KOMPOZABLE
+item	CartesianMarkerController.rememberShowOnPress	remember_show_on_press	Function	cartesian::marker			None	Rc<dyn CartesianMarkerController>	KOMPOZABLE|NAMED
+param	consume_move_events	consumeMoveEvents	bool	rust	false	0
+item	CartesianMarkerController.rememberToggleOnTap	remember_toggle_on_tap	Function	cartesian::marker			None	Rc<dyn CartesianMarkerController>	KOMPOZABLE
+item	CartesianValueFormatter	CartesianValueFormatter	FunInterface	cartesian::data::formatter			None	CartesianValueFormatter	
+param	block	block	impl CartesianValueFormatter	none		0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+item	CartesianValueFormatter.decimal	decimal_value_formatter	Function	cartesian::data::formatter			None	Rc<dyn CartesianValueFormatter>	NAMED
+param	decimal_count	decimalCount	i32	rust	2	0
+param	decimal_separator	decimalSeparator	String	rust	".".to_string()	0
+param	thousands_separator	thousandsSeparator	String	rust	String::new()	0
+param	prefix	prefix	String	rust	String::new()	0
+param	suffix	suffix	String	rust	String::new()	0
+item	CartesianValueFormatter.yPercent	y_percent_value_formatter	Function	cartesian::data::formatter			None	Rc<dyn CartesianValueFormatter>	NAMED
+param	decimal_count	decimalCount	i32	rust	2	0
+param	decimal_separator	decimalSeparator	String	rust	".".to_string()	0
+param	thousands_separator	thousandsSeparator	String	rust	String::new()	0
+param	prefix	prefix	String	rust	String::new()	0
+param	suffix	suffix	String	rust	"%".to_string()	0
+item	Center	Center	Variant	common	PositionHorizontal		None	PositionHorizontal	
+item	Center	Center	Variant	common	PositionVertical		None	PositionVertical	
+item	ColumnCartesianLayer	ColumnCartesianLayer	Function	cartesian::layer::column			None	ColumnCartesianLayer	NAMED
+param	column_provider	columnProvider	Rc<dyn ColumnProvider>	none		0
+param	group_spacing	groupSpacing	Dp	rust	Dp(16.0)	0
+param	stack_key_provider	stackKeyProvider	Rc<dyn StackKeyProvider>	rust	Rc::new(GroupedStackKeyProvider)	0	Fn	3	&SeriesKey	i32	&ExtraStore	R		0	0
+param	stack_spacing	stackSpacing	Dp	rust	Dp(8.0)	0
+param	data_label	dataLabel	Option<TextComponent>	rust	None	0
+param	data_label_position	dataLabelPosition	PositionVertical	rust	PositionVertical::Top	0
+param	data_label_value_formatter	dataLabelValueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	data_label_rotation_degrees	dataLabelRotationDegrees	f32	rust	0.0	0
+param	range_provider	rangeProvider	Rc<dyn CartesianLayerRangeProvider>	rust	auto_range_provider()	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	drawing_model_interpolator	drawingModelInterpolator	Rc<dyn CartesianLayerDrawingModelInterpolator<ColumnCartesianLayerDrawingModel>>	rust	column_drawing_model_interpolator()	0
+param	drawing_model_key	drawingModelKey	ExtraStoreKey<ColumnCartesianLayerDrawingModel>	rust	ExtraStoreKey::new()	0
+item	ColumnCartesianLayer.ColumnProvider.series	series_column_provider	Function	cartesian::layer::column			None	Rc<dyn ColumnProvider>	
+param	columns	columns	Vec<LineComponent>	none		1
+item	Content	Content	Constant	cartesian::zoom	dyn Zoom		None	ContentZoom	
+item	Cross	Cross	Variant	cartesian::axis	TickPosition		None	TickPosition	
+item	DashedShape	DashedShape	Function	common::dashed_shape			None	DashedShape	NAMED
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	dash_length	dashLength	Dp	rust	Dp(4.0)	0
+param	gap_length	gapLength	Dp	rust	Dp(2.0)	0
+param	fit_strategy	fitStrategy	DashedShapeFitStrategy	rust	DashedShapeFitStrategy::Resize	0
+item	DefaultCartesianMarker	DefaultCartesianMarker	Function	cartesian::marker::default			None	DefaultCartesianMarker	NAMED
+param	label	label	TextComponent	none		0
+param	value_formatter	valueFormatter	Rc<dyn MarkerValueFormatter>	rust	default_marker_value_formatter()	0
+param	label_position	labelPosition	LabelPosition	rust	LabelPosition::Top	0
+param	indicator	indicator	Option<Rc<dyn Fn(Color) -> Rc<dyn Component>>>	rust	None	0	Fn	1	Color	Rc<dyn Component>		0	0
+param	indicator_size	indicatorSize	Dp	rust	Dp(16.0)	0
+param	guideline	guideline	Option<LineComponent>	rust	None	0
+item	DefaultCartesianMarker.ValueFormatter.default	default_marker_value_formatter	Function	cartesian::marker::default			None	Rc<dyn MarkerValueFormatter>	NAMED
+param	decimal_count	decimalCount	i32	rust	2	0
+param	decimal_separator	decimalSeparator	String	rust	".".to_string()	0
+param	thousands_separator	thousandsSeparator	String	rust	String::new()	0
+param	prefix	prefix	String	rust	String::new()	0
+param	suffix	suffix	String	rust	String::new()	0
+param	color_code	colorCode	bool	rust	true	0
+item	DefaultTextLayoutSize	DefaultTextLayoutSize	Value	common::text_component			None	i32	
+item	End	End	Variant	cartesian::axis	AxisPositionVertical		None	AxisPositionVertical	
+item	End	End	Variant	cartesian::axis	TitlePosition		None	TitlePosition	
+item	End	End	Constant	cartesian::scroll	dyn AbsoluteScroll		None	EndScroll	
+item	End	End	Variant	common	PositionHorizontal		None	PositionHorizontal	
+item	Enter	Enter	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+item	Exit	Exit	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+param	1	1	bool	none		0
+item	ExtraStore.Key	new	Function	common	ExtraStoreKey		None	ExtraStoreKey<T>	
+item	FadingEdges	FadingEdges	Function	cartesian::fading_edges			None	FadingEdges	NAMED
+param	start_width	startWidth	Dp	rust	EdgeWidth	0
+param	end_width	endWidth	Dp	rust	EdgeWidth	0
+param	visibility_threshold	visibilityThreshold	Dp	rust	VisibilityThreshold	0
+param	visibility_easing	visibilityEasing	Arc<dyn Easing>	rust	Arc::new(FastOutSlowInEasing)	0	Fn	1	f32	f32		0	0
+item	FadingEdges	fading_edges_of_width	Function	cartesian::fading_edges			None	FadingEdges	NAMED
+param	width	width	Dp	rust	EdgeWidth	0
+param	visibility_threshold	visibilityThreshold	Dp	rust	VisibilityThreshold	0
+param	visibility_easing	visibilityEasing	Arc<dyn Easing>	rust	Arc::new(FastOutSlowInEasing)	0	Fn	1	f32	f32		0	0
+item	Fill	Fill	Constant	pie::chart	dyn PieSizeOuter		None	FillPieSize	
+item	Fixed	Fixed	Variant	cartesian::axis	BaseAxisSize		None	BaseAxisSize	
+param	0	0	Dp	none		0
+item	Fixed	Fixed	Variant	common::dashed_shape	DashedShapeFitStrategy		None	DashedShapeFitStrategy	
+item	Gap	Gap	Constant	cartesian::data::model	SeriesValue		None	SeriesValue	
+item	Grouped	Grouped	Constant	cartesian::layer::column	dyn StackKeyProvider		None	GroupedStackKeyProvider	
+item	HorizontalAxis.ItemPlacer.aligned	aligned_item_placer	Function	cartesian::axis::horizontal_placer			None	Rc<dyn HorizontalAxisItemPlacer>	NAMED
+param	spacing	spacing	impl Fn(&ExtraStore) -> i32 + 'static	rust	| _: &ExtraStore | 1	0	Fn	1	&ExtraStore	i32		0	0
+param	offset	offset	impl Fn(&ExtraStore) -> i32 + 'static	rust	| _: &ExtraStore | 0	0	Fn	1	&ExtraStore	i32		0	0
+param	shift_extreme_lines	shiftExtremeLines	bool	rust	true	0
+param	add_extreme_label_padding	addExtremeLabelPadding	bool	rust	true	0
+param	shift_extreme_labels	shiftExtremeLabels	bool	rust	false	0
+item	HorizontalAxis.ItemPlacer.extremes	extremes_item_placer	Function	cartesian::axis::horizontal_placer			None	Rc<dyn HorizontalAxisItemPlacer>	NAMED
+param	shift_extreme_lines	shiftExtremeLines	bool	rust	true	0
+item	HorizontalAxis.ItemPlacer.segmented	segmented_item_placer	Function	cartesian::axis::horizontal_placer			None	Rc<dyn HorizontalAxisItemPlacer>	NAMED
+param	shift_extreme_lines	shiftExtremeLines	bool	rust	true	0
+item	HorizontalAxis.rememberBottom	remember_bottom_axis	Function	cartesian::axis::horizontal			None	HorizontalAxis	KOMPOZABLE|NAMED
+param	line	line	Option<LineComponent>	rust	Some(remember_axis_line_component())	0
+param	label	label	Option<TextComponent>	rust	Some(remember_axis_label_component())	0
+param	label_rotation_degrees	labelRotationDegrees	f32	rust	0.0	0
+param	value_formatter	valueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	tick	tick	Option<LineComponent>	rust	Some(remember_axis_tick_component())	0
+param	tick_length	tickLength	Dp	rust	Dp(4.0)	0
+param	guideline	guideline	Option<LineComponent>	rust	Some(remember_axis_guideline_component())	0
+param	item_placer	itemPlacer	Rc<dyn HorizontalAxisItemPlacer>	rust	aligned_item_placer()	0
+param	size	size	BaseAxisSize	rust	auto_axis_size()	0
+param	title_component	titleComponent	Option<TextComponent>	rust	None	0
+param	title	title	impl Fn(&ExtraStore) -> Option<AnnotatedString> + 'static	rust	| _: &ExtraStore | None	0	Fn	1	&ExtraStore	Option<AnnotatedString>		0	0
+param	tick_position	tickPosition	TickPosition	rust	TickPosition::Outside	0
+param	line_drawing_order	lineDrawingOrder	LineDrawingOrder	rust	LineDrawingOrder::UnderLayers	0
+param	title_position	titlePosition	TitlePosition	rust	TitlePosition::Side	0
+item	HorizontalAxis.rememberTop	remember_top_axis	Function	cartesian::axis::horizontal			None	HorizontalAxis	KOMPOZABLE|NAMED
+param	line	line	Option<LineComponent>	rust	Some(remember_axis_line_component())	0
+param	label	label	Option<TextComponent>	rust	Some(remember_axis_label_component())	0
+param	label_rotation_degrees	labelRotationDegrees	f32	rust	0.0	0
+param	value_formatter	valueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	tick	tick	Option<LineComponent>	rust	Some(remember_axis_tick_component())	0
+param	tick_length	tickLength	Dp	rust	Dp(4.0)	0
+param	guideline	guideline	Option<LineComponent>	rust	Some(remember_axis_guideline_component())	0
+param	item_placer	itemPlacer	Rc<dyn HorizontalAxisItemPlacer>	rust	aligned_item_placer()	0
+param	size	size	BaseAxisSize	rust	auto_axis_size()	0
+param	title_component	titleComponent	Option<TextComponent>	rust	None	0
+param	title	title	impl Fn(&ExtraStore) -> Option<AnnotatedString> + 'static	rust	| _: &ExtraStore | None	0	Fn	1	&ExtraStore	Option<AnnotatedString>		0	0
+param	tick_position	tickPosition	TickPosition	rust	TickPosition::Outside	0
+param	line_drawing_order	lineDrawingOrder	LineDrawingOrder	rust	LineDrawingOrder::UnderLayers	0
+param	title_position	titlePosition	TitlePosition	rust	TitlePosition::Side	0
+item	HorizontalBox	HorizontalBox	Function	cartesian::decoration			None	HorizontalBox	NAMED
+param	y	y	impl Fn(&ExtraStore) -> RangeInclusive<f64> + 'static	none		0	Fn	1	&ExtraStore	RangeInclusive<f64>		0	0
+param	box	box	ShapeComponent	none		0
+param	label_component	labelComponent	Option<TextComponent>	rust	None	0
+param	label	label	Option<Rc<dyn Fn(&ExtraStore) -> AnnotatedString>>	rust	None	0	Fn	1	&ExtraStore	AnnotatedString		0	0
+param	horizontal_label_position	horizontalLabelPosition	PositionHorizontal	rust	PositionHorizontal::Start	0
+param	vertical_label_position	verticalLabelPosition	PositionVertical	rust	PositionVertical::Top	0
+param	label_rotation_degrees	labelRotationDegrees	f32	rust	0.0	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+item	HorizontalLegend	HorizontalLegend	Function	common::legend			None	HorizontalLegend	NAMED
+param	items	items	impl Fn(&mut AdditionScope<LegendItem>, &ExtraStore) + 'static	none		0	Fn	2	&mut AdditionScope<LegendItem>	&ExtraStore	()	AdditionScope	0	0
+param	icon_size	iconSize	Dp	rust	Dp(8.0)	0
+param	icon_label_spacing	iconLabelSpacing	Dp	rust	Dp(8.0)	0
+param	row_spacing	rowSpacing	Dp	rust	Dp(10.0)	0
+param	column_spacing	columnSpacing	Dp	rust	Dp(16.0)	0
+param	padding	padding	VicoInsets	rust	VicoInsets::Zero	0
+item	HorizontalLine	HorizontalLine	Function	cartesian::decoration			None	HorizontalLine	NAMED
+param	y	y	impl Fn(&ExtraStore) -> f64 + 'static	none		0	Fn	1	&ExtraStore	f64		0	0
+param	line	line	LineComponent	none		0
+param	label_component	labelComponent	Option<TextComponent>	rust	None	0
+param	label	label	Option<Rc<dyn Fn(&ExtraStore) -> AnnotatedString>>	rust	None	0	Fn	1	&ExtraStore	AnnotatedString		0	0
+param	horizontal_label_position	horizontalLabelPosition	PositionHorizontal	rust	PositionHorizontal::Start	0
+param	vertical_label_position	verticalLabelPosition	PositionVertical	rust	PositionVertical::Top	0
+param	label_rotation_degrees	labelRotationDegrees	f32	rust	0.0	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+item	Index	Index	Variant	cartesian::data::model	SeriesKey		None	SeriesKey	
+item	Inside	Inside	Variant	cartesian::axis	TickPosition		None	TickPosition	
+item	Inside	Inside	Variant	cartesian::axis::vertical	HorizontalLabelPosition		None	HorizontalLabelPosition	
+item	Inside	Inside	Variant	pie::chart	PieChartSliceLabel		None	PieChartSliceLabel	
+param	text_component	textComponent	TextComponent	none		0
+item	Intrinsic	Intrinsic	Constant	cartesian::data::ranges	dyn CartesianLayerRangeProvider		None	IntrinsicRangeProvider	
+item	LayeredComponent	LayeredComponent	Function	common::legend			None	LayeredComponent	NAMED
+param	back	back	Rc<dyn Component>	none		0
+param	front	front	Rc<dyn Component>	none		0
+param	padding	padding	VicoInsets	rust	VicoInsets::Zero	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+item	LegendItem	LegendItem	Function	common::legend			None	LegendItem	NAMED
+param	icon	icon	Rc<dyn Component>	none		0
+param	label_component	labelComponent	TextComponent	none		0
+param	label	label	AnnotatedString	none		0
+item	LineCartesianLayer	LineCartesianLayer	Function	cartesian::layer::line			None	LineCartesianLayer	NAMED
+param	line_provider	lineProvider	Rc<dyn LineProvider>	none		0
+param	point_spacing	pointSpacing	Dp	rust	Dp(32.0)	0
+param	range_provider	rangeProvider	Rc<dyn CartesianLayerRangeProvider>	rust	auto_range_provider()	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	drawing_model_interpolator	drawingModelInterpolator	Rc<dyn CartesianLayerDrawingModelInterpolator<LineCartesianLayerDrawingModel>>	rust	line_drawing_model_interpolator()	0
+param	drawing_model_key	drawingModelKey	ExtraStoreKey<LineCartesianLayerDrawingModel>	rust	ExtraStoreKey::new()	0
+item	LineCartesianLayer.AreaFill.colorScale	color_scale_area_fill	Function	cartesian::layer::fill			None	Rc<dyn AreaFill>	NAMED
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	colors	colors	impl Fn(&mut ColorScaleScope) + 'static	none		0	Fn	1	&mut ColorScaleScope	()	ColorScaleScope	0	0
+item	LineCartesianLayer.AreaFill.double	double_area_fill	Function	cartesian::layer::fill			None	Rc<dyn AreaFill>	NAMED
+param	top_fill	topFill	impl Into<VicoFill>	none		0
+param	bottom_fill	bottomFill	impl Into<VicoFill>	none		0
+param	split_y	splitY	impl Fn(&ExtraStore) -> SeriesValue + 'static	rust	| _: &ExtraStore | 0.into()	0	Fn	1	&ExtraStore	SeriesValue		0	0
+item	LineCartesianLayer.AreaFill.single	single_area_fill	Function	cartesian::layer::fill			None	Rc<dyn AreaFill>	NAMED
+param	fill	fill	impl Into<VicoFill>	none		0
+param	split_y	splitY	impl Fn(&ExtraStore) -> SeriesValue + 'static	rust	| _: &ExtraStore | 0.into()	0	Fn	1	&ExtraStore	SeriesValue		0	0
+item	LineCartesianLayer.Interpolator.catmullRom	catmull_rom_interpolator	Function	cartesian::layer::interpolator			None	Rc<dyn LineInterpolator>	NAMED
+param	alpha	alpha	f32	rust	0.0	0
+item	LineCartesianLayer.Interpolator.cubic	cubic_interpolator	Function	cartesian::layer::interpolator			None	Rc<dyn LineInterpolator>	NAMED
+param	curvature	curvature	f32	rust	0.5	0
+item	LineCartesianLayer.Line	LineCartesianLayerLine	Function	cartesian::layer::line			None	LineCartesianLayerLine	NAMED
+param	fill	fill	Rc<dyn LineFill>	none		0
+param	stroke	stroke	LineStroke	rust	continuous_stroke()	0
+param	area_fill	areaFill	Option<Rc<dyn AreaFill>>	rust	None	0
+param	point_provider	pointProvider	Option<Rc<dyn LinePointProvider>>	rust	None	0
+param	interpolator	interpolator	Rc<dyn LineInterpolator>	rust	Rc::new(SharpInterpolator)	0
+param	data_label	dataLabel	Option<TextComponent>	rust	None	0
+param	data_label_position	dataLabelPosition	PositionVertical	rust	PositionVertical::Top	0
+param	data_label_value_formatter	dataLabelValueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	data_label_rotation_degrees	dataLabelRotationDegrees	f32	rust	0.0	0
+item	LineCartesianLayer.LineFill.colorScale	color_scale_line_fill	Function	cartesian::layer::fill			None	Rc<dyn LineFill>	NAMED
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	colors	colors	impl Fn(&mut ColorScaleScope) + 'static	none		0	Fn	1	&mut ColorScaleScope	()	ColorScaleScope	0	0
+item	LineCartesianLayer.LineFill.double	double_line_fill	Function	cartesian::layer::fill			None	Rc<dyn LineFill>	NAMED
+param	top_fill	topFill	impl Into<VicoFill>	none		0
+param	bottom_fill	bottomFill	impl Into<VicoFill>	none		0
+param	split_y	splitY	impl Fn(&ExtraStore) -> SeriesValue + 'static	rust	| _: &ExtraStore | 0.into()	0	Fn	1	&ExtraStore	SeriesValue		0	0
+item	LineCartesianLayer.LineFill.single	single_line_fill	Function	cartesian::layer::fill			None	Rc<dyn LineFill>	NAMED
+param	fill	fill	impl Into<VicoFill>	none		0
+item	LineCartesianLayer.LineProvider.series	series_line_provider	Function	cartesian::layer::line			None	Rc<dyn LineProvider>	
+param	lines	lines	Vec<LineCartesianLayerLine>	none		1
+item	LineCartesianLayer.LineStroke.Continuous	continuous_stroke	Function	cartesian::layer::line			None	LineStroke	NAMED
+param	thickness	thickness	Dp	rust	Dp(2.0)	0
+param	cap	cap	StrokeCap	rust	StrokeCap::Butt	0
+item	LineCartesianLayer.LineStroke.Dashed	dashed_stroke	Function	cartesian::layer::line			None	LineStroke	NAMED
+param	thickness	thickness	Dp	rust	Dp(2.0)	0
+param	cap	cap	StrokeCap	rust	StrokeCap::Butt	0
+param	dash_length	dashLength	Dp	rust	Dp(8.0)	0
+param	gap_length	gapLength	Dp	rust	Dp(4.0)	0
+item	LineCartesianLayer.Point	LineCartesianLayerPoint	Function	cartesian::layer::line			None	LineCartesianLayerPoint	NAMED
+param	component	component	Rc<dyn Component>	none		0
+param	size	size	Dp	rust	Dp(8.0)	0
+item	LineCartesianLayer.PointProvider.single	single_point_provider	Function	cartesian::layer::line			None	Rc<dyn LinePointProvider>	NAMED
+param	point	point	LineCartesianLayerPoint	none		0
+item	LineCartesianLayer.rememberLine	remember_line	Function	cartesian::layer::line			None	LineCartesianLayerLine	KOMPOZABLE|NAMED
+param	fill	fill	Rc<dyn LineFill>	rust	single_line_fill(vico_theme().line_cartesian_layer_colors.first().copied().unwrap_or(Color::Black))	0
+param	stroke	stroke	LineStroke	rust	continuous_stroke()	0
+param	area_fill	areaFill	Option<Rc<dyn AreaFill>>	rust	None	0
+param	point_provider	pointProvider	Option<Rc<dyn LinePointProvider>>	rust	None	0
+param	interpolator	interpolator	Rc<dyn LineInterpolator>	rust	Rc::new(SharpInterpolator)	0
+param	data_label	dataLabel	Option<TextComponent>	rust	None	0
+param	data_label_position	dataLabelPosition	PositionVertical	rust	PositionVertical::Top	0
+param	data_label_value_formatter	dataLabelValueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	data_label_rotation_degrees	dataLabelRotationDegrees	f32	rust	0.0	0
+item	LineComponent	LineComponent	Function	common::component			None	LineComponent	NAMED
+param	fill	fill	VicoFill	none		0
+param	thickness	thickness	Dp	rust	Dp(1.0)	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	shadows	shadows	Vec<Shadow>	rust	Vec::new()	0
+item	LineComponent.asWick	as_wick	Function	cartesian::layer::candlestick			None	LineComponent	
+param	body	body	&LineComponent	none		0
+item	LongPress	LongPress	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+item	MarkerCornerBasedShape	MarkerCornerBasedShape	Function	common::marker_shape			None	MarkerCornerBasedShape	NAMED
+param	base	base	impl Into<CornerBasedShape>	none		0
+param	tick_size	tickSize	Dp	rust	Dp(6.0)	0
+item	Move	Move	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+item	Neutral	Neutral	Variant	cartesian::data::candlestick	Change		None	Change	
+item	Never	Never	Constant	cartesian::scroll	dyn AutoScrollCondition		None	NeverAutoScroll	
+item	Number	Number	Variant	cartesian::data::model	SeriesKey		None	SeriesKey	
+param	0	0	i64	none		0
+item	OnModelGrowth	OnModelGrowth	Constant	cartesian::scroll	dyn AutoScrollCondition		None	OnModelGrowthAutoScroll	
+item	Outside	Outside	Variant	cartesian::axis	TickPosition		None	TickPosition	
+item	Outside	Outside	Variant	cartesian::axis::vertical	HorizontalLabelPosition		None	HorizontalLabelPosition	
+item	Outside	Outside	Variant	pie::chart	PieChartSliceLabel		None	PieChartSliceLabel	
+param	text_component	textComponent	TextComponent	none		0
+param	line_color	lineColor	Color	none		0
+param	line_width	lineWidth	Dp	none		0
+param	angled_segment_length	angledSegmentLength	Dp	none		0
+param	horizontal_segment_length	horizontalSegmentLength	Dp	none		0
+param	max_width_to_bounds_ratio	maxWidthToBoundsRatio	f32	none		0
+item	OverLayers	OverLayers	Variant	cartesian::axis	LineDrawingOrder		None	LineDrawingOrder	
+item	PieChart	PieChart	Function	pie::chart			None	PieChart	NAMED
+param	slice_provider	sliceProvider	Rc<dyn PieChartSliceProvider>	none		0	Fn	3	&PieChartModelEntry	i32	&ExtraStore	PieChartSlice		0	0
+param	spacing	spacing	Dp	rust	Dp(0.0)	0
+param	outer_size	outerSize	Rc<dyn PieSizeOuter>	rust	Rc::new(FillPieSize)as Rc<dyn PieSizeOuter>	0
+param	inner_size	innerSize	Rc<dyn PieSizeInner>	rust	Rc::new(ZeroPieSize)as Rc<dyn PieSizeInner>	0
+param	value_formatter	valueFormatter	Rc<dyn PieValueFormatter>	rust	Rc::new(ValuePieValueFormatter)as Rc<dyn PieValueFormatter>	0	Fn	3	&PieChartMeasuringContext	f32	i32	R		0	0
+param	legend	legend	Option<Rc<dyn Legend>>	rust	None	0
+item	PieChart.Slice	PieChartSlice	Function	pie::chart			None	PieChartSlice	NAMED
+param	fill	fill	VicoFill	rust	VicoFill::from(Color::Black)	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	offset_from_center	offsetFromCenter	Dp	rust	Dp(0.0)	0
+param	label	label	Option<PieChartSliceLabel>	rust	None	0
+item	PieChart.SliceLabel.Inside	inside_slice_label	Function	pie::chart			None	PieChartSliceLabel	NAMED
+param	text_component	textComponent	TextComponent	rust	TextComponent()	0
+item	PieChart.SliceLabel.Outside	outside_slice_label	Function	pie::chart			None	PieChartSliceLabel	NAMED
+param	text_component	textComponent	TextComponent	rust	TextComponent()	0
+param	line_color	lineColor	Color	rust	Color::Black	0
+param	line_width	lineWidth	Dp	rust	Dp(1.0)	0
+param	angled_segment_length	angledSegmentLength	Dp	rust	Dp(8.0)	0
+param	horizontal_segment_length	horizontalSegmentLength	Dp	rust	Dp(12.0)	0
+param	max_width_to_bounds_ratio	maxWidthToBoundsRatio	f32	rust	0.33	0
+item	PieChart.SliceProvider.series	series_slice_provider	Function	pie::chart			None	Rc<dyn PieChartSliceProvider>	
+param	slices	slices	Vec<PieChartSlice>	none		0
+item	PieChart.SliceProvider.series	series_slice_provider_of	Function	pie::chart			None	Rc<dyn PieChartSliceProvider>	
+param	slices	slices	Vec<PieChartSlice>	none		1
+item	PieChartHost	PieChartHost	Function	pie::host			None	()	KOMPOZABLE|NAMED
+param	chart	chart	PieChart	none		0
+param	model_producer	modelProducer	PieChartModelProducer	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	rotation_state	rotationState	PieRotationState	rust	remember_pie_rotation_state()	0
+param	animation_spec	animationSpec	Option<Arc<dyn AnimationSpec<f32>>>	rust	default_pie_diff_animation_spec()	0
+param	animate_in	animateIn	bool	rust	true	0
+param	chart_area_height	chartAreaHeight	Dp	rust	PieChartAreaHeight	0
+param	placeholder	placeholder	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	PieChartHost	PieChartHostOfModel	Function	pie::host			None	()	KOMPOZABLE|NAMED
+param	chart	chart	PieChart	none		0
+param	model	model	PieChartModel	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	rotation_state	rotationState	PieRotationState	rust	remember_pie_rotation_state()	0
+param	chart_area_height	chartAreaHeight	Dp	rust	PieChartAreaHeight	0
+item	PieChartModel.Entry	PieChartModelEntry	Function	pie::model			None	PieChartModelEntry	NAMED
+param	value	value	f32	none		0
+item	PieChartModel.build	build	Function	pie::model	PieChartModel		None	PieChartModel	
+param	values	values	impl IntoIterator<Item = V>	none		1
+item	PieChartModel.partial	partial	Function	pie::model	PieChartModel		None	PieChartModelPartial	
+param	values	values	impl IntoIterator<Item = V>	none		1
+item	PieChartModelProducer	new	Function	pie::model	PieChartModelProducer		None	PieChartModelProducer	
+item	PieChartSliceProvider	PieChartSliceProvider	FunInterface	pie::chart			None	PieChartSliceProvider	
+param	block	block	impl PieChartSliceProvider	none		0	Fn	3	&PieChartModelEntry	i32	&ExtraStore	PieChartSlice		0	0
+item	PieSize.Inner.fixed	fixed_inner_pie_size	Function	pie::chart			None	Rc<dyn PieSizeInner>	
+param	max_diameter	maxDiameter	Dp	none		0
+item	PieSize.Outer.fixed	fixed_outer_pie_size	Function	pie::chart			None	Rc<dyn PieSizeOuter>	
+param	max_diameter	maxDiameter	Dp	none		0
+item	PieValueFormatter	PieValueFormatter	FunInterface	pie::model			None	PieValueFormatter	
+param	block	block	impl PieValueFormatter	none		0	Fn	3	&PieChartMeasuringContext	f32	i32	R		0	0
+item	Position	Position	Variant	cartesian::marker	CartesianMarkerControllerLock		None	CartesianMarkerControllerLock	
+item	Press	Press	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+item	ProvideVicoTheme	ProvideVicoTheme	Function	common::theme			None	()	KOMPOZABLE
+param	theme	theme	VicoTheme	none		0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	RelativeScroll	RelativeScroll	FunInterface	cartesian::scroll			None	RelativeScroll	
+param	block	block	impl RelativeScroll	none		0	Fn	4	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32	f32		0	0
+item	Release	Release	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+item	Resize	Resize	Variant	common::dashed_shape	DashedShapeFitStrategy		None	DashedShapeFitStrategy	
+item	Scroll.Absolute.pixels	absolute_pixels_scroll	Function	cartesian::scroll			None	Rc<dyn AbsoluteScroll>	
+param	pixels	pixels	f32	none		0
+item	Scroll.Absolute.x	absolute_x_scroll	Function	cartesian::scroll			None	Rc<dyn AbsoluteScroll>	NAMED
+param	x	x	f64	none		0
+param	bias	bias	f32	rust	0.0	0
+item	Scroll.Relative.pixels	relative_pixels_scroll	Function	cartesian::scroll			None	Rc<dyn RelativeScroll>	
+param	pixels	pixels	f32	none		0
+item	Scroll.Relative.x	relative_x_scroll	Function	cartesian::scroll			None	Rc<dyn RelativeScroll>	
+param	x	x	f64	none		0
+item	ShapeComponent	ShapeComponent	Function	common::component			None	ShapeComponent	NAMED
+param	fill	fill	VicoFill	rust	VicoFill::Black	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	shadows	shadows	Vec<Shadow>	rust	Vec::new()	0
+item	Sharp	Sharp	Constant	cartesian::layer::interpolator	dyn LineInterpolator		None	SharpInterpolator	
+item	Side	Side	Variant	cartesian::axis	TitlePosition		None	TitlePosition	
+item	StackKeyProvider	StackKeyProvider	FunInterface	cartesian::layer::column			None	StackKeyProvider	
+param	block	block	impl StackKeyProvider	none		0	Fn	3	&SeriesKey	i32	&ExtraStore	R		0	0
+item	Stacked	Stacked	Constant	cartesian::layer::column	dyn StackKeyProvider		None	StackedStackKeyProvider	
+item	Start	Start	Variant	cartesian::axis	AxisPositionVertical		None	AxisPositionVertical	
+item	Start	Start	Constant	cartesian::scroll	dyn AbsoluteScroll		None	StartScroll	
+item	Start	Start	Variant	common	PositionHorizontal		None	PositionHorizontal	
+item	Tap	Tap	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+item	Text	Text	Variant	cartesian::axis	BaseAxisSize		None	BaseAxisSize	
+param	0	0	AnnotatedString	none		0
+item	Text	Text	Variant	cartesian::data::model	SeriesKey		None	SeriesKey	
+param	0	0	String	none		0
+item	TextComponent	TextComponent	Function	common::text_component			None	TextComponent	NAMED
+param	text_style	textStyle	TextStyle	rust	TextStyle::default()	0
+param	line_count	lineCount	i32	rust	1	0
+param	text_overflow	textOverflow	TextOverflow	rust	TextOverflow::Ellipsis	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	padding	padding	VicoInsets	rust	VicoInsets::Zero	0
+param	background	background	Option<Rc<dyn Component>>	rust	None	0
+param	min_width	minWidth	Rc<dyn MinWidth>	rust	fixed_min_width()	0
+item	TextComponent.MinWidth.fixed	fixed_min_width	Function	common::text_component			None	Rc<dyn MinWidth>	NAMED
+param	value	value	Dp	rust	Dp(0.0)	0
+item	TextComponent.MinWidth.text	text_min_width	Function	common::text_component			None	Rc<dyn MinWidth>	
+param	text	text	impl Into<AnnotatedString>	none		0
+item	Top	Top	Variant	cartesian::axis	AxisPositionHorizontal		None	AxisPositionHorizontal	
+item	Top	Top	Variant	cartesian::marker::default	LabelPosition		None	LabelPosition	
+item	Top	Top	Variant	common	PositionVertical		None	PositionVertical	
+item	Top	Top	Variant	common::marker_shape	MarkerTickPosition		None	MarkerTickPosition	
+item	Transparent	Transparent	Constant	common	VicoFill		None	VicoFill	
+item	UnderLayers	UnderLayers	Variant	cartesian::axis	LineDrawingOrder		None	LineDrawingOrder	
+item	Unit	Unit	Variant	cartesian::data::model	SeriesKey		None	SeriesKey	
+item	Value	Value	Constant	pie::model	dyn PieValueFormatter		None	ValuePieValueFormatter	
+item	VerticalAxis.ItemPlacer.count	count_item_placer	Function	cartesian::axis::vertical_placer			None	Rc<dyn VerticalAxisItemPlacer>	NAMED
+param	count	count	impl Fn(&ExtraStore) -> Option<i32> + 'static	rust	| _: &ExtraStore | None	0	Fn	1	&ExtraStore	Option<i32>		0	0
+param	shift_top_lines	shiftTopLines	bool	rust	true	0
+item	VerticalAxis.ItemPlacer.step	step_item_placer	Function	cartesian::axis::vertical_placer			None	Rc<dyn VerticalAxisItemPlacer>	NAMED
+param	step	step	impl Fn(&ExtraStore) -> Option<f64> + 'static	rust	| _: &ExtraStore | None	0	Fn	1	&ExtraStore	Option<f64>		0	0
+param	shift_top_lines	shiftTopLines	bool	rust	true	0
+item	VerticalAxis.rememberEnd	remember_end_axis	Function	cartesian::axis::vertical			None	VerticalAxis	KOMPOZABLE|NAMED
+param	line	line	Option<LineComponent>	rust	Some(remember_axis_line_component())	0
+param	label	label	Option<TextComponent>	rust	Some(remember_axis_label_component())	0
+param	label_rotation_degrees	labelRotationDegrees	f32	rust	0.0	0
+param	horizontal_label_position	horizontalLabelPosition	HorizontalLabelPosition	rust	HorizontalLabelPosition::Outside	0
+param	vertical_label_position	verticalLabelPosition	PositionVertical	rust	PositionVertical::Center	0
+param	value_formatter	valueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	tick	tick	Option<LineComponent>	rust	Some(remember_axis_tick_component())	0
+param	tick_length	tickLength	Dp	rust	Dp(4.0)	0
+param	guideline	guideline	Option<LineComponent>	rust	Some(remember_axis_guideline_component())	0
+param	item_placer	itemPlacer	Rc<dyn VerticalAxisItemPlacer>	rust	step_item_placer()	0
+param	size	size	BaseAxisSize	rust	auto_axis_size()	0
+param	title_component	titleComponent	Option<TextComponent>	rust	None	0
+param	title	title	impl Fn(&ExtraStore) -> Option<AnnotatedString> + 'static	rust	| _: &ExtraStore | None	0	Fn	1	&ExtraStore	Option<AnnotatedString>		0	0
+param	tick_position	tickPosition	TickPosition	rust	default_tick_position(*horizontal_label_position)	0
+param	line_drawing_order	lineDrawingOrder	LineDrawingOrder	rust	LineDrawingOrder::UnderLayers	0
+param	title_position	titlePosition	TitlePosition	rust	TitlePosition::Side	0
+item	VerticalAxis.rememberStart	remember_start_axis	Function	cartesian::axis::vertical			None	VerticalAxis	KOMPOZABLE|NAMED
+param	line	line	Option<LineComponent>	rust	Some(remember_axis_line_component())	0
+param	label	label	Option<TextComponent>	rust	Some(remember_axis_label_component())	0
+param	label_rotation_degrees	labelRotationDegrees	f32	rust	0.0	0
+param	horizontal_label_position	horizontalLabelPosition	HorizontalLabelPosition	rust	HorizontalLabelPosition::Outside	0
+param	vertical_label_position	verticalLabelPosition	PositionVertical	rust	PositionVertical::Center	0
+param	value_formatter	valueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	tick	tick	Option<LineComponent>	rust	Some(remember_axis_tick_component())	0
+param	tick_length	tickLength	Dp	rust	Dp(4.0)	0
+param	guideline	guideline	Option<LineComponent>	rust	Some(remember_axis_guideline_component())	0
+param	item_placer	itemPlacer	Rc<dyn VerticalAxisItemPlacer>	rust	step_item_placer()	0
+param	size	size	BaseAxisSize	rust	auto_axis_size()	0
+param	title_component	titleComponent	Option<TextComponent>	rust	None	0
+param	title	title	impl Fn(&ExtraStore) -> Option<AnnotatedString> + 'static	rust	| _: &ExtraStore | None	0	Fn	1	&ExtraStore	Option<AnnotatedString>		0	0
+param	tick_position	tickPosition	TickPosition	rust	default_tick_position(*horizontal_label_position)	0
+param	line_drawing_order	lineDrawingOrder	LineDrawingOrder	rust	LineDrawingOrder::UnderLayers	0
+param	title_position	titlePosition	TitlePosition	rust	TitlePosition::Side	0
+item	VerticalLegend	VerticalLegend	Function	common::legend			None	VerticalLegend	NAMED
+param	items	items	impl Fn(&mut AdditionScope<LegendItem>, &ExtraStore) + 'static	none		0	Fn	2	&mut AdditionScope<LegendItem>	&ExtraStore	()	AdditionScope	0	0
+param	icon_size	iconSize	Dp	rust	Dp(8.0)	0
+param	icon_label_spacing	iconLabelSpacing	Dp	rust	Dp(8.0)	0
+param	row_spacing	rowSpacing	Dp	rust	Dp(10.0)	0
+param	padding	padding	VicoInsets	rust	VicoInsets::Zero	0
+item	VicoFill	VicoFill	Function	common			None	VicoFill	NAMED
+param	fill	fill	impl Into<VicoFill>	none		0
+item	VicoInsets	all	Function	common	VicoInsets		None	VicoInsets	CONST
+param	all	all	Dp	none		0
+item	VicoInsets	hv	Function	common	VicoInsets		None	VicoInsets	CONST
+param	horizontal	horizontal	Dp	kotlin	0.dp	0
+param	vertical	vertical	Dp	kotlin	0.dp	0
+item	VicoInsets	new	Function	common	VicoInsets		None	VicoInsets	CONST
+param	start	start	Dp	kotlin	0.dp	0
+param	top	top	Dp	kotlin	0.dp	0
+param	end	end	Dp	kotlin	0.dp	0
+param	bottom	bottom	Dp	kotlin	0.dp	0
+item	VicoScrollState	VicoScrollState	Function	cartesian::scroll			None	VicoScrollState	NAMED
+param	scroll_enabled	scrollEnabled	bool	rust	true	0
+param	initial_scroll	initialScroll	Rc<dyn AbsoluteScroll>	rust	Rc::new(StartScroll)as Rc<dyn AbsoluteScroll>	0	Fn	4	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32	f32		0	0
+param	auto_scroll	autoScroll	Rc<dyn Scroll>	rust	Rc::new(initial_scroll.clone())as Rc<dyn Scroll>	0
+param	auto_scroll_condition	autoScrollCondition	Rc<dyn AutoScrollCondition>	rust	Rc::new(NeverAutoScroll)as Rc<dyn AutoScrollCondition>	0	Fn	2	Option<&CartesianChartModel>	&CartesianChartModel	bool		0	0
+param	auto_scroll_animation_spec	autoScrollAnimationSpec	Arc<dyn AnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+param	x_snap_step	xSnapStep	Option<f64>	rust	None	0
+param	snap_animation_spec	snapAnimationSpec	Arc<dyn AnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+item	VicoTheme	VicoTheme	Function	common::theme			None	VicoTheme	NAMED
+param	candlestick_cartesian_layer_colors	candlestickCartesianLayerColors	CandlestickCartesianLayerColors	none		0
+param	column_cartesian_layer_colors	columnCartesianLayerColors	Vec<Color>	none		0
+param	line_cartesian_layer_colors	lineCartesianLayerColors	Vec<Color>	rust	column_cartesian_layer_colors.clone()	0
+param	pie_chart_colors	pieChartColors	Vec<Color>	rust	column_cartesian_layer_colors.clone()	0
+param	line_color	lineColor	Color	none		0
+param	text_color	textColor	Color	none		0
+item	VicoTheme.CandlestickCartesianLayerColors	CandlestickCartesianLayerColors	Function	common::theme			None	CandlestickCartesianLayerColors	NAMED
+param	bullish	bullish	Color	none		0
+param	neutral	neutral	Color	none		0
+param	bearish	bearish	Color	none		0
+item	VicoZoomState	new	Function	cartesian::zoom	VicoZoomState		None	VicoZoomState	
+param	zoom_enabled	zoomEnabled	bool	none		0
+param	initial_zoom	initialZoom	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+param	min_zoom	minZoom	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+param	max_zoom	maxZoom	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+item	X	X	Variant	cartesian::marker	CartesianMarkerControllerLock		None	CartesianMarkerControllerLock	
+item	Zero	Zero	Constant	common	VicoInsets		None	VicoInsets	
+item	Zero	Zero	Constant	pie::chart	dyn PieSizeInner		None	ZeroPieSize	
+item	Zoom	Zoom	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
+param	0	0	Offset	none		0
+item	Zoom	Zoom	FunInterface	cartesian::zoom			None	Zoom	
+param	block	block	impl Zoom	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+item	Zoom.fixed	fixed_zoom	Function	cartesian::zoom			None	Rc<dyn Zoom>	NAMED
+param	value	value	f32	rust	1.0	0
+item	Zoom.max	max_zoom	Function	cartesian::zoom			None	Rc<dyn Zoom>	
+param	a	a	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+param	b	b	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+item	Zoom.min	min_zoom	Function	cartesian::zoom			None	Rc<dyn Zoom>	
+param	a	a	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+param	b	b	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+item	Zoom.x	x_zoom	Function	cartesian::zoom			None	Rc<dyn Zoom>	
+param	x	x	f64	none		0
+item	absoluteChange	absolute_change	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	Change	
+item	accepts	accepts	Method	cartesian::layer		CartesianLayer	Ref	bool	
+param	model	model	&dyn CartesianLayerModel	none		0
+item	acceptsLongPress	accepts_long_press	Method	cartesian::marker		CartesianMarkerController	Ref	bool	
+item	add	add	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	
+param	model	model	Arc<dyn CartesianLayerModel>	none		0
+item	add	add	Method	common::legend	AdditionScope		RefMut	()	
+param	element	element	E	none		0
+item	addMarkerTarget	add_marker_target	Method	cartesian::context	CartesianDrawingContext		RefMut	()	
+param	target	target	Rc<dyn CartesianMarkerTarget>	none		0
+item	angle	angle	Method	pie::host	PieRotationState		Ref	f32	
+item	animateScroll	animate_scroll	Method	cartesian::scroll	VicoScrollState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	scroll	scroll	impl IntoScroll	none		0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+item	animateZoom	animate_zoom	Method	cartesian::zoom	VicoZoomState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	zoom	zoom	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+param	animation_spec	animationSpec	Arc<dyn AnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+param	bias	bias	f32	rust	0.5	0
+item	areaFill	area_fill	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	Option<Rc<dyn AreaFill>>	
+item	asAny	as_any	Method	cartesian::data::model		CartesianLayerModel	Ref	&dyn Any	
+item	asAny	as_any	Method	cartesian::marker		CartesianMarkerTarget	Ref	&dyn Any	
+item	at	at	Method	cartesian::layer::fill	ColorScaleScope		RefMut	()	
+param	color	color	Color	none		0
+param	value	value	impl Into<SeriesValue>	none		0
+item	at	at	Method	cartesian::marker	PersistentMarkerScope		RefMut	()	
+param	marker	marker	&Rc<dyn CartesianMarker>	none		0
+param	x	x	impl Into<SeriesValue>	none		0
+item	background	background	Property	common::text_component	TextComponent		Ref	Option<Rc<dyn Component>>	
+item	bearish	bearish	Property	common::theme	CandlestickCartesianLayerColors		Ref	Color	
+item	body	body	Property	cartesian::layer::candlestick	Candle		Ref	LineComponent	
+item	bottom	bottom	Property	cartesian::context	CartesianLayerMargins		Ref	f32	
+item	bottom	bottom	Property	common	VicoInsets		Ref	Dp	
+item	bottomAxis	bottom_axis	Method	cartesian::chart	CartesianChart		Ref	Option<HorizontalAxis>	
+item	bottomWick	bottom_wick	Property	cartesian::layer::candlestick	Candle		Ref	LineComponent	
+item	bounds	bounds	Method	common::legend		Legend	Ref	Rect	
+item	bounds	bounds	Method	pie::chart	PieChart		Ref	Rect	
+item	brush	brush	Property	common	VicoFill		Ref	Option<Brush>	
+item	build	build	Function	cartesian::data::model	ColumnCartesianLayerModel		None	ColumnCartesianLayerModel	
+param	block	block	impl FnOnce(&mut SeriesModelScope)	none		0	FnOnce	1	&mut SeriesModelScope	()	SeriesModelScope	0	0
+item	build	build	Function	cartesian::data::model	LineCartesianLayerModel		None	LineCartesianLayerModel	
+param	block	block	impl FnOnce(&mut SeriesModelScope)	none		0	FnOnce	1	&mut SeriesModelScope	()	SeriesModelScope	0	0
+item	bullish	bullish	Property	common::theme	CandlestickCartesianLayerColors		Ref	Color	
+item	candlestickCartesianLayerColors	candlestick_cartesian_layer_colors	Property	common::theme	VicoTheme		Ref	CandlestickCartesianLayerColors	
+item	candlestickModel	candlestick_model	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	NAMED
+param	x	x	impl IntoIterator<Item = X>	none		0
+param	opening	opening	impl IntoIterator<Item = O>	none		0
+param	closing	closing	impl IntoIterator<Item = C>	none		0
+param	low	low	impl IntoIterator<Item = L>	none		0
+param	high	high	impl IntoIterator<Item = H>	none		0
+param	key	key	impl Into<SeriesKey>	rust	DefaultCandlestickKey	0
+item	candlestickModel	candlestick_model_indexed	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	NAMED
+param	opening	opening	impl IntoIterator<Item = O>	none		0
+param	closing	closing	impl IntoIterator<Item = C>	none		0
+param	low	low	impl IntoIterator<Item = L>	none		0
+param	high	high	impl IntoIterator<Item = H>	none		0
+param	key	key	impl Into<SeriesKey>	rust	DefaultCandlestickKey	0
+item	candlestickSeries	candlestick_series	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	NAMED
+param	x	x	impl IntoIterator<Item = X>	none		0
+param	opening	opening	impl IntoIterator<Item = O>	none		0
+param	closing	closing	impl IntoIterator<Item = C>	none		0
+param	low	low	impl IntoIterator<Item = L>	none		0
+param	high	high	impl IntoIterator<Item = H>	none		0
+param	key	key	impl Into<SeriesKey>	rust	DefaultCandlestickKey	0
+item	candlestickSeries	candlestick_series_indexed	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	NAMED
+param	opening	opening	impl IntoIterator<Item = O>	none		0
+param	closing	closing	impl IntoIterator<Item = C>	none		0
+param	low	low	impl IntoIterator<Item = L>	none		0
+param	high	high	impl IntoIterator<Item = H>	none		0
+param	key	key	impl Into<SeriesKey>	rust	DefaultCandlestickKey	0
+item	canvasSize	canvas_size	Method	common::context	MeasuringContext		Ref	Size	
+item	canvasX	canvas_x	Method	cartesian::marker		CartesianMarkerTarget	Ref	f32	
+item	canvasX	canvas_x	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f32	
+item	canvasX	canvas_x	Property	cartesian::marker	ColumnCartesianLayerMarkerTarget		Ref	f32	
+item	canvasX	canvas_x	Property	cartesian::marker	LineCartesianLayerMarkerTarget		Ref	f32	
+item	canvasY	canvas_y	Property	cartesian::marker	ColumnCartesianLayerMarkerTargetColumn		Ref	f32	
+item	canvasY	canvas_y	Property	cartesian::marker	LineCartesianLayerMarkerTargetPoint		Ref	f32	
+item	cap	cap	Property	cartesian::layer::line	LineStroke		Ref	StrokeCap	
+item	chartBounds	chart_bounds	Method	pie::chart	PieChartDrawingContext		Ref	Rect	
+item	clear	clear	Method	common	ExtraStore		RefMut	()	
+item	closing	closing	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	f64	
+item	closingCanvasY	closing_canvas_y	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f32	
+item	closingColor	closing_color	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	Color	
+item	color	color	Property	cartesian::marker	ColumnCartesianLayerMarkerTargetColumn		Ref	Color	
+item	color	color	Property	cartesian::marker	LineCartesianLayerMarkerTargetPoint		Ref	Color	
+item	color	color	Property	common	VicoFill		Ref	Color	
+item	columnCartesianLayerColors	column_cartesian_layer_colors	Property	common::theme	VicoTheme		Ref	Vec<Color>	
+item	columnModel	column_model	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut SeriesModelScope)	none		0	FnOnce	1	&mut SeriesModelScope	()	SeriesModelScope	0	0
+item	columnSeries	column_series	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut SeriesModelScope)	none		0	FnOnce	1	&mut SeriesModelScope	()	SeriesModelScope	0	0
+item	columns	columns	Property	cartesian::marker	ColumnCartesianLayerMarkerTarget		Ref	Vec<ColumnCartesianLayerMarkerTargetColumn>	
+item	complete	complete	Method	pie::model	PieChartModelPartial		Ref	PieChartModel	
+param	extra_store	extraStore	ExtraStore	none		0
+item	component	component	Property	cartesian::layer::line	LineCartesianLayerPoint		Ref	Rc<dyn Component>	
+item	consumeMoveEvents	consume_move_events	Method	cartesian::marker		CartesianMarkerController	Ref	bool	
+item	copy	copy	Method	common::component	LineComponent		Ref	LineComponent	NAMED
+param	fill	fill	VicoFill	rust	self.fill.clone()	0
+param	thickness	thickness	Dp	rust	self.thickness	0
+param	shape	shape	Arc<dyn Shape>	rust	self.shape.clone()	0
+param	margins	margins	VicoInsets	rust	self.margins	0
+param	stroke_fill	strokeFill	VicoFill	rust	self.stroke_fill.clone()	0
+param	stroke_thickness	strokeThickness	Dp	rust	self.stroke_thickness	0
+param	shadows	shadows	Vec<Shadow>	rust	self.shadows.clone()	0
+item	copy	copy	Method	common::component	ShapeComponent		Ref	ShapeComponent	NAMED
+param	fill	fill	VicoFill	rust	self.fill.clone()	0
+param	shape	shape	Arc<dyn Shape>	rust	self.shape.clone()	0
+param	margins	margins	VicoInsets	rust	self.margins	0
+param	stroke_fill	strokeFill	VicoFill	rust	self.stroke_fill.clone()	0
+param	stroke_thickness	strokeThickness	Dp	rust	self.stroke_thickness	0
+param	shadows	shadows	Vec<Shadow>	rust	self.shadows.clone()	0
+item	copy	copy	Method	common::theme	VicoTheme		Ref	VicoTheme	NAMED
+param	candlestick_cartesian_layer_colors	candlestickCartesianLayerColors	CandlestickCartesianLayerColors	rust	self.candlestick_cartesian_layer_colors	0
+param	column_cartesian_layer_colors	columnCartesianLayerColors	Vec<Color>	rust	self.column_cartesian_layer_colors.clone()	0
+param	line_cartesian_layer_colors	lineCartesianLayerColors	Vec<Color>	rust	self.line_cartesian_layer_colors.clone()	0
+param	pie_chart_colors	pieChartColors	Vec<Color>	rust	self.pie_chart_colors.clone()	0
+param	line_color	lineColor	Color	rust	self.line_color	0
+param	text_color	textColor	Color	rust	self.text_color	0
+item	copy	copy	Method	pie::model	PieChartModel		Ref	PieChartModel	
+param	extra_store	extraStore	ExtraStore	none		0
+item	copyWithColor	copy_with_color	Method	cartesian::layer::candlestick	Candle		Ref	Candle	
+param	color	color	Color	none		0
+item	dark	dark	Function	common::theme	VicoTheme		None	VicoTheme	
+item	dashLength	dash_length	Property	common::dashed_shape	DashedShape		Ref	Dp	
+item	dataLabel	data_label	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	Option<TextComponent>	
+item	dataLabelPosition	data_label_position	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	PositionVertical	
+item	dataLabelRotationDegrees	data_label_rotation_degrees	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	f32	
+item	dataLabelValueFormatter	data_label_value_formatter	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	Rc<dyn CartesianValueFormatter>	
+item	decorations	decorations	Method	cartesian::chart	CartesianChart		Ref	Vec<Rc<dyn Decoration>>	
+item	density	density	Method	common::context	MeasuringContext		Ref	Density	
+item	draw	draw	Method	cartesian::layer		CartesianLayer	Ref	()	
+param	context	context	&mut CartesianDrawingContext<'_, '_>	none		0
+param	model	model	&dyn CartesianLayerModel	none		0
+item	draw	draw	Method	cartesian::layer::fill		AreaFill	Ref	()	
+param	context	context	&mut CartesianDrawingContext<'_, '_>	none		0
+param	line_path	linePath	&Path	none		0
+param	half_line_thickness	halfLineThickness	f32	none		0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	none		0
+item	draw	draw	Method	cartesian::layer::fill		LineFill	Ref	()	
+param	context	context	&mut CartesianDrawingContext<'_, '_>	none		0
+param	half_line_thickness	halfLineThickness	f32	none		0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	none		0
+item	draw	draw	Method	common::component		Component	Ref	()	
+param	context	context	&mut DrawingContext<'_, '_>	none		0
+param	left	left	f32	none		0
+param	top	top	f32	none		0
+param	right	right	f32	none		0
+param	bottom	bottom	f32	none		0
+item	draw	draw	Method	common::legend		Legend	Ref	()	
+param	context	context	&mut DrawingContext<'_, '_>	none		0
+item	draw	draw	Method	common::text_component	TextComponent		Ref	()	
+param	context	context	&mut DrawingContext<'_, '_>	none		0
+param	text	text	impl Into<AnnotatedString>	none		0
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+param	horizontal_position	horizontalPosition	PositionHorizontal	kotlin	Position.Horizontal.Center	0
+param	vertical_position	verticalPosition	PositionVertical	kotlin	Position.Vertical.Center	0
+param	max_width	maxWidth	i32	kotlin	10000	0
+param	max_height	maxHeight	i32	kotlin	10000	0
+param	rotation_degrees	rotationDegrees	f32	kotlin	0f	0
+item	drawHorizontal	draw_horizontal	Method	common::component	LineComponent		Ref	()	
+param	context	context	&mut DrawingContext<'_, '_>	none		0
+param	left	left	f32	none		0
+param	right	right	f32	none		0
+param	y	y	f32	none		0
+param	thickness_factor	thicknessFactor	f32	kotlin	1f	0
+item	drawOverLayers	draw_over_layers	Method	cartesian::decoration		Decoration	Ref	()	
+param	context	context	&mut CartesianDrawingContext<'_, '_>	none		0
+item	drawOverLayers	draw_over_layers	Method	cartesian::marker		CartesianMarker	Ref	()	
+param	context	context	&mut CartesianDrawingContext<'_, '_>	none		0
+param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+item	drawScope	draw_scope	Method	cartesian::context	CartesianDrawingContext		RefMut	&mut DrawScope<'b>	
+item	drawScope	draw_scope	Method	common::context	DrawingContext		RefMut	&mut DrawScope<'b>	
+item	drawUnderLayers	draw_under_layers	Method	cartesian::decoration		Decoration	Ref	()	
+param	context	context	&mut CartesianDrawingContext<'_, '_>	none		0
+item	drawUnderLayers	draw_under_layers	Method	cartesian::marker		CartesianMarker	Ref	()	
+param	context	context	&mut CartesianDrawingContext<'_, '_>	none		0
+param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+item	drawVertical	draw_vertical	Method	common::component	LineComponent		Ref	()	
+param	context	context	&mut DrawingContext<'_, '_>	none		0
+param	x	x	f32	none		0
+param	top	top	f32	none		0
+param	bottom	bottom	f32	none		0
+param	thickness_factor	thicknessFactor	f32	kotlin	1f	0
+item	drawing	drawing	Method	cartesian::context	CartesianDrawingContext		RefMut	DrawingContext<'_, 'b>	
+item	drawing	drawing	Method	pie::chart	PieChartDrawingContext		RefMut	DrawingContext<'_, 'b>	
+item	end	end	Property	cartesian::context	CartesianLayerMargins		Ref	f32	
+item	end	end	Property	common	VicoInsets		Ref	Dp	
+item	endAxis	end_axis	Method	cartesian::chart	CartesianChart		Ref	Option<VerticalAxis>	
+item	endPadding	end_padding	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	ensureValuesAtLeast	ensure_values_at_least	Method	cartesian::context	CartesianLayerDimensions		RefMut	()	
+param	x_spacing	xSpacing	f32	kotlin	0f	0
+param	scalable_start_padding	scalableStartPadding	f32	kotlin	0f	0
+param	scalable_end_padding	scalableEndPadding	f32	kotlin	0f	0
+param	unscalable_start_padding	unscalableStartPadding	f32	kotlin	0f	0
+param	unscalable_end_padding	unscalableEndPadding	f32	kotlin	0f	0
+item	ensureValuesAtLeast	ensure_values_at_least	Method	cartesian::context	CartesianLayerMargins		RefMut	()	
+param	start	start	f32	kotlin	0f	0
+param	top	top	f32	kotlin	0f	0
+param	end	end	f32	kotlin	0f	0
+param	bottom	bottom	f32	kotlin	0f	0
+item	entries	entries	Method	pie::model	PieChartModel		Ref	&[PieChartModelEntry]	
+item	entry	entry	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	CandlestickCartesianLayerModelEntry	
+item	entry	entry	Property	cartesian::marker	ColumnCartesianLayerMarkerTargetColumn		Ref	ColumnCartesianLayerModelEntry	
+item	entry	entry	Property	cartesian::marker	LineCartesianLayerMarkerTargetPoint		Ref	LineCartesianLayerModelEntry	
+item	extraStore	extra_store	Method	cartesian::data::model		CartesianLayerModel	Ref	ExtraStore	
+item	extraStore	extra_store	Method	cartesian::data::model	CartesianChartModel		Ref	ExtraStore	
+item	extraStore	extra_store	Method	cartesian::layer::fill	ColorScaleScope		Ref	ExtraStore	
+item	extraStore	extra_store	Method	common::context	MeasuringContext		Ref	ExtraStore	
+item	extraStore	extra_store	Method	pie::model	PieChartModel		Ref	ExtraStore	
+item	extras	extras	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut ExtraStore)	none		0	FnOnce	1	&mut ExtraStore	()		0	0
+item	extras	extras	Method	pie::model	PieChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut ExtraStore)	none		0	FnOnce	1	&mut ExtraStore	()		0	0
+item	fadingEdges	fading_edges	Method	cartesian::chart	CartesianChart		Ref	Option<FadingEdges>	
+item	fill	fill	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	Rc<dyn LineFill>	
+item	fill	fill	Property	common::component	LineComponent		Ref	VicoFill	
+item	fill	fill	Property	common::component	ShapeComponent		Ref	VicoFill	
+item	fitStrategy	fit_strategy	Property	common::dashed_shape	DashedShape		Ref	DashedShapeFitStrategy	
+item	format	format	Method	cartesian::data::formatter		CartesianValueFormatter	Ref	String	
+param	context	context	&CartesianMeasuringContext	none		0
+param	value	value	f64	none		0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	none		0
+item	format	format	Method	cartesian::marker::default		MarkerValueFormatter	Ref	AnnotatedString	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+item	format	format	Method	pie::model		PieValueFormatter	Ref	AnnotatedString	
+param	context	context	&PieChartMeasuringContext	none		0
+param	value	value	f32	none		0
+param	index	index	i32	none		0
+item	formatAnnotated	format_annotated	Method	cartesian::data::formatter		CartesianValueFormatter	Ref	AnnotatedString	
+param	context	context	&CartesianMeasuringContext	none		0
+param	value	value	f64	none		0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	none		0
+item	gapLength	gap_length	Property	common::dashed_shape	DashedShape		Ref	Dp	
+item	get	get	Method	cartesian::data::drawing	DrawingEntries		Ref	Option<&E>	
+param	x	x	f64	none		0
+item	get	get	Method	common	ExtraStore		Ref	T	
+param	key	key	ExtraStoreKey<T>	none		0
+item	getBottomLayerMargin	get_bottom_layer_margin	Method	cartesian::axis::vertical_placer		VerticalAxisItemPlacer	Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+param	vertical_label_position	verticalLabelPosition	PositionVertical	none		0
+param	max_label_height	maxLabelHeight	f32	none		0
+param	max_line_thickness	maxLineThickness	f32	none		0
+item	getCandle	get_candle	Method	cartesian::layer::candlestick		CandleProvider	Ref	Candle	
+param	entry	entry	&CandlestickCartesianLayerModelEntry	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getColumn	get_column	Method	cartesian::layer::column		ColumnProvider	Ref	LineComponent	
+param	entry	entry	&ColumnCartesianLayerModelEntry	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getContentWidth	get_content_width	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+item	getDelta	get_delta	Method	cartesian::scroll		RelativeScroll	Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	bounds	bounds	Rect	none		0
+param	max_value	maxValue	f32	none		0
+item	getEndLayerMargin	get_end_layer_margin	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	tick_thickness	tickThickness	f32	none		0
+param	max_label_width	maxLabelWidth	f32	none		0
+item	getFirstLabelValue	get_first_label_value	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	Option<f64>	
+param	context	context	&CartesianMeasuringContext	none		0
+param	max_label_width	maxLabelWidth	f32	none		0
+item	getFullXRange	get_full_x_range	Method	cartesian::context	CartesianMeasuringContext		Ref	RangeInclusive<f64>	
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+item	getHeight	get_height	Method	common::legend		Legend	Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	max_width	maxWidth	f32	none		0
+item	getHeight	get_height	Method	common::text_component	TextComponent		Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	text	text	impl Into<AnnotatedString>	none		0
+param	max_width	maxWidth	i32	kotlin	10000	0
+param	max_height	maxHeight	i32	kotlin	10000	0
+param	rotation_degrees	rotationDegrees	f32	kotlin	0f	0
+param	pad	pad	bool	kotlin	false	0
+item	getHeightMeasurementLabelValues	get_height_measurement_label_values	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	Vec<f64>	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	full_x_range	fullXRange	RangeInclusive<f64>	none		0
+param	max_label_width	maxLabelWidth	f32	none		0
+item	getHeightMeasurementLabelValues	get_height_measurement_label_values	Method	cartesian::axis::vertical_placer		VerticalAxisItemPlacer	Ref	Vec<f64>	
+param	context	context	&CartesianMeasuringContext	none		0
+param	position	position	AxisPositionVertical	none		0
+item	getLabelHeight	get_label_height	Method	common::legend	LegendItem		Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	icon_size	iconSize	Dp	none		0
+param	icon_label_spacing	iconLabelSpacing	Dp	none		0
+param	max_width	maxWidth	f32	none		0
+item	getLabelValues	get_label_values	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	Vec<f64>	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+param	visible_x_range	visibleXRange	RangeInclusive<f64>	none		0
+param	full_x_range	fullXRange	RangeInclusive<f64>	none		0
+param	max_label_width	maxLabelWidth	f32	none		0
+item	getLabelValues	get_label_values	Method	cartesian::axis::vertical_placer		VerticalAxisItemPlacer	Ref	Vec<f64>	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+param	axis_height	axisHeight	f32	none		0
+param	max_label_height	maxLabelHeight	f32	none		0
+param	position	position	AxisPositionVertical	none		0
+item	getLabelWidth	get_label_width	Method	common::legend	LegendItem		Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	icon_size	iconSize	Dp	none		0
+param	icon_label_spacing	iconLabelSpacing	Dp	none		0
+param	max_width	maxWidth	f32	none		0
+item	getLargestPoint	get_largest_point	Method	cartesian::layer::line		LinePointProvider	Ref	Option<LineCartesianLayerPoint>	
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getLastLabelValue	get_last_label_value	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	Option<f64>	
+param	context	context	&CartesianMeasuringContext	none		0
+param	max_label_width	maxLabelWidth	f32	none		0
+item	getLeft	get_left	Method	cartesian::context	CartesianLayerMargins		Ref	f32	
+param	is_ltr	isLtr	bool	none		0
+item	getLine	get_line	Method	cartesian::layer::line		LineProvider	Ref	LineCartesianLayerLine	
+param	series_key	seriesKey	&SeriesKey	none		0
+param	series_index	seriesIndex	i32	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getLineValues	get_line_values	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	Option<Vec<f64>>	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+param	visible_x_range	visibleXRange	RangeInclusive<f64>	none		0
+param	full_x_range	fullXRange	RangeInclusive<f64>	none		0
+param	max_label_width	maxLabelWidth	f32	none		0
+item	getLineValues	get_line_values	Method	cartesian::axis::vertical_placer		VerticalAxisItemPlacer	Ref	Option<Vec<f64>>	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+param	axis_height	axisHeight	f32	none		0
+param	max_label_height	maxLabelHeight	f32	none		0
+param	position	position	AxisPositionVertical	none		0
+item	getMaxScrollDistance	get_max_scroll_distance	Method	cartesian::context	CartesianDrawingContext		Ref	f32	
+item	getMaxX	get_max_x	Method	cartesian::data::ranges		CartesianLayerRangeProvider	Ref	f64	
+param	min_x	minX	f64	none		0
+param	max_x	maxX	f64	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getMaxY	get_max_y	Method	cartesian::data::ranges		CartesianLayerRangeProvider	Ref	f64	
+param	min_y	minY	f64	none		0
+param	max_y	maxY	f64	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getMinX	get_min_x	Method	cartesian::data::ranges		CartesianLayerRangeProvider	Ref	f64	
+param	min_x	minX	f64	none		0
+param	max_x	maxX	f64	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getMinY	get_min_y	Method	cartesian::data::ranges		CartesianLayerRangeProvider	Ref	f64	
+param	min_y	minY	f64	none		0
+param	max_y	maxY	f64	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getOrNull	get_or_null	Method	common	ExtraStore		Ref	Option<T>	
+param	key	key	ExtraStoreKey<T>	none		0
+item	getPoint	get_point	Method	cartesian::layer::line		LinePointProvider	Ref	Option<LineCartesianLayerPoint>	
+param	entry	entry	&LineCartesianLayerModelEntry	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getRadius	get_radius	Method	pie::chart		PieSize	Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	available_width	availableWidth	f32	none		0
+param	available_height	availableHeight	f32	none		0
+item	getRight	get_right	Method	cartesian::context	CartesianLayerMargins		Ref	f32	
+param	is_ltr	isLtr	bool	none		0
+item	getScalableContentWidth	get_scalable_content_width	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+item	getShiftExtremeLabels	get_shift_extreme_labels	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	bool	
+param	context	context	&CartesianMeasuringContext	none		0
+item	getShiftExtremeLines	get_shift_extreme_lines	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	bool	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+item	getShiftTopLines	get_shift_top_lines	Method	cartesian::axis::vertical_placer		VerticalAxisItemPlacer	Ref	bool	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+item	getSlice	get_slice	Method	pie::chart		PieChartSliceProvider	Ref	PieChartSlice	
+param	entry	entry	&PieChartModelEntry	none		0
+param	index	index	i32	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getStackKey	get_stack_key	Method	cartesian::layer::column		StackKeyProvider	Ref	SeriesKey	
+param	series_key	seriesKey	&SeriesKey	none		0
+param	series_index	seriesIndex	i32	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getStartLayerMargin	get_start_layer_margin	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	tick_thickness	tickThickness	f32	none		0
+param	max_label_width	maxLabelWidth	f32	none		0
+item	getTopLayerMargin	get_top_layer_margin	Method	cartesian::axis::vertical_placer		VerticalAxisItemPlacer	Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+param	vertical_label_position	verticalLabelPosition	PositionVertical	none		0
+param	max_label_height	maxLabelHeight	f32	none		0
+param	max_line_thickness	maxLineThickness	f32	none		0
+item	getValue	get_value	Method	cartesian::scroll		AbsoluteScroll	Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	bounds	bounds	Rect	none		0
+param	max_value	maxValue	f32	none		0
+item	getValue	get_value	Method	cartesian::zoom		Zoom	Ref	f32	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	bounds	bounds	Rect	none		0
+item	getValue	get_value	Method	common::text_component		MinWidth	Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	text_component	textComponent	&TextComponent	none		0
+param	max_width	maxWidth	i32	none		0
+param	max_height	maxHeight	i32	none		0
+param	rotation_degrees	rotationDegrees	f32	none		0
+item	getVisibleXRange	get_visible_x_range	Method	cartesian::context	CartesianDrawingContext		Ref	RangeInclusive<f64>	
+item	getWidestCandle	get_widest_candle	Method	cartesian::layer::candlestick		CandleProvider	Ref	Candle	
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getWidestSeriesColumn	get_widest_series_column	Method	cartesian::layer::column		ColumnProvider	Ref	LineComponent	
+param	series_key	seriesKey	&SeriesKey	none		0
+param	series_index	seriesIndex	i32	none		0
+param	extra_store	extraStore	&ExtraStore	none		0
+item	getWidth	get_width	Method	common::legend	LegendItem		Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	icon_size	iconSize	Dp	none		0
+param	icon_label_spacing	iconLabelSpacing	Dp	none		0
+param	max_width	maxWidth	f32	none		0
+item	getWidth	get_width	Method	common::text_component	TextComponent		Ref	f32	
+param	context	context	&MeasuringContext	none		0
+param	text	text	impl Into<AnnotatedString>	none		0
+param	max_width	maxWidth	i32	kotlin	10000	0
+param	max_height	maxHeight	i32	kotlin	10000	0
+param	rotation_degrees	rotationDegrees	f32	kotlin	0f	0
+param	pad	pad	bool	kotlin	false	0
+item	getWidthMeasurementLabelValues	get_width_measurement_label_values	Method	cartesian::axis::horizontal_placer		HorizontalAxisItemPlacer	Ref	Vec<f64>	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	full_x_range	fullXRange	RangeInclusive<f64>	none		0
+item	getWidthMeasurementLabelValues	get_width_measurement_label_values	Method	cartesian::axis::vertical_placer		VerticalAxisItemPlacer	Ref	Vec<f64>	
+param	context	context	&CartesianMeasuringContext	none		0
+param	axis_height	axisHeight	f32	none		0
+param	max_label_height	maxLabelHeight	f32	none		0
+param	position	position	AxisPositionVertical	none		0
+item	getXDeltaGcd	get_x_delta_gcd	Method	cartesian::data::model		CartesianLayerModel	Ref	f64	
+item	getXDeltaGcd	get_x_delta_gcd	Method	cartesian::data::model	CartesianChartModel		Ref	f64	
+item	getYRange	get_y_range	Method	cartesian::data::ranges	CartesianChartRanges		Ref	ChartYRange	
+param	axis_position	axisPosition	Option<AxisPositionVertical>	none		0
+item	getYRange	get_y_range	Method	cartesian::layer::interpolator		LineInterpolator	Ref	RangeInclusive<f64>	
+param	y	y	&[f64]	none		0
+item	high	high	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	f64	
+item	highCanvasY	high_canvas_y	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f32	
+item	highColor	high_color	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	Color	
+item	horizontal	horizontal	Method	cartesian::context	CartesianLayerMargins		Ref	f32	
+item	horizontal	horizontal	Method	common	PxInsets		Ref	f32	
+item	hostExtraStore	host_extra_store	Method	cartesian::context	CartesianMeasuringContext		Ref	ExtraStore	
+item	icon	icon	Property	common::legend	LegendItem		Ref	Rc<dyn Component>	
+item	innerSize	inner_size	Method	pie::chart	PieChart		Ref	Rc<dyn PieSizeInner>	
+item	interpolate	interpolate	Method	cartesian::layer::interpolator		LineInterpolator	Ref	()	
+param	context	context	&CartesianDrawingContext<'_, '_>	none		0
+param	path	path	&mut Path	none		0
+param	points	points	&[Offset]	none		0
+param	visible_index_range	visibleIndexRange	RangeInclusive<i32>	none		0
+item	interpolator	interpolator	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	Rc<dyn LineInterpolator>	
+item	intoScroll	into_scroll	Method	cartesian::scroll		IntoScroll	Value	Rc<dyn Scroll>	
+item	isEmpty	is_empty	Method	cartesian::data::drawing	DrawingEntries		Ref	bool	
+item	isEmpty	is_empty	Method	common	ExtraStore		Ref	bool	
+item	isLtr	is_ltr	Method	common::context	MeasuringContext		Ref	bool	
+item	iter	iter	Method	cartesian::data::drawing	DrawingEntries		Ref	impl Iterator<Item = &(f64, E)>	
+item	key	key	Method	cartesian::data::candlestick	CandlestickCartesianLayerModel		Ref	&SeriesKey	
+item	label	label	Property	common::legend	LegendItem		Ref	AnnotatedString	
+item	labelComponent	label_component	Property	common::legend	LegendItem		Ref	TextComponent	
+item	layerBounds	layer_bounds	Method	cartesian::context	CartesianDrawingContext		Ref	Rect	
+item	layerDimensions	layer_dimensions	Method	cartesian::context	CartesianDrawingContext		Ref	CartesianLayerDimensions	
+item	layerPadding	layer_padding	Method	cartesian::context	CartesianMeasuringContext		Ref	CartesianLayerPadding	
+item	layers	layers	Method	cartesian::chart	CartesianChart		Ref	Vec<Rc<dyn CartesianLayer>>	
+item	layoutDirection	layout_direction	Method	common::context	MeasuringContext		Ref	LayoutDirection	
+item	layoutDirectionMultiplier	layout_direction_multiplier	Method	common::context	MeasuringContext		Ref	i32	
+item	legend	legend	Method	cartesian::chart	CartesianChart		Ref	Option<Rc<dyn Legend>>	
+item	legend	legend	Method	pie::chart	PieChart		Ref	Option<Rc<dyn Legend>>	
+item	len	len	Method	cartesian::data::drawing	DrawingEntries		Ref	usize	
+item	length	length	Method	cartesian::data::ranges	ChartYRange		Ref	f64	
+item	light	light	Function	common::theme	VicoTheme		None	VicoTheme	
+item	lineCartesianLayerColors	line_cartesian_layer_colors	Property	common::theme	VicoTheme		Ref	Vec<Color>	
+item	lineColor	line_color	Property	common::theme	VicoTheme		Ref	Color	
+item	lineCount	line_count	Property	common::text_component	TextComponent		Ref	i32	
+item	lineModel	line_model	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut SeriesModelScope)	none		0	FnOnce	1	&mut SeriesModelScope	()	SeriesModelScope	0	0
+item	lineSeries	line_series	Method	cartesian::data::producer	CartesianChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut SeriesModelScope)	none		0	FnOnce	1	&mut SeriesModelScope	()	SeriesModelScope	0	0
+item	lock	lock	Method	cartesian::marker		CartesianMarkerController	Ref	CartesianMarkerControllerLock	
+item	low	low	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	f64	
+item	lowCanvasY	low_canvas_y	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f32	
+item	lowColor	low_color	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	Color	
+item	margins	margins	Property	common::component	LineComponent		Ref	VicoInsets	
+item	margins	margins	Property	common::component	ShapeComponent		Ref	VicoInsets	
+item	margins	margins	Property	common::text_component	TextComponent		Ref	VicoInsets	
+item	marker	marker	Method	cartesian::chart	CartesianChart		Ref	Option<Rc<dyn CartesianMarker>>	
+item	markerController	marker_controller	Method	cartesian::chart	CartesianChart		Ref	Rc<dyn CartesianMarkerController>	
+item	markerVisibilityListener	marker_visibility_listener	Method	cartesian::chart	CartesianChart		Ref	Option<Rc<dyn CartesianMarkerVisibilityListener>>	
+item	maxValue	max_value	Method	cartesian::scroll	VicoScrollState		Ref	f32	
+item	maxX	max_x	Method	cartesian::data::model		CartesianLayerModel	Ref	f64	
+item	maxX	max_x	Method	cartesian::data::model	CartesianChartModel		Ref	f64	
+item	maxX	max_x	Property	cartesian::data::ranges	CartesianChartRanges		Ref	f64	
+item	maxY	max_y	Method	cartesian::data::model		CartesianLayerModel	Ref	f64	
+item	maxY	max_y	Property	cartesian::data::ranges	ChartYRange		Ref	f64	
+item	minWidth	min_width	Property	common::text_component	TextComponent		Ref	Rc<dyn MinWidth>	
+item	minX	min_x	Method	cartesian::data::model		CartesianLayerModel	Ref	f64	
+item	minX	min_x	Method	cartesian::data::model	CartesianChartModel		Ref	f64	
+item	minX	min_x	Property	cartesian::data::ranges	CartesianChartRanges		Ref	f64	
+item	minY	min_y	Method	cartesian::data::model		CartesianLayerModel	Ref	f64	
+item	minY	min_y	Property	cartesian::data::ranges	ChartYRange		Ref	f64	
+item	model	model	Method	cartesian::context	CartesianMeasuringContext		Ref	CartesianChartModel	
+item	model	model	Method	cartesian::data::producer	CartesianChartModelProducer		Ref	Option<CartesianChartModel>	
+item	model	model	Method	pie::chart	PieChartMeasuringContext		Ref	PieChartModel	
+item	model	model	Method	pie::model	PieChartModelProducer		Ref	Option<PieChartModel>	
+item	modelKey	model_key	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	SeriesKey	
+item	models	models	Method	cartesian::data::model	CartesianChartModel		Ref	&[Arc<dyn CartesianLayerModel>]	
+item	neutral	neutral	Property	common::theme	CandlestickCartesianLayerColors		Ref	Color	
+item	new	new	Function	cartesian::data::drawing	DrawingEntries		None	DrawingEntries<E>	
+param	entries	entries	Vec<(f64, E)>	none		0
+item	new	new	Function	common	ExtraStore		None	ExtraStore	
+item	new	new	Function	common	Lambda		None	Lambda<F>	TURBOFISH
+param	f	f	Rc<F>	none		0
+param	pointer	pointer	Option<usize>	none		0
+item	new	new	Function	common::context	DrawingContext		None	DrawingContext<'a, 'b>	
+param	measuring	measuring	&'a MeasuringContext	none		0
+param	scope	scope	&'a mut DrawScope<'b>	none		0
+item	new	new	Function	common::context	Saved		None	Saved<'s, 'b>	
+param	scope	scope	&'s mut DrawScope<'b>	none		0
+item	onHidden	on_hidden	Method	cartesian::marker		CartesianMarkerVisibilityListener	Ref	()	
+param	marker	marker	&dyn CartesianMarker	none		0
+item	onShown	on_shown	Method	cartesian::marker		CartesianMarkerVisibilityListener	Ref	()	
+param	marker	marker	&dyn CartesianMarker	none		0
+param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+item	onUpdated	on_updated	Method	cartesian::marker		CartesianMarkerVisibilityListener	Ref	()	
+param	marker	marker	&dyn CartesianMarker	none		0
+param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+item	opening	opening	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	f64	
+item	openingCanvasY	opening_canvas_y	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f32	
+item	openingColor	opening_color	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	Color	
+item	outerSize	outer_size	Method	pie::chart	PieChart		Ref	Rc<dyn PieSizeOuter>	
+item	padding	padding	Property	common::text_component	TextComponent		Ref	VicoInsets	
+item	pieChartColors	pie_chart_colors	Property	common::theme	VicoTheme		Ref	Vec<Color>	
+item	pieModel	pie_model	Method	pie::model	PieChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut PieChartModelBuilder)	none		0	FnOnce	1	&mut PieChartModelBuilder	()	PieChartModelBuilder	0	0
+item	pieSeries	pie_series	Method	pie::model	PieChartModelTransaction		RefMut	()	
+param	block	block	impl FnOnce(&mut PieChartModelBuilder)	none		0	FnOnce	1	&mut PieChartModelBuilder	()	PieChartModelBuilder	0	0
+item	point	point	Method	cartesian::marker	CartesianMarkerInteraction		Ref	Offset	
+item	pointProvider	point_provider	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	Option<Rc<dyn LinePointProvider>>	
+item	points	points	Property	cartesian::marker	LineCartesianLayerMarkerTarget		Ref	Vec<LineCartesianLayerMarkerTargetPoint>	
+item	position	position	Method	cartesian::axis::horizontal	HorizontalAxis		Ref	AxisPositionHorizontal	
+item	position	position	Method	cartesian::axis::vertical	VerticalAxis		Ref	AxisPositionVertical	
+item	prepareForTransformation	prepare_for_transformation	Method	cartesian::layer		CartesianLayer	Ref	()	
+param	model	model	Option<&dyn CartesianLayerModel>	none		0
+param	ranges	ranges	&CartesianChartRanges	none		0
+param	extra_store	extraStore	&mut ExtraStore	none		0
+item	ranges	ranges	Method	cartesian::context	CartesianMeasuringContext		Ref	CartesianChartRanges	
+item	relativeChange	relative_change	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	Change	
+item	rememberAxisGuidelineComponent	remember_axis_guideline_component	Function	cartesian::axis			None	LineComponent	KOMPOZABLE|NAMED
+param	fill	fill	VicoFill	rust	VicoFill::from(vico_theme().line_color)	0
+param	thickness	thickness	Dp	rust	Dp(1.0)	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(DashedShape())	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	shadows	shadows	Vec<Shadow>	rust	Vec::new()	0
+item	rememberAxisLabelComponent	remember_axis_label_component	Function	cartesian::axis			None	TextComponent	KOMPOZABLE|NAMED
+param	style	style	TextStyle	rust	label_style(vico_theme().text_color)	0
+param	line_count	lineCount	i32	rust	1	0
+param	overflow	overflow	TextOverflow	rust	TextOverflow::Ellipsis	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	padding	padding	VicoInsets	rust	VicoInsets::all(Dp(4.0))	0
+param	background	background	Option<Rc<dyn Component>>	rust	None	0
+param	min_width	minWidth	Rc<dyn MinWidth>	rust	fixed_min_width()	0
+item	rememberAxisLineComponent	remember_axis_line_component	Function	cartesian::axis			None	LineComponent	KOMPOZABLE|NAMED
+param	fill	fill	VicoFill	rust	VicoFill::from(vico_theme().line_color)	0
+param	thickness	thickness	Dp	rust	Dp(1.0)	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	shadows	shadows	Vec<Shadow>	rust	Vec::new()	0
+item	rememberAxisTickComponent	remember_axis_tick_component	Function	cartesian::axis			None	LineComponent	KOMPOZABLE|NAMED
+param	fill	fill	VicoFill	rust	VicoFill::from(vico_theme().line_color)	0
+param	thickness	thickness	Dp	rust	Dp(1.0)	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	shadows	shadows	Vec<Shadow>	rust	Vec::new()	0
+item	rememberCandlestickCartesianLayer	remember_candlestick_cartesian_layer	Function	cartesian::layer::candlestick			None	Rc<dyn CartesianLayer>	KOMPOZABLE|NAMED
+param	candles	candles	Rc<dyn CandleProvider>	rust	remember_absolute_candle_provider()	0
+param	min_candle_body_height	minCandleBodyHeight	Dp	rust	Dp(1.0)	0
+param	candle_spacing	candleSpacing	Dp	rust	Dp(4.0)	0
+param	scale_candle_wicks	scaleCandleWicks	bool	rust	false	0
+param	range_provider	rangeProvider	Rc<dyn CartesianLayerRangeProvider>	rust	auto_range_provider()	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	drawing_model_interpolator	drawingModelInterpolator	Rc<dyn CartesianLayerDrawingModelInterpolator<CandlestickCartesianLayerDrawingModel>>	rust	candlestick_drawing_model_interpolator()	0
+item	rememberCartesianChart	remember_cartesian_chart	Function	cartesian::chart			None	CartesianChart	KOMPOZABLE|NAMED
+param	layers	layers	Vec<Rc<dyn CartesianLayer>>	none		1
+param	start_axis	startAxis	Option<VerticalAxis>	rust	None	0
+param	top_axis	topAxis	Option<HorizontalAxis>	rust	None	0
+param	end_axis	endAxis	Option<VerticalAxis>	rust	None	0
+param	bottom_axis	bottomAxis	Option<HorizontalAxis>	rust	None	0
+param	marker	marker	Option<Rc<dyn CartesianMarker>>	rust	None	0
+param	marker_visibility_listener	markerVisibilityListener	Option<Rc<dyn CartesianMarkerVisibilityListener>>	rust	None	0
+param	layer_padding	layerPadding	impl Fn(&ExtraStore,) -> CartesianLayerPadding + 'static	rust	| _: &ExtraStore | CartesianLayerPadding::default()	0	Fn	1	&ExtraStore	CartesianLayerPadding		0	0
+param	legend	legend	Option<Rc<dyn Legend>>	rust	None	0
+param	fading_edges	fadingEdges	Option<FadingEdges>	rust	None	0
+param	decorations	decorations	Vec<Rc<dyn Decoration>>	rust	Vec::new()	0
+param	persistent_markers	persistentMarkers	Option<Rc<dyn Fn(&mut PersistentMarkerScope, &ExtraStore)>>	rust	None	0	Fn	2	&mut PersistentMarkerScope	&ExtraStore	()	PersistentMarkerScope	0	0
+param	get_x_step	getXStep	impl Fn(&CartesianChartModel, f64, f64) -> f64 + 'static	rust	| model: &CartesianChartModel, min_x: f64, _: f64 | CartesianChartRanges::default_x_step(model, min_x)	0	Fn	3	&CartesianChartModel	f64	f64	f64		0	0
+param	marker_controller	markerController	Rc<dyn CartesianMarkerController>	rust	remember_show_on_press()	0	Fn	2	&CartesianMarkerInteraction	&[Rc<dyn CartesianMarkerTarget>]	bool		0	0
+item	rememberColumnCartesianLayer	remember_column_cartesian_layer	Function	cartesian::layer::column			None	Rc<dyn CartesianLayer>	KOMPOZABLE|NAMED
+param	column_provider	columnProvider	Rc<dyn ColumnProvider>	rust	theme_columns()	0
+param	group_spacing	groupSpacing	Dp	rust	Dp(16.0)	0
+param	stack_key_provider	stackKeyProvider	Rc<dyn StackKeyProvider>	rust	Rc::new(GroupedStackKeyProvider)	0	Fn	3	&SeriesKey	i32	&ExtraStore	R		0	0
+param	stack_spacing	stackSpacing	Dp	rust	Dp(8.0)	0
+param	data_label	dataLabel	Option<TextComponent>	rust	None	0
+param	data_label_position	dataLabelPosition	PositionVertical	rust	PositionVertical::Top	0
+param	data_label_value_formatter	dataLabelValueFormatter	Rc<dyn CartesianValueFormatter>	rust	decimal_value_formatter()	0	Fn	3	&CartesianMeasuringContext	f64	Option<AxisPositionVertical>	String		0	0
+param	data_label_rotation_degrees	dataLabelRotationDegrees	f32	rust	0.0	0
+param	range_provider	rangeProvider	Rc<dyn CartesianLayerRangeProvider>	rust	auto_range_provider()	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	drawing_model_interpolator	drawingModelInterpolator	Rc<dyn CartesianLayerDrawingModelInterpolator<ColumnCartesianLayerDrawingModel>>	rust	column_drawing_model_interpolator()	0
+item	rememberDefaultCartesianMarker	remember_default_cartesian_marker	Function	cartesian::marker::default			None	Rc<dyn CartesianMarker>	KOMPOZABLE|NAMED
+param	label	label	TextComponent	none		0
+param	value_formatter	valueFormatter	Rc<dyn MarkerValueFormatter>	rust	default_marker_value_formatter()	0
+param	label_position	labelPosition	LabelPosition	rust	LabelPosition::Top	0
+param	indicator	indicator	Option<Rc<dyn Fn(Color) -> Rc<dyn Component>>>	rust	None	0	Fn	1	Color	Rc<dyn Component>		0	0
+param	indicator_size	indicatorSize	Dp	rust	Dp(16.0)	0
+param	guideline	guideline	Option<LineComponent>	rust	None	0
+item	rememberFadingEdges	remember_fading_edges	Function	cartesian::fading_edges			None	FadingEdges	KOMPOZABLE|NAMED
+param	start_width	startWidth	Dp	rust	EdgeWidth	0
+param	end_width	endWidth	Dp	rust	EdgeWidth	0
+param	visibility_threshold	visibilityThreshold	Dp	rust	VisibilityThreshold	0
+param	visibility_easing	visibilityEasing	Arc<dyn Easing>	rust	Arc::new(FastOutSlowInEasing)	0	Fn	1	f32	f32		0	0
+item	rememberFadingEdges	remember_fading_edges_of_width	Function	cartesian::fading_edges			None	FadingEdges	KOMPOZABLE|NAMED
+param	width	width	Dp	rust	EdgeWidth	0
+param	visibility_threshold	visibilityThreshold	Dp	rust	VisibilityThreshold	0
+param	visibility_easing	visibilityEasing	Arc<dyn Easing>	rust	Arc::new(FastOutSlowInEasing)	0	Fn	1	f32	f32		0	0
+item	rememberHorizontalLegend	remember_horizontal_legend	Function	common::legend			None	Rc<dyn Legend>	KOMPOZABLE|NAMED
+param	items	items	impl Fn(&mut AdditionScope<LegendItem>, &ExtraStore) + 'static	none		0	Fn	2	&mut AdditionScope<LegendItem>	&ExtraStore	()	AdditionScope	0	0
+param	icon_size	iconSize	Dp	rust	Dp(8.0)	0
+param	icon_label_spacing	iconLabelSpacing	Dp	rust	Dp(8.0)	0
+param	row_spacing	rowSpacing	Dp	rust	Dp(10.0)	0
+param	column_spacing	columnSpacing	Dp	rust	Dp(16.0)	0
+param	padding	padding	VicoInsets	rust	VicoInsets::Zero	0
+item	rememberLineCartesianLayer	remember_line_cartesian_layer	Function	cartesian::layer::line			None	Rc<dyn CartesianLayer>	KOMPOZABLE|NAMED
+param	line_provider	lineProvider	Rc<dyn LineProvider>	rust	theme_lines()	0
+param	point_spacing	pointSpacing	Dp	rust	Dp(32.0)	0
+param	range_provider	rangeProvider	Rc<dyn CartesianLayerRangeProvider>	rust	auto_range_provider()	0
+param	vertical_axis_position	verticalAxisPosition	Option<AxisPositionVertical>	rust	None	0
+param	drawing_model_interpolator	drawingModelInterpolator	Rc<dyn CartesianLayerDrawingModelInterpolator<LineCartesianLayerDrawingModel>>	rust	line_drawing_model_interpolator()	0
+item	rememberLineComponent	remember_line_component	Function	common::component			None	LineComponent	KOMPOZABLE|NAMED
+param	fill	fill	VicoFill	rust	VicoFill::Black	0
+param	thickness	thickness	Dp	rust	Dp(1.0)	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	shadows	shadows	Vec<Shadow>	rust	Vec::new()	0
+item	rememberM3VicoTheme	remember_m3_vico_theme	Function	common::theme			None	VicoTheme	KOMPOZABLE|NAMED
+param	candlestick_cartesian_layer_colors	candlestickCartesianLayerColors	Option<CandlestickCartesianLayerColors>	rust	None	0
+param	column_cartesian_layer_colors	columnCartesianLayerColors	Option<Vec<Color>>	rust	None	0
+param	line_cartesian_layer_colors	lineCartesianLayerColors	Option<Vec<Color>>	rust	None	0
+param	pie_chart_colors	pieChartColors	Option<Vec<Color>>	rust	None	0
+param	line_color	lineColor	Option<Color>	rust	None	0
+param	text_color	textColor	Option<Color>	rust	None	0
+item	rememberPieChart	remember_pie_chart	Function	pie::chart			None	PieChart	KOMPOZABLE|NAMED
+param	slice_provider	sliceProvider	Rc<dyn PieChartSliceProvider>	rust	theme_slices()	0	Fn	3	&PieChartModelEntry	i32	&ExtraStore	PieChartSlice		0	0
+param	spacing	spacing	Dp	rust	Dp(0.0)	0
+param	outer_size	outerSize	Rc<dyn PieSizeOuter>	rust	Rc::new(FillPieSize)as Rc<dyn PieSizeOuter>	0
+param	inner_size	innerSize	Rc<dyn PieSizeInner>	rust	Rc::new(ZeroPieSize)as Rc<dyn PieSizeInner>	0
+param	value_formatter	valueFormatter	Rc<dyn PieValueFormatter>	rust	Rc::new(ValuePieValueFormatter)as Rc<dyn PieValueFormatter>	0	Fn	3	&PieChartMeasuringContext	f32	i32	R		0	0
+param	legend	legend	Option<Rc<dyn Legend>>	rust	None	0
+item	rememberPieRotationState	remember_pie_rotation_state	Function	pie::host			None	PieRotationState	KOMPOZABLE|NAMED
+param	rotation_enabled	rotationEnabled	bool	rust	false	0
+param	initial_rotation	initialRotation	f32	rust	-90.0	0
+item	rememberShapeComponent	remember_shape_component	Function	common::component			None	ShapeComponent	KOMPOZABLE|NAMED
+param	fill	fill	VicoFill	rust	VicoFill::Black	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	stroke_fill	strokeFill	VicoFill	rust	VicoFill::Transparent	0
+param	stroke_thickness	strokeThickness	Dp	rust	Dp(0.0)	0
+param	shadows	shadows	Vec<Shadow>	rust	Vec::new()	0
+item	rememberTextComponent	remember_text_component	Function	common::text_component			None	TextComponent	KOMPOZABLE|NAMED
+param	style	style	TextStyle	rust	TextStyle::default()	0
+param	line_count	lineCount	i32	rust	1	0
+param	overflow	overflow	TextOverflow	rust	TextOverflow::Ellipsis	0
+param	margins	margins	VicoInsets	rust	VicoInsets::Zero	0
+param	padding	padding	VicoInsets	rust	VicoInsets::Zero	0
+param	background	background	Option<Rc<dyn Component>>	rust	None	0
+param	min_width	minWidth	Rc<dyn MinWidth>	rust	fixed_min_width()	0
+item	rememberVerticalLegend	remember_vertical_legend	Function	common::legend			None	Rc<dyn Legend>	KOMPOZABLE|NAMED
+param	items	items	impl Fn(&mut AdditionScope<LegendItem>, &ExtraStore) + 'static	none		0	Fn	2	&mut AdditionScope<LegendItem>	&ExtraStore	()	AdditionScope	0	0
+param	icon_size	iconSize	Dp	rust	Dp(8.0)	0
+param	icon_label_spacing	iconLabelSpacing	Dp	rust	Dp(8.0)	0
+param	row_spacing	rowSpacing	Dp	rust	Dp(10.0)	0
+param	padding	padding	VicoInsets	rust	VicoInsets::Zero	0
+item	rememberVicoScrollState	remember_vico_scroll_state	Function	cartesian::scroll			None	VicoScrollState	KOMPOZABLE|NAMED
+param	scroll_enabled	scrollEnabled	bool	rust	true	0
+param	initial_scroll	initialScroll	Rc<dyn AbsoluteScroll>	rust	Rc::new(StartScroll)as Rc<dyn AbsoluteScroll>	0	Fn	4	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32	f32		0	0
+param	auto_scroll	autoScroll	Rc<dyn Scroll>	rust	Rc::new(initial_scroll.clone())as Rc<dyn Scroll>	0
+param	auto_scroll_condition	autoScrollCondition	Rc<dyn AutoScrollCondition>	rust	Rc::new(NeverAutoScroll)as Rc<dyn AutoScrollCondition>	0	Fn	2	Option<&CartesianChartModel>	&CartesianChartModel	bool		0	0
+param	auto_scroll_animation_spec	autoScrollAnimationSpec	Arc<dyn AnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+param	x_snap_step	xSnapStep	Option<f64>	rust	None	0
+param	snap_animation_spec	snapAnimationSpec	Arc<dyn AnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+item	rememberVicoZoomState	remember_vico_zoom_state	Function	cartesian::zoom			None	VicoZoomState	KOMPOZABLE|NAMED
+param	zoom_enabled	zoomEnabled	bool	rust	true	0
+param	initial_zoom	initialZoom	Rc<dyn Zoom>	rust	extreme(fixed(1.0), Rc::new(ContentZoom), true)	0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+param	min_zoom	minZoom	Rc<dyn Zoom>	rust	Rc::new(ContentZoom)as Rc<dyn Zoom>	0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+param	max_zoom	maxZoom	Rc<dyn Zoom>	rust	extreme(fixed(MaxZoom), Rc::new(ContentZoom), true)	0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+item	remove	remove	Method	common	ExtraStore		RefMut	()	
+param	key	key	ExtraStoreKey<T>	none		0
+item	runTransaction	run_transaction	Method	cartesian::data::producer	CartesianChartModelProducer		Ref	()	SUSPEND
+param	block	block	impl FnOnce(&mut CartesianChartModelTransaction)	none		0	FnOnce	1	&mut CartesianChartModelTransaction	()	CartesianChartModelTransaction	0	0
+item	runTransaction	run_transaction	Method	pie::model	PieChartModelProducer		Ref	()	SUSPEND
+param	block	block	impl FnOnce(&mut PieChartModelTransaction)	none		0	FnOnce	1	&mut PieChartModelTransaction	()	PieChartModelTransaction	0	0
+item	sameAsAny	same_as_any	Method	common::same_value		SameValue	Ref	&dyn Any	
+item	sameModel	same_model	Method	cartesian::data::model		CartesianLayerModel	Ref	bool	
+param	other	other	&dyn CartesianLayerModel	none		0
+item	sameValue	same_value	Method	common::same_value		SameValue	Ref	bool	
+param	other	other	&dyn Any	none		0
+item	scalableEnd	scalable_end	Property	cartesian::context	CartesianLayerPadding		Ref	Dp	
+item	scalableEndPadding	scalable_end_padding	Property	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	scalablePadding	scalable_padding	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	scalableStart	scalable_start	Property	cartesian::context	CartesianLayerPadding		Ref	Dp	
+item	scalableStartPadding	scalable_start_padding	Property	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	scroll	scroll	Method	cartesian::context	CartesianDrawingContext		Ref	f32	
+item	scroll	scroll	Method	cartesian::scroll	VicoScrollState		Ref	impl Future<Output = ()> + 'static	SUSPEND
+param	scroll	scroll	impl IntoScroll	none		0
+item	scrollEnabled	scroll_enabled	Method	cartesian::context	CartesianMeasuringContext		Ref	bool	
+item	scrollEnabled	scroll_enabled	Method	cartesian::scroll	VicoScrollState		Ref	bool	
+item	series	series	Method	cartesian::data::candlestick	CandlestickCartesianLayerModel		Ref	&[CandlestickCartesianLayerModelEntry]	
+item	series	series	Method	cartesian::data::model	ColumnCartesianLayerModel		Ref	&[Vec<ColumnCartesianLayerModelEntry>]	
+item	series	series	Method	cartesian::data::model	LineCartesianLayerModel		Ref	&[Vec<LineCartesianLayerModelEntry>]	
+item	series	series	Method	cartesian::data::model	SeriesModelScope		RefMut	()	NAMED
+param	y	y	impl IntoIterator<Item = Y>	none		0
+param	key	key	impl Into<SeriesKey>	rust	IndexSeriesKey	0
+item	series	series_of	Method	cartesian::data::model	SeriesModelScope		RefMut	()	NAMED
+param	y	y	impl IntoIterator<Item = SeriesValue>	none		1
+param	key	key	impl Into<SeriesKey>	rust	IndexSeriesKey	0
+item	series	series_xy	Method	cartesian::data::model	SeriesModelScope		RefMut	()	NAMED
+param	x	x	impl IntoIterator<Item = X>	none		0
+param	y	y	impl IntoIterator<Item = Y>	none		0
+param	key	key	impl Into<SeriesKey>	rust	IndexSeriesKey	0
+item	series	series	Method	pie::model	PieChartModelBuilder		RefMut	()	
+param	values	values	impl IntoIterator<Item = V>	none		0
+item	series	series_of	Method	pie::model	PieChartModelBuilder		RefMut	()	
+param	values	values	impl IntoIterator<Item = SeriesValue>	none		1
+item	seriesIndex	series_index	Property	cartesian::data::model	ColumnCartesianLayerModelEntry		Ref	i32	
+item	seriesIndex	series_index	Property	cartesian::data::model	LineCartesianLayerModelEntry		Ref	i32	
+item	seriesKey	series_key	Property	cartesian::data::model	ColumnCartesianLayerModelEntry		Ref	SeriesKey	
+item	seriesKey	series_key	Property	cartesian::data::model	LineCartesianLayerModelEntry		Ref	SeriesKey	
+item	seriesKeys	series_keys	Method	cartesian::data::model	ColumnCartesianLayerModel		Ref	&[SeriesKey]	
+item	seriesKeys	series_keys	Method	cartesian::data::model	LineCartesianLayerModel		Ref	&[SeriesKey]	
+item	set	set	Method	common	ExtraStore		RefMut	()	
+param	key	key	ExtraStoreKey<T>	none		0
+param	value	value	T	none		0
+item	setBounds	set_bounds	Method	common::legend		Legend	Ref	()	
+param	left	left	f32	none		0
+param	top	top	f32	none		0
+param	right	right	f32	none		0
+param	bottom	bottom	f32	none		0
+item	setModels	set_models	Method	cartesian::data::drawing		CartesianLayerDrawingModelInterpolator	Ref	()	
+param	old	old	Option<R>	none		0
+param	new	new	Option<R>	none		0
+item	setTickPosition	set_tick_position	Method	common::marker_shape	MarkerCornerBasedShape		Ref	()	
+param	tick_position	tickPosition	MarkerTickPosition	none		0
+item	setTickX	set_tick_x	Method	common::marker_shape	MarkerCornerBasedShape		Ref	()	
+param	tick_x	tickX	Option<f32>	none		0
+item	shadows	shadows	Property	common::component	LineComponent		Ref	Vec<Shadow>	
+item	shadows	shadows	Property	common::component	ShapeComponent		Ref	Vec<Shadow>	
+item	shape	shape	Property	common::component	LineComponent		Ref	Arc<dyn Shape>	
+item	shape	shape	Property	common::component	ShapeComponent		Ref	Arc<dyn Shape>	
+item	shape	shape	Property	common::dashed_shape	DashedShape		Ref	Arc<dyn Shape>	
+item	shouldAcceptInteraction	should_accept_interaction	Method	cartesian::marker		CartesianMarkerController	Ref	bool	
+param	interaction	interaction	&CartesianMarkerInteraction	none		0
+param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+item	shouldScroll	should_scroll	Method	cartesian::scroll		AutoScrollCondition	Ref	bool	
+param	old_model	oldModel	Option<&CartesianChartModel>	none		0
+param	new_model	newModel	&CartesianChartModel	none		0
+item	shouldShowMarker	should_show_marker	Method	cartesian::marker		CartesianMarkerController	Ref	bool	
+param	interaction	interaction	&CartesianMarkerInteraction	none		0
+param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+item	size	size	Property	cartesian::layer::line	LineCartesianLayerPoint		Ref	Dp	
+item	sliceProvider	slice_provider	Method	pie::chart	PieChart		Ref	Rc<dyn PieChartSliceProvider>	
+item	spacing	spacing	Method	pie::chart	PieChart		Ref	Dp	
+item	start	start	Property	cartesian::context	CartesianLayerMargins		Ref	f32	
+item	start	start	Property	common	VicoInsets		Ref	Dp	
+item	startAxis	start_axis	Method	cartesian::chart	CartesianChart		Ref	Option<VerticalAxis>	
+item	startPadding	start_padding	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	stroke	stroke	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	LineStroke	
+item	strokeFill	stroke_fill	Property	common::component	LineComponent		Ref	VicoFill	
+item	strokeFill	stroke_fill	Property	common::component	ShapeComponent		Ref	VicoFill	
+item	strokeThickness	stroke_thickness	Property	common::component	LineComponent		Ref	Dp	
+item	strokeThickness	stroke_thickness	Property	common::component	ShapeComponent		Ref	Dp	
+item	sum	sum	Method	pie::model	PieChartModel		Ref	f32	
+item	textColor	text_color	Property	common::theme	VicoTheme		Ref	Color	
+item	textMeasurer	text_measurer	Method	common::context	MeasuringContext		Ref	Rc<TextMeasurer>	
+item	textOverflow	text_overflow	Property	common::text_component	TextComponent		Ref	TextOverflow	
+item	textStyle	text_style	Property	common::text_component	TextComponent		Ref	TextStyle	
+item	thickness	thickness	Property	cartesian::layer::line	LineStroke		Ref	Dp	
+item	thickness	thickness	Property	common::component	LineComponent		Ref	Dp	
+item	tickPosition	tick_position	Method	common::marker_shape	MarkerCornerBasedShape		Ref	MarkerTickPosition	
+item	tickX	tick_x	Method	common::marker_shape	MarkerCornerBasedShape		Ref	Option<f32>	
+item	toDouble	to_double	Method	cartesian::data::model	SeriesValue		Value	f64	
+item	top	top	Property	cartesian::context	CartesianLayerMargins		Ref	f32	
+item	top	top	Property	common	VicoInsets		Ref	Dp	
+item	topAxis	top_axis	Method	cartesian::chart	CartesianChart		Ref	Option<HorizontalAxis>	
+item	topWick	top_wick	Property	cartesian::layer::candlestick	Candle		Ref	LineComponent	
+item	transact	transact	Method	cartesian::data::producer	CartesianChartModelProducer		Ref	()	
+param	block	block	impl FnOnce(&mut CartesianChartModelTransaction)	none		0	FnOnce	1	&mut CartesianChartModelTransaction	()	CartesianChartModelTransaction	0	0
+item	transact	transact	Method	pie::model	PieChartModelProducer		Ref	()	
+param	block	block	impl FnOnce(&mut PieChartModelTransaction)	none		0	FnOnce	1	&mut PieChartModelTransaction	()	PieChartModelTransaction	0	0
+item	transform	transform	Method	cartesian::data::drawing		CartesianLayerDrawingModelInterpolator	Ref	Option<R>	
+param	fraction	fraction	f32	none		0
+item	transform	transform	Method	cartesian::layer		CartesianLayer	Ref	()	
+param	extra_store	extraStore	&mut ExtraStore	none		0
+param	fraction	fraction	f32	none		0
+item	tryUpdate	try_update	Method	cartesian::data::ranges	CartesianChartRanges		RefMut	()	
+param	min_x	minX	f64	none		0
+param	max_x	maxX	f64	none		0
+param	min_y	minY	f64	none		0
+param	max_y	maxY	f64	none		0
+param	axis_position	axisPosition	Option<AxisPositionVertical>	none		0
+item	unscalableEnd	unscalable_end	Property	cartesian::context	CartesianLayerPadding		Ref	Dp	
+item	unscalableEndPadding	unscalable_end_padding	Property	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	unscalablePadding	unscalable_padding	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	unscalableStart	unscalable_start	Property	cartesian::context	CartesianLayerPadding		Ref	Dp	
+item	unscalableStartPadding	unscalable_start_padding	Property	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	updateChartRanges	update_chart_ranges	Method	cartesian::layer		CartesianLayer	Ref	()	
+param	ranges	ranges	&mut CartesianChartRanges	none		0
+param	model	model	&dyn CartesianLayerModel	none		0
+item	updateDimensions	update_dimensions	Method	cartesian::layer		CartesianLayer	Ref	()	
+param	context	context	&CartesianMeasuringContext	none		0
+param	dimensions	dimensions	&mut CartesianLayerDimensions	none		0
+param	model	model	&dyn CartesianLayerModel	none		0
+item	updateLayerMargins	update_layer_margins	Method	cartesian::layer		CartesianLayer	Ref	()	
+param	context	context	&CartesianMeasuringContext	none		0
+param	margins	margins	&mut CartesianLayerMargins	none		0
+param	dimensions	dimensions	&CartesianLayerDimensions	none		0
+param	model	model	&dyn CartesianLayerModel	none		0
+item	updateLayerMargins	update_layer_margins	Method	cartesian::marker		CartesianMarker	Ref	()	
+param	context	context	&CartesianMeasuringContext	none		0
+param	layer_margins	layerMargins	&mut CartesianLayerMargins	none		0
+param	layer_dimensions	layerDimensions	&CartesianLayerDimensions	none		0
+param	model	model	&CartesianChartModel	none		0
+item	value	value	Method	cartesian::scroll	VicoScrollState		Ref	f32	
+item	value	value	Method	cartesian::zoom	VicoZoomState		Ref	f32	
+item	value	value	Property	pie::model	PieChartModelEntry		Ref	f32	
+item	valueRange	value_range	Method	cartesian::zoom	VicoZoomState		Ref	RangeInclusive<f32>	
+item	vertical	vertical	Method	cartesian::context	CartesianLayerMargins		Ref	f32	
+item	vertical	vertical	Method	common	PxInsets		Ref	f32	
+item	vicoTheme	vico_theme	Function	common::theme			None	VicoTheme	KOMPOZABLE
+item	visiblePadding	visible_padding	Method	cartesian::layer::interpolator		LineInterpolator	Ref	Option<i32>	
+item	width	width	Method	cartesian::data::model	CartesianChartModel		Ref	f64	
+item	withExtraStore	with_extra_store	Method	cartesian::data::model		CartesianLayerModel	Ref	Arc<dyn CartesianLayerModel>	
+param	extra_store	extraStore	ExtraStore	none		0
+item	x	x	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	f64	
+item	x	x	Property	cartesian::data::model	ColumnCartesianLayerModelEntry		Ref	f64	
+item	x	x	Property	cartesian::data::model	LineCartesianLayerModelEntry		Ref	f64	
+item	x	x	Method	cartesian::marker		CartesianMarkerTarget	Ref	f64	
+item	x	x	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f64	
+item	x	x	Property	cartesian::marker	ColumnCartesianLayerMarkerTarget		Ref	f64	
+item	x	x	Property	cartesian::marker	LineCartesianLayerMarkerTarget		Ref	f64	
+item	xLength	x_length	Method	cartesian::data::ranges	CartesianChartRanges		Ref	f64	
+item	xSnapStep	x_snap_step	Method	cartesian::scroll	VicoScrollState		Ref	Option<f64>	
+item	xSpacing	x_spacing	Property	cartesian::context	CartesianLayerDimensions		Ref	f32	
+item	xStep	x_step	Property	cartesian::data::ranges	CartesianChartRanges		Ref	f64	
+item	y	y	Property	cartesian::data::model	ColumnCartesianLayerModelEntry		Ref	f64	
+item	y	y	Property	cartesian::data::model	LineCartesianLayerModelEntry		Ref	f64	
+item	zoom	zoom	Method	cartesian::context	CartesianDrawingContext		Ref	f32	
+item	zoom	zoom	Method	cartesian::zoom	VicoZoomState		Ref	impl Future<Output = ()> + 'static	SUSPEND
+param	zoom	zoom	Rc<dyn Zoom>	none		0	Fn	3	&CartesianMeasuringContext	&CartesianLayerDimensions	Rect	f32		0	0
+item	zoomEnabled	zoom_enabled	Method	cartesian::context	CartesianMeasuringContext		Ref	bool	
+item	zoomEnabled	zoom_enabled	Method	cartesian::zoom	VicoZoomState		Ref	bool	
+deref	AbsoluteCandleProvider	CandleProvider
+deref	AbsolutePixels	AbsoluteScroll
+deref	AbsoluteRelativeCandleProvider	CandleProvider
+deref	AbsoluteX	AbsoluteScroll
+deref	AlignedItemPlacer	HorizontalAxisItemPlacer
+deref	AutoRangeProvider	CartesianLayerRangeProvider
+deref	CandlestickCartesianLayer	CartesianLayer
+deref	CandlestickCartesianLayerModel	CartesianLayerModel
+deref	CandlestickDrawingModelInterpolator	CartesianLayerDrawingModelInterpolator
+deref	CartesianDrawingContext	CartesianMeasuringContext
+deref	CartesianMeasuringContext	MeasuringContext
+deref	CatmullRomInterpolator	LineInterpolator
+deref	ColorScaleAreaFill	AreaFill
+deref	ColorScaleLineFill	LineFill
+deref	ColumnCartesianLayer	CartesianLayer
+deref	ColumnDrawingModelInterpolator	CartesianLayerDrawingModelInterpolator
+deref	ContentZoom	Zoom
+deref	CountItemPlacer	VerticalAxisItemPlacer
+deref	CubicInterpolator	LineInterpolator
+deref	DashedShape	Shape
+deref	DecimalValueFormatter	CartesianValueFormatter
+deref	DefaultCartesianMarker	CartesianMarker
+deref	DefaultMarkerValueFormatter	MarkerValueFormatter
+deref	DefaultRangeProvider	CartesianLayerRangeProvider
+deref	DoubleAreaFill	AreaFill
+deref	DoubleLineFill	LineFill
+deref	DrawingContext	MeasuringContext
+deref	EndScroll	AbsoluteScroll
+deref	Extreme	Zoom
+deref	ExtremesItemPlacer	HorizontalAxisItemPlacer
+deref	FillPieSize	PieSize
+deref	FixedMinWidth	MinWidth
+deref	FixedPieSize	PieSize
+deref	FixedRangeProvider	CartesianLayerRangeProvider
+deref	FixedZoom	Zoom
+deref	GroupedStackKeyProvider	StackKeyProvider
+deref	HorizontalBox	Decoration
+deref	HorizontalLegend	Legend
+deref	HorizontalLine	Decoration
+deref	IntrinsicRangeProvider	CartesianLayerRangeProvider
+deref	LayeredComponent	Component
+deref	LineCartesianLayer	CartesianLayer
+deref	LineComponent	Component
+deref	LineDrawingModelInterpolator	CartesianLayerDrawingModelInterpolator
+deref	MarkerCornerBasedShape	Shape
+deref	MeasuringContext	Density
+deref	NeverAutoScroll	AutoScrollCondition
+deref	OnModelGrowthAutoScroll	AutoScrollCondition
+deref	PieChartDrawingContext	PieChartMeasuringContext
+deref	PieChartMeasuringContext	MeasuringContext
+deref	PieSizeInner	PieSize
+deref	PieSizeOuter	PieSize
+deref	RelativePixels	RelativeScroll
+deref	RelativeX	RelativeScroll
+deref	Saved	DrawScope
+deref	SegmentedItemPlacer	HorizontalAxisItemPlacer
+deref	SeriesColumnProvider	ColumnProvider
+deref	SeriesLineProvider	LineProvider
+deref	SeriesSliceProvider	PieChartSliceProvider
+deref	ShapeComponent	Component
+deref	SharpInterpolator	LineInterpolator
+deref	ShowOnHover	CartesianMarkerController
+deref	ShowOnPress	CartesianMarkerController
+deref	SingleAreaFill	AreaFill
+deref	SingleLineFill	LineFill
+deref	SinglePointProvider	LinePointProvider
+deref	SnapFlingBehavior	FlingBehavior
+deref	StackedStackKeyProvider	StackKeyProvider
+deref	StartScroll	AbsoluteScroll
+deref	StepItemPlacer	VerticalAxisItemPlacer
+deref	TextMinWidth	MinWidth
+deref	ToggleOnTap	CartesianMarkerController
+deref	ValuePieValueFormatter	PieValueFormatter
+deref	VerticalLegend	Legend
+deref	XZoom	Zoom
+deref	YPercentValueFormatter	CartesianValueFormatter
+deref	ZeroPieSize	PieSize
+type	Axis.Position.Horizontal	AxisPositionHorizontal
+type	Axis.Position.Vertical	AxisPositionVertical
+type	BaseAxis.LineDrawingOrder	LineDrawingOrder
+type	BaseAxis.Size	BaseAxisSize
+type	BaseAxis.TickPosition	TickPosition
+type	BaseAxis.TitlePosition	TitlePosition
+type	CandlestickCartesianLayer.Candle	Candle
+type	CandlestickCartesianLayer.CandleProvider	CandleProvider
+type	CandlestickCartesianLayerDrawingModel.Entry	CandlestickCartesianLayerDrawingModelEntry
+type	CandlestickCartesianLayerModel.Change	Change
+type	CandlestickCartesianLayerModel.Entry	CandlestickCartesianLayerModelEntry
+type	CartesianChartModelProducer.Transaction	CartesianChartModelTransaction
+type	CartesianChartRanges.YRange	ChartYRange
+type	CartesianLayerDrawingModelInterpolator	CartesianLayerDrawingModelInterpolator
+type	CartesianMarker.Target	CartesianMarkerTarget
+type	CartesianMarkerController.Lock	CartesianMarkerControllerLock
+type	ColumnCartesianLayer.ColumnProvider	ColumnProvider
+type	ColumnCartesianLayer.StackKeyProvider	StackKeyProvider
+type	ColumnCartesianLayerDrawingModel.Entry	ColumnCartesianLayerDrawingModelEntry
+type	ColumnCartesianLayerMarkerTarget.Column	ColumnCartesianLayerMarkerTargetColumn
+type	ColumnCartesianLayerModel.Entry	ColumnCartesianLayerModelEntry
+type	DashedShape.FitStrategy	DashedShapeFitStrategy
+type	DefaultCartesianMarker.LabelPosition	LabelPosition
+type	DefaultCartesianMarker.ValueFormatter	MarkerValueFormatter
+type	ExtraStore.Key	ExtraStoreKey
+type	HorizontalAxis.ItemPlacer	HorizontalAxisItemPlacer
+type	LineCartesianLayer.AreaFill	AreaFill
+type	LineCartesianLayer.Interpolator	LineInterpolator
+type	LineCartesianLayer.Line	LineCartesianLayerLine
+type	LineCartesianLayer.LineFill	LineFill
+type	LineCartesianLayer.LineProvider	LineProvider
+type	LineCartesianLayer.LineStroke	LineStroke
+type	LineCartesianLayer.Point	LineCartesianLayerPoint
+type	LineCartesianLayer.PointProvider	LinePointProvider
+type	LineCartesianLayerDrawingModel.Entry	LineCartesianLayerDrawingModelEntry
+type	LineCartesianLayerMarkerTarget.Point	LineCartesianLayerMarkerTargetPoint
+type	LineCartesianLayerModel.Entry	LineCartesianLayerModelEntry
+type	MarkerCornerBasedShape.MarkerTickPosition	MarkerTickPosition
+type	PieChart.Slice	PieChartSlice
+type	PieChart.SliceLabel	PieChartSliceLabel
+type	PieChart.SliceProvider	PieChartSliceProvider
+type	PieChartModel.Builder	PieChartModelBuilder
+type	PieChartModel.Entry	PieChartModelEntry
+type	PieChartModel.Partial	PieChartModelPartial
+type	PieChartModelProducer.Transaction	PieChartModelTransaction
+type	PieSize.Inner	PieSizeInner
+type	PieSize.Outer	PieSizeOuter
+type	Position.Horizontal	PositionHorizontal
+type	Position.Vertical	PositionVertical
+type	Scroll.Absolute	AbsoluteScroll
+type	Scroll.Relative	RelativeScroll
+type	TextComponent.MinWidth	MinWidth
+type	VerticalAxis.HorizontalLabelPosition	HorizontalLabelPosition
+type	VerticalAxis.ItemPlacer	VerticalAxisItemPlacer
+type	VicoTheme.CandlestickCartesianLayerColors	CandlestickCartesianLayerColors
+type	plyg.kompozr.vico.Fill	VicoFill
+type	plyg.kompozr.vico.Insets	VicoInsets
+type	plyg.kompozr.vico.Interaction	CartesianMarkerInteraction
+generics	AdditionScope	1	E
+generics	CartesianLayerDrawingModelInterpolator	1	R
+generics	DrawingEntries	1	E
+generics	ExtraStoreKey	1	T
+fn-bounds	cartesian::data::candlestick		candlestick_model_build	5	X	Into<SeriesValue>	O	Into<SeriesValue>	C	Into<SeriesValue>	L	Into<SeriesValue>	H	Into<SeriesValue>
+fn-bounds	cartesian::data::candlestick		candlestick_model_build_indexed	4	O	Into<SeriesValue>	C	Into<SeriesValue>	L	Into<SeriesValue>	H	Into<SeriesValue>
+fn-bounds	pie::model	PieChartModel	build	1	V	Into<SeriesValue>
+fn-bounds	pie::model	PieChartModel	partial	1	V	Into<SeriesValue>
+fn-bounds	cartesian::data::producer	CartesianChartModelTransaction	candlestick_model	5	X	Into<SeriesValue>	O	Into<SeriesValue>	C	Into<SeriesValue>	L	Into<SeriesValue>	H	Into<SeriesValue>
+fn-bounds	cartesian::data::producer	CartesianChartModelTransaction	candlestick_model_indexed	4	O	Into<SeriesValue>	C	Into<SeriesValue>	L	Into<SeriesValue>	H	Into<SeriesValue>
+fn-bounds	cartesian::data::producer	CartesianChartModelTransaction	candlestick_series	5	X	Into<SeriesValue>	O	Into<SeriesValue>	C	Into<SeriesValue>	L	Into<SeriesValue>	H	Into<SeriesValue>
+fn-bounds	cartesian::data::producer	CartesianChartModelTransaction	candlestick_series_indexed	4	O	Into<SeriesValue>	C	Into<SeriesValue>	L	Into<SeriesValue>	H	Into<SeriesValue>
+fn-bounds	common	ExtraStore	get	1	T	Clone
+fn-bounds	common	ExtraStore	get_or_null	1	T	Clone
+fn-bounds	cartesian::data::model	SeriesModelScope	series	1	Y	Into<SeriesValue>
+fn-bounds	cartesian::data::model	SeriesModelScope	series_xy	2	X	Into<SeriesValue>	Y	Into<SeriesValue>
+fn-bounds	pie::model	PieChartModelBuilder	series	1	V	Into<SeriesValue>
+fn-bounds	common	ExtraStore	set	1	T	PartialEq + Send + Sync
+param-bounds	SeriesData	1	1	SeriesEntry
+thread-safe	CartesianLayerModel
+supertraits-only	PieSizeInner
+supertraits-only	PieSizeOuter
+package	AbsoluteScroll
+package	AdditionScope
+package	AutoScrollCondition
+package	Axis
+package	BaseAxis
+package	CandlestickCartesianLayer
+package	CandlestickCartesianLayerDrawingModel
+package	CandlestickCartesianLayerMarkerTarget
+package	CandlestickCartesianLayerModel
+package	CandlestickDrawingModelInterpolator
+package	CartesianChart
+package	CartesianChartHost
+package	CartesianChartModel
+package	CartesianChartModelProducer
+package	CartesianChartRanges
+package	CartesianDrawingContext
+package	CartesianLayer
+package	CartesianLayerDimensions
+package	CartesianLayerDrawingModelInterpolator
+package	CartesianLayerMargins
+package	CartesianLayerModel
+package	CartesianLayerPadding
+package	CartesianLayerRangeProvider
+package	CartesianMarker
+package	CartesianMarkerController
+package	CartesianMarkerVisibilityListener
+package	CartesianMeasuringContext
+package	CartesianValueFormatter
+package	ColorScaleScope
+package	ColumnCartesianLayer
+package	ColumnCartesianLayerDrawingModel
+package	ColumnCartesianLayerMarkerTarget
+package	ColumnCartesianLayerModel
+package	ColumnDrawingModelInterpolator
+package	Component
+package	ContentZoom
+package	DashedShape
+package	Decoration
+package	DefaultCandlestickKey
+package	DefaultCartesianMarker
+package	DefaultMarkerValueFormatter
+package	DefaultTextLayoutSize
+package	DrawingContext
+package	DrawingEntries
+package	EndScroll
+package	ExtraStore
+package	FadingEdges
+package	Fill
+package	FillPieSize
+package	GroupedStackKeyProvider
+package	HorizontalAxis
+package	HorizontalBox
+package	HorizontalLegend
+package	HorizontalLine
+package	IndexSeriesKey
+package	Insets
+package	Interaction
+package	IntoScroll
+package	IntrinsicRangeProvider
+package	LayeredComponent
+package	Legend
+package	LegendItem
+package	LineCartesianLayer
+package	LineCartesianLayerDrawingModel
+package	LineCartesianLayerMarkerTarget
+package	LineCartesianLayerModel
+package	LineComponent
+package	LineDrawingModelInterpolator
+package	MarkerCornerBasedShape
+package	MeasuringContext
+package	NeverAutoScroll
+package	OnModelGrowthAutoScroll
+package	PersistentMarkerScope
+package	PieChart
+package	PieChartDrawingContext
+package	PieChartHost
+package	PieChartMeasuringContext
+package	PieChartModel
+package	PieChartModelProducer
+package	PieChartSliceProvider
+package	PieRotationState
+package	PieSize
+package	PieValueFormatter
+package	Position
+package	ProvideVicoTheme
+package	PxInsets
+package	RelativeScroll
+package	SameValue
+package	Scroll
+package	SeriesKey
+package	SeriesModelScope
+package	SeriesValue
+package	ShapeComponent
+package	SharpInterpolator
+package	StackKeyProvider
+package	StackedStackKeyProvider
+package	StartScroll
+package	TextComponent
+package	ValuePieValueFormatter
+package	VerticalAxis
+package	VerticalLegend
+package	VicoFill
+package	VicoScrollState
+package	VicoTheme
+package	VicoZoomState
+package	ZeroPieSize
+package	Zoom
+package	accepts
+package	acceptsLongPress
+package	add
+package	addMarkerTarget
+package	angle
+package	animateScroll
+package	animateZoom
+package	asAny
+package	at
+package	bottomAxis
+package	bounds
+package	candlestickModel
+package	candlestickSeries
+package	canvasSize
+package	canvasX
+package	chartBounds
+package	clear
+package	columnModel
+package	columnSeries
+package	complete
+package	consumeMoveEvents
+package	copy
+package	copyWithColor
+package	decorations
+package	density
+package	draw
+package	drawHorizontal
+package	drawOverLayers
+package	drawScope
+package	drawUnderLayers
+package	drawVertical
+package	drawing
+package	endAxis
+package	endPadding
+package	ensureValuesAtLeast
+package	entries
+package	extraStore
+package	extras
+package	fadingEdges
+package	format
+package	formatAnnotated
+package	get
+package	getBottomLayerMargin
+package	getCandle
+package	getColumn
+package	getContentWidth
+package	getDelta
+package	getEndLayerMargin
+package	getFirstLabelValue
+package	getFullXRange
+package	getHeight
+package	getHeightMeasurementLabelValues
+package	getLabelHeight
+package	getLabelValues
+package	getLabelWidth
+package	getLargestPoint
+package	getLastLabelValue
+package	getLeft
+package	getLine
+package	getLineValues
+package	getMaxScrollDistance
+package	getMaxX
+package	getMaxY
+package	getMinX
+package	getMinY
+package	getOrNull
+package	getPoint
+package	getRadius
+package	getRight
+package	getScalableContentWidth
+package	getShiftExtremeLabels
+package	getShiftExtremeLines
+package	getShiftTopLines
+package	getSlice
+package	getStackKey
+package	getStartLayerMargin
+package	getTopLayerMargin
+package	getValue
+package	getVisibleXRange
+package	getWidestCandle
+package	getWidestSeriesColumn
+package	getWidth
+package	getWidthMeasurementLabelValues
+package	getXDeltaGcd
+package	getYRange
+package	horizontal
+package	hostExtraStore
+package	innerSize
+package	interpolate
+package	intoScroll
+package	isEmpty
+package	isLtr
+package	iter
+package	key
+package	layerBounds
+package	layerDimensions
+package	layerPadding
+package	layers
+package	layoutDirection
+package	layoutDirectionMultiplier
+package	legend
+package	len
+package	length
+package	lineModel
+package	lineSeries
+package	lock
+package	marker
+package	markerController
+package	markerVisibilityListener
+package	maxValue
+package	maxX
+package	maxY
+package	minX
+package	minY
+package	model
+package	models
+package	onHidden
+package	onShown
+package	onUpdated
+package	outerSize
+package	pieModel
+package	pieSeries
+package	plyg
+package	point
+package	position
+package	prepareForTransformation
+package	ranges
+package	rememberAxisGuidelineComponent
+package	rememberAxisLabelComponent
+package	rememberAxisLineComponent
+package	rememberAxisTickComponent
+package	rememberCandlestickCartesianLayer
+package	rememberCartesianChart
+package	rememberColumnCartesianLayer
+package	rememberDefaultCartesianMarker
+package	rememberFadingEdges
+package	rememberHorizontalLegend
+package	rememberLineCartesianLayer
+package	rememberLineComponent
+package	rememberM3VicoTheme
+package	rememberPieChart
+package	rememberPieRotationState
+package	rememberShapeComponent
+package	rememberTextComponent
+package	rememberVerticalLegend
+package	rememberVicoScrollState
+package	rememberVicoZoomState
+package	remove
+package	runTransaction
+package	sameAsAny
+package	sameModel
+package	sameValue
+package	scalablePadding
+package	scroll
+package	scrollEnabled
+package	series
+package	seriesKeys
+package	set
+package	setBounds
+package	setModels
+package	setTickPosition
+package	setTickX
+package	shouldAcceptInteraction
+package	shouldScroll
+package	shouldShowMarker
+package	sliceProvider
+package	spacing
+package	startAxis
+package	startPadding
+package	sum
+package	textMeasurer
+package	tickPosition
+package	tickX
+package	toDouble
+package	topAxis
+package	transact
+package	transform
+package	tryUpdate
+package	unscalablePadding
+package	updateChartRanges
+package	updateDimensions
+package	updateLayerMargins
+package	value
+package	valueRange
+package	vertical
+package	vicoTheme
+package	visiblePadding
+package	width
+package	withExtraStore
+package	x
+package	xLength
+package	xSnapStep
+package	zoom
+package	zoomEnabled

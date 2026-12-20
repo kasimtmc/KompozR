@@ -1,0 +1,8 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* method-lambdas create_dynamic_bitmap_overlay 2/0:bitmap:V1 crates/libs/kompoz-media-effect/src/overlay.rs BitmapOverlay
+* method-lambdas create_dynamic_text_overlay 2/0:text:V1 crates/libs/kompoz-media-effect/src/overlay.rs TextOverlay
+* method-lambdas new 1/0:matrix:V1 crates/libs/kompoz-media-effect/src/geometry.rs MatrixTransformation
+* method-lambdas with_size 2/0:configure:V2,1:matrix:V1 crates/libs/kompoz-media-effect/src/geometry.rs MatrixTransformation

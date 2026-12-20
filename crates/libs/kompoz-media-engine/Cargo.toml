@@ -1,0 +1,56 @@
+[package]
+name = "kompoz-media-engine"
+description = "KompozR's media playback without UI (Nucleus's media-engine: MediaPlaybackState, playlists, tracks, seeks, live windows, errors, metadata) over each platform's own engine (kompoz-platform's: GStreamer, Media Foundation, AVFoundation, ExoPlayer or MediaCodec, the web's <video>), and the engine contract a platform implements"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# (stage 18) KompozR's own video decoders, played where the platform has none for a picture
+# (`software_video`; `ExtensionRendererMode`): each its decoder crate and kompoz-video's adapter, none by default (stage 20:
+# the media-codecs unit, each chosen; the umbrella `kompoz` turns them on).
+[features]
+default = []
+av1 = ["dep:kompoz-av1", "kompoz-video/av1"]
+vpx = ["dep:kompoz-vpx", "kompoz-video/vpx"]
+theora = ["dep:kompoz-theora", "kompoz-video/theora"]
+# (stage 18) KompozR's own sound decoders (`software_video::sound`), played where the platform has none for a sound
+# or reads no container of the media.
+opus = ["dep:kompoz-opus"]
+vorbis = ["dep:kompoz-vorbis"]
+flac = ["dep:kompoz-flac"]
+mp3 = ["dep:kompoz-mp3"]
+
+[dependencies]
+kompoz-thread = { path = "../kompoz-thread" }
+kompoz-av1 = { path = "../kompoz-av1", default-features = false, optional = true }
+kompoz-vpx = { path = "../kompoz-vpx", optional = true }
+kompoz-theora = { path = "../kompoz-theora", optional = true }
+kompoz-opus = { path = "../kompoz-opus", optional = true }
+kompoz-vorbis = { path = "../kompoz-vorbis", optional = true }
+kompoz-flac = { path = "../kompoz-flac", optional = true }
+kompoz-mp3 = { path = "../kompoz-mp3", optional = true }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-filekit = { path = "../kompoz-filekit" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-video = { path = "../kompoz-video" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+parking_lot = { workspace = true }
+
+# (the unit tests decode with every one of KompozR's own decoders)
+[dev-dependencies]
+kompoz-media-engine = { path = ".", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
+
+# Nucleus's media-engine tests (PlayerContractTest, PlaylistContractTest, VideoPlayerErrorTest, VideoMetadataTest,
+# TimeUtilsTest) on the scripted test engine, driven on a dispatcher's virtual clock as kotlinx-coroutines-test's
+# runTest drives Nucleus's.
+[[test]]
+name = "media_engine"
+harness = false
+
+# (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kompoz-cpus = { path = "../../core/kompoz-cpus" }

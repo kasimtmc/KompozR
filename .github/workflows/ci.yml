@@ -444,8 +444,8 @@ jobs:
         with:
           name: gpu-golden-differences
           path: |
-            crates/kompoz-gpu/tests/golden/*.actual.png
-            crates/kompoz-gpu/tests/golden/*.diff.png
+            crates/core/kompoz-gpu/tests/golden/*.actual.png
+            crates/core/kompoz-gpu/tests/golden/*.diff.png
             target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 
@@ -1444,8 +1444,8 @@ jobs:
           path: |
             before.png
             shot.png
-            crates/kompoz-gpu/tests/golden/*.actual.png
-            crates/kompoz-gpu/tests/golden/*.diff.png
+            crates/core/kompoz-gpu/tests/golden/*.actual.png
+            crates/core/kompoz-gpu/tests/golden/*.diff.png
             target/tmp/showcase-shots/*/*.png
             shots/
             target/tmp/macos-display/

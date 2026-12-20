@@ -1,0 +1,49 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_ratingbar's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_ratingbar
+item	Default	Default	Constant		RatingBarStyle		None	RatingBarStyle	REACHABLE
+item	HALF	HALF	Constant		StepSize		None	StepSize	REACHABLE
+item	ONE	ONE	Constant		StepSize		None	StepSize	REACHABLE
+item	RatingBar	RatingBar	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
+param	value	value	f32	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	num_of_stars	numOfStars	i32	rust	5	0
+param	size	size	Dp	rust	Dp(32.0)	0
+param	space_between	spaceBetween	Dp	rust	Dp(6.0)	0
+param	is_indicator	isIndicator	bool	rust	false	0
+param	step_size	stepSize	StepSize	rust	StepSize::ONE	0
+param	hide_inactive_stars	hideInactiveStars	bool	rust	false	0
+param	style	style	RatingBarStyle	rust	RatingBarStyle::Default	0
+param	painter_empty	painterEmpty	Option<Rc<dyn Painter>>	rust	None	0
+param	painter_filled	painterFilled	Option<Rc<dyn Painter>>	rust	None	0
+param	on_value_change	onValueChange	impl Fn(f32) + 'static	none		0	Fn	1	f32	()		0	0
+param	on_rating_changed	onRatingChanged	impl Fn(f32) + 'static	none		0	Fn	1	f32	()		0	0
+item	RatingBarStyle	RatingBarStyle	Value				None	RatingBarStyle	REACHABLE
+item	RatingBarStyle.Fill	Fill	Method		RatingBarStyle		Ref	RatingBarStyle	NAMED|REACHABLE
+param	active_color	activeColor	Color	rust	AMBER	0
+param	in_active_color	inActiveColor	Color	rust	AMBER_40	0
+item	RatingBarStyle.Stroke	Stroke	Method		RatingBarStyle		Ref	RatingBarStyle	NAMED|REACHABLE
+param	width	width	f32	rust	1.0	0
+param	active_color	activeColor	Color	rust	AMBER	0
+param	stroke_color	strokeColor	Color	rust	GRAY	0
+item	activeColor	active_color	Method		RatingBarStyle		Ref	Color	NAMED|REACHABLE
+item	calculateStars	calculate_stars	Function				None	f32	REACHABLE
+param	x	x	f32	none		0
+param	space_between	spaceBetween	f32	none		0
+param	num_of_stars	numOfStars	i32	none		0
+param	step_size	stepSize	StepSize	none		0
+param	star_size	starSize	f32	none		0
+item	inActiveColor	in_active_color	Method		RatingBarStyle		Ref	Option<Color>	NAMED|REACHABLE
+item	step	step	Method		StepSize		Ref	f32	REACHABLE
+item	strokeColor	stroke_color	Method		RatingBarStyle		Ref	Option<Color>	NAMED|REACHABLE
+item	width	width	Method		RatingBarStyle		Ref	Option<f32>	NAMED|REACHABLE
+package	RatingBar
+package	RatingBarStyle
+package	StepSize
+package	activeColor
+package	calculateStars
+package	inActiveColor
+package	step
+package	strokeColor
+package	width

@@ -1,0 +1,391 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_resources's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_resources
+item	DARK	Dark	Variant	qualifier	ThemeQualifier		None	ThemeQualifier	REACHABLE
+item	Decode	Decode	Variant	image	ImageResourceError		None	ImageResourceError	REACHABLE
+param	0	0	String	none		0
+item	Density	Density	Variant	qualifier	Qualifier		None	Qualifier	REACHABLE
+param	0	0	DensityQualifier	none		0
+item	DrawableResource	DrawableResource	Variant	ids	ResourceOfId		None	ResourceOfId	REACHABLE
+param	0	0	DrawableResource	none		0
+item	Element	Element	Variant	vector::xmldom	Node		None	Node	REACHABLE
+param	0	0	Element	none		0
+item	Few	Few	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
+item	Font	font_resource	Function	font			None	Font	KOMPOZABLE|NAMED|REACHABLE
+param	resource	resource	FontResource	none		0
+param	weight	weight	FontWeight	rust	FontWeight::Normal	0
+param	style	style	FontStyle	rust	FontStyle::Normal	0
+param	variation_settings	variationSettings	Option<FontVariationSettings>	rust	None	0
+item	FontResource	FontResource	Variant	ids	ResourceOfId		None	ResourceOfId	REACHABLE
+param	0	0	FontResource	none		0
+item	Hdpi	Hdpi	Variant	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+item	LIGHT	Light	Variant	qualifier	ThemeQualifier		None	ThemeQualifier	REACHABLE
+item	Language	Language	Variant	qualifier	Qualifier		None	Qualifier	REACHABLE
+param	0	0	LanguageQualifier	none		0
+item	LanguageQualifier	new	Function	qualifier	LanguageQualifier		None	LanguageQualifier	REACHABLE
+param	language	language	impl Into<String>	none		0
+item	Ldpi	Ldpi	Variant	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+item	LocalKompozEnvironment	LocalKompozEnvironment	Value	environment			None	KompozitionLocal<KompozEnvironment>	REACHABLE
+item	LocalResourceReader	LocalResourceReader	Value	reader			None	KompozitionLocal<ResourceReaderRef>	REACHABLE
+item	Many	Many	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
+item	Mdpi	Mdpi	Variant	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+item	Missing	Missing	Variant	font	FontResourceError		None	FontResourceError	REACHABLE
+param	0	0	MissingResourceException	none		0
+item	Missing	Missing	Variant	image	ImageResourceError		None	ImageResourceError	REACHABLE
+param	0	0	MissingResourceException	none		0
+item	Missing	Missing	Variant	strings	StringResourceError		None	StringResourceError	REACHABLE
+param	0	0	MissingResourceException	none		0
+item	NoQuantity	NoQuantity	Variant	strings	StringResourceError		None	StringResourceError	REACHABLE
+param	0	0	String	none		0
+item	One	One	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
+item	Other	Other	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
+item	PluralStringResource	PluralStringResource	Variant	ids	ResourceOfId		None	ResourceOfId	REACHABLE
+param	0	0	PluralStringResource	none		0
+item	Region	Region	Variant	qualifier	Qualifier		None	Qualifier	REACHABLE
+param	0	0	RegionQualifier	none		0
+item	RegionQualifier	new	Function	qualifier	RegionQualifier		None	RegionQualifier	REACHABLE
+param	region	region	impl Into<String>	none		0
+item	ResourceEnvironment	new	Function	environment	ResourceEnvironment		None	ResourceEnvironment	REACHABLE
+param	language	language	LanguageQualifier	none		0
+param	region	region	RegionQualifier	none		0
+param	theme	theme	ThemeQualifier	none		0
+param	density	density	DensityQualifier	none		0
+item	ResourceItem	new	Function	resource	ResourceItem		None	ResourceItem	REACHABLE
+param	qualifiers	qualifiers	Vec<Qualifier>	none		0
+param	path	path	impl Into<String>	none		0
+param	offset	offset	i64	none		0
+param	size	size	i64	none		0
+item	Selection	Selection	Variant	font	FontResourceError		None	FontResourceError	REACHABLE
+param	0	0	ResourceSelectionError	none		0
+item	Selection	Selection	Variant	image	ImageResourceError		None	ImageResourceError	REACHABLE
+param	0	0	ResourceSelectionError	none		0
+item	Selection	Selection	Variant	strings	StringResourceError		None	StringResourceError	REACHABLE
+param	0	0	ResourceSelectionError	none		0
+item	StringArrayResource	StringArrayResource	Variant	ids	ResourceOfId		None	ResourceOfId	REACHABLE
+param	0	0	StringArrayResource	none		0
+item	StringResource	StringResource	Variant	ids	ResourceOfId		None	ResourceOfId	REACHABLE
+param	0	0	StringResource	none		0
+item	Svg	Svg	Variant	image	ImageResourceError		None	ImageResourceError	REACHABLE
+param	0	0	SvgParseError	none		0
+item	Text	Text	Variant	vector::xmldom	Node		None	Node	REACHABLE
+param	0	0	String	none		0
+item	Theme	Theme	Variant	qualifier	Qualifier		None	Qualifier	REACHABLE
+param	0	0	ThemeQualifier	none		0
+item	Two	Two	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
+item	Value	Value	Variant	vector	VectorParseError		None	VectorParseError	REACHABLE
+param	0	0	String	none		0
+item	Vector	Vector	Variant	image	ImageResourceError		None	ImageResourceError	REACHABLE
+param	0	0	VectorParseError	none		0
+item	WrongType	WrongType	Variant	strings	StringResourceError		None	StringResourceError	REACHABLE
+param	0	0	String	none		0
+item	Xhdpi	Xhdpi	Variant	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+item	Xml	Xml	Variant	vector	VectorParseError		None	VectorParseError	REACHABLE
+param	0	0	MalformedXMLException	none		0
+item	Xxhdpi	Xxhdpi	Variant	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+item	Xxxhdpi	Xxxhdpi	Variant	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+item	Zero	Zero	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
+item	appliesTo	applies_to	Method	plural	PluralRule		Ref	bool	REACHABLE
+param	n	n	i32	none		0
+item	asElement	as_element	Method	vector::xmldom	Node		Ref	Option<&Element>	REACHABLE
+item	childElements	child_elements	Method	vector::xmldom	Element		Ref	impl Iterator<Item = &Element>	REACHABLE
+item	clear	clear	Function	caches	ResourceCaches		None	()	SUSPEND
+item	clearBlocking	clear_blocking	Function	caches	ResourceCaches		None	()	
+item	condition	condition	Method	plural	PluralRule		Ref	String	REACHABLE
+item	decode	decode	Function	svg	SvgPainter		None	Result<SvgPainter, SvgParseError>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+param	density	density	Density	none		0
+item	decodeToImageBitmap	decode_to_image_bitmap	Function	image			None	Result<ImageBitmap, ImageResourceError>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+item	decodeToImageBitmap	decode_to_image_bitmap	Method	image		ByteArrayImages	Ref	ImageBitmap	REACHABLE
+item	decodeToImageVector	decode_to_image_vector	Function	vector			None	Result<ImageVector>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+param	density	density	Density	none		0
+item	decodeToSvgPainter	decode_to_svg_painter	Function	image			None	Result<Rc<dyn Painter>, ImageResourceError>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+param	density	density	Density	none		0
+item	defaultFont	default_font	Function	font			None	Font	REACHABLE
+item	defaultRememberEnvironment	default_remember_environment	Function	environment			None	ResourceEnvironment	KOMPOZABLE|REACHABLE
+item	defaultResourceReader	default_resource_reader	Function	reader			None	ResourceReaderRef	REACHABLE
+item	dpi	dpi	Method	qualifier	DensityQualifier		Value	i32	REACHABLE
+item	drawableOfPackage	drawable_of_package	Function	reader			None	Option<crate::resource::DrawableResource>	REACHABLE
+param	path	path	&str	none		0
+param	name	name	&str	none		0
+item	drawableResourceById	drawable_resource_by_id	Function	ids			None	DrawableResource	REACHABLE
+param	id	id	i32	none		0
+item	elementToImageVector	element_to_image_vector	Function	vector			None	Result<ImageVector>	REACHABLE
+param	element	element	&Element	none		0
+param	density	density	Density	none		0
+item	entries	entries	Constant	plural	PluralCategory		None	[PluralCategory; 6]	REACHABLE
+item	entries	entries	Constant	qualifier	DensityQualifier		None	[DensityQualifier; 6]	REACHABLE
+item	entries	entries	Constant	qualifier	ThemeQualifier		None	[ThemeQualifier; 2]	REACHABLE
+item	fixed	fixed	Function	environment	KompozEnvironment		None	KompozEnvironment	REACHABLE
+param	environment	environment	ResourceEnvironment	none		0
+item	fontResourceById	font_resource_by_id	Function	ids			None	FontResource	REACHABLE
+param	id	id	i32	none		0
+item	fromString	from_string	Function	plural	PluralCategory		None	Option<PluralCategory>	REACHABLE
+param	name	name	&str	none		0
+item	getAttribute	get_attribute	Method	vector::xmldom	Element		Ref	&str	REACHABLE
+param	name	name	&str	none		0
+item	getAttributeNs	get_attribute_ns	Method	vector::xmldom	Element		Ref	&str	REACHABLE
+param	namespace_uri	namespaceUri	&str	none		0
+param	local_name	localName	&str	none		0
+item	getCategory	get_category	Method	plural	PluralRuleList		Ref	PluralCategory	REACHABLE
+param	quantity	quantity	i32	none		0
+item	getDrawableResourceBytes	get_drawable_resource_bytes	Function	image			None	Result<Vec<u8>, ImageResourceError>	REACHABLE|SUSPEND
+param	environment	environment	&ResourceEnvironment	none		0
+param	resource	resource	&DrawableResource	none		0
+item	getFontResourceBytes	get_font_resource_bytes	Function	font			None	Result<Vec<u8>, FontResourceError>	REACHABLE|SUSPEND
+param	environment	environment	&ResourceEnvironment	none		0
+param	resource	resource	&FontResource	none		0
+item	getInstance	get_instance	Function	plural	PluralRuleList		None	PluralRuleList	REACHABLE|SUSPEND
+param	language	language	&LanguageQualifier	none		0
+param	region	region	&RegionQualifier	none		0
+item	getInstanceOf	get_instance_of	Function	plural	PluralRuleList		None	PluralRuleList	REACHABLE|SUSPEND
+param	cldr_locale_name	cldrLocaleName	&str	none		0
+item	getPluralString	get_plural_string	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	resource	resource	&PluralStringResource	none		0
+param	quantity	quantity	i32	none		0
+item	getPluralString	get_plural_string_formatted	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	resource	resource	&PluralStringResource	none		0
+param	quantity	quantity	i32	none		0
+param	format_args	formatArgs	&[&dyn KtToString]	none		1
+item	getPluralString	get_plural_string_formatted_in	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	environment	environment	&ResourceEnvironment	none		0
+param	resource	resource	&PluralStringResource	none		0
+param	quantity	quantity	i32	none		0
+param	format_args	formatArgs	&[&dyn KtToString]	none		1
+item	getPluralString	get_plural_string_in	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	environment	environment	&ResourceEnvironment	none		0
+param	resource	resource	&PluralStringResource	none		0
+param	quantity	quantity	i32	none		0
+item	getResourceItemByEnvironment	get_resource_item_by_environment	Method	environment	Resource		Ref	Result<&ResourceItem, ResourceSelectionError>	REACHABLE
+param	environment	environment	&ResourceEnvironment	none		0
+item	getResourceUri	get_resource_uri	Function	reader			None	Result<String, MissingResourceException>	REACHABLE
+param	path	path	&str	none		0
+item	getString	get_string	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	resource	resource	&StringResource	none		0
+item	getString	get_string_formatted	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	resource	resource	&StringResource	none		0
+param	format_args	formatArgs	&[&dyn KtToString]	none		1
+item	getString	get_string_formatted_in	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	environment	environment	&ResourceEnvironment	none		0
+param	resource	resource	&StringResource	none		0
+param	format_args	formatArgs	&[&dyn KtToString]	none		1
+item	getString	get_string_in	Function	strings			None	Result<String, StringResourceError>	REACHABLE|SUSPEND
+param	environment	environment	&ResourceEnvironment	none		0
+param	resource	resource	&StringResource	none		0
+item	getStringArray	get_string_array	Function	strings			None	Result<Vec<String>, StringResourceError>	REACHABLE|SUSPEND
+param	resource	resource	&StringArrayResource	none		0
+item	getStringArray	get_string_array_in	Function	strings			None	Result<Vec<String>, StringResourceError>	REACHABLE|SUSPEND
+param	environment	environment	&ResourceEnvironment	none		0
+param	resource	resource	&StringArrayResource	none		0
+item	getSystemResourceEnvironment	get_system_resource_environment	Function	environment			None	ResourceEnvironment	REACHABLE
+item	getUri	get_uri	Method	reader		ResourceReader	Ref	Result<String, MissingResourceException>	REACHABLE
+param	path	path	&str	none		0
+item	hasAttribute	has_attribute	Method	vector::xmldom	Element		Ref	bool	REACHABLE
+param	name	name	&str	none		0
+item	hashCode	hash_code	Method	resource	Resource		Ref	i32	REACHABLE
+item	id	id	Method	resource	Resource		Ref	&str	REACHABLE
+item	imageResource	image_resource	Function	image			None	ImageBitmap	KOMPOZABLE|REACHABLE
+param	resource	resource	DrawableResource	none		0
+item	items	items	Method	resource	Resource		Ref	&[ResourceItem]	REACHABLE
+item	lookupPrefix	lookup_prefix	Method	vector::xmldom	Element		Ref	Option<&str>	REACHABLE
+param	namespace_uri	namespaceUri	&str	none		0
+item	message	message	Method	reader	MissingResourceException		Ref	&str	REACHABLE
+item	name	name	Method	plural	PluralCategory		Value	&'static str	REACHABLE
+item	name	name	Method	qualifier	DensityQualifier		Value	&'static str	REACHABLE
+item	new	new	Function	environment	KompozEnvironment		None	KompozEnvironment	REACHABLE
+param	remember_environment	rememberEnvironment	impl Fn() -> ResourceEnvironment + 'static	none		0	Fn	0	ResourceEnvironment		0	0
+item	new	new	Function	plural	PluralRule		None	Result<PluralRule, PluralRuleParseException>	REACHABLE
+param	category	category	PluralCategory	none		0
+param	condition	condition	&str	none		0
+item	new	new	Function	reader	MissingResourceException		None	MissingResourceException	REACHABLE
+param	path	path	impl Into<String>	none		0
+item	new	new	Function	reader	ResourceReaderRef		None	ResourceReaderRef	REACHABLE
+param	reader	reader	impl ResourceReader + 'static	none		0
+item	nodeName	node_name	Method	vector::xmldom	Node		Ref	&str	REACHABLE
+item	of	of	Function	environment	ResourceEnvironment		None	ResourceEnvironment	REACHABLE
+param	locale	locale	&Locale	none		0
+param	is_dark	isDark	bool	none		0
+param	density	density	f32	none		0
+item	painterResource	painter_resource_of_id	Function	ids			None	Rc<dyn Painter>	KOMPOZABLE|REACHABLE
+param	id	id	i32	none		0
+item	painterResource	painter_resource	Function	image			None	Rc<dyn Painter>	KOMPOZABLE|REACHABLE
+param	resource	resource	DrawableResource	none		0
+item	parseXml	parse_xml	Function	vector::xmldom			None	Result<Element, MalformedXMLException>	REACHABLE
+param	xml	xml	&str	none		0
+item	parseXmlBytes	parse_xml_bytes	Function	vector::xmldom			None	Result<Element, MalformedXMLException>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+item	pluralStringResource	plural_string_resource_of_id	Function	ids			None	String	KOMPOZABLE|REACHABLE
+param	id	id	i32	none		0
+param	count	count	i32	none		0
+item	pluralStringResource	plural_string_resource_of_id_formatted	Function	ids			None	String	KOMPOZABLE|REACHABLE
+param	id	id	i32	none		0
+param	count	count	i32	none		0
+param	format_args	formatArgs	&'a[&'a dyn KtToString]	none		1
+item	pluralStringResource	plural_string_resource	Function	strings			None	String	KOMPOZABLE|REACHABLE
+param	resource	resource	PluralStringResource	none		0
+param	quantity	quantity	i32	none		0
+item	pluralStringResource	plural_string_resource_formatted	Function	strings			None	String	KOMPOZABLE|REACHABLE
+param	resource	resource	PluralStringResource	none		0
+param	quantity	quantity	i32	none		0
+param	format_args	formatArgs	&'a[&'a dyn KtToString]	none		1
+item	pluralStringResourceById	plural_string_resource_by_id	Function	ids			None	PluralStringResource	REACHABLE
+param	id	id	i32	none		0
+item	read	read	Method	reader		ResourceReader	Ref	ResourceFuture<'a, Vec<u8>>	REACHABLE|SUSPEND
+param	path	path	&'a str	none		0
+item	readNow	read_now	Function	reader	DefaultResourceReader		None	Result<Vec<u8>, MissingResourceException>	REACHABLE
+param	path	path	&str	none		0
+item	readPart	read_part	Method	reader		ResourceReader	Ref	ResourceFuture<'a, Vec<u8>>	REACHABLE|SUSPEND
+param	path	path	&'a str	none		0
+param	offset	offset	i64	none		0
+param	size	size	i64	none		0
+item	readPartNow	read_part_now	Function	reader	DefaultResourceReader		None	Result<Vec<u8>, MissingResourceException>	REACHABLE
+param	path	path	&str	none		0
+param	offset	offset	i64	none		0
+param	size	size	i64	none		0
+item	readResourceBytes	read_resource_bytes	Function	reader			None	Result<Vec<u8>, MissingResourceException>	REACHABLE|SUSPEND
+param	path	path	&str	none		0
+item	rememberEnvironment	remember_environment	Method	environment	KompozEnvironment		Ref	ResourceEnvironment	REACHABLE
+item	rememberResourceEnvironment	remember_resource_environment	Function	environment			None	ResourceEnvironment	KOMPOZABLE|REACHABLE
+item	resourceOfId	resource_of_id	Function	ids			None	Option<ResourceOfId>	REACHABLE
+param	id	id	i32	none		0
+item	rules	rules	Method	plural	PluralRuleList		Ref	&[PluralRule]	REACHABLE
+item	runBlocking	run_blocking	Function	caches			None	T	
+param	future	future	impl Future<Output = T>	none		0	Future	0	T		1	0
+item	selectByDensity	select_by_density	Function	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+param	density	density	f32	none		0
+item	selectByValue	select_by_value	Function	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+param	dpi	dpi	i32	none		0
+item	selectByValue	select_by_value	Function	qualifier	ThemeQualifier		None	ThemeQualifier	REACHABLE
+param	is_dark	isDark	bool	none		0
+item	setResourceEnvironmentProvider	set_resource_environment_provider	Function	environment			None	()	REACHABLE
+param	provider	provider	EnvironmentProvider	none		0
+item	stringArrayResource	string_array_resource_of_id	Function	ids			None	Vec<String>	KOMPOZABLE|REACHABLE
+param	id	id	i32	none		0
+item	stringArrayResource	string_array_resource	Function	strings			None	Vec<String>	KOMPOZABLE|REACHABLE
+param	resource	resource	StringArrayResource	none		0
+item	stringArrayResourceById	string_array_resource_by_id	Function	ids			None	StringArrayResource	REACHABLE
+param	id	id	i32	none		0
+item	stringResource	string_resource_of_id	Function	ids			None	String	KOMPOZABLE|REACHABLE
+param	id	id	i32	none		0
+item	stringResource	string_resource_of_id_formatted	Function	ids			None	String	KOMPOZABLE|REACHABLE
+param	id	id	i32	none		0
+param	format_args	formatArgs	&'a[&'a dyn KtToString]	none		1
+item	stringResource	string_resource	Function	strings			None	String	KOMPOZABLE|REACHABLE
+param	resource	resource	StringResource	none		0
+item	stringResource	string_resource_formatted	Function	strings			None	String	KOMPOZABLE|REACHABLE
+param	resource	resource	StringResource	none		0
+param	format_args	formatArgs	&'a[&'a dyn KtToString]	none		1
+item	stringResourceById	string_resource_by_id	Function	ids			None	StringResource	REACHABLE
+param	id	id	i32	none		0
+item	systemEnvironment	system_environment	Function	environment			None	ResourceEnvironment	REACHABLE
+item	textContent	text_content	Method	vector::xmldom	Element		Ref	String	REACHABLE
+item	textContent	text_content	Method	vector::xmldom	Node		Ref	String	REACHABLE
+item	uriNow	uri_now	Function	reader	DefaultResourceReader		None	Result<String, MissingResourceException>	REACHABLE
+param	path	path	&str	none		0
+item	vectorResource	vector_resource	Function	image			None	ImageVector	KOMPOZABLE|REACHABLE
+param	resource	resource	DrawableResource	none		0
+item	withMessage	with_message	Function	reader	MissingResourceException		None	MissingResourceException	REACHABLE
+param	path	path	impl Into<String>	none		0
+param	message	message	&str	none		0
+deref	DefaultResourceReader	ResourceReader
+deref	Recorder	GraphicsContext
+deref	ResourceReader	KtClassOf
+deref	ResourceReaderRef	dyn ResourceReader
+deref	SvgPainter	Painter
+package	Attribute
+package	ByteArrayImages
+package	DefaultResourceReader
+package	DensityQualifier
+package	DrawableRes
+package	Element
+package	Font
+package	FontResourceError
+package	ImageResourceError
+package	KompozEnvironment
+package	LanguageQualifier
+package	LocalKompozEnvironment
+package	LocalResourceReader
+package	MalformedXMLException
+package	MissingResourceException
+package	Node
+package	PluralCategory
+package	PluralRule
+package	PluralRuleList
+package	PluralRuleParseException
+package	Qualifier
+package	RegionQualifier
+package	Resource
+package	ResourceCaches
+package	ResourceEnvironment
+package	ResourceFuture
+package	ResourceItem
+package	ResourceOfId
+package	ResourceReader
+package	ResourceReaderRef
+package	ResourceSelectionError
+package	StringRes
+package	StringResourceError
+package	SvgPainter
+package	SvgParseError
+package	ThemeQualifier
+package	VectorParseError
+package	appliesTo
+package	asElement
+package	childElements
+package	condition
+package	decodeToImageBitmap
+package	decodeToImageVector
+package	decodeToSvgPainter
+package	defaultFont
+package	defaultRememberEnvironment
+package	defaultResourceReader
+package	dpi
+package	drawableOfPackage
+package	drawableResourceById
+package	elementToImageVector
+package	fontResourceById
+package	getAttribute
+package	getAttributeNs
+package	getCategory
+package	getDrawableResourceBytes
+package	getFontResourceBytes
+package	getPluralString
+package	getResourceItemByEnvironment
+package	getResourceUri
+package	getString
+package	getStringArray
+package	getSystemResourceEnvironment
+package	getUri
+package	hasAttribute
+package	hashCode
+package	id
+package	imageResource
+package	items
+package	lookupPrefix
+package	message
+package	name
+package	nodeName
+package	painterResource
+package	parseXml
+package	parseXmlBytes
+package	pluralStringResource
+package	pluralStringResourceById
+package	read
+package	readPart
+package	readResourceBytes
+package	rememberEnvironment
+package	rememberResourceEnvironment
+package	resourceOfId
+package	rules
+package	runBlocking
+package	setResourceEnvironmentProvider
+package	stringArrayResource
+package	stringArrayResourceById
+package	stringResource
+package	stringResourceById
+package	systemEnvironment
+package	textContent
+package	vectorResource

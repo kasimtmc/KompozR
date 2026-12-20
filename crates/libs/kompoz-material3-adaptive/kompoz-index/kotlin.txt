@@ -1,0 +1,817 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_material3_adaptive's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_material3_adaptive
+item	AdaptStrategy.Levitate	levitate	Function	layout::pane_adapted_value	AdaptStrategy		None	AdaptStrategy	
+param	alignment	alignment	Alignment	kotlin	Alignment.Center	0
+param	scrim	scrim	Option<Rc<dyn Fn()>>	kotlin	null	0	Fn	0	()		0	0
+param	drag_to_resize_state	dragToResizeState	Option<DragToResizeState>	kotlin	null	0
+item	AdaptStrategy.Reflow	reflow	Function	layout::pane_adapted_value	AdaptStrategy		None	AdaptStrategy	
+param	reflow_under	reflowUnder	impl PaneScaffoldRole	none		0
+item	AlwaysAvoid	AlwaysAvoid	Constant	layout::pane_scaffold_directive	HingePolicy		None	HingePolicy	
+item	AnimateBounds	AnimateBounds	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	AnimatedPane	AnimatedPane	Method	layout::pane	ThreePaneScaffoldPaneScope		Ref	()	NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enter_transition	enterTransition	EnterTransition	rust	self.motion_data_provider().calculate_default_enter_transition(self.pane_role())	0
+param	exit_transition	exitTransition	ExitTransition	rust	self.motion_data_provider().calculate_default_exit_transition(self.pane_role())	0
+param	bounds_animation_spec	boundsAnimationSpec	Arc<dyn FiniteAnimationSpec<IntRect>>	rust	PaneMotionDefaults::AnimationSpec()	0
+param	drag_to_resize_handle	dragToResizeHandle	Option<Rc<dyn Fn(DragToResizeState)>>	rust	None	0	Fn	1	DragToResizeState	()		0	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+param	content	content	impl Fn(&AnimatedPaneScope) + 'static	none		0	Fn	1	&AnimatedPaneScope	()	AnimatedPaneScope	0	0
+item	AnimationSpec	AnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<IntRect>>	
+item	AvoidOccluding	AvoidOccluding	Constant	layout::pane_scaffold_directive	HingePolicy		None	HingePolicy	
+item	AvoidSeparating	AvoidSeparating	Constant	layout::pane_scaffold_directive	HingePolicy		None	HingePolicy	
+item	BREAKPOINTS_V1	BREAKPOINTS_V1	Function	window_core	WindowSizeClass		None	&'static KtSet<WindowSizeClass>	REACHABLE
+item	BREAKPOINTS_V2	BREAKPOINTS_V2	Function	window_core	WindowSizeClass		None	&'static KtSet<WindowSizeClass>	REACHABLE
+item	Bottom	Bottom	Variant	layout::drag_to_resize_state	DockedEdge		None	DockedEdge	
+item	COMPACT	COMPACT	Constant	window_core	WindowHeightSizeClass		None	WindowHeightSizeClass	REACHABLE
+item	COMPACT	COMPACT	Constant	window_core	WindowWidthSizeClass		None	WindowWidthSizeClass	REACHABLE
+item	Color	Color	Constant	layout::levitated_pane_scrim	LevitatedPaneScrimDefaults		None	Color	
+item	Compact	Compact	Value	layout::pane_scaffold_directive::height_size_classes			None	Dp	
+item	Compact	Compact	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
+item	Compact	Compact	Value	window_adaptive_info::dp_height_size_classes			None	Dp	
+item	Compact	Compact	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
+item	Default	Default	Variant	layout::pane_expansion_state	PaneExpansionStateKey		None	PaneExpansionStateKey	
+item	Default	Default	Function	layout::pane_scaffold_directive	PaneScaffoldDirective		None	PaneScaffoldDirective	NAMED
+item	DelayedAnimationSpec	DelayedAnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<IntRect>>	
+item	DelayedOffsetAnimationSpec	DelayedOffsetAnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<IntOffset>>	
+item	DelayedSizeAnimationSpec	DelayedSizeAnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<IntSize>>	
+item	Detail	Detail	Constant	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	ENTRIES	ENTRIES	Constant	layout::pane_scaffold_role	ThreePaneScaffoldRole		None	[ThreePaneScaffoldRole; 3]	
+item	EXPANDED	EXPANDED	Constant	window_core	WindowHeightSizeClass		None	WindowHeightSizeClass	REACHABLE
+item	EXPANDED	EXPANDED	Constant	window_core	WindowWidthSizeClass		None	WindowWidthSizeClass	REACHABLE
+item	End	End	Variant	layout::drag_to_resize_state	DockedEdge		None	DockedEdge	
+item	EnterAsModal	EnterAsModal	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	EnterFromLeft	EnterFromLeft	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	EnterFromLeftDelayed	EnterFromLeftDelayed	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	EnterFromRight	EnterFromRight	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	EnterFromRightDelayed	EnterFromRightDelayed	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	EnterWithExpand	EnterWithExpand	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	Entering	Entering	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
+item	EnteringModal	EnteringModal	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
+item	ExitAsModal	ExitAsModal	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	ExitToLeft	ExitToLeft	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	ExitToRight	ExitToRight	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	ExitWithShrink	ExitWithShrink	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	Exiting	Exiting	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
+item	ExitingModal	ExitingModal	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
+item	Expanded	Expanded	Variant	layout::pane_adapted_value	PaneAdaptedValue		None	PaneAdaptedValue	
+item	Expanded	Expanded	Value	layout::pane_scaffold_directive::height_size_classes			None	Dp	
+item	Expanded	Expanded	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
+item	Expanded	Expanded	Value	window_adaptive_info::dp_height_size_classes			None	Dp	
+item	Expanded	Expanded	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
+item	Extra	Extra	Constant	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	Extra	Extra	Constant	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	ExtraLarge	ExtraLarge	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
+item	ExtraLarge	ExtraLarge	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
+item	FromEnd	FromEnd	Constant	layout::pane_expansion_state	PaneExpansionAnchorOffsetDirection		None	PaneExpansionAnchorOffsetDirection	
+item	FromStart	FromStart	Constant	layout::pane_expansion_state	PaneExpansionAnchorOffsetDirection		None	PaneExpansionAnchorOffsetDirection	
+item	HEIGHT_DP_EXPANDED_LOWER_BOUND	HEIGHT_DP_EXPANDED_LOWER_BOUND	Constant	window_core	WindowSizeClass		None	i32	REACHABLE
+item	HEIGHT_DP_MEDIUM_LOWER_BOUND	HEIGHT_DP_MEDIUM_LOWER_BOUND	Constant	window_core	WindowSizeClass		None	i32	REACHABLE
+item	Hidden	Hidden	Variant	layout::pane_adapted_value	PaneAdaptedValue		None	PaneAdaptedValue	
+item	Hidden	Hidden	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
+item	Hide	Hide	Variant	layout::pane_adapted_value	AdaptStrategy		None	AdaptStrategy	
+item	HingeInfo	HingeInfo	Function	posture			None	HingeInfo	
+param	bounds	bounds	Rect	none		0
+param	is_flat	isFlat	bool	none		0
+param	is_vertical	isVertical	bool	none		0
+param	is_separating	isSeparating	bool	none		0
+param	is_occluding	isOccluding	bool	none		0
+item	Large	Large	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
+item	Large	Large	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
+item	Levitate	Levitate	Variant	layout::pane_adapted_value	AdaptStrategy		None	AdaptStrategy	
+param	alignment	alignment	Alignment	none		0
+param	scrim	scrim	PaneScrim	none		0
+param	drag_to_resize_state	dragToResizeState	Option<DragToResizeState>	none		0
+item	Levitated	Levitated	Variant	layout::pane_adapted_value	PaneAdaptedValue		None	PaneAdaptedValue	
+param	alignment	alignment	Alignment	none		0
+param	scrim	scrim	PaneScrim	none		0
+param	drag_to_resize_state	dragToResizeState	Option<DragToResizeState>	none		0
+item	LevitatedPaneScrim	LevitatedPaneScrim	Function	layout::levitated_pane_scrim			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	on_click	onClick	Rc<dyn Fn()>	rust	LevitatedPaneScrimDefaults::on_click_action()	0	Fn	0	()		0	0
+param	color	color	Color	rust	LevitatedPaneScrimDefaults::Color	0
+item	List	List	Constant	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	ListDetailPaneScaffold	ListDetailPaneScaffold	Function	layout::list_detail_pane_scaffold			None	()	KOMPOZABLE|NAMED
+param	directive	directive	PaneScaffoldDirective	none		0
+param	value	value	ThreePaneScaffoldValue	none		0
+param	list_pane	listPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	detail_pane	detailPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	extra_pane	extraPane	Option<Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>>	rust	None	0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	pane_expansion_drag_handle	paneExpansionDragHandle	Option<Rc<dyn Fn(&ThreePaneScaffoldScope, PaneExpansionState)>>	rust	None	0	Fn	2	&ThreePaneScaffoldScope	PaneExpansionState	()	ThreePaneScaffoldScope	0	0
+param	pane_expansion_state	paneExpansionState	Option<PaneExpansionState>	rust	None	0
+item	ListDetailPaneScaffold	StateListDetailPaneScaffold	Function	layout::list_detail_pane_scaffold			None	()	KOMPOZABLE|NAMED
+param	directive	directive	PaneScaffoldDirective	none		0
+param	scaffold_state	scaffoldState	Rc<dyn ThreePaneScaffoldState>	none		0
+param	list_pane	listPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	detail_pane	detailPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	extra_pane	extraPane	Option<Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>>	rust	None	0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	pane_expansion_drag_handle	paneExpansionDragHandle	Option<Rc<dyn Fn(&ThreePaneScaffoldScope, PaneExpansionState)>>	rust	None	0	Fn	2	&ThreePaneScaffoldScope	PaneExpansionState	()	ThreePaneScaffoldScope	0	0
+param	pane_expansion_state	paneExpansionState	Option<PaneExpansionState>	rust	None	0
+item	MEDIUM	MEDIUM	Constant	window_core	WindowHeightSizeClass		None	WindowHeightSizeClass	REACHABLE
+item	MEDIUM	MEDIUM	Constant	window_core	WindowWidthSizeClass		None	WindowWidthSizeClass	REACHABLE
+item	Main	Main	Constant	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	Medium	Medium	Value	layout::pane_scaffold_directive::height_size_classes			None	Dp	
+item	Medium	Medium	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
+item	Medium	Medium	Value	window_adaptive_info::dp_height_size_classes			None	Dp	
+item	Medium	Medium	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
+item	MutableThreePaneScaffoldState	MutableThreePaneScaffoldState	Function	layout::three_pane_scaffold_state			None	MutableThreePaneScaffoldState	
+param	initial_scaffold_value	initialScaffoldValue	ThreePaneScaffoldValue	none		0
+item	NavigableListDetailPaneScaffold	NavigableListDetailPaneScaffold	Function	navigation::navigable_scaffolds			None	()	KOMPOZABLE|NAMED
+param	navigator	navigator	Rc<dyn ThreePaneScaffoldNavigator<T>>	none		0
+param	list_pane	listPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	detail_pane	detailPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	extra_pane	extraPane	Option<Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>>	rust	None	0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	default_back_behavior	defaultBackBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
+param	pane_expansion_drag_handle	paneExpansionDragHandle	Option<Rc<dyn Fn(&ThreePaneScaffoldScope, PaneExpansionState)>>	rust	None	0	Fn	2	&ThreePaneScaffoldScope	PaneExpansionState	()	ThreePaneScaffoldScope	0	0
+param	pane_expansion_state	paneExpansionState	Option<PaneExpansionState>	rust	None	0
+item	NavigableSupportingPaneScaffold	NavigableSupportingPaneScaffold	Function	navigation::navigable_scaffolds			None	()	KOMPOZABLE|NAMED
+param	navigator	navigator	Rc<dyn ThreePaneScaffoldNavigator<T>>	none		0
+param	main_pane	mainPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	supporting_pane	supportingPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	extra_pane	extraPane	Option<Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>>	rust	None	0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	default_back_behavior	defaultBackBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
+param	pane_expansion_drag_handle	paneExpansionDragHandle	Option<Rc<dyn Fn(&ThreePaneScaffoldScope, PaneExpansionState)>>	rust	None	0	Fn	2	&ThreePaneScaffoldScope	PaneExpansionState	()	ThreePaneScaffoldScope	0	0
+param	pane_expansion_state	paneExpansionState	Option<PaneExpansionState>	rust	None	0
+item	NeverAvoid	NeverAvoid	Constant	layout::pane_scaffold_directive	HingePolicy		None	HingePolicy	
+item	NoMotion	NoMotion	Constant	layout::pane_motion	PaneMotion		None	PaneMotion	
+item	NoMotion	NoMotion	Constant	layout::three_pane_motion	ThreePaneMotion		None	ThreePaneMotion	
+item	Offset	Offset	Variant	layout::pane_expansion_state	PaneExpansionAnchor		None	PaneExpansionAnchor	
+param	0	0	PaneExpansionAnchorOffset	none		0
+item	OffsetAnimationSpec	OffsetAnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<IntOffset>>	
+item	PaneAdaptedValue.Levitated	levitated	Function	layout::pane_adapted_value	PaneAdaptedValue		None	PaneAdaptedValue	
+param	alignment	alignment	Alignment	none		0
+param	scrim	scrim	Option<Rc<dyn Fn()>>	kotlin	null	0	Fn	0	()		0	0
+param	drag_to_resize_state	dragToResizeState	Option<DragToResizeState>	kotlin	null	0
+item	PaneAdaptedValue.Reflowed	reflowed	Function	layout::pane_adapted_value	PaneAdaptedValue		None	PaneAdaptedValue	
+param	reflow_under	reflowUnder	impl PaneScaffoldRole	none		0
+item	PaneScaffoldDirective	PaneScaffoldDirective	Function	layout::pane_scaffold_directive			None	PaneScaffoldDirective	NAMED
+param	max_horizontal_partitions	maxHorizontalPartitions	i32	none		0
+param	horizontal_partition_spacer_size	horizontalPartitionSpacerSize	Dp	none		0
+param	max_vertical_partitions	maxVerticalPartitions	i32	none		0
+param	vertical_partition_spacer_size	verticalPartitionSpacerSize	Dp	none		0
+param	default_pane_preferred_width	defaultPanePreferredWidth	Dp	none		0
+param	default_pane_preferred_height	defaultPanePreferredHeight	Dp	rust	PaneScaffoldDirective::DefaultPreferredHeight	0
+param	excluded_bounds	excludedBounds	Vec<Rect>	none		0
+param	should_auto_focus_current_destination	shouldAutoFocusCurrentDestination	bool	rust	true	0
+item	PopLatest	PopLatest	Constant	navigation::three_pane_scaffold_navigator	BackNavigationBehavior		None	BackNavigationBehavior	
+item	PopUntilContentChange	PopUntilContentChange	Constant	navigation::three_pane_scaffold_navigator	BackNavigationBehavior		None	BackNavigationBehavior	
+item	PopUntilCurrentDestinationChange	PopUntilCurrentDestinationChange	Constant	navigation::three_pane_scaffold_navigator	BackNavigationBehavior		None	BackNavigationBehavior	
+item	PopUntilScaffoldValueChange	PopUntilScaffoldValueChange	Constant	navigation::three_pane_scaffold_navigator	BackNavigationBehavior		None	BackNavigationBehavior	
+item	Posture	Posture	Function	posture			None	Posture	NAMED
+param	is_tabletop	isTabletop	bool	rust	false	0
+param	hinge_list	hingeList	Vec<HingeInfo>	rust	Vec::new()	0
+item	Primary	Primary	Variant	layout::pane_scaffold_role	ThreePaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	Proportion	Proportion	Variant	layout::pane_expansion_state	PaneExpansionAnchor		None	PaneExpansionAnchor	
+param	0	0	f32	none		0
+item	Reflow	Reflow	Variant	layout::pane_adapted_value	AdaptStrategy		None	AdaptStrategy	
+param	reflow_under	reflowUnder	DynPaneScaffoldRole	none		0
+item	Reflowed	Reflowed	Variant	layout::pane_adapted_value	PaneAdaptedValue		None	PaneAdaptedValue	
+param	reflow_under	reflowUnder	DynPaneScaffoldRole	none		0
+item	Secondary	Secondary	Variant	layout::pane_scaffold_role	ThreePaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	Shown	Shown	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
+item	SizeAnimationSpec	SizeAnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<IntSize>>	
+item	Start	Start	Variant	layout::drag_to_resize_state	DockedEdge		None	DockedEdge	
+item	Supporting	Supporting	Constant	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	SupportingPaneScaffold	StateSupportingPaneScaffold	Function	layout::list_detail_pane_scaffold			None	()	KOMPOZABLE|NAMED
+param	directive	directive	PaneScaffoldDirective	none		0
+param	scaffold_state	scaffoldState	Rc<dyn ThreePaneScaffoldState>	none		0
+param	main_pane	mainPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	supporting_pane	supportingPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	extra_pane	extraPane	Option<Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>>	rust	None	0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	pane_expansion_drag_handle	paneExpansionDragHandle	Option<Rc<dyn Fn(&ThreePaneScaffoldScope, PaneExpansionState)>>	rust	None	0	Fn	2	&ThreePaneScaffoldScope	PaneExpansionState	()	ThreePaneScaffoldScope	0	0
+param	pane_expansion_state	paneExpansionState	Option<PaneExpansionState>	rust	None	0
+item	SupportingPaneScaffold	SupportingPaneScaffold	Function	layout::list_detail_pane_scaffold			None	()	KOMPOZABLE|NAMED
+param	directive	directive	PaneScaffoldDirective	none		0
+param	value	value	ThreePaneScaffoldValue	none		0
+param	main_pane	mainPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	supporting_pane	supportingPane	impl Fn(&ThreePaneScaffoldPaneScope) + 'static	none		0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	extra_pane	extraPane	Option<Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>>	rust	None	0	Fn	1	&ThreePaneScaffoldPaneScope	()	ThreePaneScaffoldPaneScope	0	0
+param	pane_expansion_drag_handle	paneExpansionDragHandle	Option<Rc<dyn Fn(&ThreePaneScaffoldScope, PaneExpansionState)>>	rust	None	0	Fn	2	&ThreePaneScaffoldScope	PaneExpansionState	()	ThreePaneScaffoldScope	0	0
+param	pane_expansion_state	paneExpansionState	Option<PaneExpansionState>	rust	None	0
+item	Tertiary	Tertiary	Variant	layout::pane_scaffold_role	ThreePaneScaffoldRole		None	ThreePaneScaffoldRole	
+item	ThreePaneScaffoldAdaptStrategies	ThreePaneScaffoldAdaptStrategies	Function	layout::pane_adapted_value			None	ThreePaneScaffoldAdaptStrategies	
+param	primary_pane_adapt_strategy	primaryPaneAdaptStrategy	AdaptStrategy	none		0
+param	secondary_pane_adapt_strategy	secondaryPaneAdaptStrategy	AdaptStrategy	none		0
+param	tertiary_pane_adapt_strategy	tertiaryPaneAdaptStrategy	AdaptStrategy	none		0
+item	ThreePaneScaffoldDestinationItem	ThreePaneScaffoldDestinationItem	Function	layout::three_pane_scaffold_value			None	ThreePaneScaffoldDestinationItem<T>	
+param	pane	pane	ThreePaneScaffoldRole	none		0
+param	content_key	contentKey	Option<T>	kotlin	null	0
+item	ThreePaneScaffoldPredictiveBackHandler	ThreePaneScaffoldPredictiveBackHandler	Function	navigation::navigable_scaffolds			None	()	KOMPOZABLE
+param	navigator	navigator	Rc<dyn ThreePaneScaffoldNavigator<T>>	none		0
+param	back_behavior	backBehavior	BackNavigationBehavior	none		0
+item	ThreePaneScaffoldValue	ThreePaneScaffoldValue	Function	layout::three_pane_scaffold_value			None	ThreePaneScaffoldValue	
+param	primary	primary	PaneAdaptedValue	none		0
+param	secondary	secondary	PaneAdaptedValue	none		0
+param	tertiary	tertiary	PaneAdaptedValue	none		0
+item	Top	Top	Variant	layout::drag_to_resize_state	DockedEdge		None	DockedEdge	
+item	TwoPane	TwoPane	Variant	layout::pane_expansion_state	PaneExpansionStateKey		None	PaneExpansionStateKey	
+param	0	0	TwoPaneExpansionStateKeyImpl	none		0
+item	Unspecified	Unspecified	Constant	layout::pane_expansion_state	PaneExpansionState		None	i32	
+item	Unspecified	Unspecified	Constant	layout::pane_margins	PaneMargins		None	PaneMargins	
+item	VisibilityAnimationSpec	VisibilityAnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<f32>>	
+item	WIDTH_DP_EXPANDED_LOWER_BOUND	WIDTH_DP_EXPANDED_LOWER_BOUND	Constant	window_core	WindowSizeClass		None	i32	REACHABLE
+item	WIDTH_DP_EXTRA_LARGE_LOWER_BOUND	WIDTH_DP_EXTRA_LARGE_LOWER_BOUND	Constant	window_core	WindowSizeClass		None	i32	REACHABLE
+item	WIDTH_DP_LARGE_LOWER_BOUND	WIDTH_DP_LARGE_LOWER_BOUND	Constant	window_core	WindowSizeClass		None	i32	REACHABLE
+item	WIDTH_DP_MEDIUM_LOWER_BOUND	WIDTH_DP_MEDIUM_LOWER_BOUND	Constant	window_core	WindowSizeClass		None	i32	REACHABLE
+item	WindowAdaptiveInfo	WindowAdaptiveInfo	Function	window_adaptive_info			None	WindowAdaptiveInfo	
+param	window_size_class	windowSizeClass	WindowSizeClass	none		0
+param	window_posture	windowPosture	Posture	none		0
+item	WindowSizeClass	WindowSizeClass	Function	window_core			None	WindowSizeClass	REACHABLE
+param	min_width_dp	minWidthDp	i32	none		0
+param	min_height_dp	minHeightDp	i32	none		0
+item	WindowSizeClass	of_float	Function	window_core	WindowSizeClass		None	WindowSizeClass	REACHABLE
+param	width_dp	widthDp	f32	none		0
+param	height_dp	heightDp	f32	none		0
+item	adapt	adapt	Method	layout::pane_adapted_value	AdaptStrategy		Ref	PaneAdaptedValue	
+item	adaptStrategies	adapt_strategies	Method	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldDefaults		Ref	ThreePaneScaffoldAdaptStrategies	NAMED
+param	detail_pane_adapt_strategy	detailPaneAdaptStrategy	AdaptStrategy	rust	AdaptStrategy::Hide	0
+param	list_pane_adapt_strategy	listPaneAdaptStrategy	AdaptStrategy	rust	AdaptStrategy::Hide	0
+param	extra_pane_adapt_strategy	extraPaneAdaptStrategy	AdaptStrategy	rust	AdaptStrategy::Hide	0
+item	adaptStrategies	adapt_strategies	Method	layout::list_detail_pane_scaffold	SupportingPaneScaffoldDefaults		Ref	ThreePaneScaffoldAdaptStrategies	NAMED
+param	main_pane_adapt_strategy	mainPaneAdaptStrategy	AdaptStrategy	rust	AdaptStrategy::Hide	0
+param	supporting_pane_adapt_strategy	supportingPaneAdaptStrategy	AdaptStrategy	rust	AdaptStrategy::reflow(SupportingPaneScaffoldRole::Main)	0
+param	extra_pane_adapt_strategy	extraPaneAdaptStrategy	AdaptStrategy	rust	AdaptStrategy::Hide	0
+item	allHorizontalHingeBounds	all_horizontal_hinge_bounds	Method	posture		PostureHingeBounds	Ref	Vec<Rect>	
+item	allVerticalHingeBounds	all_vertical_hinge_bounds	Method	posture		PostureHingeBounds	Ref	Vec<Rect>	
+item	animateTo	animate_to	Method	layout::pane_expansion_state	PaneExpansionState		Ref	LocalFuture<'static, ()>	NAMED|SUSPEND
+param	anchor	anchor	PaneExpansionAnchor	none		0
+param	initial_velocity	initialVelocity	f32	rust	0.0	0
+item	animateTo	animate_to	Method	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	target_state	targetState	ThreePaneScaffoldValue	rust	self.target_state()	0
+param	animation_spec	animationSpec	Option<Arc<dyn FiniteAnimationSpec<f32>>>	rust	None	0
+param	is_predictive_back_in_progress	isPredictiveBackInProgress	bool	rust	false	0
+item	asAny	as_any	Method	layout::pane_scaffold_role		PaneScaffoldRole	Ref	&dyn Any	
+item	asThreePane	as_three_pane	Method	layout::pane_scaffold_role	DynPaneScaffoldRole		Ref	Option<ThreePaneScaffoldRole>	
+item	bounds	bounds	Property	posture	HingeInfo		Ref	Rect	
+item	calculateDefaultEnterTransition	calculate_default_enter_transition	Method	layout::pane_motion		PaneScaffoldMotionDataProviderExt	Ref	EnterTransition	
+param	role	role	Self::Role	none		0
+item	calculateDefaultExitTransition	calculate_default_exit_transition	Method	layout::pane_motion		PaneScaffoldMotionDataProviderExt	Ref	ExitTransition	
+param	role	role	Self::Role	none		0
+item	calculatePaneScaffoldDirective	calculate_pane_scaffold_directive	Function	layout::pane_scaffold_directive			None	PaneScaffoldDirective	NAMED
+param	window_adaptive_info	windowAdaptiveInfo	&WindowAdaptiveInfo	none		0
+param	vertical_hinge_policy	verticalHingePolicy	HingePolicy	rust	HingePolicy::AvoidSeparating	0
+item	calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth	calculate_pane_scaffold_directive_with_two_panes_on_medium_width	Function	layout::pane_scaffold_directive			None	PaneScaffoldDirective	NAMED
+param	window_adaptive_info	windowAdaptiveInfo	&WindowAdaptiveInfo	none		0
+param	vertical_hinge_policy	verticalHingePolicy	HingePolicy	rust	HingePolicy::AvoidSeparating	0
+item	calculateThreePaneScaffoldValue	calculate_three_pane_scaffold_value	Function	layout::three_pane_scaffold_value			None	ThreePaneScaffoldValue	NAMED
+param	max_horizontal_partitions	maxHorizontalPartitions	i32	none		0
+param	adapt_strategies	adaptStrategies	&ThreePaneScaffoldAdaptStrategies	none		0
+param	destination_history	destinationHistory	&[ThreePaneScaffoldDestinationItem<T>]	none		0
+param	max_vertical_partitions	maxVerticalPartitions	i32	rust	1	0
+item	calculateThreePaneScaffoldValue	calculate_three_pane_scaffold_value_of_destination	Function	layout::three_pane_scaffold_value			None	ThreePaneScaffoldValue	NAMED
+param	max_horizontal_partitions	maxHorizontalPartitions	i32	none		0
+param	adapt_strategies	adaptStrategies	&ThreePaneScaffoldAdaptStrategies	none		0
+param	current_destination	currentDestination	Option<&ThreePaneScaffoldDestinationItem<T>>	none		0
+param	max_vertical_partitions	maxVerticalPartitions	i32	rust	1	0
+item	canNavigateBack	can_navigate_back	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigatorExt	Ref	bool	NAMED
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
+item	canNavigateBackWith	can_navigate_back_with	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	bool	
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	none		0
+item	clear	clear	Method	layout::pane_expansion_state	PaneExpansionState		Ref	()	
+item	compute	compute	Function	window_core	WindowSizeClass		None	WindowSizeClass	REACHABLE
+param	dp_width	dpWidth	f32	none		0
+param	dp_height	dpHeight	f32	none		0
+item	computeWindowSizeClass	compute_window_size_class	Method	window_core		WindowSizeClassSelectors	Ref	WindowSizeClass	REACHABLE
+param	width_dp	widthDp	i32	none		0
+param	height_dp	heightDp	i32	none		0
+item	computeWindowSizeClass	compute_window_size_class_of_float	Method	window_core		WindowSizeClassSelectors	Ref	WindowSizeClass	REACHABLE
+param	width_dp	widthDp	f32	none		0
+param	height_dp	heightDp	f32	none		0
+item	computeWindowSizeClassPreferHeight	compute_window_size_class_prefer_height	Method	window_core		WindowSizeClassSelectors	Ref	WindowSizeClass	REACHABLE
+param	width_dp	widthDp	i32	none		0
+param	height_dp	heightDp	i32	none		0
+item	contentKey	content_key	Property	layout::three_pane_scaffold_value	ThreePaneScaffoldDestinationItem		Ref	Option<T>	
+item	copy	copy	Method	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	PaneScaffoldDirective	NAMED
+param	max_horizontal_partitions	maxHorizontalPartitions	i32	rust	self.max_horizontal_partitions	0
+param	horizontal_partition_spacer_size	horizontalPartitionSpacerSize	Dp	rust	self.horizontal_partition_spacer_size	0
+param	max_vertical_partitions	maxVerticalPartitions	i32	rust	self.max_vertical_partitions	0
+param	vertical_partition_spacer_size	verticalPartitionSpacerSize	Dp	rust	self.vertical_partition_spacer_size	0
+param	default_pane_preferred_width	defaultPanePreferredWidth	Dp	rust	self.default_pane_preferred_width	0
+param	excluded_bounds	excludedBounds	Vec<Rect>	rust	self.excluded_bounds.clone()	0
+param	default_pane_preferred_height	defaultPanePreferredHeight	Dp	rust	self.default_pane_preferred_height	0
+item	count	count	Method	layout::pane_motion		PaneScaffoldMotionDataProvider	Ref	i32	
+item	create	create	Function	layout::pane	AnimatedPaneScope		None	AnimatedPaneScope	
+param	animated_visibility_scope	animatedVisibilityScope	AnimatedVisibilityScope	none		0
+item	currentAnchor	current_anchor	Method	layout::pane_expansion_state	PaneExpansionState		Ref	Option<PaneExpansionAnchor>	
+item	currentDestination	current_destination	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	Option<ThreePaneScaffoldDestinationItem<T>>	
+item	currentState	current_state	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	ThreePaneScaffoldValue	
+item	currentWindowAdaptiveInfo	current_window_adaptive_info	Function	window_adaptive_info			None	WindowAdaptiveInfo	KOMPOZABLE|NAMED
+param	support_large_and_x_large_width	supportLargeAndXLargeWidth	bool	rust	false	0
+item	currentWindowAdaptiveInfoV2	current_window_adaptive_info_v2	Function	window_adaptive_info			None	WindowAdaptiveInfo	KOMPOZABLE
+item	currentWindowDpSize	current_window_dp_size	Function	window_adaptive_info			None	DpSize	KOMPOZABLE
+item	currentWindowSize	current_window_size	Function	window_adaptive_info			None	IntSize	KOMPOZABLE
+item	defaultDragHandleSemantics	default_drag_handle_semantics	Method	layout::pane_expansion_draggable_modifier	PaneExpansionState		Ref	Rc<dyn Fn(&mut SemanticsConfiguration)>	
+item	defaultPanePreferredHeight	default_pane_preferred_height	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	Dp	
+item	defaultPanePreferredWidth	default_pane_preferred_width	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	Dp	
+item	description	description	Method	layout::pane_expansion_state	PaneExpansionAnchor		Ref	String	
+item	direction	direction	Method	layout::pane_expansion_state	PaneExpansionAnchorOffset		Ref	PaneExpansionAnchorOffsetDirection	
+item	excludedBounds	excluded_bounds	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	Vec<Rect>	
+item	focusRequester	focus_requester	Method	layout::three_pane_scaffold_scope	ThreePaneScaffoldScope		Ref	FocusRequester	
+param	role	role	ThreePaneScaffoldRole	none		0
+item	forEach	for_each	Method	layout::pane_motion		PaneScaffoldMotionDataProviderExt	Ref	()	
+param	action	action	impl FnMut(Self::Role, &PaneMotionData)	none		0	FnMut	2	Self::Role	&PaneMotionData	()		0	0
+item	forEach	for_each	Method	layout::three_pane_scaffold_value		PaneScaffoldHorizontalOrder	Ref	()	
+param	action	action	&mut dyn FnMut(Self::Role)	none		0	FnMut	1	Self::Role	()		0	0
+item	forEachIndexed	for_each_indexed	Method	layout::three_pane_scaffold_value		PaneScaffoldHorizontalOrder	Ref	()	
+param	action	action	&mut dyn FnMut(i32, Self::Role)	none		0	FnMut	2	i32	Self::Role	()		0	0
+item	forEachIndexedReversed	for_each_indexed_reversed	Method	layout::three_pane_scaffold_value		PaneScaffoldHorizontalOrder	Ref	()	
+param	action	action	&mut dyn FnMut(i32, Self::Role)	none		0	FnMut	2	i32	Self::Role	()		0	0
+item	forEachReversed	for_each_reversed	Method	layout::pane_motion		PaneScaffoldMotionDataProviderExt	Ref	()	
+param	action	action	impl FnMut(Self::Role, &PaneMotionData)	none		0	FnMut	2	Self::Role	&PaneMotionData	()		0	0
+item	fromEnd	from_end	Function	layout::pane_expansion_state	PaneExpansionAnchorOffset		None	PaneExpansionAnchorOffset	
+param	offset	offset	Dp	none		0
+item	fromStart	from_start	Function	layout::pane_expansion_state	PaneExpansionAnchorOffset		None	PaneExpansionAnchorOffset	
+param	offset	offset	Dp	none		0
+item	get	get	Method	layout::pane_adapted_value	ThreePaneScaffoldAdaptStrategies		Ref	&AdaptStrategy	
+param	role	role	ThreePaneScaffoldRole	none		0
+item	get	get	Method	layout::pane_motion		PaneScaffoldMotionDataProvider	Ref	&PaneMotionData	
+param	role	role	Self::Role	none		0
+item	get	get	Method	layout::three_pane_motion	ThreePaneMotion		Ref	PaneMotion	
+param	role	role	ThreePaneScaffoldRole	none		0
+item	get	get	Method	layout::three_pane_scaffold_value		PaneScaffoldValue	Ref	PaneAdaptedValue	
+param	role	role	Self::Role	none		0
+item	get	get	Method	layout::three_pane_scaffold_value	ThreePaneScaffoldHorizontalOrder		Ref	ThreePaneScaffoldRole	
+param	index	index	i32	none		0
+item	getAt	get_at	Method	layout::pane_motion		PaneScaffoldMotionDataProvider	Ref	&PaneMotionData	
+param	index	index	i32	none		0
+item	getPaneBottom	get_pane_bottom	Method	layout::pane_margins	PaneMargins		Ref	i32	
+param	p	p	&PlacementScope	none		0
+param	measured_bottom	measuredBottom	i32	none		0
+param	parent_bottom	parentBottom	i32	none		0
+item	getPaneLeft	get_pane_left	Method	layout::pane_margins	PaneMargins		Ref	i32	
+param	p	p	&PlacementScope	none		0
+param	measured_left	measuredLeft	i32	none		0
+item	getPaneRight	get_pane_right	Method	layout::pane_margins	PaneMargins		Ref	i32	
+param	p	p	&PlacementScope	none		0
+param	measured_right	measuredRight	i32	none		0
+param	parent_right	parentRight	i32	none		0
+item	getPaneTop	get_pane_top	Method	layout::pane_margins	PaneMargins		Ref	i32	
+param	p	p	&PlacementScope	none		0
+param	measured_top	measuredTop	i32	none		0
+item	getRef	get_ref	Method	layout::three_pane_scaffold_value	ThreePaneScaffoldValue		Ref	&PaneAdaptedValue	
+param	role	role	ThreePaneScaffoldRole	none		0
+item	getRoleAt	get_role_at	Method	layout::pane_motion		PaneScaffoldMotionDataProvider	Ref	Self::Role	
+param	index	index	i32	none		0
+item	hingeList	hinge_list	Property	posture	Posture		Ref	Vec<HingeInfo>	
+item	horizontalPartitionSpacerSize	horizontal_partition_spacer_size	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	Dp	
+item	indexOf	index_of	Method	layout::three_pane_scaffold_value		PaneScaffoldHorizontalOrder	Ref	i32	
+param	role	role	Self::Role	none		0
+item	isAnimatedPane	is_animated_pane	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	bool	
+item	isAtLeastBreakpoint	is_at_least_breakpoint	Method	window_core	WindowSizeClass		Ref	bool	REACHABLE
+param	width_dp_breakpoint	widthDpBreakpoint	i32	none		0
+param	height_dp_breakpoint	heightDpBreakpoint	i32	none		0
+item	isDestinationHistoryAware	is_destination_history_aware	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	bool	
+item	isFlat	is_flat	Property	posture	HingeInfo		Ref	bool	
+item	isHeightAtLeastBreakpoint	is_height_at_least_breakpoint	Method	window_core	WindowSizeClass		Ref	bool	REACHABLE
+param	height_dp_breakpoint	heightDpBreakpoint	i32	none		0
+item	isInteractable	is_interactable	Method	layout::pane_scaffold		PaneScaffoldPaneScope	Ref	bool	
+item	isLevitate	is_levitate	Method	layout::pane_adapted_value	AdaptStrategy		Ref	bool	
+item	isLevitated	is_levitated	Method	layout::pane_adapted_value	PaneAdaptedValue		Ref	bool	
+item	isOccluding	is_occluding	Property	posture	HingeInfo		Ref	bool	
+item	isPredictiveBackInProgress	is_predictive_back_in_progress	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	bool	
+item	isReflow	is_reflow	Method	layout::pane_adapted_value	AdaptStrategy		Ref	bool	
+item	isReflowed	is_reflowed	Method	layout::pane_adapted_value	PaneAdaptedValue		Ref	bool	
+item	isSeparating	is_separating	Property	posture	HingeInfo		Ref	bool	
+item	isTabletop	is_tabletop	Property	posture	Posture		Ref	bool	
+item	isUnspecified	is_unspecified	Method	layout::pane_expansion_state	PaneExpansionState		Ref	bool	
+item	isVertical	is_vertical	Property	posture	HingeInfo		Ref	bool	
+item	isWidthAtLeastBreakpoint	is_width_at_least_breakpoint	Method	window_core	WindowSizeClass		Ref	bool	REACHABLE
+param	width_dp_breakpoint	widthDpBreakpoint	i32	none		0
+item	lookaheadScope	lookahead_scope	Method	layout::three_pane_scaffold_scope	ThreePaneScaffoldScope		Ref	Rc<dyn LookaheadScope>	
+item	maxHorizontalPartitions	max_horizontal_partitions	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	i32	
+item	maxVerticalPartitions	max_vertical_partitions	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	i32	
+item	minHeightDp	min_height_dp	Method	window_core	WindowSizeClass		Ref	i32	REACHABLE
+item	minTouchTargetSize	min_touch_target_size	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	Dp	
+item	minWidthDp	min_width_dp	Method	window_core	WindowSizeClass		Ref	i32	REACHABLE
+item	motion	motion	Method	layout::pane_motion	PaneMotionData		Ref	PaneMotion	
+item	motionDataProvider	motion_data_provider	Method	layout::pane_scaffold		PaneScaffoldTransitionScope	Ref	Rc<Self::MotionDataProvider>	
+item	motionProgress	motion_progress	Method	layout::pane_scaffold		PaneScaffoldTransitionScope	Ref	f32	
+item	name	name	Method	layout::pane_scaffold_role	ThreePaneScaffoldRole		Value	&'static str	
+item	navigateBack	navigate_back	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigatorExt	Ref	LocalFuture<'static, bool>	NAMED|SUSPEND
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
+item	navigateBackWith	navigate_back_with	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	LocalFuture<'static, bool>	SUSPEND
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	none		0
+item	navigateTo	navigate_to	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigatorExt	Ref	LocalFuture<'static, ()>	NAMED|SUSPEND
+param	pane	pane	ThreePaneScaffoldRole	none		0
+param	content_key	contentKey	Option<T>	rust	None	0
+item	navigateToWith	navigate_to_with	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	LocalFuture<'static, ()>	SUSPEND
+param	pane	pane	ThreePaneScaffoldRole	none		0
+param	content_key	contentKey	Option<T>	none		0
+item	new	new	Function	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState		None	MutableThreePaneScaffoldState	
+param	initial_scaffold_value	initialScaffoldValue	ThreePaneScaffoldValue	none		0
+item	new	new	Function	window_core	WindowSizeClass		None	WindowSizeClass	REACHABLE
+param	min_width_dp	minWidthDp	i32	none		0
+param	min_height_dp	minHeightDp	i32	none		0
+item	occludingHorizontalHingeBounds	occluding_horizontal_hinge_bounds	Method	posture		PostureHingeBounds	Ref	Vec<Rect>	
+item	occludingVerticalHingeBounds	occluding_vertical_hinge_bounds	Method	posture		PostureHingeBounds	Ref	Vec<Rect>	
+item	offset	offset	Method	layout::pane_expansion_state	PaneExpansionAnchorOffset		Ref	Dp	
+item	onlyIf	only_if	Method	layout::pane_adapted_value	AdaptStrategy		Ref	AdaptStrategy	
+param	condition	condition	bool	none		0
+item	onlyIfSinglePane	only_if_single_pane	Method	layout::pane_adapted_value	AdaptStrategy		Ref	AdaptStrategy	
+param	scaffold_directive	scaffoldDirective	&PaneScaffoldDirective	none		0
+item	ordinal	ordinal	Method	layout::pane_scaffold_role	ThreePaneScaffoldRole		Value	i32	
+item	originPosition	origin_position	Method	layout::pane_motion	PaneMotionData		Ref	IntOffset	
+item	originSize	origin_size	Method	layout::pane_motion	PaneMotionData		Ref	IntSize	
+item	pane	pane	Property	layout::three_pane_scaffold_value	ThreePaneScaffoldDestinationItem		Ref	ThreePaneScaffoldRole	
+item	paneExpansionDraggable	pane_expansion_draggable	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	Modifier	
+param	modifier	modifier	Modifier	none		0
+param	state	state	PaneExpansionState	none		0
+param	min_touch_target_size	minTouchTargetSize	Dp	none		0
+param	interaction_source	interactionSource	MutableInteractionSource	none		0
+param	semantics_properties	semanticsProperties	Option<Rc<dyn Fn(&mut SemanticsConfiguration)>>	kotlin	null	0	Fn	1	&mut SemanticsConfiguration	()	SemanticsConfiguration	0	0
+item	paneExpansionDraggable	pane_expansion_draggable_of	Method	layout::pane_scaffold		PaneScaffoldScopeDraggable	Ref	Modifier	NAMED
+param	modifier	modifier	Modifier	none		0
+param	state	state	PaneExpansionState	none		0
+param	min_touch_target_size	minTouchTargetSize	Dp	none		0
+param	interaction_source	interactionSource	MutableInteractionSource	none		0
+param	semantics_properties	semanticsProperties	Option<Rc<dyn Fn(&mut SemanticsConfiguration)>>	rust	None	0	Fn	1	&mut SemanticsConfiguration	()	SemanticsConfiguration	0	0
+item	paneExpansionStateKey	pane_expansion_state_key	Method	layout::pane_expansion_state		PaneExpansionStateKeyProvider	Ref	PaneExpansionStateKey	
+item	paneMargins	pane_margins	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	PaneMargins	
+item	paneMargins	pane_margins	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	Modifier	
+param	modifier	modifier	Modifier	none		0
+param	insets	insets	&[RectRulers]	none		1
+item	paneMargins	pane_margins_with_fixed_margins	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	Modifier	
+param	modifier	modifier	Modifier	none		0
+param	fixed_margins	fixedMargins	PaddingValues	none		0
+param	insets	insets	&[RectRulers]	none		1
+item	paneMotion	pane_motion	Method	layout::pane_scaffold		PaneScaffoldPaneScope	Ref	PaneMotion	
+item	paneRole	pane_role	Method	layout::pane_scaffold		PaneScaffoldPaneScope	Ref	Self::Role	
+item	peekPreviousScaffoldValue	peek_previous_scaffold_value	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigatorExt	Ref	ThreePaneScaffoldValue	NAMED
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
+item	peekPreviousScaffoldValueWith	peek_previous_scaffold_value_with	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	ThreePaneScaffoldValue	
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	none		0
+item	preferredHeight	preferred_height	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	Dp	
+item	preferredHeight	preferred_height	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	Modifier	
+param	modifier	modifier	Modifier	none		0
+param	height	height	Dp	none		0
+item	preferredHeight	preferred_height_proportion	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	Modifier	
+param	modifier	modifier	Modifier	none		0
+param	proportion	proportion	f32	none		0
+item	preferredHeightInProportion	preferred_height_in_proportion	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	f32	
+item	preferredWidth	preferred_width	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	Dp	
+item	preferredWidth	preferred_width	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	Modifier	
+param	modifier	modifier	Modifier	none		0
+param	width	width	Dp	none		0
+item	preferredWidth	preferred_width_proportion	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	Modifier	
+param	modifier	modifier	Modifier	none		0
+param	proportion	proportion	f32	none		0
+item	preferredWidthInProportion	preferred_width_in_proportion	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	f32	
+item	progressFraction	progress_fraction	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	f32	
+item	rememberDragToResizeState	remember_drag_to_resize_state	Function	layout::drag_to_resize_state			None	DragToResizeState	KOMPOZABLE|NAMED
+param	docked_edge	dockedEdge	DockedEdge	none		0
+param	min_size	minSize	Dp	rust	Dp::Unspecified	0
+param	max_size	maxSize	Dp	rust	Dp::Unspecified	0
+item	rememberListDetailPaneScaffoldNavigator	remember_list_detail_pane_scaffold_navigator	Function	navigation::three_pane_scaffold_navigator			None	Rc<dyn ThreePaneScaffoldNavigator<T>>	KOMPOZABLE|NAMED
+param	scaffold_directive	scaffoldDirective	PaneScaffoldDirective	rust	calculate_pane_scaffold_directive(&current_window_adaptive_info_v2())	0
+param	adapt_strategies	adaptStrategies	ThreePaneScaffoldAdaptStrategies	rust	named_args!(ListDetailPaneScaffoldDefaults.adapt_strategies())	0
+param	is_destination_history_aware	isDestinationHistoryAware	bool	rust	true	0
+param	initial_destination_history	initialDestinationHistory	Vec<ThreePaneScaffoldDestinationItem<T>>	rust	vec![ThreePaneScaffoldDestinationItem { pane: ListDetailPaneScaffoldRole::List, content_key: None }]	0
+item	rememberListDetailPaneScaffoldNavigatorOfAny	remember_list_detail_pane_scaffold_navigator_of_any	Function	navigation::three_pane_scaffold_navigator			None	Rc<dyn ThreePaneScaffoldNavigator<SavedValue>>	KOMPOZABLE|NAMED
+param	scaffold_directive	scaffoldDirective	PaneScaffoldDirective	rust	calculate_pane_scaffold_directive(&current_window_adaptive_info_v2())	0
+param	adapt_strategies	adaptStrategies	ThreePaneScaffoldAdaptStrategies	rust	named_args!(ListDetailPaneScaffoldDefaults.adapt_strategies())	0
+param	is_destination_history_aware	isDestinationHistoryAware	bool	rust	true	0
+item	rememberPaneExpansionState	remember_pane_expansion_state	Function	layout::pane_expansion_state			None	PaneExpansionState	KOMPOZABLE|NAMED
+param	key	key	PaneExpansionStateKey	rust	PaneExpansionStateKey::Default	0
+param	anchors	anchors	Vec<PaneExpansionAnchor>	rust	Vec::new()	0
+param	initial_anchored_index	initialAnchoredIndex	i32	rust	-1	0
+param	anchoring_animation_spec	anchoringAnimationSpec	Arc<dyn FiniteAnimationSpec<f32>>	rust	PaneExpansionState::DefaultAnchoringAnimationSpec()	0
+param	fling_behavior	flingBehavior	Rc<dyn FlingBehavior>	rust	ScrollableDefaults::fling_behavior()	0
+param	consume_drag_delta	consumeDragDelta	Rc<dyn Fn(f32) -> f32>	rust	PaneExpansionState::no_op_consume_drag_delta()	0	Fn	1	f32	f32		0	0
+item	rememberPaneExpansionState	remember_pane_expansion_state_of_key_provider	Function	layout::pane_expansion_state			None	PaneExpansionState	KOMPOZABLE|NAMED
+param	key_provider	keyProvider	&dyn PaneExpansionStateKeyProvider	none		0
+param	anchors	anchors	Vec<PaneExpansionAnchor>	rust	Vec::new()	0
+param	initial_anchored_index	initialAnchoredIndex	i32	rust	-1	0
+param	anchoring_animation_spec	anchoringAnimationSpec	Arc<dyn FiniteAnimationSpec<f32>>	rust	PaneExpansionState::DefaultAnchoringAnimationSpec()	0
+param	fling_behavior	flingBehavior	Rc<dyn FlingBehavior>	rust	ScrollableDefaults::fling_behavior()	0
+param	consume_drag_delta	consumeDragDelta	Rc<dyn Fn(f32) -> f32>	rust	PaneExpansionState::no_op_consume_drag_delta()	0	Fn	1	f32	f32		0	0
+item	rememberSupportingPaneScaffoldNavigator	remember_supporting_pane_scaffold_navigator	Function	navigation::three_pane_scaffold_navigator			None	Rc<dyn ThreePaneScaffoldNavigator<T>>	KOMPOZABLE|NAMED
+param	scaffold_directive	scaffoldDirective	PaneScaffoldDirective	rust	calculate_pane_scaffold_directive(&current_window_adaptive_info_v2())	0
+param	adapt_strategies	adaptStrategies	ThreePaneScaffoldAdaptStrategies	rust	named_args!(SupportingPaneScaffoldDefaults.adapt_strategies())	0
+param	is_destination_history_aware	isDestinationHistoryAware	bool	rust	true	0
+param	initial_destination_history	initialDestinationHistory	Vec<ThreePaneScaffoldDestinationItem<T>>	rust	vec![ThreePaneScaffoldDestinationItem { pane: SupportingPaneScaffoldRole::Main, content_key: None }]	0
+item	rememberSupportingPaneScaffoldNavigatorOfAny	remember_supporting_pane_scaffold_navigator_of_any	Function	navigation::three_pane_scaffold_navigator			None	Rc<dyn ThreePaneScaffoldNavigator<SavedValue>>	KOMPOZABLE|NAMED
+param	scaffold_directive	scaffoldDirective	PaneScaffoldDirective	rust	calculate_pane_scaffold_directive(&current_window_adaptive_info_v2())	0
+param	adapt_strategies	adaptStrategies	ThreePaneScaffoldAdaptStrategies	rust	named_args!(SupportingPaneScaffoldDefaults.adapt_strategies())	0
+param	is_destination_history_aware	isDestinationHistoryAware	bool	rust	true	0
+item	roleEq	role_eq	Method	layout::pane_scaffold_role		PaneScaffoldRole	Ref	bool	
+param	other	other	&dyn PaneScaffoldRole	none		0
+item	saveableStateHolder	saveable_state_holder	Method	layout::pane_scaffold		PaneScaffoldScope	Ref	SaveableStateHolder	
+item	scaffoldDirective	scaffold_directive	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	PaneScaffoldDirective	
+item	scaffoldScope	scaffold_scope	Method	layout::three_pane_scaffold_scope	ThreePaneScaffoldPaneScope		Ref	&ThreePaneScaffoldScope	
+item	scaffoldSize	scaffold_size	Method	layout::pane_motion		PaneScaffoldMotionDataProvider	Ref	IntSize	
+item	scaffoldState	scaffold_state	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	Rc<dyn ThreePaneScaffoldState>	
+item	scaffoldStateTransition	scaffold_state_transition	Method	layout::pane_scaffold		PaneScaffoldTransitionScope	Ref	Transition<Self::ScaffoldValue>	
+item	scaffoldValue	scaffold_value	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	ThreePaneScaffoldValue	
+item	seekBack	seek_back	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigatorExt	Ref	LocalFuture<'static, ()>	NAMED|SUSPEND
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
+param	fraction	fraction	f32	rust	1.0	0
+item	seekBackWith	seek_back_with	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	LocalFuture<'static, ()>	SUSPEND
+param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	none		0
+param	fraction	fraction	f32	none		0
+item	seekTo	seek_to	Method	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	fraction	fraction	f32	none		0
+param	target_state	targetState	ThreePaneScaffoldValue	rust	self.target_state()	0
+param	is_predictive_back_in_progress	isPredictiveBackInProgress	bool	rust	false	0
+item	separatingHorizontalHingeBounds	separating_horizontal_hinge_bounds	Method	posture		PostureHingeBounds	Ref	Vec<Rect>	
+item	separatingVerticalHingeBounds	separating_vertical_hinge_bounds	Method	posture		PostureHingeBounds	Ref	Vec<Rect>	
+item	setFirstPaneProportion	set_first_pane_proportion	Method	layout::pane_expansion_state	PaneExpansionState		Ref	()	
+param	first_pane_proportion	firstPaneProportion	f32	none		0
+item	setFirstPaneWidth	set_first_pane_width	Method	layout::pane_expansion_state	PaneExpansionState		Ref	()	
+param	first_pane_width	firstPaneWidth	i32	none		0
+item	setIsDestinationHistoryAware	set_is_destination_history_aware	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	()	
+param	value	value	bool	none		0
+item	shouldAutoFocusCurrentDestination	should_auto_focus_current_destination	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	bool	
+item	size	size	Method	layout::three_pane_scaffold_value		PaneScaffoldHorizontalOrder	Ref	i32	
+item	snapTo	snap_to	Method	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState		Ref	impl Future<Output = ()> + 'static	NAMED|SUSPEND
+param	target_state	targetState	ThreePaneScaffoldValue	none		0
+item	targetPosition	target_position	Method	layout::pane_motion	PaneMotionData		Ref	IntOffset	
+item	targetSize	target_size	Method	layout::pane_motion	PaneMotionData		Ref	IntSize	
+item	targetState	target_state	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	ThreePaneScaffoldValue	
+item	type	type_	Method	layout::pane_motion	PaneMotion		Ref	PaneMotionType	
+item	value	value	Method	layout::pane_motion	PaneMotionType		Value	i32	
+item	verticalPartitionSpacerSize	vertical_partition_spacer_size	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	Dp	
+item	windowHeightSizeClass	window_height_size_class	Method	window_core	WindowSizeClass		Ref	WindowHeightSizeClass	REACHABLE
+item	windowPosture	window_posture	Property	window_adaptive_info	WindowAdaptiveInfo		Ref	Posture	
+item	windowSizeClass	window_size_class	Property	window_adaptive_info	WindowAdaptiveInfo		Ref	WindowSizeClass	
+item	windowWidthSizeClass	window_width_size_class	Method	window_core	WindowSizeClass		Ref	WindowWidthSizeClass	REACHABLE
+deref	AnimateBoundsElement	ModifierNodeElement
+deref	AnimateBoundsNode	ApproachLayoutModifierNode
+deref	AnimateBoundsNode	LayoutModifierNode
+deref	AnimateBoundsNode	ModifierNode
+deref	AnimateWithFadingElement	ModifierNodeElement
+deref	AnimateWithFadingNode	ApproachLayoutModifierNode
+deref	AnimateWithFadingNode	LayoutModifierNode
+deref	AnimateWithFadingNode	ModifierNode
+deref	AnimatedPaneElement	ModifierNodeElement
+deref	AnimatedPaneNode	ModifierNode
+deref	AnimatedPaneNode	ParentDataModifierNode
+deref	AnimatedPaneScope	AnimatedVisibilityScope
+deref	AsVectorized	VectorizedAnimationSpec
+deref	DefaultThreePaneScaffoldNavigator	ThreePaneScaffoldNavigator
+deref	DelayedVectorizedSpringSpec	VectorizedAnimationSpec
+deref	DelegableSemanticsElement	ModifierNodeElement
+deref	DelegableSemanticsNode	ModifierNode
+deref	DelegableSemanticsNode	SemanticsModifierNode
+deref	DelegableSemanticsPropertyReceiver	SemanticsConfiguration
+deref	DragToResizeState	DraggableState
+deref	DragToResizeValue	Saveable
+deref	ExpansionDragScope	DragScope
+deref	ExpansionDragScope	ScrollScope
+deref	MinTouchTargetSizeElement	ModifierNodeElement
+deref	MinTouchTargetSizeNode	ModifierNode
+deref	MinTouchTargetSizeNode	ParentDataModifierNode
+deref	MutableThreePaneScaffoldState	ThreePaneScaffoldState
+deref	NavigatorContentKey	Saveable
+deref	PaneExpansionDraggableState	DraggableState
+deref	PaneExpansionStateKeyProvider	KtClassOf
+deref	PaneMarginsElement	ModifierNodeElement
+deref	PaneMarginsNode	ModifierNode
+deref	PaneMarginsNode	ParentDataModifierNode
+deref	PaneScaffoldHorizontalOrder	KtClassOf
+deref	PaneScaffoldMotionDataProvider	KtClassOf
+deref	PaneScaffoldMotionDataProviderExt	PaneScaffoldMotionDataProvider
+deref	PaneScaffoldParentData	KtClassOf
+deref	PaneScaffoldParentDataImpl	PaneScaffoldParentData
+deref	PaneScaffoldRole	KtClassOf
+deref	PaneScaffoldValue	KtClassOf
+deref	PaneShape	Shape
+deref	Posture	PostureHingeBounds
+deref	PreferredHeightElement	ModifierNodeElement
+deref	PreferredHeightNode	ModifierNode
+deref	PreferredHeightNode	ParentDataModifierNode
+deref	PreferredWidthElement	ModifierNodeElement
+deref	PreferredWidthNode	ModifierNode
+deref	PreferredWidthNode	ParentDataModifierNode
+deref	ResizeDragScope	DragScope
+deref	ThreePaneContentMeasurePolicy	MultiContentMeasurePolicy
+deref	ThreePaneScaffoldHorizontalOrder	PaneScaffoldHorizontalOrder
+deref	ThreePaneScaffoldMotionDataProvider	PaneScaffoldMotionDataProvider
+deref	ThreePaneScaffoldNavigator	KtClassOf
+deref	ThreePaneScaffoldPaneScope	PaneScaffoldPaneScope
+deref	ThreePaneScaffoldPaneScope	PaneScaffoldScope
+deref	ThreePaneScaffoldPaneScope	PaneScaffoldTransitionScope
+deref	ThreePaneScaffoldPaneScope	ThreePaneScaffoldScope
+deref	ThreePaneScaffoldRole	PaneScaffoldRole
+deref	ThreePaneScaffoldRole	Saveable
+deref	ThreePaneScaffoldScope	LookaheadScope
+deref	ThreePaneScaffoldScope	PaneScaffoldScope
+deref	ThreePaneScaffoldScope	PaneScaffoldTransitionScope
+deref	ThreePaneScaffoldState	KtClassOf
+deref	ThreePaneScaffoldValue	PaneExpansionStateKeyProvider
+deref	ThreePaneScaffoldValue	PaneScaffoldValue
+deref	TwoPaneExpansionStateKeyImpl	Saveable
+type	PaneExpansionAnchor.Offset	PaneExpansionAnchorOffset
+generics	ThreePaneScaffoldDestinationItem	1	T
+generics	ThreePaneScaffoldNavigator	1	T
+fn-bounds	navigation::navigable_scaffolds		NavigableListDetailPaneScaffold	1	T	NavigatorContentKey
+fn-bounds	navigation::navigable_scaffolds		NavigableSupportingPaneScaffold	1	T	NavigatorContentKey
+fn-bounds	navigation::navigable_scaffolds		ThreePaneScaffoldPredictiveBackHandler	1	T	NavigatorContentKey
+fn-bounds	navigation::three_pane_scaffold_navigator		remember_list_detail_pane_scaffold_navigator	1	T	NavigatorContentKey
+fn-bounds	navigation::three_pane_scaffold_navigator		remember_supporting_pane_scaffold_navigator	1	T	NavigatorContentKey
+alias	PaneScrim	Option<Rc<dyn Fn()>>
+alias	SemanticsProperties	Rc<dyn Fn(&mut SemanticsConfiguration)>
+alias	ThreePaneDragHandle	Rc<dyn Fn(&ThreePaneScaffoldScope, PaneExpansionState)>
+alias	ThreePanePane	Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>
+param-bounds	DefaultThreePaneScaffoldNavigator	1	1	NavigatorContentKey
+param-bounds	DelayedVectorizedSpringSpec	1	1	AnimationVector
+param-bounds	DynThreePaneScaffoldNavigator	1	1	NavigatorContentKey
+supertraits-only	NavigatorContentKey
+package	AdaptStrategy
+package	AnimatedPane
+package	AnimatedPaneScope
+package	BackNavigationBehavior
+package	Compact
+package	DockedEdge
+package	DragToResizeState
+package	DynPaneScaffoldRole
+package	DynThreePaneScaffoldNavigator
+package	Expanded
+package	ExtraLarge
+package	HingeInfo
+package	HingePolicy
+package	Large
+package	LevitatedPaneScrim
+package	LevitatedPaneScrimDefaults
+package	ListDetailPaneScaffold
+package	ListDetailPaneScaffoldDefaults
+package	ListDetailPaneScaffoldRole
+package	Medium
+package	MutableThreePaneScaffoldState
+package	NavigableListDetailPaneScaffold
+package	NavigableSupportingPaneScaffold
+package	NavigatorContentKey
+package	PaneAdaptedValue
+package	PaneExpansionAnchor
+package	PaneExpansionAnchorOffsetDirection
+package	PaneExpansionState
+package	PaneExpansionStateKey
+package	PaneExpansionStateKeyProvider
+package	PaneMargins
+package	PaneMotion
+package	PaneMotionData
+package	PaneMotionDefaults
+package	PaneMotionType
+package	PaneScaffoldDirective
+package	PaneScaffoldHorizontalOrder
+package	PaneScaffoldMotionDataProvider
+package	PaneScaffoldMotionDataProviderExt
+package	PaneScaffoldPaneScope
+package	PaneScaffoldParentData
+package	PaneScaffoldRole
+package	PaneScaffoldScope
+package	PaneScaffoldTransitionScope
+package	PaneScaffoldValue
+package	PaneScrim
+package	Posture
+package	PostureHingeBounds
+package	SemanticsProperties
+package	SupportingPaneScaffold
+package	SupportingPaneScaffoldDefaults
+package	SupportingPaneScaffoldRole
+package	ThreePaneDragHandle
+package	ThreePaneMotion
+package	ThreePanePane
+package	ThreePaneScaffoldAdaptStrategies
+package	ThreePaneScaffoldDestinationItem
+package	ThreePaneScaffoldHorizontalOrder
+package	ThreePaneScaffoldMotionDataProvider
+package	ThreePaneScaffoldNavigator
+package	ThreePaneScaffoldPaneScope
+package	ThreePaneScaffoldPredictiveBackHandler
+package	ThreePaneScaffoldRole
+package	ThreePaneScaffoldScope
+package	ThreePaneScaffoldState
+package	ThreePaneScaffoldValue
+package	TwoPaneExpansionStateKeyImpl
+package	WindowAdaptiveInfo
+package	WindowHeightSizeClass
+package	WindowSizeClass
+package	WindowSizeClassSelectors
+package	WindowWidthSizeClass
+package	adapt
+package	adaptStrategies
+package	allHorizontalHingeBounds
+package	allVerticalHingeBounds
+package	animateTo
+package	asAny
+package	asThreePane
+package	calculateDefaultEnterTransition
+package	calculateDefaultExitTransition
+package	calculatePaneScaffoldDirective
+package	calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth
+package	calculateThreePaneScaffoldValue
+package	canNavigateBack
+package	canNavigateBackWith
+package	clear
+package	computeWindowSizeClass
+package	computeWindowSizeClassPreferHeight
+package	copy
+package	count
+package	currentAnchor
+package	currentDestination
+package	currentState
+package	currentWindowAdaptiveInfo
+package	currentWindowAdaptiveInfoV2
+package	currentWindowDpSize
+package	currentWindowSize
+package	defaultDragHandleSemantics
+package	description
+package	direction
+package	firstPaneProportion
+package	firstPaneWidth
+package	focusRequester
+package	forEach
+package	forEachIndexed
+package	forEachIndexedReversed
+package	forEachReversed
+package	get
+package	getAt
+package	getPaneBottom
+package	getPaneLeft
+package	getPaneRight
+package	getPaneTop
+package	getRef
+package	getRoleAt
+package	indexOf
+package	isAnimatedPane
+package	isAtLeastBreakpoint
+package	isDestinationHistoryAware
+package	isHeightAtLeastBreakpoint
+package	isInteractable
+package	isLevitate
+package	isLevitated
+package	isPredictiveBackInProgress
+package	isReflow
+package	isReflowed
+package	isUnspecified
+package	isWidthAtLeastBreakpoint
+package	lookaheadScope
+package	minHeightDp
+package	minTouchTargetSize
+package	minWidthDp
+package	motion
+package	motionDataProvider
+package	motionProgress
+package	name
+package	navigateBack
+package	navigateBackWith
+package	navigateTo
+package	navigateToWith
+package	occludingHorizontalHingeBounds
+package	occludingVerticalHingeBounds
+package	offset
+package	onlyIf
+package	onlyIfSinglePane
+package	ordinal
+package	originPosition
+package	originSize
+package	paneExpansionDraggable
+package	paneExpansionStateKey
+package	paneMargins
+package	paneMotion
+package	paneRole
+package	peekPreviousScaffoldValue
+package	peekPreviousScaffoldValueWith
+package	preferredHeight
+package	preferredHeightInProportion
+package	preferredWidth
+package	preferredWidthInProportion
+package	progressFraction
+package	rememberDragToResizeState
+package	rememberListDetailPaneScaffoldNavigator
+package	rememberListDetailPaneScaffoldNavigatorOfAny
+package	rememberPaneExpansionState
+package	rememberSupportingPaneScaffoldNavigator
+package	rememberSupportingPaneScaffoldNavigatorOfAny
+package	roleEq
+package	saveableStateHolder
+package	scaffoldDirective
+package	scaffoldScope
+package	scaffoldSize
+package	scaffoldState
+package	scaffoldStateTransition
+package	scaffoldValue
+package	seekBack
+package	seekBackWith
+package	seekTo
+package	separatingHorizontalHingeBounds
+package	separatingVerticalHingeBounds
+package	setFirstPaneProportion
+package	setFirstPaneWidth
+package	setIsDestinationHistoryAware
+package	size
+package	snapTo
+package	targetPosition
+package	targetSize
+package	targetState
+package	type
+package	value
+package	windowHeightSizeClass
+package	windowWidthSizeClass

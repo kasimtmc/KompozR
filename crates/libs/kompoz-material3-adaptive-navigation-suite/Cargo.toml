@@ -1,0 +1,31 @@
+[package]
+name = "kompoz-material3-adaptive-navigation-suite"
+description = "KompozR's Material 3 navigation suite (androidx.compose.material3:material3-adaptive-navigation-suite 1.6.0-alpha01): a scaffold whose navigation is a bar, a rail or a drawer to suit the window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../../core/kompoz-animation" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-text = { path = "../../core/kompoz-text" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+
+[dev-dependencies]
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
+kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# The navigation suite: Compose's behaviour, NavigationSuiteScaffoldSamples.
+[[test]]
+name = "navigation_suite"
+harness = false

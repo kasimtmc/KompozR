@@ -6,20 +6,21 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 KompozR is an independent, cross-platform application framework written in Rust. It follows the behavior and public API
 of Jetpack Compose (Copyright The Android Open Source Project, Apache License 2.0). No source files of it are included.
 
-crates/kompoz-gpu/shaders/stretch.slang and crates/kompoz-graphics/src/stretch.rs are ported from Android's hwui
-(frameworks/base/libs/hwui/effects/StretchEffect.h and StretchEffect.cpp, the Android Open Source Project), Copyright
-2021 The Android Open Source Project, licensed under the Apache License, Version 2.0; changed as each file says.
+crates/core/kompoz-gpu/shaders/stretch.slang and crates/core/kompoz-graphics/src/stretch.rs are ported from Android's
+hwui (frameworks/base/libs/hwui/effects/StretchEffect.h and StretchEffect.cpp, the Android Open Source Project),
+Copyright 2021 The Android Open Source Project, licensed under the Apache License, Version 2.0; changed as each file
+says.
 
-crates/kompoz-gpu/src/glyph (the coverage rasterizer and the automatic hinter) follows FreeType's code. Portions of
+crates/core/kompoz-gpu/src/glyph (the coverage rasterizer and the automatic hinter) follows FreeType's code. Portions of
 this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved. FreeType is
 distributed under the FreeType License (FTL); KompozR uses it under that license.
 
-crates/kompoz-gpu/src/glyph/autohint is derived from skrifa 0.50's automatic hinter (skrifa::outline::autohint, of
+crates/core/kompoz-gpu/src/glyph/autohint is derived from skrifa 0.50's automatic hinter (skrifa::outline::autohint, of
 the fontations project, https://github.com/googlefonts/fontations), Copyright 2019 The Fontations Developers,
 licensed under the MIT License or the Apache License, Version 2.0, at your option; KompozR uses it under the
 Apache License, Version 2.0.
 
-crates/kompoz-gpu/src/glyph/autohint (closure.rs, gsub.rs) follows HarfBuzz's code (https://harfbuzz.github.io):
+crates/core/kompoz-gpu/src/glyph/autohint (closure.rs, gsub.rs) follows HarfBuzz's code (https://harfbuzz.github.io):
 Copyright © 2010-2022 Google, Inc., © 2005-2023 Behdad Esfahbod, © 2004-2023 Red Hat, Inc. and the other
 copyright holders HarfBuzz's COPYING file lists, licensed under the "Old MIT" license:
 
@@ -36,21 +37,21 @@ copyright holders HarfBuzz's COPYING file lists, licensed under the "Old MIT" li
   AND THE COPYRIGHT HOLDER HAS NO OBLIGATION TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR
   MODIFICATIONS.
 
-crates/kompoz-graphics/src/image/jpeg follows the arithmetic of zune-jpeg 0.5.15 (its inverse DCT, which follows
+crates/core/kompoz-graphics/src/image/jpeg follows the arithmetic of zune-jpeg 0.5.15 (its inverse DCT, which follows
 stb_image's, its upsampling and its color conversion: https://github.com/etemesi254/zune-image), Copyright (c)
 zune-image developers, licensed under the MIT License, the Apache License, Version 2.0, or the zlib License, at your
 option; KompozR uses it under the Apache License, Version 2.0.
 
-crates/kompoz-graphics/src/image/webp is derived from image-webp 0.2.4's decoders (its VP8 and VP8L decoders, loop
+crates/core/kompoz-graphics/src/image/webp is derived from image-webp 0.2.4's decoders (its VP8 and VP8L decoders, loop
 filter, transforms, Huffman codes and YUV conversion: https://github.com/image-rs/image-webp), Copyright the
 image-webp developers, licensed under the MIT License or the Apache License, Version 2.0, at your option; KompozR
 uses it under the Apache License, Version 2.0, changed to decode a row at a time as its mod.rs says.
 
-crates/kompoz-vico follows the API and the arithmetic of Vico 3.4 (its ranges, item placers, interpolators and layout:
-https://github.com/patrykandpatrick/vico), Copyright Patryk Goworowski and Patrick Michalik, licensed under the Apache
-License, Version 2.0; written anew in Rust, changed as its documentation says.
+crates/libs/kompoz-vico follows the API and the arithmetic of Vico 3.4 (its ranges, item placers, interpolators and
+layout: https://github.com/patrykandpatrick/vico), Copyright Patryk Goworowski and Patrick Michalik, licensed under the
+Apache License, Version 2.0; written anew in Rust, changed as its documentation says.
 
-crates/kompoz-qr follows the API of qrose 1.3 (its options, shapes, brushes and painter:
+crates/libs/kompoz-qr follows the API of qrose 1.3 (its options, shapes, brushes and painter:
 https://github.com/alexzhirkevich/qrose), and its shapes' and code shapes' geometry is ported from it; written anew in
 Rust, its encoder and decoder KompozR's own. qrose is licensed under the MIT License:
 
@@ -70,17 +71,18 @@ Rust, its encoder and decoder KompozR's own. qrose is licensed under the MIT Lic
   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
-crates/kompoz-media-transformer and crates/kompoz-media-effect follow the public API of AndroidX Media3 1.11
+crates/libs/kompoz-media-transformer and crates/libs/kompoz-media-effect follow the public API of AndroidX Media3 1.11
 (androidx.media3.transformer and androidx.media3.effect: https://github.com/androidx/media), Copyright The Android
 Open Source Project, licensed under the Apache License, Version 2.0; written anew in Rust, no source files of it
 included.
 
-crates/kompoz-platform/src/linux/wayland/protocols/appmenu.xml is KDE's appmenu Wayland protocol
+crates/core/kompoz-platform/src/linux/wayland/protocols/appmenu.xml is KDE's appmenu Wayland protocol
 (plasma-wayland-protocols, as Qt ships it), Copyright 2017 David Edmundson, licensed under the GNU Lesser General
-Public License, version 2.1 or later (its SPDX header); crates/kompoz-platform/src/linux/wayland/generated/appmenu.rs
-is generated from it (`cargo xtask wayland`): the protocol's interface, for speaking it with the compositor.
+Public License, version 2.1 or later (its SPDX header);
+crates/core/kompoz-platform/src/linux/wayland/generated/appmenu.rs is generated from it (`cargo xtask wayland`): the
+protocol's interface, for speaking it with the compositor.
 
-crates/kompoz-av1 is ported from rav1d (https://github.com/memorysafety/rav1d, commit
+crates/libs/kompoz-av1 is ported from rav1d (https://github.com/memorysafety/rav1d, commit
 2e7216c20ac2a75de204d6c8d7268b75a45959b4), a Rust port of dav1d (https://code.videolan.org/videolan/dav1d), and
 includes dav1d's assembly; changed as its README says. Its assembly files name their own copyright holders (VideoLAN
 and dav1d authors, Two Orioles, LLC, Janne Grunau, Martin Storsjo, VideoLabs, B Krishnan Iyer, Nathan Egge, Matthias
@@ -111,7 +113,7 @@ Dressel, Arm Limited, the rav1e contributors) under the same license. It is lice
   (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
   SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-crates/kompoz-av1/src/ext/x86/x86inc.asm is the x264 project's x86 abstraction layer, Copyright (C) 2005-2024 x264
+crates/libs/kompoz-av1/src/ext/x86/x86inc.asm is the x264 project's x86 abstraction layer, Copyright (C) 2005-2024 x264
 project (Loren Merritt, Henrik Gramner, Anton Mitrofanov, Fiona Glaser), licensed under the ISC License as its header
 says:
 
@@ -124,15 +126,15 @@ says:
   AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
   PERFORMANCE OF THIS SOFTWARE.
 
-crates/kompoz-av1/tests/data/libaom holds seven of libaom's test vectors (av1-1-b8-*, av1-1-b10-*: the Alliance for
+crates/libs/kompoz-av1/tests/data/libaom holds seven of libaom's test vectors (av1-1-b8-*, av1-1-b10-*: the Alliance for
 Open Media's, published for libaom's tests; libaom, https://aomedia.googlesource.com/aom, is licensed under the BSD
 2-Clause License and the Alliance for Open Media Patent License 1.0), copied from dav1d's test data
 (https://code.videolan.org/videolan/dav1d-test-data), which carries them without a license file of its own.
 
-crates/kompoz-av1 decodes AV1, whose patents the Alliance for Open Media's members license under the Alliance for Open
-Media Patent License 1.0 (https://aomedia.org/license/patent-license/; also crates/kompoz-av1/PATENTS). That license
-asks that its text go with every implementation: here, and in the legal notices of an app that ships the decoder.
-Patent holders outside the Alliance for Open Media are not bound by it.
+crates/libs/kompoz-av1 decodes AV1, whose patents the Alliance for Open Media's members license under the Alliance for
+Open Media Patent License 1.0 (https://aomedia.org/license/patent-license/; also crates/libs/kompoz-av1/PATENTS). That
+license asks that its text go with every implementation: here, and in the legal notices of an app that ships the
+decoder. Patent holders outside the Alliance for Open Media are not bound by it.
 
   Alliance for Open Media Patent License 1.0
 
@@ -242,11 +244,12 @@ Patent holders outside the Alliance for Open Media are not bound by it.
         the Alliance for Open Media as a Final Deliverable for which this
         License was issued.
 
-crates/kompoz-opus follows RFC 6716's reference decoder (with RFC 8251's updates) and libopus 1.6
+crates/libs/kompoz-opus follows RFC 6716's reference decoder (with RFC 8251's updates) and libopus 1.6
 (https://opus-codec.org): its SILK decoder is that code's fixed-point arithmetic, its CELT decoder, packet loss
-concealment and mode transitions follow libopus's float build, and its tables (crates/kompoz-opus/src/celt/tables_gen.rs,
-crates/kompoz-opus/src/silk/tables_gen.rs and the small ones beside them) are libopus 1.6's, the same values RFC 6716's
-reference code prints. RFC 6716's code components and libopus are licensed under the same BSD 3-Clause License:
+concealment and mode transitions follow libopus's float build, and its tables
+(crates/libs/kompoz-opus/src/celt/tables_gen.rs, crates/libs/kompoz-opus/src/silk/tables_gen.rs and the small ones
+beside them) are libopus 1.6's, the same values RFC 6716's reference code prints. RFC 6716's code components and libopus
+are licensed under the same BSD 3-Clause License:
 
   Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic,
                       Jean-Marc Valin, Timothy B. Terriberry,
@@ -286,7 +289,7 @@ reference code prints. RFC 6716's code components and libopus are licensed under
   Microsoft Corporation: https://datatracker.ietf.org/ipr/1914/
   Broadcom Corporation: https://datatracker.ietf.org/ipr/1526/
 
-crates/kompoz-vorbis is written from the Vorbis I specification (Xiph.Org Foundation) and follows libvorbis 1.3.7
+crates/libs/kompoz-vorbis is written from the Vorbis I specification (Xiph.Org Foundation) and follows libvorbis 1.3.7
 (https://xiph.org/vorbis/) where the output is to match libvorbis's to rounding: floor 0's Bark scale and curve
 (`toBARK`, `vorbis_lsp_to_curve`), floor 1's line drawing (`render_point`, `render_line`) and its dB table (computed
 at run time), the overlap of blocks and the residue class book check. libvorbis is licensed under the BSD 3-Clause
@@ -321,7 +324,7 @@ License:
   (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-crates/kompoz-flac is written from RFC 9639 (FLAC) and RFC 1321 (MD5; its constants checked in its tests against the
-RFC's formula); crates/kompoz-mp3 from ISO/IEC 11172-3 and ISO/IEC 13818-3 (their tables written in the standards'
-own form; MPEG-2.5's bands as its crate says). Neither holds code or tables of another decoder; libFLAC, FFmpeg and
-mpg123 are only run by their tests, to compare their output.
+crates/libs/kompoz-flac is written from RFC 9639 (FLAC) and RFC 1321 (MD5; its constants checked in its tests against
+the RFC's formula); crates/libs/kompoz-mp3 from ISO/IEC 11172-3 and ISO/IEC 13818-3 (their tables written in the
+standards' own form; MPEG-2.5's bands as its crate says). Neither holds code or tables of another decoder; libFLAC,
+FFmpeg and mpg123 are only run by their tests, to compare their output.

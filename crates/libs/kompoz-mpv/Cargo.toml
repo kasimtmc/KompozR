@@ -1,0 +1,35 @@
+[package]
+name = "kompoz-mpv"
+description = "KompozR's mpv player: libmpv (loaded at run time, never linked) in a composable — MpvPlayer and MpvPlayerState (load, play, pause, seek, volume, observed properties, mpv's own commands and properties) — its video drawn by mpv's render API into frames KompozR composites (Linux: OpenGL into dmabufs, no copy), or in a native layer (X11: mpv's own window, `wid`; Wayland: mpv's render API into an EGL surface of a subsurface)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-video = { path = "../kompoz-video" }
+# (stage 20: a KompozR library, registered by being linked)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-text = { path = "../../core/kompoz-text" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+parking_lot = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+# (the display test's app: a real window)
+kompoz-platform = { path = "../../core/kompoz-platform" }
+
+# mpv in a real window (KOMPOZ_DISPLAY_TESTS=1), each run in a process of its own: harness=false.
+[[test]]
+name = "display"
+harness = false

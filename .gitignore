@@ -37,4 +37,4 @@ RESUME*.md
 *.diff.png
 
 # Gradle's outputs of the Android modules beside the crates (built from an app's Gradle project)
-/crates/*/android*/build/
+/crates/*/*/android*/build/

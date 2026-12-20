@@ -166,11 +166,11 @@ What moved out of the core in stage 20's third step, and the paths that changed:
 | Was | Is |
 |---|---|
 | `kompoz_platform::linux::webview` (WPE WebKit), the Windows, macOS, Android and web engines, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, installed by kompoz-webview's start hook |
-| `dev.kompozr.KompozWebView` in the core's Gradle module | `dev.kompozr.webview.KompozWebView` in `crates/kompoz-webview/android` (`:kompoz-webview`) |
+| `dev.kompozr.KompozWebView` in the core's Gradle module | `dev.kompozr.webview.KompozWebView` in `crates/libs/kompoz-webview/android` (`:kompoz-webview`) |
 | `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` and its kind also at the crate's root) |
 | `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, set per UI thread with `set_file_dialogs` (a test's own in place of the platform's) |
 | `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
-| `dev.kompozr.KompozFiles` and its manifest entry in the core's Gradle module | `dev.kompozr.filekit.KompozFiles` in `crates/kompoz-filekit/android` (`:kompoz-filekit`) |
+| `dev.kompozr.KompozFiles` and its manifest entry in the core's Gradle module | `dev.kompozr.filekit.KompozFiles` in `crates/libs/kompoz-filekit/android` (`:kompoz-filekit`) |
 | `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, run through `backend::set_entry_hook` |
 | `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (re-exported where it was) |
 

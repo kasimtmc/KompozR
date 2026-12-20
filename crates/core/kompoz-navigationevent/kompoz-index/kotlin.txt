@@ -1,0 +1,309 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_navigationevent's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_navigationevent
+item	DirectNavigationEventInput	DirectNavigationEventInput	Function	input			None	DirectNavigationEventInput	
+item	DirectNavigationEventInput	new	Function	input	DirectNavigationEventInput		None	DirectNavigationEventInput	
+item	EDGE_LEFT	EDGE_LEFT	Constant	event	NavigationEvent		None	i32	
+item	EDGE_NONE	EDGE_NONE	Constant	event	NavigationEvent		None	i32	
+item	EDGE_RIGHT	EDGE_RIGHT	Constant	event	NavigationEvent		None	i32	
+item	Idle	Idle	Variant	event	NavigationEventTransitionState		None	NavigationEventTransitionState	
+item	InProgress	InProgress	Variant	event	NavigationEventTransitionState		None	NavigationEventTransitionState	
+param	latest_event	latestEvent	NavigationEvent	none		0
+param	direction	direction	i32	none		0
+item	LocalNavigationEventDispatcherOwner	LocalNavigationEventDispatcherOwner	Value	compose			None	LocalNavigationEventDispatcherOwnerLocal	
+item	NavigationBackHandler	NavigationBackHandler	Function	compose			None	()	KOMPOZABLE|NAMED
+param	state	state	NavigationEventState<T>	none		0
+param	is_back_enabled	isBackEnabled	bool	rust	true	0
+param	on_back_cancelled	onBackCancelled	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	on_back_completed	onBackCompleted	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	NavigationEvent	NavigationEvent	Function	event			None	NavigationEvent	NAMED
+param	swipe_edge	swipeEdge	i32	rust	NavigationEvent::EDGE_NONE	0
+param	progress	progress	f32	rust	0.0	0
+param	touch_x	touchX	f32	rust	0.0	0
+param	touch_y	touchY	f32	rust	0.0	0
+param	frame_time_millis	frameTimeMillis	i64	rust	0	0
+item	NavigationEventDispatcher	NavigationEventDispatcher	Function	dispatcher			None	NavigationEventDispatcher	OVERLOADED
+param	args	args	impl NavigationEventDispatcherArgs	none		0	Fn	0	()		0	0
+item	NavigationEventDispatcher	NavigationEventDispatcher	Overload	dispatcher		NavigationEventDispatcherArgs	None	NavigationEventDispatcher	
+item	NavigationEventDispatcher	NavigationEventDispatcher	Overload	dispatcher		NavigationEventDispatcherArgs	None	NavigationEventDispatcher	
+param	0	onBackCompletedFallback	B	none		0
+param	1	onForwardCompletedFallback	F	none		0
+item	NavigationEventDispatcher	NavigationEventDispatcher	Overload	dispatcher		NavigationEventDispatcherArgs	None	NavigationEventDispatcher	
+param	0	onBackCompletedFallback	F	none		0
+item	NavigationEventDispatcher	NavigationEventDispatcher	Overload	dispatcher		NavigationEventDispatcherArgs	None	NavigationEventDispatcher	
+param	0	parent	&NavigationEventDispatcher	none		0
+item	NavigationEventDispatcher	NavigationEventDispatcher	Overload	dispatcher		NavigationEventDispatcherArgs	None	NavigationEventDispatcher	
+param	0	parent	NavigationEventDispatcher	none		0
+item	NavigationEventHandler	NavigationEventHandler	Function	compose			None	()	KOMPOZABLE|NAMED
+param	state	state	NavigationEventState<T>	none		0
+param	is_forward_enabled	isForwardEnabled	bool	rust	true	0
+param	on_forward_cancelled	onForwardCancelled	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	on_forward_completed	onForwardCompleted	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	is_back_enabled	isBackEnabled	bool	rust	true	0
+param	on_back_cancelled	onBackCancelled	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	on_back_completed	onBackCompleted	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	NavigationForwardHandler	NavigationForwardHandler	Function	compose			None	()	KOMPOZABLE|NAMED
+param	state	state	NavigationEventState<T>	none		0
+param	is_forward_enabled	isForwardEnabled	bool	rust	true	0
+param	on_forward_cancelled	onForwardCancelled	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+param	on_forward_completed	onForwardCompleted	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	PRIORITY_DEFAULT	PRIORITY_DEFAULT	Constant	dispatcher	NavigationEventDispatcher		None	i32	
+item	PRIORITY_OVERLAY	PRIORITY_OVERLAY	Constant	dispatcher	NavigationEventDispatcher		None	i32	
+item	TRANSITIONING_BACK	TRANSITIONING_BACK	Constant	event	NavigationEventTransitionState		None	i32	
+item	TRANSITIONING_FORWARD	TRANSITIONING_FORWARD	Constant	event	NavigationEventTransitionState		None	i32	
+item	addHandler	add_handler	Method	dispatcher	NavigationEventDispatcher		Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+item	addHandler	add_handler_with_priority	Method	dispatcher	NavigationEventDispatcher		Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+param	priority	priority	i32	none		0
+item	addInput	add_input	Method	dispatcher	NavigationEventDispatcher		Ref	()	
+param	input	input	&NavigationEventInput	none		0
+item	addInput	add_input_with_priority	Method	dispatcher	NavigationEventDispatcher		Ref	()	
+param	input	input	&NavigationEventInput	none		0
+param	priority	priority	i32	none		0
+item	asAny	as_any	Method	event		DynEq	Ref	&dyn Any	
+item	backCancelled	back_cancelled	Method	input	DirectNavigationEventInput		Ref	()	
+item	backCompleted	back_completed	Method	input	DirectNavigationEventInput		Ref	()	
+item	backInfo	back_info	Method	compose	NavigationEventState		Ref	Vec<T>	
+item	backInfo	back_info	Method	handler	NavigationEventHandler		Ref	Vec<T>	
+item	backProgressed	back_progressed	Method	input	DirectNavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	backStarted	back_started	Method	input	DirectNavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	current	current	Method	compose	LocalNavigationEventDispatcherOwnerLocal		Ref	Option<Rc<dyn NavigationEventDispatcherOwner>>	
+item	currentIndex	current_index	Method	event	NavigationEventHistory		Ref	i32	
+item	currentInfo	current_info	Method	compose	NavigationEventState		Ref	T	
+item	currentInfo	current_info	Method	handler	NavigationEventHandler		Ref	T	
+item	defaultParentNavigationEventDispatcherOwner	default_parent_navigation_event_dispatcher_owner	Function	compose			None	Option<Rc<dyn NavigationEventDispatcherOwner>>	
+item	direction	direction	Method	event	NavigationEventTransitionState		Ref	Option<i32>	
+item	direction	direction	Method	event	NavigationEventTransitionStateInProgress		Ref	i32	
+item	dispatchOnBackCancelled	dispatch_on_back_cancelled	Method	input	NavigationEventInput		Ref	()	
+item	dispatchOnBackCompleted	dispatch_on_back_completed	Method	input	NavigationEventInput		Ref	()	
+item	dispatchOnBackProgressed	dispatch_on_back_progressed	Method	input	NavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	dispatchOnBackStarted	dispatch_on_back_started	Method	input	NavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	dispatchOnForwardCancelled	dispatch_on_forward_cancelled	Method	input	NavigationEventInput		Ref	()	
+item	dispatchOnForwardCompleted	dispatch_on_forward_completed	Method	input	NavigationEventInput		Ref	()	
+item	dispatchOnForwardProgressed	dispatch_on_forward_progressed	Method	input	NavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	dispatchOnForwardStarted	dispatch_on_forward_started	Method	input	NavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	dispose	dispose	Method	dispatcher	NavigationEventDispatcher		Ref	()	
+item	downcastRef	downcast_ref	Method	event	dyn NavigationEventInfo		Ref	Option<&T>	TURBOFISH
+item	dynEq	dyn_eq	Method	event		DynEq	Ref	bool	
+param	other	other	&dyn Any	none		0
+item	forwardCancelled	forward_cancelled	Method	input	DirectNavigationEventInput		Ref	()	
+item	forwardCompleted	forward_completed	Method	input	DirectNavigationEventInput		Ref	()	
+item	forwardInfo	forward_info	Method	compose	NavigationEventState		Ref	Vec<T>	
+item	forwardInfo	forward_info	Method	handler	NavigationEventHandler		Ref	Vec<T>	
+item	forwardProgressed	forward_progressed	Method	input	DirectNavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	forwardStarted	forward_started	Method	input	DirectNavigationEventInput		Ref	()	
+param	event	event	NavigationEvent	none		0
+item	frameTimeMillis	frame_time_millis	Property	event	NavigationEvent		Ref	i64	
+item	history	history	Method	dispatcher	NavigationEventDispatcher		Ref	StateFlow<NavigationEventHistory>	
+item	inProgress	in_progress	Function	event	NavigationEventTransitionState		None	NavigationEventTransitionState	
+param	latest_event	latestEvent	NavigationEvent	none		0
+param	direction	direction	i32	none		0
+item	is	is	Method	event	dyn NavigationEventInfo		Ref	bool	TURBOFISH
+item	isBackEnabled	is_back_enabled	Method	handler	NavigationEventHandler		Ref	bool	
+item	isEnabled	is_enabled	Method	dispatcher	NavigationEventDispatcher		Ref	bool	
+item	isForwardEnabled	is_forward_enabled	Method	handler	NavigationEventHandler		Ref	bool	
+item	isIdle	is_idle	Method	event	NavigationEventTransitionState		Ref	bool	
+item	isInProgress	is_in_progress	Method	event	NavigationEventTransitionState		Ref	bool	
+item	latestEvent	latest_event	Method	event	NavigationEventTransitionState		Ref	Option<NavigationEvent>	
+item	latestEvent	latest_event	Method	event	NavigationEventTransitionStateInProgress		Ref	NavigationEvent	
+item	mergedHistory	merged_history	Method	event	NavigationEventHistory		Ref	Vec<Rc<dyn NavigationEventInfo>>	
+item	navigationEventDispatcher	navigation_event_dispatcher	Method	dispatcher		NavigationEventDispatcherArgs	Value	NavigationEventDispatcher	
+item	navigationEventDispatcher	navigation_event_dispatcher	Method	dispatcher		NavigationEventDispatcherOwner	Ref	NavigationEventDispatcher	
+item	new	new	Function	dispatcher	NavigationEventDispatcher		None	NavigationEventDispatcher	
+item	new	new	Function	handler	NavigationEventHandler		None	NavigationEventHandler<T>	
+param	initial_info	initialInfo	T	none		0
+param	is_back_enabled	isBackEnabled	bool	none		0
+param	callbacks	callbacks	impl NavigationEventHandlerCallbacks<T>	none		0
+item	new	new	Function	input	NavigationEventInput		None	NavigationEventInput	
+param	callbacks	callbacks	impl NavigationEventInputCallbacks	none		0
+item	onAdded	on_added	Method	input		NavigationEventInputCallbacks	Ref	()	
+param	input	input	&NavigationEventInput	none		0
+param	dispatcher	dispatcher	&NavigationEventDispatcher	none		0
+item	onBackCancelled	on_back_cancelled	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+item	onBackCompleted	on_back_completed	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+item	onBackCompletedFallback	on_back_completed_fallback	Method	dispatcher		OnBackCompletedFallback	Ref	()	
+item	onBackProgressed	on_back_progressed	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+param	event	event	NavigationEvent	none		0
+item	onBackStarted	on_back_started	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+param	event	event	NavigationEvent	none		0
+item	onForwardCancelled	on_forward_cancelled	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+item	onForwardCompleted	on_forward_completed	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+item	onForwardCompletedFallback	on_forward_completed_fallback	Method	dispatcher		OnForwardCompletedFallback	Ref	()	
+item	onForwardProgressed	on_forward_progressed	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+param	event	event	NavigationEvent	none		0
+item	onForwardStarted	on_forward_started	Method	handler		NavigationEventHandlerCallbacks	Ref	()	
+param	handler	handler	&NavigationEventHandler<T>	none		0
+param	event	event	NavigationEvent	none		0
+item	onHasEnabledHandlersChanged	on_has_enabled_handlers_changed	Method	input		NavigationEventInputCallbacks	Ref	()	
+param	input	input	&NavigationEventInput	none		0
+param	has_enabled_handlers	hasEnabledHandlers	bool	none		0
+item	onHistoryChanged	on_history_changed	Method	input		NavigationEventInputCallbacks	Ref	()	
+param	input	input	&NavigationEventInput	none		0
+param	history	history	&NavigationEventHistory	none		0
+item	onRemoved	on_removed	Method	input		NavigationEventInputCallbacks	Ref	()	
+param	input	input	&NavigationEventInput	none		0
+item	progress	progress	Property	event	NavigationEvent		Ref	f32	
+item	provides	provides	Method	compose	LocalNavigationEventDispatcherOwnerLocal		Ref	ProvidedValue	
+param	navigation_event_dispatcher_owner	navigationEventDispatcherOwner	Rc<dyn NavigationEventDispatcherOwner>	none		0
+item	rememberNavigationEventDispatcherOwner	remember_navigation_event_dispatcher_owner	Function	compose			None	Rc<dyn NavigationEventDispatcherOwner>	KOMPOZABLE|NAMED
+param	enabled	enabled	bool	rust	true	0
+param	parent	parent	Option<Rc<dyn NavigationEventDispatcherOwner>>	rust	default_parent_navigation_event_dispatcher_owner()	0
+item	rememberNavigationEventState	remember_navigation_event_state	Function	compose			None	NavigationEventState<T>	KOMPOZABLE|NAMED
+param	current_info	currentInfo	T	none		0
+param	back_info	backInfo	Vec<T>	rust	Vec::new()	0
+param	forward_info	forwardInfo	Vec<T>	rust	Vec::new()	0
+item	remove	remove	Method	handler	NavigationEventHandler		Ref	()	
+item	removeInput	remove_input	Method	dispatcher	NavigationEventDispatcher		Ref	()	
+param	input	input	&NavigationEventInput	none		0
+item	setInfo	set_info	Method	handler	NavigationEventHandler		Ref	()	
+param	current_info	currentInfo	T	none		0
+param	back_info	backInfo	Vec<T>	none		0
+param	forward_info	forwardInfo	Vec<T>	none		0
+item	setIsBackEnabled	set_is_back_enabled	Method	handler	NavigationEventHandler		Ref	()	
+param	value	value	bool	none		0
+item	setIsEnabled	set_is_enabled	Method	dispatcher	NavigationEventDispatcher		Ref	()	
+param	value	value	bool	none		0
+item	setIsForwardEnabled	set_is_forward_enabled	Method	handler	NavigationEventHandler		Ref	()	
+param	value	value	bool	none		0
+item	swipeEdge	swipe_edge	Property	event	NavigationEvent		Ref	i32	
+item	touchX	touch_x	Property	event	NavigationEvent		Ref	f32	
+item	touchY	touch_y	Property	event	NavigationEvent		Ref	f32	
+item	transitionState	transition_state	Method	compose	NavigationEventState		Ref	NavigationEventTransitionState	
+item	transitionState	transition_state	Method	dispatcher	NavigationEventDispatcher		Ref	StateFlow<NavigationEventTransitionState>	
+item	transitionState	transition_state	Method	handler	NavigationEventHandler		Ref	NavigationEventTransitionState	
+item	withFallback	with_fallback	Function	dispatcher	NavigationEventDispatcher		None	NavigationEventDispatcher	
+param	on_back_completed_fallback	onBackCompletedFallback	impl OnBackCompletedFallback + 'static	none		0	Fn	0	()		0	0
+item	withFallbacks	with_fallbacks	Function	dispatcher	NavigationEventDispatcher		None	NavigationEventDispatcher	
+param	on_back_completed_fallback	onBackCompletedFallback	impl OnBackCompletedFallback + 'static	none		0	Fn	0	()		0	0
+param	on_forward_completed_fallback	onForwardCompletedFallback	impl OnForwardCompletedFallback + 'static	none		0	Fn	0	()		0	0
+item	withForward	with_forward	Function	handler	NavigationEventHandler		None	NavigationEventHandler<T>	
+param	initial_info	initialInfo	T	none		0
+param	is_back_enabled	isBackEnabled	bool	none		0
+param	is_forward_enabled	isForwardEnabled	bool	none		0
+param	callbacks	callbacks	impl NavigationEventHandlerCallbacks<T>	none		0
+item	withParent	with_parent	Function	dispatcher	NavigationEventDispatcher		None	NavigationEventDispatcher	
+param	parent	parent	&NavigationEventDispatcher	none		0
+deref	ComposeNavigationEventDispatcherOwner	NavigationEventDispatcherOwner
+deref	DirectNavigationEventInput	NavigationEventInput
+deref	NavigationEventDispatcherOwner	KtClassOf
+deref	NavigationEventHandlerCallbacks	KtClassOf
+deref	NavigationEventInfo	DynEq
+deref	NavigationEventInfo	KtClassOf
+deref	NavigationEventInputCallbacks	KtClassOf
+deref	OnBackCompletedFallback	KtClassOf
+deref	OnForwardCompletedFallback	KtClassOf
+type	NavigationEventInfo.None	NavigationEventInfoNone
+type	NavigationEventTransitionState.InProgress	NavigationEventTransitionStateInProgress
+generics	NavigationEventHandler	1	T
+generics	NavigationEventHandlerCallbacks	1	T
+generics	NavigationEventState	1	T
+fn-bounds	compose		NavigationBackHandler	1	T	NavigationEventInfo + Clone + PartialEq
+fn-bounds	compose		NavigationEventHandler	1	T	NavigationEventInfo + Clone + PartialEq
+fn-bounds	compose		NavigationForwardHandler	1	T	NavigationEventInfo + Clone + PartialEq
+fn-bounds	dispatcher	NavigationEventDispatcher	add_handler	1	T	NavigationEventInfo + Clone
+fn-bounds	dispatcher	NavigationEventDispatcher	add_handler_with_priority	1	T	NavigationEventInfo + Clone
+fn-bounds	compose		remember_navigation_event_state	1	T	NavigationEventInfo + Clone + PartialEq
+base	NavigationEventHandler	NavigationEventHandlerCallbacks	0	NavigationEventHandler	0	3	initialInfo	isBackEnabled	isForwardEnabled	0
+param-bounds	ComposeNavigationEventHandler	1	1	NavigationEventInfo
+param-bounds	NavigationEventHandler	1	1	NavigationEventInfo
+param-bounds	NavigationEventState	1	1	NavigationEventInfo
+package	DirectNavigationEventInput
+package	DynEq
+package	LocalNavigationEventDispatcherOwner
+package	LocalNavigationEventDispatcherOwnerLocal
+package	NavigationBackHandler
+package	NavigationEvent
+package	NavigationEventDispatcher
+package	NavigationEventDispatcherArgs
+package	NavigationEventDispatcherOwner
+package	NavigationEventHandler
+package	NavigationEventHandlerCallbacks
+package	NavigationEventHistory
+package	NavigationEventInfo
+package	NavigationEventInput
+package	NavigationEventInputCallbacks
+package	NavigationEventState
+package	NavigationEventTransitionState
+package	NavigationForwardHandler
+package	OnBackCompletedFallback
+package	OnForwardCompletedFallback
+package	addHandler
+package	addInput
+package	asAny
+package	backCancelled
+package	backCompleted
+package	backInfo
+package	backProgressed
+package	backStarted
+package	current
+package	currentIndex
+package	currentInfo
+package	defaultParentNavigationEventDispatcherOwner
+package	direction
+package	dispatchOnBackCancelled
+package	dispatchOnBackCompleted
+package	dispatchOnBackProgressed
+package	dispatchOnBackStarted
+package	dispatchOnForwardCancelled
+package	dispatchOnForwardCompleted
+package	dispatchOnForwardProgressed
+package	dispatchOnForwardStarted
+package	dispose
+package	downcastRef
+package	dynEq
+package	forwardCancelled
+package	forwardCompleted
+package	forwardInfo
+package	forwardProgressed
+package	forwardStarted
+package	history
+package	info
+package	is
+package	isBackEnabled
+package	isEnabled
+package	isForwardEnabled
+package	isIdle
+package	isInProgress
+package	latestEvent
+package	mergedHistory
+package	navigationEventDispatcher
+package	onAdded
+package	onBackCancelled
+package	onBackCompleted
+package	onBackCompletedFallback
+package	onBackProgressed
+package	onBackStarted
+package	onForwardCancelled
+package	onForwardCompleted
+package	onForwardCompletedFallback
+package	onForwardProgressed
+package	onForwardStarted
+package	onHasEnabledHandlersChanged
+package	onHistoryChanged
+package	onRemoved
+package	provides
+package	rememberNavigationEventDispatcherOwner
+package	rememberNavigationEventState
+package	remove
+package	removeInput
+package	setInfo
+package	setIsBackEnabled
+package	setIsEnabled
+package	setIsForwardEnabled
+package	transitionState

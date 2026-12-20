@@ -1,0 +1,285 @@
+[package]
+name = "kompoz-material3"
+description = "KompozR's Material 3 (androidx.compose.material3 1.6): the theme — color schemes (dynamic and from the wallpaper too), typography, shapes, motion —, Text, Surface, Icon, the ripple, dividers, scrims, the design tokens and texts in some 80 languages, and the components"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../../core/kompoz-animation" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+# (stage 15 closing: material3-window-size-class's calculateWindowSizeClass(activity))
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+kompoz-material-ripple = { path = "../kompoz-material-ripple" }
+kompoz-material3-ripple = { path = "../kompoz-material3-ripple" }
+# (stage 16: material3 1.6's navigation transitions take androidx.navigationevent's NavigationEvent)
+kompoz-navigationevent = { path = "../../core/kompoz-navigationevent" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-text = { path = "../../core/kompoz-text" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+# (WP6: pickers) Dates and times by the locale (D4): CLDR's patterns, names, first day of the week, digits; "today"
+# in the system's time zone, kompoz-runtime's (stage 15: every target's).
+icu_calendar = "2.4.0"
+icu_datetime = "2.4.0"
+icu_decimal = "2.4.0"
+icu_locale_core = "2.4.0"
+# (stage 16: the time input reads any script's digits as Kotlin's Char.isDigit/toIntOrNull do: Unicode's Nd)
+icu_properties = "2.4.0"
+writeable = "0.6.4"
+
+[dev-dependencies]
+# (its carousel samples' images and descriptions: tests/kompozResources)
+kompoz-resources = { path = "../kompoz-resources" }
+# (closing: the overlays test's animated vector)
+kompoz-animation-graphics = { path = "../kompoz-animation-graphics" }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
+# (WP4b: icons)
+kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
+# (WP8: the adaptive app bar sample reads the window's size class; a dev-dependency, so no cycle)
+kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive" }
+# (WP8: Scaffold's test of bodies keeping their size has NavigationSuiteScaffoldLayout's cases; integration tests
+# link this crate's one library, so the dev-dependency cycle makes no second copy of its types)
+kompoz-material3-adaptive-navigation-suite = { path = "../kompoz-material3-adaptive-navigation-suite" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# The theme: color schemes (baseline, dynamic, wallpaper), MaterialTheme, typography, shapes, motion, the content
+# color, the scrollbar style (Compose's behaviour).
+[[test]]
+name = "theme"
+harness = false
+
+# Text, ProvideTextStyle, Surface, Icon, Divider, Scrim, Label, the ripple, the minimum interactive size, the
+# internals the components share.
+[[test]]
+name = "components"
+harness = false
+
+# Label and the tooltips' base: the label following its component's interactions, the tooltip position providers,
+# the tooltip scope.
+[[test]]
+name = "label"
+harness = false
+
+# Buttons and floating action buttons (Compose's behaviour, M15's samples).
+[[test]]
+name = "buttons"
+harness = false
+
+# Icon buttons and icon toggle buttons (area A, Compose's behaviour, M15's samples).
+[[test]]
+name = "icon_buttons"
+harness = false
+
+# Cards, chips, badges (area A's containers, Compose's behaviour, M15's samples).
+[[test]]
+name = "containers"
+harness = false
+
+# Buttons and containers together, and the Material halves of earlier tests about buttons and clickables.
+[[test]]
+name = "buttons_and_containers"
+harness = false
+
+# List items (area S: the classic and Expressive interactive and segmented items, Compose's behaviour, M15's samples).
+[[test]]
+name = "lists"
+harness = false
+
+# Bottom sheets (M15's values; Compose's behaviour; M15's BottomSheetSamples
+# and DragHandleSamples): BottomSheet, ModalBottomSheet, BottomSheetScaffold, SheetState, VerticalDragHandle.
+[[test]]
+name = "sheets"
+harness = false
+
+# Snackbars and plain tooltips (M15's values; Compose's behaviour;
+# M15's SnackbarSamples and TooltipSamples' plain tooltips): Snackbar, SnackbarHost(State), TooltipBox, PlainTooltip.
+[[test]]
+name = "snackbars_tooltips"
+harness = false
+
+# (WP7: search) Search bars (M15's values; Compose's behaviour; M15's
+# SearchBarSamples): SearchBar, DockedSearchBar, the expanded search bars, TopSearchBar, AppBarWithSearch.
+[[test]]
+name = "search_bar"
+harness = false
+
+# (WP7: carousel) Carousels (Compose's values; Compose's keyline math and
+# behaviour; 1.6's CarouselSamples and parallax scroll effect).
+[[test]]
+name = "carousel"
+harness = false
+
+# (WP5: tabs) Tabs and tab rows (Compose's behaviour, M15's TabSamples).
+[[test]]
+name = "tabs"
+harness = false
+
+# (WP5: dialogs) Alert dialogs and basic alert dialogs (Compose's behaviour,
+# M15's AlertDialogSamples).
+[[test]]
+name = "dialogs"
+harness = false
+
+# (WP5: swipe to dismiss and pull to refresh) Swipe to dismiss and pull to refresh (M15's
+# values), Compose's behaviour, M15's SwipeToDismissSamples and PullToRefreshSamples.
+[[test]]
+name = "swipe_pull"
+harness = false
+
+# The text fields: filled, outlined and secure, on both engines — their decoration (label, placeholder, icons,
+# prefix and suffix, supporting text), colors, shapes, the indicator line, the outline's cut, the layouts.
+[[test]]
+name = "text_field"
+harness = false
+
+# The menus: the dropdown menu and its items (standard, and the Expressive checkable, selectable and shaped ones),
+# the Expressive menu's popup and groups, their colors and shapes, the exposed dropdown menu and its anchors.
+[[test]]
+name = "menus"
+harness = false
+
+# The Material halves of the text field tests whose editing halves are foundation's: the
+# decoration's geometry (16 dp in, 56 dp tall, 280 dp wide), line limits, baselines, the theme's selection colors,
+# taps, selections, handles and the magnifier placed from the Material field's inset.
+[[test]]
+name = "text_field_halves"
+harness = false
+
+# (WP4b: rail) Navigation rails and wide navigation rails (M15's values,
+# Compose's behaviour, M15's NavigationRailSamples).
+[[test]]
+name = "navigation_rail"
+harness = false
+
+# (WP4b: bar) Navigation bars and short navigation bars (M15's values,
+# Compose's behaviour, M15's NavigationBarSamples and BadgeSamples' NavigationBarItemWithBadge).
+[[test]]
+name = "navigation_bar"
+harness = false
+
+# (WP4b: drawer) Navigation drawers (M15's values, Compose's behaviour, M15's
+# DrawerSamples): ModalNavigationDrawer, DismissibleNavigationDrawer, PermanentNavigationDrawer, the sheets, DrawerState,
+# NavigationDrawerItem.
+[[test]]
+name = "navigation_drawer"
+harness = false
+
+# The selection controls: Checkbox, TriStateCheckbox, RadioButton, Switch — drawing and animating as Compose's
+# (1.4's values, 1.5's checkbox styling fix), their colors, ripple, room to touch and semantics.
+[[test]]
+name = "controls"
+harness = false
+
+# The sliders: Slider (plain, slots, state), RangeSlider, VerticalSlider, their states and SliderDefaults' thumbs
+# and tracks — taps, drags, steps, keys, RTL, interactions, semantics, drawing (M15's behaviour).
+[[test]]
+name = "slider"
+harness = false
+
+# The progress indicators: LinearProgressIndicator, CircularProgressIndicator (determinate, endless, the deprecated
+# value forms), the wavy ones (Expressive), their defaults: drawing, gaps, stop indicators, RTL, animations,
+# semantics (M15 behaviour).
+[[test]]
+name = "progress"
+harness = false
+
+# The loading indicators (Expressive): LoadingIndicator and ContainedLoadingIndicator, determinate and endless, their
+# defaults: morphs, turns, sizes, colors, semantics (M15 behaviour).
+[[test]]
+name = "loading_indicator"
+harness = false
+
+# (WP6: date pickers) Date pickers, date range pickers, their input modes and the dialog (Compose's
+# behaviour, M15's DatePickerSamples), the calendar model and the locale's date formats.
+[[test]]
+name = "date_picker"
+harness = false
+
+# (WP6: time pickers) Time pickers, time inputs and the dialog (Compose's
+# behaviour, M15's TimePickerSamples).
+[[test]]
+name = "time_picker"
+harness = false
+
+# (WP4a: scaffold) The scaffold (M15's values; Compose's behaviour: the slots'
+# places, the FAB's positions, the snackbar, the content's padding and insets; M15's ScaffoldSamples and animated FAB samples).
+[[test]]
+name = "scaffold"
+harness = false
+
+# (WP4a: top app bars) The top app bars (M15's values; Compose's behaviour:
+# the state, the scroll behaviors, the drags, the colors, the overrides, the defaults; M15's AppBarSamples' top bars).
+[[test]]
+name = "top_app_bars"
+harness = false
+
+# (WP4a: bottom app bars) The bottom app bars, AppBarRow and AppBarColumn (M15's
+# values; Compose's behaviour: the state and its saver, the exit-always behavior, the drags, the defaults, the items and
+# the overflow menu; M15's AppBarSamples' bottom bars).
+[[test]]
+name = "bottom_app_bars"
+harness = false
+
+# (WP4a: toolbar) The floating toolbars (M15's values; Compose's behaviour: the
+# screen reader's actions, the FABs, the balanced padding, the nested scroll, the exit-always behavior, the overrides,
+# the defaults; M15's FloatingToolbarSamples).
+[[test]]
+name = "floating_toolbar"
+harness = false
+
+# (WP1b: toggle_split) Toggle buttons (M15's values, Compose's
+# behaviour, M15's ToggleButtonSamples): ToggleButton, Elevated/Tonal/OutlinedToggleButton, ToggleButtonDefaults.
+[[test]]
+name = "toggle_buttons"
+harness = false
+
+# (WP1b: toggle_split) Split buttons (M15's values, Compose's behaviour,
+# M15's SplitButtonSamples): SplitButtonLayout, SplitButtonDefaults' buttons, sizes and shapes.
+[[test]]
+name = "split_buttons"
+harness = false
+
+# (WP1b: group) Button groups (connected groups, expressive named arguments, the group's
+# whole-pixel part; Compose's behaviour; M15's ButtonGroupSamples): ButtonGroup, ButtonGroupScope, ButtonGroupDefaults.
+[[test]]
+name = "button_groups"
+harness = false
+
+# (WP1b: fab_segmented) Segmented buttons (M15's values, Compose's
+# behaviour, M15's SegmentedButtonSamples): Single/MultiChoiceSegmentedButtonRow, SegmentedButton, the defaults.
+[[test]]
+name = "segmented_buttons"
+harness = false
+
+# (WP1b: fab_segmented) The FAB menu (M15's values,
+# Compose's behaviour, M15's FloatingActionButtonMenuSample): FloatingActionButtonMenu, ToggleFloatingActionButton.
+[[test]]
+name = "fab_menu"
+harness = false
+
+# The cross-area tests whose components span several areas, each kept whole: whole pixels, composing only
+# as components turn, Material's states saved with the process.
+[[test]]
+name = "cross_area"
+harness = false
+
+# (stage 16 C1) KompozR's own number field, masks and one-time code field (Compose has none).
+[[test]]
+name = "number_and_code_fields"
+harness = false
+
+# (stage 16 M3b) material3 1.6's visual-only scrollbar (Compose's behaviour, 1.6's ScrollbarSamples).
+[[test]]
+name = "scrollbar"
+harness = false
+
+# (stage 16 M3b) material3 1.6's navigation transitions (Compose's behaviour, 1.6's TransitionSamples).
+[[test]]
+name = "navigation_transitions"
+harness = false

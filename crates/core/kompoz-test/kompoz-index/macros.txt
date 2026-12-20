@@ -1,0 +1,65 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* super KeyInjectionScope - InjectionScope
+* super MouseInjectionScope - InjectionScope
+* super RecordingCanvas - GraphicsContext
+* kompozable Text rddd crates/core/kompoz-test/src/text.rs
+* super TouchInjectionScope - InjectionScope
+* method advance_time_by rd crates/core/kompoz-test/src/lib.rs MainClock
+* method advance_time_until dr crates/core/kompoz-test/src/lib.rs MainClock
+* method-lambdas advance_time_until 2/1:condition:v0 crates/core/kompoz-test/src/lib.rs MainClock
+* method-lambdas animate_move_along 2/0:curve:v1 crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method animate_move_by rd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method animate_move_to rd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method click d crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method click dd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method double_click dd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method double_click dd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method drag_and_drop rrdd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method enter d crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method exit d crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method long_click dd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method long_click dd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method-lambdas new 1/0:content:F0 crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method-lambdas new 2/1:matcher:V1 crates/core/kompoz-test/src/matcher.rs SemanticsMatcher
+* method on_all_nodes rd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method on_all_nodes_with_content_description rddd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method on_all_nodes_with_tag rd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method on_all_nodes_with_text rddd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method on_node rd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method on_node_with_content_description rddd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method on_node_with_tag rd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method on_node_with_text rddd crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method-lambdas perform_key_input 1/0:block:f1 crates/core/kompoz-test/src/input.rs SemanticsNodeInteraction
+* method-lambdas perform_mouse_input 1/0:block:f1 crates/core/kompoz-test/src/input.rs SemanticsNodeInteraction
+* method-lambdas perform_semantics_action_with 2/1:invocation:f1 crates/core/kompoz-test/src/interaction.rs SemanticsNodeInteraction
+* method-lambdas perform_touch_input 1/0:block:f1 crates/core/kompoz-test/src/input.rs SemanticsNodeInteraction
+* method pinch rrrrd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method press d crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method press_key rd crates/core/kompoz-test/src/input.rs KeyInjectionScope
+* method release d crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method right_click d crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method-lambdas run_on_idle 1/0:action:v0 crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method-lambdas run_without_implicit_wait 1/0:block:v0 crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method scroll rd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method-lambdas set_content 1/0:content:F0 crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method smooth_scroll rdd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method swipe rrd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method-lambdas swipe_along 3/0:curve:V1 crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method swipe_down ddd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method swipe_left ddd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method swipe_right ddd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method swipe_up ddd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method swipe_with_velocity rrrd crates/core/kompoz-test/src/input.rs TouchInjectionScope
+* method triple_click dd crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method wait_until ddr crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method-lambdas wait_until 3/2:condition:v0 crates/core/kompoz-test/src/lib.rs KompozTestRule
+* method-lambdas with_key_down 2/1:block:f1 crates/core/kompoz-test/src/input.rs KeyInjectionScope
+* method-lambdas with_key_down 2/1:block:f1 crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method-lambdas with_key_toggled 2/1:block:f1 crates/core/kompoz-test/src/input.rs KeyInjectionScope
+* method-lambdas with_keys_down 2/1:block:f1 crates/core/kompoz-test/src/input.rs KeyInjectionScope
+* method-lambdas with_keys_down 2/1:block:f1 crates/core/kompoz-test/src/input.rs MouseInjectionScope
+* method-lambdas with_keys_toggled 2/1:block:f1 crates/core/kompoz-test/src/input.rs KeyInjectionScope
+* method-lambdas with_viewport 2/0:content:F0 crates/core/kompoz-test/src/lib.rs KompozTestRule
