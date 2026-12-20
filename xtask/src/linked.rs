@@ -204,7 +204,8 @@ mod tests {
         let package = |name: &str, dir: PathBuf, web: &str| {
             format!(
                 r#"{{"name":"{name}","version":"0.3.0","id":"{name}","manifest_path":"{}","metadata":{web}}}"#,
-                dir.join("Cargo.toml").display()
+                // (JSON's string: a Windows path's backslashes escaped)
+                dir.join("Cargo.toml").display().to_string().replace('\\', "\\\\")
             )
         };
         let mut packages = vec![package(app, root.join("examples").join(app), "null")];
