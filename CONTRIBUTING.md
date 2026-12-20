@@ -57,6 +57,16 @@ Per platform:
 
 Others: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`.
 
+## Budgets
+
+What an app built on KompozR costs is held to the numbers of `xtask/budgets.txt`, checked by CI's `linux` job:
+
+- **Crates** (`crates` lines): the most crates the counter example and the umbrella's core build (`cargo tree -e normal,build`). `cargo xtask budgets --check` fails above them, and says when a package is under its number.
+- **Binary size** (`size` lines, per target): the counter's release binary, stripped, may be at most the recorded bytes plus the line's tolerance (3%). `cargo xtask budgets --size` builds it in release for the host, strips a copy, prints the size and the delta, and fails above the tolerance. Each line says where it was measured (`ci-rustc-<version>` or `local-rustc-<version>`): a different toolchain or linker gives a different size, so the check fails only where its number was measured (CI against CI's number) and only warns elsewhere. CI puts the numbers in the job's summary, with the lines it would record.
+- **Build time** (`build-seconds` lines): the release build's time `--size` measured, a warning above the recorded seconds times the line's factor (1.5), never a failure.
+
+A budget goes down by a commit whenever it can. Raising one is a decision: make it on purpose, in a commit of its own whose message says why (a library the core needs now, a feature worth its bytes). To update the numbers: `cargo xtask budgets` writes the `crates` lines from what `cargo tree` says; `cargo xtask budgets --size --update` writes the host's `size` and `build-seconds` lines from what it measured where it runs. For CI's numbers (the ones the check holds CI to), copy the lines the `linux` job's summary prints into `xtask/budgets.txt`. A toolchain update that moves the size past the tolerance is updated the same way, saying so in the message.
+
 ## Code
 
 - **Compose's names and behaviour.** Composables, constants and types keep Compose's names (`Column`, `Arrangement.spacedBy`); Rust's methods and parameters are their snake case (`spaced_by`, `vertical_arrangement`). Compose and the original libraries are the reference for API and behaviour; where KompozR does something differently, the code says why.

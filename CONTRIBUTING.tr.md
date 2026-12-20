@@ -57,6 +57,16 @@ Platformlara göre:
 
 Öbürleri: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`.
 
+## Bütçeler
+
+KompozR üzerine kurulan bir uygulamanın maliyeti `xtask/budgets.txt`'teki sayılarla sınırlanır; sürekli tümleştirmenin `linux` işi denetler:
+
+- **Paketler** (`crates` satırları): sayaç örneğinin ve şemsiye paketin çekirdeğinin derlediği en çok paket sayısı (`cargo tree -e normal,build`). `cargo xtask budgets --check` bunları aşınca başarısız olur, bir paket sayısının altındaysa söyler.
+- **İkili dosya boyutu** (`size` satırları, hedef başına): sayacın sürüm derlemesi, sembolleri ayıklanmış olarak, en çok kaydedilen bayt artı satırın toleransı (%3) kadar olabilir. `cargo xtask budgets --size` onu ana makine için sürüm kipinde derler, bir kopyasının sembollerini ayıklar, boyutu ve farkı yazar, tolerans aşılınca başarısız olur. Her satır nerede ölçüldüğünü söyler (`ci-rustc-<sürüm>` ya da `local-rustc-<sürüm>`): başka bir araç zinciri ya da bağlayıcı başka bir boyut verir, bu yüzden denetim yalnızca sayısının ölçüldüğü yerde başarısız olur (sürekli tümleştirme kendi sayısına karşı), başka yerde yalnızca uyarır. Sürekli tümleştirme sayıları, kaydedeceği satırlarla birlikte işin özetine yazar.
+- **Derleme süresi** (`build-seconds` satırları): `--size`'ın ölçtüğü sürüm derlemesinin süresi; kaydedilen saniyenin satırdaki çarpanla (1,5) çarpımını aşınca bir uyarı, hiçbir zaman başarısızlık değil.
+
+Bir bütçe, düşebildiğinde bir işlemeyle düşer. Yükseltmek bir karardır: bilerek, nedenini iletisinde söyleyen ayrı bir işlemeyle yapılır (çekirdeğin artık gerektirdiği bir kitaplık, baytlarına değen bir özellik). Sayıları güncellemek için: `cargo xtask budgets`, `crates` satırlarını `cargo tree`'nin söylediğinden yazar; `cargo xtask budgets --size --update`, ana makinenin `size` ve `build-seconds` satırlarını çalıştığı yerde ölçtüğünden yazar. Sürekli tümleştirmenin sayıları için (denetimin onu tuttuğu sayılar) `linux` işinin özetinde yazan satırları `xtask/budgets.txt`'e kopyalayın. Boyutu toleransın ötesine taşıyan bir araç zinciri güncellemesi de aynı yolla güncellenir, iletide bu söylenerek.
+
 ## Kod
 
 - **Compose'un adları ve davranışı.** Oluşturulabilirler, sabitler ve türler Compose'daki adlarını korur (`Column`, `Arrangement.spacedBy`); Rust'ın yöntemleri ve parametreleri onların alt çizgili biçimidir (`spaced_by`, `vertical_arrangement`). API ve davranış için başvuru Compose ve özgün kitaplıklardır; KompozR bir şeyi farklı yapıyorsa kod nedenini söyler.
