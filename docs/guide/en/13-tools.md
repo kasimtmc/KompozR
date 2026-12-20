@@ -111,6 +111,15 @@ cargo xtask package android --package my-app   # an APK signed with the debug ke
 cargo xtask package web --package my-app       # the page and its files, as .zip
 ```
 
+What's packaged follows your features: an app ships only the KompozR libraries it added. `cargo xtask package` reads the libraries from the app's own dependency graph for the platform (`cargo tree -p my-app --target …`: the `kompoz` features its Cargo.toml enables, or a library's crate it depends on directly), and each library brings its platform parts only when it is there:
+
+- Android: its Gradle module (`:kompoz-camera` with `camera`, `:kompoz-media` and the streaming formats' with `media`, …) and, merged from the module's manifest, its permissions and components (CAMERA only with `camera`; POST_NOTIFICATIONS and the job service only with `notifications`). The app's `android/settings.gradle.kts` (the one `cargo xtask new --android` writes) finds the modules itself by running `cargo tree` and `cargo metadata`, so `./gradlew assembleDebug` alone builds the same APK; adding a feature to Cargo.toml adds its module at the next build. It writes the list to `android/build/kompozr-modules.txt`, which `package android --check` compares with its own, and checks that no left-out module's permission is in the merged manifest.
+- The web: the library's JavaScript (`[package.metadata.kompoz.web]`: the media library's decoding worker, the WebView's, …) beside the page.
+- Linux: what the .deb, .rpm and AUR package ask of the system (GStreamer recommended with `media`, WPE WebKit with `webview`, libmpv with `mpv`, polkit with `authentication`) and the Flatpak's permissions (the Secret Service with `secrets`, the tray's D-Bus names with `tray`, the MPRIS name with `media-control`, feedbackd with `haptics`, every device with `camera`).
+- macOS: the Info.plist's `NSCameraUsageDescription` with `camera`. Windows: libmpv only with `mpv`.
+
+The counter (the core alone) gets `:kompoz` (the core's Android half), no library's module, script or system package; the showcase (`full`) gets all of them.
+
 On Linux the .deb (dpkg-deb), the .rpm (rpmbuild) and the AUR's package (its PKGBUILD and .SRCINFO, built by makepkg on Arch) install the app under /usr and say what it needs of the system: the Vulkan loader, the display's libraries, libmpv where it plays with mpv. Each is made where its tool is (`--deb`, `--rpm`, `--aur` require it; `--no-deb` … leave it out). The desktop entry says what the app opens and how it is given several files at once ("Open with"), from the manifest:
 
 ```toml
