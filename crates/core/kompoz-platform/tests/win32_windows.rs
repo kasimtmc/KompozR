@@ -49,10 +49,10 @@ mod on_windows {
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEINPUT, SendInput};
     use windows::Win32::UI::WindowsAndMessaging::{
-        AllowSetForegroundWindow, FindWindowExW, FindWindowW, GetClientRect, GetForegroundWindow, GetWindowRect,
-        GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE,
-        SW_RESTORE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetCursorPos, SetForegroundWindow, SetWindowPos,
-        ShowWindow, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_KEYDOWN, WM_LBUTTONDBLCLK,
+        FindWindowExW, FindWindowW, GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+        IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE,
+        SWP_NOSIZE, SWP_NOZORDER, SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, WM_APP, WM_CLOSE,
+        WM_CONTEXTMENU, WM_KEYDOWN, WM_LBUTTONDBLCLK,
     };
     use windows_core::{HSTRING, PCWSTR, w};
 
@@ -673,13 +673,13 @@ mod on_windows {
             // (The shell lets the app whose tray icon is clicked take the foreground: the click is the user's input, and
             // the shell, the foreground's then, allows the icon's process it — AllowSetForegroundWindow — before it
             // posts the callback, a right the app uses whenever it opens its panel, on its own thread. The callback
-            // posted here isn't an input: the process given one first (see `give_input`), then allowed the foreground
-            // as the shell allows it.)
-            give_input(main);
-            // SAFETY: a call of the system's, about the process itself.
-            if let Err(e) = unsafe { AllowSetForegroundWindow(GetCurrentProcessId()) } {
-                eprintln!("the foreground not allowed ({e}; the foreground window {})", foreground());
-            }
+            // posted here isn't an input, and only the foreground's process can give that right (CI's runner: the
+            // desktop's): the app's main window brought in front first, as a click on it would (see `to_foreground`),
+            // the app's process is the foreground's, whose windows may take it.)
+            to_foreground(main);
+            until("the main window in front before the click", || {
+                (unsafe { GetForegroundWindow() } == main).then_some(())
+            });
             callback(helper, 1, WM_LBUTTONDBLCLK, at);
             let panel = until("the panel", || shown("Panel"));
             assert_eq!(*PANEL_AT.lock().unwrap(), Some(at), "on_action given the click's point");
