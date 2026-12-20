@@ -10,7 +10,9 @@
 //!
 //! Each says what it needs of the system, which the layout's program loads (the Vulkan loader, the display's client
 //! libraries, libxkbcommon; libcurl for images from the network and a Vulkan driver recommended), libmpv where the
-//! app plays with kompoz-mpv (libraries.rs), polkit where it has an authentication prompt; the program's own
+//! app plays with kompoz-mpv (libraries.rs), polkit where it has an authentication prompt, GStreamer where it has
+//! the media library and WPE WebKit where it has the WebView (both recommended: loaded at run time) — each only
+//! where the app's build has the KompozR library (stage 20, linked.rs: a counter asks for none of it); the program's own
 //! libraries (glibc's, its version from the program's symbols) as each distribution's tools find them. The deb's
 //! and the AUR's description's first line is the app's name (what package managers list) with its summary; the
 //! rpm's Summary is the summary alone (rpm lists the name beside it).
@@ -27,13 +29,22 @@ use super::{run_checked, write_file};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// What a package needs of the system beyond the program's own linked libraries, by kind.
-#[derive(Debug, Clone, PartialEq)]
+/// What a package needs of the system beyond the program's own linked libraries, by kind: each only where the app's
+/// build has the KompozR library that needs it (linux.rs's `needs`).
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Needs {
     pub mpv: bool,
     pub polkit: bool,
     /// The newest glibc the program asks for (2, x).
     pub glibc: Option<(u32, u32)>,
+    /// GStreamer and its base and good plugins: the media library's player (kompoz-media, `playbin3`, loaded at run
+    /// time).
+    pub gstreamer: bool,
+    /// WPE WebKit 2.0: the WebView's engine (kompoz-webview, loaded at run time).
+    pub wpe: bool,
+    /// The Flatpak's permissions beyond the window's, the GPU's and the network's: the libraries' D-Bus names and
+    /// devices (linux.rs's `sandbox`).
+    pub sandbox: Vec<String>,
 }
 
 /// The deb's architecture for a Linux one.
@@ -278,6 +289,17 @@ pub(crate) fn deb_control(app: &App, arch: &str, installed_kib: u64, needs: &Nee
     if needs.polkit {
         recommends.push("polkitd | policykit-1");
     }
+    if needs.gstreamer {
+        recommends.extend([
+            "libgstreamer1.0-0",
+            "libgstreamer-plugins-base1.0-0",
+            "gstreamer1.0-plugins-base",
+            "gstreamer1.0-plugins-good",
+        ]);
+    }
+    if needs.wpe {
+        recommends.push("libwpewebkit-2.0-1");
+    }
     // (lines of at most 80 columns with their leading space)
     let body: String = wrapped(description_of(app), 79)
         .iter()
@@ -443,6 +465,18 @@ pub(crate) fn rpm_spec(app: &App, tree: &Path, files: &[String], needs: &Needs) 
     if needs.polkit {
         recommends.push("polkit".to_string());
     }
+    if needs.gstreamer {
+        // (GStreamer's libraries the player opens, base's with its plugins, playbin3 among them; good's demuxers)
+        recommends.extend(
+            ["libgstreamer-1.0.so.0", "libgstapp-1.0.so.0", "libgstvideo-1.0.so.0", "libgstpbutils-1.0.so.0"]
+                .iter()
+                .map(|s| soname(s)),
+        );
+        recommends.push("gstreamer1-plugins-good".to_string());
+    }
+    if needs.wpe {
+        recommends.push(soname("libWPEWebKit-2.0.so.1"));
+    }
     let url = if app.homepage.is_empty() { String::new() } else { format!("URL: {}\n", app.homepage) };
     let lines = |key: &str, items: &[String]| items.iter().map(|i| format!("{key}: {i}\n")).collect::<String>();
     // (`%` is a macro's sign in a spec: doubled in what the app says)
@@ -550,6 +584,13 @@ fn aur(app: &App, arch: &str, tarball: &str, sha256: &str, needs: &Needs) -> Aur
     ];
     if needs.polkit {
         optdepends.push("polkit: the authentication prompt".to_string());
+    }
+    if needs.gstreamer {
+        optdepends.push("gst-plugins-base: playing media (GStreamer's playbin3)".to_string());
+        optdepends.push("gst-plugins-good: playing media (MP4, WebM, …)".to_string());
+    }
+    if needs.wpe {
+        optdepends.push("wpewebkit: the WebView".to_string());
     }
     Aur {
         pkgver: arch_version(&app.version),
@@ -683,7 +724,7 @@ mod tests {
     use crate::package::desktop::tests::sample_app;
 
     fn needs() -> Needs {
-        Needs { mpv: true, polkit: false, glibc: Some((2, 34)) }
+        Needs { mpv: true, glibc: Some((2, 34)), ..Default::default() }
     }
 
     #[test]
@@ -704,7 +745,18 @@ mod tests {
         assert!(control.contains("\nInstalled-Size: 1234\n"));
         assert!(control.contains("\nSection: devel\n"));
         assert!(control.contains("\nDescription: KompozR Showcase - Every KompozR component\n KompozR's showcase"));
-        assert!(!control.contains("polkit"));
+        assert!(!control.contains("polkit") && !control.contains("gstreamer") && !control.contains("wpewebkit"));
+        // (the media library's GStreamer, the WebView's WPE WebKit: only where the app has them)
+        let both = Needs { gstreamer: true, wpe: true, ..needs() };
+        let control = deb_control(&sample_app(), "x86_64", 1234, &both);
+        assert!(control.contains(", gstreamer1.0-plugins-good, libwpewebkit-2.0-1\n"), "{control}");
+        let spec = rpm_spec(&sample_app(), Path::new("/w/tree"), &[], &both);
+        assert!(spec.contains("\nRecommends: libgstreamer-1.0.so.0()(64bit)\n"), "{spec}");
+        assert!(spec.contains("\nRecommends: libWPEWebKit-2.0.so.1()(64bit)\n"), "{spec}");
+        let text = pkgbuild(&sample_app(), &aur(&sample_app(), "x86_64", "t.tar.gz", "abc", &both), "top");
+        assert!(text.contains("'wpewebkit: the WebView'") && text.contains("'gst-plugins-good: "), "{text}");
+        let spec = rpm_spec(&sample_app(), Path::new("/w/tree"), &[], &needs());
+        assert!(!spec.contains("gst") && !spec.contains("WPE"));
     }
 
     #[test]

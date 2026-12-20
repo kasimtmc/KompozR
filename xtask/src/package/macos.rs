@@ -3,7 +3,8 @@
 //! ```text
 //! <Name>.app/Contents/
 //!   Info.plist                its id, names, version, program, icon; NSHighResolutionCapable; macOS 11 at least
-//!                             (NSSavePanel's allowedContentTypes, the oldest API the platform needs)
+//!                             (NSSavePanel's allowedContentTypes, the oldest API the platform needs); with the
+//!                             camera library (stage 20: the app's build has it, linked.rs) NSCameraUsageDescription
 //!   MacOS/<program>           and the files it reads beside itself ([package.metadata.kompoz] include)
 //!   Resources/<program>.icns  the app's icons (PNG members: icp4…ic10, the Retina ones too)
 //!   Resources/licenses/       KompozR's LICENSE and NOTICE, the crates' (THIRD-PARTY.txt, crates/), the app's own
@@ -77,8 +78,9 @@ fn app_category(categories: &[String]) -> &'static str {
     "public.app-category.utilities"
 }
 
-/// The bundle's Info.plist.
-pub(crate) fn info_plist(app: &App) -> String {
+/// The bundle's Info.plist; `camera`: the app has the camera library (its usage description, without which macOS
+/// ends an app that asks for the camera: kompoz-camera then doesn't ask).
+pub(crate) fn info_plist(app: &App, camera: bool) -> String {
     let entries: [(&str, String); 14] = [
         ("CFBundleDevelopmentRegion", "en".into()),
         ("CFBundleDisplayName", app.name.clone()),
@@ -105,6 +107,10 @@ pub(crate) fn info_plist(app: &App) -> String {
     // (Retina: drawn at the screen's scale; the GPU switching left to the system)
     text.push_str("\t<key>NSHighResolutionCapable</key>\n\t<true/>\n");
     text.push_str("\t<key>NSSupportsAutomaticGraphicsSwitching</key>\n\t<true/>\n");
+    if camera {
+        let why = format!("{} uses the camera.", app.name);
+        text.push_str(&format!("\t<key>NSCameraUsageDescription</key>\n\t<string>{}</string>\n", xml_escaped(&why)));
+    }
     text.push_str("</dict>\n</plist>\n");
     text
 }
@@ -122,7 +128,9 @@ pub(crate) fn bundle(root: &Path, app: &App, program: &Path, target: &str, dir: 
         let name = source.file_name().ok_or_else(|| format!("include {include}: no file name"))?;
         copy_tree(&source, &contents.join("MacOS").join(name))?;
     }
-    std::fs::write(contents.join("Info.plist"), info_plist(app)).map_err(|e| format!("Info.plist: {e}"))?;
+    let manifest = (!app.in_kompozr).then_some(app.manifest.as_path());
+    let camera = crate::linked::linked(root, manifest, &app.package, target)?.has_library("camera");
+    std::fs::write(contents.join("Info.plist"), info_plist(app, camera)).map_err(|e| format!("Info.plist: {e}"))?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| format!("PkgInfo: {e}"))?;
     let resources = contents.join("Resources");
     std::fs::create_dir_all(&resources).map_err(|e| format!("{}: {e}", resources.display()))?;
@@ -238,7 +246,12 @@ mod tests {
 
     #[test]
     fn the_info_plist_names_the_bundle() {
-        let text = info_plist(&sample_app());
+        let text = info_plist(&sample_app(), false);
+        assert!(!text.contains("NSCameraUsageDescription"));
+        assert!(
+            info_plist(&sample_app(), true)
+                .contains("<key>NSCameraUsageDescription</key>\n\t<string>KompozR Showcase uses the camera.</string>")
+        );
         let root = crate::xml::parse(&text).expect("well-formed");
         let dict = root.element("dict").unwrap();
         let children: Vec<_> = dict.elements().collect();

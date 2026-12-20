@@ -69,10 +69,6 @@ pub(crate) struct Linked {
 }
 
 impl Linked {
-    pub fn has(&self, krate: &str) -> bool {
-        self.crates.iter().any(|c| c.name == krate)
-    }
-
     /// The KompozR libraries among them (`core`, `media`, `camera`, …).
     pub fn libraries(&self) -> BTreeSet<&str> {
         self.crates.iter().filter_map(|c| c.library.as_deref()).collect()
@@ -281,8 +277,7 @@ mod tests {
         let modules: BTreeSet<String> = showcase.android_modules().into_iter().map(|m| m.project).collect();
         assert_eq!(modules, all);
         let table = table();
-        let every: BTreeSet<&str> =
-            table.libraries.iter().map(|l| l.name.as_str()).filter(|l| *l != "test").collect();
+        let every: BTreeSet<&str> = table.libraries.iter().map(|l| l.name.as_str()).filter(|l| *l != "test").collect();
         assert!(every.is_subset(&showcase.libraries()), "{:?}", every.difference(&showcase.libraries()));
         let web = linked(&root, None, "showcase", WEB_TARGET).unwrap();
         let modules: BTreeSet<&str> =

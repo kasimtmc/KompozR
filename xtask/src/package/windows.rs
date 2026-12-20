@@ -1,6 +1,7 @@
 //! `cargo xtask package windows`: windows-dist's folder (the program with its resources checked, the files it reads
 //! beside itself, Mesa's lavapipe and the Vulkan loader for computers without a driver, libmpv where it plays with
-//! it (the manifest's `mpv` passed on as `--needs-mpv`/`--no-mpv`), the licenses: see
+//! it (the manifest's `mpv` passed on as `--needs-mpv`/`--no-mpv`; without it, `--no-mpv` where the app's build
+//! hasn't the mpv library, stage 20's linked.rs), the licenses: see
 //! windows_dist.rs) as `<package>-<version>-windows-<arch>.zip`, the folder at its top. Windows unpacks zips itself
 //! (Explorer's "Extract all"), so nothing has to be installed to open it; the program runs from where it lands.
 
@@ -27,9 +28,12 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
         args.push("--no-build");
     }
     // (the manifest's say, where --no-mpv isn't asked for here)
+    let manifest_path = (!app.in_kompozr).then_some(app.manifest.as_path());
+    let mpv = crate::linked::linked(root, manifest_path, &app.package, &target)?.has_library("mpv");
     match app.mpv.filter(|_| !o.windows.iter().any(|a| a == "--no-mpv")) {
         Some(true) => args.push("--needs-mpv"),
         Some(false) => args.push("--no-mpv"),
+        None if !mpv && !o.windows.iter().any(|a| a == "--no-mpv") => args.push("--no-mpv"),
         None => {}
     }
     args.extend(o.windows.iter().map(String::as_str));

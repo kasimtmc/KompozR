@@ -37,6 +37,7 @@ const MANIFEST_XML: &str = include_str!("../templates/new/android/AndroidManifes
 const MAIN_ACTIVITY: &str = include_str!("../templates/new/android/MainActivity.kt.in");
 // (the showcase's Gradle project is the one kept up to date: the new one is made of its files)
 const ROOT_GRADLE: &str = include_str!("../../examples/showcase/android/build.gradle.kts");
+const SHOWCASE_SETTINGS: &str = include_str!("../../examples/showcase/android/settings.gradle.kts");
 const APP_GRADLE: &str = include_str!("../../examples/showcase/android/app/build.gradle.kts");
 const GRADLE_PROPERTIES: &str = include_str!("../../examples/showcase/android/gradle.properties");
 const THEMES: &str = include_str!("../../examples/showcase/android/app/src/main/res/values/themes.xml");
@@ -336,7 +337,20 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
 fn android_project(root: &Path, dir: &Path, values: &[(&str, &str)], package: &str, id: &str) -> Result<(), String> {
     let android = dir.join("android");
     let showcase = root.join("examples/showcase/android");
-    write(&android.join("settings.gradle.kts"), fill(SETTINGS_GRADLE, values)?.as_bytes())?;
+    // (the template's head, then the showcase's KompozR modules block: the app's crate its own, its manifest beside)
+    let at = SHOWCASE_SETTINGS.find("// The app's crate").ok_or(
+        "the showcase's settings.gradle.kts no longer holds `// The app's crate`: xtask/src/new.rs follows it",
+    )?;
+    let mut modules = replaced(&SHOWCASE_SETTINGS[at..], ".orElse(\"showcase\")", &format!(".orElse(\"{package}\")"))?;
+    modules = replaced(&modules, "rootDir.resolve(\"../../../Cargo.toml\")", "rootDir.resolve(\"../Cargo.toml\")")?;
+    modules = replaced(&modules, "KompozR's\n// workspace, three folders up.", "the app's,\n// beside this folder.")?;
+    modules = replaced(
+        &modules,
+        " The same block is in the settings `cargo xtask new --android` writes.",
+        " (KompozR's examples' settings have the same block.)",
+    )?;
+    let settings = fill(SETTINGS_GRADLE, values)? + &modules;
+    write(&android.join("settings.gradle.kts"), settings.as_bytes())?;
     write(&android.join("build.gradle.kts"), ROOT_GRADLE.as_bytes())?;
     // (cargo-ndk's profile `android`: KompozR's, or the app's own [profile.android] where it is a workspace)
     write(&android.join("gradle.properties"), GRADLE_PROPERTIES.as_bytes())?;
@@ -438,6 +452,10 @@ mod tests {
         android_project(&root, &dir, &values, "my-app", "com.example.my_app").unwrap();
         let app = std::fs::read_to_string(dir.join("android/app/build.gradle.kts")).unwrap();
         assert!(app.contains("namespace = \"com.example.my_app\"") && app.contains(".orElse(\"my-app\")"));
+        let settings = std::fs::read_to_string(dir.join("android/settings.gradle.kts")).unwrap();
+        assert!(settings.contains("rootProject.name = \"my-app\"") && settings.contains(".orElse(\"my-app\")"));
+        assert!(settings.contains("rootDir.resolve(\"../Cargo.toml\")") && settings.contains("kompozrModules"));
+        assert!(!settings.contains("showcase"), "{settings}");
         assert!(dir.join("android/app/src/main/kotlin/com/example/my_app/MainActivity.kt").is_file());
         assert!(dir.join("android/gradle/wrapper/gradle-wrapper.jar").is_file());
         let _ = std::fs::remove_dir_all(&dir);

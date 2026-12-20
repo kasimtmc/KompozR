@@ -233,11 +233,10 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
     let (target, arch) = target_of(o)?;
     // (the host's own build: --target only where asked, so the program is the one `cargo build` makes)
     let program = super::build_program(app, o, o.target.as_deref())?;
-    let needs = Needs {
-        mpv: libraries::uses_mpv(app.mpv, &program)?,
-        polkit: app.authentication.is_some(),
-        glibc: libraries::glibc_needed(&program)?,
-    };
+    let manifest = (!app.in_kompozr).then_some(app.manifest.as_path());
+    let linked = crate::linked::linked(root, manifest, &app.package, &target)?;
+    let needs = needs(app, &linked, &program)?;
+    println!("package: the app's KompozR libraries: {}", linked.libraries().into_iter().collect::<Vec<_>>().join(", "));
     // (libmpv shipped in the AppImage and the Flatpak: found here first, so a package isn't made without it)
     let libmpv = if needs.mpv && (o.appimage || o.flatpak != Flatpak::No) {
         Some(libraries::find_library(LIBMPV).ok_or_else(|| {
@@ -309,7 +308,8 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
                     }
                     None => tree.clone(),
                 };
-                let build = make_flatpak(app, &builder, &flatpak_tree, &staging.join("flatpak"), &arch, &path)?;
+                let build =
+                    make_flatpak(app, &needs.sandbox, &builder, &flatpak_tree, &staging.join("flatpak"), &arch, &path)?;
                 made.push(path.clone());
                 flatpak = Some((builder, build));
             }
@@ -640,17 +640,64 @@ fn command_of(parts: &[String]) -> Command {
     command
 }
 
-/// The Flatpak manifest: the layout (a `dir` source) installed into /app on the runtime.
-pub(crate) fn flatpak_manifest(app: &App, tree: &str) -> String {
-    let finish = [
-        "--share=ipc",
-        "--socket=wayland",
-        "--socket=fallback-x11",
-        "--device=dri",
-        "--share=network",
-        "--talk-name=org.freedesktop.Notifications",
-        "--talk-name=org.kde.StatusNotifierWatcher",
-    ];
+/// What the app's packages ask of the system (system.rs): each by the KompozR library of its build that needs it
+/// (stage 20: an app without the library asks for none of it). libmpv as the manifest says, else where the app has
+/// the mpv library and its program loads libmpv; polkit where it has the authentication library and the manifest's
+/// prompt text (the action installed with it); GStreamer with media; WPE WebKit with the WebView; the Flatpak's
+/// permissions ([`sandbox`]).
+fn needs(app: &App, linked: &crate::linked::Linked, program: &Path) -> Result<Needs, String> {
+    if app.authentication.is_some() && !linked.has_library("authentication") {
+        println!(
+            "package: [package.metadata.kompoz] authentication is set, but the app hasn't the authentication library: \
+             its polkit action is installed, polkit isn't asked for"
+        );
+    }
+    Ok(Needs {
+        mpv: match app.mpv {
+            Some(said) => said,
+            None => linked.has_library("mpv") && libraries::uses_mpv(None, program)?,
+        },
+        polkit: app.authentication.is_some() && linked.has_library("authentication"),
+        glibc: libraries::glibc_needed(program)?,
+        gstreamer: linked.has_library("media"),
+        wpe: linked.has_library("webview"),
+        sandbox: sandbox(app, &linked.libraries()),
+    })
+}
+
+/// The Flatpak's permissions the app's KompozR libraries need beyond a window's, the GPU's and the network's (what
+/// docs/limits.md says each needs in a Flatpak): the tray's StatusNotifierWatcher and notification server; the
+/// secret store's Secret Service; the media controls' MPRIS name (`org.mpris.MediaPlayer2.<id>`); feedbackd for
+/// haptics; every device for the camera (V4L2's). The notifications library's go through the portal (nothing to ask).
+pub(crate) fn sandbox(app: &App, libraries: &std::collections::BTreeSet<&str>) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut add = |library: &str, these: &[&str]| {
+        if libraries.contains(library) {
+            args.extend(these.iter().map(|a| a.to_string()));
+        }
+    };
+    add("tray", &["--talk-name=org.kde.StatusNotifierWatcher", "--talk-name=org.freedesktop.Notifications"]);
+    add("secrets", &["--talk-name=org.freedesktop.secrets"]);
+    add("haptics", &["--talk-name=org.sigxcpu.Feedback"]);
+    add("camera", &["--device=all"]);
+    if libraries.contains("media-control") {
+        // (kompoz-media-control's default name: the id's elements made legal, as its `sanitize_mpris_suffix`)
+        let id: Vec<String> = app
+            .id
+            .split('.')
+            .map(|e| e.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect())
+            .collect();
+        args.push(format!("--own-name=org.mpris.MediaPlayer2.{}", id.join(".")));
+    }
+    args
+}
+
+/// The Flatpak manifest: the layout (a `dir` source) installed into /app on the runtime, with the libraries' own
+/// permissions (`sandbox`).
+pub(crate) fn flatpak_manifest(app: &App, tree: &str, sandbox: &[String]) -> String {
+    let mut finish: Vec<&str> =
+        vec!["--share=ipc", "--socket=wayland", "--socket=fallback-x11", "--device=dri", "--share=network"];
+    finish.extend(sandbox.iter().map(String::as_str));
     let quoted = |items: &[&str]| items.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(", ");
     let json = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
     format!(
@@ -670,6 +717,7 @@ pub(crate) fn flatpak_manifest(app: &App, tree: &str) -> String {
 /// The Flatpak built from the layout at `tree` and exported as `out`; its manifest and build folder.
 fn make_flatpak(
     app: &App,
+    sandbox: &[String],
     builder: &[String],
     tree: &Path,
     dir: &Path,
@@ -678,7 +726,7 @@ fn make_flatpak(
 ) -> Result<(PathBuf, PathBuf), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let manifest = dir.join(format!("{}.json", app.id));
-    write_file(&manifest, flatpak_manifest(app, &tree.to_string_lossy()).as_bytes(), 0o644)?;
+    write_file(&manifest, flatpak_manifest(app, &tree.to_string_lossy(), sandbox).as_bytes(), 0o644)?;
     let (build, repo) = (dir.join("build"), dir.join("repo"));
     let flatpak_arch = if arch == "aarch64" { "aarch64" } else { "x86_64" };
     run_checked(
@@ -729,12 +777,31 @@ mod tests {
 
     #[test]
     fn the_manifest_installs_the_layout() {
-        let text = flatpak_manifest(&sample_app(), "/w/tree");
+        let text = flatpak_manifest(&sample_app(), "/w/tree", &[]);
         let manifest = crate::package::json::parse(&text).expect("JSON");
         assert_eq!(manifest.get("id").as_str(), Some("dev.kompozr.showcase"));
         assert_eq!(manifest.get("runtime-version").as_str(), Some(FLATPAK_RUNTIME_VERSION));
         assert_eq!(manifest.get("command").as_str(), Some("showcase"));
         assert!(manifest.get("finish-args").strings().contains(&"--device=dri".to_string()));
+        // (a core app's Flatpak talks to no service; each library adds its own)
+        assert!(!text.contains("--talk-name") && !text.contains("--own-name"), "{text}");
+        let app = sample_app();
+        assert!(sandbox(&app, &["core", "material3", "notifications"].into()).is_empty());
+        let all = sandbox(&app, &["camera", "core", "haptics", "media-control", "secrets", "tray"].into());
+        assert_eq!(
+            all,
+            [
+                "--talk-name=org.kde.StatusNotifierWatcher",
+                "--talk-name=org.freedesktop.Notifications",
+                "--talk-name=org.freedesktop.secrets",
+                "--talk-name=org.sigxcpu.Feedback",
+                "--device=all",
+                "--own-name=org.mpris.MediaPlayer2.dev.kompozr.showcase",
+            ]
+        );
+        let text = flatpak_manifest(&app, "/w/tree", &all);
+        let manifest = crate::package::json::parse(&text).expect("JSON");
+        assert!(manifest.get("finish-args").strings().ends_with(&all));
         let module = &manifest.get("modules").as_array()[0];
         assert_eq!(module.get("sources").as_array()[0].get("path").as_str(), Some("/w/tree"));
     }
