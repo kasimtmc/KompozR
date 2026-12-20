@@ -6,7 +6,9 @@
 
 use std::path::Path;
 
-pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
+/// The packages (each `kompoz-lsp --check`'s arguments: `-p NAME`, a directory, none for the working directory's)
+/// and cargo's arguments of the task's.
+fn parse<'a>(args: &[&'a str]) -> Result<(Vec<Vec<String>>, Vec<&'a str>), String> {
     let split = args.iter().position(|a| *a == "--").unwrap_or(args.len());
     let (ours, cargo_args) = (&args[..split], args.get(split + 1..).unwrap_or(&[]));
     let mut packages: Vec<Vec<String>> = Vec::new();
@@ -29,6 +31,11 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         // (the working directory's package)
         packages.push(Vec::new());
     }
+    Ok((packages, cargo_args.to_vec()))
+}
+
+pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
+    let (packages, cargo_args) = parse(args)?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut failed = Vec::new();
     for p in &packages {
@@ -38,7 +45,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             .args(["--", "--check"])
             .args(p)
             .arg("--")
-            .args(cargo_args)
+            .args(&cargo_args)
             .status()
             .map_err(|e| format!("cargo: {e}"))?;
         if !status.success() {
@@ -49,3 +56,19 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
 }
 
 const USAGE: &str = "usage: cargo xtask check [-p <package> | <dir>]... [-- <cargo check's arguments>...]";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packages_and_cargos_arguments() {
+        let (p, c) = parse(&["-p", "counter-kotlin", "examples/counter", "--", "--offline", "-j3"]).unwrap();
+        assert_eq!(p, [vec!["-p".to_string(), "counter-kotlin".into()], vec!["examples/counter".into()]]);
+        assert_eq!(c, ["--offline", "-j3"]);
+        let (p, c) = parse(&[]).unwrap();
+        assert_eq!((p, c.len()), (vec![Vec::<String>::new()], 0));
+        assert!(parse(&["--frobnicate"]).is_err());
+        assert!(parse(&["-p"]).is_err());
+    }
+}
