@@ -12,10 +12,10 @@ crates kompoz - 108
 # one's own; elsewhere a warning). `cargo xtask budgets --size --update` writes the host's lines from what it measured
 # there; CI's job summary prints the lines CI measured.
 # size <package> <target> <stripped release binary, bytes> <tolerance, %> <where measured: ci|local-rustc-<version>>
-size counter x86_64-unknown-linux-gnu 15870720 3 local-rustc-1.99.0
+size counter x86_64-unknown-linux-gnu 15825800 3 ci-rustc-1.100.1
 # The release build's time: a warning above the seconds times the factor, never a failure.
 # build-seconds <package> <target> <seconds> <warning factor> <where measured>
-build-seconds counter x86_64-unknown-linux-gnu 118 1.5 local-rustc-1.99.0
+build-seconds counter x86_64-unknown-linux-gnu 177 1.5 ci-rustc-1.100.1
 
 # record <what> <value> <how it was measured> — kept for comparison, not checked (see xtask/src/budgets.rs)
 record kompoz-full-crates 185 cargo-tree-e-normal,build-linux-2026-12-20
