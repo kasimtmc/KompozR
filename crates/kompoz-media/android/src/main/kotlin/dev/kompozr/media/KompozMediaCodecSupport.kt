@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.media
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -12,6 +12,7 @@ import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import dev.kompozr.KompozRuntime
 import java.net.HttpURLConnection
 import java.net.URL
 

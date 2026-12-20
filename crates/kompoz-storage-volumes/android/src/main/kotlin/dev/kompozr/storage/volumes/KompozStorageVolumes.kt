@@ -1,4 +1,4 @@
-package dev.kompozr.storage
+package dev.kompozr.storage.volumes
 
 import android.content.BroadcastReceiver
 import android.content.Context

@@ -97,7 +97,7 @@ mod java {
     /// KompozStorageVolumes found and its native registered (JNI_OnLoad); the volumes set as the process's.
     pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/storage/KompozStorageVolumes")?;
+            let class = env.find_class(c"dev/kompozr/storage/volumes/KompozStorageVolumes")?;
             let java = Java {
                 volumes: env.static_method(&class, c"volumes", c"()[B")?,
                 watch: env.static_method(&class, c"watch", c"(Z)V")?,

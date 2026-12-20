@@ -101,11 +101,11 @@ fn next_id() -> jlong {
 /// engine maker and cookie store set; logged if it isn't there (WebViews then say pages can't be shown).
 pub(crate) fn load(env: &Env<'_>) {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/KompozWebView")?;
+        let class = env.find_class(c"dev/kompozr/webview/KompozWebView")?;
         let m = |name: &CStr, signature: &CStr| env.method(&class, name, signature);
         let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
         let java = Java {
-            make: s(c"make", c"(J)Ldev/kompozr/KompozWebView;")?,
+            make: s(c"make", c"(J)Ldev/kompozr/webview/KompozWebView;")?,
             destroy: m(c"destroy", c"()V")?,
             resize: m(c"resize", c"(II)V")?,
             place: m(c"place", c"(FF)V")?,

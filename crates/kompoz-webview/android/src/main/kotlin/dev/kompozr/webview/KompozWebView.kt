@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.webview
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -33,6 +33,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import dev.kompozr.KompozActivity
+import dev.kompozr.KompozRuntime
 import java.lang.ref.WeakReference
 import java.nio.ByteBuffer
 
