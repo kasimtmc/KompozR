@@ -12,6 +12,8 @@
 //! 16 to 40 px down (its middle 28, its bottom 40). Density 1: dp are px.
 
 #![allow(non_snake_case, non_upper_case_globals)]
+// (Compose's deprecated overloads are tested too: their uses warn since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 #[path = "../../../core/kompoz-foundation/tests/common/mod.rs"]
 mod common;

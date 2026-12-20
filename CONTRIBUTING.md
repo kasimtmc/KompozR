@@ -75,8 +75,24 @@ To see what a change would run: `cargo xtask affected` (against `origin/main`, t
 | `cargo xtask wayland` | the Wayland protocols' Rust | their XML |
 | `cargo xtask material3-tokens`, `material3-strings`, `adaptive-strings`, `compose-ui-strings`, `material-icons` | Material's tokens, texts and icons | the libraries' sources jars and aars |
 | `cargo xtask tzdata` | the web's time zone database | `/usr/share/zoneinfo` |
+| `cargo xtask versions` | each package's `[package.metadata.kompoz]` (its part, the core it works with, its Android module from its `build.gradle.kts`), the libraries' own versions, the version of every dependency on another KompozR package, the umbrella's `kompoz-set.txt` and `compat-matrix.txt`, kompoz-macros' copy of kompoz-resources' XML reader | the manifests: run it after changing a version, a dependency or an Android module |
 
-Others: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`.
+Others: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`, `compat`, `publish …`.
+
+## Versions and publishing
+
+KompozR follows semantic versioning (PLAN.md section 1): the core and each library are released with their own versions, a patch fixes, a minor version adds what is compatible, a major one (in 0.x a minor one) breaks.
+
+- **The core** is `crates/core/*`: one version, the workspace's (`[workspace.package] version`). `kompoz-runtime` `links` to `kompozr-core`, so an app's graph has one core.
+- **A library** (`crates/libs/*`) has its own `version` in its manifest; the crates of one library (`crates/core/kompoz/libraries.txt`) have one version. Its `[package.metadata.kompoz]` says `part = "library"` and `core = "<requirement>"`, the core versions it works with; its dependencies on the core's crates ask for that requirement, those on other libraries for their versions (dev-dependencies have no version: Cargo leaves them out of a published manifest). The tool (`editors/kompoz-lsp`) is the same with `part = "tool"`.
+- **What Cargo doesn't see** is declared beside it: `[package.metadata.kompoz.android]` (written from the Android module's `build.gradle.kts`: its namespace, SDK levels and Maven artifacts; one SDK level and one version of a Maven group in every module), `[package.metadata.kompoz.web]` (its JavaScript), `[[package.metadata.kompoz.system]]` (each system library it loads at run time: its name, the versions that work, the platforms, the files, whether it fails without it).
+- **The tested set** (`crates/core/kompoz/kompoz-set.txt`, published with the umbrella) has every package's version and declaration; **the matrix** (`crates/core/kompoz/compat-matrix.txt`) every (package version, core version) pair CI has built: the workspace's, and those crossed with each release (a `v*` tag whose tree has a set). `cargo xtask compat` builds the crossed ones (the linux job, after fetching the tags; `--list` shows them, `--all` builds the workspace's too); a pair that fails fails CI, and the fix is the package narrowing its `core` or the code fixed. kompoz-api-index's `compat` module reads both, for the `kompoz` tool (`kompoz add`, `kompoz doctor`).
+
+`cargo xtask versions` writes all of it from the manifests, `--check` (the linux job) fails where something differs. To change a version: `cargo xtask versions --set core 0.4.0` (the core; a library whose `core` doesn't take the new one gets it, said, to be built and tested), `--set media 0.3.1` (a library's crates), `--set kompoz-qr 0.3.1` (one crate).
+
+**Deprecation.** A public API is marked `#[deprecated(note = "use X")]` for at least one minor version before it is removed (Kotlin's `@Deprecated` in a Kotlin file); `#[kompozable]` and `#[named]` put the mark on what callers name, so each use warns, in Rust and in the Kotlin syntax. Removal is a breaking change, in the CHANGELOG.
+
+**Publishing** is a maintainer's decision, never CI's. `cargo xtask publish --list` prints the packages in dependency order; `--dry-run` (the linux job) checks each package's files (its index fragments, Android module, web JavaScript; the umbrella's set and matrix), its description and licence, and makes every `.crate` (under crates.io's 10 MiB) without publishing; `--dry-run --verify` also builds each from its `.crate`, as `cargo publish` does first. `cargo xtask publish --yes` publishes from a clean tree in that order, passing over a version crates.io already has (crates.io limits how fast new crates are published: when it stops, run it again, or `--from <crate>`). A source two packages both compile is copied into each (`#[path]` out of a package isn't in it once published); `cargo xtask versions` keeps the copies the same.
 
 ## Budgets
 

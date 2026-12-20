@@ -8,6 +8,9 @@
 //! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
 
 #![allow(non_snake_case)]
+// (the guide writes Material's value-based text fields and value sliders, the Compose code most apps still have,
+// which Compose deprecated for the state-based ones: their uses warn since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 use kompoz::filekit::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
 use kompoz::filekit::{FileDialogs, set_file_dialogs};

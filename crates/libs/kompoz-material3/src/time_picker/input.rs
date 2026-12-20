@@ -474,7 +474,9 @@ fn SupportingText(
 /// `vibrant_height` in `shapes`' time field shape. The text field stays composed (measured as nothing) while the box
 /// shows, which keeps its focus handling right.
 #[kompozable]
-#[allow(clippy::too_many_arguments)]
+// (the outlined field's decoration box Material deprecated for `decorator`: Compose's time picker still draws
+// its fields with it)
+#[allow(clippy::too_many_arguments, deprecated)]
 fn TimePickerTextField(
     modifier: Modifier,
     text_field_state: TextFieldState,

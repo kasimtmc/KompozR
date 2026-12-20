@@ -1,18 +1,29 @@
 [package]
 name = "kompoz-authentication"
 description = "KompozR's authentication prompt (Authenticator, LocalAuthenticator: the user asked to prove it is them by the system's own dialog), a KompozR library installing its own backends: polkit on Linux, Windows Hello on Windows, LocalAuthentication on macOS, BiometricPrompt on Android"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.authentication"
+min-sdk = 29
+compile-sdk = 36
+maven = []
 
 [lints]
 workspace = true
 
 [dependencies]
 # (its installer; the app's id; Linux's D-Bus client and eventfds; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
 
 # Windows' backend: Windows Hello's UserConsentVerifier, over the app's active window (its interop).
 [target.'cfg(windows)'.dependencies.windows]

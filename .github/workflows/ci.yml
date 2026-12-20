@@ -106,6 +106,13 @@ jobs:
       # (stage 20) The Android parts' Kotlin packages: the core's `dev.kompozr`, each library's `dev.kompozr.<library>`
       # (namespace, package lines, manifest entries, keep rules), and every class the Rust side names is there.
       - run: cargo xtask android-packages --check
+      # (stage 20) Versions and compatibility: each package's declaration ([package.metadata.kompoz]: its part, the
+      # core it works with, its Android module, web JavaScript and system libraries), the versions of its
+      # dependencies on the others, the tested set and the matrix (crates/core/kompoz/kompoz-set.txt,
+      # compat-matrix.txt) as the manifests say; then what crates.io would get, in dependency order: each package's
+      # files and its .crate (nothing is published).
+      - run: cargo xtask versions --check
+      - run: cargo xtask publish --dry-run
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
       # The other generators' output as their sources make it: the Wayland protocols' bindings (from the XML in the
@@ -151,6 +158,13 @@ jobs:
           KOMPOZ_DBUS_REQUIRED: "1"
           KOMPOZ_CURL_REQUIRED: "1"
           KOMPOZ_GSTREAMER_REQUIRED: "1"
+      # (stage 20) The compatibility matrix's pairs crossed with the releases (a v* tag whose tree has a set: the
+      # releases' packages with this core, this tree's with the releases' cores), each built; the tree's own pairs
+      # are this job's clippy and tests above.
+      - name: The compatibility matrix's pairs with the releases
+        run: |
+          git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+          cargo xtask compat
       # (stage 20) The budgets' sizes: the counter's release binary (this job's target directory and cache), a
       # stripped copy measured against xtask/budgets.txt — the bytes CI measured plus the line's tolerance, over it
       # fails —; its build time a warning only. The numbers, and the lines to record, in the job's summary.

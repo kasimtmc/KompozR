@@ -11,8 +11,11 @@ use kompoz_foundation::text::selection::TextSelectionColors;
 use kompoz_graphics::{Brush, Color, Shape, SolidColor, TextUnit};
 use kompoz_material3::{
     LocalTextStyle, OutlinedTextFieldDefaults, Text, TextFieldColors, TextFieldDefaults, TextFieldSlot,
-    ValueOutlinedTextField, ValueTextField,
 };
+// (the value-based fields Material deprecated for the state-based ones: Compose Rich Editor's editors are built on
+// them, editing a `TextFieldValue` through a visual transformation)
+#[allow(deprecated)]
+use kompoz_material3::{ValueOutlinedTextField, ValueTextField};
 use kompoz_runtime::{kompozable, named, named_args};
 use kompoz_text::input::{OffsetMapping, TextFieldValue, TransformedText, VisualTransformation};
 use kompoz_text::{
@@ -123,7 +126,7 @@ fn editor_key(state: &RichTextState, e: &KeyEvent) -> bool {
 /// keys Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y), Ctrl+B, Ctrl+I, Ctrl+U, Tab and Shift+Tab in a list. The other parameters
 /// as the text field's.
 #[kompozable]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, deprecated)] // (the value-based field, above)
 pub fn RichTextEditor(
     state: RichTextState,
     #[default(Modifier)] modifier: Modifier,
@@ -175,7 +178,7 @@ pub fn RichTextEditor(
 /// An outlined text field editing `state`'s rich text (Compose Rich Editor's `OutlinedRichTextEditor`): as
 /// [`RichTextEditor`], on Material's `OutlinedTextField(value, onValueChange, …)`.
 #[kompozable]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, deprecated)] // (the value-based field, above)
 pub fn OutlinedRichTextEditor(
     state: RichTextState,
     #[default(Modifier)] modifier: Modifier,

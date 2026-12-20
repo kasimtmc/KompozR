@@ -268,7 +268,9 @@ pub use menu::{
 pub use menu_defaults::MenuDefaults;
 pub use menu_desktop::{DropdownMenu, DropdownMenuItem};
 pub use motion_scheme::{AnyTypeAnimationSpec, AnyTypeSpec, MotionScheme, MotionSchemeSpecs};
-pub use outlined_text_field::{OutlinedTextField, StringOutlinedTextField, ValueOutlinedTextField};
+pub use outlined_text_field::OutlinedTextField;
+#[allow(deprecated)]
+pub use outlined_text_field::{StringOutlinedTextField, ValueOutlinedTextField};
 // (WP4b: bar — NavigationBar, NavigationItem, ShortNavigationBar)
 pub use navigation_bar::{
     NavigationBar, NavigationBarDefaults, NavigationBarItem, NavigationBarItemColors, NavigationBarItemDefaults,
@@ -361,8 +363,10 @@ pub use swipe_to_dismiss_box::{
 #[allow(deprecated)]
 pub use swipe_to_dismiss_box::{remember_swipe_to_dismiss_box_state_confirming, swipe_to_dismiss_box_state_confirming};
 // (WP5: lists)
+#[allow(deprecated)]
+pub use list_item::ListItem;
 pub use list_item::{
-    ClickableListItem, ContentListItem, ContentSegmentedListItem, ListItem, SegmentedListItem, SelectableListItem,
+    ClickableListItem, ContentListItem, ContentSegmentedListItem, SegmentedListItem, SelectableListItem,
     SelectableSegmentedListItem, ToggleableListItem, ToggleableSegmentedListItem,
 };
 pub use list_item_defaults::{ListItemColors, ListItemDefaults, ListItemElevation, ListItemShapes};
@@ -395,7 +399,9 @@ pub use sheet_defaults::SheetStateSkipping;
 pub use sheet_defaults::{BottomSheet, BottomSheetDefaults, SheetState, SheetValue, remember_bottom_sheet_state};
 pub use switch::{Switch, SwitchColors, SwitchDefaults};
 pub use text::{LocalTextStyle, ProvideTextStyle, Text, TextColorProducer};
-pub use text_field::{IndicatorLineModifiers, StringTextField, TextField, ValueTextField};
+pub use text_field::{IndicatorLineModifiers, TextField};
+#[allow(deprecated)]
+pub use text_field::{StringTextField, ValueTextField};
 pub use text_field_defaults::{
     OutlinedTextFieldDefaults, TextFieldColors, TextFieldDefaults, TextFieldInnerDecorator, TextFieldLabel,
     TextFieldLabelPosition, TextFieldLabelScope, TextFieldSlot,

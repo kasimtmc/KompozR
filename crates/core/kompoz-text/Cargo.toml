@@ -6,13 +6,16 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.kompoz]
+part = "core"
+
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-graphics = { path = "../kompoz-graphics" }
-kompoz-coroutines = { path = "../kompoz-coroutines" }
-kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.3.0" }
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.3.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
 fontique = { version = "0.13.0", features = ["fontconfig-dlopen"] }
 harfrust = "0.16.0"
 icu_locale_core = "2.4.0"

@@ -1,10 +1,14 @@
 [package]
 name = "kompoz-mp3"
 description = "KompozR's own pure-Rust MPEG audio decoder: MPEG-1, MPEG-2 and MPEG-2.5 Layer I, II and III (MP3), with the Xing/LAME and VBRI headers' duration, seek table and gapless delays"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
 
 [lints]
 workspace = true

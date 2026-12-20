@@ -1,10 +1,14 @@
 [package]
 name = "kompoz-vorbis"
 description = "KompozR's own Vorbis I audio decoder in safe Rust (written from the Vorbis I specification): the three headers, every codebook lookup type, floors 0 and 1, residues 0, 1 and 2, coupling, both block sizes and a fast inverse MDCT; interleaved f32 samples in WAVE channel order"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
 
 [lints]
 workspace = true

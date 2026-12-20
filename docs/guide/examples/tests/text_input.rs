@@ -3,6 +3,9 @@
 //! syntax and in Rust, composed headless, typed into.
 
 #![allow(non_snake_case)]
+// (the guide writes Material's value-based text fields and value sliders, the Compose code most apps still have,
+// which Compose deprecated for the state-based ones: their uses warn since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;

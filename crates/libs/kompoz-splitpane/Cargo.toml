@@ -1,20 +1,24 @@
 [package]
 name = "kompoz-splitpane"
 description = "KompozR's port of Compose Multiplatform's SplitPane (org.jetbrains.compose.splitpane): HorizontalSplitPane, VerticalSplitPane, SplitPaneState"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-foundation = { path = "../../core/kompoz-foundation" }
-kompoz-graphics = { path = "../../core/kompoz-graphics" }
-kompoz-material3 = { path = "../kompoz-material3" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
-kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.3.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
+kompoz-material3 = { path = "../kompoz-material3", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }

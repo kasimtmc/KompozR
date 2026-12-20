@@ -1,24 +1,38 @@
 [package]
 name = "kompoz-mpv"
 description = "KompozR's mpv player: libmpv (loaded at run time, never linked) in a composable — MpvPlayer and MpvPlayerState (load, play, pause, seek, volume, observed properties, mpv's own commands and properties) — its video drawn by mpv's render API into frames KompozR composites (Linux: OpenGL into dmabufs, no copy), or in a native layer (X11: mpv's own window, `wid`; Wayland: mpv's render API into an EGL surface of a subsurface)"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
+[[package.metadata.kompoz.system]]
+name = "libmpv"
+version = ">=0.35"
+platforms = ["linux", "windows", "macos"]
+files = ["libmpv.so.2", "libmpv-2.dll", "mpv-2.dll", "libmpv.2.dylib"]
+required = false
+note = "mpv's client API 2.x; without it MpvPlayerState says why it is unavailable"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
-kompoz-foundation = { path = "../../core/kompoz-foundation" }
-kompoz-graphics = { path = "../../core/kompoz-graphics" }
-kompoz-video = { path = "../kompoz-video" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.3.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
+kompoz-video = { path = "../kompoz-video", version = "0.3.0" }
 # (stage 20: a KompozR library, registered by being linked)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
-kompoz-text = { path = "../../core/kompoz-text" }
-kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 parking_lot = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]

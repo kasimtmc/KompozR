@@ -1,0 +1,123 @@
+# KompozR's tested version set (a BOM): the packages of this release, the versions tested together,
+# what each declares (kompoz-api-index's `compat` module reads it). Written by `cargo xtask versions` from the
+# manifests; `cargo xtask versions --check` (CI) fails where it differs. Don't edit it by hand.
+kompoz-set 1
+set	0.3.0
+core	0.3.0
+crate	kompoz	0.3.0	core	-	-
+crate	kompoz-animation	0.3.0	core	-	-
+crate	kompoz-animation-graphics	0.3.0	library	resources	0.3.0
+crate	kompoz-api-index	0.3.0	core	-	-
+crate	kompoz-audio-player	0.3.0	library	media	0.3.0
+crate	kompoz-authentication	0.3.0	library	authentication	0.3.0
+crate	kompoz-av1	0.3.0	library	-	0.3.0
+crate	kompoz-camera	0.3.0	library	camera	0.3.0
+crate	kompoz-chiptextfield	0.3.0	library	chiptextfield	0.3.0
+crate	kompoz-coil	0.3.0	library	coil	0.3.0
+crate	kompoz-colorpicker	0.3.0	library	colorpicker	0.3.0
+crate	kompoz-coroutines	0.3.0	core	-	-
+crate	kompoz-cpus	0.3.0	core	-	-
+crate	kompoz-datatable	0.3.0	library	datatable	0.3.0
+crate	kompoz-filekit	0.3.0	library	filekit	0.3.0
+crate	kompoz-flac	0.3.0	library	-	0.3.0
+crate	kompoz-fluent	0.3.0	library	fluent	0.3.0
+crate	kompoz-folder-watch	0.3.0	library	folder-watch	0.3.0
+crate	kompoz-foundation	0.3.0	core	-	-
+crate	kompoz-gpu	0.3.0	core	-	-
+crate	kompoz-gpu-gles	0.3.0	library	gles	0.3.0
+crate	kompoz-graphics	0.3.0	core	-	-
+crate	kompoz-haptics	0.3.0	library	haptics	0.3.0
+crate	kompoz-jewel	0.3.0	library	jewel	0.3.0
+crate	kompoz-kotlin	0.3.0	core	-	-
+crate	kompoz-kotlin-macro	0.3.0	core	-	-
+crate	kompoz-kotstep	0.3.0	library	kotstep	0.3.0
+crate	kompoz-lifecycle	0.3.0	core	-	-
+crate	kompoz-lsp	0.3.0	tool	-	0.3.0
+crate	kompoz-macros	0.3.0	core	-	-
+crate	kompoz-markdown	0.3.0	library	markdown	0.3.0
+crate	kompoz-material-icons-core	0.3.0	library	icons	0.3.0
+crate	kompoz-material-icons-extended	0.3.0	library	icons	0.3.0
+crate	kompoz-material-ripple	0.3.0	library	material-ripple	0.3.0
+crate	kompoz-material3	0.3.0	library	material3	0.3.0
+crate	kompoz-material3-adaptive	0.3.0	library	material3-adaptive	0.3.0
+crate	kompoz-material3-adaptive-navigation-suite	0.3.0	library	material3-adaptive	0.3.0
+crate	kompoz-material3-ripple	0.3.0	library	material3	0.3.0
+crate	kompoz-media	0.3.0	library	media	0.3.0
+crate	kompoz-media-control	0.3.0	library	media-control	0.3.0
+crate	kompoz-media-dash	0.3.0	library	media-streaming	0.3.0
+crate	kompoz-media-effect	0.3.0	library	media	0.3.0
+crate	kompoz-media-engine	0.3.0	library	media	0.3.0
+crate	kompoz-media-hls	0.3.0	library	media-streaming	0.3.0
+crate	kompoz-media-player	0.3.0	library	media	0.3.0
+crate	kompoz-media-session	0.3.0	library	media-control	0.3.0
+crate	kompoz-media-smoothstreaming	0.3.0	library	media-streaming	0.3.0
+crate	kompoz-media-transformer	0.3.0	library	media	0.3.0
+crate	kompoz-motion	0.3.0	library	motion	0.3.0
+crate	kompoz-mp3	0.3.0	library	-	0.3.0
+crate	kompoz-mpv	0.3.0	library	mpv	0.3.0
+crate	kompoz-navigation	0.3.0	library	navigation	0.3.0
+crate	kompoz-navigation3	0.3.0	library	navigation3	0.3.0
+crate	kompoz-navigationevent	0.3.0	core	-	-
+crate	kompoz-notifications	0.3.0	library	notifications	0.3.0
+crate	kompoz-opus	0.3.0	library	-	0.3.0
+crate	kompoz-placeholder	0.3.0	library	placeholder	0.3.0
+crate	kompoz-platform	0.3.0	core	-	-
+crate	kompoz-platform-sys	0.3.0	core	-	-
+crate	kompoz-preview	0.3.0	library	preview	0.3.0
+crate	kompoz-qr	0.3.0	library	qr	0.3.0
+crate	kompoz-ratingbar	0.3.0	library	ratingbar	0.3.0
+crate	kompoz-reorderable	0.3.0	library	reorderable	0.3.0
+crate	kompoz-resources	0.3.0	library	resources	0.3.0
+crate	kompoz-richtext	0.3.0	library	richtext	0.3.0
+crate	kompoz-runtime	0.3.0	core	-	-
+crate	kompoz-scaling	0.3.0	library	scaling	0.3.0
+crate	kompoz-secrets	0.3.0	library	secrets	0.3.0
+crate	kompoz-shimmer	0.3.0	library	shimmer	0.3.0
+crate	kompoz-single-instance	0.3.0	library	single-instance	0.3.0
+crate	kompoz-sonner	0.3.0	library	sonner	0.3.0
+crate	kompoz-splitpane	0.3.0	library	splitpane	0.3.0
+crate	kompoz-storage-volumes	0.3.0	library	storage-volumes	0.3.0
+crate	kompoz-test	0.3.0	core	test	-
+crate	kompoz-text	0.3.0	core	-	-
+crate	kompoz-theora	0.3.0	library	-	0.3.0
+crate	kompoz-thread	0.3.0	library	-	0.3.0
+crate	kompoz-tray	0.3.0	library	tray	0.3.0
+crate	kompoz-ui	0.3.0	core	-	-
+crate	kompoz-unstyled	0.3.0	library	unstyled	0.3.0
+crate	kompoz-vico	0.3.0	library	vico	0.3.0
+crate	kompoz-video	0.3.0	library	video	0.3.0
+crate	kompoz-vorbis	0.3.0	library	-	0.3.0
+crate	kompoz-vpx	0.3.0	library	-	0.3.0
+crate	kompoz-web	0.3.0	core	-	-
+crate	kompoz-webview	0.3.0	library	webview	0.3.0
+crate	kompoz-zoomable	0.3.0	library	zoomable	0.3.0
+android	kompoz-authentication	android	dev.kompozr.authentication	29	36	0
+android	kompoz-camera	android	dev.kompozr.camera	29	36	0
+android	kompoz-filekit	android	dev.kompozr.filekit	29	36	0
+android	kompoz-haptics	android	dev.kompozr.haptics	29	36	0
+android	kompoz-media	android	dev.kompozr.media	29	36	4	androidx.media3:media3-database:1.11.1	androidx.media3:media3-datasource:1.11.1	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
+android	kompoz-media-dash	android	dev.kompozr.media.dash	29	36	1	androidx.media3:media3-exoplayer-dash:1.11.1
+android	kompoz-media-hls	android	dev.kompozr.media.hls	29	36	1	androidx.media3:media3-exoplayer-hls:1.11.1
+android	kompoz-media-smoothstreaming	android	dev.kompozr.media.smoothstreaming	29	36	1	androidx.media3:media3-exoplayer-smoothstreaming:1.11.1
+android	kompoz-notifications	android	dev.kompozr.notifications	29	36	0
+android	kompoz-platform	android	dev.kompozr	29	36	0
+android	kompoz-secrets	android	dev.kompozr.secrets	29	36	0
+android	kompoz-storage-volumes	android	dev.kompozr.storage.volumes	29	36	0
+android	kompoz-webview	android	dev.kompozr.webview	29	36	0
+web	kompoz-filekit	src/web/filekit.js	0
+web	kompoz-gpu-gles	src/web/webgl.js	0
+web	kompoz-haptics	src/web/haptics.js	0
+web	kompoz-media	src/web/media.js	1	src/web/decoder-worker.js
+web	kompoz-media-session	src/web/session.js	0
+web	kompoz-notifications	src/web/notifications.js	0
+web	kompoz-webview	src/web/webview.js	0
+system	kompoz-gpu	Vulkan loader	-	1	2	linux	android	1	libvulkan.so.1	Vulkan 1.1; on Linux without a GPU driver Mesa's lavapipe
+system	kompoz-gpu	Vulkan loader	-	0	1	windows	1	vulkan-1.dll	Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe
+system	kompoz-gpu-gles	OpenGL ES	-	1	2	linux	android	2	libEGL.so.1	libGLESv2.so.2	OpenGL ES 3.0 through EGL
+system	kompoz-media	GStreamer	>=1.22	0	1	linux	6	libgstreamer-1.0.so.0	libgstapp-1.0.so.0	libgstaudio-1.0.so.0	libgstvideo-1.0.so.0	libgstpbutils-1.0.so.0	libgstallocators-1.0.so.0	playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation
+system	kompoz-mpv	libmpv	>=0.35	0	3	linux	windows	macos	4	libmpv.so.2	libmpv-2.dll	mpv-2.dll	libmpv.2.dylib	mpv's client API 2.x; without it MpvPlayerState says why it is unavailable
+system	kompoz-platform	Wayland	-	0	1	linux	3	libwayland-client.so.0	libwayland-cursor.so.0	libxkbcommon.so.0	the Wayland session's window system; X11 where there is none
+system	kompoz-platform	X11	-	0	1	linux	8	libX11.so.6	libX11-xcb.so.1	libXcursor.so.1	libXi.so.6	libXrandr.so.2	libXfixes.so.3	libXext.so.6	libxkbcommon-x11.so.0	the X11 session's window system (Xlib, XInput 2, RandR); one of Wayland and X11 is needed
+system	kompoz-platform-sys	libcurl	-	0	1	linux	2	libcurl.so.4	libcurl-gnutls.so.4	the HTTP client's (libcurl 4's ABI); without it a request fails saying so
+system	kompoz-webview	WPE WebKit	>=2.50, <3	0	1	linux	1	libWPEWebKit-2.0.so.1	its platform API (2.5x's class sizes, checked as it loads)
+system	kompoz-webview	WebView2 runtime	-	0	1	windows	1	EmbeddedBrowserWebView.dll	Edge's WebView2 runtime, installed or the app's fixed version; WebView2Loader.dll beside the app optional

@@ -388,6 +388,39 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   docs. An app depending on a checkout by path changes `crates/kompoz` to `crates/core/kompoz`; an app depending on
   the repository by git needs no change.
 
+### Versions and compatibility; ready for crates.io (stage 20)
+
+- Every package says what it is and which core it works with, in `[package.metadata.kompoz]`: `part` (`core`,
+  `library`, `tool`) and a library's `core` (Cargo's requirement syntax). The core's crates have one version, the
+  workspace's; each library has its own (the crates of one library one), written in its manifest. Every dependency
+  on another KompozR package has a version — a library's on the core its `core`, any other the package's version —,
+  so each package can be published on its own.
+- What Cargo doesn't resolve is declared beside it: `[package.metadata.kompoz.android]` (the Android module's
+  namespace, SDK levels and Maven artifacts, written from its `build.gradle.kts`), `[package.metadata.kompoz.web]`,
+  and `[[package.metadata.kompoz.system]]`, the system libraries a package loads at run time with the versions that
+  work (libmpv 0.35 or later, GStreamer 1.22 or later, WPE WebKit 2.5x, the WebView2 runtime, the Vulkan loader,
+  OpenGL ES, libcurl, Wayland's and X11's libraries).
+- The tested set (a BOM), `kompoz-set.txt`, and the compatibility matrix, `compat-matrix.txt`, published with the
+  umbrella: every package's version and declaration, and every (package version, core version) pair CI built.
+  kompoz-api-index's new `compat` module reads them (versions and Cargo's requirements, the set, the matrix, an
+  app's check with what to use instead) for the `kompoz` tool.
+- One core per app: `kompoz-runtime` `links` to `kompozr-core`, so a library made for another core fails as Cargo
+  resolves the dependencies, before anything is built, instead of building two cores and failing on their types.
+  A library whose declaration doesn't take the app's core is an error at the build's first macro, saying which
+  version to use.
+- `#[deprecated]` reaches the user: `#[kompozable]` and `#[named]` put it on what callers name (the composable's
+  constant, the function, the builder of a call by name, the method and its builder, an extension trait's
+  declarations) instead of the hidden function, where only the crate's own generated call saw it. A use from Rust or
+  from the Kotlin syntax now warns with the note; Kotlin's `@Deprecated(message, ReplaceWith(…))` becomes
+  `#[deprecated(note = …)]`. An API is deprecated for at least one minor version before it is removed.
+- xtask: `cargo xtask versions [--check | --set <core|library|crate> <version>]` writes and checks all of the above;
+  `cargo xtask compat` builds the matrix's pairs crossed with the releases (`v*` tags with a set); `cargo xtask
+  publish --list | --dry-run [--verify] | --yes` orders the packages by their dependencies and checks what
+  crates.io would get (each package's files, its `.crate`), or publishes on a maintainer's decision. CI's linux job
+  runs `versions --check`, `publish --dry-run` and `compat`.
+- kompoz-macros compiles its own copy of kompoz-resources' XML reader (a `#[path]` out of the package wouldn't be
+  in it once published; `cargo xtask versions` keeps the copy the same).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

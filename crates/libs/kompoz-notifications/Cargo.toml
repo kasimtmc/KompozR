@@ -1,10 +1,21 @@
 [package]
 name = "kompoz-notifications"
 description = "KompozR's notifications (NotificationManager, LocalNotificationManager: the app's own notifications, their channels, buttons and progress, and long jobs with Android's foreground service), a KompozR library installing its own backends: the desktop's notification server or the portal on Linux, toasts on Windows, the Notification Center on macOS, NotificationManager on Android, the Notification API on the web"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.notifications"
+min-sdk = 29
+compile-sdk = 36
+maven = []
 
 # (its part of the web page's glue, loaded as the library is linked)
 [package.metadata.kompoz.web]
@@ -15,18 +26,18 @@ workspace = true
 
 [dependencies]
 # (a long job launched on the UI thread's coroutines; a handler's suspension)
-kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
 # (its installer; the app's name and id, the log; Linux's D-Bus client and eventfds; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
 # (the data a notification carries, shared with the tray's; the POST_NOTIFICATIONS permission's provider)
-kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 
 # The web's backend: the page's records (a notification clicked, the permission's answer) and its calls; macOS's:
 # (stage 20 WP4c) the Notification Center, its one delegate (the tray's notifications' too), the app's bundle as the
 # core platform knows it.
 [target.'cfg(any(target_os = "macos", target_family = "wasm"))'.dependencies]
-kompoz-platform = { path = "../../core/kompoz-platform", default-features = false, features = ["platform"] }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false, features = ["platform"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6.2"

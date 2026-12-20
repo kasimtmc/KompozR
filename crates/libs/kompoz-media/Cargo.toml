@@ -1,10 +1,26 @@
 [package]
 name = "kompoz-media"
 description = "KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, Media3's ExoPlayer and the NDK's MediaCodec on Android, the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media"
+min-sdk = 29
+compile-sdk = 36
+maven = [
+    "androidx.media3:media3-database:1.11.1",
+    "androidx.media3:media3-datasource:1.11.1",
+    "androidx.media3:media3-exoplayer:1.11.1",
+    "androidx.media3:media3-session:1.11.1",
+]
 
 # (stage 20) Its JavaScript on the web: a part of the page's glue (`module`, its `imports` the page's), loaded as the
 # library is linked, and the files served beside it (`cargo xtask web`).
@@ -12,19 +28,36 @@ repository.workspace = true
 module = "src/web/media.js"
 files = ["src/web/decoder-worker.js"]
 
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
+[[package.metadata.kompoz.system]]
+name = "GStreamer"
+version = ">=1.22"
+platforms = ["linux"]
+files = [
+    "libgstreamer-1.0.so.0",
+    "libgstapp-1.0.so.0",
+    "libgstaudio-1.0.so.0",
+    "libgstvideo-1.0.so.0",
+    "libgstpbutils-1.0.so.0",
+    "libgstallocators-1.0.so.0",
+]
+required = false
+note = "playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation"
+
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
 # (the native video layers' frames drawn by KompozR's renderer: Windows', Android's)
-kompoz-gpu = { path = "../../core/kompoz-gpu" }
-kompoz-media-engine = { path = "../kompoz-media-engine" }
-kompoz-platform = { path = "../../core/kompoz-platform", default-features = false, features = ["platform"] }
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
-kompoz-ui = { path = "../../core/kompoz-ui" }
-kompoz-video = { path = "../kompoz-video" }
+kompoz-gpu = { path = "../../core/kompoz-gpu", version = "0.3.0" }
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.3.0" }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false, features = ["platform"] }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
+kompoz-video = { path = "../kompoz-video", version = "0.3.0" }
 
 # The Windows engine: Media Foundation's media engine (frame-server mode) over a Direct3D 11 device, its source
 # reader (thumbnails, the media's own subtitles), KompozR's decoders as transforms (COM objects of our own:
@@ -68,7 +101,7 @@ objc2-foundation = "0.3.2"
 
 # (the web's: the page through the web glue, as the core's)
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../../core/kompoz-web" }
+kompoz-web = { path = "../../core/kompoz-web", version = "0.3.0" }
 
 # (Android's MediaCodec engine: the NDK's C types, its file descriptors)
 [target.'cfg(target_os = "android")'.dependencies]

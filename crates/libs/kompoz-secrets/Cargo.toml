@@ -1,18 +1,29 @@
 [package]
 name = "kompoz-secrets"
 description = "KompozR's secret store (SecretStore: small secrets kept by the system for the app), a KompozR library installing its own backends: the Secret Service on Linux, the keychain on macOS, the Credential Manager on Windows, the Android Keystore's key on Android"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.secrets"
+min-sdk = 29
+compile-sdk = 36
+maven = []
 
 [lints]
 workspace = true
 
 [dependencies]
 # (its installer; the app's id, the log; Linux's D-Bus client and eventfds; Android's JNI and VM)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
 
 # Windows' backend: the Credential Manager's generic credentials.
 [target.'cfg(windows)'.dependencies.windows]

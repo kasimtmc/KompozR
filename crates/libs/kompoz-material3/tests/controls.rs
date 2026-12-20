@@ -5,6 +5,8 @@
 //! tests of those names, with their Buttons.)
 
 #![allow(non_snake_case, non_upper_case_globals)]
+// (Compose's deprecated overloads are tested too: their uses warn since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 #[path = "../../../core/kompoz-foundation/tests/common/mod.rs"]
 mod common;

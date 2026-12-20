@@ -6,6 +6,25 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.kompoz]
+part = "core"
+
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
+[[package.metadata.kompoz.system]]
+name = "Vulkan loader"
+platforms = ["linux", "android"]
+files = ["libvulkan.so.1"]
+required = true
+note = "Vulkan 1.1; on Linux without a GPU driver Mesa's lavapipe"
+
+[[package.metadata.kompoz.system]]
+name = "Vulkan loader"
+platforms = ["windows"]
+files = ["vulkan-1.dll"]
+required = false
+note = "Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe"
+
 [lints]
 workspace = true
 
@@ -15,10 +34,10 @@ workspace = true
 gles = []
 
 [dependencies]
-kompoz-graphics = { path = "../kompoz-graphics" }
-kompoz-runtime = { path = "../kompoz-runtime" }
-kompoz-text = { path = "../kompoz-text" }
-kompoz-ui = { path = "../kompoz-ui" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.3.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
+kompoz-text = { path = "../kompoz-text", version = "0.3.0" }
+kompoz-ui = { path = "../kompoz-ui", version = "0.3.0" }
 skrifa = "0.50.0"
 
 # (stage 15) Vulkan where it is the target's API: not on Apple's systems (Metal is), nor on the web (no Vulkan loader:
@@ -64,7 +83,7 @@ objc2-core-graphics = { version = "0.3.2", default-features = false, features = 
 
 # (stage 15) The web's: WebGPU through our own JavaScript glue (kompoz-web).
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../kompoz-web" }
+kompoz-web = { path = "../kompoz-web", version = "0.3.0" }
 
 
 # The GPU tests: one binary on one device, the tests in sequence (harness = false).

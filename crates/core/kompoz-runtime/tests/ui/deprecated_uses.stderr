@@ -1,0 +1,53 @@
+error: use of deprecated constant `OldLabel`: use NewLabel
+  --> tests/ui/deprecated_uses.rs:37:5
+   |
+37 |     OldLabel(size = 2);
+   |     ^^^^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/deprecated_uses.rs:3:9
+   |
+ 3 | #![deny(deprecated)]
+   |         ^^^^^^^^^^
+
+error: use of deprecated constant `OldLabel`: use NewLabel
+  --> tests/ui/deprecated_uses.rs:38:5
+   |
+38 |     OldLabel();
+   |     ^^^^^^^^
+
+error: use of deprecated struct `old_spacing`: use new_spacing
+  --> tests/ui/deprecated_uses.rs:39:5
+   |
+39 |     old_spacing(size = 3);
+   |     ^^^^^^^^^^^
+
+error: use of deprecated function `old_spacing`: use new_spacing
+  --> tests/ui/deprecated_uses.rs:40:5
+   |
+40 |     old_spacing();
+   |     ^^^^^^^^^^^
+
+error: use of deprecated struct `old_width`: use new_width
+  --> tests/ui/deprecated_uses.rs:44:17
+   |
+44 |     named_args!(old_width(size = 2)) + old_width() + named_args!(Ruler.old_measure(size = 4)) + Ruler.old_measure()
+   |                 ^^^^^^^^^
+
+error: use of deprecated function `old_width`: use new_width
+  --> tests/ui/deprecated_uses.rs:44:40
+   |
+44 |     named_args!(old_width(size = 2)) + old_width() + named_args!(Ruler.old_measure(size = 4)) + Ruler.old_measure()
+   |                                        ^^^^^^^^^
+
+error: use of deprecated method `Ruler::__kz_old_measure`: use measure
+  --> tests/ui/deprecated_uses.rs:44:72
+   |
+44 |     named_args!(old_width(size = 2)) + old_width() + named_args!(Ruler.old_measure(size = 4)) + Ruler.old_measure()
+   |                                                                        ^^^^^^^^^^^
+
+error: use of deprecated method `Ruler::old_measure`: use measure
+  --> tests/ui/deprecated_uses.rs:44:103
+   |
+44 |     named_args!(old_width(size = 2)) + old_width() + named_args!(Ruler.old_measure(size = 4)) + Ruler.old_measure()
+   |                                                                                                       ^^^^^^^^^^^

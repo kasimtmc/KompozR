@@ -1,24 +1,28 @@
 [package]
 name = "kompoz-preview"
 description = "KompozR's previews (Compose's @Preview): #[preview] composables gathered by the linker into a section of their own (ELF, Mach-O, PE; exports on the web), shown with their configuration (size, background, dark theme, font scale, locale, device), run by the app's entry instead of the app (KOMPOZ_PREVIEW, KOMPOZ_PREVIEW_LIST, KOMPOZ_PREVIEW_RENDER's PNGs)"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-foundation = { path = "../../core/kompoz-foundation" }
-kompoz-graphics = { path = "../../core/kompoz-graphics" }
-kompoz-macros = { path = "../../core/kompoz-macros" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.3.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
+kompoz-macros = { path = "../../core/kompoz-macros", version = "0.3.0" }
 # (the app's entry: a preview run instead of the app, drawn headless into PNGs; its hook the core's backend's)
-kompoz-platform = { path = "../../core/kompoz-platform", default-features = false, features = ["platform"] }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false, features = ["platform"] }
 # (the linked section the previews are gathered in: kompoz-platform-sys's linked registries; the libraries' registry)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
-kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 
 [dev-dependencies]
 # (previews of another crate: the registry gathers several crates' sections)

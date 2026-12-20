@@ -5,6 +5,9 @@
 //! instead — each step logged ("kompoz: webview check: …"), then "passed" or "FAILED", and the app quits.
 
 #![allow(non_snake_case)]
+// (the app writes Material's value-based text field, the Compose code most apps still have, which Compose
+// deprecated for the state-based one: its use warns since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 use kompoz::prelude::*;
 use std::cell::RefCell;

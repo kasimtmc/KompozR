@@ -532,9 +532,13 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
     // The function itself, under another name, its body wrapped as a composable's.
     // The docs go on what callers see; the function itself is hidden.
     let docs: Vec<Attribute> = f.attrs.iter().filter(|a| a.path().is_ident("doc")).cloned().collect();
+    // (stage 20) `#[deprecated]` goes on what callers name — the composable's constant, the function, the builder
+    // a call by name takes —, never on the hidden function: there it warned only the crate's own generated call,
+    // and no user's (rustc warns at the use of a deprecated item, and a user never names the hidden one).
+    let deprecated = deprecations(&f.attrs);
     let mut imp_fn = f.clone();
     imp_fn.sig.ident = imp.clone();
-    imp_fn.attrs.retain(|a| !a.path().is_ident("doc"));
+    imp_fn.attrs.retain(|a| !a.path().is_ident("doc") && !a.path().is_ident("deprecated"));
     if pass_ids {
         imp_fn.sig.inputs.push(parse_quote!(__kz_ids: [::core::option::Option<u64>; #n]));
     }
@@ -625,6 +629,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
             #[derive(Clone, Copy)]
             #vis struct #marker;
             #(#docs)*
+            #(#deprecated)*
             #[allow(non_upper_case_globals)]
             #vis const #name: #marker = #marker;
             impl #rt::__private::Kompozable for #marker {
@@ -671,6 +676,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
             quote! {
                 impl dyn #instance {
                     #[doc(hidden)]
+                    #(#deprecated)*
                     #vis fn __kz_builder #new_generics () -> #new_type { #new_fn() }
                 }
             }
@@ -679,6 +685,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
             quote! {
                 impl #instance {
                     #[doc(hidden)]
+                    #(#deprecated)*
                     #vis fn __kz_builder #new_generics () -> #new_type { #new_fn() }
                 }
             }
@@ -686,7 +693,9 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
             quote! {
                 #[allow(non_camel_case_types)]
                 #[doc(hidden)]
+                #(#deprecated)*
                 #vis struct #name {}
+                #[allow(deprecated)]
                 impl #name {
                     pub fn __kz_builder #new_generics () -> #new_type { #new_fn() }
                 }
@@ -701,6 +710,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
         quote! {
             #ty
             #(#attrs)*
+            #(#deprecated)*
             #track
             #[allow(non_snake_case, clippy::too_many_arguments)]
             #vis #async_kw fn #name #gi(#(#req),*) #output #wc { #(#hoists)* #imp(#(#all,)* #no_ids) #await_kw }
@@ -828,8 +838,11 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
                 let docs = m.attrs.iter().filter(|a| a.path().is_ident("doc"));
                 // (its `#[allow(…)]`s too: `async_fn_in_trait` of a suspending extension function)
                 let allows = m.attrs.iter().filter(|a| a.path().is_ident("allow"));
+                // (a trait's method is deprecated where it is declared: on the impl's it would be useless)
+                let deprecated = deprecations(&m.attrs);
                 let sig = declaration(&m.sig);
-                decls.push(quote!(#(#docs)* #(#allows)* #sig;));
+                decls.push(quote!(#(#docs)* #(#allows)* #(#deprecated)* #sig;));
+                m.attrs.retain(|a| !a.path().is_ident("deprecated"));
             }
             items.push(ImplItem::Fn(m));
             continue;
@@ -907,11 +920,15 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         let (b, new_type, new_generics) = (built.items, built.new_type, built.new_generics);
         modules.push(b);
         let receiver = &m.sig.inputs[0];
+        // (stage 20) `#[deprecated]` on what callers name: the plain method and the builder a call by name takes
+        // (a trait's: on its declarations), never on the hidden method, which only the crate's own code calls
+        let deprecated = deprecations(&m.attrs);
         let decl_sig = declaration(&m.sig);
         let decl_receiver = &decl_sig.inputs[0];
         if ext.is_some() {
             decls.push(quote! {
                 #[doc(hidden)]
+                #(#deprecated)*
                 fn #kz_name #new_generics (#decl_receiver) -> #new_type;
             });
             items.push(parse_quote! {
@@ -920,6 +937,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         } else {
             kz_fns.push(quote! {
                 #[doc(hidden)]
+                #(#deprecated)*
                 pub fn #kz_name #new_generics (#receiver) -> #new_type { #new_fn(self) }
             });
         }
@@ -945,7 +963,10 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         });
         let all = params.iter().map(|p| &p.ident);
         let (mgi, _, mwc) = m.sig.generics.split_for_impl();
-        let attrs = m.attrs.clone();
+        let mut attrs = m.attrs.clone();
+        if ext.is_some() {
+            attrs.retain(|a| !a.path().is_ident("deprecated"));
+        }
         let method_vis = if ext.is_some() { quote!() } else { quote!(#vis) };
         // (a plain call gives its closures no identity)
         let no_ids = pass_ids.then(|| quote!([::core::option::Option::None; #n]));
@@ -970,7 +991,9 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         let allows: Vec<Attribute> = attrs.iter().filter(|a| a.path().is_ident("allow")).cloned().collect();
         if ext.is_some() {
             let docs = attrs.iter().filter(|a| a.path().is_ident("doc"));
-            decls.push(quote!(#(#docs)* #(#allows)* fn #name #mgi(#decl_receiver, #(#req),*) #output #mwc;));
+            decls.push(
+                quote!(#(#docs)* #(#allows)* #(#deprecated)* fn #name #mgi(#decl_receiver, #(#req),*) #output #mwc;),
+            );
         }
         m.sig.ident = imp_name;
         if pass_ids {
@@ -983,7 +1006,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             let block = &m.block;
             m.block = parse_quote!({ #(#memoized)* #block });
         }
-        m.attrs.retain(|a| !a.path().is_ident("doc"));
+        m.attrs.retain(|a| !a.path().is_ident("doc") && !a.path().is_ident("deprecated"));
         m.attrs.push(parse_quote!(#[doc(hidden)]));
         if ext.is_some() {
             m.vis = Visibility::Inherited;
@@ -1014,6 +1037,11 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             #(#modules)*
         }),
     }
+}
+
+/// An item's `#[deprecated]` attributes, for the items callers name in its place.
+fn deprecations(attrs: &[Attribute]) -> Vec<Attribute> {
+    attrs.iter().filter(|a| a.path().is_ident("deprecated")).cloned().collect()
 }
 
 /// A method's signature as a trait declares it: its parameters plain names (no `mut`, which only a body has).

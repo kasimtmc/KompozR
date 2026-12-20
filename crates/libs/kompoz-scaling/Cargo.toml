@@ -1,26 +1,30 @@
 [package]
 name = "kompoz-scaling"
 description = "KompozR's smooth scaling (its own; Compose has none): values that follow the window's width between floors and ceilings (fluid sizes, spacing and type, the system's font scale on top), size classes with hysteresis, layouts that glide to their new places when they reflow, the window's least size from what its content needs, rows that wrap, scroll, fold into a menu or hide by priority, and readable line lengths and target sizes"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-animation = { path = "../../core/kompoz-animation" }
-kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
-kompoz-foundation = { path = "../../core/kompoz-foundation" }
-kompoz-graphics = { path = "../../core/kompoz-graphics" }
-kompoz-material-icons-core = { path = "../kompoz-material-icons-core", default-features = false, features = ["filled"] }
-kompoz-material3 = { path = "../kompoz-material3" }
-kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive" }
-kompoz-material3-adaptive-navigation-suite = { path = "../kompoz-material3-adaptive-navigation-suite" }
-kompoz-runtime = { path = "../../core/kompoz-runtime" }
-kompoz-text = { path = "../../core/kompoz-text" }
-kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-animation = { path = "../../core/kompoz-animation", version = "0.3.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.3.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core", version = "0.3.0", default-features = false, features = ["filled"] }
+kompoz-material3 = { path = "../kompoz-material3", version = "0.3.0" }
+kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive", version = "0.3.0" }
+kompoz-material3-adaptive-navigation-suite = { path = "../kompoz-material3-adaptive-navigation-suite", version = "0.3.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }

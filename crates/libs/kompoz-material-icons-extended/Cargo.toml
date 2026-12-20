@@ -1,10 +1,14 @@
 [package]
 name = "kompoz-material-icons-extended"
 description = "KompozR's extended Material icons (androidx.compose.material:material-icons-extended 1.7.8): the rest of Material's icons, in Icons.Filled, Outlined, Rounded, Sharp, TwoTone and AutoMirrored, each built once when first asked for"
-version.workspace = true
+version = "0.3.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
 
 [lints]
 workspace = true
@@ -23,7 +27,7 @@ auto-mirrored = ["kompoz-material-icons-core/auto-mirrored"]
 
 [dependencies]
 # (Compose's extended icons are built by core's materialIcon/materialPath: its `icons!`, `build_icon`)
-kompoz-material-icons-core = { path = "../kompoz-material-icons-core", default-features = false }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core", version = "0.3.0", default-features = false }
 
 [dev-dependencies]
 kompoz-graphics = { path = "../../core/kompoz-graphics" }
