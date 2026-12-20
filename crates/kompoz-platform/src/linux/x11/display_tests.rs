@@ -445,7 +445,9 @@ fn a_resize_the_window_manager_paces_waits_for_the_apps_frame() {
     let Some(counter) = p.enable_sync_request(window) else {
         return; // (a server without the X Synchronization extension: nothing to pace by)
     };
-    p.display().flush();
+    // A round trip, not a flush: the server orders requests per connection only, so the window manager's queries on
+    // its own connection below could be handled before the counter and its property exist.
+    p.display().sync();
     // The window manager: another client, reading the window's counter and asking for a frame.
     let d = Display::open().unwrap();
     let [protocols, sync, counter_property] = d
@@ -468,9 +470,13 @@ fn a_resize_the_window_manager_paces_waits_for_the_apps_frame() {
     assert!(p.wants_frames(), "a frame wanted for it");
     assert_eq!(d.query_sync_counter(counter), Some(0), "not before the frame is done");
     p.frame_done(true);
+    // frame_done only flushes (a window manager waits on the counter, so it sees the value whenever it lands); the
+    // test reads it at once on another connection, so it makes a round trip first: the counter set before the query.
+    p.display().sync();
     assert_eq!(d.query_sync_counter(counter), Some(value));
     assert_eq!(p.win.sync_value, None);
     // Another frame tells nothing more (none asked for).
     p.frame_done(true);
+    p.display().sync();
     assert_eq!(d.query_sync_counter(counter), Some(value));
 }
