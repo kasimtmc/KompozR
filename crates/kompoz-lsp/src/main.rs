@@ -6,6 +6,7 @@
 //!            [rust-analyzer's arguments…]
 //! kompoz-lsp --kate
 //! kompoz-lsp --preview FILE [--line N | --line0 N]
+//! kompoz-lsp --check [PACKAGE_DIR | -p NAME] [-- CARGO_CHECK_ARGS…]
 //! ```
 
 use kompoz_lsp::server::{self, Config};
@@ -15,6 +16,7 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
                   [rust-analyzer's arguments...]
        kompoz-lsp --kate
        kompoz-lsp --preview FILE [--line N | --line0 N]
+       kompoz-lsp --check [PACKAGE_DIR | -p NAME] [-- CARGO_CHECK_ARGS...]
 
   (no option), --lsp       the language server, on stdin/stdout: the Kotlin of kompoz! blocks and .kt files its own,
                            the Rust rust-analyzer's (the toolchain's, started when first needed)
@@ -29,6 +31,9 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
                            KompozR Preview command
   --preview FILE           FILE's previews (#[preview], @Preview) drawn into PNGs by its package's program, the one
                            at the line (1-based; --line0: 0-based, Kate's) opened in the system's image viewer
+  --check                  the package's cargo check (the working directory's, PACKAGE_DIR's, or the workspace's
+                           package NAME), rustc's errors and warnings on the lines of its Kotlin (.kt files, kompoz!
+                           blocks) as rustc prints them, the Rust's place as a note; exit code 1 with errors
   --version, --help
 ";
 
@@ -69,6 +74,27 @@ fn main() {
                         print!("{said}");
                         return;
                     }
+                    Err(e) => {
+                        eprintln!("kompoz-lsp: {e}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            "--check" => {
+                let rest: Vec<String> = args.by_ref().collect();
+                let split = rest.iter().position(|a| a == "--").unwrap_or(rest.len());
+                let (ours, cargo) = (&rest[..split], rest.get(split + 1..).unwrap_or(&[]));
+                let (path, name) = match ours {
+                    [] => (None, None),
+                    [flag, n] if flag == "-p" || flag == "--package" => (None, Some(n.as_str())),
+                    [p] => (Some(p.as_str()), None),
+                    _ => {
+                        eprint!("kompoz-lsp: --check takes one package\n{USAGE}");
+                        std::process::exit(2);
+                    }
+                };
+                match kompoz_lsp::check::package_dir(path, name) {
+                    Ok(dir) => std::process::exit(kompoz_lsp::check::run(&dir, cargo)),
                     Err(e) => {
                         eprintln!("kompoz-lsp: {e}");
                         std::process::exit(1);

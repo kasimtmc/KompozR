@@ -873,6 +873,11 @@ impl Server {
                     }
                 }
             }
+            "textDocument/signatureHelp" if ours => {
+                // (the Kotlin declaration of what is called: Kotlin's types, the argument being written)
+                let help = crate::signature::signature_help(doc, at.unwrap_or(0));
+                self.respond(&id, help.unwrap_or(Json::Null));
+            }
             "textDocument/documentHighlight" if ours => {
                 let h = kotlin::highlights(doc, at.unwrap_or(0));
                 self.respond(&id, h);

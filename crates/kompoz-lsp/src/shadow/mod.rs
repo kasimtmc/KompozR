@@ -344,9 +344,8 @@ impl Worker {
             }
             return;
         }
-        let target = self.packages.values().flatten().map(|m| m.pkg.target_dir.clone()).next().unwrap_or_default();
         let me = self.me.clone();
-        match Analyzer::start(&self.command, projects, &target, move |m| me.send(Msg::Analyzer(m)).is_ok()) {
+        match Analyzer::start(&self.command, projects, move |m| me.send(Msg::Analyzer(m)).is_ok()) {
             Ok(a) => self.analyzer = Some(a),
             Err(e) => {
                 eprintln!("kompoz-lsp: no rust-analyzer for the shadow ({e}): no rustc errors on the Kotlin's lines");
@@ -435,26 +434,8 @@ impl Worker {
         for (uri, diags) in &self.raw {
             let Some((f, _)) = self.files.get(uri) else { continue };
             for d in diags {
-                if d["severity"].as_i64().unwrap_or(1) != 1 {
-                    continue;
-                }
-                let code = d["code"].as_str().unwrap_or("");
-                let rustc = d["source"].str() == "rustc"
-                    || (code.len() == 5 && code.starts_with('E') && code[1..].bytes().all(|b| b.is_ascii_digit()));
-                if !rustc {
-                    continue;
-                }
-                let Some((origin, range)) = f.to_origin(&d["range"]) else { continue };
-                let mut x = Json::object([
-                    ("range", range),
-                    ("severity", 1.into()),
-                    ("source", "rustc".into()),
-                    ("message", d["message"].clone()),
-                ]);
-                if !code.is_empty() {
-                    x.set("code", code);
-                }
-                let list = by_origin.entry(origin.uri.clone()).or_default();
+                let Some((origin, x)) = kotlin_diagnostic(f, d) else { continue };
+                let list = by_origin.entry(origin).or_default();
                 if !list.iter().any(|y| y["range"] == x["range"] && y["message"] == x["message"]) {
                     list.push(x);
                 }
@@ -514,4 +495,36 @@ impl Worker {
         ));
         self.pending.insert(id, Pending::Hover { file, origin, reply, rest });
     }
+}
+
+/// The analyzer's diagnostic `d` of the shadow file `f` as the Kotlin's (its origin's URI, the diagnostic there):
+/// rustc's errors and warnings — unused names, deprecated items, `unused_must_use`, … — in the generated Rust; none
+/// for the analyzer's own, the hints it adds beside a warning (its help at other places), or a place outside the
+/// Kotlin.
+pub fn kotlin_diagnostic(f: &ShadowFile, d: &Json) -> Option<(String, Json)> {
+    let severity = d["severity"].as_i64().unwrap_or(1);
+    if severity != 1 && severity != 2 {
+        return None;
+    }
+    let code = d["code"].as_str().unwrap_or("");
+    let rustc = d["source"].str() == "rustc"
+        || (code.len() == 5 && code.starts_with('E') && code[1..].bytes().all(|b| b.is_ascii_digit()));
+    if !rustc {
+        return None;
+    }
+    let (origin, range) = f.to_origin(&d["range"])?;
+    let mut x = Json::object([
+        ("range", range),
+        ("severity", severity.into()),
+        ("source", "rustc".into()),
+        ("message", d["message"].clone()),
+    ]);
+    if !code.is_empty() {
+        x.set("code", code);
+    }
+    // (unnecessary, deprecated: the editor greys the Kotlin out or strikes it through)
+    if !d["tags"].array().is_empty() {
+        x.set("tags", d["tags"].clone());
+    }
+    Some((origin.uri.clone(), x))
 }

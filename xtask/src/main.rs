@@ -72,6 +72,10 @@
 //!                                a new app's crate: its manifest, its UI (a .kt file or Rust), its icons and Windows
 //!                                resources, its package metadata; its Android project and web page with the
 //!                                options (new.rs)
+//! cargo xtask check [-p <package> | <dir>]… [-- <cargo check's arguments>…]
+//!                                a package's cargo check with rustc's errors and warnings on its Kotlin's lines
+//!                                (.kt files, kompoz! blocks), rustc's way, the Rust's place a note; kompoz-lsp's
+//!                                mapping, `kompoz-lsp --check` (check.rs)
 //! ```
 //!
 //! Std, and syn to read Rust sources (the workspace's own, already built for its macros): building the workspace
@@ -85,6 +89,7 @@ mod android_packages;
 mod api_index;
 mod app_crate;
 mod budgets;
+mod check;
 mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;
@@ -127,7 +132,8 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      <package> … (cargo xtask windows-dist for its usage) | cargo xtask package \
                      linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] … | \
                      cargo xtask dev [desktop|web|android] -p <package> … | cargo xtask preview -p <package> \
-                     [list | <preview> | render <dir>]";
+                     [list | <preview> | render <dir>] | cargo xtask check [-p <package> | <dir>]... [-- <cargo \
+                     check's arguments>...]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -166,6 +172,7 @@ fn main() -> ExitCode {
         ["android-packages"] | ["android-packages", "--check"] => android_packages::run(&workspace()),
         ["dev", rest @ ..] => dev::run(&workspace(), rest),
         ["preview", rest @ ..] => preview::run(&workspace(), rest),
+        ["check", rest @ ..] => check::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())

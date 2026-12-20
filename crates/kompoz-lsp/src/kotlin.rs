@@ -100,39 +100,9 @@ fn local_line(l: &LocalDecl) -> String {
     if l.ty.is_empty() { format!("{keyword}{}", l.name) } else { format!("{keyword}{}: {}", l.name, l.ty) }
 }
 
-/// An API item as Kotlin calls it (its types Rust's, as the API writes them).
+/// An API item as Kotlin declares it, Kotlin's types and defaults ([`crate::signature`]).
 pub fn item_signature(i: &Item) -> String {
-    let owner = if i.owner.is_empty() { String::new() } else { format!("{}.", index::kotlin_type(i.owner)) };
-    let ret = if i.ret.is_empty() || i.ret == "()" { String::new() } else { format!(": {}", i.ret) };
-    let params = || {
-        i.params
-            .iter()
-            .map(|p| {
-                let vararg = if p.vararg { "vararg " } else { "" };
-                let default = match p.default {
-                    index::Default::None => String::new(),
-                    index::Default::Rust(d) | index::Default::Kotlin(d) => format!(" = {d}"),
-                };
-                format!("{vararg}{}: {}{default}", p.kotlin, p.ty)
-            })
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let kompozable = if i.has(index::flags::KOMPOZABLE) { "@Kompozable " } else { "" };
-    let suspend = if i.has(index::flags::SUSPEND) { "suspend " } else { "" };
-    match i.kind {
-        Kind::Function | Kind::Method | Kind::Overload => {
-            format!("{kompozable}{suspend}fun {owner}{}({}){ret}", i.kotlin, params())
-        }
-        Kind::FunInterface => format!("fun interface {}", i.kotlin),
-        Kind::Property => format!("val {owner}{}{ret}", i.kotlin),
-        Kind::Value if !i.owner.is_empty() && i.owner == i.rust => format!("class {}", i.kotlin),
-        Kind::Value => format!("val {}{ret}", i.kotlin),
-        Kind::Constant | Kind::Variant => {
-            let args = if i.params.is_empty() { String::new() } else { format!("({})", params()) };
-            format!("{owner}{}{args}{ret}", i.kotlin)
-        }
-    }
+    crate::signature::item_signature(i)
 }
 
 /// An API item's import as a hover's line (`import plyg.kompozr.material3.Text`), or nothing (a member, Kotlin's

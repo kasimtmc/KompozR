@@ -36,6 +36,8 @@ pub struct Package {
     /// It uses the Kotlin syntax (depends on `kompoz` or `kompoz-kotlin-macro`, or is one of KompozR's crates).
     pub uses_kompoz: bool,
     manifest: String,
+    /// Its `.cargo/config.toml` ([`shadow_config`]).
+    cargo_config: String,
     workspace_root: PathBuf,
 }
 
@@ -43,17 +45,7 @@ impl Package {
     /// The package in `dir` (`cargo metadata` of it; `cargo`: the command, `$CARGO` or `cargo`).
     pub fn load(dir: &Path) -> Result<Package, String> {
         let dir = workspace::key(dir);
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let out = std::process::Command::new(cargo)
-            .args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"])
-            .arg(dir.join("Cargo.toml"))
-            .stderr(std::process::Stdio::piped())
-            .output()
-            .map_err(|e| format!("cargo metadata: {e}"))?;
-        if !out.status.success() {
-            return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&out.stderr).trim()));
-        }
-        let meta = Json::parse(&String::from_utf8_lossy(&out.stdout))?;
+        let meta = metadata(&dir, |_| {})?;
         let manifest_path = dir.join("Cargo.toml");
         let pkg = meta["packages"]
             .array()
@@ -70,7 +62,25 @@ impl Package {
             || deps.iter().any(|d| ["kompoz", "kompoz-kotlin-macro"].contains(&d["name"].str()));
         let paths = paths_of(&name, deps);
         let manifest = manifest(&pkg, &dir, &shadow, &workspace_root);
-        Ok(Package { dir, name, target_dir, shadow, paths, uses_kompoz, manifest, workspace_root })
+        let config = nearest_config(&dir).and_then(|p| Some((std::fs::read_to_string(&p).ok()?, p)));
+        let cargo_config = shadow_config(config.as_ref().map(|(t, p)| (p.as_path(), t.as_str())), &shadow, &target_dir);
+        Ok(Package { dir, name, target_dir, shadow, paths, uses_kompoz, manifest, cargo_config, workspace_root })
+    }
+
+    /// A package without cargo's metadata (tests: a package `app` in `dir`, its shadow `shadow`).
+    #[doc(hidden)]
+    pub fn bare(dir: &Path, shadow: &Path) -> Package {
+        Package {
+            dir: dir.to_path_buf(),
+            name: "app".into(),
+            target_dir: dir.join("target"),
+            shadow: shadow.to_path_buf(),
+            paths: paths_of("app", &[]),
+            uses_kompoz: true,
+            manifest: String::new(),
+            cargo_config: String::new(),
+            workspace_root: dir.to_path_buf(),
+        }
     }
 
     pub fn manifest_path(&self) -> PathBuf {
@@ -81,6 +91,92 @@ impl Package {
     pub fn shadow_of(&self, file: &Path) -> Option<PathBuf> {
         Some(self.shadow.join(file.strip_prefix(&self.dir).ok()?))
     }
+}
+
+/// `cargo metadata` of the package in `dir` (`--no-deps`), run in `dir` (`configure`: the command's environment,
+/// the tests'): its workspace's root and target directory as cargo builds it there — `CARGO_TARGET_DIR`, else the
+/// `build.target-dir` of the `.cargo/config.toml` files above it (found from the working directory, `dir`, not the
+/// server's), else `target/` of the workspace root — so each package of a multi-package editor session gets its own.
+pub fn metadata(dir: &Path, configure: impl FnOnce(&mut std::process::Command)) -> Result<Json, String> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut cmd = std::process::Command::new(cargo);
+    configure(&mut cmd);
+    let out = cmd
+        .current_dir(dir)
+        .args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Json::parse(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// `cargo metadata --no-deps` of the workspace the directory `dir` is in (its members).
+pub fn metadata_of_workspace(dir: &Path) -> Result<Json, String> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let out = std::process::Command::new(cargo)
+        .current_dir(dir)
+        .args(["metadata", "--no-deps", "--format-version", "1", "--offline"])
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Json::parse(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The nearest cargo configuration file above `dir` (`.cargo/config.toml`, or the old `.cargo/config`).
+fn nearest_config(dir: &Path) -> Option<PathBuf> {
+    dir.ancestors()
+        .find_map(|d| ["config.toml", "config"].iter().map(|n| d.join(".cargo").join(n)).find(|p| p.is_file()))
+}
+
+/// The shadow's `.cargo/config.toml`: its package's target directory as `build.target-dir` (cargo, and the
+/// analyzer's checks, find it from the shadow, which is in that directory: each package's shadow builds where the
+/// package does, without a `CARGO_TARGET_DIR` for them all). `config`: the package's nearest configuration, copied in
+/// (its `target-dir` replaced) where the shadow isn't below it — a target directory elsewhere — so the builds are
+/// configured alike (`rustflags`, `[env]`, …).
+pub fn shadow_config(config: Option<(&Path, &str)>, shadow: &Path, target_dir: &Path) -> String {
+    let dir = target_dir.to_string_lossy();
+    let line =
+        format!("target-dir = {}", toml_str(&if cfg!(windows) { dir.replace('\\', "/") } else { dir.into_owned() }));
+    let mut out = String::from("# Written by kompoz-lsp: the shadow builds in its package's target directory.\n");
+    // (a configuration the shadow is below is read by cargo anyway)
+    let copied = config.filter(|(path, _)| {
+        let base = path.parent().and_then(Path::parent);
+        !base.is_some_and(|b| shadow.starts_with(b))
+    });
+    let Some((_, text)) = copied else {
+        out += &format!("[build]\n{line}\n");
+        return out;
+    };
+    let mut table = String::new();
+    let mut placed = false;
+    for l in text.lines() {
+        let t = l.trim();
+        if t.starts_with('[') {
+            table = t.trim_matches(['[', ']', ' ']).to_string();
+        }
+        let key = t.split('=').next().unwrap_or("").trim();
+        if (table == "build" && key == "target-dir") || (table.is_empty() && key == "build.target-dir") {
+            continue;
+        }
+        out += l;
+        out.push('\n');
+        if t == "[build]" {
+            out += &line;
+            out.push('\n');
+            placed = true;
+        }
+    }
+    if !placed {
+        out += &format!("\n[build]\n{line}\n");
+    }
+    out
 }
 
 /// The calling crate's paths to KompozR's crates, as kompoz-kotlin-macro's `paths::resolve` finds them.
@@ -341,9 +437,14 @@ impl ShadowFile {
     pub fn to_origin(&self, range: &Json) -> Option<(&Arc<Origin>, Json)> {
         let from = self.lines.offset_of(&self.text, &range["start"]);
         let to = self.lines.offset_of(&self.text, &range["end"]).max(from);
-        let (o, r) = self.map.to_origin(from..to, |i| self.origins[i].norm.text.as_str())?;
-        let origin = &self.origins[o];
+        let (origin, r) = self.to_origin_bytes(from..to)?;
         Some((origin, origin.range(r)))
+    }
+
+    /// The origin and its normalized byte range of a shadow byte range (rustc's spans) in the generated Rust.
+    pub fn to_origin_bytes(&self, range: std::ops::Range<usize>) -> Option<(&Arc<Origin>, std::ops::Range<usize>)> {
+        let (o, r) = self.map.to_origin(range, |i| self.origins[i].norm.text.as_str())?;
+        Some((&self.origins[o], r))
     }
 }
 
@@ -489,6 +590,7 @@ pub fn shadow_source(
             kotlin_start,
             marks: printed.marks.iter().map(|(r, k)| (r.start + start..r.end + start, *k)).collect(),
             failed,
+            source: range.clone(),
         });
         at = range.end;
     }
@@ -548,6 +650,10 @@ impl Mirror {
         let _ = std::fs::create_dir_all(&pkg.shadow);
         if write_if_changed(&pkg.manifest_path(), pkg.manifest.as_bytes()) {
             out.written.push(pkg.manifest_path());
+        }
+        let config = pkg.shadow.join(".cargo").join("config.toml");
+        if write_if_changed(&config, pkg.cargo_config.as_bytes()) {
+            out.written.push(config);
         }
         if let Ok(lock) =
             std::fs::read(pkg.workspace_root.join("Cargo.lock")).or_else(|_| std::fs::read(pkg.dir.join("Cargo.lock")))
@@ -695,6 +801,73 @@ fn walk(top: &Path, dir: &Path, target_dir: &Path, rs: &mut Vec<PathBuf>, others
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A package of its own (no workspace above it) in a new temporary directory.
+    fn lone_package(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("kompoz-lsp-target-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"lone\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "").unwrap();
+        workspace::key(&dir)
+    }
+
+    #[test]
+    fn the_target_dir_of_cargo_target_dir() {
+        let dir = lone_package("env");
+        let elsewhere = dir.join("elsewhere");
+        let meta = metadata(&dir, |c| {
+            c.env("CARGO_TARGET_DIR", &elsewhere);
+        })
+        .unwrap();
+        assert_eq!(Path::new(meta["target_directory"].str()), elsewhere);
+        assert_eq!(Path::new(meta["workspace_root"].str()), dir);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_target_dir_of_a_config_file() {
+        let dir = lone_package("config");
+        std::fs::create_dir_all(dir.join(".cargo")).unwrap();
+        std::fs::write(dir.join(".cargo/config.toml"), "[build]\ntarget-dir = \"build-here\"\n").unwrap();
+        let meta = metadata(&dir, |c| {
+            c.env_remove("CARGO_TARGET_DIR").env_remove("CARGO_BUILD_TARGET_DIR");
+        })
+        .unwrap();
+        assert_eq!(Path::new(meta["target_directory"].str()), dir.join("build-here"));
+        // (the shadow, in that directory, builds there too: its own configuration says so)
+        let target = dir.join("build-here");
+        let shadow = target.join("kompoz-shadow/lone");
+        let config = std::fs::read_to_string(dir.join(".cargo/config.toml")).unwrap();
+        let own = shadow_config(Some((&dir.join(".cargo/config.toml"), &config)), &shadow, &target);
+        // (the package's own configuration is above the shadow: cargo reads it, nothing copied)
+        assert_eq!(own.lines().filter(|l| l.starts_with('[')).collect::<Vec<_>>(), ["[build]"], "{own}");
+        assert!(own.contains("target-dir = ") && own.contains("build-here\""), "{own}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_shadow_outside_its_packages_configuration_copies_it() {
+        let config = "[build]\njobs = 3\ntarget-dir = \"old\"\n\n[env]\nX = \"1\"\n";
+        let own = shadow_config(
+            Some((Path::new("/w/.cargo/config.toml"), config)),
+            Path::new("/elsewhere/kompoz-shadow/app"),
+            Path::new("/elsewhere"),
+        );
+        assert!(own.contains("[build]\ntarget-dir = \"/elsewhere\"\njobs = 3\n\n[env]\nX = \"1\"\n"), "{own}");
+        assert!(!own.contains("old"), "{own}");
+        // (no `[build]` in it: one added)
+        let own = shadow_config(
+            Some((Path::new("/w/.cargo/config.toml"), "[env]\nX = \"1\"\n")),
+            Path::new("/elsewhere/kompoz-shadow/app"),
+            Path::new("/elsewhere"),
+        );
+        assert!(own.ends_with("[env]\nX = \"1\"\n\n[build]\ntarget-dir = \"/elsewhere\"\n"), "{own}");
+    }
 
     #[test]
     fn invocations_whole() {

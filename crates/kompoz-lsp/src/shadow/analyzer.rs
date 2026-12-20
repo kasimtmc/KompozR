@@ -1,5 +1,5 @@
 //! The shadow's rust-analyzer: one process for every shadow project (its linked projects), started when the first
-//! shadow is made, its `cargo check` (flycheck: rustc's own errors) building into the package's target directory.
+//! shadow is made, its `cargo check` (flycheck: rustc's own errors) building into each package's target directory.
 
 use crate::json::Json;
 use crate::rpc;
@@ -41,17 +41,17 @@ pub fn settings(projects: &[PathBuf]) -> Json {
 }
 
 impl Analyzer {
-    /// Starts `cmd` for the shadow `projects` (manifests), cargo building into `target_dir`; its messages to `out`.
+    /// Starts `cmd` for the shadow `projects` (manifests); its messages to `out`. Each shadow's cargo builds into its
+    /// package's target directory, which the shadow's `.cargo/config.toml` names (no `CARGO_TARGET_DIR` for them
+    /// all: the packages of a multi-package session may be of workspaces building in different places).
     pub fn start(
         cmd: &Path,
         projects: Vec<PathBuf>,
-        target_dir: &Path,
         out: impl Fn(Incoming) -> bool + Send + 'static,
     ) -> Result<Analyzer, String> {
         let root = projects.first().and_then(|p| p.parent()).map(Path::to_path_buf).unwrap_or_default();
         let mut child = Command::new(cmd)
             .current_dir(&root)
-            .env("CARGO_TARGET_DIR", target_dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
