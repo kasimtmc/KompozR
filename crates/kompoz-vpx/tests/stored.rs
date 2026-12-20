@@ -3,11 +3,19 @@
 
 mod common;
 
+/// The streams Miri decodes (a packet takes it some 20 seconds): VP8, and VP9 at 10 bits (its 16-bit samples).
+#[cfg(miri)]
+const MIRI_STREAMS: &[&str] = &["vp8-altref-64x48.ivf", "vp9-p2-lossless-10bit-40x24.ivf"];
+
 #[test]
 fn stored_streams_match_libvpx() {
     let mut checked = 0;
     for entry in std::fs::read_dir(common::data_dir()).unwrap() {
         let path = entry.unwrap().path();
+        #[cfg(miri)]
+        if !path.file_name().is_some_and(|n| MIRI_STREAMS.iter().any(|m| n == *m)) {
+            continue;
+        }
         if path.extension().is_some_and(|e| e == "ivf") {
             let data = std::fs::read(&path).unwrap();
             let md5s: Vec<String> =
@@ -16,5 +24,5 @@ fn stored_streams_match_libvpx() {
             checked += 1;
         }
     }
-    assert!(checked >= 5, "the stored streams are missing");
+    assert!(checked >= if cfg!(miri) { 2 } else { 5 }, "the stored streams are missing");
 }

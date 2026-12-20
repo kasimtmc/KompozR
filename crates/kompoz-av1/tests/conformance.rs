@@ -91,8 +91,8 @@ fn vectors() {
     }
 }
 
-/// One small stream, one thread: what Miri runs (`KOMPOZ_AV1_NO_ASM=1 cargo +nightly miri test -p kompoz-av1 --test
-/// conformance one_stream`), over the decoder's unsafe code.
+/// One small stream, one thread: what Miri runs (`cargo +nightly miri test -p kompoz-av1 --test conformance
+/// one_stream`; the assembly is left out under Miri), over the decoder's unsafe code.
 #[test]
 fn one_stream() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
@@ -100,6 +100,18 @@ fn one_stream() {
     let cases: Vec<Case> = cases.into_iter().filter(|c| c.path.ends_with("size-16x16.ivf")).collect();
     assert_eq!(cases.len(), 1);
     let failures = run(&root, &cases, 1);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The same stream on two threads (frame and tile threads, the frame's rows shared between them): under Miri, its
+/// data race checks over the decoder's threads.
+#[test]
+fn one_stream_two_threads() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let cases = manifest(&std::fs::read_to_string(root.join("vectors.tsv")).unwrap());
+    let cases: Vec<Case> = cases.into_iter().filter(|c| c.path.ends_with("size-16x16.ivf")).collect();
+    assert_eq!(cases.len(), 1);
+    let failures = run(&root, &cases, 2);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

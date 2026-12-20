@@ -183,7 +183,9 @@ mod tests {
 
     #[test]
     fn matches_the_definition() {
-        for bits in 6..=11 {
+        // (Under Miri, thousands of times slower, the small sizes: the definition's sum is n² cosines.)
+        let largest = if cfg!(miri) { 8 } else { 11 };
+        for bits in 6..=largest {
             let n = 1usize << bits;
             let x: Vec<f32> =
                 (0..n / 2).map(|k| ((k * 7919 % 113) as f32 / 56.0 - 1.0) / (1.0 + k as f32 * 0.1)).collect();

@@ -423,7 +423,9 @@ mod tests {
             seed ^= seed << 17;
             seed
         };
-        for round in 0..20_000 {
+        // Under Miri (thousands of times slower) fewer rounds and colors, every kind of block still among them.
+        let rounds = if cfg!(miri) { 300 } else { 20_000 };
+        for round in 0..rounds {
             let mut block = [0i16; 64];
             let few = round % 3 == 0;
             for (i, c) in block.iter_mut().enumerate() {
@@ -447,8 +449,11 @@ mod tests {
             }
         }
         // Every Cb and Cr with a few Y, 35 at a time (vectors and what is left over).
-        let all: Vec<[u8; 3]> =
-            (0..1 << 16).flat_map(|c| [0, 1, 77, 128, 254, 255].map(|y| [y, c as u8, (c >> 8) as u8])).collect();
+        let step = if cfg!(miri) { 257 } else { 1 };
+        let all: Vec<[u8; 3]> = (0..1 << 16)
+            .step_by(step)
+            .flat_map(|c| [0, 1, 77, 128, 254, 255].map(|y| [y, c as u8, (c >> 8) as u8]))
+            .collect();
         for part in all.chunks(35) {
             let [y, cb, cr]: [Vec<u8>; 3] = std::array::from_fn(|i| part.iter().map(|p| p[i]).collect());
             let (mut a, mut b) = (vec![0; part.len() * 4], vec![0; part.len() * 4]);
