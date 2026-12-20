@@ -306,7 +306,7 @@ Ana dala ve etikete giden her şeyde tam CI yine koşar. Hazır paket deposu (1.
 gelir): uygulamayı kullananlara sistem kurulumu gerektirmeyen, geliştiricinin seçtiği parçalar (GStreamer parça
 parça, WPE WebKit üç yapıda, libmpv, lavapipe). Süreler önce ve sonra ölçülür, hedefler yazılır (çekirdek
 değişikliği, kütüphane değişikliği, belge değişikliği için ayrı ayrı) ve bütçe gibi denetlenir. Ölçüm önce ve sonra, `-p counter` ile tek başına: derlenen paket sayısı
-(bugün 166), derleme süresi, çalıştırılabilir dosya ve APK boyutu, açılış süresi. İlk karelerin takılmaları (40–58
+(aşamanın başında 137, ayrımdan sonra 108), derleme süresi, çalıştırılabilir dosya ve APK boyutu, açılış süresi. İlk karelerin takılmaları (40–58
 ms): profilde boru hattı derleme, glif çizimi, yol bölme ve
 hinter süreleri ayrı ayrı, nedenin bulunup giderilmesi, ilk açılış için hazır boru hattı listesi. kompoz-lsp ve Kotlin
 yazımı: uyarıların da Kotlin satırına eşlenmesi, imzaların Kotlin tipleriyle gösterilmesi, alakaya göre sıralanan
