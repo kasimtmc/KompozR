@@ -421,6 +421,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - kompoz-macros compiles its own copy of kompoz-resources' XML reader (a `#[path]` out of the package wouldn't be
   in it once published; `cargo xtask versions` keeps the copy the same).
 
+### The `kompoz` tool (stage 20, breaking)
+
+- The app-facing commands moved out of xtask into `kompoz`, a command-line tool of its own repository
+  ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool); `cargo install --locked --git
+  https://github.com/kasimtmc/kompoz-tool kompoz-tool` until it is on crates.io): `kompoz new | dev | check | preview
+  | package | windows-dist | web build|serve` work on any app in its folder (`-p`, `--manifest-path`), with KompozR
+  from a path, Git or crates.io (`new --framework`), so `cargo kompoz` is gone; an app without its own `android/` gets
+  a Gradle project made in its target directory.
+- New commands: `kompoz add`/`remove` (a library's feature or crates in Cargo.toml, comments kept; the resolved
+  KompozR packages checked to go together; the Android modules and permissions said; the prebuilt parts fetched,
+  asking first), `kompoz doctor` (the toolchain per platform, an app's compatibility, `--install`/`--update` after a
+  yes, `--sysinfo`), `kompoz licenses` (what the app ships and its licenses, `--out`, `--json`) and `kompoz packages`
+  (GStreamer, WPE WebKit, libmpv, lavapipe and the Vulkan loader, prebuilt, SHA-256 checked, in a per-user store).
+- `cargo xtask new | package | windows-dist | dev | check | preview | web build|serve` stay for KompozR's CI and
+  release: they run the tool (xtask/src/tool.rs) at the revision `xtask/kompoz-tool.toml` pins (`cargo xtask tool
+  install`; `cargo xtask tool test` runs the tool's tests on this checkout).
+- The editors run `kompoz`: VS Code's **KompozR: New App / Add Library / Remove Library / Doctor / Package App**
+  (tasks in the terminal; `kompozr.tool.path`), RustRover's and CLion's Tools, KompozR actions (the Run tool window;
+  adding downloads prebuilt parts only when the user says so), and Kate's external tools that `kompoz-lsp --kate`
+  installs (New App, Add Library and Remove Library from the selected text, Doctor, Package).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

@@ -92,11 +92,11 @@ Rust: `#[preview]` `kompoz::preview`'dan (ayrıca `kompoz::prelude`'de) ya da `k
 
 ```bash
 KOMPOZ_PREVIEW=CounterPreview cargo run -p counter
-cargo xtask preview -p counter             # listeler; birini açmak için numarasını yazın
-cargo xtask preview -p counter list
-cargo xtask preview -p counter "CounterPreview - Dark"
-cargo xtask preview -p counter render out/ --file src/counter.rs
-cargo kompoz preview                       # başka bir yerde yapılmış bir uygulamanın klasöründe (ya da --manifest-path <Cargo.toml>)
+kompoz preview                             # uygulamanın klasöründe: listeler; birini açmak için numarasını yazın
+kompoz preview list
+kompoz preview "CounterPreview - Dark"
+kompoz preview render out/ --file src/counter.rs
+kompoz preview -p counter                  # bulunduğunuz çalışma alanının bir paketi (ya da --manifest-path <Cargo.toml>)
 ```
 
 `KOMPOZ_PREVIEW_LIST=1` programın önizlemelerini listeler; `KOMPOZ_PREVIEW_RENDER=<dizin>` onları ekransız olarak PNG'lere çizer (`KOMPOZ_PREVIEW_FILE`'ınkileri, ya da `KOMPOZ_PREVIEW`'un adlandırdığını, ya da hepsini), bir dizinle (`previews.tsv`) birlikte, ve biter. Bir PNG önizlemenin kendi boyutundadır (içeriğininki, ona göre kesilmiş, ya da istediği boyut), cihazının yoğunluğunda (cihaz yoksa bir telefonun 420 dpi'si; yerine `KOMPOZ_PREVIEW_SCALE`).

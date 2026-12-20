@@ -27,30 +27,16 @@
 //! cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] [names…]
 //!                                kompoz-gpu's GPU tests in a headless browser on WebGPU (Chrome's SwiftShader, the
 //!                                GPU with --gpu, Firefox, WebKit), built for the web on its nightly (web_gpu_test.rs)
-//! cargo xtask web build|serve <app> [--release] [--port <n>]
-//!                                an app (counter, showcase) built for the web with its page, served (web.rs)
 //! cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…]
 //!                                the Counter's and the showcase's scripted shots in a headless browser against
 //!                                their headless native runs' (web.rs)
 //! cargo xtask tzdata [--check]   the web's time zone database from /usr/share/zoneinfo (tzdata.rs)
-//! cargo xtask dev [desktop|web|android] -p <package> [--bin <name>] [--release] [--headless] [--port <n>]
-//!                [--serial <device>] [--polling] [-- <app's args>…]
-//!                                hot restart: the app's sources watched, the app rebuilt and started again at each
-//!                                change, its saved state and its window's place kept; on the web the page reloaded,
-//!                                on Android the library pushed and the activity brought back (dev/)
-//! cargo xtask preview -p <package> [--bin <name>] [list | <preview> | render <dir> [--file <source>]]
-//!                                a program's previews (#[preview], Kotlin's @Preview) listed, one opened in a
-//!                                window, or drawn into PNGs (preview.rs)
-//! cargo xtask windows-dist <package> [--target <triple>] [--include <path>]… [--lavapipe <dir>]
-//!                                [--vulkan-loader <dll>] [--no-software-driver] [--mpv <dll or dir> | --no-mpv] …
-//!                                an app laid out as a folder to ship for Windows: its program, its files, Mesa's
-//!                                lavapipe and the Vulkan loader for computers without them, libmpv where it plays
-//!                                with it, the licenses
-//!                                (windows_dist.rs)
-//! cargo xtask package linux|windows|macos|android|web [--package <crate> | --manifest-path <Cargo.toml>] [--check] …
-//!                                an app made into what is shipped: Linux's .tar.gz, AppImage and Flatpak, Windows'
-//!                                .zip, macOS's signed .app as .zip and .dmg, Android's APK, the web's page as .zip;
-//!                                --check runs each as a user would get it (package.rs)
+//! cargo xtask new | package | windows-dist | dev | check | preview | web build|serve …
+//!                                the app-facing commands: run by the kompoz tool (its own repository, pinned in
+//!                                xtask/kompoz-tool.toml), each as `kompoz <command>` takes it, on this workspace's
+//!                                apps (the showcase where none is named) (tool.rs)
+//! cargo xtask tool install | test [cargo test's arguments]
+//!                                the pinned kompoz tool installed, or its tests run on this checkout (tool.rs)
 //! cargo xtask docs [--check]    the guide's pages and the READMEs: their quoted examples written from the files
 //!                                CI compiles (docs/guide/examples), each example's Kotlin and Rust twins and its
 //!                                pages in both languages checked (docs.rs)
@@ -101,42 +87,42 @@ mod android;
 mod android_packages;
 #[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
-mod app_crate;
 mod budgets;
-mod check;
 mod ci_times;
 mod compat;
 mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;
-mod dev;
 mod docs;
 mod features;
 mod jar;
+mod json;
 mod kotlin_index;
 mod libraries;
 mod linked;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;
-mod new;
-mod package;
-mod pe;
 mod png;
-mod preview;
 mod publish;
 mod sha256;
 mod shaders;
+mod tool;
 mod tzdata;
 mod versions;
 mod wayland;
 mod web;
 mod web_gpu_test;
-mod windows_dist;
 mod xml;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
+
+/// (stage 20) `crate::package::json`, as affected.rs and ci_times.rs import it: the JSON reader was the packaging's,
+/// which moved to the kompoz tool; it is [`json`] now.
+mod package {
+    pub(crate) use crate::json;
+}
 
 const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland [--check] | cargo xtask kotlin-index \
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
@@ -145,15 +131,11 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      [--note <text>] | cargo xtask docs [--check] | cargo xtask features [--check] [--list] [--chunk K/N] | cargo xtask \
                      budgets [--check | --size [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
-                     android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox|--webkit] \
-                     [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
-                     <package> … (cargo xtask windows-dist for its usage) | cargo xtask package \
-                     linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] … | \
-                     cargo xtask dev [desktop|web|android] -p <package> … | cargo xtask preview -p <package> \
-                     [list | <preview> | render <dir>] | cargo xtask check [-p <package> | <dir>]... [-- <cargo \
-                     check's arguments>...] | cargo xtask versions [--check | --set <what> <version>] | cargo xtask \
-                     compat [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from \
-                     <crate>]";
+                     android for its usage) | cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…] \
+                     | cargo xtask tzdata [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \
+                     build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
+                     install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
+                     [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -177,12 +159,14 @@ fn main() -> ExitCode {
         ["showcase-shots", rest @ ..] => showcase_shots(rest),
         ["web-gpu-test", rest @ ..] => web_gpu_test::run(&workspace(), rest),
         ["android", rest @ ..] => android::run(&workspace(), rest),
+        ["web", verb @ ("build" | "serve"), rest @ ..] => tool::run(&workspace(), "web", &[&[*verb], rest].concat()),
         ["web", rest @ ..] => web::run(&workspace(), rest),
         ["tzdata"] => tzdata::run(&workspace(), false),
         ["tzdata", "--check"] => tzdata::run(&workspace(), true),
-        ["windows-dist", rest @ ..] => windows_dist::run(&workspace(), rest),
-        ["package", rest @ ..] => package::run(&workspace(), rest),
-        ["new", rest @ ..] => new::run(&workspace(), rest),
+        ["windows-dist", rest @ ..] => tool::run(&workspace(), "windows-dist", rest),
+        ["package", rest @ ..] => tool::run(&workspace(), "package", rest),
+        ["new", rest @ ..] => tool::run(&workspace(), "new", rest),
+        ["tool", rest @ ..] => tool::tool(&workspace(), rest),
         ["docs"] => docs::run(&workspace(), false),
         ["docs", "--check"] => docs::run(&workspace(), true),
         ["features", rest @ ..] => features::run(&workspace(), rest),
@@ -191,9 +175,9 @@ fn main() -> ExitCode {
         ["components-list"] => components_list::run(&workspace(), false),
         ["components-list", "--check"] => components_list::run(&workspace(), true),
         ["android-packages"] | ["android-packages", "--check"] => android_packages::run(&workspace()),
-        ["dev", rest @ ..] => dev::run(&workspace(), rest),
-        ["preview", rest @ ..] => preview::run(&workspace(), rest),
-        ["check", rest @ ..] => check::run(&workspace(), rest),
+        ["dev", rest @ ..] => tool::run(&workspace(), "dev", rest),
+        ["preview", rest @ ..] => tool::run(&workspace(), "preview", rest),
+        ["check", rest @ ..] => tool::run(&workspace(), "check", rest),
         ["versions", rest @ ..] => versions::run(&workspace(), rest),
         ["compat", rest @ ..] => compat::run(&workspace(), rest),
         ["publish", rest @ ..] => publish::run(&workspace(), rest),

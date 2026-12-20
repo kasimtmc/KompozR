@@ -16,6 +16,8 @@
         <p>The KompozR Previews tool window (Tools, Show KompozR Previews) shows the selected source's previews
         (<code>#[preview]</code>, Kotlin's <code>@Preview</code>) as <code>kompoz-lsp</code> draws them each time
         it is saved.</p>
+        <p>Tools, KompozR runs the <code>kompoz</code> tool (KompozR's command line): New App, Add Library, Remove
+        Library, Doctor (the toolchain's report) and Package App, in the selected file's app.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -38,5 +40,18 @@
                 icon="AllIcons.Actions.Preview">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
+        <group id="com.plyg.kompozr.ToolGroup" text="KompozR" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="com.plyg.kompozr.NewApp" class="com.plyg.kompozr.KompozRNewAppAction" text="New App…"
+                    description="A new KompozR app (kompoz new)"/>
+            <action id="com.plyg.kompozr.AddLibrary" class="com.plyg.kompozr.KompozRAddLibraryAction" text="Add Library…"
+                    description="KompozR libraries or crates added to the app (kompoz add)"/>
+            <action id="com.plyg.kompozr.RemoveLibrary" class="com.plyg.kompozr.KompozRRemoveLibraryAction" text="Remove Library…"
+                    description="Libraries taken away from the app (kompoz remove)"/>
+            <action id="com.plyg.kompozr.Doctor" class="com.plyg.kompozr.KompozRDoctorAction" text="Doctor"
+                    description="The toolchain's report, and whether the app's KompozR packages go together (kompoz doctor)"/>
+            <action id="com.plyg.kompozr.Package" class="com.plyg.kompozr.KompozRPackageAction" text="Package App…"
+                    description="The app made into what is shipped (kompoz package)"/>
+        </group>
     </actions>
 </idea-plugin>

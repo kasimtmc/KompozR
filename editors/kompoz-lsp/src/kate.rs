@@ -6,7 +6,10 @@
 //! tool's `"kompoz"` among them). (stage 16 T1) And an external tool, *KompozR Preview* (Tools ▸ External Tools,
 //! or the command line's `kompozr-preview`): Kate's LSP client has no panels of a server's, so the previews of the
 //! document (its package's program drawing them: [`crate::preview`]) are drawn by `kompoz-lsp --preview`, the one
-//! the cursor is in opened in the system's image viewer, the list of them in Kate's tool output pane.
+//! the cursor is in opened in the system's image viewer, the list of them in Kate's tool output pane. (stage 20) And
+//! the kompoz tool's commands as external tools of the same category ([`kompoz_tools`]): New App (named by the
+//! selected text, made in the document's folder), Add Library and Remove Library (the selected text's names, in the
+//! document's crate), Doctor and Package (for the platform Kate runs on), their output in the tool output pane.
 
 use crate::json::Json;
 use std::path::{Path, PathBuf};
@@ -103,6 +106,57 @@ pub(crate) fn preview_tool(exe: &str) -> String {
     )
 }
 
+/// An external tool of KompozR's category running `exe arguments` in `working_dir`, its output in Kate's pane.
+fn external_tool(name: &str, cmdname: &str, icon: &str, exe: &str, arguments: &str, working_dir: &str) -> String {
+    let action = name.replace(' ', "");
+    format!(
+        "[General]\n\
+         actionName=externaltool_{action}\n\
+         arguments={arguments}\n\
+         category=KompozR\n\
+         cmdname={cmdname}\n\
+         executable={exe}\n\
+         icon={icon}\n\
+         input=\n\
+         mimetypes=\n\
+         name={name}\n\
+         output=DisplayInPane\n\
+         reload=false\n\
+         save=None\n\
+         trigger=None\n\
+         workingDir={working_dir}\n"
+    )
+}
+
+/// The platform `kompoz package` makes packages for where Kate runs.
+const PACKAGE_PLATFORM: &str = if cfg!(windows) {
+    "windows"
+} else if cfg!(target_os = "macos") {
+    "macos"
+} else {
+    "linux"
+};
+
+/// The kompoz tool's commands as Kate's external tools (file name, contents): `kompoz` is `tool` (KOMPOZ_TOOL's
+/// when it was set at install, else the name, found on Kate's PATH). Kate asks nothing of the user, so the names come
+/// from the selected text; `add` fetches no prebuilt parts (`--no-fetch`: `kompoz packages install` does, asking).
+pub(crate) fn kompoz_tools(tool: &str) -> Vec<(String, String)> {
+    let doc = "%{Document:Path}";
+    let selected = "%{Document:Selection:Text}";
+    [
+        ("KompozR New App", "kompozr-new", "document-new", format!("new {selected}"), doc),
+        ("KompozR Add Library", "kompozr-add", "list-add", format!("add {selected} --no-fetch"), doc),
+        ("KompozR Remove Library", "kompozr-remove", "list-remove", format!("remove {selected}"), doc),
+        ("KompozR Doctor", "kompozr-doctor", "tools-report-bug", "doctor".to_string(), doc),
+        ("KompozR Package", "kompozr-package", "package-x-generic", format!("package {PACKAGE_PLATFORM}"), doc),
+    ]
+    .into_iter()
+    .map(|(name, cmd, icon, args, dir)| {
+        (format!("{}.ini", name.replace(' ', "%20")), external_tool(name, cmd, icon, tool, &args, dir))
+    })
+    .collect()
+}
+
 /// Installs Kate's support: the highlighting definition where Kate reads it and the `"kompozr"` server, `exe`
 /// (this binary) `--lsp`, in its LSP client's settings. Gives what to print, or what went wrong (with nothing
 /// written when the settings can't be read as an object).
@@ -128,10 +182,17 @@ pub fn install(exe: &Path) -> Result<String, String> {
     write(&syntax, SYNTAX)?;
     write(&settings, &merged)?;
     write(&tool, &preview_tool(&exe))?;
+    let kompoz = std::env::var("KOMPOZ_TOOL").ok().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| "kompoz".into());
+    let tools = paths.config.join("kate").join("externaltools");
+    for (file, ini) in kompoz_tools(&kompoz) {
+        write(&tools.join(file), &ini)?;
+    }
     Ok(format!(
         "Kate's highlighting for KompozR (.rs files): {}\n\
          KompozR's language server, {exe} --lsp, for them and .kt files: {}\n\
          The previews' command, Tools > External Tools > KompozR > KompozR Preview: {}\n\
+         The kompoz tool's commands ({kompoz}), Tools > External Tools > KompozR: New App, Add Library, Remove \
+         Library (the selected text's names), Doctor, Package\n\
          Restart Kate; it asks once whether to start the server.\n",
         syntax.display(),
         settings.display(),
@@ -174,6 +235,27 @@ mod tests {
         let servers: Vec<&str> = again["servers"].members().iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(servers, ["mine", "kompoz", SERVER]);
         assert_eq!(again["servers"][SERVER]["command"][0].str(), "/other");
+    }
+
+    #[test]
+    fn the_kompoz_tools_run_the_tool() {
+        let tools = kompoz_tools("/bin/kompoz");
+        let names: Vec<&str> = tools.iter().map(|(f, _)| f.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "KompozR%20New%20App.ini",
+                "KompozR%20Add%20Library.ini",
+                "KompozR%20Remove%20Library.ini",
+                "KompozR%20Doctor.ini",
+                "KompozR%20Package.ini"
+            ]
+        );
+        let add = &tools[1].1;
+        assert!(add.contains("\nexecutable=/bin/kompoz\n"), "{add}");
+        assert!(add.contains("\narguments=add %{Document:Selection:Text} --no-fetch\n"), "{add}");
+        assert!(add.contains("\ncategory=KompozR\n") && add.contains("\nactionName=externaltool_KompozRAddLibrary\n"));
+        assert!(tools[4].1.contains(&format!("arguments=package {PACKAGE_PLATFORM}\n")));
     }
 
     #[test]

@@ -2716,12 +2716,10 @@ name = "xtask"
 version = "0.3.0"
 dependencies = [
  "kompoz-api-index",
- "libc",
  "miniz_oxide 0.9.1",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
- "windows",
 ]
 
 [[package]]

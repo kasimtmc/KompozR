@@ -1,21 +1,14 @@
-//! `cargo xtask web build|serve|test`: KompozR's apps on the web.
+//! `cargo xtask web test|webview-check|media-check|notifications-check`: KompozR's apps checked on the web. (`cargo
+//! xtask web build|serve` are the kompoz tool's `kompoz web build|serve`: tool.rs.)
 //!
-//! - `build <app> [--release]`: the app (`counter`, `showcase`, or `<package>[:<binary>]`) built for the web
-//!   (wasm32-unknown-unknown on the web's pinned nightly, std rebuilt with unwinding, as `cargo check-web`) and put
-//!   with its page into target/web/<app>/: index.html and app.js (kompoz-platform's web/page), the glue's
-//!   JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js), app.wasm,
-//!   and the JavaScript of the KompozR libraries the app links (stage 20: each library's module, `<crate>.js` —
-//!   kompoz-media's, with its decoding worker's decoder-worker.js; kompoz-media-session's —, listed in
-//!   libraries.js, which app.js loads: [`web_libraries`]).
-//!   With `--threads` (stage 18) also the threaded decoding module, decoder-threads.wasm (kompoz-web-decoder built
-//!   with shared memory, in target/wasm-threads): where the page is cross-origin isolated KompozR's decoding worker
-//!   loads it and decodes AV1 and VP9 on several threads.
-//! - `serve <app> [--release] [--port <n>] [--threads]`: built, then served from 127.0.0.1 (8765 unless told) until
-//!   stopped: open the address it prints (the page's query is the app's environment: `?KOMPOZ_SCRIPT=…&LANG=tr_TR`).
-//!   With `--threads` the page is cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`,
-//!   `Cross-Origin-Embedder-Policy: require-corp` on every answer), as an app's own hosting makes it. The modules
-//!   are sent gzipped to a browser that takes it (`Content-Encoding: gzip`: the showcase's a sixth of its size,
-//!   compressed once as the server starts). A release module has no functions' names (`strip = "symbols"`).
+//! The apps are built for the web as the tool builds them (wasm32-unknown-unknown on the web's pinned nightly, std
+//! rebuilt with unwinding, as `cargo check-web`) and put with their page into target/web/<app>/: index.html and
+//! app.js (kompoz-platform's web/page), the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js,
+//! kompoz-platform's web.js as platform.js), app.wasm, and the JavaScript of the KompozR libraries the app links
+//! (each library's module, `<crate>.js`, listed in libraries.js, which app.js loads: [`web_libraries`]); with
+//! threads (stage 18) also the threaded decoding module, decoder-threads.wasm (kompoz-web-decoder built with shared
+//! memory, in target/wasm-threads), served cross-origin isolated.
+//!
 //! - `test [--firefox|--webkit] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by
 //!   scripts in a headless browser — Chrome on SwiftShader's WebGPU (with `--gpu` on the machine's GPU), Firefox with
 //!   `--firefox`, WebKit (Safari's engine) with `--webkit` — and headless natively (lavapipe), with the same scripts,
@@ -75,54 +68,13 @@ pub(crate) fn app_of(name: &str) -> WebApp {
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let release = args.contains(&"--release");
-    let threads = args.contains(&"--threads");
     let plain: Vec<&str> = args.iter().copied().filter(|a| !a.starts_with("--")).collect();
     match plain.first().copied() {
-        Some("build") => {
-            let app = app_of(plain.get(1).ok_or("web build: which app (counter, showcase)?")?);
-            let dist = build_dist(workspace, &app, release)?;
-            put_threads(workspace, &dist, release, threads)?;
-            println!("web: {}", dist.display());
-            Ok(())
-        }
-        Some("serve") => {
-            let app = app_of(plain.get(1).ok_or("web serve: which app (counter, showcase)?")?);
-            let port = args
-                .iter()
-                .position(|a| *a == "--port")
-                .and_then(|i| args.get(i + 1))
-                .and_then(|p| p.parse::<u16>().ok())
-                .unwrap_or(8765);
-            let dist = build_dist(workspace, &app, release)?;
-            put_threads(workspace, &dist, release, threads)?;
-            let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("port {port}: {e}"))?;
-            // (the modules served gzipped to a browser that takes it: compressed now, before the page asks)
-            GZIP_MODULES.store(true, std::sync::atomic::Ordering::Relaxed);
-            let modules = dist.clone();
-            std::thread::spawn(move || {
-                for name in ["app.wasm", "decoder-threads.wasm"] {
-                    let _ = gzipped(&modules.join(name));
-                }
-            });
-            println!(
-                "web: http://127.0.0.1:{port}/ (stop with Ctrl+C){}",
-                if threads { " — cross-origin isolated, the decoders on threads" } else { "" }
-            );
-            let (sender, messages) = mpsc::channel();
-            let out = dist.clone();
-            std::thread::spawn(move || serve_isolated(listener, dist, out, sender, None, threads));
-            for message in messages {
-                if let Message::Line(line) = message {
-                    println!("{line}");
-                }
-            }
-            Ok(())
-        }
         Some("test") => test(workspace, args, &plain[1..], release),
         Some("webview-check") => webview_check(workspace, Browser::of(args)?, release),
         Some("media-check") => media_check(workspace, Browser::of(args)?, release, args.contains(&"--software")),
         Some("notifications-check") => notifications_check(workspace, Browser::of(args)?),
-        _ => Err("web: build <app> [--threads] | serve <app> [--port <n>] [--threads] | test [--firefox|--webkit] [--gpu] [--release] [apps…] | \
+        _ => Err("web: test [--firefox|--webkit] [--gpu] [--release] [apps…] | \
                   webview-check [--firefox|--webkit] [--release] | media-check [--firefox|--webkit] [--release] [--software] | \
                   notifications-check [--firefox|--webkit]"
             .into()),
@@ -887,28 +839,6 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, engine: Browser, gpu: bool) -> Re
     }
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
     watch_page(&run.app.name, &url, messages, dir, engine, gpu)
-}
-
-/// The page `dist` (its own files at the top, as a static server serves them) opened in a headless browser with
-/// `env` as its query and reporting (`KOMPOZ_WEB_REPORT=1`): its log followed until the app ends (well: `Ok`), the
-/// files it writes (its script's shots) landing in `dir`. The browser stopped at the end, whatever it was.
-pub(crate) fn run_page(
-    dist: &Path,
-    name: &str,
-    env: &[(&str, &str)],
-    dir: &Path,
-    engine: Browser,
-) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the server: {e}"))?;
-    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let (sender, messages) = mpsc::channel();
-    let (dist, out) = (dist.to_path_buf(), dir.to_path_buf());
-    std::thread::spawn(move || serve(listener, dist, out, sender));
-    let mut query: Vec<String> = env.iter().map(|(n, v)| format!("{n}={}", percent_encoded(v))).collect();
-    query.push("KOMPOZ_WEB_REPORT=1".into());
-    let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
-    watch_page(name, &url, messages, dir, engine, false)
 }
 
 /// A page's log read for a browser without WebGPU (WebKit on Linux; Safari before 26): the app can't start there,
@@ -1745,7 +1675,7 @@ mod tests {
     #[test]
     fn the_page_loads_the_linked_libraries_javascript() {
         // (the app's graph as `cargo tree` lists it: a dev-dependency's crate, kompoz-test, isn't there)
-        let metadata = crate::package::json::parse(
+        let metadata = crate::json::parse(
             r#"{"packages":[
                 {"id":"app 0.1","name":"app","version":"0.1.0","manifest_path":"/w/app/Cargo.toml","metadata":null},
                 {"id":"media 0.1","name":"kompoz-media","version":"0.1.0","manifest_path":"/w/media/Cargo.toml",

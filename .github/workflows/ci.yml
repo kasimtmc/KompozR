@@ -1252,6 +1252,11 @@ jobs:
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(size shots/before.png)" = 360x480 || { echo "before.png is $(size shots/before.png)"; exit 1; }
           test "$(size shots/resized.png)" = 500x400 || { echo "resized.png is $(size shots/resized.png)"; exit 1; }
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        if: success() || failure()
+        run: cargo xtask tool install
       # The showcase as an app ships it, run from its folder on the lavapipe it ships: the shot it takes, the log
       # telling where the driver came from (handed to the loader directly: the runner's process is elevated).
       - name: The showcase packaged for Windows and run from its folder on its own lavapipe
@@ -1593,6 +1598,11 @@ jobs:
       - name: The media player's <video> in ${{ matrix.browser }}
         if: success() || failure()
         run: cargo xtask web media-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        if: success() || failure()
+        run: cargo xtask tool install
       # (stage 17 V7: the video's native layer — the <video> under the canvas, the green controls over it through the
       # canvas's hole — shot as the browser composites the page: Chrome over the DevTools pipe, (stage 18) Firefox
       # over WebDriver BiDi; (stage 18) each bar where the layout the page logged puts it)
@@ -1626,7 +1636,7 @@ jobs:
   # The showcase's Linux packages on every run (`cargo xtask package linux --check`: the .tar.gz, the AppImage, the
   # Flatpak, the .deb and the .rpm made — libmpv shipped in the AppImage and the Flatpak, the showcase playing with
   # it — and the AUR's PKGBUILD written, then each run headless by a script as a user gets it; the desktop entry and
-  # AppStream metadata validated), and `cargo xtask new` for real: a Kotlin-syntax app and a Rust one made outside the workspace, built,
+  # AppStream metadata validated), and `kompoz new` for real (the tool's test): a Kotlin-syntax app and a Rust one made outside the workspace, built,
   # run headless (a click changing the shot) and packaged from their own manifest.
   package:
     needs: changes
@@ -1648,12 +1658,16 @@ jobs:
         with:
           path: ~/.local/share/flatpak
           key: flatpak-freedesktop-26.08
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - name: cargo xtask package linux --flatpak --deb --rpm --check
         run: cargo xtask package linux --flatpak --deb --rpm --check --out dist
-      - name: cargo xtask new, built, run and packaged
+      - name: kompoz new, built, run and packaged (the tool's test, on this checkout)
         env:
           KOMPOZ_NEW_APP_TEST: "1"
-        run: cargo test -p xtask --test new_app -- --nocapture
+        run: cargo xtask tool test -p kompoz-tool --test new_app -- --nocapture
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 7

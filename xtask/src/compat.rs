@@ -126,7 +126,7 @@ fn tree(root: &Path, libs: Option<&str>, core: Option<&str>) -> Result<PathBuf, 
         if to.exists() {
             fs::remove_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
         }
-        crate::package::copy_tree(&libs_dir.join(part), &to)?;
+        copy_tree(&libs_dir.join(part), &to)?;
     }
     Ok(core_dir)
 }
@@ -154,4 +154,21 @@ fn remove_worktrees(root: &Path) -> Result<(), String> {
 fn git(root: &Path, args: &[&str]) -> Result<(), String> {
     let status = Command::new("git").args(args).current_dir(root).status().map_err(|e| format!("git: {e}"))?;
     if status.success() { Ok(()) } else { Err(format!("git {} failed", args.join(" "))) }
+}
+
+/// `from` copied to `to`, a folder with everything in it (the packaging's helper, which moved to the kompoz tool).
+fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+    if from.is_dir() {
+        std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+        let entries = std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))?;
+        for entry in entries.flatten() {
+            copy_tree(&entry.path(), &to.join(entry.file_name()))?;
+        }
+        Ok(())
+    } else {
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::copy(from, to).map(|_| ()).map_err(|e| format!("{} → {}: {e}", from.display(), to.display()))
+    }
 }

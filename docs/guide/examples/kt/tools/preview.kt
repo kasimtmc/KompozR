@@ -11,7 +11,7 @@ fun Badge(count: Int) {
     Text(if (count > 99) "99+" else "$count")
 }
 
-// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+// Previews: drawn by the editor's preview pane on save, or opened with `kompoz preview`.
 @Preview(name = "Few", showBackground = true)
 @Kompozable
 fun BadgePreview() {

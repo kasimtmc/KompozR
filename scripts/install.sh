@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KompozR's installer for Linux and macOS: what building and running a KompozR app needs (Rust's toolchain through
-# rustup, the targets you want, the system's packages), KompozR itself (this checkout, or a clone of it), then a new
-# app (`cargo xtask new`). Its messages are English or Turkish, as your locale (LC_ALL, LC_MESSAGES, LANG) is.
+# rustup, the targets you want, the system's packages), KompozR itself (this checkout, or a clone of it), the kompoz
+# tool (`cargo xtask tool install`: the revision KompozR pins), then a new app (`kompoz new`). Its messages are English or Turkish, as your locale (LC_ALL, LC_MESSAGES, LANG) is.
 # Every step asks first; what needs root is printed in full and run with sudo only after you say yes.
 #
 #   scripts/install.sh [--check] [new's options: <name> [--kotlin|--rust] [--path <dir>] [--android] [--web] …]
@@ -162,7 +162,7 @@ if have rustup && ((!check_only)); then
 fi
 
 # ---- KompozR -----------------------------------------------------------------------------------------------------
-is_kompozr() { [[ -f $1/Cargo.toml && -f $1/xtask/src/new.rs ]]; }
+is_kompozr() { [[ -f $1/Cargo.toml && -f $1/xtask/src/tool.rs ]]; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd || true)"
 if [[ -n $here ]] && is_kompozr "$here"; then
   kompozr="$here"
@@ -216,5 +216,13 @@ done
 has_path=0
 for a in "${new_args[@]}"; do [[ $a == --path ]] && has_path=1; done
 ((has_path)) || new_args+=(--path "$PWD")
+# (the kompoz tool, which makes the app: KompozR's xtask runs it, KompozR taken from this checkout)
+if ! command -v kompoz >/dev/null && [[ ! -x ${CARGO_HOME:-$HOME/.cargo}/bin/kompoz ]]; then
+  if ask "Install the kompoz tool (cargo install, the revision KompozR pins)?" "kompoz aracı kurulsun mu (cargo install, KompozR'ın sabitlediği sürüm)?"; then
+    run cargo run --manifest-path "$kompozr/xtask/Cargo.toml" -- tool install
+  else
+    exit 1
+  fi
+fi
 run cargo run --manifest-path "$kompozr/xtask/Cargo.toml" -- new "${new_args[@]}"
-msg "Done. In the app's folder: cargo run" "Bitti. Uygulamanın klasöründe: cargo run"
+msg "Done. In the app's folder: kompoz dev (or cargo run)" "Bitti. Uygulamanın klasöründe: kompoz dev (ya da cargo run)"

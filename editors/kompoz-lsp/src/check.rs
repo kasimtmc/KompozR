@@ -1,4 +1,4 @@
-//! `kompoz-lsp --check` (and `cargo xtask check`, which runs it): a package's `cargo check` with rustc's errors and
+//! `kompoz-lsp --check` (and `kompoz check`, which runs it): a package's `cargo check` with rustc's errors and
 //! warnings on the Kotlin's lines — the `.kt` files' and the `kompoz! { … }` blocks' —, as the language server shows
 //! them ([`crate::shadow`]): the package's shadow project made (its Kotlin as the generator's Rust, each token
 //! remembering its Kotlin place), checked with cargo's JSON messages, each message's place taken back to the Kotlin

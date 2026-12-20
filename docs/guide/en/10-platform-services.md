@@ -128,7 +128,7 @@ kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session,
 A library's other halves come with it the same way. On Android it has a Gradle module of its own beside its crate
 (`kompoz-media/android` is `:kompoz-media`, with its manifest's permissions and services; `kompoz-webview/android`
 is `:kompoz-webview`, `kompoz-filekit/android` `:kompoz-filekit`, with FileKit's dialog activity; the app's
-settings.gradle.kts finds each crate's folder through `cargo metadata`, as `cargo xtask new --android` writes it). On
+settings.gradle.kts finds each crate's folder through `cargo metadata`, as `kompoz new --android` writes it). On
 the web it has a JavaScript module of its own, named in its manifest:
 
 ```toml
@@ -137,7 +137,7 @@ module = "src/web/media.js"            # a part of the page's glue: its `imports
 files = ["src/web/decoder-worker.js"]  # served beside it
 ```
 
-`cargo xtask web build` (and `package web`) walks the app's dependencies for such libraries, puts each module beside
+`kompoz web build` (and `package web`) walks the app's dependencies for such libraries, puts each module beside
 the page as `<crate>.js` and lists them in `libraries.js`, which the page loads after the platform's own part; the
 module's imports are those its crate's Rust declares, and what it tells the app comes back as records of its own kind
 (`kompoz_platform::backend::web::on_record`).
@@ -339,7 +339,7 @@ pub fn DrawnWith() {
 
 `activeGpuName()` (`active_gpu_name()`) names what draws, "Direct3D 11 · AMD Radeon RX 6600, feature level 11_1"; `active_gpu()` gives the API and the device's name as values. The log says it too as the window opens: `kompoz: renderer: KompozR on d3d11 (…)`.
 
-A package can be built for one backend: `cargo xtask windows-dist my-app --gpu-backend d3d11` (or `vulkan`, `software`, `auto`) builds the program with that choice, which then wins over the app's own. A Direct3D 11 package ships no software Vulkan (no lavapipe, no `vulkan-1.dll`): Direct3D 11 and WARP are part of Windows. The environment overrides both, for users and for debugging: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` or `auto` (a backend named there is the only one tried), `KOMPOZ_GPU_SOFTWARE=1` (on the CPU: WARP for Direct3D 11, lavapipe for Vulkan), `KOMPOZ_GPU_DEVICE=<part of a name>` (which GPU), `KOMPOZ_GPU_VALIDATION=1` (Direct3D's debug layer, where Windows' optional Graphics Tools are installed). KompozR passes over drivers it knows draw wrongly (none are listed yet; `KOMPOZ_GPU_BLOCK=<part of a name>` tries that path).
+A package can be built for one backend: `kompoz windows-dist --gpu-backend d3d11` (or `vulkan`, `software`, `auto`) builds the program with that choice, which then wins over the app's own. A Direct3D 11 package ships no software Vulkan (no lavapipe, no `vulkan-1.dll`): Direct3D 11 and WARP are part of Windows. The environment overrides both, for users and for debugging: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` or `auto` (a backend named there is the only one tried), `KOMPOZ_GPU_SOFTWARE=1` (on the CPU: WARP for Direct3D 11, lavapipe for Vulkan), `KOMPOZ_GPU_DEVICE=<part of a name>` (which GPU), `KOMPOZ_GPU_VALIDATION=1` (Direct3D's debug layer, where Windows' optional Graphics Tools are installed). KompozR passes over drivers it knows draw wrongly (none are listed yet; `KOMPOZ_GPU_BLOCK=<part of a name>` tries that path).
 
 On Direct3D 11 the app gets everything it gets on Vulkan: paths, clips, layers, effects and shadows, text and colour glyphs, images in their colour spaces, video frames shared with Windows' decoders without a copy (NV12, P010), HDR windows (HDR10 and scRGB while Windows' HDR is on), DirectComposition under native video layers, reading pixels back. A device Windows removes (a driver's reset, update or crash) is made again, and the window drawn again on it. See [the limits](../../limits.md).
 
@@ -740,7 +740,7 @@ The prompt is the KompozR library `kompoz-authentication` (the umbrella has it a
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 ```
 
-On Linux the prompt is the app's own polkit action, which its package installs. Write what the prompt says in the app's `Cargo.toml`, and `cargo xtask package linux` (part 13) adds the action; polkit reads it from `/usr/share/polkit-1/actions`, so a program run from its build folder has no prompt:
+On Linux the prompt is the app's own polkit action, which its package installs. Write what the prompt says in the app's `Cargo.toml`, and `kompoz package linux` (part 13) adds the action; polkit reads it from `/usr/share/polkit-1/actions`, so a program run from its build folder has no prompt:
 
 ```toml
 [package.metadata.kompoz]
@@ -1612,7 +1612,7 @@ device; `OFF` never (such a video's track is then reported not playable).
   DASH renditions the browser can't decode (AV1 or VP9 its Media Source Extensions don't take) play through the same
   decoders, and stored downloads play offline from Cache Storage. On a cross-origin isolated page (served with
   `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, the app built with
-  `cargo xtask web build --threads`) AV1 and VP9 decode on several threads, so 1080p keeps up; elsewhere on the
+  `kompoz web build --threads`) AV1 and VP9 decode on several threads, so 1080p keeps up; elsewhere on the
   worker's one thread. See [the reference](../../reference/en/software-video-decoders.md) for hosting it.
 - **Headless**: KompozR's own engine plays these codecs, the same on every machine.
 
@@ -1950,8 +1950,8 @@ supported there yet (see the limits).
 renderer and option mpv has, its picture inside the app's window. libmpv isn't linked: it is loaded as the app runs
 (`libmpv.so.2`; `libmpv-2.dll` on Windows; `libmpv.2.dylib` on macOS, Homebrew's places too), so an app builds and
 runs where it isn't installed, and says so there. On Linux an app's AppImage and Flatpak ship their own libmpv
-beside the program (`cargo xtask package linux`), loaded first; on Windows its folder and zip ship `libmpv-2.dll`
-beside the program (`cargo xtask windows-dist` and `package windows` with `--mpv`: see the tools chapter's
+beside the program (`kompoz package linux`), loaded first; on Windows its folder and zip ship `libmpv-2.dll`
+beside the program (`kompoz windows-dist` and `package windows` with `--mpv`: see the tools chapter's
 packaging), which Windows loads first. `KOMPOZ_MPV_LIBRARY=<file>` loads another file, `KOMPOZ_NO_MPV=1` none.
 
 `rememberMpvPlayerState(options)` makes an mpv instance for as long as the composition holds it (its options set

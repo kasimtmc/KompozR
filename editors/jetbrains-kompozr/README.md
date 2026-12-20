@@ -52,6 +52,22 @@ Settings, Tools, KompozR also has the server's extra arguments, and the shadow-p
 (`--no-shadow`), and its rust-analyzer (`--shadow-rust-analyzer`; empty: `rust-analyzer` on `PATH`,
 `rustup component add rust-analyzer`). Applied, they restart the server.
 
+## The kompoz tool's actions
+
+Tools, KompozR runs the `kompoz` tool (KompozR's command line, `cargo install --locked --git
+https://github.com/kasimtmc/kompoz-tool kompoz-tool`) in the selected file's app (the nearest folder with a
+`Cargo.toml`, else the project's), its output in the Run tool window:
+
+- **New App…**: `kompoz new`, its name, folder, UI syntax, Android project and web page asked; then opened.
+- **Add Library…** / **Remove Library…**: `kompoz add|remove` of the names typed (KompozR's libraries, `media
+  camera`; a feature; any crate, `name@version`). Adding asks whether to download the prebuilt parts the libraries
+  need (`--yes`), else fetches none (`--no-fetch`).
+- **Doctor**: `kompoz doctor`, the toolchain's report and whether the app's KompozR packages go together.
+- **Package App…**: `kompoz package <platform>`, with `--check` if asked.
+
+The tool is the one in Settings, Tools, KompozR, else `KOMPOZ_TOOL`, else `kompoz` on `PATH`, else in the install
+directories above; where it isn't, a notification says how to install it.
+
 ## Building
 
 Gradle needs a JDK (the IDE's own, its `jbr/`, will do) and an IDE to build against: a local one (no download) with

@@ -1,5 +1,5 @@
-// KompozR's settings (Settings, Tools, KompozR): the kompoz-lsp to run, its extra arguments, and the shadow-project
-// bridge. Applied, they restart the server in the open projects.
+// KompozR's settings (Settings, Tools, KompozR): the kompoz-lsp to run, its extra arguments, the shadow-project
+// bridge, and the kompoz tool the actions run. Applied, they restart the server in the open projects.
 package com.plyg.kompozr
 
 import com.intellij.openapi.components.PersistentStateComponent
@@ -25,6 +25,7 @@ class KompozRSettings : PersistentStateComponent<KompozRSettings.Values> {
         var extraArgs: String = ""
         var shadowEnabled: Boolean = true
         var shadowRustAnalyzerPath: String = ""
+        var toolPath: String = ""
     }
 
     private var values = Values()
@@ -59,6 +60,12 @@ class KompozRSettings : PersistentStateComponent<KompozRSettings.Values> {
             values.shadowRustAnalyzerPath = value.trim()
         }
 
+    var toolPath: String
+        get() = values.toolPath
+        set(value) {
+            values.toolPath = value.trim()
+        }
+
     /** The extra arguments as a command line's (quotes kept together). */
     fun extraArguments(): List<String> = ParametersListUtil.parse(extraArgs)
 
@@ -85,6 +92,15 @@ class KompozRConfigurable : BoundConfigurable("KompozR") {
                 .bindText(settings::extraArgs)
                 .columns(COLUMNS_LARGE)
                 .comment("Given to kompoz-lsp after its own (--lsp --no-rust-analyzer: the IDE has its own Rust).")
+        }
+        row("kompoz tool:") {
+            textField()
+                .bindText(settings::toolPath)
+                .columns(COLUMNS_LARGE)
+                .comment(
+                    "The kompoz tool the actions run (Tools, KompozR). Empty: KOMPOZ_TOOL from the environment, else kompoz on " +
+                        "PATH, else in ~/.cargo/bin or the platform's install directories. Install: ${KompozRTool.INSTALL}",
+                )
         }
         group("Shadow-Project Bridge") {
             row {

@@ -75,6 +75,12 @@
           "scope": "machine-overridable",
           "markdownDescription": "The `kompoz-lsp` to run as the language server. Empty: `KOMPOZ_LSP` from the environment, else the newest `kompoz-lsp` built in a Cargo target directory (a workspace folder's `target/`, its Cargo workspace's, `CARGO_TARGET_DIR`), else `kompoz-lsp` on `PATH`, else in `~/.cargo/bin` or the platform's install directories. A path set here or in `KOMPOZ_LSP` that isn't there is said so, not replaced by another."
         },
+        "kompozr.tool.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `kompoz` tool the app commands run (**KompozR: New App**, **Add Library**, **Remove Library**, **Doctor**, **Package App**). Empty: `KOMPOZ_TOOL` from the environment, else `kompoz` on `PATH`, else in `~/.cargo/bin` or the platform's install directories. Install it with `cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool`."
+        },
         "kompozr.server.extraArgs": {
           "type": "array",
           "items": {
@@ -138,6 +144,43 @@
         "title": "Show Previews",
         "category": "KompozR",
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "kompozr.newApp",
+        "title": "New App",
+        "category": "KompozR"
+      },
+      {
+        "command": "kompozr.addLibrary",
+        "title": "Add Library",
+        "category": "KompozR"
+      },
+      {
+        "command": "kompozr.removeLibrary",
+        "title": "Remove Library",
+        "category": "KompozR"
+      },
+      {
+        "command": "kompozr.doctor",
+        "title": "Doctor (the toolchain's report)",
+        "category": "KompozR"
+      },
+      {
+        "command": "kompozr.package",
+        "title": "Package App",
+        "category": "KompozR"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "kompozr",
+        "required": ["command"],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "The kompoz tool's command."
+          }
+        }
       }
     ],
     "menus": {

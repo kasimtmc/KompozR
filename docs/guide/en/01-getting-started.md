@@ -15,17 +15,22 @@ scripts\install.ps1 -Check      # Windows
 
 Their messages are in English or Turkish, as your locale is.
 
-## A new app
-
-From a KompozR checkout:
+Then the `kompoz` tool, KompozR's command line, from its own repository ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): it makes new apps, adds libraries to them, runs, previews and packages them, and says what your machine still needs for each platform:
 
 ```bash
-cargo xtask new my-app                    # its UI in Kotlin's syntax (src/app.kt)
-cargo xtask new my-app --rust             # its UI in Rust (src/lib.rs)
-cargo xtask new my-app --android --web    # with its Android project and its web page
+cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # once on crates.io: cargo install kompoz-tool
+kompoz doctor                   # what each platform needs: what is there and what is missing
 ```
 
-The app is made in the current folder, or in `--path <dir>`. Made in the checkout's `examples/` (`--path examples`), it is a package of KompozR's workspace, and the tasks below find it by its name; anywhere else it is a workspace of its own.
+## A new app
+
+```bash
+kompoz new my-app                    # its UI in Kotlin's syntax (src/app.kt)
+kompoz new my-app --rust             # its UI in Rust (src/lib.rs)
+kompoz new my-app --android --web    # with its Android project and its web page
+```
+
+The app is made in the current folder, or in `--path <dir>`, as a workspace of its own. It takes KompozR from where `--framework` says: `git` (KompozR's repository at the release tag the tool knows: the default until KompozR is on crates.io; `git:<url>#tag=…`, `#branch=…` or `#rev=…` names another), `path:<checkout>` (a KompozR checkout of yours) or `crates-io[:<version>]`.
 
 The new crate has its manifest (with `[package.metadata.kompoz]`: the app's name, its id, its icons, what the packages say of it), its icons and Windows resources, and a UI that counts clicks. Run it with `cargo run`; without a display, `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` draws it into a PNG.
 
@@ -38,9 +43,11 @@ The new crate has its manifest (with `[package.metadata.kompoz]`: the app's name
 kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
 ```
 
+`kompoz add` enables them for you: `kompoz add navigation icons` puts the features in `kompoz`'s `features`, keeping the manifest's comments and layout, checks that the KompozR packages the app then resolves go together, says which Android modules and permissions came with them, and offers to fetch the prebuilt parts a library needs on this machine (GStreamer for `media` on Linux, say). `kompoz remove navigation` takes one out again (part 13).
+
 In KompozR's repository the core's crates are in `crates/core/` and the libraries' in `crates/libs/` (one workspace).
 
-`full` enables every library (KompozR's showcase and this guide's examples use it). `cargo xtask new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `filekit`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
+`full` enables every library (KompozR's showcase and this guide's examples use it). `kompoz new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `filekit`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
 
 | Feature | What it brings | Its sub-features, and what it enables |
 |---|---|---|
@@ -106,7 +113,7 @@ The core and each library have their own version, by semantic versioning: a patc
 
 ## The two syntaxes
 
-The app's UI, as `cargo xtask new` writes it, in Kotlin's syntax: it is the Kotlin a Compose app writes, imports included.
+The app's UI, as `kompoz new` writes it, in Kotlin's syntax: it is the Kotlin a Compose app writes, imports included.
 
 <!-- example: kt/getting_started/app.kt -->
 ```kotlin
@@ -216,17 +223,12 @@ Both syntaxes are the same API: a Kotlin file can call Rust composables and Rust
 
 ```bash
 cargo run                                          # this computer: Wayland or X11, Windows, macOS
-cargo xtask dev -p my-app                          # rebuilt and restarted at each save (part 13)
-cargo xtask dev web -p my-app                      # the web, served at http://127.0.0.1:8765/
-cargo xtask dev android -p my-app                  # Android, on a device or an emulator (adb)
-cargo xtask package linux --package my-app         # what you ship (part 13)
+kompoz dev                                         # rebuilt and restarted at each save (part 13)
+kompoz dev web                                     # the web, served at http://127.0.0.1:8765/
+kompoz dev android                                 # Android, on a device or an emulator (adb)
+kompoz package linux                               # what you ship (part 13)
 ```
 
-`-p` and `--package` name a package of KompozR's workspace: an app made with `--path examples`. An app made anywhere
-else gets `cargo kompoz …` in its own folder (the checkout's tasks, where it depends on the checkout by path), and the
-tasks take it by its manifest: run there, `cargo kompoz dev`, `cargo kompoz dev web`, `cargo kompoz dev android` and
-`cargo kompoz preview` take the folder's own app (`--manifest-path <Cargo.toml>` names another), and its packages are
-made with `cargo kompoz package linux --manifest-path Cargo.toml`. Hot restart watches the app's own workspace, and
-`dev android` builds its own Android project (the `android/` folder `new --android` makes).
+The tool works on the app of the folder it runs in, whether the app takes KompozR from a path, from Git or from crates.io; in a workspace of several packages `-p <package>` names one (`-p showcase` in KompozR's checkout), and `--manifest-path <Cargo.toml>` names an app anywhere. Hot restart watches the app's own workspace, and `dev android` builds its own Android project (the `android/` folder `new --android` makes) or, for an app without one, a project the tool makes for it in its target directory.
 
 Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU, and on Windows with Direct3D 11 too (part 10).
