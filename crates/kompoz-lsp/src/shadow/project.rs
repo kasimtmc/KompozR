@@ -838,7 +838,12 @@ mod tests {
             c.env_remove("CARGO_TARGET_DIR").env_remove("CARGO_BUILD_TARGET_DIR");
         })
         .unwrap();
-        assert_eq!(Path::new(meta["target_directory"].str()), dir.join("build-here"));
+        // (Cargo gives a configured directory in Windows' verbatim form, `\\?\C:\…`: the same directory)
+        let target_directory = meta["target_directory"].str();
+        assert_eq!(
+            Path::new(target_directory.strip_prefix(r"\\?\").unwrap_or(target_directory)),
+            dir.join("build-here")
+        );
         // (the shadow, in that directory, builds there too: its own configuration says so)
         let target = dir.join("build-here");
         let shadow = target.join("kompoz-shadow/lone");

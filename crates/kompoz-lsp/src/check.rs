@@ -333,7 +333,11 @@ mod tests {
         );
         assert!(text.contains("2 |     val unused = 5\n  |         ^^^^^^\n"), "{text}");
         assert!(text.contains("= help: if this is intentional"), "{text}");
-        assert!(text.contains("= note: the Rust made of it: target/kompoz-shadow/app/src/main.rs:"), "{text}");
+        // (the note's path is the platform's own: backslashes on Windows)
+        assert!(
+            text.replace('\\', "/").contains("= note: the Rust made of it: target/kompoz-shadow/app/src/main.rs:"),
+            "{text}"
+        );
     }
 
     #[test]
