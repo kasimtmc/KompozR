@@ -215,7 +215,8 @@ fn kate_s_command_draws_them_too() {
         return;
     }
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    // (no image viewer opened: the command's opener is the environment's `xdg-open`, made one that does nothing)
+    // (no image viewer opened: the command's opener is the environment's `xdg-open`, made one that does nothing;
+    // Windows' `cmd` is the system's whatever the PATH says, so there the viewer opens, and the test closes it)
     let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("preview-opener");
     std::fs::create_dir_all(&bin).unwrap();
     let opener = bin.join(if cfg!(windows) {
@@ -262,5 +263,68 @@ fn kate_s_command_draws_them_too() {
             opened = std::fs::read_to_string(bin.join("opened")).unwrap_or_default();
         }
         assert!(opened.trim().ends_with("kompoz_preview_fixture.more.TurkishSwatch.png"), "{opened}");
+    }
+    #[cfg(windows)]
+    {
+        // (the cursor on line 48, in TurkishSwatch: its PNG opened by the system's viewer — a window whose title
+        // names it —, then closed: nothing left open on the desktop for the tests after this one)
+        let name = "kompoz_preview_fixture.more.TurkishSwatch";
+        let until = Instant::now() + Duration::from_secs(30);
+        let mut viewers = viewer::windows(name);
+        while viewers.is_empty() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(200));
+            viewers = viewer::windows(name);
+        }
+        assert!(!viewers.is_empty(), "no viewer's window opened TurkishSwatch's PNG in 30 s");
+        viewer::close(&viewers);
+    }
+}
+
+/// The top-level windows whose titles name a file, found and closed (Windows).
+#[cfg(windows)]
+mod viewer {
+    use std::time::{Duration, Instant};
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowTextW, IsWindow, IsWindowVisible, PostMessageW, WM_CLOSE,
+    };
+    use windows::core::BOOL;
+
+    struct Found<'a> {
+        name: &'a str,
+        windows: Vec<HWND>,
+    }
+
+    unsafe extern "system" fn each(hwnd: HWND, data: LPARAM) -> BOOL {
+        // SAFETY: `data` is `windows`' `Found`, alive through its EnumWindows.
+        let found = unsafe { &mut *(data.0 as *mut Found) };
+        let mut title = [0u16; 512];
+        // SAFETY: queries of a window's, its title written into the buffer (its length told).
+        let (visible, n) = unsafe { (IsWindowVisible(hwnd).as_bool(), GetWindowTextW(hwnd, &mut title)) };
+        if visible && String::from_utf16_lossy(&title[..n.max(0) as usize]).contains(found.name) {
+            found.windows.push(hwnd);
+        }
+        true.into()
+    }
+
+    /// The visible top-level windows whose titles contain `name`.
+    pub fn windows(name: &str) -> Vec<HWND> {
+        let mut found = Found { name, windows: Vec::new() };
+        // SAFETY: `each` given `found`, alive through the call.
+        let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut found as isize)) };
+        found.windows
+    }
+
+    /// `windows` closed (their close buttons' WM_CLOSE), waited for (at most ten seconds).
+    pub fn close(windows: &[HWND]) {
+        for &hwnd in windows {
+            // SAFETY: a posted message; a window gone fails it.
+            let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        }
+        let until = Instant::now() + Duration::from_secs(10);
+        // SAFETY: queries of whether the windows still are.
+        while windows.iter().any(|&h| unsafe { IsWindow(Some(h)) }.as_bool()) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
 }

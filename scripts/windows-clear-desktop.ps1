@@ -6,6 +6,10 @@
 # console, and screen pixels read the console's. This minimizes every visible top-level window that is not the
 # desktop's own, so the test's window is the first thing on the screen. For CI only: on a machine of one's own it
 # would minimize one's windows.
+#
+# The foreground is not this script's: once the console is minimized the desktop (Progman) has it, and Windows lets
+# no other process take it from there unless it gave the last input. The tests take it as a user's click would give
+# it (an input of their own, then SetForegroundWindow) and check the screen shows their window where they look.
 $ErrorActionPreference = 'Stop'
 
 Add-Type @'
@@ -26,9 +30,10 @@ public static class KompozDesktop {
     struct Rect { public int Left, Top, Right, Bottom; }
     const int SW_MINIMIZE = 6;
 
-    // The desktop's own windows, which minimizing would not help with (or would break).
+    // The desktop's own windows, which minimizing would not help with (or would break): the shell's edge input
+    // window (EdgeUiInputTopWndClass) included, which draws nothing and is back at once.
     static readonly HashSet<string> Keep = new HashSet<string> {
-        "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd",
+        "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "EdgeUiInputTopWndClass",
     };
 
     public static List<string> MinimizeOthers() {

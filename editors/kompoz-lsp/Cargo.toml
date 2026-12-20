@@ -31,3 +31,8 @@ kompoz-kotlin = { path = "../../crates/core/kompoz-kotlin", features = ["workspa
 kompoz-graphics = { path = "../../crates/core/kompoz-graphics" }
 # (whether a GPU device is here to draw the previews with)
 kompoz-gpu = { path = "../../crates/core/kompoz-gpu" }
+
+# (tests/preview.rs: on Windows, the image viewer Kate's command opened found by its window's title and closed)
+[target.'cfg(windows)'.dev-dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"]

@@ -1015,6 +1015,7 @@ dependencies = [
  "kompoz-kotlin",
  "proc-macro2",
  "quote",
+ "windows",
 ]
 
 [[package]]
