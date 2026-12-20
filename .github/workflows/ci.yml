@@ -1130,6 +1130,7 @@ jobs:
             target/tmp/showcase-windows-*/
             target/tmp/win32-windows/
             target/tmp/native-layer/
+            target/tmp/webview-display/*.bmp
             target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 

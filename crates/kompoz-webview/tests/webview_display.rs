@@ -772,18 +772,30 @@ mod on_platform {
         use kompoz_ui::input::PointerInputScope;
         use kompoz_webview::*;
         use std::cell::RefCell;
-        use windows::Win32::Foundation::{HWND, POINT};
-        use windows::Win32::Graphics::Gdi::{ClientToScreen, GetDC, GetPixel, ReleaseDC};
+        use std::ffi::c_void;
+        use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+        use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+        use windows::Win32::Graphics::Gdi::{
+            BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, ClientToScreen, CreateCompatibleBitmap,
+            CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, GetPixel, HDC, ReleaseDC,
+            SRCCOPY, SelectObject,
+        };
+        use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindow};
+        use windows::Win32::UI::HiDpi::GetDpiForWindow;
         use windows::Win32::UI::Input::KeyboardAndMouse::{
             GetCapture, GetFocus, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
             KEYEVENTF_UNICODE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, SendInput,
         };
         use windows::Win32::UI::WindowsAndMessaging::{
-            CURSOR_SUPPRESSED, CURSORINFO, FindWindowW, GetClassNameW, GetCursor, GetCursorInfo, HCURSOR,
+            CURSOR_SUPPRESSED, CURSORINFO, EnumChildWindows, EnumWindows, FindWindowW, GA_ROOT, GW_HWNDPREV,
+            GetAncestor, GetClassNameW, GetClientRect, GetCursor, GetCursorInfo, GetCursorPos, GetForegroundWindow,
+            GetSystemMetrics, GetWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HCURSOR,
             IDC_APPSTARTING, IDC_ARROW, IDC_CROSS, IDC_HAND, IDC_IBEAM, IDC_SIZENS, IDC_SIZEWE, IDC_WAIT, IsChild,
-            LoadCursorW, SetCursorPos, SetForegroundWindow, WindowFromPoint,
+            IsIconic, IsWindowVisible, LoadCursorW, PW_RENDERFULLCONTENT, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN,
+            SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SetCursorPos, SetForegroundWindow,
+            WindowFromPoint,
         };
-        use windows_core::{PCWSTR, w};
+        use windows_core::{BOOL, PCWSTR, w};
 
         /// The page: a link (a pointing hand), a field, text; its mouse moves and presses kept for the steps to read.
         const PAGE: &str = "<html><head><title>Win</title><style>body { margin: 0; background: rgb(0, 128, 255) }</style>\
@@ -1008,6 +1020,248 @@ mod on_platform {
             format!("{} {:?}", String::from_utf16_lossy(&name[..n.max(0) as usize]), window.0)
         }
 
+        /// A window for the diagnosis: its class and handle, title, process (the app's or another's), rectangle on
+        /// the screen, and whether it is visible, minimized and cloaked (DWM's: on the screen but not drawn).
+        fn window_line(window: HWND) -> String {
+            if window.is_invalid() {
+                return "none".into();
+            }
+            let mut title = [0u16; 128];
+            let mut process = 0u32;
+            let mut r = RECT::default();
+            let mut cloaked = 0u32;
+            // SAFETY: queries of a window's, written into the buffers and values given (their sizes told).
+            let (n, visible, minimized) = unsafe {
+                let n = GetWindowTextW(window, &mut title).max(0) as usize;
+                GetWindowThreadProcessId(window, Some(&mut process));
+                let _ = GetWindowRect(window, &mut r);
+                let _ = DwmGetWindowAttribute(
+                    window,
+                    DWMWA_CLOAKED,
+                    (&raw mut cloaked).cast::<c_void>(),
+                    size_of::<u32>() as u32,
+                );
+                (n, IsWindowVisible(window).as_bool(), IsIconic(window).as_bool())
+            };
+            let whose = if process == std::process::id() { "the app's" } else { "another's" };
+            format!(
+                "{} {:?}, process {process} ({whose}), ({}, {})-({}, {}), visible {visible}, minimized {minimized}, \
+                 cloaked {cloaked}",
+                class_of(window),
+                String::from_utf16_lossy(&title[..n]),
+                r.left,
+                r.top,
+                r.right,
+                r.bottom
+            )
+        }
+
+        unsafe extern "system" fn collect(window: HWND, into: LPARAM) -> BOOL {
+            // SAFETY: `into` is the `Vec` the caller gave, alive through the enumeration.
+            unsafe { (*(into.0 as *mut Vec<HWND>)).push(window) };
+            BOOL(1)
+        }
+
+        /// The top-level windows (`parent` none) or a window's descendants, in z-order, top first.
+        fn windows_of(parent: Option<HWND>) -> Vec<HWND> {
+            let mut found: Vec<HWND> = Vec::new();
+            let into = LPARAM(&raw mut found as isize);
+            // SAFETY: the callback pushes into `found`, alive through the call.
+            unsafe {
+                match parent {
+                    Some(parent) => {
+                        let _ = EnumChildWindows(Some(parent), Some(collect), into);
+                    }
+                    None => {
+                        let _ = EnumWindows(Some(collect), into);
+                    }
+                }
+            }
+            found
+        }
+
+        /// What the screen and the app's windows say where the drawn check failed: the app's window (where, its
+        /// DPI, its client area), the screen, the cursor, the foreground window, the window under each point
+        /// checked, the app's process's top-level windows, the app's window's children, and the visible windows above
+        /// it that overlap it. A line each, for the log.
+        fn diagnosis() -> Vec<String> {
+            let mut lines = Vec::new();
+            let Some(app) = window() else {
+                lines.push("no window of class KompozWindow titled WebView".into());
+                return lines;
+            };
+            let mut client = RECT::default();
+            // SAFETY: queries of the app's window and of the system's metrics.
+            let (dpi, screen, virtual_screen) = unsafe {
+                let _ = GetClientRect(app, &mut client);
+                (
+                    GetDpiForWindow(app),
+                    (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)),
+                    (
+                        GetSystemMetrics(SM_XVIRTUALSCREEN),
+                        GetSystemMetrics(SM_YVIRTUALSCREEN),
+                        GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                        GetSystemMetrics(SM_CYVIRTUALSCREEN),
+                    ),
+                )
+            };
+            lines.push(format!("the app's window: {}", window_line(app)));
+            lines.push(format!(
+                "its client area {}x{} at {:?} on the screen, DPI {dpi}; the screen {}x{}, the virtual screen {:?}",
+                client.right,
+                client.bottom,
+                on_screen(0, 0).map(|p| (p.x, p.y)),
+                screen.0,
+                screen.1,
+                virtual_screen
+            ));
+            let mut cursor = POINT::default();
+            // SAFETY: the point written.
+            let _ = unsafe { GetCursorPos(&mut cursor) };
+            lines.push(format!("the cursor at ({}, {}): {}", cursor.x, cursor.y, shown_cursor()));
+            // SAFETY: a query of the system's.
+            lines.push(format!("the foreground window: {}", window_line(unsafe { GetForegroundWindow() })));
+            for (x, y) in [(150, 170), (230, 40), (400, 100)] {
+                let Some(p) = on_screen(x, y) else { continue };
+                // SAFETY: queries of the window at a point and of its top-level window.
+                let (at, root) = unsafe {
+                    let at = WindowFromPoint(p);
+                    (at, GetAncestor(at, GA_ROOT))
+                };
+                lines.push(format!(
+                    "at ({x}, {y}) (({}, {}) on the screen) {:?}: {}, its top-level window {}",
+                    p.x,
+                    p.y,
+                    pixel(x, y),
+                    class_of(at),
+                    window_line(root)
+                ));
+            }
+            for top in windows_of(None) {
+                let mut process = 0u32;
+                // SAFETY: a query of a window's process.
+                unsafe { GetWindowThreadProcessId(top, Some(&mut process)) };
+                if process == std::process::id() {
+                    lines.push(format!("a top-level window of the app's process: {}", window_line(top)));
+                }
+            }
+            for child in windows_of(Some(app)) {
+                lines.push(format!("a child of the app's window: {}", window_line(child)));
+            }
+            let mut r = RECT::default();
+            // SAFETY: the app's window's rectangle written.
+            let _ = unsafe { GetWindowRect(app, &mut r) };
+            let mut above = app;
+            for _ in 0..200 {
+                // SAFETY: a walk up the z-order from the app's window.
+                let Ok(next) = (unsafe { GetWindow(above, GW_HWNDPREV) }) else { break };
+                above = next;
+                let mut o = RECT::default();
+                // SAFETY: queries of a window's.
+                let shown = unsafe { IsWindowVisible(above).as_bool() && GetWindowRect(above, &mut o).is_ok() };
+                if shown && o.left < r.right && r.left < o.right && o.top < r.bottom && r.top < o.bottom {
+                    lines.push(format!("above the app's window, over it: {}", window_line(above)));
+                }
+            }
+            lines
+        }
+
+        /// The pixels of a memory bitmap `width`×`height` that `draw` fills through its device context, top row
+        /// first, BGRA (none: GDI failed).
+        fn drawn_pixels(width: i32, height: i32, draw: impl FnOnce(HDC) -> bool) -> Option<Vec<u8>> {
+            if width <= 0 || height <= 0 {
+                return None;
+            }
+            // SAFETY: GDI objects made, used and freed here; the bitmap deselected before its bits are read.
+            unsafe {
+                let screen = GetDC(None);
+                let memory = CreateCompatibleDC(Some(screen));
+                let bitmap = CreateCompatibleBitmap(screen, width, height);
+                let old = SelectObject(memory, bitmap.into());
+                let drawn = draw(memory);
+                SelectObject(memory, old);
+                let mut info = BITMAPINFO {
+                    bmiHeader: BITMAPINFOHEADER {
+                        biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                        biWidth: width,
+                        biHeight: -height,
+                        biPlanes: 1,
+                        biBitCount: 32,
+                        biCompression: BI_RGB.0,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                };
+                let mut pixels = vec![0u8; (width * height * 4) as usize];
+                let rows = GetDIBits(
+                    memory,
+                    bitmap,
+                    0,
+                    height as u32,
+                    Some(pixels.as_mut_ptr().cast()),
+                    &mut info,
+                    DIB_RGB_COLORS,
+                );
+                let _ = DeleteObject(bitmap.into());
+                let _ = DeleteDC(memory);
+                ReleaseDC(None, screen);
+                (drawn && rows == height).then_some(pixels)
+            }
+        }
+
+        /// `pixels` (BGRA, top row first) written as a 32-bit BMP at `path`.
+        fn write_bmp(path: &std::path::Path, width: i32, height: i32, pixels: &[u8]) -> std::io::Result<()> {
+            let mut bmp = Vec::with_capacity(54 + pixels.len());
+            bmp.extend_from_slice(b"BM");
+            bmp.extend_from_slice(&(54 + pixels.len() as u32).to_le_bytes());
+            bmp.extend_from_slice(&[0; 4]);
+            bmp.extend_from_slice(&54u32.to_le_bytes());
+            bmp.extend_from_slice(&40u32.to_le_bytes());
+            bmp.extend_from_slice(&width.to_le_bytes());
+            bmp.extend_from_slice(&(-height).to_le_bytes());
+            bmp.extend_from_slice(&1u16.to_le_bytes());
+            bmp.extend_from_slice(&32u16.to_le_bytes());
+            bmp.extend_from_slice(&[0; 24]);
+            bmp.extend_from_slice(pixels);
+            std::fs::write(path, bmp)
+        }
+
+        /// Two shots in the test's directory (CI keeps them: `windows-shots`): the whole screen as DWM shows it
+        /// (`<name>-screen.bmp`) and the app's window's client area as it draws itself (`PrintWindow`'s full content:
+        /// `<name>-window.bmp`) — the same scene in both where the window is on the screen unhidden.
+        fn save_shots(name: &str) {
+            let dir = std::path::PathBuf::from(std::env::var(super::DIR).unwrap_or_default());
+            // SAFETY: queries of the system's metrics.
+            let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+            let screen = drawn_pixels(w, h, |memory| {
+                // SAFETY: the screen's device context, released after the copy.
+                unsafe {
+                    let screen = GetDC(None);
+                    let copied = BitBlt(memory, 0, 0, w, h, Some(screen), 0, 0, SRCCOPY | CAPTUREBLT).is_ok();
+                    ReleaseDC(None, screen);
+                    copied
+                }
+            });
+            let path = dir.join(format!("{name}-screen.bmp"));
+            match screen.map(|p| write_bmp(&path, w, h, &p)) {
+                Some(Ok(())) => say(&format!("windows diagnosis: the screen saved, {}", path.display())),
+                other => say(&format!("windows diagnosis: no shot of the screen ({other:?})")),
+            }
+            let Some(app) = window() else { return };
+            let mut client = RECT::default();
+            // SAFETY: the app's window's client area written.
+            let _ = unsafe { GetClientRect(app, &mut client) };
+            let (w, h) = (client.right, client.bottom);
+            let flags = PRINT_WINDOW_FLAGS(PW_CLIENTONLY.0 | PW_RENDERFULLCONTENT);
+            // SAFETY: the app's window drawn into the memory context.
+            let window = drawn_pixels(w, h, |memory| unsafe { PrintWindow(app, memory, flags) }.as_bool());
+            let path = dir.join(format!("{name}-window.bmp"));
+            match window.map(|p| write_bmp(&path, w, h, &p)) {
+                Some(Ok(())) => say(&format!("windows diagnosis: the app's window saved, {}", path.display())),
+                other => say(&format!("windows diagnosis: no shot of the app's window ({other:?})")),
+            }
+        }
+
         /// The steps, each said as it ends; false at the first that fails.
         pub async fn steps() -> bool {
             macro_rules! check {
@@ -1038,6 +1292,25 @@ mod on_platform {
                     && near(pixel(400, 100), (255, 255, 255))
             })
             .await;
+            if !drawn {
+                // (what settles why on CI: the window, what is over it, the screen and the window's own drawing
+                // saved; then whether the window brought forward shows the scene — the step fails either way)
+                for line in diagnosis() {
+                    say(&format!("windows diagnosis: {line}"));
+                }
+                save_shots("windows-drawn");
+                if let Some(app) = window() {
+                    // SAFETY: the app's window brought forward.
+                    let forward = unsafe { SetForegroundWindow(app) }.as_bool();
+                    kompoz_coroutines::delay_ms(1000).await;
+                    say(&format!(
+                        "windows diagnosis: brought forward ({forward}): page {:?}, box {:?}, beside {:?}",
+                        pixel(150, 170),
+                        pixel(230, 40),
+                        pixel(400, 100)
+                    ));
+                }
+            }
             check!(
                 "windows drawn into the content",
                 drawn,
