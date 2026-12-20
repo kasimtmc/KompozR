@@ -49,10 +49,10 @@ mod on_windows {
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEINPUT, SendInput};
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowExW, FindWindowW, GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
-        IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE,
-        SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow, WM_APP, WM_CLOSE, WM_CONTEXTMENU,
-        WM_KEYDOWN, WM_LBUTTONDBLCLK,
+        AllowSetForegroundWindow, FindWindowExW, FindWindowW, GetClientRect, GetForegroundWindow, GetWindowRect,
+        GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE,
+        SW_RESTORE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetCursorPos, SetForegroundWindow, SetWindowPos,
+        ShowWindow, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_KEYDOWN, WM_LBUTTONDBLCLK,
     };
     use windows_core::{HSTRING, PCWSTR, w};
 
@@ -331,7 +331,11 @@ mod on_windows {
                     .filter_map(|t| window(t).map(|h| format!("{t}: {:?} client {:?}", rect(h), client(h))))
                     .collect();
                 let (states, focus) = (SEEN.lock().unwrap().clone(), FOCUSED.lock().unwrap().clone());
-                panic!("timed out waiting for {what} (states {states:?}, focus {focus:?}, windows {windows:?})");
+                let foreground = foreground();
+                panic!(
+                    "timed out waiting for {what} (states {states:?}, focus {focus:?}, windows {windows:?}, the \
+                     foreground window {foreground})"
+                );
             }
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -341,19 +345,43 @@ mod on_windows {
     /// process take the foreground (SetForegroundWindow) only on its terms — among them, that it gave the last input
     /// — and a test's process has none of the user's; on CI's runner the foreground is another process's (the
     /// agent's console, or the desktop once that is minimized), whose process didn't start the app's, so the app's
-    /// windows (the test's and the app's own calls) would never come in front. A mouse input that neither moves nor
-    /// presses (SendInput) makes the process the last input's, nothing else.
-    fn give_input() {
-        let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
-        // SAFETY: an input of the system's, its size told.
-        let _ = unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) };
+    /// windows (the test's and the app's own calls) would never come in front. The mouse put over window `h` (the
+    /// app's) and a mouse input there that neither moves nor presses (SendInput): the last input the process's, and
+    /// taken by its own window, nothing else.
+    fn give_input(h: HWND) {
+        let r = rect(h);
+        // SAFETY: the cursor moved; an input of the system's, its size told.
+        unsafe {
+            let _ = SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
+            let _ = SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
+        }
     }
 
     /// Window `h` made the foreground window, as a user's click on it would (see [`give_input`]).
     fn to_foreground(h: HWND) {
-        give_input();
+        give_input(h);
         // SAFETY: the app's window, by its handle.
         let _ = unsafe { SetForegroundWindow(h) };
+    }
+
+    /// The foreground window as a failure tells it: its class, its title and whether it is the process's.
+    fn foreground() -> String {
+        use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowTextW};
+        // SAFETY: queries; the buffers written, their sizes told.
+        unsafe {
+            let h = GetForegroundWindow();
+            if h.is_invalid() {
+                return "none".to_string();
+            }
+            let (mut class, mut title) = ([0u16; 128], [0u16; 128]);
+            let c = GetClassNameW(h, &mut class).max(0) as usize;
+            let t = GetWindowTextW(h, &mut title).max(0) as usize;
+            let mut pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            let whose = if pid == GetCurrentProcessId() { "the app's" } else { "another's" };
+            format!("{} \"{}\" ({whose})", String::from_utf16_lossy(&class[..c]), String::from_utf16_lossy(&title[..t]))
+        }
     }
 
     fn near(a: (i32, i32), b: (i32, i32)) -> bool {
@@ -642,9 +670,16 @@ mod on_windows {
             std::thread::sleep(Duration::from_millis(500)); // (the tray icon synced at the app's first steps)
             let (monitor_rect, work) = monitor(main);
             let at = (work.right - 30, work.bottom - 10);
-            // (The shell lets the app whose tray icon is clicked take the foreground — the click is the user's input —;
-            // the callback posted here isn't an input: the process given one first, as the click would be.)
-            give_input();
+            // (The shell lets the app whose tray icon is clicked take the foreground: the click is the user's input, and
+            // the shell, the foreground's then, allows the icon's process it — AllowSetForegroundWindow — before it
+            // posts the callback, a right the app uses whenever it opens its panel, on its own thread. The callback
+            // posted here isn't an input: the process given one first (see `give_input`), then allowed the foreground
+            // as the shell allows it.)
+            give_input(main);
+            // SAFETY: a call of the system's, about the process itself.
+            if let Err(e) = unsafe { AllowSetForegroundWindow(GetCurrentProcessId()) } {
+                eprintln!("the foreground not allowed ({e}; the foreground window {})", foreground());
+            }
             callback(helper, 1, WM_LBUTTONDBLCLK, at);
             let panel = until("the panel", || shown("Panel"));
             assert_eq!(*PANEL_AT.lock().unwrap(), Some(at), "on_action given the click's point");
