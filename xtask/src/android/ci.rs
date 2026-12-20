@@ -282,7 +282,7 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
 /// The apps the system said weren't responding in `logcat`: its dialogs' windows (`Application Not Responding:
 /// <package>`), ActivityManager's `ANR in <package>` and the probe's answers (`kompoz-probe: anr: <title>: Wait`),
 /// each once.
-fn anr_dialogs(logcat: &str) -> Vec<String> {
+pub(super) fn anr_dialogs(logcat: &str) -> Vec<String> {
     let mut apps: Vec<String> = Vec::new();
     for line in logcat.lines() {
         let app = if let Some((_, rest)) = line.split_once("Application Not Responding: ") {
