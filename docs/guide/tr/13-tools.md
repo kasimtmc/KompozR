@@ -111,6 +111,15 @@ cargo xtask package android --package my-app   # hata ayıklama anahtarıyla imz
 cargo xtask package web --package my-app       # sayfa ve dosyaları, .zip olarak
 ```
 
+Paketlenen, özelliklerinizi izler: bir uygulama yalnızca eklediği KompozR kitaplıklarını taşır. `cargo xtask package` kitaplıkları uygulamanın o platform için kendi bağımlılık çizgesinden okur (`cargo tree -p my-app --target …`: Cargo.toml'unun açtığı `kompoz` özellikleri ya da doğrudan bağımlı olduğu bir kitaplık crate'i), ve her kitaplık platform parçalarını yalnızca oradaysa getirir:
+
+- Android: Gradle modülü (`camera` ile `:kompoz-camera`, `media` ile `:kompoz-media` ve akış biçimlerininkiler, …) ve modülün bildiriminden birleştirilen izinleri ile bileşenleri (CAMERA yalnızca `camera` ile; POST_NOTIFICATIONS ve iş hizmeti yalnızca `notifications` ile). Uygulamanın `android/settings.gradle.kts` dosyası (`cargo xtask new --android`'in yazdığı) modülleri `cargo tree` ve `cargo metadata` çalıştırarak kendisi bulur; bu yüzden tek başına `./gradlew assembleDebug` aynı APK'yı yapar; Cargo.toml'a bir özellik eklemek modülünü bir sonraki derlemede ekler. Listeyi `android/build/kompozr-modules.txt` dosyasına yazar; `package android --check` onu kendi listesiyle karşılaştırır ve dışarıda kalan bir modülün izninin birleşik bildirimde olmadığını denetler.
+- Web: kitaplığın JavaScript'i (`[package.metadata.kompoz.web]`: medya kitaplığının kod çözme işçisi, WebView'unki, …) sayfanın yanında.
+- Linux: .deb, .rpm ve AUR paketinin sistemden istedikleri (`media` ile GStreamer önerilir, `webview` ile WPE WebKit, `mpv` ile libmpv, `authentication` ile polkit) ve Flatpak'ın izinleri (`secrets` ile Secret Service, `tray` ile tepsinin D-Bus adları, `media-control` ile MPRIS adı, `haptics` ile feedbackd, `camera` ile bütün aygıtlar).
+- macOS: `camera` ile Info.plist'in `NSCameraUsageDescription` anahtarı. Windows: libmpv yalnızca `mpv` ile.
+
+Sayaç (yalnızca çekirdek) `:kompoz`'u (çekirdeğin Android yarısı) alır, hiçbir kitaplığın modülünü, betiğini ya da sistem paketini almaz; vitrin (`full`) hepsini alır.
+
 Linux'ta .deb (dpkg-deb), .rpm (rpmbuild) ve AUR paketi (PKGBUILD'i ile .SRCINFO'su, Arch'ta makepkg ile yapılır) uygulamayı /usr altına kurar ve sistemden neye gerek duyduğunu söyler: Vulkan yükleyicisi, ekranın kitaplıkları, mpv ile oynatıyorsa libmpv. Her biri aracının olduğu yerde yapılır (`--deb`, `--rpm`, `--aur` onu şart koşar; `--no-deb` … dışarıda bırakır). Masaüstü girdisi uygulamanın neyi açtığını ve birkaç dosyanın ona bir kerede nasıl verildiğini ("Birlikte aç") bildirimden söyler:
 
 ```toml

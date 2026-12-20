@@ -7,6 +7,10 @@
 //! else the showcase's (examples/showcase/android) hosting the crate's library (`-Pkompozr.crate`), for KompozR's
 //! own apps, with the app's id, name and version (`-Pkompozr.applicationId`, `kompozr.label`,
 //! `kompozr.versionName`). Gradle runs offline (what it needs in ~/.gradle) unless `--online`.
+//!
+//! (stage 20) The APK has KompozR's Android modules of the crates the app links, no others: the project's settings
+//! find them from the app's Cargo.toml (linked.rs says the rule) and write their list, which `--check` compares with
+//! xtask's own, and checks that no permission of a module left out is in the merged manifest.
 
 use super::app::App;
 use super::{Options, copy, run_checked};
@@ -51,8 +55,62 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
     copy(&built, &apk)?;
     if o.check {
         check(app, &apk, &abis)?;
+        check_modules(root, app, &project)?;
     }
     Ok(vec![apk])
+}
+
+/// `--check`: the project's modules are the app's (Gradle's list, xtask's, linked.rs), and the merged manifest has
+/// no permission that only a module left out asks for.
+fn check_modules(root: &Path, app: &App, project: &Path) -> Result<(), String> {
+    use crate::linked::{self, AndroidModule};
+    let manifest = (!app.in_kompozr).then_some(app.manifest.as_path());
+    let modules = linked::linked(root, manifest, &app.package, linked::ANDROID_TARGET)?.android_modules();
+    let list = project.join(linked::GRADLE_LIST);
+    let gradle: Vec<String> = std::fs::read_to_string(&list)
+        .map_err(|e| format!("{}: {e}", list.display()))?
+        .lines()
+        .map(String::from)
+        .collect();
+    let mut ours: Vec<String> = modules.iter().map(|m| m.krate.clone()).collect();
+    let mut theirs = gradle.clone();
+    ours.sort();
+    theirs.sort();
+    if ours != theirs {
+        return Err(format!("{}: Gradle's modules {theirs:?}, the app's crates' {ours:?}", list.display()));
+    }
+    // (every KompozR module this checkout has, the app's left out)
+    let left_out: Vec<AndroidModule> = std::fs::read_dir(root.join("crates"))
+        .map_err(|e| format!("crates: {e}"))?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|c| !ours.contains(c) && root.join("crates").join(c).join("android/build.gradle.kts").is_file())
+        .map(|c| AndroidModule {
+            project: linked::project_of(&c),
+            dir: root.join("crates").join(&c).join("android"),
+            krate: c,
+        })
+        .collect();
+    let own = project.join("app/src/main/AndroidManifest.xml");
+    let mut kept = linked::module_permissions(&modules)?;
+    kept.extend(linked::manifest_permissions(
+        &std::fs::read_to_string(&own).map_err(|e| format!("{}: {e}", own.display()))?,
+    ));
+    let merged =
+        project.join("app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml");
+    let merged_permissions = linked::manifest_permissions(
+        &std::fs::read_to_string(&merged).map_err(|e| format!("{}: {e}", merged.display()))?,
+    );
+    let theirs = linked::module_permissions(&left_out)?;
+    let stray: Vec<&String> = theirs.difference(&kept).filter(|p| merged_permissions.contains(*p)).collect();
+    if !stray.is_empty() {
+        return Err(format!("{}: permissions of modules the app doesn't link: {stray:?}", merged.display()));
+    }
+    println!(
+        "package: checked: the app's KompozR modules {gradle:?}; its permissions {:?}",
+        merged_permissions.iter().collect::<Vec<_>>()
+    );
+    Ok(())
 }
 
 /// `--check`: the APK holds the app's library for each ABI, and its signature verifies (apksigner, the SDK's

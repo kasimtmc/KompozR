@@ -52,24 +52,12 @@ android {
 }
 
 dependencies {
-    implementation(project(":kompoz"))
-    // (the video and audio players' engine; an app that plays no media can drop it and its settings line)
-    implementation(project(":kompoz-media"))
-    // (HLS, MPEG-DASH and Smooth Streaming: each format's Media3 module; an app drops those it doesn't play)
-    implementation(project(":kompoz-media-hls"))
-    implementation(project(":kompoz-media-dash"))
-    implementation(project(":kompoz-media-smoothstreaming"))
-    // (the WebView and FileKit's dialogs; an app without them can drop each and its settings lines)
-    implementation(project(":kompoz-webview"))
-    implementation(project(":kompoz-filekit"))
-    // (stage 20: the system services, each a KompozR library with its own module; an app drops those it doesn't use,
-    // here and in its settings)
-    implementation(project(":kompoz-secrets"))
-    implementation(project(":kompoz-storage-volumes"))
-    implementation(project(":kompoz-authentication"))
-    implementation(project(":kompoz-haptics"))
-    implementation(project(":kompoz-camera"))
-    implementation(project(":kompoz-notifications"))
+    // (KompozR's modules the app's crate links: `:kompoz` and those of the KompozR libraries it added — the settings
+    // find them from its Cargo.toml's features, so adding a library to the crate adds its module here)
+    @Suppress("UNCHECKED_CAST")
+    for (module in gradle.extra["kompozrModules"] as List<String>) {
+        implementation(project(module))
+    }
 }
 
 /**
@@ -130,8 +118,15 @@ val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
     outputs.upToDateWhen { false }
 }
 
+// (the app's manifest's part for the media library, where it has one and its crate the library: Android Auto's
+// listing, which names :kompoz-media's resource)
+@Suppress("UNCHECKED_CAST")
+val mediaManifest: File? = file("src/media/AndroidManifest.xml")
+    .takeIf { it.isFile && ":kompoz-media" in gradle.extra["kompozrModules"] as List<String> }
+
 androidComponents {
     onVariants { variant ->
+        mediaManifest?.let { variant.sources.manifests.addStaticManifestFile(it.path) }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdk, CargoNdk::output)
     }
 }

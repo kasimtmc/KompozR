@@ -266,6 +266,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   scheme, and every class the Rust side names (`find_class`, a JNI signature's `Ldev/kompozr/…;`, a
   `Java_dev_kompozr_…` symbol) is a class of the Android parts.
 
+### Packaging follows the app's features (stage 20)
+
+- An app ships only the KompozR libraries it added. xtask reads them from the app's own dependency graph for the
+  target (`cargo tree -p <app> --target <target> -e normal`: its features as its Cargo.toml enables them, not the
+  workspace's unified resolve; a library's crate depended on directly counts too) and maps the crates to libraries
+  through `crates/kompoz/libraries.txt` (xtask's `linked.rs`).
+- Android: the Gradle settings (the showcase's, and the ones `cargo xtask new --android` writes) find the app's
+  modules themselves (`cargo tree`, `cargo metadata`): `:kompoz` and each linked KompozR crate's `android/` module,
+  the app depending on each. No fixed list any more, and `./gradlew` alone still builds; the list is written to
+  `build/kompozr-modules.txt`, which `cargo xtask package android --check` compares with xtask's own, and it checks
+  that no left-out module's permission is in the merged manifest. The counter gets `:kompoz` alone, an app with
+  `camera` `:kompoz-camera` and CAMERA, the showcase every module. The showcase's Android Auto entry moved to
+  `app/src/media/AndroidManifest.xml`, added with `:kompoz-media` (another crate built in its project has no media).
+- The web: a library's JavaScript is in the page only when the app's wasm32 graph has its crate (it followed the
+  workspace's unified resolve before: a workspace member got every library's script).
+- Linux: the .deb, .rpm and AUR package recommend GStreamer with `media` and WPE WebKit with `webview` (new), libmpv
+  only with `mpv` (where the manifest doesn't say), polkit only with `authentication`; the Flatpak's permissions are
+  the libraries' (the tray's StatusNotifierWatcher and notification server, before given to every app; new: the
+  Secret Service with `secrets`, the MPRIS name with `media-control`, feedbackd with `haptics`, every device with
+  `camera`).
+- macOS: the bundle's Info.plist has `NSCameraUsageDescription` with `camera` (without it macOS gave no camera).
+  Windows: `--no-mpv` where the app has no `mpv` and the manifest doesn't say.
+- The guide's packaging part says what's packaged follows the features.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

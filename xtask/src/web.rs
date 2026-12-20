@@ -315,85 +315,23 @@ impl WebLibrary {
     }
 }
 
-/// The KompozR libraries with JavaScript of their own among what `app` links on the web: `cargo metadata`'s resolve
-/// (for wasm32-unknown-unknown) walked from the app's package, each package whose manifest names a web module. (Not
-/// `--offline`: the resolve reads every package's manifest, other targets' too, which a web build hasn't fetched;
-/// cargo's own offline setting still holds.)
+/// The KompozR libraries with JavaScript of their own among what `app` links on the web: its crates for
+/// wasm32-unknown-unknown (linked.rs: its own graph, its features as its manifest enables them), each whose manifest
+/// names a web module, in the order the graph meets them (a library before those it links).
 pub(crate) fn web_libraries(workspace: &Path, app: &WebApp) -> Result<Vec<WebLibrary>, String> {
-    let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    cargo.current_dir(workspace).args([
-        "metadata",
-        "--format-version",
-        "1",
-        "--filter-platform",
-        "wasm32-unknown-unknown",
-    ]);
-    if let Some(manifest) = &app.manifest {
-        cargo.arg("--manifest-path").arg(manifest);
-    }
-    let output = cargo.output().map_err(|e| format!("cargo metadata: {e}"))?;
-    if !output.status.success() {
-        return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr).trim()));
-    }
-    let metadata = crate::package::json::parse(&String::from_utf8_lossy(&output.stdout))?;
-    Ok(web_libraries_of(&metadata, &app.package))
+    let linked = crate::linked::linked(workspace, app.manifest.as_deref(), &app.package, crate::linked::WEB_TARGET)?;
+    Ok(web_libraries_of(&linked))
 }
 
-/// [`web_libraries`] of `cargo metadata`'s output: in the order the walk meets them (a library before those it links,
-/// the app's own dependencies first), each once.
-pub(crate) fn web_libraries_of(metadata: &crate::package::json::Json, package: &str) -> Vec<WebLibrary> {
-    use std::collections::{HashMap, HashSet, VecDeque};
-    let packages = metadata.get("packages").as_array();
-    let by_id: HashMap<&str, &crate::package::json::Json> =
-        packages.iter().filter_map(|p| Some((p.get("id").as_str()?, p))).collect();
-    let deps: HashMap<&str, Vec<&str>> = metadata
-        .get("resolve")
-        .get("nodes")
-        .as_array()
+/// [`web_libraries`] of the app's crates.
+pub(crate) fn web_libraries_of(linked: &crate::linked::Linked) -> Vec<WebLibrary> {
+    linked
+        .crates
         .iter()
-        .filter_map(|n| {
-            let id = n.get("id").as_str()?;
-            let deps = n
-                .get("deps")
-                .as_array()
-                .iter()
-                .filter(|d| {
-                    // (what the app is built with: normal dependencies, not a dev's or a build script's)
-                    let kinds = d.get("dep_kinds").as_array();
-                    kinds.is_empty() || kinds.iter().any(|k| k.get("kind").as_str().is_none())
-                })
-                .filter_map(|d| d.get("pkg").as_str())
-                .collect();
-            Some((id, deps))
+        .filter_map(|c| {
+            Some(WebLibrary { crate_name: c.name.clone(), module: c.web_module.clone()?, files: c.web_files.clone() })
         })
-        .collect();
-    let Some(root) =
-        packages.iter().find(|p| p.get("name").as_str() == Some(package)).and_then(|p| p.get("id").as_str())
-    else {
-        return Vec::new();
-    };
-    let mut seen = HashSet::from([root]);
-    let mut queue = VecDeque::from([root]);
-    let mut found = Vec::new();
-    while let Some(id) = queue.pop_front() {
-        if let Some(p) = by_id.get(id) {
-            let web = p.get("metadata").get("kompoz").get("web");
-            let dir = p.get("manifest_path").as_str().map(Path::new).and_then(Path::parent);
-            if let (Some(module), Some(dir), Some(name)) = (web.get("module").as_str(), dir, p.get("name").as_str()) {
-                found.push(WebLibrary {
-                    crate_name: name.to_string(),
-                    module: dir.join(module),
-                    files: web.get("files").strings().iter().map(|f| dir.join(f)).collect(),
-                });
-            }
-        }
-        for dep in deps.get(id).into_iter().flatten() {
-            if seen.insert(dep) {
-                queue.push_back(dep);
-            }
-        }
-    }
-    found
+        .collect()
 }
 
 /// libraries.js: the page's list of the libraries' modules (app.js adds each one's `imports` to the glue's parts).
@@ -1806,27 +1744,24 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
 mod tests {
     #[test]
     fn the_page_loads_the_linked_libraries_javascript() {
+        // (the app's graph as `cargo tree` lists it: a dev-dependency's crate, kompoz-test, isn't there)
         let metadata = crate::package::json::parse(
             r#"{"packages":[
-                {"id":"app 0.1","name":"app","manifest_path":"/w/app/Cargo.toml","metadata":null},
-                {"id":"media 0.1","name":"kompoz-media","manifest_path":"/w/media/Cargo.toml",
+                {"id":"app 0.1","name":"app","version":"0.1.0","manifest_path":"/w/app/Cargo.toml","metadata":null},
+                {"id":"media 0.1","name":"kompoz-media","version":"0.1.0","manifest_path":"/w/media/Cargo.toml",
                  "metadata":{"kompoz":{"web":{"module":"src/web/media.js","files":["src/web/decoder-worker.js"]}}}},
-                {"id":"session 0.1","name":"kompoz-media-session","manifest_path":"/w/session/Cargo.toml",
-                 "metadata":{"kompoz":{"web":{"module":"src/web/session.js"}}}},
-                {"id":"test 0.1","name":"kompoz-test","manifest_path":"/w/test/Cargo.toml",
+                {"id":"session 0.1","name":"kompoz-media-session","version":"0.1.0",
+                 "manifest_path":"/w/session/Cargo.toml","metadata":{"kompoz":{"web":{"module":"src/web/session.js"}}}},
+                {"id":"test 0.1","name":"kompoz-test","version":"0.1.0","manifest_path":"/w/test/Cargo.toml",
                  "metadata":{"kompoz":{"web":{"module":"t.js"}}}},
-                {"id":"core 0.1","name":"kompoz-platform","manifest_path":"/w/core/Cargo.toml","metadata":null}],
-             "resolve":{"nodes":[
-                {"id":"app 0.1","deps":[{"pkg":"media 0.1","dep_kinds":[{"kind":null}]},
-                                        {"pkg":"test 0.1","dep_kinds":[{"kind":"dev"}]}]},
-                {"id":"media 0.1","deps":[{"pkg":"session 0.1","dep_kinds":[{"kind":null}]},
-                                          {"pkg":"core 0.1","dep_kinds":[{"kind":null}]}]},
-                {"id":"session 0.1","deps":[{"pkg":"core 0.1","dep_kinds":[{"kind":null}]}]},
-                {"id":"test 0.1","deps":[]},
-                {"id":"core 0.1","deps":[]}]}}"#,
+                {"id":"core 0.1","name":"kompoz-platform","version":"0.1.0","manifest_path":"/w/core/Cargo.toml",
+                 "metadata":null}]}"#,
         )
         .unwrap();
-        let found = super::web_libraries_of(&metadata, "app");
+        let tree = "app v0.1.0 (/w/app)\nkompoz-media v0.1.0 (/w/media)\nkompoz-media-session v0.1.0 (/w/session)\n\
+                    kompoz-platform v0.1.0 (/w/core)\nkompoz-platform v0.1.0 (/w/core) (*)\n";
+        let linked = crate::linked::linked_of(&metadata, tree, &crate::libraries::Table::default());
+        let found = super::web_libraries_of(&linked);
         // (linked through another library too; a dev-dependency's not)
         assert_eq!(
             found,
@@ -1851,7 +1786,7 @@ mod tests {
                 "export const libraries = [library0, library1];",
             ]
         );
-        assert!(super::web_libraries_of(&metadata, "none").is_empty());
+        assert!(super::web_libraries_of(&crate::linked::Linked::default()).is_empty());
     }
     use super::*;
 
