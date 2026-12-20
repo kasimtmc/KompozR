@@ -23,7 +23,8 @@ env:
 
 jobs:
   # (stage 20) Change-based CI: which jobs this run needs, from the files it changes (`cargo xtask affected`; what
-  # each job covers is one table, xtask/src/affected.rs's JOBS). Everything on a push to main or a tag, and on a run
+  # each job tests or builds is one table, xtask/src/affected.rs's JOBS, held to the steps here by `affected
+  # --check`: a step's new `-p` or app goes into the table too). Everything on a push to main or a tag, and on a run
   # by hand unless its `selection` input is `affected`; a pull request's change against its base, any other run's
   # against main. Every other job needs this one and runs if its `jobs` output names it; ci-ok, last, is the check
   # branch protection requires; ci-times, after it, the run's times against its kind's target (xtask/ci-times.txt).
