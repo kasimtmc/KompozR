@@ -313,6 +313,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   into its summary; `--size --update` rewrites the host's lines. CONTRIBUTING (both languages) says what the budgets
   are and how one is changed on purpose.
 
+### Change-based CI (stage 20)
+
+- CI tests what a change touches. A first job, `changes`, runs `cargo xtask affected`, and every other job runs only
+  if its answer names the job. The answer comes from the changed files: the packages whose folders hold them (or
+  that read them from another package's folder), then the packages whose builds have those, with cargo's own
+  feature rules. A library's change tests the library, the umbrella and the apps that enable it.
+- A platform's jobs (Windows, macOS, cross, Android and its emulator, the web's browsers, the GPU, the Linux
+  display and packages) run when a changed package carries that platform's code. The core carries every platform.
+  A change to the core, to xtask or to the build (`ci.yml`, the root manifest and lock file, the toolchain,
+  `.cargo/`) runs everything. Docs-only changes run the new `docs` job only (`docs --check`,
+  `components-list --check`, moved out of the linux job).
+- The linux job's clippy and tests run on the affected packages (`-p …`), and so do the cross, Android, Windows,
+  macOS and web-check jobs' workspace steps. A full run keeps `--workspace`.
+- Everything runs on a push to main, on a tag, and on a run by hand by default. The new `selection` input
+  (`gh workflow run ci.yml -f selection=affected`) runs only the branch's change against main.
+- One table, `JOBS` in `xtask/src/affected.rs`, says what each job covers, and `PLATFORMS` says which platforms each
+  package carries. `cargo xtask affected --check` (in the linux job) fails on a `ci.yml` job missing from the table
+  and on a platform the code gates but the table doesn't declare.
+- `ci-ok` is the one check branch protection should require. It needs every job and passes when none failed (a
+  skipped job passes).
+- `xtask/ci-times.txt` holds the jobs' times on five full runs before this change. A full run had a median of 192
+  minutes of wall clock and 747 runner minutes; Windows took 183 minutes and macOS 140. It also holds targets for
+  each kind of change: full 240/900, platform 240/800, packages 75/120, docs 10/10, other 60/90 (wall/runner
+  minutes). `cargo xtask affected` estimates a change's time from them; for example, kompoz-sonner's change runs 7
+  of 23 jobs, about 63 minutes of wall clock and 81 runner minutes, and a docs page runs 4 jobs in about 8 minutes.
+  The last job, `ci-times`, measures each run against its kind's target and warns above it.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

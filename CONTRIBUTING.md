@@ -39,7 +39,26 @@ Per platform:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: formatting, clippy with warnings as errors, the workspace's tests, the generated files' checks (below), the GPU tests on lavapipe, the display tests, Miri, the language server and the editor plugins, cross-checks, the Android build and emulator, Windows, macOS, the web, and the packages. A pull request is merged when CI is green. `.github/workflows/release.yml` makes the packages and, on a `v*` tag, the GitHub release, its notes taken from [CHANGELOG.md](CHANGELOG.md)'s entry for the version.
+`.github/workflows/ci.yml` runs on every push to main, pull request and run by hand: formatting, clippy with warnings as errors, the workspace's tests, the generated files' checks (below), the GPU tests on lavapipe, the display tests, Miri, the language server and the editor plugins, cross-checks, the Android build and emulator, Windows, macOS, the web, and the packages. A pull request is merged when CI is green.
+
+**Which jobs run.** CI tests what a change touches. Its first job, `changes`, runs `cargo xtask affected`, and every other job runs only if that job's answer names it:
+
+- The changed files map to the packages whose folders hold them (or that read them from another package's folder through `#[path]`, `include_str!`, `include_bytes!`). The affected packages are those whose build has a changed package: the package with all its features and dev-dependencies, and its dependencies with the features they are asked for. A library's change affects the library, the umbrella and the apps that enable it, not the others.
+- A change to the core (the umbrella's build without features: the runtime, UI, foundation, platform, GPU and macro crates), to xtask, or to how everything is built (`ci.yml`, `.github/actions/`, the root `Cargo.toml` and `Cargo.lock`, the toolchain, `.cargo/`) runs everything. So does a file outside the packages that no rule names.
+- The linux job builds and tests only the affected packages (`cargo clippy`/`cargo test -p …`), and so do the cross, Android, Windows, macOS and web-check jobs' workspace steps. The features job runs when the umbrella or an example is affected; Miri, the language server, the shaders and the WPE WebView when their crates are.
+- A platform's jobs (Windows, macOS, cross, Android and its emulator, the web's browsers, the GPU, the Linux display and packages) run only when a changed package carries that platform's code: `cfg(target_os = …)`- or `cfg(unix)`-gated code or dependencies, an `android/` module, JavaScript for the web, a dependency on kompoz-gpu. The core carries every platform. Code that no platform gates compiles and runs the same everywhere, and the Linux jobs test it and what depends on it.
+- Docs-only changes (`docs/`, the root's Markdown, LICENSE, NOTICE) run the `docs` job only (`cargo xtask docs --check`, `components-list --check`). A guide example is a package (`docs/guide/examples`), so its change runs the docs checks and its tests.
+- The editors' extensions run their own jobs (`editors/vscode-kompozr`, `editors/jetbrains-kompozr`), and so do the scripts the jobs call.
+
+The table of what each job covers is in one place, `JOBS` in `xtask/src/affected.rs`, and the platforms each package carries are its `PLATFORMS`. `cargo xtask affected --check` (the linux job runs it) fails when a job of `ci.yml` is missing from the table, when a job doesn't ask the `changes` job, or when the code gates a platform its package doesn't declare. A new job goes into `ci.yml` and into `JOBS` together.
+
+To see what a change would run: `cargo xtask affected` (against `origin/main`, the working tree included), `--base <ref>`, or `--files <path>…`. The output lists the changed and affected packages, each job with its reason, and an estimate of the time.
+
+**Everything runs** on a push to main, on a tag, and on a run by hand by default. To force a full run on a branch, use `gh workflow run ci.yml --ref <branch>` (or "Run workflow" on GitHub). To run only the branch's change against main, add `-f selection=affected`. A pull request always runs its change against its base.
+
+**Required checks.** A job that a change doesn't need is skipped, and a skipped job would hold a merge if branch protection required it. So branch protection should require one check, `ci-ok`: it runs last, needs every job, and passes when none failed or was cancelled (skipped ones pass). It fails when the selection itself failed. Don't list the other jobs as required.
+
+**Times.** `xtask/ci-times.txt` keeps each job's time on the full runs before the selection, and a target for each kind of change: `full`, `platform`, `packages` (a library without platform code), `docs`, and `other`. The last job, `ci-times`, measures the run's wall-clock and runner minutes and writes them to the summary. Over its kind's target is a warning, never a failure. As with the budgets, a target goes down by a commit, or up with its reason in the commit message. `.github/workflows/release.yml` makes the packages and, on a `v*` tag, the GitHub release, its notes taken from [CHANGELOG.md](CHANGELOG.md)'s entry for the version.
 
 ## The xtask commands
 
