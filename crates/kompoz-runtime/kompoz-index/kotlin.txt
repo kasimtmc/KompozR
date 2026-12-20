@@ -2117,6 +2117,7 @@ item	toBoolean	to_boolean	Method	kt::string		KtStr	Ref	bool	REACHABLE
 item	toByte	to_byte	Method	kt::math		KtNumber	Value	i8	REACHABLE
 item	toChar	to_char	Function	kt::math			None	char	REACHABLE
 param	code	code	i32	none		0
+item	toChar	to_char	Method	kt::math		KtNumber	Value	char	REACHABLE
 item	toCharArray	to_char_array	Method	kt::string		KtStr	Ref	Vec<char>	REACHABLE
 item	toClosedRange	to_closed_range	Function	kt::range			None	std::ops::RangeInclusive<T>	REACHABLE
 param	range	range	KtProgression<T>	none		0

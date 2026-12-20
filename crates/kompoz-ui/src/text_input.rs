@@ -574,7 +574,9 @@ impl Default for TextInputService {
     }
 }
 
-/// An editor's input session (Compose's TextInputSession): open until disposed of or another one starts.
+/// An editor's input session (Compose's TextInputSession): open until disposed of or another one starts. A clone is
+/// a handle to the same session, as Kotlin's references are.
+#[derive(Clone)]
 pub struct TextInputSession {
     service: TextInputService,
     session: Rc<SessionState>,

@@ -16,17 +16,25 @@
 //! - [`names`]: KompozR's own names (`plyg.kompozr.*` packages, `@Kompozable`): imports added by completion, import
 //!   lines completed, the generator's suggestions for Compose's names as quick fixes.
 //! - [`preview`]: the editor's preview pane: a saved source's previews drawn into PNGs (`kompoz/previews`).
+//! - [`rank`]: the Kotlin's completion ranked: prefix and hump matches, composables where they can be called, the
+//!   libraries the package depends on first.
+//! - [`signature`]: the API's items as Kotlin declares them (Kotlin's types and defaults), signature help.
+//! - [`check`]: `kompoz-lsp --check` (`cargo xtask check`): a package's `cargo check` with rustc's errors and warnings
+//!   on the Kotlin's lines, through its shadow project.
 
 pub mod bridge;
+pub mod check;
 pub mod doc;
 pub mod json;
 pub mod kate;
 pub mod kotlin;
 pub mod names;
 pub mod preview;
+pub mod rank;
 pub mod rpc;
 pub mod server;
 pub mod shadow;
+pub mod signature;
 pub mod text;
 pub mod tokens;
 pub mod workspace;

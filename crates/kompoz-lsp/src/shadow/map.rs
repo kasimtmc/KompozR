@@ -158,6 +158,8 @@ pub struct Block {
     pub marks: Vec<(Range<usize>, usize)>,
     /// The generator found errors in it (its own diagnostics stand; the shadow's are left out).
     pub failed: bool,
+    /// What it replaces in the `.rs` source (the `kompoz!`/`kompoz_file!` invocation): its normalized byte range.
+    pub source: Range<usize>,
 }
 
 impl Block {
@@ -174,6 +176,24 @@ impl Block {
 #[derive(Clone, Debug, Default)]
 pub struct ShadowMap {
     pub blocks: Vec<Block>,
+}
+
+impl ShadowMap {
+    /// The `.rs` source's normalized offset of a shadow offset in the Rust copied from it (outside the generated
+    /// blocks: shifted by what the blocks before it changed in length); none inside a block.
+    pub fn to_source(&self, shadow: usize) -> Option<usize> {
+        let mut shift: isize = 0;
+        for b in &self.blocks {
+            if shadow < b.shadow.start {
+                break;
+            }
+            if shadow < b.shadow.end {
+                return None;
+            }
+            shift += b.source.len() as isize - b.shadow.len() as isize;
+        }
+        usize::try_from(shadow as isize + shift).ok()
+    }
 }
 
 impl ShadowMap {
@@ -275,6 +295,7 @@ mod tests {
                 kotlin_start: 10,
                 marks: p.marks.iter().map(|(r, k)| (r.start + start..r.end + start, *k)).collect(),
                 failed: false,
+                source: 0..0,
             }],
         };
         let origin = format!("{}{kotlin}", "x".repeat(10));

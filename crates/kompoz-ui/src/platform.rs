@@ -34,6 +34,13 @@ pub struct TextEditState {
 }
 
 impl TextEditState {
+    /// No text, the caret at its start: what an editor without a field of its own starts a session with.
+    ///
+    /// Kotlin: `TextEditState()`
+    pub fn new() -> TextEditState {
+        TextEditState::default()
+    }
+
     /// `text` with the caret at its end.
     pub fn caret_at_end(text: impl Into<String>) -> TextEditState {
         let text = text.into();
@@ -128,6 +135,15 @@ pub struct ImeOptions {
     pub platform_ime_options: Option<PlatformImeOptions>,
     /// The languages the input method is hinted to type in (empty: none).
     pub hint_locales: kompoz_text::LocaleList,
+}
+
+impl ImeOptions {
+    /// The defaults: no keyboard type or action asked for, autocorrect on, one line (Compose's `ImeOptions()`).
+    ///
+    /// Kotlin: `ImeOptions()`
+    pub fn new() -> ImeOptions {
+        ImeOptions::default()
+    }
 }
 
 impl Default for ImeOptions {

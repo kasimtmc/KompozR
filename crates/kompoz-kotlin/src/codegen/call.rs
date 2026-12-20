@@ -1350,6 +1350,31 @@ impl Gen<'_, '_> {
                     _ => None,
                 };
                 let owner_arg = hint.as_ref().map(|(a, _)| a.clone()).filter(|a| *a != Ty::Unknown);
+                // ((stage 20) a method changing a local's object in place, `processor.apply(commands)`: noted (a kept
+                // lambda doing it shares the local); a shared one changed through its cell, the method through its
+                // type — `&mut T` by value would be every value's scope function first)
+                if kind == Receiver::RefMut
+                    && let Some(Expr { kind: ExprKind::Name(n), .. }) = recv_expr
+                    && let Some(l) = self.scopes.iter().rev().find_map(|s| s.get(&n.name)).cloned()
+                {
+                    self.note_changed_in_place(&l);
+                    if l.kind == LocalKind::Delegated
+                        && l.at.is_some_and(|at| self.is_shared_var(at))
+                        && self.user_class_rust(o).is_none()
+                    {
+                        let span = self.span(loc);
+                        let cell = ident(&l.rust, span);
+                        let t = ident(o, span);
+                        let saved = std::mem::replace(&mut self.elem_hint, hint);
+                        let saved_owner = std::mem::replace(&mut self.owner_arg, owner_arg);
+                        let target = Target::Ufcs(quote!(#t), quote_spanned!(span=> __kz_v));
+                        let out = self.emit(&c, target, args, loc, &name.name);
+                        self.elem_hint = saved;
+                        self.owner_arg = saved_owner;
+                        let call = out.ts;
+                        return Out { ts: quote_spanned!(span=> #cell.with_mut(|__kz_v| #call)), ..out };
+                    }
+                }
                 // ((stage 16 K5) a member of the user's class named as one of Kotlin's scope functions — an interface's
                 // `fun run(times: Int, f: …)` —: Kotlin's member before the extension, so called through its type,
                 // which Rust's method call wouldn't (`KtScope::run` of every value, by value, comes first))
@@ -1369,9 +1394,22 @@ impl Gen<'_, '_> {
                 let shadowed = (kind == Receiver::Ref && !recv.ty.is_nullable())
                     .then(|| c.item.and_then(|i| self.shadowed_owner(o, i)))
                     .flatten();
+                // (an API type's method named as one of the scope functions — EditProcessor's `apply(commands)` —:
+                // Kotlin's member before the extension, so through its type too, by the reference it takes)
+                let api_ufcs = (ufcs.is_none()
+                    && matches!(kind, Receiver::Ref | Receiver::RefMut)
+                    && !recv.ty.is_nullable()
+                    && self.user_class_rust(o).is_none()
+                    && c.item.is_some_and(|i| i.owner == o.as_str())
+                    && SCOPE_FUNCTIONS.contains(&snake(&name.name).as_str()))
+                .then(|| ident(o, self.span(loc)));
                 let recv_ty = recv.ty.clone();
                 let r = self.finish_recv(recv, kind, loc);
                 let target = match (ufcs, shadowed) {
+                    _ if let Some(t) = api_ufcs => {
+                        let r = if kind == Receiver::RefMut { quote!(&mut #r) } else { quote!(&#r) };
+                        Target::Ufcs(quote!(#t), r)
+                    }
                     (Some((t, true)), _) => Target::Ufcs(quote!(#t), quote!(&*#r)),
                     (Some((t, false)), _) => Target::Ufcs(quote!(#t), quote!(&#r)),
                     (None, Some(t)) => {
@@ -3572,6 +3610,16 @@ impl Gen<'_, '_> {
         // (a list to a slice, `colors: &[Color]`: its slice, `&list[..]`, not `&list` — a call through `Positional`
         // (Kotlin's defaults, overloads) doesn't coerce `&Vec<T>` to `&[T]`)
         if t.starts_with("&[") {
+            // ((stage 20) a local itself lent, not a clone of it: a lambda's `&[T]` parameter, `processor.apply(commands)`)
+            if let ExprKind::Name(n) = &e.kind
+                && let Some(l) = self.scopes.iter().rev().find_map(|s| s.get(&n.name))
+                && matches!(l.kind, LocalKind::Val | LocalKind::Var | LocalKind::LambdaParam)
+                && !l.mut_ref
+                && l.lent_ref.is_none()
+            {
+                let i = ident(&l.rust, span);
+                return quote_spanned!(span=> &(#i)[..]);
+            }
             return quote_spanned!(span=> &(#v)[..]);
         }
         if t.starts_with('&') && !t.starts_with("&str") && !t.starts_with("&'static str") {

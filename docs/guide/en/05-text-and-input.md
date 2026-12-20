@@ -188,3 +188,169 @@ pub fn NameField() {
 ```
 
 Input goes through each platform's own input method: Wayland's text-input, X11's XIM, Windows' TSF and IMM, macOS's NSTextInputClient, Android's InputConnection, the web's composition events; Android's software keyboard and its IME actions, `KeyboardOptions` and `KeyboardActions`, `BasicSecureTextField` for passwords, input transformations and output transformations.
+
+## How typed text arrives
+
+Text reaches an app two ways, and which one depends on what is typing.
+
+- **Key events**: a hardware key pressed and let go. The focused element's `Modifier.onKeyEvent` (and `onPreviewKeyEvent`, before its children) gets a `KeyEvent`: its `key`, `type` (`KeyDown`, `KeyUp`), the modifiers (`isCtrlPressed`, `isShiftPressed`…) and `utf16CodePoint`, the character the key types with the layout and Shift as they are. Despite its name it is the whole Unicode character, and 0 when the key types nothing: arrows, Shift, F-keys, a dead key (its accent waits for the next key).
+- **The text input session**: what an input method makes (accents composed, Chinese, Japanese and Korean input, dictation, the phone's software keyboard, a pasted emoji from the system's picker). It never comes as key events: it comes as edit commands, text committed and text still being composed (shown under the caret, not final yet), deletions around the caret, a selection, to the one session that is open. A text field opens one while it is focused; nothing else gets this text.
+
+So a text field is what you want for text. A view without one, a game or a terminal-like view, picks by what it needs:
+
+- Keys only (a game's WASD, shortcuts, a terminal's Ctrl+C and arrows, plain typing on a hardware keyboard): make it focusable, ask for the focus, read `onKeyEvent`. Key events go only to the focused element, so `focusRequester` + `focusable()` + `requestFocus()` are needed; the window's own `onPreviewKeyEvent` (desktop's `Window` and `singleWindowApplication`) sees every key before the focused element, its `onKeyEvent` every key the focused path didn't take.
+
+<!-- example: kt/text_input/keys.kt -->
+```kotlin
+package guide.text
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A game's or a terminal's keys, no text field: the focused element gets each key event, with the character the
+// key types (0 for none: arrows, Shift, a dead key).
+@Kompozable
+fun KeyPad() {
+    var typed by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    Box(
+        modifier = Modifier
+            .size(240.dp, 80.dp)
+            .focusRequester(focus)
+            .onKeyEvent { e ->
+                when {
+                    e.type != KeyEventType.KeyDown -> false
+                    e.key == Key.Backspace -> {
+                        typed = typed.dropLast(1)
+                        true
+                    }
+                    e.utf16CodePoint > 0 && !e.isCtrlPressed -> {
+                        typed += e.utf16CodePoint.toChar()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .focusable(),
+    ) {
+        Text("Typed: $typed")
+    }
+    // Key events go to the focused element: this one asks for the focus.
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+```
+
+<!-- example: rs/text_input/keys.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A game's or a terminal's keys, no text field: the focused element gets each key event, with the character the
+// key types (0 for none: arrows, Shift, a dead key).
+#[kompozable]
+pub fn KeyPad() {
+    let typed = remember(mutable_state_of(String::new()));
+    let focus = remember(FocusRequester::new());
+    let on_key = {
+        let typed = typed.clone();
+        move |e: &KeyEvent| {
+            if e.r#type != KeyEventType::KeyDown {
+                return false;
+            }
+            if e.key == Key::Backspace {
+                typed.update(|t| {
+                    t.pop();
+                });
+                return true;
+            }
+            match char::from_u32(e.utf16_code_point as u32) {
+                Some(c) if e.utf16_code_point > 0 && !e.is_ctrl_pressed() => {
+                    typed.update(|t| t.push(c));
+                    true
+                }
+                _ => false,
+            }
+        }
+    };
+    Box(
+        modifier = Modifier.size_wh(240.dp(), 80.dp()).focus_requester(&focus).on_key_event(on_key).focusable(),
+        content = { Text(format!("Typed: {}", typed.get())) },
+    );
+    // Key events go to the focused element: this one asks for the focus.
+    LaunchedEffect((), {
+        focus.request_focus();
+    });
+}
+```
+
+- All typed text (an input method's, a phone's software keyboard's): open a text input session yourself, with `LocalTextInputService.current.startInput(…)`. While it is open the input method is on, the software keyboard is asked for (`ImeOptions`' keyboard type and action say which), and every edit comes to your callback; `dispose()` it when the view leaves (a `DisposableEffect`). An `EditProcessor` applies the commands as a field does; in Rust you can also match them yourself (`EditCommand::CommitText { text, .. }`, `SetComposingText`, `Backspace`…). `notifyFocusedRect` tells the input method where your caret is, for its candidate window. Only one session is open at a time: a text field focused later takes over, and yours ends.
+
+<!-- example: kt/text_input/console.kt -->
+```kotlin
+package guide.text
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.EditProcessor
+import plyg.kompozr.ui.*
+
+// Typed text with the input method (accents, Chinese, Japanese, the phone's keyboard) and no text field: a text
+// input session of its own. The input method sends edit commands (text committed, text still being composed,
+// a backspace…); an EditProcessor applies them as a text field would.
+@Kompozable
+fun Console() {
+    var line by remember { mutableStateOf("") }
+    val input = LocalTextInputService.current
+    DisposableEffect(Unit) {
+        val processor = EditProcessor()
+        val session = input.startInput(
+            TextEditState(),
+            ImeOptions(),
+            { commands -> line = processor.apply(commands).text },
+            { action -> },
+        )
+        onDispose { session.dispose() }
+    }
+    Text("> $line")
+}
+```
+
+<!-- example: rs/text_input/console.rs -->
+```rust
+use kompoz::prelude::*;
+use std::cell::RefCell;
+
+// Typed text with the input method (accents, Chinese, Japanese, the phone's keyboard) and no text field: a text
+// input session of its own. The input method sends edit commands (text committed, text still being composed,
+// a backspace…); an EditProcessor applies them as a text field would.
+#[kompozable]
+pub fn Console() {
+    let line = remember(mutable_state_of(String::new()));
+    let input = LocalTextInputService.current();
+    let shown = line.clone();
+    DisposableEffect((), move || {
+        let processor = RefCell::new(EditProcessor::new());
+        let shown = shown.clone();
+        let session = input.start_input(
+            TextEditState::default(),
+            ImeOptions::default(),
+            move |commands: &[EditCommand]| shown.set(processor.borrow_mut().apply(commands).text().to_string()),
+            |_: ImeAction| {},
+        );
+        on_dispose(move || session.dispose())
+    });
+    Text(format!("> {}", line.get()));
+}
+```
+
+A terminal usually wants both: key events for Enter, arrows, Ctrl and the function keys, the session for the text itself. With a session open, a key that types arrives both ways, as a key event and as the session's text: take the characters from the session and the other keys from `onKeyEvent`.
+
+On each platform:
+
+- The input method is on only while a session is open, everywhere: with none, typing gives key events alone, without composition.
+- Windows: characters from `WM_CHAR`, the input methods through TSF (`KOMPOZ_WIN_IME=imm32` uses IMM32 instead). macOS: `NSTextInputClient`. Linux: Wayland's text-input-v3, X11's XIM.
+- Android: a hardware keyboard's keys are key events with their characters; the software keyboard doesn't send keys: it edits through the session's `InputConnection` (commits, compositions, deleting around the caret), so a view reading only key events gets almost nothing from it.
+- Web: the browser's keys while nothing is being composed; input methods type into a hidden text area, and the session gets its composition events; the keys pressed during a composition are not passed on.

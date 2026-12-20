@@ -10,9 +10,9 @@ English: [../en/README.md](../en/README.md).
 
 1. [Başlarken](01-getting-started.md): kurulum, yeni bir uygulama, özellikler (çekirdek ve kütüphaneler), iki yazım, çalıştırma.
 2. [Oluşturulabilirler ve durum](02-composables-and-state.md): `remember`, durumu yukarı taşımak, kaydedilen durum, etkiler, türetilmiş durum; Rust kapanışlarının neyi nasıl yakaladığı.
-3. [Yerleşim](03-layout.md): satırlar, sütunlar, kutular, ağırlıklar, tembel listeler, kendi yerleşiminiz.
+3. [Yerleşim](03-layout.md): satırlar, sütunlar, kutular, ağırlıklar, tembel listeler, kendi yerleşiminiz, pikseller ve dp.
 4. [Değiştiriciler](04-modifiers.md): sıraları, kendi değiştiricileriniz, içeriğin arkasına çizim.
-5. [Metin ve giriş](05-text-and-input.md): biçemli metin, metin alanları.
+5. [Metin ve giriş](05-text-and-input.md): biçemli metin, metin alanları, yazılan metnin nasıl geldiği (tuş olayları ve metin girişi oturumları).
 6. [Grafik ve animasyon](06-graphics-and-animation.md): `Canvas`, resimler (çözme, renkleri ve Ultra HDR, animasyonlu GIF'ler ve WebP'ler, ekran dışında çizme, kaydetme), canlandırılan değerler, `AnimatedVisibility`.
 7. [Material 3](07-material3.md): `Scaffold`, çubuklar, bildirim şeritleri, temalar.
 8. [Gezinme, yaşam döngüsü ve ViewModel](08-navigation-lifecycle-viewmodel.md): türlü rotalar, ViewModel'ler ve durum akışları.

@@ -15,6 +15,7 @@ guide-examples/tools kompozable BadgePreview - docs/guide/examples/rs/tools/prev
 guide-examples/platform kompozable Browser - docs/guide/examples/rs/platform/webview.rs
 guide-examples/charts kompozable BudgetChart d docs/guide/examples/rs/charts/budget.rs
 guide-examples/navigation kompozable CartScreen - docs/guide/examples/rs/navigation/viewmodel.rs
+guide-examples/text_input kompozable Console - docs/guide/examples/rs/text_input/console.rs
 guide-examples/layout kompozable ContactList rr docs/guide/examples/rs/layout/list.rs
 guide-examples/layout lambdas ContactList 2/1:on_open:F1 docs/guide/examples/rs/layout/list.rs
 guide-examples/platform kompozable CopiedTexts - docs/guide/examples/rs/platform/clipboard_watch.rs
@@ -30,6 +31,7 @@ guide-examples/text_input kompozable Headline rr docs/guide/examples/rs/text_inp
 guide-examples/platform kompozable Heart - docs/guide/examples/rs/platform/haptics.rs
 guide-examples/platform kompozable Inbox r docs/guide/examples/rs/platform/desktop_services.rs
 guide-examples/resources kompozable Inbox rr docs/guide/examples/rs/resources/greeting.rs
+guide-examples/text_input kompozable KeyPad - docs/guide/examples/rs/text_input/keys.rs
 guide-examples/layout kompozable KioskScrolling r docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/layout lambdas KioskScrolling 1/0:content:F0 docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/testing kompozable Likes - docs/guide/examples/rs/testing/likes.rs
@@ -62,6 +64,7 @@ guide-examples/layout lambdas StripOverList 1/0:strip:F0 docs/guide/examples/tes
 guide-examples/text_input kompozable SyncStatus rrr docs/guide/examples/rs/text_input/smooth.rs
 guide-examples/modifiers kompozable Tag rr docs/guide/examples/rs/modifiers/order.rs
 guide-examples/modifiers lambdas Tag 2/1:on_click:F0 docs/guide/examples/rs/modifiers/order.rs
+guide-examples/layout kompozable TapRuler - docs/guide/examples/rs/layout/density.rs
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
 guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/material3/theme.rs
 guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs

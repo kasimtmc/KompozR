@@ -471,6 +471,7 @@ item	Image	Image	Variant	semantics::properties	Role		None	Role
 item	Ime	Ime	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	ImeAction	ImeAction	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	ImeAction	ImeAction	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ImeAction>	
+item	ImeOptions	new	Function	platform	ImeOptions		None	ImeOptions	REACHABLE
 item	InBackground	InBackground	Variant	clipboard_watch	ClipboardWatchSupport		None	ClipboardWatchSupport	REACHABLE
 item	Inactive	Inactive	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	Indeterminate	Indeterminate	Constant	semantics::properties	ProgressBarRangeInfo		None	ProgressBarRangeInfo	
@@ -1079,6 +1080,7 @@ item	Text	Text	Variant	semantics::properties	FillableData		None	FillableData
 param	0	0	String	none		0
 item	Text	Text	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<Vec<AnnotatedString>>	
 item	TextCompositionRange	TextCompositionRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<Option<TextRange>>	
+item	TextEditState	new	Function	platform	TextEditState		None	TextEditState	REACHABLE
 item	TextEntryKey	TextEntryKey	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	TextHandleMove	TextHandleMove	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	TextSelectionRange	TextSelectionRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<TextRange>	

@@ -22,6 +22,8 @@ impl Default for EditProcessor {
 
 impl EditProcessor {
     /// One holding empty text.
+    ///
+    /// Kotlin: `EditProcessor()`
     pub fn new() -> EditProcessor {
         let buffer_state = TextFieldValue::from_text("", TextRange::Zero, None);
         let buffer = EditingBuffer::new(buffer_state.annotated_string(), buffer_state.selection());

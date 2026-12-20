@@ -998,6 +998,7 @@ dependencies = [
 name = "kompoz-lsp"
 version = "0.3.0"
 dependencies = [
+ "kompoz-api-index",
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-kotlin",

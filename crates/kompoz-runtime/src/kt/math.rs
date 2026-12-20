@@ -86,6 +86,10 @@ pub trait KtNumber: Copy + PartialOrd {
     fn to_byte(self) -> i8 {
         self.to_long() as i8
     }
+    /// Kotlin: `toChar(): Char` (the UTF-16 unit of its `Int`, as [`to_char`] has it)
+    fn to_char(self) -> char {
+        to_char(self.to_int())
+    }
     /// Kotlin: `coerceIn(minimumValue: T, maximumValue: T): T`
     #[track_caller]
     fn coerce_in(self, minimum_value: Self, maximum_value: Self) -> Self {
