@@ -7,7 +7,10 @@
 //!
 //! Which backends a build has is the target's: [`vulkan`] (and `ash`) where Vulkan is the API, nowhere else (not on
 //! Apple's systems, where Metal is, nor on the web, which has no Vulkan loader); `metal` on Apple's systems; `webgpu`
-//! on the web; `d3d11` on Windows. [`create`] asked for a backend the build hasn't says it has no such backend. What presenting needs
+//! on the web; `d3d11` on Windows. (stage 20) OpenGL ES 3 / WebGL 2 on Linux, Android and the web is a backend of
+//! another crate's, kompoz-gpu-gles (the `gles` library), there only when an app adds it: it registers itself
+//! ([`register_backend`]) and draws with the handles below ([`TextureId::new`], [`RetiredQueue`] …).
+//! [`create`] asked for a backend the build hasn't says it has no such backend. What presenting needs
 //! from each window system is in [`Surface`]; reading pixels back is synchronous where the API can wait
 //! ([`Device::read_pixels`]) and through a callback everywhere ([`Device::read_pixels_async`]: WebGPU can only map a
 //! buffer asynchronously).
@@ -71,6 +74,9 @@ pub enum Backend {
     WebGpu,
     /// (stage 19) Windows' Direct3D 11 (feature level 11_0 or later, else WARP: Windows' own on the CPU).
     D3D11,
+    /// (stage 20) OpenGL ES 3.0 through EGL (Linux, Android), WebGL 2 on the web: kompoz-gpu-gles', where an app
+    /// added it (the `gles` library).
+    Gles,
 }
 
 /// The graphics API this target draws with: Metal on Apple's systems, WebGPU on the web, Vulkan elsewhere.
@@ -83,14 +89,40 @@ pub const NATIVE_BACKEND: Backend = if cfg!(target_vendor = "apple") {
 };
 
 /// Whether this build of KompozR has a device for `backend` (Vulkan's where it is the target's API, Metal's on Apple's
-/// systems, WebGPU's on the web).
-pub const fn has_backend(backend: Backend) -> bool {
+/// systems, WebGPU's on the web, Direct3D 11's on Windows; (stage 20) OpenGL ES's where kompoz-gpu-gles registered
+/// it: [`register_backend`]).
+pub fn has_backend(backend: Backend) -> bool {
     match backend {
         Backend::Vulkan => cfg!(not(any(target_family = "wasm", target_vendor = "apple"))),
         Backend::Metal => cfg!(target_vendor = "apple"),
         Backend::WebGpu => cfg!(target_family = "wasm"),
         Backend::D3D11 => cfg!(windows),
+        Backend::Gles => registered(backend).is_some(),
     }
+}
+
+/// (stage 20) A backend of another crate's (kompoz-gpu-gles' OpenGL ES): which it is, and how its devices are made.
+#[derive(Clone, Copy, Debug)]
+pub struct BackendFactory {
+    pub backend: Backend,
+    /// A device presenting to the surface, as [`create`] gives one.
+    pub create: fn(Surface) -> Result<Box<dyn Device>, String>,
+}
+
+static FACTORIES: RwLock<Vec<BackendFactory>> = RwLock::new(Vec::new());
+
+/// (stage 20) A backend registered by the crate that has it (kompoz-gpu-gles, as its library registers, or a test's
+/// `kompoz_gpu_gles::install()`): [`create`] makes its devices, [`has_backend`] says it is there, the platform's
+/// automatic order takes it in. Registering one again replaces it.
+pub fn register_backend(factory: BackendFactory) {
+    let mut factories = FACTORIES.write().unwrap_or_else(|e| e.into_inner());
+    factories.retain(|f| f.backend != factory.backend);
+    factories.push(factory);
+}
+
+/// The factory registered for `backend`, if one is.
+pub fn registered(backend: Backend) -> Option<BackendFactory> {
+    FACTORIES.read().unwrap_or_else(|e| e.into_inner()).iter().find(|f| f.backend == backend).copied()
 }
 
 impl Backend {
@@ -101,27 +133,31 @@ impl Backend {
             Backend::Metal => "metal",
             Backend::WebGpu => "webgpu",
             Backend::D3D11 => "d3d11",
+            Backend::Gles => "gles",
         }
     }
 
-    /// The backend of a name ([`name`](Backend::name)'s; "direct3d11" too).
+    /// The backend of a name ([`name`](Backend::name)'s; "direct3d11", "opengles", "webgl2" too).
     pub fn from_name(name: &str) -> Option<Backend> {
         Some(match name.trim().to_ascii_lowercase().as_str() {
             "vulkan" => Backend::Vulkan,
             "metal" => Backend::Metal,
             "webgpu" => Backend::WebGpu,
             "d3d11" | "direct3d11" => Backend::D3D11,
+            "gles" | "gles3" | "opengles" | "webgl" | "webgl2" => Backend::Gles,
             _ => return None,
         })
     }
 
-    /// Its name for people ("Vulkan", "Direct3D 11").
+    /// Its name for people ("Vulkan", "Direct3D 11", "OpenGL ES 3", on the web "WebGL 2").
     pub fn display_name(self) -> &'static str {
         match self {
             Backend::Vulkan => "Vulkan",
             Backend::Metal => "Metal",
             Backend::WebGpu => "WebGPU",
             Backend::D3D11 => "Direct3D 11",
+            Backend::Gles if cfg!(target_family = "wasm") => "WebGL 2",
+            Backend::Gles => "OpenGL ES 3",
         }
     }
 }
@@ -218,7 +254,10 @@ pub struct Sampler {
 /// binary holds no shader form it can't use. SPIR-V where Vulkan is (Linux, Android, Windows and the other Unixes),
 /// MSL source on Apple's systems (Metal), WGSL source on the web (WebGPU), HLSL source on Windows (Direct3D 11's: its
 /// specialization constants the macros `KOMPOZ_CONSTANT_<id>`, its vertex inputs at semantics `KZ<location>`, its
-/// uniforms at constant buffer 0, texture and sampler i at registers i).
+/// uniforms at constant buffer 0, texture and sampler i at registers i); (stage 20) GLSL ES 3.00 source on Linux,
+/// Android and the web (OpenGL ES 3 / WebGL 2's, kompoz-gpu-gles': its specialization constants the macros
+/// `SPIRV_CROSS_CONSTANT_ID_<id>`, its uniforms the one uniform block, texture i the sampler `kz_texture<i>`, the
+/// varyings `kz_v<location>`), empty unless kompoz-gpu's `gles` feature is on (kompoz-gpu-gles turns it on).
 #[derive(Clone, Copy, Debug)]
 pub struct ShaderCode {
     #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
@@ -229,6 +268,8 @@ pub struct ShaderCode {
     pub wgsl: &'static str,
     #[cfg(windows)]
     pub hlsl: &'static str,
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    pub glsl: &'static str,
     pub entry: &'static str,
 }
 
@@ -383,11 +424,12 @@ pub struct BufferRef {
 
 impl BufferRef {
     /// The backend's buffer and the offset in it.
-    pub(crate) fn new(buffer: u64, offset: u64) -> BufferRef {
+    pub fn new(buffer: u64, offset: u64) -> BufferRef {
         BufferRef { buffer, offset }
     }
 
-    pub(crate) fn buffer(self) -> u64 {
+    /// The backend's buffer.
+    pub fn buffer(self) -> u64 {
         self.buffer
     }
 
@@ -444,18 +486,20 @@ pub struct TextureId {
     format: Format,
 }
 
-// (what the backends make them with: none is built yet for Apple's systems and the web)
-#[cfg_attr(any(target_family = "wasm", target_vendor = "apple"), allow(dead_code))]
 impl TextureId {
-    pub(crate) fn new(slot: u32, generation: u32, width: i32, height: i32, format: Format) -> TextureId {
+    /// A texture's id as its device numbers it: its slot in the device's table and the slot's generation (what a
+    /// backend makes them with: this crate's, kompoz-gpu-gles').
+    pub fn new(slot: u32, generation: u32, width: i32, height: i32, format: Format) -> TextureId {
         TextureId { slot, generation, width, height, format }
     }
 
-    pub(crate) fn slot(self) -> u32 {
+    /// Its slot in its device's table.
+    pub fn slot(self) -> u32 {
         self.slot
     }
 
-    pub(crate) fn generation(self) -> u32 {
+    /// Its slot's generation (the id of a texture destroyed since isn't the slot's next one's).
+    pub fn generation(self) -> u32 {
         self.generation
     }
 
@@ -481,36 +525,37 @@ impl TextureId {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PipelineId(u64);
 
-#[cfg_attr(any(target_family = "wasm", target_vendor = "apple"), allow(dead_code))]
 impl PipelineId {
-    pub(crate) fn new(raw: u64) -> PipelineId {
+    /// A pipeline's id as its device numbers it (what a backend makes them with).
+    pub fn new(raw: u64) -> PipelineId {
         PipelineId(raw)
     }
 
-    pub(crate) fn raw(self) -> u64 {
+    /// Its device's number.
+    pub fn raw(self) -> u64 {
         self.0
     }
 }
 
 /// What was let go of, for the device to destroy once the GPU is done with it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Retired {
+pub enum Retired {
     Texture(TextureId),
     Pipeline(PipelineId),
 }
 
-/// Where dropped textures and pipelines go (from any thread: pipelines are made on others too).
+/// Where dropped textures and pipelines go (from any thread: pipelines are made on others too): a device's, handed
+/// to the [`Texture`]s and [`Pipeline`]s it makes, read as it begins each frame.
 #[derive(Default)]
-pub(crate) struct RetiredQueue(Mutex<Vec<Retired>>);
+pub struct RetiredQueue(Mutex<Vec<Retired>>);
 
-#[cfg_attr(any(target_family = "wasm", target_vendor = "apple"), allow(dead_code))]
 impl RetiredQueue {
     fn push(&self, retired: Retired) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).push(retired);
     }
 
     /// What was let go of since the last call.
-    pub(crate) fn take(&self) -> Vec<Retired> {
+    pub fn take(&self) -> Vec<Retired> {
         std::mem::take(&mut *self.0.lock().unwrap_or_else(|e| e.into_inner()))
     }
 }
@@ -521,9 +566,9 @@ pub struct Texture {
     retired: Arc<RetiredQueue>,
 }
 
-#[cfg_attr(any(target_family = "wasm", target_vendor = "apple"), allow(dead_code))]
 impl Texture {
-    pub(crate) fn new(id: TextureId, retired: Arc<RetiredQueue>) -> Texture {
+    /// The texture `id` of a device whose dropped textures go to `retired` (what a backend makes them with).
+    pub fn new(id: TextureId, retired: Arc<RetiredQueue>) -> Texture {
         Texture { id, retired }
     }
 
@@ -562,9 +607,9 @@ pub struct Pipeline {
     retired: Arc<RetiredQueue>,
 }
 
-#[cfg_attr(any(target_family = "wasm", target_vendor = "apple"), allow(dead_code))]
 impl Pipeline {
-    pub(crate) fn new(id: PipelineId, retired: Arc<RetiredQueue>) -> Pipeline {
+    /// The pipeline `id` of a device whose dropped pipelines go to `retired` (what a backend makes them with).
+    pub fn new(id: PipelineId, retired: Arc<RetiredQueue>) -> Pipeline {
         Pipeline { id, retired }
     }
 
@@ -610,6 +655,10 @@ pub struct Surface {
     /// (stage 19) Direct3D 11: the window presented to; none to draw only into textures.
     #[cfg(windows)]
     pub d3d11: Option<d3d11::D3D11Surface>,
+    /// (stage 20) OpenGL ES 3 / WebGL 2 (kompoz-gpu-gles): the window or canvas presented to; none to draw only into
+    /// textures.
+    #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+    pub gles: Option<GlesSurface>,
     /// The drawable's size in pixels (asked on the thread the device draws on: the render thread's).
     pub drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     /// A file where the pipelines' compiled shaders are kept between runs, read when the device is made and written
@@ -619,6 +668,30 @@ pub struct Surface {
     /// true)`): presented with their alpha, premultiplied (Vulkan's composite alpha, a Metal layer not opaque, a
     /// canvas's premultiplied alpha mode); else opaque.
     pub transparent: bool,
+}
+
+/// (stage 20) What presenting with OpenGL ES 3 (through EGL) or WebGL 2 needs from the window system: data only (the
+/// backend, kompoz-gpu-gles, makes its EGL surface or WebGL context of it on the render thread, where the device is).
+/// The platform keeps what the handles point to alive while the device lives (the app core lets the device go
+/// before the window).
+#[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+pub struct GlesSurface {
+    pub window: GlesWindow,
+}
+
+/// The window an OpenGL ES device presents to, by window system.
+#[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
+pub enum GlesWindow {
+    /// libwayland's `wl_display *` and the window's `wl_surface *` (EGL's Wayland platform: a `wl_egl_window` is made
+    /// for it).
+    Wayland { display: usize, surface: usize },
+    /// Xlib's `Display *` (XInitThreads'd) and the window's XID (EGL's X11 platform).
+    X11 { display: usize, window: u64 },
+    /// Android's `ANativeWindow *` now (0: none while the app is in the background), asked as the surface is made and
+    /// before each frame: another one's surface made again (as Vulkan's `native_window`).
+    Android(Box<dyn Fn() -> usize + Send>),
+    /// The `<canvas>`'s handle in the web glue's table (its `webgl2` context made by the device).
+    Canvas(u32),
 }
 
 /// What presenting with Metal needs from the window system: the view's `CAMetalLayer`, which the device configures
@@ -779,7 +852,7 @@ pub fn log(message: &str) {
 }
 
 /// Whether the environment variable is set to 1.
-pub(crate) fn env_is_one(name: &str) -> bool {
+pub fn env_is_one(name: &str) -> bool {
     kompoz_runtime::environment::flag(name)
 }
 
@@ -1039,7 +1112,7 @@ pub trait Device {
 }
 
 /// A device for `backend` presenting to `surface`; why not if this system can't have one, or this build has no such
-/// backend ([`has_backend`]: each target has its own API's only).
+/// backend ([`has_backend`]: each target has its own API's only, and those registered: [`register_backend`]).
 pub fn create(backend: Backend, surface: Surface) -> Result<Box<dyn Device>, String> {
     #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     if backend == Backend::Vulkan {
@@ -1056,6 +1129,10 @@ pub fn create(backend: Backend, surface: Surface) -> Result<Box<dyn Device>, Str
     #[cfg(windows)]
     if backend == Backend::D3D11 {
         return Ok(Box::new(d3d11::D3D11Device::new(surface)?));
+    }
+    // (stage 20) A backend another crate registered (kompoz-gpu-gles').
+    if let Some(factory) = registered(backend) {
+        return (factory.create)(surface);
     }
     drop(surface);
     Err(format!("this build of KompozR has no {} backend", backend.name()))
@@ -1107,6 +1184,15 @@ mod tests {
         for missing in [Backend::Vulkan, Backend::Metal, Backend::WebGpu].into_iter().filter(|&b| !has_backend(b)) {
             let why = create(missing, Surface::default()).err().unwrap();
             assert_eq!(why, format!("this build of KompozR has no {} backend", missing.name()));
+        }
+        // (OpenGL ES is kompoz-gpu-gles': not here until it registers.)
+        if registered(Backend::Gles).is_none() {
+            assert!(!has_backend(Backend::Gles));
+            let why = create(Backend::Gles, Surface::default()).err().unwrap();
+            assert_eq!(why, "this build of KompozR has no gles backend");
+        }
+        for name in ["gles", "OpenGLES", "webgl2"] {
+            assert_eq!(Backend::from_name(name), Some(Backend::Gles));
         }
     }
 

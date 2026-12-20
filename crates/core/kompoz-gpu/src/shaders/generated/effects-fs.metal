@@ -198,9 +198,9 @@ float4 progressive_0(float2 c_1, KernelContext_0 thread* kernelContext_3)
             }
             float2 p_1 = c_1 + float2(float(side_0))  * _S18;
             float along_0 = dot(p_1, axis_0);
-            float in_0 = step(_S10, along_0) * (1.0f - step(_S11, along_0));
-            float weights_1 = weights_0 + w_0 * max(in_0, _S12);
-            if(in_0 > 0.0f)
+            float inside_0 = step(_S10, along_0) * (1.0f - step(_S11, along_0));
+            float weights_1 = weights_0 + w_0 * max(inside_0, _S12);
+            if(inside_0 > 0.0f)
             {
                 float4 _S19 = content_0(p_1, kernelContext_3);
                 sum_0 = sum_0 + float4(w_0)  * _S19;
@@ -225,9 +225,9 @@ float4 progressive_0(float2 c_1, KernelContext_0 thread* kernelContext_3)
         }
         float2 p_2 = c_1 + float2(float(side_0))  * axis_0 * float2((r_0 * _S13)) ;
         float along_1 = dot(p_2, axis_0);
-        float in_1 = step(_S10, along_1) * (1.0f - step(_S11, along_1));
-        float weights_2 = weights_0 + _S20 * max(in_1, _S12);
-        if(in_1 > 0.0f)
+        float inside_1 = step(_S10, along_1) * (1.0f - step(_S11, along_1));
+        float weights_2 = weights_0 + _S20 * max(inside_1, _S12);
+        if(inside_1 > 0.0f)
         {
             float4 _S21 = content_0(p_2, kernelContext_3);
             sum_0 = sum_0 + float4(_S20)  * _S21;

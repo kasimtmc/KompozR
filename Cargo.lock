@@ -610,6 +610,7 @@ dependencies = [
  "kompoz-folder-watch",
  "kompoz-foundation",
  "kompoz-gpu",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-haptics",
  "kompoz-jewel",
@@ -892,6 +893,7 @@ version = "0.3.0"
 dependencies = [
  "ash",
  "block2",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-text",
@@ -908,6 +910,15 @@ dependencies = [
  "skrifa",
  "windows",
  "windows-sys",
+]
+
+[[package]]
+name = "kompoz-gpu-gles"
+version = "0.3.0"
+dependencies = [
+ "kompoz-gpu",
+ "kompoz-platform-sys",
+ "kompoz-web",
 ]
 
 [[package]]

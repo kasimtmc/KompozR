@@ -89,6 +89,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `single-instance` | Tek kopya | |
 | `notifications` | Uygulamanın bildirimleri ve uzun işleri | |
 | `tray` | Masaüstünün tepsi simgeleri, menüleri ve bildirimleri (Linux, Windows, macOS) | `notifications`'ı açar |
+| `gles` | Eski donanım ve WebGPU'su olmayan tarayıcılar için OpenGL ES 3 / WebGL 2 GPU arka ucu (Linux, Android, web) | |
 | `test` | Test kuralı, `kompoz::test` (bir geliştirme bağımlılığının özelliği) | |
 | `full` | Yukarıdaki bütün kütüphaneler (`test` değil) | |
 

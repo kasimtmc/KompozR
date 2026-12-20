@@ -1,12 +1,14 @@
 //! The renderer's shaders (`shaders/*.slang`: the primitives, paths and effects, hwui's stretch, and video's), compiled
 //! by `cargo xtask shaders` for every backend: SPIR-V 1.3 (Vulkan 1.1; without its debug instructions), MSL (Metal),
-//! WGSL (WebGPU) and HLSL (Direct3D 11), committed in `generated/` with what the generated module includes of them
-//! ([`ShaderSource`]s and each shader's version); and what the shaders read, laid out as they read it ([`layout`]'s
-//! instances, uniforms and constants).
+//! WGSL (WebGPU), HLSL (Direct3D 11) and (stage 20) GLSL ES 3.00 (OpenGL ES 3 / WebGL 2), committed in `generated/`
+//! with what the generated module includes of them ([`ShaderSource`]s and each shader's version); and what the shaders
+//! read, laid out as they read it ([`layout`]'s instances, uniforms and constants).
 //!
-//! A binary includes only the forms its target's backends read (803 KB for all four): SPIR-V where Vulkan is
-//! (Linux, Android, Windows and the other Unixes), MSL on Apple's systems, WGSL on the web, HLSL on Windows. This
-//! crate's own tests have all four (they check what the generator wrote).
+//! A binary includes only the forms its target's backends read (803 KB for the first four, 134 KB of GLSL ES):
+//! SPIR-V where Vulkan is (Linux, Android, Windows and the other Unixes), MSL on Apple's systems, WGSL on the web,
+//! HLSL on Windows, GLSL ES on Linux, Android and the web only with the `gles` feature (which kompoz-gpu-gles, the
+//! OpenGL ES backend, turns on: an app without it carries none). This crate's own tests have all five (they check
+//! what the generator wrote).
 
 #![deny(unsafe_code)]
 
@@ -22,8 +24,9 @@ use std::fmt;
 
 /// One entry point's code on the target's backends (what a device's shader code is made from: [`ShaderSource::code`]):
 /// SPIR-V as Slang wrote it (less its debug instructions) where Vulkan is, MSL source on Apple's systems, WGSL source
-/// on the web, HLSL source (Direct3D 11's, compiled at run time) on Windows; and its entry point's name (the same on
-/// every backend). The forms a target's backends don't read aren't in its binary (this crate's tests have all four).
+/// on the web, HLSL source (Direct3D 11's, compiled at run time) on Windows, GLSL ES source (OpenGL ES 3's) on Linux,
+/// Android and the web with the `gles` feature; and its entry point's name (the same on every backend). The forms a
+/// target's backends don't read aren't in its binary (this crate's tests have all five).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ShaderSource {
     #[cfg(any(test, not(any(target_family = "wasm", target_vendor = "apple"))))]
@@ -34,6 +37,8 @@ pub struct ShaderSource {
     pub wgsl: &'static str,
     #[cfg(any(test, windows))]
     pub hlsl: &'static str,
+    #[cfg(any(test, all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))))]
+    pub glsl: &'static str,
     pub entry: &'static str,
 }
 
@@ -65,6 +70,14 @@ impl ShaderSource {
             wgsl: self.wgsl,
             #[cfg(windows)]
             hlsl: self.hlsl,
+            #[cfg(all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm")))]
+            glsl: self.glsl,
+            // (Without the `gles` feature no GLSL ES is in the binary: no OpenGL ES backend reads it.)
+            #[cfg(all(
+                not(feature = "gles"),
+                any(target_os = "linux", target_os = "android", target_family = "wasm")
+            ))]
+            glsl: "",
             entry: self.entry,
         }
     }
@@ -90,6 +103,11 @@ impl fmt::Debug for ShaderSource {
         write!(f, " {} B WGSL", self.wgsl.len())?;
         #[cfg(any(test, windows))]
         write!(f, " {} B HLSL", self.hlsl.len())?;
+        #[cfg(any(
+            test,
+            all(feature = "gles", any(target_os = "linux", target_os = "android", target_family = "wasm"))
+        ))]
+        write!(f, " {} B GLSL ES", self.glsl.len())?;
         write!(f, ")")
     }
 }
@@ -136,6 +154,12 @@ mod tests {
             assert!(s.hlsl.contains(&format!(" {}(", s.entry)) && !s.hlsl.contains("globalParams"), "{s:?}");
             assert!(!s.hlsl.contains("_sampler_0, int3("), "{s:?}");
             assert!(!s.hlsl.contains("cbuffer uniforms_0 : register(b1)"), "{s:?}");
+            // GLSL ES as the OpenGL ES backend binds it: 3.00, its textures by slot, no sampler of Slang's names.
+            assert!(s.glsl.starts_with("#version 300 es\n") && s.glsl.contains("void main()"), "{s:?}");
+            assert!(!s.glsl.contains("layout(binding") && !s.glsl.contains("textureQueryLevels"), "{s:?}");
+            for line in s.glsl.lines().filter(|l| l.starts_with("uniform highp sampler2D ")) {
+                assert!(line.starts_with("uniform highp sampler2D kz_texture"), "{s:?}: {line}");
+            }
             // No debug instructions (OpSource…OpLine, OpNoLine, OpModuleProcessed) nor NonSemantic sets.
             let mut at = 5;
             while at < words.len() {

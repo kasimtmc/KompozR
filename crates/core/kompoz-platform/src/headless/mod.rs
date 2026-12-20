@@ -324,16 +324,25 @@ impl Platform for HeadlessPlatform {
     }
 
     /// The target's own: Vulkan, Metal on Apple's systems, WebGPU on the web;
-    /// (stage 19) on Windows Vulkan and Direct3D 11, in the platform's order.
+    /// (stage 19) on Windows Vulkan and Direct3D 11, (stage 20) on Linux, Android and the web OpenGL ES 3 / WebGL 2
+    /// where kompoz-gpu-gles registered it, in the platform's order — but OpenGL ES never first: headless runs are
+    /// the tests' and the shots', whose pictures are the native backend's (lavapipe's, where Linux's order would
+    /// take OpenGL ES before the CPU's Vulkan); OpenGL ES where that fails, or chosen (`KOMPOZ_GPU=gles`).
     fn backends(&self) -> Vec<Backend> {
-        kompoz_gpu::device::platform_auto_order()
+        let mut order = kompoz_gpu::device::platform_auto_order();
+        if order.first() == Some(&Backend::Gles) {
+            order.rotate_left(1);
+        }
+        order
     }
 
     /// The window is its size (a dp a pixel), given the focus (the one that had it told it lost it), at
     /// its place if it says; what the device needs: nothing (it draws only into textures), or on Vulkan a headless
     /// surface to present to (`KOMPOZ_HEADLESS_SWAPCHAIN=1`).
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
-        if backend != NATIVE_BACKEND && !(cfg!(windows) && backend == Backend::D3D11) {
+        let gles =
+            cfg!(any(target_os = "linux", target_os = "android", target_family = "wasm")) && backend == Backend::Gles;
+        if backend != NATIVE_BACKEND && !(cfg!(windows) && backend == Backend::D3D11) && !gles {
             return Err(format!("the headless platform has no {} backend", backend.name()));
         }
         let size = (window.width.0.round().max(1.0) as i32, window.height.0.round().max(1.0) as i32);
@@ -361,7 +370,7 @@ impl Platform for HeadlessPlatform {
         #[cfg_attr(any(target_family = "wasm", target_vendor = "apple"), allow(unused_mut))]
         let mut surface = Surface { drawable_size: Some(Box::new(move || drawable.get())), ..Surface::default() };
         #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
-        if self.option("KOMPOZ_HEADLESS_SWAPCHAIN").is_some_and(|v| v == "1") {
+        if !gles && self.option("KOMPOZ_HEADLESS_SWAPCHAIN").is_some_and(|v| v == "1") {
             surface.vulkan = Some(kompoz_gpu::device::vulkan::headless_surface());
         }
         if window.minimized {

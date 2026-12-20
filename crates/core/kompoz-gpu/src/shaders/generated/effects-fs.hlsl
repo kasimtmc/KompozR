@@ -209,9 +209,9 @@ float4 progressive_0(float2 c_1)
             }
             float2 p_1 = c_1 + float(side_0) * _S13;
             float along_0 = dot(p_1, axis_0);
-            float in_0 = step(_S8, along_0) * (1.0f - step(_S9, along_0));
-            float weights_1 = weights_0 + w_0 * max(in_0, _S10);
-            if(in_0 > 0.0f)
+            float inside_0 = step(_S8, along_0) * (1.0f - step(_S9, along_0));
+            float weights_1 = weights_0 + w_0 * max(inside_0, _S10);
+            if(inside_0 > 0.0f)
             {
                 sum_0 = sum_0 + w_0 * content_0(p_1);
             }
@@ -235,9 +235,9 @@ float4 progressive_0(float2 c_1)
         }
         float2 p_2 = c_1 + float(side_0) * axis_0 * (r_0 * _S11);
         float along_1 = dot(p_2, axis_0);
-        float in_1 = step(_S8, along_1) * (1.0f - step(_S9, along_1));
-        float weights_2 = weights_0 + _S14 * max(in_1, _S10);
-        if(in_1 > 0.0f)
+        float inside_1 = step(_S8, along_1) * (1.0f - step(_S9, along_1));
+        float weights_2 = weights_0 + _S14 * max(inside_1, _S10);
+        if(inside_1 > 0.0f)
         {
             sum_0 = sum_0 + _S14 * content_0(p_2);
         }

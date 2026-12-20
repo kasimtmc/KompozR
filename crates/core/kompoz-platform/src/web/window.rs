@@ -435,19 +435,34 @@ impl Platform for WebWindow {
         kompoz_web::now_nanos()
     }
 
+    /// WebGPU, then (stage 20) WebGL 2 where kompoz-gpu-gles registered it (a browser without WebGPU).
     fn backends(&self) -> Vec<Backend> {
-        vec![Backend::WebGpu]
+        kompoz_gpu::device::platform_auto_order()
     }
 
-    /// The canvas, for the first window that opens (the page has one): WebGPU's surface on it.
+    /// The canvas, for the first window that opens (the page has one): WebGPU's surface on it, or (stage 20) WebGL
+    /// 2's.
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
-        if backend != Backend::WebGpu {
+        if backend != Backend::WebGpu && backend != Backend::Gles {
             return Err(format!("the web has no {} backend", backend.name()));
         }
         if self.shared.owner.get().is_some_and(|o| o != self.id) {
             return Err("the page's canvas is another window's".into());
         }
         let canvas = self.shared.canvas.as_ref().ok_or("the page has no canvas")?;
+        if backend == Backend::Gles {
+            self.shared.owner.set(Some(self.id));
+            sys::set_title(&window.title);
+            let drawable = self.shared.drawable.clone();
+            return Ok(Surface {
+                gles: Some(kompoz_gpu::device::GlesSurface {
+                    window: kompoz_gpu::device::GlesWindow::Canvas(canvas.raw()),
+                }),
+                drawable_size: Some(Box::new(move || drawable.get())),
+                transparent: window.transparent,
+                ..Surface::default()
+            });
+        }
         let gpu = self.shared.gpu.as_ref().ok_or(
             "the page has no WebGPU device (the browser has no WebGPU, or its adapter refused: see the console)",
         )?;

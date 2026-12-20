@@ -6,6 +6,7 @@
 # crates <package> <features, `-` for none> <the most crates it may build: cargo tree -e normal,build, the host's>
 crates counter - 106
 crates kompoz - 108
+crates kompoz gles 109
 
 # `cargo xtask budgets --size` (CI's linux job) builds the package in release for the host, strips a copy and fails
 # when it is over the bytes plus the tolerance — where the line was measured (`ci-…` on CI, `local-…` on a machine of

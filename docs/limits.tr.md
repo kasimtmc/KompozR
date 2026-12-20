@@ -86,8 +86,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uygulamalardan ve başka uygulamalara sürüklemeler.
 - Kalemle el yazısı ve kalem hareketleri (API 34 ve sonrası) hiçbir aygıtta denenmedi: telefonda kalem yok,
   öykünücü de kalem taklit edemiyor.
-- Vulkan'ı olmayan eski ya da düşük donanımlı aygıtlar (kabaca Android 7 öncesi) desteklenmez: OpenGL ES arka
-  ucu yok.
+- (aşama 20) Vulkan sürücüsü olmayan ya da sürücüsü bozuk sürücüler listesinde olan bir aygıt, uygulama `gles`
+  kütüphanesini (kompoz-gpu-gles) eklediyse OpenGL ES 3 ile çizer; eklemediyse desteklenmez. OpenGL ES arka ucu
+  Android için yalnızca çapraz derlendi ve lint'ten geçirildi: henüz bir telefonda ya da öykünücüde çalışmadı
+  (SurfaceView'in penceresi değiştikçe EGL yüzeyinin yeniden yapılması denenmedi).
 - Her açılır pencerenin ve iletişim kutusunun kendi `WindowInfo`'su vardır (Compose'un kendi pencereleri gibi), ama
   pencere odağı KompozR'ınkidir: etkinliğin penceresi odaktayken en üstteki odaklanabilir olanı odaktadır; sistemin
   çizdiği bir iletişim kutusunun (başka bir uygulamanınki, giriş yönteminin seçicisi) üstünde görünen bir açılır
@@ -109,7 +111,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Web
 
-- WebGPU'su olmayan tarayıcılar desteklenmez: WebGL 2 arka ucu yok.
+- (aşama 20) WebGPU'su olmayan tarayıcılar (26'dan önceki Safari, Linux'ta WebKit, onu kapatmış bir tarayıcı),
+  uygulama `gles` kütüphanesini (kompoz-gpu-gles) eklediyse WebGL 2 ile çizer; eklemediyse desteklenmez.
 - Yalnızca başsız Chrome'da (SwiftShader'ın WebGPU'su) ve Firefox'ta sınandı; sürekli tümleştirmede gerçek GPU
   yok. Gerçek bir NVIDIA GPU'lu başsız Chrome yerel denemelerde aygıtını yitirdi.
 - Giriş yöntemi (gizli metin alanı), pano, bırakmalar ve `sessionStorage`'daki kayıtlı durum yalnızca birim
@@ -122,8 +125,24 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## GPU ve çizim
 
-- Arka uçlar: yalnızca Vulkan, Metal, WebGPU ve (Windows'ta) Direct3D 11; OpenGL ES, WebGL 2 ya da Direct3D 12 yok
-  (Android ve Web'e bakın). Direct3D 11 özellik düzeyi 11_0 ister: 10_x donanımda WARP çizer.
+- Arka uçlar: Vulkan, Metal, WebGPU, (Windows'ta) Direct3D 11 ve (aşama 20, `gles` kütüphanesiyle: Linux, Android,
+  web) OpenGL ES 3.0 / WebGL 2; masaüstü OpenGL, OpenGL ES 2 ya da Direct3D 12 yok. Direct3D 11 özellik düzeyi 11_0
+  ister: 10_x donanımda WARP çizer.
+- (aşama 20) Eski ve sınırlı donanımın arka ucu OpenGL ES 3 / WebGL 2 (kompoz-gpu-gles), ötekilerin çizdiğini aynı
+  gölgelendiricilerle (GLSL ES 3.00'leri) çizer, ama eksiği vardır: HDR çıktı yok (EGL'in pencereleri de WebGL'in
+  tuvali de SDR gösterilir); kopyasız video yok (dmabuf, `AHardwareBuffer` ya da paylaşılan doku içe alınmaz: çözülen
+  kareler yüklenir, web'in `<video>` kareleri `texSubImage2D` ile kopyalanır); GPU zamanlaması yok; ardışık düzenler
+  yalnızca çizim iş parçacığında yapılır (başka birinde ısıtılan yok) ve uygulama çalışırken kaynaktan derlenir
+  (ardışık düzen önbelleği yok: bir ardışık düzenin ilk kullanımı her çalıştırmada uzun sürer); `R16`/`Rg16` dokular
+  yalnızca `EXT_texture_norm16` ile (video düzlemleri yarım kayan noktalıya düşer), kayan noktalı hedefler yalnızca
+  sürücü onlara çizebiliyorsa (`EXT_color_buffer_float` ya da `_half_float`, OpenGL ES 3.2); pencere bir dokuya
+  çizilir ve her karenin sonunda pencerenin arabelleğine kopyalanır (arabelleğin yaşı tutulmaz: her kare baştan
+  çizilir); WebGL GPU'yu bekleyemez (kareleri tarayıcı ayarlar). Linux'un kendiliğinden sırası onu GPU'da Vulkan'dan
+  sonra ve işlemcide Vulkan'dan (lavapipe) önce alır; Android'inki Vulkan'dan, web'inki WebGPU'dan sonra; ekransız
+  platformunki (testler, ekran görüntüleri) Vulkan'ı önde tutar. GPU
+  testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız Chrome'da ve WebKit'te
+  çalıştı; Android aygıtında hiç çalışmadı; pencereleri (Wayland'inki, X11'inki, Android'inki) testlerin dokulara
+  çizdiklerinin ötesinde denenmedi.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
   kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici

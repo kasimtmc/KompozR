@@ -1184,6 +1184,14 @@ pub fn vulkan_surface(display: &Rc<Display>, window: Window) -> VulkanSurface {
     }
 }
 
+/// (stage 20) What presenting to `window` with OpenGL ES needs (EGL's X11 platform): the display's address (open, as
+/// for Vulkan, until the device is gone; XInitThreads'd) and the window.
+pub fn gles_surface(display: &Rc<Display>, window: Window) -> kompoz_gpu::device::GlesSurface {
+    kompoz_gpu::device::GlesSurface {
+        window: kompoz_gpu::device::GlesWindow::X11 { display: display.raw as usize, window },
+    }
+}
+
 // ---- Layouts --------------------------------------------------------------------------------------------------------
 
 /// The structs' sizes and fields' offsets as the system's headers have them on 64-bit Linux (a C program printing

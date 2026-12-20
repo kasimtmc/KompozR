@@ -80,8 +80,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   frame-rate vote categories, dynamic colors from a real wallpaper, drags from and to other apps.
 - Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
   emulator can't simulate one.
-- Older or low-end devices without Vulkan (roughly before Android 7) are not supported: there is no OpenGL ES
-  backend.
+- (stage 20) A device whose Vulkan driver is missing or on the broken-driver list draws through OpenGL ES 3 where
+  the app added the `gles` library (kompoz-gpu-gles); without it, it isn't supported. The OpenGL ES backend has been
+  cross-compiled and linted for Android only: it has not run on a phone or the emulator yet (its EGL surface made
+  again as the SurfaceView's window changes is untried).
 - Each popup and dialog has its own `WindowInfo` (as Compose's own windows), but its window focus is KompozR's: the
   topmost focusable one is focused while the activity's window is; a popup that shows above a dialog the system draws
   (another app's, the input method's picker) isn't told apart.
@@ -100,7 +102,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Web
 
-- Browsers without WebGPU are not supported: there is no WebGL 2 backend.
+- (stage 20) Browsers without WebGPU (Safari before 26, WebKit on Linux, a browser with it turned off) draw through
+  WebGL 2 where the app added the `gles` library (kompoz-gpu-gles); without it they aren't supported.
 - Tested in headless Chrome (SwiftShader's WebGPU) and Firefox only; no real GPU in CI. Headless Chrome with a real
   NVIDIA GPU lost its device in local runs.
 - The IME (hidden text area), clipboard, drops and the saved state in `sessionStorage` are verified by unit tests
@@ -113,8 +116,23 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## GPU and rendering
 
-- Backends: Vulkan, Metal, WebGPU and (on Windows) Direct3D 11 only; no OpenGL ES, WebGL 2 or Direct3D 12 (see
-  Android and Web). Direct3D 11 needs feature level 11_0: 10_x hardware draws on WARP instead.
+- Backends: Vulkan, Metal, WebGPU, (on Windows) Direct3D 11 and (stage 20, with the `gles` library: Linux, Android,
+  the web) OpenGL ES 3.0 / WebGL 2; no desktop OpenGL, OpenGL ES 2 or Direct3D 12. Direct3D 11 needs feature level
+  11_0: 10_x hardware draws on WARP instead.
+- (stage 20) OpenGL ES 3 / WebGL 2 (kompoz-gpu-gles), the backend of old and limited hardware, draws what the others
+  draw with the same shaders (their GLSL ES 3.00), but has less: no HDR output (EGL's windows and WebGL's canvas are
+  shown in SDR); no zero-copy video (no dmabuf, `AHardwareBuffer` or shared texture is imported: decoded frames are
+  uploaded, the web's `<video>` frames copied with `texSubImage2D`); no GPU timing; pipelines made on the render
+  thread only (none warmed on another), and compiled from source as the app runs (no pipeline cache: a pipeline's
+  first use takes longer, every run); `R16`/`Rg16` textures only with `EXT_texture_norm16` (video planes fall back to
+  half floats), float targets only where the driver can draw into them (`EXT_color_buffer_float` or
+  `_half_float`, OpenGL ES 3.2); the window drawn into a texture and copied to the window's buffer at each frame's
+  end (no age of the buffer kept: every frame drawn whole); WebGL can't wait for the GPU (its frames are the
+  browser's to pace). Linux's automatic order takes it after Vulkan on a GPU and before Vulkan on the CPU (lavapipe);
+  Android's after Vulkan; the web's after WebGPU; the headless platform's (tests, shots) keeps Vulkan first.
+  It has run the GPU tests on Linux (Mesa's Intel driver and
+  llvmpipe, NVIDIA's), on the web in headless Chrome and WebKit; never on an Android device; its windows
+  (Wayland's, X11's, Android's) are untried beyond what the tests draw into textures.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
   the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,

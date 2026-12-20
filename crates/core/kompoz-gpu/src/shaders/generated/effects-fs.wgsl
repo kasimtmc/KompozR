@@ -194,9 +194,9 @@ fn progressive_0( c_1 : vec2<f32>) -> vec4<f32>
             }
             var p_1 : vec2<f32> = c_1 + vec2<f32>(f32(side_0)) * _S16;
             var along_0 : f32 = dot(p_1, axis_0);
-            var in_0 : f32 = step(_S10, along_0) * (1.0f - step(_S11, along_0));
-            var weights_1 : f32 = weights_0 + w_0 * max(in_0, _S12);
-            if((in_0 > 0.0f))
+            var inside_0 : f32 = step(_S10, along_0) * (1.0f - step(_S11, along_0));
+            var weights_1 : f32 = weights_0 + w_0 * max(inside_0, _S12);
+            if((inside_0 > 0.0f))
             {
                 sum_0 = sum_0 + vec4<f32>(w_0) * content_0(p_1);
             }
@@ -220,9 +220,9 @@ fn progressive_0( c_1 : vec2<f32>) -> vec4<f32>
         }
         var p_2 : vec2<f32> = c_1 + vec2<f32>(f32(side_0)) * axis_0 * vec2<f32>((r_0 * _S13));
         var along_1 : f32 = dot(p_2, axis_0);
-        var in_1 : f32 = step(_S10, along_1) * (1.0f - step(_S11, along_1));
-        var weights_2 : f32 = weights_0 + _S17 * max(in_1, _S12);
-        if((in_1 > 0.0f))
+        var inside_1 : f32 = step(_S10, along_1) * (1.0f - step(_S11, along_1));
+        var weights_2 : f32 = weights_0 + _S17 * max(inside_1, _S12);
+        if((inside_1 > 0.0f))
         {
             sum_0 = sum_0 + vec4<f32>(_S17) * content_0(p_2);
         }

@@ -67,7 +67,7 @@ use crate::app::{
     TrayMenuItem, WindowAction, WindowSpec,
 };
 use crate::system::{log, preferred_language};
-use kompoz_gpu::device::{Backend, SharedSize, Surface};
+use kompoz_gpu::device::{Backend, GlesSurface, GlesWindow, SharedSize, Surface};
 use kompoz_graphics::Rect;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
@@ -1514,12 +1514,13 @@ impl Platform for WaylandPlatform {
         sys::monotonic_now()
     }
 
+    /// Vulkan, and (stage 20) OpenGL ES where kompoz-gpu-gles registered it: in the platform's order.
     fn backends(&self) -> Vec<Backend> {
-        vec![Backend::Vulkan]
+        kompoz_gpu::device::platform_auto_order()
     }
 
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
-        if backend != Backend::Vulkan {
+        if backend != Backend::Vulkan && backend != Backend::Gles {
             return Err(format!("no {} on Wayland", backend.name()));
         }
         let made = self.make_window(window);
@@ -1548,6 +1549,18 @@ impl Platform for WaylandPlatform {
             );
         }
         let transparent = window.transparent;
+        if backend == Backend::Gles {
+            // (stage 20) OpenGL ES through EGL's Wayland platform: libwayland's display and the window's surface,
+            // alive while the device is (the app core lets it go before the window).
+            let display = self.connection.as_ptr() as usize;
+            let surface = w.surface.proxy().as_ptr() as usize;
+            return Ok(Surface {
+                gles: Some(GlesSurface { window: GlesWindow::Wayland { display, surface } }),
+                drawable_size: Some(Box::new(move || size.get())),
+                transparent,
+                ..Surface::default()
+            });
+        }
         Ok(Surface {
             vulkan: Some(vulkan::surface(&self.connection, &w.surface, move || {
                 transparent || layers.load(std::sync::atomic::Ordering::Acquire) > 0
@@ -1968,7 +1981,7 @@ impl Platform for WaylandWindow {
         sys::monotonic_now()
     }
     fn backends(&self) -> Vec<Backend> {
-        vec![Backend::Vulkan]
+        self.on().backends()
     }
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
         self.on().open_window(window, backend)

@@ -9,6 +9,11 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[features]
+# (stage 20) The shaders' GLSL ES 3.00 on Linux, Android and the web, for the OpenGL ES 3 / WebGL 2 backend: turned on
+# by kompoz-gpu-gles (the `gles` library), which has that backend; without it a binary carries no GLSL ES.
+gles = []
+
 [dependencies]
 kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-runtime = { path = "../kompoz-runtime" }
@@ -67,3 +72,7 @@ kompoz-web = { path = "../kompoz-web" }
 name = "gpu"
 path = "tests/gpu/main.rs"
 harness = false
+
+# (stage 20) The GPU tests through OpenGL ES 3 / WebGL 2 too (`KOMPOZ_GPU=gles`): the backend kompoz-gpu-gles registers.
+[target.'cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))'.dev-dependencies]
+kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles" }

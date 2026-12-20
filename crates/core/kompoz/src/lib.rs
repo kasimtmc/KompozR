@@ -245,6 +245,10 @@ pub use kompoz_authentication as authentication;
 // (the haptics engine)
 #[cfg(feature = "haptics")]
 pub use kompoz_haptics as haptics;
+// (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend, registered as the app starts: `GpuBackend::Gles`, and after the
+// platform's own backends in its automatic order)
+#[cfg(feature = "gles")]
+pub use kompoz_gpu_gles as gles;
 // (the cameras)
 #[cfg(feature = "camera")]
 pub use kompoz_camera as camera;
@@ -299,6 +303,8 @@ kompoz_platform::link_libraries!(kompoz_single_instance);
 kompoz_platform::link_libraries!(kompoz_notifications);
 #[cfg(feature = "tray")]
 kompoz_platform::link_libraries!(kompoz_tray);
+#[cfg(feature = "gles")]
+kompoz_platform::link_libraries!(kompoz_gpu_gles);
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):

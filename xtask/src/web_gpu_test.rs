@@ -2,16 +2,17 @@
 //! tests (tests/gpu) in a browser, on WebGPU — or another package's of the same shape (`-p kompoz-video`: its
 //! tests/gpu, on kompoz-gpu's page). The test binary is built for the web (wasm32-unknown-unknown on the web's
 //! pinned nightly, std rebuilt with unwinding, as `cargo check-web`), served with its page (tests/gpu/web:
-//! index.html, runner.js) and the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js) from a server
-//! of our own on 127.0.0.1, and opened in a headless browser: Chrome on SwiftShader's WebGPU (the CPU's, as lavapipe
-//! is natively), or with `--gpu` on the machine's GPU; Firefox with `--firefox`; WebKit (Safari's engine: WPE's
+//! index.html, runner.js) and the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, (stage 20)
+//! kompoz-gpu-gles' webgl.js) from a server of our own on 127.0.0.1, and opened in a headless browser: Chrome on
+//! SwiftShader's WebGPU (the CPU's, as lavapipe is natively), or with `--gpu` on the machine's GPU; Firefox with `--firefox`; WebKit (Safari's engine: WPE's
 //! MiniBrowser, Playwright's build) with `--webkit`. The page sends back what the run prints (printed here as it
 //! comes), the pictures it writes (saved into target/web-gpu-test/: `<name>.actual.png`, `<name>.diff.png`, or the
 //! goldens with KOMPOZ_GOLDEN_UPDATE=1) and its result: the task fails if a check failed, or if nothing came back in
 //! time.
 //!
 //! The tests' variables go in the page's query: KOMPOZ_GPU_REQUIRED=1 always (no device is a failure), and
-//! KOMPOZ_GPU_VALIDATION, KOMPOZ_GOLDEN_UPDATE, KOMPOZ_BLUR_WORST as set here; names choose the tests
+//! KOMPOZ_GPU (`gles`: WebGL 2, kompoz-gpu-gles'), KOMPOZ_GPU_VALIDATION, KOMPOZ_GOLDEN_UPDATE, KOMPOZ_BLUR_WORST as
+//! set here; names choose the tests
 //! (KOMPOZ_GPU_TESTS). The environment:
 //!
 //!   KOMPOZ_CHROME=<binary>         Chrome (else google-chrome-stable, google-chrome, chromium on the PATH)
@@ -66,6 +67,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         runner: workspace.join("crates/core/kompoz-gpu/tests/gpu/web/runner.js"),
         glue: workspace.join("crates/core/kompoz-web/js/kompoz.js"),
         webgpu: workspace.join("crates/core/kompoz-gpu/src/device/webgpu/webgpu.js"),
+        webgl: workspace.join("crates/libs/kompoz-gpu-gles/src/web/webgl.js"),
         wasm,
         out: out.clone(),
     };
@@ -73,7 +75,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     std::thread::spawn(move || serve(listener, files, sender));
 
     let mut query = vec![("KOMPOZ_GPU_REQUIRED".to_string(), "1".to_string())];
-    for name in ["KOMPOZ_GPU_VALIDATION", "KOMPOZ_GOLDEN_UPDATE", "KOMPOZ_BLUR_WORST"] {
+    for name in ["KOMPOZ_GPU", "KOMPOZ_GPU_VALIDATION", "KOMPOZ_GOLDEN_UPDATE", "KOMPOZ_BLUR_WORST"] {
         if let Ok(value) = std::env::var(name) {
             query.push((name.to_string(), value));
         }
@@ -367,6 +369,7 @@ struct Files {
     runner: PathBuf,
     glue: PathBuf,
     webgpu: PathBuf,
+    webgl: PathBuf,
     wasm: PathBuf,
     out: PathBuf,
 }
@@ -423,6 +426,7 @@ fn answer(mut stream: TcpStream, files: &Files, messages: &mpsc::Sender<Message>
         ("GET", "/runner.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.runner)?),
         ("GET", "/kompoz.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.glue)?),
         ("GET", "/webgpu.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.webgpu)?),
+        ("GET", "/webgl.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.webgl)?),
         ("GET", "/gpu.wasm") => respond(&mut stream, "200 OK", "application/wasm", &std::fs::read(&files.wasm)?),
         ("POST", "/log") => {
             let _ = messages.send(Message::Line(String::from_utf8_lossy(&body).into_owned()));

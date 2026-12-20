@@ -9,6 +9,8 @@
 
 import { instantiate } from "./kompoz.js";
 import { gpuImports, requestGpu } from "./webgpu.js";
+// (stage 20) WebGL 2's calls (kompoz-gpu-gles' part): the tests through it with KOMPOZ_GPU=gles in the query.
+import { imports as webglImports } from "./webgl.js";
 
 const out = document.getElementById("out");
 let sending = Promise.resolve();
@@ -46,7 +48,7 @@ async function run() {
         return { checks: 0, failures: 1 };
     }
     const { glue, instance } = await instantiate(fetch("gpu.wasm"), {
-        parts: [gpuImports, testImports],
+        parts: [gpuImports, webglImports, testImports],
         before: [requestGpu],
     });
     glue.onLog = (level, text) => say(text);
