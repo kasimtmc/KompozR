@@ -64,6 +64,7 @@ Others: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dis
 - **Comments explain why**: what something is and does, and why it is done this way, in English, tersely, in the voice of the crate around them. Don't narrate what the next line obviously does.
 - **No stubs.** No `todo!()`, `unimplemented!()`, TODO comments or placeholder behaviour in what you submit: finish what you start, or leave it out and say what is missing in the pull request.
 - **Both syntaxes.** A new component gets tests in Rust and in Kotlin's syntax (`crates/kompoz/tests/kotlin_*.rs`); a new public API needs `cargo xtask kotlin-index`.
+- **Android's Kotlin packages.** A library's Android classes are in `dev.kompozr.<library>` (a dot for each word of its crate's name: `kompoz-storage-volumes` is `dev.kompozr.storage.volumes`), its Gradle module's namespace the same; only the core's are in `dev.kompozr`. `cargo xtask android-packages --check` checks that and that every class the Rust side names (`find_class`, JNI signatures, `Java_dev_kompozr_…` symbols) is there.
 - **Tests come with the change**: a bug fix with a test that failed before it.
 - `cargo fmt --all` (the repository's `rustfmt.toml`) and `cargo clippy --workspace --all-targets -- -D warnings` clean.
 

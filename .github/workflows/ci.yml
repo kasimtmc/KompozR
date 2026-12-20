@@ -49,6 +49,9 @@ jobs:
       # components list (docs/components.md, .tr.md) the API index's.
       - run: cargo xtask docs --check
       - run: cargo xtask components-list --check
+      # (stage 20) The Android parts' Kotlin packages: the core's `dev.kompozr`, each library's `dev.kompozr.<library>`
+      # (namespace, package lines, manifest entries, keep rules), and every class the Rust side names is there.
+      - run: cargo xtask android-packages --check
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
       # The other generators' output as their sources make it: the Wayland protocols' bindings (from the XML in the

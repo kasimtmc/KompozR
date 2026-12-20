@@ -154,16 +154,23 @@ and the app entry's hook (`set_entry_hook`: what kompoz-preview runs instead of 
 reaches the app through the core module's public `KompozRuntime.applicationContext` and `KompozRuntime.activity`
 (`KompozActivity.kompozView()` its view).
 
+Each Android part has one Kotlin package: the core's (`KompozRuntime`, `KompozActivity`, `KompozService`, …) is
+`dev.kompozr`, a library's is `dev.kompozr.<library>` (`dev.kompozr.webview.KompozWebView`,
+`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.KompozMediaPlayer`), with a dot for each word of a crate's name
+(`kompoz-storage-volumes`: `dev.kompozr.storage.volumes`, `kompoz-media-dash`: `dev.kompozr.media.dash`). Its Gradle
+module's `namespace` is that package; `cargo xtask android-packages --check` checks both, and that every class the
+Rust side names (`find_class`, a JNI signature's `Ldev/kompozr/…;`, a `Java_dev_kompozr_…` symbol) is there.
+
 What moved out of the core in stage 20's third step, and the paths that changed:
 
 | Was | Is |
 |---|---|
 | `kompoz_platform::linux::webview` (WPE WebKit), the Windows, macOS, Android and web engines, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, installed by kompoz-webview's start hook |
-| `KompozWebView.kt` in the core's Gradle module | `crates/kompoz-webview/android` (`:kompoz-webview`) |
+| `dev.kompozr.KompozWebView` in the core's Gradle module | `dev.kompozr.webview.KompozWebView` in `crates/kompoz-webview/android` (`:kompoz-webview`) |
 | `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` and its kind also at the crate's root) |
 | `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, set per UI thread with `set_file_dialogs` (a test's own in place of the platform's) |
 | `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
-| `KompozFiles.kt` and its manifest entry in the core's Gradle module | `crates/kompoz-filekit/android` (`:kompoz-filekit`) |
+| `dev.kompozr.KompozFiles` and its manifest entry in the core's Gradle module | `dev.kompozr.filekit.KompozFiles` in `crates/kompoz-filekit/android` (`:kompoz-filekit`) |
 | `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, run through `backend::set_entry_hook` |
 | `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (re-exported where it was) |
 

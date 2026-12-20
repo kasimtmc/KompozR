@@ -249,6 +249,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   through a slice taken before the write, the rule written down). The decoder itself was not affected.
 - CONTRIBUTING (both languages) says how to run Miri locally.
 
+### One Kotlin package scheme for the Android parts (stage 20, breaking)
+
+- The core's Android classes (`KompozRuntime`, `KompozActivity`, `KompozService`, …) stay in `dev.kompozr`; each
+  library's are in `dev.kompozr.<library>`, a dot for each word of its crate's name, the same as its Gradle module's
+  namespace. Breaking for Kotlin of an app's own that names these classes:
+  - `dev.kompozr.KompozWebView` is `dev.kompozr.webview.KompozWebView` (`:kompoz-webview`);
+  - `dev.kompozr.KompozFiles` is `dev.kompozr.filekit.KompozFiles` (`:kompoz-filekit`; its manifest entry and keep
+    rule follow, so an app's manifest that overrides the activity names the new class);
+  - `dev.kompozr.KompozMediaCodecSupport` is `dev.kompozr.media.KompozMediaCodecSupport` (`:kompoz-media`, now with
+    the rest of the media's classes);
+  - `dev.kompozr.storage.KompozStorageVolumes` is `dev.kompozr.storage.volumes.KompozStorageVolumes`, and the
+    `:kompoz-storage-volumes` module's namespace `dev.kompozr.storage.volumes` (its R class's package too).
+- `cargo xtask android-packages --check` (in CI) keeps it so: each `crates/<crate>/android` module's namespace, its
+  Kotlin and Java files' `package` lines and folders, its manifest's components and its keep rules follow the
+  scheme, and every class the Rust side names (`find_class`, a JNI signature's `Ldev/kompozr/…;`, a
+  `Java_dev_kompozr_…` symbol) is a class of the Android parts.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

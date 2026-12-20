@@ -64,6 +64,7 @@ Platformlara göre:
 - **Yorumlar nedenini anlatır**: bir şeyin ne olduğunu, ne yaptığını ve neden böyle yapıldığını; İngilizce, kısa, çevresindeki paketin dilinde. Bir sonraki satırın apaçık yaptığını anlatmayın.
 - **Yarım iş yok.** Gönderdiğiniz şeyde `todo!()`, `unimplemented!()`, TODO yorumu ya da yer tutucu davranış olmasın: başladığınızı bitirin, ya da dışarıda bırakıp çekme isteğinde neyin eksik olduğunu söyleyin.
 - **İki yazım.** Yeni bir bileşen Rust'ta ve Kotlin yazımıyla sınanır (`crates/kompoz/tests/kotlin_*.rs`); yeni bir herkese açık API `cargo xtask kotlin-index` ister.
+- **Android'in Kotlin paketleri.** Bir kütüphanenin Android sınıfları `dev.kompozr.<kütüphane>` paketindedir (crate adının her sözcüğü için bir nokta: `kompoz-storage-volumes` `dev.kompozr.storage.volumes`'tur), Gradle modülünün namespace'i de aynısıdır; yalnızca çekirdeğinkiler `dev.kompozr`'dadır. `cargo xtask android-packages --check` bunu ve Rust tarafının adını verdiği her sınıfın (`find_class`, JNI imzaları, `Java_dev_kompozr_…` sembolleri) var olduğunu denetler.
 - **Sınamalar değişiklikle gelir**: bir hata düzeltmesi, düzeltmeden önce başarısız olan bir sınamayla.
 - `cargo fmt --all` (deponun `rustfmt.toml`'u) ve `cargo clippy --workspace --all-targets -- -D warnings` temiz.
 
