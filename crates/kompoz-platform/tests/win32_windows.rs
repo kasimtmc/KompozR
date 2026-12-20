@@ -47,6 +47,7 @@ mod on_windows {
     use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
     use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEINPUT, SendInput};
     use windows::Win32::UI::WindowsAndMessaging::{
         FindWindowExW, FindWindowW, GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
         IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE,
@@ -336,6 +337,25 @@ mod on_windows {
         }
     }
 
+    /// An input of the process's own, as a user's click on its window or its tray icon would be: Windows lets a
+    /// process take the foreground (SetForegroundWindow) only on its terms — among them, that it gave the last input
+    /// — and a test's process has none of the user's; on CI's runner the foreground is another process's (the
+    /// agent's console, or the desktop once that is minimized), whose process didn't start the app's, so the app's
+    /// windows (the test's and the app's own calls) would never come in front. A mouse input that neither moves nor
+    /// presses (SendInput) makes the process the last input's, nothing else.
+    fn give_input() {
+        let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
+        // SAFETY: an input of the system's, its size told.
+        let _ = unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) };
+    }
+
+    /// Window `h` made the foreground window, as a user's click on it would (see [`give_input`]).
+    fn to_foreground(h: HWND) {
+        give_input();
+        // SAFETY: the app's window, by its handle.
+        let _ = unsafe { SetForegroundWindow(h) };
+    }
+
     fn near(a: (i32, i32), b: (i32, i32)) -> bool {
         (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1
     }
@@ -396,7 +416,7 @@ mod on_windows {
             ask(Ask::Placement("İki", WindowPlacement::Floating));
             until("İki out of full screen", || (rect(iki) != monitor(iki).0).then_some(()));
             // The focus: "İki" given it by Windows, then "Bir" brought to the front by its state.
-            let _ = unsafe { SetForegroundWindow(iki) };
+            to_foreground(iki);
             until("İki focused", || (focused("İki") && !focused("Bir")).then_some(()));
             ask(Ask::ToFront("Bir"));
             until("Bir to the front with the focus", || {
@@ -622,6 +642,9 @@ mod on_windows {
             std::thread::sleep(Duration::from_millis(500)); // (the tray icon synced at the app's first steps)
             let (monitor_rect, work) = monitor(main);
             let at = (work.right - 30, work.bottom - 10);
+            // (The shell lets the app whose tray icon is clicked take the foreground — the click is the user's input —;
+            // the callback posted here isn't an input: the process given one first, as the click would be.)
+            give_input();
             callback(helper, 1, WM_LBUTTONDBLCLK, at);
             let panel = until("the panel", || shown("Panel"));
             assert_eq!(*PANEL_AT.lock().unwrap(), Some(at), "on_action given the click's point");
@@ -642,13 +665,13 @@ mod on_windows {
             // In front as it opened (the keyboard's: it is focusable), then the mouse coming over it (the main window
             // in front first): the foreground window again.
             until("the panel in front as it opened", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
-            let _ = unsafe { SetForegroundWindow(main) };
+            to_foreground(main);
             until("the main window in front", || (unsafe { GetForegroundWindow() } == main).then_some(()));
             let _ = unsafe { PostMessageW(Some(panel), WM_MOUSEMOVE, WPARAM(0), LPARAM((20 << 16) | 20)) };
             until("the panel in front as the mouse came", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
             // Its focus lost after its first moments: it stays (dismiss_on_focus_loss = false).
             std::thread::sleep(Duration::from_millis(400));
-            let _ = unsafe { SetForegroundWindow(main) };
+            to_foreground(main);
             until("the main window in front again", || (unsafe { GetForegroundWindow() } == main).then_some(()));
             std::thread::sleep(Duration::from_millis(300));
             assert!(window("Panel").is_some() && !PANEL_CLOSED.load(Ordering::SeqCst), "it stays");

@@ -885,14 +885,31 @@ mod on_platform {
             a.is_some_and(|a| a.0.abs_diff(b.0) <= 8 && a.1.abs_diff(b.1) <= 8 && a.2.abs_diff(b.2) <= 8)
         }
 
+        /// Window `window` made the foreground window, as a user's click on it would. Windows lets a process take
+        /// the foreground (SetForegroundWindow) only on its terms — among them, that it gave the last input — and the
+        /// test's has none of the user's; on CI's runner the foreground is another process's (the agent's console, or
+        /// the desktop once that is minimized), whose process didn't start the app's. So, where the window isn't in
+        /// front, the process gives an input of its own first: a mouse input that neither moves nor presses
+        /// (SendInput), which makes it the last input's and does nothing else.
+        fn to_foreground(window: HWND) {
+            // SAFETY: a query of the system's; an input of the system's, its size told; the app's window brought
+            // forward.
+            unsafe {
+                if GetForegroundWindow() == window {
+                    return;
+                }
+                let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
+                let _ = SendInput(&[input], size_of::<INPUT>() as i32);
+                let _ = SetForegroundWindow(window);
+            }
+        }
+
         /// The mouse moved to (`x`, `y`) of the window's client area (the real mouse: its messages Windows' own).
         fn move_mouse(x: i32, y: i32) {
             if let (Some(window), Some(p)) = (window(), on_screen(x, y)) {
-                // SAFETY: the app's window brought forward, the cursor moved.
-                unsafe {
-                    let _ = SetForegroundWindow(window);
-                    let _ = SetCursorPos(p.x, p.y);
-                }
+                to_foreground(window);
+                // SAFETY: the cursor moved.
+                let _ = unsafe { SetCursorPos(p.x, p.y) };
             }
         }
 
@@ -917,12 +934,10 @@ mod on_platform {
             }
         }
 
-        /// Whether the app's window is in front where the drawn check reads the screen: the foreground window, the
-        /// one the screen shows at each of the points.
+        /// Whether the app's window is in front where the drawn check reads the screen: the one the screen shows at
+        /// each of the points (what the check reads is the screen's; the keyboard's foreground is the later steps').
         fn in_front() -> bool {
-            // SAFETY: a query of the system's.
-            window().is_some_and(|app| unsafe { GetForegroundWindow() } == app)
-                && DRAWN_POINTS.iter().all(|&(x, y)| shown_at(x, y))
+            DRAWN_POINTS.iter().all(|&(x, y)| shown_at(x, y))
         }
 
         /// The app's window brought in front (restored if minimized, the foreground window, the top of the z-order),

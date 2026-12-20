@@ -42,8 +42,9 @@ mod on_windows {
         POINTER_TOUCH_INFO,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetSystemMetrics, PEN_FLAG_BARREL, PEN_MASK_PRESSURE, POINTER_INPUT_TYPE, PT_PEN, PT_TOUCH,
-        PostMessageW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, WM_CLOSE,
+        BringWindowToTop, FindWindowW, GA_ROOT, GetAncestor, GetForegroundWindow, GetSystemMetrics, PEN_FLAG_BARREL,
+        PEN_MASK_PRESSURE, POINTER_INPUT_TYPE, PT_PEN, PT_TOUCH, PostMessageW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+        SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SetForegroundWindow, WM_CLOSE, WindowFromPoint,
     };
     use windows_core::w;
 
@@ -130,6 +131,46 @@ mod on_windows {
             ClientToScreen(hwnd, &mut p).ok().ok()?;
             Some((hwnd, (p.x, p.y)))
         }
+    }
+
+    /// The app's window brought in front, as a user's click on it would, until the screen shows it where the
+    /// fingers, the pen and the mouse go (`points`, its client area's): what Windows injects there goes to the
+    /// window the screen shows, and on CI's runner another one may be over the desktop (the agent's console). Windows
+    /// lets a process take the foreground (SetForegroundWindow) only on its terms — among them, that it gave the last
+    /// input — and the test's has none of the user's: a mouse input that neither moves nor presses (SendInput) first
+    /// makes it the last input's, nothing else.
+    fn in_front(hwnd: HWND, (ox, oy): (i32, i32), points: &[(i32, i32)]) -> Result<(), String> {
+        let shown = |&(x, y): &(i32, i32)| {
+            // SAFETY: a query of the window the screen shows at a point.
+            unsafe { GetAncestor(WindowFromPoint(POINT { x: ox + x, y: oy + y }), GA_ROOT) == hwnd }
+        };
+        wait_for(20, || {
+            if points.iter().all(shown) {
+                return Some(());
+            }
+            let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
+            // SAFETY: an input of the system's, its size told; the app's window brought forward.
+            unsafe {
+                let _ = SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
+                let _ = SetForegroundWindow(hwnd);
+                let _ = BringWindowToTop(hwnd);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            None
+        })
+        .ok_or_else(|| {
+            let at: Vec<String> = points
+                .iter()
+                .map(|&(x, y)| {
+                    // SAFETY: as above.
+                    let top = unsafe { GetAncestor(WindowFromPoint(POINT { x: ox + x, y: oy + y }), GA_ROOT) };
+                    format!("({x}, {y}): {top:?}")
+                })
+                .collect();
+            // SAFETY: a query of the system's.
+            let foreground = unsafe { GetForegroundWindow() };
+            format!("the app's window ({hwnd:?}) not in front in 20 s: at {at:?}, the foreground {foreground:?}")
+        })
     }
 
     fn info(kind: POINTER_INPUT_TYPE, flags: POINTER_FLAGS, x: i32, y: i32) -> POINTER_INFO {
@@ -248,6 +289,8 @@ mod on_windows {
         // (Its first frames drawn, its layout there.)
         wait_for(30, || SEEN.lock().unwrap().iter().any(|l| l == "ready").then_some(()))
             .ok_or("the app didn't compose")?;
+        // (the button, the area and where the pen moves in it)
+        in_front(hwnd, (ox, oy), &[(76, 40), (136, 140), (140, 142), (146, 140)])?;
         let clicks = if injects() {
             fingers_and_a_pen((ox, oy))?;
             1
