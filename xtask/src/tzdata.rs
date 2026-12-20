@@ -2,14 +2,14 @@
 //! this one): every zone of the system's /usr/share/zoneinfo (`TZDIR` instead), its TZif file as it is, in one bundle
 //! of Android's tzdata format (a header with the database's version and where the index and the data are; the
 //! index's 52-byte entries, a zone's name and where its bytes are) — the zones that are links of another sharing its
-//! bytes —, written to crates/kompoz-web/tzdata/tzdata. With `--check`: built and compared with what is committed
+//! bytes —, written to crates/core/kompoz-web/tzdata/tzdata. With `--check`: built and compared with what is committed
 //! (skipped where there is no zoneinfo, or another version of it than the committed one's).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Where the bundle is.
-const BUNDLE: &str = "crates/kompoz-web/tzdata/tzdata";
+const BUNDLE: &str = "crates/core/kompoz-web/tzdata/tzdata";
 
 pub fn run(workspace: &Path, check: bool) -> Result<(), String> {
     let dir = std::env::var_os("TZDIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/usr/share/zoneinfo"));

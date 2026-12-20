@@ -1,0 +1,43 @@
+[package]
+name = "kompoz-media-player"
+description = "KompozR's video player (Nucleus's media-player, ComposeMediaPlayer's successor: VideoPlayerState, VideoPlayerSurface, playlists, tracks, SRT and WebVTT subtitles drawn over the picture, fullscreen, thumbnails) over kompoz-media-engine's playback"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-filekit = { path = "../kompoz-filekit" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-video = { path = "../kompoz-video" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+kompoz-media-effect = { path = "../kompoz-media-effect" }
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-text = { path = "../../core/kompoz-text" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+# (video_surface: the player's surface drawn by the app core on the headless platform)
+kompoz-gpu = { path = "../../core/kompoz-gpu" }
+kompoz-platform = { path = "../../core/kompoz-platform" }
+
+# Nucleus's media-player tests (VideoPlayerStateTest, VideoPlayerSurfaceTest, SrtParserTest, WebVttParserTest,
+# SubtitleTrackTest, VideoPlayerErrorTest, VideoMetadataTest) and KompozR's own of the surface: its frames drawn
+# with each content scale, the subtitles and cues over them, the overlay, fullscreen, thumbnails — over the
+# scripted test engine.
+[[test]]
+name = "media_player"
+harness = false
+
+# (stage 17 V6d) The video player's surface drawn by the app core on the headless platform (a GPU device: lavapipe in
+# CI): an upright phone's picture in the page and fullscreen, its shape kept, an anamorphic video's frames.
+[[test]]
+name = "video_surface"
+harness = false

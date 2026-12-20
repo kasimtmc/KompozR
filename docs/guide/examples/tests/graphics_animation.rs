@@ -82,7 +82,7 @@ fn expand_rust() {
 /// the camera's EXIF marked upright. (Headless: no renderer draws into the bitmap; its size, the file and its
 /// metadata are what is checked.)
 fn frames(framed: impl Fn(Vec<u8>) -> Option<Vec<u8>>) {
-    let camera = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../crates/kompoz-graphics/tests/data/rotated.jpg");
+    let camera = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../crates/core/kompoz-graphics/tests/data/rotated.jpg");
     let jpeg = framed(std::fs::read(camera).unwrap()).expect("a JPEG");
     let back = decode_image(&jpeg, ImageRequestSize::original()).expect("it decodes");
     assert_eq!((back.width(), back.height()), (8 + 8, 16 + 8));
@@ -246,7 +246,7 @@ impl PlatformCallbacks for Stickers {
         size: kompoz::ui::platform::ImageRequestSize,
         done: std::boxed::Box<dyn FnOnce(Option<ImageBitmap>) + Send>,
     ) {
-        let file = include_bytes!("../../../../crates/kompoz-graphics/tests/data/animated.webp");
+        let file = include_bytes!("../../../../crates/core/kompoz-graphics/tests/data/animated.webp");
         done(decode_image(file, size.decode_size()));
     }
 }

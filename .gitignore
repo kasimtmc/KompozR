@@ -3,6 +3,25 @@
 # Local, never shared: tool state, editors, caches, signing keys, secrets
 .claude/
 CLAUDE.md
+# AI agents' instructions, memories and hand-off notes: local only, never published
+CLAUDE.local.md
+**/CLAUDE.md
+**/CLAUDE.local.md
+AGENTS.md
+**/AGENTS.md
+GEMINI.md
+**/GEMINI.md
+HANDOFF*.md
+RESUME*.md
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.aider*
+.codex/
+.gemini/
+.github/copilot-instructions.md
+.github/instructions/
 .idea/
 .vscode/
 *.swp
@@ -18,4 +37,4 @@ CLAUDE.md
 *.diff.png
 
 # Gradle's outputs of the Android modules beside the crates (built from an app's Gradle project)
-/crates/*/android*/build/
+/crates/*/*/android*/build/

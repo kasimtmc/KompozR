@@ -1,0 +1,125 @@
+[package]
+name = "kompoz-webview"
+description = "KompozR's WebView library (KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, the console, cookies, request interception) and each platform's own engine it carries: WPE WebKit on Linux, android.webkit.WebView, WebView2, WKWebView, an <iframe> on the web, installed as the platform starts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# (stage 20) Its JavaScript on the web: a part of the page's glue (`module`, its `imports` the page's), loaded as the
+# library is linked (`cargo xtask web`).
+[package.metadata.kompoz.web]
+module = "src/web/webview.js"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+# (the libraries' registry, its installers; JNI, Win32's and the log's helpers the engines use)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+parking_lot = { workspace = true }
+
+# (the web's engine: the iframes through the web glue, their records through the core platform's hooks)
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-platform = { path = "../../core/kompoz-platform", default-features = false, features = ["platform"] }
+kompoz-web = { path = "../../core/kompoz-web" }
+
+# The Windows engine: Microsoft Edge WebView2 (its COM interfaces our own, its loader found by the registry or beside
+# the app), its page drawn into a visual of Windows.UI.Composition captured (Windows.Graphics.Capture) into Direct3D 11
+# textures read back; the app's window subclassed for WebView2's input window.
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62.2"
+# (the sizes WinRT's composition takes: its `Vector2`, the `windows` crate's own dependency, not re-exported)
+windows-numerics = "0.3.1"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Foundation",
+    "Graphics",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "System",
+    "UI",
+    "UI_Composition",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# The macOS engine: WKWebView laid over the window's content view (its navigation and UI delegates, script message
+# handlers, user scripts, the default data store's cookies, its interaction state), its clip masked to the parts of
+# the page the app doesn't draw over (a shape layer's path).
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "objc2-core-foundation", "objc2-quartz-core", "NSApplication", "NSColor", "NSEvent", "NSGraphics", "NSResponder", "NSView", "NSWindow"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CGPath"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAShapeLayer"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKBackForwardList", "WKBackForwardListItem", "WKFrameInfo", "WKHTTPCookieStore", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration", "WKWebpagePreferences", "WKWebsiteDataRecord", "WKWebsiteDataStore", "WKWindowFeatures"] }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+# (webview_display: the app in a real window of the platform's)
+kompoz-platform = { path = "../../core/kompoz-platform" }
+
+# (webview_display's macOS steps: the WKWebView's clip, its mask's path and its hit testing read from the app)
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSApplication", "NSCursor", "NSEvent", "NSResponder", "NSTrackingArea", "NSView", "NSWindow"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAShapeLayer"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CGPath"] }
+
+# (webview_display's Windows steps)
+[target.'cfg(windows)'.dev-dependencies.windows]
+version = "0.62.2"
+# (and, where the drawn check fails, its diagnosis: DWM's cloaking, the window's DPI, PrintWindow's shot)
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# The WebView tests on an engine of the test's: what the state and the
+# navigator tell it, its frames drawn, its input, the JS bridge, the console, the interceptor, cookies, the saved
+# state, no engine.
+[[test]]
+name = "web_view"
+harness = false
+
+# The WebView on the platform's own engine in a real window (KOMPOZ_DISPLAY_TESTS=1; Windows' WebView2, macOS's
+# WKWebView): HTML and its title, a script's result, the JS bridge both ways, the console, the history back and
+# forward, cookies set, read and removed, a navigation rejected and one turned into another by the interceptor.
+[[test]]
+name = "webview_display"
+harness = false
+
+# The WebView on Linux's engine, WPE WebKit, for real (no display: KompozR's own WPE display), against an HTTP server
+# of the test's own: frames, title, scripts, the JS bridge and the console, history, cookies, the interceptor
+# (skipped without WPE WebKit unless KOMPOZ_WPE_REQUIRED=1).
+[[test]]
+name = "wpe_webview"
+harness = false

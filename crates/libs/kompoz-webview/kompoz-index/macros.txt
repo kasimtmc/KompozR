@@ -1,0 +1,34 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* fn Cookie rrdddddddd crates/libs/kompoz-webview/src/types.rs
+* super IJsMessageHandler - KtClassOf
+kompoz-webview/webview_display kompozable Pages - crates/libs/kompoz-webview/tests/webview_display.rs
+* super Rc - IntoJsMessageHandler
+* super RequestInterceptor - KtClassOf
+kompoz-webview/webview_display kompozable Scene - crates/libs/kompoz-webview/tests/webview_display.rs
+kompoz-webview/webview_display kompozable Shown - crates/libs/kompoz-webview/tests/webview_display.rs
+* super WebCookieStore - KtClassOf
+* super WebEngine - KtClassOf
+* fn WebRequest rdddd crates/libs/kompoz-webview/src/types.rs
+* kompozable WebView rddddddd crates/libs/kompoz-webview/src/web_view.rs
+* lambdas WebView 8/6:on_created:f0,7:on_dispose:F0 crates/libs/kompoz-webview/src/web_view.rs
+* method evaluate_java_script rd crates/libs/kompoz-webview/src/navigator.rs WebViewNavigator
+* method load_html rdddd crates/libs/kompoz-webview/src/navigator.rs WebViewNavigator
+* method load_html_file rd crates/libs/kompoz-webview/src/navigator.rs WebViewNavigator
+* method load_url rd crates/libs/kompoz-webview/src/navigator.rs WebViewNavigator
+* lambdas log 2/1:what:v0 crates/libs/kompoz-webview/src/engine.rs
+* builder navigate_back - crates/libs/kompoz-webview/src/navigator.rs WebViewNavigator
+* method-lambdas navigation 2/1:decide:F1 crates/libs/kompoz-webview/src/engine.rs EngineEvents
+* method-lambdas new 1/0:on_log:F1 crates/libs/kompoz-webview/src/bridge.rs ConsoleBridge
+* kompozable remember_saveable_web_view_state rd crates/libs/kompoz-webview/src/state.rs
+* kompozable remember_web_view_js_bridge d crates/libs/kompoz-webview/src/bridge.rs
+* kompozable remember_web_view_navigator d crates/libs/kompoz-webview/src/navigator.rs
+* kompozable remember_web_view_state rdd crates/libs/kompoz-webview/src/state.rs
+* lambdas remember_web_view_state 3/2:extra_settings:f1 crates/libs/kompoz-webview/src/state.rs
+* kompozable remember_web_view_state_with_html_data rdddd crates/libs/kompoz-webview/src/state.rs
+* kompozable remember_web_view_state_with_html_file rd crates/libs/kompoz-webview/src/state.rs
+* kompozable remember_with_content rr crates/libs/kompoz-webview/src/state.rs
+* lambdas remember_with_content 2/1:extra_settings:f1 crates/libs/kompoz-webview/src/state.rs
+* method-lambdas run 1/0:command:F1 crates/libs/kompoz-webview/src/navigator.rs WebViewNavigator

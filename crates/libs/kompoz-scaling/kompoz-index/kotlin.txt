@@ -1,0 +1,206 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_scaling's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_scaling
+item	AdaptiveRow	AdaptiveRow	Function	adaptive_row			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	overflow	overflow	Overflow	rust	Overflow::Wrap	0
+param	horizontal_arrangement	horizontalArrangement	HorizontalArrangement	rust	Arrangement::spaced_by(Dp(8.0))	0
+param	vertical_arrangement	verticalArrangement	VerticalArrangement	rust	Arrangement::spaced_by(Dp(8.0))	0
+param	vertical_alignment	verticalAlignment	VerticalAlignment	rust	Alignment::CenterVertically	0
+param	overflow_indicator	overflowIndicator	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	Auto	Auto	Variant	policy	TargetInput		None	TargetInput	
+item	Fixed	Fixed	Function	policy	WindowMinSize		None	WindowMinSize	CONST
+param	size	size	DpSize	none		0
+item	FromContent	FromContent	Constant	policy	WindowMinSize		None	WindowMinSize	
+item	HideByPriority	HideByPriority	Variant	adaptive_row	Overflow		None	Overflow	
+item	LocalSmoothScaling	LocalSmoothScaling	Value	scaling			None	KompozitionLocal<Option<SmoothScalingInfo>>	
+item	Menu	Menu	Variant	adaptive_row	Overflow		None	Overflow	
+item	Pointer	Pointer	Variant	policy	TargetInput		None	TargetInput	
+item	Scroll	Scroll	Variant	adaptive_row	Overflow		None	Overflow	
+item	SmoothScaling	SmoothScaling	Function	scaling			None	()	KOMPOZABLE|NAMED
+param	policy	policy	SmoothScalingPolicy	rust	SmoothScalingDefaults::standard()	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	SmoothScalingPolicy	SmoothScalingPolicy	Function	policy			None	SmoothScalingPolicy	NAMED
+param	min_width	minWidth	Dp	rust	Dp(360.0)	0
+param	max_width	maxWidth	Dp	rust	Dp(1440.0)	0
+param	min_text_size	minTextSize	TextUnit	rust	TextUnit::new(12.0, TextUnitType::Sp)	0
+param	touch_target	touchTarget	Dp	rust	Dp(48.0)	0
+param	pointer_target	pointerTarget	Dp	rust	Dp(24.0)	0
+param	max_line_length	maxLineLength	i32	rust	75	0
+param	hysteresis	hysteresis	Dp	rust	Dp(24.0)	0
+param	reflow	reflow	bool	rust	true	0
+param	jump_threshold	jumpThreshold	Dp	rust	Dp(8.0)	0
+param	window_min_size	windowMinSize	WindowMinSize	rust	WindowMinSize::FromContent	0
+param	spacing_scale	spacingScale	f32	rust	1.0	0
+param	input	input	TargetInput	rust	TargetInput::Auto	0
+item	Touch	Touch	Variant	policy	TargetInput		None	TargetInput	
+item	Unset	Unset	Constant	policy	WindowMinSize		None	WindowMinSize	
+item	Wrap	Wrap	Variant	adaptive_row	Overflow		None	Overflow	
+item	contentWidth	content_width	Method	scaling	SmoothScalingInfo		Ref	Option<f32>	
+item	current	current	Method	hysteresis	BreakpointHysteresis		Ref	Option<usize>	
+item	currentSmoothWindowSizeClass	current_smooth_window_size_class	Function	hysteresis			None	WindowSizeClass	KOMPOZABLE
+item	dense	dense	Function	policy	SmoothScalingDefaults		None	SmoothScalingPolicy	
+item	desktop	desktop	Function	policy	SmoothScalingDefaults		None	SmoothScalingPolicy	
+item	fixedSize	fixed_size	Method	policy	WindowMinSize		Ref	Option<DpSize>	
+item	fluid	fluid	Function	fluid_values			None	Dp	KOMPOZABLE|NAMED
+param	min	min	Dp	none		0
+param	max	max	Dp	none		0
+param	from	from	Dp	rust	Dp::Unspecified	0
+param	to	to	Dp	rust	Dp::Unspecified	0
+item	fluid	fluid_sp	Function	fluid_values			None	TextUnit	KOMPOZABLE|NAMED
+param	min	min	TextUnit	none		0
+param	max	max	TextUnit	none		0
+param	from	from	Dp	rust	Dp::Unspecified	0
+param	to	to	Dp	rust	Dp::Unspecified	0
+item	fluidDpAt	fluid_dp_at	Function	fluid_values			None	Dp	
+param	policy	policy	&SmoothScalingPolicy	none		0
+param	min	min	Dp	none		0
+param	max	max	Dp	none		0
+param	from	from	Dp	none		0
+param	to	to	Dp	none		0
+param	width	width	f32	none		0
+item	fluidFraction	fluid_fraction	Function	fluid_values			None	f32	
+param	width	width	f32	none		0
+param	from	from	f32	none		0
+param	to	to	f32	none		0
+item	fluidSpAt	fluid_sp_at	Function	fluid_values			None	TextUnit	
+param	policy	policy	&SmoothScalingPolicy	none		0
+param	min	min	TextUnit	none		0
+param	max	max	TextUnit	none		0
+param	from	from	Dp	none		0
+param	to	to	Dp	none		0
+param	width	width	f32	none		0
+item	fluidValue	fluid_value	Function	fluid_values			None	f32	
+param	min	min	f32	none		0
+param	max	max	f32	none		0
+param	width	width	f32	none		0
+param	from	from	f32	none		0
+param	to	to	f32	none		0
+item	forPlatform	for_platform	Function	policy	SmoothScalingDefaults		None	SmoothScalingPolicy	
+item	height	height	Method	scaling	SmoothScalingInfo		Ref	f32	
+item	hysteresis	hysteresis	Property	policy	SmoothScalingPolicy		Ref	Dp	
+item	input	input	Property	policy	SmoothScalingPolicy		Ref	TargetInput	
+item	input	input	Method	scaling	SmoothScalingInfo		Ref	TargetInput	
+item	isFromContent	is_from_content	Method	policy	WindowMinSize		Ref	bool	
+item	isReflowJump	is_reflow_jump	Function	reflow			None	bool	
+param	before	before	Offset	none		0
+param	after	after	Offset	none		0
+param	container_before	containerBefore	IntSize	none		0
+param	container_after	containerAfter	IntSize	none		0
+param	threshold	threshold	f32	none		0
+item	itemsToHide	items_to_hide	Function	adaptive_row			None	Vec<bool>	
+param	widths	widths	&[i32]	none		0
+param	priorities	priorities	&[i32]	none		0
+param	spacing	spacing	i32	none		0
+param	max	max	i32	none		0
+param	indicator	indicator	Option<i32>	none		0
+item	jumpThreshold	jump_threshold	Property	policy	SmoothScalingPolicy		Ref	Dp	
+item	lookaheadScope	lookahead_scope	Method	scaling	SmoothScalingInfo		Ref	Option<Rc<dyn LookaheadScope>>	
+item	maxLineLength	max_line_length	Property	policy	SmoothScalingPolicy		Ref	i32	
+item	maxWidth	max_width	Property	policy	SmoothScalingPolicy		Ref	Dp	
+item	minTargetSize	min_target_size	Method	scaling	SmoothScalingInfo		Ref	Dp	
+item	minTextSize	min_text_size	Property	policy	SmoothScalingPolicy		Ref	TextUnit	
+item	minWidth	min_width	Property	policy	SmoothScalingPolicy		Ref	Dp	
+item	minimumSize	minimum_size	Method	scaling	SmoothScalingInfo		Ref	Option<DpSize>	
+item	minimumTargetSize	minimum_target_size	Method	targets	Modifier	TargetModifiers	Value	Modifier	NAMED
+param	size	size	Dp	rust	Dp::Unspecified	0
+item	new	new	Function	hysteresis	BreakpointHysteresis		None	BreakpointHysteresis	
+param	breakpoints	breakpoints	impl IntoIterator<Item = f32>	none		0
+param	hysteresis	hysteresis	f32	none		0
+item	overflowPriority	overflow_priority	Method	targets	Modifier	TargetModifiers	Value	Modifier	NAMED
+param	priority	priority	i32	none		0
+item	phone	phone	Function	policy	SmoothScalingDefaults		None	SmoothScalingPolicy	
+item	plain	plain	Method	hysteresis	BreakpointHysteresis		Ref	usize	
+param	value	value	f32	none		0
+item	pointerTarget	pointer_target	Property	policy	SmoothScalingPolicy		Ref	Dp	
+item	policy	policy	Method	scaling	SmoothScalingInfo		Ref	SmoothScalingPolicy	
+item	readableWidth	readable_width	Method	targets	Modifier	TargetModifiers	Value	Modifier	NAMED
+param	max_characters	maxCharacters	i32	rust	0	0
+param	style	style	TextStyle	rust	TextStyle::Default	0
+item	reflow	reflow	Property	policy	SmoothScalingPolicy		Ref	bool	
+item	rememberBreakpointIndex	remember_breakpoint_index	Function	hysteresis			None	i32	KOMPOZABLE|NAMED
+param	value	value	Dp	none		0
+param	breakpoints	breakpoints	Vec<Dp>	none		0
+param	hysteresis	hysteresis	Dp	rust	Dp(24.0)	0
+item	setNarrowestNavigation	set_narrowest_navigation	Method	scaling	SmoothScalingInfo		Ref	()	
+param	start	start	Dp	none		0
+param	bottom	bottom	Dp	none		0
+item	smoothNavigationSuiteType	smooth_navigation_suite_type	Function	navigation			None	NavigationSuiteType	KOMPOZABLE|NAMED
+param	window_posture	windowPosture	Posture	rust	Posture::default()	0
+item	smoothReflow	smooth_reflow	Method	reflow	Modifier	ReflowModifiers	Value	Modifier	NAMED
+param	enabled	enabled	bool	rust	true	0
+item	spacingScale	spacing_scale	Property	policy	SmoothScalingPolicy		Ref	f32	
+item	standard	standard	Function	policy	SmoothScalingDefaults		None	SmoothScalingPolicy	
+item	touchTarget	touch_target	Property	policy	SmoothScalingPolicy		Ref	Dp	
+item	update	update	Method	hysteresis	BreakpointHysteresis		Ref	usize	
+param	value	value	f32	none		0
+item	width	width	Method	scaling	SmoothScalingInfo		Ref	f32	
+item	windowMinSize	window_min_size	Property	policy	SmoothScalingPolicy		Ref	WindowMinSize	
+item	wrapLines	wrap_lines	Function	adaptive_row			None	Vec<Range<usize>>	
+param	widths	widths	&[i32]	none		0
+param	spacing	spacing	i32	none		0
+param	max	max	i32	none		0
+deref	AdaptiveRowPolicy	MeasurePolicy
+deref	FallbackShown	ShownArea
+deref	MeasureState	MeasurePolicy
+deref	MenuPolicy	MeasurePolicy
+deref	MinimumTargetElement	ModifierNodeElement
+deref	MinimumTargetNode	LayoutModifierNode
+deref	MinimumTargetNode	ModifierNode
+deref	OverflowPriorityElement	ModifierNodeElement
+deref	OverflowPriorityNode	ModifierNode
+deref	OverflowPriorityNode	ParentDataModifierNode
+deref	PointerTrackerElement	ModifierNodeElement
+deref	PointerTrackerNode	ModifierNode
+deref	PointerTrackerNode	PointerInputModifierNode
+deref	ReadableWidthElement	ModifierNodeElement
+deref	ReadableWidthNode	LayoutModifierNode
+deref	ReadableWidthNode	ModifierNode
+deref	SmoothReflowElement	ModifierNodeElement
+deref	SmoothReflowNode	ApproachLayoutModifierNode
+deref	SmoothReflowNode	LayoutModifierNode
+deref	SmoothReflowNode	ModifierNode
+package	AdaptiveRow
+package	BreakpointHysteresis
+package	LocalSmoothScaling
+package	Overflow
+package	OverflowPriority
+package	SmoothScaling
+package	SmoothScalingDefaults
+package	SmoothScalingInfo
+package	SmoothScalingPolicy
+package	TargetInput
+package	WindowMinSize
+package	contentWidth
+package	current
+package	currentSmoothWindowSizeClass
+package	fixedSize
+package	fluid
+package	fluidDpAt
+package	fluidFraction
+package	fluidSpAt
+package	fluidValue
+package	height
+package	input
+package	isFromContent
+package	isReflowJump
+package	itemsToHide
+package	lookaheadScope
+package	minTargetSize
+package	minimumSize
+package	minimumTargetSize
+package	narrowestNavigation
+package	overflowPriority
+package	plain
+package	policy
+package	readableWidth
+package	rememberBreakpointIndex
+package	setNarrowestNavigation
+package	smoothNavigationSuiteType
+package	smoothReflow
+package	update
+package	width
+package	wrapLines

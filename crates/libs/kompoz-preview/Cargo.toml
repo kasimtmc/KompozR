@@ -1,0 +1,31 @@
+[package]
+name = "kompoz-preview"
+description = "KompozR's previews (Compose's @Preview): #[preview] composables gathered by the linker into a section of their own (ELF, Mach-O, PE; exports on the web), shown with their configuration (size, background, dark theme, font scale, locale, device), run by the app's entry instead of the app (KOMPOZ_PREVIEW, KOMPOZ_PREVIEW_LIST, KOMPOZ_PREVIEW_RENDER's PNGs)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-macros = { path = "../../core/kompoz-macros" }
+# (the app's entry: a preview run instead of the app, drawn headless into PNGs; its hook the core's backend's)
+kompoz-platform = { path = "../../core/kompoz-platform", default-features = false, features = ["platform"] }
+# (the linked section the previews are gathered in: kompoz-platform-sys's linked registries; the libraries' registry)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+
+[dev-dependencies]
+# (previews of another crate: the registry gathers several crates' sections)
+kompoz-preview-fixture = { path = "fixture" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# The registry and what a preview shows: one thread, in sequence.
+[[test]]
+name = "previews"
+harness = false

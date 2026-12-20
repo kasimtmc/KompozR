@@ -97,7 +97,7 @@ Kotlin yazımının dil sunucusu `kompoz-lsp`'dir: Kotlin'in kendi satırlarınd
 - **RustRover ve CLion**: [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md) eklentisi: Kotlin için dil sunucusu, `.kt` renklendirmesi, KompozR Previews araç penceresi.
 - **Kate**: `kompoz-lsp --kate` dil sunucusu ayarlarını ve bir kaynağın önizlemelerini açan bir komutu kurar.
 
-Sunucuyu KompozR'ın kopyasında `cargo install --path crates/kompoz-lsp` ile derleyin.
+Sunucuyu KompozR'ın kopyasında `cargo install --path editors/kompoz-lsp` ile derleyin.
 
 ## Paketleme
 

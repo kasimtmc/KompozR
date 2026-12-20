@@ -1,0 +1,641 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_webview's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_webview
+item	ASSET_RESOURCES	ASSET_RESOURCES	Variant	types	WebViewFileReadType		None	WebViewFileReadType	
+item	Array	Array	Variant	json	JsonValue		None	JsonValue	REACHABLE
+param	0	0	Vec<JsonValue>	none		0
+item	Assert	Assert	Variant	types	KLogSeverity		None	KLogSeverity	
+item	Bool	Bool	Variant	json	JsonValue		None	JsonValue	REACHABLE
+param	0	0	bool	none		0
+item	BringIntoView	BringIntoView	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	Rect	none		0
+item	Console	Console	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	level	level	String	none		0
+param	content	content	String	none		0
+param	source_id	sourceId	Option<String>	none		0
+param	line_number	lineNumber	i32	none		0
+item	ConsoleBridge	ConsoleBridge	Function	bridge			None	ConsoleBridge	
+param	on_log	onLog	Rc<dyn Fn(String)>	none		0	Fn	1	String	()		0	0
+item	Cookie	Cookie	Function	types			None	Cookie	NAMED
+param	name	name	impl Into<String>	none		0
+param	value	value	impl Into<String>	none		0
+param	domain	domain	Option<String>	rust	None	0
+param	path	path	Option<String>	rust	None	0
+param	expires_date	expiresDate	Option<i64>	rust	None	0
+param	is_session_only	isSessionOnly	bool	rust	false	0
+param	same_site	sameSite	Option<HTTPCookieSameSitePolicy>	rust	None	0
+param	is_secure	isSecure	Option<bool>	rust	None	0
+param	is_http_only	isHttpOnly	Option<bool>	rust	None	0
+param	max_age	maxAge	Option<i64>	rust	None	0
+item	Cursor	Cursor	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	PointerIcon	none		0
+item	Data	Data	Variant	types	WebContent		None	WebContent	
+param	data	data	String	none		0
+param	base_url	baseUrl	Option<String>	none		0
+param	encoding	encoding	String	none		0
+param	mime_type	mimeType	Option<String>	none		0
+param	history_url	historyUrl	Option<String>	none		0
+item	Debug	Debug	Variant	types	KLogSeverity		None	KLogSeverity	
+item	Enter	Enter	Variant	engine	PointerKind		None	PointerKind	REACHABLE
+item	Error	Error	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	WebViewError	none		0
+item	Error	Error	Variant	types	KLogSeverity		None	KLogSeverity	
+item	File	File	Variant	types	WebContent		None	WebContent	
+param	file_name	fileName	String	none		0
+param	read_type	readType	WebViewFileReadType	none		0
+item	Frame	Frame	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	WebFrame	none		0
+item	HARDWARE	HARDWARE	Constant	types	LayerType		None	i32	
+item	HistoryChanged	HistoryChanged	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	can_go_back	canGoBack	bool	none		0
+param	can_go_forward	canGoForward	bool	none		0
+item	IOSWebSettings	IOSWebSettings	Function	types	PlatformWebSettings		None	IOSWebSettings	
+item	Info	Info	Variant	types	KLogSeverity		None	KLogSeverity	
+item	InputMethod	InputMethod	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	active	active	bool	none		0
+param	area	area	Option<IntRect>	none		0
+item	JsMessage	JsMessage	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	String	none		0
+item	JsResult	JsResult	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	id	id	u64	none		0
+param	result	result	String	none		0
+item	KOMPOZ_RESOURCE_FILES	KOMPOZ_RESOURCE_FILES	Variant	types	WebViewFileReadType		None	WebViewFileReadType	
+item	LAX	LAX	Variant	types	HTTPCookieSameSitePolicy		None	HTTPCookieSameSitePolicy	
+item	Leave	Leave	Variant	engine	PointerKind		None	PointerKind	REACHABLE
+item	Loading	Loading	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	LoadingState	none		0
+item	Loading	Loading	Variant	types	LoadingState		None	LoadingState	
+param	progress	progress	f32	none		0
+item	LoadingState.Finished	Finished	Variant	types	LoadingState		None	LoadingState	
+item	LoadingState.Initializing	Initializing	Variant	types	LoadingState		None	LoadingState	
+item	Modify	Modify	Variant	types	WebRequestInterceptResult		None	WebRequestInterceptResult	
+param	0	0	WebRequest	none		0
+item	Move	Move	Variant	engine	PointerKind		None	PointerKind	REACHABLE
+item	NONE	NONE	Variant	types	HTTPCookieSameSitePolicy		None	HTTPCookieSameSitePolicy	
+item	NONE	NONE	Constant	types	LayerType		None	i32	
+item	Navigation	Navigation	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	request	request	WebRequest	none		0
+param	decide	decide	Box<dyn FnOnce(bool) + Send>	none		0
+item	Null	Null	Variant	json	JsonValue		None	JsonValue	REACHABLE
+item	Number	Number	Variant	json	JsonValue		None	JsonValue	REACHABLE
+param	0	0	String	none		0
+item	Object	Object	Variant	json	JsonValue		None	JsonValue	REACHABLE
+param	0	0	Vec<(String, JsonValue)>	none		0
+item	PlatformWebSettings.AndroidWebSettings	AndroidWebSettings	Function	types	PlatformWebSettings		None	AndroidWebSettings	
+item	PlatformWebSettings.DesktopWebSettings	DesktopWebSettings	Function	types	PlatformWebSettings		None	DesktopWebSettings	
+item	PlatformWebSettings.WasmJSWebSettings	WasmJSWebSettings	Function	types	PlatformWebSettings		None	WasmJSWebSettings	
+item	Post	Post	Variant	types	WebContent		None	WebContent	
+param	url	url	String	none		0
+param	post_data	postData	Vec<u8>	none		0
+item	Press	Press	Variant	engine	PointerKind		None	PointerKind	REACHABLE
+item	Pressed	Pressed	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+item	Release	Release	Variant	engine	PointerKind		None	PointerKind	REACHABLE
+item	SOFTWARE	SOFTWARE	Constant	types	LayerType		None	i32	
+item	STRICT	STRICT	Variant	types	HTTPCookieSameSitePolicy		None	HTTPCookieSameSitePolicy	
+item	String	String	Variant	json	JsonValue		None	JsonValue	REACHABLE
+param	0	0	String	none		0
+item	TitleChanged	TitleChanged	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	String	none		0
+item	Url	Url	Variant	types	WebContent		None	WebContent	
+param	url	url	String	none		0
+param	additional_http_headers	additionalHttpHeaders	BTreeMap<String, String>	none		0
+item	UrlChanged	UrlChanged	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
+param	0	0	String	none		0
+item	Verbose	Verbose	Variant	types	KLogSeverity		None	KLogSeverity	
+item	Warn	Warn	Variant	types	KLogSeverity		None	KLogSeverity	
+item	WebContent.NavigatorOnly	NavigatorOnly	Variant	types	WebContent		None	WebContent	
+item	WebRequest	WebRequest	Function	types			None	WebRequest	NAMED
+param	url	url	impl Into<String>	none		0
+param	headers	headers	BTreeMap<String, String>	rust	BTreeMap::new()	0
+param	is_for_main_frame	isForMainFrame	bool	rust	false	0
+param	is_redirect	isRedirect	bool	rust	false	0
+param	method	method	String	rust	"GET".to_string()	0
+item	WebRequestInterceptResult.Allow	Allow	Variant	types	WebRequestInterceptResult		None	WebRequestInterceptResult	
+item	WebRequestInterceptResult.Reject	Reject	Variant	types	WebRequestInterceptResult		None	WebRequestInterceptResult	
+item	WebView	WebView	Function	web_view			None	()	KOMPOZABLE|NAMED
+param	state	state	WebViewState	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	capture_back_presses	captureBackPresses	bool	rust	true	0
+param	navigator	navigator	WebViewNavigator	rust	remember_web_view_navigator()	0
+param	web_view_js_bridge	webViewJsBridge	Option<WebViewJsBridge>	rust	None	0
+param	console_bridge	consoleBridge	Option<ConsoleBridge>	rust	None	0
+param	on_created	onCreated	impl Fn()	rust	|| { }	0	Fn	0	()		0	0
+param	on_dispose	onDispose	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	WebViewCookieManager	WebViewCookieManager	Function	cookies			None	CookieManager	
+item	allowFileAccess	allow_file_access	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	allowFileAccessFromFileURLs	allow_file_access_from_file_URLs	Property	types	WebSettings		Ref	bool	SETTER
+item	allowFullscreen	allow_fullscreen	Property	types	WasmJSWebSettings		Ref	bool	SETTER
+item	allowMidiSysexMessages	allow_midi_sysex_messages	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	allowProtectedMedia	allow_protected_media	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	allowUniversalAccessFromFileURLs	allow_universal_access_from_file_URLs	Property	types	WebSettings		Ref	bool	SETTER
+item	applySettings	apply_settings	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	settings	settings	&WebSettings	none		0
+item	asI64	as_i64	Method	json	JsonValue		Ref	Option<i64>	REACHABLE
+item	asStr	as_str	Method	json	JsonValue		Ref	Option<&str>	REACHABLE
+item	backgroundColor	background_color	Property	types	IOSWebSettings		Ref	Option<Color>	SETTER
+item	backgroundColor	background_color	Property	types	WasmJSWebSettings		Ref	Option<Color>	SETTER
+item	backgroundColor	background_color	Property	types	WebSettings		Ref	Color	SETTER
+item	borderStyle	border_style	Property	types	WasmJSWebSettings		Ref	String	SETTER
+item	bounces	bounces	Property	types	IOSWebSettings		Ref	bool	SETTER
+item	bringIntoView	bring_into_view	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	px	px	Rect	none		0
+item	callbackId	callback_id	Property	types	JsMessage		Ref	i32	
+item	canGoBack	can_go_back	Method	navigator	WebViewNavigator		Ref	bool	NAMED
+item	canGoForward	can_go_forward	Method	navigator	WebViewNavigator		Ref	bool	NAMED
+item	canHandle	can_handle	Method	bridge		IJsMessageHandler	Ref	bool	
+param	method_name	methodName	String	none		0
+item	clear	clear	Method	bridge	WebViewJsBridge		Ref	()	NAMED
+item	code	code	Property	types	WebViewError		Ref	i32	
+item	commitText	commit_text	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	text	text	&str	none		0
+item	console	console	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	level	level	impl Into<String>	none		0
+param	content	content	impl Into<String>	none		0
+param	source_id	sourceId	Option<String>	none		0
+param	line	line	i32	none		0
+item	content	content	Method	state	WebViewState		Ref	WebContent	
+item	cookieManager	cookie_manager	Method	state	WebViewState		Ref	CookieManager	
+item	cursor	cursor	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	icon	icon	PointerIcon	none		0
+item	customContainerStyle	custom_container_style	Property	types	WasmJSWebSettings		Ref	Option<String>	SETTER
+item	customUserAgentString	custom_user_agent_string	Property	types	WebSettings		Ref	Option<String>	SETTER
+item	data	data	Function	types	WebContent		None	WebContent	
+param	data	data	impl Into<String>	none		0
+item	dataToJsonString	data_to_json_string	Function	json			None	String	REACHABLE
+param	value	res	&T	none		0
+item	decodeFromString	decode_from_string	Function	json			None	Result<T, JsonError>	REACHABLE|TURBOFISH
+param	json	json	&str	none		0
+item	defaultFontSize	default_font_size	Property	types	AndroidWebSettings		Ref	i32	SETTER
+item	deleteSurroundingText	delete_surrounding_text	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	before	before	usize	none		0
+param	after	after	usize	none		0
+item	description	description	Property	types	WebViewError		Ref	String	
+item	disablePopupWindows	disable_popup_windows	Property	types	DesktopWebSettings		Ref	bool	SETTER
+item	dispatch	dispatch	Method	bridge	WebViewJsBridge		Ref	()	NAMED
+param	message	message	JsMessage	none		0
+item	domStorageEnabled	dom_storage_enabled	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	domain	domain	Property	types	Cookie		Ref	Option<String>	
+item	emitFromPlatform	emit_from_platform	Method	bridge	ConsoleBridge		Ref	()	
+param	level	level	&str	none		0
+param	content	content	&str	none		0
+param	source_id	sourceId	Option<&str>	none		0
+param	line_number	lineNumber	i32	none		0
+param	timestamp	timestamp	&str	none		0
+item	enableConsoleLogging	enable_console_logging	Property	types	WasmJSWebSettings		Ref	bool	SETTER
+item	enableSandbox	enable_sandbox	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	enableSandbox	enable_sandbox	Property	types	WasmJSWebSettings		Ref	bool	SETTER
+item	encodeToString	encode_to_string	Function	json			None	String	REACHABLE
+param	value	value	&T	none		0
+item	error	error	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	error	error	WebViewError	none		0
+item	errorsForCurrentRequest	errors_for_current_request	Method	state	WebViewState		Ref	Vec<WebViewError>	
+item	evaluateJavaScript	evaluate_java_script	Method	navigator	WebViewNavigator		Ref	()	NAMED
+param	script	script	impl Into<String>	none		0
+param	callback	callback	Option<Rc<dyn Fn(String)>>	rust	None	0	Fn	1	String	()		0	0
+item	evaluateJavascript	evaluate_javascript	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	script	script	&str	none		0
+param	callback	callback	Option<u64>	none		0
+item	expiresDate	expires_date	Property	types	Cookie		Ref	Option<i64>	
+item	focus	focus	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	focused	focused	bool	none		0
+item	frame	frame	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	frame	frame	WebFrame	none		0
+item	get	get	Method	engine		WebCookieStore	Ref	()	REACHABLE
+param	url	url	&str	none		0
+param	done	done	Box<dyn FnOnce(Vec<Cookie>) + Send>	none		0	FnOnce	1	Vec<Cookie>	()		0	0
+item	get	get	Method	json	JsonValue		Ref	Option<&JsonValue>	REACHABLE
+param	key	key	&str	none		0
+item	getCookies	get_cookies	Method	cookies	CookieManager		Ref	Vec<Cookie>	SUSPEND
+param	url	url	impl Into<String>	none		0
+item	goBack	go_back	Method	engine		WebEngine	RefMut	()	REACHABLE
+item	goForward	go_forward	Method	engine		WebEngine	RefMut	()	REACHABLE
+item	handle	handle	Method	bridge		IJsMessageHandler	Ref	()	
+param	message	message	JsMessage	none		0
+param	navigator	navigator	Option<WebViewNavigator>	none		0
+param	callback	callback	Rc<dyn Fn(String)>	none		0	Fn	1	String	()		0	0
+item	hasWebEngineFactory	has_web_engine_factory	Function	engine			None	bool	REACHABLE
+item	headers	headers	Property	types	WebRequest		Ref	BTreeMap<String, String>	
+item	hideDefaultVideoPoster	hide_default_video_poster	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	historyChanged	history_changed	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	can_go_back	canGoBack	bool	none		0
+param	can_go_forward	canGoForward	bool	none		0
+item	httpDate	http_date	Function	types			None	String	
+param	seconds	seconds	i64	none		0
+item	inputMethod	input_method	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	active	active	bool	none		0
+param	area	area	Option<IntRect>	none		0
+item	intoHandler	into_handler	Method	bridge		IntoJsMessageHandler	Value	Rc<dyn IJsMessageHandler>	
+item	isAlgorithmicDarkeningAllowed	is_algorithmic_darkening_allowed	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	isFinished	is_finished	Method	types	LoadingState		Ref	bool	
+item	isForMainFrame	is_for_main_frame	Property	types	WebRequest		Ref	bool	
+item	isFromMainFrame	is_from_main_frame	Property	types	WebViewError		Ref	bool	
+item	isHttpOnly	is_http_only	Property	types	Cookie		Ref	Option<bool>	
+item	isInspectable	is_inspectable	Property	types	IOSWebSettings		Ref	bool	SETTER
+item	isJavaScriptEnabled	is_java_script_enabled	Property	types	WebSettings		Ref	bool	SETTER
+item	isLoading	is_loading	Method	state	WebViewState		Ref	bool	
+item	isLoading	is_loading	Method	types	LoadingState		Ref	bool	
+item	isOverlay	is_overlay	Method	engine		WebEngine	Ref	bool	REACHABLE
+item	isRedirect	is_redirect	Property	types	WebRequest		Ref	bool	
+item	isSecure	is_secure	Property	types	Cookie		Ref	Option<bool>	
+item	isSessionOnly	is_session_only	Property	types	Cookie		Ref	bool	
+item	jsBridgeName	js_bridge_name	Method	bridge	WebViewJsBridge		Ref	String	NAMED
+item	jsMessage	js_message	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	json	json	impl Into<String>	none		0
+item	jsResult	js_result	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	id	id	u64	none		0
+param	result	result	impl Into<String>	none		0
+item	kept	kept	Method	engine	WebFrame		Value	WebFrame	REACHABLE
+item	key	key	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	event	event	&KeyEvent	none		0
+item	lastLoadedUrl	last_loaded_url	Method	state	WebViewState		Ref	Option<String>	
+item	layerType	layer_type	Property	types	AndroidWebSettings		Ref	i32	SETTER
+item	load	load	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	content	content	&WebContent	none		0
+item	loadHtml	load_html	Method	navigator	WebViewNavigator		Ref	()	NAMED
+param	html	html	impl Into<String>	kotlin	null	0
+param	base_url	baseUrl	Option<String>	rust	None	0
+param	mime_type	mimeType	Option<String>	rust	None	0
+param	encoding	encoding	Option<String>	rust	Some("utf-8".to_string())	0
+param	history_url	historyUrl	Option<String>	rust	None	0
+item	loadHtmlFile	load_html_file	Method	navigator	WebViewNavigator		Ref	()	NAMED
+param	file_name	fileName	impl Into<String>	none		0
+param	read_type	readType	WebViewFileReadType	rust	WebViewFileReadType::ASSET_RESOURCES	0
+item	loadUrl	load_url	Method	navigator	WebViewNavigator		Ref	()	NAMED
+param	url	url	impl Into<String>	none		0
+param	additional_http_headers	additionalHttpHeaders	BTreeMap<String, String>	rust	BTreeMap::new()	0
+item	loading	loading	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	state	state	LoadingState	none		0
+item	loadingState	loading_state	Method	state	WebViewState		Ref	LoadingState	
+item	loadsImagesAutomatically	loads_images_automatically	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	log	log	Function	engine			None	()	REACHABLE
+param	severity	severity	KLogSeverity	none		0
+param	what	what	impl FnOnce() -> String	none		0	FnOnce	0	String		0	0
+item	logSeverity	log_severity	Property	types	WebSettings		Ref	KLogSeverity	SETTER
+item	makeWebEngine	make_web_engine	Function	engine			None	Option<Box<dyn WebEngine>>	REACHABLE
+param	events	events	EngineEvents	none		0
+param	context	context	&EngineContext	none		0
+item	maxAge	max_age	Property	types	Cookie		Ref	Option<i64>	
+item	mediaPlaybackRequiresUserGesture	media_playback_requires_user_gesture	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	mediaPlaybackRequiresUserGesture	media_playback_requires_user_gesture	Property	types	IOSWebSettings		Ref	bool	SETTER
+item	method	method	Property	types	WebRequest		Ref	String	
+item	methodName	method_name	Method	bridge		IJsMessageHandler	Ref	String	
+item	methodName	method_name	Property	types	JsMessage		Ref	String	
+item	name	name	Property	types	Cookie		Ref	String	
+item	navigateBack	navigate_back	Method	navigator	WebViewNavigator		Ref	()	NAMED
+item	navigateForward	navigate_forward	Method	navigator	WebViewNavigator		Ref	()	NAMED
+item	navigation	navigation	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	request	request	WebRequest	none		0
+param	decide	decide	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()		0	0
+item	navigator	navigator	Method	bridge	WebViewJsBridge		Ref	Option<WebViewNavigator>	NAMED
+item	new	new	Function	bridge	ConsoleBridge		None	ConsoleBridge	
+param	on_log	onLog	impl Fn(String) + 'static	none		0	Fn	1	String	()		0	0
+item	new	new	Function	bridge	WebViewJsBridge		None	WebViewJsBridge	NAMED
+param	navigator	navigator	Option<WebViewNavigator>	none		0
+param	js_bridge_name	jsBridgeName	impl Into<String>	none		0
+item	new	new	Function	navigator	WebViewNavigator		None	WebViewNavigator	NAMED
+param	request_interceptor	requestInterceptor	Option<Rc<dyn RequestInterceptor>>	none		0
+item	new	new	Function	state	WebViewState		None	WebViewState	
+param	web_content	webContent	WebContent	none		0
+item	new	new	Function	types	Cookie		None	Cookie	
+param	name	name	impl Into<String>	none		0
+param	value	value	impl Into<String>	none		0
+item	new	new	Function	types	WebRequest		None	WebRequest	
+param	url	url	impl Into<String>	none		0
+item	new	new	Function	types	WebViewError		None	WebViewError	
+param	code	code	i32	none		0
+param	description	description	impl Into<String>	none		0
+param	is_from_main_frame	isFromMainFrame	bool	none		0
+item	offScreenRendering	off_screen_rendering	Property	types	DesktopWebSettings		Ref	bool	SETTER
+item	onInterceptUrlRequest	on_intercept_url_request	Method	navigator		RequestInterceptor	Ref	WebRequestInterceptResult	
+param	request	request	WebRequest	none		0
+param	navigator	navigator	WebViewNavigator	none		0
+item	opaque	opaque	Property	types	IOSWebSettings		Ref	bool	SETTER
+item	pageTitle	page_title	Method	state	WebViewState		Ref	Option<String>	
+item	params	params	Property	types	JsMessage		Ref	String	
+item	parse	parse	Function	json	JsonValue		None	Result<JsonValue, JsonError>	REACHABLE
+param	json	json	&str	none		0
+item	path	path	Property	types	Cookie		Ref	Option<String>	
+item	place	place	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	x_px	xPx	f32	none		0
+param	y_px	yPx	f32	none		0
+item	pointer	pointer	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	kind	kind	PointerKind	none		0
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+param	button	button	i32	none		0
+param	modifiers	modifiers	KeyModifiers	none		0
+param	click_count	clickCount	i32	none		0
+item	pointerIconOfCss	pointer_icon_of_css	Function	engine			None	PointerIcon	REACHABLE
+param	cursor	cursor	&str	none		0
+item	postUrl	post_url	Method	navigator	WebViewNavigator		Ref	()	NAMED
+param	url	url	impl Into<String>	none		0
+param	post_data	postData	Vec<u8>	none		0
+item	premultiplied	premultiplied	Function	engine	WebFrame		None	WebFrame	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	rgba	rgba	Vec<u8>	none		0
+item	pressed	pressed	Method	engine	EngineEvents		Ref	()	REACHABLE
+item	processParams	process_params	Function	json			None	T	REACHABLE|TURBOFISH
+param	message	message	&JsMessage	none		0
+item	progress	progress	Method	types	LoadingState		Ref	f32	
+item	progress	progress	Method	types	LoadingStateLoading		Ref	f32	
+item	quote	quote	Function	json			None	()	REACHABLE
+param	out	out	&mut String	none		0
+param	s	s	&str	none		0
+item	quoted	quoted	Function	json			None	String	REACHABLE
+param	s	s	&str	none		0
+item	register	register	Method	bridge	WebViewJsBridge		Ref	()	NAMED
+param	handler	handler	impl IntoJsMessageHandler	none		0
+item	reload	reload	Method	engine		WebEngine	RefMut	()	REACHABLE
+item	reload	reload	Method	navigator	WebViewNavigator		Ref	()	NAMED
+item	rememberSaveableWebViewState	remember_saveable_web_view_state	Function	state			None	WebViewState	KOMPOZABLE|NAMED
+param	url	url	impl Into<String>	none		0
+param	additional_http_headers	additionalHttpHeaders	BTreeMap<String, String>	rust	BTreeMap::new()	0
+item	rememberWebViewJsBridge	remember_web_view_js_bridge	Function	bridge			None	WebViewJsBridge	KOMPOZABLE|NAMED
+param	navigator	navigator	Option<WebViewNavigator>	rust	None	0
+item	rememberWebViewNavigator	remember_web_view_navigator	Function	navigator			None	WebViewNavigator	KOMPOZABLE|NAMED
+param	request_interceptor	requestInterceptor	Option<Rc<dyn RequestInterceptor>>	rust	None	0
+item	rememberWebViewState	remember_web_view_state	Function	state			None	WebViewState	KOMPOZABLE|NAMED
+param	url	url	impl Into<String>	none		0
+param	additional_http_headers	additionalHttpHeaders	BTreeMap<String, String>	rust	BTreeMap::new()	0
+param	extra_settings	extraSettings	impl FnOnce(&mut WebSettings)	rust	| _: &mut WebSettings | { }	0	FnOnce	1	&mut WebSettings	()	WebSettings	0	0
+item	rememberWebViewStateWithHTMLData	remember_web_view_state_with_html_data	Function	state			None	WebViewState	KOMPOZABLE|NAMED
+param	data	data	impl Into<String>	none		0
+param	base_url	baseUrl	Option<String>	rust	None	0
+param	encoding	encoding	String	rust	"utf-8".to_string()	0
+param	mime_type	mimeType	Option<String>	rust	None	0
+param	history_url	historyUrl	Option<String>	rust	None	0
+item	rememberWebViewStateWithHTMLFile	remember_web_view_state_with_html_file	Function	state			None	WebViewState	KOMPOZABLE|NAMED
+param	file_name	fileName	impl Into<String>	none		0
+param	read_type	readType	WebViewFileReadType	rust	WebViewFileReadType::ASSET_RESOURCES	0
+item	remove	remove	Method	engine		WebCookieStore	Ref	()	REACHABLE
+param	url	url	&str	none		0
+param	done	done	Box<dyn FnOnce() + Send>	none		0	FnOnce	0	()		0	0
+item	removeAll	remove_all	Method	engine		WebCookieStore	Ref	()	REACHABLE
+param	done	done	Box<dyn FnOnce() + Send>	none		0	FnOnce	0	()		0	0
+item	removeAllCookies	remove_all_cookies	Method	cookies	CookieManager		Ref	()	SUSPEND
+item	removeCookies	remove_cookies	Method	cookies	CookieManager		Ref	()	SUSPEND
+param	url	url	impl Into<String>	none		0
+item	requestInterceptor	request_interceptor	Method	navigator	WebViewNavigator		Ref	Option<Rc<dyn RequestInterceptor>>	NAMED
+item	resize	resize	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	width_px	widthPx	i32	none		0
+param	height_px	heightPx	i32	none		0
+param	scale	scale	f32	none		0
+item	restoreState	restore_state	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	session	session	&[u8]	none		0
+param	scroll	scroll	(i32, i32)	none		0
+item	safeBrowsingEnabled	safe_browsing_enabled	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	sameSite	same_site	Property	types	Cookie		Ref	Option<HTTPCookieSameSitePolicy>	
+item	sandboxPermissions	sandbox_permissions	Property	types	WasmJSWebSettings		Ref	String	SETTER
+item	sandboxSubdomain	sandbox_subdomain	Property	types	AndroidWebSettings		Ref	String	SETTER
+item	saveState	save_state	Method	engine		WebEngine	RefMut	Option<Vec<u8>>	REACHABLE
+item	scroll	scroll	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+param	dx	dx	f32	none		0
+param	dy	dy	f32	none		0
+param	modifiers	modifiers	KeyModifiers	none		0
+item	scrollEnabled	scroll_enabled	Property	types	IOSWebSettings		Ref	bool	SETTER
+item	scrollOffset	scroll_offset	Method	engine		WebEngine	RefMut	(i32, i32)	REACHABLE
+item	scrollOffset	scroll_offset	Method	state	WebViewState		Ref	(i32, i32)	
+item	send	send	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	event	event	EngineEvent	none		0
+item	set	set	Method	engine		WebCookieStore	Ref	()	REACHABLE
+param	url	url	&str	none		0
+param	cookie	cookie	&Cookie	none		0
+param	done	done	Box<dyn FnOnce() + Send>	none		0	FnOnce	0	()		0	0
+item	setComposingText	set_composing_text	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	text	text	&str	none		0
+param	cursor	cursor	usize	none		0
+item	setConsoleCapture	set_console_capture	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	capture	capture	bool	none		0
+item	setContent	set_content	Method	state	WebViewState		Ref	()	
+param	content	content	WebContent	none		0
+item	setCookie	set_cookie	Method	cookies	CookieManager		Ref	()	SUSPEND
+param	url	url	impl Into<String>	none		0
+param	cookie	cookie	Cookie	none		0
+item	setCovered	set_covered	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	covered	covered	&[IntRect]	none		0
+item	setIntercepting	set_intercepting	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	intercepting	intercepting	bool	none		0
+item	setJsBridge	set_js_bridge	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	name	name	&str	none		0
+item	setVisibleRect	set_visible_rect	Method	engine		WebEngine	RefMut	()	REACHABLE
+param	visible	visible	Option<IntRect>	none		0
+item	setWebCookieStore	set_web_cookie_store	Function	engine			None	()	REACHABLE
+param	store	store	Option<Rc<dyn WebCookieStore>>	none		0
+item	setWebEngineFactory	set_web_engine_factory	Function	engine			None	()	REACHABLE
+param	factory	factory	Option<Rc<dyn Fn(EngineEvents, &EngineContext) -> Option<Box<dyn WebEngine>>>>	none		0	Fn	2	EngineEvents	&EngineContext	Option<Box<dyn WebEngine>>		0	0
+item	showBorder	show_border	Property	types	WasmJSWebSettings		Ref	bool	SETTER
+item	showHorizontalScrollIndicator	show_horizontal_scroll_indicator	Property	types	IOSWebSettings		Ref	bool	SETTER
+item	showVerticalScrollIndicator	show_vertical_scroll_indicator	Property	types	IOSWebSettings		Ref	bool	SETTER
+item	skipNextDecision	skip_next_decision	Method	engine		WebEngine	RefMut	()	REACHABLE
+item	standardFontFamily	standard_font_family	Property	types	AndroidWebSettings		Ref	String	SETTER
+item	stopLoading	stop_loading	Method	engine		WebEngine	RefMut	()	REACHABLE
+item	stopLoading	stop_loading	Method	navigator	WebViewNavigator		Ref	()	NAMED
+item	supportZoom	support_zoom	Property	types	WebSettings		Ref	bool	SETTER
+item	textZoom	text_zoom	Property	types	AndroidWebSettings		Ref	i32	SETTER
+item	titleChanged	title_changed	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	title	title	impl Into<String>	none		0
+item	transparent	transparent	Property	types	DesktopWebSettings		Ref	bool	SETTER
+item	tryProcessParams	try_process_params	Function	json			None	Result<T, JsonError>	REACHABLE|TURBOFISH
+param	message	message	&JsMessage	none		0
+item	underPageBackgroundColor	under_page_background_color	Property	types	IOSWebSettings		Ref	Option<Color>	SETTER
+item	unregister	unregister	Method	bridge	WebViewJsBridge		Ref	()	NAMED
+param	handler	handler	impl IntoJsMessageHandler	none		0
+item	url	url	Function	types	WebContent		None	WebContent	
+param	url	url	impl Into<String>	none		0
+item	url	url	Property	types	WebRequest		Ref	String	
+item	urlChanged	url_changed	Method	engine	EngineEvents		Ref	()	REACHABLE
+param	url	url	impl Into<String>	none		0
+item	urlOrNull	url_or_null	Method	types	WebContent		Ref	Option<&str>	
+item	useWideViewPort	use_wide_view_port	Property	types	AndroidWebSettings		Ref	bool	SETTER
+item	value	value	Property	types	Cookie		Ref	String	
+item	viewState	view_state	Method	state	WebViewState		Ref	Option<WebViewBundle>	
+item	webCookieStore	web_cookie_store	Function	engine			None	Option<Rc<dyn WebCookieStore>>	REACHABLE
+item	webSettings	web_settings	Method	state	WebViewState		Ref	RefMut<'_, WebSettings>	
+item	webStateSaver	web_state_saver	Function	state			None	Saver<WebViewState>	
+item	write	write	Method	json	JsonValue		Ref	()	REACHABLE
+param	out	out	&mut String	none		0
+item	zoomLevel	zoom_level	Property	types	WebSettings		Ref	f64	SETTER
+deref	IJsMessageHandler	KtClassOf
+deref	Rc	IntoJsMessageHandler
+deref	RequestInterceptor	KtClassOf
+deref	WebCookieStore	KtClassOf
+deref	WebEngine	KtClassOf
+type	Cookie.HTTPCookieSameSitePolicy	HTTPCookieSameSitePolicy
+type	CookieManager	CookieManager
+type	IJsMessageHandler	IJsMessageHandler
+type	KLogSeverity	KLogSeverity
+type	LoadingState	LoadingState
+type	LoadingState.Loading	LoadingStateLoading
+type	PlatformWebSettings	PlatformWebSettings
+type	PlatformWebSettings.AndroidWebSettings	AndroidWebSettings
+type	PlatformWebSettings.AndroidWebSettings.LayerType	LayerType
+type	PlatformWebSettings.DesktopWebSettings	DesktopWebSettings
+type	PlatformWebSettings.IOSWebSettings	IOSWebSettings
+type	PlatformWebSettings.WasmJSWebSettings	WasmJSWebSettings
+type	RequestInterceptor	RequestInterceptor
+type	WebContent	WebContent
+type	WebRequestInterceptResult	WebRequestInterceptResult
+type	WebSettings	WebSettings
+type	WebViewBundle	WebViewBundle
+type	WebViewFileReadType	WebViewFileReadType
+fn-bounds	json		data_to_json_string	1	T	Saveable
+fn-bounds	json		decode_from_string	1	T	Saveable
+fn-bounds	json		encode_to_string	1	T	Saveable
+fn-bounds	json		process_params	1	T	Saveable
+fn-bounds	json		try_process_params	1	T	Saveable
+alias	JsCallback	Rc<dyn Fn(String)>
+alias	WebEngineFactory	Rc<dyn Fn(EngineEvents, &EngineContext) -> Option<Box<dyn WebEngine>>>
+package	ConsoleBridge
+package	Cookie
+package	CookieManager
+package	EngineContext
+package	EngineEvent
+package	EngineEvents
+package	IJsMessageHandler
+package	IntoJsMessageHandler
+package	JsCallback
+package	JsMessage
+package	JsonError
+package	JsonValue
+package	KLogSeverity
+package	LoadingState
+package	PlatformWebSettings
+package	PointerKind
+package	RequestInterceptor
+package	WebContent
+package	WebCookieStore
+package	WebEngine
+package	WebEngineFactory
+package	WebFrame
+package	WebRequest
+package	WebRequestInterceptResult
+package	WebSettings
+package	WebView
+package	WebViewBundle
+package	WebViewCookieManager
+package	WebViewError
+package	WebViewFileReadType
+package	WebViewJsBridge
+package	WebViewNavigator
+package	WebViewState
+package	applySettings
+package	asI64
+package	asStr
+package	bringIntoView
+package	canGoBack
+package	canGoForward
+package	canHandle
+package	clear
+package	commitText
+package	composingText
+package	console
+package	consoleCapture
+package	content
+package	cookie
+package	cookieManager
+package	covered
+package	cursor
+package	dataToJsonString
+package	decodeFromString
+package	deleteSurroundingText
+package	dispatch
+package	emitFromPlatform
+package	encodeToString
+package	error
+package	errorsForCurrentRequest
+package	evaluateJavaScript
+package	evaluateJavascript
+package	focus
+package	frame
+package	get
+package	getCookies
+package	goBack
+package	goForward
+package	handle
+package	hasWebEngineFactory
+package	historyChanged
+package	httpDate
+package	inputMethod
+package	intercepting
+package	intoHandler
+package	isFinished
+package	isLoading
+package	isOverlay
+package	jsBridge
+package	jsBridgeName
+package	jsMessage
+package	jsResult
+package	kept
+package	key
+package	lastLoadedUrl
+package	load
+package	loadHtml
+package	loadHtmlFile
+package	loadUrl
+package	loading
+package	loadingState
+package	log
+package	makeWebEngine
+package	methodName
+package	navigateBack
+package	navigateForward
+package	navigation
+package	navigator
+package	onInterceptUrlRequest
+package	pageTitle
+package	place
+package	pointer
+package	pointerIconOfCss
+package	postUrl
+package	pressed
+package	processParams
+package	progress
+package	quote
+package	quoted
+package	register
+package	reload
+package	rememberSaveableWebViewState
+package	rememberWebViewJsBridge
+package	rememberWebViewNavigator
+package	rememberWebViewState
+package	rememberWebViewStateWithHTMLData
+package	rememberWebViewStateWithHTMLFile
+package	remove
+package	removeAll
+package	removeAllCookies
+package	removeCookies
+package	requestInterceptor
+package	resize
+package	restoreState
+package	saveState
+package	scroll
+package	scrollOffset
+package	send
+package	set
+package	setComposingText
+package	setConsoleCapture
+package	setContent
+package	setCookie
+package	setCovered
+package	setIntercepting
+package	setJsBridge
+package	setVisibleRect
+package	setWebCookieStore
+package	setWebEngineFactory
+package	skipNextDecision
+package	stopLoading
+package	titleChanged
+package	tryProcessParams
+package	unregister
+package	urlChanged
+package	urlOrNull
+package	viewState
+package	visibleRect
+package	webCookieStore
+package	webSettings
+package	webStateSaver
+package	write

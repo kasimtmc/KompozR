@@ -1,0 +1,44 @@
+[package]
+name = "kompoz-video"
+description = "KompozR's video library: decoded video frames (a decoder's own buffer or a software decoder's planes, their colours, HDR metadata, colour transforms and LUTs, containers' colour tags, HDR10+ and Dolby Vision metadata) drawn by KompozR's GPU renderer through its plug-in (YCbCr made RGB, HDR tone mapped), into native video layers' buffers, or made RGBA on the CPU; KompozR's own decoders' frames behind their features"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# KompozR's own software video decoders' frames as GPU video frames (`software`), each decoder behind the feature of
+# its name: what a player engine that decodes with them turns on. None by default.
+[features]
+default = []
+# (AV1 with its assembly — nasm — and both bit depths, kompoz-av1's defaults, named: no crate takes another's defaults)
+av1 = ["dep:kompoz-av1", "kompoz-av1/asm", "kompoz-av1/bitdepth_8", "kompoz-av1/bitdepth_16"]
+vpx = ["dep:kompoz-vpx"]
+theora = ["dep:kompoz-theora"]
+
+[dependencies]
+kompoz-gpu = { path = "../../core/kompoz-gpu" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-av1 = { path = "../kompoz-av1", default-features = false, optional = true }
+kompoz-vpx = { path = "../kompoz-vpx", optional = true }
+kompoz-theora = { path = "../kompoz-theora", optional = true }
+
+# (the GPU tests draw KompozR's own software decoders' frames: tests/gpu/software_video.rs)
+[dev-dependencies]
+kompoz-video = { path = ".", features = ["av1", "vpx", "theora"] }
+kompoz-av1 = { path = "../kompoz-av1" }
+kompoz-vpx = { path = "../kompoz-vpx" }
+kompoz-theora = { path = "../kompoz-theora" }
+
+# The GPU tests: one binary on one device, the tests in sequence (harness = false).
+[[test]]
+name = "gpu"
+path = "tests/gpu/main.rs"
+harness = false
+
+[target.'cfg(target_family = "wasm")'.dev-dependencies]
+kompoz-web = { path = "../../core/kompoz-web" }

@@ -1,0 +1,65 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_material_icons_core's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_material_icons_core
+item	materialIcon	material_icon	Function				None	ImageVector	NAMED|REACHABLE
+param	name	name	&str	none		0
+param	auto_mirror	autoMirror	bool	rust	false	0
+param	block	block	impl FnOnce(&mut ImageVectorBuilder)	none		0	FnOnce	1	&mut ImageVectorBuilder	()	ImageVectorBuilder	0	0
+item	materialPath	material_path	Method		ImageVectorBuilder	MaterialPathBuilder	RefMut	&mut ImageVectorBuilder	NAMED|REACHABLE
+param	fill_alpha	fillAlpha	f32	rust	1.0	0
+param	stroke_alpha	strokeAlpha	f32	rust	1.0	0
+param	path_fill_type	pathFillType	PathFillType	rust	kompoz_graphics::DefaultFillType	0
+param	path_builder	pathBuilder	impl FnOnce(&mut PathBuilder)	none		0	FnOnce	1	&mut PathBuilder	()	PathBuilder	0	0
+package	AccountBox
+package	AccountCircle
+package	Add
+package	AddCircle
+package	ArrowBack
+package	ArrowDropDown
+package	ArrowForward
+package	Build
+package	Call
+package	Check
+package	CheckCircle
+package	Clear
+package	Close
+package	Create
+package	DateRange
+package	Delete
+package	Done
+package	Edit
+package	Email
+package	ExitToApp
+package	Face
+package	Favorite
+package	FavoriteBorder
+package	Home
+package	Icons
+package	Info
+package	KeyboardArrowDown
+package	KeyboardArrowLeft
+package	KeyboardArrowRight
+package	KeyboardArrowUp
+package	List
+package	LocationOn
+package	Lock
+package	MailOutline
+package	Menu
+package	MoreVert
+package	Notifications
+package	Person
+package	Phone
+package	Place
+package	PlayArrow
+package	Refresh
+package	Search
+package	Send
+package	Settings
+package	Share
+package	ShoppingCart
+package	Star
+package	ThumbUp
+package	Warning
+package	materialIcon
+package	materialPath

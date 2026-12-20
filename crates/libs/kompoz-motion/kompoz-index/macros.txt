@@ -1,0 +1,24 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* kompozable DotsProgressIndicator rddddddd crates/libs/kompoz-motion/src/indicators.rs
+* lambdas DotsProgressIndicator 8/0:progress:V0 crates/libs/kompoz-motion/src/indicators.rs
+* kompozable GradientCircularProgressIndicator rdddddd crates/libs/kompoz-motion/src/indicators.rs
+* lambdas GradientCircularProgressIndicator 7/0:progress:V0 crates/libs/kompoz-motion/src/indicators.rs
+* kompozable HaloThumb rddddd crates/libs/kompoz-motion/src/thumbs.rs
+* kompozable IndeterminateDotsProgressIndicator dddddd crates/libs/kompoz-motion/src/indicators.rs
+* kompozable IndeterminateGradientCircularProgressIndicator dddddddd crates/libs/kompoz-motion/src/indicators.rs
+* kompozable IndeterminatePulsingLinearProgressIndicator ddddd crates/libs/kompoz-motion/src/indicators.rs
+* kompozable IndeterminateSegmentedLinearProgressIndicator ddddddd crates/libs/kompoz-motion/src/indicators.rs
+* kompozable IndeterminateStripedLinearProgressIndicator dddddd crates/libs/kompoz-motion/src/indicators.rs
+* method MarkedRangeTrack rrddddddddd crates/libs/kompoz-motion/src/marks.rs SliderDefaults as SliderDefaultsMarks
+* method MarkedTrack rrdddddddddd crates/libs/kompoz-motion/src/marks.rs SliderDefaults as SliderDefaultsMarks
+* kompozable MorphThumb rdddddddd crates/libs/kompoz-motion/src/thumbs.rs
+* kompozable PulsingLinearProgressIndicator rdddddd crates/libs/kompoz-motion/src/indicators.rs
+* lambdas PulsingLinearProgressIndicator 7/0:progress:V0 crates/libs/kompoz-motion/src/indicators.rs
+* kompozable SegmentedLinearProgressIndicator rddddddd crates/libs/kompoz-motion/src/indicators.rs
+* lambdas SegmentedLinearProgressIndicator 8/0:progress:V0 crates/libs/kompoz-motion/src/indicators.rs
+* kompozable StripedLinearProgressIndicator rdddddddd crates/libs/kompoz-motion/src/indicators.rs
+* lambdas StripedLinearProgressIndicator 9/0:progress:V0 crates/libs/kompoz-motion/src/indicators.rs
+* kompozable SunThumb rddddddddddd crates/libs/kompoz-motion/src/thumbs.rs

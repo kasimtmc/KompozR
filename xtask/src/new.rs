@@ -192,7 +192,7 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Where `path` is relative to `base` (`../../crates/kompoz`), both absolute.
+/// Where `path` is relative to `base` (`../../crates/core/kompoz`), both absolute.
 fn relative(path: &Path, base: &Path) -> PathBuf {
     let (p, b): (Vec<_>, Vec<_>) = (path.components().collect(), base.components().collect());
     let common = p.iter().zip(&b).take_while(|(x, y)| x == y).count();
@@ -240,7 +240,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     // (under KompozR's examples/: a member of its workspace, as the examples are; crates/ is its library's own;
     // anywhere else, KompozR's checkout too, a workspace of its own)
     let member = parent == root.join("examples");
-    if parent == root.join("crates") {
+    if parent == root.join("crates") || crate::CRATE_GROUPS.iter().any(|g| parent == root.join(g)) {
         return Err(format!("{}: crates/ holds KompozR's own crates: an app goes elsewhere", dir.display()));
     }
     let crate_name = o.name.replace('-', "_");
@@ -256,7 +256,8 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         let source = format!("git = \"{repository}\", tag = \"v{version}\"");
         (format!("{{ {source}, features = {APP_FEATURES} }}"), format!("{{ {source}, default-features = false }}"))
     } else {
-        let crates = if member { relative(&root.join("crates"), &dir) } else { root.join("crates") };
+        // (`kompoz` and `kompoz-platform`: the core's crates)
+        let crates = if member { relative(&root.join("crates/core"), &dir) } else { root.join("crates/core") };
         let path = |c: &str| toml_text(&crates.join(c).to_string_lossy().replace('\\', "/"));
         (
             format!("{{ path = \"{}\", features = {APP_FEATURES} }}", path("kompoz")),

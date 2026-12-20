@@ -1,7 +1,7 @@
 //! KompozR's development tasks, run as `cargo xtask <task>` (the alias in `.cargo/config.toml`):
 //!
 //! ```text
-//! cargo xtask shaders            compile crates/kompoz-gpu/shaders/*.slang and write what they compile to
+//! cargo xtask shaders            compile crates/core/kompoz-gpu/shaders/*.slang and write what they compile to
 //! cargo xtask shaders --check    compile them and fail if what is committed differs (CI)
 //! cargo xtask wayland            generate the Wayland protocols' Rust from their XML
 //! cargo xtask wayland --check    generate it and fail if what is committed differs (CI)
@@ -89,7 +89,7 @@ mod adaptive_strings;
 mod affected;
 mod android;
 mod android_packages;
-#[path = "../../crates/kompoz-macros/src/api_index.rs"]
+#[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
 mod app_crate;
 mod budgets;
@@ -220,6 +220,28 @@ fn showcase_shots(args: &[&str]) -> Result<(), String> {
 fn workspace() -> PathBuf {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest.parent().map(PathBuf::from).unwrap_or(manifest)
+}
+
+/// The folders of KompozR's crates, relative to the workspace's root (stage 20 U13): the core every app gets and the
+/// add-on libraries. (The language server is `editors/kompoz-lsp`, beside the editors' plugins that start it.)
+const CRATE_GROUPS: [&str; 2] = ["crates/core", "crates/libs"];
+
+/// Every crate's folder in [`CRATE_GROUPS`] (`root/crates/core/kompoz-ui`, …), sorted by the crate's folder name.
+fn crate_dirs(root: &std::path::Path) -> Result<Vec<PathBuf>, String> {
+    let mut dirs = Vec::new();
+    for group in CRATE_GROUPS {
+        let entries = std::fs::read_dir(root.join(group)).map_err(|e| format!("{group}: {e}"))?;
+        dirs.extend(entries.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()));
+    }
+    dirs.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+    Ok(dirs)
+}
+
+/// A crate's folder relative to the workspace's root (`crates/core/kompoz-ui`), by its folder name; `None` when no
+/// group has it.
+#[cfg(test)]
+fn crate_dir(root: &std::path::Path, name: &str) -> Option<String> {
+    CRATE_GROUPS.iter().map(|g| format!("{g}/{name}")).find(|d| root.join(d).is_dir())
 }
 
 /// Writes a generator's files (name → text) into `dir` (relative to `root`), deleting the files there it no longer

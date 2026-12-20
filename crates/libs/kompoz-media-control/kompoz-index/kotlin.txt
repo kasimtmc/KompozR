@@ -1,0 +1,179 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_media_control's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_media_control
+item	MediaControlEvent.Next	Next	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaControlEvent.Pause	Pause	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaControlEvent.Play	Play	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaControlEvent.Previous	Previous	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaControlEvent.Quit	Quit	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaControlEvent.Raise	Raise	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaControlEvent.Stop	Stop	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaControlEvent.Toggle	Toggle	Variant	model	MediaControlEvent		None	MediaControlEvent	
+item	MediaMetadata	MediaMetadata	Function	model			None	MediaMetadata	NAMED
+param	title	title	Option<String>	rust	None	0
+param	artist	artist	Option<String>	rust	None	0
+param	album	album	Option<String>	rust	None	0
+param	cover_url	coverUrl	Option<String>	rust	None	0
+param	duration	duration	Option<i64>	rust	None	0
+item	MediaPlaybackState	MediaPlaybackState	Function	model			None	MediaPlaybackState	NAMED
+param	status	status	MediaPlaybackStatus	none		0
+param	position_ms	positionMs	Option<i64>	rust	None	0
+item	OpenUri	OpenUri	Variant	model	MediaControlEvent		None	MediaControlEvent	
+param	uri	uri	String	none		0
+item	PAUSED	PAUSED	Variant	model	MediaPlaybackStatus		None	MediaPlaybackStatus	
+item	PLAYING	PLAYING	Variant	model	MediaPlaybackStatus		None	MediaPlaybackStatus	
+item	STOPPED	STOPPED	Variant	model	MediaPlaybackStatus		None	MediaPlaybackStatus	
+item	SeekBy	SeekBy	Variant	model	MediaControlEvent		None	MediaControlEvent	
+param	offset_ms	offsetMs	i64	none		0
+item	SetPosition	SetPosition	Variant	model	MediaControlEvent		None	MediaControlEvent	
+param	position_ms	positionMs	i64	none		0
+item	SetVolume	SetVolume	Variant	model	MediaControlEvent		None	MediaControlEvent	
+param	volume	volume	f64	none		0
+item	album	album	Property	model	MediaMetadata		Ref	Option<String>	
+item	answerCall	answer_call	Function	mpris			None	(Option<MediaControlEvent>, Result<Vec<Value>, (&'static str, String)>)	REACHABLE
+param	state	state	&mut MprisState	none		0
+param	interface	interface	&str	none		0
+param	member	member	&str	none		0
+param	args	args	&[Value]	none		0
+param	now_us	nowUs	i64	none		0
+item	artist	artist	Property	model	MediaMetadata		Ref	Option<String>	
+item	attach	attach	Function	service	MediaControlService		None	()	
+param	callback	callback	impl Fn(MediaControlEvent) + 'static	none		0	Fn	1	MediaControlEvent	()		0	0
+item	close	close	Method	queue	UiQueue		Ref	()	
+item	configure	configure	Method	service		MediaControlBackend	Ref	()	
+param	bus_name	busName	&str	none		0
+param	display_name	displayName	&str	none		0
+item	configure	configure	Function	service	MediaControlService		None	()	
+param	dbus_name	dbusName	String	kotlin	MediaControlService.defaultBusName()	0
+param	display_name	displayName	String	kotlin	MediaControlService.defaultDisplayName()	0
+item	coverUrl	cover_url	Property	model	MediaMetadata		Ref	Option<String>	
+item	currentPosition	current_position	Method	mpris	MprisState		Ref	i64	REACHABLE
+param	now_us	nowUs	i64	none		0
+item	defaultBusName	default_bus_name	Function	service	MediaControlService		None	String	
+item	defaultDisplayName	default_display_name	Function	service	MediaControlService		None	String	
+item	detach	detach	Function	service	MediaControlService		None	()	
+item	duration	duration	Property	model	MediaMetadata		Ref	Option<i64>	
+item	entries	entries	Function	model	MediaPlaybackStatus		None	Vec<MediaPlaybackStatus>	
+item	installMediaControl	install_media_control	Function	mpris			None	()	REACHABLE
+item	installMediaControl	install_media_control	Function	now_playing			None	()	REACHABLE
+item	installMediaControl	install_media_control	Function	smtc			None	()	REACHABLE
+item	isAvailable	is_available	Function	service	MediaControlService		None	bool	
+item	isClosed	is_closed	Method	queue	UiSender		Ref	bool	
+item	isWellKnownName	is_well_known_name	Function	mpris			None	bool	REACHABLE
+param	name	name	&str	none		0
+item	localCoverPath	local_cover_path	Function	smtc			None	Option<String>	REACHABLE
+param	cover	cover	&str	none		0
+item	metadata	metadata	Method	mpris	MprisState		Ref	Value	REACHABLE
+item	monotonicUs	monotonic_us	Function	mpris			None	i64	REACHABLE
+item	new	new	Function	mpris	Mpris		None	Mpris	REACHABLE
+param	address	address	Option<String>	none		0
+item	new	new	Function	now_playing	NowPlaying		None	NowPlaying	REACHABLE
+item	new	new	Function	smtc	Smtc		None	Smtc	REACHABLE
+item	offsetMs	offset_ms	Method	model	MediaControlEvent		Ref	i64	
+item	ordinal	ordinal	Method	model	MediaPlaybackStatus		Value	i32	
+item	positionMs	position_ms	Method	model	MediaControlEvent		Ref	i64	
+item	positionMs	position_ms	Property	model	MediaPlaybackState		Ref	Option<i64>	
+item	properties	properties	Method	mpris	MprisState		Ref	Vec<(String, Value)>	REACHABLE
+param	interface	interface	&str	none		0
+param	now_us	nowUs	i64	none		0
+item	property	property	Method	mpris	MprisState		Ref	Option<Value>	REACHABLE
+param	interface	interface	&str	none		0
+param	name	name	&str	none		0
+param	now_us	nowUs	i64	none		0
+item	sanitizeMprisSuffix	sanitize_mpris_suffix	Function	service	MediaControlService		None	String	
+param	app_id	appId	&str	none		0
+item	send	send	Method	queue	UiSender		Ref	bool	
+param	item	item	T	none		0
+item	sender	sender	Method	queue	UiQueue		Ref	UiSender<T>	
+item	setAppIdentity	set_app_identity	Function	service			None	()	
+param	id	id	impl Into<String>	none		0
+param	name	name	impl Into<String>	none		0
+item	setMediaControlBackend	set_media_control_backend	Function	service			None	()	
+param	backend	backend	Option<Arc<dyn MediaControlBackend>>	none		0
+item	setMetadata	set_metadata	Method	mpris	MprisState		RefMut	()	REACHABLE
+param	m	m	&MediaMetadata	none		0
+item	setMetadata	set_metadata	Method	service		MediaControlBackend	Ref	()	
+param	metadata	metadata	&MediaMetadata	none		0
+item	setMetadata	set_metadata	Function	service	MediaControlService		None	()	
+param	metadata	metadata	&MediaMetadata	none		0
+item	setPlaybackState	set_playback_state	Method	mpris	MprisState		RefMut	PlaybackChange	REACHABLE
+param	status	status	MediaPlaybackStatus	none		0
+param	position_ms	positionMs	Option<i64>	none		0
+param	now_us	nowUs	i64	none		0
+item	setPlaybackState	set_playback_state	Method	service		MediaControlBackend	Ref	()	
+param	status	status	MediaPlaybackStatus	none		0
+param	position_ms	positionMs	Option<i64>	none		0
+item	setPlaybackState	set_playback_state	Function	service	MediaControlService		None	()	
+param	state	state	&MediaPlaybackState	none		0
+item	setVolume	set_volume	Method	mpris	MprisState		RefMut	bool	REACHABLE
+param	volume	volume	f64	none		0
+item	setVolume	set_volume	Method	service		MediaControlBackend	Ref	()	
+param	volume	volume	f64	none		0
+item	setVolume	set_volume	Function	service	MediaControlService		None	()	
+param	volume	volume	f64	none		0
+item	start	start	Function	queue	UiQueue		None	UiQueue<T>	
+param	dispatcher	dispatcher	Option<&Dispatcher>	none		0
+param	handler	handler	impl Fn(T) + 'static	none		0	Fn	1	T	()		0	0
+item	start	start	Method	service		MediaControlBackend	Ref	bool	
+param	events	events	Arc<dyn Fn(MediaControlEvent) + Send + Sync>	none		0	Fn	1	MediaControlEvent	()		0	0
+item	status	status	Property	model	MediaPlaybackState		Ref	MediaPlaybackStatus	
+item	stop	stop	Method	service		MediaControlBackend	Ref	()	
+item	title	title	Property	model	MediaMetadata		Ref	Option<String>	
+item	trackId	track_id	Method	mpris	MprisState		Ref	String	REACHABLE
+item	uri	uri	Method	model	MediaControlEvent		Ref	String	
+item	volume	volume	Method	model	MediaControlEvent		Ref	f64	
+deref	Mpris	MediaControlBackend
+deref	NowPlaying	MediaControlBackend
+deref	Smtc	MediaControlBackend
+type	MediaControlEvent	MediaControlEvent
+type	MediaControlService	MediaControlService
+type	MediaMetadata	MediaMetadata
+type	MediaPlaybackState	MediaPlaybackState
+type	MediaPlaybackStatus	MediaPlaybackStatus
+generics	UiQueue	1	T
+generics	UiSender	1	T
+alias	EventSink	Arc<dyn Fn(MediaControlEvent) + Send + Sync>
+thread-safe	MediaControlBackend
+package	EventSink
+package	MediaControlBackend
+package	MediaControlEvent
+package	MediaControlService
+package	MediaMetadata
+package	MediaPlaybackState
+package	MediaPlaybackStatus
+package	Mpris
+package	MprisState
+package	NowPlaying
+package	PlaybackChange
+package	Smtc
+package	UiQueue
+package	UiSender
+package	answerCall
+package	close
+package	configure
+package	currentPosition
+package	installMediaControl
+package	isClosed
+package	isWellKnownName
+package	localCoverPath
+package	metadata
+package	monotonicUs
+package	offsetMs
+package	ordinal
+package	playbackState
+package	positionMs
+package	properties
+package	property
+package	send
+package	sender
+package	setAppIdentity
+package	setMediaControlBackend
+package	setMetadata
+package	setPlaybackState
+package	setVolume
+package	start
+package	stop
+package	trackId
+package	uri
+package	volume

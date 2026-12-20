@@ -1,0 +1,59 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_placeholder's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_placeholder
+item	PlaceholderDefaults.color	color	Method		PlaceholderDefaults		Ref	Color	NAMED|REACHABLE
+param	background_color	backgroundColor	Option<Color>	rust	None	0
+param	content_color	contentColor	Option<Color>	rust	None	0
+param	content_alpha	contentAlpha	f32	rust	0.1	0
+item	PlaceholderDefaults.fadeHighlightColor	fade_highlight_color	Method		PlaceholderDefaults		Ref	Color	NAMED|REACHABLE
+param	background_color	backgroundColor	Option<Color>	rust	None	0
+param	alpha	alpha	f32	rust	0.3	0
+item	PlaceholderDefaults.shimmerHighlightColor	shimmer_highlight_color	Method		PlaceholderDefaults		Ref	Color	NAMED|REACHABLE
+param	background_color	backgroundColor	Option<Color>	rust	None	0
+param	alpha	alpha	f32	rust	0.75	0
+item	PlaceholderHighlight	PlaceholderHighlight	Value				None	PlaceholderHighlight	REACHABLE
+item	PlaceholderHighlight.fade	fade	Method		PlaceholderHighlight		Ref	PlaceholderHighlight	NAMED|REACHABLE
+param	highlight_color	highlightColor	Color	rust	PlaceholderDefaults.fade_highlight_color_with(None, 0.3)	0
+param	animation_spec	animationSpec	InfiniteRepeatableSpec<f32>	rust	PlaceholderDefaults::fade_animation_spec()	0
+item	PlaceholderHighlight.shimmer	shimmer	Method		PlaceholderHighlight		Ref	PlaceholderHighlight	NAMED|REACHABLE
+param	highlight_color	highlightColor	Color	rust	PlaceholderDefaults.shimmer_highlight_color_with(None, 0.75)	0
+param	animation_spec	animationSpec	InfiniteRepeatableSpec<f32>	rust	PlaceholderDefaults::shimmer_animation_spec()	0
+param	progress_for_max_alpha	progressForMaxAlpha	f32	rust	0.6	0
+item	alpha	alpha	Method		PlaceholderHighlight		Ref	f32	NAMED|REACHABLE
+param	progress	progress	f32	none		0
+item	animationSpec	animation_spec	Method		PlaceholderHighlight		Ref	Option<InfiniteRepeatableSpec<f32>>	NAMED|REACHABLE
+item	brush	brush	Method		PlaceholderHighlight		Ref	Brush	NAMED|REACHABLE
+param	progress	progress	f32	none		0
+param	size	size	Size	none		0
+item	fadeAnimationSpec	fade_animation_spec	Function		PlaceholderDefaults		None	InfiniteRepeatableSpec<f32>	NAMED|REACHABLE
+item	fadeHighlightColorWith	fade_highlight_color_with	Method		PlaceholderDefaults		Ref	Color	NAMED|REACHABLE
+param	background_color	backgroundColor	Option<Color>	none		0
+param	alpha	alpha	f32	none		0
+item	new	new	Function		PlaceholderHighlight		None	PlaceholderHighlight	NAMED|REACHABLE
+param	animation_spec	animationSpec	Option<InfiniteRepeatableSpec<f32>>	none		0
+param	brush	brush	impl Fn(f32, Size) -> Brush + 'static	none		0	Fn	2	f32	Size	Brush		0	0
+param	alpha	alpha	impl Fn(f32) -> f32 + 'static	none		0	Fn	1	f32	f32		0	0
+item	placeholder	placeholder	Method		Modifier	PlaceholderModifiers	Value	Modifier	NAMED|REACHABLE
+param	visible	visible	bool	none		0
+param	color	color	Color	rust	Color::Unspecified	0
+param	shape	shape	Option<Arc<dyn Shape>>	rust	None	0
+param	highlight	highlight	Option<PlaceholderHighlight>	rust	None	0
+param	placeholder_fade_animation_spec	placeholderFadeAnimationSpec	Arc<dyn FiniteAnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+param	content_fade_animation_spec	contentFadeAnimationSpec	Arc<dyn FiniteAnimationSpec<f32>>	rust	Arc::new(spring::<f32>())	0
+item	shimmerAnimationSpec	shimmer_animation_spec	Function		PlaceholderDefaults		None	InfiniteRepeatableSpec<f32>	NAMED|REACHABLE
+item	shimmerHighlightColorWith	shimmer_highlight_color_with	Method		PlaceholderDefaults		Ref	Color	NAMED|REACHABLE
+param	background_color	backgroundColor	Option<Color>	none		0
+param	alpha	alpha	f32	none		0
+deref	PlaceholderElement	ModifierNodeElement
+deref	PlaceholderNode	DrawModifierNode
+deref	PlaceholderNode	ModifierNode
+package	PlaceholderDefaults
+package	PlaceholderHighlight
+package	PlaceholderNode
+package	alpha
+package	animationSpec
+package	brush
+package	fadeHighlightColorWith
+package	placeholder
+package	shimmerHighlightColorWith

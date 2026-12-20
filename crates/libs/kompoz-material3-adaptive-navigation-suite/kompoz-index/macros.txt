@@ -1,0 +1,41 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueItems rr crates/libs/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
+kompoz-material3-adaptive-navigation-suite/navigation_suite lambdas ByValueItems 2/1:on_tab:F1 crates/libs/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
+* kompozable NavigationItemIcon rd crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable NavigationSuite rddddr crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas NavigationSuite 6/4:primary_action_content:F0,5:content:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable NavigationSuiteItem rrrrdddddd crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas NavigationSuiteItem 10/1:on_click:F0,2:icon:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable NavigationSuiteItemOf rrrrrrrrrrrr crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable NavigationSuiteScaffold rdddddddddr crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas NavigationSuiteScaffold 11/0:navigation_items:F0,8:primary_action_content:F0,10:content:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable NavigationSuiteScaffoldLayout rrdddr crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas NavigationSuiteScaffoldLayout 6/0:navigation_suite:F0,3:primary_action_content:F0,5:content:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable NavigationSuiteScaffoldLayoutWithLayoutType rddd crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas NavigationSuiteScaffoldLayoutWithLayoutType 4/0:navigation_suite:F0,3:content:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* super NavigationSuiteScaffoldState - KtClassOf
+* super NavigationSuiteScaffoldStateImpl - NavigationSuiteScaffoldState
+* super NavigationSuiteScaffoldValue - Saveable
+* kompozable NavigationSuiteScaffoldWithLayoutType rddddddd crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas NavigationSuiteScaffoldWithLayoutType 8/0:navigation_suite_items:F1,7:content:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable NavigationSuiteWithLayoutType dddr crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas NavigationSuiteWithLayoutType 4/3:content:F1 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable SampleItems rr crates/libs/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
+kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable SampleScreen rrr crates/libs/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
+* super ScaffoldLayoutPolicy - MeasurePolicy
+* method colors ddddddddd crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs NavigationSuiteDefaults
+* method item rrrddddddd crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs NavigationSuiteScope
+* method-lambdas item 10/1:on_click:F0,2:icon:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs NavigationSuiteScope
+* method item_colors ddd crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs NavigationSuiteDefaults
+* kompozable remember_lambda R crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas remember_lambda 1/0:f:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable remember_movable_content R crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas remember_movable_content 1/0:content:F0 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable remember_navigation_suite_scaffold_state d crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable remember_scope_lambda R crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas remember_scope_lambda 1/0:f:F1 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable remember_state_of_items R crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* lambdas remember_state_of_items 1/0:content:F1 crates/libs/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs

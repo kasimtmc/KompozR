@@ -38,6 +38,8 @@ The new crate has its manifest (with `[package.metadata.kompoz]`: the app's name
 kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
 ```
 
+In KompozR's repository the core's crates are in `crates/core/` and the libraries' in `crates/libs/` (one workspace).
+
 `full` enables every library (KompozR's showcase and this guide's examples use it). `cargo xtask new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `filekit`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
 
 | Feature | What it brings | Its sub-features, and what it enables |

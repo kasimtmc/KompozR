@@ -1,0 +1,1406 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_lifecycle's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_lifecycle
+item	COLOR_MODE_DEFAULT	COLOR_MODE_DEFAULT	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	COLOR_MODE_WIDE_COLOR_GAMUT	COLOR_MODE_WIDE_COLOR_GAMUT	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	CREATED	Created	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	Consumer	Consumer	Function	activity			None	Consumer<T>	
+param	accept	accept	impl Fn(T) + 'static	none		0	Fn	1	T	()		0	0
+item	CreationExtras	CreationExtras	Function	viewmodel::provider			None	CreationExtras	
+param	initial_extras	initialExtras	&CreationExtras	kotlin	CreationExtras.Empty	0
+param	builder_action	builderAction	impl FnOnce(&MutableCreationExtras)	kotlin	{}	0	FnOnce	1	&MutableCreationExtras	()	MutableCreationExtras	0	0
+item	DEFAULT_ARGS_KEY	DEFAULT_ARGS_KEY	Value	viewmodel::handle			None	CreationExtrasKey<SavedState>	
+item	DESTROYED	Destroyed	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	Data	Data	Variant	picture_in_picture	RemoteActionIcon		None	RemoteActionIcon	
+param	0	0	Arc<Vec<u8>>	none		0
+item	Empty	Empty	Constant	viewmodel::provider	CreationExtras		None	CreationExtras	
+item	INITIALIZED	Initialized	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	LifecycleEventEffect	LifecycleEventEffect	Function	compose::effect			None	()	KOMPOZABLE|NAMED
+param	event	event	LifecycleEvent	none		0
+param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
+param	on_event	onEvent	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	LifecycleEventObserver	LifecycleEventObserver	FunInterface	lifecycle			None	LifecycleEventObserver	
+param	block	block	impl LifecycleEventObserver	none		0	Fn	2	&dyn LifecycleOwner	LifecycleEvent	()		0	0
+item	LifecycleObserver	LifecycleObserver	FunInterface	lifecycle			None	LifecycleObserver	
+param	block	block	impl LifecycleObserver	none		0	Fn	2	&dyn LifecycleOwner	LifecycleEvent	()		0	0
+item	LifecycleOwner	LifecycleOwner	Function	lifecycle			None	Rc<dyn LifecycleOwner>	
+param	lifecycle	lifecycle	Lifecycle	none		0
+item	LifecycleResumeEffect	LifecycleResumeEffect	Function	compose::effect			None	()	KOMPOZABLE|NAMED
+param	keys	keys	K	none		0
+param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
+param	effects	effects	impl Fn(&LifecycleResumePauseEffectScope) -> Box<dyn LifecyclePauseOrDisposeEffectResult> + 'static	none		0	Fn	1	&LifecycleResumePauseEffectScope	Box<dyn LifecyclePauseOrDisposeEffectResult>	LifecycleResumePauseEffectScope	0	0
+item	LifecycleStartEffect	LifecycleStartEffect	Function	compose::effect			None	()	KOMPOZABLE|NAMED
+param	keys	keys	K	none		0
+param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
+param	effects	effects	impl Fn(&LifecycleStartStopEffectScope) -> Box<dyn LifecycleStopOrDisposeEffectResult> + 'static	none		0	Fn	1	&LifecycleStartStopEffectScope	Box<dyn LifecycleStopOrDisposeEffectResult>	LifecycleStartStopEffectScope	0	0
+item	LocalActivity	LocalActivity	Value	activity			None	KompozitionLocal<Option<Rc<dyn ComponentActivity>>>	
+item	LocalLifecycleOwner	LocalLifecycleOwner	Value	compose			None	KompozitionLocal<Rc<dyn LifecycleOwner>>	
+item	LocalSavedStateRegistryOwner	LocalSavedStateRegistryOwner	Value	saved_state::compose			None	KompozitionLocal<Rc<dyn SavedStateRegistryOwner>>	
+item	LocalViewModelStoreOwner	LocalViewModelStoreOwner	Value	viewmodel::compose			None	LocalViewModelStoreOwnerLocal	
+item	Long	Long	Variant	viewmodel::store	AnyKey		None	AnyKey	
+param	0	0	i64	none		0
+item	MutableCreationExtras	new	Function	viewmodel::provider	MutableCreationExtras		None	MutableCreationExtras	
+param	initial_extras	initialExtras	&CreationExtras	kotlin	CreationExtras.Empty	0
+item	Null	Null	Variant	viewmodel::store	AnyKey		None	AnyKey	
+item	ON_ANY	OnAny	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent	
+item	ON_CREATE	OnCreate	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent	
+item	ON_DESTROY	OnDestroy	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent	
+item	ON_PAUSE	OnPause	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent	
+item	ON_RESUME	OnResume	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent	
+item	ON_START	OnStart	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent	
+item	ON_STOP	OnStop	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent	
+item	Object	Object	Variant	viewmodel::store	AnyKey		None	AnyKey	
+param	0	0	&'static str	none		0
+item	PictureInPictureParams.Builder	PictureInPictureParamsBuilder	Function	picture_in_picture			None	PictureInPictureParamsBuilder	
+item	RESUMED	Resumed	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	Rational	Rational	Function	picture_in_picture			None	Rational	
+param	numerator	numerator	i32	none		0
+param	denominator	denominator	i32	none		0
+item	RemoteAction	RemoteAction	Function	picture_in_picture			None	RemoteAction	
+param	icon	icon	RemoteActionIcon	none		0
+param	title	title	impl Into<String>	none		0
+param	content_description	contentDescription	impl Into<String>	none		0
+param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	Resource	Resource	Variant	picture_in_picture	RemoteActionIcon		None	RemoteActionIcon	
+param	package	package	String	none		0
+param	name	name	String	none		0
+item	SAVED_STATE_REGISTRY_OWNER_KEY	SAVED_STATE_REGISTRY_OWNER_KEY	Value	viewmodel::handle			None	CreationExtrasKey<Rc<dyn SavedStateRegistryOwner>>	
+item	SCREEN_ORIENTATION_BEHIND	SCREEN_ORIENTATION_BEHIND	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_FULL_SENSOR	SCREEN_ORIENTATION_FULL_SENSOR	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_FULL_USER	SCREEN_ORIENTATION_FULL_USER	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_LANDSCAPE	SCREEN_ORIENTATION_LANDSCAPE	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_LOCKED	SCREEN_ORIENTATION_LOCKED	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_NOSENSOR	SCREEN_ORIENTATION_NOSENSOR	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_PORTRAIT	SCREEN_ORIENTATION_PORTRAIT	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_REVERSE_LANDSCAPE	SCREEN_ORIENTATION_REVERSE_LANDSCAPE	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_REVERSE_PORTRAIT	SCREEN_ORIENTATION_REVERSE_PORTRAIT	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_SENSOR	SCREEN_ORIENTATION_SENSOR	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_SENSOR_LANDSCAPE	SCREEN_ORIENTATION_SENSOR_LANDSCAPE	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_SENSOR_PORTRAIT	SCREEN_ORIENTATION_SENSOR_PORTRAIT	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_UNSET	SCREEN_ORIENTATION_UNSET	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_UNSPECIFIED	SCREEN_ORIENTATION_UNSPECIFIED	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_USER	SCREEN_ORIENTATION_USER	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_USER_LANDSCAPE	SCREEN_ORIENTATION_USER_LANDSCAPE	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	SCREEN_ORIENTATION_USER_PORTRAIT	SCREEN_ORIENTATION_USER_PORTRAIT	Constant	picture_in_picture	ActivityInfo		None	i32	
+item	STARTED	Started	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	SavedStateConfiguration	SavedStateConfiguration	Function	saved_state::configuration			None	SavedStateConfiguration	NAMED
+param	from	from	SavedStateConfiguration	rust	SavedStateConfiguration::default()	0
+param	builder_action	builderAction	impl FnOnce(&mut SavedStateConfigurationBuilder)	none		0	FnOnce	1	&mut SavedStateConfigurationBuilder	()	SavedStateConfigurationBuilder	0	0
+item	SavedStateHandle	new_with	Function	viewmodel::handle	SavedStateHandle		None	SavedStateHandle	
+param	initial_state	initialState	impl IntoIterator<Item = (K, SavedValue)>	none		0
+item	SavedStateProvider	SavedStateProvider	FunInterface	saved_state::registry			None	SavedStateProvider	
+param	block	block	impl SavedStateProvider	none		0	Fn	0	SavedState		0	0
+item	SavedStateViewModelFactory	new	Function	viewmodel::handle	SavedStateViewModelFactory		None	SavedStateViewModelFactory	
+item	SerializersModule	SerializersModule	Function	saved_state::configuration			None	SerializersModule	
+param	builder_action	builderAction	impl FnOnce(&mut SerializersModuleBuilder)	none		0	FnOnce	1	&mut SerializersModuleBuilder	()	SerializersModuleBuilder	0	0
+item	String	String	Variant	viewmodel::store	AnyKey		None	AnyKey	
+param	0	0	String	none		0
+item	VIEW_MODEL_KEY	VIEW_MODEL_KEY	Value	viewmodel::provider			None	CreationExtrasKey<String>	
+item	VIEW_MODEL_KEY	VIEW_MODEL_KEY	Constant	viewmodel::provider	ViewModelProvider		None	CreationExtrasKey<String>	
+item	VIEW_MODEL_STORE_OWNER_KEY	VIEW_MODEL_STORE_OWNER_KEY	Value	viewmodel::handle			None	CreationExtrasKey<Rc<dyn ViewModelStoreOwner>>	
+item	ViewModelLazy	new	Function	viewmodel::provider	ViewModelLazy		None	ViewModelLazy<VM>	
+param	store_producer	storeProducer	impl Fn() -> ViewModelStore + 'static	none		0	Fn	0	ViewModelStore		0	0
+param	factory_producer	factoryProducer	impl Fn() -> Rc<dyn ViewModelProviderFactory> + 'static	none		0	Fn	0	Rc<dyn ViewModelProviderFactory>		0	0
+param	extras_producer	extrasProducer	impl Fn() -> CreationExtras + 'static	kotlin	{ CreationExtras.Empty }	0	Fn	0	CreationExtras		0	0
+item	ViewModelStore	new	Function	viewmodel::store	ViewModelStore		None	ViewModelStore	
+item	ViewModelStoreOwner	ViewModelStoreOwner	Function	viewmodel::store_provider			None	Rc<dyn ViewModelStoreOwner>	NAMED
+param	view_model_store	viewModelStore	ViewModelStore	none		0
+param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
+param	default_creation_extras	defaultCreationExtras	CreationExtras	rust	CreationExtras::Empty	0
+param	default_factory	defaultFactory	Rc<dyn ViewModelProviderFactory>	rust	saved_state_view_model_factory()	0
+item	ViewModelStoreOwner	ViewModelStoreOwner_of	Function	viewmodel::store_provider			None	Rc<dyn ViewModelStoreOwner>	NAMED
+param	view_model_store	viewModelStore	ViewModelStore	none		0
+param	saved_state_registry_owner	savedStateRegistryOwner	&dyn SavedStateRegistryOwner	none		0
+param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
+param	default_creation_extras	defaultCreationExtras	CreationExtras	rust	CreationExtras::Empty	0
+param	default_factory	defaultFactory	Rc<dyn ViewModelProviderFactory>	rust	saved_state_view_model_factory()	0
+item	ViewModelStoreOwner	ViewModelStoreOwner_with	Function	viewmodel::store_provider			None	Rc<dyn ViewModelStoreOwner>	NAMED
+param	view_model_store	viewModelStore	ViewModelStore	none		0
+param	saved_state_registry	savedStateRegistry	SavedStateRegistry	none		0
+param	lifecycle	lifecycle	Lifecycle	none		0
+param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
+param	default_creation_extras	defaultCreationExtras	CreationExtras	rust	CreationExtras::Empty	0
+param	default_factory	defaultFactory	Rc<dyn ViewModelProviderFactory>	rust	saved_state_view_model_factory()	0
+item	ViewModelStoreProvider	new	Function	viewmodel::store_provider	ViewModelStoreProvider		None	ViewModelStoreProvider	
+param	parent_store	parentStore	Option<ViewModelStore>	none		0
+param	parent_key	parentKey	impl Into<AnyKey>	kotlin	AnyKey.Null	0
+param	default_args	defaultArgs	SavedState	kotlin	savedState()	0
+param	default_creation_extras	defaultCreationExtras	Option<CreationExtras>	kotlin	null	0
+param	default_factory	defaultFactory	Option<Rc<dyn ViewModelProviderFactory>>	kotlin	null	0
+item	ViewModelStoreProvider	of_owner	Function	viewmodel::store_provider	ViewModelStoreProvider		None	ViewModelStoreProvider	
+param	parent_owner	parentOwner	Option<Rc<dyn ViewModelStoreOwner>>	none		0
+param	parent_key	parentKey	impl Into<AnyKey>	kotlin	AnyKey.Null	0
+param	default_args	defaultArgs	SavedState	kotlin	savedState()	0
+param	default_creation_extras	defaultCreationExtras	Option<CreationExtras>	kotlin	null	0
+param	default_factory	defaultFactory	Option<Rc<dyn ViewModelProviderFactory>>	kotlin	null	0
+item	acquireToken	acquire_token	Method	viewmodel::store_provider	ViewModelStoreProvider		Ref	ReferenceToken	
+param	key	key	impl Into<AnyKey>	none		0
+item	action	action	Method	picture_in_picture	PictureInPictureParams		Ref	Option<&RemoteAction>	
+param	id	id	u64	none		0
+item	actions	actions	Method	picture_in_picture	PictureInPictureParams		Ref	&[RemoteAction]	
+item	addCloseable	add_closeable	Method	viewmodel		ViewModelExtensions	Ref	()	
+param	closeable	closeable	Rc<dyn AutoCloseable>	none		0	Fn	0	()		0	0
+item	addCloseable	add_closeable_with_key	Method	viewmodel		ViewModelExtensions	Ref	()	
+param	key	key	&str	none		0
+param	closeable	closeable	Rc<dyn AutoCloseable>	none		0	Fn	0	()		0	0
+item	addCloseable	add_closeable	Method	viewmodel	ViewModelImpl		Ref	()	
+param	closeable	closeable	Rc<dyn AutoCloseable>	none		0	Fn	0	()		0	0
+item	addCloseable	add_closeable_with_key	Method	viewmodel	ViewModelImpl		Ref	()	
+param	key	key	&str	none		0
+param	closeable	closeable	Rc<dyn AutoCloseable>	none		0	Fn	0	()		0	0
+item	addInitializer	add_initializer	Method	viewmodel::provider	InitializerViewModelFactoryBuilder		Ref	()	
+param	clazz	clazz	KClass	none		0
+param	initializer	initializer	impl Fn(&CreationExtras) -> T + 'static	none		0	Fn	1	&CreationExtras	T	CreationExtras	0	0
+item	addObserver	add_observer	Method	lifecycle		LifecycleImpl	Ref	()	
+param	observer	observer	Rc<dyn LifecycleObserver>	none		0	Fn	2	&dyn LifecycleOwner	LifecycleEvent	()		0	0
+item	addObserver	add_observer	Method	lifecycle	Lifecycle		Ref	()	
+param	observer	observer	Rc<dyn LifecycleObserver>	none		0	Fn	2	&dyn LifecycleOwner	LifecycleEvent	()		0	0
+item	addObserver	add_observer_with	Method	lifecycle	Lifecycle		Ref	Rc<dyn LifecycleObserver>	
+param	action	action	impl Fn(&dyn LifecycleObserver, &dyn LifecycleOwner, LifecycleEvent) + 'static	none		0	Fn	3	&dyn LifecycleObserver	&dyn LifecycleOwner	LifecycleEvent	()	LifecycleObserver	0	0
+item	addOnPictureInPictureModeChangedListener	add_on_picture_in_picture_mode_changed_listener	Method	activity		ComponentActivity	Ref	()	
+param	listener	listener	Rc<dyn Fn(PictureInPictureModeChangedInfo)>	none		0	Fn	1	PictureInPictureModeChangedInfo	()		0	0
+item	addOnTopResumedActivityChangedListener	add_on_top_resumed_activity_changed_listener	Method	activity		ComponentActivity	Ref	()	
+param	listener	listener	Consumer<TopResumedActivityChangedInfo>	none		0
+item	asDefaultLifecycleObserver	as_default_lifecycle_observer	Method	lifecycle		LifecycleObserver	Ref	Option<&dyn DefaultLifecycleObserver>	
+item	asHasDefaultViewModelProviderFactory	as_has_default_view_model_provider_factory	Method	viewmodel::store		ViewModelStoreOwner	Ref	Option<&dyn HasDefaultViewModelProviderFactory>	
+item	asLifecycleEventObserver	as_lifecycle_event_observer	Method	lifecycle		LifecycleObserver	Ref	Option<&dyn LifecycleEventObserver>	
+item	asOnRequeryFactory	as_on_requery_factory	Method	viewmodel::provider		ViewModelProviderFactory	Ref	Option<&dyn OnRequeryFactory>	
+item	aspectRatio	aspect_ratio	Method	picture_in_picture	PictureInPictureParams		Ref	Option<Rational>	
+item	build	build	Method	picture_in_picture	PictureInPictureParamsBuilder		Ref	PictureInPictureParams	
+item	build	build	Method	viewmodel::provider	InitializerViewModelFactoryBuilder		Ref	Rc<dyn ViewModelProviderFactory>	
+item	canonicalName	canonical_name	Method	viewmodel	KClass		Ref	&'static str	
+item	clear	clear	Method	saved_state	SavedStateWriter		Ref	()	
+item	clear	clear	Method	viewmodel::store	ViewModelStore		Ref	()	
+item	clearAllKeys	clear_all_keys	Method	viewmodel::store_provider	ViewModelStoreProvider		Ref	()	
+item	clearKey	clear_key	Method	viewmodel::store_provider	ViewModelStoreProvider		Ref	()	
+param	key	key	impl Into<AnyKey>	none		0
+item	clearSavedStateProvider	clear_saved_state_provider	Method	viewmodel::handle	SavedStateHandle		Ref	()	
+param	key	key	&str	none		0
+item	click	click	Method	picture_in_picture	RemoteAction		Ref	()	
+item	close	close	Method	viewmodel::store_provider	ReferenceToken		Ref	()	
+item	closeAction	close_action	Method	picture_in_picture	PictureInPictureParams		Ref	Option<&RemoteAction>	
+item	collectAsStateWithLifecycle	collect_as_state_with_lifecycle	Method	compose::flow	Flow	FlowLifecycleExtensions	Ref	State<T>	NAMED
+param	initial_value	initialValue	T	none		0
+param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
+param	min_active_state	minActiveState	LifecycleState	rust	LifecycleState::Started	0
+param	context	context	CoroutineContext	rust	CoroutineContext::new()	0
+item	collectAsStateWithLifecycle	collect_as_state_with_lifecycle_of	Method	compose::flow	Flow	FlowLifecycleExtensions	Ref	State<T>	NAMED
+param	initial_value	initialValue	T	none		0
+param	lifecycle	lifecycle	Lifecycle	none		0
+param	min_active_state	minActiveState	LifecycleState	rust	LifecycleState::Started	0
+param	context	context	CoroutineContext	rust	CoroutineContext::new()	0
+item	collectAsStateWithLifecycle	collect_as_state_with_lifecycle	Method	compose::flow	StateFlow	StateFlowLifecycleExtensions	Ref	State<T>	NAMED
+param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
+param	min_active_state	minActiveState	LifecycleState	rust	LifecycleState::Started	0
+param	context	context	CoroutineContext	rust	CoroutineContext::new()	0
+item	collectAsStateWithLifecycle	collect_as_state_with_lifecycle_of	Method	compose::flow	StateFlow	StateFlowLifecycleExtensions	Ref	State<T>	NAMED
+param	lifecycle	lifecycle	Lifecycle	none		0
+param	min_active_state	minActiveState	LifecycleState	rust	LifecycleState::Started	0
+param	context	context	CoroutineContext	rust	CoroutineContext::new()	0
+item	componentActivityImpl	component_activity_impl	Method	activity		ComponentActivity	Ref	&ComponentActivityImpl	
+item	configuredSaver	configured_saver	Function	saved_state::configuration			None	Saver<T>	
+param	serializer	serializer	Saver<T>	none		0
+param	configuration	configuration	&SavedStateConfiguration	none		0
+item	consumeRestoredStateForKey	consume_restored_state_for_key	Method	saved_state::registry	SavedStateRegistry		Ref	Option<SavedState>	
+param	key	key	&str	none		0
+item	contains	contains	Method	saved_state	SavedStateReader		Ref	bool	
+param	key	key	&str	none		0
+item	contains	contains	Method	viewmodel::handle	SavedStateHandle		Ref	bool	
+param	key	key	&str	none		0
+item	contains	contains	Method	viewmodel::provider	CreationExtras		Ref	bool	
+param	key	key	&CreationExtrasKey<T>	none		0
+item	contentDeepEquals	content_deep_equals	Method	saved_state	SavedStateReader		Ref	bool	
+param	other	other	&SavedState	none		0
+item	contentDeepHashCode	content_deep_hash_code	Method	saved_state	SavedStateReader		Ref	i32	
+item	contentDeepToString	content_deep_to_string	Method	saved_state	SavedStateReader		Ref	String	
+item	contentDescription	content_description	Method	picture_in_picture	RemoteAction		Ref	&str	
+item	copyOnlySet	copy_only_set	Method	picture_in_picture	PictureInPictureParams		RefMut	()	
+param	other	other	&PictureInPictureParams	none		0
+item	coroutineScope	coroutine_scope	Method	lifecycle	Lifecycle		Ref	LifecycleCoroutineScope	
+item	create	create	Function	saved_state::registry	SavedStateRegistryController		None	SavedStateRegistryController	
+param	owner	owner	Weak<dyn SavedStateRegistryOwner>	none		0
+item	create	create	Method	viewmodel::provider		ViewModelProviderFactory	Ref	Rc<dyn ViewModel>	
+param	model_class	modelClass	&KClass	none		0
+param	extras	extras	&CreationExtras	none		0
+item	create	create	Function	viewmodel::provider	ViewModelProvider		None	ViewModelProvider	
+param	owner	owner	&dyn ViewModelStoreOwner	none		0
+param	factory	factory	Option<Rc<dyn ViewModelProviderFactory>>	kotlin	null	0
+param	extras	extras	Option<CreationExtras>	kotlin	null	0
+item	create	create_from_store	Function	viewmodel::provider	ViewModelProvider		None	ViewModelProvider	
+param	store	store	ViewModelStore	none		0
+param	factory	factory	Option<Rc<dyn ViewModelProviderFactory>>	kotlin	null	0
+param	extras	extras	Option<CreationExtras>	kotlin	null	0
+item	createHandle	create_handle	Function	viewmodel::handle	SavedStateHandle		None	SavedStateHandle	
+param	restored_state	restoredState	Option<&SavedState>	none		0
+param	default_state	defaultState	Option<&SavedState>	none		0
+item	createInstance	create_instance	Method	viewmodel	KClass		Ref	Rc<dyn ViewModel>	
+param	extras	extras	&CreationExtras	none		0
+item	createSavedStateHandle	create_saved_state_handle	Method	viewmodel::handle	CreationExtras		Ref	SavedStateHandle	
+item	createUnsafe	create_unsafe	Function	registry	LifecycleRegistry		None	LifecycleRegistry	
+param	owner	owner	Weak<dyn LifecycleOwner>	none		0
+item	createWithData	create_with_data	Function	picture_in_picture	RemoteActionIcon		None	RemoteActionIcon	
+param	data	data	&[u8]	none		0
+param	offset	offset	i32	none		0
+param	length	length	i32	none		0
+item	createWithResource	create_with_resource	Function	picture_in_picture	RemoteActionIcon		None	RemoteActionIcon	
+param	package	package	&str	none		0
+param	name	name	&str	none		0
+item	current	current	Method	viewmodel::compose	LocalViewModelStoreOwnerLocal		Ref	Option<Rc<dyn ViewModelStoreOwner>>	
+item	currentState	current_state	Method	lifecycle		LifecycleImpl	Ref	LifecycleState	
+item	currentState	current_state	Method	lifecycle	Lifecycle		Ref	LifecycleState	
+item	currentStateAsState	current_state_as_state	Method	compose	Lifecycle		Ref	State<LifecycleState>	
+item	currentStateFlow	current_state_flow	Method	lifecycle		LifecycleImpl	Ref	Option<StateFlow<LifecycleState>>	
+item	currentStateFlow	current_state_flow	Method	lifecycle	Lifecycle		Ref	StateFlow<LifecycleState>	
+item	decodeFromSavedState	decode_from_saved_state	Function	saved_state::serialization			None	T	TURBOFISH
+param	saved_state	savedState	&SavedState	none		0
+item	decodeFromSavedState	decode_from_saved_state_configured	Function	saved_state::serialization			None	T	
+param	deserializer	deserializer	impl IntoSaver<T>	none		0
+param	saved_state	savedState	&SavedState	none		0
+param	configuration	configuration	&super::SavedStateConfiguration	none		0
+item	decodeFromSavedState	decode_from_saved_state_with	Function	saved_state::serialization			None	T	
+param	deserializer	deserializer	impl IntoSaver<T>	none		0
+param	saved_state	savedState	&SavedState	none		0
+item	defaultConfiguration	default_configuration	Function	saved_state::configuration	SavedStateConfiguration		None	SavedStateConfiguration	
+item	defaultViewModelCreationExtras	default_view_model_creation_extras	Method	viewmodel::store		HasDefaultViewModelProviderFactory	Ref	CreationExtras	
+item	defaultViewModelCreationExtras	default_view_model_creation_extras	Method	viewmodel::store	dyn ViewModelStoreOwner + '_		Ref	CreationExtras	
+item	defaultViewModelProviderFactory	default_view_model_provider_factory	Method	viewmodel::store		HasDefaultViewModelProviderFactory	Ref	Rc<dyn ViewModelProviderFactory>	
+item	defaultViewModelProviderFactory	default_view_model_provider_factory	Method	viewmodel::store	dyn ViewModelStoreOwner + '_		Ref	Rc<dyn ViewModelProviderFactory>	
+item	denominator	denominator	Method	picture_in_picture	Rational		Ref	i32	
+item	dispatchPictureInPictureModeChanged	dispatch_picture_in_picture_mode_changed	Method	activity	ComponentActivityImpl		Ref	()	
+param	in_picture_in_picture	inPictureInPicture	bool	none		0
+item	dispatchTopResumedActivityChanged	dispatch_top_resumed_activity_changed	Method	activity	ComponentActivityImpl		Ref	()	
+param	is_top_resumed	isTopResumed	bool	none		0
+param	is_in_multi_window_mode	isInMultiWindowMode	bool	none		0
+item	doubleValue	double_value	Method	picture_in_picture	Rational		Ref	f64	
+item	downFrom	down_from	Function	lifecycle	LifecycleEvent		None	Option<LifecycleEvent>	
+param	state	state	LifecycleState	none		0
+item	downTo	down_to	Function	lifecycle	LifecycleEvent		None	Option<LifecycleEvent>	
+param	state	state	LifecycleState	none		0
+item	dropUnlessResumed	drop_unless_resumed	Function	compose::owner			None	impl Fn() + Clone + 'static	KOMPOZABLE|NAMED
+param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
+param	block	block	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	dropUnlessStarted	drop_unless_started	Function	compose::owner			None	impl Fn() + Clone + 'static	KOMPOZABLE|NAMED
+param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
+param	block	block	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	enableSavedStateHandles	enable_saved_state_handles	Method	viewmodel::handle		SavedStateHandleSupport	Ref	()	
+item	encodeToSavedState	encode_to_saved_state	Function	saved_state::serialization			None	SavedState	
+param	value	value	&T	none		0
+item	encodeToSavedState	encode_to_saved_state_configured	Function	saved_state::serialization			None	SavedState	
+param	serializer	serializer	impl IntoSaver<T>	none		0
+param	value	value	&T	none		0
+param	configuration	configuration	&super::SavedStateConfiguration	none		0
+item	encodeToSavedState	encode_to_saved_state_with	Function	saved_state::serialization			None	SavedState	
+param	serializer	serializer	impl IntoSaver<T>	none		0
+param	value	value	&T	none		0
+item	enterPictureInPictureMode	enter_picture_in_picture_mode	Method	activity		ComponentActivity	Ref	bool	
+param	params	params	&PictureInPictureParams	none		0
+item	enterPictureInPictureMode	enter_picture_in_picture_mode	Method	picture_in_picture		ActivityWindow	Ref	bool	
+param	params	params	&PictureInPictureParams	none		0
+item	eventFlow	event_flow	Method	lifecycle	Lifecycle		Ref	Flow<LifecycleEvent>	
+item	expandedAspectRatio	expanded_aspect_ratio	Method	picture_in_picture	PictureInPictureParams		Ref	Option<Rational>	
+item	floatValue	float_value	Method	picture_in_picture	Rational		Ref	f32	
+item	flowWithLifecycle	flow_with_lifecycle	Method	repeat	Flow	LifecycleFlowExtensions	Ref	Flow<T>	NAMED
+param	lifecycle	lifecycle	Lifecycle	none		0
+param	min_active_state	minActiveState	LifecycleState	rust	LifecycleState::Started	0
+item	fromRc	from_rc	Function	viewmodel::compose		ViewModelRef	None	Self	
+param	model	model	Rc<Self::Model>	none		0
+item	fromSavedValue	from_saved_value	Function	saved_state	SavedState		None	SavedState	
+param	value	value	&SavedValue	none		0
+item	get	get	Method	viewmodel::handle	SavedStateHandle		Ref	Option<T>	TURBOFISH
+param	key	key	&str	none		0
+item	get	get	Method	viewmodel::provider	CreationExtras		Ref	Option<T>	
+param	key	key	&CreationExtrasKey<T>	none		0
+item	get	get	Method	viewmodel::provider	ViewModelProvider		Ref	Rc<T>	TURBOFISH
+item	get	get_class	Method	viewmodel::provider	ViewModelProvider		Ref	Rc<dyn ViewModel>	
+param	model_class	modelClass	&KClass	none		0
+item	get	get_class_keyed	Method	viewmodel::provider	ViewModelProvider		Ref	Rc<dyn ViewModel>	
+param	key	key	&str	none		0
+param	model_class	modelClass	&KClass	none		0
+item	get	get_keyed	Method	viewmodel::provider	ViewModelProvider		Ref	Rc<T>	TURBOFISH
+param	key	key	&str	none		0
+item	get	get	Method	viewmodel::store	ViewModelStore		Ref	Option<Rc<dyn ViewModel>>	
+param	key	key	impl Into<AnyKey>	none		0
+item	getBoolean	get_boolean	Method	saved_state	SavedStateReader		Ref	bool	
+param	key	key	&str	none		0
+item	getBooleanArray	get_boolean_array	Method	saved_state	SavedStateReader		Ref	Vec<bool>	
+param	key	key	&str	none		0
+item	getBooleanArrayOrNull	get_boolean_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<bool>>	
+param	key	key	&str	none		0
+item	getBooleanOrNull	get_boolean_or_null	Method	saved_state	SavedStateReader		Ref	Option<bool>	
+param	key	key	&str	none		0
+item	getChar	get_char	Method	saved_state	SavedStateReader		Ref	char	
+param	key	key	&str	none		0
+item	getCharArray	get_char_array	Method	saved_state	SavedStateReader		Ref	Vec<char>	
+param	key	key	&str	none		0
+item	getCharArrayOrNull	get_char_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<char>>	
+param	key	key	&str	none		0
+item	getCharOrNull	get_char_or_null	Method	saved_state	SavedStateReader		Ref	Option<char>	
+param	key	key	&str	none		0
+item	getCharSequence	get_char_sequence	Method	saved_state	SavedStateReader		Ref	String	
+param	key	key	&str	none		0
+item	getCharSequenceArray	get_char_sequence_array	Method	saved_state	SavedStateReader		Ref	Vec<String>	
+param	key	key	&str	none		0
+item	getCharSequenceArrayOrNull	get_char_sequence_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<String>>	
+param	key	key	&str	none		0
+item	getCharSequenceList	get_char_sequence_list	Method	saved_state	SavedStateReader		Ref	Vec<String>	
+param	key	key	&str	none		0
+item	getCharSequenceListOrNull	get_char_sequence_list_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<String>>	
+param	key	key	&str	none		0
+item	getCharSequenceOrNull	get_char_sequence_or_null	Method	saved_state	SavedStateReader		Ref	Option<String>	
+param	key	key	&str	none		0
+item	getCloseable	get_closeable	Method	viewmodel		ViewModelExtensions	Ref	Option<Rc<T>>	TURBOFISH
+param	key	key	&str	none		0
+item	getCloseable	get_closeable	Method	viewmodel	ViewModelImpl		Ref	Option<Rc<T>>	TURBOFISH
+param	key	key	&str	none		0
+item	getDouble	get_double	Method	saved_state	SavedStateReader		Ref	f64	
+param	key	key	&str	none		0
+item	getDoubleArray	get_double_array	Method	saved_state	SavedStateReader		Ref	Vec<f64>	
+param	key	key	&str	none		0
+item	getDoubleArrayOrNull	get_double_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<f64>>	
+param	key	key	&str	none		0
+item	getDoubleOrNull	get_double_or_null	Method	saved_state	SavedStateReader		Ref	Option<f64>	
+param	key	key	&str	none		0
+item	getFloat	get_float	Method	saved_state	SavedStateReader		Ref	f32	
+param	key	key	&str	none		0
+item	getFloatArray	get_float_array	Method	saved_state	SavedStateReader		Ref	Vec<f32>	
+param	key	key	&str	none		0
+item	getFloatArrayOrNull	get_float_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<f32>>	
+param	key	key	&str	none		0
+item	getFloatOrNull	get_float_or_null	Method	saved_state	SavedStateReader		Ref	Option<f32>	
+param	key	key	&str	none		0
+item	getInt	get_int	Method	saved_state	SavedStateReader		Ref	i32	
+param	key	key	&str	none		0
+item	getIntArray	get_int_array	Method	saved_state	SavedStateReader		Ref	Vec<i32>	
+param	key	key	&str	none		0
+item	getIntArrayOrNull	get_int_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<i32>>	
+param	key	key	&str	none		0
+item	getIntList	get_int_list	Method	saved_state	SavedStateReader		Ref	Vec<i32>	
+param	key	key	&str	none		0
+item	getIntListOrNull	get_int_list_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<i32>>	
+param	key	key	&str	none		0
+item	getIntOrNull	get_int_or_null	Method	saved_state	SavedStateReader		Ref	Option<i32>	
+param	key	key	&str	none		0
+item	getLong	get_long	Method	saved_state	SavedStateReader		Ref	i64	
+param	key	key	&str	none		0
+item	getLongArray	get_long_array	Method	saved_state	SavedStateReader		Ref	Vec<i64>	
+param	key	key	&str	none		0
+item	getLongArrayOrNull	get_long_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<i64>>	
+param	key	key	&str	none		0
+item	getLongOrNull	get_long_or_null	Method	saved_state	SavedStateReader		Ref	Option<i64>	
+param	key	key	&str	none		0
+item	getMutableStateFlow	get_mutable_state_flow	Method	viewmodel::handle	SavedStateHandle		Ref	MutableStateFlow<T>	
+param	key	key	&str	none		0
+param	initial_value	initialValue	T	none		0
+item	getOrCreate	get_or_create	Method	viewmodel::store_provider	ViewModelStoreProvider		Ref	ViewModelStore	
+param	key	key	impl Into<AnyKey>	none		0
+item	getOrCreateOwner	get_or_create_owner	Method	viewmodel::store_provider	ViewModelStoreProvider		Ref	Rc<dyn ViewModelStoreOwner>	NAMED
+param	key	key	impl Into<AnyKey>	none		0
+param	saved_state_registry_owner	savedStateRegistryOwner	Option<Rc<dyn SavedStateRegistryOwner>>	rust	None	0
+param	default_args	defaultArgs	Option<SavedState>	rust	None	0
+param	default_creation_extras	defaultCreationExtras	Option<CreationExtras>	rust	None	0
+param	default_factory	defaultFactory	Option<Rc<dyn ViewModelProviderFactory>>	rust	None	0
+item	getOrPut	get_or_put	Method	viewmodel::store	ViewModelStore		Ref	Rc<T>	
+param	key	key	impl Into<AnyKey>	none		0
+param	default_value	defaultValue	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	getSavedState	get_saved_state	Method	saved_state	SavedStateReader		Ref	SavedState	
+param	key	key	&str	none		0
+item	getSavedStateArray	get_saved_state_array	Method	saved_state	SavedStateReader		Ref	Vec<SavedState>	
+param	key	key	&str	none		0
+item	getSavedStateArrayOrNull	get_saved_state_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<SavedState>>	
+param	key	key	&str	none		0
+item	getSavedStateList	get_saved_state_list	Method	saved_state	SavedStateReader		Ref	Vec<SavedState>	
+param	key	key	&str	none		0
+item	getSavedStateListOrNull	get_saved_state_list_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<SavedState>>	
+param	key	key	&str	none		0
+item	getSavedStateOrNull	get_saved_state_or_null	Method	saved_state	SavedStateReader		Ref	Option<SavedState>	
+param	key	key	&str	none		0
+item	getSavedStateProvider	get_saved_state_provider	Method	saved_state::registry	SavedStateRegistry		Ref	Option<Rc<dyn SavedStateProvider>>	
+param	key	key	&str	none		0
+item	getStateFlow	get_state_flow	Method	viewmodel::handle	SavedStateHandle		Ref	StateFlow<T>	
+param	key	key	&str	none		0
+param	initial_value	initialValue	T	none		0
+item	getString	get_string	Method	saved_state	SavedStateReader		Ref	String	
+param	key	key	&str	none		0
+item	getStringArray	get_string_array	Method	saved_state	SavedStateReader		Ref	Vec<String>	
+param	key	key	&str	none		0
+item	getStringArrayOrNull	get_string_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<String>>	
+param	key	key	&str	none		0
+item	getStringList	get_string_list	Method	saved_state	SavedStateReader		Ref	Vec<String>	
+param	key	key	&str	none		0
+item	getStringListOrNull	get_string_list_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<String>>	
+param	key	key	&str	none		0
+item	getStringOrNull	get_string_or_null	Method	saved_state	SavedStateReader		Ref	Option<String>	
+param	key	key	&str	none		0
+item	getValue	get_value	Method	saved_state	SavedStateReader		Ref	Option<SavedValue>	
+param	key	key	&str	none		0
+item	handleLifecycleEvent	handle_lifecycle_event	Method	registry	LifecycleRegistry		Ref	()	
+param	event	event	LifecycleEvent	none		0
+item	hasSetActions	has_set_actions	Method	picture_in_picture	PictureInPictureParams		Ref	bool	
+item	hasSetAspectRatio	has_set_aspect_ratio	Method	picture_in_picture	PictureInPictureParams		Ref	bool	
+item	icon	icon	Method	picture_in_picture	RemoteAction		Ref	&RemoteActionIcon	
+item	id	id	Method	picture_in_picture	RemoteAction		Ref	u64	
+item	inEffect	in_effect	Method	saved_state::configuration	SavedStateConfiguration		Ref	R	
+param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	include	include	Method	saved_state::configuration	SerializersModuleBuilder		RefMut	()	
+param	module	module	&SerializersModule	none		0
+item	initializer	initializer	Method	viewmodel::provider	InitializerViewModelFactoryBuilder		Ref	()	
+param	initializer	initializer	impl Fn(&CreationExtras) -> VM + 'static	none		0	Fn	1	&CreationExtras	VM	CreationExtras	0	0
+item	instance	instance	Function	viewmodel::provider	NewInstanceFactory		None	Rc<NewInstanceFactory>	
+item	isAllowingSavingState	is_allowing_saving_state	Method	saved_state::registry	SavedStateRegistry		Ref	bool	
+item	isAtLeast	is_at_least	Method	lifecycle	LifecycleState		Value	bool	
+param	state	state	LifecycleState	none		0
+item	isAutoEnterEnabled	is_auto_enter_enabled	Method	picture_in_picture	PictureInPictureParams		Ref	bool	
+item	isCleared	is_cleared	Method	viewmodel	ViewModelImpl		Ref	bool	
+item	isEmpty	is_empty	Method	saved_state	SavedStateReader		Ref	bool	
+item	isEnabled	is_enabled	Method	picture_in_picture	RemoteAction		Ref	bool	
+item	isFinite	is_finite	Method	picture_in_picture	Rational		Ref	bool	
+item	isInMultiWindowMode	is_in_multi_window_mode	Method	activity		ComponentActivity	Ref	bool	
+item	isInMultiWindowMode	is_in_multi_window_mode	Method	picture_in_picture	TopResumedActivityChangedInfo		Ref	bool	
+item	isInPictureInPictureMode	is_in_picture_in_picture_mode	Method	activity		ComponentActivity	Ref	bool	
+item	isInPictureInPictureMode	is_in_picture_in_picture_mode	Method	picture_in_picture	PictureInPictureModeChangedInfo		Ref	bool	
+item	isInfinite	is_infinite	Method	picture_in_picture	Rational		Ref	bool	
+item	isInitialized	is_initialized	Method	viewmodel::provider	ViewModelLazy		Ref	bool	
+item	isInstance	is_instance	Method	viewmodel	KClass		Ref	bool	
+param	value	value	&dyn ViewModel	none		0
+item	isNan	is_nan	Method	picture_in_picture	Rational		Ref	bool	
+item	isNull	is_null	Method	saved_state	SavedStateReader		Ref	bool	
+param	key	key	&str	none		0
+item	isRestored	is_restored	Method	saved_state::registry	SavedStateRegistry		Ref	bool	
+item	isSeamlessResizeEnabled	is_seamless_resize_enabled	Method	picture_in_picture	PictureInPictureParams		Ref	bool	
+item	isTopResumed	is_top_resumed	Method	picture_in_picture	TopResumedActivityChangedInfo		Ref	bool	
+item	isTopResumedActivity	is_top_resumed_activity	Method	activity		ComponentActivity	Ref	bool	
+item	java	java	Method	viewmodel	KClass		Ref	KClass	
+item	keys	keys	Method	viewmodel::handle	SavedStateHandle		Ref	Vec<String>	
+item	keys	keys	Method	viewmodel::store	ViewModelStore		Ref	Vec<AnyKey>	
+item	kotlinSimpleName	kotlin_simple_name	Method	viewmodel	KClass		Value	KClass	
+param	simple	simple	&'static str	none		0
+item	launchWhenCreated	launch_when_created	Method	lifecycle	LifecycleCoroutineScope		Ref	Job	
+param	block	block	impl FnOnce(CoroutineScope) -> Fut + 'static	none		0	FnOnce	1	CoroutineScope	()	CoroutineScope	1	0
+item	launchWhenResumed	launch_when_resumed	Method	lifecycle	LifecycleCoroutineScope		Ref	Job	
+param	block	block	impl FnOnce(CoroutineScope) -> Fut + 'static	none		0	FnOnce	1	CoroutineScope	()	CoroutineScope	1	0
+item	launchWhenStarted	launch_when_started	Method	lifecycle	LifecycleCoroutineScope		Ref	Job	
+param	block	block	impl FnOnce(CoroutineScope) -> Fut + 'static	none		0	FnOnce	1	CoroutineScope	()	CoroutineScope	1	0
+item	lifecycle	lifecycle	Method	lifecycle		LifecycleOwner	Ref	Lifecycle	
+item	lifecycle	lifecycle	Method	lifecycle	LifecycleCoroutineScope		Ref	Option<Lifecycle>	
+item	lifecycle	lifecycle	Method	registry	LifecycleRegistry		Ref	Lifecycle	
+item	lifecycleScope	lifecycle_scope	Method	lifecycle		LifecycleOwnerExtensions	Ref	LifecycleCoroutineScope	
+item	markState	mark_state	Method	registry	LifecycleRegistry		Ref	()	
+param	state	state	LifecycleState	none		0
+item	maxNumPictureInPictureActions	max_num_picture_in_picture_actions	Method	activity		ComponentActivity	Ref	i32	
+item	maxNumPictureInPictureActions	max_num_picture_in_picture_actions	Method	picture_in_picture		ActivityWindow	Ref	i32	
+item	name	name	Method	lifecycle	LifecycleEvent		Value	&'static str	
+item	name	name	Method	lifecycle	LifecycleState		Value	&'static str	
+item	named	named	Method	viewmodel	KClass		Value	KClass	
+param	simple	simple	Option<&'static str>	none		0
+param	qualified	qualified	Option<&'static str>	none		0
+item	named	named	Function	viewmodel::provider	CreationExtrasKey		None	CreationExtrasKey<T>	CONST
+param	name	name	&'static str	none		0
+item	new	new	Function	activity	ComponentActivityImpl		None	ComponentActivityImpl	
+item	new	new	Function	compose::effect	LifecycleResumePauseEffectScope		None	LifecycleResumePauseEffectScope	
+param	lifecycle	lifecycle	Lifecycle	none		0
+item	new	new	Function	compose::effect	LifecycleStartStopEffectScope		None	LifecycleStartStopEffectScope	
+param	lifecycle	lifecycle	Lifecycle	none		0
+item	new	new	Function	lifecycle	Lifecycle		None	Lifecycle	
+param	lifecycle	lifecycle	Rc<dyn LifecycleImpl>	none		0
+item	new	new	Function	picture_in_picture	PictureInPictureModeChangedInfo		None	PictureInPictureModeChangedInfo	
+param	is_in_picture_in_picture_mode	isInPictureInPictureMode	bool	none		0
+item	new	new	Function	picture_in_picture	PictureInPictureParamsBuilder		None	PictureInPictureParamsBuilder	
+item	new	new	Function	picture_in_picture	Rational		None	Rational	
+param	numerator	numerator	i32	none		0
+param	denominator	denominator	i32	none		0
+item	new	new	Function	picture_in_picture	RemoteAction		None	RemoteAction	
+param	icon	icon	RemoteActionIcon	none		0
+param	title	title	impl Into<String>	none		0
+param	content_description	contentDescription	impl Into<String>	none		0
+param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	new	new	Function	picture_in_picture	TopResumedActivityChangedInfo		None	TopResumedActivityChangedInfo	
+param	is_top_resumed	isTopResumed	bool	none		0
+param	is_in_multi_window_mode	isInMultiWindowMode	bool	none		0
+item	new	new	Function	registry	LifecycleRegistry		None	LifecycleRegistry	
+param	provider	provider	Weak<dyn LifecycleOwner>	none		0
+item	new	new	Function	saved_state	SavedState		None	SavedState	
+item	new	new	Function	viewmodel	ViewModelImpl		None	ViewModelImpl	
+item	new	new	Function	viewmodel::handle	SavedStateHandle		None	SavedStateHandle	
+item	new	new	Function	viewmodel::provider	CreationExtrasKey		None	CreationExtrasKey<T>	
+item	new	new	Function	viewmodel::provider	InitializerViewModelFactoryBuilder		None	InitializerViewModelFactoryBuilder	
+item	new	new	Function	viewmodel::provider	ViewModelInitializer		None	ViewModelInitializer	
+param	clazz	clazz	KClass	none		0
+param	initializer	initializer	impl Fn(&CreationExtras) -> T + 'static	none		0	Fn	1	&CreationExtras	T	CreationExtras	0	0
+item	newInstance	new_instance	Function	viewmodel		ViewModel	None	Option<Self>	
+param	extras	extras	&CreationExtras	none		0
+item	numerator	numerator	Method	picture_in_picture	Rational		Ref	i32	
+item	observerCount	observer_count	Method	registry	LifecycleRegistry		Ref	i32	
+item	of	of	Function	activity	ComponentActivityImpl		None	ComponentActivityImpl	
+param	owners	owners	impl Fn() -> Rc<dyn ActivityOwners> + 'static	none		0	Fn	0	Rc<dyn ActivityOwners>		0	0
+item	of	of	Function	saved_state::configuration	SerialClass		None	SerialClass<T>	
+item	of	of	Function	viewmodel	KClass		None	KClass	TURBOFISH
+item	ofRuntimeClass	of_runtime_class	Function	viewmodel	KClass		None	KClass	
+param	class	class	kompoz_runtime::kt::KtRuntimeClass	none		0
+item	ofType	of_type	Function	viewmodel	KClass		None	KClass	TURBOFISH
+item	ofValue	of_value	Function	viewmodel	KClass		None	KClass	
+param	value	value	&T	none		0
+item	onCleared	on_cleared	Method	viewmodel		ViewModel	Ref	()	
+item	onCreate	on_create	Method	lifecycle		DefaultLifecycleObserver	Ref	()	
+param	owner	owner	&dyn LifecycleOwner	none		0
+item	onDestroy	on_destroy	Method	lifecycle		DefaultLifecycleObserver	Ref	()	
+param	owner	owner	&dyn LifecycleOwner	none		0
+item	onPause	on_pause	Method	lifecycle		DefaultLifecycleObserver	Ref	()	
+param	owner	owner	&dyn LifecycleOwner	none		0
+item	onPauseOrDispose	on_pause_or_dispose	Method	compose::effect	LifecycleResumePauseEffectScope		Ref	Box<dyn LifecyclePauseOrDisposeEffectResult>	
+param	on_pause_or_dispose_effect	onPauseOrDisposeEffect	impl FnOnce(&LifecycleResumePauseEffectScope) + 'static	none		0	FnOnce	1	&LifecycleResumePauseEffectScope	()	LifecycleResumePauseEffectScope	0	0
+item	onRequery	on_requery	Method	viewmodel::provider		OnRequeryFactory	Ref	()	
+param	view_model	viewModel	&Rc<dyn ViewModel>	none		0
+item	onResume	on_resume	Method	lifecycle		DefaultLifecycleObserver	Ref	()	
+param	owner	owner	&dyn LifecycleOwner	none		0
+item	onStart	on_start	Method	lifecycle		DefaultLifecycleObserver	Ref	()	
+param	owner	owner	&dyn LifecycleOwner	none		0
+item	onStateChanged	on_state_changed	Method	lifecycle		LifecycleEventObserver	Ref	()	
+param	source	source	&dyn LifecycleOwner	none		0
+param	event	event	LifecycleEvent	none		0
+item	onStop	on_stop	Method	lifecycle		DefaultLifecycleObserver	Ref	()	
+param	owner	owner	&dyn LifecycleOwner	none		0
+item	onStopOrDispose	on_stop_or_dispose	Method	compose::effect	LifecycleStartStopEffectScope		Ref	Box<dyn LifecycleStopOrDisposeEffectResult>	
+param	on_stop_or_dispose_effect	onStopOrDisposeEffect	impl FnOnce(&LifecycleStartStopEffectScope) + 'static	none		0	FnOnce	1	&LifecycleStartStopEffectScope	()	LifecycleStartStopEffectScope	0	0
+item	ordinal	ordinal	Method	lifecycle	LifecycleEvent		Value	i32	
+item	ordinal	ordinal	Method	lifecycle	LifecycleState		Value	i32	
+item	overwriteWith	overwrite_with	Method	saved_state::configuration	SerializersModule		Ref	SerializersModule	
+param	other	other	&SerializersModule	none		0
+item	owners	owners	Method	activity	ComponentActivityImpl		Ref	Rc<dyn ActivityOwners>	
+item	performAttach	perform_attach	Method	saved_state::registry	SavedStateRegistryController		Ref	()	
+item	performRestore	perform_restore	Method	saved_state::registry	SavedStateRegistryController		Ref	()	
+param	saved_state	savedState	Option<&SavedState>	none		0
+item	performSave	perform_save	Method	saved_state::registry	SavedStateRegistryController		Ref	()	
+param	out_bundle	outBundle	&SavedState	none		0
+item	pictureInPictureParams	picture_in_picture_params	Method	activity	ComponentActivityImpl		Ref	PictureInPictureParams	
+item	polymorphic	polymorphic	Method	saved_state::configuration	SerializersModuleBuilder		RefMut	()	
+param	base_class	baseClass	SerialClass<B>	none		0
+param	builder_action	builderAction	impl FnOnce(&mut PolymorphicModuleBuilder<B>)	kotlin	{}	0	FnOnce	1	&mut PolymorphicModuleBuilder<B>	()	PolymorphicModuleBuilder	0	0
+item	polymorphicRestorer	polymorphic_restorer	Function	saved_state::configuration			None	Option<Rc<dyn Fn(&SavedValue) -> Option<Rc<B>>>>	TURBOFISH
+param	name	name	&str	none		0
+item	polymorphicSaver	polymorphic_saver	Function	saved_state::configuration			None	Option<(&'static str, SavedValue)>	TURBOFISH
+param	value	value	&dyn Any	none		0
+item	providerMarkerKey	provider_marker_key	Function	viewmodel::store_provider	ViewModelStoreProvider		None	AnyKey	
+item	provides	provides	Method	viewmodel::compose	LocalViewModelStoreOwnerLocal		Ref	ProvidedValue	
+param	view_model_store_owner	viewModelStoreOwner	Rc<dyn ViewModelStoreOwner>	none		0
+item	ptrEq	ptr_eq	Method	saved_state	SavedState		Ref	bool	
+param	other	other	&SavedState	none		0
+item	put	put	Method	viewmodel::store	ViewModelStore		Ref	()	
+param	key	key	impl Into<AnyKey>	none		0
+param	view_model	viewModel	Rc<dyn ViewModel>	none		0
+item	putAll	put_all	Method	saved_state	SavedStateWriter		Ref	()	
+param	from	from	&SavedState	none		0
+item	putBoolean	put_boolean	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	bool	none		0
+item	putBooleanArray	put_boolean_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = bool>	none		0
+item	putChar	put_char	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	char	none		0
+item	putCharArray	put_char_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = char>	none		0
+item	putCharSequence	put_char_sequence	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl Into<String>	none		0
+item	putCharSequenceArray	put_char_sequence_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = impl Into<String>>	none		0
+item	putCharSequenceList	put_char_sequence_list	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = impl Into<String>>	none		0
+item	putDouble	put_double	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	f64	none		0
+item	putDoubleArray	put_double_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = f64>	none		0
+item	putFloat	put_float	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	f32	none		0
+item	putFloatArray	put_float_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = f32>	none		0
+item	putInt	put_int	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	i32	none		0
+item	putIntArray	put_int_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = i32>	none		0
+item	putIntList	put_int_list	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = i32>	none		0
+item	putLong	put_long	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	i64	none		0
+item	putLongArray	put_long_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = i64>	none		0
+item	putNull	put_null	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+item	putSavedState	put_saved_state	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	&SavedState	none		0
+item	putSavedStateArray	put_saved_state_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = SavedState>	none		0
+item	putSavedStateList	put_saved_state_list	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = SavedState>	none		0
+item	putString	put_string	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl Into<String>	none		0
+item	putStringArray	put_string_array	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = impl Into<String>>	none		0
+item	putStringList	put_string_list	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	impl IntoIterator<Item = impl Into<String>>	none		0
+item	putValue	put_value	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	SavedValue	none		0
+item	qualifiedName	qualified_name	Method	saved_state::configuration	SerialClass		Ref	&'static str	
+item	qualifiedName	qualified_name	Method	viewmodel	KClass		Ref	Option<&'static str>	
+item	read	read	Method	saved_state	SavedState		Ref	T	
+param	block	block	impl FnOnce(&SavedStateReader) -> T	none		0	FnOnce	1	&SavedStateReader	T	SavedStateReader	0	0
+item	registerSavedStateProvider	register_saved_state_provider	Method	saved_state::registry	SavedStateRegistry		Ref	()	
+param	key	key	&str	none		0
+param	provider	provider	Rc<dyn SavedStateProvider>	none		0	Fn	0	SavedState		0	0
+item	rememberIsInPipMode	remember_is_in_pip_mode	Function	activity			None	bool	KOMPOZABLE
+item	rememberIsTopResumedActivity	remember_is_top_resumed_activity	Function	activity			None	bool	KOMPOZABLE
+item	rememberLifecycleOwner	remember_lifecycle_owner	Function	compose::owner			None	Rc<dyn LifecycleOwner>	KOMPOZABLE|NAMED
+param	max_lifecycle	maxLifecycle	LifecycleState	rust	LifecycleState::Resumed	0
+param	parent	parent	Option<Rc<dyn LifecycleOwner>>	rust	Some(LocalLifecycleOwner.current())	0
+item	rememberSerializable	remember_serializable	Function	saved_state::configuration			None	T	
+param	serializer	serializer	Saver<T>	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberSerializable	remember_serializable_configured	Function	saved_state::configuration			None	T	
+param	serializer	serializer	Saver<T>	none		0
+param	configuration	configuration	SavedStateConfiguration	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberViewModelStoreOwner	remember_view_model_store_owner	Function	viewmodel::compose			None	Rc<dyn ViewModelStoreOwner>	KOMPOZABLE|NAMED
+param	parent	parent	Option<Rc<dyn ViewModelStoreOwner>>	rust	Some(required_owner(NOT_PRESENT))	0
+param	saved_state_registry_owner	savedStateRegistryOwner	Option<Rc<dyn SavedStateRegistryOwner>>	rust	Some(LocalSavedStateRegistryOwner.current())	0
+param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
+param	default_creation_extras	defaultCreationExtras	Option<CreationExtras>	rust	None	0
+param	default_factory	defaultFactory	Option<Rc<dyn ViewModelProviderFactory>>	rust	None	0
+item	rememberViewModelStoreOwner	remember_view_model_store_owner_keyed	Function	viewmodel::compose			None	Rc<dyn ViewModelStoreOwner>	KOMPOZABLE|NAMED
+param	key	key	impl Into<AnyKey>	none		0
+param	provider	provider	ViewModelStoreProvider	none		0
+param	saved_state_registry_owner	savedStateRegistryOwner	Option<Rc<dyn SavedStateRegistryOwner>>	rust	Some(LocalSavedStateRegistryOwner.current())	0
+item	rememberViewModelStoreOwner	remember_view_model_store_owner_of	Function	viewmodel::compose			None	Rc<dyn ViewModelStoreOwner>	KOMPOZABLE|NAMED
+param	provider	provider	ViewModelStoreProvider	none		0
+param	saved_state_registry_owner	savedStateRegistryOwner	Option<Rc<dyn SavedStateRegistryOwner>>	rust	Some(LocalSavedStateRegistryOwner.current())	0
+item	rememberViewModelStoreProvider	remember_view_model_store_provider	Function	viewmodel::compose			None	ViewModelStoreProvider	KOMPOZABLE|NAMED
+param	parent	parent	Option<Rc<dyn ViewModelStoreOwner>>	rust	Some(required_owner(NOT_PRESENT))	0
+param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
+param	default_creation_extras	defaultCreationExtras	Option<CreationExtras>	rust	None	0
+param	default_factory	defaultFactory	Option<Rc<dyn ViewModelProviderFactory>>	rust	None	0
+item	rememberViewModelStoreProvider	remember_view_model_store_provider_keyed	Function	viewmodel::compose			None	ViewModelStoreProvider	KOMPOZABLE|NAMED
+param	key	key	impl Into<AnyKey>	none		0
+param	parent	parent	Option<Rc<dyn ViewModelStoreOwner>>	rust	Some(required_owner(NOT_PRESENT))	0
+param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
+param	default_creation_extras	defaultCreationExtras	Option<CreationExtras>	rust	None	0
+param	default_factory	defaultFactory	Option<Rc<dyn ViewModelProviderFactory>>	rust	None	0
+item	remove	remove	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+item	remove	remove	Method	viewmodel::handle	SavedStateHandle		Ref	Option<T>	TURBOFISH
+param	key	key	&str	none		0
+item	removeObserver	remove_observer	Method	lifecycle		LifecycleImpl	Ref	()	
+param	observer	observer	Rc<dyn LifecycleObserver>	none		0	Fn	2	&dyn LifecycleOwner	LifecycleEvent	()		0	0
+item	removeObserver	remove_observer	Method	lifecycle	Lifecycle		Ref	()	
+param	observer	observer	Rc<dyn LifecycleObserver>	none		0	Fn	2	&dyn LifecycleOwner	LifecycleEvent	()		0	0
+item	removeOnPictureInPictureModeChangedListener	remove_on_picture_in_picture_mode_changed_listener	Method	activity		ComponentActivity	Ref	()	
+param	listener	listener	&Rc<dyn Fn(PictureInPictureModeChangedInfo)>	none		0	Fn	1	PictureInPictureModeChangedInfo	()		0	0
+item	removeOnTopResumedActivityChangedListener	remove_on_top_resumed_activity_changed_listener	Method	activity		ComponentActivity	Ref	()	
+param	listener	listener	&Consumer<TopResumedActivityChangedInfo>	none		0
+item	repeatOnLifecycle	repeat_on_lifecycle	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<()>	SUSPEND
+param	state	state	LifecycleState	none		0
+param	block	block	impl Fn(CoroutineScope) -> Fut + 'static	none		0	Fn	1	CoroutineScope	()	CoroutineScope	1	0
+item	repeatOnLifecycle	repeat_on_lifecycle	Method	repeat	Lifecycle		Ref	impl Future<Output = ()> + 'static + use<Fut, B>	SUSPEND
+param	state	state	LifecycleState	none		0
+param	block	block	B	none		0	Fn	1	CoroutineScope	()	CoroutineScope	1	0
+item	requestedOrientation	requested_orientation	Method	activity		ComponentActivity	Ref	i32	
+item	requestedOrientation	requested_orientation	Method	picture_in_picture		ActivityWindow	Ref	i32	
+item	runPauseOrOnDisposeEffect	run_pause_or_on_dispose_effect	Method	compose::effect		LifecyclePauseOrDisposeEffectResult	Ref	()	
+item	runStopOrDisposeEffect	run_stop_or_dispose_effect	Method	compose::effect		LifecycleStopOrDisposeEffectResult	Ref	()	
+item	saveState	save_state	Method	activity	ComponentActivityImpl		Ref	SavedState	
+item	saveState	save_state	Method	saved_state::registry		SavedStateProvider	Ref	SavedState	
+item	saveable	saveable	Method	viewmodel::handle	SavedStateHandle		Ref	T	
+param	key	key	&str	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	saveable	saveable_state	Method	viewmodel::handle	SavedStateHandle		Ref	MutableState<T>	
+param	key	key	&str	none		0
+param	state_saver	stateSaver	Saver<T>	none		0
+param	init	init	impl FnOnce() -> MutableState<T>	none		0	FnOnce	0	MutableState<T>		0	0
+item	saveable	saveable_with	Method	viewmodel::handle	SavedStateHandle		Ref	T	
+param	key	key	&str	none		0
+param	saver	saver	Saver<T>	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	saved	saved	Method	saved_state::serialization		SavedStateRegistryOwnerExtensions	Ref	SavedStateDelegate<T>	
+param	key	key	&str	none		0
+param	init	init	impl FnOnce() -> T + 'static	none		0	FnOnce	0	T		0	0
+item	saved	saved_with	Method	saved_state::serialization		SavedStateRegistryOwnerExtensions	Ref	SavedStateDelegate<T>	
+param	serializer	serializer	Saver<T>	none		0
+param	key	key	&str	none		0
+param	init	init	impl FnOnce() -> T + 'static	none		0	FnOnce	0	T		0	0
+item	saved	saved	Method	viewmodel::handle	SavedStateHandle		Ref	SavedStateDelegate<T>	
+param	key	key	&str	none		0
+param	init	init	impl FnOnce() -> T + 'static	none		0	FnOnce	0	T		0	0
+item	saved	saved_with	Method	viewmodel::handle	SavedStateHandle		Ref	SavedStateDelegate<T>	
+param	serializer	serializer	impl kompoz_runtime::IntoSaver<T>	none		0
+param	key	key	&str	none		0
+param	init	init	impl FnOnce() -> T + 'static	none		0	FnOnce	0	T		0	0
+item	savedState	saved_state	Function	saved_state			None	SavedState	
+param	builder_action	builderAction	impl FnOnce(&SavedStateWriter)	kotlin	{}	0	FnOnce	1	&SavedStateWriter	()	SavedStateWriter	0	0
+item	savedState	saved_state_from	Function	saved_state			None	SavedState	
+param	initial_state	initialState	&SavedState	none		0
+param	builder_action	builderAction	impl FnOnce(&SavedStateWriter)	kotlin	{}	0	FnOnce	1	&SavedStateWriter	()	SavedStateWriter	0	0
+item	savedState	saved_state_of	Function	saved_state			None	SavedState	
+param	initial_state	initialState	impl IntoIterator<Item = (K, SavedValue)>	none		0
+param	builder_action	builderAction	impl FnOnce(&SavedStateWriter)	kotlin	{}	0	FnOnce	1	&SavedStateWriter	()	SavedStateWriter	0	0
+item	savedStateProvider	saved_state_provider	Method	viewmodel::handle	SavedStateHandle		Ref	Rc<dyn SavedStateProvider>	
+item	savedStateRegistry	saved_state_registry	Method	saved_state::registry		SavedStateRegistryOwner	Ref	SavedStateRegistry	
+item	savedStateRegistry	saved_state_registry	Method	saved_state::registry	SavedStateRegistryController		Ref	SavedStateRegistry	
+item	serializersModule	serializers_module	Method	saved_state::configuration	SavedStateConfiguration		Ref	SerializersModule	
+item	serializersModule	serializers_module	Method	saved_state::configuration	SavedStateConfigurationBuilder		Ref	SerializersModule	
+item	set	set	Method	viewmodel::handle	SavedStateHandle		Ref	()	
+param	key	key	&str	none		0
+param	value	value	T	none		0
+item	set	set	Method	viewmodel::provider	MutableCreationExtras		Ref	()	
+param	key	key	&CreationExtrasKey<T>	none		0
+param	t	t	T	none		0
+item	setActions	set_actions	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	actions	actions	Vec<RemoteAction>	none		0
+item	setAspectRatio	set_aspect_ratio	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	aspect_ratio	aspectRatio	Option<Rational>	none		0
+item	setAutoEnterEnabled	set_auto_enter_enabled	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	auto_enter_enabled	autoEnterEnabled	bool	none		0
+item	setCloseAction	set_close_action	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	action	action	Option<RemoteAction>	none		0
+item	setCurrentState	set_current_state	Method	registry	LifecycleRegistry		Ref	()	
+param	state	state	LifecycleState	none		0
+item	setEnabled	set_enabled	Method	picture_in_picture	RemoteAction		Ref	()	
+param	enabled	enabled	bool	none		0
+item	setExpandedAspectRatio	set_expanded_aspect_ratio	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	expanded_aspect_ratio	expandedAspectRatio	Option<Rational>	none		0
+item	setPictureInPictureParams	set_picture_in_picture_params	Method	activity		ComponentActivity	Ref	()	
+param	params	params	&PictureInPictureParams	none		0
+item	setPictureInPictureParams	set_picture_in_picture_params	Method	picture_in_picture		ActivityWindow	Ref	()	
+param	params	params	&PictureInPictureParams	none		0
+item	setRecentsScreenshotEnabled	set_recents_screenshot_enabled	Method	activity		ComponentActivity	Ref	()	
+param	enabled	enabled	bool	none		0
+item	setRecentsScreenshotEnabled	set_recents_screenshot_enabled	Method	picture_in_picture		ActivityWindow	Ref	()	
+param	enabled	enabled	bool	none		0
+item	setRequestedOrientation	set_requested_orientation	Method	activity		ComponentActivity	Ref	()	
+param	requested_orientation	requestedOrientation	i32	none		0
+item	setRequestedOrientation	set_requested_orientation	Method	picture_in_picture		ActivityWindow	Ref	()	
+param	orientation	orientation	i32	none		0
+item	setSavedStateProvider	set_saved_state_provider	Method	viewmodel::handle	SavedStateHandle		Ref	()	
+param	key	key	&str	none		0
+param	provider	provider	Rc<dyn SavedStateProvider>	none		0	Fn	0	SavedState		0	0
+item	setSeamlessResizeEnabled	set_seamless_resize_enabled	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	seamless_resize_enabled	seamlessResizeEnabled	bool	none		0
+item	setSerializersModule	set_serializers_module	Method	saved_state::configuration	SavedStateConfigurationBuilder		RefMut	()	
+param	module	module	SerializersModule	none		0
+item	setShouldShowIcon	set_should_show_icon	Method	picture_in_picture	RemoteAction		Ref	()	
+param	should_show_icon	shouldShowIcon	bool	none		0
+item	setSourceRectHint	set_source_rect_hint	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	launch_bounds	launchBounds	Option<IntRect>	none		0
+item	setSubtitle	set_subtitle	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	subtitle	subtitle	Option<String>	none		0
+item	setTitle	set_title	Method	picture_in_picture	PictureInPictureParamsBuilder		Value	PictureInPictureParamsBuilder	
+param	title	title	Option<String>	none		0
+item	setValue	set_value	Method	viewmodel::handle	SavedStateHandle		Ref	()	
+param	key	key	&str	none		0
+param	value	value	SavedValue	none		0
+item	setWindow	set_window	Method	activity	ComponentActivityImpl		Ref	()	
+param	window	window	Option<Rc<dyn ActivityWindow>>	none		0
+item	setWindowSize	set_window_size	Method	activity	ComponentActivityImpl		Ref	()	
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+item	shouldShowIcon	should_show_icon	Method	picture_in_picture	RemoteAction		Ref	bool	
+item	simpleName	simple_name	Method	viewmodel	KClass		Ref	Option<&'static str>	
+item	size	size	Method	saved_state	SavedStateReader		Ref	i32	
+item	sourceRectHint	source_rect_hint	Method	picture_in_picture	PictureInPictureParams		Ref	Option<IntRect>	
+item	subclass	subclass	Method	saved_state::configuration	PolymorphicModuleBuilder		RefMut	()	
+param	clazz	clazz	SerialClass<K>	none		0
+item	subclass	subclass_serializer	Method	saved_state::configuration	PolymorphicModuleBuilder		RefMut	()	
+param	serializer	serializer	Saver<K>	none		0
+item	subclassNames	subclass_names	Method	saved_state::configuration	SerializersModule		Ref	Vec<&'static str>	TURBOFISH
+item	subtitle	subtitle	Method	picture_in_picture	PictureInPictureParams		Ref	Option<&str>	
+item	targetState	target_state	Method	lifecycle	LifecycleEvent		Value	LifecycleState	
+item	title	title	Method	picture_in_picture	PictureInPictureParams		Ref	Option<&str>	
+item	title	title	Method	picture_in_picture	RemoteAction		Ref	&str	
+item	toMap	to_map	Method	saved_state	SavedStateReader		Ref	BTreeMap<String, SavedValue>	
+item	toSavedValue	to_saved_value	Method	saved_state	SavedState		Ref	SavedValue	
+item	unregisterSavedStateProvider	unregister_saved_state_provider	Method	saved_state::registry	SavedStateRegistry		Ref	()	
+param	key	key	&str	none		0
+item	upFrom	up_from	Function	lifecycle	LifecycleEvent		None	Option<LifecycleEvent>	
+param	state	state	LifecycleState	none		0
+item	upTo	up_to	Function	lifecycle	LifecycleEvent		None	Option<LifecycleEvent>	
+param	state	state	LifecycleState	none		0
+item	upcast	upcast	Function	saved_state::configuration		PolymorphicBase	None	Rc<Self>	
+param	value	value	K	none		0
+item	validateValue	validate_value	Function	viewmodel::handle	SavedStateHandle		None	bool	
+param	value	value	&SavedValue	none		0
+item	value	value	Method	viewmodel::provider	ViewModelLazy		Ref	Rc<VM>	
+item	viewModel	view_model	Function	viewmodel::compose			None	T	KOMPOZABLE|NAMED|TURBOFISH
+param	view_model_store_owner	viewModelStoreOwner	Rc<dyn ViewModelStoreOwner>	rust	required_owner(NO_OWNER)	0
+param	key	key	Option<String>	rust	None	0
+param	factory	factory	Option<Rc<dyn ViewModelProviderFactory>>	rust	None	0
+param	extras	extras	Option<CreationExtras>	rust	None	0
+item	viewModel	view_model_of	Function	viewmodel::compose			None	Rc<dyn ViewModel>	KOMPOZABLE|NAMED
+param	model_class	modelClass	KClass	none		0
+param	view_model_store_owner	viewModelStoreOwner	Rc<dyn ViewModelStoreOwner>	rust	required_owner(NO_OWNER)	0
+param	key	key	Option<String>	rust	None	0
+param	factory	factory	Option<Rc<dyn ViewModelProviderFactory>>	rust	None	0
+param	extras	extras	Option<CreationExtras>	rust	None	0
+item	viewModel	view_model_with	Function	viewmodel::compose			None	Rc<VM>	KOMPOZABLE|NAMED
+param	view_model_store_owner	viewModelStoreOwner	Rc<dyn ViewModelStoreOwner>	rust	required_owner(NO_OWNER)	0
+param	key	key	Option<String>	rust	None	0
+param	initializer	initializer	impl Fn(&CreationExtras) -> VM + 'static	none		0	Fn	1	&CreationExtras	VM	CreationExtras	0	0
+item	viewModelFactory	view_model_factory	Function	viewmodel::provider			None	Rc<dyn ViewModelProviderFactory>	
+param	builder	builder	impl FnOnce(&InitializerViewModelFactoryBuilder)	none		0	FnOnce	1	&InitializerViewModelFactoryBuilder	()	InitializerViewModelFactoryBuilder	0	0
+item	viewModelImpl	view_model_impl	Method	viewmodel		ViewModel	Ref	&ViewModelImpl	
+item	viewModelScope	view_model_scope	Method	viewmodel		ViewModelExtensions	Ref	CoroutineScope	
+item	viewModelScope	view_model_scope	Method	viewmodel	ViewModelImpl		Ref	CoroutineScope	
+item	viewModelStore	view_model_store	Method	viewmodel::store		ViewModelStoreOwner	Ref	ViewModelStore	
+item	whenCreated	when_created	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<T>	SUSPEND
+param	block	block	impl FnOnce(CoroutineScope) -> Fut + 'static	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
+item	whenCreated	when_created	Method	pausing	Lifecycle		Ref	impl Future<Output = T> + 'static + use<T, Fut, B>	SUSPEND
+param	block	block	B	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
+item	whenResumed	when_resumed	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<T>	SUSPEND
+param	block	block	impl FnOnce(CoroutineScope) -> Fut + 'static	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
+item	whenResumed	when_resumed	Method	pausing	Lifecycle		Ref	impl Future<Output = T> + 'static + use<T, Fut, B>	SUSPEND
+param	block	block	B	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
+item	whenStarted	when_started	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<T>	SUSPEND
+param	block	block	impl FnOnce(CoroutineScope) -> Fut + 'static	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
+item	whenStarted	when_started	Method	pausing	Lifecycle		Ref	impl Future<Output = T> + 'static + use<T, Fut, B>	SUSPEND
+param	block	block	B	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
+item	whenStateAtLeast	when_state_at_least	Method	pausing	Lifecycle		Ref	impl Future<Output = T> + 'static + use<T, Fut, B>	SUSPEND
+param	min_state	minState	LifecycleState	none		0
+param	block	block	B	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
+item	window	window	Method	activity	ComponentActivityImpl		Ref	Option<Rc<dyn ActivityWindow>>	
+item	windowSize	window_size	Method	activity	ComponentActivityImpl		Ref	(i32, i32)	
+item	withCloseables	with_closeables	Function	viewmodel	ViewModelImpl		None	ViewModelImpl	
+param	closeables	closeables	impl IntoIterator<Item = Rc<dyn AutoCloseable>>	none		0
+item	withCreated	with_created	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<R>	SUSPEND
+param	block	block	impl FnOnce() -> R + 'static	none		0	FnOnce	0	R		0	0
+item	withCreated	with_created	Method	repeat	Lifecycle		Ref	impl Future<Output = R> + 'static + use<R, B>	SUSPEND
+param	block	block	B	none		0	FnOnce	0	R		0	0
+item	withResumed	with_resumed	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<R>	SUSPEND
+param	block	block	impl FnOnce() -> R + 'static	none		0	FnOnce	0	R		0	0
+item	withResumed	with_resumed	Method	repeat	Lifecycle		Ref	impl Future<Output = R> + 'static + use<R, B>	SUSPEND
+param	block	block	B	none		0	FnOnce	0	R		0	0
+item	withScope	with_scope	Function	viewmodel	ViewModelImpl		None	ViewModelImpl	
+param	view_model_scope	viewModelScope	CoroutineScope	none		0
+item	withScopeAndCloseables	with_scope_and_closeables	Function	viewmodel	ViewModelImpl		None	ViewModelImpl	
+param	view_model_scope	viewModelScope	CoroutineScope	none		0
+param	closeables	closeables	impl IntoIterator<Item = Rc<dyn AutoCloseable>>	none		0
+item	withSource	with_source	Method	picture_in_picture	PictureInPictureParams		Ref	PictureInPictureParams	
+param	source	source	Option<IntRect>	none		0
+item	withStarted	with_started	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<R>	SUSPEND
+param	block	block	impl FnOnce() -> R + 'static	none		0	FnOnce	0	R		0	0
+item	withStarted	with_started	Method	repeat	Lifecycle		Ref	impl Future<Output = R> + 'static + use<R, B>	SUSPEND
+param	block	block	B	none		0	FnOnce	0	R		0	0
+item	withStateAtLeast	with_state_at_least	Method	lifecycle		LifecycleOwnerExtensions	Ref	LocalFuture<R>	SUSPEND
+param	state	state	LifecycleState	none		0
+param	block	block	impl FnOnce() -> R + 'static	none		0	FnOnce	0	R		0	0
+item	withStateAtLeast	with_state_at_least	Method	repeat	Lifecycle		Ref	impl Future<Output = R> + 'static + use<R, B>	SUSPEND
+param	state	state	LifecycleState	none		0
+param	block	block	B	none		0	FnOnce	0	R		0	0
+item	write	write	Method	saved_state	SavedState		Ref	T	
+param	block	block	impl FnOnce(&SavedStateWriter) -> T	none		0	FnOnce	1	&SavedStateWriter	T	SavedStateWriter	0	0
+deref	ActivityOwners	LifecycleOwner
+deref	ActivityOwners	SavedStateRegistryOwner
+deref	ActivityOwners	ViewModelStoreOwner
+deref	CloseableCoroutineScope	AutoCloseable
+deref	ComponentActivity	ActivityOwners
+deref	ComposeLifecycleOwner	LifecycleOwner
+deref	DefaultLifecycleObserver	LifecycleObserver
+deref	DefaultViewModelProviderFactory	ViewModelProviderFactory
+deref	DelegateInner	SavedStateProvider
+deref	HandlesVmFactory	ViewModelProviderFactory
+deref	HasDefaultViewModelProviderFactory	KtClassOf
+deref	InitializerViewModelFactory	ViewModelProviderFactory
+deref	LifecycleCoroutineScope	CoroutineScope
+deref	LifecycleEventObserver	LifecycleObserver
+deref	LifecycleImpl	KtClassOf
+deref	LifecycleObserver	KtClassOf
+deref	LifecycleOwner	KtClassOf
+deref	LifecycleOwnerExtensions	LifecycleOwner
+deref	LifecyclePauseOrDisposeEffectResult	KtClassOf
+deref	LifecycleRegistry	Lifecycle
+deref	LifecycleResumePauseEffectScope	LifecycleOwner
+deref	LifecycleStartStopEffectScope	LifecycleOwner
+deref	LifecycleStopOrDisposeEffectResult	KtClassOf
+deref	MutableCreationExtras	CreationExtras
+deref	MyActivity	ComponentActivity
+deref	NewInstanceFactory	ViewModelProviderFactory
+deref	OnRequeryFactory	KtClassOf
+deref	OwnOwners	LifecycleOwner
+deref	OwnOwners	SavedStateRegistryOwner
+deref	OwnOwners	ViewModelStoreOwner
+deref	ReferenceToken	AutoCloseable
+deref	Registry	LifecycleImpl
+deref	SavedState	Saveable
+deref	SavedStateHandleAttacher	LifecycleEventObserver
+deref	SavedStateHandleAttacher	LifecycleObserver
+deref	SavedStateHandleSupport	SavedStateRegistryOwner
+deref	SavedStateHandleSupport	ViewModelStoreOwner
+deref	SavedStateHandlesProvider	SavedStateProvider
+deref	SavedStateHandlesVM	ViewModel
+deref	SavedStateProvider	KtClassOf
+deref	SavedStateRegistryOwner	LifecycleOwner
+deref	SavedStateRegistryOwnerExtensions	SavedStateRegistryOwner
+deref	SavedStateStoreOwner	HasDefaultViewModelProviderFactory
+deref	SavedStateStoreOwner	LifecycleOwner
+deref	SavedStateStoreOwner	SavedStateRegistryOwner
+deref	SavedStateStoreOwner	ViewModelStoreOwner
+deref	SavedStateViewModelFactory	ViewModelProviderFactory
+deref	ScopeObserver	LifecycleEventObserver
+deref	ScopeObserver	LifecycleObserver
+deref	StateHolder	ViewModel
+deref	StoreOwner	HasDefaultViewModelProviderFactory
+deref	StoreOwner	ViewModelStoreOwner
+deref	ViewModel	KtClassOf
+deref	ViewModelExtensions	ViewModel
+deref	ViewModelProviderFactory	KtClassOf
+deref	ViewModelStoreOwner	KtClassOf
+type	CreationExtras.Key	CreationExtrasKey
+type	Lifecycle	Lifecycle
+type	Lifecycle.Event	LifecycleEvent
+type	Lifecycle.State	LifecycleState
+type	PictureInPictureParams.Builder	PictureInPictureParamsBuilder
+type	SavedStateConfiguration.Builder	SavedStateConfigurationBuilder
+type	ViewModelProvider.Factory	ViewModelProviderFactory
+type	ViewModelProvider.NewInstanceFactory	NewInstanceFactory
+type	ViewModelProvider.OnRequeryFactory	OnRequeryFactory
+type	android.app.PictureInPictureParams	PictureInPictureParams
+type	android.app.RemoteAction	RemoteAction
+type	android.content.pm.ActivityInfo	ActivityInfo
+type	android.graphics.drawable.Icon	RemoteActionIcon
+type	android.util.Rational	Rational
+type	androidx.core.app.PictureInPictureModeChangedInfo	PictureInPictureModeChangedInfo
+generics	CreationExtrasKey	1	T
+generics	PolymorphicBase	1	K
+generics	PolymorphicModuleBuilder	1	B
+generics	SavedStateDelegate	1	T
+generics	SerialClass	1	T
+generics	ViewModelLazy	1	VM
+fn-bounds	compose::effect		LifecycleResumeEffect	1	K	PartialEq + Clone
+fn-bounds	compose::effect		LifecycleStartEffect	1	K	PartialEq + Clone
+fn-bounds	viewmodel::handle	SavedStateHandle	new_with	1	K	Into<String>
+fn-bounds	viewmodel::provider	InitializerViewModelFactoryBuilder	add_initializer	1	T	ViewModel
+fn-bounds	saved_state::serialization		decode_from_saved_state	1	T	Saveable
+fn-bounds	saved_state::serialization		encode_to_saved_state	1	T	Saveable
+fn-bounds	viewmodel::handle	SavedStateHandle	get	1	T	Saveable
+fn-bounds	viewmodel::provider	CreationExtras	get	1	T	Clone
+fn-bounds	viewmodel::provider	ViewModelProvider	get	1	T	ViewModel
+fn-bounds	viewmodel::provider	ViewModelProvider	get_keyed	1	T	ViewModel
+fn-bounds	viewmodel		get_closeable	1	T	AutoCloseable
+fn-bounds	viewmodel	ViewModelImpl	get_closeable	1	T	AutoCloseable
+fn-bounds	viewmodel::handle	SavedStateHandle	get_mutable_state_flow	1	T	Saveable + Clone + PartialEq + Send
+fn-bounds	viewmodel::store	ViewModelStore	get_or_put	1	T	ViewModel
+fn-bounds	viewmodel::handle	SavedStateHandle	get_state_flow	1	T	Saveable + Clone + PartialEq + Send
+fn-bounds	viewmodel::provider	InitializerViewModelFactoryBuilder	initializer	1	VM	ViewModel
+fn-bounds	lifecycle	LifecycleCoroutineScope	launch_when_created	1	Fut	Future<Output = ()>
+fn-bounds	lifecycle	LifecycleCoroutineScope	launch_when_resumed	1	Fut	Future<Output = ()>
+fn-bounds	lifecycle	LifecycleCoroutineScope	launch_when_started	1	Fut	Future<Output = ()>
+fn-bounds	viewmodel::provider	ViewModelInitializer	new	1	T	ViewModel
+fn-bounds	viewmodel	KClass	of	1	T	ViewModel
+fn-bounds	viewmodel	KClass	of_type	1	T	Any
+fn-bounds	viewmodel	KClass	of_value	1	T	kompoz_runtime::kt::KtClassOf
+fn-bounds	saved_state::configuration		remember_serializable	1	T	Clone
+fn-bounds	saved_state::configuration		remember_serializable_configured	1	T	Clone
+fn-bounds	viewmodel::handle	SavedStateHandle	remove	1	T	Saveable
+fn-bounds	lifecycle		repeat_on_lifecycle	1	Fut	Future<Output = ()>
+fn-bounds	repeat	Lifecycle	repeat_on_lifecycle	2	Fut	Future<Output = ()>	B	Fn(CoroutineScope) -> Fut
+fn-bounds	viewmodel::handle	SavedStateHandle	saveable	1	T	Saveable + Clone
+fn-bounds	viewmodel::handle	SavedStateHandle	saveable_state	1	T	PartialEq + Clone + Send + Sync
+fn-bounds	viewmodel::handle	SavedStateHandle	saveable_with	1	T	Clone
+fn-bounds	saved_state::serialization		saved	1	T	Saveable + Clone
+fn-bounds	saved_state::serialization		saved_with	1	T	Clone
+fn-bounds	viewmodel::handle	SavedStateHandle	saved	1	T	Saveable + Clone
+fn-bounds	viewmodel::handle	SavedStateHandle	saved_with	1	T	Clone
+fn-bounds	saved_state		saved_state_of	1	K	Into<String>
+fn-bounds	viewmodel::handle	SavedStateHandle	set	1	T	Saveable
+fn-bounds	saved_state::configuration	PolymorphicModuleBuilder	subclass	1	K	Saveable
+fn-bounds	viewmodel::compose		view_model	1	T	ViewModelRef
+fn-bounds	viewmodel::compose		view_model_with	1	VM	ViewModel
+fn-bounds	lifecycle		when_created	2	T		Fut	Future<Output = T>
+fn-bounds	pausing	Lifecycle	when_created	3	T		Fut	Future<Output = T>	B	FnOnce(CoroutineScope) -> Fut
+fn-bounds	lifecycle		when_resumed	2	T		Fut	Future<Output = T>
+fn-bounds	pausing	Lifecycle	when_resumed	3	T		Fut	Future<Output = T>	B	FnOnce(CoroutineScope) -> Fut
+fn-bounds	lifecycle		when_started	2	T		Fut	Future<Output = T>
+fn-bounds	pausing	Lifecycle	when_started	3	T		Fut	Future<Output = T>	B	FnOnce(CoroutineScope) -> Fut
+fn-bounds	pausing	Lifecycle	when_state_at_least	3	T		Fut	Future<Output = T>	B	FnOnce(CoroutineScope) -> Fut
+fn-bounds	repeat	Lifecycle	with_created	2	R		B	FnOnce() -> R
+fn-bounds	repeat	Lifecycle	with_resumed	2	R		B	FnOnce() -> R
+fn-bounds	repeat	Lifecycle	with_started	2	R		B	FnOnce() -> R
+fn-bounds	repeat	Lifecycle	with_state_at_least	2	R		B	FnOnce() -> R
+base	ComponentActivity	ComponentActivity	1		1	component_activity_impl	0	0
+base	ViewModel	ViewModel	0		1	view_model_impl	0	0
+param-bounds	ViewModelLazy	1	1	ViewModel
+supertraits-only	ActivityOwners
+package	ActivityInfo
+package	ActivityOwners
+package	ActivityWindow
+package	AnyKey
+package	CloseableCoroutineScope
+package	ComponentActivity
+package	ComponentActivityImpl
+package	Consumer
+package	CreationExtras
+package	DEFAULT_ARGS_KEY
+package	DefaultLifecycleObserver
+package	DefaultViewModelProviderFactory
+package	HasDefaultViewModelProviderFactory
+package	Icon
+package	InitializerViewModelFactoryBuilder
+package	KClass
+package	Lifecycle
+package	LifecycleCoroutineScope
+package	LifecycleDestroyedException
+package	LifecycleEventEffect
+package	LifecycleEventObserver
+package	LifecycleImpl
+package	LifecycleObserver
+package	LifecycleOwner
+package	LifecycleOwnerExtensions
+package	LifecyclePauseOrDisposeEffectResult
+package	LifecycleRegistry
+package	LifecycleResumeEffect
+package	LifecycleResumePauseEffectScope
+package	LifecycleStartEffect
+package	LifecycleStartStopEffectScope
+package	LifecycleStopOrDisposeEffectResult
+package	LocalActivity
+package	LocalFuture
+package	LocalLifecycleOwner
+package	LocalSavedStateRegistryOwner
+package	LocalViewModelStoreOwner
+package	LocalViewModelStoreOwnerLocal
+package	MutableCreationExtras
+package	PictureInPictureModeChangedInfo
+package	PictureInPictureParams
+package	PolymorphicBase
+package	PolymorphicModuleBuilder
+package	Rational
+package	ReferenceToken
+package	RemoteAction
+package	SAVED_STATE_REGISTRY_OWNER_KEY
+package	SavedState
+package	SavedStateConfiguration
+package	SavedStateDelegate
+package	SavedStateHandle
+package	SavedStateHandleSupport
+package	SavedStateProvider
+package	SavedStateReader
+package	SavedStateRegistry
+package	SavedStateRegistryController
+package	SavedStateRegistryOwner
+package	SavedStateRegistryOwnerExtensions
+package	SavedStateViewModelFactory
+package	SavedStateWriter
+package	SerialClass
+package	SerializersModule
+package	SerializersModuleBuilder
+package	TopResumedActivityChangedInfo
+package	VIEW_MODEL_KEY
+package	VIEW_MODEL_STORE_OWNER_KEY
+package	ViewModel
+package	ViewModelExtensions
+package	ViewModelImpl
+package	ViewModelInitializer
+package	ViewModelLazy
+package	ViewModelProvider
+package	ViewModelRef
+package	ViewModelStore
+package	ViewModelStoreOwner
+package	ViewModelStoreProvider
+package	acquireToken
+package	action
+package	actions
+package	addCloseable
+package	addInitializer
+package	addObserver
+package	addOnPictureInPictureModeChangedListener
+package	addOnTopResumedActivityChangedListener
+package	android
+package	androidx
+package	asDefaultLifecycleObserver
+package	asHasDefaultViewModelProviderFactory
+package	asLifecycleEventObserver
+package	asOnRequeryFactory
+package	aspectRatio
+package	autoEnterEnabled
+package	build
+package	canonicalName
+package	clear
+package	clearAllKeys
+package	clearKey
+package	clearSavedStateProvider
+package	click
+package	close
+package	closeAction
+package	collectAsStateWithLifecycle
+package	componentActivityImpl
+package	configuredSaver
+package	consumeRestoredStateForKey
+package	contains
+package	contentDeepEquals
+package	contentDeepHashCode
+package	contentDeepToString
+package	contentDescription
+package	copyOnlySet
+package	coroutineScope
+package	create
+package	createInstance
+package	createSavedStateHandle
+package	current
+package	currentState
+package	currentStateAsState
+package	currentStateFlow
+package	decodeFromSavedState
+package	defaultViewModelCreationExtras
+package	defaultViewModelProviderFactory
+package	denominator
+package	dispatchPictureInPictureModeChanged
+package	dispatchTopResumedActivityChanged
+package	doubleValue
+package	dropUnlessResumed
+package	dropUnlessStarted
+package	enableSavedStateHandles
+package	enabled
+package	encodeToSavedState
+package	enterPictureInPictureMode
+package	eventFlow
+package	expandedAspectRatio
+package	floatValue
+package	flowWithLifecycle
+package	fromRc
+package	get
+package	getBoolean
+package	getBooleanArray
+package	getBooleanArrayOrNull
+package	getBooleanOrNull
+package	getChar
+package	getCharArray
+package	getCharArrayOrNull
+package	getCharOrNull
+package	getCharSequence
+package	getCharSequenceArray
+package	getCharSequenceArrayOrNull
+package	getCharSequenceList
+package	getCharSequenceListOrNull
+package	getCharSequenceOrNull
+package	getCloseable
+package	getDouble
+package	getDoubleArray
+package	getDoubleArrayOrNull
+package	getDoubleOrNull
+package	getFloat
+package	getFloatArray
+package	getFloatArrayOrNull
+package	getFloatOrNull
+package	getInt
+package	getIntArray
+package	getIntArrayOrNull
+package	getIntList
+package	getIntListOrNull
+package	getIntOrNull
+package	getLong
+package	getLongArray
+package	getLongArrayOrNull
+package	getLongOrNull
+package	getMutableStateFlow
+package	getOrCreate
+package	getOrCreateOwner
+package	getOrPut
+package	getSavedState
+package	getSavedStateArray
+package	getSavedStateArrayOrNull
+package	getSavedStateList
+package	getSavedStateListOrNull
+package	getSavedStateOrNull
+package	getSavedStateProvider
+package	getStateFlow
+package	getString
+package	getStringArray
+package	getStringArrayOrNull
+package	getStringList
+package	getStringListOrNull
+package	getStringOrNull
+package	getValue
+package	handleLifecycleEvent
+package	hasSetActions
+package	hasSetAspectRatio
+package	icon
+package	id
+package	inEffect
+package	include
+package	initializer
+package	isAllowingSavingState
+package	isAtLeast
+package	isAutoEnterEnabled
+package	isCleared
+package	isEmpty
+package	isEnabled
+package	isFinite
+package	isInMultiWindowMode
+package	isInPictureInPictureMode
+package	isInfinite
+package	isInitialized
+package	isInstance
+package	isNan
+package	isNull
+package	isRestored
+package	isSeamlessResizeEnabled
+package	isTopResumed
+package	isTopResumedActivity
+package	java
+package	keys
+package	kotlinSimpleName
+package	launchWhenCreated
+package	launchWhenResumed
+package	launchWhenStarted
+package	lifecycle
+package	lifecycleScope
+package	markState
+package	maxNumPictureInPictureActions
+package	name
+package	named
+package	newInstance
+package	numerator
+package	observerCount
+package	onCleared
+package	onCreate
+package	onDestroy
+package	onPause
+package	onPauseOrDispose
+package	onRequery
+package	onResume
+package	onStart
+package	onStateChanged
+package	onStop
+package	onStopOrDispose
+package	ordinal
+package	overwriteWith
+package	owners
+package	performAttach
+package	performRestore
+package	performSave
+package	pictureInPictureParams
+package	polymorphic
+package	polymorphicRestorer
+package	polymorphicSaver
+package	provides
+package	ptrEq
+package	put
+package	putAll
+package	putBoolean
+package	putBooleanArray
+package	putChar
+package	putCharArray
+package	putCharSequence
+package	putCharSequenceArray
+package	putCharSequenceList
+package	putDouble
+package	putDoubleArray
+package	putFloat
+package	putFloatArray
+package	putInt
+package	putIntArray
+package	putIntList
+package	putLong
+package	putLongArray
+package	putNull
+package	putSavedState
+package	putSavedStateArray
+package	putSavedStateList
+package	putString
+package	putStringArray
+package	putStringList
+package	putValue
+package	qualifiedName
+package	read
+package	recentsScreenshotEnabled
+package	registerSavedStateProvider
+package	rememberIsInPipMode
+package	rememberIsTopResumedActivity
+package	rememberLifecycleOwner
+package	rememberSerializable
+package	rememberViewModelStoreOwner
+package	rememberViewModelStoreProvider
+package	remove
+package	removeObserver
+package	removeOnPictureInPictureModeChangedListener
+package	removeOnTopResumedActivityChangedListener
+package	repeatOnLifecycle
+package	requestedOrientation
+package	runPauseOrOnDisposeEffect
+package	runStopOrDisposeEffect
+package	saveState
+package	saveable
+package	saved
+package	savedState
+package	savedStateProvider
+package	savedStateRegistry
+package	seamlessResizeEnabled
+package	serializersModule
+package	set
+package	setActions
+package	setAspectRatio
+package	setAutoEnterEnabled
+package	setCloseAction
+package	setCurrentState
+package	setEnabled
+package	setExpandedAspectRatio
+package	setPictureInPictureParams
+package	setRecentsScreenshotEnabled
+package	setRequestedOrientation
+package	setSavedStateProvider
+package	setSeamlessResizeEnabled
+package	setSerializersModule
+package	setShouldShowIcon
+package	setSourceRectHint
+package	setSubtitle
+package	setTitle
+package	setValue
+package	setWindow
+package	setWindowSize
+package	shouldShowIcon
+package	simpleName
+package	size
+package	sourceRectHint
+package	subclass
+package	subclassNames
+package	subtitle
+package	targetState
+package	title
+package	toMap
+package	toSavedValue
+package	unregisterSavedStateProvider
+package	upcast
+package	value
+package	viewModel
+package	viewModelFactory
+package	viewModelImpl
+package	viewModelScope
+package	viewModelStore
+package	whenCreated
+package	whenResumed
+package	whenStarted
+package	whenStateAtLeast
+package	window
+package	windowSize
+package	withCreated
+package	withResumed
+package	withSource
+package	withStarted
+package	withStateAtLeast
+package	write

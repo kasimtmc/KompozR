@@ -1,0 +1,33 @@
+[package]
+name = "kompoz-navigation"
+description = "KompozR's navigation (androidx.navigation 2.10: navigation-common, navigation-runtime, navigation-compose): NavHost, NavController, the navigation graph and its builders, typed routes (#[derive(Route)]), NavType, deep links, NavOptions, back stack entries with their lifecycles, ViewModels and saved state (Navigation 3 is kompoz-navigation3)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# (navigation-compose: NavHost's AnimatedContent and SeekableTransitionState, the destinations' transitions)
+kompoz-animation = { path = "../../core/kompoz-animation" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+# (#[derive(Route)] and #[derive(RouteValue)])
+kompoz-macros = { path = "../../core/kompoz-macros" }
+# (navigation-compose: NavHost's back handler and its predictive back)
+kompoz-navigationevent = { path = "../../core/kompoz-navigationevent" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
+# (the host's deep links: DeepLinks; navigation-compose's Modifier, Alignment, Dialog)
+kompoz-ui = { path = "../../core/kompoz-ui" }
+
+[dev-dependencies]
+# (navigation-compose's tests: NavHost composed in a test rule's host — its screens' texts, buttons, scrolling lists)
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+[[test]]
+name = "nav_host"
+harness = false

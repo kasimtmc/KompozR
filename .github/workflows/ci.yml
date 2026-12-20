@@ -318,6 +318,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: display-shots
           path: shots/
           if-no-files-found: ignore
@@ -336,6 +337,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: wayland-display-test-runs
           path: |
             /tmp/kompoz-wayland-test-*/
@@ -433,6 +435,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: counter-shots
           path: |
             before.png
@@ -442,10 +445,11 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: gpu-golden-differences
           path: |
-            crates/kompoz-gpu/tests/golden/*.actual.png
-            crates/kompoz-gpu/tests/golden/*.diff.png
+            crates/core/kompoz-gpu/tests/golden/*.actual.png
+            crates/core/kompoz-gpu/tests/golden/*.diff.png
             target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 
@@ -676,6 +680,7 @@ jobs:
           unzip -l examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/(arm64-v8a|x86_64)/libshowcase.so'
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: kompozr-showcase-android
           path: examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk
       # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
@@ -688,6 +693,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk ../../../webview-apk/webview-debug.apk
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: kompozr-webview-android
           path: webview-apk/webview-debug.apk
       # (examples/filekit's app, FileKit's dialogs checked on the emulator: the same project, another crate's library)
@@ -699,6 +705,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk ../../../filekit-apk/filekit-debug.apk
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: kompozr-filekit-android
           path: filekit-apk/filekit-debug.apk
       # (examples/videowindow's app, a video's window checked on the emulator: external surfaces, picture-in-picture,
@@ -711,6 +718,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk ../../../videowindow-apk/videowindow-debug.apk
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: kompozr-videowindow-android
           path: videowindow-apk/videowindow-debug.apk
 
@@ -911,6 +919,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: android-emulator
           path: android-ci/
           if-no-files-found: ignore
@@ -1245,6 +1254,7 @@ jobs:
         if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: showcase-windows-x86_64
           path: dist/showcase/
           if-no-files-found: ignore
@@ -1252,6 +1262,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: windows-shots
           path: |
             shots/
@@ -1440,12 +1451,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: macos-shots
           path: |
             before.png
             shot.png
-            crates/kompoz-gpu/tests/golden/*.actual.png
-            crates/kompoz-gpu/tests/golden/*.diff.png
+            crates/core/kompoz-gpu/tests/golden/*.actual.png
+            crates/core/kompoz-gpu/tests/golden/*.diff.png
             target/tmp/showcase-shots/*/*.png
             shots/
             target/tmp/macos-display/
@@ -1545,6 +1557,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
+          retention-days: 7
           name: web-gpu-${{ matrix.browser }}
           path: |
             target/web-gpu-test/*.png
@@ -1590,6 +1603,7 @@ jobs:
         run: cargo test -p xtask --test new_app -- --nocapture
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: showcase-linux-packages
           path: |
             dist/*.tar.gz
@@ -1634,6 +1648,7 @@ jobs:
       - run: npm run package
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: kompozr-vscode
           path: editors/vscode-kompozr/*.vsix
 
@@ -1655,6 +1670,7 @@ jobs:
       - run: gradle-retry-on-429 ./gradlew --no-daemon buildPlugin test verifyPlugin
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: kompozr-jetbrains
           path: editors/jetbrains-kompozr/build/distributions/*.zip
 
