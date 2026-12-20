@@ -49,9 +49,10 @@ assume ci-times  2
 # target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's
 # load are noise; a target only goes down by a commit, or up with its reason in the commit message).
 # - full: everything (main, a tag, by hand; a change to the core, the build, the workflow): the time before.
-# - platform: a package carrying a platform's code changed, so that platform's jobs run (Windows' and macOS' the
-#   longest).
-# - packages: a library without platform code (kompoz-sonner): the linux, docs, features, web-check jobs.
+# - platform: another platform's job runs (Windows', macOS', Android's, the browsers'), as a package it tests or
+#   builds is affected: nearly every library, since the showcase shows it (kompoz-sonner: 17 jobs, estimated 188 and
+#   770 — the packages job, 114 runner minutes, by hand only; on a pull request no packages, emulator or JetBrains).
+# - packages: the Linux jobs only (a guide example: linux, docs, web-check).
 # - docs: the docs checks only.
 # - other: a job's own files only (the editors' extensions, a script).
 target full      240   900

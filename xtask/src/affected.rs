@@ -15,10 +15,15 @@
 //!   and implicit features; every target's dependencies) — so a library's change affects the umbrella and the apps
 //!   that enable it, not an app that doesn't.
 //! - A change of the core (the umbrella's own build, no feature: [`CORE_ROOT`]) or of xtask means everything.
-//! - The jobs: [`JOBS`], one table, what each covers; a job runs if one of its entries holds. A platform's job runs
-//!   when a changed package carries that platform's code ([`PLATFORMS`], checked against the code by a test; the core
-//!   carries every platform): code the platform doesn't gate compiles and runs alike everywhere, and the Linux jobs
-//!   test it and its dependents.
+//! - The jobs: [`JOBS`], one table, what each tests or builds (from its steps in ci.yml: every `-p`, example and
+//!   xtask command that builds an app; `--check` holds the table to them); a job runs if one of its entries holds. A
+//!   job runs when a package it tests or builds is affected, on the job's own platform (its build of the package
+//!   follows that target's dependencies: [`cfg_holds`]), so a library the showcase shows runs every job that renders
+//!   the showcase (the GPU goldens, the browsers, Windows, macOS, Android). The platform is the job's, not a filter on
+//!   the changed package; it narrows one thing only: a step over the affected packages on another platform
+//!   (`$CARGO_ARGS`: [`Covers::Workspace`]) counts those that carry the platform's code ([`PLATFORMS`], checked
+//!   against the code by `--check`), as a package without it compiles to the same code there, which the linux job
+//!   tests.
 //!
 //! On a push to main, a tag and a run by hand (by default) CI asks for `--full`: every job, every package. The output
 //! is text, or JSON (`--json`), and GitHub Actions' outputs (`--github-output "$GITHUB_OUTPUT"`): `full`, `jobs` and
@@ -59,7 +64,7 @@ pub(crate) const DOCS: &[&str] = &["docs/**", "*.md", "LICENSE", "NOTICE"];
 pub(crate) const NOTHING: &[&str] =
     &[".gitignore", ".github/workflows/miri-weekly.yml", "scripts/install.sh", "scripts/install.ps1"];
 
-/// A platform whose code a package can carry (what a platform's job builds and runs).
+/// A platform: a target a job builds for, and whose code a package can carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Platform {
     Linux,
@@ -67,46 +72,127 @@ pub(crate) enum Platform {
     Macos,
     Android,
     Web,
-    /// Drawing on a GPU: the GPU crate's dependents, and the examples whose shots the gpu job compares.
-    Gpu,
 }
 
 impl Platform {
+    pub(crate) const ALL: [Platform; 5] = [Linux, Windows, Macos, Android, Web];
+
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Platform::Linux => "linux",
-            Platform::Windows => "windows",
-            Platform::Macos => "macos",
-            Platform::Android => "android",
-            Platform::Web => "web",
-            Platform::Gpu => "gpu",
+            Linux => "linux",
+            Windows => "windows",
+            Macos => "macos",
+            Android => "android",
+            Web => "web",
+        }
+    }
+
+    /// A `cfg` key's value on the platform's targets; `None` where they differ (the Android ABIs' arch, Windows' gnu
+    /// and msvc) or for a key not known here.
+    fn cfg(self, key: &str) -> Option<&'static str> {
+        match (self, key) {
+            (Linux, "target_os") => Some("linux"),
+            (Windows, "target_os") => Some("windows"),
+            (Macos, "target_os") => Some("macos"),
+            (Android, "target_os") => Some("android"),
+            (Web, "target_os") => Some("unknown"),
+            (Windows, "target_family") => Some("windows"),
+            (Web, "target_family") => Some("wasm"),
+            (_, "target_family") => Some("unix"),
+            (Macos, "target_vendor") => Some("apple"),
+            (Web, "target_arch") => Some("wasm32"),
+            _ => None,
         }
     }
 }
 
-use Platform::{Android, Gpu, Linux, Macos, Web, Windows};
+use Platform::{Android, Linux, Macos, Web, Windows};
 
-/// The platforms' code each package outside the core carries (the core's crates carry every platform): its
-/// `cfg(target_os = …)` / `cfg(unix)` / wasm modules and dependencies, its `android/` module, its JavaScript on the web
-/// (`[package.metadata.kompoz.web]`), its Windows resources (`windows/`), and for `gpu` a dependency on kompoz-gpu.
-/// A package not here carries none. `platforms_are_declared` checks this against the code.
+/// Whether a dependency's `target` (`cfg(…)` or a target triple) holds on `platform`'s targets; one it can't tell
+/// (a key not known, an arch the platform's targets differ in) holds, as the dependency may be built there.
+pub(crate) fn cfg_holds(target: &str, platform: Platform) -> bool {
+    let target = target.trim();
+    match target.strip_prefix("cfg(").and_then(|t| t.strip_suffix(')')) {
+        Some(expr) => cfg_eval(expr, platform).unwrap_or(true),
+        None => match platform {
+            Linux => target.contains("-linux-") && !target.contains("android"),
+            Windows => target.contains("-windows"),
+            Macos => target.contains("-apple-"),
+            Android => target.contains("android"),
+            Web => target.starts_with("wasm32"),
+        },
+    }
+}
+
+/// A `cfg` predicate's value on the platform: `None` if not known.
+fn cfg_eval(expr: &str, platform: Platform) -> Option<bool> {
+    let expr = expr.trim();
+    for (op, all) in [("all(", true), ("any(", false)] {
+        if let Some(inner) = expr.strip_prefix(op).and_then(|e| e.strip_suffix(')')) {
+            let mut unknown = false;
+            for part in split_cfg_list(inner) {
+                match cfg_eval(part, platform) {
+                    Some(v) if v != all => return Some(v),
+                    None => unknown = true,
+                    _ => {}
+                }
+            }
+            return if unknown { None } else { Some(all) };
+        }
+    }
+    if let Some(inner) = expr.strip_prefix("not(").and_then(|e| e.strip_suffix(')')) {
+        return cfg_eval(inner, platform).map(|v| !v);
+    }
+    match expr.split_once('=') {
+        Some((key, value)) => platform.cfg(key.trim()).map(|v| v == value.trim().trim_matches('"')),
+        None => match expr {
+            "unix" => Some(platform.cfg("target_family") == Some("unix")),
+            "windows" => Some(platform == Windows),
+            _ => None,
+        },
+    }
+}
+
+/// A `cfg` list's predicates (`a, b(c, d), e`): split at the top level's commas.
+fn split_cfg_list(list: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let (mut depth, mut start) = (0, 0);
+    for (i, c) in list.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(&list[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&list[start..]);
+    parts.into_iter().filter(|p| !p.trim().is_empty()).collect()
+}
+
+/// The platforms' code each package outside the core carries (the core's crates carry every platform; the
+/// umbrella, the core's root, what is said here): its `cfg(target_os = …)` / `cfg(unix)` / wasm modules and dependencies,
+/// its `android/` module, its JavaScript on the web (`[package.metadata.kompoz.web]`), its Windows resources
+/// (`windows/`). A package not here carries none. `--check` checks this against the code ([`sniff_platforms`]).
 pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
+    // (the umbrella: its Kotlin desktop test's shortcuts, macOS' own)
+    ("kompoz", &[Macos]),
     ("kompoz-authentication", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
     ("kompoz-haptics", &[Linux, Macos, Android, Web]),
-    ("kompoz-lsp", &[Linux, Macos, Android, Gpu]),
-    ("kompoz-media", &[Linux, Windows, Macos, Android, Web, Gpu]),
+    ("kompoz-lsp", &[Linux, Macos, Android]),
+    ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-media-control", &[Linux, Windows, Macos]),
     ("kompoz-media-dash", &[Android]),
     ("kompoz-media-engine", &[Macos, Web]),
     ("kompoz-media-hls", &[Android]),
-    ("kompoz-media-player", &[Gpu]),
     ("kompoz-media-session", &[Android, Web]),
     ("kompoz-media-smoothstreaming", &[Android]),
-    ("kompoz-media-transformer", &[Gpu]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
@@ -116,33 +202,40 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-storage-volumes", &[Linux, Windows, Macos, Android]),
     ("kompoz-test", &[Web]),
     ("kompoz-thread", &[Web]),
-    ("kompoz-tray", &[Linux, Windows, Macos, Gpu]),
-    ("kompoz-video", &[Linux, Windows, Macos, Android, Web, Gpu]),
+    ("kompoz-tray", &[Linux, Windows, Macos]),
+    ("kompoz-video", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-vpx", &[Web]),
     ("kompoz-web-decoder", &[Web]),
     ("kompoz-webview", &[Linux, Windows, Macos, Android, Web]),
-    // The examples: their platforms' tests (the Windows, macOS and display jobs run them), their shots (gpu).
-    ("counter", &[Linux, Windows, Macos, Gpu]),
-    ("counter-kotlin", &[Linux, Windows, Macos, Gpu]),
-    ("showcase", &[Linux, Windows, Macos, Android, Web, Gpu]),
+    // The examples: their platforms' tests (the Windows, macOS and display jobs run them).
+    ("counter", &[Linux, Windows, Macos]),
+    ("counter-kotlin", &[Linux, Windows, Macos]),
+    ("showcase", &[Linux, Windows, Macos, Android, Web]),
     ("filekit", &[Android]),
     ("videowindow", &[Android]),
     ("webview", &[Android, Web]),
 ];
 
-/// What a job covers: it runs when one of its entries holds.
+/// What a job tests or builds: it runs when one of its entries holds.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Covers {
     /// Every run (the selection itself, the final check).
     Always,
-    /// Any affected package (the Linux job's build, tests and checks of the workspace).
+    /// Any affected package: the job's steps over the affected packages on Linux (or wasm32, the one 32-bit target).
     AnyPackage,
     /// A docs file touched ([`DOCS`]).
     Docs,
-    /// One of these packages affected (its build has a changed package): the packages the job builds and tests.
-    Packages(&'static [&'static str]),
-    /// A changed package carrying the platform's code.
-    Platform(Platform),
+    /// The packages the job's steps build or test on the platform (`-p`, an example, an xtask command's app): one
+    /// of them affected there (its build for the platform, with every feature and its dev-dependencies, has a changed
+    /// package).
+    Packages(Platform, &'static [&'static str]),
+    /// The job's steps over the affected packages on the platform (`$CARGO_ARGS`, or `--workspace`): an affected
+    /// package there that carries the platform's code ([`PLATFORMS`]; a core crate every platform's, but the
+    /// umbrella, which is in [`PLATFORMS`]). One without it compiles to the same code as on Linux, where the linux job tests it.
+    Workspace(Platform),
+    /// The umbrella's core alone (`-p kompoz` without features): a change to it runs everything, so this entry never
+    /// selects a job by itself; it says what the steps build (`--check`).
+    Core,
     /// One of these files touched (`dir/**`, `*.ext` at the root, or a path).
     Files(&'static [&'static str]),
 }
@@ -167,46 +260,148 @@ const MIRI: &[&str] = &[
 /// The umbrella with every feature (every library) and the examples, each alone.
 const FEATURES: &[&str] = &["kompoz", "counter", "counter-kotlin", "filekit", "videowindow", "webview", "showcase"];
 const NATIVE_LAYER_SCRIPT: &str = "scripts/check-native-layer.py";
+/// The gpu job's: the renderer's and the video plug-in's goldens, the app core and the video surface, the Counters'
+/// and the showcase's headless runs (the showcase shows every library: its pages against their approved pictures).
+const GPU: &[&str] =
+    &["kompoz-gpu", "kompoz-video", "kompoz-platform", "kompoz-media-player", "counter", "counter-kotlin", "showcase"];
+/// The system-facing crates the cross job checks on the other ABIs (Android's x86_64, Intel macOS).
+const CROSS_ABIS: &[&str] = &[
+    "kompoz-runtime",
+    "kompoz-text",
+    "kompoz-gpu",
+    "kompoz-platform",
+    "kompoz-webview",
+    "kompoz-filekit",
+    "kompoz-secrets",
+    "kompoz-folder-watch",
+    "kompoz-storage-volumes",
+    "kompoz-authentication",
+    "kompoz-haptics",
+    "kompoz-camera",
+    "kompoz-single-instance",
+    "kompoz-notifications",
+    "kompoz-tray",
+];
+/// The Android apps the android job builds (Gradle: the showcase's APK, the WebView's, FileKit's and the video
+/// window's checks) and the emulator runs.
+const ANDROID_APPS: &[&str] = &["showcase", "webview", "filekit", "videowindow"];
+/// The Windows job's packages besides the affected ones: the renderer and the video plug-in on WARP, the Counters,
+/// the showcase (its headless pictures, its window, packaged by windows-dist), the platform's windows, the media
+/// player on Media Foundation, the media controls, the WebView, the file dialogs.
+const WINDOWS: &[&str] = &[
+    "showcase",
+    "kompoz-gpu",
+    "kompoz-video",
+    "counter",
+    "counter-kotlin",
+    "kompoz-platform",
+    "kompoz-media",
+    "kompoz-media-control",
+    "kompoz-webview",
+    "kompoz-filekit",
+];
+/// The macOS job's: as Windows' on Metal, the video surface too.
+const MACOS: &[&str] = &[
+    "kompoz-gpu",
+    "kompoz-video",
+    "kompoz-platform",
+    "kompoz-media-player",
+    "counter",
+    "counter-kotlin",
+    "showcase",
+    "kompoz-media",
+    "kompoz-media-control",
+    "kompoz-webview",
+    "kompoz-filekit",
+];
+/// The web-gpu job's in the browser: the renderer's and the video plug-in's GPU tests, the Counter and the showcase
+/// (`web test`, `media-check`: its threaded decoder, kompoz-web-decoder), the WebView's check (examples/webview).
+const WEB_GPU: &[&str] = &["kompoz-gpu", "kompoz-video", "counter", "showcase", "webview", "kompoz-web-decoder"];
+/// What `web test` compares the browser's shots with: the same apps run natively, headless (lavapipe).
+const WEB_GPU_NATIVE: &[&str] = &["counter", "showcase"];
 
 /// The jobs that wait for every other: the check branch protection requires, and the times'.
 const FINAL: &[&str] = &["ci-ok", "ci-times"];
 
-/// CI's jobs: the one table the selection is computed from.
+/// CI's jobs: the one table the selection is computed from. Each says what its steps test or build (`--check` holds
+/// it to ci.yml's steps: [`step_packages`]).
 pub(crate) const JOBS: &[Job] = &[
     Job { name: "changes", covers: &[Covers::Always] },
-    // The workspace's format, generators' checks, clippy and tests (of the affected packages), budgets.
+    // The workspace's format, generators' checks, clippy and tests (of the affected packages), budgets (the
+    // counter's size: its step runs if the counter is affected).
     Job { name: "linux", covers: &[Covers::AnyPackage] },
     // `docs --check` (the guide's and READMEs' quoted examples against docs/guide/examples), `components-list
     // --check` (docs/components.md against the API index, which every package's index fragments make).
     Job { name: "docs", covers: &[Covers::AnyPackage, Covers::Docs] },
-    Job { name: "linux-wpe", covers: &[Covers::Packages(&["kompoz-webview"])] },
-    Job { name: "linux-display", covers: &[Covers::Platform(Linux), Covers::Files(&[NATIVE_LAYER_SCRIPT])] },
-    Job { name: "gpu", covers: &[Covers::Platform(Gpu)] },
-    Job { name: "shaders", covers: &[Covers::Packages(&["kompoz-gpu"])] },
-    Job { name: "miri", covers: &[Covers::Packages(MIRI)] },
-    Job { name: "lsp", covers: &[Covers::Packages(&["kompoz-lsp"])] },
-    Job { name: "features", covers: &[Covers::Packages(FEATURES)] },
-    Job { name: "cross", covers: &[Covers::Platform(Windows), Covers::Platform(Macos), Covers::Platform(Android)] },
-    Job { name: "android", covers: &[Covers::Platform(Android)] },
-    Job { name: "android-emulator", covers: &[Covers::Platform(Android)] },
+    Job { name: "linux-wpe", covers: &[Covers::Packages(Linux, &["kompoz-webview"])] },
+    // (the Counter on Weston and Xvfb, the showcase's native video layer, the platform's display tests)
+    Job {
+        name: "linux-display",
+        covers: &[
+            Covers::Packages(Linux, &["counter", "showcase", "kompoz-platform"]),
+            Covers::Files(&[NATIVE_LAYER_SCRIPT]),
+        ],
+    },
+    Job { name: "gpu", covers: &[Covers::Packages(Linux, GPU)] },
+    // (the .slang sources are kompoz-gpu's)
+    Job { name: "shaders", covers: &[Covers::Packages(Linux, &["kompoz-gpu"])] },
+    Job { name: "miri", covers: &[Covers::Packages(Linux, MIRI)] },
+    Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp"])] },
+    Job { name: "features", covers: &[Covers::Packages(Linux, FEATURES)] },
+    Job {
+        name: "cross",
+        covers: &[
+            Covers::Workspace(Windows),
+            Covers::Workspace(Android),
+            Covers::Workspace(Macos),
+            Covers::Core,
+            Covers::Packages(Android, CROSS_ABIS),
+            Covers::Packages(Macos, CROSS_ABIS),
+        ],
+    },
+    Job { name: "android", covers: &[Covers::Workspace(Android), Covers::Packages(Android, ANDROID_APPS)] },
+    // (the android job's APKs on the emulator, the showcase's headless program for x86_64, xtask driving it)
+    Job {
+        name: "android-emulator",
+        covers: &[Covers::Packages(Android, ANDROID_APPS), Covers::Packages(Linux, &["xtask"])],
+    },
     Job {
         name: "windows",
-        covers: &[Covers::Platform(Windows), Covers::Files(&[NATIVE_LAYER_SCRIPT, "LICENSE", "NOTICE"])],
+        covers: &[
+            Covers::Workspace(Windows),
+            Covers::Packages(Windows, WINDOWS),
+            Covers::Files(&[NATIVE_LAYER_SCRIPT, "LICENSE", "NOTICE"]),
+        ],
     },
-    Job { name: "macos", covers: &[Covers::Platform(Macos), Covers::Files(&[NATIVE_LAYER_SCRIPT])] },
+    Job {
+        name: "macos",
+        covers: &[Covers::Workspace(Macos), Covers::Packages(Macos, MACOS), Covers::Files(&[NATIVE_LAYER_SCRIPT])],
+    },
     // The workspace for wasm32 (clippy): the one 32-bit target, where code no platform gates can still differ.
     Job { name: "web-check", covers: &[Covers::AnyPackage] },
-    Job { name: "web-gpu", covers: &[Covers::Platform(Web), Covers::Files(&["scripts/web-native-check.py"])] },
-    Job { name: "package", covers: &[Covers::Platform(Linux), Covers::Files(&["LICENSE", "NOTICE"])] },
-    // (by hand only, as before: the release workflow's packages as a dry run)
+    Job {
+        name: "web-gpu",
+        covers: &[
+            Covers::Packages(Web, WEB_GPU),
+            Covers::Packages(Linux, WEB_GPU_NATIVE),
+            Covers::Files(&["scripts/web-native-check.py"]),
+        ],
+    },
+    // (the showcase's Linux packages; `cargo xtask new`'s apps — the umbrella with material3, which the showcase's
+    // `full` has: the showcase stands for them — made by xtask's test)
+    Job {
+        name: "package",
+        covers: &[Covers::Packages(Linux, &["showcase", "xtask"]), Covers::Files(&["LICENSE", "NOTICE"])],
+    },
+    // (by hand only, as before: the release workflow's packages, the showcase's on each platform, as a dry run)
     Job {
         name: "packages",
         covers: &[
-            Covers::Platform(Linux),
-            Covers::Platform(Windows),
-            Covers::Platform(Macos),
-            Covers::Platform(Android),
-            Covers::Platform(Web),
+            Covers::Packages(Linux, &["showcase"]),
+            Covers::Packages(Windows, &["showcase"]),
+            Covers::Packages(Macos, &["showcase"]),
+            Covers::Packages(Android, &["showcase"]),
+            Covers::Packages(Web, &["showcase"]),
             Covers::Files(&[".github/workflows/release.yml", "LICENSE", "NOTICE"]),
         ],
     },
@@ -333,6 +528,8 @@ struct Dep {
     /// The name the manifest gives it (its `rename`, or the package's name): what features say.
     key: String,
     kind: Kind,
+    /// The platforms it is built on (`target = …`; every one without it).
+    target: Option<String>,
     optional: bool,
     default_features: bool,
     features: Vec<String>,
@@ -414,6 +611,7 @@ impl Workspace {
                             Some("build") => Kind::Build,
                             _ => Kind::Normal,
                         },
+                        target: d.get("target").as_str().map(String::from),
                         optional: matches!(d.get("optional"), Json::Bool(true)),
                         default_features: !matches!(d.get("uses_default_features"), Json::Bool(false)),
                         features: d.get("features").strings(),
@@ -436,8 +634,15 @@ impl Workspace {
     }
 
     /// The workspace's packages in `root`'s build: `root` with every feature (`all_features`) or its default ones,
-    /// with its dev-dependencies (`dev`), its dependencies with the features asked of them, on every target.
-    pub(crate) fn build_set(&self, root: usize, all_features: bool, dev: bool) -> BTreeSet<usize> {
+    /// with its dev-dependencies (`dev`), its dependencies with the features asked of them, on `platform`'s targets
+    /// (every target's dependencies if `None`).
+    pub(crate) fn build_set(
+        &self,
+        root: usize,
+        all_features: bool,
+        dev: bool,
+        platform: Option<Platform>,
+    ) -> BTreeSet<usize> {
         let mut enabled: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
         let first = &self.packages[root];
         let start: BTreeSet<String> = if all_features {
@@ -453,7 +658,13 @@ impl Workspace {
             let included: Vec<usize> = enabled.keys().copied().collect();
             for p in included {
                 let pkg = &self.packages[p];
-                let allowed = |d: &Dep| d.kind != Kind::Dev || (dev && p == root);
+                let allowed = |d: &Dep| {
+                    (d.kind != Kind::Dev || (dev && p == root))
+                        && match (platform, &d.target) {
+                            (Some(platform), Some(target)) => cfg_holds(target, platform),
+                            _ => true,
+                        }
+                };
                 let mut activate: Vec<(usize, Vec<String>)> = Vec::new();
                 let mut own: Vec<String> = Vec::new();
                 for (i, d) in pkg.deps.iter().enumerate() {
@@ -519,7 +730,7 @@ impl Workspace {
     /// The core's packages: the umbrella's build without features.
     pub(crate) fn core(&self) -> BTreeSet<String> {
         let Some(root) = self.index(CORE_ROOT) else { return BTreeSet::new() };
-        self.build_set(root, false, false).into_iter().map(|i| self.packages[i].name.clone()).collect()
+        self.build_set(root, false, false, None).into_iter().map(|i| self.packages[i].name.clone()).collect()
     }
 
     /// The package whose folder holds `file` (the deepest).
@@ -532,9 +743,10 @@ impl Workspace {
             .map(|(i, _)| i)
     }
 
-    /// Whether `package` carries `platform`'s code (the core carries every platform).
-    fn carries(&self, core: &BTreeSet<String>, package: &str, platform: Platform) -> bool {
-        core.contains(package)
+    /// Whether `package` carries `platform`'s code (the core's crates every platform's; the umbrella, its root,
+    /// [`PLATFORMS`]' as any other package).
+    fn carries(core: &BTreeSet<String>, package: &str, platform: Platform) -> bool {
+        (core.contains(package) && package != CORE_ROOT)
             || PLATFORMS.iter().any(|(name, platforms)| *name == package && platforms.contains(&platform))
     }
 
@@ -600,21 +812,32 @@ impl Workspace {
             return selection;
         }
         let changed_index: BTreeSet<usize> = changed.iter().filter_map(|n| self.index(n)).collect();
-        let affected: BTreeSet<String> = (0..self.packages.len())
-            .filter(|&i| self.build_set(i, true, true).iter().any(|p| changed_index.contains(p)))
-            .map(|i| self.packages[i].name.clone())
-            .collect();
+        let affected_on = |platform: Option<Platform>| -> BTreeSet<String> {
+            (0..self.packages.len())
+                .filter(|&i| self.build_set(i, true, true, platform).iter().any(|p| changed_index.contains(p)))
+                .map(|i| self.packages[i].name.clone())
+                .collect()
+        };
+        let affected = affected_on(None);
+        // (each platform's: the packages whose build for it has a changed package)
+        let on: BTreeMap<Platform, BTreeSet<String>> =
+            Platform::ALL.iter().map(|&p| (p, affected_on(Some(p)))).collect();
         let mut jobs = BTreeMap::new();
         for job in JOBS {
             let why = job.covers.iter().find_map(|covers| match covers {
                 Covers::Always => Some("always".to_string()),
                 Covers::AnyPackage => changed.first().or(affected.first()).map(|p| format!("{p} affected")),
                 Covers::Docs => docs.then(|| "the docs changed".to_string()),
-                Covers::Packages(list) => list.iter().find(|p| affected.contains(**p)).map(|p| format!("{p} affected")),
-                Covers::Platform(platform) => changed
+                Covers::Packages(platform, list) => list
                     .iter()
-                    .find(|p| self.carries(&core, p, *platform))
-                    .map(|p| format!("{p} carries {} code", platform.name())),
+                    .find(|p| on[platform].contains(**p))
+                    .map(|p| format!("{p} affected (its {} build)", platform.name())),
+                Covers::Workspace(platform) => on[platform]
+                    .iter()
+                    .find(|p| Self::carries(&core, p, *platform))
+                    .map(|p| format!("{p} affected, carries {} code", platform.name())),
+                // (a change to the core is a full run: never here)
+                Covers::Core => None,
                 Covers::Files(_) => job_files.get(job.name).cloned(),
             });
             if let Some(why) = why {
@@ -627,12 +850,18 @@ impl Workspace {
 
 impl Selection {
     /// The kind of change, as `xtask/ci-times.txt`'s targets name them: `full` (everything: the core, the build),
-    /// `platform` (a platform's job runs: a package carrying its code changed), `packages` (the Linux jobs for
-    /// packages that carry no platform's code), `docs` (the docs checks only), `other` (a job's own files only).
+    /// `platform` (another platform's job runs: Windows', macOS', Android's, the browsers'; a package one of them
+    /// tests or builds is affected — any library the showcase shows), `packages` (the Linux jobs only: packages no
+    /// other platform's job reaches), `docs` (the docs checks only), `other` (a job's own files only).
     pub(crate) fn kind(&self) -> &'static str {
-        let platform_job = JOBS
-            .iter()
-            .any(|j| self.jobs.contains_key(j.name) && j.covers.iter().any(|c| matches!(c, Covers::Platform(_))));
+        let platform_job = JOBS.iter().any(|j| {
+            self.jobs.contains_key(j.name)
+                && j.covers.iter().any(|c| match c {
+                    Covers::Workspace(_) => true,
+                    Covers::Packages(p, _) => *p != Linux,
+                    _ => false,
+                })
+        });
         if self.full.is_some() {
             "full"
         } else if platform_job && !self.affected.is_empty() {
@@ -812,8 +1041,7 @@ fn normalize(path: &Path) -> Option<String> {
 }
 
 /// The platforms whose code a package's sources show (`PLATFORMS` must declare at least these): its cfgs (and build
-/// script's target checks), its `android/` module, its web module, its `windows/` resources, a dependency on
-/// kompoz-gpu.
+/// script's target checks), its `android/` module, its web module, its `windows/` resources.
 pub(crate) fn sniff_platforms(root: &Path, ws: &Workspace, package: &Package) -> BTreeSet<Platform> {
     let mut found = BTreeSet::new();
     let dirs: Vec<&str> = ws.packages.iter().map(|p| p.dir.as_str()).collect();
@@ -865,9 +1093,6 @@ pub(crate) fn sniff_platforms(root: &Path, ws: &Workspace, package: &Package) ->
     if package.web_module {
         found.insert(Web);
     }
-    if package.deps.iter().any(|d| d.kind != Kind::Dev && ws.packages[d.package].name == "kompoz-gpu") {
-        found.insert(Gpu);
-    }
     found
 }
 
@@ -904,9 +1129,80 @@ pub(crate) fn workflow_jobs(yaml: &str) -> BTreeMap<String, String> {
     blocks
 }
 
+/// The apps xtask's commands build, as ci.yml's steps run them: a command's default app (a step naming none with
+/// `-p`).
+const STEP_APPS: &[(&str, &[&str])] = &[
+    ("cargo xtask web-gpu-test", &["kompoz-gpu"]),
+    ("cargo xtask web test", WEB_GPU_NATIVE),
+    ("cargo xtask web webview-check", &["webview"]),
+    ("cargo xtask web media-check", &["showcase", "kompoz-web-decoder"]),
+    ("cargo xtask web serve showcase", &["showcase"]),
+    ("cargo xtask windows-dist showcase", &["showcase"]),
+    ("cargo xtask package ", &["showcase"]),
+    ("cargo xtask features --chunk", FEATURES),
+    ("cargo xtask shaders", &["kompoz-gpu"]),
+    ("cargo xtask budgets --size", &["counter"]),
+    ("cargo xtask android ci-emulator", &["showcase"]),
+    ("cargo xtask android media-check", &["showcase"]),
+    ("cargo xtask android webview-check", &["webview"]),
+    ("cargo xtask android filekit-check", &["filekit"]),
+    ("cargo xtask android window-check", &["videowindow"]),
+];
+
+/// What a job's steps (a workflow's block, comments and step names left out) build or test: the packages they name
+/// (`-p`, `--package`, an xtask command's app: [`STEP_APPS`], Gradle's `-Pkompozr.crate=`, the showcase without it),
+/// and whether a step runs over the affected packages or the workspace (`$CARGO_ARGS`, `--workspace`).
+pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<String>, bool) {
+    let mut lines: Vec<String> = Vec::new();
+    let mut joined = String::new();
+    for line in block.lines() {
+        let t = line.trim();
+        if t.starts_with('#') || t.starts_with("- name:") || t.starts_with("name:") {
+            continue;
+        }
+        match t.strip_suffix('\\') {
+            Some(start) => {
+                joined.push_str(start);
+                joined.push(' ');
+            }
+            None => {
+                joined.push_str(t);
+                lines.push(std::mem::take(&mut joined));
+            }
+        }
+    }
+    let mut found = BTreeSet::new();
+    let mut wide = false;
+    for line in lines.iter().filter(|l| l.contains("cargo ") || l.contains("gradlew")) {
+        wide |= line.contains("$CARGO_ARGS") || line.contains(" --workspace");
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let named: Vec<&str> = words
+            .windows(2)
+            .filter(|w| matches!(w[0], "-p" | "--package") && names.contains(w[1]))
+            .map(|w| w[1])
+            .collect();
+        found.extend(named.iter().map(|n| n.to_string()));
+        if named.is_empty() {
+            for (command, apps) in STEP_APPS {
+                if line.contains(command) {
+                    found.extend(apps.iter().map(|a| a.to_string()));
+                }
+            }
+        }
+        if line.contains("gradlew") && line.contains("assemble") {
+            let app = words.iter().find_map(|w| w.strip_prefix("-Pkompozr.crate=")).unwrap_or("showcase");
+            found.insert(app.to_string());
+        }
+    }
+    (found, wide)
+}
+
 /// The tables checked (`--check`): every job of ci.yml is in [`JOBS`] and every job of [`JOBS`] in ci.yml; each
 /// job but the selection's own needs it and asks its `jobs` output for its name; ci-ok needs every other job; the
-/// tables' packages are the workspace's; [`PLATFORMS`] declares at least what the code shows ([`sniff_platforms`]).
+/// tables' packages are the workspace's; each job's packages ([`Covers::Packages`], [`Covers::Core`]) are what its
+/// steps build or test ([`step_packages`]: every package a step names is declared, every one declared a step names),
+/// and a job with a step over the affected packages says so ([`Covers::Workspace`], [`Covers::AnyPackage`]), and
+/// back; [`PLATFORMS`] declares at least what the code shows ([`sniff_platforms`]).
 pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
     const WORKFLOW: &str = ".github/workflows/ci.yml";
     let mut errors = Vec::new();
@@ -949,12 +1245,48 @@ pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
     }
     let names: BTreeSet<&str> = ws.packages.iter().map(|p| p.name.as_str()).collect();
     for job in JOBS {
+        let mut declared: BTreeSet<String> = BTreeSet::new();
         for covers in job.covers {
-            if let Covers::Packages(list) = covers {
-                for p in list.iter().filter(|p| !names.contains(**p)) {
-                    errors.push(format!("JOBS' {}: no package {p}", job.name));
+            match covers {
+                Covers::Packages(_, list) => {
+                    for p in list.iter().filter(|p| !names.contains(**p)) {
+                        errors.push(format!("JOBS' {}: no package {p}", job.name));
+                    }
+                    declared.extend(list.iter().map(|p| p.to_string()));
                 }
+                Covers::Core => {
+                    declared.insert(CORE_ROOT.to_string());
+                }
+                _ => {}
             }
+        }
+        let Some(block) = blocks.get(job.name) else { continue };
+        // (a job that calls a workflow: that workflow's steps)
+        let mut text = block.clone();
+        for called in block.lines().filter_map(|l| l.trim().strip_prefix("uses: ./")).filter(|u| u.ends_with(".yml")) {
+            text.push_str(&std::fs::read_to_string(root.join(called)).map_err(|e| format!("{called}: {e}"))?);
+        }
+        let (stepped, wide) = step_packages(&text, &names);
+        let any = job.covers.iter().any(|c| matches!(c, Covers::AnyPackage));
+        let workspace = job.covers.iter().any(|c| matches!(c, Covers::Workspace(_)));
+        if wide && !any && !workspace {
+            errors.push(format!(
+                "JOBS' {}: a step runs over the affected packages ($CARGO_ARGS, --workspace), its entry doesn't say \
+                 so (Workspace or AnyPackage)",
+                job.name
+            ));
+        }
+        if workspace && !wide {
+            errors.push(format!("JOBS' {}: Workspace, but no step runs over the affected packages", job.name));
+        }
+        if any {
+            continue;
+        }
+        for p in stepped.difference(&declared) {
+            errors.push(format!("JOBS' {}: a step of {WORKFLOW}'s builds or tests {p}, its entries don't", job.name));
+        }
+        for p in declared.difference(&stepped) {
+            errors.push(format!("JOBS' {}: declares {p}, no step of {WORKFLOW}'s builds or tests it", job.name));
         }
     }
     for (p, _) in PLATFORMS.iter().filter(|(p, _)| !names.contains(p)) {
@@ -965,7 +1297,8 @@ pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
         errors.push(format!("no core: no package {CORE_ROOT}"));
     }
     for p in &ws.packages {
-        if core.contains(&p.name) || EVERYTHING_PACKAGES.contains(&p.name.as_str()) {
+        // (the core's crates carry every platform; the umbrella's re-exports none: checked as any other)
+        if (core.contains(&p.name) && p.name != CORE_ROOT) || EVERYTHING_PACKAGES.contains(&p.name.as_str()) {
             continue;
         }
         let declared: BTreeSet<Platform> =
@@ -1056,28 +1389,111 @@ mod tests {
             assert!(!s.affected.contains(p), "{p} affected");
         }
         let jobs = jobs(&s);
-        for j in ["changes", "linux", "docs", "features", "web-check", "ci-ok"] {
+        // (the showcase shows sonner: every job that renders the showcase runs, on every platform)
+        for j in [
+            "changes",
+            "linux",
+            "docs",
+            "features",
+            "web-check",
+            "gpu",
+            "web-gpu",
+            "linux-display",
+            "windows",
+            "macos",
+            "android",
+            "android-emulator",
+            "cross",
+            "package",
+            "ci-ok",
+        ] {
             assert!(jobs.contains(&j), "{j} doesn't run: {jobs:?}");
         }
-        for j in ["windows", "macos", "android", "android-emulator", "cross", "web-gpu", "gpu", "miri", "lsp", "vscode"]
-        {
+        for j in ["miri", "lsp", "shaders", "linux-wpe", "vscode", "jetbrains"] {
             assert!(!jobs.contains(&j), "{j} runs: {jobs:?}");
         }
+        assert_eq!(s.kind(), "platform");
         assert!(s.cargo_args(&[]).contains("-p kompoz-sonner"));
         assert!(!s.cargo_args(&["showcase"]).contains("showcase"));
     }
 
     #[test]
-    fn a_platform_library_runs_its_platforms() {
-        let s = select(&["crates/kompoz-media-dash/src/lib.rs"]);
+    fn a_package_no_other_platforms_job_reaches_runs_the_linux_jobs() {
+        let s = select(&["docs/guide/examples/src/lib.rs"]);
         assert!(s.full.is_none());
-        let jobs = jobs(&s);
-        for j in ["android", "android-emulator", "cross", "linux"] {
-            assert!(jobs.contains(&j), "{j} doesn't run: {jobs:?}");
+        assert_eq!(jobs(&s), ["changes", "ci-ok", "ci-times", "docs", "linux", "web-check"]);
+        assert_eq!(s.kind(), "packages");
+    }
+
+    #[test]
+    fn a_job_runs_for_what_it_builds_on_its_platform() {
+        // The web's decoder module: the browsers' showcase builds it, no native build does.
+        let web = jobs(&select(&["crates/kompoz-web-decoder/src/lib.rs"]));
+        assert!(web.contains(&"web-gpu"), "{web:?}");
+        for j in ["gpu", "windows", "macos", "android", "cross", "linux-display", "package"] {
+            assert!(!web.contains(&j), "{j} runs: {web:?}");
         }
-        for j in ["windows", "macos", "web-gpu", "linux-display"] {
-            assert!(!jobs.contains(&j), "{j} runs: {jobs:?}");
+        // A step over the affected packages on another platform counts those carrying its code: kompoz-lsp's has
+        // macOS' and Android's, not Windows'.
+        let lsp = jobs(&select(&["crates/kompoz-lsp/src/lib.rs"]));
+        for j in ["lsp", "macos", "android", "cross"] {
+            assert!(lsp.contains(&j), "{j} doesn't run: {lsp:?}");
         }
+        for j in ["windows", "gpu", "web-gpu"] {
+            assert!(!lsp.contains(&j), "{j} runs: {lsp:?}");
+        }
+    }
+
+    #[test]
+    fn cfgs_are_evaluated() {
+        let wasm = "cfg(target_family = \"wasm\")";
+        assert!(cfg_holds(wasm, Web) && !cfg_holds(wasm, Linux));
+        let not_wasm = "cfg(not(target_family = \"wasm\"))";
+        assert!(!cfg_holds(not_wasm, Web) && cfg_holds(not_wasm, Android));
+        let mac_or_web = "cfg(any(target_os = \"macos\", target_family = \"wasm\"))";
+        assert!(cfg_holds(mac_or_web, Macos) && cfg_holds(mac_or_web, Web) && !cfg_holds(mac_or_web, Windows));
+        let web = "cfg(all(target_family = \"wasm\", target_os = \"unknown\"))";
+        assert!(cfg_holds(web, Web) && !cfg_holds(web, Linux));
+        assert!(cfg_holds("cfg(windows)", Windows) && !cfg_holds("cfg(windows)", Macos));
+        assert!(cfg_holds("cfg(unix)", Android) && !cfg_holds("cfg(unix)", Windows));
+        // (what can't be told holds: the Android ABIs' arch)
+        assert!(cfg_holds("cfg(target_arch = \"aarch64\")", Android));
+        assert!(!cfg_holds("cfg(all(target_arch = \"aarch64\", windows))", Linux));
+        assert!(cfg_holds("x86_64-pc-windows-msvc", Windows) && !cfg_holds("x86_64-pc-windows-msvc", Linux));
+        assert!(cfg_holds("aarch64-linux-android", Android) && !cfg_holds("aarch64-linux-android", Linux));
+    }
+
+    #[test]
+    fn the_steps_packages_are_read() {
+        let names = BTreeSet::from(["a", "b", "c", "showcase", "webview", "kompoz-gpu", "counter"]);
+        let block = "  j:\n    steps:\n      # cargo test -p c (a comment)\n      - name: cargo test -p c\n        \
+                     run: |\n          mkdir -p a\n          cargo test -p a --test x\n          cargo clippy -p b \\\n            \
+                     -p counter --target t\n          cargo xtask web-gpu-test --firefox\n          \
+                     ./gradlew assembleDebug -Pkompozr.crate=webview\n";
+        let (found, wide) = step_packages(block, &names);
+        assert_eq!(found, ["a", "b", "counter", "kompoz-gpu", "webview"].map(String::from).into());
+        assert!(!wide);
+        let (found, wide) = step_packages("run: cargo test $CARGO_ARGS\nrun: ./gradlew assembleDebug\n", &names);
+        assert_eq!(found, ["showcase".to_string()].into());
+        assert!(wide);
+        // The gpu job's, as ci.yml has it.
+        let (root, ws) = workspace();
+        let names: BTreeSet<&str> = ws.packages.iter().map(|p| p.name.as_str()).collect();
+        let yaml = std::fs::read_to_string(root.join(".github/workflows/ci.yml")).unwrap();
+        let (found, wide) = step_packages(&workflow_jobs(&yaml)["gpu"], &names);
+        assert_eq!(found, GPU.iter().map(|p| p.to_string()).collect());
+        assert!(!wide);
+        assert!(step_packages(&workflow_jobs(&yaml)["windows"], &names).1);
+    }
+
+    #[test]
+    fn builds_follow_their_platform() {
+        let (_, ws) = workspace();
+        let av1 = ws.index("kompoz-av1").unwrap();
+        let cpus = ws.index("kompoz-cpus").unwrap();
+        assert!(ws.build_set(av1, true, false, Some(Linux)).contains(&cpus));
+        assert!(!ws.build_set(av1, true, false, Some(Web)).contains(&cpus));
+        assert!(ws.build_set(av1, true, false, None).contains(&cpus));
     }
 
     #[test]
@@ -1135,11 +1551,11 @@ mod tests {
             set.into_iter().map(|i| ws.packages[i].name.clone()).collect()
         };
         let kompoz = ws.index("kompoz").unwrap();
-        let bare = name(ws.build_set(kompoz, false, false));
+        let bare = name(ws.build_set(kompoz, false, false, None));
         assert!(!bare.contains("kompoz-sonner") && !bare.contains("kompoz-material3"));
-        let all = name(ws.build_set(kompoz, true, false));
+        let all = name(ws.build_set(kompoz, true, false, None));
         assert!(all.contains("kompoz-sonner") && all.contains("kompoz-media") && all.contains("kompoz-test"));
-        let counter_kotlin = name(ws.build_set(ws.index("counter-kotlin").unwrap(), true, true));
+        let counter_kotlin = name(ws.build_set(ws.index("counter-kotlin").unwrap(), true, true, None));
         assert!(counter_kotlin.contains("kompoz-material3") && !counter_kotlin.contains("kompoz-sonner"));
     }
 
