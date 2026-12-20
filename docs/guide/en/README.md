@@ -10,9 +10,9 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 
 1. [Getting started](01-getting-started.md): installing, a new app, features (the core and the libraries), the two syntaxes, running.
 2. [Composables and state](02-composables-and-state.md): `remember`, state hoisting, saved state, effects, derived state; how Rust's closures capture.
-3. [Layout](03-layout.md): rows, columns, boxes, weights, lazy lists, a layout of your own.
+3. [Layout](03-layout.md): rows, columns, boxes, weights, lazy lists, a layout of your own, pixels and dp.
 4. [Modifiers](04-modifiers.md): their order, modifiers of your own, drawing behind content.
-5. [Text and input](05-text-and-input.md): styled text, text fields.
+5. [Text and input](05-text-and-input.md): styled text, text fields, how typed text arrives (key events and text input sessions).
 6. [Graphics and animation](06-graphics-and-animation.md): `Canvas`, images (decoding, their colors and Ultra HDR, animated GIFs and WebPs, drawing offscreen, saving), animated values, `AnimatedVisibility`.
 7. [Material 3](07-material3.md): `Scaffold`, bars, snackbars, themes.
 8. [Navigation, lifecycle and ViewModel](08-navigation-lifecycle-viewmodel.md): typed routes, ViewModels and their state flows.

@@ -108,6 +108,7 @@ item	Device	Device	Variant	font::font	FontSource		None	FontSource
 param	0	0	DeviceFontFamilyName	none		0
 item	DontBreak	DontBreak	Variant	line_break::hyphenation	HyphenationType		None	HyphenationType	
 item	EMOJI_PRESENTATION_SELECTOR	EMOJI_PRESENTATION_SELECTOR	Value	segment			None	char	REACHABLE
+item	EditProcessor	new	Function	edit_processor	EditProcessor		None	EditProcessor	
 item	Ellipsis	Ellipsis	Variant	style	TextOverflow		None	TextOverflow	REACHABLE
 item	Emoji	Emoji	Variant	segment	Presentation		None	Presentation	REACHABLE
 item	Empty	Empty	Constant	font::variation	FontVariationSettings		None	FontVariationSettings	
@@ -1296,7 +1297,6 @@ param	style	style	Arc<TextRunStyle>	none		0
 param	glyphs	glyphs	Arc<[GlyphRun]>	none		0
 item	new	new	Function	draw	TextRunStyle		None	TextRunStyle	REACHABLE
 param	font_size	fontSize	f32	none		0
-item	new	new	Function	edit_processor	EditProcessor		None	EditProcessor	
 item	new	new	Function	editing_buffer	EditingBuffer		None	EditingBuffer	
 param	text	text	&AnnotatedString	none		0
 param	selection	selection	TextRange	none		0

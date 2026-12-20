@@ -757,10 +757,22 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// (stage 20) Notes that the object the local `l` holds (a `val`'s too) is changed in place here, by a method of
+    /// its type taking `&mut self` (`processor.apply(commands)`, EditProcessor's): one a kept lambda does it in is
+    /// shared, a `kt::Ref` changed through `with_mut`, as Kotlin's lambda changes the one object.
+    pub(crate) fn note_changed_in_place(&mut self, l: &super::resolve::Local) {
+        if !matches!(l.kind, super::resolve::LocalKind::Var | super::resolve::LocalKind::Val) {
+            return;
+        }
+        if let Some(at) = l.at {
+            self.control.assigned_vars.insert(var_key(at));
+        }
+    }
+
     /// Notes that the local `l` is used here: from inside a kept lambda (or a local function) declared below it, a
     /// `var` is captured (see [`Gen::shared_pass`]; one a lambda capturing copies assigns, `note_assigned`).
     pub(crate) fn note_used(&mut self, l: &super::resolve::Local) {
-        if l.kind != super::resolve::LocalKind::Var {
+        if !matches!(l.kind, super::resolve::LocalKind::Var | super::resolve::LocalKind::Val) {
             return;
         }
         let Some(at) = l.at else { return };

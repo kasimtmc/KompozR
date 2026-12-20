@@ -761,6 +761,12 @@ pub mod prelude {
     // androidx.compose.ui.text.input)
     pub use kompoz_foundation::text::{BasicSecureTextField, BasicTextField, TextFieldDecorator};
     pub use kompoz_ui::platform::{ImeAction, KeyboardCapitalization, KeyboardType};
+    // (typed text without a text field: a text input session of one's own, Compose's
+    // androidx.compose.ui.text.input.TextInputService, LocalTextInputService and ImeOptions; a pointer input's
+    // scope, for its type written)
+    pub use kompoz_ui::input::PointerInputScope;
+    pub use kompoz_ui::platform::{ImeOptions, TextEditState};
+    pub use kompoz_ui::text_input::{LocalTextInputService, TextInputService, TextInputSession};
     // (WP4a: tooling preview) (Compose's androidx.compose.ui.tooling.preview: `LoremIpsum().values.first()` in the
     // samples)
     pub use kompoz_ui::tooling::preview::{CollectionPreviewParameterProvider, LoremIpsum};

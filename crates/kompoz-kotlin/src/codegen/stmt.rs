@@ -769,8 +769,9 @@ impl Gen<'_, '_> {
                 let lambda_value = matches!(init, PropertyInit::Value(e) if matches!(e.kind, ExprKind::Lambda(_)));
                 let shared_closure = matches!(&ty, Ty::Fun(f) if f.shared) || lambda_value;
                 let deferred = !mutable && matches!(init, PropertyInit::None);
-                // ((stage 14 WPB) a `var` a kept lambda or a local function assigns: a shared cell, `capture`)
-                if mutable && self.is_shared_var(n.loc) && !value.is_empty() {
+                // ((stage 14 WPB) a `var` a kept lambda or a local function assigns: a shared cell, `capture`; (stage
+                // 20) a `val` whose object one changes in place too)
+                if self.is_shared_var(n.loc) && !value.is_empty() {
                     let kt = self.kt(span);
                     let v: TokenStream = value.into_iter().skip(1).collect();
                     let cell = match &declared_rt {
@@ -916,6 +917,18 @@ impl Gen<'_, '_> {
             };
             match op {
                 // (a case of a sealed class, a class's value of an interface: the place's type's, stage 14 WPA)
+                // (a `String` place given an API's text, `&str` — `line = processor.apply(commands).text` —: owned;
+                // `String::from` of a `String` is itself)
+                AssignOp::Assign
+                    if *read_ty == Ty::String
+                        && (matches!(value.kind, ExprKind::Member { .. })
+                            || matches!(&value.kind, ExprKind::Call { callee, .. }
+                                if matches!(callee.kind, ExprKind::Member { .. }))) =>
+                {
+                    let from = me.peek_ty(value);
+                    let v = me.coerce(v, &from, read_ty, span);
+                    quote_spanned!(span=> ::std::string::String::from(#v))
+                }
                 AssignOp::Assign => {
                     let from = me.peek_ty(value);
                     me.coerce(v, &from, read_ty, span)

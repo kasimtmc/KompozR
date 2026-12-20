@@ -542,4 +542,108 @@ pub fn SmoothShell(on_add: impl Fn() + Clone + 'static) {
   the min intrinsics with labels unwrapped, worked out again only when the window shrinks under it or the content
   changes. Lazy lists and screens taller than 90% of the display scroll by nature and ask nothing.
 
+## Pixels and dp
+
+What you write is in dp (density-independent pixels) and sp (dp that follow the user's font size); what the screen has is pixels. A `Density` says how many pixels a dp is (`density`) and how much bigger sp are (`fontScale`). The window's comes from the platform (its scale factor: 2 on a 200% display, Android's display density) and is `LocalDensity.current`.
+
+- `with(density) { … }` converts: `8.dp.toPx()` (a `Float`), `8.dp.roundToPx()` (a whole `Int`, as layout wants), `px.toDp()`, `16.sp.toPx()`, `dpSize.toSize()`. In Rust they are `Density`'s methods: `density.to_px(8.dp())`, `density.round_to_px(…)`, `density.to_dp(px)`.
+- Drawing is in pixels: `Canvas` and `drawBehind` give a `DrawScope`, which is a `Density` itself, so `4.dp.toPx()` works there without `with` (`scope.to_px(4.dp())` in Rust); its `size` is in pixels.
+- Layout is in pixels: a `Layout`'s or `layout { }`'s `Constraints`, `measure`, `placeRelative` and the sizes they give are whole pixels; the `MeasureScope` is a `Density` too (`step.roundToPx()` in the staircase above).
+- Pointer input is in pixels: `pointerInput`'s positions (`offset`, `change.position`), its `size`. Its scope isn't a `Density` you can call `toDp()` on directly: take `LocalDensity.current` before it (as below), or the scope's `density()` in Rust.
+- Modifiers that take lengths (`size`, `padding`, `offset`, `border`) take dp; `Modifier.offset { IntOffset(x, y) }`, the lambda form, takes pixels (for values that change every frame).
+
+<!-- example: kt/layout/density.kt -->
+```kotlin
+package guide.layout
+
+import kotlin.math.roundToInt
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.Dp
+import plyg.kompozr.graphics.Offset
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.LocalDensity
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.pointerInput
+
+// Sizes are written in dp; pointer positions, drawing and layout are in pixels. The density converts.
+@Kompozable
+fun TapRuler() {
+    val density = LocalDensity.current
+    var tapped by remember { mutableStateOf("Tap the ruler") }
+    Column {
+        Text("24 dp = ${with(density) { 24.dp.roundToPx() }} px")
+        Canvas(
+            modifier = Modifier
+                .size(240.dp, 48.dp)
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { offset ->
+                        // A tap's position is in pixels: toDp gives it in dp.
+                        val x: Dp = with(density) { offset.x.toDp() }
+                        tapped = "Tapped at ${x.value.roundToInt()} dp"
+                    })
+                },
+        ) {
+            // DrawScope is a Density: toPx gives the ticks' dp in this screen's pixels.
+            val step = 24.dp.toPx()
+            var x = 0f
+            while (x <= size.width) {
+                drawLine(Color.Gray, Offset(x, 0f), Offset(x, 12.dp.toPx()))
+                x += step
+            }
+        }
+        Text(tapped)
+    }
+}
+```
+
+<!-- example: rs/layout/density.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::draw::DrawScope;
+
+// Sizes are written in dp; pointer positions, drawing and layout are in pixels. The density converts.
+#[kompozable]
+pub fn TapRuler() {
+    let density = LocalDensity.current();
+    let tapped = remember(mutable_state_of(String::from("Tap the ruler")));
+    let shown = tapped.clone();
+    let on_tap = move |s: PointerInputScope| {
+        let shown = shown.clone();
+        async move {
+            s.detect_tap_gestures()
+                .on_tap(move |offset: Offset| {
+                    // A tap's position is in pixels: to_dp gives it in dp.
+                    let x = density.to_dp(offset.x);
+                    shown.set(format!("Tapped at {} dp", x.value() as i32));
+                })
+                .await
+        }
+    };
+    Column(
+        content = {
+            Text(format!("24 dp = {} px", density.round_to_px(24.dp())));
+            Canvas(
+                Modifier.size_wh(240.dp(), 48.dp()).pointer_input((), on_tap),
+                on_draw = |scope: &mut DrawScope| {
+                    // DrawScope is a Density: to_px gives the ticks' dp in this screen's pixels.
+                    let step = scope.to_px(24.dp());
+                    let (width, tick) = (scope.size().width, scope.to_px(12.dp()));
+                    let mut x = 0.0;
+                    while x <= width {
+                        scope.draw_line(Color::Gray, Offset::new(x, 0.0), Offset::new(x, tick));
+                        x += step;
+                    }
+                },
+            );
+            Text(tapped.get());
+        },
+    );
+}
+```
+
+Where it matters: what you compare with a pointer's position or draw at a size you chose must be converted once, with the density of where it is shown; a test can give any density (`LocalDensity provides Density(2f)`), as this example's test does.
+
 Also there, with Compose's behaviour: `FlowRow`/`FlowColumn`, `FlexBox`, `Grid`, `BoxWithConstraints`, `SubcomposeLayout`, intrinsic measurements, alignment lines, `LookaheadScope`, window insets, right-to-left layouts, scrolling with Android's fling and stretch overscroll, nested scrolling, snapping.
