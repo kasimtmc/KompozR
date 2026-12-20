@@ -64,8 +64,9 @@ jobs:
           else
             args=(--base origin/main)
           fi
-          cargo xtask affected "${args[@]}" --github-output "$GITHUB_OUTPUT" | tee affected.txt
-          { echo '```'; cat affected.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cargo xtask affected "${args[@]}" --github-output "$GITHUB_OUTPUT" | tee "$RUNNER_TEMP/affected.txt"
+          { echo '```'; cat "$RUNNER_TEMP/affected.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   linux:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux')
@@ -1675,6 +1676,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           KIND: ${{ needs.changes.outputs.kind }}
         run: |
-          gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > jobs.json
-          cargo xtask affected --times jobs.json --kind "$KIND" | tee times.txt
-          grep -v '^::' times.txt >> "$GITHUB_STEP_SUMMARY"
+          gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$RUNNER_TEMP/jobs.json"
+          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" | tee "$RUNNER_TEMP/times.txt"
+          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY"
