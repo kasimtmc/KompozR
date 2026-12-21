@@ -71,3 +71,28 @@ const _: () = {
         }
     }
 };
+
+const _: () = {
+    use crate::timing::Part;
+    impl crate::kt::KtToString for Part {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Window => "Window",
+                Self::Device => "Device",
+                Self::FontScan => "FontScan",
+                Self::FontScanAhead => "FontScanAhead",
+                Self::FontFiles => "FontFiles",
+                Self::FontMatch => "FontMatch",
+                Self::TextLayout => "TextLayout",
+                Self::Shaping => "Shaping",
+                Self::Segmenting => "Segmenting",
+                Self::Glyphs => "Glyphs",
+                Self::Hinter => "Hinter",
+                Self::PathSplit => "PathSplit",
+                Self::Pipelines => "Pipelines",
+                Self::PipelineWait => "PipelineWait",
+                Self::PipelinesAhead => "PipelinesAhead",
+            });
+        }
+    }
+};

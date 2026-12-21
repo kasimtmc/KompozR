@@ -14,11 +14,13 @@ use fontique::{
     Blob, Collection, CollectionOptions, FallbackKey, FamilyId, FontInfo, FontWidth, GenericFamily, Language, Script,
     SourceCache, SourceId, SourceInfo, SourceKind,
 };
+use kompoz_runtime::timing::{self, Part};
 use std::cell::{RefCell, RefMut};
 use std::collections::HashMap;
 use std::fmt;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 /// A face a family gave for a weight and style: the font (registered), the weight and style it is designed in,
 /// the settings of its axes that make it the weight and style asked for (a variable font's `wght`, `ital`,
@@ -96,6 +98,7 @@ impl ChainFamily {
     fn fonts(&mut self) -> &[FontInfo] {
         let files = &self.files;
         self.fonts.get_or_insert_with(|| {
+            let _timer = timing::start(Part::FontFiles);
             let source = |f: &ChainFont| SourceInfo::new(SourceId::new(), SourceKind::Path(f.file.as_path().into()));
             files.iter().filter_map(|f| FontInfo::from_source(source(f), f.index)).collect()
         })
@@ -180,22 +183,23 @@ impl FontCollection {
         self.options.system_fonts
     }
 
-    /// Its state, made (the system's fonts scanned) the first time.
+    /// Its state, made (the system's fonts scanned, or taken from [`scan_system_fonts_ahead`]'s scan) the first time.
     fn inner(&self) -> RefMut<'_, Inner> {
         RefMut::map(self.inner.borrow_mut(), |inner| {
-            inner.get_or_insert_with(|| Inner {
-                collection: Collection::new(CollectionOptions {
-                    shared: false,
-                    system_fonts: self.options.system_fonts,
-                }),
-                sources: SourceCache::default(),
-                registered: Vec::new(),
-                ids: HashMap::new(),
-                chain: if self.options.system_fonts {
-                    ChainFamily::all(system_chain::system_chain())
-                } else {
-                    Vec::new()
-                },
+            inner.get_or_insert_with(|| {
+                let _timer = timing::start(Part::FontScan);
+                let system_fonts = self.options.system_fonts;
+                let (collection, chain) = match system_fonts.then(take_scanned).flatten() {
+                    Some(scanned) => (scanned.collection, scanned.chain),
+                    None => scan(system_fonts),
+                };
+                Inner {
+                    collection,
+                    sources: SourceCache::default(),
+                    registered: Vec::new(),
+                    ids: HashMap::new(),
+                    chain: ChainFamily::all(chain),
+                }
             })
         })
     }
@@ -349,6 +353,49 @@ impl FontCollection {
     }
 }
 
+/// The system's fonts as a scan found them: fontique's collection of them and the system's fallback chain.
+struct Scanned {
+    collection: Collection,
+    chain: Vec<Vec<ChainFont>>,
+}
+
+/// A collection's fonts scanned now: the system's too where `system_fonts`.
+fn scan(system_fonts: bool) -> (Collection, Vec<Vec<ChainFont>>) {
+    let collection = Collection::new(CollectionOptions { shared: false, system_fonts });
+    (collection, if system_fonts { system_chain::system_chain() } else { Vec::new() })
+}
+
+/// The scan [`scan_system_fonts_ahead`] started, until a collection of the system's fonts takes it.
+static SCANNING: Mutex<Option<JoinHandle<Scanned>>> = Mutex::new(None);
+
+/// (stage 20) Starts scanning the system's fonts (fontconfig's list, CoreText's, DirectWrite's, and the fallback
+/// chain) on a thread of its own, for the first [`FontCollection`] of the system's fonts to take instead of scanning
+/// them itself as its first text is laid out: what an app calls as it starts, while its window opens and its GPU
+/// device is made (the scan was the first frame's longest part on Linux). Once per process: a second call, or one
+/// after a collection was made, does nothing. `KOMPOZ_FONTS` (a directory's fonts only) scans nothing.
+pub fn scan_system_fonts_ahead() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    if kompoz_runtime::environment::var_os("KOMPOZ_FONTS").is_some_and(|d| !d.is_empty()) {
+        return;
+    }
+    STARTED.call_once(|| {
+        let scanning = std::thread::Builder::new().name("kompoz-fonts".to_string()).spawn(|| {
+            let _timer = timing::start(Part::FontScanAhead);
+            let (collection, chain) = scan(true);
+            Scanned { collection, chain }
+        });
+        if let Ok(scanning) = scanning {
+            *SCANNING.lock().unwrap_or_else(|e| e.into_inner()) = Some(scanning);
+        }
+    });
+}
+
+/// The ahead scan's result (waited for if it isn't done), once; none if none was started (or it failed).
+fn take_scanned() -> Option<Scanned> {
+    let scan = SCANNING.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    scan.join().ok()
+}
+
 fn style_of(style: FontStyle) -> fontique::FontStyle {
     match style {
         FontStyle::Normal => fontique::FontStyle::Normal,
@@ -375,6 +422,7 @@ impl Inner {
         if let Some(id) = self.ids.get(&key) {
             return Some(*id);
         }
+        let _timer = timing::start(Part::FontFiles);
         let blob = font.load(Some(&mut self.sources))?;
         let id = FontRegistry::register_bytes(blob.into_raw_parts().0, font.index());
         self.ids.insert(key, id);

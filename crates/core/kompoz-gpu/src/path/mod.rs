@@ -14,6 +14,7 @@ pub use hairline::aliased_hairline;
 pub use kompoz_graphics::{Contour, Projective, flatten_path, stroke_outline};
 
 use kompoz_graphics::{DEFAULT_FLATTEN_TOLERANCE, Offset, Path, PathStroke, StrokeJoin};
+use kompoz_runtime::timing::{self, Part};
 
 /// How far a path's lines may stray from its curves where it is drawn, in px.
 pub const TOLERANCE: f32 = DEFAULT_FLATTEN_TOLERANCE;
@@ -52,6 +53,7 @@ impl PathPlacement {
 
 /// The path's contours as polylines in the target's pixels.
 pub fn flatten(path: &Path, place: &PathPlacement) -> Vec<Contour> {
+    let _timer = timing::start(Part::PathSplit);
     flatten_path(path, place.tolerance, |p| place.at(p))
 }
 
@@ -68,6 +70,7 @@ pub fn polygons_of(
     transform: &Projective,
     aliased: bool,
 ) -> Vec<Contour> {
+    let _timer = timing::start(Part::PathSplit);
     let mut place = *place;
     let transformed = !transform.is_identity();
     if transformed {
@@ -80,7 +83,7 @@ pub fn polygons_of(
         });
         place.tolerance = TOLERANCE / most.clamp(1.0, 64.0);
     }
-    let mut contours = flatten(path, &place);
+    let mut contours = flatten_path(path, place.tolerance, |p| place.at(p)); // (timed here, not again in flatten)
     if stroke.hairline {
         if transformed {
             // (Open ones open: projected as polygons, an open curve would be closed with a line.)

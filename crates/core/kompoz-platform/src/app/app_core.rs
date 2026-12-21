@@ -37,6 +37,7 @@ use kompoz_gpu::device::{self, Backend, Device, GpuAttempt, GpuBackend, GpuFallb
 use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntSize, LayoutDirection, Offset, Rect, Size};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::clock::Instant;
+use kompoz_runtime::timing::{self, Part};
 use kompoz_runtime::{
     Content, KompozitionLocalProvider, MutableState, RecompositionStats, kompozable_lambda, mutable_state_of,
 };
@@ -908,6 +909,13 @@ impl<P: Platform> AppCore<P> {
             render_sync: self.platform.option("KOMPOZ_RENDER_SYNC").is_some_and(|v| v == "1"),
             resize_log: self.flag("KOMPOZ_RESIZE_LOG"),
         };
+        if self.is_root() {
+            // (stage 20) The parts' timers (fonts, shaping, glyphs, hinter, paths, pipelines …) with the frames' times.
+            timing::set_enabled(self.timing());
+            // The system's fonts scanned while the window opens and the GPU device is made, not in the first frame's
+            // composition.
+            kompoz_text::font::scan_system_fonts_ahead();
+        }
         // Where the GPU work runs: the app's render thread (`KOMPOZ_RENDER_THREAD=0`: the UI thread, as it was), or
         // the calling thread where a device of the app's own is given (a test's: its state can't go to a thread).
         if self.render.is_none() {
@@ -934,6 +942,11 @@ impl<P: Platform> AppCore<P> {
         }
         if self.draws_bitmaps() {
             self.own_bitmaps();
+        }
+        if self.is_root() && self.flag("KOMPOZ_INFO") {
+            for line in self.info_block() {
+                self.logf(&format!("kompoz: info: {line}"));
+            }
         }
         self.pip_support =
             if self.is_application() { PipChange::Unsupported } else { self.platform.picture_in_picture_support() };
@@ -1049,7 +1062,73 @@ impl<P: Platform> AppCore<P> {
             };
         }
         self.update_metrics();
+        self.log_parts("start-parts");
         true
+    }
+
+    /// (stage 20) `KOMPOZ_INFO=1`'s block, written once as the app's first window's GPU started: what this machine
+    /// gave the app — KompozR's version and the system, the GPU (backend and adapter, and what chose them), the
+    /// window system, the libraries registered (each with its own line where it says one: the media library's
+    /// engine), the dynamic libraries loaded by then. The same lines a bug report wants.
+    fn info_block(&self) -> Vec<String> {
+        use kompoz_platform_sys::library::{self, PlatformKind};
+        let mut lines = vec![format!(
+            "KompozR {} on {} {} ({}), app \"{}\"",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            if cfg!(debug_assertions) { "debug build" } else { "release build" },
+            self.config.title
+        )];
+        let (_, chosen_by) = self.gpu_plan();
+        lines.push(match super::active_gpu() {
+            Some((api, device)) => format!("GPU: {} on {device} ({chosen_by})", api.name()),
+            None => format!("GPU: none started ({chosen_by})"),
+        });
+        let env = |name: &str| kompoz_runtime::environment::var(name).filter(|v| !v.is_empty());
+        let desktop = env("XDG_CURRENT_DESKTOP").or_else(|| env("XDG_SESSION_DESKTOP"));
+        let desktop = desktop.map(|d| format!(", desktop {d}")).unwrap_or_default();
+        lines.push(match library::started_platform() {
+            Some(PlatformKind::Wayland) => {
+                format!("window system: Wayland ({}{desktop})", env("WAYLAND_DISPLAY").unwrap_or("wayland-0".into()))
+            }
+            Some(PlatformKind::X11) => {
+                let session = env("XDG_SESSION_TYPE").map(|t| format!(", session {t}")).unwrap_or_default();
+                format!("window system: X11 ({}{session}{desktop})", env("DISPLAY").unwrap_or_default())
+            }
+            Some(PlatformKind::Windows) => "window system: Win32 (DWM composited)".to_string(),
+            Some(PlatformKind::MacOs) => "window system: AppKit (the window server)".to_string(),
+            Some(PlatformKind::Android) => "window system: Android (SurfaceFlinger)".to_string(),
+            Some(PlatformKind::Web) => "window system: the browser's canvas".to_string(),
+            Some(PlatformKind::Headless) => "window system: none (headless)".to_string(),
+            Some(other) => format!("window system: {other:?}"),
+            None => "window system: (no platform started)".to_string(),
+        });
+        let registered = library::libraries();
+        let names: Vec<&str> = registered.iter().map(|l| l.name()).collect();
+        if !names.contains(&"kompoz-media") {
+            lines.push("media engine: none (the kompoz-media library isn't added)".to_string());
+        }
+        lines.extend(registered.iter().filter_map(|l| l.info()));
+        lines.push(format!(
+            "libraries ({}): {}",
+            names.len(),
+            if names.is_empty() { "-".into() } else { names.join(", ") }
+        ));
+        let loaded = kompoz_platform_sys::loaded::loaded_libraries();
+        lines.push(format!("dynamic libraries loaded ({}): {}", loaded.len(), loaded.join(", ")));
+        lines
+    }
+
+    /// (stage 20) What the parts' timers measured since they were last read (`KOMPOZ_PROFILE`,
+    /// `KOMPOZ_FRAME_TIMES`), on a line of its own after `what`: `kompoz: frame-parts font-scan 12.30 (1) …`.
+    fn log_parts(&self, what: &str) {
+        if self.timing() {
+            let parts = timing::take();
+            if !parts.is_empty() {
+                self.logf(&format!("kompoz: {what} {}", timing::describe(&parts)));
+            }
+        }
     }
 
     /// The window's popup (a `Window`'s `popup`: a tray icon's panel), none for a window of its own.
@@ -1253,7 +1332,7 @@ impl<P: Platform> AppCore<P> {
         let mut surface = if self.is_application() {
             Surface::default()
         } else {
-            match self.platform.open_window(&spec, backend) {
+            match timing::time(Part::Window, || self.platform.open_window(&spec, backend)) {
                 Ok(surface) => surface,
                 Err(why) => {
                     self.logf(&format!("kompoz: no window for {}: {why}", backend.name()));
@@ -2070,6 +2149,7 @@ impl<P: Platform> AppCore<P> {
                 };
                 let line = self.frame_times.frame(frame_start, self.profile.events_ns, phases);
                 self.platform.log(&line);
+                self.log_parts("frame-parts");
                 if !self.flags.profile {
                     (self.profile.events_ns, self.profile.record_ns, self.profile.acquire_ns) = (0, 0, 0);
                 }
@@ -2390,6 +2470,7 @@ impl<P: Platform> AppCore<P> {
             };
             let line = self.frame_times.frame(ui.frame_start, self.profile.events_ns, phases);
             self.platform.log(&line);
+            self.log_parts("frame-parts");
             if !self.flags.profile {
                 (self.profile.events_ns, self.profile.record_ns, self.profile.acquire_ns) = (0, 0, 0);
             }

@@ -2,6 +2,7 @@ kompoz-kotlin-index 1
 # KompozR's API index for the Kotlin front end: kompoz_runtime's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_runtime
+item	ALL	ALL	Constant	timing	Part		None	[Part; 15]	REACHABLE
 item	AM	AM	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	AM_PM	AM_PM	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	APRIL	APRIL	Constant	kt::java_util	Calendar		None	i32	REACHABLE
@@ -81,6 +82,7 @@ item	Date	of_millis	Function	kt::java_util	Date		None	Date	REACHABLE
 param	date	date	i64	none		0
 item	DayOfWeek.of	of	Function	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
 param	day_of_week	dayOfWeek	i32	none		0
+item	Device	Device	Variant	timing	Part		None	Part	REACHABLE
 item	DisposableEffect	DisposableEffect	Function	remember			None	()	INLINE|KOMPOZABLE
 param	keys	keys	K	none		0
 param	effect	effect	impl FnOnce() -> DisposableEffectResult + 'static	none		0	FnOnce	0	DisposableEffectResult		0	0
@@ -116,10 +118,15 @@ param	size	size	i32	none		0
 item	FloatArray	FloatArray_init	Function	kt::collections			None	Vec<f32>	REACHABLE
 param	size	size	i32	none		0
 param	init	init	impl FnMut(i32) -> f32	none		0	FnMut	1	i32	f32		0	0
+item	FontFiles	FontFiles	Variant	timing	Part		None	Part	REACHABLE
+item	FontMatch	FontMatch	Variant	timing	Part		None	Part	REACHABLE
+item	FontScan	FontScan	Variant	timing	Part		None	Part	REACHABLE
+item	FontScanAhead	FontScanAhead	Variant	timing	Part		None	Part	REACHABLE
 item	GERMAN	GERMAN	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	GERMANY	GERMANY	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	GINGERBREAD	GINGERBREAD	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	GINGERBREAD_MR1	GINGERBREAD_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	Glyphs	Glyphs	Variant	timing	Part		None	Part	REACHABLE
 item	HARDWARE	HARDWARE	Function	kt::android_os	Build		None	String	REACHABLE
 item	HONEYCOMB	HONEYCOMB	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	HONEYCOMB_MR1	HONEYCOMB_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
@@ -129,6 +136,7 @@ item	HOURS	HOURS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
 item	HOUR_OF_DAY	HOUR_OF_DAY	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	HashMap	HashMap	Function	kt::collections			None	MutableMap<K, V>	REACHABLE|TURBOFISH
 item	HashSet	HashSet	Function	kt::collections			None	MutableSet<T>	REACHABLE|TURBOFISH
+item	Hinter	Hinter	Variant	timing	Part		None	Part	REACHABLE
 item	ICE_CREAM_SANDWICH	ICE_CREAM_SANDWICH	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	ICE_CREAM_SANDWICH_MR1	ICE_CREAM_SANDWICH_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	INCREMENTAL	INCREMENTAL	Function	kt::android_os	BuildVersion		None	String	REACHABLE
@@ -262,6 +270,10 @@ item	Pair	Pair	Function	kt::collections			None	(A, B)	REACHABLE
 param	first	first	A	none		0
 param	second	second	B	none		0
 item	Parcel.obtain	obtain	Function	kt::android_os	Parcel		None	Parcel	REACHABLE
+item	PathSplit	PathSplit	Variant	timing	Part		None	Part	REACHABLE
+item	PipelineWait	PipelineWait	Variant	timing	Part		None	Part	REACHABLE
+item	Pipelines	Pipelines	Variant	timing	Part		None	Part	REACHABLE
+item	PipelinesAhead	PipelinesAhead	Variant	timing	Part		None	Part	REACHABLE
 item	PrimitiveSerialDescriptor	PrimitiveSerialDescriptor	Function	serialization			None	SerialDescriptor	
 param	serial_name	serialName	&str	none		0
 param	kind	kind	SerialKind	none		0
@@ -316,6 +328,8 @@ item	S_V2	S_V2	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	SaveableStateProvider	SaveableStateProvider	Method	saveable	SaveableStateHolder		Ref	()	
 param	key	key	&str	none		0
 param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	Segmenting	Segmenting	Variant	timing	Part		None	Part	REACHABLE
+item	Shaping	Shaping	Variant	timing	Part		None	Part	REACHABLE
 item	Short	Short	Variant	saved_value	SerialKind		None	SerialKind	
 item	ShouldPauseCallback	ShouldPauseCallback	FunInterface	context			None	ShouldPauseCallback	
 param	block	block	impl ShouldPauseCallback	none		0	Fn	0	bool		0	0
@@ -342,6 +356,7 @@ param	reason	reason	Option<&str>	kotlin	null	0
 item	TRADITIONAL_CHINESE	TRADITIONAL_CHINESE	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	TUESDAY	TUESDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
 item	TUESDAY	TUESDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	TextLayout	TextLayout	Variant	timing	Part		None	Part	REACHABLE
 item	TimeZone.getDefault	get_default	Function	kt::java_util	TimeZone		None	TimeZone	REACHABLE
 item	TimeZone.getTimeZone	get_time_zone	Function	kt::java_util	TimeZone		None	TimeZone	REACHABLE
 param	id	ID	&str	none		0
@@ -374,6 +389,7 @@ item	WEDNESDAY	WEDNESDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHAB
 item	WEDNESDAY	WEDNESDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	WEEK_OF_MONTH	WEEK_OF_MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	WEEK_OF_YEAR	WEEK_OF_YEAR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	Window	Window	Variant	timing	Part		None	Part	REACHABLE
 item	YEAR	YEAR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	YearMonth.from	year_month	Method	kt::java_time	LocalDate		Ref	YearMonth	REACHABLE
 item	YearMonth.of	of	Function	kt::java_time	YearMonth		None	YearMonth	REACHABLE
@@ -413,6 +429,9 @@ param	index	index	i32	none		0
 param	element	element	T	none		0
 item	add	add	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
 param	element	element	T	none		0
+item	add	add	Function	timing			None	()	REACHABLE
+param	part	part	Part	none		0
+param	nanos	nanos	u64	none		0
 item	addAll	add_all	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
 param	elements	elements	I	none		0
 item	addAll	add_all	Method	kt::collections	SnapshotStateList		Ref	bool	REACHABLE
@@ -665,6 +684,8 @@ param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
 item	derivedStateOfWithPolicy	derived_state_of_with_policy	Function	derived			None	DerivedState<T>	
 param	policy	policy	SnapshotMutationPolicy<T>	none		0
 param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
+item	describe	describe	Function	timing			None	String	REACHABLE
+param	parts	parts	&[(Part, u64, u32)]	none		0
 item	describeContents	describe_contents	Method	kt::android_os		Parcelable	Ref	i32	REACHABLE
 item	descriptor	descriptor	Method	saveable	Saver		Ref	SerialDescriptor	
 item	descriptor	descriptor	Function	saved_value		Saveable	None	SerialDescriptor	
@@ -719,6 +740,7 @@ item	emptyArray	empty_array	Function	kt::collections			None	Vec<T>	REACHABLE|TUR
 item	emptyList	empty_list	Function	kt::collections			None	Vec<T>	REACHABLE|TURBOFISH
 item	emptyMap	empty_map	Function	kt::collections			None	KtMap<K, V>	REACHABLE|TURBOFISH
 item	emptySet	empty_set	Function	kt::collections			None	KtSet<T>	REACHABLE|TURBOFISH
+item	enabled	enabled	Function	timing			None	bool	REACHABLE
 item	encode	encode	Method	saved_value	SavedValue		Ref	Vec<u8>	
 item	encodeBoolean	encode_boolean	Method	serialization	Encoder		Ref	()	
 param	value	value	bool	none		0
@@ -1418,6 +1440,7 @@ param	value	value	T	none		0
 param	policy	policy	SnapshotMutationPolicy<T>	none		0
 item	name	name	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
 item	name	name	Method	kt::reflect	KType		Ref	&'static str	REACHABLE
+item	name	name	Method	timing	Part		Value	&'static str	REACHABLE
 item	named	named	Function	private			None	C::Builder	
 param	call	call	C	none		0
 item	nano	nano	Method	kt::java_time	Instant		Ref	i32	REACHABLE
@@ -1938,6 +1961,8 @@ item	setContentWithReuse	set_content_with_reuse	Method	composer::composition	Com
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 item	setDataPosition	set_data_position	Method	kt::android_os	Parcel		Ref	()	REACHABLE
 param	pos	pos	i32	none		0
+item	setEnabled	set_enabled	Function	timing			None	()	REACHABLE
+param	enabled	enabled	bool	none		0
 item	setFirstDayOfWeek	set_first_day_of_week	Method	kt::java_util	Calendar		Ref	()	REACHABLE
 param	value	value	i32	none		0
 item	setGlobalWriteObserver	set_global_write_observer	Function	snapshot			None	()	
@@ -2042,6 +2067,8 @@ item	stackTraceToString	stack_trace_to_string	Method	kt::throwable	Throwable		Re
 item	start	start	Method	kt::range		KtClosedRange	Ref	Self::Item	REACHABLE
 item	start	start	Method	kt::range	KtProgression		Ref	T	REACHABLE
 item	start	start	Method	state_observer	SnapshotStateObserver		Ref	()	
+item	start	start	Function	timing			None	Timer	REACHABLE
+param	part	part	Part	none		0
 item	startRef	start_ref	Method	kt::range	KtProgression		Ref	&T	REACHABLE
 item	startsWith	starts_with	Method	kt::string		KtStr	Ref	bool	REACHABLE
 param	prefix	prefix	impl KtNeedle	none		0
@@ -2084,6 +2111,7 @@ item	take	take	Method	kt::string		KtStr	Ref	String	REACHABLE
 param	n	n	i32	none		0
 item	take	take	Method	local_key	LocalKey		Ref	T	
 item	take	take	Method	private		Required	Value	Self::Value	
+item	take	take	Function	timing			None	Vec<(Part, u64, u32)>	REACHABLE
 item	takeIf	take_if	Method	kt::null		KtScope	Value	Option<Self>	ASYNC_TWIN|REACHABLE
 param	predicate	predicate	impl FnOnce(Self) -> bool	none		0	FnOnce	1	Self	bool		0	0
 item	takeLast	take_last	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
@@ -2107,6 +2135,9 @@ item	tempDir	temp_dir	Function	environment			None	PathBuf	REACHABLE
 item	third	third	Method	kt::collections		KtTriple	Ref	Self::C	REACHABLE
 item	time	time	Method	kt::java_util	Calendar		Ref	Date	REACHABLE
 item	time	time	Method	kt::java_util	Date		Ref	i64	REACHABLE
+item	time	time	Function	timing			None	R	REACHABLE
+param	part	part	Part	none		0
+param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
 item	timeInMillis	time_in_millis	Method	kt::java_util	Calendar		Ref	i64	REACHABLE
 item	timeZone	time_zone	Method	kt::java_text	SimpleDateFormat		Ref	TimeZone	REACHABLE
 item	timeZone	time_zone	Method	kt::java_util	Calendar		Ref	TimeZone	REACHABLE
@@ -2683,6 +2714,7 @@ package	NonRestartableKompozable
 package	NonSkippableKompozable
 package	ObserverHandle
 package	OnChangedExecutor
+package	Part
 package	PausableComposition
 package	PausedComposition
 package	Positional
@@ -2728,6 +2760,7 @@ package	State
 package	StateKey
 package	StateSource
 package	TimeZoneDatabase
+package	Timer
 package	Unequal
 package	UnixTime
 package	Unset
@@ -2789,6 +2822,7 @@ package	decodeString
 package	defaultValue
 package	derivedStateOf
 package	derivedStateOfWithPolicy
+package	describe
 package	descriptor
 package	deserialize
 package	dispose
@@ -2799,6 +2833,7 @@ package	elementDescriptor
 package	elementIndex
 package	elementName
 package	emit
+package	enabled
 package	encode
 package	encodeBoolean
 package	encodeChar
@@ -2867,6 +2902,7 @@ package	mutableLongStateOf
 package	mutableStateListOf
 package	mutableStateMapOf
 package	mutableStateOf
+package	name
 package	named
 package	neverEqualPolicy
 package	notifyChanges
@@ -2929,6 +2965,7 @@ package	set
 package	setChildren
 package	setContent
 package	setContentWithReuse
+package	setEnabled
 package	setGlobalWriteObserver
 package	setPausableContent
 package	setPausableContentWithReuse
@@ -2950,6 +2987,7 @@ package	structuralEqualityPolicy
 package	systemLanguages
 package	take
 package	tempDir
+package	time
 package	toMap
 package	toVec
 package	tryWith

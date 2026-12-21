@@ -17,6 +17,7 @@ use crate::font::platform::{self, PlatformStyle};
 use crate::segment;
 use harfrust::{Buffer, BufferFlags, Direction, Feature, Language, Script, ShapeOptions, ShapePlan, ShaperFont, Tag};
 use kompoz_graphics::Rect;
+use kompoz_runtime::timing::{self, Part};
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -90,6 +91,7 @@ impl HarfrustBackend {
     }
 
     fn shape_uncached(&self, key: &RunKey) -> RawRun {
+        let _timer = timing::start(Part::Shaping);
         let Some(face) = self.faces.get(key.font) else {
             // A font that can't be read: every character its missing glyph, taking no room.
             let mut glyphs: Vec<RawGlyph> = key
@@ -204,6 +206,7 @@ fn first_chars(s: &str, n: usize) -> &str {
 
 impl FontBackend for HarfrustBackend {
     fn font_runs(&self, request: &FontRunRequest<'_>) -> Vec<FontRun> {
+        let _timer = timing::start(Part::FontMatch);
         self.fallback.font_runs(&self.collection, &self.faces, request)
     }
 

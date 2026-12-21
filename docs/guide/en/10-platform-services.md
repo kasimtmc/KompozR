@@ -145,7 +145,8 @@ module's imports are those its crate's Rust declares, and what it tells the app 
 Where a program can't be linked that way (a static library handed to another linker) or in a test, register one
 explicitly: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. A library's own crate writes `library!` once at its
 root, with the hooks it needs (`kompoz_platform_sys::library`: `on_register` once per process, `on_jni_load` on
-Android, `on_start` and `on_stop` per platform start); `KOMPOZ_LOG_LIBRARIES=1` logs the libraries a platform starts.
+Android, `on_start` and `on_stop` per platform start, `on_info` for its line in `KOMPOZ_INFO=1`'s block,
+as the media library names its engine); `KOMPOZ_LOG_LIBRARIES=1` logs the libraries a platform starts.
 What a library's backend needs of the core beyond kompoz-platform-sys's FFI helpers (the shared `dl` loader, JNI, the
 HTTP client …) is the documented `kompoz_platform::backend` module: the display's peak and HDR headroom, the active
 media the core's picture-in-picture controls show, the web page's records and turns, its picked files and downloads,
