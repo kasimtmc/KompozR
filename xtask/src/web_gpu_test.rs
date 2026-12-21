@@ -248,7 +248,10 @@ pub(crate) fn open_chrome(
         .args(["--window-size=1000,1000", "--force-device-scale-factor=1"])
         .args(["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--disable-gpu-watchdog"])
         // (a video playing with its sound without a user's gesture: the media check's)
-        .arg("--autoplay-policy=no-user-gesture-required");
+        .arg("--autoplay-policy=no-user-gesture-required")
+        // (stage 20) a DevTools port of the system's choosing, written into the profile: `web test`'s fingers
+        // (devtools.rs: touches the browser takes as a touch screen's, its gestures with them)
+        .arg("--remote-debugging-port=0");
     if let Some(l) = languages {
         // (its own language the environment's on Linux, `--lang` elsewhere; the content languages its switch)
         chrome

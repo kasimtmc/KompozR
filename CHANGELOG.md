@@ -579,7 +579,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The on-screen keyboard no longer closes and opens again each time the selection changes (a handle dragged, a new
   long press): the hidden text area's keyboard attributes (`inputmode`, `enterkeyhint`, `autocapitalize`,
   `autocorrect`, `spellcheck`) and its place were written again at each move, to the same values, and a phone's
-  browser restarts its keyboard as an attribute of the focused field is written. Only what changed is written now.
+  browser restarts its keyboard as an attribute of the focused field is written. Only what changed is written now,
+  `aria-multiline` (written at each move of the caret) too.
+- Nor at the end of a long press on a field: Chrome on Android shows its context menu as the finger lifts, and
+  first moves the focus as a mouse's press there would, taking it from the hidden text area (the keyboard closed,
+  then opened again as the app gave the focus back). A finger's or a pen's press on the canvas while a field is typed
+  into now calls off its pointerdown, as a mouse's mousedown already was: the browser makes no mouse events of the
+  touch and leaves the focus where it is. The app's touches, its scrolling and the tap's click are unchanged.
 - The web's languages begin with the browser's own (the one it speaks to the user in, its default locale), then
   the ones it asks websites for (`navigator.languages`), as an Android app follows the system's language: a phone's
   Chrome in Turkish whose content languages began with English (they are set apart from its own language) showed the
@@ -589,7 +595,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   is the app's, no longer always English.
 - `cargo xtask web test`: the showcase's script on the web adds a finger's long presses on a field, the toolbar's
   items, Copy and Paste tapped, and that the text area's attributes were not written again nor its focus lost
-  meanwhile (app.js's new `touchdown`, `touchup`, `toolbar`, `toolbarclick`, `watch` and `watched` actions).
+  meanwhile (app.js's new `touchdown`, `touchup`, `toolbar`, `toolbarclick`, `watch` and `watched` actions). In
+  Chrome the fingers are a touch screen's, sent through the DevTools protocol (Chrome opened with a DevTools port;
+  xtask's devtools.rs, std alone), so the browser's own gestures follow them.
   Chrome runs in Turkish asking websites for English, the page's query naming no language: the toolbar's and the
   mirror's Turkish are the browser's language's.
 

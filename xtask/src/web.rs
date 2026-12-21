@@ -560,6 +560,19 @@ fn answer(
                         std::fs::write(out.join(name), &body)?;
                     }
                 }
+                "/touch" => {
+                    // (stage 20) A finger's touch, the browser's own (devtools.rs): told it is none where the browser
+                    // has no DevTools port (Firefox, WebKit: the page's script makes its events itself).
+                    let what = String::from_utf8_lossy(&body);
+                    return match crate::devtools::touch(&out.join("chrome-profile"), &what) {
+                        Ok(true) => respond(&mut stream, "204 No Content", "text/plain", b""),
+                        Ok(false) => respond(&mut stream, "501 Not Implemented", "text/plain", b"no DevTools"),
+                        Err(why) => {
+                            let _ = messages.send(Message::Line(format!("web: a touch failed: {why}")));
+                            respond(&mut stream, "500 Internal Server Error", "text/plain", why.as_bytes())
+                        }
+                    };
+                }
                 "/done" => {
                     let text = String::from_utf8_lossy(&body);
                     let code = text
@@ -678,17 +691,22 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                 // (stage 20) Then a finger's long press on the e-mail field's first word ("ali"), the text toolbar it
                 // shows (its items, the framework's Turkish texts) and its Copy tapped; another long press on its last
                 // word ("ornek.com") and Paste tapped (the app's own copy pasted: a script's tap may not read the
-                // browser's clipboard); meanwhile the text area's keyboard attributes never written again nor its focus
-                // lost, as the selection moved (a phone's keyboard closed and opened again at each move).
+                // browser's clipboard), then ".tr" typed after it; meanwhile the text area's keyboard attributes (and `aria-multiline`) never
+                // written again nor its focus lost, as the selection moved or the long press ended (a phone's keyboard
+                // closed and opened again). In Chrome the fingers are a touch screen's (devtools.rs), the browser's
+                // gestures with them. (Headless Chrome on Linux makes no context menu of a long press: the focus
+                // Chrome on Android took at its end is checked on a phone.)
                 let web = s.replace("shot 02.png; quit", "shot 02.png; wait 300; quit");
                 let drive = "72:aria:00.aria.txt;166:aria:01.aria.txt;228:aria:02.aria.txt;\
-                             262:ariaclick:textbox:E-posta E-posta;270:type:ali@ornek.com;280:aria:03.aria.txt;\
+                             262:ariaclick:textbox:E-posta E-posta;268:watch;270:type:ali@ornek.com;278:watched:03.watch.txt;\
+                             280:aria:03.aria.txt;\
                              282:ariaclick:textbox:Şifre Şifre;290:type:gizli;305:aria:04.aria.txt;\
                              310:ariaclick:button:Okundu say;330:aria:05.aria.txt;\
                              340:touchdown:textbox:E-posta:40;380:touchup:textbox:E-posta:40;\
                              392:toolbar:06.toolbar.txt;394:watch;396:toolbarclick:Kopyala;\
                              410:touchdown:textbox:E-posta:130;450:touchup:textbox:E-posta:130;\
-                             462:toolbar:07.toolbar.txt;464:toolbarclick:Yapıştır;480:aria:08.aria.txt;\
+                             462:toolbar:07.toolbar.txt;464:toolbarclick:Yapıştır;\
+                             470:type:.tr;480:aria:08.aria.txt;\
                              482:watched:08.watch.txt"
                     .to_string();
                 Ok(Run {
@@ -749,9 +767,10 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                             "05.aria.txt",
                             vec!["\"Ayşe: Toplantı yarın 10'da Son eylem: okundu\"", "polite: 2 okunmamış ileti"],
                         ),
+                        ("03.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
                         ("06.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
                         ("07.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
-                        ("08.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali\" (text area) focused"]),
+                        ("08.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali.tr\" (text area) focused"]),
                         ("08.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
                     ],
                 })
