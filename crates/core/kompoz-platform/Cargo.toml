@@ -285,6 +285,13 @@ name = "chrome_windows"
 harness = false
 required-features = ["platform"]
 
+# The app read and driven from another process through the macOS Accessibility API (AXUIElement), as VoiceOver
+# reads it, then through VoiceOver itself (KOMPOZ_DISPLAY_TESTS=1, KOMPOZ_VOICEOVER_TESTS=1; CI's macos runner).
+[[test]]
+name = "macos_assistive"
+harness = false
+required-features = ["platform"]
+
 # UI Automation's own client driving the app in a real window on Windows (KOMPOZ_DISPLAY_TESTS=1; under wine here):
 # the Counter's button invoked, a field's TextPattern read, a switch toggled, the focus heard.
 [[test]]
