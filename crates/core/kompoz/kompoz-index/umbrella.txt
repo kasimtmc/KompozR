@@ -13270,6 +13270,7 @@ catalog	u8	kompoz_media_engine
 catalog	uiMode	kompoz_ui
 catalog	unbounded	kompoz_material3
 catalog	unclippedBoundsInRoot	kompoz_ui
+catalog	uncoveredNodes	kompoz_ui
 catalog	undelegate	kompoz_ui
 catalog	undelegateNode	kompoz_ui
 catalog	undo	kompoz_foundation

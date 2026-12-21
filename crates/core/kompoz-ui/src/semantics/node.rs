@@ -360,6 +360,23 @@ impl SemanticsNode {
         LayoutCoordinates::of(c).position_in_window()
     }
 
+    /// `rect`, in the root's coordinates (as [`bounds_in_root`](Self::bounds_in_root)), in the window's: cut by the
+    /// window and moved by where it is, as [`bounds_in_window`](Self::bounds_in_window) is.
+    pub(crate) fn root_rect_in_window(&self, rect: Rect) -> Rect {
+        let c = self.bounds_coordinator();
+        let window = c.window_size().to_size();
+        let clipped = Rect::new(
+            rect.left.clamp(0.0, window.width),
+            rect.top.clamp(0.0, window.height),
+            rect.right.clamp(0.0, window.width),
+            rect.bottom.clamp(0.0, window.height),
+        );
+        if clipped.width() <= 0.0 || clipped.height() <= 0.0 {
+            return Rect::Zero;
+        }
+        clipped.translate(c.window_offset())
+    }
+
     /// Its bounds in its parent's (Compose's `boundsInParent`): in the coordinates of the parent's first node
     /// important for bounds.
     pub fn bounds_in_parent(&self) -> Rect {

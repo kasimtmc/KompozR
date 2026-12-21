@@ -357,21 +357,33 @@ fn joined_texts(c: &SemanticsConfiguration) -> Option<String> {
 }
 
 /// The unmerged tree's shown nodes (Compose's uncovered nodes, for content capture): every node placed in a window
-/// that isn't transparent, parents first, with its place among its parent's shown children.
+/// that isn't transparent nor covered by what is drawn over it ([`SemanticsNode::uncovered_nodes`]), parents first,
+/// with its place among its parent's shown children.
 pub fn capture_nodes(host: &KompozHost) -> Vec<CaptureNode> {
     let mut out = Vec::new();
     for (i, root) in host.semantics_owner().root_semantics_nodes(false).into_iter().enumerate() {
-        visit_capture(&root, None, i as i32, &mut out);
+        let uncovered = root.uncovered_nodes();
+        visit_capture(&root, None, i as i32, &uncovered, &mut out);
     }
     out
 }
 
-fn shown(n: &SemanticsNode) -> bool {
-    !n.is_fake() && n.is_placed() && n.layout_node().is_attached() && !n.is_transparent()
+fn shown(n: &SemanticsNode, uncovered: &HashMap<u64, IntRect>) -> bool {
+    !n.is_fake()
+        && n.is_placed()
+        && n.layout_node().is_attached()
+        && !n.is_transparent()
+        && uncovered.contains_key(&n.id())
 }
 
-fn visit_capture(n: &SemanticsNode, parent: Option<u64>, index: i32, out: &mut Vec<CaptureNode>) {
-    if !shown(n) {
+fn visit_capture(
+    n: &SemanticsNode,
+    parent: Option<u64>,
+    index: i32,
+    uncovered: &HashMap<u64, IntRect>,
+    out: &mut Vec<CaptureNode>,
+) {
+    if !shown(n, uncovered) {
         return;
     }
     let c = n.unmerged_config();
@@ -411,8 +423,8 @@ fn visit_capture(n: &SemanticsNode, parent: Option<u64>, index: i32, out: &mut V
     });
     let mut i = 0;
     for child in n.children() {
-        if shown(&child) {
-            visit_capture(&child, Some(n.id()), i, out);
+        if shown(&child, uncovered) {
+            visit_capture(&child, Some(n.id()), i, uncovered, out);
             i += 1;
         }
     }
@@ -443,11 +455,14 @@ pub fn set_translation(host: &KompozHost, id: u64, text: &str) -> bool {
     action.is_some_and(|f| f(text.into()))
 }
 
-/// Every shown node's translation shown, hidden or cleared (Compose's `showTranslatedText`, `hideTranslatedText`,
+/// Every shown node's (not covered either) translation shown, hidden or cleared (Compose's `showTranslatedText`, `hideTranslatedText`,
 /// `clearTranslatedText`): `show` true, false, or none to clear.
 pub fn show_translations(host: &KompozHost, show: Option<bool>) {
-    for n in host.semantics_owner().all_semantics_nodes(false) {
-        if !shown(&n) {
+    let owner = host.semantics_owner();
+    let uncovered: HashMap<u64, IntRect> =
+        owner.root_semantics_nodes(false).iter().flat_map(|r| r.uncovered_nodes()).collect();
+    for n in owner.all_semantics_nodes(false) {
+        if !shown(&n, &uncovered) {
             continue;
         }
         apply_translation(&n, show);

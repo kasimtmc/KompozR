@@ -10,7 +10,7 @@ use super::properties::{
 };
 use crate::platform_text_layout::PlatformTextLayout;
 use crate::state::ToggleableState;
-use kompoz_graphics::{LayoutDirection, Rect};
+use kompoz_graphics::{IntRect, LayoutDirection, Rect};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -165,8 +165,9 @@ impl SemanticsOwner {
         let focused = owner.focused_layout_node().map(|n| n.semantics_id());
         let mut out = Vec::new();
         for root in roots {
-            let shown = root.bounds_in_root();
-            visit(&root, None, &mut Vec::new(), focused, options, shown, &mut out);
+            let uncovered = options.shown_only.then(|| root.uncovered_nodes());
+            let walk = Walk { focused, options, uncovered: uncovered.as_ref() };
+            visit(&root, None, &mut Vec::new(), &walk, &mut out);
         }
         out
     }
@@ -262,10 +263,12 @@ pub struct TreeOptions {
     /// `addExtraDataToAccessibilityNodeInfo`) leaves them out of the tree it builds after every change, which
     /// would otherwise lay every text's characters out again.
     pub text_layouts: bool,
-    /// Only the nodes that show in their window, and what is in them (Compose's Android
-    /// `getAllUncoveredSemanticsNodesToIntObjectMap`: a node whose touch bounds, cut by what clips it, don't
-    /// reach into its root's bounds isn't told, nor anything in it; what is scrolled out of view comes as it is
-    /// scrolled in). Not what covers what: the nodes drawn over others don't hide them here.
+    /// Only the nodes that show in their window, not covered by those drawn over them, and what is in them
+    /// (Compose's Android `getAllUncoveredSemanticsNodesToIntObjectMap`, [`SemanticsNode::uncovered_nodes`]): a
+    /// node whose touch bounds, cut by what clips it, don't reach into its root's bounds isn't told, nor anything
+    /// in it (what is scrolled out of view comes as it is scrolled in); nor is one whose touch bounds the siblings
+    /// drawn over it (and what is in them) that tell accessibility something cover all of. Each node's bounds are
+    /// then the box around the part of its touch bounds nothing covers, as Compose's Android tree gives them.
     pub shown_only: bool,
 }
 
@@ -283,14 +286,20 @@ pub struct SeenNode {
     pub config: SemanticsConfiguration,
 }
 
+/// What a walk of a window's tree is told: the focused node, the options, and (where only what shows is asked for)
+/// the nodes not covered, with their uncovered bounds in the root.
+struct Walk<'a> {
+    focused: Option<u64>,
+    options: TreeOptions,
+    uncovered: Option<&'a HashMap<u64, IntRect>>,
+}
+
 /// Adds `node` (if accessibility sees it) and what is below it; `content_types` are those of the nodes above.
 fn visit(
     node: &SemanticsNode,
     parent: Option<u64>,
     content_types: &mut Vec<Vec<&'static str>>,
-    focused: Option<u64>,
-    options: TreeOptions,
-    window: Rect,
+    walk: &Walk,
     out: &mut Vec<SeenNode>,
 ) {
     if node.is_hidden() {
@@ -300,19 +309,24 @@ fn visit(
     if !node.is_fake() && (!node.is_placed() || !node.layout_node().is_attached()) {
         return;
     }
-    if options.shown_only && !node.is_fake() && !node.is_root() {
-        let bounds = node.touch_bounds_in_root();
-        let overlap = bounds.intersect(window);
-        if bounds.is_empty() || overlap.width() <= 0.0 || overlap.height() <= 0.0 {
-            return;
-        }
-    }
+    // Covered by what is drawn over it, or out of its window (and so all in it): not shown.
+    let uncovered = match walk.uncovered {
+        Some(map) if !node.is_fake() && !node.is_root() => match map.get(&node.id()) {
+            Some(b) => Some(*b),
+            None => return,
+        },
+        _ => None,
+    };
     let config = node.config();
     let own_types = config.get(SemanticsProperties::ContentType).map(|c| c.hints);
     let include = node.is_root() || node.tells_something(); // (not hidden: seen above)
     let mut me = parent;
     if include {
-        let summary = summarize(node, &config, parent, content_types.last().cloned(), focused, options.text_layouts);
+        let mut summary =
+            summarize(node, &config, parent, content_types.last().cloned(), walk.focused, walk.options.text_layouts);
+        if let Some(b) = uncovered {
+            summary.bounds = node.root_rect_in_window(b.to_rect());
+        }
         me = Some(summary.id);
         out.push(SeenNode { node: summary, semantics: node.clone(), config: config.clone() });
     }
@@ -327,7 +341,7 @@ fn visit(
         node.sort_by_geometry_groupings(children, &|_| false, &HashMap::new())
     };
     for child in sorted {
-        visit(&child, me, content_types, focused, options, window, out);
+        visit(&child, me, content_types, walk, out);
     }
     if pushed {
         content_types.pop();

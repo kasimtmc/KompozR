@@ -334,6 +334,68 @@ fn a_popups_clickable_nodes_down_the_window_are_shown() {
     assert_eq!(shown.value, "ko");
 }
 
+/// A button under a surface that covers it all (the phone's check: a 240×120 box, a button, a gray surface over
+/// it with its text): Android's tree and content capture leave the button out, as Compose's
+/// `getAllUncoveredSemanticsNodesToIntObjectMap` does — TalkBack can't reach a button nobody sees — and tell it
+/// again once the surface is gone.
+fn a_button_covered_by_a_surface_isnt_told() {
+    let cover = mutable_state_of(true);
+    let cv = cover.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let cv = cv.clone();
+            Box(
+                modifier = Modifier.size_wh(240.dp(), 120.dp()),
+                content = move || {
+                    Box(
+                        modifier = Modifier.fill_max_size().test_tag("alttaki").clickable_with(
+                            true,
+                            None,
+                            Some(Role::Button),
+                            None,
+                            || {},
+                        ),
+                        content = || Text("Altta kalan"),
+                    );
+                    if cv.get() {
+                        // (A surface: a container that takes the pointer, its content in it.)
+                        Box(
+                            modifier = Modifier
+                                .fill_max_size()
+                                .background(Color::Gray)
+                                .semantics(|c| c.set_is_container(true))
+                                .pointer_input((), |_| async {}),
+                            content = || Text("Üstteki örtü", modifier = Modifier.test_tag("örtü")),
+                        );
+                    }
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    settle(&rule);
+    let host = rule.host();
+    let button = id(&rule, "alttaki");
+    let (_, tree) = tree(host);
+    let (nodes, _) = semantics::android_nodes(host);
+    assert!(!nodes.iter().any(|n| n.id == button), "{nodes:#?}");
+    assert!(nodes.iter().any(|n| n.label == "Üstteki örtü"));
+    assert!(!nodes.iter().any(|n| n.label.contains("Altta kalan")));
+    assert!(tree.virtual_id(button).is_none());
+    let captured = CaptureTree::new(semantics::capture_nodes(host));
+    assert!(captured.get(button).is_none());
+    assert!(captured.get(id(&rule, "örtü")).is_some());
+    // (The desktop's tree keeps it: Compose Desktop's accessibility doesn't leave covered nodes out.)
+    assert!(host.accessibility_tree().iter().any(|n| n.id == button));
+
+    cover.set(false);
+    settle(&rule);
+    let (nodes, _) = semantics::android_nodes(host);
+    let shown = nodes.iter().find(|n| n.id == button).expect("the button, uncovered");
+    assert_eq!(shown.label, "Altta kalan");
+    assert!(CaptureTree::new(semantics::capture_nodes(host)).get(button).is_some());
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -343,6 +405,7 @@ fn main() {
         ),
         ("texts_are_captured_translated_and_autofilled", texts_are_captured_translated_and_autofilled),
         ("a_popups_clickable_nodes_down_the_window_are_shown", a_popups_clickable_nodes_down_the_window_are_shown),
+        ("a_button_covered_by_a_surface_isnt_told", a_button_covered_by_a_surface_isnt_told),
         (
             "a_long_screenshot_captures_the_deepest_tallest_scrollable",
             a_long_screenshot_captures_the_deepest_tallest_scrollable,

@@ -504,6 +504,16 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   fragments, platform parts, licences, tests): [docs/reference/en/libraries.md](docs/reference/en/libraries.md); the
   `kompoz` tool's `kompoz new --library` makes one that keeps them.
 
+### Android's accessibility leaves out what is covered (stage 20)
+
+- Android's accessibility tree and content capture (and the translations shown) leave out the nodes covered by the
+  siblings drawn over them, as Compose's Android `getAllUncoveredSemanticsNodesToIntObjectMap` does: a window's
+  unmerged tree walked from each node's last-drawn child (`z_index` counted), a node that tells accessibility
+  something (not hidden nor transparent; merging, or with an accessibility property) covering its touch bounds for
+  those below it; a node with nothing uncovered is left out with everything in it, and each node shown is told with
+  the box around its uncovered part (`SemanticsNode::uncovered_nodes`). A button under a surface is no longer
+  reachable by TalkBack. The desktops' and the web's trees keep covered nodes, as Compose Desktop's do.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

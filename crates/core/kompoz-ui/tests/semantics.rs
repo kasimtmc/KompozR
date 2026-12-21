@@ -682,6 +682,122 @@ fn disabled_nodes_offer_and_take_no_actions_but_selection_and_copy() {
     assert_eq!(*done.borrow(), ["kopya", "ilerleme 0.2", "tık"]);
 }
 
+/// The nodes covered by those drawn over them (Compose's Android `getAllUncoveredSemanticsNodesToIntObjectMap`):
+/// siblings looked at from the one drawn last; one that tells accessibility something covers its touch bounds for
+/// those below it, and a node with nothing of its touch bounds left uncovered is left out, with what is in it. One
+/// that tells nothing (a background) or is transparent covers nothing; `z_index` decides which is drawn over which.
+/// Android's tree of what shows leaves them out, with the uncovered part's bounds; the desktop's tree (Compose
+/// Desktop's) keeps them.
+fn covered_nodes_are_left_out_of_what_shows() {
+    fn container(c: &mut SemanticsConfiguration) {
+        c.set_is_container(true);
+    }
+    let cover = mutable_state_of(true);
+    let cv = cover.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let cv = cv.clone();
+            Column(
+                content = move || {
+                    // All covered: a button with a surface over it (a container, its text in it).
+                    let cv = cv.clone();
+                    Box(
+                        Modifier.size_wh(240.dp(), 120.dp()),
+                        content = move || {
+                            Box(
+                                Modifier.fill_max_size().test_tag("alttaki").clickable(|| {}),
+                                content = || Text("Altta kalan", modifier = Modifier.test_tag("alttaki yazı")),
+                            );
+                            if cv.get() {
+                                Box(
+                                    Modifier.fill_max_size().semantics(container).test_tag("örtü"),
+                                    content = || Text("Üstteki örtü"),
+                                );
+                            }
+                        },
+                    );
+                    // Half covered: a container over its left half.
+                    Box(
+                        Modifier.size_wh(200.dp(), 60.dp()),
+                        content = || {
+                            Box(Modifier.fill_max_size().test_tag("yarım").clickable(|| {}));
+                            Box(Modifier.width(100.dp()).fill_max_height().semantics(container).test_tag("sol"));
+                        },
+                    );
+                    // Covered by what tells nothing (a background) and by a transparent container.
+                    Box(
+                        Modifier.size_wh(200.dp(), 60.dp()),
+                        content = || {
+                            Box(Modifier.fill_max_size().test_tag("arkada").clickable(|| {}));
+                            Box(Modifier.fill_max_size().background(Color::Gray));
+                            Box(
+                                Modifier.fill_max_size().alpha(0.0).semantics(container).test_tag("saydam"),
+                                content = || Text("Saydam"),
+                            );
+                        },
+                    );
+                    // Drawn on top by its z index though put first: it covers the one after it.
+                    Box(
+                        Modifier.size_wh(200.dp(), 60.dp()),
+                        content = || {
+                            Box(Modifier.fill_max_size().z_index(1.0).test_tag("önde").clickable(|| {}));
+                            Box(Modifier.fill_max_size().semantics(container).test_tag("geride"));
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 800),
+    );
+    let uncovered = || rule.host().semantics_owner().unmerged_root_semantics_node().expect("a root").uncovered_nodes();
+    let id = |tag: &str| rule.on_node_with_tag_unmerged(tag).fetch_semantics_node().id();
+    let bounds = |tag: &str| rule.on_node_with_tag_unmerged(tag).fetch_semantics_node().bounds_in_root();
+    let map = uncovered();
+    let shown = |tag: &str| map.contains_key(&id(tag));
+    assert!(!shown("alttaki") && !shown("alttaki yazı"), "{map:?}");
+    assert!(shown("örtü"));
+    assert_eq!(map[&id("örtü")], bounds("örtü").round_to_int_rect());
+    // The half covered one's uncovered part: its right half.
+    let half = bounds("yarım").round_to_int_rect();
+    let left_half = bounds("sol").round_to_int_rect();
+    assert!(left_half.right > half.left && left_half.right < half.right);
+    let right_half = IntRect::new(left_half.right, half.top, half.right, half.bottom);
+    assert_eq!(map[&id("yarım")], right_half);
+    assert!(shown("sol"));
+    // A background covers nothing; a transparent node is kept (hidden) but covers nothing either.
+    assert_eq!(map[&id("arkada")], bounds("arkada").round_to_int_rect());
+    assert!(shown("saydam"));
+    assert!(shown("önde") && !shown("geride"));
+
+    // Android's tree of what shows: the covered button isn't in it, the half covered one has its uncovered part's
+    // bounds.
+    let android = || -> Vec<AccessibilityNode> {
+        rule.host()
+            .accessibility_nodes(TreeOptions { text_layouts: false, shown_only: true })
+            .into_iter()
+            .map(|n| n.node)
+            .collect()
+    };
+    let tagged =
+        |tree: &[AccessibilityNode], tag: &str| tree.iter().find(|n| n.test_tag.as_deref() == Some(tag)).cloned();
+    let tree = android();
+    assert!(tagged(&tree, "alttaki").is_none() && !any(&tree, "Altta kalan"), "{tree:#?}");
+    assert!(any(&tree, "Üstteki örtü"));
+    assert_eq!(tagged(&tree, "yarım").expect("the half covered one").bounds, right_half.to_rect());
+    assert!(tagged(&tree, "arkada").is_some() && !any(&tree, "Saydam"));
+    assert!(tagged(&tree, "önde").is_some() && tagged(&tree, "geride").is_none());
+    // The desktop's tree keeps what is covered (Compose Desktop's accessibility doesn't leave it out).
+    let desktop = rule.host().accessibility_tree();
+    assert!(tagged(&desktop, "alttaki").is_some_and(|n| n.label == "Altta kalan"));
+    assert!(tagged(&desktop, "geride").is_some());
+
+    // The cover taken away: the button shows again.
+    cover.set(false);
+    rule.wait_for_idle();
+    assert!(tagged(&android(), "alttaki").is_some_and(|n| n.label == "Altta kalan"));
+    assert!(uncovered().contains_key(&id("alttaki yazı")));
+}
+
 tests!(
     semantics_set_on_a_receiver,
     semantics_merge_clear_and_hide,
@@ -695,4 +811,5 @@ tests!(
     reading_order_groups_rows_and_follows_traversal_groups,
     scroll_actions_page_by_the_viewport,
     disabled_nodes_offer_and_take_no_actions_but_selection_and_copy,
+    covered_nodes_are_left_out_of_what_shows,
 );

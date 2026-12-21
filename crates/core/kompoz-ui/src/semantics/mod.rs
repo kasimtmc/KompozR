@@ -9,7 +9,8 @@
 //! - the modifiers: `Modifier.semantics {}`, `clear_and_set_semantics {}`, `test_tag`;
 //! - the tree: [`SemanticsNode`] (merging, clearing, fake nodes, bounds), [`SemanticsOwner`] (the roots of the
 //!   host's window and of its popups, every node, [`SemanticsListener`]s told of changes);
-//! - the reading order ([`SemanticsNode::sort_by_geometry_groupings`]) and what accessibility bridges read
+//! - the reading order ([`SemanticsNode::sort_by_geometry_groupings`]), the nodes not covered by those drawn over
+//!   them ([`SemanticsNode::uncovered_nodes`], Android's) and what accessibility bridges read
 //!   ([`AccessibilityNode`], [`SemanticsAction`]).
 
 mod accessibility;
@@ -18,6 +19,7 @@ mod modifier;
 mod node;
 mod properties;
 mod sort;
+mod uncovered;
 
 pub use crate::state::ToggleableState;
 pub use accessibility::{AccessibilityNode, ScrollPosition, SeenNode, SemanticsAction, TreeOptions};
