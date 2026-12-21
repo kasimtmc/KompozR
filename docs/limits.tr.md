@@ -100,8 +100,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   yapılır. Sistemin öldürdüğü bir süreç sıfırdan başlar (`rememberSaveable`'ın kaydedilen durumu dışında).
 - (aşama 20) Erişilebilirlik ağacı ve içerik yakalama, üstlerine çizilen kardeşlerinin altında kalan düğümleri
   Compose'un Android'deki gibi dışarıda bırakır (her düğüm, dokunma sınırlarının hiçbir şeyin örtmediği kısmıyla
-  bildirilir); masaüstleri ve web, Compose Desktop'taki gibi onları tutar. Süreç içinde sınandı (konağın ağacı
-  Android'in okuduğu gibi), henüz bir telefonda denenmedi.
+  bildirilir); masaüstleri ve web, Compose Desktop'taki gibi onları tutar. Süreç içinde (konağın ağacı
+  Android'in okuduğu gibi) ve bir telefonda sınandı (Xiaomi 14 Ultra: bir yüzeyin altındaki düğme
+  `uiautomator dump`'ta yok); TalkBack ile henüz gezilmedi.
 - Sıcak yeniden başlatma (`kompoz dev android`) bir telefonda (Xiaomi 14 Ultra) çalıştı: uygulamanın kendi
   kaynaklarının ya da platformun bir değişikliği derlenir, yüklenir ya da durumu korunarak yeniden başlatılır;
   öykünücüde denenmedi.

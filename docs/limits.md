@@ -93,8 +93,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   made anew. A process the system kills is started again from nothing (the saved state of `rememberSaveable` aside).
 - (stage 20) The accessibility tree and content capture leave out the nodes covered by the siblings drawn over them,
   as Compose's Android does (each node told with the part of its touch bounds nothing covers); the desktops and the
-  web keep them, as Compose Desktop does. Tested in process (the host's tree as Android reads it), not yet on a
-  phone.
+  web keep them, as Compose Desktop does. Tested in process (the host's tree as Android reads it) and on one
+  phone (Xiaomi 14 Ultra: a button under a surface is gone from `uiautomator dump`); TalkBack not walked yet.
 - Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
   of the framework's is built, installed or restarted with its state kept; not on the emulator.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
