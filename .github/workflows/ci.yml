@@ -5,14 +5,19 @@ on:
     branches: [main]
   pull_request:
   # (by hand: the JetBrains plugin's build too, which downloads the IDEs it is built and verified against; every job
-  # by default, or the change's jobs against main: `gh workflow run ci.yml --ref <branch> -f selection=affected`)
+  # by default, or the change's jobs against main: `gh workflow run ci.yml --ref <branch> -f selection=affected`, or
+  # against another base, the branch it was made from: `-f base=stage20`)
   workflow_dispatch:
     inputs:
       selection:
-        description: "full: every job; affected: the jobs the branch's change against main needs (cargo xtask affected)"
+        description: "full: every job; affected: the jobs the change against the base needs (cargo xtask affected)"
         type: choice
         options: [full, affected]
         default: full
+      base:
+        description: "affected: the base the change is taken against (a branch, or a commit)"
+        type: string
+        default: main
 
 env:
   CARGO_TERM_COLOR: always
@@ -25,9 +30,11 @@ jobs:
   # (stage 20) Change-based CI: which jobs this run needs, from the files it changes (`cargo xtask affected`; what
   # each job tests or builds is one table, xtask/src/affected.rs's JOBS, held to the steps here by `affected
   # --check`: a step's new `-p` or app goes into the table too). Everything on a push to main or a tag, and on a run
-  # by hand unless its `selection` input is `affected`; a pull request's change against its base, any other run's
-  # against main. Every other job needs this one and runs if its `jobs` output names it; ci-ok, last, is the check
-  # branch protection requires; ci-times, after it, the run's times against its kind's target (xtask/ci-times.txt).
+  # by hand unless its `selection` input is `affected`; a pull request's change against its base, a run by hand's
+  # against its `base` input (main by default; a branch made from stage20 against stage20: against main, the stage's
+  # own change to this file would run everything). Every other job needs this one and runs if its `jobs` output
+  # names it; ci-ok, last, is the check branch protection requires; ci-times, after it, the run's times against its
+  # kind's target (xtask/ci-times.txt).
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -55,6 +62,7 @@ jobs:
           REF: ${{ github.ref }}
           SELECTION: ${{ inputs.selection }}
           BASE_REF: ${{ github.base_ref }}
+          BASE: ${{ inputs.base }}
         run: |
           if [ "$REF" = refs/heads/main ] || [[ "$REF" == refs/tags/* ]]; then
             args=(--full)
@@ -62,6 +70,13 @@ jobs:
             args=(--full)
           elif [ "$EVENT" = pull_request ]; then
             args=(--base "origin/$BASE_REF")
+          elif [ "$EVENT" = workflow_dispatch ] && [ -n "$BASE" ]; then
+            # (a branch as the remote has it, else a commit)
+            if git rev-parse -q --verify "origin/$BASE^{commit}" > /dev/null; then
+              args=(--base "origin/$BASE")
+            else
+              args=(--base "$BASE")
+            fi
           else
             args=(--base origin/main)
           fi
@@ -583,6 +598,10 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_RUST_ANALYZER_REQUIRED: "1"
           KOMPOZ_KATE_REQUIRED: "1"
+      # (stage 20) The Kotlin Counter's `cargo check` through the language server's shadow project (`kompoz-lsp
+      # --check`): rustc's errors and warnings on its .kt lines, as a user's `cargo xtask check` shows them; any
+      # error fails the step.
+      - run: cargo xtask check -p counter-kotlin
 
   # The workspace for the other platforms' targets, checked from Linux (no SDK, no linker: what is checked doesn't
   # link): Windows (gnu), Android (both ABIs the apk has), Apple's (arm64, Intel), with clippy as the linux job's. The

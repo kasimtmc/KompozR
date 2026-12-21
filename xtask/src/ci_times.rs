@@ -5,7 +5,7 @@
 //! - `before <job> <median> <max> <runs>`: a job's minutes on full runs before the selection (CI's jobs as GitHub
 //!   names them: `features (1)`, `packages / android`), the runs named in its comments;
 //! - `before-run <wall> <runner>`: those runs' median wall-clock and runner minutes;
-//! - `assume <job> <minutes>`: a job without a `before` (new with the selection), until its own is measured;
+//! - `assume <job> <minutes>`: a job without a `before` (new with the selection): its median on later runs;
 //! - `target <kind> <wall> <runner>`: a kind of change's budget, the kinds of [`crate::affected::Selection::kind`]
 //!   (`full`, `platform`, `packages`, `docs`, `other`).
 //!
