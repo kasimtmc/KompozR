@@ -693,6 +693,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KOMPOZ_API_TOOLCHAIN: nightly-2026-11-13
+      # (one that reads that nightly's rustdoc JSON: xtask/src/api/semver.rs's VERSION, held to it by its test)
+      CARGO_SEMVER_CHECKS_VERSION: "0.52.0"
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -704,11 +706,22 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
           cargo xtask api
+      # (its lints on the rustdoc JSON the api check made, both trees, each package configuration: nothing built
+      # again; run when the api check fails too, for what it adds; the cache keeps the installed binary)
+      - name: cargo-semver-checks
+        if: success() || failure()
+        run: cargo install cargo-semver-checks --version "$CARGO_SEMVER_CHECKS_VERSION" --locked
+      - name: cargo-semver-checks' lints against the last release
+        if: success() || failure()
+        run: cargo xtask semver
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
           name: api-report
-          path: target/api/report.txt
+          path: |
+            target/api/report.txt
+            target/api/semver-report.txt
+            target/api/semver/
           if-no-files-found: ignore
 
   features:

@@ -77,6 +77,11 @@
 //!                                umbrella's matrix against the last release's (rustdoc's JSON on the pinned
 //!                                nightly), the breaks acknowledged in xtask/api-breaks.txt or deprecated in the
 //!                                release, a breaking version for a package with breaks (api.rs)
+//! cargo xtask semver [--base <tag>] [--list]
+//!                                cargo-semver-checks' lints (auto traits, exhaustiveness, sealed traits, …) on the
+//!                                api check's rustdoc JSON of both trees per package configuration, their breaks
+//!                                acknowledged in xtask/api-breaks.txt as the api check's (needs cargo-semver-checks;
+//!                                api/semver.rs)
 //! cargo xtask msrv [--check]     the minimum Rust version: the workspace's `rust-version` against what its
 //!                                dependencies declare, every package inheriting it, the docs saying it (msrv.rs)
 //! cargo xtask manifests [--check | --keys]
@@ -201,6 +206,7 @@ fn main() -> ExitCode {
         ["check", rest @ ..] => tool::run(&workspace(), "check", rest),
         ["versions", rest @ ..] => versions::run(&workspace(), rest),
         ["api", rest @ ..] => api::run(&workspace(), rest),
+        ["semver", rest @ ..] => api::semver::run(&workspace(), rest),
         ["msrv", rest @ ..] => msrv::run(&workspace(), rest),
         ["manifests", rest @ ..] => manifests::run(&workspace(), rest),
         ["compat", rest @ ..] => compat::run(&workspace(), rest),

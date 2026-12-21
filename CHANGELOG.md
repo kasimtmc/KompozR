@@ -544,6 +544,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   must be deprecated in the release or acknowledged with its reason in `xtask/api-breaks.txt`; a package with breaks
   must take a breaking version. The breaks since 0.3.0 (the libraries out of the core and behind features, the
   platform crates' split) are acknowledged there.
+- **cargo-semver-checks' lints** beside it: `cargo xtask semver` (the api job's next step, cargo-semver-checks 0.52.0
+  pinned in CI) runs them on the api check's rustdoc JSON of both trees, each package configuration under each
+  feature set, for what a signature doesn't show (auto traits and trait impls lost, exhaustive structs and enums
+  grown, traits gaining required items or sealed, `#[must_use]`, `#[repr]` …). Their breaks are acknowledged in
+  `xtask/api-breaks.txt` as the api check's, or per lint (`semver:<lint> <path pattern> <why>`).
 - **The manifest standard**: what an app's and a KompozR package's `[package.metadata.kompoz]` carry, their types and
   values, as data (kompoz-api-index's `manifest` module) and as a reference page
   ([docs/reference/en/manifest.md](docs/reference/en/manifest.md): the keys, Cargo's fields, the version,

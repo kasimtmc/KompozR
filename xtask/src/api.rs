@@ -26,6 +26,7 @@
 //! fetched). The API checked is Linux's (the host's cfg): what only another OS has is not compared.
 
 mod render;
+pub mod semver;
 
 use crate::json::{self, Json};
 use render::{Entry, Node, RawCrate, Reexport};
@@ -46,51 +47,68 @@ const FORMAT: f64 = 61.0;
 const UMBRELLA: &str = "kompoz";
 
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
-    let mut base = None;
-    let mut list = false;
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        match *a {
-            "--base" => base = Some(it.next().ok_or("--base <tag>")?.to_string()),
-            "--list" => list = true,
-            other => return Err(format!("api: unknown argument {other} (--base <tag>, --list)")),
-        }
-    }
-    let combos = crate::features::combinations(root)?;
-    let acks = Acks::read(root)?;
-    let Some(tag) = base.or_else(|| last_release(root)) else {
-        println!("api: no release (a v* tag) to compare with: `git fetch --tags`");
-        return Ok(());
-    };
-    println!("api: this tree's API against {tag}'s, under {} feature sets of the umbrella", combos.len());
-    if list {
-        for (i, c) in combos.iter().enumerate() {
-            println!("{:3} {}", i + 1, combo_name(c));
-        }
-        return Ok(());
-    }
-    if acks.base != tag {
-        return Err(format!(
-            "api: {BREAKS} acknowledges the breaks since {}, and the last release is {tag}: those were its breaks — \
-             start the file anew (`base {tag}`, no entries)",
-            acks.base
-        ));
-    }
-    let toolchain = std::env::var("KOMPOZ_API_TOOLCHAIN").unwrap_or_else(|_| TOOLCHAIN.to_string());
-    let api = root.join("target/api");
-    let head = Tree::open(root.to_path_buf(), api.join("head"), "this tree", &toolchain)?;
-    let release_dir = extract(root, &tag, &api.join(&tag))?;
-    let release = Tree::open(release_dir, api.join(&tag).join("target"), &tag, &toolchain)?;
-
-    let cur = head.document(&combos)?;
-    let release_features = release.umbrella_features();
-    let release_combos: Vec<Vec<String>> =
-        combos.iter().map(|c| c.iter().filter(|f| release_features.contains(*f)).cloned().collect()).collect();
-    let old = release.document(&release_combos)?;
-
+    let Some(p) = Prepared::new(root, args, "api")? else { return Ok(()) };
     let mut report = Report::default();
-    compare(&head, &cur, &release, &old, &mut report)?;
-    report.finish(root, &acks, &head, &release, &combos, &api.join("report.txt"))
+    compare(&p.head, &p.cur, &p.release, &p.old, &mut report)?;
+    report.finish(root, &p.acks, &p.head, &p.release, &p.combos, &root.join("target/api/report.txt"))
+}
+
+/// Both trees documented under the feature sets (`api` and `semver` share it, and its kept JSON).
+struct Prepared {
+    combos: Vec<Vec<String>>,
+    acks: Acks,
+    head: Tree,
+    cur: Docs,
+    release: Tree,
+    old: Docs,
+}
+
+impl Prepared {
+    /// `None` when there is nothing to compare (no release; `--list` printed the feature sets).
+    fn new(root: &Path, args: &[&str], task: &str) -> Result<Option<Prepared>, String> {
+        let mut base = None;
+        let mut list = false;
+        let mut it = args.iter();
+        while let Some(a) = it.next() {
+            match *a {
+                "--base" => base = Some(it.next().ok_or("--base <tag>")?.to_string()),
+                "--list" => list = true,
+                other => return Err(format!("{task}: unknown argument {other} (--base <tag>, --list)")),
+            }
+        }
+        let combos = crate::features::combinations(root)?;
+        let acks = Acks::read(root)?;
+        let Some(tag) = base.or_else(|| last_release(root)) else {
+            println!("{task}: no release (a v* tag) to compare with: `git fetch --tags`");
+            return Ok(None);
+        };
+        println!("{task}: this tree's API against {tag}'s, under {} feature sets of the umbrella", combos.len());
+        if list {
+            for (i, c) in combos.iter().enumerate() {
+                println!("{:3} {}", i + 1, combo_name(c));
+            }
+            return Ok(None);
+        }
+        if acks.base != tag {
+            return Err(format!(
+                "{task}: {BREAKS} acknowledges the breaks since {}, and the last release is {tag}: those were its \
+                 breaks — start the file anew (`base {tag}`, no entries)",
+                acks.base
+            ));
+        }
+        let toolchain = std::env::var("KOMPOZ_API_TOOLCHAIN").unwrap_or_else(|_| TOOLCHAIN.to_string());
+        let api = root.join("target/api");
+        let head = Tree::open(root.to_path_buf(), api.join("head"), "this tree", &toolchain)?;
+        let release_dir = extract(root, &tag, &api.join(&tag))?;
+        let release = Tree::open(release_dir, api.join(&tag).join("target"), &tag, &toolchain)?;
+
+        let cur = head.document(&combos)?;
+        let release_features = release.umbrella_features();
+        let release_combos: Vec<Vec<String>> =
+            combos.iter().map(|c| c.iter().filter(|f| release_features.contains(*f)).cloned().collect()).collect();
+        let old = release.document(&release_combos)?;
+        Ok(Some(Prepared { combos, acks, head, cur, release, old }))
+    }
 }
 
 fn combo_name(c: &[String]) -> String {
@@ -181,6 +199,8 @@ type Config = BTreeMap<String, String>;
 struct Docs {
     graphs: Vec<Config>,
     raws: HashMap<(String, String), Rc<Raw>>,
+    /// Each configuration's JSON (what `semver` gives cargo-semver-checks).
+    files: HashMap<(String, String), PathBuf>,
 }
 
 /// A package's own API with its items shared (a re-export shares a node).
@@ -302,6 +322,7 @@ impl Tree {
             graphs.push(self.graph(c, &roots)?);
         }
         let mut raws: HashMap<(String, String), Rc<Raw>> = HashMap::new();
+        let mut files: HashMap<(String, String), PathBuf> = HashMap::new();
         let store = self.target.join("json");
         fs::create_dir_all(&store).map_err(|e| format!("{}: {e}", store.display()))?;
         // (the packages without features of their own: one configuration each, one cargo doc)
@@ -311,6 +332,7 @@ impl Tree {
         self.doc(&plain.iter().cloned().collect::<Vec<_>>(), &[])?;
         for name in &plain {
             raws.insert((name.clone(), String::new()), Rc::new(self.read(&self.json(name))?));
+            files.insert((name.clone(), String::new()), self.json(name));
         }
         // (the umbrella and the packages with features: per feature set, each configuration once)
         let stamps: HashMap<&str, u64> =
@@ -342,12 +364,14 @@ impl Tree {
             }
             for k in featured {
                 if let std::collections::hash_map::Entry::Vacant(e) = raws.entry(k) {
-                    let raw = self.read(&kept(&e.key().0, &e.key().1))?;
+                    let file = kept(&e.key().0, &e.key().1);
+                    let raw = self.read(&file)?;
+                    files.insert(e.key().clone(), file);
                     e.insert(Rc::new(raw));
                 }
             }
         }
-        Ok(Docs { graphs, raws })
+        Ok(Docs { graphs, raws, files })
     }
 
     fn json(&self, name: &str) -> PathBuf {
@@ -774,8 +798,14 @@ impl Acks {
             else {
                 return Err(format!("{BREAKS}:{}: `<class> <pattern> <reason>`", i + 1));
             };
-            if !matches!(first, "removed" | "gated" | "changed" | "any") {
-                return Err(format!("{BREAKS}:{}: {first}? (removed, gated, changed or any)", i + 1));
+            if !matches!(first, "removed" | "gated" | "changed" | "any")
+                && !first.strip_prefix(semver::CLASS).is_some_and(|lint| !lint.is_empty())
+            {
+                return Err(format!(
+                    "{BREAKS}:{}: {first}? (removed, gated, changed, any or {}<lint>)",
+                    i + 1,
+                    semver::CLASS
+                ));
             }
             entries.push(Ack {
                 class: first.to_string(),
@@ -827,6 +857,36 @@ fn compatible(old: &str, new: &str) -> bool {
         n.0 == 0 && o.1 == n.1
     } else {
         n == o
+    }
+}
+
+/// A package with breaks takes a breaking version when it is released: said while its version is still the
+/// release's, an error once it is one Cargo takes for the release's (`what`: what the count is of).
+fn versions(
+    task: &str,
+    breaking: &BTreeMap<String, usize>,
+    head: &Tree,
+    release: &Tree,
+    what: &str,
+    errors: &mut Vec<String>,
+) {
+    for (package, n) in breaking {
+        let Some(was) = release.pkgs.get(package).map(|p| p.version.clone()) else { continue };
+        let Some(now) = head.pkgs.get(package).map(|p| p.version.clone()) else {
+            println!("{task}: {package} {was}: gone ({n} {what})");
+            continue;
+        };
+        if now == was {
+            let (a, b, _) = triple(&was);
+            let next = if a > 0 { format!("{}.0.0", a + 1) } else { format!("0.{}.0", b + 1) };
+            println!("{task}: {package} {was}: {n} {what}: its next release is a breaking one ({next})");
+        } else if compatible(&was, &now) {
+            errors.push(format!(
+                "{package} {now}: {n} {what} against {was} ({}), and Cargo takes {now} for {was}: give it a breaking \
+                 version (`cargo xtask versions --set …`)",
+                release.label
+            ));
+        }
     }
 }
 
@@ -891,25 +951,7 @@ impl Report {
             println!("api: {} re-exports not resolved (listed in {rel})", self.unresolved.len());
         }
         let mut errors = Vec::new();
-        // (the versions: a package with breaks takes a breaking version when it is released)
-        for (package, n) in &breaking {
-            let Some(was) = release.pkgs.get(package).map(|p| p.version.clone()) else { continue };
-            let Some(now) = head.pkgs.get(package).map(|p| p.version.clone()) else {
-                println!("api: {package} {was}: gone ({n} breaks)");
-                continue;
-            };
-            if now == was {
-                let (a, b, _) = triple(&was);
-                let next = if a > 0 { format!("{}.0.0", a + 1) } else { format!("0.{}.0", b + 1) };
-                println!("api: {package} {was}: {n} breaks: its next release is a breaking one ({next})");
-            } else if compatible(&was, &now) {
-                errors.push(format!(
-                    "{package} {now}: it breaks {n} paths of {was} ({}), and Cargo takes {now} for {was}: give it a \
-                     breaking version (`cargo xtask versions --set …`)",
-                    release.label
-                ));
-            }
-        }
+        versions("api", &breaking, head, release, "breaks", &mut errors);
         // (a package of 1.0 or later with new paths takes a minor version at least)
         for (package, n) in &self.added {
             let (Some(was), Some(now)) = (release.pkgs.get(package), head.pkgs.get(package)) else { continue };
@@ -921,7 +963,8 @@ impl Report {
                 ));
             }
         }
-        for (a, n) in acks.entries.iter().zip(&used) {
+        // (a cargo-semver-checks lint's entries are `semver`'s to check)
+        for (a, n) in acks.entries.iter().zip(&used).filter(|(a, _)| !a.class.starts_with(semver::CLASS)) {
             if *n == 0 {
                 errors.push(format!(
                     "{BREAKS}:{}: `{} {}` acknowledges nothing: remove it ({})",

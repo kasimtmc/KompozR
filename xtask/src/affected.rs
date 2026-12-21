@@ -381,8 +381,8 @@ pub(crate) const JOBS: &[Job] = &[
     Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp", "counter-kotlin"])] },
     // (the affected packages checked with the MSRV's compiler)
     Job { name: "msrv", covers: &[Covers::AnyPackage] },
-    // (every package's public API against the last release's, under the umbrella's feature sets: a change to any
-    // package may change it)
+    // (every package's public API against the last release's, under the umbrella's feature sets, then
+    // cargo-semver-checks' lints on the same rustdoc JSON: a change to any package may change it)
     Job { name: "api", covers: &[Covers::AnyPackage] },
     Job { name: "features", covers: &[Covers::Packages(Linux, FEATURES)] },
     Job {
