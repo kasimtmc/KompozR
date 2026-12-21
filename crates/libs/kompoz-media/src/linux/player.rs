@@ -59,6 +59,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 mod callbacks;
+mod cuda;
 mod gpu_frames;
 mod pipeline;
 mod session;
@@ -73,6 +74,13 @@ use session::*;
 /// `kompoztheoradec`) opened to decode a stream in this process: which decoder played, for tests and diagnostics.
 pub fn kompoz_decoders_opened() -> u64 {
     software_decoder::OPENED.load(Ordering::Relaxed)
+}
+
+/// (stage 20) How many frames of NVIDIA's decoders were copied by CUDA into a renderer's images in this process
+/// (inside the GPU: their frames in CUDA's memory, where the renderer's GPU takes them so), for tests and
+/// diagnostics.
+pub fn cuda_frames_copied() -> u64 {
+    cuda::COPIED.load(Ordering::Relaxed)
 }
 
 /// (stage 18) How many times KompozR's sound decoder elements (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`,
@@ -295,6 +303,8 @@ functions! {
     gst_element_factory_list_get_elements: fn(u64, c_uint) -> *mut GList = c"gst_element_factory_list_get_elements";
     gst_element_factory_list_filter: fn(*mut GList, Ptr, c_uint, Gboolean) -> *mut GList = c"gst_element_factory_list_filter";
     gst_plugin_feature_list_free: fn(*mut GList) = c"gst_plugin_feature_list_free";
+    gst_plugin_feature_get_rank: fn(Ptr) -> c_uint = c"gst_plugin_feature_get_rank";
+    gst_plugin_feature_set_rank: fn(Ptr, c_uint) = c"gst_plugin_feature_set_rank";
     gst_element_get_factory: fn(Ptr) -> Ptr = c"gst_element_get_factory";
     gst_element_get_type: fn() -> GType = c"gst_element_get_type";
     g_type_check_instance_is_a: fn(Ptr, GType) -> Gboolean = c"g_type_check_instance_is_a";

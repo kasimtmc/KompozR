@@ -1,19 +1,20 @@
-//! Frames for the GPU (stage 17 V7): the caps asked for (dma-bufs, VA-API's render node), the buffers held while
-//! a frame is drawn, their planes, colorimetry and HDR metadata, and the orientation tag.
+//! Frames for the GPU (stage 17 V7): the caps asked for (dma-bufs, VA-API's render node; stage 20: CUDA's memory,
+//! cuda.rs), the buffers held while a frame is drawn, their planes, colorimetry and HDR metadata, and the orientation
+//! tag.
 
 use super::*;
 
 /// `GstMemory` (gstreamer's ABI: stable within 1.x): what is read of it — where its bytes start in what it was
 /// allocated from (a dmabuf's offset).
 #[repr(C)]
-struct Memory {
+pub(super) struct Memory {
     mini: MiniObject,
     allocator: Ptr,
     parent: Ptr,
     maxsize: usize,
     align: usize,
     offset: usize,
-    size: usize,
+    pub(super) size: usize,
 }
 
 /// `GstVideoMeta` (gst-plugins-base's ABI): a video buffer's planes, where they are in it and their rows' strides.
@@ -112,11 +113,56 @@ pub(super) fn frame_caps(f: &Functions) -> CString {
             "video/x-raw(memory:DMABuf), format=(string)DMA_DRM, drm-format=(string){{ {} }}; ",
             formats.join(", ")
         ));
+        prefer_va_decoders(f);
+    }
+    // (stage 20) NVIDIA's decoders' frames in CUDA's memory, where the renderer's GPU takes them so
+    if let Some(cuda) = cuda::cuda_caps() {
+        caps.push_str(&cuda);
+        caps.push_str("; ");
     }
     let names: Vec<&str> = GPU_FORMATS.iter().map(|(n, _)| *n).collect();
     caps.push_str(&format!("video/x-raw, format=(string){{ {} }}", names.join(", ")));
     media_log(|| format!("video caps: {caps}"));
     CString::new(caps).unwrap_or_default()
+}
+
+/// (stage 20) The VA-API decoders ranked above NVIDIA's where they are the renderer's GPU's (the dmabufs it imports):
+/// GStreamer ranks both primary + 1, and NVIDIA's came first by name — a laptop drawing on its integrated GPU had its
+/// NVIDIA GPU woken to decode, each frame copied out of it and uploaded again, where the integrated GPU's decoder
+/// gives frames the renderer takes where they are. A codec the VA-API driver doesn't decode still goes to NVIDIA's
+/// (above the software ones). Once per process; a decoder whose rank isn't GStreamer's own (`GST_PLUGIN_FEATURE_RANK`)
+/// is left as it is.
+fn prefer_va_decoders(f: &Functions) {
+    static DONE: OnceLock<()> = OnceLock::new();
+    DONE.get_or_init(|| {
+        const PRIMARY_1: c_uint = 256 + 1;
+        let mut raised = Vec::new();
+        for name in [
+            c"vah264dec",
+            c"vah265dec",
+            c"vah266dec",
+            c"vavp8dec",
+            c"vavp9dec",
+            c"vaav1dec",
+            c"vampeg2dec",
+            c"vavc1dec",
+            c"vajpegdec",
+        ] {
+            // SAFETY: a registry lookup by name; the factory's rank read and set, the reference let go of.
+            unsafe {
+                let factory = (f.gst_element_factory_find)(name.as_ptr());
+                if factory.is_null() {
+                    continue;
+                }
+                if (f.gst_plugin_feature_get_rank)(factory) == PRIMARY_1 {
+                    (f.gst_plugin_feature_set_rank)(factory, PRIMARY_1 + 1);
+                    raised.push(name.to_string_lossy());
+                }
+                (f.gst_object_unref)(factory);
+            }
+        }
+        media_log(|| format!("the renderer's GPU's VA-API decoders first: {}", raised.join(", ")));
+    });
 }
 
 /// The DRM render node (major, minor) of the VA-API decoders playbin3 picks (the default VA device's: its elements
@@ -237,9 +283,9 @@ pub(super) unsafe fn caps_color(f: &Functions, caps: Ptr, st: Ptr, height: i32) 
 
 /// A buffer held for a frame: referenced while the frame lives (given back to its pool — the decoder's — when it is
 /// dropped), and mapped for reading when its planes are in memory.
-struct HeldBuffer {
+pub(super) struct HeldBuffer {
     f: &'static Functions,
-    buffer: *mut Buffer,
+    pub(super) buffer: *mut Buffer,
     map: Option<MapInfo>,
 }
 
@@ -248,6 +294,13 @@ struct HeldBuffer {
 unsafe impl Send for HeldBuffer {}
 // SAFETY: as above: read only.
 unsafe impl Sync for HeldBuffer {}
+
+impl HeldBuffer {
+    /// Where its mapping starts (CUDA's device pointer for a `GST_MAP_CUDA` one); 0 unmapped.
+    pub(super) fn mapped_at(&self) -> u64 {
+        self.map.as_ref().map_or(0, |m| m.data as u64)
+    }
+}
 
 impl AsRef<[u8]> for HeldBuffer {
     fn as_ref(&self) -> &[u8] {
@@ -277,11 +330,25 @@ impl HeldBuffer {
     /// # Safety
     /// `buffer` is a live `GstBuffer`.
     unsafe fn hold(f: &'static Functions, buffer: *mut Buffer, map: bool) -> Option<HeldBuffer> {
+        // SAFETY: the caller's.
+        unsafe { HeldBuffer::hold_mapped(f, buffer, map.then_some(MAP_READ)) }
+    }
+
+    /// `buffer` referenced, and mapped with `flags` if some (stage 20: `GST_MAP_CUDA` with them gives CUDA's device
+    /// pointer as the data); none if it can't be mapped so.
+    ///
+    /// # Safety
+    /// `buffer` is a live `GstBuffer`.
+    pub(super) unsafe fn hold_mapped(
+        f: &'static Functions,
+        buffer: *mut Buffer,
+        flags: Option<c_uint>,
+    ) -> Option<HeldBuffer> {
         // SAFETY: the caller's buffer, referenced here (let go of by drop).
         unsafe {
             (f.gst_mini_object_ref)(buffer as Ptr);
             let mut held = HeldBuffer { f, buffer, map: None };
-            if map {
+            if let Some(flags) = flags {
                 let mut info = MapInfo {
                     memory: std::ptr::null_mut(),
                     flags: 0,
@@ -291,7 +358,7 @@ impl HeldBuffer {
                     user_data: [std::ptr::null_mut(); 4],
                     reserved: [std::ptr::null_mut(); 4],
                 };
-                if (f.gst_buffer_map)(buffer, &mut info, MAP_READ) == 0 {
+                if (f.gst_buffer_map)(buffer, &mut info, flags) == 0 {
                     return None; // (dropped: let go of)
                 }
                 held.map = Some(info);
@@ -443,6 +510,15 @@ impl Shared {
                 };
                 if name == "YV12" && planes.len() == 3 {
                     planes.swap(1, 2); // (Cr before Cb)
+                }
+                // (stage 20) NVIDIA's decoders' frames in CUDA's memory: handed over where they are
+                if let Some(cuda) = cuda::frame_of(f, buffer, pixel, &planes, (w, h)) {
+                    let mut frame = GpuVideoFrame::new(w, h, pixel, color, VideoBuffer::Cuda { frame: cuda }, None);
+                    frame.quarter_turns = orientation;
+                    frame.mirrored = mirrored;
+                    let shown_w = display_width(w, pixel_aspect_ratio(f, st));
+                    frame.display_size = if orientation & 1 == 1 { (h, shown_w) } else { (shown_w, h) };
+                    return Some(frame);
                 }
                 let held = HeldBuffer::hold(f, buffer, true)?;
                 let mut frame =

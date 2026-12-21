@@ -1,6 +1,7 @@
 //! A decoder's frame made RGBA on the CPU, as the GPU makes it (shaders/video.slang's `fs`, step for step): the
 //! fallback where no renderer draws it (thumbnails of frames in memory, headless tests), and the model the GPU's is
-//! checked against. Only frames in memory ([`VideoBuffer::Planes`]): a hardware buffer is the GPU's to read.
+//! checked against. Only frames in memory ([`VideoBuffer::Planes`]; (stage 20) a frame in CUDA's memory read back): a
+//! hardware buffer is the GPU's to read.
 
 use super::grading::LutStage;
 use super::{
@@ -281,18 +282,27 @@ pub fn to_half(v: f32) -> u16 {
 }
 
 /// `frame` at its display size, each pixel handed to `put` (its index, R'G'B' — or scRGB's linear light when
-/// `linear` —, alpha); none for a frame not in memory (or whose planes don't fit it).
+/// `linear` —, alpha); none for a frame not in memory (or whose planes don't fit it; a CUDA one's read back).
 fn render(
     frame: &GpuVideoFrame,
     target: SdrTarget,
     linear: bool,
     put: &mut dyn FnMut(usize, [f32; 3], f32),
 ) -> Option<(i32, i32)> {
-    let VideoBuffer::Planes { data, planes } = &frame.buffer else { return None };
-    if !frame.planes_fit() {
+    let downloaded;
+    let (data, planes) = match &frame.buffer {
+        VideoBuffer::Planes { data, planes } => (data, planes),
+        // (stage 20) a frame in CUDA's memory: read back
+        VideoBuffer::Cuda { frame } => {
+            downloaded = frame.download()?;
+            (&downloaded.0, &downloaded.1)
+        }
+        _ => return None,
+    };
+    let data: &[u8] = (**data).as_ref();
+    if !frame.layout_fits(data, planes) {
         return None;
     }
-    let data: &[u8] = (**data).as_ref();
     let format = frame.format;
     let planes: Vec<Plane> = planes
         .iter()

@@ -14,6 +14,8 @@
 #![allow(unsafe_code)]
 
 pub mod alloc;
+#[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+mod cuda;
 mod external;
 mod frame;
 mod instance;
@@ -224,6 +226,9 @@ impl VulkanDevice {
             ],
             #[cfg(all(unix, not(target_os = "android")))]
             &[ash::khr::external_semaphore_fd::NAME],
+            // (stage 20) images exported to CUDA (opaque descriptors)
+            #[cfg(all(unix, not(target_os = "android")))]
+            &[ash::khr::external_memory_fd::NAME],
             #[cfg(windows)]
             &[ash::khr::external_memory_win32::NAME],
             #[cfg(target_os = "android")]
@@ -256,6 +261,7 @@ impl VulkanDevice {
         {
             support.dma_buf = enabled[1];
             support.sync_fd = enabled[2];
+            support.opaque_fd = enabled[3];
         }
         // (Sampler YCbCr conversions: Android's external formats are sampled through one.)
         let mut ycbcr_features = vk::PhysicalDeviceSamplerYcbcrConversionFeatures::default();
@@ -282,8 +288,8 @@ impl VulkanDevice {
         let external_memory_win32 =
             support.win32.then(|| ash::khr::external_memory_win32::Device::new(&instance.instance, &device));
         #[cfg(all(unix, not(target_os = "android")))]
-        let external_memory_fd =
-            support.dma_buf.then(|| ash::khr::external_memory_fd::Device::new(&instance.instance, &device));
+        let external_memory_fd = (support.dma_buf || support.opaque_fd)
+            .then(|| ash::khr::external_memory_fd::Device::new(&instance.instance, &device));
         #[cfg(all(unix, not(target_os = "android")))]
         let external_semaphore_fd =
             support.sync_fd.then(|| ash::khr::external_semaphore_fd::Device::new(&instance.instance, &device));
@@ -640,6 +646,13 @@ impl Device for VulkanDevice {
         return self.external_support.ahb && self.external_support.ycbcr;
         #[cfg(not(target_os = "android"))]
         false
+    }
+
+    fn cuda_device_uuid(&self) -> Option<[u8; 16]> {
+        #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+        return self.cuda_uuid();
+        #[cfg(not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))))]
+        None
     }
 
     fn drm_render_node(&self) -> Option<(i64, i64)> {

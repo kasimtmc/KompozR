@@ -416,28 +416,38 @@ fn graded_web_texture(
 }
 
 /// The frame's planes as textures, and whether B and R come swapped: imported by the device, or a software
-/// decoder's uploaded (into textures kept for the bitmap `bitmap` while the sizes stay).
+/// decoder's uploaded (into textures kept for the bitmap `bitmap` while the sizes stay); (stage 20) a frame in CUDA's
+/// memory copied by CUDA into the device's images, else read back and uploaded.
 fn video_planes(cx: &mut ContentContext<'_>, bitmap: u64, frame: &GpuVideoFrame) -> Option<(Vec<TextureId>, bool)> {
-    let VideoBuffer::Planes { data, planes } = &frame.buffer else {
-        let image = kompoz_graphics::external::ExternalImage {
-            width: frame.width,
-            height: frame.height,
-            format: frame.format,
-            buffer: &frame.buffer,
-            buffer_id: frame.buffer_id,
-        };
-        let device = cx.device();
-        let Some(planes) = device.import_external(&image) else {
-            // (the engine told: it gives its frames another way from now on)
-            crate::report_import_failure();
-            return None;
-        };
-        // (a sampler YCbCr conversion's texture is all of a frame's planes)
-        let whole = planes.len() >= frame.format.planes() || device.sampler_conversion(planes[0]).is_some();
-        return whole.then_some((planes, false));
+    let downloaded;
+    let (data, planes) = match &frame.buffer {
+        VideoBuffer::Planes { data, planes } => (data, planes),
+        buffer => {
+            let image = kompoz_graphics::external::ExternalImage {
+                width: frame.width,
+                height: frame.height,
+                format: frame.format,
+                buffer,
+                buffer_id: frame.buffer_id,
+            };
+            let device = cx.device();
+            if let Some(planes) = device.import_external(&image) {
+                // (a sampler YCbCr conversion's texture is all of a frame's planes)
+                let whole = planes.len() >= frame.format.planes() || device.sampler_conversion(planes[0]).is_some();
+                return whole.then_some((planes, false));
+            }
+            let VideoBuffer::Cuda { frame: cuda } = buffer else {
+                // (the engine told: it gives its frames another way from now on)
+                crate::report_import_failure();
+                return None;
+            };
+            // (a device that takes no CUDA frames, or not this one's GPU's: its planes read back, uploaded)
+            downloaded = cuda.download()?;
+            (&downloaded.0, &downloaded.1)
+        }
     };
     let data: &[u8] = (**data).as_ref();
-    if !frame.planes_fit() {
+    if !frame.layout_fits(data, planes) {
         return None;
     }
     let (wanted, swapped) = plane_formats(frame.format);

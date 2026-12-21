@@ -423,11 +423,28 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   birini zimg'in doğrusal ışığıyla karşılaştırır. Yalnız belirtilmemiş (2) ya da ayrılmış olan tahmin edilir:
   resmin yüksekliğine göre BT.601 ya da BT.709. Linux: çizicinin GPU'su çözücününkiyse VA-API
   çözücünün dmabuf'ları yerinde alınır (yoksa ve yazılım çözücülerde düzlemler bellekte, yüklenir: tek kopya, işlemcide
-  çevirme yok); NVIDIA'nın kendi çözücüleri kareleri bellekte verir. macOS: piksel tamponlarının IOSurface'ları
+  çevirme yok). (aşama 20) NVIDIA'nın kendi çözücüleri (GStreamer'ın `nvh264dec`, `nvh265dec`, `nvav1dec`,
+  `nvvp9dec`… öğeleri: NVDEC'inkiler), çizici o NVIDIA GPU'sunda Vulkan'la çiziyorsa kareleri CUDA'nın belleğinde
+  verir: CUDA belleğini Vulkan'a olduğu gibi veremediğinden her kareyi GPU'nun içinde, çizicinin yapıp ona dışa
+  aktardığı görüntülere kopyalar (video belleğinde tek kopya; işlemciden ya da veri yolundan geçen bayt yok; 8 bitte
+  NV12, P010, P012, 4:4:4 ve G'B'R'; CUDA'nın sürücü arayüzü ile GStreamer'ın CUDA kitaplığı yalnızca o zaman, çalışma
+  anında yüklenir). Başka bir GPU çiziyorsa (bir dizüstünün tümleşik GPU'su: kendiliğinden seçilen), OpenGL ES'te,
+  CUDA yoksa ya da `KOMPOZ_NO_CUDA=1` ile kareler eskisi gibi bellekte gelir (çözücü GPU'dan dışarı kopyalar, çizici
+  yeniden yükler). Burada ölçülen (bir Intel GPU'nun yanında bir RTX 4060 dizüstü GPU'su; her kareyi çizen bir
+  sürüm derlemesi): 1080p60 H.264 bir çekirdeğin yaklaşık %37'sinden %19'una, 4K30 10 bitlik HEVC yaklaşık %76'dan
+  %34'e iner (saniyede 187 MB ve 746 MB artık veri yolundan iki yönde de kopyalanmaz). Çizici, GStreamer'ın seçtiği
+  VA-API çözücülerinin GPU'sunda çiziyorsa (yukarıdaki dmabuf yolu) bu çözücüler artık NVIDIA'nınkilerin üstünde
+  sıralanır (GStreamer ikisine aynı sırayı verir, NVIDIA'nınkiler adları yüzünden önce gelirdi): tümleşik GPU'sunda
+  çizen bir dizüstü videoyu orada çözer, kareler yerinde alınır, NVIDIA GPU'su uykuda kalır (burada 1080p60 bir
+  çekirdeğin yaklaşık %66'sından %38'ine, 4K30 10 bit kare düşürerek %148'den %69'a); VA-API sürücüsünün çözemediği
+  bir biçim yine NVIDIA'nınkilere gider. mpv oynatıcısının (kompoz-mpv) bunlara gereksinimi yok: mpv, çizicinin
+  GPU'sunda çizdiği OpenGL'e NVDEC ile kendisi çözer (burada denendi: `hwdec-current` `nvdec`, dmabuf'lara çizim).
+  macOS: piksel tamponlarının IOSurface'ları
   yerinde örneklenir. Windows: motorun Direct3D 11 dokuları ikisi aynı bağdaştırıcıdaysa Vulkan'la paylaşılır (yoksa
-  belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku ve
-  dmabuf yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda; Direct3D 11 içe alımı CI'da GPU
-  olmadığından orada çalışmaz).
+  belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku,
+  dmabuf ve CUDA yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda, CUDA onun NVIDIA GPU'sunda —
+  bir RTX 4060 dizüstü GPU'su, 620 sürücüsü —, başka yerde atlanır; Direct3D 11 içe alımı CI'da GPU olmadığından
+  orada çalışmaz).
 - (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı
   yerde (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`)
   KompozR'ın kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden

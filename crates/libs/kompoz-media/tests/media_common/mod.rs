@@ -775,6 +775,7 @@ fn gpu() -> Option<Rc<RefCell<kompoz_gpu::Renderer>>> {
                     drm_render_node: r.device().drm_render_node(),
                     d3d11_adapter_luid: r.device().d3d11_adapter_luid(),
                     android_hardware_buffers: r.device().imports_hardware_buffers(),
+                    cuda_device_uuid: r.device().cuda_device_uuid(),
                 });
                 Rc::new(RefCell::new(r))
             })
@@ -802,6 +803,12 @@ pub fn picture_of(frame: &Arc<GpuVideoFrame>) -> Option<(i32, i32, Vec<u8>)> {
 /// buffer imported, as a window's renderer shows it) and read back, whatever buffer it comes in. None where there is
 /// no GPU.
 pub fn gpu_picture_of(frame: &Arc<GpuVideoFrame>) -> Option<(i32, i32, Vec<u8>)> {
+    gpu_draw(frame, true).map(|(w, h, rgba)| (w, h, rgba.unwrap_or_default()))
+}
+
+/// (stage 20) A frame drawn by the GPU as [`gpu_picture_of`] draws it, read back only if `read` (else only drawn, as
+/// a window draws it: what a measurement of the drawing's cost wants).
+pub fn gpu_draw(frame: &Arc<GpuVideoFrame>, read: bool) -> Option<(i32, i32, Option<Vec<u8>>)> {
     let renderer = gpu()?;
     let mut r = renderer.borrow_mut();
     let (w, h) = frame.display_size;
@@ -823,7 +830,7 @@ pub fn gpu_picture_of(frame: &Arc<GpuVideoFrame>) -> Option<(i32, i32, Vec<u8>)>
     r.draw_image(&bitmap, all, all, 1.0, kompoz_graphics::FilterQuality::None);
     r.end_target();
     r.flush();
-    let rgba = r.device_mut().read_pixels(target.id(), IRect::new(0, 0, w, h));
+    let rgba = read.then(|| r.device_mut().read_pixels(target.id(), IRect::new(0, 0, w, h)));
     r.device_mut().end_frame(false);
     r.end_frame();
     Some((w, h, rgba))

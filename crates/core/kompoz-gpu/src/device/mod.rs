@@ -1002,8 +1002,9 @@ pub trait Device {
     }
     /// (stage 17 V7) A buffer of another API's (a decoder's frame: [`ExternalImage`]) as textures of its planes
     /// sampled where it is (a dmabuf, an `AHardwareBuffer`, a shared D3D11 texture, an `IOSurface`: imported, never
-    /// copied), in its plane order (RGB: one), each at least its plane's size, usable in this frame; none where this
-    /// device can't import that kind of buffer (or this one: nothing is drawn of it then). A pooled buffer's import
+    /// copied; (stage 20) a frame in CUDA's memory: copied by CUDA, inside the GPU, into images of the device's own),
+    /// in its plane order (RGB: one), each at least its plane's size, usable in this frame; none where this device
+    /// can't import that kind of buffer (or this one: nothing is drawn of it then). A pooled buffer's import
     /// (its `buffer_id`) is kept for when its owner hands it over again. Buffers in the app's memory
     /// (`ExternalBuffer::Planes`) and the web's are a renderer plug-in's to upload or copy, not this. Outside passes.
     fn import_external(&mut self, frame: &ExternalImage<'_>) -> Option<Vec<TextureId>> {
@@ -1062,6 +1063,11 @@ pub trait Device {
     /// Whether it imports Android's hardware buffers (`AHardwareBuffer`s of any decoder format).
     fn imports_hardware_buffers(&self) -> bool {
         false
+    }
+    /// (stage 20) Its GPU's UUID where it takes frames in CUDA's memory (`ExternalBuffer::Cuda`: copied by CUDA into
+    /// images it exports to it; Linux's Vulkan): a CUDA decoder on that GPU hands its frames over so.
+    fn cuda_device_uuid(&self) -> Option<[u8; 16]> {
+        None
     }
     /// Keeps `object` until the GPU is done with what was recorded so far, then drops it (a video frame the frame
     /// sampled: its buffer goes back to its decoder then, not before).

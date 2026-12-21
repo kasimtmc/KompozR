@@ -2,8 +2,8 @@
 //! kompoz-graphics' `video` module; decoded video frames themselves are the kompoz-video library's, which re-exports
 //! these under their video names): its pixels' layout ([`PlanarFormat`]: YCbCr in one to three planes or RGB),
 //! where they are ([`ExternalBuffer`]: the app's memory, a dmabuf, an `AHardwareBuffer`, a shared D3D11 texture, an
-//! `IOSurface`, a page's element), what a device is handed to import ([`ExternalImage`]), and what the GPU imports
-//! (said by the renderer once its device is made: [`ExternalImports`]).
+//! `IOSurface`, a page's element, a CUDA device's memory), what a device is handed to import ([`ExternalImage`]), and
+//! what the GPU imports (said by the renderer once its device is made: [`ExternalImports`]).
 
 use std::fmt;
 
@@ -296,6 +296,69 @@ pub enum ExternalBuffer {
     /// The web's: a page's element (a `<video>`) by its handle in the web glue's table (kompoz-web), copied on the
     /// GPU (WebGPU's `copyExternalImageToTexture`).
     Web { source: u32 },
+    /// (stage 20) Linux's: a frame in a CUDA device's memory (NVIDIA's decoders', through GStreamer's
+    /// `memory:CUDAMemory`), which CUDA can't hand to another API: its producer copies it, inside the GPU, into images
+    /// the renderer made and exported to it ([`CudaFrame::copy_into`]), or gives its planes in memory where the
+    /// renderer can't ([`CudaFrame::download`]).
+    Cuda { frame: Box<dyn CudaFrame> },
+}
+
+/// (stage 20) A frame in a CUDA device's memory ([`ExternalBuffer::Cuda`]), its producer's (kompoz-media's GStreamer
+/// engine: the CUDA driver API loaded at run time, never linked; the core knows only this).
+pub trait CudaFrame: Send + Sync {
+    /// The frame's identity, unique in the process: a renderer that drew it already (into images it keeps) draws it
+    /// again without copying it again.
+    fn id(&self) -> u64;
+    /// The frame's planes copied into `targets` (one per plane, in plane order: memory the renderer exported to CUDA,
+    /// [`CudaTarget`]), done when it returns (a copy inside the GPU, no byte of it through the CPU); false where the
+    /// frame isn't on the targets' GPU or CUDA can't (nothing written then).
+    fn copy_into(&self, targets: &[CudaTarget]) -> bool;
+    /// The frame's planes in the app's memory (read back from the GPU: CUDA's own copy), for a renderer that can't
+    /// take it where it is (another GPU's, a CPU's); none where they can't be read.
+    fn download(&self) -> Option<(PlaneBytes, Vec<PlaneLayout>)>;
+}
+
+/// (stage 20) One plane's image a renderer exported to CUDA ([`CudaFrame::copy_into`]): its memory as an opaque file
+/// descriptor (the renderer's while the image lives: an importer duplicates it), the bytes allocated and whether the
+/// allocation is the image's own (a dedicated one: CUDA's import must say so), the image's size in samples and each
+/// sample's channels and bytes a channel (1 or 2), and its GPU's UUID (only a CUDA context on that GPU can import
+/// it). `id` names the image for as long as it lives (unique in the process: what an importer keeps its import by);
+/// when the image goes, [`forget_cuda_target`] says so.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CudaTarget {
+    pub id: u64,
+    pub device_uuid: [u8; 16],
+    pub fd: i32,
+    pub size: u64,
+    pub dedicated: bool,
+    pub width: u32,
+    pub height: u32,
+    pub channels: u32,
+    pub channel_bytes: u32,
+}
+
+static CUDA_FORGET: std::sync::RwLock<Option<fn(u64)>> = std::sync::RwLock::new(None);
+
+/// (stage 20) What is told when a renderer's image exported to CUDA goes ([`forget_cuda_target`]): the producer's
+/// imports of it let go of (set by the producer that imports them).
+pub fn set_cuda_target_forget(forget: fn(u64)) {
+    *CUDA_FORGET.write().unwrap_or_else(|e| e.into_inner()) = Some(forget);
+}
+
+/// (stage 20) Says that the image exported to CUDA as `id` ([`CudaTarget::id`]) is gone (its renderer let go of it):
+/// whoever imported it lets go of its import.
+pub fn forget_cuda_target(id: u64) {
+    let forget = *CUDA_FORGET.read().unwrap_or_else(|e| e.into_inner());
+    if let Some(forget) = forget {
+        forget(id);
+    }
+}
+
+static CUDA_TARGET_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// (stage 20) A new [`CudaTarget::id`] (and [`CudaFrame::id`]s: one counter for both), unique in the process.
+pub fn next_cuda_id() -> u64 {
+    CUDA_TARGET_IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 impl fmt::Debug for ExternalBuffer {
@@ -313,6 +376,7 @@ impl fmt::Debug for ExternalBuffer {
             ExternalBuffer::D3D11Texture { handle } => write!(f, "D3D11Texture({handle:?})"),
             ExternalBuffer::IoSurface { surface } => write!(f, "IoSurface({surface:?})"),
             ExternalBuffer::Web { source } => write!(f, "Web({source})"),
+            ExternalBuffer::Cuda { frame } => write!(f, "Cuda({})", frame.id()),
         }
     }
 }
@@ -332,6 +396,10 @@ pub struct ExternalImports {
     pub d3d11_adapter_luid: Option<[u8; 8]>,
     /// The renderer imports Android's hardware buffers (a decoder's, through an ImageReader).
     pub android_hardware_buffers: bool,
+    /// (stage 20) The GPU's UUID (VkPhysicalDeviceIDProperties' `deviceUUID`, CUDA's `cuDeviceGetUuid`) where the
+    /// renderer exports images to CUDA (Linux: [`ExternalBuffer::Cuda`]): a CUDA decoder on that GPU hands its frames
+    /// over in CUDA's memory, copied into them inside the GPU.
+    pub cuda_device_uuid: Option<[u8; 16]>,
 }
 
 static IMPORT_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

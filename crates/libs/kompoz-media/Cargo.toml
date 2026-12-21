@@ -46,6 +46,14 @@ files = [
 required = false
 note = "playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation"
 
+# (stage 20) NVIDIA's decoders' frames copied inside the GPU (loaded only where the renderer draws on an NVIDIA GPU)
+[[package.metadata.kompoz.system]]
+name = "CUDA"
+platforms = ["linux"]
+files = ["libcuda.so.1", "libgstcuda-1.0.so.0"]
+required = false
+note = "NVIDIA's driver's CUDA and gst-plugins-bad's CUDA library: NVIDIA's decoders' frames copied inside the GPU where the renderer draws on that GPU; without them they come in memory"
+
 [lints]
 workspace = true
 
@@ -124,6 +132,14 @@ kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
 # thumbnail, release (skipped without GStreamer unless KOMPOZ_GSTREAMER_REQUIRED=1).
 [[test]]
 name = "gstreamer_player"
+harness = false
+
+# (stage 20) NVIDIA's decoders' frames in CUDA's memory copied by CUDA into the renderer's images (a renderer on the
+# NVIDIA GPU, its pictures compared with the frames read back), and `KOMPOZ_CUDA_MEASURE=<video>`'s CPU time of
+# playing a video so, against frames in memory (skipped without an NVIDIA GPU, its Vulkan driver, CUDA and
+# GStreamer's NVIDIA decoders).
+[[test]]
+name = "nvidia_cuda"
 harness = false
 
 # (stage 17 V3) The media player on macOS's engine, AVFoundation, for real (the bundled fixtures, tests/media/):

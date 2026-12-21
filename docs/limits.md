@@ -394,12 +394,26 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   constant luminance through its OETF; tests compare each with zimg's linear light. Only what is left unspecified
   (2) or reserved is guessed: BT.601 or BT.709 by the picture's height. Linux: a VA-API decoder's dmabufs
   imported where they are when the renderer's GPU is the decoder's (else, and for software decoders, the planes in
-  memory, uploaded: one copy, no conversion on the CPU); NVIDIA's own decoders give frames in memory (NVDEC's CUDA memory isn't
-  imported). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures
+  memory, uploaded: one copy, no conversion on the CPU). (stage 20) NVIDIA's own decoders (GStreamer's `nvh264dec`,
+  `nvh265dec`, `nvav1dec`, `nvvp9dec`…: NVDEC's) give frames in CUDA's memory where the renderer draws on that NVIDIA
+  GPU with Vulkan: CUDA can't hand its memory to Vulkan as it is, so it copies each frame, inside the GPU, into images
+  the renderer made and exported to it (one copy in video memory, none through the CPU or across the bus; NV12, P010,
+  P012, 4:4:4 and G'B'R' at 8 bits; the CUDA driver API and GStreamer's CUDA library loaded at run time only then).
+  Where another GPU draws (a laptop's integrated one: the automatic choice), with OpenGL ES, without CUDA or with
+  `KOMPOZ_NO_CUDA=1`, they give frames in memory as before (copied out of the GPU by the decoder, uploaded again).
+  Measured here (an RTX 4060 laptop GPU beside an Intel one; a release build drawing each frame): 1080p60 H.264 from
+  about 37 % of a core to 19 %, 4K30 10-bit HEVC from about 76 % to 34 % (187 MB and 746 MB a second no longer
+  copied across the bus each way). Where the renderer draws on the GPU of the VA-API decoders GStreamer picks (the
+  dmabuf path above), those decoders now rank above NVIDIA's (GStreamer ranks both the same, and NVIDIA's came first
+  by name): a laptop drawing on its integrated GPU decodes there, its frames imported where they are and the NVIDIA
+  GPU left asleep (here 1080p60 from about 66 % of a core to 38 %, 4K30 10-bit from 148 %, frames dropped, to 69 %);
+  a codec its VA-API driver doesn't decode still goes to NVIDIA's. mpv's player (kompoz-mpv) needs none of this: mpv
+  decodes with NVDEC into the OpenGL it draws with on the renderer's GPU itself (checked here: `hwdec-current`
+  `nvdec`, drawn into dmabufs). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures
   shared with Vulkan where both are on the same adapter (else read back into memory: a software Vulkan such as
-  lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture and dmabuf paths are tested where there is a
-  GPU (the dmabuf one on this machine's Intel GPU; the Direct3D 11 one has no GPU on CI: its import isn't run
-  there).
+  lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture, dmabuf and CUDA paths are tested where there
+  is a GPU (the dmabuf one on this machine's Intel GPU, the CUDA one on its NVIDIA GPU — an RTX 4060 laptop GPU,
+  driver 620 —, skipped elsewhere; the Direct3D 11 one has no GPU on CI: its import isn't run there).
 - (stage 18) AV1, VP9, VP8 and Theora decoded by KompozR itself (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`) where
   the platform has no decoder for the video, its profile or depth (`ExtensionRendererMode.ON`, the default), for every
   such video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; on the web only
