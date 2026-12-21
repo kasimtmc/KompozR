@@ -258,6 +258,9 @@ impl Tree {
             .env_remove("CARGO")
             .env_remove("RUSTC")
             .env_remove("RUSTDOC")
+            // (CI's `-D warnings` is its builds', not this documentation's: rustdoc reads the code as it is)
+            .env_remove("RUSTFLAGS")
+            .env("CARGO_TERM_COLOR", "never")
             .arg(format!("+{}", self.toolchain));
         c
     }
