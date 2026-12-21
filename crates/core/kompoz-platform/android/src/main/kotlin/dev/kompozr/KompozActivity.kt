@@ -71,6 +71,8 @@ open class KompozActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // (stage 20) The APK's R classes checked where a debuggable app's launch asks (KompozResourcesCheck).
+        KompozResourcesCheck.runIfAsked(this)
         // (stage 19) The app's library loaded (in a debuggable app a build `cargo xtask dev android` pushed into its
         // files: hot restart, the tool bringing the app back through a process death) and KompozR's process runtime
         // started, if the application or a service didn't already.

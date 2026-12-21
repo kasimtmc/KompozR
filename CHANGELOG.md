@@ -178,6 +178,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `global_menu`, before `tray`). The D-Bus test of the tray icons moved with the library
   (`crates/kompoz-tray/tests/tray_bus.rs`), and the headless tests of a tray icon too (`crates/kompoz-tray/tests/headless.rs`).
 
+### Android without Gradle (stage 20)
+
+- `kompoz package android` builds an app with no Kotlin or Java of its own (its activities extending KompozActivity
+  with nothing in them, as `kompoz new --android` writes them) without Gradle and without a JDK: from KompozR's
+  prebuilt Android bridges, the SDK's aapt2, and the kompoz tool's own dex writer (the R classes of each module and
+  library package, written after aapt2 gives the ids, and the app's activities), zip writer (4-byte aligned dex and
+  resources, 16 KiB aligned native libraries) and APK signature (v2 and v3, RSA with SHA-256; the debug key made by
+  the tool when there is none, PKCS12 and JKS keystores read). `--bundle` adds the app bundle (JAR-signed),
+  `--release` a release build, `--keystore` its key (passwords from `KOMPOZ_KEYSTORE_PASSWORD` and
+  `KOMPOZ_KEY_PASSWORD`). `--gradle` builds with Gradle as before; it is chosen by itself where the app has code of
+  its own or the bridges aren't there. The bridges must be of the KompozR the app links: each module's version, and
+  where the app's graph has a module's sources, their hash (carriage returns left out).
+- `cargo xtask android bridges` makes the bridges: each module's AAR and the Maven libraries they use (the
+  showcase's release classpath, one version of each), dexed by d8 with no R class inside, their manifests,
+  resources, assets and native libraries laid out with an index (`kompozr-android-bridges.txt`).
+- `KompozResourcesCheck`: a debuggable app's launch intent with `dev.kompozr.check.resources` (packages) checks at
+  run time that every R field of those packages names its own resource and every string resolves in every locale of
+  the APK; `cargo xtask android resources-check --apk <apk>` asks for it with every bridge package that has resources
+  and reads the verdict from the log. CI builds the showcase both ways and runs the check on the emulator on both
+  APKs, and the media check on the one built without Gradle.
+
 ### GPU lightness: shaders per target, Direct3D 11's cache (stage 20)
 
 - A binary includes only the shader forms its target's backends read, no longer all four (803 KB in every binary:
