@@ -445,223 +445,6 @@ mod on_windows {
         }
     }
 
-    /// (Diagnosis) The desktop as `tag` happens, logged ("desk <tag>: …"): the foreground window (its process's image,
-    /// its thread's GUI state: menu mode, capture, move/size), Windows' foreground lock time-out, the time since the
-    /// last input, window `main` (styles, visibility, owner, what the screen shows at its middle) and the visible
-    /// top-level windows from the top of the z-order.
-    fn desk(tag: &str, main: Option<HWND>) {
-        use windows::Win32::Foundation::{CloseHandle, LPARAM as LP, POINT};
-        use windows::Win32::Graphics::Gdi::ClientToScreen;
-        use windows::Win32::System::Threading::{
-            OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-        };
-        use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, IsWindowEnabled, LASTINPUTINFO};
-        use windows::Win32::UI::WindowsAndMessaging::{
-            EnumWindows, GA_ROOT, GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW,
-            GetGUIThreadInfo, GetWindow, GetWindowLongPtrW, GetWindowTextW, SPI_GETFOREGROUNDLOCKTIMEOUT,
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, WindowFromPoint,
-        };
-        use windows_core::{BOOL, PWSTR};
-        #[link(name = "kernel32")]
-        unsafe extern "system" {
-            fn GetTickCount() -> u32;
-        }
-        // SAFETY (the calls below): queries; buffers and structures written, their sizes told.
-        fn name(h: HWND) -> String {
-            if h.is_invalid() {
-                return "none".to_string();
-            }
-            let (mut class, mut title) = ([0u16; 128], [0u16; 128]);
-            let c = unsafe { GetClassNameW(h, &mut class) }.max(0) as usize;
-            let t = unsafe { GetWindowTextW(h, &mut title) }.max(0) as usize;
-            format!("{:?} {} \"{}\"", h.0, String::from_utf16_lossy(&class[..c]), String::from_utf16_lossy(&title[..t]))
-        }
-        fn image(pid: u32) -> String {
-            let Ok(p) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else {
-                return format!("pid {pid} (not opened)");
-            };
-            let mut buf = [0u16; 260];
-            let mut n = buf.len() as u32;
-            let r = unsafe { QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut n) };
-            let _ = unsafe { CloseHandle(p) };
-            match r {
-                Ok(()) => format!("pid {pid} {}", String::from_utf16_lossy(&buf[..n as usize])),
-                Err(e) => format!("pid {pid} ({e})"),
-            }
-        }
-        fn whose(h: HWND) -> (u32, u32) {
-            let mut pid = 0;
-            let thread = unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-            (thread, pid)
-        }
-        fn window_of(h: HWND) -> String {
-            let style = unsafe { GetWindowLongPtrW(h, GWL_STYLE) } as u32;
-            let ex = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
-            let owner = unsafe { GetWindow(h, GW_OWNER) }.unwrap_or_default();
-            format!(
-                "{} style {style:#x} ex {ex:#x} visible {} iconic {} enabled {} owner {} rect {:?} pid {}",
-                name(h),
-                unsafe { IsWindowVisible(h) }.as_bool(),
-                unsafe { IsIconic(h) }.as_bool(),
-                unsafe { IsWindowEnabled(h) }.as_bool(),
-                name(owner),
-                rect(h),
-                whose(h).1
-            )
-        }
-        let front = unsafe { GetForegroundWindow() };
-        let (thread, pid) = whose(front);
-        let mut gui = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
-        let gui = match unsafe { GetGUIThreadInfo(thread, &mut gui) } {
-            Ok(()) => format!(
-                "flags {:#x} active {} focus {} capture {} menu owner {} move/size {}",
-                gui.flags.0,
-                name(gui.hwndActive),
-                name(gui.hwndFocus),
-                name(gui.hwndCapture),
-                name(gui.hwndMenuOwner),
-                name(gui.hwndMoveSize)
-            ),
-            Err(e) => format!("({e})"),
-        };
-        let mut lock = 0u32;
-        let lock = match unsafe {
-            SystemParametersInfoW(
-                SPI_GETFOREGROUNDLOCKTIMEOUT,
-                0,
-                Some(&mut lock as *mut u32 as *mut _),
-                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-            )
-        } {
-            Ok(()) => format!("{lock} ms"),
-            Err(e) => format!("({e})"),
-        };
-        let mut last = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
-        let _ = unsafe { GetLastInputInfo(&mut last) };
-        let since = unsafe { GetTickCount() }.wrapping_sub(last.dwTime);
-        eprintln!(
-            "desk {tag}: the foreground {} ({}, thread {thread}; this process {}); its thread: {gui}; the lock \
-             time-out {lock}; the last input {since} ms ago",
-            name(front),
-            image(pid),
-            unsafe { GetCurrentProcessId() }
-        );
-        if let Some(main) = main {
-            let mut middle = {
-                let (w, h) = client(main);
-                POINT { x: w / 2, y: h / 2 }
-            };
-            let _ = unsafe { ClientToScreen(main, &mut middle) };
-            let there = unsafe { GetAncestor(WindowFromPoint(middle), GA_ROOT) };
-            eprintln!(
-                "desk {tag}: the main window {}; at its middle {:?}: {}",
-                window_of(main),
-                (middle.x, middle.y),
-                name(there)
-            );
-        }
-        unsafe extern "system" fn each(h: HWND, list: LP) -> BOOL {
-            // SAFETY: `list` is the Vec below, for the enumeration's time.
-            let list = unsafe { &mut *(list.0 as *mut Vec<HWND>) };
-            if unsafe { IsWindowVisible(h) }.as_bool() && list.len() < 16 {
-                list.push(h);
-            }
-            BOOL(1)
-        }
-        let mut list: Vec<HWND> = Vec::new();
-        let _ = unsafe { EnumWindows(Some(each), LP(&mut list as *mut Vec<HWND> as isize)) };
-        for (i, h) in list.into_iter().enumerate() {
-            eprintln!("desk {tag}: z {i}: {}", window_of(h));
-        }
-    }
-
-    /// (Diagnosis, then the fix being tried) Window `main` (the app's) brought in front for the panel test, each way
-    /// logged ("front <tag>: …"): `to_front_on_its_thread` (the hot key and the Alt tap on the app's thread), then
-    /// SetForegroundWindow from here (its error), then a real click on its client area's middle (SendInput: the
-    /// cursor moved there, the left button pressed and released — the user's click, which Windows always lets
-    /// activate the window clicked), then minimized and restored.
-    fn main_in_front(main: HWND, tag: &str) {
-        use windows::Win32::Foundation::{GetLastError, POINT, SetLastError, WIN32_ERROR};
-        use windows::Win32::Graphics::Gdi::ClientToScreen;
-        use windows::Win32::UI::Input::KeyboardAndMouse::{
-            INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-            MOUSEEVENTF_MOVE, MOUSEINPUT,
-        };
-        use windows::Win32::UI::WindowsAndMessaging::{
-            GA_ROOT, GetAncestor, GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SetCursorPos, WindowFromPoint,
-        };
-        // SAFETY (the calls below): the app's window by its handle; queries; inputs of the system's, their size told.
-        let front = || unsafe { GetForegroundWindow() } == main;
-        let wait = |what: &str| {
-            let deadline = Instant::now() + Duration::from_secs(3);
-            while Instant::now() < deadline {
-                if front() {
-                    eprintln!("front {tag}: in front after {what}");
-                    return true;
-                }
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            eprintln!("front {tag}: not in front after {what}");
-            false
-        };
-        if front() {
-            eprintln!("front {tag}: already in front");
-            return;
-        }
-        desk(&format!("{tag} (before)"), Some(main));
-        to_front_on_its_thread(main);
-        if wait("to_foreground on the app's thread") {
-            return;
-        }
-        unsafe { SetLastError(WIN32_ERROR(0)) };
-        let done = unsafe { SetForegroundWindow(main) }.as_bool();
-        let error = unsafe { GetLastError() };
-        eprintln!("front {tag}: SetForegroundWindow from the reader: {done}, the last error {}", error.0);
-        if wait("SetForegroundWindow from the reader") {
-            return;
-        }
-        desk(&format!("{tag} (after to_foreground)"), Some(main));
-        let mut middle = {
-            let (w, h) = client(main);
-            POINT { x: w / 2, y: h / 2 }
-        };
-        let _ = unsafe { ClientToScreen(main, &mut middle) };
-        let there = unsafe { GetAncestor(WindowFromPoint(middle), GA_ROOT) };
-        if there == main {
-            let (cx, cy) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-            let _ = unsafe { SetCursorPos(middle.x, middle.y) };
-            let mouse = |flags: MOUSE_EVENT_FLAGS| INPUT {
-                r#type: INPUT_MOUSE,
-                Anonymous: INPUT_0 {
-                    mi: MOUSEINPUT {
-                        dx: middle.x * 65535 / (cx - 1).max(1),
-                        dy: middle.y * 65535 / (cy - 1).max(1),
-                        dwFlags: flags,
-                        ..Default::default()
-                    },
-                },
-            };
-            let click = [
-                mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE),
-                mouse(MOUSEEVENTF_LEFTDOWN),
-                mouse(MOUSEEVENTF_LEFTUP),
-            ];
-            let sent = unsafe { SendInput(&click, std::mem::size_of::<INPUT>() as i32) };
-            eprintln!("front {tag}: a click at {:?}: {sent} inputs sent", (middle.x, middle.y));
-            if wait("a click on it") {
-                return;
-            }
-        } else {
-            eprintln!("front {tag}: its middle shows another window: no click");
-        }
-        let _ = unsafe { ShowWindow(main, SW_MINIMIZE) };
-        std::thread::sleep(Duration::from_millis(300));
-        let _ = unsafe { ShowWindow(main, SW_RESTORE) };
-        if !wait("minimized and restored") {
-            desk(&format!("{tag} (after all)"), Some(main));
-        }
-    }
-
     fn near(a: (i32, i32), b: (i32, i32)) -> bool {
         (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1
     }
@@ -672,7 +455,6 @@ mod on_windows {
     pub fn follow_the_states() {
         let verdict = std::panic::catch_unwind(|| {
             let (bir, iki) = until("both windows", || Some((shown("Bir")?, shown("İki")?)));
-            desk("states (at their start)", Some(iki));
             until("their states", || seen("İki"));
             // As they opened: "Bir" where its state put it (its frame's top left), at its size (its client area's:
             // KOMPOZ_SCALE=1, a dp a pixel); "İki" in the middle of its monitor's work area.
@@ -858,7 +640,6 @@ mod on_windows {
         let verdict = std::panic::catch_unwind(|| {
             let main = until("the main window", || shown("Tepsiler"));
             let helper = until("the platform's window", platform_window);
-            desk("tray (at its start)", Some(main));
             std::thread::sleep(Duration::from_millis(500)); // (the tray icons synced at the app's first steps)
             let at = {
                 let r = rect(main);
@@ -892,7 +673,6 @@ mod on_windows {
             callback(helper, 2, WM_LBUTTONDBLCLK, at);
             std::thread::sleep(Duration::from_millis(300));
             assert!(!SECOND_ACTION.load(Ordering::SeqCst), "the second tray icon is gone");
-            desk("tray (at its end)", Some(main));
         });
         report("tray", verdict);
         close_main("Tepsiler");
@@ -949,10 +729,9 @@ mod on_windows {
         }
     }
 
-    /// Window `h` (the app's) brought in front by [`to_foreground`] on the app's own thread, the windows' one, and
-    /// awaited: on a reader's thread beside the app's message loop CI's runner refused the hot key's and the Alt
-    /// tap's right to SetForegroundWindow (the hot key's messages received, the desktop staying in front), while
-    /// the same calls on the window's thread pass (webview_display's).
+    /// Window `h` (the app's) brought in front by [`to_foreground`] on the app's own thread, the windows' one, as
+    /// webview_display does, and awaited. (The panel's main window once stayed behind the tray test's notification
+    /// toast whatever thread asked: see `toast_gone`.)
     fn to_front_on_its_thread(h: HWND) {
         FRONT_DONE.store(false, Ordering::SeqCst);
         *FRONT_ASKED.lock().unwrap() = Some(h.0 as isize);
@@ -981,8 +760,7 @@ mod on_windows {
             // posted here isn't an input, and only the foreground's process can give that right (CI's runner: the
             // desktop's): the app's main window brought in front first, as a click on it would (on the app's thread:
             // see `to_front_on_its_thread`), the app's process is the foreground's, whose windows may take it.)
-            desk("panel (at its start)", Some(main));
-            main_in_front(main, "before the click");
+            to_front_on_its_thread(main);
             until("the main window in front before the click", || {
                 (unsafe { GetForegroundWindow() } == main).then_some(())
             });
@@ -1006,13 +784,13 @@ mod on_windows {
             // In front as it opened (the keyboard's: it is focusable), then the mouse coming over it (the main window
             // in front first): the foreground window again.
             until("the panel in front as it opened", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
-            main_in_front(main, "before the mouse");
+            to_front_on_its_thread(main);
             until("the main window in front", || (unsafe { GetForegroundWindow() } == main).then_some(()));
             let _ = unsafe { PostMessageW(Some(panel), WM_MOUSEMOVE, WPARAM(0), LPARAM((20 << 16) | 20)) };
             until("the panel in front as the mouse came", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
             // Its focus lost after its first moments: it stays (dismiss_on_focus_loss = false).
             std::thread::sleep(Duration::from_millis(400));
-            main_in_front(main, "again");
+            to_front_on_its_thread(main);
             until("the main window in front again", || (unsafe { GetForegroundWindow() } == main).then_some(()));
             std::thread::sleep(Duration::from_millis(300));
             assert!(window("Panel").is_some() && !PANEL_CLOSED.load(Ordering::SeqCst), "it stays");
@@ -1035,10 +813,61 @@ mod on_windows {
         check_verdict(&log, "panel");
     }
 
+    /// The notification the tray's app sent leaves Windows' toast for it (ShellExperienceHost's "New notification", a
+    /// Windows.UI.Core.CoreWindow) on the screen, and once the app quits the toast is the foreground window; it stays
+    /// while the user is idle (CI's runner: no input for hours), and an app started under it doesn't come in front
+    /// (Windows' foreground lock, its time-out infinite there: the panel's test found it so). An input of the test's
+    /// own — a hot key of this thread's (F22, on no keyboard) pressed, which no window sees — makes the user active and
+    /// the toast time out; awaited (30 s at most), so the next test starts on the desktop as the others do.
+    fn toast_gone() {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            HOT_KEY_MODIFIERS, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, RegisterHotKey,
+            UnregisterHotKey, VK_F22,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, MSG, PM_REMOVE, PeekMessageW, WM_HOTKEY};
+        const HOT_KEY: i32 = 0x4B47;
+        let toast = || {
+            // SAFETY: queries; the buffer written, its size told.
+            unsafe {
+                let h = GetForegroundWindow();
+                let mut class = [0u16; 64];
+                let c = GetClassNameW(h, &mut class).max(0) as usize;
+                let mut pid = 0;
+                GetWindowThreadProcessId(h, Some(&mut pid));
+                String::from_utf16_lossy(&class[..c]) == "Windows.UI.Core.CoreWindow" && pid != GetCurrentProcessId()
+            }
+        };
+        if !toast() {
+            return;
+        }
+        // SAFETY: a hot key of the thread's (no window's), taken out below.
+        let hot_key = unsafe { RegisterHotKey(None, HOT_KEY, HOT_KEY_MODIFIERS(0), u32::from(VK_F22.0)) }.is_ok();
+        let start = Instant::now();
+        while toast() && start.elapsed() < Duration::from_secs(30) {
+            let key = |flags| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_F22, dwFlags: flags, ..Default::default() } },
+            };
+            // SAFETY: inputs of the system's, their size told.
+            let _ = unsafe { SendInput(&[key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32) };
+            std::thread::sleep(Duration::from_millis(500));
+            let mut msg = MSG::default();
+            // SAFETY: the thread's hot key messages taken, `msg` written.
+            while unsafe { PeekMessageW(&mut msg, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE) }.as_bool() {}
+        }
+        if hot_key {
+            // SAFETY: the thread's hot key, registered above.
+            let _ = unsafe { UnregisterHotKey(None, HOT_KEY) };
+        }
+        let state = if toast() { "still in front" } else { "gone" };
+        println!("the notification's toast in front after the app: {state} in {:?}", start.elapsed());
+    }
+
     pub fn tray_icons_in_the_notification_area() {
         let dir = dir("win32-tray");
         let log = run_app("tray", &dir, "");
         println!("{log}");
+        toast_gone();
         check_log(&log, 1);
         check_verdict(&log, "tray");
         // (Shown where the shell has a notification area: Windows', wine's explorer's with the host's tray.)
@@ -1074,8 +903,6 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::SUCCESS;
     }
     let tests: &[(&str, fn())] = &[
-        // (Diagnosis: the panel's test first, alone, then again after the tray's.)
-        ("a_tray_panel_at_its_icon_first", on_windows::a_tray_panel_at_its_icon),
         ("windows_on_windows", on_windows::windows_on_windows),
         ("the_windows_states_both_ways", on_windows::the_windows_states_both_ways),
         ("tray_icons_in_the_notification_area", on_windows::tray_icons_in_the_notification_area),
