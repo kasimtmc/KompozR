@@ -259,11 +259,13 @@ jobs:
           mkdir -p -m 0700 "$RUNNER_TEMP/runtime"
           echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/runtime" >> "$GITHUB_ENV"
           cat > "$RUNNER_TEMP/check-shots.sh" <<'EOF'
-          # A run's directory checked: drawn with Vulkan, its three shots there, the click and the resize seen in them
-          # (the resized one 500x400), no validation errors (nor validation missing) in its log.
+          # A run's directory checked: drawn with Vulkan (or the backend $2 names: gles), its three shots there, the
+          # click and the resize seen in them (the resized one 500x400), no validation errors (nor validation missing,
+          # nor OpenGL ES's errors) in its log.
           set -euo pipefail
           dir=$1
-          grep -q "kompoz: renderer: KompozR on vulkan" "$dir/counter.log" || { echo "no renderer"; exit 1; }
+          backend=${2:-vulkan}
+          grep -q "kompoz: renderer: KompozR on $backend" "$dir/counter.log" || { echo "no renderer on $backend"; exit 1; }
           size() { local hex; hex=$(od -An -j16 -N8 -tx1 "$1" | tr -d ' \n'); echo "$((16#${hex:0:8}))x$((16#${hex:8:8}))"; }
           for shot in before after resized; do
             test -s "$dir/$shot.png" || { echo "no $shot.png"; exit 1; }
@@ -271,10 +273,12 @@ jobs:
           if cmp -s "$dir/before.png" "$dir/after.png"; then echo "the click changed nothing"; exit 1; fi
           test "$(size "$dir/before.png")" = 360x480 || { echo "before.png is $(size "$dir/before.png")"; exit 1; }
           test "$(size "$dir/resized.png")" = 500x400 || { echo "resized.png is $(size "$dir/resized.png")"; exit 1; }
-          if grep -E "kompoz: GPU validation:|there is no VK_LAYER_KHRONOS_validation" "$dir/counter.log"; then exit 1; fi
+          if grep -E "kompoz: GPU validation:|there is no VK_LAYER_KHRONOS_validation|OpenGL ES: error" "$dir/counter.log"; then exit 1; fi
           EOF
           echo 'KOMPOZ_CI_SCRIPT=wait 30;shot SHOTS/before.png;click 70 70;wait 30;shot SHOTS/after.png;resize 500 400;sleep 1500;wait 10;shot SHOTS/resized.png;quit' >> "$GITHUB_ENV"
-      - run: cargo build -p counter
+      # (stage 20) With the OpenGL ES backend linked: the automatic order without a GPU passes over OpenGL ES on
+      # llvmpipe for Vulkan on lavapipe (the runs below, checked on Vulkan), and KOMPOZ_GPU=gles draws through it.
+      - run: cargo build -p counter --features gles
       - name: The Counter on Weston (headless backend), clicked and resized by a script
         run: |
           mkdir -p shots/wayland
@@ -287,62 +291,89 @@ jobs:
           WAYLAND_DISPLAY=kompoz-ci KOMPOZ_SCRIPT="${KOMPOZ_CI_SCRIPT//SHOTS/$PWD/shots/wayland}" \
             target/debug/counter 2>&1 | tee shots/wayland/counter.log
           bash "$RUNNER_TEMP/check-shots.sh" shots/wayland
+          grep -q "GPU: gles (a GPU's only) didn't start: vulkan next" shots/wayland/counter.log \
+            || { echo "OpenGL ES on the CPU wasn't passed over for lavapipe"; exit 1; }
+          # (stage 20) The same through OpenGL ES 3 (EGL's Wayland platform, Mesa's llvmpipe).
+          mkdir -p shots/wayland-gles
+          WAYLAND_DISPLAY=kompoz-ci KOMPOZ_GPU=gles KOMPOZ_SCRIPT="${KOMPOZ_CI_SCRIPT//SHOTS/$PWD/shots/wayland-gles}" \
+            target/debug/counter 2>&1 | tee shots/wayland-gles/counter.log
+          bash "$RUNNER_TEMP/check-shots.sh" shots/wayland-gles gles
       - name: The Counter on Xvfb (X11), clicked and resized by a script
         run: |
           mkdir -p shots/x11
           KOMPOZ_PLATFORM=x11 KOMPOZ_SCRIPT="${KOMPOZ_CI_SCRIPT//SHOTS/$PWD/shots/x11}" \
             xvfb-run -a -s "-screen 0 1280x1024x24" target/debug/counter 2>&1 | tee shots/x11/counter.log
           bash "$RUNNER_TEMP/check-shots.sh" shots/x11
+          # (stage 20) The same through OpenGL ES 3 (EGL's X11 platform).
+          mkdir -p shots/x11-gles
+          KOMPOZ_PLATFORM=x11 KOMPOZ_GPU=gles KOMPOZ_SCRIPT="${KOMPOZ_CI_SCRIPT//SHOTS/$PWD/shots/x11-gles}" \
+            xvfb-run -a -s "-screen 0 1280x1024x24" target/debug/counter 2>&1 | tee shots/x11-gles/counter.log
+          bash "$RUNNER_TEMP/check-shots.sh" shots/x11-gles gles
       # (stage 17 V7) The video's native layer on Weston: the showcase's KOMPOZ_MEDIA_CHECK=native window (the bars
       # clip in a NativeLayer video surface, green controls drawn over it) shot by Weston's own screenshooter (the
       # compositor's picture: the window's hole showing the waylandsink subsurface under it) and its colours checked;
-      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut).
+      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut). (stage 20) Run
+      # twice: the automatic order (Vulkan on lavapipe), then through OpenGL ES 3 (KOMPOZ_GPU=gles; its window's alpha
+      # composited while the layer is under it, as the swapchain's).
       - name: The video's native layer on Weston (GStreamer's waylandsink under the window), shot by the compositor
         run: |
           sudo apt-get install -y --no-install-recommends gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-x
           cargo build -p showcase
-          mkdir -p shots/native
-          weston --backend=headless --renderer=pixman --width=1024 --height=768 --idle-time=0 --no-config --debug \
-            --socket=kompoz-native > shots/native/weston.log 2>&1 &
-          weston=$!
-          trap 'kill "$weston" 2>/dev/null || true' EXIT
-          for i in $(seq 100); do test -S "$XDG_RUNTIME_DIR/kompoz-native" && break; sleep 0.1; done
-          gst-inspect-1.0 waylandsink | head -n 12 || true
-          WAYLAND_DISPLAY=kompoz-native KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
-            KOMPOZ_GPU_TRACE=1 KOMPOZ_SCRIPT="sleep 12000;shot $PWD/shots/native/kompoz-frame.png" \
-            GST_DEBUG=2,waylandsink:4,wl*:4 \
-            target/debug/showcase > shots/native/showcase.log 2>&1 &
-          app=$!
-          for i in $(seq 600); do grep -q "native layer shown" shots/native/showcase.log && break; sleep 0.1; done
-          grep -q "native layer shown" shots/native/showcase.log || { cat shots/native/showcase.log; exit 1; }
-          sleep 2
-          (cd shots/native && WAYLAND_DISPLAY=kompoz-native weston-screenshooter)
-          wait "$app"
-          grep -E "kompoz: |waylandsink|GStreamer-Wayland" shots/native/showcase.log | grep -v "WARN  *default\|pulse\|jack\|oss\|openal" | head -n 80 || true
-          grep -q "the first frame reached the native layer's sink" shots/native/showcase.log || { echo "no frame reached waylandsink"; exit 1; }
-          shot=$(ls shots/native/wayland-screenshot-*.png | head -n 1)
-          python3 scripts/check-native-layer.py --blended --layout shots/native/showcase.log "$shot"
+          native() {
+            local dir=$1 gpu=$2
+            mkdir -p "$dir"
+            weston --backend=headless --renderer=pixman --width=1024 --height=768 --idle-time=0 --no-config --debug \
+              --socket=kompoz-native-$gpu > "$dir/weston.log" 2>&1 &
+            weston=$!
+            for i in $(seq 100); do test -S "$XDG_RUNTIME_DIR/kompoz-native-$gpu" && break; sleep 0.1; done
+            WAYLAND_DISPLAY=kompoz-native-$gpu KOMPOZ_GPU=$gpu KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 \
+              KOMPOZ_MEDIA_TRACE=1 KOMPOZ_GPU_TRACE=1 KOMPOZ_SCRIPT="sleep 12000;shot $PWD/$dir/kompoz-frame.png" \
+              GST_DEBUG=2,waylandsink:4,wl*:4 \
+              target/debug/showcase > "$dir/showcase.log" 2>&1 &
+            app=$!
+            for i in $(seq 600); do grep -q "native layer shown" "$dir/showcase.log" && break; sleep 0.1; done
+            grep -q "native layer shown" "$dir/showcase.log" || { cat "$dir/showcase.log"; exit 1; }
+            sleep 2
+            (cd "$dir" && WAYLAND_DISPLAY=kompoz-native-$gpu weston-screenshooter)
+            wait "$app"
+            kill "$weston" 2>/dev/null || true
+            wait "$weston" 2>/dev/null || true
+            grep -E "kompoz: |waylandsink|GStreamer-Wayland" "$dir/showcase.log" | grep -v "WARN  *default\|pulse\|jack\|oss\|openal" | head -n 80 || true
+            grep -q "kompoz: renderer: KompozR on ${gpu/auto/vulkan}" "$dir/showcase.log" || { echo "not drawn on ${gpu/auto/vulkan}"; exit 1; }
+            grep -q "the first frame reached the native layer's sink" "$dir/showcase.log" || { echo "no frame reached waylandsink"; exit 1; }
+            shot=$(ls "$dir"/wayland-screenshot-*.png | head -n 1)
+            python3 scripts/check-native-layer.py --blended --layout "$dir/showcase.log" "$shot"
+          }
+          trap 'kill "${weston:-}" 2>/dev/null || true' EXIT
+          native shots/native auto
+          native shots/native-gles gles
       # (stage 17 V7) The same on X11 (Xvfb): a child window an X video sink draws into, cut where the green controls
       # are; the screen shot by ImageMagick's import; (stage 18) each bar where the logged layout puts it.
       - name: The video's native layer on X11 (an X video sink's child window under the app's controls), shot
         if: success() || failure()
         run: |
           sudo apt-get install -y --no-install-recommends imagemagick
-          mkdir -p shots/native-x11
           cat > "$RUNNER_TEMP/native-x11.sh" <<'EOF'
-          KOMPOZ_PLATFORM=x11 KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
-            target/debug/showcase > shots/native-x11/showcase.log 2>&1 &
+          dir=$1
+          mkdir -p "$dir"
+          KOMPOZ_PLATFORM=x11 KOMPOZ_GPU=$2 KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
+            target/debug/showcase > "$dir/showcase.log" 2>&1 &
           app=$!
-          for i in $(seq 600); do grep -q "native layer shown" shots/native-x11/showcase.log && break; sleep 0.1; done
+          for i in $(seq 600); do grep -q "native layer shown" "$dir/showcase.log" && break; sleep 0.1; done
           sleep 2
-          import -window root -depth 8 PNG24:shots/native-x11/screen.png
+          import -window root -depth 8 "PNG24:$dir/screen.png"
           wait "$app"
           EOF
-          xvfb-run -a -s "-screen 0 1280x1024x24" bash "$RUNNER_TEMP/native-x11.sh"
-          grep -E "kompoz: media" shots/native-x11/showcase.log | head -n 20 || true
-          grep -q "the first frame reached the native layer's sink" shots/native-x11/showcase.log || { echo "no frame reached the X sink"; exit 1; }
-          python3 scripts/check-native-layer.py --layout shots/native-x11/showcase.log shots/native-x11/screen.png
+          # (stage 20) The automatic order (Vulkan on lavapipe), then through OpenGL ES 3 (KOMPOZ_GPU=gles).
+          for run in "shots/native-x11 auto" "shots/native-x11-gles gles"; do
+            set -- $run
+            xvfb-run -a -s "-screen 0 1280x1024x24" bash "$RUNNER_TEMP/native-x11.sh" "$1" "$2"
+            grep -E "kompoz: renderer|kompoz: media" "$1/showcase.log" | head -n 20 || true
+            grep -q "kompoz: renderer: KompozR on ${2/auto/vulkan}" "$1/showcase.log" || { echo "not drawn on ${2/auto/vulkan}"; exit 1; }
+            grep -q "the first frame reached the native layer's sink" "$1/showcase.log" || { echo "no frame reached the X sink"; exit 1; }
+            python3 scripts/check-native-layer.py --layout "$1/showcase.log" "$1/screen.png"
+          done
       - name: The Counter's shots on Weston and Xvfb
         if: always()
         uses: actions/upload-artifact@v4
@@ -1592,21 +1623,28 @@ jobs:
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
       # (stage 17 V6a) FFmpeg's libraries: Firefox on Linux decodes H.264 and AAC (the adaptive stream fixtures'
-      # codecs) through the system's libavcodec, as a user's Firefox does with it installed.
-      - name: FFmpeg's libraries (Firefox's H.264)
+      # codecs) through the system's libavcodec, as a user's Firefox does with it installed; (stage 20) Xvfb, where
+      # Firefox's WebGL 2 runs (headless Firefox has no GL of its own).
+      - name: FFmpeg's libraries (Firefox's H.264), Xvfb
         if: matrix.browser == 'firefox'
-        run: sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get install -y --no-install-recommends ffmpeg xvfb xauth
       - name: The GPU tests in ${{ matrix.browser }}
         run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - name: kompoz-video's GPU tests in ${{ matrix.browser }}
         if: success() || failure()
         run: cargo xtask web-gpu-test -p kompoz-video ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
-      # (stage 20) The GPU tests through WebGL 2 (kompoz-gpu-gles), the browser's own GL on the CPU.
+      # (stage 20) The GPU tests through WebGL 2 (kompoz-gpu-gles), the browser's own GL on the CPU: Firefox on Xvfb,
+      # not headless (headless Firefox on Linux makes no WebGL context: "Exhausted GL driver options").
       - name: The GPU tests through WebGL 2 in ${{ matrix.browser }}
         if: success() || failure()
         env:
           KOMPOZ_GPU: gles
-        run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+        run: |
+          if [ "${{ matrix.browser }}" = firefox ]; then
+            KOMPOZ_FIREFOX_HEADLESS=0 xvfb-run -a -s "-screen 0 1280x1024x24" cargo xtask web-gpu-test --firefox
+          else
+            cargo xtask web-gpu-test
+          fi
       - name: The apps in ${{ matrix.browser }}
         run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)

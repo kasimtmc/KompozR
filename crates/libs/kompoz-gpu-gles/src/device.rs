@@ -6,7 +6,8 @@
 //!   goes down ([`Device::clip_y_down`]), so row 0 — GL's bottom — holds the top; scissors and reads take the rows
 //!   as they are. `Bgra8` is stored as RGBA8 (its texels come and go as RGBA8 everywhere).
 //! - The window is drawn into a texture of the drawable's size (the swapchain's), blitted upside down into the
-//!   default framebuffer as the frame ends (its alpha set to 1 unless the window is transparent), then shown
+//!   default framebuffer as the frame ends (its alpha set to 1 unless the window shows what is behind it then: a
+//!   transparent window, a native layer under it), then shown
 //!   (`eglSwapBuffers`; the web shows the canvas's drawing buffer when the page's task ends).
 //! - The frame's instance data and uniforms go into two buffers of the frame's (three frames in flight, each
 //!   waiting for its fence before it is used again natively), uploaded before each draw that reads what was not yet.
@@ -132,7 +133,10 @@ pub(crate) struct GlesDevice {
     swapchain: Option<TextureId>,
     presenting: bool,
     drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
+    /// The window shows what is behind it (its frames' alpha presented): for good, or as the surface says now
+    /// ([`GlesSurface::transparent`]: a native layer under a Wayland window, Android's translucent view).
     transparent: bool,
+    transparent_now: Option<Box<dyn Fn() -> bool + Send>>,
     validation: bool,
     errors: u32,
     max_texture: i32,
@@ -141,13 +145,28 @@ pub(crate) struct GlesDevice {
     name: String,
 }
 
+/// Whether an OpenGL ES renderer (its `GL_RENDERER`) draws on the CPU: Mesa's llvmpipe, softpipe and swrast (and
+/// zink on lavapipe, which names llvmpipe), Google's SwiftShader, the systems' software renderers.
+pub(crate) fn on_the_cpu(renderer: &str) -> bool {
+    let renderer = renderer.to_ascii_lowercase();
+    ["llvmpipe", "softpipe", "swrast", "swiftshader", "software rasterizer", "software renderer", "basic render driver"]
+        .iter()
+        .any(|name| renderer.contains(name))
+}
+
 impl GlesDevice {
-    /// A device presenting to `surface`'s window or canvas (none: drawing only into textures).
+    /// A device presenting to `surface`'s window or canvas (none: drawing only into textures); (stage 20) none on a
+    /// renderer on the CPU where the surface takes a GPU's only (`Surface::gpu_only`: Linux's automatic order, Vulkan
+    /// on lavapipe tried before OpenGL ES on llvmpipe).
     pub(crate) fn new(surface: Surface) -> Result<GlesDevice, String> {
-        let Surface { gles, drawable_size, transparent, .. } = surface;
-        let (gl, window) = open(gles, transparent)?;
+        let Surface { mut gles, drawable_size, transparent, gpu_only, .. } = surface;
+        let transparent_now = gles.as_mut().and_then(|g| g.transparent.take());
+        let (gl, window) = open(gles)?;
         let version = gl.get_string(gl::VERSION);
         let renderer = gl.get_string(gl::RENDERER);
+        if gpu_only && on_the_cpu(&renderer) {
+            return Err(format!("{renderer} draws on the CPU: a GPU's only here (Vulkan's lavapipe goes first)"));
+        }
         // (ES 3.2 draws into float textures without an extension.)
         let es32 = version.contains("OpenGL ES 3.2") || version.contains("OpenGL ES 3.3");
         let float_targets =
@@ -188,6 +207,7 @@ impl GlesDevice {
             presenting: false,
             drawable_size,
             transparent,
+            transparent_now,
             validation,
             errors: 0,
             max_texture,
@@ -396,6 +416,13 @@ impl GlesDevice {
         }
     }
 
+    /// Whether the window shows what is behind it now: a transparent window, or one the surface says does (a native
+    /// layer under it), or (the web) a canvas with a native layer under it. Its frame's alpha presented then
+    /// (premultiplied), else made 1.
+    fn transparent_now(&self) -> bool {
+        self.transparent || self.transparent_now.as_ref().is_some_and(|now| now()) || layered(&self.gl)
+    }
+
     /// GL's errors since the last look, counted and logged (with `KOMPOZ_GPU_VALIDATION=1`).
     fn check_errors(&mut self, at: &str) {
         if !self.validation {
@@ -412,23 +439,38 @@ impl GlesDevice {
     }
 }
 
-/// The context and the window of `surface`, on this target.
+/// The context and the window of `surface`, on this target: its drawing buffer with alpha (EGL's configuration
+/// RGBA8, an X11 window's its visual's; WebGL's context `alpha`, premultiplied), made opaque as each frame ends
+/// unless the window shows what is behind it then ([`GlesDevice::transparent_now`]).
 #[cfg(not(target_family = "wasm"))]
-fn open(surface: Option<GlesSurface>, _transparent: bool) -> Result<(Gl, Window), String> {
+fn open(surface: Option<GlesSurface>) -> Result<(Gl, Window), String> {
     let (egl, gl) = crate::egl::Egl::new(surface)?;
     Ok((gl, egl))
 }
 
 #[cfg(target_family = "wasm")]
-fn open(surface: Option<GlesSurface>, transparent: bool) -> Result<(Gl, Window), String> {
+fn open(surface: Option<GlesSurface>) -> Result<(Gl, Window), String> {
     use kompoz_gpu::device::GlesWindow;
     let canvas = match surface.map(|s| s.window) {
         Some(GlesWindow::Canvas(canvas)) => canvas,
         None => 0,
         Some(_) => return Err("the web presents to a canvas".into()),
     };
-    let gl = Gl::new(canvas, transparent)?;
+    // (With alpha always: a context's can't change, and a native layer may come under the canvas later.)
+    let gl = Gl::new(canvas, true)?;
     Ok((gl, Canvas { present: canvas != 0, size: (0, 0) }))
+}
+
+/// Whether a native layer is under the canvas now (the page's `kompozLayers`: its hole shows it).
+#[cfg(target_family = "wasm")]
+fn layered(gl: &Gl) -> bool {
+    gl.canvas_layered()
+}
+
+/// (A window's native layers say so through its surface here: [`GlesSurface::transparent`].)
+#[cfg(not(target_family = "wasm"))]
+fn layered(_: &Gl) -> bool {
+    false
 }
 
 #[cfg(target_family = "wasm")]
@@ -989,7 +1031,7 @@ impl Device for GlesDevice {
             self.gl.disable(gl::SCISSOR_TEST);
             // (Upside down: the texture's row 0 is the top, the window's the bottom.)
             self.gl.blit_framebuffer([0, 0, w, h], [0, h, w, 0], gl::COLOR_BUFFER_BIT, gl::NEAREST);
-            if !self.transparent {
+            if !self.transparent_now() {
                 self.gl.bind_framebuffer(gl::FRAMEBUFFER, 0);
                 self.gl.alpha_mask(true);
                 self.gl.clear_color(0.0, 0.0, 0.0, 1.0);
@@ -1066,6 +1108,31 @@ mod tests {
             assert_eq!(half(value), bits, "{value}");
         }
         assert_eq!(half(f32::NAN) & 0x7e00, 0x7e00);
+    }
+
+    #[test]
+    fn renderers_on_the_cpu_are_known_by_name() {
+        for cpu in [
+            "llvmpipe (LLVM 22.1.2, 256 bits)",
+            "softpipe",
+            "Mesa X11 swrast",
+            "Google SwiftShader",
+            "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+            "zink Vulkan 1.4(llvmpipe (LLVM 22.1.2, 256 bits) (MESA_LLVMPIPE))",
+            "Apple Software Renderer",
+        ] {
+            assert!(on_the_cpu(cpu), "{cpu}");
+        }
+        for gpu in [
+            "NVIDIA GeForce RTX 4060/PCIe/SSE2",
+            "Mesa Intel(R) Graphics (RPL-P)",
+            "AMD Radeon RX 6600 (radeonsi, navi23, LLVM 22.1.2, DRM 3.64)",
+            "Adreno (TM) 740",
+            "Mali-G78",
+            "virgl (NVIDIA GeForce RTX 4060)",
+        ] {
+            assert!(!on_the_cpu(gpu), "{gpu}");
+        }
     }
 
     #[test]

@@ -128,11 +128,17 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   half floats), float targets only where the driver can draw into them (`EXT_color_buffer_float` or
   `_half_float`, OpenGL ES 3.2); the window drawn into a texture and copied to the window's buffer at each frame's
   end (no age of the buffer kept: every frame drawn whole); WebGL can't wait for the GPU (its frames are the
-  browser's to pace). Linux's automatic order takes it after Vulkan on a GPU and before Vulkan on the CPU (lavapipe);
-  Android's after Vulkan; the web's after WebGPU; the headless platform's (tests, shots) keeps Vulkan first.
-  It has run the GPU tests on Linux (Mesa's Intel driver and
-  llvmpipe, NVIDIA's), on the web in headless Chrome and WebKit; never on an Android device; its windows
-  (Wayland's, X11's, Android's) are untried beyond what the tests draw into textures.
+  browser's to pace). Linux's automatic order takes it after Vulkan on a GPU and before Vulkan on the CPU (lavapipe),
+  on a GPU only there: a renderer on the CPU (llvmpipe, softpipe, SwiftShader) is passed over for lavapipe, and taken
+  only after it (a system with no Vulkan driver at all), or when the app or `KOMPOZ_GPU=gles` chooses OpenGL ES;
+  Android's after Vulkan; the web's after WebGPU; the headless platform's (tests, shots) keeps Vulkan first. A
+  window's frames keep their alpha while it shows what is behind it (a transparent window, a native video layer
+  under it: Wayland's EGL buffers ARGB, an X11 window's configuration its visual's); a WebGL canvas always has an
+  alpha channel (a context's can't change as a native layer comes), made opaque at each frame's end while nothing
+  shows through it. It has run the GPU tests on Linux (Mesa's Intel driver and llvmpipe, NVIDIA's), on the web in
+  headless Chrome, Firefox (on Xvfb, llvmpipe: headless Firefox on Linux makes no WebGL context) and WebKit; CI
+  runs the Counter and the native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; never on
+  an Android device.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
   the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,

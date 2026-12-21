@@ -10,6 +10,8 @@ mod imports {
     #[link(wasm_import_module = "kompoz")]
     unsafe extern "C" {
         pub(super) fn gl_context(canvas: u32, alpha: u32) -> u32;
+        pub(super) fn gl_context_error() -> i32;
+        pub(super) fn gl_canvas_layered(context: u32) -> u32;
         pub(super) fn gl_release(context: u32);
         pub(super) fn gl_extension(context: u32, name: *const u8, length: usize) -> u32;
         pub(super) fn gl_get_error(context: u32) -> u32;
@@ -140,13 +142,22 @@ macro_rules! call {
 
 impl Gl {
     /// The `webgl2` context of the canvas (the glue's handle; 0: an `OffscreenCanvas` of its own), its drawing
-    /// buffer with alpha where `alpha` (a transparent window's, premultiplied); why there is none.
+    /// buffer with alpha where `alpha` (premultiplied); why there is none (the browser's reason where it gives one:
+    /// its `webglcontextcreationerror`'s message).
     pub(crate) fn new(canvas: u32, alpha: bool) -> Result<Gl, String> {
         let context = call!(gl_context(canvas, u32::from(alpha)));
         if context == 0 {
-            return Err("the browser has no WebGL 2 (or refused a context)".into());
+            let why = take_string(call!(gl_context_error()));
+            let why = if why.is_empty() { String::new() } else { format!(": {why}") };
+            return Err(format!("the browser has no WebGL 2 (or refused a context){why}"));
         }
         Ok(Gl { context })
+    }
+
+    /// Whether a native layer is under the context's canvas now (the page's `kompozLayers`, as WebGPU's canvas reads
+    /// it): the frame's alpha shown then, its hole showing the layer.
+    pub(crate) fn canvas_layered(&self) -> bool {
+        call!(gl_canvas_layered(self.context)) != 0
     }
 
     /// Asks for an extension's features (WebGL's `getExtension`); whether it has them.

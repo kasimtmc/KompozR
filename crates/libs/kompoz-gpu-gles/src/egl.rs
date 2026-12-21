@@ -27,6 +27,7 @@ const RED_SIZE: i32 = 0x3024;
 const GREEN_SIZE: i32 = 0x3023;
 const BLUE_SIZE: i32 = 0x3022;
 const ALPHA_SIZE: i32 = 0x3021;
+const NATIVE_VISUAL_ID: i32 = 0x302E;
 const OPENGL_ES_API: u32 = 0x30A0;
 const CONTEXT_MAJOR_VERSION: i32 = 0x3098;
 const CONTEXT_MINOR_VERSION: i32 = 0x30FB;
@@ -45,6 +46,7 @@ struct Functions {
     query_string: unsafe extern "C" fn(EglDisplay, i32) -> *const u8,
     bind_api: unsafe extern "C" fn(u32) -> u32,
     choose_config: unsafe extern "C" fn(EglDisplay, *const i32, *mut EglConfig, i32, *mut i32) -> u32,
+    get_config_attrib: unsafe extern "C" fn(EglDisplay, EglConfig, i32, *mut i32) -> u32,
     create_context: unsafe extern "C" fn(EglDisplay, EglConfig, EglContext, *const i32) -> EglContext,
     destroy_context: unsafe extern "C" fn(EglDisplay, EglContext) -> u32,
     create_window_surface: unsafe extern "C" fn(EglDisplay, EglConfig, *mut c_void, *const i32) -> EglSurface,
@@ -88,6 +90,48 @@ pub(crate) struct Egl {
     lost: bool,
 }
 
+/// An OpenGL ES 3 configuration of `display` (of 8-bit red, green and blue, at least `alpha` bits of alpha; for
+/// windows where `window`): EGL's first, or the first of the X11 visual `visual`; none if it has none.
+fn choose_config(
+    f: &Functions,
+    display: EglDisplay,
+    window: bool,
+    alpha: i32,
+    visual: Option<u64>,
+) -> Option<EglConfig> {
+    let attributes = [
+        SURFACE_TYPE,
+        if window { WINDOW_BIT } else { 0 },
+        RENDERABLE_TYPE,
+        OPENGL_ES3_BIT,
+        RED_SIZE,
+        8,
+        GREEN_SIZE,
+        8,
+        BLUE_SIZE,
+        8,
+        ALPHA_SIZE,
+        alpha,
+        NONE,
+    ];
+    let mut configs = [std::ptr::null_mut(); 256];
+    let wanted = if visual.is_some() { configs.len() as i32 } else { 1 };
+    let mut count = 0;
+    // SAFETY: attributes ending in NONE; `wanted` configs written at most, into an array that long.
+    let chosen = unsafe { (f.choose_config)(display, attributes.as_ptr(), configs.as_mut_ptr(), wanted, &mut count) };
+    if chosen == 0 || count <= 0 {
+        return None;
+    }
+    let configs = &configs[..count.min(wanted) as usize];
+    let Some(visual) = visual else { return configs.first().copied() };
+    configs.iter().copied().find(|&config| {
+        let mut id = 0;
+        // SAFETY: one of the display's configs; one integer written.
+        let asked = unsafe { (f.get_config_attrib)(display, config, NATIVE_VISUAL_ID, &mut id) };
+        asked != 0 && id as u32 as u64 == visual
+    })
+}
+
 /// A symbol of `library` as the function type `F` (a C function of that signature, as EGL's headers have it).
 ///
 /// # Safety
@@ -115,6 +159,7 @@ impl Egl {
                 query_string: function(&egl, c"eglQueryString")?,
                 bind_api: function(&egl, c"eglBindAPI")?,
                 choose_config: function(&egl, c"eglChooseConfig")?,
+                get_config_attrib: function(&egl, c"eglGetConfigAttrib")?,
                 create_context: function(&egl, c"eglCreateContext")?,
                 destroy_context: function(&egl, c"eglDestroyContext")?,
                 create_window_surface: function(&egl, c"eglCreateWindowSurface")?,
@@ -137,28 +182,17 @@ impl Egl {
         }
         // SAFETY: a plain call.
         unsafe { (f.bind_api)(OPENGL_ES_API) };
-        let config_attributes = [
-            SURFACE_TYPE,
-            if window.is_some() { WINDOW_BIT } else { 0 },
-            RENDERABLE_TYPE,
-            OPENGL_ES3_BIT,
-            RED_SIZE,
-            8,
-            GREEN_SIZE,
-            8,
-            BLUE_SIZE,
-            8,
-            ALPHA_SIZE,
-            8,
-            NONE,
-        ];
-        let mut config = std::ptr::null_mut();
-        let mut count = 0;
-        // SAFETY: attributes ending in NONE; one config written at most.
-        let chosen = unsafe { (f.choose_config)(display, config_attributes.as_ptr(), &mut config, 1, &mut count) };
-        if chosen == 0 || count == 0 {
-            return Err("EGL has no OpenGL ES 3 configuration (RGBA8)".into());
-        }
+        // (An X11 window's visual's configuration — a transparent window's 32-bit visual has the alpha a compositing
+        // manager shows; an opaque one's may have none —, else RGBA8: Wayland's buffers ARGB8888, composited with
+        // their alpha while the window shows what is behind it, Android's RGBA_8888.)
+        let visual = match &window {
+            Some(GlesWindow::X11 { visual, .. }) if *visual != 0 => Some(*visual),
+            _ => None,
+        };
+        let config = visual
+            .and_then(|visual| choose_config(&f, display, window.is_some(), 0, Some(visual)))
+            .or_else(|| choose_config(&f, display, window.is_some(), 8, None))
+            .ok_or("EGL has no OpenGL ES 3 configuration (RGBA8)")?;
         let context_attributes = [CONTEXT_MAJOR_VERSION, 3, CONTEXT_MINOR_VERSION, 0, NONE];
         // SAFETY: the display's config; attributes ending in NONE; no shared context.
         let context = unsafe { (f.create_context)(display, config, std::ptr::null_mut(), context_attributes.as_ptr()) };

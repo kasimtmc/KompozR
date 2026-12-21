@@ -1334,6 +1334,7 @@ impl Platform for MacWindow {
             drawable_size: Some(Box::new(move || size.get())),
             pipeline_cache: None,
             transparent: false,
+            gpu_only: false,
         })
     }
 

@@ -99,6 +99,7 @@ version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-gpu",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-platform",
  "kompoz-runtime",
