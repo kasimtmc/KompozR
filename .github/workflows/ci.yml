@@ -1669,6 +1669,23 @@ jobs:
           cargo test -p kompoz-platform --test macos_display
           cargo test -p counter --test macos
           cargo test -p showcase --test macos
+      # (stage 20) The app as VoiceOver reads it: from another process through the macOS Accessibility API
+      # (AXUIElement; the runner image grants it to the runner's agent) — its window's elements, their roles, labels,
+      # values, frames and parents, the element at a point, presses, a slider stepped and set, a field focused and
+      # its selection and value set, Tab moving the focus, AppKit's notifications through an AXObserver —, then
+      # VoiceOver itself, made scriptable on this throwaway runner (scripts/macos-voiceover-setup.sh), its cursor
+      # moved over the window and what it says read back. What was read is kept (macos-shots).
+      - name: The app through the Accessibility API from another process, and through VoiceOver
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_VOICEOVER_TESTS: "1"
+        run: |
+          scripts/macos-voiceover-setup.sh
+          cargo test -p kompoz-platform --test macos_assistive
+      - name: VoiceOver off
+        if: always()
+        run: pkill -x VoiceOver || true
       # The WebView on WKWebView laid over the app's view: HTML and its title, a script's result, the JS bridge both
       # ways, the console, the history, the default data store's cookies, the interceptor rejecting and modifying
       # navigations.
@@ -1725,6 +1742,7 @@ jobs:
             target/tmp/counter-macos-*/
             target/tmp/showcase-macos-*/
             target/tmp/native-layer/
+            target/tmp/macos-assistive/
           if-no-files-found: ignore
 
   # The web's workspace (wasm32-unknown-unknown) as its build makes it: the pinned nightly (the web's only toolchain:

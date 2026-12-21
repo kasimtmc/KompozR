@@ -427,7 +427,7 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Carries(Macos),
             Covers::Workspace(Macos),
             Covers::Packages(Macos, MACOS),
-            Covers::Files(&[NATIVE_LAYER_SCRIPT]),
+            Covers::Files(&[NATIVE_LAYER_SCRIPT, "scripts/macos-voiceover-setup.sh"]),
         ],
     },
     // The workspace for wasm32 (clippy): the one 32-bit target, where code no platform gates can still differ.
