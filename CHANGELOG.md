@@ -471,6 +471,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The lsp job runs `cargo xtask check -p counter-kotlin` too: the Kotlin Counter checked through the language
   server's shadow project, its errors and warnings on the .kt lines, so it also runs when the Kotlin Counter is
   affected (material3's change, for example).
+- The Windows job is split in four, side by side on six runners: clippy; the workspace's tests in three shards
+  (the showcase, the core's kompoz and kompoz-gpu, the rest); the app in real windows and on Direct3D 11's WARP; the
+  showcase packaged on lavapipe and for Direct3D 11. The runner's lavapipe, validation layer and Media Foundation are
+  one composite action. A full run's Windows part takes 54 minutes instead of 2h20m-3h30m; no check was dropped.
+
 
 ### The repository's layout: the core and the libraries (stage 20)
 

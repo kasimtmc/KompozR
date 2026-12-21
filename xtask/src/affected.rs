@@ -281,6 +281,7 @@ const MIRI: &[&str] = &[
 /// The umbrella with every feature (every library) and the examples, each alone.
 const FEATURES: &[&str] = &["kompoz", "counter", "counter-kotlin", "filekit", "videowindow", "webview", "showcase"];
 const NATIVE_LAYER_SCRIPT: &str = "scripts/check-native-layer.py";
+const WINDOWS_CLEAR_DESKTOP: &str = "scripts/windows-clear-desktop.ps1";
 /// The gpu job's: the renderer's and the video plug-in's goldens, the app core and the video surface, the Counters'
 /// and the showcase's headless runs (the showcase shows every library: its pages against their approved pictures).
 const GPU: &[&str] = &[
@@ -314,10 +315,10 @@ const CROSS_ABIS: &[&str] = &[
 /// The Android apps the android job builds (Gradle: the showcase's APK, the WebView's, FileKit's and the video
 /// window's checks) and the emulator runs.
 const ANDROID_APPS: &[&str] = &["showcase", "webview", "filekit", "videowindow"];
-/// The Windows job's packages besides the affected ones: the renderer and the video plug-in on WARP, the Counters,
-/// the showcase (its headless pictures, its window, packaged by windows-dist), the platform's windows, the media
-/// player on Media Foundation, the media controls, the WebView, the file dialogs.
-const WINDOWS: &[&str] = &[
+/// The windows-display job's: the renderer and the video plug-in on WARP, the Counters, the showcase (its window, its
+/// native video layer), the platform's windows, the media player on Media Foundation, the media controls, the
+/// WebView, the file dialogs.
+const WINDOWS_DISPLAY: &[&str] = &[
     "showcase",
     "kompoz-gpu",
     "kompoz-video",
@@ -412,13 +413,27 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Packages(Linux, &["xtask"]),
         ],
     },
+    // Windows in four jobs side by side: clippy; the workspace's tests in three shards (the showcase's headless
+    // pictures in one); the app in real windows and Direct3D 11's WARP; the showcase packaged by windows-dist.
+    Job { name: "windows-clippy", covers: &[Covers::Carries(Windows), Covers::Workspace(Windows)] },
     Job {
-        name: "windows",
+        name: "windows-tests",
+        covers: &[Covers::Carries(Windows), Covers::Workspace(Windows), Covers::Packages(Windows, &["showcase"])],
+    },
+    Job {
+        name: "windows-display",
         covers: &[
             Covers::Carries(Windows),
-            Covers::Workspace(Windows),
-            Covers::Packages(Windows, WINDOWS),
-            Covers::Files(&[NATIVE_LAYER_SCRIPT, "scripts/windows-clear-desktop.ps1", "LICENSE", "NOTICE"]),
+            Covers::Packages(Windows, WINDOWS_DISPLAY),
+            Covers::Files(&[NATIVE_LAYER_SCRIPT, WINDOWS_CLEAR_DESKTOP]),
+        ],
+    },
+    Job {
+        name: "windows-dist",
+        covers: &[
+            Covers::Carries(Windows),
+            Covers::Packages(Windows, &["showcase"]),
+            Covers::Files(&[WINDOWS_CLEAR_DESKTOP, "LICENSE", "NOTICE"]),
         ],
     },
     Job {
@@ -1485,7 +1500,18 @@ mod tests {
         // The web's decoder module: the browsers' showcase builds it, no native build does.
         let web = jobs(&select(&["crates/libs/kompoz-web-decoder/src/lib.rs"]));
         assert!(web.contains(&"web-gpu"), "{web:?}");
-        for j in ["gpu", "windows", "macos", "android", "cross", "linux-display", "package"] {
+        for j in [
+            "gpu",
+            "windows-clippy",
+            "windows-tests",
+            "windows-display",
+            "windows-dist",
+            "macos",
+            "android",
+            "cross",
+            "linux-display",
+            "package",
+        ] {
             assert!(!web.contains(&j), "{j} runs: {web:?}");
         }
     }
@@ -1494,7 +1520,19 @@ mod tests {
     fn an_os_job_runs_for_its_code() {
         // kompoz-lsp carries Linux's, Windows' (its paths), macOS' and Android's code, nothing the GPU's.
         let lsp = jobs(&select(&["editors/kompoz-lsp/src/lib.rs"]));
-        for j in ["lsp", "windows", "macos", "android", "android-emulator", "cross", "linux-display", "package"] {
+        for j in [
+            "lsp",
+            "windows-clippy",
+            "windows-tests",
+            "windows-display",
+            "windows-dist",
+            "macos",
+            "android",
+            "android-emulator",
+            "cross",
+            "linux-display",
+            "package",
+        ] {
             assert!(lsp.contains(&j), "{j} doesn't run: {lsp:?}");
         }
         for j in ["gpu", "web-gpu"] {
@@ -1507,7 +1545,9 @@ mod tests {
         for j in ["android", "android-emulator", "cross", "gpu", "web-gpu", "packages"] {
             assert!(dash.contains(&j), "{j} doesn't run: {dash:?}");
         }
-        for j in ["windows", "macos", "linux-display", "package"] {
+        for j in
+            ["windows-clippy", "windows-tests", "windows-display", "windows-dist", "macos", "linux-display", "package"]
+        {
             assert!(!dash.contains(&j), "{j} runs: {dash:?}");
         }
     }
@@ -1551,7 +1591,10 @@ mod tests {
         let (found, wide) = step_packages(&workflow_jobs(&yaml)["gpu"], &names);
         assert_eq!(found, GPU.iter().map(|p| p.to_string()).collect());
         assert!(!wide);
-        assert!(step_packages(&workflow_jobs(&yaml)["windows"], &names).1);
+        for j in ["windows-clippy", "windows-tests"] {
+            assert!(step_packages(&workflow_jobs(&yaml)[j], &names).1, "{j}");
+        }
+        assert!(!step_packages(&workflow_jobs(&yaml)["windows-display"], &names).1);
     }
 
     #[test]
