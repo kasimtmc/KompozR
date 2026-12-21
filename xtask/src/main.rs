@@ -109,6 +109,7 @@ mod compat;
 mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;
+mod devtools;
 mod docs;
 mod features;
 mod fuzz;

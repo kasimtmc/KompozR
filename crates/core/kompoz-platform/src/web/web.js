@@ -567,6 +567,14 @@ class WebPlatform {
                 } catch {}
                 if (!this.fieldActive) c.focus({ preventScroll: true });
             }
+            // (A finger's or a pen's press keeps the focus on the text area while a field has it, as a mouse's does
+            // (its mousedown's, below): its press called off (the pointer events' way to the browser's mouse events
+            // of a touch). The end of a long press is the browser's context menu, and Chrome on Android first moves
+            // the focus where it would put a mouse's press there — the text area's focus taken, the keyboard closed
+            // and opened again as the app gave it back — unless the press's pointerdown was called off. The pointer
+            // events still come (the app's scrolling and flinging: the canvas' touch-action is none), the tap's click
+            // too; a press with no field typed into is left as it was: it takes the focus to the canvas.)
+            if (phase === "down" && e.pointerType !== "mouse" && this.fieldActive) e.preventDefault();
             if (phase === "up" || phase === "cancel") captured.delete(e.pointerId);
             this.record(
                 "pointer",
@@ -1135,12 +1143,17 @@ class WebPlatform {
         for (const [name, value] of a) if (!name.startsWith("#") && name !== "data-actions") want.set(name, value);
         if (linked) {
             const surface = this.textArea;
+            // (Only what changed is written: the text area's attributes as its keyboard's, textInput's.)
+            const put = (name, value) => {
+                if (value === null) {
+                    if (surface.hasAttribute(name)) surface.removeAttribute(name);
+                } else if (surface.getAttribute(name) !== value) surface.setAttribute(name, value);
+            };
             for (const name of ["aria-label", "aria-description", "aria-invalid", "aria-disabled"]) {
-                if (a.has(name)) surface.setAttribute(name, a.get(name));
-                else surface.removeAttribute(name);
+                put(name, a.has(name) ? a.get(name) : null);
                 want.delete(name);
             }
-            if (surface.tagName === "TEXTAREA") surface.setAttribute("aria-multiline", m.linked.multiLine ? "true" : "false");
+            if (surface.tagName === "TEXTAREA") put("aria-multiline", m.linked.multiLine ? "true" : "false");
             want.delete("tabindex");
             want.set("role", "none");
             want.set("aria-owns", surface.id);

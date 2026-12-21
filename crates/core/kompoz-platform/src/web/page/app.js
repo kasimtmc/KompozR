@@ -14,9 +14,10 @@
 // depth — written to the file, as the app's files are), `ariaclick:<role>:<name>` (the mirrored element of that role
 // whose name begins so activated, as a screen reader does: its click); (stage 20) `touchdown:<role>:<name>:<dx>` and
 // `touchup:…` (a finger's press or release on the mirrored element of that role and name, `dx` CSS pixels in from its
-// left, halfway down: a long press is the two some frames apart), `toolbar:<file>` (the text toolbar as shown: its
+// left, halfway down: a long press is the two some frames apart; in Chrome a touch screen's real touch, through the
+// server's DevTools connection, elsewhere the script's pointer event), `toolbar:<file>` (the text toolbar as shown: its
 // items' texts, written to the file), `toolbarclick:<text>` (its item of that text tapped), `watch` and
-// `watched:<file>` (from `watch` on, how often the text area's keyboard attributes were written and it lost the
+// `watched:<file>` (from `watch` on, how often the text area's keyboard attributes and `aria-multiline` were written and it lost the
 // focus, written to the file).
 
 import { instantiate } from "./kompoz.js";
@@ -129,7 +130,20 @@ function drive(glue, spec) {
                 const r = el.getBoundingClientRect();
                 const at = { clientX: r.left + Number(dx), clientY: r.top + r.height / 2, bubbles: true, pointerId: 9, pointerType: "touch", isPrimary: true };
                 const down = a.kind === "touchdown";
-                canvas.dispatchEvent(new PointerEvent(down ? "pointerdown" : "pointerup", { ...at, button: 0, buttons: down ? 1 : 0, pressure: down ? 0.5 : 0 }));
+                // (In Chrome a touch screen's own touch, the browser's gestures with it — a long press, the context
+                // menu at its end, what they do to the focus —, sent by the server (xtask's devtools.rs); elsewhere
+                // the script's pointer event. One after another, in order.)
+                const body = down ? `start ${at.clientX} ${at.clientY}` : "end";
+                const own = () => canvas.dispatchEvent(new PointerEvent(down ? "pointerdown" : "pointerup", { ...at, button: 0, buttons: down ? 1 : 0, pressure: down ? 0.5 : 0 }));
+                sending = sending.then(() =>
+                    fetch("/touch", { method: "POST", body })
+                        .then((r) => r.status === 204)
+                        .catch(() => false)
+                        .then((real) => {
+                            if (!real) own();
+                            if (down) send("/log", `${a.kind}: ${real ? "the browser's touch" : "the script's pointer event"}`);
+                        }),
+                );
             } else if (a.kind === "toolbar") {
                 const bar = document.getElementById("kompoz-toolbar");
                 const shown = bar && bar.style.display !== "none";
@@ -156,7 +170,7 @@ function drive(glue, spec) {
                 const watched = (glue.watched = { writes: 0, blurs: 0 });
                 const observer = new MutationObserver((records) => (watched.writes += records.length));
                 for (const surface of glue.platform.surfaces) {
-                    observer.observe(surface, { attributes: true, attributeFilter: ["inputmode", "enterkeyhint", "autocapitalize", "autocorrect", "spellcheck"] });
+                    observer.observe(surface, { attributes: true, attributeFilter: ["inputmode", "enterkeyhint", "autocapitalize", "autocorrect", "spellcheck", "aria-multiline"] });
                     surface.addEventListener("blur", () => watched.blurs++);
                 }
                 watched.observer = observer;
