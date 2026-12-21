@@ -221,6 +221,7 @@ pub(super) async fn picture(
         VideoBuffer::D3D11Texture { .. } => "D3D11 texture",
         VideoBuffer::IoSurface { .. } => "IOSurface",
         VideoBuffer::Web { .. } => "the page's element",
+        VideoBuffer::Cuda { .. } => "CUDA memory",
     };
     let (w, h) = frame.display_size;
     let bitmap = ImageBitmap::new(w, h, ImageBitmapConfig::Argb8888, false, &ColorSpaces::Srgb);
