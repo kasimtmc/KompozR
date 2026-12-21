@@ -1027,6 +1027,16 @@ impl Device for GlesDevice {
             && self.bind_framebuffer(swapchain, gl::READ_FRAMEBUFFER)
         {
             let (w, h) = (swapchain.width(), swapchain.height());
+            // (A Wayland window's buffer of another size than its frame's: logged as an error with validation on.)
+            #[cfg(not(target_family = "wasm"))]
+            if self.validation
+                && let Some((sw, sh)) = self.window.wrong_size()
+            {
+                self.errors += 1;
+                kompoz_gpu::device::log(&format!(
+                    "OpenGL ES: error: the window's surface is {sw}x{sh}, its frame {w}x{h}"
+                ));
+            }
             self.gl.bind_framebuffer(gl::DRAW_FRAMEBUFFER, 0);
             self.gl.disable(gl::SCISSOR_TEST);
             // (Upside down: the texture's row 0 is the top, the window's the bottom.)

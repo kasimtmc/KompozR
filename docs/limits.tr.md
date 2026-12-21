@@ -169,7 +169,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sonunda opak yapılır. GPU testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız
   Chrome'da, Firefox'ta (Xvfb'de, llvmpipe: Linux'ta başsız Firefox WebGL bağlamı yapamıyor) ve WebKit'te
   çalıştı; CI, Sayaç'ı ve yerel video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb) pencerelerinde
-  çalıştırır; Android'de bir telefonda (Adreno 750) elle denendi.
+  çalıştırır; gerçek pencereler bir dizüstünün Intel iGPU'sunda ve NVIDIA RTX 4060'ında KDE Plasma'nın Wayland
+  oturumunda ve Xwayland'inde çalıştı (Sayaç tıklandı ve yeniden boyutlandı, yerel video katmanı, saydam bir
+  pencere); Android'de bir telefonda (Adreno 750) elle denendi. Bir pencerenin GPU'su pencere sisteminindir (ekranın;
+  `__NV_PRIME_RENDER_OFFLOAD=1` ya da `DRI_PRIME=1` ile PRIME'ın yük aktarım GPU'su), meğer ki `KOMPOZ_GPU_DEVICE`
+  ya da Discrete önceliği başkasını istesin (`EGL_EXT_explicit_device`; o GPU ekran için çizemiyorsa, iç içe bir
+  bileşikleştiricinin altındaki gibi, yine pencere sisteminin GPU'su); penceresiz bir aygıt EGL'in aygıtları
+  arasından Vulkan'ın GPU'larını seçtiği gibi seçer.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
   kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici

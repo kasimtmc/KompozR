@@ -155,8 +155,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   alpha channel (a context's can't change as a native layer comes), made opaque at each frame's end while nothing
   shows through it. It has run the GPU tests on Linux (Mesa's Intel driver and llvmpipe, NVIDIA's), on the web in
   headless Chrome, Firefox (on Xvfb, llvmpipe: headless Firefox on Linux makes no WebGL context) and WebKit; CI
-  runs the Counter and the native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; on Android
-  one phone (Adreno 750) by hand.
+  runs the Counter and the native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; real
+  windows ran on a laptop's Intel iGPU and NVIDIA RTX 4060 under KDE Plasma's Wayland session and its Xwayland (the
+  Counter clicked and resized, the native video layer, a transparent window); on Android one phone (Adreno 750) by
+  hand. A window's GPU is the window system's (the screen's; PRIME's offload GPU with `__NV_PRIME_RENDER_OFFLOAD=1`
+  or `DRI_PRIME=1`) unless `KOMPOZ_GPU_DEVICE` or the Discrete priority asks for another
+  (`EGL_EXT_explicit_device`; where that GPU can't draw for the display, as under a nested compositor, the window
+  system's again); a device without a window picks among EGL's devices as Vulkan picks its GPUs.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
   the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,

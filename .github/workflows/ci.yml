@@ -431,7 +431,7 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-gpu
-      # (stage 20) The same tests through OpenGL ES 3 (kompoz-gpu-gles: EGL's surfaceless platform, Mesa's llvmpipe on
+      # (stage 20) The same tests through OpenGL ES 3 (kompoz-gpu-gles: EGL's device platform, Mesa's llvmpipe on
       # the CPU), a GL error failing them, against the same goldens; and the backend's own tests.
       - name: kompoz-gpu's tests through OpenGL ES 3 (Mesa's llvmpipe through EGL, validated, against tests/golden)
         env:
