@@ -98,7 +98,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Aynı süreçte yeniden yapılan bir etkinlik uygulamanın kompozisyonunu ve tüm durumunu korur; uygulamanın Java ya da
   Kotlin kodunun etkinliğin kendi nesnelerinde tuttuğu (`KompozActivity` alt sınıfının alanları) etkinliğindir, yeniden
   yapılır. Sistemin öldürdüğü bir süreç sıfırdan başlar (`rememberSaveable`'ın kaydedilen durumu dışında).
-- Görünenlerin erişilebilirlik ağacı, kardeşlerinin altında kalan düğümleri dışarıda bırakmaz.
+- (aşama 20) Erişilebilirlik ağacı ve içerik yakalama, üstlerine çizilen kardeşlerinin altında kalan düğümleri
+  Compose'un Android'deki gibi dışarıda bırakır (her düğüm, dokunma sınırlarının hiçbir şeyin örtmediği kısmıyla
+  bildirilir); masaüstleri ve web, Compose Desktop'taki gibi onları tutar. Süreç içinde sınandı (konağın ağacı
+  Android'in okuduğu gibi), henüz bir telefonda denenmedi.
 - Sıcak yeniden başlatma (`kompoz dev android`) bir telefonda (Xiaomi 14 Ultra) çalıştı: uygulamanın kendi
   kaynaklarının ya da platformun bir değişikliği derlenir, yüklenir ya da durumu korunarak yeniden başlatılır;
   öykünücüde denenmedi.

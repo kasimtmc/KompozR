@@ -5284,6 +5284,7 @@ item	typedCodePoint	typed_code_point	Method	input::key	Key		Value	i32
 param	shift	shift	bool	none		0
 item	uiMode	ui_mode	Method	configuration	Configuration		Ref	i32	REACHABLE
 item	unclippedBoundsInRoot	unclipped_bounds_in_root	Method	semantics::node	SemanticsNode		Ref	Rect	
+item	uncoveredNodes	uncovered_nodes	Method	semantics::uncovered	SemanticsNode		Ref	HashMap<u64, IntRect>	
 item	undelegate	undelegate	Method	modifier::node	NodeCx		Ref	()	
 param	delegate	delegate	&DelegatedNode<T>	none		0
 item	undelegate	undelegate	Method	modifier::node_base		ModifierNodeBase	Ref	()	
@@ -7702,6 +7703,7 @@ package	tryTake
 package	typedCodePoint
 package	uiMode
 package	unclippedBoundsInRoot
+package	uncoveredNodes
 package	undelegate
 package	undelegateNode
 package	uniform

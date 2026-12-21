@@ -91,7 +91,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - An activity made again in the same process keeps the app's composition and all its state; what lives in the
   activity's own objects of an app's Java or Kotlin code (fields of its `KompozActivity` subclass) is the activity's,
   made anew. A process the system kills is started again from nothing (the saved state of `rememberSaveable` aside).
-- The accessibility tree of what shows doesn't leave out nodes covered by their siblings.
+- (stage 20) The accessibility tree and content capture leave out the nodes covered by the siblings drawn over them,
+  as Compose's Android does (each node told with the part of its touch bounds nothing covers); the desktops and the
+  web keep them, as Compose Desktop does. Tested in process (the host's tree as Android reads it), not yet on a
+  phone.
 - Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
   of the framework's is built, installed or restarted with its state kept; not on the emulator.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
