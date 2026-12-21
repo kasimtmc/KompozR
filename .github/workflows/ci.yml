@@ -1679,7 +1679,9 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_AX_REQUIRED: "1"
           KOMPOZ_VOICEOVER_TESTS: "1"
+          KOMPOZ_VOICEOVER_REQUIRED: "1"
         run: |
           scripts/macos-voiceover-setup.sh
           cargo test -p kompoz-platform --test macos_assistive

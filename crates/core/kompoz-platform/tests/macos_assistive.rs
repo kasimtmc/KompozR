@@ -793,9 +793,11 @@ mod on_macos {
             format!("the button's AXTopLevelUIElement: {:?}", button.get("AXTopLevelUIElement"))
         });
         let field = find(&tree, |s| s.role == "AXTextField");
-        c.check(field.as_ref().is_some_and(|(_, s)| s.value == "merhaba" && s.title == "Ad"), || {
-            format!("the field: {:?}", field.as_ref().map(|h| &h.1))
-        });
+        // (Its label its title alone: VoiceOver says a description too.)
+        c.check(
+            field.as_ref().is_some_and(|(_, s)| s.value == "merhaba" && s.title == "Ad" && s.description.is_empty()),
+            || format!("the field: {:?}", field.as_ref().map(|h| &h.1)),
+        );
         let switch = find(&tree, |s| s.role == "AXCheckBox");
         c.check(
             switch
@@ -821,6 +823,32 @@ mod on_macos {
                 )
             },
         );
+
+        // Only the actions and attributes that apply (AppKit lists those of every method an element implements
+        // unless it says otherwise): a button's press and menu, a slider's steps, none of a heading's or a text's;
+        // none of ours expandable ("collapsed", VoiceOver says of an AXExpanded that is false).
+        let actions = |s: &Seen| {
+            let mut a = s.actions.clone();
+            a.sort();
+            a
+        };
+        c.check(actions(&b) == ["AXPress", "AXShowMenu"], || format!("the button's actions: {:?}", b.actions));
+        if let Some((_, s)) = &slider {
+            c.check(actions(s) == ["AXDecrement", "AXIncrement"], || format!("the slider's actions: {:?}", s.actions));
+        }
+        // (Ours: the root's group, the window's content, and what is in it.)
+        let root = tree.iter().position(|(_, s)| s.depth == 1 && s.role == "AXGroup").expect("the root's group");
+        let ours: Vec<&(Element, Seen)> =
+            std::iter::once(&tree[root]).chain(tree[root + 1..].iter().take_while(|(_, s)| s.depth >= 2)).collect();
+        for (_, s) in [&heading, &count, &Some(tree[root].clone())].into_iter().flatten() {
+            c.check(s.actions.is_empty(), || format!("the actions of {} {:?}: {:?}", s.role, s.value, s.actions));
+        }
+        for (e, s) in &ours {
+            let names = e.attribute_names();
+            c.check(!names.iter().any(|n| n == "AXExpanded"), || {
+                format!("{} {:?} {:?} says it can be expanded: {names:?}", s.role, s.description, s.value)
+            });
+        }
 
         // The element at the button's middle.
         let hit = application.at(bx + bw / 2.0, by + bh / 2.0);
@@ -1063,7 +1091,7 @@ mod on_macos {
         let under = || voiceover("return text under cursor of vo cursor").unwrap_or_else(|e| format!("<{e}>"));
         let phrase = || voiceover("return content of last phrase").unwrap_or_else(|e| format!("<{e}>"));
         said.push(Said { command: "(started)".into(), under: under(), phrase: phrase() });
-        let mut pressed = false;
+        let (mut pressed, mut switched) = (false, false);
         let mut stuck = 0;
         for _ in 0..60 {
             let command = if stuck == 1 { "move into item" } else { "move right" };
@@ -1078,10 +1106,12 @@ mod on_macos {
             let same = said.last().is_some_and(|l| l.under == now.under);
             stuck = if same { stuck + 1 } else { 0 };
             let on_button = now.under.contains("+1") || now.phrase.contains("+1");
+            let on_switch = now.under.contains("Bildirimler") || now.phrase.contains("Bildirimler");
             let last = now.under.contains("Ses") || now.phrase.contains("Ses");
             said.push(now);
-            if on_button && !pressed {
-                pressed = true;
+            if (on_button && !pressed) || (on_switch && !switched) {
+                pressed |= on_button;
+                switched |= on_switch;
                 let acted = voiceover("tell vo cursor to perform action");
                 std::thread::sleep(Duration::from_millis(800));
                 said.push(Said { command: format!("perform action {acted:?}"), under: under(), phrase: phrase() });
@@ -1109,7 +1139,13 @@ mod on_macos {
             heard(&|s| s.contains("Bildirimler") && (lower(s).contains("switch") || lower(s).contains("off"))),
             || "the switch".into(),
         );
+        c.check(switched, || "the cursor never on the switch".into());
+        let word = |s: &str, w: &str| s.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|x| x == w);
+        c.check(heard(&|s| s.contains("Bildirimler") && word(s, "on")), || "the switch on after its action".into());
         c.check(heard(&|s| s.contains("Ses") && lower(s).contains("slider")), || "the slider".into());
+        // Nothing of ours said to be collapsed (not expandable), a field's label once.
+        c.check(!heard(&|s| lower(s).contains("collapsed")), || "something said to be collapsed".into());
+        c.check(!heard(&|s| s.contains("Ad Ad")), || "the field's label said twice".into());
         c.end("the app through VoiceOver");
     }
 }

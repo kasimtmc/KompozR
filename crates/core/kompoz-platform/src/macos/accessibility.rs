@@ -33,8 +33,8 @@ use kompoz_graphics::Rect;
 use kompoz_ui::KompozHost;
 use kompoz_ui::semantics::{AccessibilityNode, SemanticsAction};
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, Bool, NSObject};
-use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::runtime::{AnyObject, Bool, NSObject, Sel};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAccessibilityAnnouncementKey, NSAccessibilityCustomAction, NSAccessibilityElement,
     NSAccessibilityPostNotification, NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityPriorityKey,
@@ -337,6 +337,44 @@ impl Read<'_> {
     }
 }
 
+/// The part of NSAccessibility a method of the elements' is, where it applies to some nodes only.
+fn member_of(selector: Sel) -> Option<ax::Member> {
+    use ax::Member::*;
+    use ax::action::*;
+    let members = [
+        (sel!(accessibilityPerformPress), Action(PRESS)),
+        (sel!(accessibilityPerformIncrement), Action(INCREMENT)),
+        (sel!(accessibilityPerformDecrement), Action(DECREMENT)),
+        (sel!(accessibilityPerformShowMenu), Action(SHOW_MENU)),
+        (sel!(accessibilityPerformConfirm), Action(CONFIRM)),
+        (sel!(accessibilityPerformCancel), Action(CANCEL)),
+        (sel!(isAccessibilityExpanded), Expanded),
+        (sel!(setAccessibilityExpanded:), Expanded),
+        (sel!(isAccessibilitySelected), Selected),
+        (sel!(setAccessibilitySelected:), Selected),
+        (sel!(setAccessibilityValue:), SetValue),
+        (sel!(accessibilityMinValue), Bounds),
+        (sel!(accessibilityMaxValue), Bounds),
+        (sel!(accessibilityNumberOfCharacters), Text),
+        (sel!(accessibilitySelectedTextRange), Text),
+        (sel!(accessibilitySelectedText), Text),
+        (sel!(setAccessibilitySelectedTextRange:), Text),
+        (sel!(accessibilityVisibleCharacterRange), Text),
+        (sel!(accessibilityInsertionPointLineNumber), Text),
+        (sel!(accessibilityLineForIndex:), Text),
+        (sel!(accessibilityRangeForLine:), Text),
+        (sel!(accessibilityStringForRange:), Text),
+        (sel!(accessibilityFrameForRange:), Text),
+        (sel!(accessibilityRangeForPosition:), Text),
+        (sel!(accessibilityRowCount), Counts),
+        (sel!(accessibilityColumnCount), Counts),
+        (sel!(accessibilityIndex), Place),
+        (sel!(accessibilityRowIndexRange), Place),
+        (sel!(accessibilityColumnIndexRange), Place),
+    ];
+    members.into_iter().find(|&(s, _)| s == selector).map(|(_, m)| m)
+}
+
 fn string(s: &str) -> Retained<NSString> {
     NSString::from_str(s)
 }
@@ -359,6 +397,17 @@ define_class!(
         #[unsafe(method(isAccessibilityElement))]
         fn is_accessibility_element(&self) -> bool {
             self.read(|_| true).unwrap_or(false)
+        }
+
+        /// Whether a method of these applies to its node ([`ax::allows`]): AppKit lists the attributes and actions
+        /// of those that do only (none of them while the node is gone).
+        #[unsafe(method(isAccessibilitySelectorAllowed:))]
+        fn is_accessibility_selector_allowed(&self, selector: Sel) -> bool {
+            match member_of(selector) {
+                Some(member) => self.read(|r| ax::allows(r.tree, r.n, &r.kind, member)).unwrap_or(false),
+                // SAFETY: NSObject's (NSAccessibility) own, with the selector AppKit gave.
+                None => unsafe { msg_send![super(self), isAccessibilitySelectorAllowed: selector] },
+            }
         }
 
         #[unsafe(method_id(accessibilityParent))]
