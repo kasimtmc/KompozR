@@ -650,7 +650,9 @@ jobs:
           KOMPOZ_KATE_REQUIRED: "1"
       # (stage 20) The Kotlin Counter's `cargo check` through the language server's shadow project (`kompoz-lsp
       # --check`): rustc's errors and warnings on its .kt lines, as a user's `cargo xtask check` shows them; any
-      # error fails the step.
+      # error fails the step. (`cargo xtask check` runs the kompoz tool: the pinned one installed first.)
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - run: cargo xtask check -p counter-kotlin
 
   # The workspace for the other platforms' targets, checked from Linux (no SDK, no linker: what is checked doesn't

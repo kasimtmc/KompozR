@@ -49,10 +49,10 @@ assume changes   0.5
 assume docs      0.4
 assume ci-ok     0.05
 assume ci-times  0.5
-# (new with the stable API, estimated until measured: msrv, the affected packages checked with Rust 1.95 from its
-# cache; api, both trees checked and documented as rustdoc JSON under 65 feature sets — 6 minutes here with the
-# check builds made, about four times that on a runner from a cold cache)
-assume msrv     10
+# (new with the stable API: msrv, the affected packages checked with Rust 1.95, 8.5 minutes on its first run (all of
+# them, a cold cache: 50728263925); api, estimated until measured: both trees checked and documented as rustdoc
+# JSON under 65 feature sets, 6 minutes here with the check builds made, about four times that on a cold runner)
+assume msrv      9
 assume api      25
 
 # target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's

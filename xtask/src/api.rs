@@ -265,7 +265,7 @@ impl Tree {
     /// The workspace packages the umbrella's feature set builds, with their features (`cargo tree`).
     fn graph(&self, features: &[String], roots: &[String]) -> Result<Config, String> {
         let mut c = self.cargo();
-        c.args(["tree", "--offline", "-p", UMBRELLA, "-e", "normal", "--prefix", "none", "-f", "{p}|{f}"]);
+        c.args(["tree", "-p", UMBRELLA, "-e", "normal", "--prefix", "none", "-f", "{p}|{f}"]);
         for p in roots {
             c.args(["-p", p]);
         }
