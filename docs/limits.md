@@ -96,7 +96,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   web keep them, as Compose Desktop does. Tested in process (the host's tree as Android reads it) and on one
   phone (Xiaomi 14 Ultra: a button under a surface is gone from `uiautomator dump`); TalkBack not walked yet.
 - Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
-  of the framework's is built, installed or restarted with its state kept; not on the emulator.
+  of the framework's is built, installed or restarted with its state kept, with Gradle and without it (stage 20); not on the emulator.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
 - Precision pointer sizing (smaller components while a mouse and keyboard are attached) isn't turned on: Android's
   input devices aren't listened to, so it stays off as on the desktop.

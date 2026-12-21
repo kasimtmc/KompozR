@@ -105,7 +105,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `uiautomator dump`'ta yok); TalkBack ile henüz gezilmedi.
 - Sıcak yeniden başlatma (`kompoz dev android`) bir telefonda (Xiaomi 14 Ultra) çalıştı: uygulamanın kendi
   kaynaklarının ya da platformun bir değişikliği derlenir, yüklenir ya da durumu korunarak yeniden başlatılır;
-  öykünücüde denenmedi.
+  Gradle ile de Gradle'sız da (20. aşama); öykünücüde denenmedi.
 - Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
   masaüstündeki gibi.
 - Hassas işaretçi boyutlandırması (fare ve klavye takılıyken daha küçük bileşenler) açılmaz: Android'in giriş
