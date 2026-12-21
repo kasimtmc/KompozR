@@ -43,6 +43,9 @@ pub(super) struct ExternalSupport {
     pub foreign_queue: bool,
     #[cfg_attr(not(all(unix, not(target_os = "android"))), allow(dead_code))]
     pub sync_fd: bool,
+    /// (stage 20) Memory exported as opaque file descriptors (images for CUDA: cuda.rs).
+    #[cfg_attr(not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))), allow(dead_code))]
+    pub opaque_fd: bool,
     #[cfg_attr(not(windows), allow(dead_code))]
     pub win32: bool,
     pub ycbcr: bool,
@@ -66,8 +69,15 @@ pub(super) struct Imported {
     /// A sampler YCbCr conversion it is sampled through (Android's external formats), if any.
     pub conversion: vk::SamplerYcbcrConversion,
     /// The queue family it is taken from and handed back to (FOREIGN: another device's or driver's, EXTERNAL:
-    /// another API's on this device, Direct3D's).
+    /// another API's on this device, Direct3D's, CUDA's).
     pub queue: u32,
+    /// (stage 20) Images the device made and exported to CUDA (cuda.rs: a frame in CUDA's memory copied into them),
+    /// their descriptors closed when they go; none for an import.
+    #[cfg_attr(not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))), allow(dead_code))]
+    pub cuda: Vec<kompoz_graphics::external::CudaTarget>,
+    /// (stage 20) The CUDA frame (its id) copied into them last; 0: none.
+    #[cfg_attr(not(all(unix, not(target_vendor = "apple"), not(target_os = "android"))), allow(dead_code))]
+    pub holds: u64,
 }
 
 /// A sampler YCbCr conversion and what samples through it: its immutable sampler, the set and pipeline layouts with
@@ -125,7 +135,7 @@ pub(super) fn plane_formats(format: VideoPixelFormat) -> Option<(vk::Format, &'s
 }
 
 #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
-mod unix {
+pub(super) mod unix {
     use std::os::raw::{c_int, c_ulong, c_void};
 
     unsafe extern "C" {
@@ -216,6 +226,9 @@ impl VulkanDevice {
                 }
                 self.use_import(key)
             }
+            // (stage 20) a frame in CUDA's memory: copied by CUDA into images of the device's own
+            #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+            VideoBuffer::Cuda { frame: cuda } => self.import_cuda(frame, cuda.as_ref()),
             _ => None,
         }
     }
@@ -348,6 +361,8 @@ impl VulkanDevice {
             acquired: false,
             conversion: vk::SamplerYcbcrConversion::null(),
             queue: vk::QUEUE_FAMILY_EXTERNAL,
+            cuda: Vec::new(),
+            holds: 0,
         })
     }
 
@@ -485,6 +500,8 @@ impl VulkanDevice {
     /// The import of `key` let go of (destroyed once the GPU is done with the frame).
     pub(super) fn drop_import(&mut self, key: u64) {
         let Some(e) = self.external.entries.remove(&key) else { return };
+        #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+        Self::forget_cuda_set(&e.cuda);
         for &plane in &e.planes {
             self.external.conversions.remove(&plane);
             if let Some(texture) = self.textures.remove(plane) {
@@ -624,6 +641,8 @@ impl VulkanDevice {
             } else {
                 vk::QUEUE_FAMILY_EXTERNAL
             },
+            cuda: Vec::new(),
+            holds: 0,
         })
     }
 
@@ -1125,6 +1144,8 @@ impl VulkanDevice {
             } else {
                 vk::QUEUE_FAMILY_EXTERNAL
             },
+            cuda: Vec::new(),
+            holds: 0,
         })
     }
 

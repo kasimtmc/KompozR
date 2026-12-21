@@ -613,6 +613,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   paused, on frames in memory and on decoders' frames, the colour the effects' model gives; it runs on OpenGL ES
   too (`KOMPOZ_GPU=gles`).
 
+### NVIDIA's decoded frames on the GPU without a trip through the CPU (stage 20)
+
+- Linux's GStreamer engine (kompoz-media): NVIDIA's own decoders (`nvh264dec`, `nvh265dec`, `nvav1dec`, `nvvp9dec`…:
+  NVDEC's, gst-plugins-bad's nvcodec) gave each frame in memory — copied out of the GPU by the decoder, uploaded again
+  by the renderer. Where the renderer draws on that NVIDIA GPU with Vulkan, the app sink now asks for CUDA's memory
+  (`memory:CUDAMemory`: NV12, P010, P012, 4:4:4 and G'B'R' at 8 bits) and hands each frame over as it is
+  (`VideoBuffer::Cuda`): the renderer makes images of its own, one per plane, in memory exported as opaque file
+  descriptors (VK_KHR_external_memory_fd), which CUDA imports (`cuImportExternalMemory`) and copies the frame into,
+  inside the GPU (CUDA's memory can't be given to Vulkan as it is: one copy in video memory, none through the CPU or
+  across the bus). A few image sets per video size are taken in turn, never one a frame in flight still reads; a
+  frame drawn again (a paused video) isn't copied again.
+- The CUDA driver API (`libcuda.so.1`, NVIDIA's driver's) and GStreamer's CUDA library (`libgstcuda-1.0.so.0`) are
+  loaded at run time, only when the renderer's GPU is an NVIDIA one (never linked; nothing for an app or a machine
+  without them, and a laptop's sleeping NVIDIA GPU isn't woken when the integrated one draws). Elsewhere — another GPU
+  drawing, OpenGL ES, no CUDA, `KOMPOZ_NO_CUDA=1` — the frames come in memory as before; a renderer that can't take a
+  CUDA frame draws it read back, and a copy that fails turns the path off for later players (logged).
+- Measured on an RTX 4060 laptop GPU (release build, each frame drawn): 1080p60 H.264 from about 37 % of a core to
+  19 %, 4K30 10-bit HEVC from about 76 % to 34 %.
+- Where the renderer draws on the GPU of the VA-API decoders GStreamer picks (the dmabuf path), those decoders now
+  rank above NVIDIA's (GStreamer ranks both primary + 1; NVIDIA's came first by name): a laptop drawing on its
+  integrated GPU decodes there and imports the frames where they are, its NVIDIA GPU left asleep, rather than having
+  NVIDIA's decoder copy each frame out and the renderer upload it (here 1080p60 from about 66 % of a core to 38 %,
+  4K30 10-bit from 148 % with dropped frames to 69 %). A codec the VA-API driver doesn't decode still goes to
+  NVIDIA's; a rank set with `GST_PLUGIN_FEATURE_RANK` is kept.
+- kompoz-graphics/kompoz-video: `ExternalBuffer::Cuda` (`VideoBuffer::Cuda`), the `CudaFrame` trait and
+  `CudaTarget`, `ExternalImports::cuda_device_uuid`; kompoz-gpu: `Device::cuda_device_uuid`; kompoz-media:
+  `linux::player::cuda_frames_copied()`. CUDA is listed among kompoz-media's optional system libraries.
+- The `nvidia_cuda` test (kompoz-media) draws NV12 and 10-bit frames of NVIDIA's decoders on the NVIDIA GPU, each
+  copied once by CUDA and the same as the frame read back, a playing video's frames through the image sets, clean
+  under Vulkan's validation; it is skipped without an NVIDIA GPU (CI has none). `KOMPOZ_CUDA_MEASURE=<video>` measures
+  the CPU time of playing a video so.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

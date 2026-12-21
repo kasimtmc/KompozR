@@ -38,9 +38,9 @@ pub use kompoz_graphics::colorimetry::{
     ColorPrimaries, ColorTransfer, HdrMetadata, SdrCurve, hdr_output_shown, report_hdr_output,
 };
 pub use kompoz_graphics::external::{
-    DmaBufPlane, ExternalBuffer as VideoBuffer, ExternalImports as VideoImports, NativeHandle,
+    CudaFrame, CudaTarget, DmaBufPlane, ExternalBuffer as VideoBuffer, ExternalImports as VideoImports, NativeHandle,
     PlanarFormat as VideoPixelFormat, PlaneBytes, PlaneLayout, drm, external_imports as video_imports, import_failed,
-    report_import_failure, set_external_imports as set_video_imports,
+    next_cuda_id, report_import_failure, set_cuda_target_forget, set_external_imports as set_video_imports,
 };
 
 use std::fmt;
@@ -541,7 +541,12 @@ impl GpuVideoFrame {
     /// the format has): a renderer draws nothing of one that doesn't.
     pub fn planes_fit(&self) -> bool {
         let VideoBuffer::Planes { data, planes } = &self.buffer else { return true };
-        let data: &[u8] = (**data).as_ref();
+        self.layout_fits((**data).as_ref(), planes)
+    }
+
+    /// Whether planes laid out as `planes` in `data` fit its size and format ([`planes_fit`](Self::planes_fit)'s
+    /// test, for planes it gives another way: a CUDA frame's read back).
+    pub fn layout_fits(&self, data: &[u8], planes: &[PlaneLayout]) -> bool {
         if planes.len() != self.format.planes() || self.width <= 0 || self.height <= 0 {
             return false;
         }
@@ -603,6 +608,7 @@ impl fmt::Debug for GpuVideoFrame {
                 VideoBuffer::D3D11Texture { .. } => "D3D11",
                 VideoBuffer::IoSurface { .. } => "IOSurface",
                 VideoBuffer::Web { .. } => "web",
+                VideoBuffer::Cuda { .. } => "CUDA",
             }
         )
     }

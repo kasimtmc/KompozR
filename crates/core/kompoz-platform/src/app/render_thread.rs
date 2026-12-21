@@ -352,6 +352,7 @@ fn add_window(
         drm_render_node: renderer.borrow().device().drm_render_node(),
         d3d11_adapter_luid: renderer.borrow().device().d3d11_adapter_luid(),
         android_hardware_buffers: read_right && renderer.borrow().device().imports_hardware_buffers(),
+        cuda_device_uuid: renderer.borrow().device().cuda_device_uuid(),
     });
     let state = GpuState {
         frame: None,
