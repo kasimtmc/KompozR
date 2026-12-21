@@ -2910,6 +2910,7 @@ catalog	MAX_ID	kompoz_graphics
 catalog	MAX_IMAGE_DIMENSION	kompoz_graphics
 catalog	MAX_LOUDNESS_GAIN_DB	kompoz_media_engine
 catalog	MAX_PLAYBACK_SPEED	kompoz_media_engine
+catalog	MAX_SEGMENTS	kompoz_media_engine
 catalog	MAX_SIZE	kompoz_secrets
 catalog	MAX_SPEED	kompoz_media_transformer
 catalog	MIME	kompoz_media_engine

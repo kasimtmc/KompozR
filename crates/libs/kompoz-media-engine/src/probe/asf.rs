@@ -40,7 +40,8 @@ struct Found {
 /// The objects one after another in `data` (the header's, its extension's), what they say put in `found`.
 fn objects(data: &[u8], found: &mut Found, depth: u32) {
     let mut at = 0usize;
-    while let (Some(id), Some(size)) = (data.get(at..at + 16), u64_le(data, at + 16)) {
+    // (An object's size is the file's word: the next one's place may be past the end, as far as a usize goes.)
+    while let (Some(id), Some(size)) = (data.get(at..at.saturating_add(16)), u64_le(data, at.saturating_add(16))) {
         let Some(end) = usize::try_from(size).ok().and_then(|s| at.checked_add(s)).filter(|e| *e > at + 24) else {
             break;
         };
@@ -54,7 +55,7 @@ fn objects(data: &[u8], found: &mut Found, depth: u32) {
             let kind = body.get(..16).unwrap_or_default();
             let number = u16_le(body, 48).unwrap_or(0) & 0x7F;
             let specific_length = u32_le(body, 40).unwrap_or(0) as usize;
-            let specific = body.get(54..54 + specific_length).unwrap_or_default();
+            let specific = body.get(54..54usize.saturating_add(specific_length)).unwrap_or_default();
             if kind == VIDEO && found.video.is_none() {
                 // (the encoded picture's width and height, a flag, the format's size, then its BITMAPINFOHEADER)
                 let encoded = (u32_le(specific, 0).unwrap_or(0) as i32, u32_le(specific, 4).unwrap_or(0) as i32);
@@ -103,4 +104,23 @@ pub fn read(input: &mut Input) -> ProbeOutcome {
         audio_tracks: found.audio_tracks,
         subtitle_tracks: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// (Found by fuzzing, `media_probe`) An object whose size takes the next one's place to the end of what a usize
+    /// holds: the objects end there, no overflow.
+    #[test]
+    fn an_object_as_long_as_a_usize_goes_ends_the_objects() {
+        for size in [u64::MAX, u64::MAX - 5, usize::MAX as u64 - 20] {
+            let mut data = FILE_PROPERTIES.to_vec();
+            data.extend_from_slice(&size.to_le_bytes());
+            data.extend_from_slice(&[0; 80]);
+            let mut found = Found::default();
+            objects(&data, &mut found, 0);
+            assert_eq!(found.duration_ms, Some(0));
+        }
+    }
 }
