@@ -38,6 +38,7 @@ kompoz-platform/x11_windows kompozable PictureInPicture - crates/core/kompoz-pla
 * kompozable PipWindowFrame rrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/dbus kompozable Plus r crates/core/kompoz-platform/tests/dbus.rs
 kompoz-platform/app_core kompozable Recorder r crates/core/kompoz-platform/tests/app_core.rs
+kompoz-platform/macos_assistive kompozable Screen - crates/core/kompoz-platform/tests/macos_assistive.rs
 kompoz-platform/ole_windows kompozable Screen - crates/core/kompoz-platform/tests/ole_windows.rs
 kompoz-platform/pointer_windows kompozable Screen - crates/core/kompoz-platform/tests/pointer_windows.rs
 kompoz-platform/uia_windows kompozable Screen - crates/core/kompoz-platform/tests/uia_windows.rs

@@ -1,0 +1,82 @@
+# (stage 20) A Windows runner made ready for KompozR's GPU tests and windows, for each of ci.yml's Windows jobs that
+# draw (windows-tests, windows-display, windows-dist): Mesa's lavapipe (mesa-dist-win) registered as the system's
+# Vulkan driver; LunarG's Vulkan SDK installed once (its own installer, silently), what is wanted of it kept and cached
+# — the validation layer (its manifest and library, registered as the system's: an elevated loader reads only the
+# registry), the loader the packaged app ships (the SDK's Vulkan runtime puts it in System32) and the SDK's license
+# files —; Media Foundation (Windows Server ships it as a feature, not always installed: what the media player's
+# engine needs; its state logged either way). The folders `mesa` and `vulkan-sdk` are left in the workspace.
+name: Windows GPU
+description: Mesa's lavapipe and the Vulkan validation layer registered, the Vulkan loader to ship, Media Foundation
+inputs:
+  mesa-dist-win:
+    description: mesa-dist-win's release (the lavapipe)
+    required: true
+  vulkan-sdk:
+    description: LunarG's Vulkan SDK's version (the validation layer, the loader)
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      id: mesa
+      with:
+        path: mesa
+        key: mesa-dist-win-${{ inputs.mesa-dist-win }}
+    - name: Mesa's lavapipe for Windows (mesa-dist-win)
+      if: steps.mesa.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MESA_DIST_WIN: ${{ inputs.mesa-dist-win }}
+      run: |
+        curl -fsSL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_DIST_WIN/mesa3d-$MESA_DIST_WIN-release-msvc.7z"
+        7z x -omesa mesa.7z > /dev/null
+    - name: Lavapipe registered as the system's Vulkan driver
+      shell: bash
+      run: |
+        icd="$(find "$PWD/mesa" -path '*x64*' -name 'lvp_icd*.json' | head -n 1)"
+        [ -n "$icd" ] || { echo "no lavapipe in mesa-dist-win's archive:"; find mesa -maxdepth 2 | head -n 40; exit 1; }
+        MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$icd")" /t REG_DWORD /d 0 /f
+    - uses: actions/cache@v4
+      id: vulkan-sdk
+      with:
+        path: vulkan-sdk
+        key: vulkan-sdk-${{ inputs.vulkan-sdk }}
+    - name: LunarG's Vulkan SDK (the validation layer, the loader to ship)
+      if: steps.vulkan-sdk.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VULKAN_SDK: ${{ inputs.vulkan-sdk }}
+      run: |
+        name="vulkansdk-windows-X64-$VULKAN_SDK.exe"
+        curl -fsSL -o vulkan-sdk.exe "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK/windows/$name"
+        sha="$(curl -fsSL "https://sdk.lunarg.com/sdk/sha/$VULKAN_SDK/windows/$name.json" | grep -o '[0-9a-fA-F]\{64\}' | head -n 1)"
+        [ -n "$sha" ] || { echo "no SHA-256 published for $name"; exit 1; }
+        echo "$sha  vulkan-sdk.exe" | sha256sum -c -
+        root="C:\\VulkanSDK\\$VULKAN_SDK"
+        ./vulkan-sdk.exe --root "$root" --accept-licenses --default-answer --confirm-command install
+        sdk="$(cygpath -u "$root")"
+        mkdir -p vulkan-sdk/layers vulkan-sdk/runtime vulkan-sdk/licenses
+        layer="$(find "$sdk" -iname 'VkLayer_khronos_validation.json' | head -n 1)"
+        [ -n "$layer" ] || { echo "no validation layer in the SDK:"; find "$sdk" -maxdepth 2 | head -n 60; exit 1; }
+        cp "$layer" "$(dirname "$layer")/VkLayer_khronos_validation.dll" vulkan-sdk/layers/
+        # (the manifest names its library beside it, wherever the SDK put it)
+        sed -i 's|"library_path": *"[^"]*"|"library_path": ".\\\\VkLayer_khronos_validation.dll"|' \
+          vulkan-sdk/layers/VkLayer_khronos_validation.json
+        loader="$(find "$sdk" -iname vulkan-1.dll -ipath '*x64*' | head -n 1)"
+        [ -n "$loader" ] || loader=/c/Windows/System32/vulkan-1.dll
+        cp "$loader" vulkan-sdk/runtime/vulkan-1.dll
+        find "$sdk" -maxdepth 1 -type f -iname '*licen*' -exec cp {} vulkan-sdk/licenses/ \;
+        ls -lR vulkan-sdk
+    - name: The validation layer registered as the system's (an elevated loader reads only the registry)
+      shell: bash
+      run: |
+        json="$(cygpath -w "$PWD/vulkan-sdk/layers/VkLayer_khronos_validation.json")"
+        MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\ExplicitLayers' /v "$json" /t REG_DWORD /d 0 /f
+    # (stage 17) Media Foundation on the runner.
+    - name: Media Foundation (Server-Media-Foundation)
+      shell: pwsh
+      run: |
+        $feature = Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue
+        if ($feature -and $feature.InstallState -ne 'Installed') { Install-WindowsFeature Server-Media-Foundation | Format-List }
+        Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue | Format-List Name, InstallState
+        Get-ChildItem C:\Windows\System32\mfmediaengine.dll, C:\Windows\System32\mfplat.dll | Format-List Name, Length

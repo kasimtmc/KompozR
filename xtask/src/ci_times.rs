@@ -5,7 +5,8 @@
 //! - `before <job> <median> <max> <runs>`: a job's minutes on full runs before the selection (CI's jobs as GitHub
 //!   names them: `features (1)`, `packages / android`), the runs named in its comments;
 //! - `before-run <wall> <runner>`: those runs' median wall-clock and runner minutes;
-//! - `assume <job> <minutes>`: a job without a `before` (new with the selection): its median on later runs;
+//! - `assume <job> <minutes>`: a job without a `before` (new with the selection): its median on later runs (a
+//!   matrix's each, as GitHub names them: `windows-tests (core)`);
 //! - `target <kind> <wall> <runner>`: a kind of change's budget, the kinds of [`crate::affected::Selection::kind`]
 //!   (`full`, `platform`, `packages`, `docs`, `other`).
 //!
@@ -62,8 +63,8 @@ impl Times {
                 ["before", .., median, _max, _runs] if words.len() >= 5 => {
                     times.before.insert(words[1..words.len() - 3].join(" "), number(median)?);
                 }
-                ["assume", job, minutes] => {
-                    times.assume.insert(job.to_string(), number(minutes)?);
+                ["assume", .., minutes] if words.len() >= 3 => {
+                    times.assume.insert(words[1..words.len() - 1].join(" "), number(minutes)?);
                 }
                 ["target", kind, wall, runner] => {
                     times.targets.insert(kind.to_string(), (number(wall)?, number(runner)?));
@@ -76,13 +77,14 @@ impl Times {
 
     /// A job's minutes: its wall (its longest run) and runner (its runs summed) time.
     pub(crate) fn job(&self, job: &str) -> (f64, f64) {
-        let runs: Vec<f64> = self.before.iter().filter(|(name, _)| job_of(name) == job).map(|(_, m)| *m).collect();
+        let runs_of = |times: &BTreeMap<String, f64>| -> Vec<f64> {
+            times.iter().filter(|(name, _)| job_of(name) == job).map(|(_, m)| *m).collect()
+        };
+        let mut runs = runs_of(&self.before);
         if runs.is_empty() {
-            let m = self.assume.get(job).copied().unwrap_or(0.0);
-            (m, m)
-        } else {
-            (runs.iter().copied().fold(0.0, f64::max), runs.iter().sum())
+            runs = runs_of(&self.assume);
         }
+        (runs.iter().copied().fold(0.0, f64::max), runs.iter().sum())
     }
 
     /// The selection's estimate: the wall (the longest chain: the changes job, a job's predecessor, the job) and the
@@ -186,8 +188,8 @@ mod tests {
         }
         // Every job has a time, measured or assumed.
         for job in crate::affected::JOBS {
-            let runs = times.before.keys().any(|n| job_of(n) == job.name);
-            assert!(runs || times.assume.contains_key(job.name), "{FILE}: no time for {}", job.name);
+            let runs = times.before.keys().chain(times.assume.keys()).any(|n| job_of(n) == job.name);
+            assert!(runs, "{FILE}: no time for {}", job.name);
         }
     }
 
@@ -215,9 +217,12 @@ mod tests {
     fn estimates_follow_chains() {
         let times = Times::parse(
             "before android 60 60 1\nbefore android-emulator 30 30 1\nbefore features (1) 2 2 1\n\
-             before features (2) 3 3 1\nassume changes 3\nassume ci-ok 0\nassume ci-times 0\n",
+             before features (2) 3 3 1\nassume changes 3\nassume ci-ok 0\nassume ci-times 0\n\
+             assume shards (1) 20\nassume shards (2) 25\n",
         )
         .unwrap();
         assert_eq!(times.estimate(&["changes", "android", "android-emulator", "features", "ci-ok"]), (93.0, 98.0));
+        // (a matrix's runs assumed each: the longest its wall, their sum its runner minutes)
+        assert_eq!(times.job("shards"), (25.0, 45.0));
     }
 }

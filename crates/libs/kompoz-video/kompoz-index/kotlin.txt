@@ -183,6 +183,9 @@ item	isHdr	is_hdr	Method		GpuVideoFrame		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method		VideoColor		Ref	bool	REACHABLE
 item	krKb	kr_kb	Method		VideoColor		Ref	(f32, f32)	REACHABLE
 item	krKb	kr_kb	Method		YCbCrMatrix		Value	(f32, f32)	CONST|REACHABLE
+item	layoutFits	layout_fits	Method		GpuVideoFrame		Ref	bool	REACHABLE
+param	data	data	&[u8]	none		0
+param	planes	planes	&[PlaneLayout]	none		0
 item	len	len	Method	container		ByteSource	Ref	u64	REACHABLE
 item	localPath	local_path	Function	container			None	Option<std::path::PathBuf>	REACHABLE
 param	uri	uri	&str	none		0
@@ -372,6 +375,7 @@ package	intoVideoFrame
 package	isEmpty
 package	isHdr
 package	krKb
+package	layoutFits
 package	len
 package	localPath
 package	logCurveInMp4
