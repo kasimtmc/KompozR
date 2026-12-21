@@ -138,11 +138,17 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sürücü onlara çizebiliyorsa (`EXT_color_buffer_float` ya da `_half_float`, OpenGL ES 3.2); pencere bir dokuya
   çizilir ve her karenin sonunda pencerenin arabelleğine kopyalanır (arabelleğin yaşı tutulmaz: her kare baştan
   çizilir); WebGL GPU'yu bekleyemez (kareleri tarayıcı ayarlar). Linux'un kendiliğinden sırası onu GPU'da Vulkan'dan
-  sonra ve işlemcide Vulkan'dan (lavapipe) önce alır; Android'inki Vulkan'dan, web'inki WebGPU'dan sonra; ekransız
-  platformunki (testler, ekran görüntüleri) Vulkan'ı önde tutar. GPU
-  testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız Chrome'da ve WebKit'te
-  çalıştı; Android aygıtında hiç çalışmadı; pencereleri (Wayland'inki, X11'inki, Android'inki) testlerin dokulara
-  çizdiklerinin ötesinde denenmedi.
+  sonra ve işlemcide Vulkan'dan (lavapipe) önce alır, orada yalnızca bir GPU'da: işlemcide çizen bir sürücü
+  (llvmpipe, softpipe, SwiftShader) lavapipe için atlanır, ancak ondan sonra (hiç Vulkan sürücüsü olmayan bir sistem)
+  ya da uygulama veya `KOMPOZ_GPU=gles` OpenGL ES'i seçtiğinde alınır; Android'inki Vulkan'dan, web'inki WebGPU'dan
+  sonra; ekransız platformunki (testler, ekran görüntüleri) Vulkan'ı önde tutar. Bir pencerenin kareleri, pencere
+  arkasındakini gösterdiği sürece (saydam bir pencere, altında yerel bir video katmanı) alfalarını korur (Wayland'de
+  EGL'in arabellekleri ARGB, X11'de pencerenin yapılandırması kendi görselininki); WebGL tuvalinin her zaman bir alfa
+  kanalı vardır (bir bağlamınki yerel bir katman geldiğinde değişemez), içinden bir şey görünmediği sürece her karenin
+  sonunda opak yapılır. GPU testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız
+  Chrome'da, Firefox'ta (Xvfb'de, llvmpipe: Linux'ta başsız Firefox WebGL bağlamı yapamıyor) ve WebKit'te
+  çalıştı; CI, Sayaç'ı ve yerel video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb) pencerelerinde
+  çalıştırır; Android aygıtında hiç çalışmadı.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
   kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici

@@ -668,6 +668,11 @@ pub struct Surface {
     /// true)`): presented with their alpha, premultiplied (Vulkan's composite alpha, a Metal layer not opaque, a
     /// canvas's premultiplied alpha mode); else opaque.
     pub transparent: bool,
+    /// (stage 20) Only a GPU's renderer will do: a device whose driver draws on the CPU (OpenGL ES on llvmpipe,
+    /// softpipe, SwiftShader) isn't made — the attempt's ([`GpuAttempt::gpu_only`]: Linux's automatic order tries
+    /// OpenGL ES on a GPU before lavapipe). False (the default): what the system has. OpenGL ES's devices read it
+    /// (Vulkan's and Direct3D 11's own choice of a CPU driver is [`software`]'s).
+    pub gpu_only: bool,
 }
 
 /// (stage 20) What presenting with OpenGL ES 3 (through EGL) or WebGL 2 needs from the window system: data only (the
@@ -677,6 +682,11 @@ pub struct Surface {
 #[cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))]
 pub struct GlesSurface {
     pub window: GlesWindow,
+    /// Whether the window shows what is behind it now, where that changes while the app runs (a Wayland window with
+    /// a native layer under it, Android's KompozView with an external surface behind it): asked before each frame,
+    /// the frame's alpha presented as it is (premultiplied) while it says so, else made opaque. None: the device's
+    /// `Surface::transparent` for good (as Vulkan's `VulkanSurface::transparent`).
+    pub transparent: Option<Box<dyn Fn() -> bool + Send>>,
 }
 
 /// The window an OpenGL ES device presents to, by window system.
@@ -685,8 +695,9 @@ pub enum GlesWindow {
     /// libwayland's `wl_display *` and the window's `wl_surface *` (EGL's Wayland platform: a `wl_egl_window` is made
     /// for it).
     Wayland { display: usize, surface: usize },
-    /// Xlib's `Display *` (XInitThreads'd) and the window's XID (EGL's X11 platform).
-    X11 { display: usize, window: u64 },
+    /// Xlib's `Display *` (XInitThreads'd), the window's XID and its visual's id (EGL's X11 platform: the EGL
+    /// configuration of that visual, a transparent window's 32-bit one with its alpha).
+    X11 { display: usize, window: u64, visual: u64 },
     /// Android's `ANativeWindow *` now (0: none while the app is in the background), asked as the surface is made and
     /// before each frame: another one's surface made again (as Vulkan's `native_window`).
     Android(Box<dyn Fn() -> usize + Send>),

@@ -403,11 +403,16 @@ impl Platform for AndroidPlatform {
         let size = self.shared.size.clone();
         if backend == Backend::Gles {
             // (stage 20) OpenGL ES through EGL: the SurfaceView's window now (none in the background), asked before
-            // each frame as Vulkan's is.
+            // each frame as Vulkan's is; its alpha the compositor's while KompozView is translucent (an external
+            // surface behind it), as Vulkan's.
             let window = self.shared.window.clone();
             let now = Box::new(move || window.load(std::sync::atomic::Ordering::Acquire));
+            let translucent = Box::new(|| vulkan::TRANSLUCENT.load(std::sync::atomic::Ordering::Acquire));
             return Ok(Surface {
-                gles: Some(kompoz_gpu::device::GlesSurface { window: kompoz_gpu::device::GlesWindow::Android(now) }),
+                gles: Some(kompoz_gpu::device::GlesSurface {
+                    window: kompoz_gpu::device::GlesWindow::Android(now),
+                    transparent: Some(translucent),
+                }),
                 drawable_size: Some(Box::new(move || size.get())),
                 ..Surface::default()
             });

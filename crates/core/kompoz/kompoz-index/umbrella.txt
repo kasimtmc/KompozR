@@ -7288,6 +7288,7 @@ catalog	derivedStateOf	kompoz_runtime
 catalog	derivedStateOfWithPolicy	kompoz_runtime
 catalog	derivedVisibleContentBounds	kompoz_foundation
 catalog	descendantAwaitsSlop	kompoz_foundation
+catalog	describe	kompoz_gpu
 catalog	describe	kompoz_ui
 catalog	description	kompoz_material3_adaptive
 catalog	description	kompoz_test

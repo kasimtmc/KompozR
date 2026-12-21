@@ -17,6 +17,12 @@ kompoz-platform = { path = "../../crates/core/kompoz-platform" }
 kompoz-runtime = { path = "../../crates/core/kompoz-runtime" }
 kompoz-text = { path = "../../crates/core/kompoz-text" }
 kompoz-ui = { path = "../../crates/core/kompoz-ui" }
+kompoz-gpu-gles = { path = "../../crates/libs/kompoz-gpu-gles", optional = true }
+
+# (stage 20) The OpenGL ES 3 / WebGL 2 backend linked (CI's linux-display job: the Counter's windows on OpenGL ES with
+# KOMPOZ_GPU=gles, and its automatic order — OpenGL ES on a GPU, else lavapipe — without).
+[features]
+gles = ["dep:kompoz-gpu-gles"]
 
 # The program's Windows resources (icon, manifest, version): kompoz-platform's build helper alone (no platforms).
 [build-dependencies]

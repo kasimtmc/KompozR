@@ -210,7 +210,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - What it hasn't (docs/limits.md): HDR, zero-copy video, GPU timing, pipelines made on another thread or kept between
   runs; 16-bit normalized textures and float targets only where the driver has them.
 - The GPU tests run through it (`KOMPOZ_GPU=gles`; `cargo xtask web-gpu-test` passes `KOMPOZ_GPU` to the page): CI's
-  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox.
+  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox (Firefox on Xvfb,
+  `KOMPOZ_FIREFOX_HEADLESS=0`: headless Firefox on Linux has no GL to make a WebGL context with; told to take WebGL
+  on the CPU: `webgl.force-enabled`, `webgl.forbid-software` off). A context the browser refuses says its reason
+  (its `webglcontextcreationerror` message).
+- Linux's automatic order takes OpenGL ES ahead of lavapipe on a GPU only: `GpuAttempt::gpu_only` (and
+  `Surface::gpu_only`, which the OpenGL ES device reads) makes it refuse a renderer on the CPU (llvmpipe, softpipe,
+  swrast, SwiftShader), the log saying so ("gles (a GPU's only) didn't start: vulkan next"); OpenGL ES on the CPU is
+  tried after lavapipe, for a system without any Vulkan driver. Chosen (`GpuBackend::Gles`, `KOMPOZ_GPU=gles`), it
+  takes what the system has.
+- OpenGL ES windows show a native video layer under them: their frames' alpha is presented while the window shows
+  what is behind it (`GlesSurface::transparent`, asked each frame: Wayland's while a layer is under the window,
+  Android's while KompozView is translucent; the web's canvas, always with alpha, while the page has a layer under
+  it); an X11 window's EGL configuration is its visual's (`GlesWindow::X11`'s `visual`). CI's linux-display job runs
+  the Counter (`--features gles`) and the showcase's native layer on Weston and Xvfb through OpenGL ES too.
 
 ### `kompoz` is the core; each library is a feature (stage 20, breaking)
 
@@ -355,7 +368,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   macOS and web-check jobs' workspace steps when their jobs run. A full run keeps `--workspace`. A change that
   reaches no app gpu or web-gpu render and carries no OS's code, such as a guide example, runs the Linux jobs only.
 - Everything runs on a push to main, on a tag, and on a run by hand by default. The new `selection` input
-  (`gh workflow run ci.yml -f selection=affected`) runs only the branch's change against main.
+  (`gh workflow run ci.yml -f selection=affected`) runs only the branch's change against main, or against the
+  `base` input's branch or commit (`-f base=stage20`: a branch made from a stage's branch, whose own change to
+  `ci.yml` would run everything against main).
 - One table, `JOBS` in `xtask/src/affected.rs`, says what each job tests or builds, and `PLATFORMS` says which
   platforms each package carries. `cargo xtask affected --check` (in the linux job) fails on a `ci.yml` job missing
   from the table, on a package a job's steps build that its entry doesn't list (or one it lists that no step
@@ -367,10 +382,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   minutes of wall clock and 747 runner minutes; Windows took 183 minutes and macOS 140. It also holds targets for
   each kind of change: full 240/900, platform 240/800, packages 75/180, docs 10/10, other 60/90 (wall/runner
   minutes). `cargo xtask affected` estimates a change's time from them; for example, kompoz-sonner's change runs 9
-  of 23 jobs, about 63 minutes of wall clock and 167 runner minutes; kompoz-webview's runs 18, about 188 and 772 (a
-  core change runs all 23: 188 and 787); a guide example runs 6 jobs in about 63 minutes, and a docs page runs 4
-  jobs in about 8 minutes.
+  of 23 jobs, about 59 minutes of wall clock and 161 runner minutes; kompoz-webview's runs 18, about 184 and 765 (a
+  core change runs all 23: 184 and 781); a guide example runs 6 jobs in about 59 minutes, and a docs page runs 4
+  jobs in about a minute (the selection's own jobs measured on CI: changes, docs and ci-times half a minute each).
   The last job, `ci-times`, measures each run against its kind's target and warns above it.
+- The lsp job runs `cargo xtask check -p counter-kotlin` too: the Kotlin Counter checked through the language
+  server's shadow project, its errors and warnings on the .kt lines, so it also runs when the Kotlin Counter is
+  affected (material3's change, for example).
 
 ### The repository's layout: the core and the libraries (stage 20)
 

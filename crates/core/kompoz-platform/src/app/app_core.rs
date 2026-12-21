@@ -1176,7 +1176,7 @@ impl<P: Platform> AppCore<P> {
             match Backend::from_name(&env) {
                 // (A backend by name, the only one tried: its own failure if it can't start.)
                 Some(backend) if device::has_backend(backend) => {
-                    return (vec![GpuAttempt { backend, software: false }], format!("KOMPOZ_GPU={env}"));
+                    return (vec![GpuAttempt::on(backend, false)], format!("KOMPOZ_GPU={env}"));
                 }
                 // (One this platform hasn't is never tried.)
                 Some(backend) => self.logf(&format!(
@@ -1215,16 +1215,10 @@ impl<P: Platform> AppCore<P> {
         let mut before: Option<GpuAttempt> = None;
         for (index, attempt) in plan.into_iter().enumerate().skip(self.gpu_skipped) {
             if let Some(b) = before {
-                self.logf(&format!(
-                    "kompoz: GPU: {}{} didn't start: {}{} next",
-                    b.backend.name(),
-                    if b.software { " (on the CPU)" } else { "" },
-                    attempt.backend.name(),
-                    if attempt.software { " (on the CPU)" } else { "" }
-                ));
+                self.logf(&format!("kompoz: GPU: {} didn't start: {} next", b.describe(), attempt.describe()));
             }
             device::set_software(attempt.software);
-            if self.start_gpu(attempt.backend) {
+            if self.start_gpu(attempt) {
                 self.gpu_started = Some((index, Instant::now()));
                 return true;
             }
@@ -1250,9 +1244,10 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
-    /// The renderer's device on `backend`, in a window the platform opens for it; false (and the window closed
-    /// again) if it can't be made.
-    fn start_gpu(&mut self, backend: Backend) -> bool {
+    /// The renderer's device for `attempt` (its backend; (stage 20) a GPU's only where it says so), in a window the
+    /// platform opens for it; false (and the window closed again) if it can't be made.
+    fn start_gpu(&mut self, attempt: GpuAttempt) -> bool {
+        let backend = attempt.backend;
         // (The app's composition without a window: a device that draws only into textures.)
         let spec = self.window_spec();
         let mut surface = if self.is_application() {
@@ -1269,6 +1264,7 @@ impl<P: Platform> AppCore<P> {
         // A transparent window's: presented with its alpha, its frames drawn over nothing (where the app draws
         // nothing, what is behind the window shows).
         surface.transparent = spec.transparent && !self.is_application();
+        surface.gpu_only = attempt.gpu_only;
         self.window_open = !self.is_application();
         (self.secure.told, self.secure.until) = (false, None); // (a new window)
         self.content_min.borrow_mut().reapply(); // (its least size given again: a new platform window knows none)
