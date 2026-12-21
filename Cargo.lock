@@ -1257,6 +1257,7 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-foundation",
  "kompoz-gpu",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-media-effect",

@@ -33,6 +33,10 @@ kompoz-test = { path = "../../core/kompoz-test" }
 kompoz-gpu = { path = "../../core/kompoz-gpu" }
 kompoz-platform = { path = "../../core/kompoz-platform" }
 
+# (stage 20) video_surface through OpenGL ES too (`KOMPOZ_GPU=gles`): the backend kompoz-gpu-gles registers.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dev-dependencies]
+kompoz-gpu-gles = { path = "../kompoz-gpu-gles" }
+
 # Nucleus's media-player tests (VideoPlayerStateTest, VideoPlayerSurfaceTest, SrtParserTest, WebVttParserTest,
 # SubtitleTrackTest, VideoPlayerErrorTest, VideoMetadataTest) and KompozR's own of the surface: its frames drawn
 # with each content scale, the subtitles and cues over them, the overlay, fullscreen, thumbnails — over the

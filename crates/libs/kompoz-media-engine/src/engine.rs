@@ -429,6 +429,9 @@ struct OutputSlot {
     /// kept, so that a surface made anew while the video is paused — the page's again after picture-in-picture —
     /// shows it: no new frame would bring it). None once a frame in memory came or the picture went.
     last_video: Option<Arc<GpuVideoFrame>>,
+    /// (stage 20) Whether the picture showing now is a frame in memory (what a surface draws through the colour
+    /// transform and the look itself: told when they change, see [`VideoOutput::show_again`]).
+    memory_shown: bool,
     /// The colors of the decoder's frame published last (stage 17 V7: media3's `Format.colorInfo`).
     color: Option<kompoz_video::VideoColor>,
     /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
@@ -517,18 +520,15 @@ impl VideoOutput {
     /// (stage 17 V8) The colour transform applied to the decoder's frames from now on (log footage made viewable,
     /// a LUT: [`ColorTransform`](kompoz_video::ColorTransform)), the frame showing now converted again.
     pub fn set_color_transform(&self, transform: kompoz_video::ColorTransform) {
-        let again = {
+        {
             let mut s = self.0.lock();
             if s.transform == transform {
                 return;
             }
             s.transform = transform;
             s.resolved = None;
-            s.last_video.clone()
-        };
-        if let Some(frame) = again {
-            self.show(frame, true);
         }
+        self.show_again();
     }
 
     /// (stage 18) The look of the video effects (their colour effects baked into one table, HDR kept or tone mapped:
@@ -546,11 +546,26 @@ impl VideoOutput {
         self.show_again();
     }
 
-    /// The frame showing now handed again (drawn again: what it is drawn through changed).
+    /// The frame showing now handed again (drawn again: what it is drawn through changed). (stage 20) A frame in
+    /// memory showing: its surfaces woken with no change (a new generation, [`take_change`](VideoOutput::take_change)
+    /// none) — they hold its pixels and draw them again through the colour transform and the look as they are now
+    /// ([`has_transform`](VideoOutput::has_transform), [`apply_transform`](VideoOutput::apply_transform)).
     pub fn show_again(&self) {
-        let again = self.0.lock().last_video.clone();
+        let (again, waker) = {
+            let mut s = self.0.lock();
+            let waker = if s.last_video.is_none() && s.memory_shown {
+                s.generation += 1;
+                s.waker.take()
+            } else {
+                None
+            };
+            (s.last_video.clone(), waker)
+        };
         if let Some(frame) = again {
             self.show(frame, true);
+        }
+        if let Some(w) = waker {
+            w.wake();
         }
     }
 
@@ -562,7 +577,8 @@ impl VideoOutput {
     }
 
     /// (stage 18) `frame` given the LUT of its colour transform and look, as a frame taken from it has (a native
-    /// layer showing the session's frames itself).
+    /// layer showing the session's frames itself; (stage 20) a surface's frame in memory, drawn through them as a
+    /// decoder's is).
     pub fn apply_transform(&self, frame: &GpuVideoFrame) {
         let mut s = self.0.lock();
         let lut = VideoOutput::lut_for(&mut s, frame.color.transfer, frame.content_peak(1000.0));
@@ -615,6 +631,7 @@ impl VideoOutput {
                 // (no decoder's frame showing now: a frame in memory is, or nothing)
                 s.last_video = None;
             }
+            s.memory_shown = matches!(change, OutputChange::Frame(_));
             s.change = Some(change);
             s.generation += 1;
             s.waker.take()

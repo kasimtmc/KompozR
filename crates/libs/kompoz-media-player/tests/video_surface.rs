@@ -3,7 +3,9 @@
 //! in the page as wide as the screen and its own shape, fullscreen black above and below it and never stretched to
 //! the screen's shape, and Crop filling the screen; the picture read back from the window's pixels. The frames come
 //! from kompoz-media-engine's scripted test engine. Without a device the test is skipped, unless
-//! `KOMPOZ_GPU_REQUIRED=1`.
+//! `KOMPOZ_GPU_REQUIRED=1`. (stage 20) On the backend `KOMPOZ_GPU` names (`gles`: OpenGL ES 3, Mesa's llvmpipe with
+//! `LIBGL_ALWAYS_SOFTWARE=1`), else the target's own; the video effects' colours checked on frames in memory (what
+//! Android's players give where the renderer is OpenGL ES) and on decoders' frames alike.
 
 #![allow(non_snake_case)]
 
@@ -20,6 +22,7 @@ use kompoz_runtime::*;
 use kompoz_ui::Modifier;
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 type Slot = Rc<RefCell<Option<Rc<dyn VideoPlayerState>>>>;
 
@@ -258,10 +261,92 @@ fn a_new_surface_shows_a_paused_videos_frame() {
     set_playback_engine_factory(None);
 }
 
+/// (stage 20, a phone's finding: black and white not shown with OpenGL ES) Every colour effect — HSL, colour
+/// matrices (grey, inverted, RGB scales, contrast, brightness), a LUT, several at once, and with a geometry effect —
+/// draws the same picture whether the frames come in memory (Android's players' where the renderer is OpenGL ES: no
+/// hardware buffer imported) or as decoders' frames (where Vulkan imports them): the colour the effects' own model
+/// gives, set while the video is paused (the frame showing drawn again), on the next frame in memory and on a
+/// decoder's frame; none set, the frame as it is again.
+fn video_effects_colour_frames_in_memory_as_decoders_frames() {
+    use kompoz_media_effect::*;
+    use kompoz_video::{Lut3d, PlaneLayout, VideoColor, VideoPixelFormat};
+    let engine = TestEngine::with_video();
+    engine.install();
+    let slot: Slot = Rc::default();
+    let mut core = started(&slot, ContentScale::Fit);
+    show(&mut core, &engine, &slot);
+    drawn_until(&mut core, "the frame in memory", |p| p.is(180, 100, GREEN));
+    let state = slot.borrow().clone().unwrap();
+    let session = engine.last();
+    let warm = Arc::new(Lut3d::from_fn(17, |c| [c[0] * 0.5 + 0.4, c[1] * 0.8, c[2] * 0.3 + 0.5]));
+    let cases: Vec<(&str, Vec<Effect>)> = vec![
+        ("HSL saturation -100", vec![HslAdjustment::Builder().adjust_saturation(-100.0).build().into()]),
+        ("HSL hue +120", vec![HslAdjustment::Builder().adjust_hue(120.0).build().into()]),
+        ("HSL lightness +40", vec![HslAdjustment::Builder().adjust_lightness(40.0).build().into()]),
+        ("grey filter", vec![RgbFilter::create_grayscale_filter().into()]),
+        ("inverted filter", vec![RgbFilter::create_inverted_filter().into()]),
+        ("RGB adjustment", vec![RgbAdjustment::Builder().set_red_scale(2.0).set_green_scale(0.5).build().into()]),
+        ("contrast", vec![Contrast(0.6).into()]),
+        ("brightness", vec![Brightness(0.3).into()]),
+        ("LUT", vec![SingleColorLut::from_lut(warm).into()]),
+        (
+            "brightness, saturation -100 and contrast",
+            vec![
+                Brightness(-0.2).into(),
+                HslAdjustment::Builder().adjust_saturation(-100.0).build().into(),
+                Contrast(0.3).into(),
+            ],
+        ),
+        (
+            "turned a quarter, saturation -100",
+            vec![
+                ScaleAndRotateTransformation::Builder().set_rotation_degrees(90.0).build().into(),
+                HslAdjustment::Builder().adjust_saturation(-100.0).build().into(),
+            ],
+        ),
+    ];
+    let green = GREEN.map(|v| v as f32 / 255.0);
+    for (name, effects) in cases {
+        let turned = effects.iter().any(|e| matches!(e, Effect::ScaleAndRotate(_)));
+        let want = effects.iter().filter_map(Effect::color).fold([green[0], green[1], green[2]], |c, s| s.apply(c));
+        let want = want.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+        let want = [want[0], want[1], want[2], 255];
+        let looks = move |p: &Picture| {
+            // (turned a quarter: 9:16 in the 16:9 surface, the page white beside it)
+            p.is(180, 100, want) && (!turned || p.is(20, 100, WHITE))
+        };
+        state.set_video_effects(effects);
+        drawn_until(&mut core, &format!("{name} ({want:?}): the frame showing, paused"), looks);
+        session.publish_frame_of_pixels(12, 9, GREEN, 4.0 / 3.0);
+        drawn_until(&mut core, &format!("{name} ({want:?}): a frame in memory"), looks);
+        session.publish_video_frame(kompoz_video::GpuVideoFrame::from_planes(
+            16,
+            9,
+            VideoPixelFormat::Rgba8,
+            VideoColor::BT709,
+            GREEN.repeat(16 * 9),
+            vec![PlaneLayout { offset: 0, stride: 16 * 4 }],
+        ));
+        drawn_until(&mut core, &format!("{name} ({want:?}): a decoder's frame"), looks);
+        session.publish_frame_of_pixels(12, 9, GREEN, 4.0 / 3.0);
+        drawn_until(&mut core, &format!("{name} ({want:?}): a frame in memory after it"), looks);
+        state.set_video_effects(Vec::new());
+        drawn_until(&mut core, &format!("{name}: none set again, paused"), |p| p.is(180, 100, GREEN));
+    }
+    drop(core);
+    set_playback_engine_factory(None);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
-    match device::create(device::NATIVE_BACKEND, Surface::default()) {
+    let backend =
+        std::env::var("KOMPOZ_GPU").ok().and_then(|n| device::Backend::from_name(&n)).unwrap_or(device::NATIVE_BACKEND);
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    if backend == device::Backend::Gles {
+        kompoz_gpu_gles::install();
+    }
+    match device::create(backend, Surface::default()) {
         Ok(d) => println!("device: {}", d.device_name()),
         Err(why) => {
             println!("skipped: {why}");
@@ -275,6 +360,10 @@ fn main() {
         ),
         ("crop_fills_an_upright_phones_screen", crop_fills_an_upright_phones_screen),
         ("a_new_surface_shows_a_paused_videos_frame", a_new_surface_shows_a_paused_videos_frame),
+        (
+            "video_effects_colour_frames_in_memory_as_decoders_frames",
+            video_effects_colour_frames_in_memory_as_decoders_frames,
+        ),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();
