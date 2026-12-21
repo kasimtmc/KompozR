@@ -48,6 +48,12 @@
 //!     behind the app's controls and an embedded one on the screen's pixels, the brightness, opaque again without
 //!     them, landscape and immersive, picture-in-picture entered by itself as HOME is pressed, its action pressed in
 //!     its menu, left and entered again —, its log followed to its verdict
+//! cargo xtask android bridges [--out <dir>] [--online]
+//!     KompozR's prebuilt Android bridges (bridges.rs): each module's AAR and the libraries they use, dexed, laid out
+//!     for the kompoz tool's build without Gradle (target/android-bridges)
+//! cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] [--out <dir>]
+//!     the showcase's APK's R classes checked at run time (resources.rs): every bridge package's resources and
+//!     strings, in every locale, as the app's code reads them (KompozResourcesCheck's verdict in its log)
 //! cargo xtask android foreground [--serial <device>]
 //!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
 //!     phone (not an emulator) checks first, so the user's own apps are never interrupted
@@ -62,10 +68,12 @@
 //! Gradle runs offline without a daemon (`--offline --no-daemon`: everything it needs is in ~/.gradle). The SDK is
 //! `ANDROID_HOME`'s (else ~/Android/Sdk), adb its platform-tools' one.
 
+mod bridges;
 mod ci;
 mod filekit;
 pub(crate) mod media;
 mod phone;
+mod resources;
 mod webview;
 mod window;
 
@@ -84,6 +92,9 @@ const MIN_SDK: &str = "29";
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let (task, rest) = args.split_first().ok_or(USAGE)?;
+    if *task == "bridges" {
+        return bridges::run(workspace, rest);
+    }
     let options = Options::parse(rest)?;
     match *task {
         "build" => build(workspace, &options).map(|_| ()),
@@ -113,6 +124,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         "media-check" => {
             phone::guard(&options)?;
             media::run(workspace, &options)
+        }
+        "resources-check" => {
+            phone::guard(&options)?;
+            resources::run(workspace, &options)
         }
         "window-check" => {
             phone::guard(&options)?;
@@ -145,6 +160,8 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android media-check [--serial <device>] [--apk <apk>] [--out <dir>] [--engine \
                      exoplayer|mediacodec] | \
                      cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android bridges [--out <dir>] [--online] | \
+                     cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
                      [--serial <device>] [--runs <n>]";
@@ -163,6 +180,8 @@ struct Options {
     timeout: Duration,
     /// ci-emulator: the APK to install (else built).
     apk: Option<PathBuf>,
+    /// resources-check: the bridges whose packages are checked (else target/android-bridges).
+    bridges: Option<PathBuf>,
     /// latency: how long the app is watched.
     seconds: u64,
     /// cold-start: how many starts.
@@ -193,6 +212,7 @@ impl Options {
                 }
                 "--headless" => o.headless = true,
                 "--apk" => o.apk = Some(PathBuf::from(value()?)),
+                "--bridges" => o.bridges = Some(PathBuf::from(value()?)),
                 "--engine" => {
                     let v = value()?;
                     if !matches!(v.as_str(), "exoplayer" | "mediacodec") {

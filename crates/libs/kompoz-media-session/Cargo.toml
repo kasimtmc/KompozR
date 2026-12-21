@@ -3,6 +3,7 @@ name = "kompoz-media-session"
 description = "KompozR's media session of a player (Nucleus's media-session: a MediaPlaybackState shown in the system's media controls — MPRIS, SMTC and Now Playing through kompoz-media-control on the desktop, Android's MediaSession, the web's navigator.mediaSession — and their commands sent back to it)"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

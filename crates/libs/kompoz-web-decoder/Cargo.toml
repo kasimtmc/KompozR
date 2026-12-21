@@ -3,6 +3,7 @@ name = "kompoz-web-decoder"
 description = "KompozR's threaded decoding module on the web: the decoding worker's exports (kompoz-media's) and the decoders, built with shared memory for a cross-origin isolated page (cargo xtask web build --threads)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

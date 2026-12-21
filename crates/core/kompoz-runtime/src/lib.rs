@@ -14,7 +14,8 @@
 //!
 //! What every crate shares sits here too: Kotlin's standard library as the Kotlin syntax calls it ([`kt`]), the
 //! process's environment, the user's languages and the time zone ([`environment`]), clocks that work on the web
-//! ([`clock`]), and thread-locals without Android's limit ([`tls`]).
+//! ([`clock`]), the timers of the parts a frame's time goes to ([`timing`]), and thread-locals without Android's
+//! limit ([`tls`]).
 
 #![allow(non_upper_case_globals)]
 
@@ -45,6 +46,7 @@ mod serialization;
 mod snapshot;
 mod state;
 mod state_observer;
+pub mod timing;
 
 /// Thread-locals: [`thread_local!`](tls::thread_local) declares them as std's does, on Android without its limit of
 /// 128 a process (Rust has no native thread-locals there: each of std's takes one of the process's pthread keys).

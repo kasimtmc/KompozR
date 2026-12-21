@@ -88,8 +88,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   öykünücü de kalem taklit edemiyor.
 - (aşama 20) Vulkan sürücüsü olmayan ya da sürücüsü bozuk sürücüler listesinde olan bir aygıt, uygulama `gles`
   kütüphanesini (kompoz-gpu-gles) eklediyse OpenGL ES 3 ile çizer; eklemediyse desteklenmez. OpenGL ES arka ucu
-  Android için yalnızca çapraz derlendi ve lint'ten geçirildi: henüz bir telefonda ya da öykünücüde çalışmadı
-  (SurfaceView'in penceresi değiştikçe EGL yüzeyinin yeniden yapılması denenmedi).
+  bir telefonda çalıştı (Xiaomi 14 Ultra, Adreno 750, `KOMPOZ_GPU=gles`): çizer ve SurfaceView'in penceresi
+  değiştikçe (döndürülünce, arka plana gidip gelince) EGL yüzeyi yeniden yapılır; öykünücüde ve Vulkan'ı olmayan
+  bir aygıtta denenmedi.
 - Her açılır pencerenin ve iletişim kutusunun kendi `WindowInfo`'su vardır (Compose'un kendi pencereleri gibi), ama
   pencere odağı KompozR'ınkidir: etkinliğin penceresi odaktayken en üstteki odaklanabilir olanı odaktadır; sistemin
   çizdiği bir iletişim kutusunun (başka bir uygulamanınki, giriş yönteminin seçicisi) üstünde görünen bir açılır
@@ -98,7 +99,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Kotlin kodunun etkinliğin kendi nesnelerinde tuttuğu (`KompozActivity` alt sınıfının alanları) etkinliğindir, yeniden
   yapılır. Sistemin öldürdüğü bir süreç sıfırdan başlar (`rememberSaveable`'ın kaydedilen durumu dışında).
 - Görünenlerin erişilebilirlik ağacı, kardeşlerinin altında kalan düğümleri dışarıda bırakmaz.
-- Sıcak yeniden başlatma (`kompoz dev android`) henüz bir aygıtta ya da öykünücüde çalıştırılmadı.
+- Sıcak yeniden başlatma (`kompoz dev android`) bir telefonda (Xiaomi 14 Ultra) çalıştı: uygulamanın kendi
+  kaynaklarının ya da platformun bir değişikliği derlenir, yüklenir ya da durumu korunarak yeniden başlatılır;
+  öykünücüde denenmedi.
 - Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
   masaüstündeki gibi.
 - Hassas işaretçi boyutlandırması (fare ve klavye takılıyken daha küçük bileşenler) açılmaz: Android'in giriş
@@ -148,7 +151,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sonunda opak yapılır. GPU testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız
   Chrome'da, Firefox'ta (Xvfb'de, llvmpipe: Linux'ta başsız Firefox WebGL bağlamı yapamıyor) ve WebKit'te
   çalıştı; CI, Sayaç'ı ve yerel video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb) pencerelerinde
-  çalıştırır; Android aygıtında hiç çalışmadı.
+  çalıştırır; Android'de bir telefonda (Adreno 750) elle denendi.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
   kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici

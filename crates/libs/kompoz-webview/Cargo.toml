@@ -3,6 +3,7 @@ name = "kompoz-webview"
 description = "KompozR's WebView library (KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, the console, cookies, request interception) and each platform's own engine it carries: WPE WebKit on Linux, android.webkit.WebView, WebView2, WKWebView, an <iframe> on the web, installed as the platform starts"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

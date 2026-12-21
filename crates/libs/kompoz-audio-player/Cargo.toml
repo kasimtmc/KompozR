@@ -3,6 +3,7 @@ name = "kompoz-audio-player"
 description = "KompozR's audio player (Nucleus's audio-player: AudioPlayer, its state, playlists, an error listener, rememberAudioPlayerLiveState) over kompoz-media-engine's playback with the sound only"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

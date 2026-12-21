@@ -3,6 +3,7 @@ name = "kompoz-kotlin"
 description = "KompozR's Kotlin front end: Kotlin's syntax read into a syntax tree and turned into the Rust that #[kompozable] takes (what kompoz! and kompoz_file! expand to)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

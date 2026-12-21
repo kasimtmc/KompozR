@@ -3,6 +3,7 @@ name = "kompoz-secrets"
 description = "KompozR's secret store (SecretStore: small secrets kept by the system for the app), a KompozR library installing its own backends: the Secret Service on Linux, the keychain on macOS, the Credential Manager on Windows, the Android Keystore's key on Android"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

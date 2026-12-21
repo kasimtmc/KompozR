@@ -63,10 +63,17 @@ pub(crate) const EVERYTHING: &[&str] = &[
 /// READMEs against the guide's examples; `components-list --check`), or no check at all but the docs': the root's
 /// Markdown (README, CHANGELOG, CONTRIBUTING, PLAN), docs/ (its examples are a package: guide-examples).
 pub(crate) const DOCS: &[&str] = &["docs/**", "*.md", "LICENSE", "NOTICE"];
-/// Files outside the packages that no job reads: the other workflows (miri-weekly.yml runs on its own schedule), the
-/// install scripts (a user's, by hand).
-pub(crate) const NOTHING: &[&str] =
-    &[".gitignore", ".github/workflows/miri-weekly.yml", "scripts/install.sh", "scripts/install.ps1"];
+/// Files outside the packages that no job reads: the other workflows (miri-weekly.yml and fuzz-weekly.yml run on their
+/// own schedules), the fuzz targets (fuzz/: a workspace of its own, which fuzz-weekly.yml builds and runs), the install
+/// scripts (a user's, by hand).
+pub(crate) const NOTHING: &[&str] = &[
+    ".gitignore",
+    ".github/workflows/miri-weekly.yml",
+    ".github/workflows/fuzz-weekly.yml",
+    "fuzz/**",
+    "scripts/install.sh",
+    "scripts/install.ps1",
+];
 
 /// A platform: a target a job builds for, and whose code a package can carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -370,6 +377,11 @@ pub(crate) const JOBS: &[Job] = &[
     Job { name: "miri", covers: &[Covers::Packages(Linux, MIRI)] },
     // (the language server's tests; the Kotlin Counter's `cargo xtask check`, through its shadow project)
     Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp", "counter-kotlin"])] },
+    // (the affected packages checked with the MSRV's compiler)
+    Job { name: "msrv", covers: &[Covers::AnyPackage] },
+    // (every package's public API against the last release's, under the umbrella's feature sets: a change to any
+    // package may change it)
+    Job { name: "api", covers: &[Covers::AnyPackage] },
     Job { name: "features", covers: &[Covers::Packages(Linux, FEATURES)] },
     Job {
         name: "cross",
@@ -1451,7 +1463,7 @@ mod tests {
         // (the showcase shows sonner: the jobs comparing its pictures run; sonner carries no OS's code: no OS job)
         assert_eq!(
             jobs(&s),
-            ["changes", "ci-ok", "ci-times", "docs", "features", "gpu", "linux", "web-check", "web-gpu"]
+            ["api", "changes", "ci-ok", "ci-times", "docs", "features", "gpu", "linux", "msrv", "web-check", "web-gpu"]
         );
         assert_eq!(s.kind(), "packages");
         assert!(s.cargo_args(&[]).contains("-p kompoz-sonner"));
@@ -1462,7 +1474,7 @@ mod tests {
     fn a_package_no_other_platforms_job_reaches_runs_the_linux_jobs() {
         let s = select(&["docs/guide/examples/src/lib.rs"]);
         assert!(s.full.is_none());
-        assert_eq!(jobs(&s), ["changes", "ci-ok", "ci-times", "docs", "linux", "web-check"]);
+        assert_eq!(jobs(&s), ["api", "changes", "ci-ok", "ci-times", "docs", "linux", "msrv", "web-check"]);
         assert_eq!(s.kind(), "packages");
     }
 

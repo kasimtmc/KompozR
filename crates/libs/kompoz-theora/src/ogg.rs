@@ -5,6 +5,11 @@
 
 use std::collections::{HashMap, VecDeque};
 
+/// Whether a page's wrong CRC makes it damaged: always, but under cargo-fuzz (`cfg(fuzzing)`, the repository's fuzz/),
+/// where it is let through, so the fuzzer's changes reach the packets the CRC guards.
+#[allow(unexpected_cfgs)]
+const CHECKED: bool = !cfg!(fuzzing);
+
 /// A packet of one logical stream.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct OggPacket {
@@ -107,7 +112,7 @@ impl OggReader {
         let mut checked = page.to_vec();
         checked[22..26].fill(0);
         let crc = u32::from_le_bytes(page[22..26].try_into().unwrap());
-        if page[4] != 0 || crc32(&checked) != crc {
+        if page[4] != 0 || (CHECKED && crc32(&checked) != crc) {
             // Not a page (or a damaged one): look for the next capture pattern.
             self.damaged_pages += 1;
             self.start += 1;

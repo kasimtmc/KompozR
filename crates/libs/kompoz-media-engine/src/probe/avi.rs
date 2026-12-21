@@ -29,8 +29,9 @@ impl Stream {
     fn duration_ms(&self) -> Option<i64> {
         (self.rate > 0 && self.scale > 0 && self.length > 0)
             .then(|| {
-                (u64::from(self.length) * u64::from(self.scale) * 1000 + u64::from(self.rate) / 2)
-                    / u64::from(self.rate)
+                // (u128: three u32s multiplied)
+                (u128::from(self.length) * u128::from(self.scale) * 1000 + u128::from(self.rate) / 2)
+                    / u128::from(self.rate)
             })
             .and_then(|ms| i64::try_from(ms).ok())
     }
@@ -139,4 +140,19 @@ pub fn read(input: &mut Input) -> ProbeOutcome {
         audio_tracks,
         subtitle_tracks: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// (Found by fuzzing, `media_probe`) A stream header's largest length and scale: its duration without an
+    /// overflow, or none where it is past an i64's milliseconds.
+    #[test]
+    fn the_largest_stream_headers_have_a_duration() {
+        let s = |rate| Stream { scale: u32::MAX, rate, length: u32::MAX, ..Stream::default() };
+        assert_eq!(s(u32::MAX).duration_ms(), Some(u32::MAX as i64 * 1000));
+        assert_eq!(s(1).duration_ms(), None);
+        assert_eq!(Stream { scale: 1, rate: 25, length: 50, ..Stream::default() }.duration_ms(), Some(2000));
+    }
 }

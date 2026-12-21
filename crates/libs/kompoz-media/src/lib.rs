@@ -86,6 +86,23 @@ fn start(start: &Start) {
     }
 }
 
+/// (stage 20) Its line of `KOMPOZ_INFO=1`'s block: the engine it installed for the started platform.
+fn info() -> String {
+    if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
+        return "media engine: off (KOMPOZ_MEDIA=0)".to_string();
+    }
+    let engine = match kompoz_platform_sys::library::started_platform() {
+        Some(PlatformKind::Headless) => "KompozR's own (AV1, VP9, VP8, Theora), the clock for other local media",
+        Some(PlatformKind::Wayland | PlatformKind::X11) => "GStreamer playbin3 (loaded at run time)",
+        Some(PlatformKind::Windows) => "Media Foundation's media engine, KompozR's own decoders as its transforms",
+        Some(PlatformKind::MacOs) => "AVFoundation, KompozR's own engine where it decodes nothing",
+        Some(PlatformKind::Web) => "the browser's <video>, KompozR's own player (WebCodecs) where it decodes nothing",
+        Some(PlatformKind::Android) => "Media3 ExoPlayer, the NDK's MediaCodec for KompozR's own engine",
+        _ => "none (no platform started)",
+    };
+    format!("media engine: {engine}")
+}
+
 /// Android's `JNI_OnLoad`: the engines' natives registered.
 #[cfg(target_os = "android")]
 fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
@@ -93,6 +110,6 @@ fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
 }
 
 #[cfg(target_os = "android")]
-kompoz_platform_sys::library!(Library::new("kompoz-media").on_jni_load(jni_load).on_start(start));
+kompoz_platform_sys::library!(Library::new("kompoz-media").on_jni_load(jni_load).on_start(start).on_info(info));
 #[cfg(not(target_os = "android"))]
-kompoz_platform_sys::library!(Library::new("kompoz-media").on_start(start));
+kompoz_platform_sys::library!(Library::new("kompoz-media").on_start(start).on_info(info));

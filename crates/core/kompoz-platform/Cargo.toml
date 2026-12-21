@@ -3,6 +3,7 @@ name = "kompoz-platform"
 description = "KompozR's platforms: the app core (frames, events, the kept frame drawn by the GPU renderer, scripts, its own title bar), the app entry, the headless platform, on Linux the event loop, keyboards, desktop services and the Wayland (with its own decorations) and X11 platforms, the Windows, macOS and Android platforms, and the web platform (the page's canvas through our own JavaScript glue)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
@@ -111,14 +112,8 @@ features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
-    "Storage",
-    "Storage_Streams",
-    "Win32_Storage_EnhancedStorage",
-    "Win32_Storage_Packaging_Appx",
-    "Win32_UI_Shell_PropertiesSystem",
-    "Win32_Networking_WinHttp",
-    "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Console",

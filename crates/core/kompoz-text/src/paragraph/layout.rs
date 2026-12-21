@@ -10,6 +10,7 @@ use super::intrinsics::{ParagraphIntrinsics, ParagraphMeasure};
 use super::lines::{self, shape_ellipsis, visible_end_of};
 use crate::line_break::{LineBreakParams, LineWidths, TabStops, break_lines, hyphenator};
 use crate::style::{TextAlign, TextOverflow};
+use kompoz_runtime::timing::{self, Part};
 use std::cell::OnceCell;
 
 /// Lines laid out, the height they take, whether lines past `max_lines` were left out (or the last ellipsized),
@@ -23,6 +24,7 @@ pub(crate) struct Laid {
 
 /// Lays `p` out in `width` px, at most `max_lines` lines, cut as `overflow` says.
 pub(crate) fn lay_out(p: &ParagraphIntrinsics, width: f32, max_lines: usize, overflow: TextOverflow) -> Laid {
+    let _timer = timing::start(Part::TextLayout);
     let text = &*p.text;
     let settings = &p.settings;
     let hyphenator = hyphenator();

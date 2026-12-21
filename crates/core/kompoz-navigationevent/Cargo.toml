@@ -3,6 +3,7 @@ name = "kompoz-navigationevent"
 description = "KompozR's navigation events (androidx.navigationevent 1.1: navigationevent and navigationevent-compose): NavigationEvent, NavigationEventDispatcher and its owner, NavigationEventHandler, NavigationEventInput, the transition state and history, the NavigationEventHandler / NavigationBackHandler composables"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

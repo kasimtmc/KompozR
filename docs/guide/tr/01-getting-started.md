@@ -2,7 +2,7 @@
 
 ## Kurulum
 
-KompozR, Rust'ın kararlı araç takımını ve derlediğiniz her platformun kendi parçalarını ister: Linux'ta ve Windows'ta Vulkan yükleyicisi, macOS'ta Xcode'un komut satırı araçları, Android için Android SDK ve NDK, web için `rust-src` ile birlikte gecelik (nightly) araç takımı. Kurulum betikleri neyin olduğuna bakar, eksikleri her adımdan önce sorarak kurar; yönetici yetkisi isteyen komutu olduğu gibi yazar ve ancak siz evet dedikten sonra çalıştırır:
+KompozR, Rust'ın kararlı araç takımını (Rust 1.95 ya da daha yenisi: en düşük sürümü, MSRV; yalnızca bir ara sürümle yükseltilir) ve derlediğiniz her platformun kendi parçalarını ister: Linux'ta ve Windows'ta Vulkan yükleyicisi, macOS'ta Xcode'un komut satırı araçları, Android için Android SDK ve NDK, web için `rust-src` ile birlikte gecelik (nightly) araç takımı. Kurulum betikleri neyin olduğuna bakar, eksikleri her adımdan önce sorarak kurar; yönetici yetkisi isteyen komutu olduğu gibi yazar ve ancak siz evet dedikten sonra çalıştırır:
 
 ```bash
 scripts/install.sh --check      # Linux ve macOS: yalnızca neyin olup neyin eksik olduğunu söyler

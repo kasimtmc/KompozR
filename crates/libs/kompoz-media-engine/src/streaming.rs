@@ -22,6 +22,10 @@ use crate::types::{TimedMetadata, TrackType};
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
+/// The most segments a manifest's track lists: its repeat counts and durations expand no further (a day at one
+/// second a segment is 86,400). What keeps a manifest of a few bytes from asking for gigabytes.
+pub const MAX_SEGMENTS: usize = 200_000;
+
 /// A part of a file: `length` bytes from `offset`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ByteRange {
@@ -91,7 +95,8 @@ impl Segment {
 
     /// When it ends, in µs.
     pub fn end_us(&self) -> i64 {
-        self.start_us + self.duration_us
+        // (a manifest's times, as far as they go)
+        self.start_us.saturating_add(self.duration_us)
     }
 }
 

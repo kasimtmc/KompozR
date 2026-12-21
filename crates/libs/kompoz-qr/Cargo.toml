@@ -3,6 +3,7 @@ name = "kompoz-qr"
 description = "KompozR's QR codes: qrose's rememberQrCodePainter (shapes, brushes, logo, background), a QR encoder and decoder of its own in pure Rust (versions 1–40, every level and mode, Reed–Solomon), and QrScanner — the camera's preview read continuously, the camera's permission asked inside"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

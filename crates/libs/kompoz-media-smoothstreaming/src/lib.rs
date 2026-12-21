@@ -13,7 +13,8 @@
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::mp4::{self, BoxWriter, Codec, TrackConfig};
 use kompoz_media_engine::streaming::{
-    Container, Presentation, Segment, StorePlan, StoreResource, StreamTrack, StreamingFormat, path_of, resolve_url,
+    Container, MAX_SEGMENTS, Presentation, Segment, StorePlan, StoreResource, StreamTrack, StreamingFormat, path_of,
+    resolve_url,
 };
 use roxmltree::Node;
 use std::sync::Arc;
@@ -57,12 +58,15 @@ pub fn is_smooth_uri(uri: &str) -> bool {
     stem.ends_with(".ism") || stem.ends_with(".isml")
 }
 
+/// Hex digits' bytes (`CodecPrivateData`'s); none if anything else is in them (read byte by byte: the text may hold
+/// any character).
 fn hex(text: &str) -> Option<Vec<u8>> {
-    let t = text.trim();
+    let t = text.trim().as_bytes();
     if !t.len().is_multiple_of(2) {
         return None;
     }
-    (0..t.len()).step_by(2).map(|i| u8::from_str_radix(&t[i..i + 2], 16).ok()).collect()
+    let digit = |c: u8| char::from(c).to_digit(16).map(|d| d as u8);
+    t.chunks(2).map(|pair| Some(digit(pair[0])? << 4 | digit(pair[1])?)).collect()
 }
 
 fn number<T: std::str::FromStr>(node: Node, name: &str) -> Option<T> {
@@ -117,11 +121,15 @@ pub fn parse_manifest(text: &str, url: &str) -> Result<Presentation, String> {
         for c in stream.children().filter(|n| n.tag_name().name() == "c") {
             let t: u64 = number(c, "t").unwrap_or(next);
             let d: u64 = number(c, "d").unwrap_or(0);
-            let r: u64 = number(c, "r").unwrap_or(1).max(1);
+            // (as many as `MAX_SEGMENTS` all told)
+            let r: u64 = number(c, "r").unwrap_or(1).clamp(1, (MAX_SEGMENTS - chunks.len()) as u64);
             for i in 0..r {
-                chunks.push((t + i * d, d));
+                chunks.push((t.saturating_add(i.saturating_mul(d)), d));
             }
-            next = t + r * d;
+            next = t.saturating_add(r.saturating_mul(d));
+            if chunks.len() == MAX_SEGMENTS {
+                break;
+            }
         }
         // A last chunk without duration (live): until the next one comes, its length is the one before's.
         if let Some(last) = chunks.len().checked_sub(1)
@@ -130,7 +138,7 @@ pub fn parse_manifest(text: &str, url: &str) -> Result<Presentation, String> {
             let guess = if last > 0 { chunks[last - 1].1 } else { 2 * scale };
             chunks[last].1 = guess;
         }
-        let to_us = |t: u64| (t as u128 * 1_000_000 / scale as u128) as i64;
+        let to_us = |t: u64| i64::try_from(t as u128 * 1_000_000 / scale as u128).unwrap_or(i64::MAX);
         let max_width: i32 = number(stream, "MaxWidth").or_else(|| number(stream, "DisplayWidth")).unwrap_or(0);
         let max_height: i32 = number(stream, "MaxHeight").or_else(|| number(stream, "DisplayHeight")).unwrap_or(0);
         for level in stream.children().filter(|n| n.tag_name().name() == "QualityLevel") {
@@ -168,7 +176,7 @@ pub fn parse_manifest(text: &str, url: &str) -> Result<Presentation, String> {
                     let mut s = Segment::new(
                         resolve_url(url, &expand_url(template, bitrate, time)),
                         to_us(time),
-                        to_us(time + d) - to_us(time),
+                        to_us(time.saturating_add(d)) - to_us(time),
                         n as u64,
                     );
                     s.time = Some(time);
@@ -537,6 +545,17 @@ mod tests {
         }
     }
 
+    /// (Found by fuzzing, `manifests`) Codec data that isn't all hex digits is none, whatever characters it holds: a
+    /// character of several bytes used to be cut through (a panic), a `+` read as a sign.
+    #[test]
+    fn codec_data_is_hex_digits_alone() {
+        assert_eq!(hex(" 0A1b "), Some(vec![0x0a, 0x1b]));
+        assert_eq!(hex(""), Some(vec![]));
+        for no in ["\u{feff}0", "0\u{feff}", "é0", "+f", "0x", "abc"] {
+            assert_eq!(hex(no), None, "{no:?}");
+        }
+    }
+
     // Nucleus's smooth.ism fixture.
     #[test]
     fn nucleus_fixture_reads() {
@@ -623,6 +642,21 @@ mod tests {
         assert_eq!(mp4::init_tracks(&init_segment(a).unwrap()), [(1, 10_000_000, *b"soun")]);
         let mut namer = |_: &str, _: bool| String::new();
         assert!(SmoothFormat.store_plan(text, "http://h/live.isml/Manifest", &mut namer).is_err());
+    }
+
+    // (found by fuzzing: `r="10239999"` asked for gigabytes of segments, the largest times overflowed)
+    #[test]
+    fn repeats_stop_at_the_most_segments() {
+        let text = r#"<SmoothStreamingMedia MajorVersion="2" MinorVersion="2" TimeScale="1">
+          <StreamIndex Type="audio" Url="Fragments({start time})">
+            <QualityLevel Bitrate="1" FourCC="AACL"/>
+            <c t="18446744073709551615" d="18446744073709551615" r="18446744073709551615"/><c d="1" r="9"/>
+          </StreamIndex></SmoothStreamingMedia>"#;
+        let p = parse_manifest(text, "http://h/Manifest").unwrap();
+        let segments = &p.tracks[0].segments;
+        assert_eq!(segments.len(), MAX_SEGMENTS);
+        assert_eq!(segments[1].time, Some(u64::MAX));
+        assert_eq!(segments[1].start_us, i64::MAX);
     }
 
     // ffmpeg's Smooth Streaming of the test clip: a real fragment rebuilt, its samples where its trun says.

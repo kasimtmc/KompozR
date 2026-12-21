@@ -5,6 +5,9 @@ members = ["crates/core/*", "crates/libs/*", "editors/kompoz-lsp", "examples/*",
 [workspace.package]
 version = "0.3.0"
 edition = "2024"
+# The oldest Rust that builds KompozR (its MSRV, CI's msrv job; `cargo xtask msrv` says why this one): raised only in a
+# minor release (0.x: a minor one), never in a patch.
+rust-version = "1.95"
 license = "Apache-2.0"
 repository = "https://github.com/kasimtmc/KompozR"
 

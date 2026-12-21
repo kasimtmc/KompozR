@@ -186,7 +186,8 @@ impl Flac {
     fn find(&self, source: &mut Source, mut at: u64) -> Option<(u64, u64)> {
         while at < source.len {
             let chunk = source.read(at, CHUNK);
-            if chunk.len() < 16 {
+            // (16 bytes or fewer hold no header to look at, and would move `at` on by nothing)
+            if chunk.len() <= 16 {
                 return None;
             }
             for i in 0..chunk.len() - 16 {
@@ -245,10 +246,10 @@ impl Reader for Flac {
         // (the seek table's point before the target, else bisection over the frames' first samples)
         let (mut lo, mut hi) = (self.first, source.len);
         if let Some(&(_, offset)) = self.seek_table.iter().rev().find(|p| p.0 <= target) {
-            lo = self.first + offset;
+            lo = self.first.saturating_add(offset);
         }
         for _ in 0..40 {
-            if hi <= lo + CHUNK {
+            if hi <= lo.saturating_add(CHUNK) {
                 break;
             }
             let mid = lo + (hi - lo) / 2;
@@ -263,7 +264,7 @@ impl Reader for Flac {
         for _ in 0..100_000 {
             let Some((place, first)) = self.find(source, at) else { break };
             let Some((_, block)) = frame_header(&source.read(place, 16), &self.info) else { break };
-            if first + u64::from(block) > target {
+            if first.saturating_add(u64::from(block)) > target {
                 at = place;
                 time = first;
                 break;
@@ -288,5 +289,22 @@ mod tests {
         assert_eq!(frame_header(&h, &info), Some((8192, 4096)));
         h[5] ^= 1;
         assert_eq!(frame_header(&h, &info), None);
+    }
+
+    /// (Found by fuzzing, `media_demux`) The last 16 bytes of a file, or a file of 16 bytes after its metadata, end
+    /// the search for a frame: it used to read them again and again for ever.
+    #[test]
+    fn the_last_16_bytes_end_the_search() {
+        let info = Info { rate: 44100, channels: 2, total: 0, block: 4096 };
+        let flac = Flac { info, first: 0, seek_table: vec![(0, u64::MAX)], at: 0 };
+        for len in [0, 15, 16, 17, 40] {
+            let mut source = Source::new(Box::new(super::super::OwnedBytes(vec![0; len])));
+            assert_eq!(flac.find(&mut source, 0), None);
+            assert_eq!(flac.find(&mut source, len.saturating_sub(16) as u64), None);
+        }
+        // (a seek table's offset as far as a u64 goes)
+        let mut flac = flac;
+        let mut source = Source::new(Box::new(super::super::OwnedBytes(vec![0; 64])));
+        assert_eq!(flac.seek(&mut source, 1_000_000), Some(0));
     }
 }

@@ -3,6 +3,7 @@ name = "kompoz-material-ripple"
 description = "KompozR's ripple (androidx.compose.material.ripple): the ripple node design systems make their ripple indications of, spreading from a press and fading, with its hover, focus and drag state layer"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

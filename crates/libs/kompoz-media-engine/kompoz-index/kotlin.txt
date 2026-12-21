@@ -115,6 +115,7 @@ item	Looped	Looped	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 item	MAX_EQUALIZER_GAIN_DB	MAX_EQUALIZER_GAIN_DB	Value	types			None	f32	
 item	MAX_LOUDNESS_GAIN_DB	MAX_LOUDNESS_GAIN_DB	Value	types			None	f32	
 item	MAX_PLAYBACK_SPEED	MAX_PLAYBACK_SPEED	Value	state			None	f32	
+item	MAX_SEGMENTS	MAX_SEGMENTS	Value	streaming			None	usize	REACHABLE
 item	MIME	MIME	Value	probe::asf			None	&str	
 item	MIME	MIME	Value	probe::avi			None	&str	
 item	MIME	MIME	Value	probe::flv			None	&str	
@@ -1721,6 +1722,7 @@ package	LoopbackRoute
 package	MAX_EQUALIZER_GAIN_DB
 package	MAX_LOUDNESS_GAIN_DB
 package	MAX_PLAYBACK_SPEED
+package	MAX_SEGMENTS
 package	MIME
 package	MIN_PLAYBACK_SPEED
 package	Map

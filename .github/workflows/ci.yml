@@ -127,6 +127,11 @@ jobs:
       # compat-matrix.txt) as the manifests say; then what crates.io would get, in dependency order: each package's
       # files and its .crate (nothing is published).
       - run: cargo xtask versions --check
+      # (stage 20) The stable API's promises that need no build: the MSRV (every package inherits the workspace's
+      # rust-version, no dependency needs a newer Rust, the msrv job's MSRV and the docs say the same), the manifest
+      # standard (every [package.metadata.kompoz] against it, its reference page naming every key in both languages).
+      - run: cargo xtask msrv --check
+      - run: cargo xtask manifests --check
       - run: cargo xtask publish --dry-run
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
@@ -645,7 +650,9 @@ jobs:
           KOMPOZ_KATE_REQUIRED: "1"
       # (stage 20) The Kotlin Counter's `cargo check` through the language server's shadow project (`kompoz-lsp
       # --check`): rustc's errors and warnings on its .kt lines, as a user's `cargo xtask check` shows them; any
-      # error fails the step.
+      # error fails the step. (`cargo xtask check` runs the kompoz tool: the pinned one installed first.)
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - run: cargo xtask check -p counter-kotlin
 
   # The workspace for the other platforms' targets, checked from Linux (no SDK, no linker: what is checked doesn't
@@ -656,6 +663,54 @@ jobs:
   # with no feature, each feature alone, the key combinations and `full`; each example alone; a crate without
   # features whose gated names must fail with the "needs the `material3` library (feature `material3` of `kompoz`)"
   # messages. `cargo xtask features --list` shows the steps.
+  # (stage 20) The MSRV: the affected packages checked with the oldest Rust KompozR builds with (the workspace's
+  # `rust-version`; `cargo xtask msrv --check`, the linux job's, holds this line to it). Clippy's incompatible_msrv
+  # sees the standard library's APIs everywhere; only this compiler sees the language's features. Its warnings are
+  # not errors here (an older compiler knows fewer lints: the stable jobs' -D warnings is theirs).
+  msrv:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'msrv')
+    runs-on: ubuntu-latest
+    env:
+      MSRV: "1.95"
+      RUSTFLAGS: ""
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.MSRV }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check $CARGO_ARGS --all-targets --locked
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+
+  # (stage 20) The API-break check: every package's public API under each feature set of the umbrella's matrix,
+  # against the last release's (`cargo xtask api`: rustdoc's JSON on the web's pinned nightly; what may break is
+  # what xtask/api-breaks.txt acknowledges). The releases' tags fetched; the report in the job's artifacts.
+  api:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'api')
+    runs-on: ubuntu-latest
+    env:
+      KOMPOZ_API_TOOLCHAIN: nightly-2026-11-13
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.KOMPOZ_API_TOOLCHAIN }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: The public API against the last release's
+        run: |
+          git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+          cargo xtask api
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: api-report
+          path: target/api/report.txt
+          if-no-files-found: ignore
+
   features:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'features')
@@ -780,6 +835,32 @@ jobs:
           retention-days: 7
           name: kompozr-showcase-android
           path: examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk
+      # (stage 20) The same app without Gradle, as an app with no Kotlin of its own is built (the kompoz tool's
+      # android/gradle_free.rs): KompozR's prebuilt Android bridges made from this checkout's modules (Gradle and d8:
+      # once a release, xtask/src/android/bridges.rs), then the showcase's APK and app bundle by aapt2 and the tool's
+      # own dex (the R classes, the activity), zip and signature (v2 and v3; the bundle's JAR signature), checked: its
+      # libraries, its signature by the tool and by apksigner, no left-out module's permission. The bridges and both
+      # files go to the emulator job (resources-check, media-check on the APK built without Gradle).
+      - name: KompozR's prebuilt Android bridges
+        run: cargo xtask android bridges --online
+      - name: The kompoz tool
+        run: cargo xtask tool install
+      - name: The showcase's APK and app bundle without Gradle (both ABIs)
+        run: cargo xtask package android -p showcase --no-gradle --bridges target/android-bridges --bundle --check --out gradle-free
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: kompozr-showcase-android-gradle-free
+          path: |
+            gradle-free/*.apk
+            gradle-free/*.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: kompozr-android-bridges
+          path: target/android-bridges/
+          if-no-files-found: error
       # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
       # library; x86_64 only, the emulator's)
       - name: The WebView check's APK (x86_64)
@@ -855,6 +936,14 @@ jobs:
         with:
           name: kompozr-showcase-android
           path: android-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-showcase-android-gradle-free
+          path: gradle-free-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-android-bridges
+          path: target/android-bridges
       - uses: actions/download-artifact@v4
         with:
           name: kompozr-webview-android
@@ -1012,6 +1101,42 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci --engine mediacodec
+      - name: The APK built without Gradle, named for the checks
+        if: success() || failure()
+        run: ls gradle-free-apk && cp gradle-free-apk/showcase-*-android.apk gradle-free-apk/showcase-android.apk
+      # (stage 20) The R classes of both APKs at run time, Gradle's and the one built without it (KompozResourcesCheck:
+      # every bridge package's resources named as their R fields say, every string in every locale of the APK); then
+      # the media check on the APK built without Gradle (Media3's classes and resources from the bridges).
+      - name: cargo xtask android resources-check (with and without Gradle)
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: |
+            cargo xtask android resources-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+            cargo xtask android resources-check --serial emulator-5554 --apk gradle-free-apk/showcase-android.apk --out android-ci
+      - name: cargo xtask android media-check (the APK built without Gradle)
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android media-check --serial emulator-5554 --apk gradle-free-apk/showcase-android.apk --out android-ci --engine exoplayer
       - name: The emulator run's logcat and shots
         if: always()
         uses: actions/upload-artifact@v4
@@ -1302,6 +1427,40 @@ jobs:
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(size shots/before.png)" = 360x480 || { echo "before.png is $(size shots/before.png)"; exit 1; }
           test "$(size shots/resized.png)" = 500x400 || { echo "resized.png is $(size shots/resized.png)"; exit 1; }
+      # (stage 20) Direct3D 11's cold start against its bytecode cache, measured (not checked): the Counter headless
+      # on WARP, three runs with the app's pipeline cache removed (HLSL compiled by D3DCompile) and three with it kept
+      # (bytecode taken from the cache); each run's first frame (`frame-times`, `frame-parts`) and the cache's hits,
+      # misses and compile time (`KOMPOZ_GPU_TRACE`) in the job's summary.
+      - name: Direct3D 11's cold start with the bytecode cache (measured)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU: d3d11
+          KOMPOZ_GPU_SOFTWARE: "1"
+          KOMPOZ_HEADLESS: "1"
+          KOMPOZ_FRAME_TIMES: "1"
+          KOMPOZ_GPU_TRACE: "1"
+          KOMPOZ_INFO: "1"
+          KOMPOZ_SCRIPT: "wait 12;quit"
+        run: |
+          cargo build -p counter
+          mkdir -p shots/d3d11-start
+          {
+            echo "### Direct3D 11 cold start (WARP, the Counter headless, debug build)"
+            echo '```text'
+            for mode in cold cold cold warm warm warm; do
+              if [ "$mode" = cold ]; then rm -f "$LOCALAPPDATA"/KompozR/*/pipelines-d3d11*; fi
+              log="shots/d3d11-start/$mode-$RANDOM.log"
+              start=$(date +%s%N)
+              target/debug/counter.exe > "$log" 2>&1 || true
+              end=$(date +%s%N)
+              echo "$mode: wall $(( (end - start) / 1000000 )) ms"
+              grep -m1 "frame-times" "$log" || true
+              grep -m1 "frame-parts" "$log" || true
+              grep -E "start-parts|Direct3D 11: the shader cache" "$log" | head -n 6 || true
+            done
+            grep "kompoz: info:" shots/d3d11-start/*.log | head -n 8 | cut -d: -f2- || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
       # xtask/kompoz-tool.toml pins.
       - name: The kompoz tool
@@ -1801,7 +1960,7 @@ jobs:
   # (stage 20) The one check branch protection requires: it passes when no job failed or was cancelled (a job the
   # change doesn't need is skipped, and a skipped job passes), and fails when the selection itself failed.
   ci-ok:
-    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, features, cross, android, android-emulator, windows, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
+    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
     if: always()
     runs-on: ubuntu-latest
     steps:

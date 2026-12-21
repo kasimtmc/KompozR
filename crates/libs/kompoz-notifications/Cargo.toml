@@ -3,6 +3,7 @@ name = "kompoz-notifications"
 description = "KompozR's notifications (NotificationManager, LocalNotificationManager: the app's own notifications, their channels, buttons and progress, and long jobs with Android's foreground service), a KompozR library installing its own backends: the desktop's notification server or the portal on Linux, toasts on Windows, the Notification Center on macOS, NotificationManager on Android, the Notification API on the web"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
@@ -54,6 +55,8 @@ features = [
     "Foundation",
     "UI",
     "UI_Notifications",
+    # (whether the app runs packaged: GetCurrentPackageFullName)
+    "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",
     "Win32_System_Registry",
 ]

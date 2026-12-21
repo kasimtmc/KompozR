@@ -3,6 +3,7 @@ name = "kompoz-camera"
 description = "KompozR's cameras (Camera, LocalCamera: frames for the app's own use, the permission to use them), a KompozR library installing its own backends: Camera2 on Android, V4L2 on Linux, Media Foundation on Windows, AVFoundation on macOS"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
@@ -25,7 +26,7 @@ kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
 # (a frame's picture; Linux's Motion JPEG decoded)
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
 # (its installer; the log; Linux's V4L2 query; Windows' Media Foundation and wide strings; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0", features = ["media-foundation"] }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
 # (the core's run-time permissions: the CAMERA permission's provider on a desktop, its requests on Android)
 kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }

@@ -3,6 +3,7 @@ name = "kompoz-gpu-gles"
 description = "KompozR's OpenGL ES 3 / WebGL 2 GPU backend, a KompozR library for old and limited hardware: OpenGL ES 3.0 through EGL on Linux and Android, WebGL 2 on the web, drawing what the core's Vulkan, Metal and WebGPU backends draw with the same shaders (their GLSL ES), chosen by the app or after the platform's own backends"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

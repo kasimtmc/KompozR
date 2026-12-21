@@ -3,6 +3,7 @@ name = "showcase"
 description = "KompozR's showcase: every component KompozR has, in an app written in Kotlin's syntax (.kt files through kompoz_file!), run in a window of its own (KOMPOZ_HEADLESS=1: without a display)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

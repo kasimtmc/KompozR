@@ -1,0 +1,57 @@
+name: Fuzz (weekly)
+
+# (stage 20) The fuzz targets of fuzz/ (cargo-fuzz, libFuzzer, AddressSanitizer, debug assertions), once a week and
+# by hand: each group on a runner of its own (a group builds only the crates it fuzzes), its targets one after the
+# other for a bounded time each (`cargo xtask fuzz run`). The corpora grow from run to run (cached); a crash fails
+# the job and its inputs are kept as an artifact for a week. Locally: `cargo xtask fuzz list | run` (CONTRIBUTING.md).
+on:
+  schedule:
+    - cron: "41 3 * * 2"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Seconds each target runs"
+        default: "600"
+      group:
+        description: "One group only (kotlin, linux, graphics, codecs, media); empty: every group"
+        default: ""
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(inputs.group && format('["{0}"]', inputs.group) || '["kotlin","linux","graphics","codecs","media"]') }}
+    name: fuzz (${{ matrix.group }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: fuzz-${{ matrix.group }}
+          workspaces: |
+            . -> target
+            fuzz -> target
+      - name: cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      # (The corpora the last runs grew: restored, then saved under this run's key.)
+      - uses: actions/cache@v4
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ matrix.group }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.group }}-
+      - run: cargo xtask fuzz --check
+      - run: cargo xtask fuzz run --group ${{ matrix.group }} --time ${{ inputs.seconds || '600' }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes-${{ matrix.group }}
+          path: fuzz/artifacts
+          retention-days: 7
+          if-no-files-found: ignore

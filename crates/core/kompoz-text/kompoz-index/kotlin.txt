@@ -1598,6 +1598,7 @@ param	offset	offset	usize	none		0
 item	runIndexAt	run_index_at	Method	bidi	BidiLine		Ref	Option<usize>	REACHABLE
 param	offset	offset	usize	none		0
 item	runs	runs	Method	bidi	BidiLine		Ref	&[BidiRun]	REACHABLE
+item	scanSystemFontsAhead	scan_system_fonts_ahead	Function	font::collection			None	()	
 item	script	script	Method	intl	Locale		Ref	&str	REACHABLE
 item	scriptOf	script_of	Function	segment			None	[u8; 4]	REACHABLE
 param	text	text	&str	none		0
@@ -2337,6 +2338,7 @@ package	reversed
 package	runDirection
 package	runIndexAt
 package	runs
+package	scanSystemFontsAhead
 package	script
 package	scriptOf
 package	scriptTag

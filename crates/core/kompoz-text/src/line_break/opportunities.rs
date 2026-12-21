@@ -10,6 +10,7 @@ use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, LineBreak as LineBreakClass, Script};
 use icu_segmenter::options::{LineBreakOptions, LineBreakStrictness, LineBreakWordOption};
 use icu_segmenter::{GraphemeClusterSegmenter, LineSegmenter};
+use kompoz_runtime::timing::{self, Part};
 
 /// A place a line may, or must, break: before the character at `offset` (the text's length for its end).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -34,6 +35,7 @@ pub struct BreakOpportunity {
 /// (breaking at spaces, CSS's keep-all) and Japanese phrases together (a break only where a word that isn't all
 /// hiragana begins: particles and endings stay with the word before them); elsewhere it breaks as `Default`.
 pub fn break_opportunities(text: &str, line_break: LineBreak, locale: &Locale) -> Vec<BreakOpportunity> {
+    let _timer = timing::start(Part::Segmenting);
     let phrase = phrase_kind(line_break, locale);
     let word_option =
         if phrase == Phrase::KeepAll { LineBreakWordOption::KeepAll } else { LineBreakWordOption::Normal };

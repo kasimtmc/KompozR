@@ -89,6 +89,7 @@
 pub mod compat;
 pub mod discover;
 mod json;
+pub mod manifest;
 
 pub use json::{Value as JsonValue, parse as parse_json};
 

@@ -22,6 +22,7 @@ use crate::style::{
 use crate::text_style::TextStyle;
 use kompoz_graphics::{Color, Density, Shadow, TextUnit};
 use kompoz_runtime::State;
+use kompoz_runtime::timing::{self, Part};
 use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::fmt;
@@ -191,6 +192,7 @@ impl ParagraphIntrinsics {
         font_family_resolver: &Rc<dyn FontFamilyResolver>,
         soft_wrap: bool,
     ) -> ParagraphIntrinsics {
+        let _timer = timing::start(Part::TextLayout);
         let text: Rc<str> = Rc::from(text);
         let backend = font_family_resolver.backend();
         let mut typefaces: Vec<(State<Typeface>, Typeface)> = Vec::new();

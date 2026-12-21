@@ -3,6 +3,7 @@ name = "kompoz-platform-sys"
 description = "KompozR's platform internals shared by the core platform and the KompozR libraries that carry their own platform backends: the libraries' link-time registry (what a library's installers are, gathered by the linker), the log and the app's identity, files and directories, the HTTP client, and per system the kernel's and C library's facilities and dlopen (Linux, Android), KompozR's own D-Bus client and libcurl (Linux), Win32 helpers and WinHTTP (Windows), the catch of Objective-C exceptions (macOS), JNI, the NDK's log and the process's VM (Android)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
@@ -21,6 +22,11 @@ note = "the HTTP client's (libcurl 4's ABI); without it a request fails saying s
 [lints]
 workspace = true
 
+[features]
+# (stage 20, U11) Media Foundation started once (`windows::media_foundation`): the camera's and the media library's,
+# which enable it; the windows crate's Media Foundation module is compiled only for an app that has one of them.
+media-foundation = ["windows/Win32_Media_MediaFoundation"]
+
 [dependencies]
 kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
 
@@ -38,8 +44,6 @@ version = "0.62.2"
 features = [
     "Win32_Foundation",
     "Win32_Globalization",
-    # (Media Foundation started once: the camera's and the media engine's)
-    "Win32_Media_MediaFoundation",
     "Win32_Networking_WinHttp",
     "Win32_System_Com",
     "Win32_System_Diagnostics_Debug",

@@ -1,6 +1,7 @@
 //! The edges of polygons, what the coverage pass draws.
 
 use kompoz_graphics::Contour;
+use kompoz_runtime::timing::{self, Part};
 
 /// An edge of a polygon from (x0, y0) to (x1, y1), in the target's pixels; never horizontal.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -14,6 +15,7 @@ pub struct Edge {
 /// Appends the edges of `contours` to `out`, every contour closed (as a fill closes it), the horizontal ones left
 /// out (they cross no row: they add nothing to any pixel's coverage); a contour of fewer than two points has none.
 pub fn append_edges(contours: &[Contour], out: &mut Vec<Edge>) {
+    let _timer = timing::start(Part::PathSplit);
     for c in contours {
         let n = c.points.len();
         if n < 2 {

@@ -38,3 +38,11 @@ RESUME*.md
 
 # Gradle's outputs of the Android modules beside the crates (built from an app's Gradle project)
 /crates/*/*/android*/build/
+
+# Fuzzing's outputs (cargo xtask fuzz): its build, the corpora it grows, the crashes it finds, its lock file (the
+# workspace's, copied in)
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+/fuzz/Cargo.lock

@@ -1,6 +1,11 @@
 //! FLAC's two checksums: the frame header's CRC-8 (polynomial x^8 + x^2 + x + 1) and the frame's CRC-16
 //! (x^16 + x^15 + x^2 + 1), both MSB first, starting from 0, without a final XOR.
 
+/// Whether a wrong checksum is an error: always, but under cargo-fuzz (`cfg(fuzzing)`, the repository's fuzz/), where
+/// it is let through, so the fuzzer's changes reach the subframes the checksums guard.
+#[allow(unexpected_cfgs)]
+pub(crate) const CHECKED: bool = !cfg!(fuzzing);
+
 const fn crc8_table() -> [u8; 256] {
     let mut t = [0u8; 256];
     let mut i = 0;

@@ -14,6 +14,7 @@ use crate::shaders::{
     to_clip,
 };
 use kompoz_graphics::{BlendMode, Projective};
+use kompoz_runtime::timing::{self, Part};
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -195,67 +196,111 @@ fn make_pipeline(key: &PipelineKey, mut create: impl FnMut(&PipelineDesc<'_>) ->
     })
 }
 
-/// The pipelines made (none: the device couldn't), those still to make on the warming thread, the one it is making,
-/// and the list file with what is in it.
+/// The pipelines made (none: the device couldn't), those still to make on the warming threads, those they are
+/// making, and the list file with what is in it.
 #[derive(Default)]
 struct Made {
     pipelines: Vec<(PipelineKey, Option<Pipeline>)>,
     warming: VecDeque<PipelineKey>,
-    warming_now: Option<PipelineKey>,
+    warming_now: Vec<PipelineKey>,
     list: Option<PathBuf>,
     listed: Vec<PipelineKey>,
 }
 
-/// The renderer's pipelines, shared with the thread that warms them.
+impl Made {
+    /// `key` written to the list (once) for the next run's warm_pipelines: a frame needed it.
+    fn list(&mut self, key: PipelineKey) {
+        if let Some(list) = &self.list
+            && !self.listed.contains(&key)
+        {
+            // (The app's cache directory made if it isn't yet: on a first start nothing else may have.)
+            if let Some(dir) = list.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(list) {
+                let _ = file.write_all(key.line().as_bytes());
+            }
+            self.listed.push(key);
+        }
+    }
+}
+
+/// The renderer's pipelines, shared with the threads that warm them.
 #[derive(Default)]
 pub(super) struct Pipelines {
     made: Arc<(Mutex<Made>, Condvar)>,
-    warmer: Option<JoinHandle<()>>,
+    warmers: Vec<JoinHandle<()>>,
 }
 
 fn lock(made: &Mutex<Made>) -> MutexGuard<'_, Made> {
     made.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// (stage 20) The pipelines an app's first frames need on its first start, before it has a list of its own: what
+/// the Counter's and the Kotlin Counter's first screens made (their lists, merged), in the order
+/// they were first needed. (A window's frame is drawn into its kept frame, RGBA8 — half floats only on an HDR
+/// display —, whatever the swapchain's format: the keys hold for every window.) The list's format: fifteen numbers a
+/// pipeline, nothing else (no comments: [`PipelineKey::parse_list`] stops at the first word that isn't one).
+const FIRST_START: &str = include_str!("first_start_pipelines.txt");
+
+/// How many threads warm pipelines: up to four, leaving the frame's thread and one more of the machine's (the
+/// driver compiles each pipeline on the thread that asks for it: a few in parallel make a first start's list in a
+/// fraction of the time).
+fn warming_threads(keys: usize) -> usize {
+    let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
+    cpus.saturating_sub(2).clamp(1, 4).min(keys)
+}
+
 impl Renderer {
-    /// The pipelines this app's renderer made before, as `list` keeps them (made, then written there as each is
-    /// first made): made again on a thread of their own, in the order they were first needed, where the device can
+    /// The pipelines this app's renderer made before, as `list` keeps them (written there as a frame first needs
+    /// each), or — none listed yet: the app's first start — the [ones a first frame usually needs](FIRST_START):
+    /// made on threads of their own (a few, in parallel), in the order they were first needed, where the device can
     /// (its pipeline factory), so that a frame needing one takes it made. (A driver that keeps none in its pipeline
-    /// cache, or a new shader after an update, made each in a frame: 8 to 20 ms on a Redmi Note 9 Pro, each.)
+    /// cache, or a new shader after an update, made each in a frame: 8 to 20 ms on a Redmi Note 9 Pro, each; the
+    /// Counter's first frame ~70 ms on an Intel laptop's GPU without a pipeline cache.)
     pub fn warm_pipelines(&mut self, list: &Path) {
-        let keys = PipelineKey::parse_list(&std::fs::read_to_string(list).unwrap_or_default());
+        let listed = PipelineKey::parse_list(&std::fs::read_to_string(list).unwrap_or_default());
         let shared = self.pipelines.made.clone();
         let mut made = lock(&shared.0);
         made.list = Some(list.to_path_buf());
-        made.listed = keys.clone();
+        made.listed = listed.clone();
         let Some(factory) = self.device.pipeline_factory() else { return };
-        if keys.is_empty() || self.pipelines.warmer.is_some() {
+        let keys = if listed.is_empty() { PipelineKey::parse_list(FIRST_START) } else { listed };
+        if keys.is_empty() || !self.pipelines.warmers.is_empty() {
             return;
         }
+        let threads = warming_threads(keys.len());
         made.warming = keys.into();
         drop(made);
-        self.pipelines.warmer = Some(std::thread::spawn(move || {
-            loop {
-                let key = {
+        for i in 0..threads {
+            let (shared, factory) = (shared.clone(), factory.clone());
+            let warmer = std::thread::Builder::new().name(format!("kompoz-pipelines-{i}")).spawn(move || {
+                loop {
+                    let key = {
+                        let mut made = lock(&shared.0);
+                        let Some(key) = made.warming.pop_front() else { return };
+                        made.warming_now.push(key);
+                        key
+                    };
+                    let make = || make_pipeline(&key, |desc| factory.create_pipeline(desc));
+                    let pipeline = timing::time(Part::PipelinesAhead, make);
                     let mut made = lock(&shared.0);
-                    let Some(key) = made.warming.pop_front() else { return };
-                    made.warming_now = Some(key);
-                    key
-                };
-                let pipeline = make_pipeline(&key, |desc| factory.create_pipeline(desc));
-                let mut made = lock(&shared.0);
-                made.pipelines.push((key, pipeline));
-                made.warming_now = None;
-                drop(made);
-                shared.1.notify_all();
+                    made.pipelines.push((key, pipeline));
+                    made.warming_now.retain(|k| *k != key);
+                    drop(made);
+                    shared.1.notify_all();
+                }
+            });
+            if let Ok(warmer) = warmer {
+                self.pipelines.warmers.push(warmer);
             }
-        }));
+        }
     }
 
-    /// The warming thread stopped (what it had still to make left), before the renderer goes.
+    /// The warming threads stopped (what they had still to make left), before the renderer goes.
     pub(super) fn stop_warming(&mut self) {
         lock(&self.pipelines.made.0).warming.clear();
-        if let Some(warmer) = self.pipelines.warmer.take() {
+        for warmer in self.pipelines.warmers.drain(..) {
             let _ = warmer.join();
         }
     }
@@ -265,28 +310,25 @@ impl Renderer {
         let shared = self.pipelines.made.clone();
         {
             let mut made = lock(&shared.0);
+            let mut waited: Option<timing::Timer> = None;
             loop {
-                if let Some((_, p)) = made.pipelines.iter().find(|(k, _)| *k == key) {
-                    return p.as_ref().map(Pipeline::id);
+                if let Some(id) =
+                    made.pipelines.iter().find(|(k, _)| *k == key).map(|(_, p)| p.as_ref().map(Pipeline::id))
+                {
+                    made.list(key); // (made ahead: listed once a frame needs it)
+                    return id;
                 }
-                if made.warming_now != Some(key) {
+                if !made.warming_now.contains(&key) {
                     break;
                 }
-                made = shared.1.wait(made).unwrap_or_else(|e| e.into_inner()); // being made on the warming thread
+                waited.get_or_insert_with(|| timing::start(Part::PipelineWait));
+                made = shared.1.wait(made).unwrap_or_else(|e| e.into_inner()); // being made on a warming thread
             }
             made.warming.retain(|k| *k != key); // (still to make there: made here, now)
         }
-        let pipeline = make_pipeline(&key, |desc| self.device.create_pipeline(desc));
+        let pipeline = timing::time(Part::Pipelines, || make_pipeline(&key, |desc| self.device.create_pipeline(desc)));
         let mut made = lock(&shared.0);
-        if let Some(list) = made.list.clone()
-            && !made.listed.contains(&key)
-        {
-            // (Kept for the next run's warm_pipelines.)
-            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(list) {
-                let _ = file.write_all(key.line().as_bytes());
-            }
-            made.listed.push(key);
-        }
+        made.list(key);
         let id = pipeline.as_ref().map(Pipeline::id);
         made.pipelines.push((key, pipeline));
         id
@@ -301,7 +343,7 @@ impl Renderer {
             desc.instance_stride = EdgeInstance::SIZE as u32;
             desc.blend = BlendState::factors(BlendFactor::One, BlendFactor::One, BlendFactor::One, BlendFactor::One);
             desc.target = Format::R16f;
-            self.coverage_pipeline = self.device.create_pipeline(&desc);
+            self.coverage_pipeline = timing::time(Part::Pipelines, || self.device.create_pipeline(&desc));
         }
         self.coverage_pipeline.as_ref().map(Pipeline::id)
     }
@@ -436,7 +478,7 @@ impl Renderer {
             desc.texel_textures = 1 << 1; // (the table: a progressive blur's stops, or its mask)
             desc.blend = BlendState::OFF;
             desc.target = target;
-            self.effect_pipelines.insert(target, self.device.create_pipeline(&desc)?);
+            self.effect_pipelines.insert(target, timing::time(Part::Pipelines, || self.device.create_pipeline(&desc))?);
         }
         self.effect_pipelines.get(&target).map(Pipeline::id)
     }
@@ -451,7 +493,8 @@ impl Renderer {
             desc.textures = 1;
             desc.blend = BlendState::OFF;
             desc.target = target;
-            self.stretch_pipelines.insert(target, self.device.create_pipeline(&desc)?);
+            self.stretch_pipelines
+                .insert(target, timing::time(Part::Pipelines, || self.device.create_pipeline(&desc))?);
         }
         self.stretch_pipelines.get(&target).map(Pipeline::id)
     }
@@ -821,5 +864,17 @@ mod tests {
         // Made for its variant: the constants in the shader's order.
         assert_eq!(a.desc().constants, [0x401, 0x3f, 1, 0, 1, 48]);
         assert_eq!((a.desc().instance_stride, a.desc().instance_attributes.len()), (192, 12));
+    }
+
+    #[test]
+    fn the_first_start_list_is_whole_and_drawn_into_rgba8() {
+        let keys = PipelineKey::parse_list(FIRST_START);
+        // (Every line a key: none cut short or misread.)
+        assert_eq!(keys.len(), FIRST_START.lines().filter(|l| !l.trim().is_empty()).count());
+        assert!(!keys.is_empty());
+        assert!(keys.iter().all(|k| k.format == Format::Rgba8), "{keys:?}");
+        assert_eq!(keys.iter().map(PipelineKey::line).collect::<String>(), FIRST_START);
+        assert!((1..=4).contains(&warming_threads(keys.len())));
+        assert_eq!(warming_threads(1), 1);
     }
 }

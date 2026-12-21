@@ -81,9 +81,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
   emulator can't simulate one.
 - (stage 20) A device whose Vulkan driver is missing or on the broken-driver list draws through OpenGL ES 3 where
-  the app added the `gles` library (kompoz-gpu-gles); without it, it isn't supported. The OpenGL ES backend has been
-  cross-compiled and linted for Android only: it has not run on a phone or the emulator yet (its EGL surface made
-  again as the SurfaceView's window changes is untried).
+  the app added the `gles` library (kompoz-gpu-gles); without it, it isn't supported. The OpenGL ES backend has run on
+  one phone (Xiaomi 14 Ultra, Adreno 750, `KOMPOZ_GPU=gles`): it draws, and its EGL surface is made again as the
+  SurfaceView's window changes (turned, sent to the background and back); not on the emulator, nor on a device
+  without Vulkan.
 - Each popup and dialog has its own `WindowInfo` (as Compose's own windows), but its window focus is KompozR's: the
   topmost focusable one is focused while the activity's window is; a popup that shows above a dialog the system draws
   (another app's, the input method's picker) isn't told apart.
@@ -91,7 +92,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   activity's own objects of an app's Java or Kotlin code (fields of its `KompozActivity` subclass) is the activity's,
   made anew. A process the system kills is started again from nothing (the saved state of `rememberSaveable` aside).
 - The accessibility tree of what shows doesn't leave out nodes covered by their siblings.
-- Hot restart (`kompoz dev android`) has not been run on a device or emulator yet.
+- Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
+  of the framework's is built, installed or restarted with its state kept; not on the emulator.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
 - Precision pointer sizing (smaller components while a mouse and keyboard are attached) isn't turned on: Android's
   input devices aren't listened to, so it stays off as on the desktop.
@@ -137,8 +139,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   alpha channel (a context's can't change as a native layer comes), made opaque at each frame's end while nothing
   shows through it. It has run the GPU tests on Linux (Mesa's Intel driver and llvmpipe, NVIDIA's), on the web in
   headless Chrome, Firefox (on Xvfb, llvmpipe: headless Firefox on Linux makes no WebGL context) and WebKit; CI
-  runs the Counter and the native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; never on
-  an Android device.
+  runs the Counter and the native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; on Android
+  one phone (Adreno 750) by hand.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
   the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,

@@ -1,0 +1,90 @@
+# KompozR üzerine kütüphaneler
+
+KompozR'ın kendi eklentileri (Material 3, medya, WebView …) çekirdeğinin üzerindeki kütüphanelerdir ve herkes aynı biçimde bir tane yazabilir: bir bileşen paketi (bir puanlama çubuğu, bir takvim, bir grafik türü) ya da platform parçalarıyla bir hizmet (bir algılayıcı, bir ödeme sayfası). Bu sayfa böyle bir kütüphanenin uyduğu kurallardır; böylece bir uygulama onu KompozR'ın kendininkiler gibi, aynı denetimlerle ve aynı sözle ekler. In English: [libraries.md](../en/libraries.md).
+
+`kompoz new --library <ad>` bu kurallara uyan bir tane yazar: manifesti, `prelude`'u ile bir composable, ekransız bir test, bir README.
+
+```bash
+kompoz new --library calendar-kompoz
+cd calendar-kompoz && cargo test
+```
+
+## Ad
+
+- `kompoz`, `kompoz-*` ve `kompozr*` platformun kendi crate'lerinin adlarıdır: üçüncü bir tarafın kütüphanesi başka bir ad alır (crates.io izin verir, KompozR'ın kataloğu ve araçları vermez: bir `kompoz-` crate'ini KompozR'ınkilerden biri sayarlar).
+- KompozR için olduğunu söyleyen bir ad bulunmasını kolaylaştırır: `calendar-kompoz`, `<markanız>-kompoz-charts`.
+- Bir Compose kütüphanesinin aktarımı, KompozR'ın kendi aktarımları gibi, özgün olanın adını açıklamasında ve README'sinde korur ("…'in compose-ratingbar'ının KompozR aktarımı").
+
+## Manifest
+
+[Manifest standardının](manifest.md) paket anahtarları, `part = "library"` ve çalıştığı çekirdek:
+
+```toml
+[package]
+name = "calendar-kompoz"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"           # KompozR'ın en düşük Rust sürümü ya da daha yenisi
+license = "Apache-2.0"          # SPDX: dosyalarınızın lisansı
+description = "A month calendar for KompozR apps"
+repository = "https://github.com/example/calendar-kompoz"
+keywords = ["kompozr", "compose", "gui"]
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4"                    # onunla derlenip test edildiği çekirdek sürümleri
+
+[dependencies]
+kompoz = { version = "0.4", default-features = false, features = ["material3"] }
+
+[dev-dependencies]
+kompoz = { version = "0.4", features = ["material3", "test"] }
+```
+
+- **`core`**, kütüphaneyi onunla derleyip test ettiğiniz çekirdek sürümleridir, Cargo'nun gereksinim sözdizimiyle; `kompoz` bağımlılığınız da aynısını ister. Çekirdeğini almadığı bir uygulama ilk makrosunda başarısız olur ve kütüphanenizin hangi sürümünün o çekirdeği aldığını söyler (rehberin 1. bölümü, "Sürümler ve uyumluluk"). Onu yalnızca test ettiğiniz bir çekirdek için genişletin.
+- **`kompoz`'a** `default-features = false` ve kullandığınız özelliklerle (`material3`, `icons`, `media` …) bağlanın, fazlasıyla değil: kütüphanenizi ekleyen uygulama sizin gerektirdiğinizi derler, başka bir şey değil. Başka bir kütüphanenin varsayılan özelliklerini asla açmayın. KompozR'ın kendi crate'leri de (`kompoz-ui`, `kompoz-material3` …) doğrudan anılabilir, her biri aynı gereksinimle; `#[doc(hidden)]` ögeleri API değildir ve haber verilmeden değişir.
+- **`rust-version`**, KompozR'ın en düşük Rust sürümüdür (Rust 1.95), ya da gerekiyorsa daha yenisi.
+- Cargo'nun görmedikleri, KompozR'ın kütüphanelerinde olduğu gibi yanında bildirilir: Android modülü (`[package.metadata.kompoz.android]`), web için JavaScript (`[package.metadata.kompoz.web]`), çalışırken yüklenen sistem kütüphaneleri (`[[package.metadata.kompoz.system]]`, çalışan sürümleriyle).
+
+`kompoz doctor`, aralarında sizinki de olan uygulama paketlerinin onun çekirdeğini alıp almadığını bildirir; standardın kendi denetimi (kompoz-api-index'in `manifest::check`'i) bir manifestte neyin yanlış olduğunu söyler.
+
+## API
+
+- **Compose'un biçimi.** Bir composable, Compose'un adlandırdığı gibi adlandırılmış bir `#[kompozable] pub fn`'dir (`Calendar`, `MonthHeader`), parametreleri Rust'ınkidir (`selected_date`, `on_date_click`), varsayılanı olan ilk parametre `modifier: Modifier`'dır. Varsayılanlar `#[default(…)]` ile verilir; bir durum tutucu `remember…State()`'tir; yuvalar `#[kompozable]` kapanışlardır. Kotlin imzasını, KompozR'ın crate'lerindeki gibi belge yorumuna yazın (`Kotlin: Calendar(selectedDate: LocalDate, …)`).
+- **Bir `prelude`.** `pub mod prelude`, uygulamanın onunla yazdıklarını (composable'lar, durumları, biçemleri ve varsayılanları) yeniden dışa açar; başka bir kütüphanenin prelude'unda adı olan hiçbir şeyi açmaz: bir uygulama birkaç prelude'u birden glob ile alır.
+- **KompozR'ınki gibi kararlı API sözü.** Anlamsal sürümleme: bir yama düzeltir, bir ara sürüm ekler, bir ana sürüm (0.x'te bir ara sürüm) uyumu kırar. Bir sürümde olan, kıran bir sürüme dek kalır ve ancak bir sürüm onu `#[deprecated(note = "use …")]` ile işaretledikten sonra gider (`#[kompozable]` işareti çağıranların andığı şeye koyar). KompozR kendi API'sini `cargo xtask api` ile denetler; bir kütüphane kendi deposunda rustdoc JSON'unun aynı karşılaştırmasını ya da `cargo-semver-checks`'i çalıştırabilir.
+- **Gereksiz `unsafe` yok.** Gereken yerde her blokta nedenini söyleyin (`// SAFETY:`) ve testleri Miri altında çalıştırın.
+
+## Kotlin sözdizimi
+
+Uygulamalar KompozR'ı Kotlin sözdizimiyle de yazar (`kompoz_file!`, `kompoz! { … }`). Kotlin ön ucunun bir kütüphane hakkında bildiği, paketin içinde manifestin yanında gönderilen **dizin parçalarıdır**: `kompoz-index/kotlin.txt` (ögeleri, Kotlin adları, parametreleri ve varsayılanları) ve `kompoz-index/macros.txt` (makroların yeniden yazdıkları). Ön uç bunları derlerken uygulamanın bağımlılıklarında bulur.
+
+- Kotlin paketi kendi ters alan adınızdır (`com.example.calendar`); asla `androidx.*`, `dev.kompozr.*` ya da `plyg.kompozr.*` değil.
+- `kompoz-index/` klasörünü crate ile gönderin (`[package]` içindeki daraltılmış bir `include` onu da saymalı).
+- KompozR kendi crate'lerinin parçalarını `cargo xtask kotlin-index` ile yazar. `kompoz` aracı henüz üçüncü bir tarafınkini yazmıyor (Kotlin paketi manifestten alınarak `kompoz index` olarak planlandı): o zamana dek üçüncü bir tarafın kütüphanesi Rust sözdiziminden çağrılır, bir Kotlin dosyası onu bir Rust bloğuyla anar. [Bilinen sınırlar](../../limits.tr.md) durumun nerede olduğunu söyler.
+
+## Platform parçaları
+
+Bir platform için kodu olan bir kütüphane (bir hizmet, yerel bir görünüm) onu kendisi taşır, asla uygulamanın içinde değil:
+
+- **Kayıt.** `kompoz_platform_sys::library!(Library::new("calendar-kompoz").on_start(start))`: platform her kütüphanenin kurucularını başlarken bir kez, sabit bir sırayla çalıştırır; crate'e bağlı bir uygulama onu bağlar (KompozR'ın kendininkiler için bunu şemsiyenin özellikleri yapar; crate'leri doğrudan anan bir uygulama bir kez `kompoz_platform::link_libraries!(calendar_kompoz)` yazar).
+- **Android.** Crate'in yanında bir Gradle modülü (`android/`), ad alanı sizin Kotlin paketiniz, `[package.metadata.kompoz.android]` içinde bildirilir; manifesti gerektirdiği izinleri ve bileşenleri bildirir, bunlar bir uygulamanınkine yalnızca uygulamada kütüphaneniz varsa birleştirilir. JNI yerel işlevlerini, KompozR'ın kütüphanelerinde olduğu gibi, kütüphanenin kurucusu kaydeder.
+- **Web.** Kendine ait bir JavaScript modülü (`[package.metadata.kompoz.web] module`), platformun payından sonra yüklenir.
+- **Sistem kütüphaneleri** çalışırken yüklenir (dlopen), çalışan sürümleriyle bildirilir ve yoklukları çökme değil bir bildirimdir (`required = true` değilse).
+- **İzinler** yalnızca modülünüzün manifestinde ve yalnızca kullandıklarınız; her birinin neden gerektiğini README'de söyleyin.
+
+## Lisanslar
+
+- `license`, dosyalarınız için bir SPDX ifadesidir; lisans metinleri crate ile gönderilir (`LICENSE` ya da `LICENSE-APACHE` ve `LICENSE-MIT`).
+- Bir aktarım özgününün lisansını ve telif satırlarını korur (dosyalarda ve bir `NOTICE` içinde) ve neyden aktarıldığını söyler.
+- Crate'in içinde başka bir lisansla gelen kod (bir çözücü, bir yazı tipi) bunu kendi klasöründe ve README'de söyler; bir patent lisansı (AV1'inki) ya da copyleft bir lisans (GPL) açıklamada söylenir: kütüphanenizi bağlayan bir uygulama ona bağlı olur ve `kompoz licenses` onu uygulamanın bildirimlerinde listeler.
+
+## Testler
+
+- `kompoz::test` ile ekransız testler (geliştirme bağımlılığı olarak `test` özelliğiyle `kompoz`): `KompozTestRule` ile oluşturun, düğümleri gösterdikleriyle ya da test etiketleriyle bulun, onlar üzerinde eylemde bulunun, neyin değiştiğini ve neyin çizildiğini denetleyin. KompozR'ın kendi testleri tek bir iş parçacığında, kendi programları olarak çalışır (`[[test]] harness = false`): şablonunkiler de öyle.
+- Her composable'ın bir testi vardır; bir aktarım özgününün davranışıyla karşılaştırır (onun testleri, aktarılmış olarak).
+- Onu kendi CI'ınızda `core`'unun aldığı en eski ve en yeni çekirdekle, her özelliği tek başına ve hepsi birlikte, kodu olan her platformda derleyip test edin.
+
+## Yayımlama
+
+Onu crates.io'da her zamanki gibi yayımlayın (`cargo publish`); `kompoz-index/` klasörü, Android modülü ve web JavaScript'i paketin içindedir. Bir uygulama onu `cargo add calendar-kompoz` ile ekler; KompozR'ın kataloğu (22. aşama) bu kurallara uyan kütüphaneleri, çalıştıkları çekirdeklerle birlikte listeler.

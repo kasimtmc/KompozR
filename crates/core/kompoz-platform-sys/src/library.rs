@@ -31,6 +31,7 @@
 //! | [`on_jni_load`](Library::on_jni_load) | once per process (Android): the library's natives registered | `JNI_OnLoad`, after the core's natives |
 //! | [`on_start`](Library::on_start) | per platform start, once until it stops (the display connected, the JNI env and context, the loop's handles there) | see below |
 //! | [`on_stop`](Library::on_stop) | per platform stop, reverse order, only for those started | see below |
+//! | [`on_info`](Library::on_info) | (stage 20) when `KOMPOZ_INFO=1`'s block is written, after the start hooks: a line of what it installed | the app core, after the first window's GPU started |
 //!
 //! | Platform | [`start_libraries`] | [`stop_libraries`] |
 //! |---|---|---|
@@ -165,12 +166,13 @@ pub struct Library {
     jni_load: Option<fn(&JniLoad)>,
     start: Option<fn(&Start)>,
     stop: Option<fn(&Stop)>,
+    info: Option<fn() -> String>,
 }
 
 impl Library {
     /// A library named `name` (its crate's name, `kompoz-mpv`: what orders it and what the log says), no hooks yet.
     pub const fn new(name: &'static str) -> Library {
-        Library { name, rank: 0, register: None, jni_load: None, start: None, stop: None }
+        Library { name, rank: 0, register: None, jni_load: None, start: None, stop: None, info: None }
     }
 
     /// Where it goes among the others: lower first, 0 unless said (equal ranks by name). For a library whose
@@ -202,6 +204,18 @@ impl Library {
     pub const fn on_stop(mut self, hook: fn(&Stop)) -> Library {
         self.stop = Some(hook);
         self
+    }
+
+    /// (stage 20) What it says of itself in `KOMPOZ_INFO=1`'s block, after it started (a media library: the engine it
+    /// installed for the platform): a line's text, empty for nothing.
+    pub const fn on_info(mut self, hook: fn() -> String) -> Library {
+        self.info = Some(hook);
+        self
+    }
+
+    /// Its line of `KOMPOZ_INFO`'s block ([`on_info`](Library::on_info)): none if it says nothing.
+    pub fn info(&self) -> Option<String> {
+        self.info.map(|hook| hook()).filter(|line| !line.is_empty())
     }
 
     /// Its name.
@@ -303,6 +317,11 @@ static STATE: Mutex<State> = Mutex::new(State {
 
 fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// (stage 20) The platform the libraries were started on, none before (or after it stopped).
+pub fn started_platform() -> Option<PlatformKind> {
+    state().started.map(|s| s.platform)
 }
 
 /// The libraries of the program in the order their hooks run: the linked ones and the added ones, each name once

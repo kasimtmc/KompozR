@@ -3,6 +3,7 @@ name = "kompoz-chiptextfield"
 description = "KompozR's port of dokar3's ChipTextField (Material 3): ChipTextField, OutlinedChipTextField, BasicChipTextField, Chip, ChipTextFieldState"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

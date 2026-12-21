@@ -3,6 +3,7 @@ name = "xtask"
 description = "KompozR's development tasks: `cargo xtask shaders [--check]` compiles the GPU renderer's shaders, `cargo xtask wayland [--check]` generates the Wayland protocols' Rust, `cargo xtask kotlin-index [--check]` writes the API index, `cargo xtask material3-tokens|material3-strings|material-icons [--check]` convert material3's tokens and texts and the material icons from their sources jars, `cargo xtask web …` tests apps on the web, `cargo xtask tzdata` makes the web's time zone database; `cargo xtask new|package|dev|check|preview|web build|serve|windows-dist` run the kompoz tool"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

@@ -3,6 +3,7 @@ name = "kompoz-preview-fixture"
 description = "kompoz-preview's tests' fixture: previews in a crate of their own (the registry gathers several crates'), and a program showing them (kompoz-lsp's preview tests render them)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

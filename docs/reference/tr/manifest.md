@@ -1,0 +1,136 @@
+# Manifest standardı
+
+Bir KompozR paketi ne olduğunu `Cargo.toml`'unda söyler: Cargo'nun kendi `[package]` alanlarıyla ve KompozR'ın tablosu `[package.metadata.kompoz]` ile. Bu tablo iki tür pakette bulunur:
+
+- **bir uygulama**: her platformdaki kimliği ve paketlerinin onun hakkında söyledikleri (`kompoz package` bunları okur; `app_id!()` kimliğini derleme anında okur);
+- **bir KompozR paketi**, yani `part` anahtarı olan paket: platformun çekirdeğinin bir crate'i, bir eklenti kütüphanesi (KompozR'ın kendisininki ya da üçüncü bir tarafınki, bkz. [kütüphaneler](libraries.md)) ya da bir araç: ne olduğu, hangi çekirdekle çalıştığı ve Cargo'nun onda görmedikleri (Android modülü, web için JavaScript'i, yüklediği sistem kütüphaneleri).
+
+Standart, platformdaki tek bir tablodur (kompoz-api-index'in `manifest` modülü; `kompoz` aracı da bu crate'e bağlıdır): `cargo xtask manifests --check` (CI'ın linux işi) deponun her manifestini ona göre denetler, bu sayfanın iki dilde de her anahtarı andığını da. Standardın bilmediği bir anahtar hatadır ve en yakın bilinen anahtar önerilir (`mime_type`? `mime_types`), böylece bir yazım hatası sessizce yok sayılmaz; yanlış türde bir değer ya da anahtarın almadığı bir değer de hatadır. In English: [manifest.md](../en/manifest.md).
+
+## Bir uygulama
+
+```toml
+[package]
+name = "notes"
+version = "1.2.0"                 # uygulamanın her platformdaki sürümü
+description = "Notes, kept in sync across your devices."
+license = "MIT"
+authors = ["Ada Lovelace <ada@example.com>"]
+homepage = "https://example.com/notes"
+edition = "2024"
+
+[dependencies]
+kompoz = { version = "0.4", features = ["material3", "icons"] }
+
+[package.metadata.kompoz]
+id = "com.example.notes"
+name = "Notes"
+summary = "Notes, kept in sync"
+developer = "Example Ltd."
+maintainer = "Ada Lovelace <ada@example.com>"
+icons = ["icons/icon-16.png", "icons/icon-32.png", "icons/icon-48.png", "icons/icon-256.png"]
+categories = ["Office", "Utility"]
+mime_types = ["text/markdown", "x-scheme-handler/notes"]
+opens = "uris"
+include = ["assets"]
+licenses = ["fonts/OFL.txt"]
+```
+
+### Cargo'nun alanları
+
+| Alan | KompozR'ın ondan yaptığı |
+|---|---|
+| `name` | programın adı; aşağıdaki `name` verilmediğinde uygulamanın adı (baş harfi büyük) |
+| `version` | uygulamanın her yerdeki sürümü: AppStream'in sürüm kaydı, .deb, .rpm ve AUR paketlerininki, macOS'un `CFBundleShortVersionString` ve `CFBundleVersion` değerleri, Windows'un dosya ve ürün sürümü (derleme betiğinin kaynakları), Android'in `versionName` değeri. Anlamsal sürümleme (`1.2.0`) |
+| `description` | paketlerin uzun açıklaması; `summary` verilmediğinde ilk cümlesi özettir |
+| `license` | paketlerin lisansı (bir SPDX ifadesi) |
+| `authors` | `maintainer` verilmediğinde bakımcı (adresi olan ilk yazar) |
+| `homepage`, `repository` | AppStream'in ve paketlerin ana sayfası (ana sayfa yoksa depo) |
+
+### `[package.metadata.kompoz]`
+
+KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır; deponun dışında uygulamayı paketlemek için `id` gerekir.
+
+| Anahtar | Tür | Varsayılan | Ne olduğu |
+|---|---|---|---|
+| `id` | metin | (yok) | Uygulamanın kimliği, üç ya da daha çok parçalı ters DNS (`com.example.notes`; harfler, rakamlar ve `_`, `-` son parçada olmaz): Wayland'in `app_id`'si, X11'in `WM_CLASS`'ı, Windows'un AppUserModelID'si, masaüstü girdisinin ve AppStream'in kimliği, Flatpak'inki, macOS'un paket kimliği, Android'in uygulama kimliği. `kompoz::app_id!()` onu derleme anında okur, böylece çalışan uygulama ile paketleri aynı kimliği söyler. Sizindir: uygulama yayımlandıktan sonra asla değiştirmeyin |
+| `name` | metin | paketin adı | İnsanların gördüğü ad: menüler, pencere listesi, mağazalar, macOS paketi |
+| `summary` | metin | açıklamanın ilk cümlesi | Ne olduğunu söyleyen tek satır (AppStream, .deb, .rpm) |
+| `developer` | metin | kimliğin alan adı | Onu yapan (AppStream'in geliştiricisi, macOS'un telif satırı) |
+| `maintainer` | metin | adresi olan ilk yazar | `Ad <posta@example.com>`: .deb, .rpm ve AUR paketlerinin bakımcısı (Debian'ın araçları bir adres ister) |
+| `icons` | metinler | `icons/*.png` | Simgeleri: manifestin yanındaki kare PNG dosyaları (16, 32, 48, 256 piksel ve daha büyükleri); her platform gereken boyutları alır (Windows'un .ico'su, macOS'un .icns'i, masaüstünün hicolor teması, Android'in başlatıcısı) |
+| `categories` | metinler | `["Utility"]` | Menü kategorileri, [freedesktop'unkiler](https://specifications.freedesktop.org/menu-spec/latest/category-registry.html) (`AudioVideo`, `Development`, `Graphics`, `Office` …); ilki ana kategoridir (.deb'in bölümü, .rpm'in grubu) |
+| `mime_types` | metinler | yok | Açtığı dosya türleri (`image/png`) ve karşıladığı URI şemaları (`x-scheme-handler/notes`): masaüstü girdisinin `MimeType` değeri, böylece "Birlikte aç" onu önerir |
+| `opens` | metin | türler arasında bir şema varsa `"uris"`, yoksa `"files"`, tür yoksa `"nothing"` | Birden çoğu birden nasıl verilir: `"files"` (yollar, `%F`), `"uris"` (`%U`), `"nothing"` |
+| `include` | metinler | yok | Programın yanında gönderilen, çalışırken okuduğu dosyalar ve klasörler |
+| `licenses` | metinler | yok | Crate'inkinin dışındaki kendi lisans dosyaları (bir yazı tipinin OFL'si, çizimlerinki), onunla gönderilir |
+| `authentication` | metin | yok | Neden kimlik doğrulaması istediği: kimlik doğrulama kütüphanesinin istemi (`kompoz-authentication`; Linux'ta polkit'in iletisi). Uygulamada kütüphane yoksa paketleme bunu söyler |
+| `mpv` | doğru ya da yanlış | mpv kütüphanesini bağlayıp bağlamadığı | Paketlerinin libmpv'yi taşıyıp taşımadığı (AppImage ve Flatpak taşır; .deb, .rpm ve AUR paketi sistemdekine bağlanır) |
+
+### Sürümü
+
+Uygulamanın sürümü Cargo'nun `version` alanıdır, her platform için tektir. Android'de bir de yalnızca artan tam sayı `versionCode` vardır: uygulamanın Android projesininkidir (`android/app/build.gradle.kts` dosyasındaki `versionCode`, `kompoz new --android`'in yaptığı projede); bir mağazada yayımladığınız her sürümde artırın.
+
+### Neler yapabileceği: izinler
+
+Bir uygulama KompozR kütüphanelerinin izinlerini bildirmez: her kütüphane kendi izinlerini getirir, yalnızca uygulamada o kütüphane varsa. Android'de her kütüphanenin modülü izinlerini ve bileşenlerini bildirir, bunlar uygulamanın manifestine birleştirilir (`CAMERA` `camera` ile, `POST_NOTIFICATIONS` ve iş servisi `notifications` ile, `USE_BIOMETRIC` `authentication` ile gelir …): kütüphanesi olmayan bir uygulamada bunların hiçbiri olmaz (`kompoz package android --check` bunu söyler). Flatpak'in korumalı alan izinleri, .deb ve .rpm'in sistem bağımlılıkları ve macOS'un kullanım açıklamaları (`camera` ile `NSCameraUsageDescription`) da kütüphaneleri aynı biçimde izler. Uygulamanın kütüphanelerinin ötesinde kendisinin istedikleri kendi Android manifestine yazılır (`android/app/src/main/AndroidManifest.xml`, `kompoz new --android` yapar): `<uses-permission android:name="android.permission.RECORD_AUDIO" />`. Çalışırken `LocalPermissions` kullanıcıya sorar (rehberin 10. bölümü).
+
+### Dosya türleri ve URI şemaları
+
+`mime_types` ve `opens` masaüstü girdisinin `MimeType` ve `Exec` (`%F`, `%U`) değerlerini yapar: Linux masaüstleri uygulamayı "Birlikte aç" içinde önerir ve onu dosyalarla ya da URI ile başlatır (`xdg-open notes://item/42`). Yollar ya da URI'lar uygulamaya programının argümanları olarak ulaşır.
+
+### İmzalama
+
+Manifest asla bir imzalama anahtarı, sertifika ya da parola taşımaz: imzalama yayımcınındır, kaynakların dışındadır. Bugün `kompoz package android` hata ayıklama anahtarıyla imzalanmış bir hata ayıklama APK'sı yapar; macOS paketi ad hoc imzalanır (kimliksiz); Linux ve Windows paketleri imzalanmaz. Bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın (`apksigner`, `codesign`, `signtool`, depoların anahtarları); araç sizin anahtarınızla imzalamaya başladığında anahtarı paketleme anında alacak, asla `Cargo.toml`'dan değil.
+
+## Bir KompozR paketi
+
+Platformun kendi crate'leri, eklenti kütüphaneleri (KompozR'ınkiler `crates/libs` altında, üçüncü bir tarafınkiler: [kütüphaneler](libraries.md)) ve araçlar ne olduklarını söyler. CI platformunkileri `cargo xtask versions --check` ile korur; o, Android tablosunu modülün Gradle dosyasından da yazar.
+
+```toml
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media"
+min-sdk = 29
+compile-sdk = 36
+maven = ["androidx.media3:media3-exoplayer:1.11.1"]
+
+[package.metadata.kompoz.web]
+module = "src/web/media.js"
+files = ["src/web/decoder-worker.js"]
+
+[[package.metadata.kompoz.system]]
+name = "GStreamer"
+version = ">=1.22"
+platforms = ["linux"]
+files = ["libgstreamer-1.0.so.0"]
+required = false
+note = "playbin3; gst-plugins-base and -good for the common formats"
+```
+
+| Anahtar | Tür | Ne olduğu |
+|---|---|---|
+| `part` | metin, zorunlu | Ne olduğu: `"core"` (çekirdeğin bir crate'i, onunla yayımlanır, sürümü çekirdeğinkidir), `"library"` (bir eklenti), `"tool"` |
+| `core` | metin | Bir kütüphanenin ve bir aracın: çalıştığı çekirdek sürümleri, Cargo'nun gereksinim sözdizimiyle (`"0.3.0"`, `">=0.3, <0.5"`). Çekirdeğin crate'lerine bağımlılıkları da aynısını ister. Bir çekirdek crate'inde olmaz |
+| `android` | tablo | Crate'inin yanındaki Android modülü: |
+| `android.module` | metin | modülün manifestin yanındaki klasörü (`android`) |
+| `android.namespace` | metin | modülün ad alanı, Kotlin paketi (`dev.kompozr.media`; üçüncü bir tarafınki kendi alan adında) |
+| `android.min-sdk` | tam sayı | üzerinde çalıştığı en düşük Android SDK düzeyi |
+| `android.compile-sdk` | tam sayı | derlendiği SDK düzeyi |
+| `android.maven` | metinler | getirdiği Maven yapıtları (`group:artifact:version`) |
+| `web` | tablo | Web'deki JavaScript'i: |
+| `web.module` | metin | sayfanın yapıştırıcısındaki payı, kütüphane bağlandıkça yüklenir (`src/web/media.js`) |
+| `web.files` | metinler | yanında sunulan dosyalar (bir worker'ın betiği) |
+| `system` | tablo dizisi | Çalışırken yüklediği her sistem kütüphanesi (`kompoz doctor` bunları bildirir; test edilmiş küme bunları taşır): |
+| `system.name` | metin, zorunlu | ne olduğu (`libmpv`, `GStreamer`, `WPE WebKit`) |
+| `system.version` | metin | çalışan sürümleri (`>=0.35`); yoksa: herhangi biri |
+| `system.platforms` | metinler | nerede: `linux`, `windows`, `macos`, `android`, `web` |
+| `system.files` | metinler | yüklenen dosyalar (`libmpv.so.2`, `libmpv-2.dll`) |
+| `system.required` | doğru ya da yanlış | paketin onsuz başarısız olup olmadığı (yoksa kullanılamadığını söyler ya da başka yola geçer) |
+| `system.note` | metin | bilinmesi gereken başka şeyler (gereken eklentiler, daha yeni bir sürümün kazandırdıkları) |
+
+Rehberin 1. bölümü ("Sürümler ve uyumluluk") çekirdek gereksiniminin, test edilmiş kümenin ve uyumluluk matrisinin birlikte nasıl çalıştığını anlatır.

@@ -72,9 +72,24 @@
 //! cargo xtask compat [--list] [--all]
 //!                                the compatibility matrix's pairs built: the releases' packages with the
 //!                                workspace's core and the workspace's with the releases' cores (compat.rs)
+//! cargo xtask api [--base <tag>] [--list]
+//!                                the API-break check: every package's public API under each feature set of the
+//!                                umbrella's matrix against the last release's (rustdoc's JSON on the pinned
+//!                                nightly), the breaks acknowledged in xtask/api-breaks.txt or deprecated in the
+//!                                release, a breaking version for a package with breaks (api.rs)
+//! cargo xtask msrv [--check]     the minimum Rust version: the workspace's `rust-version` against what its
+//!                                dependencies declare, every package inheriting it, the docs saying it (msrv.rs)
+//! cargo xtask manifests [--check | --keys]
+//!                                every package's [package.metadata.kompoz] against the manifest standard
+//!                                (kompoz-api-index's `manifest`: an app's keys, a KompozR package's), the files an
+//!                                app's names, the reference's pages naming every key (manifests.rs)
 //! cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>]
 //!                                the packages on crates.io in dependency order: what would be published checked
 //!                                (nothing published), or published by a maintainer's decision (publish.rs)
+//! cargo xtask fuzz list | run [<target>… | --group <group>… | --all] [--time <seconds>] [-- <libFuzzer's args>]
+//!                                the fuzz targets of fuzz/ (cargo-fuzz on nightly) run one at a time for a bounded
+//!                                time each, seeded from the test fixtures; `--check`: the list against
+//!                                fuzz/Cargo.toml (fuzz.rs)
 //! ```
 //!
 //! Std, and syn to read Rust sources (the workspace's own, already built for its macros): building the workspace
@@ -85,6 +100,7 @@ mod adaptive_strings;
 mod affected;
 mod android;
 mod android_packages;
+mod api;
 #[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
 mod budgets;
@@ -95,14 +111,17 @@ mod compose_l10n;
 mod compose_ui_strings;
 mod docs;
 mod features;
+mod fuzz;
 mod jar;
 mod json;
 mod kotlin_index;
 mod libraries;
 mod linked;
+mod manifests;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;
+mod msrv;
 mod png;
 mod publish;
 mod sha256;
@@ -135,7 +154,8 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      | cargo xtask tzdata [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \
                      build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
                      install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
-                     [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>]";
+                     [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>] | cargo xtask fuzz list | run … | --check (cargo \
+                     xtask fuzz for its usage)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -179,8 +199,12 @@ fn main() -> ExitCode {
         ["preview", rest @ ..] => tool::run(&workspace(), "preview", rest),
         ["check", rest @ ..] => tool::run(&workspace(), "check", rest),
         ["versions", rest @ ..] => versions::run(&workspace(), rest),
+        ["api", rest @ ..] => api::run(&workspace(), rest),
+        ["msrv", rest @ ..] => msrv::run(&workspace(), rest),
+        ["manifests", rest @ ..] => manifests::run(&workspace(), rest),
         ["compat", rest @ ..] => compat::run(&workspace(), rest),
         ["publish", rest @ ..] => publish::run(&workspace(), rest),
+        ["fuzz", rest @ ..] => fuzz::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())

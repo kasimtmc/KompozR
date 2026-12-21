@@ -19,7 +19,9 @@ pub(crate) mod system_chain;
 mod variation;
 mod weight;
 
-pub use collection::{CollectionFace, FontCollection, FontCollectionOptions, FontFamilyId, load_font_file};
+pub use collection::{
+    CollectionFace, FontCollection, FontCollectionOptions, FontFamilyId, load_font_file, scan_system_fonts_ahead,
+};
 pub use family::{FontFamily, FontListFontFamily, GenericFontFamily};
 pub use feature::{FontFeature, parse_feature, parse_font_feature_settings};
 pub use font::{DeviceFontFamilyName, Font, FontLoadingStrategy, FontSource, font_file};
