@@ -332,6 +332,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   through a slice taken before the write, the rule written down). The decoder itself was not affected.
 - CONTRIBUTING (both languages) says how to run Miri locally.
 
+### Fuzzing: the parsers and decoders of untrusted input (stage 20)
+
+- A `fuzz/` crate (its own workspace: nobody else builds it) of 20 cargo-fuzz targets in five groups: `kotlin`
+  (the Kotlin lexer and parser, the translator), `linux` (D-Bus messages, encoded back the same; the Wayland events'
+  decoders), `graphics` (XML, vector drawables, SVG, path data, images), `codecs` (AV1, VP8, VP9, Theora, Opus,
+  Vorbis, MP3, FLAC) and `media` (the container probes, the demuxers, HLS/DASH/Smooth Streaming manifests).
+- `cargo xtask fuzz list`, `cargo xtask fuzz run <target>… | --group <g> | --all [--time <s>]`: each target for a
+  bounded time with ASan and overflow checks, its corpus seeded from the tests' fixtures (a few small seeds are
+  committed under `fuzz/seeds/`); `cargo xtask fuzz --check` holds the table and `fuzz/Cargo.toml` together.
+- A weekly workflow, `fuzz-weekly.yml` (and by hand: its seconds and group), runs each group's targets; crashes are
+  kept as artifacts for 7 days. Changes to `fuzz/` alone start no job of CI.
+- Under `cfg(fuzzing)` FLAC's and Ogg's (Theora) checksums are not checked, so mutated input reaches the decoders.
+- Fixed, all found by the fuzzing, each with a regression test: an overflow reading an ASF object's length (and the
+  four-character-code readers' offsets); a hang of the FLAC demuxer's frame search on its last 16 bytes; a panic on
+  a Smooth Streaming `CodecPrivateData` with non-ASCII characters; an overflow of an AVI stream header's duration; HLS
+  playlists' overflows on the largest sequence numbers, durations and byte ranges; an overflow on a DASH byte range
+  that runs backward; Smooth Streaming's and DASH's
+  repeat counts and durations asking for gigabytes of segments (each track now lists at most `MAX_SEGMENTS`,
+  200,000).
+- CONTRIBUTING (both languages) says how to run the fuzzing locally.
+
 ### One Kotlin package scheme for the Android parts (stage 20, breaking)
 
 - The core's Android classes (`KompozRuntime`, `KompozActivity`, `KompozService`, …) stay in `dev.kompozr`; each

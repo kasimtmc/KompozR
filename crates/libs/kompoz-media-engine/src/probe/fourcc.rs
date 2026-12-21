@@ -1,19 +1,19 @@
 //! (stage 19) What Microsoft's containers (AVI, ASF) say of their tracks alike: a picture's `BITMAPINFOHEADER` and
 //! its codec's FourCC, a sound's `WAVEFORMATEX` and its format tag, as Android names their codecs.
 
-/// A little-endian u16 at `at`.
+/// A little-endian u16 at `at` (none past the end, however far: `at` is often a file's number).
 pub(super) fn u16_le(b: &[u8], at: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?))
+    Some(u16::from_le_bytes(b.get(at..at.checked_add(2)?)?.try_into().ok()?))
 }
 
 /// A little-endian u32 at `at`.
 pub(super) fn u32_le(b: &[u8], at: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
+    Some(u32::from_le_bytes(b.get(at..at.checked_add(4)?)?.try_into().ok()?))
 }
 
 /// A little-endian u64 at `at`.
 pub(super) fn u64_le(b: &[u8], at: usize) -> Option<u64> {
-    Some(u64::from_le_bytes(b.get(at..at + 8)?.try_into().ok()?))
+    Some(u64::from_le_bytes(b.get(at..at.checked_add(8)?)?.try_into().ok()?))
 }
 
 /// A picture as a `BITMAPINFOHEADER` describes it: its size (rows bottom up or top down alike) and its codec's FourCC.

@@ -256,10 +256,11 @@ pub fn parse_media(text: &str, url: &str, track: &mut StreamTrack) -> Result<Med
             continue;
         } else {
             let segment_url = resolve_url(url, line);
-            let number = sequence + index;
+            // (The playlist's numbers and times are its word: as far as they go, not past it.)
+            let number = sequence.saturating_add(index);
             index += 1;
             let mut s = Segment::new(segment_url.clone(), rel, duration_us, number);
-            rel += duration_us;
+            rel = rel.saturating_add(duration_us);
             if let Some(mut r) = range.take() {
                 // A range without its offset follows the previous range of the same file.
                 if r.offset == u64::MAX {
@@ -268,7 +269,7 @@ pub fn parse_media(text: &str, url: &str, track: &mut StreamTrack) -> Result<Med
                         _ => 0,
                     };
                 }
-                last_range_end = Some((segment_url.clone(), r.offset + r.length));
+                last_range_end = Some((segment_url.clone(), r.offset.saturating_add(r.length)));
                 s.range = Some(r);
             }
             s.discontinuity = std::mem::take(&mut discontinuity);
@@ -286,15 +287,15 @@ pub fn parse_media(text: &str, url: &str, track: &mut StreamTrack) -> Result<Med
         let start = if let Some(same) = previous.iter().find(|p| p.number == first.number) {
             same.start_us
         } else if let Some(last) = previous.last().filter(|l| l.number < first.number) {
-            let missing = (first.number - last.number - 1) as i64;
-            last.end_us() + missing * info.target_duration_us
+            let missing = i64::try_from(first.number - last.number - 1).unwrap_or(i64::MAX);
+            last.end_us().saturating_add(missing.saturating_mul(info.target_duration_us))
         } else {
             first.start_us
         };
-        start - first.start_us
+        start.saturating_sub(first.start_us)
     });
     for s in segments.iter_mut() {
-        s.start_us += base;
+        s.start_us = s.start_us.saturating_add(base);
     }
     if init.is_some() {
         track.init = init;
@@ -435,6 +436,27 @@ trk-v480.m3u8
     const VOD: &str = "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:0\n\
         #EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-MAP:URI=\"hls-init.mp4\"\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:2.000,\n\
         hls-0.m4s\n#EXTINF:2.000,\nhls-1.m4s\n#EXTINF:2.000,\nhls-2.m4s\n#EXT-X-ENDLIST\n";
+
+    /// (Found by fuzzing, `manifests`) A playlist's largest numbers — its media sequence, its segments' durations and
+    /// byte ranges — read again as a live playlist is: its segments' numbers and times as far as they go, no
+    /// overflow.
+    #[test]
+    fn the_largest_numbers_read() {
+        let text = "#EXTM3U\n#EXT-X-TARGETDURATION:1e300\n#EXT-X-MEDIA-SEQUENCE:18446744073709551615\n\
+            #EXTINF:1e300,\n#EXT-X-BYTERANGE:18446744073709551615@18446744073709551615\na.ts\n\
+            #EXTINF:1e300,\n#EXT-X-BYTERANGE:5\na.ts\n#EXTINF:-1e300,\nb.ts\n";
+        let mut track = StreamTrack::default();
+        parse_media(text, "http://h/p.m3u8", &mut track).unwrap();
+        assert_eq!(track.segments.len(), 3);
+        assert_eq!(track.segments[1].number, u64::MAX);
+        assert_eq!(track.segments[1].range.map(|r| r.offset), Some(u64::MAX));
+        // (a moving window: the first segment a later one, after one missing)
+        let later = "#EXTM3U\n#EXT-X-TARGETDURATION:1e300\n#EXT-X-MEDIA-SEQUENCE:5\n#EXTINF:1e300,\nc.ts\n";
+        track.segments.clear();
+        parse_media("#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:3\n#EXTINF:1e300,\nz.ts\n", "http://h/p.m3u8", &mut track).unwrap();
+        parse_media(later, "http://h/p.m3u8", &mut track).unwrap();
+        assert_eq!(track.segments[0].start_us, i64::MAX);
+    }
 
     // Nucleus's fixtures: hls-tracks.m3u8 (two variants, two audio languages, English subtitles).
     #[test]

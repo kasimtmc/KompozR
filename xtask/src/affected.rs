@@ -63,10 +63,17 @@ pub(crate) const EVERYTHING: &[&str] = &[
 /// READMEs against the guide's examples; `components-list --check`), or no check at all but the docs': the root's
 /// Markdown (README, CHANGELOG, CONTRIBUTING, PLAN), docs/ (its examples are a package: guide-examples).
 pub(crate) const DOCS: &[&str] = &["docs/**", "*.md", "LICENSE", "NOTICE"];
-/// Files outside the packages that no job reads: the other workflows (miri-weekly.yml runs on its own schedule), the
-/// install scripts (a user's, by hand).
-pub(crate) const NOTHING: &[&str] =
-    &[".gitignore", ".github/workflows/miri-weekly.yml", "scripts/install.sh", "scripts/install.ps1"];
+/// Files outside the packages that no job reads: the other workflows (miri-weekly.yml and fuzz-weekly.yml run on their
+/// own schedules), the fuzz targets (fuzz/: a workspace of its own, which fuzz-weekly.yml builds and runs), the install
+/// scripts (a user's, by hand).
+pub(crate) const NOTHING: &[&str] = &[
+    ".gitignore",
+    ".github/workflows/miri-weekly.yml",
+    ".github/workflows/fuzz-weekly.yml",
+    "fuzz/**",
+    "scripts/install.sh",
+    "scripts/install.ps1",
+];
 
 /// A platform: a target a job builds for, and whose code a package can carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

@@ -5,7 +5,9 @@
 
 use kompoz_media_engine::TimedMetadata;
 use kompoz_media_engine::TrackType;
-use kompoz_media_engine::streaming::{ByteRange, Container, Presentation, Segment, StreamTrack, resolve_url};
+use kompoz_media_engine::streaming::{
+    ByteRange, Container, MAX_SEGMENTS, Presentation, Segment, StreamTrack, resolve_url,
+};
 use roxmltree::Node;
 use std::collections::BTreeMap;
 
@@ -406,7 +408,9 @@ struct SegmentInfo {
 fn parse_range(text: &str) -> Option<ByteRange> {
     let (a, b) = text.trim().split_once('-')?;
     let (a, b): (u64, u64) = (a.trim().parse().ok()?, b.trim().parse().ok()?);
-    (b >= a).then_some(ByteRange { offset: a, length: b - a + 1 })
+    // (`then_some` would work out the length of a backward range too)
+    let length = b.checked_sub(a)?.checked_add(1)?;
+    Some(ByteRange { offset: a, length })
 }
 
 /// The segments a representation lists, from `period_start` (seconds) on.
@@ -458,9 +462,13 @@ fn segments_of(
                     .unwrap_or(time + d);
                 (((until - time) / d).ceil() as i64 - 1).max(0)
             };
-            for _ in 0..=repeats {
+            // (as many as `MAX_SEGMENTS` all told)
+            for _ in 0..=repeats.min((MAX_SEGMENTS - out.len()) as i64 - 1) {
                 out.push((time, d));
                 time += d;
+            }
+            if out.len() == MAX_SEGMENTS {
+                break;
             }
         }
         out
@@ -495,7 +503,7 @@ fn segments_of(
                     if !keep(t, d) {
                         continue;
                     }
-                    let number = start_number + n as u64;
+                    let number = start_number.saturating_add(n as u64);
                     let url = resolve_url(base, &expand_template(media, id, bandwidth, number, t as u64));
                     info.segments.push(make(url, t, d, number));
                 }
@@ -522,8 +530,8 @@ fn segments_of(
                     let pd = period_duration.ok_or("DASH: a period of unknown duration")?;
                     (0, ((pd * timescale) / d - 1e-9).ceil().max(0.0) as i64)
                 };
-                for i in first..first + count {
-                    let number = start_number + i as u64;
+                for i in first..first.saturating_add(count.min(MAX_SEGMENTS as i64)) {
+                    let number = start_number.saturating_add(i as u64);
                     let t = pto + i as f64 * d;
                     let url = resolve_url(base, &expand_template(media, id, bandwidth, number, t as u64));
                     let mut s = make(url, t, d, number);
@@ -557,7 +565,7 @@ fn segments_of(
                     continue;
                 }
                 let url = node.attribute("media").map_or_else(|| base.to_string(), |m| resolve_url(base, m));
-                let mut s = make(url, t, length, start_number + n as u64);
+                let mut s = make(url, t, length, start_number.saturating_add(n as u64));
                 s.range = node.attribute("mediaRange").and_then(parse_range);
                 info.segments.push(s);
             }
@@ -684,6 +692,31 @@ mod tests {
         );
         // (the representation's template keeps the set's initialization)
         assert_eq!(hi.init.as_ref().unwrap().url, "http://h/a/media/hi-init.mp4");
+    }
+
+    // (found by fuzzing: a backward range overflowed working out its length)
+    #[test]
+    fn backward_and_endless_ranges_are_none() {
+        assert_eq!(parse_range("7780-59"), None);
+        assert_eq!(parse_range("0-18446744073709551615"), None);
+        assert_eq!(parse_range("10-19"), Some(ByteRange { offset: 10, length: 10 }));
+    }
+
+    // (what Smooth Streaming's fuzzing found holds here too: a repeat count or a period's length doesn't ask for
+    // more than `MAX_SEGMENTS`)
+    #[test]
+    fn repeats_and_durations_stop_at_the_most_segments() {
+        let mpd = r#"<MPD type="static" mediaPresentationDuration="PT99999999999S">
+          <Period><AdaptationSet mimeType="video/mp4">
+            <Representation id="a" bandwidth="1"><SegmentTemplate media="$Number$" duration="1" startNumber="18446744073709551615"/></Representation>
+            <Representation id="b" bandwidth="1">
+              <SegmentTemplate media="$Time$"><SegmentTimeline><S d="1" r="9223372036854775807"/><S d="1"/></SegmentTimeline></SegmentTemplate>
+            </Representation>
+          </AdaptationSet></Period></MPD>"#;
+        let p = parse_mpd(mpd, "http://h/x.mpd", 0).unwrap();
+        assert_eq!(p.tracks[0].segments.len(), MAX_SEGMENTS);
+        assert_eq!(p.tracks[0].segments[1].number, u64::MAX);
+        assert_eq!(p.tracks[1].segments.len(), MAX_SEGMENTS);
     }
 
     #[test]

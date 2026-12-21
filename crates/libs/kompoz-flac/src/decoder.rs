@@ -1,7 +1,7 @@
 //! Frame decoding (RFC 9639 section 9): subframes, residuals, prediction, channel decorrelation.
 
 use crate::bits::BitReader;
-use crate::crc::crc16;
+use crate::crc::{CHECKED, crc16};
 use crate::frame::{ChannelMode, FrameHeader};
 use crate::{Error, StreamInfo, lpc};
 
@@ -133,7 +133,7 @@ impl FlacDecoder {
         r.align();
         let end = h.header_len + r.byte_pos();
         let crc = frame.get(end..end + 2).ok_or(Error::Truncated)?;
-        if crc16(&frame[..end]) != u16::from_be_bytes([crc[0], crc[1]]) {
+        if CHECKED && crc16(&frame[..end]) != u16::from_be_bytes([crc[0], crc[1]]) {
             return Err(Error::Invalid("frame CRC-16 mismatch"));
         }
         if predict {

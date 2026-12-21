@@ -1,6 +1,6 @@
 //! The frame header (RFC 9639 section 9.1).
 
-use crate::crc::crc8;
+use crate::crc::{CHECKED, crc8};
 use crate::{Error, StreamInfo};
 
 /// How a frame's channels are coded (RFC 9639 section 9.1.3).
@@ -140,7 +140,7 @@ impl FrameHeader {
             6 => Some(24),
             _ => Some(32),
         };
-        if b(pos)? != crc8(&bytes[..pos]) {
+        if b(pos)? != crc8(&bytes[..pos]) && CHECKED {
             return Err(Error::Invalid("frame header CRC-8 mismatch"));
         }
         let header = FrameHeader { block_size, sample_rate, channels, bits, variable, number, header_len: pos + 1 };
