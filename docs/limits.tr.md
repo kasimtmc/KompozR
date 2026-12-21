@@ -68,7 +68,12 @@ testleri ve gösteri uygulaması elle bakılarak. Aşağıdakiler elle denenmedi
 macOS yalnızca GitHub'ın sanal Mac'lerinde (Apple'ın sanallaştırılmış Metal aygıtı) çalıştı, gerçek bir Mac'te
 hiç çalışmadı.
 
-- VoiceOver ve Accessibility Inspector denenmedi; erişilebilirlik süreç içinde sınanır.
+- VoiceOver yalnızca sürekli tümleştirmenin sanal Mac'inde çalıştı. Her çalıştırmada bir sınama penceresi,
+  VoiceOver'ın okuduğu gibi başka bir süreçten Erişilebilirlik arayüzüyle okunur (roller, etiketler, değerler,
+  çerçeveler, üst öğeler, eylemler, odak, Sekme tuşu, bildirimler) ve VoiceOver imleci pencerede gezdirilir
+  (söyledikleri, bir düğmeye ve bir anahtara uyguladığı eylem). Rotor, hızlı gezinme, izleme dörtgeni komutları,
+  kabartma yazı, VoiceOver ile listeler, ızgaralar, iletişim kutuları ve kaydırma, Accessibility Inspector ve gerçek
+  bir Mac denenmedi.
 - Giriş yöntemleri: basılı tutunca açılan aksan menüsü, imleçten uzakta Japonca yeniden dönüştürme ve dikte
   düzeltmeleri denenmedi.
 - Durum öğeleri ve bildirimler elle (gerçek tıklamalar, koyu menü çubuğu, izin sorusu, bildirim balonları) ve

@@ -63,7 +63,11 @@ looked at by hand. The rest below has not been tried by hand.
 
 macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), never on a real Mac.
 
-- VoiceOver and Accessibility Inspector have not been tried; accessibility is tested in process.
+- VoiceOver has run only on CI's virtual Mac. Each run checks a test window read from another process through the
+  Accessibility API, as VoiceOver reads it (roles, labels, values, frames, parents, actions, focus, Tab,
+  notifications), and VoiceOver's cursor moved over it (what it says, its action on a button and a switch). The
+  rotor, quick nav, the trackpad commander, braille, lists, grids, dialogs and scrolling with VoiceOver, Accessibility
+  Inspector and a real Mac have not been tried.
 - Input methods: the press-and-hold accent menu, Japanese reconversion away from the caret and dictation
   corrections have not been tried.
 - Status items and notifications by hand (real clicks, the dark menu bar, the permission prompt, banners) and window

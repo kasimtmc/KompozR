@@ -200,7 +200,9 @@ pub fn kind_of(tree: &Snapshot, n: &AccessibilityNode, multi_line: bool) -> Kind
 /// text, whose value says it (VoiceOver would read it twice), nor for a field (its label is its title: see
 /// [`title_of`]).
 pub fn label_of(n: &AccessibilityNode, kind: &Kind) -> Option<String> {
-    if kind.role == role::STATIC_TEXT {
+    // (A field's label as its description too made VoiceOver say it twice: "merhaba, Ad, Ad, edit text", CI's
+    // macOS runner, 2026-12-21.)
+    if matches!(kind.role, role::STATIC_TEXT | role::TEXT_FIELD | role::TEXT_AREA) {
         return None;
     }
     let label = if n.label.is_empty() { n.pane_title.clone().unwrap_or_default() } else { n.label.clone() };
@@ -305,6 +307,39 @@ pub fn place_of(tree: &Snapshot, n: &AccessibilityNode) -> Option<(usize, usize,
     let at = |v: i32| usize::try_from(v).unwrap_or(0);
     let span = |v: i32| usize::try_from(v).unwrap_or(1).max(1);
     Some((at(row), span(i.row_span), at(column), span(i.column_span)))
+}
+
+/// A part of NSAccessibility the elements implement for some nodes only: an action, a disclosure's state, a
+/// selection, a text's attributes, a value set, a range's bounds, a collection's counts, an item's place.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Member {
+    Action(&'static str),
+    Expanded,
+    Selected,
+    Text,
+    SetValue,
+    Bounds,
+    Counts,
+    Place,
+}
+
+/// Whether `member` applies to `n` (`isAccessibilitySelectorAllowed:`): AppKit lists an attribute or an action of
+/// every method an element implements, unless the element says it doesn't apply. Without this every element told
+/// VoiceOver it could be expanded ("collapsed heading", "collapsed button", CI's macOS runner, 2026-12-21) and
+/// offered every action.
+pub fn allows(tree: &Snapshot, n: &AccessibilityNode, kind: &Kind, member: Member) -> bool {
+    match member {
+        Member::Action(name) => actions_of(n, kind).contains(&name),
+        Member::Expanded => n.expanded.is_some(),
+        Member::Selected => n.selected.is_some() || matches!(kind.role, role::RADIO_BUTTON | role::ROW | role::CELL),
+        Member::Text => matches!(kind.role, role::TEXT_FIELD | role::TEXT_AREA | role::STATIC_TEXT),
+        Member::SetValue => {
+            matches!(kind.role, role::TEXT_FIELD | role::TEXT_AREA) || (kind.role == role::SLIDER && n.settable)
+        }
+        Member::Bounds => bounds_of(n).is_some(),
+        Member::Counts => counts_of(n).is_some(),
+        Member::Place => place_of(tree, n).is_some(),
+    }
 }
 
 /// The actions it offers (`accessibilityActionNames`), in order.
@@ -687,6 +722,7 @@ mod tests {
         let k = kind_of(&tree(vec![field.clone()]), &field, false);
         assert_eq!(value_of(&field, &k), Some(Value::Text("•••".into())));
         assert_eq!(title_of(&field, &k), Some("Parola".into()));
+        assert_eq!(label_of(&field, &k), None, "a field's label is its title alone");
         assert_eq!(help_of(&field), Some("Zorunlu, Çok kısa".into()));
     }
 
@@ -772,6 +808,40 @@ mod tests {
         dialog.is_dialog = true;
         let k = Kind::of(role::GROUP);
         assert_eq!(action_for(&dialog, &k, action::CANCEL), Some(SemanticsAction::Dismiss));
+    }
+
+    #[test]
+    fn only_what_applies_is_allowed() {
+        let mut heading = node(1, None);
+        heading.heading = true;
+        heading.label = "Ayarlar".into();
+        let mut button = node(2, None);
+        button.clickable = true;
+        let mut slider = node(3, None);
+        slider.range = Some(ProgressBarRangeInfo::new(0.5, 0.0..=1.0, 0));
+        slider.settable = true;
+        let mut field = node(4, None);
+        field.editable = true;
+        let mut expander = node(5, None);
+        expander.clickable = true;
+        expander.expanded = Some(false);
+        let t = tree(vec![heading.clone(), button.clone(), slider.clone(), field.clone(), expander.clone()]);
+        let allows = |n: &AccessibilityNode, m| allows(&t, n, &kind_of(&t, n, false), m);
+        for m in
+            [action::PRESS, action::INCREMENT, action::DECREMENT, action::SHOW_MENU, action::CONFIRM, action::CANCEL]
+        {
+            assert!(!allows(&heading, Member::Action(m)), "a heading's {m}");
+        }
+        for m in [Member::Expanded, Member::Selected, Member::Text, Member::SetValue, Member::Bounds] {
+            assert!(!allows(&heading, m), "a heading's {m:?}");
+            assert!(!allows(&button, m), "a button's {m:?}");
+        }
+        assert!(allows(&button, Member::Action(action::PRESS)) && !allows(&button, Member::Action(action::CONFIRM)));
+        assert!(allows(&slider, Member::Action(action::INCREMENT)) && !allows(&slider, Member::Action(action::PRESS)));
+        assert!(allows(&slider, Member::SetValue) && allows(&slider, Member::Bounds));
+        assert!(allows(&field, Member::Text) && allows(&field, Member::SetValue) && !allows(&field, Member::Bounds));
+        assert!(allows(&expander, Member::Expanded));
+        assert!(!allows(&field, Member::Counts) && !allows(&field, Member::Place));
     }
 
     #[test]
