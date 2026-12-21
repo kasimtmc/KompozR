@@ -133,12 +133,93 @@ mod on_windows {
         }
     }
 
+    /// Window `h` made the foreground window, as a user's click on it would. Windows lets a process take the
+    /// foreground (SetForegroundWindow) only on its terms — among them, that it received the last input — and a
+    /// test's process has none of the user's: on CI's runner the foreground is another process's (the desktop's,
+    /// Progman, once the agent's console is minimized). A mouse input without flags is none (nothing moved or
+    /// pressed: Windows drops it), so the process is given real ones, by turns, until the window is in front (five
+    /// seconds at most):
+    /// - a hot key of this thread's (F22, on no keyboard) pressed (SendInput): Windows gives it to the thread
+    ///   (WM_HOTKEY), to no window, and the thread is the last input's — how Chromium's interactive tests take the
+    ///   foreground (ui::ForegroundHelper);
+    /// - an Alt tap (SendInput): pressing Alt lets SetForegroundWindow through (LockSetForegroundWindow's
+    ///   documentation; AutoHotkey's WinActivate does it so). It goes to the foreground window, so it is sent only
+    ///   while that is another process's — none of the app's windows sees it (no menu entered) — and given time to
+    ///   arrive before the window comes in front.
+    fn to_foreground(h: HWND) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            HOT_KEY_MODIFIERS, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, RegisterHotKey,
+            UnregisterHotKey, VIRTUAL_KEY, VK_F22, VK_MENU,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetWindowThreadProcessId, MSG, PM_REMOVE, PeekMessageW, WM_HOTKEY,
+        };
+        /// The hot key's id (the thread's own).
+        const HOT_KEY: i32 = 0x4B46;
+        fn press(vk: VIRTUAL_KEY) {
+            let key = |flags| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, ..Default::default() } },
+            };
+            let keys = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
+            // SAFETY: inputs of the system's, their size told.
+            let _ = unsafe { SendInput(&keys, std::mem::size_of::<INPUT>() as i32) };
+        }
+        let process = |w: HWND| {
+            let mut pid = 0;
+            // SAFETY: a query, `pid` written.
+            unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+            pid
+        };
+        // SAFETY: a hot key of the thread's (no window's), taken out below.
+        let hot_key = unsafe { RegisterHotKey(None, HOT_KEY, HOT_KEY_MODIFIERS(0), u32::from(VK_F22.0)) }.is_ok();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut way = None;
+        for turn in 0.. {
+            // SAFETY: a query.
+            let front = unsafe { GetForegroundWindow() };
+            if front == h {
+                if let Some(way) = way {
+                    eprintln!("to_foreground: in front after {way}");
+                }
+                break;
+            }
+            if Instant::now() >= deadline {
+                eprintln!("to_foreground: not in front in 5 s (the hot key registered: {hot_key})");
+                break;
+            }
+            if process(front) != process(h) {
+                if hot_key && turn % 2 == 0 {
+                    press(VK_F22);
+                    let given = Instant::now() + Duration::from_secs(1);
+                    let mut msg = MSG::default();
+                    // SAFETY: the thread's hot key messages taken, `msg` written.
+                    while !unsafe { PeekMessageW(&mut msg, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE) }.as_bool()
+                        && Instant::now() < given
+                    {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    way = Some("the hot key");
+                } else {
+                    press(VK_MENU);
+                    std::thread::sleep(Duration::from_millis(50));
+                    way = Some("an Alt tap");
+                }
+            }
+            // SAFETY: the app's window, by its handle.
+            let _ = unsafe { SetForegroundWindow(h) };
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if hot_key {
+            // SAFETY: the thread's hot key, registered above.
+            let _ = unsafe { UnregisterHotKey(None, HOT_KEY) };
+        }
+    }
+
     /// The app's window brought in front, as a user's click on it would, until the screen shows it where the
     /// fingers, the pen and the mouse go (`points`, its client area's): what Windows injects there goes to the
-    /// window the screen shows, and on CI's runner another one may be over the desktop (the agent's console). Windows
-    /// lets a process take the foreground (SetForegroundWindow) only on its terms — among them, that it gave the last
-    /// input — and the test's has none of the user's: a mouse input that neither moves nor presses (SendInput) first
-    /// makes it the last input's, nothing else.
+    /// window the screen shows, and on CI's runner another one may be over the desktop (the agent's console): see
+    /// [`to_foreground`].
     fn in_front(hwnd: HWND, (ox, oy): (i32, i32), points: &[(i32, i32)]) -> Result<(), String> {
         let shown = |&(x, y): &(i32, i32)| {
             // SAFETY: a query of the window the screen shows at a point.
@@ -148,13 +229,9 @@ mod on_windows {
             if points.iter().all(shown) {
                 return Some(());
             }
-            let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
-            // SAFETY: an input of the system's, its size told; the app's window brought forward.
-            unsafe {
-                let _ = SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
-                let _ = SetForegroundWindow(hwnd);
-                let _ = BringWindowToTop(hwnd);
-            }
+            to_foreground(hwnd);
+            // SAFETY: the app's window brought forward.
+            let _ = unsafe { BringWindowToTop(hwnd) };
             std::thread::sleep(Duration::from_millis(100));
             None
         })

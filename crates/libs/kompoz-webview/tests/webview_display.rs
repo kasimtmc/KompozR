@@ -885,22 +885,88 @@ mod on_platform {
             a.is_some_and(|a| a.0.abs_diff(b.0) <= 8 && a.1.abs_diff(b.1) <= 8 && a.2.abs_diff(b.2) <= 8)
         }
 
-        /// Window `window` made the foreground window, as a user's click on it would. Windows lets a process take
-        /// the foreground (SetForegroundWindow) only on its terms — among them, that it gave the last input — and the
-        /// test's has none of the user's; on CI's runner the foreground is another process's (the agent's console, or
-        /// the desktop once that is minimized), whose process didn't start the app's. So, where the window isn't in
-        /// front, the process gives an input of its own first: a mouse input that neither moves nor presses
-        /// (SendInput), which makes it the last input's and does nothing else.
-        fn to_foreground(window: HWND) {
-            // SAFETY: a query of the system's; an input of the system's, its size told; the app's window brought
-            // forward.
-            unsafe {
-                if GetForegroundWindow() == window {
-                    return;
+        /// Window `h` made the foreground window, as a user's click on it would. Windows lets a process take the
+        /// foreground (SetForegroundWindow) only on its terms — among them, that it received the last input — and a
+        /// test's process has none of the user's: on CI's runner the foreground is another process's (the
+        /// desktop's, Progman, once the agent's console is minimized). A mouse input without flags is none (nothing
+        /// moved or pressed: Windows drops it), so the process is given real ones, by turns, until the window is in
+        /// front (five seconds at most):
+        /// - a hot key of this thread's (F22, on no keyboard) pressed (SendInput): Windows gives it to the thread
+        ///   (WM_HOTKEY), to no window, and the thread is the last input's — how Chromium's interactive tests take
+        ///   the foreground (ui::ForegroundHelper);
+        /// - an Alt tap (SendInput): pressing Alt lets SetForegroundWindow through (LockSetForegroundWindow's
+        ///   documentation; AutoHotkey's WinActivate does it so). It goes to the foreground window, so it is sent
+        ///   only while that is another process's — none of the app's windows sees it (no menu entered) — and given
+        ///   time to arrive before the window comes in front.
+        fn to_foreground(h: HWND) {
+            use std::time::{Duration, Instant};
+            use windows::Win32::UI::Input::KeyboardAndMouse::{
+                HOT_KEY_MODIFIERS, KEYBD_EVENT_FLAGS, RegisterHotKey, UnregisterHotKey, VIRTUAL_KEY, VK_F22, VK_MENU,
+            };
+            use windows::Win32::UI::WindowsAndMessaging::{MSG, PM_REMOVE, PeekMessageW, WM_HOTKEY};
+            /// The hot key's id (the thread's own).
+            const HOT_KEY: i32 = 0x4B46;
+            fn press(vk: VIRTUAL_KEY) {
+                let key = |flags| INPUT {
+                    r#type: INPUT_KEYBOARD,
+                    Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, ..Default::default() } },
+                };
+                let keys = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
+                // SAFETY: inputs of the system's, their size told.
+                let _ = unsafe { SendInput(&keys, size_of::<INPUT>() as i32) };
+            }
+            let process = |w: HWND| {
+                let mut pid = 0;
+                // SAFETY: a query, `pid` written.
+                unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+                pid
+            };
+            // SAFETY: a query.
+            if unsafe { GetForegroundWindow() } == h {
+                return;
+            }
+            // SAFETY: a hot key of the thread's (no window's), taken out below.
+            let hot_key = unsafe { RegisterHotKey(None, HOT_KEY, HOT_KEY_MODIFIERS(0), u32::from(VK_F22.0)) }.is_ok();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let mut way = None;
+            for turn in 0.. {
+                // SAFETY: a query.
+                let front = unsafe { GetForegroundWindow() };
+                if front == h {
+                    if let Some(way) = way {
+                        eprintln!("to_foreground: in front after {way}");
+                    }
+                    break;
                 }
-                let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
-                let _ = SendInput(&[input], size_of::<INPUT>() as i32);
-                let _ = SetForegroundWindow(window);
+                if Instant::now() >= deadline {
+                    eprintln!("to_foreground: not in front in 5 s (the hot key registered: {hot_key})");
+                    break;
+                }
+                if process(front) != process(h) {
+                    if hot_key && turn % 2 == 0 {
+                        press(VK_F22);
+                        let given = Instant::now() + Duration::from_secs(1);
+                        let mut msg = MSG::default();
+                        // SAFETY: the thread's hot key messages taken, `msg` written.
+                        while !unsafe { PeekMessageW(&mut msg, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE) }.as_bool()
+                            && Instant::now() < given
+                        {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                        way = Some("the hot key");
+                    } else {
+                        press(VK_MENU);
+                        std::thread::sleep(Duration::from_millis(50));
+                        way = Some("an Alt tap");
+                    }
+                }
+                // SAFETY: the app's window, by its handle.
+                let _ = unsafe { SetForegroundWindow(h) };
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            if hot_key {
+                // SAFETY: the thread's hot key, registered above.
+                let _ = unsafe { UnregisterHotKey(None, HOT_KEY) };
             }
         }
 
