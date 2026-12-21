@@ -274,6 +274,17 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Android's while KompozView is translucent; the web's canvas, always with alpha, while the page has a layer under
   it); an X11 window's EGL configuration is its visual's (`GlesWindow::X11`'s `visual`). CI's linux-display job runs
   the Counter (`--features gles`) and the showcase's native layer on Weston and Xvfb through OpenGL ES too.
+- OpenGL ES picks its GPU as Vulkan does: a device without a window draws on the GPU EGL's devices rank first
+  (`EGL_EXT_platform_device`): the one `KOMPOZ_GPU_DEVICE` names, else the screen's on Auto (an Optimus laptop's
+  NVIDIA GPU left asleep: Mesa's surfaceless platform went to libglvnd's first vendor, NVIDIA's), the other on
+  `GpuPriority::Discrete`, llvmpipe with `KOMPOZ_GPU_SOFTWARE=1` or `LIBGL_ALWAYS_SOFTWARE=1`; a window's GPU is the
+  window system's unless one is asked for (`KOMPOZ_GPU_DEVICE`, Discrete: `EGL_EXT_explicit_device`, its own GPU
+  where that one can't draw for the display). Checked in real windows on a laptop's Intel iGPU and NVIDIA RTX 4060
+  under KDE Plasma's Wayland session and its Xwayland.
+- Fixed: a Wayland window on OpenGL ES presented its first frame in a 1x1 buffer on Mesa (its `wl_egl_window` was
+  made before the window's size was known; now made at it), and on Mesa's llvmpipe a resized window's next frame at
+  the old size (its EGL surface is made again then). With `KOMPOZ_GPU_VALIDATION=1` a Wayland buffer of another size
+  than the frame's is logged as an OpenGL ES error (CI's Weston runs fail on it).
 
 ### `kompoz` is the core; each library is a feature (stage 20, breaking)
 

@@ -1,9 +1,9 @@
 //! KompozR's OpenGL ES 3 / WebGL 2 GPU backend, a KompozR library (stage 20): for old and limited hardware — a GPU
 //! without a Vulkan driver (or with one on the broken-driver list), a browser without WebGPU. OpenGL ES 3.0 through
-//! EGL on Linux (Wayland, X11, or no window: Mesa's surfaceless platform) and Android, WebGL 2 on the web; the core's
-//! renderer draws through it as through its own backends, with the same shaders (their GLSL ES 3.00, generated from
-//! the Slang sources with the others by `cargo xtask shaders`, kompoz-gpu's `gles` feature: a build without this
-//! library carries none of it). No desktop OpenGL.
+//! EGL on Linux (Wayland, X11, or no window: the GPU picked as Vulkan picks it, else Mesa's surfaceless platform) and
+//! Android, WebGL 2 on the web; the core's renderer draws through it as through its own backends, with the same
+//! shaders (their GLSL ES 3.00, generated from the Slang sources with the others by `cargo xtask shaders`,
+//! kompoz-gpu's `gles` feature: a build without this library carries none of it). No desktop OpenGL.
 //!
 //! Registered as the platform starts ([`install`]: `Backend::Gles`, kompoz-gpu's [`register_backend`]), it is the
 //! app's to choose (`GpuBackend::Gles`, `KOMPOZ_GPU=gles`) and the platform's automatic order's after its own:

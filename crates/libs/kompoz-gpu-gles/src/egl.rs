@@ -37,6 +37,11 @@ const HEIGHT: i32 = 0x3056;
 const PLATFORM_X11_KHR: u32 = 0x31D5;
 const PLATFORM_WAYLAND_KHR: u32 = 0x31D8;
 const PLATFORM_SURFACELESS_MESA: u32 = 0x31DD;
+const PLATFORM_DEVICE_EXT: u32 = 0x313F;
+const DEVICE_EXT: isize = 0x322C;
+const DRM_DEVICE_FILE_EXT: i32 = 0x3233;
+const DRM_RENDER_NODE_FILE_EXT: i32 = 0x3377;
+const RENDERER_EXT: i32 = 0x335F;
 
 /// libEGL's functions the device calls.
 struct Functions {
@@ -174,12 +179,6 @@ impl Egl {
         };
         let window = surface.map(|s| s.window);
         let display = Egl::display(&f, &egl, window.as_ref())?;
-        let mut major = 0;
-        let mut minor = 0;
-        // SAFETY: a display of EGL's; two integers written.
-        if unsafe { (f.initialize)(display, &mut major, &mut minor) } == 0 {
-            return Err(format!("eglInitialize failed ({:#x})", last_error(&f)));
-        }
         // SAFETY: a plain call.
         unsafe { (f.bind_api)(OPENGL_ES_API) };
         // (An X11 window's visual's configuration — a transparent window's 32-bit visual has the alpha a compositing
@@ -231,21 +230,61 @@ impl Egl {
         Ok((this, gl))
     }
 
-    /// The window system's display (none: Mesa's surfaceless platform, else the default one).
+    /// The window system's display, initialized (none: the GPU [`pick_device`] picks, else Mesa's surfaceless
+    /// platform, else the default display). A window's on the GPU it picks where it was asked for by name
+    /// (`KOMPOZ_GPU_DEVICE`) or the app's priority is the discrete GPU (EGL_EXT_explicit_device; else, or where
+    /// that display doesn't start, the window system's own: the GPU its screen is on, PRIME's offload GPU with
+    /// `__NV_PRIME_RENDER_OFFLOAD=1` / `DRI_PRIME=1`).
     fn display(f: &Functions, egl: &Library, window: Option<&GlesWindow>) -> Result<EglDisplay, String> {
         type GetPlatformDisplay = unsafe extern "C" fn(u32, *mut c_void, *const isize) -> EglDisplay;
         // SAFETY: EGL 1.5's function, its signature egl.h's (a library of 1.4 hasn't it: the default display then).
         let platform: Option<GetPlatformDisplay> = unsafe { function(egl, c"eglGetPlatformDisplay") }.ok();
         // SAFETY: EGL_NO_DISPLAY's client extensions.
         let client = unsafe { c_string((f.query_string)(std::ptr::null_mut(), EXTENSIONS)) };
+        // (A window's GPU is the window system's unless another was asked for: no GPU enumerated — waking an
+        // Optimus laptop's sleeping one — for nothing.)
+        let asked = std::env::var_os("KOMPOZ_GPU_DEVICE").is_some_and(|v| !v.is_empty())
+            || kompoz_gpu::device::gpu_priority() == kompoz_gpu::device::GpuPriority::Discrete;
+        let device = (!cfg!(target_os = "android") && platform.is_some() && (window.is_none() || asked))
+            .then(|| pick_device(f, &client))
+            .flatten();
+        let initialize = |display: EglDisplay| {
+            let (mut major, mut minor) = (0, 0);
+            // SAFETY: a display of EGL's (or none: refused); two integers written.
+            let done = !display.is_null() && unsafe { (f.initialize)(display, &mut major, &mut minor) } != 0;
+            done.then_some(display)
+        };
         let (kind, native) = match window {
             Some(GlesWindow::Wayland { display, .. }) => (Some(PLATFORM_WAYLAND_KHR), *display as *mut c_void),
             Some(GlesWindow::X11 { display, .. }) => (Some(PLATFORM_X11_KHR), *display as *mut c_void),
-            None if !cfg!(target_os = "android") && client.contains("EGL_MESA_platform_surfaceless") => {
-                (Some(PLATFORM_SURFACELESS_MESA), std::ptr::null_mut())
+            None => {
+                if let (Some(device), Some(get)) = (&device, platform)
+                    // SAFETY: a device EGL enumerated, no attributes.
+                    && let Some(display) = initialize(unsafe { get(PLATFORM_DEVICE_EXT, device.device, std::ptr::null()) })
+                {
+                    return Ok(display);
+                }
+                if !cfg!(target_os = "android") && client.contains("EGL_MESA_platform_surfaceless") {
+                    (Some(PLATFORM_SURFACELESS_MESA), std::ptr::null_mut())
+                } else {
+                    (None, std::ptr::null_mut())
+                }
             }
             _ => (None, std::ptr::null_mut()),
         };
+        if let (Some(kind), Some(device), Some(get)) = (kind, &device, platform)
+            && window.is_some()
+            && client.contains("EGL_EXT_explicit_device")
+        {
+            let attributes = [DEVICE_EXT, device.device as isize, NONE as isize];
+            // SAFETY: the window system's display (alive while the window is), the device EGL enumerated.
+            if let Some(display) = initialize(unsafe { get(kind, native, attributes.as_ptr()) })
+                && on_device(f, display, device.device)
+            {
+                return Ok(display);
+            }
+            kompoz_gpu::device::log("kompoz: OpenGL ES: the GPU asked for doesn't draw for this display: its own");
+        }
         let display = match (kind, platform) {
             // SAFETY: the window system's display (alive while the window is), no attributes.
             (Some(kind), Some(get)) => unsafe { get(kind, native, std::ptr::null()) },
@@ -255,7 +294,7 @@ impl Egl {
         if display.is_null() {
             return Err("EGL has no display here".into());
         }
-        Ok(display)
+        initialize(display).ok_or_else(|| format!("eglInitialize failed ({:#x})", last_error(f)))
     }
 
     /// The context current on this thread with the window's surface (made, or made again for another window).
@@ -277,11 +316,13 @@ impl Egl {
         if self.surface.is_null() {
             let native: *mut c_void = match &mut self.window {
                 Window::None => std::ptr::null_mut(),
+                // (Made once the drawable's size is known — `resize` — at that size: one made smaller first, its
+                // first buffer would be committed at that size (Mesa's buffers follow a resize a frame late), the
+                // window mapped at 1x1 for a frame. Until then the context is current on no surface.)
                 Window::Wayland { surface, egl_window, wayland } => {
-                    if egl_window.is_null() {
-                        let (w, h) = (self.size.0.max(1), self.size.1.max(1));
+                    if egl_window.is_null() && self.size.0 > 0 && self.size.1 > 0 {
                         // SAFETY: the window's wl_surface (alive while the device is).
-                        *egl_window = unsafe { (wayland.create)(*surface as *mut c_void, w, h) };
+                        *egl_window = unsafe { (wayland.create)(*surface as *mut c_void, self.size.0, self.size.1) };
                     }
                     *egl_window
                 }
@@ -309,13 +350,14 @@ impl Egl {
         Ok(())
     }
 
-    /// Whether a window is presented to now (Android's: none while the app is in the background).
+    /// Whether a window is presented to now (Android's: none while the app is in the background; Wayland's always,
+    /// its surface made at the first `resize`).
     pub(crate) fn has_window(&mut self) -> bool {
         if matches!(self.window, Window::None) {
             return false;
         }
         let _ = self.make_current();
-        !self.surface.is_null()
+        !self.surface.is_null() || matches!(self.window, Window::Wayland { .. })
     }
 
     /// The context made current on this thread again if another's is (a thread's one current context: two devices
@@ -333,12 +375,40 @@ impl Egl {
             return;
         }
         self.size = size;
-        if let Window::Wayland { egl_window, wayland, .. } = &self.window
-            && !egl_window.is_null()
-        {
-            // SAFETY: the window made for the surface.
-            unsafe { (wayland.resize)(*egl_window, size.0.max(1), size.1.max(1), 0, 0) };
+        match &self.window {
+            Window::Wayland { egl_window, wayland, .. } if !egl_window.is_null() => {
+                // SAFETY: the window made for the surface.
+                unsafe { (wayland.resize)(*egl_window, size.0.max(1), size.1.max(1), 0, 0) };
+                // (Mesa's software buffers — llvmpipe's — follow a resize a frame late: the next frame would be
+                // presented at the old size, cut or short of the window's new one. The surface made again then, at
+                // the window's size.)
+                if !self.surface.is_null() && self.surface_size() != size {
+                    // SAFETY: the surface made for the window, no longer current after this.
+                    unsafe {
+                        (self.f.make_current)(self.display, std::ptr::null_mut(), std::ptr::null_mut(), self.context);
+                        (self.f.destroy_surface)(self.display, self.surface);
+                    }
+                    self.surface = std::ptr::null_mut();
+                    if let Err(error) = self.make_current() {
+                        kompoz_gpu::device::log(&format!("the Wayland window's EGL surface: {error}"));
+                    }
+                }
+            }
+            // (The first size: the window's surface made at it, current.)
+            Window::Wayland { .. } => {
+                if let Err(error) = self.make_current() {
+                    kompoz_gpu::device::log(&format!("the Wayland window's EGL surface: {error}"));
+                }
+            }
+            _ => {}
         }
+    }
+
+    /// The window surface's size where it isn't the size it was made or resized to (Wayland's, whose buffers EGL
+    /// sizes as asked: a frame presented at another size is a bug), else none.
+    pub(crate) fn wrong_size(&self) -> Option<(i32, i32)> {
+        let size = self.surface_size();
+        (matches!(self.window, Window::Wayland { .. }) && !self.surface.is_null() && size != self.size).then_some(size)
     }
 
     /// The window surface's size as EGL has it.
@@ -425,6 +495,133 @@ fn last_error(f: &Functions) -> i32 {
     unsafe { (f.get_error)() }
 }
 
+/// A GPU EGL enumerated (EGL_EXT_device_enumeration) as [`pick_device`] ranks it.
+#[derive(Clone, Debug, PartialEq)]
+struct Gpu {
+    /// Its renderer's name where EGL tells it (EGL_EXT_device_query_name), and its vendor's.
+    name: String,
+    /// Mesa's software device (llvmpipe).
+    cpu: bool,
+    /// Linux's: its DRM node is the screen's GPU's (the firmware's VGA device).
+    screen: bool,
+    /// Linux's: it has a DRM node (a GPU of the kernel's).
+    drm: bool,
+}
+
+/// How much `gpu` is wanted, as Vulkan's choice ranks its GPUs: the CPU asked for (`software`: the app's
+/// `GpuBackend::Software`, `KOMPOZ_GPU_SOFTWARE=1`, Mesa's `LIBGL_ALWAYS_SOFTWARE=1`), the one whose name has
+/// `wanted` (`KOMPOZ_GPU_DEVICE`), the screen's (Auto: an Optimus laptop's NVIDIA GPU left asleep), the app's priority
+/// (Discrete: another than the screen's), any GPU, the CPU last.
+fn rank(gpu: &Gpu, wanted: Option<&str>, priority: kompoz_gpu::device::GpuPriority, software: bool) -> i32 {
+    use kompoz_gpu::device::GpuPriority;
+    if gpu.cpu && software {
+        20
+    } else if wanted.is_some_and(|w| gpu.name.contains(w)) {
+        10
+    } else if gpu.cpu {
+        0
+    } else if !gpu.drm {
+        1
+    } else if priority == GpuPriority::Auto && gpu.screen {
+        5
+    } else if gpu.screen == (priority != GpuPriority::Discrete) {
+        4
+    } else {
+        3
+    }
+}
+
+/// The GPU a device draws on, of those EGL enumerates (EGL_EXT_device_enumeration, EGL_EXT_platform_device): the
+/// one [`rank`] ranks first (none: EGL can't tell them). Without it the surfaceless platform's GPU is libglvnd's
+/// first vendor's — NVIDIA's on an Optimus laptop, woken from its sleep though the screen is on the other GPU.
+fn pick_device(f: &Functions, client: &str) -> Option<EglDevice> {
+    type QueryDevices = unsafe extern "C" fn(i32, *mut *mut c_void, *mut i32) -> u32;
+    type QueryDeviceString = unsafe extern "C" fn(*mut c_void, i32) -> *const u8;
+    if !client.contains("EGL_EXT_device_enumeration") || !client.contains("EGL_EXT_platform_device") {
+        return None;
+    }
+    // SAFETY: NUL-terminated names; the functions' signatures eglext.h's.
+    let (query_devices, query_string) = unsafe {
+        let devices = (f.get_proc_address)(c"eglQueryDevicesEXT".as_ptr().cast());
+        let string = (f.get_proc_address)(c"eglQueryDeviceStringEXT".as_ptr().cast());
+        if devices.is_null() || string.is_null() {
+            return None;
+        }
+        (
+            std::mem::transmute::<*mut c_void, QueryDevices>(devices),
+            std::mem::transmute::<*mut c_void, QueryDeviceString>(string),
+        )
+    };
+    let mut devices = [std::ptr::null_mut(); 16];
+    let mut count = 0;
+    // SAFETY: at most the array's length written.
+    if unsafe { query_devices(devices.len() as i32, devices.as_mut_ptr(), &mut count) } == 0 {
+        return None;
+    }
+    let wanted = std::env::var("KOMPOZ_GPU_DEVICE").ok().filter(|w| !w.is_empty());
+    let software = kompoz_gpu::device::software() || std::env::var("LIBGL_ALWAYS_SOFTWARE").is_ok_and(|v| v == "1");
+    let priority = kompoz_gpu::device::gpu_priority();
+    let mut best: Option<(i32, EglDevice)> = None;
+    for &device in &devices[..count.clamp(0, devices.len() as i32) as usize] {
+        // SAFETY: a device EGL enumerated; its strings EGL's (or none).
+        let string = |name: i32| unsafe { c_string(query_string(device, name)) };
+        let extensions = string(EXTENSIONS);
+        let node = if extensions.contains("EGL_EXT_device_drm_render_node") {
+            string(DRM_RENDER_NODE_FILE_EXT)
+        } else if extensions.contains("EGL_EXT_device_drm") {
+            string(DRM_DEVICE_FILE_EXT)
+        } else {
+            String::new()
+        };
+        let pci = |file: &str| {
+            let name = std::path::Path::new(&node).file_name()?.to_str()?.to_string();
+            let text = std::fs::read_to_string(format!("/sys/class/drm/{name}/device/{file}")).ok()?;
+            Some(text.trim().to_string())
+        };
+        let vendor = match pci("vendor").as_deref() {
+            Some("0x8086") => "Intel",
+            Some("0x10de") => "NVIDIA",
+            Some("0x1002") => "AMD",
+            _ => "",
+        };
+        let renderer = if extensions.contains("EGL_EXT_device_query_name") { string(RENDERER_EXT) } else { "".into() };
+        let cpu = extensions.contains("EGL_MESA_device_software");
+        let gpu = Gpu {
+            // (Mesa's software device named as its renderer is, where EGL doesn't tell)
+            name: format!("{renderer} {vendor}{}", if cpu && renderer.is_empty() { "llvmpipe" } else { "" }),
+            cpu,
+            screen: pci("boot_vga").as_deref() == Some("1"),
+            drm: !node.is_empty(),
+        };
+        let rank = rank(&gpu, wanted.as_deref(), priority, software);
+        if best.as_ref().is_none_or(|(r, _)| rank > *r) {
+            best = Some((rank, EglDevice { device }));
+        }
+    }
+    best.map(|(_, device)| device)
+}
+
+/// Whether `display` draws on `device` (EGL_EXT_device_query; unknown: yes). Mesa's window system display asked
+/// for a GPU whose buffers the compositor can't take (a nested compositor's) draws on the CPU instead.
+fn on_device(f: &Functions, display: EglDisplay, device: *mut c_void) -> bool {
+    type QueryDisplayAttrib = unsafe extern "C" fn(EglDisplay, i32, *mut isize) -> u32;
+    // SAFETY: a NUL-terminated name.
+    let query = unsafe { (f.get_proc_address)(c"eglQueryDisplayAttribEXT".as_ptr().cast()) };
+    if query.is_null() {
+        return true;
+    }
+    // SAFETY: the function's signature eglext.h's.
+    let query = unsafe { std::mem::transmute::<*mut c_void, QueryDisplayAttrib>(query) };
+    let mut on = 0isize;
+    // SAFETY: an initialized display; one attribute written.
+    unsafe { query(display, DEVICE_EXT as i32, &mut on) == 0 || on as *mut c_void == device }
+}
+
+/// An EGL device (EGLDeviceEXT).
+struct EglDevice {
+    device: *mut c_void,
+}
+
 /// libwayland-egl's functions.
 fn wayland_egl() -> Result<WaylandEgl, String> {
     let library =
@@ -450,4 +647,43 @@ unsafe fn c_string(p: *const u8) -> String {
     }
     // SAFETY: the caller's.
     unsafe { CStr::from_ptr(p.cast()) }.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kompoz_gpu::device::GpuPriority;
+
+    fn gpu(name: &str, screen: bool) -> Gpu {
+        Gpu { name: name.into(), cpu: false, screen, drm: true }
+    }
+
+    /// The GPU of [`pick_device`]'s ranks among `gpus`.
+    fn first<'a>(gpus: &'a [Gpu], wanted: Option<&str>, priority: GpuPriority, software: bool) -> &'a str {
+        let ranks = gpus.iter().map(|g| rank(g, wanted, priority, software));
+        let best = ranks.enumerate().fold((0, i32::MIN), |b, (i, r)| if r > b.1 { (i, r) } else { b });
+        &gpus[best.0].name
+    }
+
+    #[test]
+    fn an_optimus_laptops_screen_gpu_is_drawn_on_unless_another_is_asked_for() {
+        let llvmpipe = Gpu { name: "llvmpipe".into(), cpu: true, screen: false, drm: false };
+        // (enumerated as NVIDIA's EGL lists its own first)
+        let gpus = [gpu("NVIDIA GeForce RTX 4060 NVIDIA", false), gpu("Mesa Intel(R) Graphics Intel", true), llvmpipe];
+        assert_eq!(first(&gpus, None, GpuPriority::Auto, false), "Mesa Intel(R) Graphics Intel");
+        assert_eq!(first(&gpus, None, GpuPriority::Integrated, false), "Mesa Intel(R) Graphics Intel");
+        assert_eq!(first(&gpus, None, GpuPriority::Discrete, false), "NVIDIA GeForce RTX 4060 NVIDIA");
+        assert_eq!(first(&gpus, Some("NVIDIA"), GpuPriority::Auto, false), "NVIDIA GeForce RTX 4060 NVIDIA");
+        assert_eq!(first(&gpus, Some("llvmpipe"), GpuPriority::Auto, false), "llvmpipe");
+        assert_eq!(first(&gpus, None, GpuPriority::Auto, true), "llvmpipe");
+        assert_eq!(first(&gpus, Some("nothing"), GpuPriority::Auto, false), "Mesa Intel(R) Graphics Intel");
+    }
+
+    #[test]
+    fn the_cpu_is_last_and_a_gpu_without_a_node_before_it() {
+        let llvmpipe = Gpu { name: "llvmpipe".into(), cpu: true, screen: false, drm: false };
+        let unknown = Gpu { name: "a GPU".into(), cpu: false, screen: false, drm: false };
+        assert_eq!(first(&[llvmpipe.clone(), unknown], None, GpuPriority::Auto, false), "a GPU");
+        assert_eq!(first(&[llvmpipe], None, GpuPriority::Auto, false), "llvmpipe");
+    }
 }
