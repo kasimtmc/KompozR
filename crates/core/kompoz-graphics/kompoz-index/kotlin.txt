@@ -188,6 +188,8 @@ item	Cubic	Cubic	Variant	path::path	PathCommand		None	PathCommand
 param	0	0	Offset	none		0
 param	1	1	Offset	none		0
 param	2	2	Offset	none		0
+item	Cuda	Cuda	Variant	external	ExternalBuffer		None	ExternalBuffer	REACHABLE
+param	frame	frame	Box<dyn CudaFrame>	none		0
 item	Curve	Curve	Variant	colorimetry	ColorTransfer		None	ColorTransfer	REACHABLE
 param	0	0	SdrCurve	none		0
 item	CurveTo	CurveTo	Variant	vector::node	PathNode		None	PathNode	
@@ -1194,6 +1196,8 @@ param	bottom_end	bottomEnd	CornerSize	rust	self.bottom_end().clone()	0
 param	bottom_start	bottomStart	CornerSize	rust	self.bottom_start().clone()	0
 item	copyAll	copy_all	Method	shape	CornerBasedShape		Ref	CornerBasedShape	REACHABLE
 param	all	all	CornerSize	none		0
+item	copyInto	copy_into	Method	external		CudaFrame	Ref	bool	REACHABLE
+param	targets	targets	&[CudaTarget]	none		0
 item	copyMaxDimensions	copy_max_dimensions	Method	constraints	Constraints		Ref	Constraints	REACHABLE
 item	cornerPathEffect	corner_path_effect	Function	path::effect	PathEffect		None	PathEffect	
 param	radius	radius	f32	none		0
@@ -1285,6 +1289,7 @@ param	other	other	&Cam16	none		0
 item	distance	distance	Method	material_color::quantize	PointProviderLab		Ref	f64	REACHABLE
 param	o	o	&PointProviderLab	none		0
 item	downgrade	downgrade	Method	image::bitmap	ImageBitmap		Ref	WeakImageBitmap	
+item	download	download	Method	external		CudaFrame	Ref	Option<(PlaneBytes, Vec<PlaneLayout>)>	REACHABLE
 item	dp	dp	Function	shape	CornerSize		None	CornerSize	CONST|REACHABLE
 param	size	size	Dp	none		0
 item	dp	dp	Method	unit		UnitExt	Value	Dp	REACHABLE
@@ -1426,6 +1431,8 @@ param	callback	callback	impl FnMut(&MutableCubic)	none		0	FnMut	1	&MutableCubic	
 item	foregroundTone	foreground_tone	Function	material_color::dynamiccolor	DynamicColor		None	f64	REACHABLE
 param	bg_tone	bgTone	f64	none		0
 param	ratio	ratio	f64	none		0
+item	forgetCudaTarget	forget_cuda_target	Function	external			None	()	REACHABLE
+param	id	id	u64	none		0
 item	frameCount	frame_count	Method	image::animation	ImageAnimation		Ref	usize	
 item	frameDuration	frame_duration	Method	image::animation	ImageAnimation		Ref	Duration	
 param	index	index	usize	none		0
@@ -1782,6 +1789,7 @@ item	hue	hue	Method	material_color::hct	Hct		Ref	f64	REACHABLE
 item	hue	hue	Method	material_color::hct::cam16	Cam16		Ref	f64	
 item	hue	hue	Method	material_color::palettes	TonalPalette		Ref	f64	REACHABLE
 item	id	id	Method	colorspace		ColorSpace	Ref	i32	REACHABLE
+item	id	id	Method	external		CudaFrame	Ref	u64	REACHABLE
 item	id	id	Method	image::bitmap	ImageBitmap		Ref	u64	
 item	id	id	Method	vector::image_vector	ImageVector		Ref	u64	
 item	image	image	Method	brush	Shader		Ref	Option<&ImageBitmap>	REACHABLE
@@ -2293,6 +2301,7 @@ param	blue	blue	f32	none		0
 param	alpha	alpha	f32	none		0
 param	color_space	colorSpace	&dyn ColorSpace	none		0
 item	nextContour	next_contour	Method	path::measure	PathMeasure		RefMut	bool	
+item	nextCudaId	next_cuda_id	Function	external			None	u64	REACHABLE
 item	nextFrame	next_frame	Method	image::animation	ImageAnimationFrames		RefMut	Option<RgbaImage>	
 item	nitsToPq	nits_to_pq	Function	colorimetry			None	f32	REACHABLE
 param	nits	nits	f32	none		0
@@ -2724,6 +2733,8 @@ param	column	column	usize	none		0
 param	v	v	f32	none		0
 item	setChroma	set_chroma	Method	material_color::hct	Hct		RefMut	()	REACHABLE
 param	new_chroma	newChroma	f64	none		0
+item	setCudaTargetForget	set_cuda_target_forget	Function	external			None	()	REACHABLE
+param	forget	forget	fn(u64)	none		0	Fn	1	u64	()		0	0
 item	setEmpty	set_empty	Method	stretch	StretchEffect		RefMut	()	REACHABLE
 item	setExternalImports	set_external_imports	Function	external			None	()	REACHABLE
 param	imports	imports	ExternalImports	none		0
@@ -3231,6 +3242,7 @@ param-bounds	LosslessDecoder	1	1	BufRead
 param-bounds	Vp8Decoder	1	1	Read
 thread-safe	ColorSpace
 thread-safe	ComputeScaleFactor
+thread-safe	CudaFrame
 thread-safe	Shape
 package	A
 package	ABGR2101010
@@ -3291,6 +3303,8 @@ package	CornerRadiusArgs
 package	CornerRounding
 package	CornerSize
 package	Cubic
+package	CudaFrame
+package	CudaTarget
 package	CutCornerShape
 package	D50
 package	D50Xyz
@@ -3647,6 +3661,7 @@ package	convertRgbToYuv
 package	convertYuvToRgb
 package	copy
 package	copyAll
+package	copyInto
 package	copyMaxDimensions
 package	cornerRadius
 package	createOutline
@@ -3673,6 +3688,7 @@ package	differenceDegrees
 package	displayRatioForFullHdr
 package	distance
 package	downgrade
+package	download
 package	dp
 package	dpRect
 package	drawColorFilter
@@ -3722,6 +3738,7 @@ package	flattenPath
 package	floatToHalf
 package	floats
 package	forEachCubic
+package	forgetCudaTarget
 package	frameCount
 package	frameDuration
 package	frames
@@ -3891,6 +3908,7 @@ package	ncb
 package	neutralPaletteKeyColor
 package	neutralVariantPaletteKeyColor
 package	nextContour
+package	nextCudaId
 package	nextFrame
 package	nitsToPq
 package	nodes
@@ -4034,6 +4052,7 @@ package	secondaryPaletteKeyColor
 package	seedColors
 package	set
 package	setChroma
+package	setCudaTargetForget
 package	setEmpty
 package	setExternalImports
 package	setFrom

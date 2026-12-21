@@ -1062,6 +1062,8 @@ catalog	CrueltyFree	kompoz_material_icons_extended
 catalog	Css	kompoz_material_icons_extended
 catalog	Cubic	kompoz_graphics
 catalog	CubicBezierEasing	kompoz_animation
+catalog	CudaFrame	kompoz_graphics
+catalog	CudaTarget	kompoz_graphics
 catalog	CurrencyBitcoin	kompoz_material_icons_extended
 catalog	CurrencyExchange	kompoz_material_icons_extended
 catalog	CurrencyFranc	kompoz_material_icons_extended
@@ -6969,6 +6971,7 @@ catalog	copy	kompoz_ui
 catalog	copy	kompoz_vico
 catalog	copyAll	kompoz_graphics
 catalog	copyFrom	kompoz_animation
+catalog	copyInto	kompoz_graphics
 catalog	copyMaxDimensions	kompoz_graphics
 catalog	copyOnlySet	kompoz_lifecycle
 catalog	copyText	kompoz_ui
@@ -7414,6 +7417,7 @@ catalog	downcastRef	kompoz_navigationevent
 catalog	downcastRef	kompoz_ui
 catalog	downgrade	kompoz_graphics
 catalog	downgrade	kompoz_runtime
+catalog	download	kompoz_graphics
 catalog	download	kompoz_media_engine
 catalog	downloads	kompoz_media_engine
 catalog	dp	kompoz_graphics
@@ -7976,6 +7980,7 @@ catalog	forceRemeasure	kompoz_ui
 catalog	foreground	kompoz_foundation
 catalog	foreground	kompoz_text
 catalog	forget	kompoz_video
+catalog	forgetCudaTarget	kompoz_graphics
 catalog	format	kompoz_media_dash
 catalog	format	kompoz_media_engine
 catalog	format	kompoz_media_hls
@@ -9460,6 +9465,7 @@ catalog	layoutCoordinates	kompoz_foundation
 catalog	layoutDirection	kompoz_ui
 catalog	layoutDirection	kompoz_vico
 catalog	layoutDirectionMultiplier	kompoz_vico
+catalog	layoutFits	kompoz_video
 catalog	layoutForIntrinsics	kompoz_foundation
 catalog	layoutId	kompoz_ui
 catalog	layoutInfo	kompoz_foundation
@@ -10039,6 +10045,7 @@ catalog	next	kompoz_media_player
 catalog	next	kompoz_mpv
 catalog	nextBoundary	kompoz_text
 catalog	nextContour	kompoz_graphics
+catalog	nextCudaId	kompoz_graphics
 catalog	nextDeadline	kompoz_coroutines
 catalog	nextDeadline	kompoz_ui
 catalog	nextEndBoundary	kompoz_text
@@ -11951,6 +11958,7 @@ catalog	setCoreNodeCoordinates	kompoz_foundation
 catalog	setCoroutineScope	kompoz_foundation
 catalog	setCovered	kompoz_ui
 catalog	setCovered	kompoz_webview
+catalog	setCudaTargetForget	kompoz_graphics
 catalog	setCurrentState	kompoz_lifecycle
 catalog	setCurrentSubtitleTrack	kompoz_media_player
 catalog	setCursor	kompoz_text
