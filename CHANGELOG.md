@@ -564,6 +564,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the box around its uncovered part (`SemanticsNode::uncovered_nodes`). A button under a surface is no longer
   reachable by TalkBack. The desktops' and the web's trees keep covered nodes, as Compose Desktop's do.
 
+### VoiceOver on CI's Mac (stage 20)
+
+- The macos job reads a test window from another process through the macOS Accessibility API, as VoiceOver reads
+  it (`kompoz-platform`'s `macos_assistive`): roles, subroles, role descriptions, labels, titles, values and ranges,
+  frames on the screen, parents up to the window, the actions offered, the element at a point, presses, a slider
+  stepped and set, a field focused with its selection and value set, Tab moving the focus, AppKit's notifications
+  through an AXObserver. Then VoiceOver itself, made scriptable on the throwaway runner
+  (`scripts/macos-voiceover-setup.sh`, as guidepup's setup does): its cursor moved over the window, what it says
+  read back, its action on a button and a switch. The runner image grants the Accessibility permission to the
+  runner's agent; without it, or without VoiceOver's AppleScript, the tests skip, and CI requires both.
+- Fixed on macOS: VoiceOver said every element was collapsed, and every element offered every action — AppKit lists
+  an attribute or an action for each method an element implements unless the element says which apply
+  (`isAccessibilitySelectorAllowed:`, now answered from the node); a field's label was said twice (its description
+  and its title; now its title alone).
+
 ### Touch selection on the web: the text toolbar, the keyboard kept up (stage 20)
 
 - A touch selection on the web shows the text toolbar (Compose's TextToolbar: Copy, Paste, Cut, Select all, the
