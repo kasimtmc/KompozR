@@ -346,6 +346,14 @@ impl Loop {
                 if what == "hidden" {
                     self.save();
                 }
+                // (the browser's languages changed: read again, every window's texts in them)
+                if what == "language" {
+                    kompoz_web::read_languages();
+                    for id in self.windows.ids() {
+                        self.windows.handle(id, &Event::MetricsChanged);
+                    }
+                    self.need_frame = true;
+                }
                 let hash = self.shared.page.borrow().hash.clone();
                 if what == "hash" && *self.shared.location.borrow() != hash {
                     *self.shared.location.borrow_mut() = hash.clone();

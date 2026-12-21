@@ -19,6 +19,7 @@ mod imports {
         pub(super) fn web_ended(code: u32);
         pub(super) fn web_set_canvas_size(width: f64, height: f64);
         pub(super) fn web_set_title(title: *const u8, length: usize);
+        pub(super) fn web_set_language(tag: *const u8, length: usize);
         pub(super) fn web_set_cursor(name: *const u8, length: usize);
         pub(super) fn web_fullscreen(on: u32);
         pub(super) fn web_pip_enter(width: f64, height: f64) -> u32;
@@ -195,6 +196,12 @@ pub fn set_canvas_size(width: f64, height: f64) {
 pub fn set_title(title: &str) {
     // SAFETY: the import reads `title.len()` bytes at its pointer, which are the string's.
     unsafe { imports::web_set_title(title.as_ptr(), title.len()) }
+}
+
+/// The document's language (`<html lang>`: a BCP 47 tag).
+pub fn set_language(tag: &str) {
+    // SAFETY: the import reads `tag.len()` bytes at its pointer, which are the string's.
+    unsafe { imports::web_set_language(tag.as_ptr(), tag.len()) }
 }
 
 /// The canvas's cursor, by its CSS name.
