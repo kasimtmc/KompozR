@@ -1125,6 +1125,7 @@ pub trait Device {
 /// A device for `backend` presenting to `surface`; why not if this system can't have one, or this build has no such
 /// backend ([`has_backend`]: each target has its own API's only, and those registered: [`register_backend`]).
 pub fn create(backend: Backend, surface: Surface) -> Result<Box<dyn Device>, String> {
+    let _timer = kompoz_runtime::timing::start(kompoz_runtime::timing::Part::Device);
     #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     if backend == Backend::Vulkan {
         return Ok(Box::new(vulkan::VulkanDevice::new(surface)?));

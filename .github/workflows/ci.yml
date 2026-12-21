@@ -1427,6 +1427,40 @@ jobs:
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(size shots/before.png)" = 360x480 || { echo "before.png is $(size shots/before.png)"; exit 1; }
           test "$(size shots/resized.png)" = 500x400 || { echo "resized.png is $(size shots/resized.png)"; exit 1; }
+      # (stage 20) Direct3D 11's cold start against its bytecode cache, measured (not checked): the Counter headless
+      # on WARP, three runs with the app's pipeline cache removed (HLSL compiled by D3DCompile) and three with it kept
+      # (bytecode taken from the cache); each run's first frame (`frame-times`, `frame-parts`) and the cache's hits,
+      # misses and compile time (`KOMPOZ_GPU_TRACE`) in the job's summary.
+      - name: Direct3D 11's cold start with the bytecode cache (measured)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU: d3d11
+          KOMPOZ_GPU_SOFTWARE: "1"
+          KOMPOZ_HEADLESS: "1"
+          KOMPOZ_FRAME_TIMES: "1"
+          KOMPOZ_GPU_TRACE: "1"
+          KOMPOZ_INFO: "1"
+          KOMPOZ_SCRIPT: "wait 12;quit"
+        run: |
+          cargo build -p counter
+          mkdir -p shots/d3d11-start
+          {
+            echo "### Direct3D 11 cold start (WARP, the Counter headless, debug build)"
+            echo '```text'
+            for mode in cold cold cold warm warm warm; do
+              if [ "$mode" = cold ]; then rm -f "$LOCALAPPDATA"/KompozR/*/pipelines-d3d11*; fi
+              log="shots/d3d11-start/$mode-$RANDOM.log"
+              start=$(date +%s%N)
+              target/debug/counter.exe > "$log" 2>&1 || true
+              end=$(date +%s%N)
+              echo "$mode: wall $(( (end - start) / 1000000 )) ms"
+              grep -m1 "frame-times" "$log" || true
+              grep -m1 "frame-parts" "$log" || true
+              grep -E "start-parts|Direct3D 11: the shader cache" "$log" | head -n 6 || true
+            done
+            grep "kompoz: info:" shots/d3d11-start/*.log | head -n 8 | cut -d: -f2- || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
       # xtask/kompoz-tool.toml pins.
       - name: The kompoz tool

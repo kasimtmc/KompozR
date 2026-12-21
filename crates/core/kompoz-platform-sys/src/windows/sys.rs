@@ -127,3 +127,40 @@ pub fn catch_panic<R>(fallback: R, f: impl FnOnce() -> R) -> R {
         }
     }
 }
+
+// ---- The process's modules ---------------------------------------------------------------------------------------
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    /// psapi's EnumProcessModules as kernel32 has it since Windows 7 (no psapi.lib, no `windows` feature).
+    fn K32EnumProcessModules(process: isize, modules: *mut isize, size: u32, needed: *mut u32) -> i32;
+    fn K32GetModuleFileNameExW(process: isize, module: isize, name: *mut u16, size: u32) -> u32;
+}
+
+/// (stage 20) The paths of the modules (DLLs and the program) this process has loaded now (`KOMPOZ_INFO`'s list).
+pub fn loaded_modules() -> Vec<String> {
+    const CURRENT_PROCESS: isize = -1; // (GetCurrentProcess's pseudo handle)
+    let mut modules: Vec<isize> = vec![0; 512];
+    let mut needed = 0u32;
+    loop {
+        let size = (modules.len() * size_of::<isize>()) as u32;
+        // SAFETY: `modules` has `size` bytes; `needed` is written.
+        if unsafe { K32EnumProcessModules(CURRENT_PROCESS, modules.as_mut_ptr(), size, &mut needed) } == 0 {
+            return Vec::new();
+        }
+        if needed <= size {
+            modules.truncate(needed as usize / size_of::<isize>());
+            break;
+        }
+        modules.resize(needed as usize / size_of::<isize>() + 16, 0);
+    }
+    let mut name = vec![0u16; 1024];
+    modules
+        .iter()
+        .filter_map(|&module| {
+            // SAFETY: `name` has room for its length in u16s; the module handle came from the process's list.
+            let n = unsafe { K32GetModuleFileNameExW(CURRENT_PROCESS, module, name.as_mut_ptr(), name.len() as u32) };
+            (n > 0).then(|| narrow(&name[..n as usize]))
+        })
+        .collect()
+}

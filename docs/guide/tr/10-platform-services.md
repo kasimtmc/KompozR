@@ -146,7 +146,8 @@ türünden kayıtlar olarak döner (`kompoz_platform::backend::web::on_record`).
 Program böyle bağlanamıyorsa (başka bir bağlayıcıya verilen statik kütüphane) ya da bir sınamada, kütüphaneyi açıkça
 kaydedin: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. Kütüphanenin kendi paketi kökünde bir kez `library!`
 yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir kez `on_register`, Android'de
-`on_jni_load`, her platform başlangıcında `on_start` ve `on_stop`); `KOMPOZ_LOG_LIBRARIES=1` platformun başlattığı
+`on_jni_load`, her platform başlangıcında `on_start` ve `on_stop`, `KOMPOZ_INFO=1` bloğundaki satırı için
+`on_info`, medya kütüphanesinin motorunu adlandırdığı gibi); `KOMPOZ_LOG_LIBRARIES=1` platformun başlattığı
 kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten kompoz-platform-sys'in FFI yardımcılarının
 (paylaşılan `dl` yükleyicisi, JNI, HTTP istemcisi …) ötesinde istedikleri belgelenmiş `kompoz_platform::backend`
 modülündedir: ekranın tepe parlaklığı ve HDR payı, çekirdeğin resim içinde resim denetimlerinin gösterdiği etkin medya,

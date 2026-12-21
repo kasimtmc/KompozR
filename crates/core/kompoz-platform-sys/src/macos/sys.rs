@@ -266,3 +266,25 @@ pub fn wake_main_loop() {
         CFRunLoopWakeUp(CFRunLoopGetMain());
     }
 }
+
+// ---- The process's images ------------------------------------------------------------------------------------------
+
+unsafe extern "C" {
+    fn _dyld_image_count() -> u32;
+    fn _dyld_get_image_name(index: u32) -> *const c_char;
+}
+
+/// (stage 20) The paths of the images (dylibs, frameworks, the program) dyld has loaded now (`KOMPOZ_INFO`'s list).
+pub fn loaded_images() -> Vec<String> {
+    // SAFETY: dyld's count of its images.
+    let count = unsafe { _dyld_image_count() };
+    (0..count)
+        .filter_map(|i| {
+            // SAFETY: an index below the count: dyld's name of the image, a C string it keeps while the image is
+            // loaded (null if it went since the count).
+            let name = unsafe { _dyld_get_image_name(i) };
+            // SAFETY: not null: that C string.
+            (!name.is_null()).then(|| unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned())
+        })
+        .collect()
+}

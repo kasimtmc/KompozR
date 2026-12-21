@@ -14,6 +14,7 @@ use crate::device::{
 };
 use crate::shaders::{QUAD_VERTICES, VIDEO_PRESENT, VIDEO_VS, VideoPassUniforms, to_clip};
 use kompoz_graphics::colorimetry::HdrMetadata;
+use kompoz_runtime::timing::{self, Part};
 use std::collections::HashMap;
 
 static PRESENT_VERTEX: ShaderCode = VIDEO_VS.code();
@@ -122,7 +123,7 @@ impl Renderer {
         desc.textures = 1;
         desc.blend = BlendState::OFF;
         desc.target = target;
-        let pipeline = self.device.create_pipeline(&desc)?;
+        let pipeline = timing::time(Part::Pipelines, || self.device.create_pipeline(&desc))?;
         let id = pipeline.id();
         self.hdr.present.insert(target, pipeline);
         Some(id)

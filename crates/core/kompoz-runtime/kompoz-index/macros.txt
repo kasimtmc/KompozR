@@ -244,6 +244,7 @@ kompoz-runtime/no_lambda method step dr crates/core/kompoz-runtime/tests/no_lamb
 kompoz-runtime/no_lambda method step dr crates/core/kompoz-runtime/tests/no_lambda.rs Twos
 kompoz-runtime/no_lambda method-lambdas step 2/1:f:f0 crates/core/kompoz-runtime/tests/no_lambda.rs Ones
 kompoz-runtime/no_lambda method-lambdas step 2/1:f:f1 crates/core/kompoz-runtime/tests/no_lambda.rs Twos
+* lambdas time 2/1:f:v0 crates/core/kompoz-runtime/src/timing.rs
 kompoz-runtime/macros fn top_app_bar_colors dd crates/core/kompoz-runtime/tests/macros.rs
 * method-lambdas try_with 1/0:f:v1 crates/core/kompoz-runtime/src/local_key.rs LocalKey
 * method-lambdas update 1/0:mutate:f1 crates/core/kompoz-runtime/src/collections.rs SnapshotStateList

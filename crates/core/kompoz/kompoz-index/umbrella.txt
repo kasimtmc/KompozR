@@ -3581,6 +3581,7 @@ catalog	ParagraphIntrinsics	kompoz_text
 catalog	ParagraphStyle	kompoz_text
 catalog	ParentDataModifierNode	kompoz_ui
 catalog	Park	kompoz_material_icons_extended
+catalog	Part	kompoz_runtime
 catalog	PartyMode	kompoz_material_icons_extended
 catalog	Password	kompoz_material_icons_extended
 catalog	PasswordVisualTransformation	kompoz_text
@@ -5205,6 +5206,7 @@ catalog	Timelapse	kompoz_material_icons_extended
 catalog	Timeline	kompoz_material_icons_extended
 catalog	TimeoutCancellation	kompoz_coroutines
 catalog	Timer	kompoz_material_icons_extended
+catalog	Timer	kompoz_runtime
 catalog	Timer10	kompoz_material_icons_extended
 catalog	Timer10Select	kompoz_material_icons_extended
 catalog	Timer3	kompoz_material_icons_extended
@@ -7289,6 +7291,7 @@ catalog	derivedStateOfWithPolicy	kompoz_runtime
 catalog	derivedVisibleContentBounds	kompoz_foundation
 catalog	descendantAwaitsSlop	kompoz_foundation
 catalog	describe	kompoz_gpu
+catalog	describe	kompoz_runtime
 catalog	describe	kompoz_ui
 catalog	description	kompoz_material3_adaptive
 catalog	description	kompoz_test
@@ -7585,6 +7588,7 @@ catalog	enabled	kompoz_colorpicker
 catalog	enabled	kompoz_foundation
 catalog	enabled	kompoz_lifecycle
 catalog	enabled	kompoz_media_engine
+catalog	enabled	kompoz_runtime
 catalog	encode	kompoz_navigation
 catalog	encode	kompoz_runtime
 catalog	encode	kompoz_single_instance
@@ -9960,6 +9964,7 @@ catalog	name	kompoz_material3_adaptive
 catalog	name	kompoz_media_engine
 catalog	name	kompoz_navigation
 catalog	name	kompoz_resources
+catalog	name	kompoz_runtime
 catalog	name	kompoz_text
 catalog	name	kompoz_ui
 catalog	nameWithoutExtension	kompoz_filekit
@@ -11640,6 +11645,7 @@ catalog	scaledDown	kompoz_graphics
 catalog	scaledInsideAndCenterAligned	kompoz_zoomable
 catalog	scaledRadii	kompoz_graphics
 catalog	scan	kompoz_media_engine
+catalog	scanSystemFontsAhead	kompoz_text
 catalog	scene	kompoz_navigation3
 catalog	sceneToHlg	kompoz_graphics
 catalog	scheduleLinePrefetch	kompoz_foundation
@@ -11980,6 +11986,7 @@ catalog	setEnabled	kompoz_colorpicker
 catalog	setEnabled	kompoz_foundation
 catalog	setEnabled	kompoz_lifecycle
 catalog	setEnabled	kompoz_media_engine
+catalog	setEnabled	kompoz_runtime
 catalog	setEndPositionMs	kompoz_media_transformer
 catalog	setEndUs	kompoz_media_engine
 catalog	setEndValue	kompoz_material3
@@ -12996,6 +13003,7 @@ catalog	tickPosition	kompoz_vico
 catalog	tickX	kompoz_vico
 catalog	tileMode	kompoz_graphics
 catalog	tileModeY	kompoz_graphics
+catalog	time	kompoz_runtime
 catalog	timeNowMillis	kompoz_foundation
 catalog	timePos	kompoz_mpv
 catalog	timesAssign	kompoz_graphics

@@ -16,6 +16,7 @@ use super::color::{ColorImage, paint_colr};
 use super::outline::{GlyphStroke, GlyphStyle, Hinting, glyf_tags, hint_engine, load, scaler, styled_coverage};
 use super::raster::{Coverage, FixedOutline};
 use kompoz_graphics::{DrawStyle, Offset, PathEffect, StrokeCap, StrokeJoin};
+use kompoz_runtime::timing::{self, Part};
 use kompoz_text::draw::{GlyphColorKind, GlyphRun, TextDraw};
 use kompoz_text::font::platform::{self, PlatformStyle};
 use kompoz_text::font::{FontBytes, FontId, FontRegistry};
@@ -158,6 +159,7 @@ pub(crate) fn prepare_hinting(font: FontId) {
     if !auto(Hinting::Light) && !auto(Hinting::Normal) {
         return;
     }
+    let _timer = timing::start(Part::Hinter);
     let styles = FONT_STYLES.lock().expect("font styles").entry(font).or_default().clone();
     styles.get_or_init(|| Arc::new(FontStyles::new(&f))).prepare(&f);
 }
@@ -186,7 +188,11 @@ impl Face {
     /// Its skrifa scaler at `px` px with `hinting`.
     pub fn scaler(&mut self, px: u32, hinting: Hinting) -> &ScalerFont {
         let font = &self.font;
-        self.scalers.entry((px, hinting)).or_insert_with(|| scaler(font, px, hinting))
+        self.scalers.entry((px, hinting)).or_insert_with(|| {
+            // (A TrueType font's hinting prepared: its programs run.)
+            let _timer = (hinting != Hinting::None).then(|| timing::start(Part::Hinter));
+            scaler(font, px, hinting)
+        })
     }
 
     /// Glyph `glyph`'s outline at `px` px with `hinting`, as FreeType hints it: by our automatic hinter (FreeType
@@ -195,6 +201,7 @@ impl Face {
     pub fn outline(&mut self, px: u32, hinting: Hinting, glyph: u32) -> Option<FixedOutline> {
         if self.hint_engine(hinting) == Some(HintEngine::Auto) {
             let target = if hinting == Hinting::Light { Target::Light } else { Target::Normal };
+            let _timer = timing::start(Part::Hinter);
             let font = &self.font;
             let styles = &self.styles;
             let hinter = self.autohinter.get_or_insert_with(|| {
@@ -218,6 +225,7 @@ impl Face {
     /// (palette index 0xFFFF as the foreground), on whole pixels, never blurred: a shadow with a blur has none of a
     /// colour font's glyphs. None when it draws nothing. Also whether it used the foreground.
     pub fn rasterize(&mut self, kind: GlyphColorKind, glyph: u32, spec: &GlyphSpec) -> (Option<GlyphImage>, bool) {
+        let _timer = timing::start(Part::Glyphs);
         let coverage = |c: Coverage| (!c.is_empty()).then_some(GlyphImage::Coverage(c));
         let px = spec.px;
         let blurred_shadow = spec.blur.is_some_and(|b| b > 0);
