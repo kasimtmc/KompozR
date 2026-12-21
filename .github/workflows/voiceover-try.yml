@@ -16,15 +16,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build -p kompoz-platform --test macos_assistive --test macos_display
-      - name: The macOS platform's unit tests
-        run: cargo test -p kompoz-platform --lib macos
-      - name: The macOS platform in real windows (the accessibility from inside among them)
-        if: success() || failure()
-        env:
-          KOMPOZ_DISPLAY_TESTS: "1"
-        run: cargo test -p kompoz-platform --test macos_display
       - name: The app through the Accessibility API from another process, and through VoiceOver
-        if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_AX_REQUIRED: "1"
@@ -36,6 +28,35 @@ jobs:
       - name: VoiceOver off
         if: always()
         run: pkill -x VoiceOver || true
+      - name: The macOS platform in real windows (as ci.yml runs it)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p kompoz-platform --test macos_display
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p target/tmp/macos-assistive/crashes
+          for d in ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports; do
+            ls -la "$d" 2>/dev/null || true
+            find "$d" -name 'macos_*' -exec cp {} target/tmp/macos-assistive/crashes/ \; 2>/dev/null || true
+          done
+          for f in target/tmp/macos-assistive/crashes/*; do
+            [ -f "$f" ] || continue
+            echo "=== $f"
+            python3 -c 'import json,sys
+          t=open(sys.argv[1]).read().split("\n",1)
+          r=json.loads(t[1])
+          print(r.get("exception"), r.get("termination"), r.get("asi"))
+          th=r["threads"][r.get("faultingThread",0)]
+          imgs=r.get("usedImages",[])
+          for fr in th["frames"][:40]:
+            im=imgs[fr["imageIndex"]] if fr.get("imageIndex") is not None and fr["imageIndex"]<len(imgs) else {}
+            print(im.get("name","?"), fr.get("symbol","?"), fr.get("imageOffset"))' "$f" || head -c 4000 "$f"
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:

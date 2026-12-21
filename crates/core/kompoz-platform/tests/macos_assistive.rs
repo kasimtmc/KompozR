@@ -586,6 +586,11 @@ mod on_macos {
         fn pid(&self) -> i32 {
             self.child.id() as i32
         }
+
+        /// How it ended, if it did (a crash's signal).
+        fn ended(&mut self) -> Option<std::process::ExitStatus> {
+            self.child.try_wait().ok().flatten()
+        }
     }
 
     impl Drop for Running {
@@ -711,7 +716,7 @@ mod on_macos {
             return;
         }
         let dir = dir("ax");
-        let app = Running::start(&dir);
+        let mut app = Running::start(&dir);
         let pid = app.pid();
         let application = Element::application(pid);
         application.set_timeout(5.0);
@@ -724,7 +729,12 @@ mod on_macos {
                 .unwrap_or_else(|| {
                     let titles: Vec<String> =
                         application.elements("AXWindows").iter().map(|w| w.text("AXTitle")).collect();
-                    panic!("no window titled {TITLE} within 60 s (the application's windows: {titles:?})")
+                    panic!(
+                        "no window titled {TITLE} within 60 s (the application's windows: {titles:?}, AXWindows: {:?}; \
+                         the app ended: {:?})",
+                        application.get("AXWindows"),
+                        app.ended()
+                    )
                 });
         let observer = Observer::new(
             pid,
@@ -1055,7 +1065,7 @@ mod on_macos {
         }
         let required = flag("KOMPOZ_VOICEOVER_REQUIRED");
         let dir = dir("voiceover");
-        let app = Running::start(&dir);
+        let mut app = Running::start(&dir);
         let pid = app.pid();
         // The window up (read through the Accessibility API where this process may; else a while).
         if ax::trusted() {
@@ -1064,7 +1074,7 @@ mod on_macos {
             let up = wait_for(60, || {
                 application.elements("AXWindows").into_iter().find(|w| w.text("AXTitle") == TITLE).map(|_| ())
             });
-            assert!(up.is_some(), "no window titled {TITLE} within 60 s");
+            assert!(up.is_some(), "no window titled {TITLE} within 60 s (the app ended: {:?})", app.ended());
         } else {
             std::thread::sleep(Duration::from_secs(10));
         }
