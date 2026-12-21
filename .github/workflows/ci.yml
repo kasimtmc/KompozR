@@ -780,6 +780,32 @@ jobs:
           retention-days: 7
           name: kompozr-showcase-android
           path: examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk
+      # (stage 20) The same app without Gradle, as an app with no Kotlin of its own is built (the kompoz tool's
+      # android/gradle_free.rs): KompozR's prebuilt Android bridges made from this checkout's modules (Gradle and d8:
+      # once a release, xtask/src/android/bridges.rs), then the showcase's APK and app bundle by aapt2 and the tool's
+      # own dex (the R classes, the activity), zip and signature (v2 and v3; the bundle's JAR signature), checked: its
+      # libraries, its signature by the tool and by apksigner, no left-out module's permission. The bridges and both
+      # files go to the emulator job (resources-check, media-check on the APK built without Gradle).
+      - name: KompozR's prebuilt Android bridges
+        run: cargo xtask android bridges --online
+      - name: The kompoz tool
+        run: cargo xtask tool install
+      - name: The showcase's APK and app bundle without Gradle (both ABIs)
+        run: cargo xtask package android -p showcase --no-gradle --bridges target/android-bridges --bundle --check --out gradle-free
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: kompozr-showcase-android-gradle-free
+          path: |
+            gradle-free/*.apk
+            gradle-free/*.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: kompozr-android-bridges
+          path: target/android-bridges/
+          if-no-files-found: error
       # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
       # library; x86_64 only, the emulator's)
       - name: The WebView check's APK (x86_64)
@@ -855,6 +881,14 @@ jobs:
         with:
           name: kompozr-showcase-android
           path: android-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-showcase-android-gradle-free
+          path: gradle-free-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-android-bridges
+          path: target/android-bridges
       - uses: actions/download-artifact@v4
         with:
           name: kompozr-webview-android
@@ -1012,6 +1046,42 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci --engine mediacodec
+      - name: The APK built without Gradle, named for the checks
+        if: success() || failure()
+        run: ls gradle-free-apk && cp gradle-free-apk/showcase-*-android.apk gradle-free-apk/showcase-android.apk
+      # (stage 20) The R classes of both APKs at run time, Gradle's and the one built without it (KompozResourcesCheck:
+      # every bridge package's resources named as their R fields say, every string in every locale of the APK); then
+      # the media check on the APK built without Gradle (Media3's classes and resources from the bridges).
+      - name: cargo xtask android resources-check (with and without Gradle)
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: |
+            cargo xtask android resources-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+            cargo xtask android resources-check --serial emulator-5554 --apk gradle-free-apk/showcase-android.apk --out android-ci
+      - name: cargo xtask android media-check (the APK built without Gradle)
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android media-check --serial emulator-5554 --apk gradle-free-apk/showcase-android.apk --out android-ci --engine exoplayer
       - name: The emulator run's logcat and shots
         if: always()
         uses: actions/upload-artifact@v4

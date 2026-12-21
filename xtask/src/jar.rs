@@ -86,8 +86,18 @@ impl Jar {
         names
     }
 
+    /// Every entry's name, in the archive's order.
+    pub fn all_names(&self) -> Vec<String> {
+        self.entries.iter().map(|e| e.name.clone()).collect()
+    }
+
     /// An entry's text (UTF-8).
     pub fn text(&self, name: &str) -> Result<String, String> {
+        String::from_utf8(self.bytes(name)?).map_err(|_| format!("{}: entry {name} isn't UTF-8", self.path.display()))
+    }
+
+    /// An entry's bytes, inflated.
+    pub fn bytes(&self, name: &str) -> Result<Vec<u8>, String> {
         let e = self
             .entries
             .iter()
@@ -110,7 +120,7 @@ impl Jar {
         if raw.len() != e.size {
             return Err(bad());
         }
-        String::from_utf8(raw).map_err(|_| format!("{}: entry {name} isn't UTF-8", self.path.display()))
+        Ok(raw)
     }
 }
 
