@@ -2,7 +2,7 @@
 
 ## Installing
 
-KompozR needs Rust's stable toolchain and, for each platform you build for, that platform's own pieces (the Vulkan loader on Linux and Windows, Xcode's command-line tools on macOS, the Android SDK and NDK for Android, a nightly toolchain with `rust-src` for the web). The install scripts check what is there and install what is missing, asking before each step; what needs root is printed in full and run only after you say yes:
+KompozR needs Rust's stable toolchain, Rust 1.95 or newer (its minimum, the MSRV: raised only by a minor release), and, for each platform you build for, that platform's own pieces (the Vulkan loader on Linux and Windows, Xcode's command-line tools on macOS, the Android SDK and NDK for Android, a nightly toolchain with `rust-src` for the web). The install scripts check what is there and install what is missing, asking before each step; what needs root is printed in full and run only after you say yes:
 
 ```bash
 scripts/install.sh --check      # Linux and macOS: only says what is there and what is missing

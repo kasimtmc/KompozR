@@ -3,6 +3,7 @@ name = "kompoz-thread"
 description = "KompozR's decoders' threads: std's, and on the web's threaded module (wasm32 with shared memory) threads of workers the page started, behind the same API"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

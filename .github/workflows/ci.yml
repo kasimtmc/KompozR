@@ -127,6 +127,11 @@ jobs:
       # compat-matrix.txt) as the manifests say; then what crates.io would get, in dependency order: each package's
       # files and its .crate (nothing is published).
       - run: cargo xtask versions --check
+      # (stage 20) The stable API's promises that need no build: the MSRV (every package inherits the workspace's
+      # rust-version, no dependency needs a newer Rust, the msrv job's MSRV and the docs say the same), the manifest
+      # standard (every [package.metadata.kompoz] against it, its reference page naming every key in both languages).
+      - run: cargo xtask msrv --check
+      - run: cargo xtask manifests --check
       - run: cargo xtask publish --dry-run
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
@@ -645,7 +650,9 @@ jobs:
           KOMPOZ_KATE_REQUIRED: "1"
       # (stage 20) The Kotlin Counter's `cargo check` through the language server's shadow project (`kompoz-lsp
       # --check`): rustc's errors and warnings on its .kt lines, as a user's `cargo xtask check` shows them; any
-      # error fails the step.
+      # error fails the step. (`cargo xtask check` runs the kompoz tool: the pinned one installed first.)
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - run: cargo xtask check -p counter-kotlin
 
   # The workspace for the other platforms' targets, checked from Linux (no SDK, no linker: what is checked doesn't
@@ -656,6 +663,54 @@ jobs:
   # with no feature, each feature alone, the key combinations and `full`; each example alone; a crate without
   # features whose gated names must fail with the "needs the `material3` library (feature `material3` of `kompoz`)"
   # messages. `cargo xtask features --list` shows the steps.
+  # (stage 20) The MSRV: the affected packages checked with the oldest Rust KompozR builds with (the workspace's
+  # `rust-version`; `cargo xtask msrv --check`, the linux job's, holds this line to it). Clippy's incompatible_msrv
+  # sees the standard library's APIs everywhere; only this compiler sees the language's features. Its warnings are
+  # not errors here (an older compiler knows fewer lints: the stable jobs' -D warnings is theirs).
+  msrv:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'msrv')
+    runs-on: ubuntu-latest
+    env:
+      MSRV: "1.95"
+      RUSTFLAGS: ""
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.MSRV }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check $CARGO_ARGS --all-targets --locked
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+
+  # (stage 20) The API-break check: every package's public API under each feature set of the umbrella's matrix,
+  # against the last release's (`cargo xtask api`: rustdoc's JSON on the web's pinned nightly; what may break is
+  # what xtask/api-breaks.txt acknowledges). The releases' tags fetched; the report in the job's artifacts.
+  api:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'api')
+    runs-on: ubuntu-latest
+    env:
+      KOMPOZ_API_TOOLCHAIN: nightly-2026-11-13
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.KOMPOZ_API_TOOLCHAIN }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: The public API against the last release's
+        run: |
+          git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+          cargo xtask api
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: api-report
+          path: target/api/report.txt
+          if-no-files-found: ignore
+
   features:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'features')
@@ -1801,7 +1856,7 @@ jobs:
   # (stage 20) The one check branch protection requires: it passes when no job failed or was cancelled (a job the
   # change doesn't need is skipped, and a skipped job passes), and fails when the selection itself failed.
   ci-ok:
-    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, features, cross, android, android-emulator, windows, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
+    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
     if: always()
     runs-on: ubuntu-latest
     steps:

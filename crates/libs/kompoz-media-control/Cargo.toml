@@ -3,6 +3,7 @@ name = "kompoz-media-control"
 description = "KompozR's desktop media controls (Nucleus's media-control: the system's media center told what plays — MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS — and its commands heard), a KompozR library installing its own backends"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

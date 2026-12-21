@@ -3,6 +3,7 @@ name = "kompoz-jewel"
 description = "KompozR's port of JetBrains Jewel's lazy tree (org.jetbrains.jewel.foundation.lazy.tree): LazyTree, buildTree, TreeState"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

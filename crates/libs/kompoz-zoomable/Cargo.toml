@@ -3,6 +3,7 @@ name = "kompoz-zoomable"
 description = "KompozR's port of saket's telephoto (its zoomable module): Modifier.zoomable, rememberZoomableState, ZoomableState, ZoomSpec, ZoomableContentLocation, DoubleClickToZoomListener"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

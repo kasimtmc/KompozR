@@ -3,6 +3,7 @@ name = "kompoz-datatable"
 description = "KompozR's port of compose-data-table (com.seanproctor.datatable): DataTable, DataColumn, TableColumnWidth, with what big tables need (lazy rows, a sticky header, frozen and resizable columns)"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

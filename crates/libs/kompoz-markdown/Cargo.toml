@@ -3,6 +3,7 @@ name = "kompoz-markdown"
 description = "KompozR's Markdown renderer (mikepenz's multiplatform-markdown-renderer, Material 3: Markdown, markdownColor, markdownTypography, markdownPadding, markdownComponents) and its CommonMark + GitHub Markdown parser"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

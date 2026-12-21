@@ -3,6 +3,7 @@ name = "kompoz-media"
 description = "KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, Media3's ExoPlayer and the NDK's MediaCodec on Android, the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

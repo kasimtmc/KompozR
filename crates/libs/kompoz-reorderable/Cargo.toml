@@ -3,6 +3,7 @@ name = "kompoz-reorderable"
 description = "KompozR's port of Calvin-LL's Reorderable (sh.calvin.reorderable): lazy lists and grids, and ReorderableColumn/Row, whose items the user reorders by dragging"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

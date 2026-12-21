@@ -3,6 +3,7 @@ name = "kompoz-coroutines"
 description = "KompozR's coroutines on the UI thread: a frame-clock dispatcher, jobs and structured concurrency, LaunchedEffect, flows, channels"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

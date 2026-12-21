@@ -3,6 +3,7 @@ name = "kompoz-kotstep"
 description = "KompozR's port of binayshaw7777's KotStep 3 (steppers): KotStep, KotStepScope.step, KotStepStyle, StepStyle(s), LineStyle(s), LineType"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

@@ -3,6 +3,7 @@ name = "kompoz-haptics"
 description = "KompozR's haptics engine (HapticEngine, LocalHapticEngine: ready-made effects and patterns of taps and vibrations, as Core Haptics has them), a KompozR library installing its own backends: Android's vibrator, the web's Vibration API, feedbackd on Linux, a Force Touch trackpad on macOS"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

@@ -4,6 +4,7 @@ description = "KompozR's AV1 software decoder: a port of rav1d (itself a Rust po
 version = "0.3.0"
 # (2021, not the workspace's 2024: the ported code is written to 2021's rules, e.g. its `extern` blocks and macros.)
 edition = "2021"
+rust-version.workspace = true
 # The decoder is rav1d's and dav1d's code: BSD-2-Clause (LICENSE). KompozR's own parts are under the same terms.
 license = "BSD-2-Clause"
 repository.workspace = true

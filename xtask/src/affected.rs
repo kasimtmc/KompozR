@@ -370,6 +370,11 @@ pub(crate) const JOBS: &[Job] = &[
     Job { name: "miri", covers: &[Covers::Packages(Linux, MIRI)] },
     // (the language server's tests; the Kotlin Counter's `cargo xtask check`, through its shadow project)
     Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp", "counter-kotlin"])] },
+    // (the affected packages checked with the MSRV's compiler)
+    Job { name: "msrv", covers: &[Covers::AnyPackage] },
+    // (every package's public API against the last release's, under the umbrella's feature sets: a change to any
+    // package may change it)
+    Job { name: "api", covers: &[Covers::AnyPackage] },
     Job { name: "features", covers: &[Covers::Packages(Linux, FEATURES)] },
     Job {
         name: "cross",
@@ -1451,7 +1456,7 @@ mod tests {
         // (the showcase shows sonner: the jobs comparing its pictures run; sonner carries no OS's code: no OS job)
         assert_eq!(
             jobs(&s),
-            ["changes", "ci-ok", "ci-times", "docs", "features", "gpu", "linux", "web-check", "web-gpu"]
+            ["api", "changes", "ci-ok", "ci-times", "docs", "features", "gpu", "linux", "msrv", "web-check", "web-gpu"]
         );
         assert_eq!(s.kind(), "packages");
         assert!(s.cargo_args(&[]).contains("-p kompoz-sonner"));
@@ -1462,7 +1467,7 @@ mod tests {
     fn a_package_no_other_platforms_job_reaches_runs_the_linux_jobs() {
         let s = select(&["docs/guide/examples/src/lib.rs"]);
         assert!(s.full.is_none());
-        assert_eq!(jobs(&s), ["changes", "ci-ok", "ci-times", "docs", "linux", "web-check"]);
+        assert_eq!(jobs(&s), ["api", "changes", "ci-ok", "ci-times", "docs", "linux", "msrv", "web-check"]);
         assert_eq!(s.kind(), "packages");
     }
 

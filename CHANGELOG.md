@@ -460,6 +460,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   adding downloads prebuilt parts only when the user says so), and Kate's external tools that `kompoz-lsp --kate`
   installs (New App, Add Library and Remove Library from the selected text, Doctor, Package).
 
+### The stable API: the MSRV, the API-break check, the manifest standard, third parties' libraries (stage 20)
+
+- **The MSRV is Rust 1.95**, the workspace's `rust-version`, inherited by every package: the newest `rust-version`
+  of the dependencies (parking_lot's `lock_api` 0.5). Raised only by a minor release (0.x: a minor one). `cargo
+  xtask msrv --check` (the linux job) holds it to the dependencies, CI and the docs; CI's new `msrv` job checks the
+  affected packages with Rust 1.95 itself. The one newer API our code used (`isolate_lowest_one`, Rust 1.97, in
+  Kotlin's `Random.nextInt`) is written out.
+- **The API-break check**: `cargo xtask api` (CI's new `api` job) compares every package's public API with the last
+  release's (the newest `v*` tag) under each feature set of the umbrella's matrix, from rustdoc's JSON on the web's
+  pinned nightly (nothing to install), the re-exports followed across the crates. A removed, gated or changed path
+  must be deprecated in the release or acknowledged with its reason in `xtask/api-breaks.txt`; a package with breaks
+  must take a breaking version. The breaks since 0.3.0 (the libraries out of the core and behind features, the
+  platform crates' split) are acknowledged there.
+- **The manifest standard**: what an app's and a KompozR package's `[package.metadata.kompoz]` carry, their types and
+  values, as data (kompoz-api-index's `manifest` module) and as a reference page
+  ([docs/reference/en/manifest.md](docs/reference/en/manifest.md): the keys, Cargo's fields, the version,
+  permissions, file types, signing). `cargo xtask manifests --check` (the linux job) checks every manifest of the
+  repository against it, unknown keys with the nearest known one suggested.
+- **Libraries on top of KompozR**: the rules a third party's library keeps (name, manifest, `part = "library"` and
+  its core, `kompoz` without default features, Compose's API shape and a `prelude`, Kotlin packages and index
+  fragments, platform parts, licences, tests): [docs/reference/en/libraries.md](docs/reference/en/libraries.md); the
+  `kompoz` tool's `kompoz new --library` makes one that keeps them.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

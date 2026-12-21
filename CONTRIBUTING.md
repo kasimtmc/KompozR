@@ -12,7 +12,7 @@ cargo run -p counter           # a small example; cargo run -p showcase --releas
 ```
 
 - One workspace: `crates/core/*` is the core every app gets (the runtime, UI, foundation, graphics, text, animation, lifecycle, navigation events, the platform and its `-sys` crate, the GPU renderer, the macros and the Kotlin syntax, the test support, and the `kompoz` umbrella); `crates/libs/*` are the add-on libraries (Material 3, the icons, navigation, resources, media and its codecs, WebView, FileKit, the system services, the components' libraries …), each enabled by its feature of `kompoz`; `editors/` holds the language server (`kompoz-lsp`) and the editors' plugins, `examples/` the apps, `xtask/` the development commands.
-- Rust's stable toolchain builds everything but the web, which uses a nightly with `rust-src`: `cargo +nightly check-web --workspace` (an alias in `.cargo/config.toml`).
+- Rust's stable toolchain, Rust 1.95 or newer (the MSRV, see "The stable API"), builds everything but the web, which uses a nightly with `rust-src`: `cargo +nightly check-web --workspace` (an alias in `.cargo/config.toml`).
 - Cross-checks for other targets: `cargo clippy --target x86_64-pc-windows-gnu`, `aarch64-linux-android`, `aarch64-apple-darwin` (see the `cross` job in `.github/workflows/ci.yml` for the packages each covers).
 - The workspace is large. Use as many jobs as your machine affords; the project's own notes about limiting `cargo -j` are for its maintainers' shared machine, not for you.
 
@@ -40,7 +40,7 @@ Per platform:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to main, pull request and run by hand: formatting, clippy with warnings as errors, the workspace's tests, the generated files' checks (below), the GPU tests on lavapipe, the display tests, Miri, the language server and the editor plugins, cross-checks, the Android build and emulator, Windows, macOS, the web, and the packages. A pull request is merged when CI is green.
+`.github/workflows/ci.yml` runs on every push to main, pull request and run by hand: formatting, clippy with warnings as errors, the workspace's tests, the generated files' checks (below), the MSRV's build and the API-break check ("The stable API"), the GPU tests on lavapipe, the display tests, Miri, the language server and the editor plugins, cross-checks, the Android build and emulator, Windows, macOS, the web, and the packages. A pull request is merged when CI is green.
 
 **Which jobs run.** CI tests what a change touches. Its first job, `changes`, runs `cargo xtask affected`, and every other job runs only if that job's answer names it:
 
@@ -77,7 +77,7 @@ To see what a change would run: `cargo xtask affected` (against `origin/main`, t
 | `cargo xtask tzdata` | the web's time zone database | `/usr/share/zoneinfo` |
 | `cargo xtask versions` | each package's `[package.metadata.kompoz]` (its part, the core it works with, its Android module from its `build.gradle.kts`), the libraries' own versions, the version of every dependency on another KompozR package, the umbrella's `kompoz-set.txt` and `compat-matrix.txt`, kompoz-macros' copy of kompoz-resources' XML reader | the manifests: run it after changing a version, a dependency or an Android module |
 
-Others: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`, `compat`, `publish …`.
+Others: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`, `compat`, `publish …`, `api`, `msrv`, `manifests` ("The stable API").
 
 ## Versions and publishing
 
@@ -93,6 +93,14 @@ KompozR follows semantic versioning (PLAN.md section 1): the core and each libra
 **Deprecation.** A public API is marked `#[deprecated(note = "use X")]` for at least one minor version before it is removed (Kotlin's `@Deprecated` in a Kotlin file); `#[kompozable]` and `#[named]` put the mark on what callers name, so each use warns, in Rust and in the Kotlin syntax. Removal is a breaking change, in the CHANGELOG.
 
 **Publishing** is a maintainer's decision, never CI's. `cargo xtask publish --list` prints the packages in dependency order; `--dry-run` (the linux job) checks each package's files (its index fragments, Android module, web JavaScript; the umbrella's set and matrix), its description and licence, and makes every `.crate` (under crates.io's 10 MiB) without publishing; `--dry-run --verify` also builds each from its `.crate`, as `cargo publish` does first. `cargo xtask publish --yes` publishes from a clean tree in that order, passing over a version crates.io already has (crates.io limits how fast new crates are published: when it stops, run it again, or `--from <crate>`). A source two packages both compile is copied into each (`#[path]` out of a package isn't in it once published); `cargo xtask versions` keeps the copies the same.
+
+## The stable API
+
+What a release has is a promise, kept by CI:
+
+- **The MSRV.** KompozR builds with Rust 1.95 or newer: the workspace's `rust-version` (`[workspace.package]`, every package inherits it). It is the newest `rust-version` among the dependencies (`cargo xtask msrv` says which one); clippy's `incompatible_msrv` lint, part of every clippy run, catches a standard library API newer than it, and CI's `msrv` job builds the workspace with that very compiler (the language's features). It is raised only by a minor release (0.x: a minor one), never by a patch, and said in the CHANGELOG. `cargo xtask msrv --check` (the linux job) checks that every package inherits it, that no dependency needs a newer Rust, that `ci.yml`'s `MSRV` is the same, and that the docs say it.
+- **The public API.** What a release has stays until a breaking release (0.x: the next minor one), and goes only after a release marked it `#[deprecated]` (see "Deprecation" above). `cargo xtask api` (CI's `api` job) compares the public API of every package with the last release's (the newest `v*` tag), under each feature set of the umbrella's matrix (the core alone, each feature alone, the key combinations, `full`): rustdoc's JSON on the web's pinned nightly, every public path with its signature, the re-exports followed across the crates. A path removed (or put behind a feature it didn't need: "gated"), or whose signature changed, is a break: one deprecated in the release may go; any other must be written in `xtask/api-breaks.txt` with why (`<removed|gated|changed|any> <path pattern> <why>`, reviewed with the change; the file is started anew after each release). A package with breaks must take a breaking version when it is released: while its version is still the release's, the task says which (`its next release is a breaking one (0.4.0)`); a version compatible with the release's (0.3.1 after 0.3.0) fails it. `--list` prints the feature sets, `--base <tag>` compares with another release; the full report is `target/api/report.txt`. The API checked is the host's (Linux's in CI).
+- **The manifests.** `cargo xtask manifests --check` (the linux job) checks every package's `[package.metadata.kompoz]` against the manifest standard ([docs/reference/en/manifest.md](docs/reference/en/manifest.md): its keys, types and values, the files an app names), and that its page in both languages names every key; `--keys` lists them. Third parties' libraries keep [the libraries' rules](docs/reference/en/libraries.md).
 
 ## Budgets
 

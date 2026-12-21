@@ -3,6 +3,7 @@ name = "kompoz-single-instance"
 description = "How a KompozR app's launches find each other (App::single_instance's claim), a KompozR library: the session bus or an abstract socket on Linux, a Unix socket on macOS, a named mutex and pipe on Windows"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

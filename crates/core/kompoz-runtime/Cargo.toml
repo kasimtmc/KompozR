@@ -3,6 +3,7 @@ name = "kompoz-runtime"
 description = "KompozR's composition runtime: snapshots, the group tree, scopes and smart recomposition, remember, effects, composition locals; Kotlin's standard library for the Kotlin syntax, the environment, clocks and thread-locals every crate shares"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 # (stage 20) One core in an app: Cargo allows one package of a `links` value in a graph, so a library built for
