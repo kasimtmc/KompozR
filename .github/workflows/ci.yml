@@ -1585,21 +1585,28 @@ jobs:
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
       # (stage 17 V6a) FFmpeg's libraries: Firefox on Linux decodes H.264 and AAC (the adaptive stream fixtures'
-      # codecs) through the system's libavcodec, as a user's Firefox does with it installed.
-      - name: FFmpeg's libraries (Firefox's H.264)
+      # codecs) through the system's libavcodec, as a user's Firefox does with it installed; (stage 20) Xvfb, where
+      # Firefox's WebGL 2 runs (headless Firefox has no GL of its own).
+      - name: FFmpeg's libraries (Firefox's H.264), Xvfb
         if: matrix.browser == 'firefox'
-        run: sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get install -y --no-install-recommends ffmpeg xvfb xauth
       - name: The GPU tests in ${{ matrix.browser }}
         run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - name: kompoz-video's GPU tests in ${{ matrix.browser }}
         if: success() || failure()
         run: cargo xtask web-gpu-test -p kompoz-video ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
-      # (stage 20) The GPU tests through WebGL 2 (kompoz-gpu-gles), the browser's own GL on the CPU.
+      # (stage 20) The GPU tests through WebGL 2 (kompoz-gpu-gles), the browser's own GL on the CPU: Firefox on Xvfb,
+      # not headless (headless Firefox on Linux makes no WebGL context: "Exhausted GL driver options").
       - name: The GPU tests through WebGL 2 in ${{ matrix.browser }}
         if: success() || failure()
         env:
           KOMPOZ_GPU: gles
-        run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+        run: |
+          if [ "${{ matrix.browser }}" = firefox ]; then
+            KOMPOZ_FIREFOX_HEADLESS=0 xvfb-run -a -s "-screen 0 1280x1024x24" cargo xtask web-gpu-test --firefox
+          else
+            cargo xtask web-gpu-test
+          fi
       - name: The apps in ${{ matrix.browser }}
         run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)

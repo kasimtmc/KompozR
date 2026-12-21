@@ -249,6 +249,8 @@ pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, Str
 
 /// Headless Firefox with WebGPU on (its own pref, and past the blocklist: a CI machine's GPU is a software one),
 /// (stage 20) WebGL 2 on a renderer on the CPU, JSPI and wasm's exception references, in a profile of its own.
+/// `KOMPOZ_FIREFOX_HEADLESS=0` opens it on the display instead: headless Firefox on Linux has no GL of its own to
+/// make a WebGL context with ("Exhausted GL driver options"), so CI's WebGL 2 run has it on Xvfb (Mesa's GL there).
 pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
     let binary = std::env::var_os("KOMPOZ_FIREFOX")
         .map(PathBuf::from)
@@ -264,7 +266,7 @@ pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
         // (stage 20) WebGL 2 on a machine without a GPU, as CI's runners are (Mesa's llvmpipe): Firefox's blocklist
         // passed over (`force-enabled`), a renderer on the CPU taken (`forbid-software`, true by default: a context
         // refused on llvmpipe or SwiftShader), a context whatever its performance (`failIfMajorPerformanceCaveat`
-        // ignored), EGL where there is no X display (headless: Mesa's surfaceless platform).
+        // ignored), EGL on X11 (Xvfb's: Mesa's llvmpipe) rather than GLX.
         ("webgl.disabled", "false"),
         ("webgl.enable-webgl2", "true"),
         ("webgl.force-enabled", "true"),
@@ -284,8 +286,13 @@ pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
     let user: String = prefs.iter().map(|(name, value)| format!("user_pref(\"{name}\", {value});\n")).collect();
     std::fs::write(profile.join("user.js"), user).map_err(|e| format!("user.js: {e}"))?;
     let log = browser_log(out)?;
-    Command::new(binary)
-        .args(["--headless", "--no-remote", "--width=1000", "--height=1000", "--profile"])
+    let headless = std::env::var("KOMPOZ_FIREFOX_HEADLESS").map_or(true, |v| v.trim() != "0");
+    let mut firefox = Command::new(binary);
+    if headless {
+        firefox.arg("--headless");
+    }
+    firefox
+        .args(["--no-remote", "--width=1000", "--height=1000", "--profile"])
         .arg(&profile)
         .arg(url)
         .stdout(Stdio::null())

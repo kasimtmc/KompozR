@@ -136,8 +136,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   under it: Wayland's EGL buffers ARGB, an X11 window's configuration its visual's); a WebGL canvas always has an
   alpha channel (a context's can't change as a native layer comes), made opaque at each frame's end while nothing
   shows through it. It has run the GPU tests on Linux (Mesa's Intel driver and llvmpipe, NVIDIA's), on the web in
-  headless Chrome, Firefox (llvmpipe, past its software-renderer refusal) and WebKit; CI runs the Counter and the
-  native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; never on an Android device.
+  headless Chrome, Firefox (on Xvfb, llvmpipe: headless Firefox on Linux makes no WebGL context) and WebKit; CI
+  runs the Counter and the native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; never on
+  an Android device.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
   the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,

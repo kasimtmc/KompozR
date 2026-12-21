@@ -210,9 +210,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - What it hasn't (docs/limits.md): HDR, zero-copy video, GPU timing, pipelines made on another thread or kept between
   runs; 16-bit normalized textures and float targets only where the driver has them.
 - The GPU tests run through it (`KOMPOZ_GPU=gles`; `cargo xtask web-gpu-test` passes `KOMPOZ_GPU` to the page): CI's
-  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox (headless Firefox
-  told to take WebGL on the CPU: `webgl.force-enabled`, `webgl.forbid-software` off; a context refused says the
-  browser's reason).
+  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox (Firefox on Xvfb,
+  `KOMPOZ_FIREFOX_HEADLESS=0`: headless Firefox on Linux has no GL to make a WebGL context with; told to take WebGL
+  on the CPU: `webgl.force-enabled`, `webgl.forbid-software` off). A context the browser refuses says its reason
+  (its `webglcontextcreationerror` message).
 - Linux's automatic order takes OpenGL ES ahead of lavapipe on a GPU only: `GpuAttempt::gpu_only` (and
   `Surface::gpu_only`, which the OpenGL ES device reads) makes it refuse a renderer on the CPU (llvmpipe, softpipe,
   swrast, SwiftShader), the log saying so ("gles (a GPU's only) didn't start: vulkan next"); OpenGL ES on the CPU is

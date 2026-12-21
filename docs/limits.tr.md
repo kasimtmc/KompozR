@@ -146,9 +146,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   EGL'in arabellekleri ARGB, X11'de pencerenin yapılandırması kendi görselininki); WebGL tuvalinin her zaman bir alfa
   kanalı vardır (bir bağlamınki yerel bir katman geldiğinde değişemez), içinden bir şey görünmediği sürece her karenin
   sonunda opak yapılır. GPU testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız
-  Chrome'da, Firefox'ta (llvmpipe, yazılım çiziciyi reddetmesi aşılarak) ve WebKit'te çalıştı; CI, Sayaç'ı ve yerel
-  video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb) pencerelerinde çalıştırır; Android aygıtında hiç
-  çalışmadı.
+  Chrome'da, Firefox'ta (Xvfb'de, llvmpipe: Linux'ta başsız Firefox WebGL bağlamı yapamıyor) ve WebKit'te
+  çalıştı; CI, Sayaç'ı ve yerel video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb) pencerelerinde
+  çalıştırır; Android aygıtında hiç çalışmadı.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
   kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici
