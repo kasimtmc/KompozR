@@ -198,6 +198,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the APK; `cargo xtask android resources-check --apk <apk>` asks for it with every bridge package that has resources
   and reads the verdict from the log. CI builds the showcase both ways and runs the check on the emulator on both
   APKs, and the media check on the one built without Gradle.
+- The Counter and the Kotlin Counter are Android apps too (`kompoz package android -p counter`): their UI is a
+  library (`src/lib.rs`, with `android_app!`) that the desktop program runs as before. Measured (arm64-v8a, release,
+  without Gradle): 16.3 MB APK, of which 13.7 MB is the stripped native library and 2.6 MB the dex of the platform's
+  bridge with kotlin-stdlib (7.6 MB gzipped); Gradle's APK is the same within 9 KB.
 
 ### GPU lightness: shaders per target, Direct3D 11's cache (stage 20)
 
