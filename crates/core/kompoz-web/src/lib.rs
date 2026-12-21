@@ -36,6 +36,33 @@ mod glue;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use glue::*;
 
+/// The languages the user prefers on the web, the first the most (what `start` hands the runtime as the system's):
+/// the browser's own language first — the one it speaks to the user in (`own`: its default locale, `Intl`'s), as
+/// Android's apps follow the system's language, the browser's on a phone — then the ones the user asks websites for
+/// (`preferred`: `navigator.languages`). The browser's own as the user wrote it in the list where it is there
+/// (`tr-TR` for `tr`: the region kept), each once. A browser's content languages can begin with one its user doesn't
+/// speak it in (a phone's Chrome in Turkish whose content languages, set apart from its own, begin with `en-US`),
+/// and the framework's texts (the text toolbar's among them, which stands for the browser's own) would then be in
+/// another language than the browser's own prompts beside them.
+pub fn browser_languages(own: &str, preferred: &[&str]) -> Vec<String> {
+    let language = |tag: &str| tag.split(['-', '_']).next().unwrap_or("").to_ascii_lowercase();
+    let mut languages: Vec<String> = Vec::new();
+    let mut add = |tag: &str| {
+        if !tag.is_empty() && !languages.iter().any(|l| l.eq_ignore_ascii_case(tag)) {
+            languages.push(tag.to_string());
+        }
+    };
+    let own = own.trim();
+    if !own.is_empty() && !own.eq_ignore_ascii_case("und") {
+        let first = preferred.iter().find(|tag| language(tag) == language(own)).copied().unwrap_or(own);
+        add(first);
+    }
+    for tag in preferred {
+        add(tag.trim());
+    }
+    languages
+}
+
 /// The TZif bytes of zone `id` in a bundle of Android's tzdata format (a header with the version and the index's
 /// and the data's offsets; the index's 52-byte entries: a zone's name, where its bytes are in the data and how
 /// many); none if it has no zone of that name.
@@ -57,6 +84,23 @@ pub fn zone_in<'a>(bundle: &'a [u8], id: &str) -> Option<&'a [u8]> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_browsers_own_language_comes_first() {
+        let list = super::browser_languages;
+        // (Chrome on a phone in Turkish whose content languages began in English: Turkish first)
+        assert_eq!(list("tr-TR", &["en-US", "en"]), ["tr-TR", "en-US", "en"]);
+        // (Chrome on Linux: its own "tr", the list's "tr-TR" with the region)
+        assert_eq!(list("tr", &["tr-TR", "tr", "en-US", "en"]), ["tr-TR", "tr", "en-US", "en"]);
+        assert_eq!(list("en-US", &["en-US", "en"]), ["en-US", "en"]);
+        // (a list that names the browser's own language further down: that one, first)
+        assert_eq!(list("tr", &["en-US", "tr-TR"]), ["tr-TR", "en-US"]);
+        // (no own language said: the list as it is)
+        assert_eq!(list("", &["de-DE", "de"]), ["de-DE", "de"]);
+        assert_eq!(list("und", &["de-DE"]), ["de-DE"]);
+        assert_eq!(list("fr-FR", &[]), ["fr-FR"]);
+        assert!(list("", &[]).is_empty());
+    }
+
     #[test]
     fn the_bundles_zones_are_found_by_name() {
         let bundle = include_bytes!("../tzdata/tzdata");

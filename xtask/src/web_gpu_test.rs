@@ -215,9 +215,24 @@ fn browser_log(out: &Path) -> Result<Stdio, String> {
     Ok(Stdio::from(log))
 }
 
+/// (stage 20) A browser's languages as its user set them: the one it speaks to them in (its own: a POSIX locale,
+/// which Chrome on Linux takes from `LANG`, and its BCP 47 tag) and the ones it asks websites for
+/// (`navigator.languages`, the `Accept-Language` header).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BrowserLanguages {
+    pub(crate) own: &'static str,
+    pub(crate) own_tag: &'static str,
+    pub(crate) content: &'static str,
+}
+
 /// Headless Chrome on WebGPU: SwiftShader's (Vulkan on the CPU, shipped with Chrome), or with `gpu` the machine's
-/// GPU (Vulkan).
-pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, String> {
+/// GPU (Vulkan); in `languages` where given (else the machine's).
+pub(crate) fn open_chrome(
+    out: &Path,
+    url: &str,
+    gpu: bool,
+    languages: Option<BrowserLanguages>,
+) -> Result<Child, String> {
     let binary = std::env::var_os("KOMPOZ_CHROME")
         .map(PathBuf::from)
         .or_else(|| on_path(&["google-chrome-stable", "google-chrome", "chromium", "chromium-browser"]))
@@ -234,6 +249,16 @@ pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, Str
         .args(["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--disable-gpu-watchdog"])
         // (a video playing with its sound without a user's gesture: the media check's)
         .arg("--autoplay-policy=no-user-gesture-required");
+    if let Some(l) = languages {
+        // (its own language the environment's on Linux, `--lang` elsewhere; the content languages its switch)
+        chrome
+            .env("LANG", l.own)
+            .env_remove("LANGUAGE")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
+            .arg(format!("--lang={}", l.own_tag))
+            .arg(format!("--accept-lang={}", l.content));
+    }
     // (A canvas WebGPU presents to is shared with the compositor: only a compositor on Vulkan too (ANGLE's) shares
     // it in headless Chrome; on GL its device is lost as the canvas is first configured.)
     chrome.arg("--use-angle=vulkan");
@@ -372,8 +397,19 @@ impl Browser {
 
     /// Opened headless at `url`, its output into `out`'s browser.log (`gpu`: Chrome on the machine's GPU).
     pub(crate) fn open(self, out: &Path, url: &str, gpu: bool) -> Result<Child, String> {
+        self.open_in(out, url, gpu, None)
+    }
+
+    /// As [`open`](Browser::open), in `languages` where given (Chrome's: the others are opened in the machine's).
+    pub(crate) fn open_in(
+        self,
+        out: &Path,
+        url: &str,
+        gpu: bool,
+        languages: Option<BrowserLanguages>,
+    ) -> Result<Child, String> {
         match self {
-            Browser::Chrome => open_chrome(out, url, gpu),
+            Browser::Chrome => open_chrome(out, url, gpu, languages),
             Browser::Firefox => open_firefox(out, url),
             Browser::WebKit => open_webkit(out, url),
         }

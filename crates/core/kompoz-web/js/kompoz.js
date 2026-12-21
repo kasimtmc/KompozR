@@ -121,7 +121,16 @@ export function coreImports(glue) {
             for (const [name, value] of new URLSearchParams(location.search)) lines.push(`${name}=${value}`);
             return glue.hold(lines.join("\n"));
         },
-        page_languages: () => glue.hold((navigator.languages || [navigator.language]).filter(Boolean).join("\n")),
+        // (the browser's own language — the one its own menus and prompts are in: its default locale — then the
+        // ones the user asks websites for)
+        page_languages: () => {
+            let own = "";
+            try {
+                own = Intl.DateTimeFormat().resolvedOptions().locale || "";
+            } catch {}
+            const preferred = (navigator.languages || [navigator.language]).filter(Boolean);
+            return glue.hold([own, ...preferred].join("\n"));
+        },
         page_time_zone: () => {
             try {
                 return glue.hold(Intl.DateTimeFormat().resolvedOptions().timeZone || "");

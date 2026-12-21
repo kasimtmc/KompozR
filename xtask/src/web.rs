@@ -20,7 +20,8 @@
 //!   The screen readers' mirror is checked too: dumped by the page as a screen reader reads it (its elements' roles,
 //!   names, places and states: target/web-test/<app>/web/*.aria.txt) where the script says, each holding what it
 //!   must, and the Counter's button activated through it as a screen reader does (its shot as natively the second
-//!   click's).
+//!   click's). (stage 20) Chrome runs in Turkish, asking websites for English, and the page's query names no
+//!   language: the apps' Turkish (the text toolbar's, the mirror's names) is the browser's own language's.
 //!
 //! - `webview-check [--firefox|--webkit]`: the WebView's engine checked by examples/webview's check; `media-check
 //!   [--firefox|--webkit] [--software]`: the media player's engine (a `<video>` per session) checked by the
@@ -41,7 +42,7 @@
 //! `web-gpu-test` reads them. Nothing is downloaded: the browsers are the machine's.
 
 use crate::png::{self, Picture};
-use crate::web_gpu_test::{Browser, json_string, percent_decoded, percent_encoded, web_toolchain};
+use crate::web_gpu_test::{Browser, BrowserLanguages, json_string, percent_decoded, percent_encoded, web_toolchain};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -845,15 +846,26 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, engine: Browser, gpu: bool) -> Re
     let (dist, out) = (dist.to_path_buf(), dir.to_path_buf());
     std::thread::spawn(move || serve(listener, dist, out, sender));
     let (script, drive) = run.web.clone().unwrap_or_else(|| (run.script.clone(), String::new()));
-    let mut query: Vec<String> =
-        environment(&script).iter().map(|(n, v)| format!("{n}={}", percent_encoded(v))).collect();
+    // (stage 20) Chrome in Turkish, the user's own language, asking websites for English (as a phone's Chrome may
+    // keep the content languages it began with): the app's language the browser's, not the page's query's — the
+    // framework's texts (the text toolbar's, the mirror's names) in Turkish from the browser alone. The other
+    // browsers take it from the query (`LANG`, `KOMPOZ_LANGUAGE`).
+    let languages = (engine == Browser::Chrome).then_some(TURKISH_CHROME);
+    let mut query: Vec<String> = environment(&script)
+        .iter()
+        .filter(|(n, _)| languages.is_none() || !matches!(n.as_str(), "KOMPOZ_LANGUAGE" | "LANG"))
+        .map(|(n, v)| format!("{n}={}", percent_encoded(v)))
+        .collect();
     query.push("KOMPOZ_WEB_REPORT=1".into());
     if !drive.is_empty() {
         query.push(format!("KOMPOZ_WEB_DRIVE={}", percent_encoded(&drive)));
     }
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
-    watch_page(&run.app.name, &url, messages, dir, engine, gpu)
+    watch_page(&run.app.name, &url, messages, dir, engine, gpu, languages)
 }
+
+/// The browser `web test` runs the apps in: Turkish its own language, English the one it asks websites for.
+const TURKISH_CHROME: BrowserLanguages = BrowserLanguages { own: "tr_TR.UTF-8", own_tag: "tr", content: "en-US,en" };
 
 /// A page's log read for a browser without WebGPU (WebKit on Linux; Safari before 26): the app can't start there,
 /// and its page must say why (app.js's `stopped`, sent as a `page: ` line).
@@ -885,8 +897,9 @@ fn watch_page(
     dir: &Path,
     engine: Browser,
     gpu: bool,
+    languages: Option<BrowserLanguages>,
 ) -> Result<(), String> {
-    let mut browser = engine.open(dir, url, gpu)?;
+    let mut browser = engine.open_in(dir, url, gpu, languages)?;
     println!("web: {name} in {}: {url}", engine.name());
     let timeout = std::env::var("KOMPOZ_WEB_TIMEOUT").ok().and_then(|s| s.parse().ok()).unwrap_or(900u64);
     let deadline = Instant::now() + Duration::from_secs(timeout);
@@ -1554,7 +1567,7 @@ fn notifications_check(workspace: &Path, engine: Browser) -> Result<(), String> 
     let (sender, messages) = mpsc::channel();
     let (d, out) = (page.clone(), dir.clone());
     std::thread::spawn(move || serve(listener, d, out, sender));
-    watch_page("notifications check", &format!("http://127.0.0.1:{port}/"), messages, &dir, engine, false)
+    watch_page("notifications check", &format!("http://127.0.0.1:{port}/"), messages, &dir, engine, false, None)
         .map_err(|why| format!("web: the notifications check: {why}"))
 }
 

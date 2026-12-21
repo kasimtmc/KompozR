@@ -532,6 +532,8 @@ class WebPlatform {
         ]) {
             matchMedia(query).addEventListener("change", () => this.record("page", what));
         }
+        // (the user's languages changed: the framework's texts follow, as an Android app's follow the system's)
+        window.addEventListener("languagechange", () => this.record("page", "language"));
         window.addEventListener("focus", () => this.record("page", "focus"));
         window.addEventListener("blur", () => this.record("page", "focus"));
         document.addEventListener("visibilitychange", () => {
@@ -1754,6 +1756,10 @@ class WebPlatform {
             },
             web_set_title: (p, l) => {
                 document.title = s(p, l);
+            },
+            web_set_language: (p, l) => {
+                const tag = s(p, l);
+                if (tag && document.documentElement.lang !== tag) document.documentElement.lang = tag;
             },
             web_set_cursor: (p, l) => {
                 this.canvas.style.cursor = s(p, l);

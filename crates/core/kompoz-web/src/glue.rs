@@ -174,6 +174,22 @@ pub fn query_variables() -> Vec<(String, String)> {
     text.lines().filter_map(|line| line.split_once('=')).map(|(n, v)| (n.to_string(), v.to_string())).collect()
 }
 
+/// The browser's languages read again as the system's ([`browser_languages`](crate::browser_languages): its own
+/// first, then `navigator.languages`): when the glue starts, and when the page says they changed (its
+/// `languagechange`).
+pub fn read_languages() {
+    // SAFETY: the import holds its answer (lines: the browser's own language, then the user's list) as the result
+    // and returns its length.
+    let text = take_string(unsafe { page_languages() }).unwrap_or_default();
+    let mut lines = text.lines();
+    let own = lines.next().unwrap_or("");
+    let preferred: Vec<&str> = lines.collect();
+    let languages = crate::browser_languages(own, &preferred);
+    if !languages.is_empty() {
+        kompoz_runtime::environment::set_system_languages(Some(languages));
+    }
+}
+
 /// Starts the glue's part of the runtime (once; later calls do nothing): the page's clocks, its query string as
 /// the environment, the browser's languages and time zone, the embedded time zone database, and a panic hook
 /// writing panics to the console (the web's std writes nowhere). The web platform calls it first thing; so do the tests run in a browser.
@@ -182,13 +198,8 @@ pub fn start() {
     ONCE.call_once(|| {
         kompoz_runtime::clock::set_source(kompoz_runtime::clock::ClockSource { monotonic_millis, unix_millis });
         kompoz_runtime::environment::set_vars(query_variables());
-        // SAFETY: each import holds its answer (lines; a zone's id) as the result and returns its length.
-        let languages = take_string(unsafe { page_languages() }).unwrap_or_default();
-        let languages: Vec<String> = languages.lines().map(str::to_string).collect();
-        if !languages.is_empty() {
-            kompoz_runtime::environment::set_system_languages(Some(languages));
-        }
-        // SAFETY: as above.
+        read_languages();
+        // SAFETY: the import holds its answer (a zone's id) as the result and returns its length.
         if let Some(zone) = take_string(unsafe { page_time_zone() }).filter(|z| !z.is_empty()) {
             kompoz_runtime::environment::set_system_time_zone(Some(zone));
         }

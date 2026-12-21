@@ -8,7 +8,7 @@
 //! `?KOMPOZ_GPU=…`); until it does there are none.
 //!
 //! What a platform knows better than the environment it says here: the languages (Android's `Locale` list, the
-//! browser's `navigator.languages`, macOS's preferred languages) and the time zone (Java's `TimeZone.getDefault`, the
+//! browser's own language and its `navigator.languages`, macOS's preferred languages) and the time zone (Java's `TimeZone.getDefault`, the
 //! browser's `Intl` zone), with the zones' data where the system has no TZif files (the web's embedded database).
 //! Without a platform's word: Windows' own calls (`GetUserDefaultLocaleName`, `GetDynamicTimeZoneInformation`),
 //! Android's system properties and its tzdata bundle, the Unix files elsewhere.
@@ -103,8 +103,8 @@ pub fn system_languages() -> Vec<String> {
     own::languages()
 }
 
-/// The languages the user prefers, as the platform knows them (Android's `LocaleList`, the browser's
-/// `navigator.languages`, macOS's `preferredLanguages`), from now on (when it starts and when the user changes
+/// The languages the user prefers, as the platform knows them (Android's `LocaleList`, the browser's own language
+/// then its `navigator.languages`, macOS's `preferredLanguages`), from now on (when it starts and when the user changes
 /// them); none to ask the system again.
 pub fn set_system_languages(languages: Option<Vec<String>>) {
     *LANGUAGES.write().unwrap_or_else(|e| e.into_inner()) = languages.map(given_languages);

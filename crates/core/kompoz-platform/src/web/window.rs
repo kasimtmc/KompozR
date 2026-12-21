@@ -50,6 +50,9 @@ pub(super) struct Shared {
     pub(super) field_active: Cell<bool>,
     /// (stage 20) The text toolbar's actions while it shows (its items tapped run them).
     pub(super) toolbar: RefCell<TextToolbarActions>,
+    /// The framework's texts as the app core last set them on the canvas's window (its LocalStrings: the browser's
+    /// language, or the one the app asks for), for what the page shows itself (the text toolbar).
+    strings: RefCell<Option<kompoz_ui::strings::Strings>>,
     /// The text area's place over the field (CSS pixels) and its keyboard, as last set.
     text_input: RefCell<((f64, f64, f64, f64), String)>,
     /// The field's caret box (px) and text as the host told them, and its text layout while its session is open:
@@ -102,6 +105,7 @@ impl Shared {
             text_area: RefCell::new(TextArea::default()),
             field_active: Cell::new(false),
             toolbar: RefCell::new(TextToolbarActions::default()),
+            strings: RefCell::new(None),
             text_input: RefCell::new(((0.0, 0.0, 0.0, 0.0), "text enter off on".into())),
             field_place: RefCell::new((Rect::Zero, TextEditState::default(), None)),
             clip: RefCell::new(None),
@@ -395,7 +399,8 @@ impl PlatformCallbacks for WebCallbacks {
     }
 
     /// (stage 20) The text toolbar, drawn by the page over the selection (toolbar.rs): the items the app offers (and
-    /// Paste in a field taking the typing), their texts the framework's in the page's language.
+    /// Paste in a field taking the typing), their texts the framework's as the app's window has them (the browser's
+    /// language, or the one the app asks for: `KOMPOZ_LANGUAGE`).
     fn show_text_toolbar(&self, rect: Rect, actions: &TextToolbarActions) {
         let items = toolbar::items(actions, self.shared.field_active.get());
         *self.shared.toolbar.borrow_mut() = actions.clone();
@@ -403,7 +408,7 @@ impl PlatformCallbacks for WebCallbacks {
             sys::toolbar_hide();
             return;
         }
-        let strings = kompoz_ui::strings::Strings::for_language(&preferred_language().unwrap_or_default());
+        let strings = self.shared.strings.borrow().clone().unwrap_or_else(crate::system::app_strings);
         sys::toolbar_show(self.shared.css_of(rect), items, &toolbar::labels(&strings));
     }
 
@@ -594,6 +599,20 @@ impl Platform for WebWindow {
 
     fn attach(&mut self, _: &KompozHost) -> Rc<dyn PlatformCallbacks> {
         Rc::new(WebCallbacks { shared: self.shared.clone() })
+    }
+
+    /// The framework's texts the core set on the canvas's window, kept for what the page shows itself (the text
+    /// toolbar), their language the document's (`<html lang>`: what a screen reader reads the mirror in).
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        if !self.owns_canvas() {
+            return;
+        }
+        let strings = host.strings();
+        let changed = self.shared.strings.borrow().as_ref().is_none_or(|s| s.locale != strings.locale);
+        if changed {
+            sys::set_language(&strings.locale);
+        }
+        *self.shared.strings.borrow_mut() = Some(strings);
     }
 
     /// The canvas's window: the state the tab kept across a reload (sessionStorage, as Android keeps an app's

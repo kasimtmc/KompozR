@@ -569,7 +569,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - A touch selection on the web shows the text toolbar (Compose's TextToolbar: Copy, Paste, Cut, Select all, the
   items the field or the SelectionContainer offers), where before nothing showed. A page can't open the browser's
   own menu over a canvas, so the page draws one over the selection, in the platform's look and order (Android's
-  floating toolbar; Apple's edit menu: Cut, Copy, Paste), its texts the framework's in the page's language. Copy and
+  floating toolbar; Apple's edit menu: Cut, Copy, Paste), its texts the framework's in the app's language (the
+  browser's, or the one the app asks for with `KOMPOZ_LANGUAGE`, as the app's own texts are). Copy and
   Cut write the clipboard inside a copy or cut event of the page's own, as Ctrl+C does, so they work in a page served
   over plain http too (a phone opening `kompoz dev web`'s address), where the Clipboard API isn't there; Paste reads
   the clipboard through the Clipboard API, asked within the tap (Chrome's permission prompt, Safari's and Firefox's
@@ -579,9 +580,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   long press): the hidden text area's keyboard attributes (`inputmode`, `enterkeyhint`, `autocapitalize`,
   `autocorrect`, `spellcheck`) and its place were written again at each move, to the same values, and a phone's
   browser restarts its keyboard as an attribute of the focused field is written. Only what changed is written now.
+- The web's languages begin with the browser's own (the one it speaks to the user in, its default locale), then
+  the ones it asks websites for (`navigator.languages`), as an Android app follows the system's language: a phone's
+  Chrome in Turkish whose content languages began with English (they are set apart from its own language) showed the
+  framework's texts in English — the text toolbar's Copy, Paste beside Chrome's own Turkish clipboard prompt, and
+  the date picker's, the menus', the screen readers' names. The list is read again when the browser says it
+  changed (`languagechange`), and the document's language (`<html lang>`, what a screen reader reads the mirror in)
+  is the app's, no longer always English.
 - `cargo xtask web test`: the showcase's script on the web adds a finger's long presses on a field, the toolbar's
   items, Copy and Paste tapped, and that the text area's attributes were not written again nor its focus lost
   meanwhile (app.js's new `touchdown`, `touchup`, `toolbar`, `toolbarclick`, `watch` and `watched` actions).
+  Chrome runs in Turkish asking websites for English, the page's query naming no language: the toolbar's and the
+  mirror's Turkish are the browser's language's.
 
 ## [0.3.0] - 2026-12-19
 
