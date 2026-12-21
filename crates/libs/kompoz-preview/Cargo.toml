@@ -3,6 +3,7 @@ name = "kompoz-preview"
 description = "KompozR's previews (Compose's @Preview): #[preview] composables gathered by the linker into a section of their own (ELF, Mach-O, PE; exports on the web), shown with their configuration (size, background, dark theme, font scale, locale, device), run by the app's entry instead of the app (KOMPOZ_PREVIEW, KOMPOZ_PREVIEW_LIST, KOMPOZ_PREVIEW_RENDER's PNGs)"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

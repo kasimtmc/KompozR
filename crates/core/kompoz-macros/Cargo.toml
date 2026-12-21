@@ -3,6 +3,7 @@ name = "kompoz-macros"
 description = "KompozR's #[kompozable] and #[named]: what Compose's compiler plugin does — identity, restarting and skipping, named and defaulted arguments"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

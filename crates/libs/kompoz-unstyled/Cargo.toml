@@ -3,6 +3,7 @@ name = "kompoz-unstyled"
 description = "KompozR's port of Compose Unstyled (com.composables.core): components that leave the look to the app — Disclosure"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

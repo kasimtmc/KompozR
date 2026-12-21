@@ -3,6 +3,7 @@ name = "kompoz-storage-volumes"
 description = "KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, and their changes), a KompozR library installing its own backends: the mount table on Linux, the logical drives on Windows, the mounted volumes on macOS, StorageManager's volumes on Android"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

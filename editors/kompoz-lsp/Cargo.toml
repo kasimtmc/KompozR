@@ -3,6 +3,7 @@ name = "kompoz-lsp"
 description = "KompozR's language server: the Kotlin syntax (kompoz! { … } blocks, .kt files) read by kompoz-kotlin, the Rust around it by the toolchain's rust-analyzer, behind one server"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

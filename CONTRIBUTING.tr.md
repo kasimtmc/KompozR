@@ -12,7 +12,7 @@ cargo run -p counter           # küçük bir örnek; bütün bileşenler için 
 ```
 
 - Tek çalışma alanı: `crates/core/*` her uygulamanın aldığı çekirdektir (çalışma zamanı, arayüz, foundation, grafikler, metin, animasyon, yaşam döngüsü, gezinme olayları, platform ve onun `-sys` paketi, GPU çizicisi, makrolar ve Kotlin yazımı, sınama desteği, `kompoz` şemsiye paketi); `crates/libs/*` eklenti kütüphaneleridir (Material 3, simgeler, gezinme, kaynaklar, medya ve çözücüleri, WebView, FileKit, sistem hizmetleri, bileşen kütüphaneleri …), her biri `kompoz`'un kendi özelliğiyle açılır; `editors/` dil sunucusunu (`kompoz-lsp`) ve düzenleyici eklentilerini, `examples/` uygulamaları, `xtask/` geliştirme komutlarını tutar.
-- Rust'ın kararlı araç takımı web dışında her şeyi derler; web, `rust-src` ile birlikte gecelik (nightly) bir araç takımı kullanır: `cargo +nightly check-web --workspace` (`.cargo/config.toml`'daki bir kısayol).
+- Rust'ın kararlı araç takımı (Rust 1.95 ya da daha yenisi: MSRV, bkz. "Kararlı API") web dışında her şeyi derler; web, `rust-src` ile birlikte gecelik (nightly) bir araç takımı kullanır: `cargo +nightly check-web --workspace` (`.cargo/config.toml`'daki bir kısayol).
 - Öbür hedefler için denetimler: `cargo clippy --target x86_64-pc-windows-gnu`, `aarch64-linux-android`, `aarch64-apple-darwin` (her birinin hangi paketleri kapsadığı için `.github/workflows/ci.yml`'daki `cross` işine bakın).
 - Çalışma alanı büyüktür. Bilgisayarınızın kaldırdığı kadar iş kullanın; projenin kendi notlarındaki `cargo -j` sınırları, bakımcıların ortak kullanılan bilgisayarı içindir, sizin için değil.
 
@@ -40,7 +40,7 @@ Platformlara göre:
 
 ## Sürekli tümleştirme
 
-`.github/workflows/ci.yml` main'e her gönderimde, her çekme isteğinde ve elle başlatıldığında çalışır: biçim, uyarıları hata sayan clippy, çalışma alanının sınamaları, üretilen dosyaların denetimleri (aşağıda), lavapipe üzerinde GPU sınamaları, ekran sınamaları, Miri, dil sunucusu ve düzenleyici eklentileri, öbür hedeflerin denetimleri, Android derlemesi ve öykünücüsü, Windows, macOS, web ve paketler. Bir çekme isteği, sürekli tümleştirme yeşilken birleştirilir.
+`.github/workflows/ci.yml` main'e her gönderimde, her çekme isteğinde ve elle başlatıldığında çalışır: biçim, uyarıları hata sayan clippy, çalışma alanının sınamaları, üretilen dosyaların denetimleri (aşağıda), MSRV ile derleme ve API kırılması denetimi ("Kararlı API"), lavapipe üzerinde GPU sınamaları, ekran sınamaları, Miri, dil sunucusu ve düzenleyici eklentileri, öbür hedeflerin denetimleri, Android derlemesi ve öykünücüsü, Windows, macOS, web ve paketler. Bir çekme isteği, sürekli tümleştirme yeşilken birleştirilir.
 
 **Hangi işler çalışır.** Sürekli tümleştirme, bir değişikliğin dokunduğu şeyleri sınar. İlk iş olan `changes`, `cargo xtask affected` komutunu çalıştırır. Öbür her iş, yalnızca bu işin yanıtında adı geçiyorsa çalışır:
 
@@ -77,7 +77,7 @@ Bir değişikliğin neleri çalıştıracağını görmek için `cargo xtask aff
 | `cargo xtask tzdata` | webin saat dilimi veritabanı | `/usr/share/zoneinfo` |
 | `cargo xtask versions` | her paketin `[package.metadata.kompoz]`'u (bölümü, çalıştığı çekirdek, `build.gradle.kts`'ten Android modülü), kütüphanelerin kendi sürümleri, başka bir KompozR paketine her bağımlılığın sürümü, şemsiyenin `kompoz-set.txt`'i ve `compat-matrix.txt`'i, kompoz-resources'un XML okuyucusunun kompoz-macros'taki kopyası | bildirimler: bir sürümü, bir bağımlılığı ya da bir Android modülünü değiştirdikten sonra çalıştırın |
 
-Öbürleri: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`, `compat`, `publish …`.
+Öbürleri: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`, `compat`, `publish …`, `api`, `msrv`, `manifests` ("Kararlı API").
 
 ## Sürümler ve yayımlama
 
@@ -93,6 +93,14 @@ KompozR anlamlı sürümleme kuralına uyar (PLAN.md, 1. bölüm): çekirdek ve 
 **Kullanımdan kaldırma.** Herkese açık bir API kaldırılmadan önce en az bir ara sürüm boyunca `#[deprecated(note = "use X")]` ile işaretlenir (Kotlin dosyasında Kotlin'in `@Deprecated`'ı); `#[kompozable]` ve `#[named]` işareti çağıranların adlandırdığı öğeye koyar, her kullanım Rust'ta da Kotlin yazımında da uyarır. Kaldırmak uyumu kıran bir değişikliktir, CHANGELOG'a yazılır.
 
 **Yayımlamak** bir bakımcının kararıdır, CI'ın asla değil. `cargo xtask publish --list` paketleri bağımlılık sırasıyla yazar; `--dry-run` (`linux` işi) her paketin dosyalarını (dizin parçaları, Android modülü, web JavaScript'i; şemsiyenin takımı ve tablosu), açıklamasını ve lisansını denetler, her `.crate`'i (crates.io'nun 10 MiB'ının altında) yayımlamadan yapar; `--dry-run --verify`, `cargo publish`'in önce yaptığı gibi her birini `.crate`'inden derler de. `cargo xtask publish --yes` temiz bir ağaçtan bu sırayla yayımlar, crates.io'da zaten olan sürümü atlar (crates.io yeni paketlerin yayımlanma hızını sınırlar: durunca yeniden çalıştırın ya da `--from <paket>`). İki paketin derlediği bir kaynak her birine kopyalanır (paketin dışına giden `#[path]` yayımlanınca pakette yoktur); `cargo xtask versions` kopyaları aynı tutar.
+
+## Kararlı API
+
+Bir sürümün içerdiği bir sözdür; CI onu korur:
+
+- **MSRV.** KompozR Rust 1.95 ya da daha yenisiyle derlenir: çalışma alanının `rust-version`'ı (`[workspace.package]`, her paket onu devralır). Bağımlılıkların en yeni `rust-version`'ıdır (`cargo xtask msrv` hangisi olduğunu söyler); her clippy çalışmasının parçası olan `incompatible_msrv` denetimi ondan yeni bir standart kütüphane API'sini yakalar, CI'ın `msrv` işi de çalışma alanını tam o derleyiciyle derler (dilin özellikleri). Yalnızca bir ara sürümle (0.x'te bir ara sürüm) yükseltilir, asla bir yamayla değil, ve CHANGELOG'da söylenir. `cargo xtask msrv --check` (`linux` işi) her paketin onu devraldığını, hiçbir bağımlılığın daha yeni bir Rust istemediğini, `ci.yml`'daki `MSRV`'nin aynı olduğunu ve belgelerin onu söylediğini denetler.
+- **Herkese açık API.** Bir sürümün içerdiği, uyumu kıran bir sürüme (0.x'te bir sonraki ara sürüme) dek kalır ve ancak bir sürüm onu `#[deprecated]` ile işaretledikten sonra gider (yukarıda "Kullanımdan kaldırma"). `cargo xtask api` (CI'ın `api` işi) her paketin herkese açık API'sini son sürümünkiyle (en yeni `v*` etiketi), şemsiyenin özellik tablosunun her takımı altında (yalnız çekirdek, her özellik tek başına, başlıca birleşimler, `full`) karşılaştırır: web'in sabitlenmiş gecelik araç takımında rustdoc'un JSON'u, her herkese açık yol imzasıyla, yeniden dışa açmalar paketler arasında izlenerek. Kaldırılan (ya da gerekmediği bir özelliğin arkasına konan: "gated") ya da imzası değişen bir yol bir kırılmadır: sürümde kullanımdan kaldırılmış olan gidebilir; başka her biri nedeniyle `xtask/api-breaks.txt`'ye yazılmalıdır (`<removed|gated|changed|any> <yol kalıbı> <neden>`, değişiklikle birlikte gözden geçirilir; dosya her sürümden sonra yeniden başlar). Kırılması olan bir paket yayımlanırken uyumu kıran bir sürüm almalıdır: sürümü hâlâ yayımlanmış olanınkiyken görev hangisi olduğunu söyler (`its next release is a breaking one (0.4.0)`); yayımlanmışınkiyle uyumlu bir sürüm (0.3.0'dan sonra 0.3.1) görevi başarısız kılar. `--list` özellik takımlarını yazar, `--base <etiket>` başka bir sürümle karşılaştırır; raporun tamamı `target/api/report.txt`'dir. Denetlenen API, çalıştığı makinenin API'sidir (CI'da Linux'unki).
+- **Bildirimler.** `cargo xtask manifests --check` (`linux` işi) her paketin `[package.metadata.kompoz]`'unu manifest standardına göre ([docs/reference/tr/manifest.md](docs/reference/tr/manifest.md): anahtarları, türleri ve değerleri, bir uygulamanın andığı dosyalar) ve sayfasının iki dilde de her anahtarı andığını denetler; `--keys` onları listeler. Üçüncü tarafların kütüphaneleri [kütüphanelerin kurallarına](docs/reference/tr/libraries.md) uyar.
 
 ## Bütçeler
 

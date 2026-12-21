@@ -3,6 +3,7 @@ name = "kompoz-kotlin-macro"
 description = "KompozR's kompoz! { … } and kompoz_file!(\"ui.kt\"): Kotlin's syntax in Rust sources, translated by kompoz-kotlin"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

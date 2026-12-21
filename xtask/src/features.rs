@@ -75,6 +75,21 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     if failed.is_empty() { Ok(()) } else { Err(format!("features: failed: {}", failed.join("; "))) }
 }
 
+/// The umbrella's feature sets the matrix checks, each once: none (the core), each feature alone, the key
+/// combinations, `full` (`cargo xtask api` compares the API of each).
+pub fn combinations(root: &Path) -> Result<Vec<Vec<String>>, String> {
+    let map = libraries::manifest_feature_map(&read(root, UMBRELLA)?);
+    let mut out: Vec<Vec<String>> = Vec::new();
+    for s in steps(&map) {
+        if let Step::Umbrella(f) = s
+            && !out.contains(&f)
+        {
+            out.push(f);
+        }
+    }
+    Ok(out)
+}
+
 fn read(root: &Path, p: &str) -> Result<String, String> {
     fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"))
 }

@@ -3,6 +3,7 @@ name = "kompoz-media-effect"
 description = "KompozR's video effects with Media3's API (androidx.media3.effect 1.11): ScaleAndRotateTransformation, Presentation, Crop, matrix transformations, RgbMatrix, HslAdjustment, SingleColorLut (.cube files), OverlayEffect with text and bitmap overlays; drawn by KompozR's renderer, the same for a player's preview and the media transformer's export, HDR kept"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

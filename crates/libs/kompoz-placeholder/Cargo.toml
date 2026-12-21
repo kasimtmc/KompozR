@@ -3,6 +3,7 @@ name = "kompoz-placeholder"
 description = "KompozR's port of eygraber's compose-placeholder (Accompanist's placeholder, Material 3's defaults): Modifier.placeholder, PlaceholderHighlight.fade and .shimmer"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

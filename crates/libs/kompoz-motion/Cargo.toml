@@ -3,6 +3,7 @@ name = "kompoz-motion"
 description = "KompozR's own animated progress indicators (striped, segmented, pulsing, gradient ring, dots), animated slider thumbs (a sun with rays, a halo, a morphing shape) and marks on a slider's track without steps"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

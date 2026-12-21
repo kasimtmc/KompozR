@@ -3,6 +3,7 @@ name = "kompoz-text"
 description = "KompozR's text (androidx.compose.ui.text): fonts, shaping, bidirectional text, line breaking, paragraphs, AnnotatedString, TextMeasurer"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

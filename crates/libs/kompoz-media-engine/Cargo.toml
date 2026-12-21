@@ -3,6 +3,7 @@ name = "kompoz-media-engine"
 description = "KompozR's media playback without UI (Nucleus's media-engine: MediaPlaybackState, playlists, tracks, seeks, live windows, errors, metadata) over each platform's own engine (kompoz-platform's: GStreamer, Media Foundation, AVFoundation, ExoPlayer or MediaCodec, the web's <video>), and the engine contract a platform implements"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

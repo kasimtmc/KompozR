@@ -3,6 +3,7 @@ name = "kompoz-richtext"
 description = "KompozR's rich text editor (Compose Rich Editor, com.mohamedrejeb.richeditor: RichTextState, RichTextEditor, OutlinedRichTextEditor, BasicRichTextEditor, RichText): styles, links, code spans, headings, lists, history, HTML and Markdown in and out"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

@@ -3,6 +3,7 @@ name = "kompoz-scaling"
 description = "KompozR's smooth scaling (its own; Compose has none): values that follow the window's width between floors and ceilings (fluid sizes, spacing and type, the system's font scale on top), size classes with hysteresis, layouts that glide to their new places when they reflow, the window's least size from what its content needs, rows that wrap, scroll, fold into a menu or hide by priority, and readable line lengths and target sizes"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

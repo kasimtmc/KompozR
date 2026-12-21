@@ -1,0 +1,136 @@
+# The manifest standard
+
+A KompozR package says what it is in its `Cargo.toml`: Cargo's own `[package]` fields and KompozR's table, `[package.metadata.kompoz]`. Two kinds of package have that table:
+
+- **an app**: its identity on every platform and what its packages say of it (`kompoz package` reads them; `app_id!()` reads its id at build time);
+- **a KompozR package**, one with `part`: a crate of the framework's core, an add-on library (KompozR's own or a third party's, see [libraries](libraries.md)), or a tool: what it is, the core it works with, and what Cargo doesn't see of it (its Android module, its JavaScript for the web, the system libraries it loads).
+
+The standard is one table in the framework (kompoz-api-index's `manifest` module, a crate the `kompoz` tool depends on): `cargo xtask manifests --check` (CI's linux job) checks every manifest of the repository against it, and that this page in both languages names each of its keys. A key the standard doesn't have is an error, with the nearest known key suggested (`mime_type`? `mime_types`), so a typo isn't silently ignored; so is a value of the wrong type, or one a key doesn't take. Türkçesi: [manifest.md](../tr/manifest.md).
+
+## An app
+
+```toml
+[package]
+name = "notes"
+version = "1.2.0"                 # the app's version on every platform
+description = "Notes, kept in sync across your devices."
+license = "MIT"
+authors = ["Ada Lovelace <ada@example.com>"]
+homepage = "https://example.com/notes"
+edition = "2024"
+
+[dependencies]
+kompoz = { version = "0.4", features = ["material3", "icons"] }
+
+[package.metadata.kompoz]
+id = "com.example.notes"
+name = "Notes"
+summary = "Notes, kept in sync"
+developer = "Example Ltd."
+maintainer = "Ada Lovelace <ada@example.com>"
+icons = ["icons/icon-16.png", "icons/icon-32.png", "icons/icon-48.png", "icons/icon-256.png"]
+categories = ["Office", "Utility"]
+mime_types = ["text/markdown", "x-scheme-handler/notes"]
+opens = "uris"
+include = ["assets"]
+licenses = ["fonts/OFL.txt"]
+```
+
+### Cargo's fields
+
+| Field | What KompozR makes of it |
+|---|---|
+| `name` | the program's name; the app's name where `name` below isn't given (capitalized) |
+| `version` | the app's version everywhere: AppStream's release, the .deb's, .rpm's and AUR package's, macOS's `CFBundleShortVersionString` and `CFBundleVersion`, Windows' file and product version (the build script's resources), Android's `versionName`. Semantic versioning (`1.2.0`) |
+| `description` | the packages' long description; its first sentence the summary where `summary` isn't given |
+| `license` | the packages' licence (an SPDX expression) |
+| `authors` | the maintainer where `maintainer` isn't given (the first one with an address) |
+| `homepage`, `repository` | AppStream's and the packages' home page (the repository where there is no homepage) |
+
+### `[package.metadata.kompoz]`
+
+Every key is optional for an app of KompozR's own repository; outside it, `id` is required to package the app.
+
+| Key | Type | Default | What it is |
+|---|---|---|---|
+| `id` | text | (none) | The app's id, reverse DNS of three parts or more (`com.example.notes`; letters, digits and `_`, `-` not in the last part): Wayland's `app_id`, X11's `WM_CLASS`, Windows' AppUserModelID, the desktop entry's and AppStream's id, Flatpak's, macOS's bundle id, Android's application id. `kompoz::app_id!()` reads it at build time, so the running app and its packages say the same id. Yours: never change it once the app is published |
+| `name` | text | the package's name | The name people see: menus, the window list, the stores, the macOS bundle |
+| `summary` | text | the description's first sentence | One line of what it is (AppStream, .deb, .rpm) |
+| `developer` | text | the id's domain | Who makes it (AppStream's developer, macOS's copyright line) |
+| `maintainer` | text | the first author with an address | `Name <mail@example.com>`: the .deb's, .rpm's and AUR package's maintainer (Debian's tools want an address) |
+| `icons` | texts | `icons/*.png` | Its icons: square PNG files beside the manifest (16, 32, 48, 256 pixels and more); each platform takes the sizes it needs (Windows' .ico, macOS's .icns, the desktop's hicolor theme, Android's launcher) |
+| `categories` | texts | `["Utility"]` | Its menu categories, [freedesktop's](https://specifications.freedesktop.org/menu-spec/latest/category-registry.html) (`AudioVideo`, `Development`, `Graphics`, `Office` …); the first is the main one (the .deb's section, the .rpm's group) |
+| `mime_types` | texts | none | The file types it opens (`image/png`) and the URI schemes it handles (`x-scheme-handler/notes`): its desktop entry's `MimeType`, so "Open with" offers it |
+| `opens` | text | `"uris"` with a scheme among the types, else `"files"`, without types `"nothing"` | How it is given several at once: `"files"` (paths, `%F`), `"uris"` (`%U`), `"nothing"` |
+| `include` | texts | none | Files and folders shipped beside the program, which it reads at run time |
+| `licenses` | texts | none | Its own licence files besides its crate's (a font's OFL, artwork's), shipped with it |
+| `authentication` | text | none | Why it asks for authentication: the authentication library's prompt (`kompoz-authentication`; polkit's message on Linux). Packaging says so when the app hasn't the library |
+| `mpv` | true or false | whether it links the mpv library | Whether its packages ship libmpv (the AppImage and Flatpak carry it; the .deb, .rpm and AUR package depend on the system's) |
+
+### Its version
+
+The app's version is Cargo's `version`, one for every platform. Android also has an integer `versionCode`, which only goes up: it is the app's Android project's (`android/app/build.gradle.kts`'s `versionCode`, in the project `kompoz new --android` makes); raise it with each release you publish on a store.
+
+### What it may do: permissions
+
+An app declares no permission of a KompozR library: each library brings its own, only when the app has it. On Android each library's module declares its permissions and components, merged into the app's manifest (`CAMERA` comes with `camera`, `POST_NOTIFICATIONS` and the job service with `notifications`, `USE_BIOMETRIC` with `authentication` …): an app without the library has none of them (`kompoz package android --check` says so). The Flatpak's sandbox permissions, the .deb's and .rpm's system dependencies and macOS's usage descriptions (`NSCameraUsageDescription` with `camera`) follow the libraries the same way. What the app itself asks beyond its libraries goes in its own Android manifest (`android/app/src/main/AndroidManifest.xml`, made by `kompoz new --android`): `<uses-permission android:name="android.permission.RECORD_AUDIO" />`. At run time `LocalPermissions` asks the user (the guide's part 10).
+
+### File types and URI schemes
+
+`mime_types` and `opens` make the desktop entry's `MimeType` and `Exec` (`%F`, `%U`): the Linux desktops offer the app in "Open with" and start it with the files or the URI (`xdg-open notes://item/42`). The paths or URIs reach the app as its program's arguments.
+
+### Signing
+
+The manifest never holds a signing key, a certificate or a password: signing is the publisher's, outside the sources. Today `kompoz package android` makes a debug APK, signed with the debug key; macOS's bundle is signed ad hoc (no identity); Linux's and Windows' packages aren't signed. Before publishing on a store, sign with your own identity (`apksigner`, `codesign`, `signtool`, the repositories' keys); where the tool comes to sign with your key, it will take the key at packaging time, never from `Cargo.toml`.
+
+## A KompozR package
+
+The framework's own crates, the add-on libraries (KompozR's under `crates/libs`, and a third party's: [libraries](libraries.md)) and the tools say what they are. CI keeps the framework's with `cargo xtask versions --check`, which also writes the Android table from the module's Gradle file.
+
+```toml
+[package.metadata.kompoz]
+part = "library"
+core = "0.3.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media"
+min-sdk = 29
+compile-sdk = 36
+maven = ["androidx.media3:media3-exoplayer:1.11.1"]
+
+[package.metadata.kompoz.web]
+module = "src/web/media.js"
+files = ["src/web/decoder-worker.js"]
+
+[[package.metadata.kompoz.system]]
+name = "GStreamer"
+version = ">=1.22"
+platforms = ["linux"]
+files = ["libgstreamer-1.0.so.0"]
+required = false
+note = "playbin3; gst-plugins-base and -good for the common formats"
+```
+
+| Key | Type | What it is |
+|---|---|---|
+| `part` | text, required | What it is: `"core"` (a crate of the core, released with it, its version the core's), `"library"` (an add-on), `"tool"` |
+| `core` | text | A library's and a tool's: the core releases it works with, in Cargo's requirement syntax (`"0.3.0"`, `">=0.3, <0.5"`). Its dependencies on the core's crates ask for the same. Not a core crate's |
+| `android` | table | Its Android module, beside its crate: |
+| `android.module` | text | the module's directory beside the manifest (`android`) |
+| `android.namespace` | text | the module's namespace, its Kotlin package (`dev.kompozr.media`; a third party's in its own domain) |
+| `android.min-sdk` | whole number | the lowest Android SDK level it runs on |
+| `android.compile-sdk` | whole number | the SDK level it is compiled against |
+| `android.maven` | texts | the Maven artifacts it brings (`group:artifact:version`) |
+| `web` | table | Its JavaScript on the web: |
+| `web.module` | text | its part of the page's glue, loaded as the library is linked (`src/web/media.js`) |
+| `web.files` | texts | the files served beside it (a worker's script) |
+| `system` | array of tables | Each system library it loads at run time (`kompoz doctor` reports them; the tested set carries them): |
+| `system.name` | text, required | what it is (`libmpv`, `GStreamer`, `WPE WebKit`) |
+| `system.version` | text | its versions that work (`>=0.35`); none: any |
+| `system.platforms` | texts | where: `linux`, `windows`, `macos`, `android`, `web` |
+| `system.files` | texts | the files loaded (`libmpv.so.2`, `libmpv-2.dll`) |
+| `system.required` | true or false | whether the package fails without it (else it says it is unavailable, or falls back) |
+| `system.note` | text | what else to know (the plugins it needs, what a newer version gains) |
+
+The guide's part 1 ("Versions and compatibility") says how the core requirement, the tested set and the compatibility matrix work together.

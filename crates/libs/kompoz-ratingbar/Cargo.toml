@@ -3,6 +3,7 @@ name = "kompoz-ratingbar"
 description = "KompozR's port of a914-gowtham's compose-ratingbar: RatingBar, RatingBarStyle, StepSize"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

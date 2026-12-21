@@ -3,6 +3,7 @@ name = "kompoz-fluent"
 description = "KompozR's port of compose-fluent-ui's BreadcrumbBar (in Material's look): BreadcrumbBar, BreadcrumbBarItem, OverflowRow scopes, BreadcrumbBarDefaults, VisualState"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

@@ -72,6 +72,17 @@
 //! cargo xtask compat [--list] [--all]
 //!                                the compatibility matrix's pairs built: the releases' packages with the
 //!                                workspace's core and the workspace's with the releases' cores (compat.rs)
+//! cargo xtask api [--base <tag>] [--list]
+//!                                the API-break check: every package's public API under each feature set of the
+//!                                umbrella's matrix against the last release's (rustdoc's JSON on the pinned
+//!                                nightly), the breaks acknowledged in xtask/api-breaks.txt or deprecated in the
+//!                                release, a breaking version for a package with breaks (api.rs)
+//! cargo xtask msrv [--check]     the minimum Rust version: the workspace's `rust-version` against what its
+//!                                dependencies declare, every package inheriting it, the docs saying it (msrv.rs)
+//! cargo xtask manifests [--check | --keys]
+//!                                every package's [package.metadata.kompoz] against the manifest standard
+//!                                (kompoz-api-index's `manifest`: an app's keys, a KompozR package's), the files an
+//!                                app's names, the reference's pages naming every key (manifests.rs)
 //! cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>]
 //!                                the packages on crates.io in dependency order: what would be published checked
 //!                                (nothing published), or published by a maintainer's decision (publish.rs)
@@ -85,6 +96,7 @@ mod adaptive_strings;
 mod affected;
 mod android;
 mod android_packages;
+mod api;
 #[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
 mod budgets;
@@ -100,9 +112,11 @@ mod json;
 mod kotlin_index;
 mod libraries;
 mod linked;
+mod manifests;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;
+mod msrv;
 mod png;
 mod publish;
 mod sha256;
@@ -179,6 +193,9 @@ fn main() -> ExitCode {
         ["preview", rest @ ..] => tool::run(&workspace(), "preview", rest),
         ["check", rest @ ..] => tool::run(&workspace(), "check", rest),
         ["versions", rest @ ..] => versions::run(&workspace(), rest),
+        ["api", rest @ ..] => api::run(&workspace(), rest),
+        ["msrv", rest @ ..] => msrv::run(&workspace(), rest),
+        ["manifests", rest @ ..] => manifests::run(&workspace(), rest),
         ["compat", rest @ ..] => compat::run(&workspace(), rest),
         ["publish", rest @ ..] => publish::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {

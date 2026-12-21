@@ -3,6 +3,7 @@ name = "kompoz-sonner"
 description = "KompozR's port of dokar3's compose-sonner (Sonner's toasts in Compose): Toaster, ToasterState, Toast, TextToastAction"
 version = "0.3.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
