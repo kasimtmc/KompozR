@@ -368,7 +368,8 @@ pub(crate) const JOBS: &[Job] = &[
     // (the .slang sources are kompoz-gpu's)
     Job { name: "shaders", covers: &[Covers::Packages(Linux, &["kompoz-gpu"])] },
     Job { name: "miri", covers: &[Covers::Packages(Linux, MIRI)] },
-    Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp"])] },
+    // (the language server's tests; the Kotlin Counter's `cargo xtask check`, through its shadow project)
+    Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp", "counter-kotlin"])] },
     Job { name: "features", covers: &[Covers::Packages(Linux, FEATURES)] },
     Job {
         name: "cross",

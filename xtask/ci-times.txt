@@ -40,21 +40,25 @@ before jetbrains                5.1    5.5   4
 # jobs, and their runners' queues, are its length) and runner minutes (718, 647, 747, 777, 785), medians:
 before-run 192 747
 
-# The jobs new with the selection, until their own times are measured (xtask built from its cache, then a check).
-assume changes   3
-assume docs      3
-assume ci-ok     0.2
-assume ci-times  2
+# The jobs new with the selection, their own times (medians; xtask built from its cache, then a check): the full
+# runs 50623638284, 50645484806, 50667775699 and 50681761654 (2026-12-20/21; changes 0.4-0.6, docs 0.4-0.5,
+# ci-ok 2-4 seconds, ci-times 0.3-0.6). The other jobs on those runs and the three before them stayed near their
+# `before` medians (macOS 150, Android 54, its emulator 30, linux 60; the lsp job's Kotlin Counter check, new since,
+# about a minute more): the `before` lines are kept as measured.
+assume changes   0.5
+assume docs      0.4
+assume ci-ok     0.05
+assume ci-times  0.5
 
 # target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's
 # load are noise; a target only goes down by a commit, or up with its reason in the commit message).
 # - full: everything (main, a tag, by hand; a change to the core, the build, the workflow): the time before.
 # - platform: an OS job runs (Windows', macOS', Android's, cross, the Linux display's, the packages'): a changed
-#   package carries that OS's code (kompoz-webview: 18 jobs, estimated 188 and 772; the packages job's 114 runner
+#   package carries that OS's code (kompoz-webview: 18 jobs, estimated 184 and 765; the packages job's 114 runner
 #   minutes by hand only, and on a pull request no packages, emulator or JetBrains).
 # - packages: a library without an OS's code: the Linux jobs and the showcase's pictures on lavapipe and in both
-#   browsers (gpu, web-gpu), as the showcase shows the library (kompoz-sonner: 9 jobs, estimated 63 and 167; the
-#   most, with miri, 63 and 173). The runner target was 120 before gpu and web-gpu ran for a library (their ~86
+#   browsers (gpu, web-gpu), as the showcase shows the library (kompoz-sonner: 9 jobs, estimated 59 and 161; the
+#   most, with miri, 59 and 166). The runner target was 120 before gpu and web-gpu ran for a library (their ~86
 #   minutes); 180 now.
 # - docs: the docs checks only.
 # - other: a job's own files only (the editors' extensions, a script).
