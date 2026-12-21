@@ -564,6 +564,25 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the box around its uncovered part (`SemanticsNode::uncovered_nodes`). A button under a surface is no longer
   reachable by TalkBack. The desktops' and the web's trees keep covered nodes, as Compose Desktop's do.
 
+### Touch selection on the web: the text toolbar, the keyboard kept up (stage 20)
+
+- A touch selection on the web shows the text toolbar (Compose's TextToolbar: Copy, Paste, Cut, Select all, the
+  items the field or the SelectionContainer offers), where before nothing showed. A page can't open the browser's
+  own menu over a canvas, so the page draws one over the selection, in the platform's look and order (Android's
+  floating toolbar; Apple's edit menu: Cut, Copy, Paste), its texts the framework's in the page's language. Copy and
+  Cut write the clipboard inside a copy or cut event of the page's own, as Ctrl+C does, so they work in a page served
+  over plain http too (a phone opening `kompoz dev web`'s address), where the Clipboard API isn't there; Paste reads
+  the clipboard through the Clipboard API, asked within the tap (Chrome's permission prompt, Safari's and Firefox's
+  paste button), else pastes what the app copied. The clipboard can't be read without asking, so a field taking the
+  typing is always offered Paste, as the browser's own fields are.
+- The on-screen keyboard no longer closes and opens again each time the selection changes (a handle dragged, a new
+  long press): the hidden text area's keyboard attributes (`inputmode`, `enterkeyhint`, `autocapitalize`,
+  `autocorrect`, `spellcheck`) and its place were written again at each move, to the same values, and a phone's
+  browser restarts its keyboard as an attribute of the focused field is written. Only what changed is written now.
+- `cargo xtask web test`: the showcase's script on the web adds a finger's long presses on a field, the toolbar's
+  items, Copy and Paste tapped, and that the text area's attributes were not written again nor its focus lost
+  meanwhile (app.js's new `touchdown`, `touchup`, `toolbar`, `toolbarclick`, `watch` and `watched` actions).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

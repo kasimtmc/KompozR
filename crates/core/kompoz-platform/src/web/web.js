@@ -16,6 +16,9 @@
 //   events. Keys that type are the text area's; the others (moving, editing, Enter, Tab, shortcuts) are the app's
 //   alone, except Ctrl+C, Ctrl+X and Ctrl+V, whose copy, cut and paste events bring the clipboard: copy and cut call
 //   the module at once (the app's copy goes into the event); Ctrl+V's key waits for its paste event's data.
+// - (stage 20) The text toolbar a touch selection shows (toolbar.rs): the page's own element over the selection,
+//   its items tapped calling the module at once (copy and cut inside a copy or cut event the tap begins), a paste
+//   once the browser read the clipboard.
 // - Drops: a drop's strings and files read before the module is told (a file's bytes are read asynchronously).
 //   Drags out: a drag the browser begins (`dragstart`) of a press the app's drag within it already took.
 // - Screen readers: the ARIA mirror (aria.rs says what it is): elements over the canvas, made and changed by the
@@ -65,6 +68,8 @@ class WebPlatform {
         this.canvas = null;
         this.textArea = null;
         this.fieldActive = false;
+        // (stage 20) The text toolbar's element, once shown.
+        this.toolbar = null;
         this.devicePixels = [0, 0];
         this.refresh = 60;
         this.lastFrame = 0;
@@ -792,17 +797,24 @@ class WebPlatform {
             return;
         }
         const r = this.canvas.getBoundingClientRect();
-        Object.assign(ta.style, {
+        // (Only what changed is written. The module tells the text area again as the field's caret or selection
+        // moves; a phone's browser restarts its keyboard as an attribute of the focused field is written, even to the
+        // value it had — Chrome on Android hid the keyboard and showed it again at each move of a selection's handle.)
+        const style = {
             left: `${r.left + x}px`,
             top: `${r.top + y}px`,
             width: `${Math.max(1, w)}px`,
             height: `${Math.max(1, h)}px`,
-        });
-        ta.inputMode = mode || "text";
-        ta.enterKeyHint = enter || "enter";
-        ta.setAttribute("autocapitalize", capitalize || "off");
-        ta.setAttribute("autocorrect", correct || "on");
-        ta.spellcheck = correct === "on";
+        };
+        for (const k in style) if (ta.style[k] !== style[k]) ta.style[k] = style[k];
+        const attributes = {
+            inputmode: mode || "text",
+            enterkeyhint: enter || "enter",
+            autocapitalize: capitalize || "off",
+            autocorrect: correct || "on",
+            spellcheck: correct === "on" ? "true" : "false",
+        };
+        for (const k in attributes) if (ta.getAttribute(k) !== attributes[k]) ta.setAttribute(k, attributes[k]);
         if (document.activeElement !== ta) ta.focus({ preventScroll: true });
     }
 
@@ -1249,6 +1261,182 @@ class WebPlatform {
         }
     }
 
+    // ---- (stage 20) The text toolbar (toolbar.rs) ----
+
+    // Shown over the selection at `x, y, w, h` (CSS pixels in the canvas) with the items of `items`' bits (copy 1,
+    // paste 2, cut 4, select all 8), their texts `labels` (in that order, between tabs): above it, else below, kept
+    // on the screen; in the platform's look and order (Apple's edit menu: cut, copy, paste; Android's floating
+    // toolbar: Compose's order). Its buttons don't take the focus (the field's keyboard stays up).
+    toolbarShow(x, y, w, h, items, labels) {
+        const doc = this.canvas.ownerDocument;
+        let bar = this.toolbar;
+        if (!bar) {
+            bar = this.toolbar = doc.createElement("div");
+            bar.id = "kompoz-toolbar";
+            bar.setAttribute("role", "toolbar");
+            // (a press on it neither moves the focus nor reaches the canvas)
+            for (const type of ["pointerdown", "mousedown"]) bar.addEventListener(type, (e) => e.preventDefault());
+            bar.addEventListener("contextmenu", (e) => e.preventDefault());
+        }
+        if (bar.ownerDocument !== doc || !bar.isConnected) doc.body.appendChild(bar);
+        const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        const key = `${items}\t${labels}\t${dark}`;
+        if (bar._kzKey !== key) {
+            bar._kzKey = key;
+            bar.textContent = "";
+            const fg = dark ? "#e8e8e8" : "#1d1b20";
+            Object.assign(bar.style, {
+                position: "fixed",
+                zIndex: "2147483647",
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "stretch",
+                margin: "0",
+                padding: APPLE ? "0" : "0 4px",
+                borderRadius: APPLE ? "10px" : "8px",
+                background: dark ? (APPLE ? "#3a3a3c" : "#2b2930") : "#ffffff",
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.3), 0 0 1px rgba(0, 0, 0, 0.2)",
+                overflow: "hidden",
+                userSelect: "none",
+                webkitUserSelect: "none",
+                touchAction: "manipulation",
+                whiteSpace: "nowrap",
+                font: APPLE ? "15px -apple-system, system-ui, sans-serif" : "500 14px Roboto, system-ui, sans-serif",
+                color: fg,
+            });
+            const names = labels.split("\t");
+            const order = APPLE ? [4, 1, 2, 8] : [1, 2, 4, 8];
+            let first = true;
+            for (const bit of order) {
+                if (!(items & bit)) continue;
+                const b = doc.createElement("button");
+                b.type = "button";
+                b.tabIndex = -1;
+                b.textContent = names[Math.log2(bit)] || "";
+                b.dataset.kzItem = String(bit);
+                Object.assign(b.style, {
+                    font: "inherit",
+                    color: "inherit",
+                    background: "transparent",
+                    border: "0",
+                    borderLeft: APPLE && !first ? `1px solid ${dark ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.14)"}` : "0",
+                    margin: "0",
+                    padding: APPLE ? "0 14px" : "0 12px",
+                    minHeight: APPLE ? "38px" : "48px",
+                    cursor: "pointer",
+                    outline: "none",
+                    webkitTapHighlightColor: "transparent",
+                });
+                b.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    this.toolbarClick(bit);
+                });
+                bar.appendChild(b);
+                first = false;
+            }
+        }
+        bar.style.display = "flex";
+        const view = doc.defaultView || window;
+        const r = this.canvas.getBoundingClientRect();
+        const [bw, bh] = [bar.offsetWidth, bar.offsetHeight];
+        const [vw, vh] = [doc.documentElement.clientWidth || view.innerWidth, doc.documentElement.clientHeight || view.innerHeight];
+        const gap = 8;
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+        const left = clamp(r.left + x + w / 2 - bw / 2, gap, Math.max(gap, vw - bw - gap));
+        let top = r.top + y - bh - gap;
+        if (top < gap) top = r.top + y + h + gap;
+        top = clamp(top, gap, Math.max(gap, vh - bh - gap));
+        bar.style.left = `${left}px`;
+        bar.style.top = `${top}px`;
+    }
+
+    toolbarHide() {
+        if (this.toolbar) this.toolbar.style.display = "none";
+    }
+
+    // An item tapped: the toolbar hidden (as Android's ends its action mode; the app shows it again where it wants
+    // it), the item's action the app's.
+    // - Copy and cut inside a copy or cut event of the page's own (`execCommand`, which the tap allows): the app's
+    //   copy goes into it as Ctrl+C's does, the browser writing it to the clipboard at once — in any page, where the
+    //   Clipboard API is a secure context's only (a phone opening a dev server's http address has none). The event
+    //   called off: the text area's own text isn't copied, nor cut. (`beforecopy` called off too: Chrome and Safari
+    //   run the command without a selection of the page's only so.) Where no event came, through the Clipboard API.
+    // - Paste once the browser read the clipboard (asked now, within the tap: Chrome's permission prompt, Safari's
+    //   and Firefox's paste button), its data as a paste's; refused or not there, the app's own clipboard.
+    toolbarClick(bit) {
+        this.toolbarHide();
+        if (bit === 2) {
+            this.toolbarPaste();
+            return;
+        }
+        if (bit === 1 || bit === 4) {
+            const doc = this.canvas.ownerDocument;
+            const type = bit === 4 ? "cut" : "copy";
+            let handled = false;
+            const before = (e) => e.preventDefault();
+            const during = (e) => {
+                e.stopImmediatePropagation();
+                e.preventDefault();
+                if (handled) return;
+                handled = true;
+                this.clipEvent = e;
+                this.clipSet = false;
+                this.call("kompoz_web_toolbar", bit, 1);
+                this.clipEvent = null;
+            };
+            doc.addEventListener(`before${type}`, before, true);
+            doc.addEventListener(type, during, true);
+            try {
+                doc.execCommand(type);
+            } catch {}
+            doc.removeEventListener(`before${type}`, before, true);
+            doc.removeEventListener(type, during, true);
+            if (handled) return;
+        }
+        this.call("kompoz_web_toolbar", bit, 0);
+    }
+
+    toolbarPaste() {
+        const done = (handle) => {
+            if (handle) this.queue.push(`paste\t${handle}`);
+            this.record("toolbar", 2);
+        };
+        const cb = navigator.clipboard;
+        let reading = null;
+        try {
+            if (cb && typeof cb.read === "function") {
+                reading = cb.read().then(async (list) => {
+                    const items = [];
+                    for (const item of list) {
+                        for (const mime of item.types) {
+                            const blob = await item.getType(mime);
+                            if (mime.startsWith("text/")) items.push({ kind: "string", mime, name: "", data: await blob.text() });
+                            else if (mime.startsWith("image/")) {
+                                const name = `image.${mime.substring(6).split(/[+;]/)[0] || "bin"}`;
+                                items.push({ kind: "file", mime, name, data: new Uint8Array(await blob.arrayBuffer()) });
+                            }
+                        }
+                    }
+                    return items;
+                });
+            } else if (cb && typeof cb.readText === "function") {
+                reading = cb.readText().then((text) => [{ kind: "string", mime: "text/plain", name: "", data: text }]);
+            }
+        } catch (e) {
+            reading = Promise.reject(e);
+        }
+        if (!reading) {
+            done(0);
+            return;
+        }
+        reading
+            .then((items) => done(items.length ? this.glue.add({ items }) : 0))
+            .catch((e) => {
+                this.glue.log(1, `kompoz: the clipboard wasn't read: ${(e && e.message) || e}`);
+                done(0);
+            });
+    }
+
     // ---- The clipboard ----
 
     clipCommit(inEvent) {
@@ -1582,6 +1770,8 @@ class WebPlatform {
             },
             web_text_input: (active, x, y, w, h, p, l) => this.textInput(active, x, y, w, h, s(p, l)),
             web_text_set: (p, l, start, end) => this.textSet(s(p, l), start, end),
+            web_toolbar_show: (x, y, w, h, items, p, l) => this.toolbarShow(x, y, w, h, items, s(p, l)),
+            web_toolbar_hide: () => this.toolbarHide(),
             web_clip_begin: () => {
                 this.clip = [];
             },

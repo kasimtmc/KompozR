@@ -3,7 +3,7 @@
 
 use super::events::{self, DragPhase, Pointers, Record};
 use super::window::{Shared, WebWindow};
-use super::{clipboard, files, images, keys, sys, text};
+use super::{clipboard, files, images, keys, sys, text, toolbar};
 use crate::app::{AppConfig, AppContent, AppWindows, DisplayPlatform, Event};
 use crate::system::{set_asset_reader, set_log_sink};
 use kompoz_ui::input::Key;
@@ -122,6 +122,18 @@ pub(crate) fn clipboard_event(cut: bool) {
         l.handle_records();
         l.shared.in_clip_event.set(false);
     });
+}
+
+/// (stage 20) A text toolbar's item tapped (toolbar.rs's bit): the events gathered handed to the cores, then the
+/// item's action — inside the page's copy or cut event it began (`in_event`: the app's copy goes into it).
+pub(crate) fn toolbar(item: u32, in_event: bool) {
+    with_loop(|l| {
+        l.handle_records();
+        l.shared.in_clip_event.set(in_event);
+        l.toolbar(item);
+        l.shared.in_clip_event.set(false);
+    });
+    sys::request_frame();
 }
 
 /// The page goes away (pagehide): the app's state kept for the tab's next load.
@@ -359,6 +371,7 @@ impl Loop {
                     self.perform(node, SemanticsAction::SetSelection { start, end, relative_to_original_text: true });
                 }
             }
+            Record::Toolbar { item } => self.toolbar(item),
             Record::Library { kind, fields } => {
                 // (a library's record — kompoz-media's `media`, kompoz-media-session's `mediasession` —: what it was
                 // told changes a state, wakes its coroutines: a frame looks)
@@ -367,6 +380,21 @@ impl Loop {
                 }
             }
         }
+    }
+
+    /// A text toolbar's item: the app's action as it offers it now (Android's toolbar runs it the same way); a paste
+    /// it didn't offer — the web's, in a field taking the typing — the clipboard's text typed into the field.
+    fn toolbar(&mut self, item: u32) {
+        let action = toolbar::action(&self.shared.toolbar.borrow(), item);
+        if let Some(action) = action {
+            action();
+        } else if item == toolbar::PASTE && self.shared.field_active.get() {
+            let text = self.shared.clip.borrow().as_ref().and_then(|e| e.read_text());
+            if let Some(text) = text.filter(|t| !t.is_empty()) {
+                self.handle(Event::Text(text));
+            }
+        }
+        self.need_frame = true;
     }
 
     /// A screen reader's action on node `id` of the canvas's window (the ARIA mirror's).

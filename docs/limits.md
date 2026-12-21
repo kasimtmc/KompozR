@@ -118,6 +118,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The file pickers have not been opened in a real browser (headless browsers can't show them).
 - Hot restart (`kompoz dev web`) has not been run in a real browser yet.
 - A pen's tilt is not passed on.
+- (stage 20) Touch selection: tried on a real phone (Chrome on Android 16) for the selection and its handles and
+  for typing Turkish with the keyboard's suggestions. The text toolbar and the keyboard kept up while the selection
+  moves are checked in headless Chrome (CDP's touch events: Copy, Cut, Paste — of the app's copy and of another
+  app's — written to and read from the clipboard) and by `cargo xtask web test`'s script; on a phone they are still
+  to be tried. The toolbar is the page's own element, not the browser's menu (no Share, Translate or the system's
+  other items); Paste is offered in a field even when the clipboard is empty (the page can't know without asking),
+  and the first Paste asks the browser's permission (Chrome) or shows its paste button (Safari, Firefox); in a page
+  served over plain http (not localhost) the browser has no Clipboard API, so Paste pastes only what the app copied.
+  Autofill is never offered on the web.
 
 ## GPU and rendering
 

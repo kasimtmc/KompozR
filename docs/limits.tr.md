@@ -129,6 +129,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Dosya seçiciler gerçek bir tarayıcıda açılmadı (başsız tarayıcılar onları gösteremez).
 - Sıcak yeniden başlatma (`kompoz dev web`) henüz gerçek bir tarayıcıda çalıştırılmadı.
 - Kalemin eğimi iletilmez.
+- (aşama 20) Dokunarak seçme: gerçek bir telefonda (Android 16'da Chrome) seçim ve tutamakları ile klavyenin
+  önerileriyle Türkçe yazma denendi. Metin araç çubuğu ve seçim kaydıkça klavyenin açık kalması başsız Chrome'da
+  (CDP'nin dokunma olaylarıyla: Kopyala, Kes, Yapıştır — uygulamanın kopyaladığı ve başka bir uygulamanınki —, panoya
+  yazılıp panodan okunarak) ve `cargo xtask web test`'in betiğiyle sınandı; bir telefonda henüz denenmedi. Araç
+  çubuğu tarayıcının menüsü değil, sayfanın kendi öğesidir (Paylaş, Çevir ya da sistemin öbür öğeleri yok); pano boş
+  olsa bile bir alanda Yapıştır sunulur (sayfa sormadan bilemez) ve ilk Yapıştır tarayıcının iznini sorar (Chrome) ya
+  da yapıştırma düğmesini gösterir (Safari, Firefox); düz http ile sunulan bir sayfada (localhost değilse) tarayıcının
+  Clipboard API'si yoktur, Yapıştır yalnızca uygulamanın kopyaladığını yapıştırır. Web'de otomatik doldurma hiç
+  sunulmaz.
 
 ## GPU ve çizim
 

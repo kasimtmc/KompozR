@@ -20,6 +20,9 @@
 //!   Ctrl+V held back until the paste event brought what the clipboard holds, a copy of the app's own
 //!   through the Clipboard API; drops of files and text in, the app's drags out where the browser lets a page begin
 //!   one (a drag of a press the app's drag within it took first: a long press's).
+//! - **The text toolbar** (stage 20, [`toolbar`]): a touch selection's Copy, Cut, Paste and Select all, drawn by the
+//!   page over the selection (the browser has no menu of its own over a canvas), the clipboard written in the
+//!   page's own copy and cut events and read through the Clipboard API.
 //! - **The page**: the cursor, the theme, reduced motion (animations end at once) and the pointer's precision from
 //!   media queries, the screen's safe area, the title, full screen, links opened in a new tab, vibration, the
 //!   screen kept on (Wake Lock), the address's fragment as the shown screen's path and a deep link, the
@@ -51,6 +54,7 @@ mod ime;
 mod keys;
 mod page;
 pub mod text;
+mod toolbar;
 
 // (What talks to the page: on the web only.)
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

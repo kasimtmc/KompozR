@@ -674,11 +674,21 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                 // last shot (the web's script waits before it quits), a screen reader activates the e-mail field and types into
                 // it (the text area linked to it), then the password field (a password input linked), then a message
                 // row's custom action (its button beside the row: the count of unread messages, a live region, said).
-                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 120; quit");
+                // (stage 20) Then a finger's long press on the e-mail field's first word ("ali"), the text toolbar it
+                // shows (its items, the framework's Turkish texts) and its Copy tapped; another long press on its last
+                // word ("ornek.com") and Paste tapped (the app's own copy pasted: a script's tap may not read the
+                // browser's clipboard); meanwhile the text area's keyboard attributes never written again nor its focus
+                // lost, as the selection moved (a phone's keyboard closed and opened again at each move).
+                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 300; quit");
                 let drive = "72:aria:00.aria.txt;166:aria:01.aria.txt;228:aria:02.aria.txt;\
                              262:ariaclick:textbox:E-posta E-posta;270:type:ali@ornek.com;280:aria:03.aria.txt;\
                              282:ariaclick:textbox:Şifre Şifre;290:type:gizli;305:aria:04.aria.txt;\
-                             310:ariaclick:button:Okundu say;330:aria:05.aria.txt"
+                             310:ariaclick:button:Okundu say;330:aria:05.aria.txt;\
+                             340:touchdown:textbox:E-posta:40;380:touchup:textbox:E-posta:40;\
+                             392:toolbar:06.toolbar.txt;394:watch;396:toolbarclick:Kopyala;\
+                             410:touchdown:textbox:E-posta:130;450:touchup:textbox:E-posta:130;\
+                             462:toolbar:07.toolbar.txt;464:toolbarclick:Yapıştır;480:aria:08.aria.txt;\
+                             482:watched:08.watch.txt"
                     .to_string();
                 Ok(Run {
                     app: app_of("showcase"),
@@ -738,6 +748,10 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                             "05.aria.txt",
                             vec!["\"Ayşe: Toplantı yarın 10'da Son eylem: okundu\"", "polite: 2 okunmamış ileti"],
                         ),
+                        ("06.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
+                        ("07.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
+                        ("08.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali\" (text area) focused"]),
+                        ("08.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
                     ],
                 })
             }
