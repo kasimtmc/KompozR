@@ -137,22 +137,16 @@ mod on_windows {
     /// foreground (SetForegroundWindow) only on its terms — among them, that it received the last input — and a
     /// test's process has none of the user's: on CI's runner the foreground is another process's (the desktop's,
     /// Progman, once the agent's console is minimized). A mouse input without flags is none (nothing moved or
-    /// pressed: Windows drops it), so the window is brought in front in three ways, by turns, until it is (five
+    /// pressed: Windows drops it), so the process is given real ones, by turns, until the window is in front (five
     /// seconds at most):
     /// - a hot key of this thread's (F22, on no keyboard) pressed (SendInput): Windows gives it to the thread
     ///   (WM_HOTKEY), to no window, and the thread is the last input's — how Chromium's interactive tests take the
-    ///   foreground (ui::ForegroundHelper). Enough on the window's own thread; on another thread of the process (a
-    ///   reader beside the app's message loop) CI's runner has refused it;
+    ///   foreground (ui::ForegroundHelper);
     /// - an Alt tap (SendInput): pressing Alt lets SetForegroundWindow through (LockSetForegroundWindow's
     ///   documentation; AutoHotkey's WinActivate does it so). It goes to the foreground window, so it is sent only
     ///   while that is another process's — none of the app's windows sees it (no menu entered) — and given time to
-    ///   arrive before the window comes in front;
-    /// - this thread's input joined to the foreground window's thread's for the moment (AttachThreadInput): a thread
-    ///   sharing the foreground's input queue may set the foreground window, whatever the last input was.
-    ///
-    /// What brought it is logged ("to_foreground: in front after …"), or, if nothing did, what was tried.
+    ///   arrive before the window comes in front.
     fn to_foreground(h: HWND) {
-        use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
         use windows::Win32::UI::Input::KeyboardAndMouse::{
             HOT_KEY_MODIFIERS, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, RegisterHotKey,
             UnregisterHotKey, VIRTUAL_KEY, VK_F22, VK_MENU,
@@ -171,19 +165,16 @@ mod on_windows {
             // SAFETY: inputs of the system's, their size told.
             let _ = unsafe { SendInput(&keys, std::mem::size_of::<INPUT>() as i32) };
         }
-        // Window `w`'s thread and process.
-        let owner = |w: HWND| {
+        let process = |w: HWND| {
             let mut pid = 0;
             // SAFETY: a query, `pid` written.
-            let thread = unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
-            (thread, pid)
+            unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+            pid
         };
         // SAFETY: a hot key of the thread's (no window's), taken out below.
         let hot_key = unsafe { RegisterHotKey(None, HOT_KEY, HOT_KEY_MODIFIERS(0), u32::from(VK_F22.0)) }.is_ok();
-        // SAFETY: a query.
-        let me = unsafe { GetCurrentThreadId() };
         let deadline = Instant::now() + Duration::from_secs(5);
-        let (mut way, mut hot_keys, mut joined) = (None, 0, 0);
+        let mut way = None;
         for turn in 0.. {
             // SAFETY: a query.
             let front = unsafe { GetForegroundWindow() };
@@ -194,55 +185,29 @@ mod on_windows {
                 break;
             }
             if Instant::now() >= deadline {
-                eprintln!(
-                    "to_foreground: not in front in 5 s (the hot key registered: {hot_key}, its messages received: \
-                     {hot_keys}; the foreground's input joined: {joined} times)"
-                );
+                eprintln!("to_foreground: not in front in 5 s (the hot key registered: {hot_key})");
                 break;
             }
-            let (front_thread, front_process) = owner(front);
-            let mut set = true;
-            if front_process != owner(h).1 {
-                match turn % 3 {
-                    0 if hot_key => {
-                        press(VK_F22);
-                        let given = Instant::now() + Duration::from_secs(1);
-                        let mut msg = MSG::default();
-                        // SAFETY: the thread's hot key messages taken, `msg` written.
-                        while !unsafe { PeekMessageW(&mut msg, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE) }.as_bool() {
-                            if Instant::now() >= given {
-                                break;
-                            }
-                            std::thread::sleep(Duration::from_millis(5));
-                        }
-                        hot_keys += usize::from(msg.message == WM_HOTKEY);
-                        way = Some("the hot key");
+            if process(front) != process(h) {
+                if hot_key && turn % 2 == 0 {
+                    press(VK_F22);
+                    let given = Instant::now() + Duration::from_secs(1);
+                    let mut msg = MSG::default();
+                    // SAFETY: the thread's hot key messages taken, `msg` written.
+                    while !unsafe { PeekMessageW(&mut msg, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE) }.as_bool()
+                        && Instant::now() < given
+                    {
+                        std::thread::sleep(Duration::from_millis(5));
                     }
-                    2 if front_thread != 0 && front_thread != me => {
-                        // SAFETY: this thread's input joined to the foreground's thread's, parted below.
-                        if unsafe { AttachThreadInput(me, front_thread, true) }.as_bool() {
-                            joined += 1;
-                            // SAFETY: the app's window, by its handle; the input parted as it was joined.
-                            unsafe {
-                                let _ = windows::Win32::UI::WindowsAndMessaging::BringWindowToTop(h);
-                                let _ = SetForegroundWindow(h);
-                                let _ = AttachThreadInput(me, front_thread, false);
-                            }
-                            set = false;
-                            way = Some("joining the foreground's input");
-                        }
-                    }
-                    _ => {
-                        press(VK_MENU);
-                        std::thread::sleep(Duration::from_millis(50));
-                        way = Some("an Alt tap");
-                    }
+                    way = Some("the hot key");
+                } else {
+                    press(VK_MENU);
+                    std::thread::sleep(Duration::from_millis(50));
+                    way = Some("an Alt tap");
                 }
             }
-            if set {
-                // SAFETY: the app's window, by its handle.
-                let _ = unsafe { SetForegroundWindow(h) };
-            }
+            // SAFETY: the app's window, by its handle.
+            let _ = unsafe { SetForegroundWindow(h) };
             std::thread::sleep(Duration::from_millis(100));
         }
         if hot_key {

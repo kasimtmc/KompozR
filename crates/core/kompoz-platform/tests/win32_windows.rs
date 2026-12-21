@@ -345,24 +345,20 @@ mod on_windows {
     /// foreground (SetForegroundWindow) only on its terms — among them, that it received the last input — and a
     /// test's process has none of the user's: on CI's runner the foreground is another process's (the desktop's,
     /// Progman, once the agent's console is minimized). A mouse input without flags is none (nothing moved or
-    /// pressed: Windows drops it), so the window is brought in front in three ways, by turns, until it is (five
+    /// pressed: Windows drops it), so the process is given real ones, by turns, until the window is in front (five
     /// seconds at most):
     /// - a hot key of this thread's (F22, on no keyboard) pressed (SendInput): Windows gives it to the thread
     ///   (WM_HOTKEY), to no window, and the thread is the last input's — how Chromium's interactive tests take the
-    ///   foreground (ui::ForegroundHelper). Enough on the window's own thread; on another thread of the process (a
-    ///   reader beside the app's message loop) CI's runner has refused it;
+    ///   foreground (ui::ForegroundHelper);
     /// - an Alt tap (SendInput): pressing Alt lets SetForegroundWindow through (LockSetForegroundWindow's
     ///   documentation; AutoHotkey's WinActivate does it so). It goes to the foreground window, so it is sent only
     ///   while that is another process's — none of the app's windows sees it (no menu entered) — and given time to
-    ///   arrive before the window comes in front;
-    /// - this thread's input joined to the foreground window's thread's for the moment (AttachThreadInput): a thread
-    ///   sharing the foreground's input queue may set the foreground window, whatever the last input was.
+    ///   arrive before the window comes in front.
     ///
-    /// What brought it is logged ("to_foreground: in front after …"), or, if nothing did, what was tried. The app's
-    /// own SetForegroundWindow calls (its panel opening, the mouse coming over it) then pass as the foreground's
-    /// process's.
+    /// The app's own SetForegroundWindow calls (its panel opening, the mouse coming over it) then pass as the
+    /// foreground's process's. Called on the window's own thread where it must take the foreground from another
+    /// process (see `to_front_on_its_thread`).
     fn to_foreground(h: HWND) {
-        use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
         use windows::Win32::UI::Input::KeyboardAndMouse::{
             HOT_KEY_MODIFIERS, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, RegisterHotKey,
             UnregisterHotKey, VIRTUAL_KEY, VK_F22, VK_MENU,
@@ -379,19 +375,16 @@ mod on_windows {
             // SAFETY: inputs of the system's, their size told.
             let _ = unsafe { SendInput(&keys, std::mem::size_of::<INPUT>() as i32) };
         }
-        // Window `w`'s thread and process.
-        let owner = |w: HWND| {
+        let process = |w: HWND| {
             let mut pid = 0;
             // SAFETY: a query, `pid` written.
-            let thread = unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
-            (thread, pid)
+            unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+            pid
         };
         // SAFETY: a hot key of the thread's (no window's), taken out below.
         let hot_key = unsafe { RegisterHotKey(None, HOT_KEY, HOT_KEY_MODIFIERS(0), u32::from(VK_F22.0)) }.is_ok();
-        // SAFETY: a query.
-        let me = unsafe { GetCurrentThreadId() };
         let deadline = Instant::now() + Duration::from_secs(5);
-        let (mut way, mut hot_keys, mut joined) = (None, 0, 0);
+        let mut way = None;
         for turn in 0.. {
             // SAFETY: a query.
             let front = unsafe { GetForegroundWindow() };
@@ -402,55 +395,29 @@ mod on_windows {
                 break;
             }
             if Instant::now() >= deadline {
-                eprintln!(
-                    "to_foreground: not in front in 5 s (the hot key registered: {hot_key}, its messages received: \
-                     {hot_keys}; the foreground's input joined: {joined} times)"
-                );
+                eprintln!("to_foreground: not in front in 5 s (the hot key registered: {hot_key})");
                 break;
             }
-            let (front_thread, front_process) = owner(front);
-            let mut set = true;
-            if front_process != owner(h).1 {
-                match turn % 3 {
-                    0 if hot_key => {
-                        press(VK_F22);
-                        let given = Instant::now() + Duration::from_secs(1);
-                        let mut msg = MSG::default();
-                        // SAFETY: the thread's hot key messages taken, `msg` written.
-                        while !unsafe { PeekMessageW(&mut msg, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE) }.as_bool() {
-                            if Instant::now() >= given {
-                                break;
-                            }
-                            std::thread::sleep(Duration::from_millis(5));
-                        }
-                        hot_keys += usize::from(msg.message == WM_HOTKEY);
-                        way = Some("the hot key");
+            if process(front) != process(h) {
+                if hot_key && turn % 2 == 0 {
+                    press(VK_F22);
+                    let given = Instant::now() + Duration::from_secs(1);
+                    let mut msg = MSG::default();
+                    // SAFETY: the thread's hot key messages taken, `msg` written.
+                    while !unsafe { PeekMessageW(&mut msg, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE) }.as_bool()
+                        && Instant::now() < given
+                    {
+                        std::thread::sleep(Duration::from_millis(5));
                     }
-                    2 if front_thread != 0 && front_thread != me => {
-                        // SAFETY: this thread's input joined to the foreground's thread's, parted below.
-                        if unsafe { AttachThreadInput(me, front_thread, true) }.as_bool() {
-                            joined += 1;
-                            // SAFETY: the app's window, by its handle; the input parted as it was joined.
-                            unsafe {
-                                let _ = windows::Win32::UI::WindowsAndMessaging::BringWindowToTop(h);
-                                let _ = SetForegroundWindow(h);
-                                let _ = AttachThreadInput(me, front_thread, false);
-                            }
-                            set = false;
-                            way = Some("joining the foreground's input");
-                        }
-                    }
-                    _ => {
-                        press(VK_MENU);
-                        std::thread::sleep(Duration::from_millis(50));
-                        way = Some("an Alt tap");
-                    }
+                    way = Some("the hot key");
+                } else {
+                    press(VK_MENU);
+                    std::thread::sleep(Duration::from_millis(50));
+                    way = Some("an Alt tap");
                 }
             }
-            if set {
-                // SAFETY: the app's window, by its handle.
-                let _ = unsafe { SetForegroundWindow(h) };
-            }
+            // SAFETY: the app's window, by its handle.
+            let _ = unsafe { SetForegroundWindow(h) };
             std::thread::sleep(Duration::from_millis(100));
         }
         if hot_key {
@@ -716,13 +683,27 @@ mod on_windows {
     /// The panel's anchor as the reader clicked the icon there (screen pixels), and whether its close request ran.
     static PANEL_AT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
     static PANEL_CLOSED: AtomicBool = AtomicBool::new(false);
+    /// The window the reader asks the app's thread to bring in front (its handle's value), and that it was.
+    static FRONT_ASKED: Mutex<Option<isize>> = Mutex::new(None);
+    static FRONT_DONE: AtomicBool = AtomicBool::new(false);
 
     /// A tray icon whose click opens a panel at the point: `Window(popup =
     /// WindowPopup(anchor = at, dismiss_on_focus_loss = false, focus_on_hover = true))`, 180 by 120 dp, green; its
-    /// close request takes it out.
+    /// close request takes it out. A window the reader asks in front is brought there on the app's thread (see
+    /// `to_front_on_its_thread`).
     #[kompozable]
     pub fn TrayPanel() {
         let popup = remember(|| mutable_state_of(None::<WindowPopup>));
+        LaunchedEffect((), async move {
+            loop {
+                let asked = FRONT_ASKED.lock().unwrap().take();
+                if let Some(h) = asked {
+                    to_foreground(HWND(h as *mut std::ffi::c_void));
+                    FRONT_DONE.store(true, Ordering::SeqCst);
+                }
+                delay_ms(20).await;
+            }
+        });
         Box(modifier = Modifier.fill_max_size().background(Color::White));
         let open = popup.clone();
         Tray(
@@ -748,6 +729,16 @@ mod on_windows {
         }
     }
 
+    /// Window `h` (the app's) brought in front by [`to_foreground`] on the app's own thread, the windows' one, and
+    /// awaited: on a reader's thread beside the app's message loop CI's runner refused the hot key's and the Alt
+    /// tap's right to SetForegroundWindow (the hot key's messages received, the desktop staying in front), while
+    /// the same calls on the window's thread pass (webview_display's).
+    fn to_front_on_its_thread(h: HWND) {
+        FRONT_DONE.store(false, Ordering::SeqCst);
+        *FRONT_ASKED.lock().unwrap() = Some(h.0 as isize);
+        until("the app's thread bringing a window in front", || FRONT_DONE.swap(false, Ordering::SeqCst).then_some(()));
+    }
+
     /// In the app's process, on a thread of its own: the tray icon double-clicked (the notification area's callback)
     /// at the main window's corner opens the panel there — a topmost tool window without a frame, at that monitor's
     /// work area's edge nearer the point —; the mouse coming over it makes it the foreground window; another window
@@ -768,9 +759,9 @@ mod on_windows {
             // the shell, the foreground's then, allows the icon's process it — AllowSetForegroundWindow — before it
             // posts the callback, a right the app uses whenever it opens its panel, on its own thread. The callback
             // posted here isn't an input, and only the foreground's process can give that right (CI's runner: the
-            // desktop's): the app's main window brought in front first, as a click on it would (see `to_foreground`),
-            // the app's process is the foreground's, whose windows may take it.)
-            to_foreground(main);
+            // desktop's): the app's main window brought in front first, as a click on it would (on the app's thread:
+            // see `to_front_on_its_thread`), the app's process is the foreground's, whose windows may take it.)
+            to_front_on_its_thread(main);
             until("the main window in front before the click", || {
                 (unsafe { GetForegroundWindow() } == main).then_some(())
             });
@@ -794,13 +785,13 @@ mod on_windows {
             // In front as it opened (the keyboard's: it is focusable), then the mouse coming over it (the main window
             // in front first): the foreground window again.
             until("the panel in front as it opened", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
-            to_foreground(main);
+            to_front_on_its_thread(main);
             until("the main window in front", || (unsafe { GetForegroundWindow() } == main).then_some(()));
             let _ = unsafe { PostMessageW(Some(panel), WM_MOUSEMOVE, WPARAM(0), LPARAM((20 << 16) | 20)) };
             until("the panel in front as the mouse came", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
             // Its focus lost after its first moments: it stays (dismiss_on_focus_loss = false).
             std::thread::sleep(Duration::from_millis(400));
-            to_foreground(main);
+            to_front_on_its_thread(main);
             until("the main window in front again", || (unsafe { GetForegroundWindow() } == main).then_some(()));
             std::thread::sleep(Duration::from_millis(300));
             assert!(window("Panel").is_some() && !PANEL_CLOSED.load(Ordering::SeqCst), "it stays");
