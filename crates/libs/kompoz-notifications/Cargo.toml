@@ -54,6 +54,8 @@ features = [
     "Foundation",
     "UI",
     "UI_Notifications",
+    # (whether the app runs packaged: GetCurrentPackageFullName)
+    "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",
     "Win32_System_Registry",
 ]

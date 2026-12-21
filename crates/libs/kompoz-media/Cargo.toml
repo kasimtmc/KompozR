@@ -54,7 +54,7 @@ kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
 kompoz-gpu = { path = "../../core/kompoz-gpu", version = "0.3.0" }
 kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.3.0" }
 kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false, features = ["platform"] }
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0", features = ["media-foundation"] }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
 kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
 kompoz-video = { path = "../kompoz-video", version = "0.3.0" }
