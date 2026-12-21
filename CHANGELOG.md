@@ -192,6 +192,35 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   cut short or not a whole DXBC container is a miss. `KOMPOZ_GPU_TRACE=1` logs the cache's hits and misses and the
   time spent compiling, to measure a Windows cold start.
 
+### The first frame sooner; the start's diagnostics (stage 20)
+
+- The parts of a start and of a frame are timed (`kompoz_runtime::timing`): with `KOMPOZ_FRAME_TIMES=1` or
+  `KOMPOZ_PROFILE=1` a `start-parts` line as the app starts and a `frame-parts` line after a frame that had any —
+  the window, the GPU device, the system's font scan, font files and matching, text layout, shaping, line-break
+  segmenting, glyphs, the hinter, path splitting, pipelines made in the frame, waited for, and made ahead.
+- What the Counter's first frame waited for, measured: the system's font scan (fontconfig's list read by fontique,
+  ~23 ms of the ~25 ms composing a 6-node UI) and, on a first start, two pipelines made in the frame (~48 ms each on
+  an Intel laptop's GPU). The font scan now starts on a thread of its own as the app starts (beside the window's and
+  the GPU device's making; `KOMPOZ_FONTS` set: none), and the frame takes its result.
+- A first start, before the app has its own pipeline list, warms a built-in list of the pipelines a first frame
+  usually needs (`renderer/first_start_pipelines.txt`); the pipelines listed are made on up to four threads in
+  parallel (the cores less two). The list file is written on a first start too: its directory is made if nothing
+  had made it yet (before, a first start's list was lost and the second start warmed nothing).
+- `KOMPOZ_INFO=1` logs one block as the app starts (`kompoz: info: …`): KompozR's version and the system, the GPU
+  (backend, adapter and what chose them), the window system (Wayland or X11 and the desktop, Win32, AppKit, Android,
+  the browser, headless), the media engine, the libraries registered and the dynamic libraries loaded
+  (`kompoz_platform_sys::loaded::loaded_libraries`: `/proc/self/maps`, the process's modules on Windows, dyld's
+  images on macOS). A library adds its own line with `Library::on_info`; kompoz-media's says its engine.
+- Windows: kompoz-platform enables only the windows crate's modules it calls (no longer the Storage, Storage
+  Streams, Enhanced Storage, Appx packaging, property system and WinHTTP modules the media controls, the
+  notifications and the media library use: each declares its own); Media Foundation's start
+  (`kompoz_platform_sys::windows::media_foundation`) is behind kompoz-platform-sys's `media-foundation` feature, which
+  the camera and the media library enable. The windows crate's modules a Counter compiles: 48 → 42, 22.8 → 18.0 MB of
+  source.
+- CI's windows job measures Direct3D 11's cold start with its bytecode cache (the Counter on WARP, three runs without
+  the cache and three with it: the first frame, its parts and the cache's hits, misses and compile time in the job's
+  summary).
+
 ### OpenGL ES 3 and WebGL 2 for old hardware (stage 20)
 
 - `kompoz-gpu-gles`, a new KompozR library (the umbrella's `gles` feature): a GPU backend of OpenGL ES 3.0 through EGL
