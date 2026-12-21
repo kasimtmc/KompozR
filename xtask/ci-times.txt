@@ -23,7 +23,6 @@ before features (4)             2.3    2.6   2
 before cross                   36.5   44.9   5
 before android                 60.0   66.9   5
 before android-emulator        33.5   37.8   5
-before windows                182.9  208.1   4
 before macos                  139.8  157.9   5
 before web-check                6.0    6.4   5
 before web-gpu (chrome)        35.6   38.9   5
@@ -54,6 +53,15 @@ assume ci-times  0.5
 # JSON under 65 feature sets, 6 minutes here with the check builds made, about four times that on a cold runner)
 assume msrv      9
 assume api      25
+# (the windows job, 182.9 minutes before (max 208.1, 4 runs; 2h20m-3h10m since), split in four side by side: clippy;
+# the workspace's tests in three shards; the app in real windows and Direct3D 11's WARP; the showcase packaged twice;
+# estimated from the old job's steps until measured)
+assume windows-clippy             22
+assume windows-tests (showcase)   45
+assume windows-tests (core)       45
+assume windows-tests (rest)       45
+assume windows-display            50
+assume windows-dist               50
 
 # target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's
 # load are noise; a target only goes down by a commit, or up with its reason in the commit message).

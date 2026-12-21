@@ -1146,25 +1146,118 @@ jobs:
           path: android-ci/
           if-no-files-found: ignore
 
-  # The Windows platform on windows-latest (MSVC, the runner's own target): clippy for Windows' cfg; then on Mesa's
-  # lavapipe as mesa-dist-win builds it for Windows (cached; registered as the system's Vulkan driver: the runner is
-  # elevated, so the loader ignores VK_DRIVER_FILES; the runner's own driver has no surfaces) the workspace's tests
-  # (the showcase's against its approved pictures too: its text in the showcase's fonts alone, KOMPOZ_FONTS),
-  # and in real windows: the Counter and the Kotlin Counter (their shots the headless Counter's, pixel for pixel), the
-  # showcase (its window's shots its headless run's), the app's several windows, and the Counter by CI's script as
-  # the Linux display job runs it (its shots checked and kept). Everything on lavapipe runs with Vulkan's validation
-  # layer as on Linux (KOMPOZ_GPU_VALIDATION=1: LunarG's SDK, pinned, its SHA-256 checked, the layer and the loader
-  # kept in a cache; the layer registered in HKLM, as the elevated loader reads no VK_LAYER_PATH), the Windows WSI path
-  # with it. Then the showcase packaged as an app ships (`cargo xtask windows-dist`: release, the C runtime linked in,
-  # mesa-dist-win's lavapipe and the SDK's vulkan-1.dll beside it, the licenses; no libmpv: `--no-mpv`, CI fetches
-  # none) and run from its folder on the lavapipe it ships (KOMPOZ_GPU_SOFTWARE=1; the runner is elevated, so it is
-  # handed to the loader directly through VK_LUNARG_direct_driver_loading), its folder kept as an artifact. (stage 19) The job draws with Vulkan
-  # (KOMPOZ_GPU=vulkan: on lavapipe, which the platform's automatic order would put after Direct3D 11's WARP here);
-  # Direct3D 11 has its own steps: kompoz-gpu's tests on WARP against the same goldens, and the showcase packaged for
-  # Direct3D 11 alone (`--gpu-backend d3d11`: no lavapipe, no loader) run from its folder on WARP.
-  windows:
+  # The Windows platform on windows-latest (MSVC, the runner's own target), in four jobs side by side on six runners
+  # (stage 20: one job took 2h20m–3h10m): windows-clippy, clippy for Windows' cfg; windows-tests, the workspace's
+  # tests in three shards; windows-display, Direct3D 11's WARP and the app in real windows; windows-dist, the showcase
+  # packaged.
+  # Each drawing job's runner is made ready by .github/actions/windows-gpu: Mesa's lavapipe as mesa-dist-win builds it
+  # for Windows (cached; registered as the system's Vulkan driver: the runner is elevated, so the loader ignores
+  # VK_DRIVER_FILES; the runner's own driver has no surfaces), Vulkan's validation layer (KOMPOZ_GPU_VALIDATION=1, as
+  # on Linux: LunarG's SDK, pinned, its SHA-256 checked, the layer and the loader kept in a cache; the layer registered
+  # in HKLM, as the elevated loader reads no VK_LAYER_PATH), the Windows WSI path with it, and Media Foundation. The
+  # jobs draw with Vulkan (KOMPOZ_GPU=vulkan: on lavapipe, which the platform's automatic order would put after
+  # Direct3D 11's WARP here); (stage 19) Direct3D 11 has its own steps.
+  windows-clippy:
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'windows')
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-clippy')
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      # (The main thread's stack as Linux's, 8 MiB: .cargo/config.toml's, which the workflow's RUSTFLAGS replaces.)
+      RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy (Windows' cfg; the affected packages, `--workspace` on a full run)
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+        run: cargo clippy $CARGO_ARGS --all-targets
+
+  # The workspace's tests on lavapipe (the affected packages, the whole workspace on a full run), in three shards of
+  # about the same length, each building its own: `showcase`, the showcase's (its lib's, its headless pictures against
+  # its approved ones: its text in the showcase's fonts alone, KOMPOZ_FONTS); `core`, the umbrella's and the
+  # renderer's (kompoz's compile-fail tests, kompoz-gpu's GPU tests: the longest); `rest`, every other package's.
+  windows-tests:
+    name: windows-tests (${{ matrix.shard }})
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-tests')
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [showcase, core, rest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      MESA_DIST_WIN: "26.2.4"
+      VULKAN_SDK: "1.4.341.1"
+      # (Vulkan's validation layer on everything drawn: what it finds fails the tests, as on Linux.)
+      KOMPOZ_GPU_VALIDATION: "1"
+      # (Vulkan on lavapipe for the steps that don't say otherwise.)
+      KOMPOZ_GPU: vulkan
+      # (The main thread's stack as Linux's, 8 MiB: .cargo/config.toml's, which the workflow's RUSTFLAGS replaces.)
+      RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-tests-${{ matrix.shard }}
+      - name: Lavapipe, the validation layer, the loader to ship, Media Foundation (.github/actions/windows-gpu)
+        uses: ./.github/actions/windows-gpu
+        with:
+          mesa-dist-win: ${{ env.MESA_DIST_WIN }}
+          vulkan-sdk: ${{ env.VULKAN_SDK }}
+      - name: The workspace's tests, shard ${{ matrix.shard }} (GPU tests on lavapipe; the affected packages, the whole workspace on a full run)
+        if: success() || failure()
+        env:
+          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args-no-showcase }}
+          SHOWCASE: ${{ contains(fromJSON(needs.changes.outputs.packages), 'showcase') }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          # (the core shard's packages, of the affected ones; the rest shard's, the others)
+          core="" rest=""
+          if [[ "$CARGO_ARGS" == --workspace* ]]; then
+            core="-p kompoz -p kompoz-gpu"
+            rest="$CARGO_ARGS --exclude kompoz --exclude kompoz-gpu"
+          else
+            set -- $CARGO_ARGS
+            while [ $# -ge 2 ]; do
+              case "$2" in kompoz | kompoz-gpu) core="$core -p $2" ;; *) rest="$rest -p $2" ;; esac
+              shift 2
+            done
+          fi
+          case "$SHARD" in core) CARGO_ARGS="$core" ;; rest) CARGO_ARGS="$rest" ;; *) CARGO_ARGS="" ;; esac
+          echo "shard $SHARD: ${CARGO_ARGS:-no workspace packages}"
+          if [ -n "$CARGO_ARGS" ]; then cargo test $CARGO_ARGS --no-fail-fast; fi
+          if [ "$SHARD" = showcase ] && [ "$SHOWCASE" = true ]; then
+            cargo test -p showcase --lib
+            cargo test -p showcase --test headless
+          fi
+      - name: The showcase's headless pictures
+        if: always() && matrix.shard == 'showcase'
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: windows-tests-showcase-shots
+          path: target/tmp/showcase-shots/*/*.png
+          if-no-files-found: ignore
+
+  # Direct3D 11 on WARP (Windows' own, on the CPU): the renderer's and the video plug-in's tests. In real windows: the
+  # Counter and the Kotlin Counter (their shots the headless Counter's, pixel for pixel), the showcase (its window's
+  # shots its headless run's), the app's several windows, UI Automation, OLE drag and drop, touch and pen, the
+  # desktop's settings, the windows' frames, the WebView, the file dialogs, the media player on Media Foundation, the
+  # video's native layer, the system's media controls, and the Counter by CI's script as the Linux display job runs it
+  # (its shots checked and kept); Direct3D 11's cold start measured.
+  windows-display:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-display')
     runs-on: windows-latest
     defaults:
       run:
@@ -1181,83 +1274,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy (Windows' cfg; the affected packages, `--workspace` on a full run)
-        env:
-          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
-        run: cargo clippy $CARGO_ARGS --all-targets
-      - uses: actions/cache@v4
-        id: mesa
+      - name: Lavapipe, the validation layer, the loader to ship, Media Foundation (.github/actions/windows-gpu)
+        uses: ./.github/actions/windows-gpu
         with:
-          path: mesa
-          key: mesa-dist-win-${{ env.MESA_DIST_WIN }}
-      - name: Mesa's lavapipe for Windows (mesa-dist-win)
-        if: steps.mesa.outputs.cache-hit != 'true'
-        run: |
-          curl -fsSL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_DIST_WIN/mesa3d-$MESA_DIST_WIN-release-msvc.7z"
-          7z x -omesa mesa.7z > /dev/null
-      - name: Lavapipe registered as the system's Vulkan driver
-        run: |
-          icd="$(find "$PWD/mesa" -path '*x64*' -name 'lvp_icd*.json' | head -n 1)"
-          [ -n "$icd" ] || { echo "no lavapipe in mesa-dist-win's archive:"; find mesa -maxdepth 2 | head -n 40; exit 1; }
-          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$icd")" /t REG_DWORD /d 0 /f
-      # LunarG's SDK installed once (its own installer, silently), what is wanted of it kept: the validation layer
-      # (its manifest and library), the loader the packaged app ships (the SDK's Vulkan runtime puts it in System32)
-      # and the SDK's license files.
-      - uses: actions/cache@v4
-        id: vulkan-sdk
-        with:
-          path: vulkan-sdk
-          key: vulkan-sdk-${{ env.VULKAN_SDK }}
-      - name: LunarG's Vulkan SDK (the validation layer, the loader to ship)
-        if: steps.vulkan-sdk.outputs.cache-hit != 'true'
-        run: |
-          name="vulkansdk-windows-X64-$VULKAN_SDK.exe"
-          curl -fsSL -o vulkan-sdk.exe "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK/windows/$name"
-          sha="$(curl -fsSL "https://sdk.lunarg.com/sdk/sha/$VULKAN_SDK/windows/$name.json" | grep -o '[0-9a-fA-F]\{64\}' | head -n 1)"
-          [ -n "$sha" ] || { echo "no SHA-256 published for $name"; exit 1; }
-          echo "$sha  vulkan-sdk.exe" | sha256sum -c -
-          root="C:\\VulkanSDK\\$VULKAN_SDK"
-          ./vulkan-sdk.exe --root "$root" --accept-licenses --default-answer --confirm-command install
-          sdk="$(cygpath -u "$root")"
-          mkdir -p vulkan-sdk/layers vulkan-sdk/runtime vulkan-sdk/licenses
-          layer="$(find "$sdk" -iname 'VkLayer_khronos_validation.json' | head -n 1)"
-          [ -n "$layer" ] || { echo "no validation layer in the SDK:"; find "$sdk" -maxdepth 2 | head -n 60; exit 1; }
-          cp "$layer" "$(dirname "$layer")/VkLayer_khronos_validation.dll" vulkan-sdk/layers/
-          # (the manifest names its library beside it, wherever the SDK put it)
-          sed -i 's|"library_path": *"[^"]*"|"library_path": ".\\\\VkLayer_khronos_validation.dll"|' \
-            vulkan-sdk/layers/VkLayer_khronos_validation.json
-          loader="$(find "$sdk" -iname vulkan-1.dll -ipath '*x64*' | head -n 1)"
-          [ -n "$loader" ] || loader=/c/Windows/System32/vulkan-1.dll
-          cp "$loader" vulkan-sdk/runtime/vulkan-1.dll
-          find "$sdk" -maxdepth 1 -type f -iname '*licen*' -exec cp {} vulkan-sdk/licenses/ \;
-          ls -lR vulkan-sdk
-      - name: The validation layer registered as the system's (an elevated loader reads only the registry)
-        run: |
-          json="$(cygpath -w "$PWD/vulkan-sdk/layers/VkLayer_khronos_validation.json")"
-          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\ExplicitLayers' /v "$json" /t REG_DWORD /d 0 /f
-      # (stage 17) Media Foundation on the runner (Windows Server ships it as a feature, not always installed): what
-      # the media player's engine needs. Its state is logged either way.
-      - name: Media Foundation (Server-Media-Foundation)
-        shell: pwsh
-        run: |
-          $feature = Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue
-          if ($feature -and $feature.InstallState -ne 'Installed') { Install-WindowsFeature Server-Media-Foundation | Format-List }
-          Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue | Format-List Name, InstallState
-          Get-ChildItem C:\Windows\System32\mfmediaengine.dll, C:\Windows\System32\mfplat.dll | Format-List Name, Length
-      - name: The workspace's tests (GPU tests on lavapipe; the affected packages, the whole workspace on a full run)
-        if: success() || failure()
-        env:
-          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args-no-showcase }}
-          SHOWCASE: ${{ contains(fromJSON(needs.changes.outputs.packages), 'showcase') }}
-        run: |
-          if [ -n "$CARGO_ARGS" ]; then cargo test $CARGO_ARGS --no-fail-fast; fi
-          if [ "$SHOWCASE" = true ]; then
-            cargo test -p showcase --lib
-            cargo test -p showcase --test headless
-          fi
+          mesa-dist-win: ${{ env.MESA_DIST_WIN }}
+          vulkan-sdk: ${{ env.VULKAN_SDK }}
       # (stage 19) The renderer on Direct3D 11's WARP (Windows' own, on the CPU), its shaders' HLSL compiled by the
       # system's d3dcompiler_47.dll: every test and scene against tests/golden, as on lavapipe; the debug layer where
       # the runner has it (its errors fail the tests).
@@ -1461,6 +1483,53 @@ jobs:
             grep "kompoz: info:" shots/d3d11-start/*.log | head -n 8 | cut -d: -f2- || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The Counter's shots, the windows' test shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: windows-shots
+          path: |
+            shots/
+            target/tmp/counter-windows-*/
+            target/tmp/counter-kotlin-windows-*/
+            target/tmp/showcase-windows-*/
+            target/tmp/win32-windows/
+            target/tmp/native-layer/
+            target/tmp/webview-display/*.bmp
+          if-no-files-found: ignore
+
+  # The showcase packaged as an app ships (`cargo xtask windows-dist`: release, the C runtime linked in, mesa-dist-win's
+  # lavapipe and the SDK's vulkan-1.dll beside it, the licenses; no libmpv: `--no-mpv`, CI fetches none) and run from
+  # its folder on the lavapipe it ships (KOMPOZ_GPU_SOFTWARE=1; the runner is elevated, so it is handed to the loader
+  # directly through VK_LUNARG_direct_driver_loading), its folder kept as an artifact; (stage 19) packaged for
+  # Direct3D 11 alone (`--gpu-backend d3d11`: no lavapipe, no loader) and run from its folder on WARP. (Two release
+  # builds: the graphics API is built into the program, KOMPOZ_PACKAGED_GPU_BACKEND.)
+  windows-dist:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-dist')
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      MESA_DIST_WIN: "26.2.4"
+      VULKAN_SDK: "1.4.341.1"
+      # (Vulkan's validation layer on everything drawn: what it finds fails the tests, as on Linux.)
+      KOMPOZ_GPU_VALIDATION: "1"
+      # (Vulkan on lavapipe for the steps that don't say otherwise.)
+      KOMPOZ_GPU: vulkan
+      # (The main thread's stack as Linux's, 8 MiB: .cargo/config.toml's, which the workflow's RUSTFLAGS replaces.)
+      RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Lavapipe, the validation layer, the loader to ship, Media Foundation (.github/actions/windows-gpu)
+        uses: ./.github/actions/windows-gpu
+        with:
+          mesa-dist-win: ${{ env.MESA_DIST_WIN }}
+          vulkan-sdk: ${{ env.VULKAN_SDK }}
       # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
       # xtask/kompoz-tool.toml pins.
       - name: The kompoz tool
@@ -1519,21 +1588,13 @@ jobs:
           name: showcase-windows-x86_64
           path: dist/showcase/
           if-no-files-found: ignore
-      - name: The Counter's shots, the windows' test shots
+      - name: The packaged showcases' shots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           retention-days: 7
-          name: windows-shots
-          path: |
-            shots/
-            target/tmp/counter-windows-*/
-            target/tmp/counter-kotlin-windows-*/
-            target/tmp/showcase-windows-*/
-            target/tmp/win32-windows/
-            target/tmp/native-layer/
-            target/tmp/webview-display/*.bmp
-            target/tmp/showcase-shots/*/*.png
+          name: windows-dist-shots
+          path: shots/
           if-no-files-found: ignore
 
   # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal: kompoz-gpu's tests against the same goldens
@@ -1980,7 +2041,7 @@ jobs:
   # (stage 20) The one check branch protection requires: it passes when no job failed or was cancelled (a job the
   # change doesn't need is skipped, and a skipped job passes), and fails when the selection itself failed.
   ci-ok:
-    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
+    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows-clippy, windows-tests, windows-display, windows-dist, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
     if: always()
     runs-on: ubuntu-latest
     steps:
