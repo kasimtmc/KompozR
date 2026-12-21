@@ -10,6 +10,7 @@ use super::clipboard;
 use super::ime::TextArea;
 use super::page::{PageState, cursor_name, keyboard_kind};
 use super::sys;
+use super::toolbar;
 use crate::accessibility::{Snapshot, Window as A11yWindow};
 use crate::app::{Event, Metrics, Platform, WindowSpec};
 use crate::system::preferred_language;
@@ -20,7 +21,9 @@ use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
-use kompoz_ui::platform::{HapticFeedbackType, ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
+use kompoz_ui::platform::{
+    HapticFeedbackType, ImeOptions, PlatformCallbacks, PointerIcon, TextEditState, TextToolbarActions,
+};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
 use kompoz_ui::window::{WindowId, WindowPlacement};
 use kompoz_web::JsObject;
@@ -44,7 +47,9 @@ pub(super) struct Shared {
     pub(super) owner: Cell<Option<WindowId>>,
     pub(super) text_area: RefCell<TextArea>,
     /// A field takes the keyboard's typing.
-    field_active: Cell<bool>,
+    pub(super) field_active: Cell<bool>,
+    /// (stage 20) The text toolbar's actions while it shows (its items tapped run them).
+    pub(super) toolbar: RefCell<TextToolbarActions>,
     /// The text area's place over the field (CSS pixels) and its keyboard, as last set.
     text_input: RefCell<((f64, f64, f64, f64), String)>,
     /// The field's caret box (px) and text as the host told them, and its text layout while its session is open:
@@ -96,6 +101,7 @@ impl Shared {
             owner: Cell::new(None),
             text_area: RefCell::new(TextArea::default()),
             field_active: Cell::new(false),
+            toolbar: RefCell::new(TextToolbarActions::default()),
             text_input: RefCell::new(((0.0, 0.0, 0.0, 0.0), "text enter off on".into())),
             field_place: RefCell::new((Rect::Zero, TextEditState::default(), None)),
             clip: RefCell::new(None),
@@ -386,6 +392,24 @@ impl PlatformCallbacks for WebCallbacks {
         let strong =
             matches!(kind, HapticFeedbackType::LongPress | HapticFeedbackType::Confirm | HapticFeedbackType::Reject);
         sys::vibrate(if strong { 25 } else { 8 });
+    }
+
+    /// (stage 20) The text toolbar, drawn by the page over the selection (toolbar.rs): the items the app offers (and
+    /// Paste in a field taking the typing), their texts the framework's in the page's language.
+    fn show_text_toolbar(&self, rect: Rect, actions: &TextToolbarActions) {
+        let items = toolbar::items(actions, self.shared.field_active.get());
+        *self.shared.toolbar.borrow_mut() = actions.clone();
+        if items == 0 {
+            sys::toolbar_hide();
+            return;
+        }
+        let strings = kompoz_ui::strings::Strings::for_language(&preferred_language().unwrap_or_default());
+        sys::toolbar_show(self.shared.css_of(rect), items, &toolbar::labels(&strings));
+    }
+
+    fn hide_text_toolbar(&self) {
+        *self.shared.toolbar.borrow_mut() = TextToolbarActions::default();
+        sys::toolbar_hide();
     }
 
     /// The on-screen keyboard hidden, the field still taking the typing (`inputmode=none`).

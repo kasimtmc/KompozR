@@ -12,7 +12,12 @@
 // typed into the focused field's text area, as a phone's keyboard does: its input event), `aria:<file>` (the ARIA
 // mirror as a screen reader reads it — each element's role, name, place on the canvas and states, indented by
 // depth — written to the file, as the app's files are), `ariaclick:<role>:<name>` (the mirrored element of that role
-// whose name begins so activated, as a screen reader does: its click).
+// whose name begins so activated, as a screen reader does: its click); (stage 20) `touchdown:<role>:<name>:<dx>` and
+// `touchup:…` (a finger's press or release on the mirrored element of that role and name, `dx` CSS pixels in from its
+// left, halfway down: a long press is the two some frames apart), `toolbar:<file>` (the text toolbar as shown: its
+// items' texts, written to the file), `toolbarclick:<text>` (its item of that text tapped), `watch` and
+// `watched:<file>` (from `watch` on, how often the text area's keyboard attributes were written and it lost the
+// focus, written to the file).
 
 import { instantiate } from "./kompoz.js";
 import { gpuImports, requestGpu } from "./webgpu.js";
@@ -108,6 +113,57 @@ function drive(glue, spec) {
                 const start = area.selectionStart;
                 area.setRangeText(a.args, start, area.selectionEnd, "end");
                 area.dispatchEvent(new InputEvent("input", { data: a.args, inputType: "insertText", bubbles: true }));
+            } else if (a.kind === "touchdown" || a.kind === "touchup") {
+                const [role, name, dx] = a.args.split(":");
+                const m = glue.platform.aria;
+                // (a field typed into is its text area's: its element the one that owns it)
+                const owned = (n) => n.getAttribute("aria-owns") && document.getElementById(n.getAttribute("aria-owns"));
+                const named = (n) =>
+                    (n.getAttribute("role") === role && nameOf(n).startsWith(name)) ||
+                    (role === "textbox" && owned(n) && (owned(n).getAttribute("aria-label") || "").startsWith(name));
+                const el = m && [...m.nodes.values()].find(named);
+                if (!el) {
+                    send("/log", `${a.kind}: no ${role} "${name}" in the mirror`);
+                    continue;
+                }
+                const r = el.getBoundingClientRect();
+                const at = { clientX: r.left + Number(dx), clientY: r.top + r.height / 2, bubbles: true, pointerId: 9, pointerType: "touch", isPrimary: true };
+                const down = a.kind === "touchdown";
+                canvas.dispatchEvent(new PointerEvent(down ? "pointerdown" : "pointerup", { ...at, button: 0, buttons: down ? 1 : 0, pressure: down ? 0.5 : 0 }));
+            } else if (a.kind === "toolbar") {
+                const bar = document.getElementById("kompoz-toolbar");
+                const shown = bar && bar.style.display !== "none";
+                const items = shown ? [...bar.querySelectorAll("button")].map((b) => b.textContent) : [];
+                send(`/file?path=${encodeURIComponent(a.args)}`, `toolbar ${shown ? "shown" : "hidden"}: ${items.join(" | ")}\n`);
+            } else if (a.kind === "toolbarclick") {
+                const bar = document.getElementById("kompoz-toolbar");
+                const b = bar && [...bar.querySelectorAll("button")].find((b) => b.textContent === a.args);
+                if (!b) {
+                    send("/log", `toolbarclick: no "${a.args}" in the toolbar`);
+                    continue;
+                }
+                // (A script's tap isn't the user's: the browser would ask before the clipboard is read — a prompt
+                // nobody answers here —, so it refuses as without the permission; the copy the app makes is its own.)
+                const refused = () => Promise.reject(new Error("the script's tap may not read the clipboard"));
+                Object.defineProperty(navigator, "clipboard", { value: { read: refused, readText: refused }, configurable: true });
+                try {
+                    b.click();
+                } finally {
+                    delete navigator.clipboard;
+                }
+            } else if (a.kind === "watch") {
+                // (what the text area is put through from now on: its keyboard's attributes written, the focus lost)
+                const watched = (glue.watched = { writes: 0, blurs: 0 });
+                const observer = new MutationObserver((records) => (watched.writes += records.length));
+                for (const surface of glue.platform.surfaces) {
+                    observer.observe(surface, { attributes: true, attributeFilter: ["inputmode", "enterkeyhint", "autocapitalize", "autocorrect", "spellcheck"] });
+                    surface.addEventListener("blur", () => watched.blurs++);
+                }
+                watched.observer = observer;
+            } else if (a.kind === "watched") {
+                const w = glue.watched || { writes: -1, blurs: -1 };
+                if (w.observer) w.writes += w.observer.takeRecords().length;
+                send(`/file?path=${encodeURIComponent(a.args)}`, `attribute writes: ${w.writes}\nblurs: ${w.blurs}\n`);
             }
         }
     };

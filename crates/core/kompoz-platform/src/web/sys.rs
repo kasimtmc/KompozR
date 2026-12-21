@@ -35,6 +35,16 @@ mod imports {
             length: usize,
         );
         pub(super) fn web_text_set(text: *const u8, length: usize, start: u32, end: u32);
+        pub(super) fn web_toolbar_show(
+            x: f64,
+            y: f64,
+            width: f64,
+            height: f64,
+            items: u32,
+            labels: *const u8,
+            length: usize,
+        );
+        pub(super) fn web_toolbar_hide();
         pub(super) fn web_clip_begin();
         pub(super) fn web_clip_add(mime: *const u8, mime_length: usize, data: *const u8, length: usize);
         pub(super) fn web_clip_commit(in_event: u32);
@@ -238,6 +248,21 @@ pub fn text_set(text: &str, start: u32, end: u32) {
     unsafe { imports::web_text_set(text.as_ptr(), text.len(), start, end) }
 }
 
+/// (stage 20) The text toolbar shown over `x, y, width, height` (CSS pixels in the canvas: the selection) with
+/// `items` (toolbar.rs's bits), their texts `labels` (copy, paste, cut, select all, between tabs); or shown there
+/// again.
+pub fn toolbar_show(area: (f64, f64, f64, f64), items: u32, labels: &str) {
+    let (x, y, w, h) = area;
+    // SAFETY: numbers, and `labels.len()` bytes at its pointer, which are the string's.
+    unsafe { imports::web_toolbar_show(x, y, w, h, items, labels.as_ptr(), labels.len()) }
+}
+
+/// The text toolbar hidden.
+pub fn toolbar_hide() {
+    // SAFETY: no arguments.
+    unsafe { imports::web_toolbar_hide() }
+}
+
 /// What goes on the clipboard: begun, each type added, then committed — into the copy or cut event being handled
 /// (`in_event`), else through the asynchronous Clipboard API.
 pub fn clip_begin() {
@@ -398,6 +423,13 @@ pub extern "C" fn kompoz_web_turn(frame: u32, time: f64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn kompoz_web_clipboard(cut: u32) {
     super::run::clipboard_event(cut != 0);
+}
+
+/// (stage 20) A text toolbar's item tapped (toolbar.rs's bit), inside the page's copy or cut event it began
+/// (`in_event` 1: the app's copy goes into it) or not.
+#[unsafe(no_mangle)]
+pub extern "C" fn kompoz_web_toolbar(item: u32, in_event: u32) {
+    super::run::toolbar(item, in_event != 0);
 }
 
 /// The page goes away: the app's state kept for the tab's next load.

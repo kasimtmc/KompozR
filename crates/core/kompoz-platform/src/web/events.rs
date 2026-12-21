@@ -130,6 +130,11 @@ pub enum Record {
         start: u32,
         end: u32,
     },
+    /// (stage 20) A text toolbar's item tapped (toolbar.rs's bit) whose turn came later: a paste, once the browser
+    /// read the clipboard (its `paste` record first).
+    Toolbar {
+        item: u32,
+    },
     /// (stage 20) A record of a kind of a KompozR library's (its JavaScript's: `media`, `mediasession`, …): handed
     /// to the handler its backend registered (kompoz_platform::backend::web), its fields decoded.
     Library {
@@ -238,6 +243,7 @@ pub fn parse(line: &str) -> Option<Record> {
             },
         },
         "select" => Record::Select { start: int(1)? as u32, end: int(2)? as u32 },
+        "toolbar" => Record::Toolbar { item: int(1)?.try_into().ok()? },
         kind => Record::Library { kind: kind.to_string(), fields: f[1..].iter().map(|v| decoded(v)).collect() },
     })
 }
@@ -404,6 +410,8 @@ mod tests {
         assert_eq!(parse("aria\t7\tcustom\t2").unwrap(), Record::Aria { node: 7, action: AriaAction::Custom(2) });
         assert_eq!(parse("aria\t7\tprogress\tNaN"), None);
         assert_eq!(parse("select\t1\t4").unwrap(), Record::Select { start: 1, end: 4 });
+        assert_eq!(parse("toolbar\t2").unwrap(), Record::Toolbar { item: 2 });
+        assert_eq!(parse("toolbar\t-1"), None);
     }
 
     fn pointer(phase: Phase, kind: PointerKind, button: i32, buttons: u32) -> Pointer {
