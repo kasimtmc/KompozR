@@ -22,6 +22,7 @@ use kompoz_ui::{Alignment, Modifier};
 use kompoz_video::VideoBitmap;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// The frames of an output as a bitmap, how wide its pixels are shown, and a state bumped with each (what the
 /// drawing reads: drawn again then).
@@ -33,6 +34,29 @@ struct Frames {
     seen: Cell<u64>,
     /// (stage 18) What the video effects' text overlays are laid out with (made when first drawn).
     overlay_text: std::cell::OnceCell<kompoz_media_effect::OverlayText>,
+    /// (stage 20) The frame in memory showing now (none: a decoder's frame, or none), drawn again as what it is
+    /// drawn through changes.
+    memory: RefCell<Option<MemoryFrame>>,
+}
+
+/// (stage 20) A frame in memory a surface shows: its size, its pixels' aspect ratio, and its pixels where the
+/// surface keeps them (shown through a colour transform or a look: a decoder's frame of them is; none: the bitmap
+/// holds them as they are).
+#[derive(Clone)]
+struct MemoryFrame {
+    width: i32,
+    height: i32,
+    pixel_aspect_ratio: f32,
+    rgba: Option<Arc<Vec<u8>>>,
+}
+
+/// A frame in memory's pixels shared as a decoder's frame's plane.
+struct SharedPixels(Arc<Vec<u8>>);
+
+impl AsRef<[u8]> for SharedPixels {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
 }
 
 /// Shows `player_state`'s video (Nucleus's `VideoPlayerSurface`): its frames scaled into the surface as
@@ -315,6 +339,7 @@ fn rememberFrames(output: Option<VideoOutput>) -> Rc<Frames> {
             tick: mutable_state_of(0),
             seen: Cell::new(0),
             overlay_text: std::cell::OnceCell::new(),
+            memory: RefCell::new(None),
         })
     });
     let taken = frames.clone();
@@ -322,6 +347,7 @@ fn rememberFrames(output: Option<VideoOutput>) -> Rc<Frames> {
         let frames = taken;
         // (no session: no picture — the next media's first frame isn't preceded by the last one's)
         let Some(output) = output else {
+            frames.memory.replace(None);
             if frames.bitmap.replace(None).is_some() {
                 frames.tick.set(frames.tick.peek().wrapping_add(1));
             }
@@ -340,14 +366,19 @@ fn rememberFrames(output: Option<VideoOutput>) -> Rc<Frames> {
             let generation = std::future::poll_fn(|cx| output.poll_change(seen, cx.waker())).await;
             frames.seen.set(generation);
             match output.take_change() {
-                Some(OutputChange::Frame(frame)) => show_frame(&frames, frame),
-                Some(OutputChange::Video(frame)) => show_video(&frames, frame),
+                Some(OutputChange::Frame(frame)) => show_memory_frame(&frames, &output, frame),
+                Some(OutputChange::Video(frame)) => {
+                    frames.memory.replace(None);
+                    show_video(&frames, frame);
+                }
                 // (the session released: its picture gone — a page's element no longer there to copy from)
                 Some(OutputChange::Cleared) => {
+                    frames.memory.replace(None);
                     frames.bitmap.replace(None);
                     frames.tick.set(frames.tick.peek().wrapping_add(1));
                 }
-                None => {}
+                // (stage 20) what the frame in memory showing is drawn through changed: drawn again
+                None => show_memory_again(&frames, &output),
             }
         }
     });
@@ -484,6 +515,55 @@ fn VideoFrames(frames: Rc<Frames>, content_scale: ContentScale, state: Rc<dyn Vi
             filter_quality = FilterQuality::Low,
         );
     }));
+}
+
+/// (stage 20) A frame in memory shown: through the output's colour transform and look where it has them (the video
+/// effects' colours: HSL, colour matrices, LUTs), as a decoder's frame of its pixels the renderer converts through
+/// their LUT — as every decoder's frame is, the picture the same whichever way the frames come (Android's players
+/// give frames in memory where the renderer is OpenGL ES) —; else its pixels into the bitmap as they are.
+fn show_memory_frame(frames: &Frames, output: &VideoOutput, frame: VideoFrame) {
+    let VideoFrame { width, height, rgba, pixel_aspect_ratio } = frame;
+    if output.has_transform() {
+        let memory = MemoryFrame { width, height, pixel_aspect_ratio, rgba: Some(Arc::new(rgba)) };
+        show_memory_graded(frames, output, &memory);
+        frames.memory.replace(Some(memory));
+    } else {
+        frames.memory.replace(Some(MemoryFrame { width, height, pixel_aspect_ratio, rgba: None }));
+        show_frame(frames, VideoFrame { width, height, rgba, pixel_aspect_ratio });
+    }
+}
+
+/// (stage 20) The frame in memory showing drawn again through the output's colour transform and look as they are
+/// now (its pixels the bitmap's where it was shown as it is; a decoder's frame of them stays one, without a LUT
+/// when there is none now: the same picture, nothing copied).
+fn show_memory_again(frames: &Frames, output: &VideoOutput) {
+    let Some(mut memory) = frames.memory.borrow().clone() else { return };
+    if memory.rgba.is_none() {
+        if !output.has_transform() {
+            return;
+        }
+        let Some(pixels) = frames.bitmap.borrow().as_ref().map(ImageBitmap::pixels) else { return };
+        if pixels.len() != memory.width as usize * memory.height as usize * 4 {
+            return;
+        }
+        memory.rgba = Some(pixels);
+    }
+    show_memory_graded(frames, output, &memory);
+    frames.memory.replace(Some(memory));
+}
+
+/// (stage 20) A frame in memory's pixels shown as a decoder's frame (RGBA, SDR: shown as they are without a LUT)
+/// given the output's LUT.
+fn show_memory_graded(frames: &Frames, output: &VideoOutput, memory: &MemoryFrame) {
+    use kompoz_video::{PlaneLayout, VideoBuffer, VideoColor, VideoPixelFormat};
+    let Some(rgba) = memory.rgba.clone() else { return };
+    let (width, height) = (memory.width, memory.height);
+    let planes = vec![PlaneLayout { offset: 0, stride: width.max(0) as usize * 4 }];
+    let buffer = VideoBuffer::Planes { data: Box::new(SharedPixels(rgba)), planes };
+    let mut frame = GpuVideoFrame::new(width, height, VideoPixelFormat::Rgba8, VideoColor::BT709, buffer, None);
+    frame.display_size = (kompoz_media_engine::engine::display_width(width, memory.pixel_aspect_ratio), height);
+    output.apply_transform(&frame);
+    show_video(frames, Arc::new(frame));
 }
 
 /// Puts a frame into the bitmap (a new one when its size changed) and asks for it to be drawn.

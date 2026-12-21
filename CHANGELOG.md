@@ -601,6 +601,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Chrome runs in Turkish asking websites for English, the page's query naming no language: the toolbar's and the
   mirror's Turkish are the browser's language's.
 
+### Video effects' colours on frames in memory: OpenGL ES on Android (stage 20)
+
+- A player's video effects' colours (`set_video_effects`: `HslAdjustment`, `RgbMatrix` and its filters, `Contrast`,
+  `Brightness`, `RgbAdjustment`, `SingleColorLut`) and its colour transform (log footage, a LUT) are now drawn on
+  frames that come in memory too, where before they were drawn only on decoders' frames. On Android with OpenGL ES
+  (no hardware buffer imported: ExoPlayer's frames drawn into RGBA) black and white showed the video in colour, while
+  the geometry and the overlays were drawn. The surface now draws such a frame as a decoder's frame of its pixels
+  through the same LUT (no copy), and draws the paused frame again when the effects or the transform change.
+- `video_surface` (kompoz-media-player): each colour effect, several at once and with a quarter turn, set while
+  paused, on frames in memory and on decoders' frames, the colour the effects' model gives; it runs on OpenGL ES
+  too (`KOMPOZ_GPU=gles`).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows
