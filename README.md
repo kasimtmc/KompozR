@@ -92,7 +92,7 @@ KompozR builds with Rust 1.95 or newer (its MSRV; the web needs a nightly).
 
 ## Status
 
-**0.3.0**, the third release (Direct3D 11 on Windows, notifications and long jobs, picture-in-picture on desktops and the web, QR codes and the camera, a secret store, navigation; see the [CHANGELOG](CHANGELOG.md)). KompozR builds and is tested on Linux, Windows, macOS, Android and the web in CI; what is not done yet, or tested only in CI and not by hand on real hardware, is in [the known limits](docs/limits.md). It isn't published on crates.io: depend on the repository (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.3.0"`) or on a checkout.
+**0.4.0**, the fourth release (a light core with each KompozR library a feature, Android without Gradle, OpenGL ES 3 and WebGL 2 for old hardware, a sooner first frame, the stable API: the MSRV, the API-break check and the manifest standard; see the [CHANGELOG](CHANGELOG.md)). KompozR builds and is tested on Linux, Windows, macOS, Android and the web in CI; what is not done yet, or tested only in CI and not by hand on real hardware, is in [the known limits](docs/limits.md). It isn't published on crates.io: depend on the repository (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0"`) or on a checkout.
 
 ## License
 

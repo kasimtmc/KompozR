@@ -92,7 +92,7 @@ KompozR, Rust 1.95 ya da daha yenisiyle derlenir (en düşük sürümü, MSRV; w
 
 ## Durum
 
-**0.3.0**, üçüncü sürüm (Windows'ta Direct3D 11, bildirimler ve uzun işler, masaüstünde ve webde resim içinde resim, QR kodları ve kamera, gizli bilgi deposu, gezinme; bkz. [CHANGELOG](CHANGELOG.md)). KompozR sürekli tümleştirmede Linux'ta, Windows'ta, macOS'ta, Android'de ve webde derlenir ve sınanır; henüz yapılmamış ya da gerçek donanımda elle değil yalnızca sürekli tümleştirmede sınanmış olanlar [bilinen sınırlar](docs/limits.tr.md)'dadır. crates.io'da yayımlanmaz: depoya (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.3.0"`) ya da bir kopyaya bağlanın.
+**0.4.0**, dördüncü sürüm (her KompozR kütüphanesi bir özellik olan hafif bir çekirdek, Gradle'sız Android, eski donanım için OpenGL ES 3 ve WebGL 2, daha erken ilk kare, kararlı API: en düşük Rust sürümü, API kırılma denetimi ve manifest standardı; bkz. [CHANGELOG](CHANGELOG.md)). KompozR sürekli tümleştirmede Linux'ta, Windows'ta, macOS'ta, Android'de ve webde derlenir ve sınanır; henüz yapılmamış ya da gerçek donanımda elle değil yalnızca sürekli tümleştirmede sınanmış olanlar [bilinen sınırlar](docs/limits.tr.md)'dadır. crates.io'da yayımlanmaz: depoya (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0"`) ya da bir kopyaya bağlanın.
 
 ## Lisans
 
