@@ -1,0 +1,30 @@
+[package]
+name = "kompoz-material-icons-core"
+description = "KompozR's core Material icons (androidx.compose.material:material-icons-core 1.7.8): Icons.Filled, Outlined, Rounded, Sharp, TwoTone and AutoMirrored, each built once when first asked for"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[features]
+default = ["filled", "outlined", "rounded", "sharp", "two-tone", "auto-mirrored"]
+# A theme's icons (Icons.Filled…); `auto-mirrored` the AutoMirrored ones of the themes chosen.
+filled = []
+outlined = []
+rounded = []
+sharp = []
+two-tone = []
+auto-mirrored = []
+
+[dependencies]
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+

@@ -2,7 +2,7 @@
 
 ## Installing
 
-KompozR needs Rust's stable toolchain and, for each platform you build for, that platform's own pieces (the Vulkan loader on Linux and Windows, Xcode's command-line tools on macOS, the Android SDK and NDK for Android, a nightly toolchain with `rust-src` for the web). The install scripts check what is there and install what is missing, asking before each step; what needs root is printed in full and run only after you say yes:
+KompozR needs Rust's stable toolchain, Rust 1.95 or newer (its minimum, the MSRV: raised only by a minor release), and, for each platform you build for, that platform's own pieces (the Vulkan loader on Linux and Windows, Xcode's command-line tools on macOS, the Android SDK and NDK for Android, a nightly toolchain with `rust-src` for the web). The install scripts check what is there and install what is missing, asking before each step; what needs root is printed in full and run only after you say yes:
 
 ```bash
 scripts/install.sh --check      # Linux and macOS: only says what is there and what is missing
@@ -15,23 +15,105 @@ scripts\install.ps1 -Check      # Windows
 
 Their messages are in English or Turkish, as your locale is.
 
-## A new app
-
-From a KompozR checkout:
+Then the `kompoz` tool, KompozR's command line, from its own repository ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): it makes new apps, adds libraries to them, runs, previews and packages them, and says what your machine still needs for each platform:
 
 ```bash
-cargo xtask new my-app                    # its UI in Kotlin's syntax (src/app.kt)
-cargo xtask new my-app --rust             # its UI in Rust (src/lib.rs)
-cargo xtask new my-app --android --web    # with its Android project and its web page
+cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # once on crates.io: cargo install kompoz-tool
+kompoz doctor                   # what each platform needs: what is there and what is missing
 ```
 
-The app is made in the current folder, or in `--path <dir>`. Made in the checkout's `examples/` (`--path examples`), it is a package of KompozR's workspace, and the tasks below find it by its name; anywhere else it is a workspace of its own.
+## A new app
+
+```bash
+kompoz new my-app                    # its UI in Kotlin's syntax (src/app.kt)
+kompoz new my-app --rust             # its UI in Rust (src/lib.rs)
+kompoz new my-app --android --web    # with its Android project and its web page
+```
+
+The app is made in the current folder, or in `--path <dir>`, as a workspace of its own. It takes KompozR from where `--framework` says: `git` (KompozR's repository at the release tag the tool knows: the default until KompozR is on crates.io; `git:<url>#tag=…`, `#branch=…` or `#rev=…` names another), `path:<checkout>` (a KompozR checkout of yours) or `crates-io[:<version>]`.
 
 The new crate has its manifest (with `[package.metadata.kompoz]`: the app's name, its id, its icons, what the packages say of it), its icons and Windows resources, and a UI that counts clicks. Run it with `cargo run`; without a display, `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` draws it into a PNG.
 
+## Features: the core and the libraries
+
+`kompoz` alone is KompozR's core: the runtime, the UI, foundation, graphics, text, animation, lifecycle and navigation events, the platform, the GPU renderer and the macros (Kotlin's syntax with them). Each KompozR library is a feature of `kompoz`: an app enables the ones it uses, and nothing else is built, linked or packaged:
+
+```toml
+[dependencies]
+kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
+```
+
+`kompoz add` enables them for you: `kompoz add navigation icons` puts the features in `kompoz`'s `features`, keeping the manifest's comments and layout, checks that the KompozR packages the app then resolves go together, says which Android modules and permissions came with them, and offers to fetch the prebuilt parts a library needs on this machine (GStreamer for `media` on Linux, say). `kompoz remove navigation` takes one out again (part 13).
+
+In KompozR's repository the core's crates are in `crates/core/` and the libraries' in `crates/libs/` (one workspace).
+
+`full` enables every library (KompozR's showcase and this guide's examples use it). `kompoz new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `filekit`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
+
+| Feature | What it brings | Its sub-features, and what it enables |
+|---|---|---|
+| `material3` | Material 3: its components, theme, typography and ripple | enables `material-ripple` |
+| `material-ripple` | Material's ripple (`kompoz::material_ripple`) | |
+| `material3-adaptive` | Material 3 Adaptive: window size classes, list-detail and supporting panes, the navigation suite | enables `material3` |
+| `icons` | Material's icons: the core set, filled (`Icons.Filled`, `Icons.Default`, `Icons.AutoMirrored.Filled`) | `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`: every icon of the theme (the extended set's too); each enables `icons` |
+| `navigation` | Navigation: `NavHost`, `NavController`, routes | |
+| `navigation3` | Navigation 3 | |
+| `resources` | Resources: `Res`'s strings, drawables and fonts; animated vectors | |
+| `coil` | Coil's `AsyncImage` | |
+| `vico` | Vico's charts | enables `material3` |
+| `markdown` | Markdown rendering | enables `coil`, `material3` |
+| `richtext` | The rich text editor | enables `markdown`, `material3` |
+| `chiptextfield` | `ChipTextField` | enables `material3`, `icons` |
+| `placeholder` | Placeholders | enables `material3` |
+| `shimmer` | Shimmer | |
+| `sonner` | Toasts (compose-sonner) | enables `material3`, `icons` |
+| `unstyled` | Compose Unstyled | |
+| `reorderable` | Reorderable lists and grids | |
+| `splitpane` | `SplitPane` | enables `material3` |
+| `jewel` | Jewel's `LazyTree` | enables `material3`, `icons` |
+| `datatable` | Data tables | enables `material3`, `icons` |
+| `zoomable` | Zooming (telephoto's) | |
+| `ratingbar` | Rating bars | |
+| `kotstep` | KotStep's steppers | enables `material3`, `icons` |
+| `fluent` | Fluent's `BreadcrumbBar` | enables `material3`, `icons` |
+| `colorpicker` | Colour pickers | |
+| `qr` | QR codes and the QR scanner | enables `camera`, `material3`, `icons` |
+| `scaling` | Smooth scaling | enables `material3`, `material3-adaptive`, `icons` |
+| `motion` | KompozR's motion components | enables `material3` |
+| `webview` | The WebView | |
+| `filekit` | FileKit: file dialogs, `PlatformFile` | |
+| `preview` | Previews (`#[preview]`, `@Preview`) | |
+| `video` | Video frames and their drawing | |
+| `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |
+| `media` | The media engine over each platform's own, the player, the audio player, effects, the transformer | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR's own decoders, one by one (AV1 needs nasm to build); `media-codecs` all of them; enables `video`, `filekit` |
+| `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media` |
+| `media-control` | The system's media controls, a playback's media session | enables `media` |
+| `secrets` | The secret store | |
+| `folder-watch` | Watching folders | |
+| `storage-volumes` | Storage volumes | |
+| `authentication` | The authentication prompt | |
+| `haptics` | Haptics | |
+| `camera` | The camera | |
+| `single-instance` | A single instance | |
+| `notifications` | The app's notifications and long jobs | |
+| `tray` | Desktop tray icons, their menus and notifications (Linux, Windows, macOS) | enables `notifications` |
+| `gles` | The OpenGL ES 3 / WebGL 2 GPU backend for old hardware and browsers without WebGPU (Linux, Android, the web) | |
+| `test` | The test rule, `kompoz::test` (a dev-dependency's feature) | |
+| `full` | Every library above (not `test`) | |
+
+KompozR's CI checks the core alone, each feature alone, the key combinations and `full` (`cargo xtask features`).
+
+## Versions and compatibility
+
+The core and each library have their own version, by semantic versioning: a patch fixes, a minor version adds what is compatible, a major version (in 0.x, a minor one) breaks. Each library says which core versions it works with, and its dependencies on the core's crates ask for exactly those, so Cargo itself picks versions that fit.
+
+- **The umbrella is the tested set.** `kompoz` with features takes the libraries' versions tested together with its core (Compose's BOM): an app that adds libraries through its features never meets an incompatibility. The set is published with `kompoz` (its `kompoz-set.txt`), and so is the matrix of every library version and core version CI has built together (`compat-matrix.txt`).
+- **Libraries one by one** are allowed too: `kompoz-media = "0.4"` beside `kompoz-runtime = "0.4"`. A library's manifest says which core it takes (`[package.metadata.kompoz] core = "0.4.0"`), and so do its Android module (its Maven artifacts and SDK levels), its JavaScript for the web, and the system libraries it loads at run time (libmpv 0.35 or later, GStreamer 1.22 or later, WPE WebKit 2.5x, …).
+- **One core per app.** A library made for another core fails as Cargo resolves the dependencies, before anything is built: the core's runtime `links` to `kompozr-core`, and Cargo allows one package of a `links` value in a build, so Cargo's message names both packages that want a core. A library whose declaration doesn't take your core (one whose Cargo requirement is wider than what it was tested with) is an error at the first macro of the build: "`kompoz-foo 1.2.0 works with KompozR's core 0.4.0, and this app's core is 0.3.0: use …`".
+- **Deprecations.** An API is marked deprecated for at least one minor version before it is removed; rustc warns at each use, Rust's or the Kotlin syntax's, with what to use instead (`#[deprecated(note = "…")]` on a composable, function or method; Kotlin's `@Deprecated("…", ReplaceWith("…"))`). `@Suppress("DEPRECATION")` on a Kotlin function, or `#[allow(deprecated)]`, keeps a use quiet.
+
 ## The two syntaxes
 
-The app's UI, as `cargo xtask new` writes it, in Kotlin's syntax: it is the Kotlin a Compose app writes, imports included.
+The app's UI, as `kompoz new` writes it, in Kotlin's syntax: it is the Kotlin a Compose app writes, imports included.
 
 <!-- example: kt/getting_started/app.kt -->
 ```kotlin
@@ -141,17 +223,12 @@ Both syntaxes are the same API: a Kotlin file can call Rust composables and Rust
 
 ```bash
 cargo run                                          # this computer: Wayland or X11, Windows, macOS
-cargo xtask dev -p my-app                          # rebuilt and restarted at each save (part 13)
-cargo xtask dev web -p my-app                      # the web, served at http://127.0.0.1:8765/
-cargo xtask dev android -p my-app                  # Android, on a device or an emulator (adb)
-cargo xtask package linux --package my-app         # what you ship (part 13)
+kompoz dev                                         # rebuilt and restarted at each save (part 13)
+kompoz dev web                                     # the web, served at http://127.0.0.1:8765/
+kompoz dev android                                 # Android, on a device or an emulator (adb)
+kompoz package linux                               # what you ship (part 13)
 ```
 
-`-p` and `--package` name a package of KompozR's workspace: an app made with `--path examples`. An app made anywhere
-else gets `cargo kompoz …` in its own folder (the checkout's tasks, where it depends on the checkout by path), and the
-tasks take it by its manifest: run there, `cargo kompoz dev`, `cargo kompoz dev web`, `cargo kompoz dev android` and
-`cargo kompoz preview` take the folder's own app (`--manifest-path <Cargo.toml>` names another), and its packages are
-made with `cargo kompoz package linux --manifest-path Cargo.toml`. Hot restart watches the app's own workspace, and
-`dev android` builds its own Android project (the `android/` folder `new --android` makes).
+The tool works on the app of the folder it runs in, whether the app takes KompozR from a path, from Git or from crates.io; in a workspace of several packages `-p <package>` names one (`-p showcase` in KompozR's checkout), and `--manifest-path <Cargo.toml>` names an app anywhere. Hot restart watches the app's own workspace, and `dev android` builds its own Android project (the `android/` folder `new --android` makes) or, for an app without one, a project the tool makes for it in its target directory.
 
 Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU, and on Windows with Direct3D 11 too (part 10).

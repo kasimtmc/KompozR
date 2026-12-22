@@ -1,0 +1,159 @@
+[package]
+name = "kompoz-foundation"
+description = "KompozR's foundation (androidx.compose.foundation and foundation.layout): Box, Row, Column, Spacer, arrangements, padding and size modifiers, clickables, focusables, interactions and indications, BasicText with its links, inline content and auto size"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../kompoz-animation", version = "0.4.0" }
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }
+
+[[test]]
+name = "layout"
+harness = false
+
+[[test]]
+name = "layout_modifiers"
+harness = false
+
+[[test]]
+name = "window_insets"
+harness = false
+
+[[test]]
+name = "gestures"
+harness = false
+
+[[test]]
+name = "desktop_scroll"
+harness = false
+
+[[test]]
+name = "gestures2d"
+harness = false
+
+[[test]]
+name = "drag_and_drop"
+harness = false
+
+[[test]]
+name = "draw"
+harness = false
+
+[[test]]
+name = "clickable"
+harness = false
+
+[[test]]
+name = "text"
+harness = false
+
+[[test]]
+name = "text_links"
+harness = false
+
+[[test]]
+name = "selection"
+harness = false
+
+[[test]]
+name = "subcompose"
+harness = false
+
+[[test]]
+name = "scroll"
+harness = false
+
+[[test]]
+name = "overscroll"
+harness = false
+
+[[test]]
+name = "text_input"
+harness = false
+
+[[test]]
+name = "text_field"
+harness = false
+
+[[test]]
+name = "text_field_selection"
+harness = false
+
+[[test]]
+name = "text_field_value"
+harness = false
+
+[[test]]
+name = "flow_layout"
+harness = false
+
+[[test]]
+name = "grid"
+harness = false
+
+[[test]]
+name = "flex_box"
+harness = false
+
+[[test]]
+name = "marquee"
+harness = false
+
+[[test]]
+name = "tooltip"
+harness = false
+
+[[test]]
+name = "lazy"
+harness = false
+
+[[test]]
+name = "lazy_grid"
+harness = false
+
+[[test]]
+name = "pager"
+harness = false
+
+[[test]]
+name = "content"
+harness = false
+
+[[test]]
+name = "desktop"
+harness = false
+
+[[test]]
+name = "lookahead"
+harness = false
+
+[[test]]
+name = "style"
+harness = false
+
+# (stage 19) KompozR's own smooth text transitions: SmoothText, TextTransition.
+[[test]]
+name = "text_transition"
+harness = false
+
+# (stage 17 A1) AndroidExternalSurface and AndroidEmbeddedExternalSurface on an engine of the test's.
+[[test]]
+name = "external_surface"
+harness = false

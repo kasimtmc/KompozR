@@ -1,0 +1,5 @@
+# The kompoz tool KompozR's app-facing xtask commands run (`cargo xtask new | package | windows-dist | dev | check |
+# preview | web build|serve`, xtask/src/tool.rs), and the revision CI installs (`cargo xtask tool install`) and tests
+# on this checkout (`cargo xtask tool test`). Moved forward with a change of the tool's that KompozR's CI needs.
+repository = "https://github.com/kasimtmc/kompoz-tool"
+rev = "d8dc5072d61a5a6b61d2fc9639aa7d76ae067c16"

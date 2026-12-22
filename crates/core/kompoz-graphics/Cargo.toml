@@ -1,0 +1,23 @@
+[package]
+name = "kompoz-graphics"
+description = "KompozR's graphics foundations: units and geometry, colors and color spaces, HCT and dynamic color, paths and their effects, brushes, shapes, vector images, bitmaps, image files decoded and written (ICC profiles, Ultra HDR gain maps, animated GIF and WebP), the colorimetry shared with video, other APIs' buffers a GPU device imports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-cpus = { path = "../kompoz-cpus", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+png = "0.18"
+
+[dev-dependencies]
+# (the tests' WebP files written; KompozR decodes WebP with image-webp's decoders, changed: src/image/webp)
+image-webp = "0.2"

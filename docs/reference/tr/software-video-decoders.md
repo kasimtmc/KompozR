@@ -34,10 +34,10 @@ Hız, 1, 2, 4 ve 8 iş parçacığında saniyedeki kare sayısı (VP9 iki iş pa
 
 ## Karelerin gösterilmesi
 
-Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-graphics'in `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_graphics::video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da, H.273'ün adını verdiği matris hangisiyse onunla çevirir (BT.2020'nin sabit parlaklığı, ICtCp ve YCgCo-R de) ve H.273'ün adını verdiği ana değerler ve aktarım hangisiyse onlarla gösterir (XYZ, DCI-P3, sRGB'ninki, logaritmik eğriler, xvYCC'ninki ve kalanı da). Video oynatıcı, platformun bir videoyu çözemediği yerde onları kullanır: aşağıda.
+Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-video'nun `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da, H.273'ün adını verdiği matris hangisiyse onunla çevirir (BT.2020'nin sabit parlaklığı, ICtCp ve YCgCo-R de) ve H.273'ün adını verdiği ana değerler ve aktarım hangisiyse onlarla gösterir (XYZ, DCI-P3, sRGB'ninki, logaritmik eğriler, xvYCC'ninki ve kalanı da). Video oynatıcı, platformun bir videoyu çözemediği yerde onları kullanır: aşağıda.
 
 ```rust
-use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};
+use kompoz_video::software::{SoftwareFrame, StreamHints};
 
 if let Some(frame) = decoder.decode(&packet)? {
     // Kabın söylediği gibi BT.709'un ana değerleri, aktarımı ve matrisi.
@@ -112,7 +112,7 @@ biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
 Webde çözücüler, sayfa çapraz köken yalıtımlıysa (`crossOriginIsolated`) birden çok iş parçacığında çalışır. İşçi o
 zaman iş parçacıklı çözme modülünü, `decoder-threads.wasm`'ı yükler: paylaşılan bellekle (`+atomics,+bulk-memory`,
 kendi std'siyle) wasm32 için derlenmiş kompoz-web-decoder (web platformunun işçi tarafı ve çözücüler).
-`cargo xtask web build <uygulama> --threads` onu uygulamanın modülünün yanına koyar; `web serve --threads` ya da
+`kompoz web build --threads` onu uygulamanın modülünün yanına koyar; `web serve --threads` ya da
 `dev web --threads` sayfayı yalıtımlı sunar. Çözücülerin iş parçacıkları (`kompoz-thread`; yerelde std'nin iş
 parçacıkları), aynı belleğin üzerinde aynı modülü çalıştıran Worker'lardır; her birinin kendi yığını ve iş
 parçacığına özgü değişkenleri vardır. Onları kullanan çözücülerden önce başlatılırlar, çünkü bir Worker ancak onu

@@ -1,0 +1,34 @@
+[package]
+name = "kompoz-lifecycle"
+description = "KompozR's lifecycles, saved state and ViewModels (androidx.lifecycle 2.11: lifecycle-common, lifecycle-runtime, lifecycle-runtime-compose, lifecycle-viewmodel, lifecycle-viewmodel-savedstate, lifecycle-viewmodel-compose; androidx.savedstate 1.4): Lifecycle and its states and events, observers, LifecycleRegistry, repeatOnLifecycle, LocalLifecycleOwner and the lifecycle effects; SavedState, SavedStateRegistry and its owner; ViewModel, ViewModelStore, ViewModelProvider, SavedStateHandle, viewModel()"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
+# (stage 17 A1: a picture-in-picture source rect)
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+
+[dev-dependencies]
+# (the effects composed in a test rule's host: the app's lifecycle owner)
+kompoz-test = { path = "../kompoz-test" }
+# (the host half of saved_state_outlives_the_host: a text field state)
+kompoz-foundation = { path = "../kompoz-foundation" }
+
+[[test]]
+name = "lifecycle"
+harness = false
+
+[[test]]
+name = "viewmodel"
+harness = false

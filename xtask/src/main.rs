@@ -1,11 +1,12 @@
 //! KompozR's development tasks, run as `cargo xtask <task>` (the alias in `.cargo/config.toml`):
 //!
 //! ```text
-//! cargo xtask shaders            compile crates/kompoz-gpu/shaders/*.slang and write what they compile to
+//! cargo xtask shaders            compile crates/core/kompoz-gpu/shaders/*.slang and write what they compile to
 //! cargo xtask shaders --check    compile them and fail if what is committed differs (CI)
 //! cargo xtask wayland            generate the Wayland protocols' Rust from their XML
 //! cargo xtask wayland --check    generate it and fail if what is committed differs (CI)
-//! cargo xtask kotlin-index         write the API index (the macros' and the Kotlin syntax's) from the sources
+//! cargo xtask kotlin-index         write the API index's fragments (each package's kompoz-index/) and the umbrella's
+//!                                  libraries table, prelude picks and feature markers from the sources
 //! cargo xtask kotlin-index --check build it and fail if what is committed differs (CI)
 //! cargo xtask material3-tokens   convert material3's design tokens (its sources jar's tokens/*.kt) to Rust
 //! cargo xtask material3-strings  convert material3's texts (Compose for desktop's l10n) to Rust data
@@ -23,43 +24,77 @@
 //!                                and compared with its headless run's on the device, its accessibility probed; CI's
 //!                                emulator checks (ci.rs); the phones' foreground guard, frame latency and cold
 //!                                start (phone.rs) (android.rs)
-//! cargo xtask web-gpu-test [--firefox|--webkit] [--gpu] [--release] [names…]
+//! cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] [names…]
 //!                                kompoz-gpu's GPU tests in a headless browser on WebGPU (Chrome's SwiftShader, the
 //!                                GPU with --gpu, Firefox, WebKit), built for the web on its nightly (web_gpu_test.rs)
-//! cargo xtask web build|serve <app> [--release] [--port <n>]
-//!                                an app (counter, showcase) built for the web with its page, served (web.rs)
 //! cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…]
 //!                                the Counter's and the showcase's scripted shots in a headless browser against
 //!                                their headless native runs' (web.rs)
 //! cargo xtask tzdata [--check]   the web's time zone database from /usr/share/zoneinfo (tzdata.rs)
-//! cargo xtask dev [desktop|web|android] -p <package> [--bin <name>] [--release] [--headless] [--port <n>]
-//!                [--serial <device>] [--polling] [-- <app's args>…]
-//!                                hot restart: the app's sources watched, the app rebuilt and started again at each
-//!                                change, its saved state and its window's place kept; on the web the page reloaded,
-//!                                on Android the library pushed and the activity brought back (dev/)
-//! cargo xtask preview -p <package> [--bin <name>] [list | <preview> | render <dir> [--file <source>]]
-//!                                a program's previews (#[preview], Kotlin's @Preview) listed, one opened in a
-//!                                window, or drawn into PNGs (preview.rs)
-//! cargo xtask windows-dist <package> [--target <triple>] [--include <path>]… [--lavapipe <dir>]
-//!                                [--vulkan-loader <dll>] [--no-software-driver] [--mpv <dll or dir> | --no-mpv] …
-//!                                an app laid out as a folder to ship for Windows: its program, its files, Mesa's
-//!                                lavapipe and the Vulkan loader for computers without them, libmpv where it plays
-//!                                with it, the licenses
-//!                                (windows_dist.rs)
-//! cargo xtask package linux|windows|macos|android|web [--package <crate> | --manifest-path <Cargo.toml>] [--check] …
-//!                                an app made into what is shipped: Linux's .tar.gz, AppImage and Flatpak, Windows'
-//!                                .zip, macOS's signed .app as .zip and .dmg, Android's APK, the web's page as .zip;
-//!                                --check runs each as a user would get it (package.rs)
+//! cargo xtask new | package | windows-dist | dev | check | preview | web build|serve …
+//!                                the app-facing commands: run by the kompoz tool (its own repository, pinned in
+//!                                xtask/kompoz-tool.toml), each as `kompoz <command>` takes it, on this workspace's
+//!                                apps (the showcase where none is named) (tool.rs)
+//! cargo xtask tool install | test [cargo test's arguments]
+//!                                the pinned kompoz tool installed, or its tests run on this checkout (tool.rs)
 //! cargo xtask docs [--check]    the guide's pages and the READMEs: their quoted examples written from the files
 //!                                CI compiles (docs/guide/examples), each example's Kotlin and Rust twins and its
 //!                                pages in both languages checked (docs.rs)
+//! cargo xtask features [--check] [--list] [--chunk K/N]
+//!                                the umbrella's features: the manifests' rules (`--check`), then the matrix — the
+//!                                core, each feature alone, the key combinations, `full`, the examples, a missing
+//!                                feature's messages (features.rs)
+//! cargo xtask budgets [--check | --size [--update]]
+//!                                the budgets of xtask/budgets.txt: the crates the counter example and the core
+//!                                build; with `--size` the counter's stripped release binary against its target's
+//!                                budget and tolerance, the build time a warning (budgets.rs)
+//! cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>]
+//!                                change-based CI: the packages a change touches and affects, and the jobs that
+//!                                must run for it, from one table of what each job covers (affected.rs)
 //! cargo xtask components-list [--check]
 //!                                docs/components.md (and .tr.md): every composable, modifier and state function,
 //!                                from the API index (components_list.rs)
+//! cargo xtask android-packages [--check]
+//!                                the Android parts' Kotlin packages (`dev.kompozr`, `dev.kompozr.<library>`) and
+//!                                the classes the Rust side names, checked (android_packages.rs)
 //! cargo xtask new <name> [--kotlin | --rust] [--path <dir>] [--git] [--android] [--web]
 //!                                a new app's crate: its manifest, its UI (a .kt file or Rust), its icons and Windows
 //!                                resources, its package metadata; its Android project and web page with the
 //!                                options (new.rs)
+//! cargo xtask check [-p <package> | <dir>]… [-- <cargo check's arguments>…]
+//!                                a package's cargo check with rustc's errors and warnings on its Kotlin's lines
+//!                                (.kt files, kompoz! blocks), rustc's way, the Rust's place a note; kompoz-lsp's
+//!                                mapping, `kompoz-lsp --check` (check.rs)
+//! cargo xtask versions [--check | --set <core|library|crate> <version>]
+//!                                the packages' versions and what each declares of the core it works with
+//!                                ([package.metadata.kompoz]), the requirements of their dependencies on each other,
+//!                                the tested set and the compatibility matrix, written or checked (versions.rs)
+//! cargo xtask compat [--list] [--all]
+//!                                the compatibility matrix's pairs built: the releases' packages with the
+//!                                workspace's core and the workspace's with the releases' cores (compat.rs)
+//! cargo xtask api [--base <tag>] [--list]
+//!                                the API-break check: every package's public API under each feature set of the
+//!                                umbrella's matrix against the last release's (rustdoc's JSON on the pinned
+//!                                nightly), the breaks acknowledged in xtask/api-breaks.txt or deprecated in the
+//!                                release, a breaking version for a package with breaks (api.rs)
+//! cargo xtask semver [--base <tag>] [--list]
+//!                                cargo-semver-checks' lints (auto traits, exhaustiveness, sealed traits, …) on the
+//!                                api check's rustdoc JSON of both trees per package configuration, their breaks
+//!                                acknowledged in xtask/api-breaks.txt as the api check's (needs cargo-semver-checks;
+//!                                api/semver.rs)
+//! cargo xtask msrv [--check]     the minimum Rust version: the workspace's `rust-version` against what its
+//!                                dependencies declare, every package inheriting it, the docs saying it (msrv.rs)
+//! cargo xtask manifests [--check | --keys]
+//!                                every package's [package.metadata.kompoz] against the manifest standard
+//!                                (kompoz-api-index's `manifest`: an app's keys, a KompozR package's), the files an
+//!                                app's names, the reference's pages naming every key (manifests.rs)
+//! cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>]
+//!                                the packages on crates.io in dependency order: what would be published checked
+//!                                (nothing published), or published by a maintainer's decision (publish.rs)
+//! cargo xtask fuzz list | run [<target>… | --group <group>… | --all] [--time <seconds>] [-- <libFuzzer's args>]
+//!                                the fuzz targets of fuzz/ (cargo-fuzz on nightly) run one at a time for a bounded
+//!                                time each, seeded from the test fixtures; `--check`: the list against
+//!                                fuzz/Cargo.toml (fuzz.rs)
 //! ```
 //!
 //! Std, and syn to read Rust sources (the workspace's own, already built for its macros): building the workspace
@@ -67,49 +102,66 @@
 
 // (the API index's text format, shared with kompoz-macros, which reads it)
 mod adaptive_strings;
+mod affected;
 mod android;
-#[path = "../../crates/kompoz-macros/src/api_index.rs"]
+mod android_packages;
+mod api;
+#[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
-mod app_crate;
+mod budgets;
+mod ci_times;
+mod compat;
 mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;
-mod dev;
+mod devtools;
 mod docs;
+mod features;
+mod fuzz;
 mod jar;
+mod json;
 mod kotlin_index;
+mod libraries;
+mod linked;
+mod manifests;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;
-mod new;
-mod package;
-mod pe;
+mod msrv;
 mod png;
-mod preview;
+mod publish;
 mod sha256;
 mod shaders;
+mod tool;
 mod tzdata;
+mod versions;
 mod wayland;
 mod web;
 mod web_gpu_test;
-mod windows_dist;
 mod xml;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+/// (stage 20) `crate::package::json`, as affected.rs and ci_times.rs import it: the JSON reader was the packaging's,
+/// which moved to the kompoz tool; it is [`json`] now.
+mod package {
+    pub(crate) use crate::json;
+}
+
 const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland [--check] | cargo xtask kotlin-index \
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
-                     [--note <text>] | cargo xtask docs [--check] | cargo xtask components-list [--check] | cargo xtask web-gpu-test [--firefox|--webkit] [--gpu] [--release] \
+                     [--note <text>] | cargo xtask docs [--check] | cargo xtask features [--check] [--list] [--chunk K/N] | cargo xtask \
+                     budgets [--check | --size [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
-                     android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox|--webkit] \
-                     [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
-                     <package> … (cargo xtask windows-dist for its usage) | cargo xtask package \
-                     linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] … | \
-                     cargo xtask dev [desktop|web|android] -p <package> … | cargo xtask preview -p <package> \
-                     [list | <preview> | render <dir>]";
+                     android for its usage) | cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…] \
+                     | cargo xtask tzdata [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \
+                     build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
+                     install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
+                     [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>] | cargo xtask fuzz list | run … | --check (cargo \
+                     xtask fuzz for its usage)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -133,18 +185,33 @@ fn main() -> ExitCode {
         ["showcase-shots", rest @ ..] => showcase_shots(rest),
         ["web-gpu-test", rest @ ..] => web_gpu_test::run(&workspace(), rest),
         ["android", rest @ ..] => android::run(&workspace(), rest),
+        ["web", verb @ ("build" | "serve"), rest @ ..] => tool::run(&workspace(), "web", &[&[*verb], rest].concat()),
         ["web", rest @ ..] => web::run(&workspace(), rest),
         ["tzdata"] => tzdata::run(&workspace(), false),
         ["tzdata", "--check"] => tzdata::run(&workspace(), true),
-        ["windows-dist", rest @ ..] => windows_dist::run(&workspace(), rest),
-        ["package", rest @ ..] => package::run(&workspace(), rest),
-        ["new", rest @ ..] => new::run(&workspace(), rest),
+        ["windows-dist", rest @ ..] => tool::run(&workspace(), "windows-dist", rest),
+        ["package", rest @ ..] => tool::run(&workspace(), "package", rest),
+        ["new", rest @ ..] => tool::run(&workspace(), "new", rest),
+        ["tool", rest @ ..] => tool::tool(&workspace(), rest),
         ["docs"] => docs::run(&workspace(), false),
         ["docs", "--check"] => docs::run(&workspace(), true),
+        ["features", rest @ ..] => features::run(&workspace(), rest),
+        ["affected", rest @ ..] => affected::run(&workspace(), rest),
+        ["budgets", rest @ ..] => budgets::run(&workspace(), rest),
         ["components-list"] => components_list::run(&workspace(), false),
         ["components-list", "--check"] => components_list::run(&workspace(), true),
-        ["dev", rest @ ..] => dev::run(&workspace(), rest),
-        ["preview", rest @ ..] => preview::run(&workspace(), rest),
+        ["android-packages"] | ["android-packages", "--check"] => android_packages::run(&workspace()),
+        ["dev", rest @ ..] => tool::run(&workspace(), "dev", rest),
+        ["preview", rest @ ..] => tool::run(&workspace(), "preview", rest),
+        ["check", rest @ ..] => tool::run(&workspace(), "check", rest),
+        ["versions", rest @ ..] => versions::run(&workspace(), rest),
+        ["api", rest @ ..] => api::run(&workspace(), rest),
+        ["semver", rest @ ..] => api::semver::run(&workspace(), rest),
+        ["msrv", rest @ ..] => msrv::run(&workspace(), rest),
+        ["manifests", rest @ ..] => manifests::run(&workspace(), rest),
+        ["compat", rest @ ..] => compat::run(&workspace(), rest),
+        ["publish", rest @ ..] => publish::run(&workspace(), rest),
+        ["fuzz", rest @ ..] => fuzz::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())
@@ -186,6 +253,28 @@ fn showcase_shots(args: &[&str]) -> Result<(), String> {
 fn workspace() -> PathBuf {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest.parent().map(PathBuf::from).unwrap_or(manifest)
+}
+
+/// The folders of KompozR's crates, relative to the workspace's root (stage 20 U13): the core every app gets and the
+/// add-on libraries. (The language server is `editors/kompoz-lsp`, beside the editors' plugins that start it.)
+const CRATE_GROUPS: [&str; 2] = ["crates/core", "crates/libs"];
+
+/// Every crate's folder in [`CRATE_GROUPS`] (`root/crates/core/kompoz-ui`, …), sorted by the crate's folder name.
+fn crate_dirs(root: &std::path::Path) -> Result<Vec<PathBuf>, String> {
+    let mut dirs = Vec::new();
+    for group in CRATE_GROUPS {
+        let entries = std::fs::read_dir(root.join(group)).map_err(|e| format!("{group}: {e}"))?;
+        dirs.extend(entries.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()));
+    }
+    dirs.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+    Ok(dirs)
+}
+
+/// A crate's folder relative to the workspace's root (`crates/core/kompoz-ui`), by its folder name; `None` when no
+/// group has it.
+#[cfg(test)]
+fn crate_dir(root: &std::path::Path, name: &str) -> Option<String> {
+    CRATE_GROUPS.iter().map(|g| format!("{g}/{name}")).find(|d| root.join(d).is_dir())
 }
 
 /// Writes a generator's files (name → text) into `dir` (relative to `root`), deleting the files there it no longer

@@ -1,6 +1,7 @@
 package guide.platform
 
 import plyg.kompozr.foundation.*
+import plyg.kompozr.haptics.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*

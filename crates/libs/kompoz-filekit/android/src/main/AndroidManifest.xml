@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's FileKit (kompoz-filekit): its components, merged into the app's manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- FileKit's dialogs: a transparent activity starting the system's document and photo pickers, their results
+             its own. -->
+        <activity
+            android:name="dev.kompozr.filekit.KompozFiles"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

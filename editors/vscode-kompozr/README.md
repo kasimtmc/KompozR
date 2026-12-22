@@ -22,7 +22,7 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
 ## Setting up
 
 Install the toolchain's rust-analyzer (`rustup component add rust-analyzer`) and build `kompoz-lsp`
-(`cargo install --path crates/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp` in it). The
+(`cargo install --path editors/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp` in it). The
 extension finds `kompoz-lsp` in this order:
 
 1. the `kompozr.server.path` setting;
@@ -57,11 +57,29 @@ binary to draw its previews with) and running it headless with `KOMPOZ_PREVIEW_R
 ones stay; a build's errors, or why a preview wasn't drawn, are shown in their place. A preview's name goes to its
 line; **Refresh** draws them again. The pane follows the editor from source to source.
 
+## The kompoz tool's commands
+
+The app commands run the `kompoz` tool (KompozR's command line, `cargo install --locked --git
+https://github.com/kasimtmc/kompoz-tool kompoz-tool`) as a task in the terminal, in the active file's app (the
+nearest folder with a `Cargo.toml`), where the tool asks before it installs or downloads anything:
+
+- **KompozR: New App**: `kompoz new`, asking the app's name, its UI's syntax (Kotlin or Rust), whether it has an
+  Android project and a web page, and the folder; then opens it.
+- **KompozR: Add Library** / **Remove Library**: `kompoz add|remove` of the names typed (KompozR's libraries,
+  `media camera`; a feature; any crate, `name@version`): Cargo.toml, the Android modules and permissions, the
+  prebuilt parts.
+- **KompozR: Doctor**: `kompoz doctor`, the toolchain's report and whether the app's KompozR packages go together.
+- **KompozR: Package App**: `kompoz package <platform>`, with `--check` if asked.
+
+The tool is `kompozr.tool.path`, else `KOMPOZ_TOOL`, else `kompoz` on `PATH`, else in `~/.cargo/bin`; where it
+isn't, a notification says how to install it.
+
 ## Settings
 
 | Setting | Default | |
 | --- | --- | --- |
 | `kompozr.server.path` | `""` | The `kompoz-lsp` to run (see above). |
+| `kompozr.tool.path` | `""` | The `kompoz` tool the app commands run (see above). |
 | `kompozr.server.extraArgs` | `[]` | Arguments after `kompoz-lsp`'s own: rust-analyzer's, passed on to it. |
 | `kompozr.rustAnalyzer.path` | `""` | The rust-analyzer `kompoz-lsp` runs (`--rust-analyzer`), and its shadow bridge (`--shadow-rust-analyzer`). Empty: `rust-analyzer` on `PATH`. |
 | `kompozr.rustAnalyzer.mode` | `auto` | `auto`: `kompoz-lsp` runs rust-analyzer unless the rust-analyzer extension (`rust-lang.rust-analyzer`) is installed, which then has the Rust to itself (`--no-rust-analyzer`). `kompozr`: always (turn the extension off then). `off`: never. |

@@ -1,0 +1,570 @@
+//! What a KompozR app asks of the platform it runs on, and what the platform asks of the app core: a
+//! window, its events turned into [`Event`]s, its frames on the display's beat, and what it adds to
+//! the host (text input, the clipboard, cursors, insets, screen readers).
+//!
+//! A [`Platform`] is one window's (each app core has its own: the main window's, a `Window`'s, the app's
+//! composition's that has none): the platform's windows by their [`WindowId`], the display's connection shared
+//! between them (Wayland's, X11's: each window's `Platform` a handle on it and its own window), the events it reads
+//! routed to the core of the window they are for ([`AppWindows`](super::AppWindows)). Each platform has its own; it
+//! lives on the UI thread (not `Send`). Platforms that give an app one window (Android, the web) make none for a
+//! `Window` (their factory makes no `Platform`).
+
+use super::Event;
+use kompoz_gpu::device::{Backend, Surface};
+use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, Rect};
+use kompoz_ui::KompozHost;
+use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::input::KeyModifiers;
+use kompoz_ui::media_query::MediaInfo;
+use kompoz_ui::motion_duration_scale::MotionDurationScale;
+use kompoz_ui::platform::PlatformCallbacks;
+use kompoz_ui::window::{MenuItemKind, WindowId, WindowPlacement, WindowPopup};
+use std::rc::Rc;
+
+/// A window as it is opened (the app's from its configuration, a `Window`'s from its request and state): its
+/// title, its size in dp, where it goes (none: where the platform puts it; dp from the screen's top left), how it is
+/// placed, whether it starts minimized, and what it is ([`Window`](kompoz_ui::window::Window)'s parameters).
+#[derive(Clone, PartialEq, Debug)]
+pub struct WindowSpec {
+    pub id: WindowId,
+    pub title: String,
+    pub width: Dp,
+    pub height: Dp,
+    /// Where on the screen, dp from its top left (none: the platform's place; an aligned one is worked out by the
+    /// app core where the platform tells the screen's size: [`Platform::screen_size`]).
+    pub position: Option<(Dp, Dp)>,
+    pub placement: WindowPlacement,
+    pub minimized: bool,
+    pub undecorated: bool,
+    /// What is behind the window shows where its pixels aren't opaque (an ARGB visual on X11, the surface's alpha on
+    /// Wayland; presented premultiplied: `Surface::transparent`). Read as it opens.
+    pub transparent: bool,
+    pub resizable: bool,
+    pub focusable: bool,
+    pub always_on_top: bool,
+    /// A tray icon's panel (`Window`'s `popup`): no title bar, above the others, out of the taskbar, placed at its
+    /// anchor (a Wayland layer surface, an X11 utility window, a Windows `WS_POPUP` tool window, a macOS window at the
+    /// pop-up menus' level); keyboard focus taken on hover where it says. Read as it opens.
+    pub popup: Option<WindowPopup>,
+    /// The app's name (its cache directory's, its window class's): the app's title, whichever window this is.
+    pub app_title: String,
+    /// (stage 19) The window opened as the activity's picture-in-picture (where the platform makes it anew for it:
+    /// [`PipChange::Reopen`]): small, above the others where the platform can keep it there, out of the taskbar,
+    /// undecorated, as [`PipWindow`] says. Read as it opens.
+    pub picture_in_picture: Option<PipWindow>,
+}
+
+/// (stage 19) The window as the activity's picture-in-picture on a desktop (Android's small window in a corner of
+/// the screen): its size and where it goes, the screen's points as [`Platform::screen_area`] has them (none: where
+/// the platform puts it — at the bottom right of the screen —); the aspect ratio its resizing keeps.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PipWindow {
+    pub position: Option<(i32, i32)>,
+    pub width: i32,
+    pub height: i32,
+    /// Width to height (none: any).
+    pub aspect: Option<(i32, i32)>,
+}
+
+/// (stage 19) How the platform turns its window into picture-in-picture ([`Platform::set_picture_in_picture`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum PipChange {
+    /// It has none (the app's composition without a window; a platform of no windows of its own).
+    #[default]
+    Unsupported,
+    /// The same window, changed (X11's, Windows', macOS's: undecorated, above the others, out of the taskbar,
+    /// moved and resized; back as it was after).
+    InPlace,
+    /// The window made anew for it (closed and opened again with [`WindowSpec::picture_in_picture`]: Wayland's, whose
+    /// toplevel can't become a layer surface — what keeps it above the others —, nor be restored from minimized by
+    /// the app); back again the same way.
+    Reopen,
+}
+
+/// (stage 19) The edge or corner a picture-in-picture window is resized from ([`WindowAction::Resize`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ResizeEdge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl ResizeEdge {
+    /// Which sides it moves: left, top, right, bottom.
+    pub fn sides(self) -> (bool, bool, bool, bool) {
+        match self {
+            ResizeEdge::Top => (false, true, false, false),
+            ResizeEdge::Bottom => (false, false, false, true),
+            ResizeEdge::Left => (true, false, false, false),
+            ResizeEdge::Right => (false, false, true, false),
+            ResizeEdge::TopLeft => (true, true, false, false),
+            ResizeEdge::TopRight => (false, true, true, false),
+            ResizeEdge::BottomLeft => (true, false, false, true),
+            ResizeEdge::BottomRight => (false, false, true, true),
+        }
+    }
+}
+
+impl WindowSpec {
+    /// The main window of the app titled `title`, `width` by `height` dp.
+    pub fn main(title: &str, width: Dp, height: Dp) -> WindowSpec {
+        WindowSpec {
+            id: WindowId::MAIN,
+            title: title.to_string(),
+            width,
+            height,
+            position: None,
+            placement: WindowPlacement::Floating,
+            minimized: false,
+            undecorated: false,
+            transparent: false,
+            resizable: true,
+            focusable: true,
+            always_on_top: false,
+            popup: None,
+            app_title: title.to_string(),
+            picture_in_picture: None,
+        }
+    }
+}
+
+/// Where a tray icon's panel (`WindowSpec::popup`) of `size` goes for its `anchor` on a monitor of `monitor`'s
+/// rectangle and `work` area (the taskbar's and the panels' room left out; all in the same pixels or points, y down):
+/// at the work area's top or bottom on that monitor — whichever the anchor is nearer: where the panel or the taskbar
+/// is —, along it centered on the anchor, kept on it (on X11, Windows and macOS). A work area too
+/// small for it (or none on the monitor): the monitor's whole rectangle.
+pub fn popup_position(anchor: IntOffset, monitor: IntRect, work: IntRect, size: IntSize) -> IntOffset {
+    let shared = monitor.intersect(work);
+    let area = if shared.is_empty() || shared.height() < size.height { monitor } else { shared };
+    let x = (anchor.x - size.width / 2).clamp(area.left, area.left.max(area.right - size.width));
+    let top = anchor.y - monitor.top < monitor.height() / 2;
+    let y = if top { area.top } else { area.top.max(area.bottom - size.height) };
+    IntOffset { x, y }
+}
+
+/// A tray icon's picture, RGBA (straight), the top row first.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct TrayImage {
+    pub width: i32,
+    pub height: i32,
+    pub rgba: Vec<u8>,
+}
+
+/// Who shows a window's menu bar ([`Platform::set_menu_bar`]'s answer).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum MenuBarShown {
+    /// KompozR, at the window's top (its keys, mnemonics and the items' shortcuts KompozR's).
+    #[default]
+    Drawn,
+    /// The desktop, somewhere of its own (KDE's global menu through dbusmenu): not drawn in the window; the items'
+    /// shortcuts still KompozR's to run (the desktop only shows them).
+    Exported,
+    /// The platform's own menu (Windows' HMENU, macOS's NSMenu): not drawn; the items' shortcuts the platform's
+    /// (its accelerator table, its key equivalents), a click an [`Event::MenuBarItem`].
+    Native,
+}
+
+/// A menu's item as the platform shows it: a tray icon's, a window's menu bar's (a `MenuItem` without its
+/// callbacks: a click comes back as an [`Event::TrayMenuItem`] or [`Event::MenuBarItem`] by where it is).
+#[derive(Clone, PartialEq, Debug)]
+pub struct TrayMenuItem {
+    pub kind: MenuItemKind,
+    pub text: String,
+    pub enabled: bool,
+    pub mnemonic: Option<char>,
+    /// Its shortcut's keys: the modifiers held, and the key's name (xkb's: "q", "F4", "Delete").
+    pub shortcut: Option<(KeyModifiers, String)>,
+    pub icon: Option<TrayImage>,
+    pub items: Vec<TrayMenuItem>,
+}
+
+/// A button of the title bar KompozR draws.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum WindowButton {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+/// The title bar KompozR draws above the app where the platform leaves the window undecorated (Wayland without the
+/// compositor's decorations, as on GNOME; Windows with `KOMPOZ_DECORATIONS=kompoz`): its buttons on each side, in
+/// order, those the window manager has (the desktop's layout: GNOME's has only Close), whether the window is
+/// maximized, and the desktop's look.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct TitleBar {
+    pub start: Vec<WindowButton>,
+    pub end: Vec<WindowButton>,
+    pub maximized: bool,
+    pub style: TitleBarStyle,
+}
+
+/// How KompozR's title bar looks: the desktop's own title bars'.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum TitleBarStyle {
+    /// GNOME's (libadwaita's): 40 dp, the title in the middle, round buttons with a gap between them.
+    #[default]
+    Round,
+    /// Windows 11's caption: 32 dp, the title at the start, the buttons 46 by 32 dp rectangles against the end (left to
+    /// right as Windows lays them out), shown only as the pointer is over them (Close in red), so that the platform
+    /// can tell Windows where they are ([`caption_part`](super::title_bar::caption_part): its snap layouts over
+    /// Maximize).
+    Windows,
+}
+
+/// What the title bar asks of the window.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum WindowAction {
+    /// Dragged by the pointer or finger last pressed on it.
+    Move,
+    Minimize,
+    ToggleMaximize,
+    Close,
+    /// The window manager's menu, where the action says.
+    Menu,
+    /// (stage 19) Resized from an edge or a corner by the pointer or finger last pressed (a picture-in-picture
+    /// window's, which has no frame of the system's).
+    Resize(ResizeEdge),
+}
+
+/// The window's measures, as the app lays out and draws by them (in px).
+#[derive(Clone, PartialEq, Debug)]
+pub struct Metrics {
+    /// The drawable's size, px.
+    pub pixel_width: i32,
+    pub pixel_height: i32,
+    /// The window's size in the points its events' positions are in.
+    pub point_width: i32,
+    pub point_height: i32,
+    /// px per dp (the density).
+    pub scale: f32,
+    /// px per point (the window's events in px).
+    pub point_to_px: f32,
+    /// The system's text size.
+    pub font_scale: f32,
+    /// The display's refresh rate, a second.
+    pub refresh_rate: f32,
+    /// Where the system leaves the window's content (a desktop's or an iPhone's safe area), in points; none where
+    /// the insets come otherwise (Android's, set on the host by the platform).
+    pub safe_area: Option<Rect>,
+    /// The system's theme.
+    pub dark_theme: bool,
+    /// The preferred language ("tr", "en"; empty: none).
+    pub language: String,
+    /// Drawn by KompozR at the top of the window; none: the system's, or none at all.
+    pub title_bar: Option<TitleBar>,
+}
+
+impl Default for Metrics {
+    fn default() -> Self {
+        Metrics {
+            pixel_width: 1,
+            pixel_height: 1,
+            point_width: 1,
+            point_height: 1,
+            scale: 1.0,
+            point_to_px: 1.0,
+            font_scale: 1.0,
+            refresh_rate: 60.0,
+            safe_area: None,
+            dark_theme: false,
+            language: String::new(),
+            title_bar: None,
+        }
+    }
+}
+
+/// A platform, as the app core uses it. Its event loop is its own: it gives the core the events it
+/// gathered ([`AppCore::handle`](super::AppCore::handle)) and asks it for frames ([`AppCore::frame`]).
+///
+/// Re-entrancy: the core calls these between its own work, never from inside the host; the callbacks the platform
+/// gives the host ([`attach`](Platform::attach)) keep their state apart from the platform's, so that the host can
+/// call them while the platform is being used.
+///
+/// [`AppCore::frame`]: super::AppCore::frame
+pub trait Platform {
+    /// A setting from outside the app (`KOMPOZ_PROFILE`, `KOMPOZ_GPU`): an environment variable, or where an app has
+    /// none (Android) what the platform keeps for it. None: not set.
+    fn option(&self, name: &str) -> Option<String>;
+    /// A line into the platform's log.
+    fn log(&self, message: &str);
+    /// Now, ns, on the clock the events' times are on.
+    fn now(&self) -> i64;
+    /// The GPU backends `KOMPOZ_GPU=auto` tries here, the best first.
+    fn backends(&self) -> Vec<Backend>;
+    /// The window, as `window` says, made to be drawn into with `backend`: what the device needs of it (the surface;
+    /// its pipeline cache is the core's); why not if it can't be. Once only, or after `close_window` (a window
+    /// hidden and shown again).
+    fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String>;
+    /// The window goes (after the device drawing into it is gone).
+    fn close_window(&mut self);
+    /// What ended the app, to the user.
+    fn show_error(&mut self, message: &str);
+    fn metrics(&self) -> Metrics;
+    /// The drawable's size, px, as `metrics` has it (cheaper: asked each frame).
+    fn pixel_size(&self) -> (i32, i32);
+    /// Resizes the window (in points).
+    fn set_window_size(&mut self, width: i32, height: i32);
+    /// What KompozR's title bar asks ([`Metrics::title_bar`]), or a `WindowDraggableArea` (a move); (x, y): where, in
+    /// points. (None on the platforms of one window the app doesn't move: Android, the web.)
+    fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
+        let _ = (action, x, y);
+    }
+    /// The pointer and the keyboard; with `probe` (after the first frame: what tells may take a few tens of
+    /// milliseconds to start) a microphone and a camera looked for too, kept after.
+    fn media(&mut self, probe: bool) -> MediaInfo;
+    /// The host made: what the platform gives it (waking, text input, the clipboard, cursors, links), as callbacks
+    /// (the core serves images, bitmaps and assets itself and passes the rest on to these).
+    fn attach(&mut self, host: &KompozHost) -> Rc<dyn PlatformCallbacks>;
+    /// The host given its callbacks (and a state file's state): what the platform starts on it (a phone's saved
+    /// state back, a deep link it was given).
+    fn started(&mut self, host: &KompozHost) {
+        let _ = host;
+    }
+    /// The metrics read again: what the platform sets on the host besides (a phone's palettes).
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        let _ = host;
+    }
+    /// An event the core handled: what the platform does after it (the accent color's palette, an assistive
+    /// technology's requests).
+    fn handled(&mut self, host: &KompozHost, event: &Event) {
+        let _ = (host, event);
+    }
+    /// After a frame's composition: what the platform takes from the host (the semantics tree for screen readers,
+    /// the frame rate, the screen kept on).
+    fn composed(&mut self, host: &KompozHost, redraw: bool, frame_time: i64);
+    /// What a drop the platform reported (its `Event::DropData`) carries: all it offers, read from its source as a
+    /// target asks for it until the drop is done (`drop_done`). Taken once.
+    fn take_drop_entry(&mut self) -> Option<ClipEntry> {
+        None
+    }
+    /// Whether a drag from another app (or the app's own, back over the window), where it is now (the core handled
+    /// its `DropMove`), is over a target that wants it: what a platform whose drag source asks as it moves is told
+    /// (OLE's DragOver effect: none where nothing would take it).
+    fn drop_over(&mut self, wanted: bool) {
+        let _ = wanted;
+    }
+    /// A drop the platform reported (its `DropComplete`) handled: whether a target in the app took it — what the
+    /// platform tells the drag's source (XDND's `XdndFinished`, a Wayland offer finished or let go).
+    fn drop_done(&mut self, taken: bool) {
+        let _ = taken;
+    }
+    /// (stage 19) The window out of sight as far as the platform can tell, though it wasn't said to be minimized or
+    /// hidden (Wayland: its frame callbacks no longer come — a compositor tells nothing of a window's minimizing —
+    /// or it is suspended): its frames composed, not drawn, until it shows again (an `Event::Exposed` then). Asked
+    /// each frame.
+    fn out_of_sight(&self) -> bool {
+        false
+    }
+    /// A frame more wanted for the platform's own sake (a semantics tree still to publish).
+    /// (stage 19 WP-N) A frame is done: `drawn` (presented, if the frames are waited for, as while the window is
+    /// resized) or nothing new to draw. X11's tells a window manager pacing a resize by the app's frames
+    /// (`_NET_WM_SYNC_REQUEST`).
+    fn frame_done(&mut self, drawn: bool) {
+        let _ = drawn;
+    }
+
+    fn wants_frames(&self) -> bool {
+        false
+    }
+    /// A frame's own work (its waits left out), for a system that wants it (Android's ADPF): the UI thread's and
+    /// the render thread's.
+    fn frame_work(&mut self, ns: i64) {
+        let _ = ns;
+    }
+    /// The render thread's id (the system's: Linux's and Android's tid), where the frames' work is done besides the
+    /// UI thread (Android's performance hints are for both, as HWUI's session has its RenderThread).
+    fn render_thread(&mut self, tid: i32) {
+        let _ = tid;
+    }
+    /// Back went unused: the system's own (Android leaves the app).
+    fn leave_app(&mut self) {}
+    /// How long the app's animations take as the system asks (a window's `MotionDurationScale`, read as each
+    /// animation asks: macOS's and the web's reduced motion end them at once); none: the system says nothing (they
+    /// play in real time). Asked once, as the host is made.
+    fn motion_duration_scale(&self) -> Option<MotionDurationScale> {
+        None
+    }
+    /// Whether the window shows the frames' pixels the core hands it ([`present_pixels`](Platform::present_pixels))
+    /// rather than a swapchain of the device's (a transparent window on Windows: a layered window, Vulkan's win32
+    /// swapchains being opaque there). Asked each frame.
+    fn presents_pixels(&self) -> bool {
+        false
+    }
+    /// (stage 17 V7) The window turned to an HDR color space (an HDR video showing on an HDR display) or back: what
+    /// a system needs told beside the swapchain's color space (Android's window color mode); `wide`: without HDR, in a
+    /// wide gamut (`Modifier.window_color_mode`).
+    fn set_window_hdr(&mut self, on: bool, wide: bool) {
+        let _ = (on, wide);
+    }
+    /// Whether the window's display shows a wide gamut and the system shows windows in Display P3 with sRGB content
+    /// as it is: read with the metrics.
+    fn wide_color_gamut(&self) -> bool {
+        false
+    }
+    /// The window kept out of screenshots, recordings and the system's pictures of it (`Modifier.secure_window`), or
+    /// no longer: told as it changes, before the frame that shows what is to be kept; a window just opened isn't.
+    /// Nothing where the system has no such thing.
+    fn set_window_secure(&mut self, on: bool) {
+        let _ = on;
+    }
+    /// (stage 17 V7) What HDR the window's display shows (LocalHdrCapabilities; HDR video shown as HDR there): read
+    /// with the metrics. By default SDR, or with `KOMPOZ_HDR=1` an HDR display of 1000 cd/m² with SDR white at
+    /// BT.2408's 203 (where the compositor manages HDR and says nothing: a Wayland compositor's HDR output).
+    fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
+        if self.option("KOMPOZ_HDR").as_deref() == Some("1") {
+            kompoz_ui::platform::HdrCapabilities::hdr(1000.0, 203.0)
+        } else {
+            kompoz_ui::platform::HdrCapabilities::default()
+        }
+    }
+    /// A frame shown: `width` by `height` pixels, RGBA premultiplied (a transparent window's alpha), the top row
+    /// first — the kept frame, read back after a frame that changed it.
+    fn present_pixels(&mut self, width: i32, height: i32, rgba: &[u8]) {
+        let _ = (width, height, rgba);
+    }
+    /// A file the app writes (a script's screenshot): `bytes` at `path`; whether it was. Where the app has no files
+    /// (the web), what the platform does with it instead (the page's: a download, a test runner's).
+    fn write_file(&mut self, path: &str, bytes: &[u8]) -> bool {
+        std::fs::write(path, bytes).is_ok()
+    }
+
+    // ---- The window as the app sets it (a `Window`'s state and parameters; the app core calls these between
+    // frames where they changed) ----
+
+    /// Its title.
+    fn set_title(&mut self, title: &str) {
+        let _ = title;
+    }
+    /// Maximized, full screen or neither.
+    fn set_placement(&mut self, placement: WindowPlacement) {
+        let _ = placement;
+    }
+    /// Minimized or restored. (Wayland can't restore a window from the app: only bring it forward, `to_front`.)
+    fn set_minimized(&mut self, minimized: bool) {
+        let _ = minimized;
+    }
+    /// Moved to `x`, `y` on the screen, its points (where the platform lets an app place its windows: not Wayland).
+    fn set_position(&mut self, x: i32, y: i32) {
+        let _ = (x, y);
+    }
+    /// To the front, given the keyboard's focus (Wayland: through an xdg-activation token).
+    fn to_front(&mut self) {}
+    /// (stage 19) A later launch of the app (a single instance's) handed it `token`, its launcher's (Wayland's
+    /// xdg-activation token, X11's startup notification id): what the next `to_front` of any of the app's windows
+    /// takes the focus with, for a while (the platform's own token, asked for with the last input, wouldn't be the
+    /// launch's: the compositor would refuse the focus). Nothing where the platform needs none.
+    fn set_activation_token(&mut self, token: &str) {
+        let _ = token;
+    }
+    /// Whether the user can resize it.
+    fn set_resizable(&mut self, resizable: bool) {
+        let _ = resizable;
+    }
+    /// (stage 19) The least size the user can resize it to, in points, its content's (the window's frame added by
+    /// the platform where it has one): what its content needs (`SmoothScaling`'s); none: no least size of the app's.
+    /// A window that isn't resizable keeps its size. Nothing where the system sizes the window (Android) or the
+    /// user's browser does (the web: the canvas fills the page whatever its size, and a `SmoothScaling` lays its
+    /// content out at what it needs and scrolls it where the page is smaller — a canvas kept wider than a phone's
+    /// page would scroll the whole page sideways).
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        let _ = size;
+    }
+    /// (stage 19) Whether a floating window smaller than the least size just given is grown to it by the app core
+    /// (`set_window_size`): a desktop's (no system grows a window by its minimum alone); not a headless one, whose
+    /// size its tests and scripts set, nor the web's (the page scrolls its canvas).
+    fn grows_to_min_size(&self) -> bool {
+        false
+    }
+    /// Kept above the others.
+    fn set_always_on_top(&mut self, on_top: bool) {
+        let _ = on_top;
+    }
+    /// (stage 19) How this platform turns its window into the activity's picture-in-picture
+    /// ([`set_picture_in_picture`](Platform::set_picture_in_picture)); asked once, as the core starts.
+    fn picture_in_picture_support(&self) -> PipChange {
+        PipChange::Unsupported
+    }
+    /// (stage 19) The window as the activity's picture-in-picture (Android's, on a desktop): `Some` — undecorated,
+    /// above the other windows, out of the taskbar and the window switcher, on every workspace where the platform has
+    /// such things, of `pip`'s size and place (from minimized or maximized too); its resizing keeping `pip`'s aspect
+    /// ratio where the platform can —, again while it is in it (a new size); `None`: back as it was before (its
+    /// decorations, place, size, placement and stacking). Only where [`picture_in_picture_support`] says
+    /// [`PipChange::InPlace`] (a [`PipChange::Reopen`] platform's window is opened anew instead: told again with a
+    /// size only while it is open as one).
+    ///
+    /// [`picture_in_picture_support`]: Platform::picture_in_picture_support
+    fn set_picture_in_picture(&mut self, pip: Option<&PipWindow>) {
+        let _ = pip;
+    }
+    /// (stage 19) The activity's picture-in-picture entered by the platform itself (the web's media session's) at
+    /// `pip`'s size while its parameters say so (Android's auto-enter); `None`: not. Where the core enters it by
+    /// itself (the window minimized), nothing.
+    fn set_picture_in_picture_auto(&mut self, pip: Option<&PipWindow>) {
+        let _ = pip;
+    }
+    /// Its icon (none: the app's).
+    fn set_icon(&mut self, icon: Option<&TrayImage>) {
+        let _ = icon;
+    }
+    /// Its menu bar's menus as they are now (each a `Menu` item with its items; none: it has none any more): what
+    /// shows it. The platform's own menu (Windows' HMENU, macOS's main NSMenu while the window is key) answers
+    /// [`MenuBarShown::Native`], the desktop's global menu (Linux's dbusmenu export) [`MenuBarShown::Exported`]; by
+    /// default KompozR draws it at the window's top ([`MenuBarShown::Drawn`], as Compose Desktop's Swing JMenuBar
+    /// on Linux). Clicks on a platform's menu come back as [`Event::MenuBarItem`]. Asked again as the menus change
+    /// and after [`Event::MenuBarHostChanged`].
+    fn set_menu_bar(&mut self, menus: Option<&[TrayMenuItem]>) -> MenuBarShown {
+        let _ = menus;
+        MenuBarShown::Drawn
+    }
+    /// Where it is on the screen, its points (none: not told, as on Wayland).
+    fn window_position(&self) -> Option<(i32, i32)> {
+        None
+    }
+    /// How the window manager placed it, as it last said (none: not told).
+    fn window_placement(&self) -> Option<WindowPlacement> {
+        None
+    }
+    /// The size of the screen it is on, its points (none: not told): what an aligned position is worked out in.
+    fn screen_size(&self) -> Option<(i32, i32)> {
+        None
+    }
+    /// The part of that screen windows are placed in (its menu bar, Dock or panels left out: Compose Desktop's
+    /// screen bounds less the screen's insets), its points, from the top left of the space positions are in: x, y,
+    /// width, height (none: not told). An aligned position is worked out in it. By default all of
+    /// [`screen_size`](Platform::screen_size) from its top left.
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        self.screen_size().map(|(w, h)| (0, 0, w, h))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A panel at the anchor's monitor's work area's edge nearer the anchor, centered on it along that edge, kept in
+    /// it: a taskbar below (Windows'), a panel above (KDE's), two monitors.
+    #[test]
+    fn a_panel_goes_to_the_work_areas_edge_nearer_its_anchor() {
+        let size = IntSize::new(380, 560);
+        let monitor = IntRect::new(0, 0, 1920, 1080);
+        // (the taskbar's 48 px at the bottom: the click on its icon near the right)
+        let work = IntRect::new(0, 0, 1920, 1032);
+        assert_eq!(popup_position(IntOffset { x: 1800, y: 1060 }, monitor, work, size), IntOffset { x: 1540, y: 472 });
+        // (a panel's 32 px at the top: the icon in its middle, one at its left end)
+        let work = IntRect::new(0, 32, 1920, 1080);
+        assert_eq!(popup_position(IntOffset { x: 960, y: 10 }, monitor, work, size), IntOffset { x: 770, y: 32 });
+        assert_eq!(popup_position(IntOffset { x: 5, y: 10 }, monitor, work, size), IntOffset { x: 0, y: 32 });
+        // A second monitor right of the first, the work area the whole desktop's (X11's _NET_WORKAREA): its own part.
+        let right = IntRect::new(1920, 0, 3840, 1080);
+        let desktop = IntRect::new(0, 32, 3840, 1080);
+        assert_eq!(popup_position(IntOffset { x: 3830, y: 5 }, right, desktop, size), IntOffset { x: 3460, y: 32 });
+        // A work area too small for it: the monitor's.
+        let small = IntRect::new(0, 600, 1920, 1080);
+        assert_eq!(popup_position(IntOffset { x: 960, y: 1070 }, monitor, small, size), IntOffset { x: 770, y: 520 });
+    }
+}

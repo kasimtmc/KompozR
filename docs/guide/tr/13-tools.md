@@ -1,8 +1,10 @@
 # 13. Araçlar
 
+Bu bölümün araçları KompozR'ın komut satırı aracı `kompoz`'dadır; araç kendi deposundan gelir ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): `cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool` onu kurar (crates.io'ya çıkınca `cargo install kompoz-tool`). İçinde çalıştığı klasörün uygulamasıyla çalışır; uygulama KompozR'ı bir yoldan, Git'ten ya da crates.io'dan alıyor olabilir. Birkaç paketli bir çalışma alanında `-p <paket>` birini adlandırır, `--manifest-path <Cargo.toml>` ise herhangi bir yerdeki bir uygulamayı. `kompoz <komut> --help` bir komutun seçeneklerini söyler.
+
 ## Sıcak yeniden başlatma
 
-`cargo xtask dev -p <paket>` (başka bir yerdeki bir uygulama için kendi klasöründe `cargo kompoz dev` ya da `--manifest-path`) uygulamanın kaynaklarını izler; her kaydedişte uygulamayı yeniden derler ve eskisinin yerine yeniden başlatır, kaydedilen durumu (`rememberSaveable`, `SavedStateHandle`, gezinmenin geri yığını) ve penceresinin yeri korunur. Webde sayfa yeniden yüklenir, Android'de yeni kitaplık cihaza gönderilir. Bütün başvuru: [sıcak yeniden başlatma](../../reference/tr/hot-restart.md).
+`kompoz dev` (`kompoz dev web`, `kompoz dev android`) uygulamanın kaynaklarını izler; her kaydedişte uygulamayı yeniden derler ve eskisinin yerine yeniden başlatır, kaydedilen durumu (`rememberSaveable`, `SavedStateHandle`, gezinmenin geri yığını) ve penceresinin yeri korunur. Webde sayfa yeniden yüklenir, Android'de yeni kitaplık cihaza gönderilir. Bütün başvuru: [sıcak yeniden başlatma](../../reference/tr/hot-restart.md).
 
 ## Önizlemeler
 
@@ -23,7 +25,7 @@ fun Badge(count: Int) {
     Text(if (count > 99) "99+" else "$count")
 }
 
-// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+// Previews: drawn by the editor's preview pane on save, or opened with `kompoz preview`.
 @Preview(name = "Few", showBackground = true)
 @Kompozable
 fun BadgePreview() {
@@ -57,7 +59,7 @@ pub fn Badge(count: i32) {
     Text(if count > 99 { "99+".to_string() } else { format!("{count}") });
 }
 
-// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+// Previews: drawn by the editor's preview pane on save, or opened with `kompoz preview`.
 #[preview(name = "Few", show_background = true)]
 #[kompozable]
 pub fn BadgePreview() {
@@ -87,29 +89,55 @@ pub fn CountsPreview(#[preview_parameter(CountProvider)] count: i32) {
 }
 ```
 
-`@PreviewParameter` (`#[preview_parameter]`) ile işaretli bir parametre değerlerini bir sağlayıcıdan alır ve her değer, Android Studio'nun adlandırdığı gibi adlandırılan ayrı bir önizlemedir. Düzenleyiciler bir kaynağın önizlemelerini her kaydedişte çizer; `cargo xtask preview -p <paket>` onları sayar ve birini pencerede açar, `KOMPOZ_PREVIEW=BadgePreview cargo run` uygulamanın yerine birini gösterir. Bütün başvuru: [önizlemeler](../../reference/tr/previews.md).
+`@PreviewParameter` (`#[preview_parameter]`) ile işaretli bir parametre değerlerini bir sağlayıcıdan alır ve her değer, Android Studio'nun adlandırdığı gibi adlandırılan ayrı bir önizlemedir. Düzenleyiciler bir kaynağın önizlemelerini her kaydedişte çizer; `kompoz preview` onları sayar ve birini pencerede açar, `KOMPOZ_PREVIEW=BadgePreview cargo run` uygulamanın yerine birini gösterir. Bütün başvuru: [önizlemeler](../../reference/tr/previews.md).
+
+## Kitaplıklar: `kompoz add` ve `kompoz remove`
+
+`kompoz add <kitaplık | özellik | crate[@sürüm]>…` uygulamanın Cargo.toml'una, yorumlarını ve düzenini koruyarak ekler: bir KompozR kitaplığının özelliği `kompoz` bağımlılığının `features` listesine girer (şemsiye `kompoz` crate'i olmayan bir uygulama kitaplığın crate'lerini, öteki KompozR crate'lerinin geldiği yerden alır), başka her crate `cargo add` ile eklenir. Ardından:
+
+- uygulamanın çözülmüş bağımlılık çizgesindeki KompozR paketlerinin birbiriyle uyduğu denetlenir: uygulamanın çekirdeğiyle çalışmayan bir kitaplık, ne yapılacağı söylenerek yeniden çıkarılır (`--force` onu tutar);
+- onunla hangi Android modüllerinin ve izinlerinin geldiğini söyler (uygulamanın Gradle ayarları modülleri bağımlılık çizgesinden alır, bu yüzden oraya bir şey yazılmaz);
+- kitaplığın bu bilgisayarda ve her `--target` için istediği, Rust olmayan önceden derlenmiş parçaları indirir (aşağıda): önce hangilerini indireceğini söyler ve `--yes` verilmediyse sorar; `--no-fetch` onları bırakır.
+
+```bash
+kompoz add media camera                 # iki KompozR kitaplığı
+kompoz add webview --target aarch64-linux-android --dry-run   # neyin değişeceği, hiçbir şeyi değiştirmeden
+kompoz remove camera
+```
+
+`kompoz remove` bunun tersini yapar: kitaplığı açan özellikler de çıkar; hangi modüllerin ve izinlerin gittiğini, uygulamanın yalnızca o kitaplık için gereken kendi izinlerini ve artık hiçbir şeyin istemediği önceden derlenmiş paketleri söyler. `--dry-run` neyin değişeceğini gösterir; `--json` bunu düzenleyiciler ve betikler için söyler.
 
 ## Düzenleyiciler
 
 Kotlin yazımının dil sunucusu `kompoz-lsp`'dir: Kotlin'in kendi satırlarında hatalar (çevirininkiler ve rustc'ninkiler), üzerine gelince bilgi, tamamlama, tanıma gitme; `.kt` dosyalarında ve `kompoz! { }` bloklarında. Kotlin'in çevresindeki Rust'a yanıt veren rust-analyzer'ın önünde durur.
 
-- **VS Code**: [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md) eklentisi: renklendirme (`kompoz!` içindeki Kotlin de), dil sunucusu, kaynağın yanında önizlemeler.
-- **RustRover ve CLion**: [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md) eklentisi: Kotlin için dil sunucusu, `.kt` renklendirmesi, KompozR Previews araç penceresi.
-- **Kate**: `kompoz-lsp --kate` dil sunucusu ayarlarını ve bir kaynağın önizlemelerini açan bir komutu kurar.
+- **VS Code**: [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md) eklentisi: renklendirme (`kompoz!` içindeki Kotlin de), dil sunucusu, kaynağın yanında önizlemeler ve `kompoz` aracının komutları (KompozR: New App, Add Library, Remove Library, Doctor, Package App).
+- **RustRover ve CLion**: [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md) eklentisi: Kotlin için dil sunucusu, `.kt` renklendirmesi, KompozR Previews araç penceresi ve `kompoz` aracının eylemleri (Tools, KompozR: New App, Add Library, Remove Library, Doctor, Package App).
+- **Kate**: `kompoz-lsp --kate` dil sunucusu ayarlarını, bir kaynağın önizlemelerini açan bir komutu ve `kompoz` aracının komutlarını dış araçlar olarak kurar (Tools, External Tools, KompozR: New App, Add Library ve Remove Library adları seçili metinden alır; Doctor; Kate'in çalıştığı platform için Package).
 
-Sunucuyu KompozR'ın kopyasında `cargo install --path crates/kompoz-lsp` ile derleyin.
+Sunucuyu KompozR'ın kopyasında `cargo install --path editors/kompoz-lsp` ile derleyin. `kompoz check`, `cargo check`'i çalıştırır ve hatalarını, düzenleyicilerin gösterdiği gibi Kotlin yazımının kendi satırlarında verir (`kompoz-lsp` aracılığıyla).
 
 ## Paketleme
 
-`cargo xtask package <platform>`, uygulamanın `[package.metadata.kompoz]` bilgisinden (adı, kimliği, simgeleri, menü kategorileri) dağıtacağınız paketleri yapar; `--check` her paketi bir kullanıcının alacağı biçimde çalıştırır:
+`kompoz package <platform>`, uygulamanın `[package.metadata.kompoz]` bilgisinden (adı, kimliği, simgeleri, menü kategorileri) dağıtacağınız paketleri yapar; `--check` her paketi bir kullanıcının alacağı biçimde çalıştırır:
 
 ```bash
-cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak, .deb, .rpm, bir AUR paketi
-cargo xtask package windows --package my-app   # .zip (program, dosyaları, GPU sürücüsü olmayan bilgisayarlar için Vulkan yükleyicisi ve lavapipe, mpv ile oynatıyorsa libmpv)
-cargo xtask package macos --package my-app     # .app, geçici (ad hoc) imzalı; .zip ve .dmg olarak
-cargo xtask package android --package my-app   # hata ayıklama anahtarıyla imzalı bir APK
-cargo xtask package web --package my-app       # sayfa ve dosyaları, .zip olarak
+kompoz package linux                           # .tar.gz, AppImage, Flatpak, .deb, .rpm, bir AUR paketi
+kompoz package windows                         # .zip (program, dosyaları, GPU sürücüsü olmayan bilgisayarlar için Vulkan yükleyicisi ve lavapipe, mpv ile oynatıyorsa libmpv)
+kompoz package macos                           # .app, geçici (ad hoc) imzalı; .zip ve .dmg olarak
+kompoz package android                         # hata ayıklama anahtarıyla imzalı bir APK (--bundle: bir .aab da; --release, --keystore)
+kompoz package web                             # sayfa ve dosyaları, .zip olarak
 ```
+
+Paketlenen, özelliklerinizi izler: bir uygulama yalnızca eklediği KompozR kitaplıklarını taşır. `kompoz package` kitaplıkları uygulamanın o platform için kendi bağımlılık çizgesinden okur (`cargo tree -p my-app --target …`: Cargo.toml'unun açtığı `kompoz` özellikleri ya da doğrudan bağımlı olduğu bir kitaplık crate'i), ve her kitaplık platform parçalarını yalnızca oradaysa getirir:
+
+- Android: Gradle modülü (`camera` ile `:kompoz-camera`, `media` ile `:kompoz-media` ve akış biçimlerininkiler, …) ve modülün bildiriminden birleştirilen izinleri ile bileşenleri (CAMERA yalnızca `camera` ile; POST_NOTIFICATIONS ve iş hizmeti yalnızca `notifications` ile). Uygulamanın `android/settings.gradle.kts` dosyası (`kompoz new --android`'in yazdığı) modülleri `cargo tree` ve `cargo metadata` çalıştırarak kendisi bulur; bu yüzden tek başına `./gradlew assembleDebug` aynı APK'yı yapar; Cargo.toml'a bir özellik eklemek modülünü bir sonraki derlemede ekler. Listeyi `android/build/kompozr-modules.txt` dosyasına yazar; `package android --check` onu kendi listesiyle karşılaştırır ve dışarıda kalan bir modülün izninin birleşik bildirimde olmadığını denetler. Kendi `android/` projesi olmayan bir uygulama, aracın aynı şablondan onun hedef dizininde her derlemede yeniden yaptığı bir projede derlenir.
+- Gradle'sız Android: kendi Kotlin ya da Java kodu olmayan bir uygulama (etkinlikleri, `kompoz new --android`'in yazdığı gibi, içi boş olarak KompozActivity'yi genişletir) Gradle ve JDK olmadan derlenir: KompozR'ın önceden derlenmiş Android köprüleri (her modül ve kullandığı kitaplıklar, dex'e çevrilmiş olarak; `--bridges <dizin>`, `KOMPOZ_ANDROID_BRIDGES` ya da paket deposundakiler), SDK'nın aapt2'si ve aracın kendi R sınıfları, zip'i ve APK imzası (v2 ve v3). Modüller, izinler ve bileşenler Gradle'la olanlarla aynıdır; `--check` onları aynı biçimde denetler. `--gradle` Gradle ile derler; uygulamanın kendi kodu varsa ya da köprüler yoksa kendiliğinden o seçilir. Yayın derlemesi (`--release`) `--keystore`'un anahtarıyla imzalanır; parolaları `KOMPOZ_KEYSTORE_PASSWORD` ve `KOMPOZ_KEY_PASSWORD` içindedir.
+- Web: kitaplığın JavaScript'i (`[package.metadata.kompoz.web]`: medya kitaplığının kod çözme işçisi, WebView'unki, …) sayfanın yanında.
+- Linux: .deb, .rpm ve AUR paketinin sistemden istedikleri (`media` ile GStreamer önerilir, `webview` ile WPE WebKit, `mpv` ile libmpv, `authentication` ile polkit) ve Flatpak'ın izinleri (`secrets` ile Secret Service, `tray` ile tepsinin D-Bus adları, `media-control` ile MPRIS adı, `haptics` ile feedbackd, `camera` ile bütün aygıtlar).
+- macOS: `camera` ile Info.plist'in `NSCameraUsageDescription` anahtarı. Windows: libmpv yalnızca `mpv` ile.
+
+Sayaç (yalnızca çekirdek) `:kompoz`'u (çekirdeğin Android yarısı) alır, hiçbir kitaplığın modülünü, betiğini ya da sistem paketini almaz; vitrin (`full`) hepsini alır.
 
 Linux'ta .deb (dpkg-deb), .rpm (rpmbuild) ve AUR paketi (PKGBUILD'i ile .SRCINFO'su, Arch'ta makepkg ile yapılır) uygulamayı /usr altına kurar ve sistemden neye gerek duyduğunu söyler: Vulkan yükleyicisi, ekranın kitaplıkları, mpv ile oynatıyorsa libmpv. Her biri aracının olduğu yerde yapılır (`--deb`, `--rpm`, `--aur` onu şart koşar; `--no-deb` … dışarıda bırakır). Masaüstü girdisi uygulamanın neyi açtığını ve birkaç dosyanın ona bir kerede nasıl verildiğini ("Birlikte aç") bildirimden söyler:
 
@@ -121,15 +149,36 @@ opens = "uris"   # Exec=my-app %U; "files": %F (türler arasında bir şema yoks
 
 libmpv ile oynatan bir uygulama (`kompoz::mpv`) onu AppImage'ında ve Flatpak'ında, masaüstünde olmayan gereksinimleriyle birlikte programının yanında taşır (`lib/<paket>/mpv/`, KompozR önce onu yükler); .deb, .rpm ve AUR paketi sistemin libmpv'sine bağlıdır (bildirimdeki `mpv = true` ya da `false` programın söylediğinin yerine geçer).
 
-Windows'ta libmpv yoktur; bu yüzden klasörü (`cargo xtask windows-dist`) ve zip'i (`package windows`) programın yanında, Windows'un onu yüklediği yerde, bir libmpv taşır. Hiçbir şey indirilmez: `--mpv <libmpv-2.dll ya da onu tutan klasör>` (ya da `KOMPOZ_MPV_WINDOWS`) ile verilir; shinchiro'nun [mpv-winbuild-cmake sürümlerinden](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<tarih>-git-<commit>.7z`, açılmış: `libmpv-2.dll`). mpv ile oynatan bir uygulama o olmadan reddedilir ve nereden alınacağı söylenir; `--no-mpv` onsuz bir paket yapar (mpv oynatıcısı o zaman mpv'nin orada olmadığını söyler). Bu derleme GPL altındadır (sürüm 2 ya da sonrası: mpv'nin ve FFmpeg'in GPL parçaları) ve bildirimi onunla birlikte taşınır (`licenses/mpv/libmpv.txt`, kaynağını adlandırır): paketi başkasına veren, libmpv'yi GPL altında vermiş olur.
+Windows'ta libmpv yoktur; bu yüzden klasörü (`kompoz windows-dist`) ve zip'i (`package windows`) programın yanında, Windows'un onu yüklediği yerde, bir libmpv taşır. Hiçbir şey indirilmez: `--mpv <libmpv-2.dll ya da onu tutan klasör>` (ya da `KOMPOZ_MPV_WINDOWS`) ile verilir; shinchiro'nun [mpv-winbuild-cmake sürümlerinden](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<tarih>-git-<commit>.7z`, açılmış: `libmpv-2.dll`); ya da aracın Windows için `libmpv` paketini kurun (`kompoz packages install libmpv --target x86_64-pc-windows-msvc`): ikisi de verilmediğinde o taşınır. mpv ile oynatan bir uygulama o olmadan reddedilir ve nereden alınacağı söylenir; `--no-mpv` onsuz bir paket yapar (mpv oynatıcısı o zaman mpv'nin orada olmadığını söyler). Bu derleme GPL altındadır (sürüm 2 ya da sonrası: mpv'nin ve FFmpeg'in GPL parçaları) ve bildirimi onunla birlikte taşınır (`licenses/mpv/libmpv.txt`, kaynağını adlandırır): paketi başkasına veren, libmpv'yi GPL altında vermiş olur.
 
 Paketler dağıtımların denetleyicilerinin istediği gibi yapılır: program sembol tablosundan arındırılır (iyileştirilmiş bir derlemenin; `--profile dev` derlemesininki derlendiği gibi kalır), kılavuz sayfası, .deb'in Debian telif dosyası ile değişiklik günlüğü, .rpm'in grubu ile değişiklik günlüğü. Bakımcıları bildirimdeki `maintainer = "Ad <posta@example.com>"`'dır (yoksa crate'in adresi olan ilk yazarı): Debian'ın araçları bir adres ister. lintian ve rpmlint kuruluysa `--check` onları .deb (lintian'ın Debian profili) ve .rpm üzerinde çalıştırır, hataları denetimi başarısız kılar; işaretledikleri şeylerden hata değil seçim olanlar paketlerin kendisinde söylenir (.deb'in lintian istisnaları, .rpm'in spec'inin yanındaki rpmlint süzgeçleri).
 
 Hiçbir paket bir geliştiricinin kimliğiyle imzalanmaz: bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın.
 
+## Araç takımı: `kompoz doctor`
+
+`kompoz doctor` her platformun neye gerek duyduğunu ve bu bilgisayarda bunların hangisinin olduğunu söyler: Rust ve hedefleri, Android SDK, NDK ve cargo-ndk, webin gecelik (nightly) araç takımı ve tarayıcıları, Windows'un çapraz bağlayıcısı ve yazılım Vulkan'ı, Linux paketleme araçları, macOS'un araçları, `kompoz-lsp` ve kurulu önceden derlenmiş paketler. Bir uygulamanın klasöründe, uygulamanın KompozR paketlerinin birbiriyle uyup uymadığını da söyler (her biri `[package.metadata.kompoz]` bilgisinde hangi çekirdeklerle çalıştığını söyler). Eksik her parça onu neyin kurduğunu söyler: `--install <parça>` (`kompoz doctor --install android`) ve `--update` çalıştıracakları komutları gösterir ve onları ancak siz evet dedikten sonra çalıştırır (`--yes` bunu önceden söyler); bir sistem paket yöneticisi isteyen şey söylenir, çalıştırılmaz. `--sysinfo` bir hata bildiriminin istediklerini yazar: sistem, işlemcisi ve belleği, her GPU ile sürücüsü ve Vulkan sürümü, ekran, sistemdeki medya motorları, araç takımı ve bir uygulamanın klasöründe uygulamanın KompozR'ı ile bağladığı KompozR kütüphaneleri (`--sysinfo --run` uygulamayı ekransız çalıştırıp onun kendi `KOMPOZ_INFO=1` bloğunu da ekler). `--json` düzenleyiciler ve betikler içindir.
+
+## Lisanslar: `kompoz licenses`
+
+`kompoz licenses`, uygulamanın taşıdığı her şeyin lisanslarını, uygulamanın o hedef için kendi bağımlılık çizgesinden sayar (`--target <üçlü>` ya da `--platform <platform>`): programa derlenen her crate lisansı ve lisans dosyalarıyla, aralarındaki patent lisansları (PATENTS dosyaları, ayrı tutularak), KompozR'ın LICENSE ve NOTICE dosyaları, paketlerinin taşıdığı ya da sistemden istediği sistem kitaplıkları ve önceden derlenmiş paketler. `--out <klasör>` bir paketin taşıdığı klasörü yazar (`THIRD-PARTY.txt` ve metinler); `--json` onu bir uygulamanın lisanslar ekranının okuduğu biçimde verir.
+
+## Önceden derlenmiş parçalar: `kompoz packages`
+
+Bazı kitaplıklar bir platformda olmayan, Rust olmayan parçalara gerek duyar: Linux'ta `media` için GStreamer, WebView için WPE WebKit, `mpv` için libmpv, Windows için Mesa'nın lavapipe'ı ve Vulkan yükleyicisi. Araç onları kendi paket deposundan (GitHub sürümleri, ya da `--repository <klasör>` ile bir klasör) size özel bir saklama yerine kurar (`KOMPOZ_PACKAGES_HOME`, yoksa veri klasörünüzdeki `kompoz/packages`); her biri açılmadan önce SHA-256'sıyla denetlenir. `kompoz package` ve `kompoz dev` onları oradan alır. Siz istemedikçe hiçbir şey indirilmez.
+
+```bash
+kompoz packages list --available                # deponun içindekiler
+kompoz packages install gstreamer-core          # bu bilgisayar için (--target <üçlü>: başkası için)
+kompoz packages update
+kompoz packages remove gstreamer-core
+```
+
 ## Ölçüm ve betikler
 
 - `KOMPOZ_PROFILE=1`: kare süresinin nereye gittiği (her yavaş kare yazılır: giriş, oluşturma, yerleşim, çizim, GPU).
 - `KOMPOZ_TRACE=1`: her yeniden oluşturmada neyin çalıştığı.
+- `KOMPOZ_FRAME_TIMES=1`: her karenin evreleri bir satırda (`frame-times`: oluşturma, bekleme, kayıt, çizim, sunum …). Bununla ya da `KOMPOZ_PROFILE=1` ile evrelerin içindeki parçalar da ölçülür: uygulama başlarken bir `start-parts` satırı, parçası olan her kareden sonra bir `frame-parts` satırı, ms ve kaç kez olarak — `window`, `device` (GPU aygıtının kurulması), `font-scan` (sistemin yazı tiplerinin listelenmesi), `font-files`, `font-match`, `text-layout`, `shaping`, `segmenting` (satır kırma), `glyphs`, `hinter`, `path-split`, `pipelines` (karenin içinde kurulan), `pipeline-wait`, `pipelines-ahead` (karelerin yanında, kendi iş parçacıklarında kurulan). Bir başkasının içindeki parça (glif içinde hinter, metin yerleşimi içinde shaping) ikisinde de sayılır.
+- `KOMPOZ_INFO=1`: uygulama başlarken tek bir blok, bir hata raporunun istediği satırlar — KompozR'ın sürümü ve sistem, GPU (arka uç, bağdaştırıcı ve onları neyin seçtiği), pencere sistemi (Wayland ya da X11 ve masaüstü, Win32, AppKit, Android, tarayıcı), medya motoru (`media` kütüphanesininki ya da hiçbiri), kayıtlı kütüphaneler ve yüklenmiş dinamik kütüphaneler. `kompoz doctor --sysinfo` makinenin tarafını uygulama çalıştırmadan verir.
 - `KOMPOZ_HEADLESS=1`: ekransız uygulama; `KOMPOZ_SCRIPT="wait 30; click 70 70; shot a.png; quit"` onu yönetir, ekransız platformda da gerçek platformlarda da.
 - `KOMPOZ_STATE_FILE=<dosya>`: uygulamanın kaydedilen durumu kapanırken oraya yazılır, açılırken geri okunur.

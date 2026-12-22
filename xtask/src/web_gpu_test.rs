@@ -1,16 +1,18 @@
-//! `cargo xtask web-gpu-test [--firefox|--webkit] [--gpu] [--release] [names…]`: kompoz-gpu's GPU tests
-//! (tests/gpu) in a browser, on WebGPU. The test binary is built for the web (wasm32-unknown-unknown on the web's
+//! `cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] [names…]`: kompoz-gpu's GPU
+//! tests (tests/gpu) in a browser, on WebGPU — or another package's of the same shape (`-p kompoz-video`: its
+//! tests/gpu, on kompoz-gpu's page). The test binary is built for the web (wasm32-unknown-unknown on the web's
 //! pinned nightly, std rebuilt with unwinding, as `cargo check-web`), served with its page (tests/gpu/web:
-//! index.html, runner.js) and the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js) from a server
-//! of our own on 127.0.0.1, and opened in a headless browser: Chrome on SwiftShader's WebGPU (the CPU's, as lavapipe
-//! is natively), or with `--gpu` on the machine's GPU; Firefox with `--firefox`; WebKit (Safari's engine: WPE's
+//! index.html, runner.js) and the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, (stage 20)
+//! kompoz-gpu-gles' webgl.js) from a server of our own on 127.0.0.1, and opened in a headless browser: Chrome on
+//! SwiftShader's WebGPU (the CPU's, as lavapipe is natively), or with `--gpu` on the machine's GPU; Firefox with `--firefox`; WebKit (Safari's engine: WPE's
 //! MiniBrowser, Playwright's build) with `--webkit`. The page sends back what the run prints (printed here as it
 //! comes), the pictures it writes (saved into target/web-gpu-test/: `<name>.actual.png`, `<name>.diff.png`, or the
 //! goldens with KOMPOZ_GOLDEN_UPDATE=1) and its result: the task fails if a check failed, or if nothing came back in
 //! time.
 //!
 //! The tests' variables go in the page's query: KOMPOZ_GPU_REQUIRED=1 always (no device is a failure), and
-//! KOMPOZ_GPU_VALIDATION, KOMPOZ_GOLDEN_UPDATE, KOMPOZ_BLUR_WORST as set here; names choose the tests
+//! KOMPOZ_GPU (`gles`: WebGL 2, kompoz-gpu-gles'), KOMPOZ_GPU_VALIDATION, KOMPOZ_GOLDEN_UPDATE, KOMPOZ_BLUR_WORST as
+//! set here; names choose the tests
 //! (KOMPOZ_GPU_TESTS). The environment:
 //!
 //!   KOMPOZ_CHROME=<binary>         Chrome (else google-chrome-stable, google-chrome, chromium on the PATH)
@@ -42,23 +44,30 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let browser = Browser::of(args)?;
     let gpu = args.contains(&"--gpu");
     let release = args.contains(&"--release");
-    let names: Vec<&str> = args.iter().copied().filter(|a| !a.starts_with("--")).collect();
+    let package = args.iter().position(|a| *a == "-p").and_then(|i| args.get(i + 1)).copied();
+    let names: Vec<&str> = args
+        .iter()
+        .enumerate()
+        .filter(|(i, a)| !a.starts_with('-') && !(*i > 0 && args[i - 1] == "-p"))
+        .map(|(_, a)| *a)
+        .collect();
     if let Some(unknown) =
-        args.iter().find(|a| a.starts_with("--") && !["--firefox", "--webkit", "--gpu", "--release"].contains(a))
+        args.iter().find(|a| a.starts_with('-') && !["-p", "--firefox", "--webkit", "--gpu", "--release"].contains(a))
     {
         return Err(format!("web-gpu-test: unknown option {unknown}"));
     }
-    let wasm = build(workspace, release)?;
+    let wasm = build(workspace, package.unwrap_or("kompoz-gpu"), release)?;
     let out = workspace.join("target").join("web-gpu-test");
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
 
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the test server: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let files = Files {
-        index: workspace.join("crates/kompoz-gpu/tests/gpu/web/index.html"),
-        runner: workspace.join("crates/kompoz-gpu/tests/gpu/web/runner.js"),
-        glue: workspace.join("crates/kompoz-web/js/kompoz.js"),
-        webgpu: workspace.join("crates/kompoz-gpu/src/device/webgpu/webgpu.js"),
+        index: workspace.join("crates/core/kompoz-gpu/tests/gpu/web/index.html"),
+        runner: workspace.join("crates/core/kompoz-gpu/tests/gpu/web/runner.js"),
+        glue: workspace.join("crates/core/kompoz-web/js/kompoz.js"),
+        webgpu: workspace.join("crates/core/kompoz-gpu/src/device/webgpu/webgpu.js"),
+        webgl: workspace.join("crates/libs/kompoz-gpu-gles/src/web/webgl.js"),
         wasm,
         out: out.clone(),
     };
@@ -66,7 +75,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     std::thread::spawn(move || serve(listener, files, sender));
 
     let mut query = vec![("KOMPOZ_GPU_REQUIRED".to_string(), "1".to_string())];
-    for name in ["KOMPOZ_GPU_VALIDATION", "KOMPOZ_GOLDEN_UPDATE", "KOMPOZ_BLUR_WORST"] {
+    for name in ["KOMPOZ_GPU", "KOMPOZ_GPU_VALIDATION", "KOMPOZ_GOLDEN_UPDATE", "KOMPOZ_BLUR_WORST"] {
         if let Ok(value) = std::env::var(name) {
             query.push((name.to_string(), value));
         }
@@ -125,7 +134,7 @@ pub(crate) fn web_toolchain() -> String {
 }
 
 /// Builds the test binary for the web; its path.
-fn build(workspace: &Path, release: bool) -> Result<PathBuf, String> {
+fn build(workspace: &Path, package: &str, release: bool) -> Result<PathBuf, String> {
     let toolchain = web_toolchain();
     // (rustup's cargo for the toolchain: not the one running this task, which $CARGO names.)
     let mut cargo = Command::new("cargo");
@@ -134,7 +143,7 @@ fn build(workspace: &Path, release: bool) -> Result<PathBuf, String> {
         .env_remove("RUSTUP_TOOLCHAIN")
         .env_remove("CARGO")
         .arg(format!("+{toolchain}"))
-        .args(["test", "-p", "kompoz-gpu", "--test", "gpu", "--no-run", "--message-format=json-render-diagnostics"])
+        .args(["test", "-p", package, "--test", "gpu", "--no-run", "--message-format=json-render-diagnostics"])
         .args(["--target", "wasm32-unknown-unknown", "-Zbuild-std=std,panic_unwind", "--config"])
         .arg("target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', '-Cllvm-args=-wasm-use-legacy-eh=false']")
         .stdout(Stdio::piped())
@@ -142,7 +151,7 @@ fn build(workspace: &Path, release: bool) -> Result<PathBuf, String> {
     if release {
         cargo.arg("--release");
     }
-    println!("web-gpu-test: building the GPU tests for the web ({toolchain})");
+    println!("web-gpu-test: building {package}'s GPU tests for the web ({toolchain})");
     let mut child = cargo.spawn().map_err(|e| format!("cargo: {e}"))?;
     let stdout = child.stdout.take().ok_or("cargo's output")?;
     let mut wasm = None;
@@ -206,9 +215,24 @@ fn browser_log(out: &Path) -> Result<Stdio, String> {
     Ok(Stdio::from(log))
 }
 
+/// (stage 20) A browser's languages as its user set them: the one it speaks to them in (its own: a POSIX locale,
+/// which Chrome on Linux takes from `LANG`, and its BCP 47 tag) and the ones it asks websites for
+/// (`navigator.languages`, the `Accept-Language` header).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BrowserLanguages {
+    pub(crate) own: &'static str,
+    pub(crate) own_tag: &'static str,
+    pub(crate) content: &'static str,
+}
+
 /// Headless Chrome on WebGPU: SwiftShader's (Vulkan on the CPU, shipped with Chrome), or with `gpu` the machine's
-/// GPU (Vulkan).
-pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, String> {
+/// GPU (Vulkan); in `languages` where given (else the machine's).
+pub(crate) fn open_chrome(
+    out: &Path,
+    url: &str,
+    gpu: bool,
+    languages: Option<BrowserLanguages>,
+) -> Result<Child, String> {
     let binary = std::env::var_os("KOMPOZ_CHROME")
         .map(PathBuf::from)
         .or_else(|| on_path(&["google-chrome-stable", "google-chrome", "chromium", "chromium-browser"]))
@@ -224,7 +248,20 @@ pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, Str
         .args(["--window-size=1000,1000", "--force-device-scale-factor=1"])
         .args(["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--disable-gpu-watchdog"])
         // (a video playing with its sound without a user's gesture: the media check's)
-        .arg("--autoplay-policy=no-user-gesture-required");
+        .arg("--autoplay-policy=no-user-gesture-required")
+        // (stage 20) a DevTools port of the system's choosing, written into the profile: `web test`'s fingers
+        // (devtools.rs: touches the browser takes as a touch screen's, its gestures with them)
+        .arg("--remote-debugging-port=0");
+    if let Some(l) = languages {
+        // (its own language the environment's on Linux, `--lang` elsewhere; the content languages its switch)
+        chrome
+            .env("LANG", l.own)
+            .env_remove("LANGUAGE")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
+            .arg(format!("--lang={}", l.own_tag))
+            .arg(format!("--accept-lang={}", l.content));
+    }
     // (A canvas WebGPU presents to is shared with the compositor: only a compositor on Vulkan too (ANGLE's) shares
     // it in headless Chrome; on GL its device is lost as the canvas is first configured.)
     chrome.arg("--use-angle=vulkan");
@@ -239,7 +276,9 @@ pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, Str
 }
 
 /// Headless Firefox with WebGPU on (its own pref, and past the blocklist: a CI machine's GPU is a software one),
-/// JSPI and wasm's exception references, in a profile of its own.
+/// (stage 20) WebGL 2 on a renderer on the CPU, JSPI and wasm's exception references, in a profile of its own.
+/// `KOMPOZ_FIREFOX_HEADLESS=0` opens it on the display instead: headless Firefox on Linux has no GL of its own to
+/// make a WebGL context with ("Exhausted GL driver options"), so CI's WebGL 2 run has it on Xvfb (Mesa's GL there).
 pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
     let binary = std::env::var_os("KOMPOZ_FIREFOX")
         .map(PathBuf::from)
@@ -252,6 +291,16 @@ pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
         ("dom.webgpu.enabled", "true"),
         ("gfx.webgpu.ignore-blocklist", "true"),
         ("gfx.webgpu.force-enabled", "true"),
+        // (stage 20) WebGL 2 on a machine without a GPU, as CI's runners are (Mesa's llvmpipe): Firefox's blocklist
+        // passed over (`force-enabled`), a renderer on the CPU taken (`forbid-software`, true by default: a context
+        // refused on llvmpipe or SwiftShader), a context whatever its performance (`failIfMajorPerformanceCaveat`
+        // ignored), EGL on X11 (Xvfb's: Mesa's llvmpipe) rather than GLX.
+        ("webgl.disabled", "false"),
+        ("webgl.enable-webgl2", "true"),
+        ("webgl.force-enabled", "true"),
+        ("webgl.forbid-software", "false"),
+        ("webgl.disable-fail-if-major-performance-caveat", "true"),
+        ("gfx.x11-egl.force-enabled", "true"),
         ("javascript.options.wasm_js_promise_integration", "true"),
         ("javascript.options.wasm_exnref", "true"),
         // (a video playing with its sound without a user's gesture: the media check's)
@@ -265,8 +314,13 @@ pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
     let user: String = prefs.iter().map(|(name, value)| format!("user_pref(\"{name}\", {value});\n")).collect();
     std::fs::write(profile.join("user.js"), user).map_err(|e| format!("user.js: {e}"))?;
     let log = browser_log(out)?;
-    Command::new(binary)
-        .args(["--headless", "--no-remote", "--width=1000", "--height=1000", "--profile"])
+    let headless = std::env::var("KOMPOZ_FIREFOX_HEADLESS").map_or(true, |v| v.trim() != "0");
+    let mut firefox = Command::new(binary);
+    if headless {
+        firefox.arg("--headless");
+    }
+    firefox
+        .args(["--no-remote", "--width=1000", "--height=1000", "--profile"])
         .arg(&profile)
         .arg(url)
         .stdout(Stdio::null())
@@ -346,8 +400,19 @@ impl Browser {
 
     /// Opened headless at `url`, its output into `out`'s browser.log (`gpu`: Chrome on the machine's GPU).
     pub(crate) fn open(self, out: &Path, url: &str, gpu: bool) -> Result<Child, String> {
+        self.open_in(out, url, gpu, None)
+    }
+
+    /// As [`open`](Browser::open), in `languages` where given (Chrome's: the others are opened in the machine's).
+    pub(crate) fn open_in(
+        self,
+        out: &Path,
+        url: &str,
+        gpu: bool,
+        languages: Option<BrowserLanguages>,
+    ) -> Result<Child, String> {
         match self {
-            Browser::Chrome => open_chrome(out, url, gpu),
+            Browser::Chrome => open_chrome(out, url, gpu, languages),
             Browser::Firefox => open_firefox(out, url),
             Browser::WebKit => open_webkit(out, url),
         }
@@ -360,6 +425,7 @@ struct Files {
     runner: PathBuf,
     glue: PathBuf,
     webgpu: PathBuf,
+    webgl: PathBuf,
     wasm: PathBuf,
     out: PathBuf,
 }
@@ -416,6 +482,7 @@ fn answer(mut stream: TcpStream, files: &Files, messages: &mpsc::Sender<Message>
         ("GET", "/runner.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.runner)?),
         ("GET", "/kompoz.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.glue)?),
         ("GET", "/webgpu.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.webgpu)?),
+        ("GET", "/webgl.js") => respond(&mut stream, "200 OK", "text/javascript", &std::fs::read(&files.webgl)?),
         ("GET", "/gpu.wasm") => respond(&mut stream, "200 OK", "application/wasm", &std::fs::read(&files.wasm)?),
         ("POST", "/log") => {
             let _ = messages.send(Message::Line(String::from_utf8_lossy(&body).into_owned()));

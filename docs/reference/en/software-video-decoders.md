@@ -34,10 +34,10 @@ Speed in frames a second on 1, 2, 4 and 8 threads (VP9 frame-parallel from 2 thr
 
 ## Showing the frames
 
-A `Frame` becomes a frame for the video renderer without a copy. With kompoz-graphics' `vpx` feature, the `SoftwareFrame` trait (`kompoz_graphics::video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included), and showing it in whatever primaries and transfer H.273 names (XYZ, DCI-P3, sRGB's, the log curves, xvYCC's and the rest included). The video player uses them where the platform can't decode a video: below.
+A `Frame` becomes a frame for the video renderer without a copy. With kompoz-video's `vpx` feature, the `SoftwareFrame` trait (`kompoz_video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included), and showing it in whatever primaries and transfer H.273 names (XYZ, DCI-P3, sRGB's, the log curves, xvYCC's and the rest included). The video player uses them where the platform can't decode a video: below.
 
 ```rust
-use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};
+use kompoz_video::software::{SoftwareFrame, StreamHints};
 
 if let Some(frame) = decoder.decode(&packet)? {
     // BT.709's primaries, transfer and matrix, as the container says.
@@ -109,7 +109,7 @@ takes the track under the mode. How each engine places them:
 On the web the decoders run on threads where the page is cross-origin isolated (`crossOriginIsolated`). The worker
 then loads the threaded decoding module, `decoder-threads.wasm`: kompoz-web-decoder (the worker's side of the web
 platform and the decoders) built for wasm32 with shared memory (`+atomics,+bulk-memory`, its own std).
-`cargo xtask web build <app> --threads` puts it beside the app's module, and `web serve --threads` or
+`kompoz web build --threads` puts it beside the app's module, and `web serve --threads` or
 `dev web --threads` serve the page isolated. The decoders' threads (`kompoz-thread`, std's threads natively) are
 Workers running the same module over the same memory, each with its own stack and thread-locals. They are started
 before the decoders that use them, because a Worker starts only once its maker is back in its event loop. A decoder

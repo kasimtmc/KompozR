@@ -1,0 +1,235 @@
+# (stage 20) KompozR's fuzz targets (cargo-fuzz, libFuzzer): what reads untrusted input — the Kotlin front end, the
+# D-Bus and Wayland decoders, XML, vector drawables, SVG and path data, images, the media codecs, containers and
+# streaming manifests. A workspace of its own: no other build builds it or resolves its dependencies (nobody builds
+# what they didn't add). Run them with `cargo xtask fuzz` (list, run with a time limit; CONTRIBUTING.md), weekly in
+# CI (.github/workflows/fuzz-weekly.yml). Each target needs its group's feature (`required-features`), so a group
+# builds only the crates it fuzzes.
+[package]
+name = "kompoz-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[features]
+kotlin = ["dep:kompoz-kotlin"]
+linux = ["dep:kompoz-platform-sys", "dep:kompoz-platform"]
+graphics = ["dep:kompoz-graphics", "dep:kompoz-resources"]
+codecs = [
+    "dep:kompoz-av1",
+    "dep:kompoz-vpx",
+    "dep:kompoz-theora",
+    "dep:kompoz-opus",
+    "dep:kompoz-vorbis",
+    "dep:kompoz-mp3",
+    "dep:kompoz-flac",
+]
+media = [
+    "dep:kompoz-media-engine",
+    "dep:kompoz-video",
+    "dep:kompoz-media-dash",
+    "dep:kompoz-media-hls",
+    "dep:kompoz-media-smoothstreaming",
+]
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+kompoz-kotlin = { path = "../crates/core/kompoz-kotlin", optional = true }
+kompoz-platform-sys = { path = "../crates/core/kompoz-platform-sys", optional = true }
+kompoz-platform = { path = "../crates/core/kompoz-platform", optional = true }
+kompoz-graphics = { path = "../crates/core/kompoz-graphics", optional = true }
+kompoz-resources = { path = "../crates/libs/kompoz-resources", optional = true }
+# (The Rust code alone: dav1d's assembly isn't instrumented, so the fuzzer couldn't see into it.)
+kompoz-av1 = { path = "../crates/libs/kompoz-av1", default-features = false, features = [
+    "bitdepth_8",
+    "bitdepth_16",
+], optional = true }
+kompoz-vpx = { path = "../crates/libs/kompoz-vpx", optional = true }
+kompoz-theora = { path = "../crates/libs/kompoz-theora", optional = true }
+kompoz-opus = { path = "../crates/libs/kompoz-opus", optional = true }
+kompoz-vorbis = { path = "../crates/libs/kompoz-vorbis", optional = true }
+kompoz-mp3 = { path = "../crates/libs/kompoz-mp3", optional = true }
+kompoz-flac = { path = "../crates/libs/kompoz-flac", optional = true }
+kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", features = [
+    "av1",
+    "vpx",
+    "theora",
+    "opus",
+    "vorbis",
+    "flac",
+    "mp3",
+], optional = true }
+kompoz-video = { path = "../crates/libs/kompoz-video", optional = true }
+kompoz-media-dash = { path = "../crates/libs/kompoz-media-dash", optional = true }
+kompoz-media-hls = { path = "../crates/libs/kompoz-media-hls", optional = true }
+kompoz-media-smoothstreaming = { path = "../crates/libs/kompoz-media-smoothstreaming", optional = true }
+
+# Fuzzing's own build: optimized, with line tables for the crashes' backtraces.
+[profile.release]
+debug = "line-tables-only"
+
+[[bin]]
+name = "kotlin_parse"
+path = "fuzz_targets/kotlin_parse.rs"
+required-features = ["kotlin"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "kotlin_translate"
+path = "fuzz_targets/kotlin_translate.rs"
+required-features = ["kotlin"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dbus_message"
+path = "fuzz_targets/dbus_message.rs"
+required-features = ["linux"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wayland_events"
+path = "fuzz_targets/wayland_events.rs"
+required-features = ["linux"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xml"
+path = "fuzz_targets/xml.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vector_drawable"
+path = "fuzz_targets/vector_drawable.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "svg"
+path = "fuzz_targets/svg.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_data"
+path = "fuzz_targets/path_data.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image"
+path = "fuzz_targets/image.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "av1"
+path = "fuzz_targets/av1.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vp8"
+path = "fuzz_targets/vp8.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vp9"
+path = "fuzz_targets/vp9.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "theora"
+path = "fuzz_targets/theora.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "opus"
+path = "fuzz_targets/opus.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vorbis"
+path = "fuzz_targets/vorbis.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mp3"
+path = "fuzz_targets/mp3.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "flac"
+path = "fuzz_targets/flac.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "media_probe"
+path = "fuzz_targets/media_probe.rs"
+required-features = ["media"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "media_demux"
+path = "fuzz_targets/media_demux.rs"
+required-features = ["media"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "manifests"
+path = "fuzz_targets/manifests.rs"
+required-features = ["media"]
+test = false
+doc = false
+bench = false

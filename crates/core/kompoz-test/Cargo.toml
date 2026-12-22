@@ -1,0 +1,23 @@
+[package]
+name = "kompoz-test"
+description = "KompozR's headless UI testing (androidx.compose.ui.test): KompozTestRule, finders and assertions over the semantics tree, a virtual clock, a recording canvas, a test Text"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
+kompoz-foundation = { path = "../kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
+kompoz-lifecycle = { path = "../kompoz-lifecycle", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../kompoz-ui", version = "0.4.0" }

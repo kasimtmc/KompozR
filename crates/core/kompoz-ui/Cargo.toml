@@ -1,0 +1,94 @@
+[package]
+name = "kompoz-ui"
+description = "KompozR's UI core (androidx.compose.ui): layout nodes, modifier node chains, measure and layout, intrinsics, alignment lines, drawing, semantics, the host, and what an app asks of its platform (focus and input, clipboard, drag and drop, autofill, back, windows, haptics, the authentication prompt)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
+# (the host is the app's lifecycle owner: LocalLifecycleOwner, as CMP's ui is)
+kompoz-lifecycle = { path = "../kompoz-lifecycle", version = "0.4.0" }
+# (the host is the app's root navigation event dispatcher owner, back handling is on it: CMP's ui depends on
+# navigationevent)
+kompoz-navigationevent = { path = "../kompoz-navigationevent", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
+parking_lot.workspace = true
+
+[dev-dependencies]
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-test = { path = "../kompoz-test" }
+
+[[test]]
+name = "graphics_context"
+harness = false
+
+[[test]]
+name = "ui"
+harness = false
+
+[[test]]
+name = "tree"
+harness = false
+
+[[test]]
+name = "layouts"
+harness = false
+
+[[test]]
+name = "spatial"
+harness = false
+
+[[test]]
+name = "input"
+harness = false
+
+[[test]]
+name = "draw"
+harness = false
+
+[[test]]
+name = "display_list"
+harness = false
+
+[[test]]
+name = "focus"
+harness = false
+
+[[test]]
+name = "semantics"
+harness = false
+
+[[test]]
+name = "windows"
+harness = false
+
+[[test]]
+name = "test_rule"
+harness = false
+
+[[test]]
+name = "rulers"
+harness = false
+
+[[test]]
+name = "text"
+harness = false
+
+[[test]]
+name = "platform"
+harness = false
+
+[[test]]
+name = "lookahead"
+harness = false

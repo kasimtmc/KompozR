@@ -1,0 +1,3007 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_runtime's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_runtime
+item	ALL	ALL	Constant	timing	Part		None	[Part; 15]	REACHABLE
+item	AM	AM	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	AM_PM	AM_PM	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	APRIL	APRIL	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	AUGUST	AUGUST	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	AndroidLocaleList	new	Function	kt::android_os	AndroidLocaleList		None	AndroidLocaleList	REACHABLE
+param	list	list	impl IntoIterator<Item = JavaLocale>	none		1
+item	AndroidLocaleList.forLanguageTags	for_language_tags	Function	kt::android_os	AndroidLocaleList		None	AndroidLocaleList	REACHABLE
+param	list	list	&str	none		0
+item	AndroidLocaleList.getAdjustedDefault	get_adjusted_default	Function	kt::android_os	AndroidLocaleList		None	AndroidLocaleList	REACHABLE
+item	AndroidLocaleList.getDefault	get_default	Function	kt::android_os	AndroidLocaleList		None	AndroidLocaleList	REACHABLE
+item	AndroidLocaleList.getEmptyLocaleList	get_empty_locale_list	Function	kt::android_os	AndroidLocaleList		None	AndroidLocaleList	REACHABLE
+item	Array	Array	Function	kt::collections			None	Vec<T>	ASYNC_TWIN|REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> T	none		0	FnMut	1	i32	T		0	0
+item	ArrayList	ArrayList	Function	kt::collections			None	MutableList<T>	REACHABLE|TURBOFISH
+item	AutoCloseable	AutoCloseable	Function	kt::closeable			None	Rc<dyn AutoCloseable>	REACHABLE
+param	close_action	closeAction	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	BAKLAVA	BAKLAVA	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	BASE	BASE	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	BASE_1_1	BASE_1_1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	BOOLEAN	BOOLEAN	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	BRAND	BRAND	Function	kt::android_os	Build		None	String	REACHABLE
+item	BYTE	BYTE	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	Bool	Bool	Variant	saved_value	SavedValue		None	SavedValue	
+param	0	0	bool	none		0
+item	Boolean	Boolean	Variant	saved_value	SerialKind		None	SerialKind	
+item	BooleanArray	BooleanArray	Function	kt::collections			None	Vec<bool>	REACHABLE
+param	size	size	i32	none		0
+item	BooleanArray	BooleanArray_init	Function	kt::collections			None	Vec<bool>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> bool	none		0	FnMut	1	i32	bool		0	0
+item	Byte	Byte	Variant	saved_value	SerialKind		None	SerialKind	
+item	ByteArray	ByteArray	Function	kt::collections			None	Vec<u8>	REACHABLE
+param	size	size	i32	none		0
+item	ByteArray	ByteArray_init	Function	kt::collections			None	Vec<u8>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> u8	none		0	FnMut	1	i32	u8		0	0
+item	CANADA	CANADA	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	CANADA_FRENCH	CANADA_FRENCH	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	CHAR	CHAR	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	CHINA	CHINA	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	CHINESE	CHINESE	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	CODENAME	CODENAME	Function	kt::android_os	BuildVersion		None	String	REACHABLE
+item	CUPCAKE	CUPCAKE	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	CUR_DEVELOPMENT	CUR_DEVELOPMENT	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	Calendar.getInstance	get_instance	Function	kt::java_util	Calendar		None	Calendar	REACHABLE
+item	Calendar.getInstance	get_instance_for	Function	kt::java_util	Calendar		None	Calendar	REACHABLE
+param	a_locale	aLocale	JavaLocale	none		0
+item	Calendar.getInstance	get_instance_in	Function	kt::java_util	Calendar		None	Calendar	REACHABLE
+param	zone	zone	TimeZone	none		0
+item	Calendar.getInstance	get_instance_in_for	Function	kt::java_util	Calendar		None	Calendar	REACHABLE
+param	zone	zone	TimeZone	none		0
+param	a_locale	aLocale	JavaLocale	none		0
+item	Char	Char	Variant	saved_value	SerialKind		None	SerialKind	
+item	CharArray	CharArray	Function	kt::collections			None	Vec<char>	REACHABLE
+param	size	size	i32	none		0
+item	CharArray	CharArray_init	Function	kt::collections			None	Vec<char>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> char	none		0	FnMut	1	i32	char		0	0
+item	Class	Class	Variant	saved_value	SerialKind		None	SerialKind	
+item	Comments	Comments	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
+item	Contextual	Contextual	Variant	saved_value	SerialKind		None	SerialKind	
+item	DATE	DATE	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	DAYS	DAYS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
+item	DAY_OF_MONTH	DAY_OF_MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	DAY_OF_WEEK	DAY_OF_WEEK	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	DAY_OF_WEEK_IN_MONTH	DAY_OF_WEEK_IN_MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	DAY_OF_YEAR	DAY_OF_YEAR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	DECEMBER	DECEMBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	DEFAULT_CLOSURE_ID	DEFAULT_CLOSURE_ID	Value	private			None	Option<u64>	
+item	DEVICE	DEVICE	Function	kt::android_os	Build		None	String	REACHABLE
+item	DONUT	DONUT	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	DOUBLE	DOUBLE	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	DST_OFFSET	DST_OFFSET	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	Date	new	Function	kt::java_util	Date		None	Date	REACHABLE
+item	Date	of_millis	Function	kt::java_util	Date		None	Date	REACHABLE
+param	date	date	i64	none		0
+item	DayOfWeek.of	of	Function	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+param	day_of_week	dayOfWeek	i32	none		0
+item	Device	Device	Variant	timing	Part		None	Part	REACHABLE
+item	DisposableEffect	DisposableEffect	Function	remember			None	()	INLINE|KOMPOZABLE
+param	keys	keys	K	none		0
+param	effect	effect	impl FnOnce() -> DisposableEffectResult + 'static	none		0	FnOnce	0	DisposableEffectResult		0	0
+item	DotMatchesAll	DotMatchesAll	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
+item	Double	Double	Variant	saved_value	SavedValue		None	SavedValue	
+param	0	0	f64	none		0
+item	Double	Double	Variant	saved_value	SerialKind		None	SerialKind	
+item	DoubleArray	DoubleArray	Function	kt::collections			None	Vec<f64>	REACHABLE
+param	size	size	i32	none		0
+item	DoubleArray	DoubleArray_init	Function	kt::collections			None	Vec<f64>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> f64	none		0	FnMut	1	i32	f64		0	0
+item	E	E	Value	kt::math			None	f64	REACHABLE
+item	ECLAIR	ECLAIR	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	ECLAIR_0_1	ECLAIR_0_1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	ECLAIR_MR1	ECLAIR_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	ENGLISH	ENGLISH	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	ERA	ERA	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	Enum	Enum	Variant	saved_value	SerialKind		None	SerialKind	
+item	FEBRUARY	FEBRUARY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	FIELD_COUNT	FIELD_COUNT	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	FINGERPRINT	FINGERPRINT	Function	kt::android_os	Build		None	String	REACHABLE
+item	FLOAT	FLOAT	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	FRANCE	FRANCE	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	FRENCH	FRENCH	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	FRIDAY	FRIDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+item	FRIDAY	FRIDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	FROYO	FROYO	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	Failure	Failure	Variant	snapshot	SnapshotApplyResult		None	SnapshotApplyResult	
+item	Float	Float	Variant	saved_value	SerialKind		None	SerialKind	
+item	FloatArray	FloatArray	Function	kt::collections			None	Vec<f32>	REACHABLE
+param	size	size	i32	none		0
+item	FloatArray	FloatArray_init	Function	kt::collections			None	Vec<f32>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> f32	none		0	FnMut	1	i32	f32		0	0
+item	FontFiles	FontFiles	Variant	timing	Part		None	Part	REACHABLE
+item	FontMatch	FontMatch	Variant	timing	Part		None	Part	REACHABLE
+item	FontScan	FontScan	Variant	timing	Part		None	Part	REACHABLE
+item	FontScanAhead	FontScanAhead	Variant	timing	Part		None	Part	REACHABLE
+item	GERMAN	GERMAN	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	GERMANY	GERMANY	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	GINGERBREAD	GINGERBREAD	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	GINGERBREAD_MR1	GINGERBREAD_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	Glyphs	Glyphs	Variant	timing	Part		None	Part	REACHABLE
+item	HARDWARE	HARDWARE	Function	kt::android_os	Build		None	String	REACHABLE
+item	HONEYCOMB	HONEYCOMB	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	HONEYCOMB_MR1	HONEYCOMB_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	HONEYCOMB_MR2	HONEYCOMB_MR2	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	HOUR	HOUR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	HOURS	HOURS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
+item	HOUR_OF_DAY	HOUR_OF_DAY	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	HashMap	HashMap	Function	kt::collections			None	MutableMap<K, V>	REACHABLE|TURBOFISH
+item	HashSet	HashSet	Function	kt::collections			None	MutableSet<T>	REACHABLE|TURBOFISH
+item	Hinter	Hinter	Variant	timing	Part		None	Part	REACHABLE
+item	ICE_CREAM_SANDWICH	ICE_CREAM_SANDWICH	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	ICE_CREAM_SANDWICH_MR1	ICE_CREAM_SANDWICH_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	INCREMENTAL	INCREMENTAL	Function	kt::android_os	BuildVersion		None	String	REACHABLE
+item	INFINITE	INFINITE	Constant	kt::duration	Duration		None	Duration	REACHABLE
+item	INT	INT	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	ITALIAN	ITALIAN	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	ITALY	ITALY	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	IgnoreCase	IgnoreCase	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
+item	Instant.now	now	Function	kt::java_time	Instant		None	Instant	REACHABLE
+item	Instant.ofEpochMilli	of_epoch_milli	Function	kt::java_time	Instant		None	Instant	REACHABLE
+param	epoch_milli	epochMilli	i64	none		0
+item	Instant.ofEpochSecond	of_epoch_second	Function	kt::java_time	Instant		None	Instant	REACHABLE
+param	epoch_second	epochSecond	i64	none		0
+item	Int	Int	Variant	saved_value	SavedValue		None	SavedValue	
+param	0	0	i64	none		0
+item	Int	Int	Variant	saved_value	SerialKind		None	SerialKind	
+item	IntArray	IntArray	Function	kt::collections			None	Vec<i32>	REACHABLE
+param	size	size	i32	none		0
+item	IntArray	IntArray_init	Function	kt::collections			None	Vec<i32>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> i32	none		0	FnMut	1	i32	i32		0	0
+item	JANUARY	JANUARY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	JAPAN	JAPAN	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	JAPANESE	JAPANESE	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	JELLY_BEAN	JELLY_BEAN	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	JELLY_BEAN_MR1	JELLY_BEAN_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	JELLY_BEAN_MR2	JELLY_BEAN_MR2	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	JULY	JULY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	JUNE	JUNE	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	JavaFile	in_dir	Function	kt::java_io	JavaFile		None	JavaFile	REACHABLE
+param	parent	parent	&str	none		0
+param	child	child	&str	none		0
+item	JavaFile	new	Function	kt::java_io	JavaFile		None	JavaFile	REACHABLE
+param	pathname	pathname	&str	none		0
+item	JavaLocale	new	Function	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+param	language	language	&str	none		0
+item	JavaLocale	with_country	Function	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+param	language	language	&str	none		0
+param	country	country	&str	none		0
+item	JavaLocale	with_variant	Function	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+param	language	language	&str	none		0
+param	country	country	&str	none		0
+param	variant	variant	&str	none		0
+item	JavaLocale.forLanguageTag	for_language_tag	Function	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+param	language_tag	languageTag	&str	none		0
+item	JavaLocale.getDefault	get_default	Function	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	JavaLocale.setDefault	set_default	Function	kt::java_util	JavaLocale		None	()	REACHABLE
+param	new_locale	newLocale	JavaLocale	none		0
+item	KITKAT	KITKAT	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	KITKAT_WATCH	KITKAT_WATCH	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	KOREA	KOREA	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	KOREAN	KOREAN	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	KompozitionLocalProvider	KompozitionLocalProvider	Function	local			None	R	INLINE|KOMPOZABLE
+param	values	values	&[ProvidedValue]	none		1
+param	content	content	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	KompozitionLocalProviderContext	KompozitionLocalProviderContext	Function	local			None	R	INLINE|KOMPOZABLE
+param	context	context	&KompozitionLocalContext	none		0
+param	content	content	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	LOLLIPOP	LOLLIPOP	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	LOLLIPOP_MR1	LOLLIPOP_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	LONG	LONG	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	LinkedHashMap	LinkedHashMap	Function	kt::collections			None	MutableMap<K, V>	REACHABLE|TURBOFISH
+item	LinkedHashSet	LinkedHashSet	Function	kt::collections			None	MutableSet<T>	REACHABLE|TURBOFISH
+item	List	List	Function	kt::collections			None	Vec<T>	ASYNC_TWIN|REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> T	none		0	FnMut	1	i32	T		0	0
+item	List	List	Variant	saved_value	SavedValue		None	SavedValue	
+param	0	0	Arc<Vec<SavedValue>>	none		0
+item	List	List	Variant	saved_value	SerialKind		None	SerialKind	
+item	Literal	Literal	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
+item	Live	Live	Variant	kt::mutable	ListView		None	ListView	REACHABLE
+param	0	0	Rc<dyn Fn() -> Vec<T>>	none		0
+item	Live	Live	Variant	kt::mutable	SetView		None	SetView	REACHABLE
+param	0	0	Rc<dyn Fn() -> KtSet<T>>	none		0
+param	1	1	Option<Rc<dyn Fn(T) -> bool>>	none		0
+item	LocalDate.of	of	Function	kt::java_time	LocalDate		None	LocalDate	REACHABLE
+param	year	year	i32	none		0
+param	month	month	i32	none		0
+param	day_of_month	dayOfMonth	i32	none		0
+item	LocalDate.ofEpochDay	of_epoch_day	Function	kt::java_time	LocalDate		None	LocalDate	REACHABLE
+param	epoch_day	epochDay	i64	none		0
+item	LocalSaveableStateRegistry	LocalSaveableStateRegistry	Value	saveable			None	KompozitionLocal<Option<SaveableStateRegistry>>	
+item	Long	Long	Variant	saved_value	SerialKind		None	SerialKind	
+item	LongArray	LongArray	Function	kt::collections			None	Vec<i64>	REACHABLE
+param	size	size	i32	none		0
+item	LongArray	LongArray_init	Function	kt::collections			None	Vec<i64>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> i64	none		0	FnMut	1	i32	i64		0	0
+item	M	M	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	MANUFACTURER	MANUFACTURER	Function	kt::android_os	Build		None	String	REACHABLE
+item	MARCH	MARCH	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	MAY	MAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	MICROSECONDS	MICROSECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
+item	MILLISECOND	MILLISECOND	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	MILLISECONDS	MILLISECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
+item	MINUTE	MINUTE	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	MINUTES	MINUTES	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
+item	MODEL	MODEL	Function	kt::android_os	Build		None	String	REACHABLE
+item	MONDAY	MONDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+item	MONDAY	MONDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	MONTH	MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	Map	Map	Variant	saved_value	SavedValue		None	SavedValue	
+param	0	0	Arc<BTreeMap<String, SavedValue>>	none		0
+item	Map	Map	Variant	saved_value	SerialKind		None	SerialKind	
+item	Multiline	Multiline	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
+item	Mutable	Mutable	Variant	kt::mutable	ListView		None	ListView	REACHABLE
+param	0	0	MutableList<T>	none		0
+item	Mutable	Mutable	Variant	kt::mutable	MapView		None	MapView	REACHABLE
+param	0	0	MutableMap<K, V>	none		0
+item	Mutable	Mutable	Variant	kt::mutable	SetView		None	SetView	REACHABLE
+param	0	0	MutableSet<T>	none		0
+item	MutableList	MutableList	Function	kt::collections			None	MutableList<T>	ASYNC_TWIN|REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> T	none		0	FnMut	1	i32	T		0	0
+item	N	N	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	NANOSECONDS	NANOSECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
+item	NOVEMBER	NOVEMBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	N_MR1	N_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	Null	Null	Variant	saved_value	SavedValue		None	SavedValue	
+item	O	O	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	OCTOBER	OCTOBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	O_MR1	O_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	Object	Object	Variant	saved_value	SerialKind		None	SerialKind	
+item	P	P	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	PI	PI	Value	kt::math			None	f64	REACHABLE
+item	PM	PM	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	PRC	PRC	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	PREVIEW_SDK_INT	PREVIEW_SDK_INT	Function	kt::android_os	BuildVersion		None	i32	REACHABLE
+item	PRODUCT	PRODUCT	Function	kt::android_os	Build		None	String	REACHABLE
+item	Pair	Pair	Function	kt::collections			None	(A, B)	REACHABLE
+param	first	first	A	none		0
+param	second	second	B	none		0
+item	Parcel.obtain	obtain	Function	kt::android_os	Parcel		None	Parcel	REACHABLE
+item	PathSplit	PathSplit	Variant	timing	Part		None	Part	REACHABLE
+item	PipelineWait	PipelineWait	Variant	timing	Part		None	Part	REACHABLE
+item	Pipelines	Pipelines	Variant	timing	Part		None	Part	REACHABLE
+item	PipelinesAhead	PipelinesAhead	Variant	timing	Part		None	Part	REACHABLE
+item	PrimitiveSerialDescriptor	PrimitiveSerialDescriptor	Function	serialization			None	SerialDescriptor	
+param	serial_name	serialName	&str	none		0
+param	kind	kind	SerialKind	none		0
+item	ProvideSaveableStateRegistry	ProvideSaveableStateRegistry	Function	saveable			None	()	INLINE|KOMPOZABLE
+param	registry	registry	&SaveableStateRegistry	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	Q	Q	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	R	R	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	RELEASE	RELEASE	Function	kt::android_os	BuildVersion		None	String	REACHABLE
+item	ROOT	ROOT	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	Random	Random	Function	kt::random			None	Random	REACHABLE
+param	seed	seed	i32	none		0
+item	Regex	Regex	Function	kt::regex			None	Regex	REACHABLE
+param	pattern	pattern	&str	none		0
+item	Regex	new	Function	kt::regex	Regex		None	Regex	REACHABLE
+param	pattern	pattern	&str	none		0
+item	Regex	with_option	Function	kt::regex	Regex		None	Regex	REACHABLE
+param	pattern	pattern	&str	none		0
+param	option	option	RegexOption	none		0
+item	Regex	with_options	Function	kt::regex	Regex		None	Regex	REACHABLE
+param	pattern	pattern	&str	none		0
+param	options	options	impl IntoIterator<Item = RegexOption>	none		0
+item	Regex.escape	escape	Function	kt::regex	Regex		None	String	REACHABLE
+param	literal	literal	&str	none		0
+item	Regex.escapeReplacement	escape_replacement	Function	kt::regex	Regex		None	String	REACHABLE
+param	literal	literal	&str	none		0
+item	Regex.fromLiteral	from_literal	Function	kt::regex	Regex		None	Regex	REACHABLE
+param	literal	literal	&str	none		0
+item	ReusableContent	ReusableContent	Function	context			None	()	INLINE|KOMPOZABLE
+param	key	key	K	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	ReusableContentHost	ReusableContentHost	Function	context			None	()	INLINE|KOMPOZABLE
+param	active	active	bool	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	ReusableSaveableStateProvider	ReusableSaveableStateProvider	Method	saveable	SaveableStateHolder		Ref	()	
+param	key	key	&str	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	S	S	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	SATURDAY	SATURDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+item	SATURDAY	SATURDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	SDK_INT	SDK_INT	Function	kt::android_os	BuildVersion		None	i32	REACHABLE
+item	SECOND	SECOND	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	SECONDS	SECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
+item	SECURITY_PATCH	SECURITY_PATCH	Function	kt::android_os	BuildVersion		None	String	REACHABLE
+item	SEPTEMBER	SEPTEMBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	SHORT	SHORT	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	SIMPLIFIED_CHINESE	SIMPLIFIED_CHINESE	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	STRING	STRING	Constant	serialization	PrimitiveKind		None	SerialKind	
+item	SUNDAY	SUNDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+item	SUNDAY	SUNDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	S_V2	S_V2	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	SaveableStateProvider	SaveableStateProvider	Method	saveable	SaveableStateHolder		Ref	()	
+param	key	key	&str	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	Segmenting	Segmenting	Variant	timing	Part		None	Part	REACHABLE
+item	Shaping	Shaping	Variant	timing	Part		None	Part	REACHABLE
+item	Short	Short	Variant	saved_value	SerialKind		None	SerialKind	
+item	ShouldPauseCallback	ShouldPauseCallback	FunInterface	context			None	ShouldPauseCallback	
+param	block	block	impl ShouldPauseCallback	none		0	Fn	0	bool		0	0
+item	SideEffect	SideEffect	Function	remember			None	()	INLINE|KOMPOZABLE
+param	effect	effect	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
+item	SimpleDateFormat	new	Function	kt::java_text	SimpleDateFormat		None	SimpleDateFormat	REACHABLE
+param	pattern	pattern	&str	none		0
+item	SimpleDateFormat	with_locale	Function	kt::java_text	SimpleDateFormat		None	SimpleDateFormat	REACHABLE
+param	pattern	pattern	&str	none		0
+param	locale	locale	JavaLocale	none		0
+item	String	String	Variant	saved_value	SavedValue		None	SavedValue	
+param	0	0	String	none		0
+item	String	String	Variant	saved_value	SerialKind		None	SerialKind	
+item	String.format	format	Function	kt::format			None	String	REACHABLE
+param	format	format	&str	none		0
+param	args	args	&[&dyn KtToString]	none		1
+item	Success	Success	Variant	snapshot	SnapshotApplyResult		None	SnapshotApplyResult	
+item	TAIWAN	TAIWAN	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	THURSDAY	THURSDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+item	THURSDAY	THURSDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	TIRAMISU	TIRAMISU	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	TODO	TODO	Function	kt			None	!	REACHABLE
+param	reason	reason	Option<&str>	kotlin	null	0
+item	TRADITIONAL_CHINESE	TRADITIONAL_CHINESE	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	TUESDAY	TUESDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+item	TUESDAY	TUESDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	TextLayout	TextLayout	Variant	timing	Part		None	Part	REACHABLE
+item	TimeZone.getDefault	get_default	Function	kt::java_util	TimeZone		None	TimeZone	REACHABLE
+item	TimeZone.getTimeZone	get_time_zone	Function	kt::java_util	TimeZone		None	TimeZone	REACHABLE
+param	id	ID	&str	none		0
+item	TimeZone.setDefault	set_default	Function	kt::java_util	TimeZone		None	()	REACHABLE
+param	zone	zone	Option<TimeZone>	none		0
+item	Triple	Triple	Function	kt::collections			None	(A, B, C)	REACHABLE
+param	first	first	A	none		0
+param	second	second	B	none		0
+param	third	third	C	none		0
+item	UK	UK	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	UNDECIMBER	UNDECIMBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	UNKNOWN	UNKNOWN	Constant	kt::android_os	Build		None	&'static str	REACHABLE
+item	UPSIDE_DOWN_CAKE	UPSIDE_DOWN_CAKE	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	US	US	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	UUID	new	Function	kt::java_util	UUID		None	UUID	REACHABLE
+param	most_sig_bits	mostSigBits	i64	none		0
+param	least_sig_bits	leastSigBits	i64	none		0
+item	UUID.fromString	from_string	Function	kt::java_util	UUID		None	UUID	REACHABLE
+param	name	name	&str	none		0
+item	UUID.randomUUID	random_uuid	Function	kt::java_util	UUID		None	UUID	REACHABLE
+item	UnixLines	UnixLines	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
+item	VANILLA_ICE_CREAM	VANILLA_ICE_CREAM	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	Values	Values	Variant	kt::mutable	ListView		None	ListView	REACHABLE
+param	0	0	Rc<Vec<T>>	none		0
+item	Values	Values	Variant	kt::mutable	MapView		None	MapView	REACHABLE
+param	0	0	Rc<KtMap<K, V>>	none		0
+item	Values	Values	Variant	kt::mutable	SetView		None	SetView	REACHABLE
+param	0	0	Rc<KtSet<T>>	none		0
+item	WEDNESDAY	WEDNESDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
+item	WEDNESDAY	WEDNESDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	WEEK_OF_MONTH	WEEK_OF_MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	WEEK_OF_YEAR	WEEK_OF_YEAR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	Window	Window	Variant	timing	Part		None	Part	REACHABLE
+item	YEAR	YEAR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	YearMonth.from	year_month	Method	kt::java_time	LocalDate		Ref	YearMonth	REACHABLE
+item	YearMonth.of	of	Function	kt::java_time	YearMonth		None	YearMonth	REACHABLE
+param	year	year	i32	none		0
+param	month	month	i32	none		0
+item	ZERO	ZERO	Constant	kt::duration	Duration		None	Duration	REACHABLE
+item	ZONE_OFFSET	ZONE_OFFSET	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	ZoneId.of	of	Function	kt::java_time	ZoneId		None	ZoneId	REACHABLE
+param	zone_id	zoneId	&str	none		0
+item	ZoneId.systemDefault	system_default	Function	kt::java_time	ZoneId		None	ZoneId	REACHABLE
+item	abs	abs	Function	kt::math			None	N	REACHABLE
+param	x	x	N	none		0
+item	absolutePath	absolute_path	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
+item	absoluteValue	absolute_value	Method	kt::duration	Duration		Ref	Duration	REACHABLE
+item	absoluteValue	absolute_value	Method	kt::math		KtFloat	Value	Self	REACHABLE
+item	acos	acos	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	add	add	Method	collections	SnapshotStateList		Ref	()	
+param	item	item	T	none		0
+item	add	add	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
+param	element	element	Self::Item	none		0
+item	add	add_at	Method	kt::collections		KtMutableList	RefMut	()	REACHABLE
+param	index	index	i32	none		0
+param	element	element	Self::Item	none		0
+item	add	add	Method	kt::collections	KtSet		RefMut	bool	REACHABLE
+param	element	element	T	none		0
+item	add	add_at_index	Method	kt::collections	SnapshotStateList		Ref	()	REACHABLE
+param	index	index	i32	none		0
+param	element	element	T	none		0
+item	add	add	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+param	amount	amount	i32	none		0
+item	add	add	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	add	add_at	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+param	index	index	i32	none		0
+param	element	element	T	none		0
+item	add	add	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	add	add	Function	timing			None	()	REACHABLE
+param	part	part	Part	none		0
+param	nanos	nanos	u64	none		0
+item	addAll	add_all	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
+param	elements	elements	I	none		0
+item	addAll	add_all	Method	kt::collections	SnapshotStateList		Ref	bool	REACHABLE
+param	elements	elements	impl IntoIterator<Item = T>	none		0
+item	addAll	add_all	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	elements	elements	impl IntoIterator<Item = T>	none		0
+item	addAll	add_all_at	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	index	index	i32	none		0
+param	elements	elements	impl IntoIterator<Item = T>	none		0
+item	addAll	add_all	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	elements	elements	impl IntoIterator<Item = T>	none		0
+item	addAt	add_at	Method	collections	SnapshotStateList		Ref	()	
+param	index	index	usize	none		0
+param	item	item	T	none		0
+item	after	after	Method	kt::java_util	Calendar		Ref	bool	REACHABLE
+param	when	when	&Calendar	none		0
+item	after	after	Method	kt::java_util	Date		Ref	bool	REACHABLE
+param	when	when	Date	none		0
+item	all	all	Method	kt::collections		KtList	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	all	all	Method	kt::collections		KtMapExt	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut((Self::K, Self::V)) -> bool	none		0	FnMut	1	(Self::K, Self::V)	bool		0	0
+item	all	all	Method	kt::string		KtStr	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(char) -> bool	none		0	FnMut	1	char	bool		0	0
+item	also	also	Method	kt::null		KtScope	Value	Self	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce(Self)	none		0	FnOnce	1	Self	()		0	0
+item	any	any	Method	kt::collections		KtList	Ref	bool	REACHABLE
+item	any	any_that	Method	kt::collections		KtList	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	any	any_that	Method	kt::collections		KtMapExt	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut((Self::K, Self::V)) -> bool	none		0	FnMut	1	(Self::K, Self::V)	bool		0	0
+item	any	any_that	Method	kt::string		KtStr	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(char) -> bool	none		0	FnMut	1	char	bool		0	0
+item	apply	apply	Method	context	PausedComposition		Ref	()	
+item	apply	apply	Method	kt::null		KtScope	Value	Self	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce(&mut Self)	none		0	FnOnce	1	&mut Self	()		0	0
+item	apply	apply	Method	snapshot	MutableSnapshot		Ref	SnapshotApplyResult	
+item	applyPattern	apply_pattern	Method	kt::java_text	SimpleDateFormat		Ref	()	REACHABLE
+param	pattern	pattern	&str	none		0
+item	arrayListOf	array_list_of	Function	kt::collections			None	MutableList<I::Item>	REACHABLE
+param	elements	elements	I	none		1
+item	arrayOf	array_of	Function	kt::collections			None	Vec<I::Item>	REACHABLE
+param	elements	elements	I	none		1
+item	arrayOfNulls	array_of_nulls	Function	kt::collections			None	Vec<Option<T>>	REACHABLE|TURBOFISH
+param	size	size	i32	none		0
+item	asAny	as_any	Method	kt::object		KtObject	Ref	&dyn Any	REACHABLE
+item	asBool	as_bool	Method	saved_value	SavedValue		Ref	Option<bool>	
+item	asF64	as_f64	Method	saved_value	SavedValue		Ref	Option<f64>	
+item	asInt	as_int	Method	saved_value	SavedValue		Ref	Option<i64>	
+item	asList	as_list	Method	saved_value	SavedValue		Ref	Option<&[SavedValue]>	
+item	asMap	as_map	Method	saved_value	SavedValue		Ref	Option<&BTreeMap<String, SavedValue>>	
+item	asMillis	as_millis	Method	clock	UnixTime		Value	i64	CONST|REACHABLE
+item	asMutable	as_mutable	Method	kt::mutable	ListView		Ref	Option<MutableList<T>>	REACHABLE
+item	asMutable	as_mutable	Method	kt::mutable	MapView		Ref	Option<MutableMap<K, V>>	REACHABLE
+item	asMutable	as_mutable	Method	kt::mutable	SetView		Ref	Option<MutableSet<T>>	REACHABLE
+item	asNanos	as_nanos	Method	clock	UnixTime		Value	i128	CONST|REACHABLE
+item	asSecs	as_secs	Method	clock	UnixTime		Value	i64	CONST|REACHABLE
+item	asSharedState	as_shared_state	Method	state	MutableState		Ref	SharedState<T>	
+item	asSlice	as_slice	Method	kt::collections	KtMap		Ref	&[(K, V)]	REACHABLE
+item	asSlice	as_slice	Method	kt::collections	KtSet		Ref	&[T]	REACHABLE
+item	asState	as_state	Method	state	SharedState		Ref	State<T>	
+item	asStr	as_str	Method	saved_value	SavedValue		Ref	Option<&str>	
+item	asin	asin	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	associate	associate	Method	kt::collections		KtList	Ref	KtMap<K, V>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item) -> (K, V)	none		0	FnMut	1	Self::Item	(K, V)		0	0
+item	associateBy	associate_by	Method	kt::collections		KtList	Ref	KtMap<K, Self::Item>	ASYNC_TWIN|REACHABLE
+param	key_selector	keySelector	impl FnMut(Self::Item) -> K	none		0	FnMut	1	Self::Item	K		0	0
+item	associateWith	associate_with	Method	kt::collections		KtList	Ref	KtMap<Self::Item, V>	ASYNC_TWIN|REACHABLE
+param	value_selector	valueSelector	impl FnMut(Self::Item) -> V	none		0	FnMut	1	Self::Item	V		0	0
+item	atDay	at_day	Method	kt::java_time	YearMonth		Ref	LocalDate	REACHABLE
+param	day_of_month	dayOfMonth	i32	none		0
+item	atZone	at_zone	Method	kt::java_time	Instant		Ref	ZonedDateTime	REACHABLE
+param	zone	zone	ZoneId	none		0
+item	atan	atan	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	atan2	atan2	Function	kt::math			None	F	REACHABLE
+param	y	y	F	none		0
+param	x	x	F	none		0
+item	average	average	Method	kt::collections		KtList	Ref	f64	REACHABLE
+item	before	before	Method	kt::java_util	Calendar		Ref	bool	REACHABLE
+param	when	when	&Calendar	none		0
+item	before	before	Method	kt::java_util	Date		Ref	bool	REACHABLE
+param	when	when	Date	none		0
+item	call	call	Method	movable	MovableContent		Ref	()	
+item	call	call	Method	movable	MovableContentOf		Ref	()	
+param	p	p	P	none		0
+item	callWith	call_with	Method	private		CallWith	Value	Self::Output	
+param	a	a	A	none		0
+item	canBeSaved	can_be_saved	Method	saveable	SaveableStateRegistry		Ref	bool	
+param	value	value	&SavedValue	none		0
+item	cancel	cancel	Method	context	PausedComposition		Ref	()	
+item	capture	capture	Function	private			None	T	
+param	value	value	&T	none		0
+item	captured	captured	Function	kt::reference			None	E	REACHABLE|TURBOFISH
+item	capturing	capturing	Function	kt::reference			None	Capturing	REACHABLE
+param	env	env	E	none		0
+item	cause	cause	Method	kt::throwable	Throwable		Ref	Option<Throwable>	REACHABLE
+item	cbrt	cbrt	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	ceil	ceil	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	check	check	Function	kt			None	()	ASYNC_TWIN|REACHABLE
+param	value	value	bool	none		0
+param	lazy_message	lazyMessage	Option<&dyn Fn() -> String>	kotlin	null	0	Fn	0	String		0	0
+item	checkNotNull	check_not_null	Function	kt			None	T	ASYNC_TWIN|REACHABLE
+param	value	value	Option<T>	none		0
+param	lazy_message	lazyMessage	Option<&dyn Fn() -> String>	kotlin	null	0	Fn	0	String		0	0
+item	checkedAdd	checked_add	Method	clock	Instant		Ref	Option<Instant>	REACHABLE
+param	duration	duration	Duration	none		0
+item	checkedDurationSince	checked_duration_since	Method	clock	Instant		Ref	Option<Duration>	REACHABLE
+param	earlier	earlier	Instant	none		0
+item	checkedSub	checked_sub	Method	clock	Instant		Ref	Option<Instant>	REACHABLE
+param	duration	duration	Duration	none		0
+item	chunked	chunked	Method	kt::collections		KtList	Ref	Vec<Vec<Self::Item>>	REACHABLE
+param	size	size	i32	none		0
+item	class	class	Function	saved_value	SerialDescriptor		None	SerialDescriptor	
+param	serial_name	serialName	impl Into<String>	none		0
+param	fields	fields	Vec<SerialElement>	none		0
+item	clear	clear	Method	collections	SnapshotStateList		Ref	()	
+item	clear	clear	Method	collections	SnapshotStateMap		Ref	()	
+item	clear	clear	Method	kt::collections	KtMap		RefMut	()	REACHABLE
+item	clear	clear	Method	kt::collections	KtSet		RefMut	()	REACHABLE
+item	clear	clear	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+item	clear	clear_field	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+item	clear	clear	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+item	clear	clear	Method	kt::mutable	MutableMap		Ref	()	REACHABLE
+item	clear	clear	Method	kt::mutable	MutableSet		Ref	()	REACHABLE
+item	clear	clear	Method	state_observer	SnapshotStateObserver		Ref	()	
+param	scope	scope	&T	none		0
+item	clearAll	clear_all	Method	state_observer	SnapshotStateObserver		Ref	()	
+item	clearIf	clear_if	Method	state_observer	SnapshotStateObserver		Ref	()	
+param	predicate	predicate	impl Fn(&dyn Any) -> bool	none		0	Fn	1	&dyn Any	bool		0	0
+item	clone	copy	Method	kt::java_util	Calendar		Ref	Calendar	REACHABLE
+item	close	close	Method	kt::closeable		AutoCloseable	Ref	()	REACHABLE
+item	code	code	Method	kt::string		KtChar	Value	i32	REACHABLE
+item	coerceAtLeast	coerce_at_least	Method	kt::math		KtNumber	Value	Self	REACHABLE
+param	minimum_value	minimumValue	Self	none		0
+item	coerceAtMost	coerce_at_most	Method	kt::math		KtNumber	Value	Self	REACHABLE
+param	maximum_value	maximumValue	Self	none		0
+item	coerceIn	coerce_in	Method	kt::math		KtNumber	Value	Self	REACHABLE
+param	minimum_value	minimumValue	Self	none		0
+param	maximum_value	maximumValue	Self	none		0
+item	compareTo	compare_to	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+param	another_calendar	anotherCalendar	&Calendar	none		0
+item	compareTo	compare_to	Method	kt::java_util	Date		Ref	i32	REACHABLE
+param	another_date	anotherDate	Date	none		0
+item	component1	component1	Method	kt::collections		KtComponents	Ref	Self::C1	REACHABLE
+item	component1	component1	Method	kt::mutable	MutableEntry		Ref	K	REACHABLE
+item	component1	component1	Method	kt::range	IndexedValue		Ref	i32	REACHABLE
+item	component1	component1	Method	state	MutableState		Ref	T	
+item	component2	component2	Method	kt::collections		KtComponents	Ref	Self::C2	REACHABLE
+item	component2	component2	Method	kt::mutable	MutableEntry		Ref	V	REACHABLE
+item	component2	component2	Method	kt::range	IndexedValue		Ref	T	REACHABLE
+item	component2	component2	Method	state	MutableState		Ref	impl Fn(T) + Clone + 'static	
+item	component3	component3	Method	kt::collections		KtComponent3	Ref	Self::C3	REACHABLE
+item	component4	component4	Method	kt::collections		KtComponent4	Ref	Self::C4	REACHABLE
+item	component5	component5	Method	kt::collections		KtComponent5	Ref	Self::C5	REACHABLE
+item	compose	compose	Method	composer::composition		Content	Ref	()	
+item	compositeKeyHash	composite_key_hash	Method	context	CompositionContext		Ref	u64	
+item	consumeRestored	consume_restored	Method	saveable	SaveableStateRegistry		Ref	Option<SavedValue>	
+param	key	key	&str	none		0
+item	contains	contains	Method	kt::collections		KtList	Ref	bool	REACHABLE
+param	element	element	Self::Item	none		0
+item	contains	contains	Method	kt::collections	KtSet		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	contains	contains	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	contains	contains	Method	kt::mutable	SetView		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	contains	contains	Method	kt::range		KtClosedRange	Ref	bool	REACHABLE
+param	value	value	Self::Item	none		0
+item	contains	contains	Method	kt::range	KtProgression		Ref	bool	REACHABLE
+param	value	value	T	none		0
+item	contains	contains	Method	kt::string		KtStr	Ref	bool	REACHABLE
+param	other	other	impl KtNeedle	none		0
+param	ignore_case	ignoreCase	bool	kotlin	false	0
+item	containsKey	contains_key	Method	collections	SnapshotStateMap		Ref	bool	
+param	key	key	&K	none		0
+item	containsKey	contains_key	Method	kt::collections		KtMapExt	Ref	bool	REACHABLE
+param	key	key	Self::K	none		0
+item	containsKey	contains_key	Method	kt::collections	KtMap		Ref	bool	REACHABLE
+param	key	key	K	none		0
+item	containsKey	contains_key	Method	kt::mutable	MapView		Ref	bool	REACHABLE
+param	key	key	K	none		0
+item	containsKey	contains_key	Method	kt::mutable	MutableMap		Ref	bool	REACHABLE
+param	key	key	K	none		0
+item	containsMatchIn	contains_match_in	Method	kt::regex	Regex		Ref	bool	REACHABLE
+param	input	input	&str	none		0
+item	containsValue	contains_value	Method	kt::collections		KtMapExt	Ref	bool	REACHABLE
+param	value	value	Self::V	none		0
+item	cos	cos	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	cosh	cosh	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	count	count	Method	kt::collections		KtList	Ref	i32	REACHABLE
+item	count	count_that	Method	kt::collections		KtList	Ref	i32	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	count	count_that	Method	kt::collections		KtMapExt	Ref	i32	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut((Self::K, Self::V)) -> bool	none		0	FnMut	1	(Self::K, Self::V)	bool		0	0
+item	count	count	Method	kt::range	KtProgression		Ref	i32	REACHABLE
+item	count	count_that	Method	kt::string		KtStr	Ref	i32	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(char) -> bool	none		0	FnMut	1	char	bool		0	0
+item	country	country	Method	kt::java_util	JavaLocale		Ref	String	REACHABLE
+item	createFromParcel	create_from_parcel	Method	kt::android_os		ParcelableCreator	Ref	T	REACHABLE
+param	source	source	Parcel	none		0
+item	current	current	Method	local	KompozitionLocal		Ref	T	
+item	currentCompositeKeyHash	current_composite_key_hash	Function	remember			None	u64	
+item	currentKompozitionLocalContext	current_kompozition_local_context	Function	local			None	KompozitionLocalContext	
+item	currentKompozitionLocalContextUnobserved	current_kompozition_local_context_unobserved	Function	local			None	KompozitionLocalContext	
+item	currentKompozitionLocalMap	current_kompozition_local_map	Function	local			None	KompozitionLocalContext	
+item	currentMarker	current_marker	Function	composer			None	Option<Marker>	
+item	currentTimeMillis	current_time_millis	Function	clock			None	i64	REACHABLE
+item	currentTimeMillis	current_time_millis	Function	kt::java_util	JavaSystem		None	i64	REACHABLE
+item	currentValue	current_value	Method	local	KompozitionLocalAccessorScope		Ref	U	
+param	local	local	&KompozitionLocal<U>	none		0
+item	dataPosition	data_position	Method	kt::android_os	Parcel		Ref	i32	REACHABLE
+item	dataSize	data_size	Method	kt::android_os	Parcel		Ref	i32	REACHABLE
+item	dayOfMonth	day_of_month	Method	kt::java_time	LocalDate		Ref	i32	REACHABLE
+item	dayOfMonth	day_of_month	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
+item	dayOfWeek	day_of_week	Method	kt::java_time	LocalDate		Ref	DayOfWeek	REACHABLE
+item	dayOfWeek	day_of_week	Method	kt::java_time	ZonedDateTime		Ref	DayOfWeek	REACHABLE
+item	days	days	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+item	deactivate	deactivate	Method	composer::composition	Composition		Ref	()	
+item	dec	dec	Method	kt::delegate		KtInc	Value	Self	REACHABLE
+item	decode	decode	Function	saved_value	SavedValue		None	Option<SavedValue>	
+param	bytes	bytes	&[u8]	none		0
+item	decodeBoolean	decode_boolean	Method	serialization	Decoder		Ref	bool	
+item	decodeChar	decode_char	Method	serialization	Decoder		Ref	char	
+item	decodeDouble	decode_double	Method	serialization	Decoder		Ref	f64	
+item	decodeFloat	decode_float	Method	serialization	Decoder		Ref	f32	
+item	decodeInt	decode_int	Method	serialization	Decoder		Ref	i32	
+item	decodeLong	decode_long	Method	serialization	Decoder		Ref	i64	
+item	decodeSerializableValue	decode_serializable_value	Method	serialization	Decoder		Ref	T	
+param	deserializer	deserializer	impl IntoSaver<T>	none		0
+item	decodeString	decode_string	Method	serialization	Decoder		Ref	String	
+item	decodeToString	decode_to_string	Method	kt::string		KtByteArray	Ref	String	REACHABLE
+item	defaultToString	default_to_string	Function	kt::object			None	String	REACHABLE
+param	name	name	&str	none		0
+param	address	address	*const ()	none		0
+item	defaultToStringOf	default_to_string_of	Function	kt::object			None	String	REACHABLE
+param	name	name	&str	none		0
+param	hash	hash	i32	none		0
+item	defaultValue	default_value	Method	local	KompozitionLocal		Ref	T	
+item	delegateOf	delegate_of	Function	kt::delegate			None	D	REACHABLE
+param	d	d	D	none		0
+item	derivedStateOf	derived_state_of	Function	derived			None	DerivedState<T>	
+param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
+item	derivedStateOfWithPolicy	derived_state_of_with_policy	Function	derived			None	DerivedState<T>	
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
+item	describe	describe	Function	timing			None	String	REACHABLE
+param	parts	parts	&[(Part, u64, u32)]	none		0
+item	describeContents	describe_contents	Method	kt::android_os		Parcelable	Ref	i32	REACHABLE
+item	descriptor	descriptor	Method	saveable	Saver		Ref	SerialDescriptor	
+item	descriptor	descriptor	Function	saved_value		Saveable	None	SerialDescriptor	
+item	descriptor	descriptor	Method	serialization		KSerializerImpl	Ref	SerialDescriptor	
+item	descriptor	descriptor	Method	serialization	KSerializer		Ref	SerialDescriptor	
+item	deserialize	deserialize	Method	serialization		KSerializerImpl	Ref	Self::Value	
+param	decoder	decoder	&Decoder	none		0
+item	deserialize	deserialize	Method	serialization	KSerializer		Ref	T	
+param	decoder	decoder	&Decoder	none		0
+item	digitToInt	digit_to_int	Method	kt::string		KtChar	Value	i32	REACHABLE
+item	digitToIntOrNull	digit_to_int_or_null	Method	kt::string		KtChar	Value	Option<i32>	REACHABLE
+item	dispose	dispose	Method	composer::composition	Composition		Ref	()	
+item	dispose	dispose	Method	snapshot	ObserverHandle		Value	()	
+item	dispose	dispose	Method	snapshot	Snapshot		Ref	()	
+item	distinct	distinct	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+item	distinctBy	distinct_by	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> K	none		0	FnMut	1	Self::Item	K		0	0
+item	downTo	down_to	Function	kt::range			None	KtProgression<T>	REACHABLE
+param	start	start	T	none		0
+param	end	end	T	none		0
+item	downgrade	downgrade	Method	saveable	SaveableStateHolder		Ref	WeakSaveableStateHolder	
+item	drop	drop	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	n	n	i32	none		0
+item	drop	drop	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	n	n	i32	none		0
+item	dropLast	drop_last	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	n	n	i32	none		0
+item	dropLast	drop_last	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	n	n	i32	none		0
+item	dropWhile	drop_while	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	dstSavings	dst_savings	Method	kt::java_util	TimeZone		Ref	i32	REACHABLE
+item	durationSince	duration_since	Method	clock	Instant		Ref	Duration	REACHABLE
+param	earlier	earlier	Instant	none		0
+item	elapsed	elapsed	Method	clock	Instant		Ref	Duration	REACHABLE
+item	elementAt	element_at	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+param	index	index	i32	none		0
+item	elementDescriptor	element_descriptor	Method	saved_value	SerialDescriptor		Ref	SerialDescriptor	
+param	index	index	usize	none		0
+item	elementIndex	element_index	Method	saved_value	SerialDescriptor		Ref	Option<usize>	
+param	name	name	&str	none		0
+item	elementName	element_name	Method	saved_value	SerialDescriptor		Ref	&str	
+param	index	index	usize	none		0
+item	elvis	elvis	Function	kt::null			None	R::Out	ASYNC_TWIN|REACHABLE
+param	value	value	Option<T>	none		0
+param	otherwise	otherwise	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	emit	emit	Function	remember			None	()	
+param	factory	factory	impl FnOnce() -> Rc<N>	none		0	FnOnce	0	Rc<N>		0	0
+param	update	update	impl FnOnce(&N)	none		0	FnOnce	1	&N	()		0	0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	emptyArray	empty_array	Function	kt::collections			None	Vec<T>	REACHABLE|TURBOFISH
+item	emptyList	empty_list	Function	kt::collections			None	Vec<T>	REACHABLE|TURBOFISH
+item	emptyMap	empty_map	Function	kt::collections			None	KtMap<K, V>	REACHABLE|TURBOFISH
+item	emptySet	empty_set	Function	kt::collections			None	KtSet<T>	REACHABLE|TURBOFISH
+item	enabled	enabled	Function	timing			None	bool	REACHABLE
+item	encode	encode	Method	saved_value	SavedValue		Ref	Vec<u8>	
+item	encodeBoolean	encode_boolean	Method	serialization	Encoder		Ref	()	
+param	value	value	bool	none		0
+item	encodeChar	encode_char	Method	serialization	Encoder		Ref	()	
+param	value	value	char	none		0
+item	encodeDouble	encode_double	Method	serialization	Encoder		Ref	()	
+param	value	value	f64	none		0
+item	encodeFloat	encode_float	Method	serialization	Encoder		Ref	()	
+param	value	value	f32	none		0
+item	encodeInt	encode_int	Method	serialization	Encoder		Ref	()	
+param	value	value	i32	none		0
+item	encodeLong	encode_long	Method	serialization	Encoder		Ref	()	
+param	value	value	i64	none		0
+item	encodeSerializableValue	encode_serializable_value	Method	serialization	Encoder		Ref	()	
+param	serializer	serializer	impl IntoSaver<T>	none		0
+param	value	value	T	none		0
+item	encodeString	encode_string	Method	serialization	Encoder		Ref	()	
+param	value	value	impl Into<String>	none		0
+item	encodeToByteArray	encode_to_byte_array	Method	kt::string		KtStr	Ref	Vec<u8>	REACHABLE
+item	endExclusive	end_exclusive	Method	kt::range	KtProgression		Ref	T	REACHABLE
+item	endInclusive	end_inclusive	Method	kt::range		KtClosedRange	Ref	Self::Item	REACHABLE
+item	endInclusive	end_inclusive	Method	kt::range	KtProgression		Ref	T	REACHABLE
+item	endToMarker	end_to_marker	Function	composer			None	()	
+param	marker	marker	Marker	none		0
+item	endsWith	ends_with	Method	kt::string		KtStr	Ref	bool	REACHABLE
+param	suffix	suffix	impl KtNeedle	none		0
+param	ignore_case	ignoreCase	bool	kotlin	false	0
+item	enter	enter	Method	snapshot	Snapshot		Ref	R	
+param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	entries	entries	Method	collections	SnapshotStateMap		Ref	crate::kt::SetView<crate::kt::MutableEntry<K, V>>	
+item	entries	entries	Method	kt::collections		KtMapExt	Ref	Vec<(Self::K, Self::V)>	REACHABLE
+item	entries	entries	Method	kt::mutable	MapView		Ref	SetView<(K, V)>	REACHABLE
+item	entries	entries	Method	kt::mutable	MutableMap		Ref	SetView<MutableEntry<K, V>>	REACHABLE
+item	entryList	entry_list	Method	collections	SnapshotStateMap		Ref	Vec<crate::kt::MutableEntry<K, V>>	
+item	entryList	entry_list	Method	kt::mutable	MutableMap		Ref	Vec<MutableEntry<K, V>>	REACHABLE
+item	enumeration	enumeration	Function	saved_value	SerialDescriptor		None	SerialDescriptor	
+param	serial_name	serialName	impl Into<String>	none		0
+param	entries	entries	&[&str]	none		0
+item	epochSecond	epoch_second	Method	kt::java_time	Instant		Ref	i64	REACHABLE
+item	eqBy	eq_by	Function	private			None	bool	
+param	eq	eq	Option<fn(&T, &T) -> bool>	none		0	Fn	2	&T	&T	bool		0	0
+param	a	a	&T	none		0
+param	b	b	&T	none		0
+item	eqNullable	eq_nullable	Function	kt::range			None	bool	REACHABLE
+param	a	a	&Option<A>	none		0
+param	b	b	&B	none		0
+item	error	error	Function	kt			None	!	REACHABLE
+param	message	message	impl KtToString	none		0
+item	exceptionOrNull	exception_or_null	Method	kt::result		KtResult	Ref	Option<String>	REACHABLE
+item	exists	exists	Method	kt::java_io	JavaFile		Ref	bool	REACHABLE
+item	exp	exp	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	fastAll	fast_all	Method	kt::collections		KtList	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	fastAny	fast_any	Method	kt::collections		KtList	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	fastDistinctBy	fast_distinct_by	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> K	none		0	FnMut	1	Self::Item	K		0	0
+item	fastFilter	fast_filter	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	fastFilterNotNull	fast_filter_not_null	Method	kt::collections		KtListOfNullable	Ref	Vec<T>	REACHABLE
+item	fastFilteredMap	fast_filtered_map	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+param	transform	transform	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	fastFirst	fast_first	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	fastFirstOrNull	fast_first_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	fastFlatMap	fast_flat_map	Method	kt::collections		KtList	Ref	Vec<I::Item>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item) -> I	none		0	FnMut	1	Self::Item	I		0	0
+item	fastFold	fast_fold	Method	kt::collections		KtList	Ref	R	ASYNC_TWIN|REACHABLE
+param	initial	initial	R	none		0
+param	operation	operation	impl FnMut(R, Self::Item) -> R	none		0	FnMut	2	R	Self::Item	R		0	0
+item	fastForEach	fast_for_each	Method	kt::collections		KtList	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(Self::Item)	none		0	FnMut	1	Self::Item	()		0	0
+item	fastForEachIndexed	fast_for_each_indexed	Method	kt::collections		KtList	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(i32, Self::Item)	none		0	FnMut	2	i32	Self::Item	()		0	0
+item	fastForEachReversed	fast_for_each_reversed	Method	kt::collections		KtList	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(Self::Item)	none		0	FnMut	1	Self::Item	()		0	0
+item	fastJoinToString	fast_join_to_string	Method	kt::collections		KtList	Ref	String	REACHABLE
+param	separator	separator	impl AsRef<str>	kotlin	", "	0
+param	prefix	prefix	impl AsRef<str>	kotlin	""	0
+param	postfix	postfix	impl AsRef<str>	kotlin	""	0
+param	limit	limit	i32	kotlin	-1	0
+param	truncated	truncated	impl AsRef<str>	kotlin	"..."	0
+param	transform	transform	Option<&dyn Fn(Self::Item) -> String>	kotlin	null	0	Fn	1	Self::Item	String		0	0
+item	fastLastOrNull	fast_last_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	fastMap	fast_map	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	fastMapIndexed	fast_map_indexed	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(i32, Self::Item) -> R	none		0	FnMut	2	i32	Self::Item	R		0	0
+item	fastMapIndexedNotNull	fast_map_indexed_not_null	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(i32, Self::Item) -> Option<R>	none		0	FnMut	2	i32	Self::Item	Option<R>		0	0
+item	fastMapNotNull	fast_map_not_null	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item) -> Option<R>	none		0	FnMut	1	Self::Item	Option<R>		0	0
+item	fastMapTo	fast_map_to	Method	kt::collections		KtList	Ref	&'d mut C	ASYNC_TWIN|REACHABLE
+param	destination	destination	&'d mut C	none		0
+param	transform	transform	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	fastMaxBy	fast_max_by	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	fastMaxOfOrDefault	fast_max_of_or_default	Method	kt::collections		KtList	Ref	R	ASYNC_TWIN|REACHABLE
+param	default_value	defaultValue	R	none		0
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	fastMaxOfOrNull	fast_max_of_or_null	Method	kt::collections		KtList	Ref	Option<R>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	fastMinByOrNull	fast_min_by_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	fastReduce	fast_reduce	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	operation	operation	impl FnMut(Self::Item, Self::Item) -> Self::Item	none		0	FnMut	2	Self::Item	Self::Item	Self::Item		0	0
+item	fastSumBy	fast_sum_by	Method	kt::collections		KtList	Ref	i32	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> i32	none		0	FnMut	1	Self::Item	i32		0	0
+item	fastZip	fast_zip	Method	kt::collections		KtList	Ref	Vec<V>	ASYNC_TWIN|REACHABLE
+param	other	other	&O	none		0
+param	transform	transform	impl FnMut(Self::Item, O::Item) -> V	none		0	FnMut	2	Self::Item	O::Item	V		0	0
+item	fastZipWithNext	fast_zip_with_next	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item, Self::Item) -> R	none		0	FnMut	2	Self::Item	Self::Item	R		0	0
+item	fill	fill	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+param	value	value	T	none		0
+item	filter	filter	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	filter	filter	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut((Self::K, Self::V)) -> bool	none		0	FnMut	1	(Self::K, Self::V)	bool		0	0
+item	filter	filter	Method	kt::string		KtStr	Ref	String	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(char) -> bool	none		0	FnMut	1	char	bool		0	0
+item	filterIndexed	filter_indexed	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(i32, Self::Item) -> bool	none		0	FnMut	2	i32	Self::Item	bool		0	0
+item	filterKeys	filter_keys	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::K) -> bool	none		0	FnMut	1	Self::K	bool		0	0
+item	filterNot	filter_not	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	filterNot	filter_not	Method	kt::string		KtStr	Ref	String	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(char) -> bool	none		0	FnMut	1	char	bool		0	0
+item	filterNotNull	filter_not_null	Method	kt::collections		KtListOfNullable	Ref	Vec<T>	REACHABLE
+item	filterValues	filter_values	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::V) -> bool	none		0	FnMut	1	Self::V	bool		0	0
+item	find	find	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	find	find	Method	kt::regex	Regex		Ref	Option<MatchResult>	REACHABLE
+param	input	input	&str	none		0
+param	start_index	startIndex	i32	kotlin	0	0
+item	findAll	find_all	Method	kt::regex	Regex		Ref	Vec<MatchResult>	REACHABLE
+param	input	input	&str	none		0
+param	start_index	startIndex	i32	kotlin	0	0
+item	findLast	find_last	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	first	first	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+item	first	first	Method	kt::collections		KtPair	Ref	Self::A	REACHABLE
+item	first	first_that	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	first	first	Method	kt::range	KtProgression		Ref	T	REACHABLE
+item	first	first	Method	kt::string		KtStr	Ref	char	REACHABLE
+item	firstDayOfWeek	first_day_of_week	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+item	firstOrNull	first_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
+item	firstOrNull	first_or_null_that	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	firstOrNull	first_or_null	Method	kt::string		KtStr	Ref	Option<char>	REACHABLE
+item	flag	flag	Function	environment			None	bool	REACHABLE
+param	name	name	&str	none		0
+item	flatMap	flat_map	Method	kt::collections		KtList	Ref	Vec<I::Item>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item) -> I	none		0	FnMut	1	Self::Item	I		0	0
+item	flatten	flatten	Method	kt::collections		KtListOfLists	Ref	Vec<I::Item>	REACHABLE
+item	floatArrayOf	float_array_of	Function	kt::collections			None	Vec<f32>	REACHABLE
+param	elements	elements	I	none		1
+item	floor	floor	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	fold	fold	Method	kt::collections		KtList	Ref	R	ASYNC_TWIN|REACHABLE
+param	initial	initial	R	none		0
+param	operation	operation	impl FnMut(R, Self::Item) -> R	none		0	FnMut	2	R	Self::Item	R		0	0
+item	forEach	for_each	Method	kt::collections		KtList	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(Self::Item)	none		0	FnMut	1	Self::Item	()		0	0
+item	forEach	for_each	Method	kt::collections		KtMapExt	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut((Self::K, Self::V))	none		0	FnMut	1	(Self::K, Self::V)	()		0	0
+item	forEach	for_each	Method	kt::string		KtStr	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(char)	none		0	FnMut	1	char	()		0	0
+item	forEachIndexed	for_each_indexed	Method	kt::collections		KtList	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(i32, Self::Item)	none		0	FnMut	2	i32	Self::Item	()		0	0
+item	forEachIndexed	for_each_indexed	Method	kt::string		KtStr	Ref	()	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(i32, char)	none		0	FnMut	2	i32	char	()		0	0
+item	forState	for_state	Method	saveable	Saver		Ref	Saver<MutableState<T>>	
+item	format	format	Method	kt::java_text	SimpleDateFormat		Ref	String	REACHABLE
+param	date	date	Date	none		0
+item	format	format	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	args	args	&[&dyn KtToString]	none		1
+item	frameTimeNanos	frame_time_nanos	Function	remember			None	i64	
+item	fromClosedRange	from_closed_range	Function	kt::range	KtProgression		None	KtProgression<T>	REACHABLE
+param	start	start	T	none		0
+param	end	end	T	none		0
+param	step	step	i64	none		0
+item	fromF64	from_f64	Function	kt::math		KtFloat	None	Self	REACHABLE
+param	v	v	f64	none		0
+item	fromI128	from_i128	Function	kt::range		KtStep	None	Option<Self>	REACHABLE
+param	v	v	i128	none		0
+item	fromNanos	from_nanos	Function	clock	UnixTime		None	UnixTime	CONST|REACHABLE
+param	nanos	nanos	i128	none		0
+item	fromSource	from_source	Function	state	State		None	State<T>	
+param	source	source	impl StateSource<T>	none		0
+item	fromVec	from_vec	Function	kt::mutable	MutableList		None	MutableList<T>	REACHABLE
+param	items	items	Vec<T>	none		0
+item	get	get	Method	collections	SnapshotStateList		Ref	Option<T>	
+param	index	index	usize	none		0
+item	get	get	Method	collections	SnapshotStateMap		Ref	Option<V>	
+param	key	key	&K	none		0
+item	get	get	Method	derived	DerivedState		Ref	T	
+item	get	get	Method	kt::android_os	AndroidLocaleList		Ref	JavaLocale	REACHABLE
+param	index	index	i32	none		0
+item	get	get	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+param	index	index	i32	none		0
+item	get	get	Method	kt::collections		KtMapExt	Ref	Option<Self::V>	REACHABLE
+param	key	key	Self::K	none		0
+item	get	get	Method	kt::collections	KtMap		Ref	Option<V>	REACHABLE
+param	key	key	K	none		0
+item	get	get	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+item	get	get	Method	kt::mutable	ListView		Ref	T	REACHABLE
+param	index	index	i32	none		0
+item	get	get	Method	kt::mutable	MapView		Ref	Option<V>	REACHABLE
+param	key	key	K	none		0
+item	get	get	Method	kt::mutable	MutableList		Ref	T	REACHABLE
+param	index	index	i32	none		0
+item	get	get	Method	kt::mutable	MutableMap		Ref	Option<V>	REACHABLE
+param	key	key	K	none		0
+item	get	get	Method	kt::object	KtShared		Ref	T	REACHABLE
+item	get	get	Method	kt::object	KtSingleton		Ref	&'static F	REACHABLE
+param	empty	empty	impl FnOnce() -> F	none		0	FnOnce	0	F		0	0
+param	init	init	impl FnOnce(&'static F)	none		0	FnOnce	1	&'static F	()		0	0
+item	get	get	Method	kt::object	KtVal		Ref	T	REACHABLE
+item	get	get	Method	kt::object	KtVar		Ref	T	REACHABLE
+item	get	get	Method	kt::reference	Ref		Ref	T	REACHABLE
+item	get	get	Method	kt::regex	MatchGroupCollection		Ref	Option<MatchGroup>	REACHABLE
+param	index	index	i32	none		0
+item	get	get_named	Method	kt::regex	MatchGroupCollection		Ref	Option<MatchGroup>	REACHABLE
+param	name	name	&str	none		0
+item	get	get	Method	kt::string		KtStr	Ref	char	REACHABLE
+param	index	index	i32	none		0
+item	get	get	Method	local	KompozitionLocalContext		Ref	T	
+param	local	local	&KompozitionLocal<T>	none		0
+item	get	get	Method	local_key	LocalKey		Ref	T	
+item	get	get	Method	saved_value	SavedValue		Ref	&SavedValue	
+param	key	key	&str	none		0
+item	get	get	Method	state	MutableState		Ref	T	
+item	get	get	Method	state	SharedState		Ref	T	
+item	get	get	Method	state	State		Ref	T	
+item	getActualMaximum	get_actual_maximum	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+item	getActualMinimum	get_actual_minimum	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+item	getMaximum	get_maximum	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+item	getMinimum	get_minimum	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+item	getOffset	get_offset	Method	kt::java_util	TimeZone		Ref	i32	REACHABLE
+param	date	date	i64	none		0
+item	getOrDefault	get_or_default	Method	collections	SnapshotStateMap		Ref	V	
+param	key	key	&K	none		0
+param	otherwise	otherwise	V	none		0
+item	getOrDefault	get_or_default	Method	kt::collections		KtMapExt	Ref	Self::V	REACHABLE
+param	key	key	Self::K	none		0
+param	default_value	defaultValue	Self::V	none		0
+item	getOrElse	get_or_else	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	index	index	i32	none		0
+param	default_value	defaultValue	impl FnOnce(i32) -> Self::Item	none		0	FnOnce	1	i32	Self::Item		0	0
+item	getOrElse	get_or_else	Method	kt::collections		KtMapExt	Ref	Self::V	ASYNC_TWIN|REACHABLE
+param	key	key	Self::K	none		0
+param	default_value	defaultValue	impl FnOnce() -> Self::V	none		0	FnOnce	0	Self::V		0	0
+item	getOrNull	get_or_null	Method	kt::android_os	AndroidLocaleList		Ref	Option<JavaLocale>	REACHABLE
+param	index	index	i32	none		0
+item	getOrNull	get_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
+param	index	index	i32	none		0
+item	getOrNull	get_or_null	Method	kt::result		KtResult	Value	Option<T>	REACHABLE
+item	getOrPut	get_or_put	Method	kt::collections	KtMap		RefMut	V	ASYNC_TWIN|REACHABLE
+param	key	key	K	none		0
+param	default	default	impl FnOnce() -> V	none		0	FnOnce	0	V		0	0
+item	getOrPut	get_or_put	Method	kt::mutable	MutableMap		Ref	V	ASYNC_TWIN|REACHABLE
+param	key	key	K	none		0
+param	default	defaultValue	impl FnOnce() -> V	none		0	FnOnce	0	V		0	0
+item	getOrThrow	get_or_throw	Method	kt::result		KtResult	Value	T	REACHABLE
+item	getRef	get_ref	Method	kt::collections	KtMap		Ref	Option<&V>	REACHABLE
+param	key	key	&K	none		0
+item	getRef	get_ref	Method	kt::object	KtVal		Ref	&T	REACHABLE
+item	getValue	get_value	Method	kt::collections		KtMapExt	Ref	Self::V	REACHABLE
+param	key	key	Self::K	none		0
+item	getValue	get_value	Method	kt::delegate		KtDelegate	Ref	Self::Value	REACHABLE
+item	globalSnapshotChanged	global_snapshot_changed	Function	snapshot			None	bool	
+item	group	group	Function	remember			None	R	
+param	content	content	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	groupBy	group_by	Method	kt::collections		KtList	Ref	KtMap<K, Vec<Self::Item>>	ASYNC_TWIN|REACHABLE
+param	key_selector	keySelector	impl FnMut(Self::Item) -> K	none		0	FnMut	1	Self::Item	K		0	0
+item	groupValues	group_values	Method	kt::regex	MatchResult		Ref	Vec<String>	REACHABLE
+item	groups	groups	Method	kt::regex	MatchResult		Ref	MatchGroupCollection	REACHABLE
+item	hasFrameScopes	has_frame_scopes	Method	composer::composition	Composition		Ref	bool	
+item	hasInvalidations	has_invalidations	Method	composer::composition	Composition		Ref	bool	
+item	hashMapOf	hash_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
+param	pairs	pairs	I	none		1
+item	hashSetOf	hash_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
+param	elements	elements	I	none		1
+item	hour	hour	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
+item	hours	hours	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+item	hypot	hypot	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+param	y	y	F	none		0
+item	icuLocale	icu_locale	Method	kt::java_util	JavaLocale		Ref	IcuLocale	REACHABLE
+item	id	id	Method	kt::java_time	ZoneId		Ref	String	REACHABLE
+item	id	id	Method	kt::java_util	TimeZone		Ref	String	REACHABLE
+item	id	id	Method	remember	Memoized		Ref	Option<u64>	
+item	identity	identity	Method	state		StateSource	Ref	*const ()	
+item	identityHashCode	identity_hash_code	Function	kt::object			None	i32	REACHABLE
+param	address	address	*const ()	none		0
+item	ifBlank	if_blank	Method	kt::string		KtStr	Ref	String	ASYNC_TWIN|REACHABLE
+param	default_value	defaultValue	impl FnOnce() -> String	none		0	FnOnce	0	String		0	0
+item	ifEmpty	if_empty	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	default_value	defaultValue	impl FnOnce() -> Vec<Self::Item>	none		0	FnOnce	0	Vec<Self::Item>		0	0
+item	ifEmpty	if_empty	Method	kt::string		KtStr	Ref	String	ASYNC_TWIN|REACHABLE
+param	default_value	defaultValue	impl FnOnce() -> String	none		0	FnOnce	0	String		0	0
+item	inComposition	in_composition	Function	remember			None	bool	
+item	inDaylightTime	in_daylight_time	Method	kt::java_util	TimeZone		Ref	bool	REACHABLE
+param	date	date	Date	none		0
+item	inWholeDays	in_whole_days	Method	kt::duration	Duration		Ref	i64	REACHABLE
+item	inWholeHours	in_whole_hours	Method	kt::duration	Duration		Ref	i64	REACHABLE
+item	inWholeMicroseconds	in_whole_microseconds	Method	kt::duration	Duration		Ref	i64	REACHABLE
+item	inWholeMilliseconds	in_whole_milliseconds	Method	kt::duration	Duration		Ref	i64	REACHABLE
+item	inWholeMinutes	in_whole_minutes	Method	kt::duration	Duration		Ref	i64	REACHABLE
+item	inWholeNanoseconds	in_whole_nanoseconds	Method	kt::duration	Duration		Ref	i64	REACHABLE
+item	inWholeSeconds	in_whole_seconds	Method	kt::duration	Duration		Ref	i64	REACHABLE
+item	inc	inc	Method	kt::delegate		KtInc	Value	Self	REACHABLE
+item	index	index	Method	kt::range	IndexedValue		Ref	i32	REACHABLE
+item	indexOf	index_of	Method	kt::android_os	AndroidLocaleList		Ref	i32	REACHABLE
+param	locale	locale	JavaLocale	none		0
+item	indexOf	index_of	Method	kt::collections		KtList	Ref	i32	REACHABLE
+param	element	element	Self::Item	none		0
+item	indexOf	index_of	Method	kt::string		KtStr	Ref	i32	REACHABLE
+param	string	string	impl KtNeedle	none		0
+param	start_index	startIndex	i32	kotlin	0	0
+param	ignore_case	ignoreCase	bool	kotlin	false	0
+item	indexOfFirst	index_of_first	Method	kt::collections		KtList	Ref	i32	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	indexOfLast	index_of_last	Method	kt::collections		KtList	Ref	i32	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	indices	indices	Method	kt::collections		KtList	Ref	KtProgression<i32>	REACHABLE
+item	indices	indices	Method	kt::string		KtStr	Ref	KtProgression<i32>	REACHABLE
+item	infix fun matches	matches	Method	kt::regex	Regex		Ref	bool	REACHABLE
+param	input	input	&str	none		0
+item	init	init	Method	kt::object	KtVal		Ref	()	REACHABLE
+param	value	value	T	none		0
+item	intArrayOf	int_array_of	Function	kt::collections			None	Vec<i32>	REACHABLE
+param	elements	elements	I	none		1
+item	intoSaver	into_saver	Method	serialization		IntoSaver	Value	Saver<T>	
+item	intoValue	into_value	Method	remember	Memoized		Value	T	
+item	invalidateAll	invalidate_all	Method	composer::composition	Composition		Ref	()	
+item	invalidateFrameScopes	invalidate_frame_scopes	Method	composer::composition	Composition		Ref	()	
+param	frame_time_nanos	frameTimeNanos	i64	none		0
+item	isAfter	is_after	Method	kt::java_time	Instant		Ref	bool	REACHABLE
+param	other	other	Instant	none		0
+item	isAfter	is_after	Method	kt::java_time	LocalDate		Ref	bool	REACHABLE
+param	other	other	&LocalDate	none		0
+item	isAlive	is_alive	Method	context	CompositionContext		Ref	bool	
+item	isApplied	is_applied	Method	context	PausedComposition		Ref	bool	
+item	isBefore	is_before	Method	kt::java_time	Instant		Ref	bool	REACHABLE
+param	other	other	Instant	none		0
+item	isBefore	is_before	Method	kt::java_time	LocalDate		Ref	bool	REACHABLE
+param	other	other	&LocalDate	none		0
+item	isBlank	is_blank	Method	kt::string		KtStr	Ref	bool	REACHABLE
+item	isCancelled	is_cancelled	Method	context	PausedComposition		Ref	bool	
+item	isChild	is_child	Method	composer::composition	Composition		Ref	bool	
+item	isComplete	is_complete	Method	context	PausedComposition		Ref	bool	
+item	isConfined	is_confined	Method	collections	SnapshotStateList		Ref	bool	
+item	isConfined	is_confined	Method	collections	SnapshotStateMap		Ref	bool	
+item	isConfined	is_confined	Method	state	MutableState		Ref	bool	
+item	isDeactivated	is_deactivated	Method	composer::composition	Composition		Ref	bool	
+item	isDigit	is_digit	Method	kt::string		KtChar	Value	bool	REACHABLE
+item	isDigitsOnly	is_digits_only	Method	kt::string		KtStr	Ref	bool	REACHABLE
+item	isDirectory	is_directory	Method	kt::java_io	JavaFile		Ref	bool	REACHABLE
+item	isDisposed	is_disposed	Method	composer::composition	Composition		Ref	bool	
+item	isDynamic	is_dynamic	Method	local	KompozitionLocal		Ref	bool	
+item	isElementOptional	is_element_optional	Method	saved_value	SerialDescriptor		Ref	bool	
+param	index	index	usize	none		0
+item	isEmpty	is_empty	Method	collections	SnapshotStateList		Ref	bool	
+item	isEmpty	is_empty	Method	collections	SnapshotStateMap		Ref	bool	
+item	isEmpty	is_empty	Method	kt::android_os	AndroidLocaleList		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::collections		KtList	Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::collections		KtMapExt	Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::collections	KtMap		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::collections	KtSet		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::mutable	ListView		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::mutable	MapView		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::mutable	MutableMap		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::mutable	SetView		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::range		KtClosedRange	Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::range	KtProgression		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	kt::string		KtStr	Ref	bool	REACHABLE
+item	isFailure	is_failure	Method	kt::result		KtResult	Ref	bool	REACHABLE
+item	isFile	is_file	Method	kt::java_io	JavaFile		Ref	bool	REACHABLE
+item	isFinite	is_finite	Method	kt::duration	Duration		Ref	bool	REACHABLE
+item	isIn	is_in	Function	kt::range			None	bool	REACHABLE
+param	value	value	&X	none		0
+param	container	container	&C	none		0
+item	isInfinite	is_infinite	Method	kt::duration	Duration		Ref	bool	REACHABLE
+item	isInitialized	is_initialized	Method	kt::delegate	KtLateinit		Ref	bool	REACHABLE
+item	isInitialized	is_initialized	Method	kt::delegate	KtLazy		Ref	bool	REACHABLE
+item	isLenient	is_lenient	Method	kt::java_text	SimpleDateFormat		Ref	bool	REACHABLE
+item	isLenient	is_lenient	Method	kt::java_util	Calendar		Ref	bool	REACHABLE
+item	isLetter	is_letter	Method	kt::string		KtChar	Value	bool	REACHABLE
+item	isLetterOrDigit	is_letter_or_digit	Method	kt::string		KtChar	Value	bool	REACHABLE
+item	isLowerCase	is_lower_case	Method	kt::string		KtChar	Value	bool	REACHABLE
+item	isMarkedNullable	is_marked_nullable	Method	kt::reflect	KType		Ref	bool	REACHABLE
+item	isMutable	is_mutable	Method	kt::mutable	ListView		Ref	bool	REACHABLE
+item	isMutable	is_mutable	Method	kt::mutable	MapView		Ref	bool	REACHABLE
+item	isMutable	is_mutable	Method	kt::mutable	SetView		Ref	bool	REACHABLE
+item	isNegative	is_negative	Method	kt::duration	Duration		Ref	bool	REACHABLE
+item	isNotBlank	is_not_blank	Method	kt::string		KtStr	Ref	bool	REACHABLE
+item	isNotEmpty	is_not_empty	Method	kt::collections		KtList	Ref	bool	REACHABLE
+item	isNotEmpty	is_not_empty	Method	kt::collections		KtMapExt	Ref	bool	REACHABLE
+item	isNotEmpty	is_not_empty	Method	kt::string		KtStr	Ref	bool	REACHABLE
+item	isNull	is_null	Method	saved_value	SavedValue		Ref	bool	
+item	isNullOrBlank	is_null_or_blank	Method	kt::string		KtNullableStr	Ref	bool	REACHABLE
+item	isNullOrEmpty	is_null_or_empty	Method	kt::string		KtNullableStr	Ref	bool	REACHABLE
+item	isOpenEnd	is_open_end	Method	kt::range	KtProgression		Ref	bool	REACHABLE
+item	isPositive	is_positive	Method	kt::duration	Duration		Ref	bool	REACHABLE
+item	isPrimitive	is_primitive	Method	saved_value	SerialKind		Value	bool	
+item	isRange	is_range	Method	kt::range	KtProgression		Ref	bool	REACHABLE
+item	isSet	is_set	Method	kt::java_util	Calendar		Ref	bool	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+item	isSuccess	is_success	Method	kt::result		KtResult	Ref	bool	REACHABLE
+item	isUpperCase	is_upper_case	Method	kt::string		KtChar	Value	bool	REACHABLE
+item	isWhitespace	is_whitespace	Method	kt::string		KtChar	Value	bool	REACHABLE
+item	iter	iter	Method	kt::collections	KtMap		Ref	impl Iterator<Item = (&K, &V)>	REACHABLE
+item	iter	iter	Method	kt::collections	KtSet		Ref	std::slice::Iter<'_, T>	REACHABLE
+item	iter	iter	Method	kt::range	KtProgression		Ref	KtProgressionIter<T>	REACHABLE
+item	iter	iter	Method	kt::regex	MatchGroupCollection		Ref	std::slice::Iter<'_, Option<MatchGroup>>	REACHABLE
+item	joinToString	join_to_string	Method	kt::collections		KtList	Ref	String	REACHABLE
+param	separator	separator	impl AsRef<str>	kotlin	", "	0
+param	prefix	prefix	impl AsRef<str>	kotlin	""	0
+param	postfix	postfix	impl AsRef<str>	kotlin	""	0
+param	limit	limit	i32	kotlin	-1	0
+param	truncated	truncated	impl AsRef<str>	kotlin	"..."	0
+param	transform	transform	Option<&dyn Fn(Self::Item) -> String>	kotlin	null	0	Fn	1	Self::Item	String		0	0
+item	key	key	Method	kt::collections		KtMapEntry	Ref	Self::K	REACHABLE
+item	key	key	Method	kt::mutable	MutableEntry		Ref	K	REACHABLE
+item	key	key	Function	remember			None	R	
+param	id	id	&K	none		0
+param	content	content	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	key	key	Method	state	MutableState		Ref	StateKey	
+item	keys	keys	Method	kt::collections		KtMapExt	Ref	KtSet<Self::K>	REACHABLE
+item	keys	keys	Method	kt::mutable	MapView		Ref	SetView<K>	REACHABLE
+item	keys	keys	Method	kt::mutable	MutableMap		Ref	SetView<K>	REACHABLE
+item	kompozitionLocalOf	kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
+param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+item	kompozitionLocalOfWithPolicy	kompozition_local_of_with_policy	Function	local			None	KompozitionLocal<T>	CONST
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+item	kompozitionLocalWithComputedDefaultOf	kompozition_local_with_computed_default_of	Function	local			None	KompozitionLocal<T>	CONST
+param	compute	compute	fn(&KompozitionLocalAccessorScope) -> T	none		0	Fn	1	&KompozitionLocalAccessorScope	T	KompozitionLocalAccessorScope	0	0
+item	kotlinNames	kotlin_names	Method	kt::object	KtRuntimeClass		Ref	Option<KtClassNames>	REACHABLE
+item	kotlinNamesOfAny	kotlin_names_of_any	Method	kt::object	KtRuntimeClass		Ref	KtClassNames	REACHABLE
+item	ktAbs	kt_abs	Method	kt::math		KtAbs	Value	Self	REACHABLE
+item	ktAdd	kt_add	Method	kt::math		KtSum	Value	Self	REACHABLE
+param	other	other	Self	none		0
+item	ktAnyClass	kt_any_class	Function	kt::object			None	Option<KtAnyClass>	REACHABLE
+param	id	id	std::any::TypeId	none		0
+item	ktAnyClassOf	kt_any_class_of	Function	kt::object			None	()	REACHABLE|TURBOFISH
+item	ktApiClassNames	kt_api_class_names	Function	kt::object			None	KtClassNames	REACHABLE
+param	rust_name	rustName	&'static str	none		0
+item	ktAs	kt_as	Method	kt::cast		KtAs	Ref	T	REACHABLE
+item	ktAs	kt_as	Method	kt::object	dyn KtObject		Ref	Option<T>	REACHABLE|TURBOFISH
+item	ktAsObject	kt_as_object	Function	kt::object			None	Option<T>	REACHABLE|TURBOFISH
+param	value	value	&Rc<dyn KtObject>	none		0
+item	ktAsSafe	kt_as_safe	Method	kt::cast		KtAs	Ref	Option<T>	REACHABLE
+item	ktClassName	kt_class_name	Method	kt::object		KtObject	Ref	&'static str	REACHABLE
+item	ktClassNamed	kt_class_named	Function	kt::object			None	()	REACHABLE|TURBOFISH
+param	simple	simple	Option<&'static str>	none		0
+param	qualified	qualified	Option<&'static str>	none		0
+item	ktClassNames	kt_class_names	Function	kt::object			None	Option<KtClassNames>	REACHABLE
+param	id	id	std::any::TypeId	none		0
+item	ktContains	kt_contains	Function	kt::range		KtRangeBound	None	bool	REACHABLE
+param	range	range	&KtProgression<Self>	none		0
+param	value	value	&Self	none		0
+item	ktContains	kt_contains	Method	kt::range		KtContains	Ref	bool	REACHABLE
+param	value	value	&X	none		0
+item	ktDelimiters	kt_delimiters	Method	kt::string		KtDelimiters	Ref	Vec<String>	REACHABLE
+item	ktDynAs	kt_dyn_as	Function	kt::object			None	Option<T>	REACHABLE|TURBOFISH
+param	value	value	&dyn Any	none		0
+param	cast	cast	impl FnOnce() -> Option<Box<dyn Any>>	none		0	FnOnce	0	Option<Box<dyn Any>>		0	0
+item	ktEntries	kt_entries	Method	kt::collections		KtMapLike	Ref	Vec<(Self::K, Self::V)>	REACHABLE
+item	ktFromOther	kt_from_other	Method	kt::null		KtElvis	Value	Self::Out	REACHABLE
+item	ktFromValue	kt_from_value	Function	kt::null		KtElvis	None	Self::Out	REACHABLE
+param	value	value	T	none		0
+item	ktIs	kt_is	Function	kt::object			None	bool	REACHABLE
+param	value	value	&V	none		0
+item	ktIs	kt_is	Method	kt::object	dyn KtObject		Ref	bool	REACHABLE|TURBOFISH
+item	ktIsCollection	kt_is_collection	Function	kt::mutable			None	bool	REACHABLE
+param	value	value	&dyn super::KtObject	none		0
+param	kind	kind	&str	none		0
+item	ktIsEmpty	kt_is_empty	Function	kt::range		KtRangeBound	None	bool	REACHABLE
+param	range	range	&KtProgression<Self>	none		0
+item	ktIter	kt_iter	Method	kt::collections		KtIterable	Ref	impl Iterator<Item = Self::Item>	REACHABLE
+item	ktNeedle	kt_needle	Method	kt::string		KtNeedle	Ref	std::borrow::Cow<'_, str>	REACHABLE
+item	ktNullArray	kt_null_array	Method	kt::android_os		KtNullArray	Value	Target	REACHABLE
+item	ktRegisterAnyClass	kt_register_any_class	Function	kt::object			None	()	REACHABLE
+param	id	id	std::any::TypeId	none		0
+param	class	class	KtAnyClass	none		0
+item	ktSameObject	kt_same_object	Function	kt::object			None	bool	REACHABLE
+param	a	a	&dyn Any	none		0
+param	b	b	&dyn Any	none		0
+item	ktToString	kt_to_string	Method	kt::text		KtToString	Ref	String	REACHABLE
+item	ktUntil	kt_until	Function	kt::range		KtRangeBound	None	KtProgression<Self>	REACHABLE
+param	start	start	Self	none		0
+param	end	end	Self	none		0
+item	ktWrite	kt_write	Method	kt::text		KtToString	Ref	()	REACHABLE
+param	out	out	&mut String	none		0
+item	ktZero	kt_zero	Function	kt::math		KtSum	None	Self	REACHABLE
+item	language	language	Method	kt::java_util	JavaLocale		Ref	String	REACHABLE
+item	last	last	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+item	last	last_that	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	last	last	Method	kt::range	KtProgression		Ref	T	REACHABLE
+item	last	last	Method	kt::string		KtStr	Ref	char	REACHABLE
+item	lastIndex	last_index	Method	kt::collections		KtList	Ref	i32	REACHABLE
+item	lastIndex	last_index	Method	kt::string		KtStr	Ref	i32	REACHABLE
+item	lastIndexOf	last_index_of	Method	kt::collections		KtList	Ref	i32	REACHABLE
+param	element	element	Self::Item	none		0
+item	lastIndexOf	last_index_of	Method	kt::string		KtStr	Ref	i32	REACHABLE
+param	string	string	impl KtNeedle	none		0
+param	start_index	startIndex	Option<i32>	kotlin	null	0
+param	ignore_case	ignoreCase	bool	kotlin	false	0
+item	lastOrNull	last_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
+item	lastOrNull	last_or_null_that	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	lastOrNull	last_or_null	Method	kt::string		KtStr	Ref	Option<char>	REACHABLE
+item	lastRef	last_ref	Method	kt::range	KtProgression		Ref	&T	REACHABLE
+item	lazy	lazy	Function	kt::delegate			None	KtLazy<T>	REACHABLE
+param	initializer	initializer	impl FnOnce() -> T + 'static	none		0	FnOnce	0	T		0	0
+item	leastSignificantBits	least_significant_bits	Method	kt::java_util	UUID		Ref	i64	REACHABLE
+item	len	len	Method	collections	SnapshotStateList		Ref	usize	
+item	len	len	Method	collections	SnapshotStateMap		Ref	usize	
+item	length	length	Method	kt::string		KtStr	Ref	i32	REACHABLE
+item	lengthOfMonth	length_of_month	Method	kt::java_time	YearMonth		Ref	i32	REACHABLE
+item	lent	lent	Function	kt::object	KtVal		None	KtVal<T>	REACHABLE
+param	owner	owner	std::rc::Rc<dyn Any>	none		0
+param	part	part	fn(&dyn Any) -> &T	none		0	Fn	1	&dyn Any	&T		0	0
+item	let	let	Method	kt::null		KtScope	Value	R	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce(Self) -> R	none		0	FnOnce	1	Self	R		0	0
+item	lines	lines	Method	kt::string		KtStr	Ref	Vec<String>	REACHABLE
+item	linkedMapOf	linked_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
+param	pairs	pairs	I	none		1
+item	linkedSetOf	linked_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
+param	elements	elements	I	none		1
+item	list	list	Function	saved_value	SavedValue		None	SavedValue	
+param	items	items	impl IntoIterator<Item = SavedValue>	none		0
+item	listOf	list_of	Function	kt::collections			None	Vec<I::Item>	REACHABLE
+param	elements	elements	I	none		1
+item	listOfNotNull	list_of_not_null	Function	kt::collections			None	Vec<T>	REACHABLE
+param	elements	elements	I	none		1
+item	listSaver	list_saver	Function	saveable			None	Saver<T>	
+param	save	save	impl Fn(&T) -> Vec<S> + 'static	none		0	Fn	1	&T	Vec<S>		0	0
+param	restore	restore	impl Fn(&[S]) -> Option<T> + 'static	none		0	Fn	1	&[S]	Option<T>		0	0
+item	live	live	Function	kt::mutable	ListView		None	ListView<T>	REACHABLE
+param	read	read	impl Fn() -> Vec<T> + 'static	none		0	Fn	0	Vec<T>		0	0
+item	live	live	Function	kt::mutable	SetView		None	SetView<T>	REACHABLE
+param	read	read	impl Fn() -> KtSet<T> + 'static	none		0	Fn	0	KtSet<T>		0	0
+param	remove	remove	Option<Rc<dyn Fn(T) -> bool>>	none		0	Fn	1	T	bool		0	0
+item	ln	ln	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	locales	locales	Method	kt::android_os	AndroidLocaleList		Ref	&[JavaLocale]	REACHABLE
+item	localizedMessage	localized_message	Method	kt::throwable	Throwable		Ref	Option<String>	REACHABLE
+item	locals	locals	Method	context	CompositionContext		Ref	KompozitionLocalContext	
+item	log10	log10	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	log2	log2	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	lowercase	lowercase	Method	kt::string		KtChar	Value	String	REACHABLE
+item	lowercase	lowercase	Method	kt::string		KtStr	Ref	String	REACHABLE
+item	lowercaseChar	lowercase_char	Method	kt::string		KtChar	Value	char	REACHABLE
+item	map	map	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	map	map	Method	kt::collections		KtMapExt	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut((Self::K, Self::V)) -> R	none		0	FnMut	1	(Self::K, Self::V)	R		0	0
+item	map	map	Method	kt::string		KtStr	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(char) -> R	none		0	FnMut	1	char	R		0	0
+item	map	map	Function	saved_value	SavedValue		None	SavedValue	
+param	entries	entries	impl IntoIterator<Item = (K, SavedValue)>	none		0
+item	mapIndexed	map_indexed	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(i32, Self::Item) -> R	none		0	FnMut	2	i32	Self::Item	R		0	0
+item	mapKeys	map_keys	Method	kt::collections		KtMapExt	Ref	KtMap<R, Self::V>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut((Self::K, Self::V)) -> R	none		0	FnMut	1	(Self::K, Self::V)	R		0	0
+item	mapNotNull	map_not_null	Method	kt::collections		KtList	Ref	Vec<R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut(Self::Item) -> Option<R>	none		0	FnMut	1	Self::Item	Option<R>		0	0
+item	mapOf	map_of	Function	kt::collections			None	KtMap<K, V>	REACHABLE
+param	pairs	pairs	I	none		1
+item	mapSaver	map_saver	Function	saveable			None	Saver<T>	
+param	save	save	impl Fn(&T) -> Vec<(String, SavedValue)> + 'static	none		0	Fn	1	&T	Vec<(String, SavedValue)>		0	0
+param	restore	restore	impl Fn(&std::collections::BTreeMap<String, SavedValue>) -> Option<T> + 'static	none		0	Fn	1	&std::collections::BTreeMap<String, SavedValue>	Option<T>		0	0
+item	mapValues	map_values	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, R>	ASYNC_TWIN|REACHABLE
+param	transform	transform	impl FnMut((Self::K, Self::V)) -> R	none		0	FnMut	1	(Self::K, Self::V)	R		0	0
+item	mappedDelegate	mapped_delegate	Function	kt::delegate			None	Rc<dyn KtDelegate<Value = B>>	REACHABLE
+param	d	d	Rc<dyn KtDelegate<Value = A>>	none		0
+param	f	f	impl Fn(A) -> B + 'static	none		0	Fn	1	A	B		0	0
+item	mask	mask	Method	kt::regex	RegexOption		Value	i32	REACHABLE
+item	matchAt	match_at_index	Method	kt::regex	Regex		Ref	Option<MatchResult>	REACHABLE
+param	input	input	&str	none		0
+param	index	index	i32	none		0
+item	matchEntire	match_entire	Method	kt::regex	Regex		Ref	Option<MatchResult>	REACHABLE
+param	input	input	&str	none		0
+item	matchesAt	matches_at	Method	kt::regex	Regex		Ref	bool	REACHABLE
+param	input	input	&str	none		0
+param	index	index	i32	none		0
+item	max	max	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+item	max	max	Function	kt::math			None	T	REACHABLE
+param	a	a	T	none		0
+param	b	b	T	none		0
+item	maxBy	max_by	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	maxByOrNull	max_by_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	maxOf	max_of	Method	kt::collections		KtList	Ref	R	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	maxOf	max_of	Function	kt::math			None	T	REACHABLE
+param	a	a	T	none		0
+param	b	b	T	none		0
+item	maxOfOrNull	max_of_or_null	Method	kt::collections		KtList	Ref	Option<R>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	maxOrNull	max_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
+item	memoId	memo_id	Function	private			None	Option<u64>	
+param	keys	keys	K	none		0
+item	memoized	memoized	Function	private			None	Memoized<T>	
+param	value	value	T	none		0
+param	id	id	Option<u64>	none		0
+item	message	message	Method	kt::throwable	Throwable		Ref	Option<String>	REACHABLE
+item	microseconds	microseconds	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+item	milliseconds	milliseconds	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+item	min	min	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+item	min	min	Function	kt::math			None	T	REACHABLE
+param	a	a	T	none		0
+param	b	b	T	none		0
+item	minBy	min_by	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	minByOrNull	min_by_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	minOf	min_of	Method	kt::collections		KtList	Ref	R	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	minOf	min_of	Function	kt::math			None	T	REACHABLE
+param	a	a	T	none		0
+param	b	b	T	none		0
+item	minOfOrNull	min_of_or_null	Method	kt::collections		KtList	Ref	Option<R>	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	minOrNull	min_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
+item	minimalDaysInFirstWeek	minimal_days_in_first_week	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
+item	minus	minus	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	elements	elements	&O	none		0
+item	minus	minus	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
+param	key	key	Self::K	none		0
+item	minusElement	minus_element	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	element	element	Self::Item	none		0
+item	minute	minute	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
+item	minutes	minutes	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+item	monotonicNanos	monotonic_nanos	Function	clock			None	i64	REACHABLE
+item	monthValue	month_value	Method	kt::java_time	LocalDate		Ref	i32	REACHABLE
+item	monthValue	month_value	Method	kt::java_time	YearMonth		Ref	i32	REACHABLE
+item	monthValue	month_value	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
+item	mostSignificantBits	most_significant_bits	Method	kt::java_util	UUID		Ref	i64	REACHABLE
+item	movableContentOf	movable_content_of	Function	movable			None	MovableContent	
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	movableContentWithParamOf	movable_content_with_param_of	Function	movable			None	MovableContentOf<P>	
+param	content	content	impl Fn(&P) + 'static	none		0	Fn	1	&P	()		0	0
+item	mutableConfinedStateListOf	mutable_confined_state_list_of	Function	collections			None	SnapshotStateList<T>	
+param	items	items	impl IntoIterator<Item = T>	none		0
+item	mutableConfinedStateMapOf	mutable_confined_state_map_of	Function	collections			None	SnapshotStateMap<K, V>	
+param	entries	entries	impl IntoIterator<Item = (K, V)>	none		0
+item	mutableConfinedStateOf	mutable_confined_state_of	Function	state			None	MutableState<T>	
+param	value	value	T	none		0
+item	mutableConfinedStateOfWithPolicy	mutable_confined_state_of_with_policy	Function	state			None	MutableState<T>	
+param	value	value	T	none		0
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+item	mutableDoubleStateOf	mutable_double_state_of	Function	state			None	MutableState<f64>	
+param	value	value	f64	none		0
+item	mutableFloatStateOf	mutable_float_state_of	Function	state			None	MutableState<f32>	
+param	value	value	f32	none		0
+item	mutableIntStateOf	mutable_int_state_of	Function	state			None	MutableState<i32>	
+param	value	value	i32	none		0
+item	mutableListOf	mutable_list_of	Function	kt::collections			None	MutableList<I::Item>	REACHABLE
+param	elements	elements	I	none		1
+item	mutableLongStateOf	mutable_long_state_of	Function	state			None	MutableState<i64>	
+param	value	value	i64	none		0
+item	mutableMapOf	mutable_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
+param	pairs	pairs	I	none		1
+item	mutableSetOf	mutable_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
+param	elements	elements	I	none		1
+item	mutableStateListOf	mutable_state_list_of	Function	collections			None	SnapshotStateList<T>	
+param	items	elements	impl IntoIterator<Item = T>	none		1
+item	mutableStateMapOf	mutable_state_map_of	Function	collections			None	SnapshotStateMap<K, V>	
+param	entries	pairs	impl IntoIterator<Item = (K, V)>	none		1
+item	mutableStateOf	mutable_state_of	Function	state			None	MutableState<T>	
+param	value	value	T	none		0
+item	mutableStateOf	mutable_state_of_with_policy	Function	state			None	MutableState<T>	
+param	value	value	T	none		0
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+item	name	name	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
+item	name	name	Method	kt::reflect	KType		Ref	&'static str	REACHABLE
+item	name	name	Method	timing	Part		Value	&'static str	REACHABLE
+item	named	named	Function	private			None	C::Builder	
+param	call	call	C	none		0
+item	nano	nano	Method	kt::java_time	Instant		Ref	i32	REACHABLE
+item	nano	nano	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
+item	nanoTime	nano_time	Function	kt::java_util	JavaSystem		None	i64	REACHABLE
+item	nanoseconds	nanoseconds	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+item	neverEqualPolicy	never_equal_policy	Function	state			None	SnapshotMutationPolicy<T>	TURBOFISH
+item	new	new	Function	collections	SnapshotStateList		None	Self	
+param	items	items	Vec<T>	none		0
+item	new	new	Function	collections	SnapshotStateMap		None	Self	
+param	entries	entries	BTreeMap<K, V>	none		0
+item	new	new	Function	composer::composition	Composition		None	Composition	
+param	root	root	Option<Rc<dyn Node>>	none		0
+item	new	new	Function	derived	DerivedState		None	Self	
+param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+item	new	new	Function	kt::collections	KtMap		None	KtMap<K, V>	REACHABLE
+item	new	new	Function	kt::collections	KtSet		None	KtSet<T>	REACHABLE
+item	new	new	Function	kt::delegate	KtLateinit		None	KtLateinit<T>	REACHABLE
+param	name	name	&'static str	none		0
+item	new	new	Function	kt::mutable	MutableList		None	MutableList<T>	REACHABLE
+item	new	new	Function	kt::mutable	MutableMap		None	MutableMap<K, V>	REACHABLE
+item	new	new	Function	kt::mutable	MutableSet		None	MutableSet<T>	REACHABLE
+item	new	new	Function	kt::null	KtNullProbe		None	KtNullProbe<T>	REACHABLE
+param	value	value	T	none		0
+item	new	new	Function	kt::object	KtShared		None	KtShared<T>	REACHABLE
+param	value	value	T	none		0
+item	new	new	Function	kt::object	KtSingleton		None	KtSingleton<F>	CONST|REACHABLE
+item	new	new	Function	kt::object	KtVal		None	KtVal<T>	CONST|REACHABLE
+item	new	new	Function	kt::object	KtVar		None	KtVar<T>	CONST|REACHABLE
+item	new	new	Function	kt::reference	Ref		None	Ref<T>	REACHABLE
+param	value	value	T	none		0
+item	new	new	Function	local	KompozitionLocal		None	Self	CONST
+param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+item	new	new	Function	movable	MovableContent		None	Self	
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	new	new	Function	movable	MovableContentOf		None	Self	
+param	content	content	impl Fn(&P) + 'static	none		0	Fn	1	&P	()		0	0
+item	new	new	Function	private	EqProbe		None	Self	
+item	new	new	Function	remember	Memoized		None	Memoized<T>	
+param	value	value	T	none		0
+param	id	id	Option<u64>	none		0
+item	new	new	Function	saveable	SaveableStateHolder		None	Self	
+item	new	new	Function	saveable	SaveableStateRegistry		None	Self	
+param	saved	saved	Option<&SavedValue>	none		0
+item	new	new	Function	saveable	Saver		None	Self	
+param	save	save	impl Fn(&T) -> SavedValue + 'static	none		0	Fn	1	&T	SavedValue		0	0
+param	restore	restore	impl Fn(&SavedValue) -> Option<T> + 'static	none		0	Fn	1	&SavedValue	Option<T>		0	0
+item	new	new	Function	saved_value	SerialDescriptor		None	SerialDescriptor	
+param	serial_name	serialName	impl Into<String>	none		0
+param	kind	kind	SerialKind	none		0
+item	new	new	Function	serialization	Decoder		None	Decoder	
+param	value	value	SavedValue	none		0
+item	new	new	Function	serialization	Encoder		None	Encoder	
+item	new	new	Function	serialization	KSerializer		None	KSerializer<T>	
+param	imp	imp	impl KSerializerImpl<Value = T>	none		0
+item	new	new	Function	snapshot	StateKey		None	StateKey	
+item	new	new	Function	state	MutableState		None	Self	
+param	value	value	T	none		0
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+item	new	new	Function	state	SnapshotMutationPolicy		None	Self	CONST
+param	equivalent	equivalent	fn(&T, &T) -> bool	none		0	Fn	2	&T	&T	bool		0	0
+item	new	new	Function	state_observer	SnapshotStateObserver		None	SnapshotStateObserver	
+param	on_changed_executor	onChangedExecutor	impl Fn(Box<dyn FnOnce() + Send>) + Send + Sync + 'static	none		0	Fn	1	Box<dyn FnOnce() + Send>	()		0	0
+item	newArray	new_array	Method	kt::android_os		ParcelableCreator	Ref	Vec<Option<T>>	REACHABLE
+param	size	size	i32	none		0
+item	newComputed	new_computed	Function	local	KompozitionLocal		None	Self	CONST
+param	compute	compute	fn(&KompozitionLocalAccessorScope) -> T	none		0	Fn	1	&KompozitionLocalAccessorScope	T	KompozitionLocalAccessorScope	0	0
+item	newConfined	new_confined	Function	collections	SnapshotStateList		None	Self	
+param	items	items	Vec<T>	none		0
+item	newConfined	new_confined	Function	collections	SnapshotStateMap		None	Self	
+param	entries	entries	BTreeMap<K, V>	none		0
+item	newConfined	new_confined	Function	state	MutableState		None	Self	
+param	value	value	T	none		0
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+item	newStatic	new_static	Function	local	KompozitionLocal		None	Self	CONST
+param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+item	next	next	Method	kt::regex	MatchResult		Ref	Option<MatchResult>	REACHABLE
+item	nextBits	next_bits	Method	kt::random	Random		Ref	i32	REACHABLE
+param	bit_count	bitCount	i32	none		0
+item	nextInt	next_int	Method	kt::random	Random		Ref	i32	REACHABLE
+item	nextInt	next_int_in	Method	kt::random	Random		Ref	i32	REACHABLE
+param	from	from	i32	none		0
+param	until	until	i32	none		0
+item	nextInt	next_int_until	Method	kt::random	Random		Ref	i32	REACHABLE
+param	until	until	i32	none		0
+item	none	none	Method	kt::collections		KtList	Ref	bool	REACHABLE
+item	none	none_that	Method	kt::collections		KtList	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	none	none_that	Method	kt::string		KtStr	Ref	bool	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(char) -> bool	none		0	FnMut	1	char	bool		0	0
+item	notNull	not_null	Function	kt::null			None	T	REACHABLE
+param	value	value	Option<T>	none		0
+item	notifyChanges	notify_changes	Method	state_observer	SnapshotStateObserver		Ref	()	
+param	changes	changes	&[StateKey]	none		0
+item	now	now	Function	clock	Instant		None	Instant	REACHABLE
+item	nullable	nullable	Method	saved_value	SerialDescriptor		Value	SerialDescriptor	
+item	observeReads	observe_reads	Function	read			None	R	
+param	observer	observer	Rc<dyn Fn(StateKey)>	none		0	Fn	1	StateKey	()		0	0
+param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	observeReads	observe_reads	Method	state_observer	SnapshotStateObserver		Ref	R	
+param	scope	scope	T	none		0
+param	on_value_changed_for_scope	onValueChangedForScope	Rc<dyn Fn(&T)>	none		0	Fn	1	&T	()		0	0
+param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	of	of	Function	kt::duration	Duration		None	Duration	REACHABLE
+param	value	value	f64	none		0
+param	unit	unit	DurationUnit	none		0
+item	of	of	Function	kt::mutable	MutableMap		None	MutableMap<K, V>	REACHABLE
+param	entries	entries	KtMap<K, V>	none		0
+item	of	of	Function	kt::mutable	MutableSet		None	MutableSet<T>	REACHABLE
+param	items	items	KtSet<T>	none		0
+item	of	of	Function	kt::object	KtRuntimeClass		None	KtRuntimeClass	REACHABLE|TURBOFISH
+item	of	of	Function	private	EqProbe		None	Self	
+param	_value	value	&T	none		0
+item	of	of	Function	saveable	Saver		None	Self	
+item	of	of	Function	saved_value	SerialElement		None	SerialElement	TURBOFISH
+param	name	name	impl Into<String>	none		0
+param	optional	optional	bool	none		0
+item	of	of	Function	state	StateProbe		None	Self	
+param	_value	value	&T	none		0
+item	ofLong	of_long	Function	kt::random	Random		None	Random	REACHABLE
+param	seed	seed	i64	none		0
+item	ofMillis	of_millis	Function	kt::duration	Duration		None	Duration	CONST|REACHABLE
+param	millis	millis	i64	none		0
+item	ofSavedValue	of_saved_value	Function	kt::android_os	Parcel		None	Option<Parcel>	REACHABLE
+param	saved	saved	&SavedValue	none		0
+item	ofState	of_state	Function	kt::mutable	MutableList		None	MutableList<T>	REACHABLE
+param	list	list	SnapshotStateList<T>	none		0
+item	ofWhole	of_whole	Function	kt::duration	Duration		None	Duration	REACHABLE
+param	value	value	i64	none		0
+param	unit	unit	DurationUnit	none		0
+item	onAbandoned	on_abandoned	Method	composer		RememberObserver	Ref	()	
+item	onDeactivate	on_deactivate	Method	composer		Node	Ref	()	
+item	onDispose	on_dispose	Function	remember			None	DisposableEffectResult	
+param	cleanup	cleanup	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
+item	onEach	on_each	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	action	action	impl FnMut(Self::Item)	none		0	FnMut	1	Self::Item	()		0	0
+item	onForgotten	on_forgotten	Method	composer		RememberObserver	Ref	()	
+item	onRelease	on_release	Method	composer		Node	Ref	()	
+item	onRemembered	on_remembered	Method	composer		RememberObserver	Ref	()	
+item	onReuse	on_reuse	Method	composer		Node	Ref	()	
+item	openEnd	open_end	Function	kt::range	KtProgression		None	KtProgression<T>	REACHABLE
+param	start	start	T	none		0
+param	end_exclusive	endExclusive	T	none		0
+item	options	options	Method	kt::regex	Regex		Ref	Vec<RegexOption>	REACHABLE
+item	or	or	Method	private		ArgOr	Value	T	
+param	default	default	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	orEmpty	or_empty	Method	kt::string		KtNullableStr	Ref	String	REACHABLE
+item	orderedContains	ordered_contains	Function	kt::range			None	bool	REACHABLE
+param	r	r	&KtProgression<T>	none		0
+param	value	value	&T	none		0
+item	orderedIsEmpty	ordered_is_empty	Function	kt::range			None	bool	REACHABLE
+param	r	r	&KtProgression<T>	none		0
+item	padEnd	pad_end	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	length	length	i32	none		0
+param	pad_char	padChar	char	kotlin	' '	0
+item	padStart	pad_start	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	length	length	i32	none		0
+param	pad_char	padChar	char	kotlin	' '	0
+item	panicKt	panic_kt	Function	kt			None	!	REACHABLE
+param	kind	kind	&str	none		0
+param	message	message	&str	none		0
+item	parse	parse	Method	kt::java_text	SimpleDateFormat		Ref	Date	REACHABLE
+param	source	source	&str	none		0
+item	partition	partition	Method	kt::collections		KtList	Ref	(Vec<Self::Item>, Vec<Self::Item>)	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	path	path	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
+item	pattern	pattern	Method	kt::regex	Regex		Ref	&str	REACHABLE
+item	peek	peek	Method	derived	DerivedState		Ref	T	
+item	peek	peek	Method	local	KompozitionLocalContext		Ref	T	
+param	local	local	&KompozitionLocal<T>	none		0
+item	peek	peek	Method	state	MutableState		Ref	T	
+item	peek	peek	Method	state	SharedState		Ref	T	
+item	peek	peek	Method	state	State		Ref	T	
+item	peekWith	peek_with	Method	state	MutableState		Ref	R	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	performSave	perform_save	Method	saveable	SaveableStateRegistry		Ref	SavedValue	
+item	pick	pick	Method	private		ImplArg	Value	Self::Out	
+param	default	default	impl FnOnce() -> D	none		0	FnOnce	0	D		0	0
+item	plus	plus	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	elements	elements	&O	none		0
+item	plus	plus	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
+param	pair	pair	(Self::K, Self::V)	none		0
+item	plusDays	plus_days	Method	kt::java_time	LocalDate		Ref	LocalDate	REACHABLE
+param	days	days	i64	none		0
+item	plusElement	plus_element	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	element	element	Self::Item	none		0
+item	postDec	post_dec	Function	kt::delegate			None	D::Value	REACHABLE
+param	delegate	delegate	&D	none		0
+item	postInc	post_inc	Function	kt::delegate			None	D::Value	REACHABLE
+param	delegate	delegate	&D	none		0
+item	pow	pow	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+param	y	y	F	none		0
+item	pow	pow	Method	kt::math		KtFloat	Value	Self	REACHABLE
+param	x	x	Self	none		0
+item	preDec	pre_dec	Function	kt::delegate			None	D::Value	REACHABLE
+param	delegate	delegate	&D	none		0
+item	preInc	pre_inc	Function	kt::delegate			None	D::Value	REACHABLE
+param	delegate	delegate	&D	none		0
+item	print	print	Function	kt			None	()	REACHABLE
+param	message	message	impl KtToString	none		0
+item	println	println	Function	kt			None	()	REACHABLE
+param	message	message	impl KtToString	none		0
+item	println	println_empty	Function	kt			None	()	REACHABLE
+item	provides	provides	Method	local	KompozitionLocal		Ref	ProvidedValue	
+param	value	value	T	none		0
+item	provides	provides	Method	local	KompozitionLocalContext		Ref	bool	
+param	local	local	&KompozitionLocal<T>	none		0
+item	providesComputed	provides_computed	Method	local	KompozitionLocal		Ref	ProvidedValue	MEMOIZED|NAMED
+param	compute	compute	impl Fn(&KompozitionLocalAccessorScope) -> T + 'static	none		0	Fn	1	&KompozitionLocalAccessorScope	T	KompozitionLocalAccessorScope	0	0
+item	providesDefault	provides_default	Method	local	KompozitionLocal		Ref	ProvidedValue	
+param	value	value	T	none		0
+item	providesUnequal	provides_unequal	Method	local	KompozitionLocal		Ref	ProvidedValue	
+param	value	value	T	none		0
+item	push	push	Method	private		Push	Value	Self::Out	
+param	v	v	V	none		0
+item	put	put	Method	collections	SnapshotStateMap		Ref	Option<V>	
+param	key	key	K	none		0
+param	value	value	V	none		0
+item	put	put	Method	kt::collections	KtMap		RefMut	Option<V>	REACHABLE
+param	key	key	K	none		0
+param	value	value	V	none		0
+item	put	put	Method	kt::mutable	MutableMap		Ref	Option<V>	REACHABLE
+param	key	key	K	none		0
+param	value	value	V	none		0
+item	putAll	put_all	Method	collections	SnapshotStateMap		Ref	()	
+param	more	more	impl IntoIterator<Item = (K, V)>	none		0
+item	putAll	put_all	Method	kt::collections	KtMap		RefMut	()	REACHABLE
+param	entries	entries	impl IntoIterator<Item = (K, V)>	none		0
+item	putAll	put_all	Method	kt::mutable	MutableMap		Ref	()	REACHABLE
+param	entries	from	impl IntoIterator<Item = (K, V)>	none		0
+item	range	range	Function	kt::range	KtProgression		None	KtProgression<T>	REACHABLE
+param	first	first	T	none		0
+param	last	last	T	none		0
+item	range	range	Method	kt::regex	MatchResult		Ref	KtProgression<i32>	REACHABLE
+item	rangeTo	range_to	Function	kt::range			None	KtProgression<T>	REACHABLE
+param	start	start	T	none		0
+param	end_inclusive	endInclusive	T	none		0
+item	rawOffset	raw_offset	Method	kt::java_util	TimeZone		Ref	i32	REACHABLE
+item	readBoolean	read_boolean	Method	kt::android_os	Parcel		Ref	bool	REACHABLE
+item	readByte	read_byte	Method	kt::android_os	Parcel		Ref	i8	REACHABLE
+item	readBytes	read_bytes	Method	kt::java_io	JavaFile		Ref	Vec<u8>	REACHABLE
+item	readDouble	read_double	Method	kt::android_os	Parcel		Ref	f64	REACHABLE
+item	readFloat	read_float	Method	kt::android_os	Parcel		Ref	f32	REACHABLE
+item	readInt	read_int	Method	kt::android_os	Parcel		Ref	i32	REACHABLE
+item	readLong	read_long	Method	kt::android_os	Parcel		Ref	i64	REACHABLE
+item	readOnly	read_only	Method	snapshot	Snapshot		Ref	bool	
+item	readParcelable	read_parcelable	Method	kt::android_os	Parcel		Ref	Option<T>	REACHABLE
+param	creator	creator	&dyn ParcelableCreator<T>	none		0
+item	readString	read_string	Method	kt::android_os	Parcel		Ref	Option<String>	REACHABLE
+item	readText	read_text	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
+item	readValue	read_value	Method	kt::android_os	Parcel		Ref	SavedValue	REACHABLE
+item	recompose	recompose	Method	composer::composition	Composition		Ref	bool	
+param	frame_time_nanos	frameTimeNanos	i64	none		0
+item	recordRead	record_read	Function	read			None	()	
+param	key	key	StateKey	none		0
+item	recycle	recycle	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+item	reduce	reduce	Method	kt::collections		KtList	Ref	Self::Item	ASYNC_TWIN|REACHABLE
+param	operation	operation	impl FnMut(Self::Item, Self::Item) -> Self::Item	none		0	FnMut	2	Self::Item	Self::Item	Self::Item		0	0
+item	registerApplyObserver	register_apply_observer	Function	snapshot	Snapshot		None	ObserverHandle	
+param	observer	observer	impl Fn(&[StateKey]) + Send + Sync + 'static	none		0	Fn	1	&[StateKey]	()		0	0
+item	registerProvider	register_provider	Method	saveable	SaveableStateRegistry		Ref	SaveableStateRegistryEntry	
+param	key	key	&str	none		0
+param	provider	provider	impl Fn() -> Option<SavedValue> + 'static	none		0	Fn	0	Option<SavedValue>		0	0
+item	remember	remember	Function	remember			None	T	
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	remember	remember	Method	remember	Memoized		Value	R	
+param	make	make	impl FnOnce(T) -> R	none		0	FnOnce	1	T	R		0	0
+item	rememberKeyed	remember_keyed	Function	remember			None	T	
+param	keys	keys	K	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberKompozitionContext	remember_kompozition_context	Function	context			None	CompositionContext	
+item	rememberObserver	remember_observer	Function	remember			None	Rc<T>	
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberObserverKeyed	remember_observer_keyed	Function	remember			None	Rc<T>	
+param	keys	keys	K	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberSaveable	remember_saveable	Function	saveable			None	T	
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberSaveable	remember_saveable_state	Function	saveable			None	MutableState<T>	
+param	state_saver	stateSaver	&Saver<T>	none		0
+param	init	init	impl FnOnce() -> MutableState<T>	none		0	FnOnce	0	MutableState<T>		0	0
+item	rememberSaveable	remember_saveable_with	Function	saveable			None	T	
+param	saver	saver	&Saver<T>	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberSaveableKeyed	remember_saveable_keyed	Function	saveable			None	T	
+param	inputs	inputs	K	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberSaveableKeyedWith	remember_saveable_keyed_with	Function	saveable			None	T	
+param	inputs	inputs	K	none		0
+param	saver	saver	&Saver<T>	none		0
+param	init	init	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	rememberSaveableStateHolder	remember_saveable_state_holder	Function	saveable			None	SaveableStateHolder	
+item	remove	remove	Method	collections	SnapshotStateMap		Ref	Option<V>	
+param	key	key	&K	none		0
+item	remove	remove	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
+param	element	element	Self::Item	none		0
+item	remove	remove	Method	kt::collections	KtMap		RefMut	Option<V>	REACHABLE
+param	key	key	K	none		0
+item	remove	remove	Method	kt::collections	KtSet		RefMut	bool	REACHABLE
+param	element	element	T	none		0
+item	remove	remove	Method	kt::collections	SnapshotStateList		Ref	bool	REACHABLE
+param	element	element	&T	none		0
+item	remove	remove	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	remove	remove	Method	kt::mutable	MutableMap		Ref	Option<V>	REACHABLE
+param	key	key	K	none		0
+item	remove	remove	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	remove	remove	Method	kt::mutable	SetView		Ref	bool	REACHABLE
+param	element	element	T	none		0
+item	removeAll	remove_all	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	removeAll	remove_all	Method	kt::collections	SnapshotStateList		Ref	bool	REACHABLE
+param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	removeAll	remove_all	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	removeAll	remove_all	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	removeAt	remove_at	Method	collections	SnapshotStateList		Ref	T	
+param	index	index	usize	none		0
+item	removeAt	remove_at	Method	kt::collections		KtMutableList	RefMut	Self::Item	REACHABLE
+param	index	index	i32	none		0
+item	removeAt	remove_at	Method	kt::mutable	MutableList		Ref	T	REACHABLE
+param	index	index	i32	none		0
+item	removeFirst	remove_first	Method	kt::collections		KtMutableList	RefMut	Self::Item	REACHABLE
+item	removeFirst	remove_first	Method	kt::mutable	MutableList		Ref	T	REACHABLE
+item	removeFirstOrNull	remove_first_or_null	Method	kt::collections		KtMutableList	RefMut	Option<Self::Item>	REACHABLE
+item	removeFirstOrNull	remove_first_or_null	Method	kt::collections	SnapshotStateList		Ref	Option<T>	REACHABLE
+item	removeFirstOrNull	remove_first_or_null	Method	kt::mutable	MutableList		Ref	Option<T>	REACHABLE
+item	removeIf	remove_if	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
+param	filter	filter	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	removeIf	remove_if	Method	kt::collections	SnapshotStateList		Ref	bool	REACHABLE
+param	filter	filter	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	removeIf	remove_if	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	filter	filter	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	removeIf	remove_if	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	filter	filter	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	removeLast	remove_last	Method	kt::collections		KtMutableList	RefMut	Self::Item	REACHABLE
+item	removeLast	remove_last	Method	kt::mutable	MutableList		Ref	T	REACHABLE
+item	removeLastOrNull	remove_last_or_null	Method	kt::collections		KtMutableList	RefMut	Option<Self::Item>	REACHABLE
+item	removeLastOrNull	remove_last_or_null	Method	kt::collections	SnapshotStateList		Ref	Option<T>	REACHABLE
+item	removeLastOrNull	remove_last_or_null	Method	kt::mutable	MutableList		Ref	Option<T>	REACHABLE
+item	removePrefix	remove_prefix	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	prefix	prefix	impl KtNeedle	none		0
+item	removeState	remove_state	Method	saveable	SaveableStateHolder		Ref	()	
+param	key	key	&str	none		0
+item	removeSuffix	remove_suffix	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	suffix	suffix	impl KtNeedle	none		0
+item	removeSurrounding	remove_surrounding	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	delimiter	delimiter	impl KtNeedle	none		0
+item	repeat	repeat	Function	kt			None	()	ASYNC_TWIN|REACHABLE
+param	times	times	i32	none		0
+param	action	action	impl FnMut(i32)	none		0	FnMut	1	i32	()		0	0
+item	repeat	repeat	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	n	n	i32	none		0
+item	replace	replace	Method	kt::regex	Regex		Ref	String	REACHABLE
+param	input	input	&str	none		0
+param	replacement	replacement	&str	none		0
+item	replace	replace_with	Method	kt::regex	Regex		Ref	String	REACHABLE
+param	input	input	&str	none		0
+param	transform	transform	impl FnMut(&MatchResult) -> String	none		0	FnMut	1	&MatchResult	String		0	0
+item	replace	replace	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	old_value	oldValue	impl KtNeedle	none		0
+param	new_value	newValue	impl KtNeedle	none		0
+param	ignore_case	ignoreCase	bool	kotlin	false	0
+item	replace	replace	Method	local_key	LocalKey		Ref	T	
+param	value	value	T	none		0
+item	replaceFirst	replace_first	Method	kt::regex	Regex		Ref	String	REACHABLE
+param	input	input	&str	none		0
+param	replacement	replacement	&str	none		0
+item	requestFrame	request_frame	Function	remember			None	()	
+item	requestFrameAt	request_frame_at	Function	remember			None	()	
+param	frame_time_nanos	frameTimeNanos	i64	none		0
+item	require	require	Function	kt			None	()	ASYNC_TWIN|REACHABLE
+param	value	value	bool	none		0
+param	lazy_message	lazyMessage	Option<&dyn Fn() -> String>	kotlin	null	0	Fn	0	String		0	0
+item	requireNotNull	require_not_null	Function	kt			None	T	ASYNC_TWIN|REACHABLE
+param	value	value	Option<T>	none		0
+param	lazy_message	lazyMessage	Option<&dyn Fn() -> String>	kotlin	null	0	Fn	0	String		0	0
+item	restartable	restartable	Function	remember			None	()	
+param	args	args	A	none		0
+param	equals	equals	Option<fn(&A, &A) -> bool>	none		0	Fn	2	&A	&A	bool		0	0
+param	body	body	impl Fn(&A) + 'static	none		0	Fn	1	&A	()		0	0
+item	restore	restore	Method	saveable	SaveableStateRegistry		Ref	()	
+param	saved	saved	&SavedValue	none		0
+item	restore	restore	Method	saveable	Saver		Ref	Option<T>	
+param	saved	saved	&SavedValue	none		0
+item	restore	restore	Function	saved_value		Saveable	None	Option<Self>	
+param	saved	saved	&SavedValue	none		0
+item	restoreParcelable	restore_parcelable	Function	kt::android_os			None	Option<T>	REACHABLE
+param	saved	saved	&SavedValue	none		0
+param	create	create	impl FnOnce(Parcel) -> T	none		0	FnOnce	1	Parcel	T		0	0
+item	resume	resume	Method	context	PausedComposition		Ref	bool	
+param	should_pause	shouldPause	impl ShouldPauseCallback + 'static	none		0	Fn	0	bool		0	0
+item	retain	retain	Method	collections	SnapshotStateList		Ref	()	
+param	keep	keep	impl FnMut(&T) -> bool	none		0	FnMut	1	&T	bool		0	0
+item	retainAll	retain_all	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	retainAll	retain_all	Method	kt::collections	SnapshotStateList		Ref	bool	REACHABLE
+param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	retainAll	retain_all	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	retainAll	retain_all	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	reverse	reverse	Method	kt::collections		KtMutableList	RefMut	()	REACHABLE
+item	reverse	reverse	Method	kt::collections	SnapshotStateList		Ref	()	REACHABLE
+item	reverse	reverse	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+item	reversed	reversed	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+item	reversed	reversed	Method	kt::range	KtProgression		Value	KtProgression<T>	REACHABLE
+item	reversed	reversed	Method	kt::string		KtStr	Ref	String	REACHABLE
+item	round	round	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	roundToInt	round_to_int	Method	kt::math		KtFloat	Value	i32	REACHABLE
+item	roundToLong	round_to_long	Method	kt::math		KtFloat	Value	i64	REACHABLE
+item	run	run	Function	kt::null			None	R	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	run	run	Method	kt::null		KtScope	Value	R	ASYNC_TWIN|REACHABLE
+param	block	block	impl FnOnce(&mut Self) -> R	none		0	FnOnce	1	&mut Self	R		0	0
+item	safe	safe	Function	kt::null			None	Option<R>	ASYNC_TWIN|REACHABLE
+param	value	value	Option<T>	none		0
+param	f	f	impl FnOnce(T) -> R	none		0	FnOnce	1	T	R		0	0
+item	same	same	Method	kt::mutable	ListView		Ref	bool	REACHABLE
+param	other	other	&ListView<T>	none		0
+item	same	same	Method	kt::mutable	MapView		Ref	bool	REACHABLE
+param	other	other	&MapView<K, V>	none		0
+item	same	same	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
+param	other	other	&MutableList<T>	none		0
+item	same	same	Method	kt::mutable	MutableMap		Ref	bool	REACHABLE
+param	other	other	&MutableMap<K, V>	none		0
+item	same	same	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
+param	other	other	&MutableSet<T>	none		0
+item	same	same	Method	kt::mutable	SetView		Ref	bool	REACHABLE
+param	other	other	&SetView<T>	none		0
+item	same	same	Method	private		Key	Ref	bool	
+param	other	other	&Self	none		0
+item	same	same	Method	private		Keys	Ref	bool	
+param	other	other	&Self	none		0
+item	sameId	same_id	Function	private			None	bool	
+param	a	a	Option<u64>	none		0
+param	b	b	Option<u64>	none		0
+item	sameInstance	same_instance	Method	private		Instance	Ref	bool	
+param	other	other	&Self	none		0
+item	saturatingDurationSince	saturating_duration_since	Method	clock	Instant		Ref	Duration	REACHABLE
+param	earlier	earlier	Instant	none		0
+item	save	save	Method	saveable	SaveableStateRegistry		Ref	SavedValue	
+item	save	save	Method	saveable	Saver		Ref	SavedValue	
+param	value	value	&T	none		0
+item	save	save	Method	saved_value		Saveable	Ref	SavedValue	
+item	saveParcelable	save_parcelable	Function	kt::android_os			None	SavedValue	REACHABLE
+param	value	value	&T	none		0
+item	saver	saver	Method	serialization	KSerializer		Ref	Saver<T>	
+item	scoped	scoped	Function	remember			None	()	
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	script	script	Method	kt::java_util	JavaLocale		Ref	String	REACHABLE
+item	second	second	Method	kt::collections		KtPair	Ref	Self::B	REACHABLE
+item	second	second	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
+item	seconds	seconds	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+item	sendApplyNotifications	send_apply_notifications	Function	snapshot	Snapshot		None	()	
+item	serialize	serialize	Method	serialization		KSerializerImpl	Ref	()	
+param	encoder	encoder	&Encoder	none		0
+param	value	value	&Self::Value	none		0
+item	serialize	serialize	Method	serialization	KSerializer		Ref	()	
+param	encoder	encoder	&Encoder	none		0
+param	value	value	&T	none		0
+item	serializer	serializer	Function	saveable			None	Saver<T>	TURBOFISH
+item	set	set	Method	collections	SnapshotStateList		Ref	()	
+param	index	index	usize	none		0
+param	item	item	T	none		0
+item	set	set	Method	kt::collections		KtMutableList	RefMut	Self::Item	REACHABLE
+param	index	index	i32	none		0
+param	element	element	Self::Item	none		0
+item	set	set	Method	kt::collections	KtMap		RefMut	()	REACHABLE
+param	key	key	K	none		0
+param	value	value	V	none		0
+item	set	set	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	field	field	impl Into<CalendarField>	none		0
+param	value	value	i32	none		0
+item	set	set_date	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	year	year	i32	none		0
+param	month	month	i32	none		0
+param	date	date	i32	none		0
+item	set	set_date_time	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	year	year	i32	none		0
+param	month	month	i32	none		0
+param	date	date	i32	none		0
+param	hour_of_day	hourOfDay	i32	none		0
+param	minute	minute	i32	none		0
+item	set	set_date_time_seconds	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	year	year	i32	none		0
+param	month	month	i32	none		0
+param	date	date	i32	none		0
+param	hour_of_day	hourOfDay	i32	none		0
+param	minute	minute	i32	none		0
+param	second	second	i32	none		0
+item	set	set	Method	kt::mutable	MutableList		Ref	T	REACHABLE
+param	index	index	i32	none		0
+param	element	element	T	none		0
+item	set	set	Method	kt::mutable	MutableMap		Ref	()	REACHABLE
+param	key	key	K	none		0
+param	value	value	V	none		0
+item	set	set	Method	kt::object	KtShared		Ref	()	REACHABLE
+param	value	value	T	none		0
+item	set	set	Method	kt::object	KtVar		Ref	()	REACHABLE
+param	value	value	T	none		0
+item	set	set	Method	kt::reference	Ref		Ref	()	REACHABLE
+param	value	value	T	none		0
+item	set	set	Method	local_key	LocalKey		Ref	()	
+param	value	value	T	none		0
+item	set	set	Method	state	MutableState		Ref	()	
+param	value	value	T	none		0
+item	setChildren	set_children	Method	composer		Node	Ref	()	
+param	children	children	&[Rc<dyn Node>]	none		0
+item	setContent	set_content	Method	composer::composition	Composition		Ref	()	
+param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
+item	setContentWithReuse	set_content_with_reuse	Method	composer::composition	Composition		Ref	()	
+param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
+item	setDataPosition	set_data_position	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	pos	pos	i32	none		0
+item	setEnabled	set_enabled	Function	timing			None	()	REACHABLE
+param	enabled	enabled	bool	none		0
+item	setFirstDayOfWeek	set_first_day_of_week	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	value	value	i32	none		0
+item	setGlobalWriteObserver	set_global_write_observer	Function	snapshot			None	()	
+param	observer	observer	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
+item	setIsLenient	set_is_lenient	Method	kt::java_text	SimpleDateFormat		Ref	()	REACHABLE
+param	lenient	lenient	bool	none		0
+item	setIsLenient	set_is_lenient	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	lenient	lenient	bool	none		0
+item	setMinimalDaysInFirstWeek	set_minimal_days_in_first_week	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	value	value	i32	none		0
+item	setOf	set_of	Function	kt::collections			None	KtSet<T>	REACHABLE
+param	elements	elements	I	none		1
+item	setPausableContent	set_pausable_content	Method	composer::composition	Composition		Ref	PausedComposition	
+param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
+item	setPausableContentWithReuse	set_pausable_content_with_reuse	Method	composer::composition	Composition		Ref	PausedComposition	
+param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
+item	setSource	set_source	Function	clock			None	()	REACHABLE
+param	clocks	clocks	ClockSource	none		0
+item	setSystemLanguages	set_system_languages	Function	environment			None	()	REACHABLE
+param	languages	languages	Option<Vec<String>>	none		0
+item	setSystemTimeZone	set_system_time_zone	Function	environment			None	()	REACHABLE
+param	id	id	Option<String>	none		0
+item	setTempDir	set_temp_dir	Function	environment			None	()	REACHABLE
+param	dir	dir	Option<PathBuf>	none		0
+item	setTime	set_time	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	date	date	Date	none		0
+item	setTime	set_time	Method	kt::java_util	Date		RefMut	()	REACHABLE
+param	time	time	i64	none		0
+item	setTimeInMillis	set_time_in_millis	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	millis	millis	i64	none		0
+item	setTimeZone	set_time_zone	Method	kt::java_text	SimpleDateFormat		Ref	()	REACHABLE
+param	zone	zone	TimeZone	none		0
+item	setTimeZone	set_time_zone	Method	kt::java_util	Calendar		Ref	()	REACHABLE
+param	value	value	TimeZone	none		0
+item	setTimeZoneDatabase	set_time_zone_database	Function	environment			None	()	REACHABLE
+param	database	database	Option<Box<dyn Fn(&str) -> Option<Cow<'static, [u8]>> + Send + Sync>>	none		0	Fn	1	&str	Option<Cow<'static, [u8]>>		0	0
+item	setUiThread	set_ui_thread	Function	snapshot			None	()	
+item	setValue	set_value	Method	kt::delegate		KtMutableDelegate	Ref	()	REACHABLE
+param	value	value	Self::Value	none		0
+item	setValue	set_value	Method	kt::mutable	MutableEntry		Ref	V	REACHABLE
+param	new_value	newValue	V	none		0
+item	setValue	set_value	Method	state	MutableState		Ref	()	
+param	value	value	T	none		0
+item	setVars	set_vars	Function	environment			None	()	REACHABLE
+param	vars	vars	impl IntoIterator<Item = (String, String)>	none		0
+item	shouldPause	should_pause	Method	context		ShouldPauseCallback	Ref	bool	
+item	shuffle	shuffle	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+param	random	random	&Random	none		0
+item	shuffle	shuffle	Method	kt::random		KtShuffle	RefMut	()	REACHABLE
+param	random	random	&Random	none		0
+item	shuffle	shuffle	Method	kt::random	SnapshotStateList		Ref	()	REACHABLE
+param	random	random	&Random	none		0
+item	sign	sign	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	sign	sign	Method	kt::math		KtFloat	Value	Self	REACHABLE
+item	simpleRustName	simple_rust_name	Method	kt::object	KtRuntimeClass		Ref	&'static str	REACHABLE
+item	sin	sin	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	single	single	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+item	singleOrNull	single_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
+item	sinh	sinh	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	size	size	Method	kt::android_os	AndroidLocaleList		Ref	i32	REACHABLE
+item	size	size	Method	kt::collections		KtList	Ref	i32	REACHABLE
+item	size	size	Method	kt::collections		KtMapExt	Ref	i32	REACHABLE
+item	size	size	Method	kt::collections	KtMap		Ref	i32	REACHABLE
+item	size	size	Method	kt::collections	KtSet		Ref	i32	REACHABLE
+item	size	size	Method	kt::collections	SnapshotStateList		Ref	i32	REACHABLE
+item	size	size	Method	kt::mutable	ListView		Ref	i32	REACHABLE
+item	size	size	Method	kt::mutable	MapView		Ref	i32	REACHABLE
+item	size	size	Method	kt::mutable	MutableList		Ref	i32	REACHABLE
+item	size	size	Method	kt::mutable	MutableMap		Ref	i32	REACHABLE
+item	size	size	Method	kt::mutable	MutableSet		Ref	i32	REACHABLE
+item	size	size	Method	kt::mutable	SetView		Ref	i32	REACHABLE
+item	size	size	Method	kt::regex	MatchGroupCollection		Ref	i32	REACHABLE
+item	sort	sort	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+item	sortBy	sort_by	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+param	selector	selector	impl FnMut(T) -> R	none		0	FnMut	1	T	R		0	0
+item	sortByDescending	sort_by_descending	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+param	selector	selector	impl FnMut(T) -> R	none		0	FnMut	1	T	R		0	0
+item	sortDescending	sort_descending	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+item	sortWith	sort_with	Method	kt::mutable	MutableList		Ref	()	REACHABLE
+param	comparator	comparator	impl FnMut(&T, &T) -> Ordering	none		0	FnMut	2	&T	&T	Ordering		0	0
+item	sorted	sorted	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+item	sortedBy	sorted_by	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	sortedByDescending	sorted_by_descending	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	sortedDescending	sorted_descending	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+item	sortedWith	sorted_with	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	comparator	comparator	impl FnMut(&Self::Item, &Self::Item) -> Ordering	none		0	FnMut	2	&Self::Item	&Self::Item	Ordering		0	0
+item	split	split	Method	kt::regex	Regex		Ref	Vec<String>	REACHABLE
+param	input	input	&str	none		0
+param	limit	limit	i32	kotlin	0	0
+item	split	split	Method	kt::string		KtStr	Ref	Vec<String>	REACHABLE
+param	delimiters	delimiters	impl KtDelimiters	none		1
+param	ignore_case	ignoreCase	bool	kotlin	false	0
+param	limit	limit	i32	kotlin	0	0
+item	sqrt	sqrt	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	stackTraceToString	stack_trace_to_string	Method	kt::throwable	Throwable		Ref	String	REACHABLE
+item	start	start	Method	kt::range		KtClosedRange	Ref	Self::Item	REACHABLE
+item	start	start	Method	kt::range	KtProgression		Ref	T	REACHABLE
+item	start	start	Method	state_observer	SnapshotStateObserver		Ref	()	
+item	start	start	Function	timing			None	Timer	REACHABLE
+param	part	part	Part	none		0
+item	startRef	start_ref	Method	kt::range	KtProgression		Ref	&T	REACHABLE
+item	startsWith	starts_with	Method	kt::string		KtStr	Ref	bool	REACHABLE
+param	prefix	prefix	impl KtNeedle	none		0
+param	ignore_case	ignoreCase	bool	kotlin	false	0
+item	stateChanged	state_changed	Function	snapshot			None	()	
+param	key	key	StateKey	none		0
+item	staticKompozitionLocalOf	static_kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
+param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+item	stats	stats	Method	composer::composition	Composition		Ref	RecompositionStats	
+item	step	step	Function	kt::range			None	KtProgression<T>	REACHABLE
+param	progression	progression	KtProgression<T>	none		0
+param	step	step	i64	none		0
+item	step	step	Method	kt::range	KtProgression		Ref	i64	REACHABLE
+item	stepBy	step_by	Method	kt::range	KtProgression		Value	KtProgression<T>	REACHABLE
+param	step	step	i64	none		0
+item	stop	stop	Method	state_observer	SnapshotStateObserver		Ref	()	
+item	structuralEqualityPolicy	structural_equality_policy	Function	state			None	SnapshotMutationPolicy<T>	TURBOFISH
+item	substring	substring	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	start_index	startIndex	i32	none		0
+param	end_index	endIndex	Option<i32>	kotlin	null	0
+item	substringAfter	substring_after	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	delimiter	delimiter	impl KtNeedle	none		0
+param	missing_delimiter_value	missingDelimiterValue	Option<&str>	kotlin	null	0
+item	substringAfterLast	substring_after_last	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	delimiter	delimiter	impl KtNeedle	none		0
+param	missing_delimiter_value	missingDelimiterValue	Option<&str>	kotlin	null	0
+item	substringBefore	substring_before	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	delimiter	delimiter	impl KtNeedle	none		0
+param	missing_delimiter_value	missingDelimiterValue	Option<&str>	kotlin	null	0
+item	substringBeforeLast	substring_before_last	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	delimiter	delimiter	impl KtNeedle	none		0
+param	missing_delimiter_value	missingDelimiterValue	Option<&str>	kotlin	null	0
+item	sum	sum	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
+item	sumOf	sum_of	Method	kt::collections		KtList	Ref	R	ASYNC_TWIN|REACHABLE
+param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	systemLanguages	system_languages	Function	environment			None	Vec<String>	REACHABLE
+item	take	take	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	n	n	i32	none		0
+item	take	take	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	n	n	i32	none		0
+item	take	take	Method	local_key	LocalKey		Ref	T	
+item	take	take	Method	private		Required	Value	Self::Value	
+item	take	take	Function	timing			None	Vec<(Part, u64, u32)>	REACHABLE
+item	takeIf	take_if	Method	kt::null		KtScope	Value	Option<Self>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnOnce(Self) -> bool	none		0	FnOnce	1	Self	bool		0	0
+item	takeLast	take_last	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+param	n	n	i32	none		0
+item	takeLast	take_last	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	n	n	i32	none		0
+item	takeMutableSnapshot	take_mutable_snapshot	Function	snapshot	Snapshot		None	MutableSnapshot	
+param	read_observer	readObserver	Option<Arc<dyn Fn(StateKey) + Send + Sync>>	none		0	Fn	1	StateKey	()		0	0
+param	write_observer	writeObserver	Option<Arc<dyn Fn(StateKey) + Send + Sync>>	none		0	Fn	1	StateKey	()		0	0
+item	takeSnapshot	take_snapshot	Function	snapshot	Snapshot		None	Snapshot	
+param	read_observer	readObserver	Option<Arc<dyn Fn(StateKey) + Send + Sync>>	none		0	Fn	1	StateKey	()		0	0
+item	takeUnless	take_unless	Method	kt::null		KtScope	Value	Option<Self>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnOnce(Self) -> bool	none		0	FnOnce	1	Self	bool		0	0
+item	takeWhile	take_while	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
+param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
+item	tan	tan	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	tanh	tanh	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	tempDir	temp_dir	Function	environment			None	PathBuf	REACHABLE
+item	third	third	Method	kt::collections		KtTriple	Ref	Self::C	REACHABLE
+item	time	time	Method	kt::java_util	Calendar		Ref	Date	REACHABLE
+item	time	time	Method	kt::java_util	Date		Ref	i64	REACHABLE
+item	time	time	Function	timing			None	R	REACHABLE
+param	part	part	Part	none		0
+param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	timeInMillis	time_in_millis	Method	kt::java_util	Calendar		Ref	i64	REACHABLE
+item	timeZone	time_zone	Method	kt::java_text	SimpleDateFormat		Ref	TimeZone	REACHABLE
+item	timeZone	time_zone	Method	kt::java_util	Calendar		Ref	TimeZone	REACHABLE
+item	to	to	Function	kt::collections			None	(A, B)	REACHABLE
+param	first	first	A	none		0
+param	second	second	B	none		0
+item	toBoolean	to_boolean	Method	kt::string		KtStr	Ref	bool	REACHABLE
+item	toByte	to_byte	Method	kt::math		KtNumber	Value	i8	REACHABLE
+item	toChar	to_char	Function	kt::math			None	char	REACHABLE
+param	code	code	i32	none		0
+item	toChar	to_char	Method	kt::math		KtNumber	Value	char	REACHABLE
+item	toCharArray	to_char_array	Method	kt::string		KtStr	Ref	Vec<char>	REACHABLE
+item	toClosedRange	to_closed_range	Function	kt::range			None	std::ops::RangeInclusive<T>	REACHABLE
+param	range	range	KtProgression<T>	none		0
+item	toDouble	to_double	Method	kt::duration	Duration		Ref	f64	REACHABLE
+param	unit	unit	DurationUnit	none		0
+item	toDouble	to_double	Method	kt::math		KtNumber	Value	f64	REACHABLE
+item	toDouble	to_double	Method	kt::string		KtStr	Ref	f64	REACHABLE
+item	toDoubleOrNull	to_double_or_null	Method	kt::string		KtStr	Ref	Option<f64>	REACHABLE
+item	toDuration	to_duration	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+param	unit	unit	DurationUnit	none		0
+item	toEpochDay	to_epoch_day	Method	kt::java_time	LocalDate		Ref	i64	REACHABLE
+item	toEpochMilli	to_epoch_milli	Method	kt::java_time	Instant		Ref	i64	REACHABLE
+item	toEpochSecond	to_epoch_second	Method	kt::java_time	ZonedDateTime		Ref	i64	REACHABLE
+item	toF64	to_f64	Method	kt::math		KtFloat	Value	f64	REACHABLE
+item	toFloat	to_float	Method	kt::math		KtNumber	Value	f32	REACHABLE
+item	toFloat	to_float	Method	kt::string		KtStr	Ref	f32	REACHABLE
+item	toFloatOrNull	to_float_or_null	Method	kt::string		KtStr	Ref	Option<f32>	REACHABLE
+item	toHashSet	to_hash_set	Method	kt::collections		KtList	Ref	MutableSet<Self::Item>	REACHABLE
+item	toI128	to_i128	Method	kt::range		KtStep	Value	i128	REACHABLE
+item	toInstant	to_instant	Method	kt::java_time	ZonedDateTime		Ref	Instant	REACHABLE
+item	toInt	to_int	Method	kt::math		KtNumber	Value	i32	REACHABLE
+item	toInt	to_int	Method	kt::string		KtStr	Ref	i32	REACHABLE
+item	toInt	to_int_radix	Method	kt::string		KtStr	Ref	i32	REACHABLE
+param	radix	radix	i32	none		0
+item	toIntOrNull	to_int_or_null	Method	kt::string		KtStr	Ref	Option<i32>	REACHABLE
+item	toLanguageTag	to_language_tag	Method	kt::java_util	JavaLocale		Ref	String	REACHABLE
+item	toLanguageTags	to_language_tags	Method	kt::android_os	AndroidLocaleList		Ref	String	REACHABLE
+item	toList	to_list	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
+item	toList	to_list	Method	kt::collections		KtMapExt	Ref	Vec<(Self::K, Self::V)>	REACHABLE
+item	toList	to_list	Method	kt::string		KtStr	Ref	Vec<char>	REACHABLE
+item	toLocalDate	to_local_date	Method	kt::java_time	ZonedDateTime		Ref	LocalDate	REACHABLE
+item	toLong	to_long	Method	kt::duration	Duration		Ref	i64	REACHABLE
+param	unit	unit	DurationUnit	none		0
+item	toLong	to_long	Method	kt::math		KtNumber	Value	i64	REACHABLE
+item	toLong	to_long	Method	kt::string		KtStr	Ref	i64	REACHABLE
+item	toLongOrNull	to_long_or_null	Method	kt::string		KtStr	Ref	Option<i64>	REACHABLE
+item	toMap	to_map	Method	collections	SnapshotStateMap		Ref	BTreeMap<K, V>	
+item	toMap	to_map	Method	kt::mutable	MapView		Ref	KtMap<K, V>	REACHABLE
+item	toMap	to_map	Method	kt::mutable	MutableMap		Ref	KtMap<K, V>	REACHABLE
+item	toMutableList	to_mutable_list	Method	kt::collections		KtList	Ref	MutableList<Self::Item>	REACHABLE
+item	toMutableMap	to_mutable_map	Method	kt::collections		KtMapExt	Ref	MutableMap<Self::K, Self::V>	REACHABLE
+item	toMutableSet	to_mutable_set	Method	kt::collections		KtList	Ref	MutableSet<Self::Item>	REACHABLE
+item	toMutableStateList	to_mutable_state_list	Method	kt::collections		KtList	Ref	SnapshotStateList<Self::Item>	REACHABLE
+item	toMutableStateMap	to_mutable_state_map	Method	kt::collections		KtList	Ref	SnapshotStateMap<K, V>	REACHABLE|TURBOFISH
+item	toPair	to_pair	Method	kt::mutable	MutableEntry		Ref	(K, V)	REACHABLE
+item	toPathBuf	to_path_buf	Method	kt::java_io	JavaFile		Ref	PathBuf	REACHABLE
+item	toPattern	to_pattern	Method	kt::java_text	SimpleDateFormat		Ref	String	REACHABLE
+item	toRegex	to_regex	Method	kt::regex		KtToRegex	Ref	Regex	REACHABLE
+item	toRegex	to_regex_with	Method	kt::regex		KtToRegex	Ref	Regex	REACHABLE
+param	option	option	RegexOption	none		0
+item	toRegex	to_regex_with_options	Method	kt::regex		KtToRegex	Ref	Regex	REACHABLE
+param	options	options	&[RegexOption]	none		0
+item	toSavedValue	to_saved_value	Method	kt::android_os	Parcel		Ref	SavedValue	REACHABLE
+item	toSet	to_set	Method	kt::collections		KtList	Ref	KtSet<Self::Item>	REACHABLE
+item	toSet	to_set	Method	kt::mutable	MutableSet		Ref	KtSet<T>	REACHABLE
+item	toSet	to_set	Method	kt::mutable	SetView		Ref	KtSet<T>	REACHABLE
+item	toShort	to_short	Method	kt::math		KtNumber	Value	i16	REACHABLE
+item	toString	to_string	Function	kt::text			None	String	REACHABLE
+param	value	value	&T	none		0
+item	toStringIn	to_string_in	Method	kt::duration	Duration		Ref	String	REACHABLE
+param	unit	unit	DurationUnit	none		0
+param	decimals	decimals	i32	none		0
+item	toThrowable	to_throwable	Method	kt::throwable		KtThrowable	Ref	Throwable	REACHABLE
+item	toVec	to_vec	Method	collections	SnapshotStateList		Ref	Vec<T>	
+item	toVec	to_vec	Method	kt::mutable	ListView		Ref	Vec<T>	REACHABLE
+item	toVec	to_vec	Method	kt::mutable	MutableList		Ref	Vec<T>	REACHABLE
+item	trim	trim	Method	kt::string		KtStr	Ref	String	REACHABLE
+item	trimEnd	trim_end	Method	kt::string		KtStr	Ref	String	REACHABLE
+item	trimIndent	trim_indent	Method	kt::string		KtStr	Ref	String	REACHABLE
+item	trimMargin	trim_margin	Method	kt::string		KtStr	Ref	String	REACHABLE
+param	margin_prefix	marginPrefix	impl AsRef<str>	kotlin	"|"	0
+item	trimStart	trim_start	Method	kt::string		KtStr	Ref	String	REACHABLE
+item	truncate	truncate	Function	kt::math			None	F	REACHABLE
+param	x	x	F	none		0
+item	tryWith	try_with	Method	local_key	LocalKey		Ref	Result<R, AccessError>	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	typeId	type_id	Method	kt::reflect	KType		Ref	TypeId	REACHABLE
+item	typeOf	type_of	Function	kt::reflect			None	KType	REACHABLE|TURBOFISH
+item	unixTime	unix_time	Function	clock			None	UnixTime	REACHABLE
+item	unregister	unregister	Method	saveable	SaveableStateRegistryEntry		Value	()	
+item	until	until	Function	kt::range			None	KtProgression<T>	REACHABLE
+param	start	start	T	none		0
+param	end	end	T	none		0
+item	update	update	Method	collections	SnapshotStateList		Ref	()	
+param	mutate	mutate	impl FnOnce(&mut Vec<T>)	none		0	FnOnce	1	&mut Vec<T>	()		0	0
+item	update	update	Method	collections	SnapshotStateMap		Ref	()	
+param	mutate	mutate	impl FnOnce(&mut BTreeMap<K, V>)	none		0	FnOnce	1	&mut BTreeMap<K, V>	()		0	0
+item	update	update	Method	kt::mutable	MutableList		Ref	R	REACHABLE
+param	f	f	impl FnOnce(&mut Vec<T>) -> R	none		0	FnOnce	1	&mut Vec<T>	R		0	0
+item	update	update	Method	state	MutableState		Ref	()	
+param	mutate	mutate	impl FnOnce(&mut T)	none		0	FnOnce	1	&mut T	()		0	0
+item	upgrade	upgrade	Method	saveable	WeakSaveableStateHolder		Ref	Option<SaveableStateHolder>	
+item	uppercase	uppercase	Method	kt::string		KtChar	Value	String	REACHABLE
+item	uppercase	uppercase	Method	kt::string		KtStr	Ref	String	REACHABLE
+item	uppercaseChar	uppercase_char	Method	kt::string		KtChar	Value	char	REACHABLE
+item	useDaylightTime	use_daylight_time	Method	kt::java_util	TimeZone		Ref	bool	REACHABLE
+item	value	value	Method	derived	DerivedState		Ref	T	
+item	value	value	Method	kt::collections		KtMapEntry	Ref	Self::V	REACHABLE
+item	value	value	Method	kt::delegate	KtLazy		Ref	T	REACHABLE
+item	value	value	Method	kt::java_time	DayOfWeek		Ref	i32	REACHABLE
+item	value	value	Method	kt::mutable	MutableEntry		Ref	V	REACHABLE
+item	value	value	Method	kt::range	IndexedValue		Ref	T	REACHABLE
+item	value	value	Method	kt::regex	MatchResult		Ref	String	REACHABLE
+item	value	value	Method	kt::regex	RegexOption		Value	i32	REACHABLE
+item	value	value	Method	remember	Memoized		Ref	&T	
+item	value	value	Method	state	MutableState		Ref	T	
+item	value	value	Method	state	State		Ref	T	
+item	valueRef	value_ref	Method	kt::delegate	KtLazy		Ref	&T	REACHABLE
+item	values	values	Method	kt::collections		KtMapExt	Ref	Vec<Self::V>	REACHABLE
+item	values	values	Method	kt::mutable	MapView		Ref	ListView<V>	REACHABLE
+item	values	values	Method	kt::mutable	MutableMap		Ref	ListView<V>	REACHABLE
+item	var	var	Function	environment			None	Option<String>	REACHABLE
+param	name	name	&str	none		0
+item	varOs	var_os	Function	environment			None	Option<OsString>	REACHABLE
+param	name	name	&str	none		0
+item	variant	variant	Method	kt::java_util	JavaLocale		Ref	String	REACHABLE
+item	version	version	Method	kt::java_util	UUID		Ref	i32	REACHABLE
+item	view	view	Function	kt::object	KtVal		None	KtVal<T>	REACHABLE
+param	read	read	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
+item	view	view	Function	kt::object	KtVar		None	KtVar<T>	REACHABLE
+param	read	read	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
+param	write	write	impl Fn(T) + 'static	none		0	Fn	1	T	()		0	0
+item	windowed	windowed	Method	kt::collections		KtList	Ref	Vec<Vec<Self::Item>>	REACHABLE
+param	size	size	i32	none		0
+param	step	step	i32	kotlin	1	0
+param	partial_windows	partialWindows	bool	kotlin	false	0
+item	with	with	Method	collections	SnapshotStateList		Ref	R	
+param	f	f	impl FnOnce(&[T]) -> R	none		0	FnOnce	1	&[T]	R		0	0
+item	with	with	Method	collections	SnapshotStateMap		Ref	R	
+param	f	f	impl FnOnce(&BTreeMap<K, V>) -> R	none		0	FnOnce	1	&BTreeMap<K, V>	R		0	0
+item	with	with	Method	derived	DerivedState		Ref	R	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	with	with	Method	kt::mutable	MutableList		Ref	R	REACHABLE
+param	f	f	impl FnOnce(&[T]) -> R	none		0	FnOnce	1	&[T]	R		0	0
+item	with	with	Function	kt::null			None	R	ASYNC_TWIN|REACHABLE
+param	receiver	receiver	T	none		0
+param	block	block	impl FnOnce(&mut T) -> R	none		0	FnOnce	1	&mut T	R		0	0
+item	with	with	Method	kt::object	KtVal		Ref	R	REACHABLE
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	with	with	Method	kt::object	KtVar		Ref	R	REACHABLE
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	with	with	Method	kt::reference	Ref		Ref	R	REACHABLE
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	with	with	Method	local_key	LocalKey		Ref	R	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	with	with	Method	state	MutableState		Ref	R	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	with	with	Method	state	SharedState		Ref	R	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	with	with	Method	state	State		Ref	R	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	withBorrow	with_borrow	Method	local_key	LocalKey		Ref	R	
+param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+item	withBorrowMut	with_borrow_mut	Method	local_key	LocalKey		Ref	R	
+param	f	f	impl FnOnce(&mut T) -> R	none		0	FnOnce	1	&mut T	R		0	0
+item	withCanBeSaved	with_can_be_saved	Function	saveable	SaveableStateRegistry		None	Self	
+param	saved	saved	Option<&SavedValue>	none		0
+param	can_be_saved	canBeSaved	impl Fn(&SavedValue) -> bool + 'static	none		0	Fn	1	&SavedValue	bool		0	0
+item	withDescriptor	with_descriptor	Function	saveable	Saver		None	Self	
+param	save	save	impl Fn(&T) -> SavedValue + 'static	none		0	Fn	1	&T	SavedValue		0	0
+param	restore	restore	impl Fn(&SavedValue) -> Option<T> + 'static	none		0	Fn	1	&SavedValue	Option<T>		0	0
+param	descriptor	descriptor	fn() -> SerialDescriptor	none		0	Fn	0	SerialDescriptor		0	0
+item	withDescriptorOf	with_descriptor_of	Function	saveable	Saver		None	Self	
+param	save	save	impl Fn(&T) -> SavedValue + 'static	none		0	Fn	1	&T	SavedValue		0	0
+param	restore	restore	impl Fn(&SavedValue) -> Option<T> + 'static	none		0	Fn	1	&SavedValue	Option<T>		0	0
+param	descriptor	descriptor	impl Fn() -> SerialDescriptor + 'static	none		0	Fn	0	SerialDescriptor		0	0
+item	withIndex	with_index	Method	kt::collections		KtList	Ref	Vec<IndexedValue<Self::Item>>	REACHABLE
+item	withMut	with_mut	Method	kt::reference	Ref		Ref	R	REACHABLE
+param	f	f	impl FnOnce(&mut T) -> R	none		0	FnOnce	1	&mut T	R		0	0
+item	withMutableSnapshot	with_mutable_snapshot	Function	snapshot	Snapshot		None	Result<R, SnapshotApplyConflict>	
+param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	withNoObservations	with_no_observations	Method	state_observer	SnapshotStateObserver		Ref	R	
+param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	withParent	with_parent	Function	composer::composition	Composition		None	Composition	
+param	root	root	Option<Rc<dyn Node>>	none		0
+param	parent	parent	&CompositionContext	none		0
+item	withPolicy	with_policy	Function	local	KompozitionLocal		None	Self	CONST
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
+param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+item	withValue	with_value	Method	state		StateSource	Ref	()	
+param	subscribe	subscribe	bool	none		0
+param	f	f	&mut dyn FnMut(&T)	none		0	FnMut	1	&T	()		0	0
+item	withoutReadObservation	without_read_observation	Function	read			None	R	
+param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	withoutReadObservation	without_read_observation	Function	snapshot	Snapshot		None	R	
+param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	writeBoolean	write_boolean	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	bool	none		0
+item	writeByte	write_byte	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	i8	none		0
+item	writeDouble	write_double	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	f64	none		0
+item	writeFloat	write_float	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	f32	none		0
+item	writeInt	write_int	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	i32	none		0
+item	writeLong	write_long	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	i64	none		0
+item	writeParcelable	write_parcelable	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	p	p	Option<&T>	none		0
+param	parcelable_flags	parcelableFlags	i32	none		0
+item	writeString	write_string	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	Option<String>	none		0
+item	writeToParcel	write_to_parcel	Method	kt::android_os		Parcelable	Ref	()	REACHABLE
+param	dest	dest	Parcel	none		0
+param	flags	flags	i32	none		0
+item	writeValue	write_value	Method	kt::android_os	Parcel		Ref	()	REACHABLE
+param	value	value	SavedValue	none		0
+item	written	written	Method	serialization	Encoder		Ref	Option<SavedValue>	
+item	year	year	Method	kt::java_time	LocalDate		Ref	i32	REACHABLE
+item	year	year	Method	kt::java_time	YearMonth		Ref	i32	REACHABLE
+item	year	year	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
+item	zip	zip	Method	kt::collections		KtList	Ref	Vec<(Self::Item, O::Item)>	REACHABLE
+param	other	other	&O	none		0
+item	zone	zone	Method	kt::java_time	ZonedDateTime		Ref	ZoneId	REACHABLE
+deref	Arc	Instance
+deref	AutoCloseable	KtClassOf
+deref	ByInstance	Key
+deref	ByValue	Key
+deref	DerivedState	StateSource
+deref	IdKey	Key
+deref	KSerializer	IntoSaver
+deref	KSerializerImpl	KtClassOf
+deref	KtList	KtIterable
+deref	KtListOfLists	KtIterable
+deref	KtListOfNullable	KtIterable
+deref	KtMapExt	KtMapLike
+deref	KtMutableDelegate	KtDelegate
+deref	KtMutableList	KtIterable
+deref	KtObject	KtClassOf
+deref	KtShared	Saveable
+deref	KtStep	KtRangeBound
+deref	KtThreadBound	T
+deref	MutableSnapshot	Snapshot
+deref	MutableState	Saveable
+deref	MutableState	StateSource
+deref	Option	Saveable
+deref	Parcel	Saveable
+deref	Parcelable	KtClassOf
+deref	ParcelableCreator	KtClassOf
+deref	Rc	Instance
+deref	RememberObserver	KtClassOf
+deref	SaveableStateHolder	Saveable
+deref	SavedValue	Saveable
+deref	Saver	IntoSaver
+deref	Set	ArgOr
+deref	Set	ImplArg
+deref	Set	Required
+deref	ShouldPauseCallback	KtClassOf
+deref	SnapshotStateList	Saveable
+deref	SnapshotStateMap	Saveable
+deref	String	Saveable
+deref	UUID	Saveable
+deref	Unequal	Key
+deref	Vec	Saveable
+deref	Weak	Instance
+deref	bool	Saveable
+deref	char	Saveable
+deref	f32	Saveable
+deref	f64	Saveable
+type	Build.VERSION	BuildVersion
+type	Build.VERSION_CODES	BuildVersionCodes
+type	Parcelable.Creator	ParcelableCreator
+type	PrimitiveKind	PrimitiveKind
+type	android.os.Build	Build
+type	android.os.LocaleList	AndroidLocaleList
+type	android.os.Parcel	Parcel
+type	java.io.File	JavaFile
+type	java.lang.System	JavaSystem
+type	java.util.Locale	JavaLocale
+type	java.util.UUID	UUID
+type	kotlin.time.Duration	Duration
+generics	ArgOr	1	T
+generics	ByInstance	1	T
+generics	ByValue	1	T
+generics	CallWith	1	A
+generics	Captured	1	E
+generics	DerivedState	1	T
+generics	EqFallback	1	T
+generics	EqProbe	1	T
+generics	EqViaInstance	1	T
+generics	EqViaPartialEq	1	T
+generics	ImplArg	1	D
+generics	IndexedValue	1	T
+generics	IntoSaver	1	T
+generics	Jump	2	V	R
+generics	KSerializer	1	T
+generics	KeyProbe	1	T
+generics	KeyViaInstance	1	T
+generics	KeyViaPartialEq	1	T
+generics	KompozitionLocal	1	T
+generics	KtAs	1	T
+generics	KtContains	1	X
+generics	KtDisplay	1	T
+generics	KtDyn	1	D
+generics	KtElvis	1	T
+generics	KtLateinit	1	T
+generics	KtLazy	1	T
+generics	KtListOfLists	1	I
+generics	KtListOfNullable	1	T
+generics	KtMap	2	K	V
+generics	KtNullArray	1	Target
+generics	KtNullProbe	1	T
+generics	KtProbe	1	T
+generics	KtProgression	1	T
+generics	KtProgressionIter	1	T
+generics	KtResult	1	T
+generics	KtSet	1	T
+generics	KtShared	1	T
+generics	KtSingleton	1	F
+generics	KtStateRc	1	T
+generics	KtThreadBound	1	T
+generics	KtTopLevelProbe	1	T
+generics	KtVal	1	T
+generics	KtValue	1	T
+generics	KtVar	1	T
+generics	LambdaArg	1	T
+generics	Leave	1	R
+generics	ListView	1	T
+generics	LocalKey	1	T
+generics	MapView	2	K	V
+generics	Memoized	1	T
+generics	MovableContentOf	1	P
+generics	MutableEntry	2	K	V
+generics	MutableList	1	T
+generics	MutableMap	2	K	V
+generics	MutableSet	1	T
+generics	MutableState	1	T
+generics	Named	1	B
+generics	OnCancel	1	F
+generics	ParcelableCreator	1	T
+generics	Positional	2	F	A
+generics	Probe	1	T
+generics	Push	1	V
+generics	Ref	1	T
+generics	Saver	1	T
+generics	Set	1	T
+generics	SetView	1	T
+generics	SharedState	1	T
+generics	SnapshotMutationPolicy	1	T
+generics	SnapshotStateList	1	T
+generics	SnapshotStateMap	2	K	V
+generics	State	1	T
+generics	StateProbe	1	T
+generics	StateSource	1	T
+generics	StateViaConfined	1	T
+generics	StateViaShared	1	T
+fn-bounds	remember		DisposableEffect	1	K	PartialEq
+fn-bounds	context		ReusableContent	1	K	PartialEq
+fn-bounds	kt::math		abs	1	N	KtAbs
+fn-bounds	kt::math		acos	1	F	KtFloat
+fn-bounds	kt::collections		add_all	1	I	IntoIterator<Item = Self::Item>
+fn-bounds	kt::collections		array_list_of	1	I	IntoIterator
+fn-bounds	kt::collections		array_of	1	I	IntoIterator
+fn-bounds	kt::math		asin	1	F	KtFloat
+fn-bounds	kt::collections		associate	2	K	PartialEq	V	
+fn-bounds	kt::collections		associate_by	1	K	PartialEq
+fn-bounds	kt::math		atan	1	F	KtFloat
+fn-bounds	kt::math		atan2	1	F	KtFloat
+fn-bounds	private		capture	1	T	Capture
+fn-bounds	kt::reference		captured	1	E	Clone
+fn-bounds	kt::math		cbrt	1	F	KtFloat
+fn-bounds	kt::math		ceil	1	F	KtFloat
+fn-bounds	state_observer	SnapshotStateObserver	clear	1	T	PartialEq
+fn-bounds	kt::math		cos	1	F	KtFloat
+fn-bounds	kt::math		cosh	1	F	KtFloat
+fn-bounds	local	KompozitionLocalAccessorScope	current_value	1	U	Clone
+fn-bounds	kt::delegate		delegate_of	2	T		D	KtDelegate<Value = T>
+fn-bounds	derived		derived_state_of	1	T	PartialEq + Clone
+fn-bounds	derived		derived_state_of_with_policy	1	T	Clone
+fn-bounds	kt::collections		distinct_by	1	K	PartialEq
+fn-bounds	kt::range		down_to	1	T	KtStep
+fn-bounds	kt::null		elvis	2	T		R	KtElvis<T>
+fn-bounds	remember		emit	1	N	crate::Node
+fn-bounds	kt::range		eq_nullable	2	A	PartialEq<B>	B	
+fn-bounds	kt::math		exp	1	F	KtFloat
+fn-bounds	kt::collections		fast_distinct_by	1	K	PartialEq
+fn-bounds	kt::collections		fast_flat_map	1	I	IntoIterator
+fn-bounds	kt::collections		fast_map_to	2	R		C	Extend<R>
+fn-bounds	kt::collections		fast_max_by	1	R	PartialOrd
+fn-bounds	kt::collections		fast_max_of_or_default	1	R	PartialOrd
+fn-bounds	kt::collections		fast_max_of_or_null	1	R	PartialOrd
+fn-bounds	kt::collections		fast_min_by_or_null	1	R	PartialOrd
+fn-bounds	kt::collections		fast_zip	2	O	KtIterable	V	
+fn-bounds	kt::collections		flat_map	1	I	IntoIterator
+fn-bounds	kt::collections		float_array_of	1	I	IntoIterator<Item = f32>
+fn-bounds	kt::math		floor	1	F	KtFloat
+fn-bounds	local	KompozitionLocalContext	get	1	T	Clone
+fn-bounds	kt::collections		group_by	1	K	PartialEq
+fn-bounds	kt::collections		hash_map_of	3	K	PartialEq	V		I	IntoIterator<Item = (K, V)>
+fn-bounds	kt::collections		hash_set_of	2	T	PartialEq	I	IntoIterator<Item = T>
+fn-bounds	kt::math		hypot	1	F	KtFloat
+fn-bounds	kt::collections		int_array_of	1	I	IntoIterator<Item = i32>
+fn-bounds	kt::range		is_in	2	X		C	KtContains<X>
+fn-bounds	remember		key	2	K	Hash	R	
+fn-bounds	local		kompozition_local_of	1	T	Clone
+fn-bounds	local		kompozition_local_of_with_policy	1	T	Clone
+fn-bounds	local		kompozition_local_with_computed_default_of	1	T	Clone
+fn-bounds	kt::object		kt_any_class_of	1	T	Any + PartialEq + fmt::Debug
+fn-bounds	kt::object	dyn KtObject	kt_as	1	T	Any + Clone
+fn-bounds	kt::object		kt_as_object	1	T	Any + Clone
+fn-bounds	kt::object		kt_class_named	1	T	Any
+fn-bounds	kt::object		kt_dyn_as	1	T	Any + Clone
+fn-bounds	kt::object		kt_is	2	T		V	KtAs<T>
+fn-bounds	kt::object	dyn KtObject	kt_is	1	T	Any
+fn-bounds	kt::collections		linked_map_of	3	K	PartialEq	V		I	IntoIterator<Item = (K, V)>
+fn-bounds	kt::collections		linked_set_of	2	T	PartialEq	I	IntoIterator<Item = T>
+fn-bounds	kt::collections		list_of	1	I	IntoIterator
+fn-bounds	kt::collections		list_of_not_null	2	T		I	IntoIterator<Item = Option<T>>
+fn-bounds	saveable		list_saver	2	T		S	Saveable
+fn-bounds	kt::math		ln	1	F	KtFloat
+fn-bounds	kt::math		log10	1	F	KtFloat
+fn-bounds	kt::math		log2	1	F	KtFloat
+fn-bounds	saved_value	SavedValue	map	1	K	Into<String>
+fn-bounds	kt::collections		map_keys	1	R	PartialEq
+fn-bounds	kt::collections		map_of	3	K	PartialEq	V		I	IntoIterator<Item = (K, V)>
+fn-bounds	kt::math		max	1	T	PartialOrd
+fn-bounds	kt::collections		max_by	1	R	PartialOrd
+fn-bounds	kt::collections		max_by_or_null	1	R	PartialOrd
+fn-bounds	kt::collections		max_of	1	R	PartialOrd
+fn-bounds	kt::math		max_of	1	T	PartialOrd
+fn-bounds	kt::collections		max_of_or_null	1	R	PartialOrd
+fn-bounds	private		memo_id	1	K	Keys
+fn-bounds	kt::math		min	1	T	PartialOrd
+fn-bounds	kt::collections		min_by	1	R	PartialOrd
+fn-bounds	kt::collections		min_by_or_null	1	R	PartialOrd
+fn-bounds	kt::collections		min_of	1	R	PartialOrd
+fn-bounds	kt::math		min_of	1	T	PartialOrd
+fn-bounds	kt::collections		min_of_or_null	1	R	PartialOrd
+fn-bounds	kt::collections		minus	1	O	KtIterable<Item = Self::Item>
+fn-bounds	collections		mutable_confined_state_list_of	1	T	Clone
+fn-bounds	collections		mutable_confined_state_map_of	2	K	Ord + Clone	V	Clone
+fn-bounds	state		mutable_confined_state_of	1	T	PartialEq + Clone
+fn-bounds	state		mutable_confined_state_of_with_policy	1	T	Clone
+fn-bounds	kt::collections		mutable_list_of	1	I	IntoIterator
+fn-bounds	kt::collections		mutable_map_of	3	K	PartialEq	V		I	IntoIterator<Item = (K, V)>
+fn-bounds	kt::collections		mutable_set_of	2	T	PartialEq	I	IntoIterator<Item = T>
+fn-bounds	collections		mutable_state_list_of	1	T	Clone + Send + Sync
+fn-bounds	collections		mutable_state_map_of	2	K	Ord + Clone + Send + Sync	V	Clone + Send + Sync
+fn-bounds	state		mutable_state_of	1	T	PartialEq + Clone + Send + Sync
+fn-bounds	state		mutable_state_of_with_policy	1	T	Clone + Send + Sync
+fn-bounds	private		named	1	C	NamedCall
+fn-bounds	state_observer	SnapshotStateObserver	observe_reads	2	T	PartialEq	R	
+fn-bounds	kt::object	KtRuntimeClass	of	1	T	Any
+fn-bounds	saved_value	SerialElement	of	1	T	Saveable
+fn-bounds	kt::range		ordered_contains	1	T	PartialOrd
+fn-bounds	kt::range		ordered_is_empty	1	T	PartialOrd
+fn-bounds	local	KompozitionLocalContext	peek	1	T	Clone
+fn-bounds	kt::collections		plus	1	O	KtIterable<Item = Self::Item>
+fn-bounds	kt::delegate		post_dec	1	D	KtMutableDelegate
+fn-bounds	kt::delegate		post_inc	1	D	KtMutableDelegate
+fn-bounds	kt::math		pow	1	F	KtFloat
+fn-bounds	kt::delegate		pre_dec	1	D	KtMutableDelegate
+fn-bounds	kt::delegate		pre_inc	1	D	KtMutableDelegate
+fn-bounds	local	KompozitionLocalContext	provides	1	T	Clone
+fn-bounds	kt::range		range_to	1	T	KtRangeBound
+fn-bounds	remember		remember	1	T	Clone
+fn-bounds	remember	Memoized	remember	1	R	Clone
+fn-bounds	remember		remember_keyed	2	K	PartialEq	T	Clone
+fn-bounds	remember		remember_observer	1	T	RememberObserver
+fn-bounds	remember		remember_observer_keyed	2	K	PartialEq	T	RememberObserver
+fn-bounds	saveable		remember_saveable	1	T	Saveable + Clone
+fn-bounds	saveable		remember_saveable_state	1	T	PartialEq + Clone + Send + Sync
+fn-bounds	saveable		remember_saveable_with	1	T	Clone
+fn-bounds	saveable		remember_saveable_keyed	2	K	PartialEq + Clone	T	Saveable + Clone
+fn-bounds	saveable		remember_saveable_keyed_with	2	K	PartialEq + Clone	T	Clone
+fn-bounds	kt::math		round	1	F	KtFloat
+fn-bounds	kt::android_os		save_parcelable	1	T	Parcelable
+fn-bounds	saveable		serializer	1	T	Saveable
+fn-bounds	kt::collections		set_of	2	T	PartialEq	I	IntoIterator<Item = T>
+fn-bounds	kt::math		sign	1	F	KtFloat
+fn-bounds	kt::math		sin	1	F	KtFloat
+fn-bounds	kt::math		sinh	1	F	KtFloat
+fn-bounds	kt::mutable	MutableList	sort_by	1	R	PartialOrd
+fn-bounds	kt::mutable	MutableList	sort_by_descending	1	R	PartialOrd
+fn-bounds	kt::collections		sorted_by	1	R	PartialOrd
+fn-bounds	kt::collections		sorted_by_descending	1	R	PartialOrd
+fn-bounds	kt::math		sqrt	1	F	KtFloat
+fn-bounds	local		static_kompozition_local_of	1	T	Clone
+fn-bounds	kt::range		step	1	T	KtStep
+fn-bounds	state		structural_equality_policy	1	T	PartialEq
+fn-bounds	kt::collections		sum_of	1	R	KtSum
+fn-bounds	kt::math		tan	1	F	KtFloat
+fn-bounds	kt::math		tanh	1	F	KtFloat
+fn-bounds	kt::range		to_closed_range	1	T	Clone
+fn-bounds	kt::collections		to_mutable_state_map	2	K	Ord + Clone + Send + Sync	V	Clone + Send + Sync
+fn-bounds	kt::text		to_string	1	T	KtToString
+fn-bounds	kt::math		truncate	1	F	KtFloat
+fn-bounds	kt::range		until	1	T	KtRangeBound
+fn-bounds	kt::android_os	Parcel	write_parcelable	1	T	Parcelable
+fn-bounds	kt::collections		zip	1	O	KtIterable
+alias	ApplyObserver	Arc<dyn Fn(&[StateKey]) + Send + Sync>
+alias	OnChangedExecutor	Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>
+alias	PausableComposition	Composition
+alias	ReadObserver	Arc<dyn Fn(StateKey) + Send + Sync>
+alias	ReusableComposition	Composition
+alias	TimeZoneDatabase	Box<dyn Fn(&str) -> Option<Cow<'static, [u8]>> + Send + Sync>
+alias	WriteObserver	Arc<dyn Fn(StateKey) + Send + Sync>
+base	KSerializer	KSerializerImpl	0	KSerializer	3	descriptor	serialize	deserialize	0	1	Value
+param-bounds	KtProgression	1	2	KtRangeBound	KtStep
+supertraits-only	Capture
+package	AccessError
+package	ApplyObserver
+package	ArgOr
+package	ByInstance
+package	ByValue
+package	CallWith
+package	Capture
+package	ClockSource
+package	Composition
+package	CompositionContext
+package	Content
+package	DEFAULT_CLOSURE_ID
+package	Decoder
+package	DerivedState
+package	DisallowKompozableCalls
+package	DisposableEffect
+package	DisposableEffectResult
+package	Encoder
+package	EqFallback
+package	EqProbe
+package	EqViaInstance
+package	EqViaPartialEq
+package	ExplicitGroupsKompozable
+package	IdKey
+package	Immutable
+package	ImplArg
+package	Infer
+package	Instance
+package	Instant
+package	IntoSaver
+package	KSerializer
+package	KSerializerImpl
+package	Key
+package	KeyFallback
+package	KeyProbe
+package	KeyViaInstance
+package	KeyViaPartialEq
+package	Keys
+package	Kompozable
+package	KompozableInferredTarget
+package	KompozableOpenTarget
+package	KompozableTarget
+package	KompozableTargetMarker
+package	KompozitionLocal
+package	KompozitionLocalAccessorScope
+package	KompozitionLocalContext
+package	KompozitionLocalProvider
+package	KompozitionLocalProviderContext
+package	LocalKey
+package	LocalSaveableStateRegistry
+package	Marker
+package	Memoized
+package	MovableContent
+package	MovableContentOf
+package	MutableEntry
+package	MutableSnapshot
+package	MutableState
+package	Named
+package	NamedCall
+package	Node
+package	NonRestartableKompozable
+package	NonSkippableKompozable
+package	ObserverHandle
+package	OnChangedExecutor
+package	Part
+package	PausableComposition
+package	PausedComposition
+package	Positional
+package	PrimitiveKind
+package	PrimitiveSerialDescriptor
+package	Probe
+package	ProvideSaveableStateRegistry
+package	ProvidedValue
+package	Push
+package	ReadObserver
+package	ReadOnlyKompozable
+package	RecompositionStats
+package	RememberObserver
+package	Required
+package	ReusableComposition
+package	ReusableContent
+package	ReusableContentHost
+package	ReusableSaveableStateProvider
+package	Saveable
+package	SaveableStateHolder
+package	SaveableStateProvider
+package	SaveableStateRegistry
+package	SaveableStateRegistryEntry
+package	SavedValue
+package	Saver
+package	SerialDescriptor
+package	SerialElement
+package	SerialKind
+package	Set
+package	SharedState
+package	ShouldPauseCallback
+package	SideEffect
+package	Snapshot
+package	SnapshotApplyConflict
+package	SnapshotApplyResult
+package	SnapshotMutationPolicy
+package	SnapshotStateList
+package	SnapshotStateMap
+package	SnapshotStateObserver
+package	Stable
+package	StableMarker
+package	State
+package	StateKey
+package	StateSource
+package	TimeZoneDatabase
+package	Timer
+package	Unequal
+package	UnixTime
+package	Unset
+package	ViaBuilder
+package	ViaFn
+package	WeakSaveableStateHolder
+package	WriteObserver
+package	add
+package	addAt
+package	apply
+package	asBool
+package	asF64
+package	asInt
+package	asList
+package	asMap
+package	asMillis
+package	asNanos
+package	asSecs
+package	asSharedState
+package	asState
+package	asStr
+package	call
+package	callWith
+package	canBeSaved
+package	cancel
+package	capture
+package	checkedAdd
+package	checkedDurationSince
+package	checkedSub
+package	children
+package	clear
+package	clearAll
+package	clearIf
+package	component1
+package	component2
+package	compose
+package	compositeKeyHash
+package	consumeRestored
+package	containsKey
+package	content
+package	contentWithReuse
+package	current
+package	currentCompositeKeyHash
+package	currentKompozitionLocalContext
+package	currentKompozitionLocalContextUnobserved
+package	currentKompozitionLocalMap
+package	currentMarker
+package	currentTimeMillis
+package	currentValue
+package	deactivate
+package	decodeBoolean
+package	decodeChar
+package	decodeDouble
+package	decodeFloat
+package	decodeInt
+package	decodeLong
+package	decodeSerializableValue
+package	decodeString
+package	defaultValue
+package	derivedStateOf
+package	derivedStateOfWithPolicy
+package	describe
+package	descriptor
+package	deserialize
+package	dispose
+package	downgrade
+package	durationSince
+package	elapsed
+package	elementDescriptor
+package	elementIndex
+package	elementName
+package	emit
+package	enabled
+package	encode
+package	encodeBoolean
+package	encodeChar
+package	encodeDouble
+package	encodeFloat
+package	encodeInt
+package	encodeLong
+package	encodeSerializableValue
+package	encodeString
+package	endToMarker
+package	enter
+package	entries
+package	entryList
+package	eqBy
+package	flag
+package	forState
+package	frameTimeNanos
+package	get
+package	getOrDefault
+package	getValue
+package	globalSnapshotChanged
+package	group
+package	hasFrameScopes
+package	hasInvalidations
+package	id
+package	identity
+package	inComposition
+package	intoSaver
+package	intoValue
+package	invalidateAll
+package	invalidateFrameScopes
+package	isAlive
+package	isApplied
+package	isCancelled
+package	isChild
+package	isComplete
+package	isConfined
+package	isDeactivated
+package	isDisposed
+package	isDynamic
+package	isElementOptional
+package	isEmpty
+package	isNull
+package	isPrimitive
+package	key
+package	kompozitionLocalOf
+package	kompozitionLocalOfWithPolicy
+package	kompozitionLocalWithComputedDefaultOf
+package	len
+package	listSaver
+package	locals
+package	mapSaver
+package	memoId
+package	memoized
+package	monotonicNanos
+package	movableContentOf
+package	movableContentWithParamOf
+package	mutableConfinedStateListOf
+package	mutableConfinedStateMapOf
+package	mutableConfinedStateOf
+package	mutableConfinedStateOfWithPolicy
+package	mutableDoubleStateOf
+package	mutableFloatStateOf
+package	mutableIntStateOf
+package	mutableLongStateOf
+package	mutableStateListOf
+package	mutableStateMapOf
+package	mutableStateOf
+package	name
+package	named
+package	neverEqualPolicy
+package	notifyChanges
+package	nullable
+package	observeReads
+package	onAbandoned
+package	onDeactivate
+package	onDispose
+package	onForgotten
+package	onRelease
+package	onRemembered
+package	onReuse
+package	or
+package	pausableContent
+package	pausableContentWithReuse
+package	peek
+package	peekWith
+package	performSave
+package	pick
+package	provides
+package	providesComputed
+package	providesDefault
+package	providesUnequal
+package	push
+package	put
+package	putAll
+package	readOnly
+package	recompose
+package	recordRead
+package	registerProvider
+package	remember
+package	rememberKeyed
+package	rememberKompozitionContext
+package	rememberObserver
+package	rememberObserverKeyed
+package	rememberSaveable
+package	rememberSaveableKeyed
+package	rememberSaveableKeyedWith
+package	rememberSaveableStateHolder
+package	remove
+package	removeAt
+package	removeState
+package	replace
+package	requestFrame
+package	requestFrameAt
+package	restartable
+package	restore
+package	resume
+package	retain
+package	same
+package	sameId
+package	sameInstance
+package	saturatingDurationSince
+package	save
+package	saver
+package	scoped
+package	serialize
+package	serializer
+package	set
+package	setChildren
+package	setContent
+package	setContentWithReuse
+package	setEnabled
+package	setGlobalWriteObserver
+package	setPausableContent
+package	setPausableContentWithReuse
+package	setSource
+package	setSystemLanguages
+package	setSystemTimeZone
+package	setTempDir
+package	setTimeZoneDatabase
+package	setUiThread
+package	setValue
+package	setVars
+package	shouldPause
+package	start
+package	stateChanged
+package	staticKompozitionLocalOf
+package	stats
+package	stop
+package	structuralEqualityPolicy
+package	systemLanguages
+package	take
+package	tempDir
+package	time
+package	toMap
+package	toVec
+package	tryWith
+package	unixTime
+package	unregister
+package	update
+package	upgrade
+package	value
+package	var
+package	varOs
+package	with
+package	withBorrow
+package	withBorrowMut
+package	withNoObservations
+package	withValue
+package	withoutReadObservation
+package	written

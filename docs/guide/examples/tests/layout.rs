@@ -1,7 +1,7 @@
 //! The layout part: rows, columns and boxes with weights, a lazy list with keys, a layout of one's own, how a mouse
 //! scrolls, a page that scales smoothly (at two window widths), an app's shell that scales smoothly (its navigation's
-//! form and the window's least size); each in Kotlin's syntax and in Rust, composed
-//! headless and measured.
+//! form and the window's least size), pixels and dp (a ruler at two pixels a dp, tapped); each in Kotlin's syntax and
+//! in Rust, composed headless and measured.
 
 #![allow(non_snake_case)]
 
@@ -18,6 +18,7 @@ mod kotlin {
     kompoz_file!("kt/layout/mouse_scroll.kt");
     kompoz_file!("kt/layout/article.kt");
     kompoz_file!("kt/layout/smooth_shell.kt");
+    kompoz_file!("kt/layout/density.kt");
 
     // (the test's side, in Kotlin too: a hundred contacts, the opened one's name handed out)
     kompoz! {
@@ -30,6 +31,8 @@ mod kotlin {
 
 #[path = "../rs/layout/article.rs"]
 mod article;
+#[path = "../rs/layout/density.rs"]
+mod density;
 #[path = "../rs/layout/list.rs"]
 mod list;
 #[path = "../rs/layout/mouse_scroll.rs"]
@@ -314,7 +317,27 @@ fn smooth_shell_rust() {
     );
 }
 
+// At two pixels a dp: 24 dp are 48 px, and a tap 96 px into the ruler is 48 dp into it.
+fn tap_ruler(ruler: impl Fn() + Clone + 'static) {
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let ruler = ruler.clone();
+        KompozitionLocalProvider(&[LocalDensity.provides(Density::new(2.0, 1.0))], ruler)
+    }));
+    let label = rule.on_node_with_text("24 dp = 48 px").get_unclipped_bounds_in_root();
+    rule.on_root().perform_touch_input(|t| t.click_with(Offset::new(96.0, label.bottom + 20.0)));
+    rule.on_node_with_text("Tapped at 48 dp").assert_exists();
+}
+
+fn density_kotlin() {
+    tap_ruler(kompozable_lambda!(|| kotlin::TapRuler()));
+}
+fn density_rust() {
+    tap_ruler(kompozable_lambda!(|| density::TapRuler()));
+}
+
 guide_examples::checks!(
+    density_kotlin,
+    density_rust,
     profile_kotlin,
     profile_rust,
     list_kotlin,

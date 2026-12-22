@@ -48,6 +48,12 @@
 //!     behind the app's controls and an embedded one on the screen's pixels, the brightness, opaque again without
 //!     them, landscape and immersive, picture-in-picture entered by itself as HOME is pressed, its action pressed in
 //!     its menu, left and entered again —, its log followed to its verdict
+//! cargo xtask android bridges [--out <dir>] [--online]
+//!     KompozR's prebuilt Android bridges (bridges.rs): each module's AAR and the libraries they use, dexed, laid out
+//!     for the kompoz tool's build without Gradle (target/android-bridges)
+//! cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] [--out <dir>]
+//!     the showcase's APK's R classes checked at run time (resources.rs): every bridge package's resources and
+//!     strings, in every locale, as the app's code reads them (KompozResourcesCheck's verdict in its log)
 //! cargo xtask android foreground [--serial <device>]
 //!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
 //!     phone (not an emulator) checks first, so the user's own apps are never interrupted
@@ -62,10 +68,12 @@
 //! Gradle runs offline without a daemon (`--offline --no-daemon`: everything it needs is in ~/.gradle). The SDK is
 //! `ANDROID_HOME`'s (else ~/Android/Sdk), adb its platform-tools' one.
 
+mod bridges;
 mod ci;
 mod filekit;
 pub(crate) mod media;
 mod phone;
+mod resources;
 mod webview;
 mod window;
 
@@ -84,6 +92,9 @@ const MIN_SDK: &str = "29";
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let (task, rest) = args.split_first().ok_or(USAGE)?;
+    if *task == "bridges" {
+        return bridges::run(workspace, rest);
+    }
     let options = Options::parse(rest)?;
     match *task {
         "build" => build(workspace, &options).map(|_| ()),
@@ -113,6 +124,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         "media-check" => {
             phone::guard(&options)?;
             media::run(workspace, &options)
+        }
+        "resources-check" => {
+            phone::guard(&options)?;
+            resources::run(workspace, &options)
         }
         "window-check" => {
             phone::guard(&options)?;
@@ -145,6 +160,8 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android media-check [--serial <device>] [--apk <apk>] [--out <dir>] [--engine \
                      exoplayer|mediacodec] | \
                      cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android bridges [--out <dir>] [--online] | \
+                     cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
                      [--serial <device>] [--runs <n>]";
@@ -163,6 +180,8 @@ struct Options {
     timeout: Duration,
     /// ci-emulator: the APK to install (else built).
     apk: Option<PathBuf>,
+    /// resources-check: the bridges whose packages are checked (else target/android-bridges).
+    bridges: Option<PathBuf>,
     /// latency: how long the app is watched.
     seconds: u64,
     /// cold-start: how many starts.
@@ -193,6 +212,7 @@ impl Options {
                 }
                 "--headless" => o.headless = true,
                 "--apk" => o.apk = Some(PathBuf::from(value()?)),
+                "--bridges" => o.bridges = Some(PathBuf::from(value()?)),
                 "--engine" => {
                     let v = value()?;
                     if !matches!(v.as_str(), "exoplayer" | "mediacodec") {
@@ -652,18 +672,34 @@ fn dump_ui(o: &Options) -> Result<String, String> {
     let mut waited = 0;
     loop {
         let xml = dump_once(o)?;
-        let nodes = ui_nodes(&xml).unwrap_or_default();
-        match nodes.iter().find(|n| n.resource_id == ANR_WAIT) {
-            Some(wait) if emulator && waited < 5 => {
-                let (x, y) = wait.center();
-                println!("(the system says the app isn't responding: \"Wait\")");
-                adb(o, &["shell", "input", "tap", &x.to_string(), &y.to_string()])?;
-                waited += 1;
-                std::thread::sleep(Duration::from_secs(2));
-            }
-            _ => return Ok(xml),
+        if emulator && waited < 5 && answer_not_responding(o, &xml)?.is_some() {
+            waited += 1;
+            std::thread::sleep(Duration::from_secs(2));
+            continue;
         }
+        return Ok(xml);
     }
+}
+
+/// The system's dialog saying an app isn't responding, if `xml` (a [`dump_once`]) shows one: its "Wait" pressed, its
+/// title returned (the app it names). The dialog is found by its button on the screen, not by the window with the
+/// focus: CI's emulator showed one over the app while `dumpsys window` still named the launcher as focused.
+fn answer_not_responding(o: &Options, xml: &str) -> Result<Option<String>, String> {
+    let nodes = ui_nodes(xml).unwrap_or_default();
+    let Some(wait) = nodes.iter().find(|n| n.resource_id == ANR_WAIT) else { return Ok(None) };
+    let title = not_responding_title(&nodes);
+    let (x, y) = wait.center();
+    println!("(the system says {title}: \"Wait\")");
+    adb(o, &["shell", "input", "tap", &x.to_string(), &y.to_string()])?;
+    Ok(Some(title))
+}
+
+/// What the dialog saying an app isn't responding says (its title, "<app> isn't responding"), or that it says so.
+fn not_responding_title(nodes: &[UiNode]) -> String {
+    nodes
+        .iter()
+        .find(|n| n.resource_id == "android:id/alertTitle" && !n.text.is_empty())
+        .map_or_else(|| "an app isn't responding".to_string(), |n| format!("\"{}\"", n.text))
 }
 
 /// The "Wait" button of the system's dialog saying an app isn't responding.
@@ -833,8 +869,8 @@ fn compare(a: &Path, b: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        UiNode, apksigner_args, keytool_args, newest_build_tools, option_file, probe_report, quoted, ui_nodes,
-        ui_summary, zipalign_args,
+        ANR_WAIT, UiNode, apksigner_args, keytool_args, newest_build_tools, not_responding_title, option_file,
+        probe_report, quoted, ui_nodes, ui_summary, zipalign_args,
     };
     use std::path::Path;
 
@@ -930,6 +966,18 @@ mod tests {
         assert!(summary.check().is_ok());
         assert!(ui_summary(&nodes[4..]).check().is_err());
         assert!(ui_nodes("<hierarchy><node").is_err());
+    }
+
+    #[test]
+    fn the_not_responding_dialogs_title_is_read() {
+        let title = UiNode {
+            resource_id: "android:id/alertTitle".into(),
+            text: "Pixel Launcher isn't responding".into(),
+            ..UiNode::default()
+        };
+        let wait = UiNode { resource_id: ANR_WAIT.into(), text: "Wait".into(), ..UiNode::default() };
+        assert_eq!(not_responding_title(&[title, wait.clone()]), "\"Pixel Launcher isn't responding\"");
+        assert_eq!(not_responding_title(&[wait]), "an app isn't responding");
     }
 
     #[test]

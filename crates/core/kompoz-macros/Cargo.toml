@@ -1,0 +1,25 @@
+[package]
+name = "kompoz-macros"
+description = "KompozR's #[kompozable] and #[named]: what Compose's compiler plugin does — identity, restarting and skipping, named and defaulted arguments"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# (stage 20 WP-IDX: the index fragments of the packages a crate depends on)
+kompoz-api-index = { path = "../kompoz-api-index", version = "0.4.0" }
+proc-macro-crate = "3"
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true

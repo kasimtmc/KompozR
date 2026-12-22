@@ -1,0 +1,20 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* fn EnabledZoomGestures dd crates/libs/kompoz-zoomable/src/spec.rs
+* fn HardwareShortcutsSpec dd crates/libs/kompoz-zoomable/src/spec.rs
+* fn ZoomLimit rd crates/libs/kompoz-zoomable/src/spec.rs
+* fn ZoomSpec ddd crates/libs/kompoz-zoomable/src/spec.rs
+* builder content_padding - crates/libs/kompoz-zoomable/src/state.rs ZoomableState
+* method cycle d crates/libs/kompoz-zoomable/src/spec.rs DoubleClickToZoomListener
+* method-lambdas new 1/0:compute:V1 crates/libs/kompoz-zoomable/src/spec.rs DynamicZoomSpec
+* method-lambdas new 1/0:location:V2 crates/libs/kompoz-zoomable/src/spec.rs ZoomableContentLocation
+* method-lambdas new 1/0:on_double_click:S2 crates/libs/kompoz-zoomable/src/spec.rs DoubleClickToZoomListener
+* method pan_by rd crates/libs/kompoz-zoomable/src/state.rs ZoomableState
+* kompozable remember_zoomable_state ddd crates/libs/kompoz-zoomable/src/state.rs
+* kompozable remember_zoomable_state_dynamic rdd crates/libs/kompoz-zoomable/src/state.rs
+* method reset_zoom d crates/libs/kompoz-zoomable/src/state.rs ZoomableState
+* method zoom_by rdd crates/libs/kompoz-zoomable/src/state.rs ZoomableState
+* method zoom_to rdd crates/libs/kompoz-zoomable/src/state.rs ZoomableState
+* method zoomable rdddddd crates/libs/kompoz-zoomable/src/gestures.rs Modifier as ZoomableModifiers

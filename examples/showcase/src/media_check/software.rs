@@ -328,7 +328,7 @@ async fn hdr(p: &MediaPlaybackState, platform: &Platform, clip: &str, decoder: &
     open(p, clip, Vec::new()).await?;
     ensure!(until(8_000, || p.stats().rendered_frames > 0).await, "no frame shown: {:?}", p.stats());
     let output = p.video_output().ok_or("no video output")?;
-    use kompoz::graphics::video::{ColorPrimaries, ColorTransfer};
+    use kompoz::video::{ColorPrimaries, ColorTransfer};
     // (the element's frames may show while it is decided: KompozR's then)
     until(5_000, || {
         output.video_color().is_some_and(|c| c.transfer == ColorTransfer::Pq && c.primaries == ColorPrimaries::Bt2020)

@@ -1,0 +1,54 @@
+[package]
+name = "kompoz-media-session"
+description = "KompozR's media session of a player (Nucleus's media-session: a MediaPlaybackState shown in the system's media controls — MPRIS, SMTC and Now Playing through kompoz-media-control on the desktop, Android's MediaSession, the web's navigator.mediaSession — and their commands sent back to it)"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+# (stage 20) Its JavaScript on the web: a part of the page's glue, loaded as the library is linked (`cargo xtask web`).
+[package.metadata.kompoz.web]
+module = "src/web/session.js"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-media-control = { path = "../kompoz-media-control", version = "0.4.0" }
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
+# (stage 20: a KompozR library — its platform sessions installed by its hooks — over JNI on Android)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+# (the core's backend hooks: the active media the picture-in-picture window's controls show, the web's records)
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+
+# (the web's session: the page through the web glue)
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+
+# Nucleus's media-session behaviour over the scripted test engine and a session of the test's own: what the system's
+# controls are shown (the item, its title's fallbacks, whole seconds, next and previous) as the playback changes,
+# their commands driving it, close; the desktop's session over a media-control backend of the test's (metadata told
+# once per item, the commands mapped); MediaSessionEffect bound while composed.
+[[test]]
+name = "media_session"
+harness = false
+
+# (stage 19; here since stage 20) The picture-in-picture window's frame with the app's media session: its controls
+# following and driving the playback, the app's actions winning over them.
+[[test]]
+name = "pip_controls"
+harness = false

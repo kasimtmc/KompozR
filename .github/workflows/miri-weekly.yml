@@ -1,0 +1,44 @@
+name: Miri (weekly)
+
+# The slower Miri runs, once a week and by hand: the decoders on real streams (one or two threads, a few packets:
+# Miri is thousands of times slower), the release build's checks, the GPU crate's pure parts. The quick crates run
+# on every push in ci.yml's `miri` job. Tests that read their files from tests/data need -Zmiri-disable-isolation.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  miri:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: av1
+            run: |
+              cargo miri test -p kompoz-av1 --lib --release
+              MIRIFLAGS=-Zmiri-disable-isolation cargo miri test -p kompoz-av1 --test conformance one_stream
+          - name: vpx
+            run: MIRIFLAGS=-Zmiri-disable-isolation cargo miri test -p kompoz-vpx --test stored
+          - name: gpu
+            run: cargo miri test -p kompoz-gpu --lib
+          - name: sound and theora
+            run: |
+              cargo miri test -p kompoz-theora --lib
+              cargo miri test -p kompoz-opus --test robustness random_packets
+    name: miri (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: miri-${{ matrix.name }}
+      - run: ${{ matrix.run }}

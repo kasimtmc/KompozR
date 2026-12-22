@@ -3,6 +3,7 @@ name = "counter"
 description = "KompozR's Counter: a count and a button that adds to it, built from foundation's pieces, run on the platform's window (KOMPOZ_HEADLESS=1: without one)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false
@@ -11,19 +12,25 @@ publish = false
 workspace = true
 
 [dependencies]
-kompoz-foundation = { path = "../../crates/kompoz-foundation" }
-kompoz-graphics = { path = "../../crates/kompoz-graphics" }
-kompoz-platform = { path = "../../crates/kompoz-platform" }
-kompoz-runtime = { path = "../../crates/kompoz-runtime" }
-kompoz-text = { path = "../../crates/kompoz-text" }
-kompoz-ui = { path = "../../crates/kompoz-ui" }
+kompoz-foundation = { path = "../../crates/core/kompoz-foundation" }
+kompoz-graphics = { path = "../../crates/core/kompoz-graphics" }
+kompoz-platform = { path = "../../crates/core/kompoz-platform" }
+kompoz-runtime = { path = "../../crates/core/kompoz-runtime" }
+kompoz-text = { path = "../../crates/core/kompoz-text" }
+kompoz-ui = { path = "../../crates/core/kompoz-ui" }
+kompoz-gpu-gles = { path = "../../crates/libs/kompoz-gpu-gles", optional = true }
+
+# (stage 20) The OpenGL ES 3 / WebGL 2 backend linked (CI's linux-display job: the Counter's windows on OpenGL ES with
+# KOMPOZ_GPU=gles, and its automatic order — OpenGL ES on a GPU, else lavapipe — without).
+[features]
+gles = ["dep:kompoz-gpu-gles"]
 
 # The program's Windows resources (icon, manifest, version): kompoz-platform's build helper alone (no platforms).
 [build-dependencies]
-kompoz-platform = { path = "../../crates/kompoz-platform", default-features = false }
+kompoz-platform = { path = "../../crates/core/kompoz-platform", default-features = false }
 
 [dev-dependencies]
-kompoz-gpu = { path = "../../crates/kompoz-gpu" }
+kompoz-gpu = { path = "../../crates/core/kompoz-gpu" }
 
 # The Counter in a real window on Windows (KOMPOZ_DISPLAY_TESTS=1), its shots the headless Counter's drawn in the
 # test's process: one thread.

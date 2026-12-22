@@ -1,0 +1,845 @@
+//! An engine of KompozR's own: its demuxer, its decoders, the platform's sound output, where the platform can't open
+//! a container at all (the headless platform; the fallback of the platforms whose system reads no Ogg or WebM). The
+//! picture follows the sound heard (the sound is the master clock, as ExoPlayer's); a media without sound KompozR
+//! decodes (AAC, AC-3: the platform's) shows its picture on a clock of its own, its sound tracks listed as not
+//! playable.
+
+use super::demux::{Demuxed, VideoDemuxer};
+use super::presenter::{PresentationClock, PresenterEvent, SoftwareVideo};
+use super::sound::{MediaClock, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundOutput, SoundTiming};
+use super::{SoftwareVideoDecoder, VideoCodec};
+use crate::audio::{AudioEffects, SilenceSkipper};
+use crate::engine::{
+    EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
+    VideoFrame, VideoOutput, unplayable_sound,
+};
+use crate::types::{EqualizerBand, ExtensionRendererMode, MediaTrack, PlaybackStats, SeekMode, TrackType};
+use kompoz_video::container::ByteSource;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+
+/// Where a session's file comes from: its bytes, read at will (none: the URI can't be read this way).
+pub type SourceOpener =
+    Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Option<Box<dyn ByteSource + Send>> + Send + Sync>;
+
+/// The engine of KompozR's own (module docs).
+#[derive(Clone)]
+pub struct SoftwareEngine {
+    opener: SourceOpener,
+    mode: ExtensionRendererMode,
+    audio_only: bool,
+    sound: SoundOutput,
+}
+
+impl std::fmt::Debug for SoftwareEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SoftwareEngine({:?})", self.mode)
+    }
+}
+
+impl SoftwareEngine {
+    /// An engine for `config` reading files (paths and `file:` URIs) and, where the platform has an HTTP client
+    /// ([`media_http`](crate::http::media_http)), HTTP(S) by ranges.
+    pub fn new(config: &EngineConfig) -> SoftwareEngine {
+        SoftwareEngine::with_opener(config, Arc::new(open_uri))
+    }
+
+    /// An engine reading through `opener` (the web: a fetched file's bytes).
+    pub fn with_opener(config: &EngineConfig, opener: SourceOpener) -> SoftwareEngine {
+        SoftwareEngine {
+            opener,
+            mode: config.extension_renderer_mode,
+            audio_only: config.audio_only,
+            sound: SoundOutput::default(),
+        }
+    }
+
+    /// The engine playing its sound on `opener`'s output (by default, the platform's:
+    /// [`set_sound_device_opener`](super::sound::set_sound_device_opener)).
+    pub fn with_sound_output(mut self, opener: super::sound::SoundDeviceOpener) -> SoftwareEngine {
+        self.sound = SoundOutput(Some(opener));
+        self
+    }
+
+    /// Whether this engine plays a file: a container it reads whose video or a sound KompozR decodes.
+    pub fn plays_file(source: Box<dyn ByteSource + Send>) -> bool {
+        VideoDemuxer::open(source).is_some_and(|d| {
+            let info = d.info();
+            info.video.as_ref().and_then(|v| v.codec).is_some_and(VideoCodec::decodes) || default_sound(info).is_some()
+        })
+    }
+}
+
+/// A file or an HTTP(S) URL, read by ranges.
+fn open_uri(uri: &str, headers: &BTreeMap<String, String>) -> Option<Box<dyn ByteSource + Send>> {
+    if let Some(path) = crate::http::local_path(uri) {
+        return Some(Box::new(std::fs::File::open(path).ok()?));
+    }
+    if uri.starts_with("http://") || uri.starts_with("https://") {
+        return HttpSource::open(uri, headers).map(|s| Box::new(s) as Box<dyn ByteSource + Send>);
+    }
+    None
+}
+
+/// An HTTP resource read by ranges, a few blocks of it kept.
+struct HttpSource {
+    url: String,
+    headers: Vec<(String, String)>,
+    len: u64,
+    blocks: Vec<(u64, Vec<u8>)>,
+}
+
+const BLOCK: u64 = 1 << 20;
+
+impl HttpSource {
+    fn open(url: &str, headers: &BTreeMap<String, String>) -> Option<HttpSource> {
+        let client = crate::http::media_http()?;
+        let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let r = client.get(url, &headers, Some((0, Some(BLOCK - 1)))).ok().filter(|r| r.ok())?;
+        let len = r.total_length.unwrap_or(r.body.len() as u64);
+        Some(HttpSource { url: url.into(), headers, len, blocks: vec![(0, r.body)] })
+    }
+
+    fn block(&mut self, index: u64) -> Option<&[u8]> {
+        if let Some(i) = self.blocks.iter().position(|b| b.0 == index) {
+            let b = self.blocks.remove(i);
+            self.blocks.push(b);
+        } else {
+            let first = index * BLOCK;
+            let last = (first + BLOCK).min(self.len).checked_sub(1)?;
+            let client = crate::http::media_http()?;
+            let r = client.get(&self.url, &self.headers, Some((first, Some(last)))).ok().filter(|r| r.ok())?;
+            if self.blocks.len() >= 8 {
+                self.blocks.remove(0);
+            }
+            self.blocks.push((index, r.body));
+        }
+        self.blocks.last().map(|b| b.1.as_slice())
+    }
+}
+
+impl ByteSource for HttpSource {
+    fn len(&self) -> u64 {
+        self.len
+    }
+
+    fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+        let mut n = 0;
+        while n < buf.len() {
+            let pos = at + n as u64;
+            if pos >= self.len {
+                break;
+            }
+            let Some(block) = self.block(pos / BLOCK) else { break };
+            let off = (pos % BLOCK) as usize;
+            let Some(rest) = block.get(off..) else { break };
+            if rest.is_empty() {
+                break;
+            }
+            let k = rest.len().min(buf.len() - n);
+            buf[n..n + k].copy_from_slice(&rest[..k]);
+            n += k;
+        }
+        n
+    }
+}
+
+/// The tracks as the contract lists them: the video and the sound tracks (playable where KompozR decodes them;
+/// `sound` the one played), subtitles (not played by this engine).
+pub fn tracks_of(info: &Demuxed, sound: Option<u64>) -> Vec<MediaTrack> {
+    info.tracks
+        .iter()
+        .map(|t| {
+            let (selected, playable) = match t.kind {
+                TrackType::VIDEO => {
+                    let chosen = info.video.as_ref().is_some_and(|v| v.id == t.id);
+                    (chosen, chosen && info.video.as_ref().and_then(|v| v.codec).is_some_and(VideoCodec::decodes))
+                }
+                TrackType::AUDIO => {
+                    let decodes = info.sound.iter().any(|s| s.id == t.id && s.codec.is_some_and(SoundCodec::decodes));
+                    (sound == Some(t.id), decodes)
+                }
+                _ => (false, false),
+            };
+            MediaTrack {
+                id: format!("{}", t.id),
+                r#type: t.kind,
+                label: t.label.clone(),
+                language: t.language.clone(),
+                width: t.width,
+                height: t.height,
+                bitrate: 0,
+                selected,
+                playable,
+                sample_mime_type: t.mime.clone(),
+            }
+        })
+        .collect()
+}
+
+impl PlaybackEngine for SoftwareEngine {
+    fn open(
+        &self,
+        uri: &str,
+        listener: SessionListener,
+        headers: &BTreeMap<String, String>,
+    ) -> Rc<dyn PlaybackSession> {
+        let session = Rc::new(SoftwareSession::new());
+        let o = Opening {
+            opener: Arc::clone(&self.opener),
+            uri: uri.to_string(),
+            headers: headers.clone(),
+            mode: self.mode,
+            audio_only: self.audio_only,
+            sound_output: self.sound.clone(),
+            listener,
+            shared: Arc::clone(&session.shared),
+            clock: Arc::clone(&session.clock),
+            output: session.output.clone(),
+            effects: Arc::clone(&session.effects),
+            skipper: Arc::clone(&session.skipper),
+        };
+        let work = move || open_session(o);
+        if cfg!(target_family = "wasm") {
+            work();
+        } else {
+            std::thread::Builder::new().name("kompoz-video-open".into()).spawn(work).ok();
+        }
+        session
+    }
+
+    fn frame_decoder(&self) -> Option<FrameDecoder> {
+        let opener = Arc::clone(&self.opener);
+        Some(Arc::new(move |uri, position_ms, headers| {
+            let source = opener(uri, headers)?;
+            decode_frame(source, position_ms.max(0) * 1000)
+        }))
+    }
+}
+
+/// The frame shown at `us` of a file, made RGBA on the CPU (a thumbnail), if KompozR decodes its video.
+pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64) -> Option<VideoFrame> {
+    use super::presenter::{CodedSource, SourceNext};
+    let mut demuxer = VideoDemuxer::open(source)?;
+    let stream = demuxer.info().video.clone()?;
+    let mut decoder = SoftwareVideoDecoder::new(stream.codec?, &stream.config, stream.hints, 0).ok()?;
+    demuxer.seek(us);
+    let mut out = Vec::new();
+    let mut last = None;
+    let mut started = false;
+    let mut done = false;
+    for _ in 0..100_000 {
+        match demuxer.next() {
+            SourceNext::Frame(f) => {
+                if !started && !f.key {
+                    continue;
+                }
+                started = true;
+                let _ = decoder.decode_coded(&f, &mut out);
+            }
+            SourceNext::Pending => continue,
+            SourceNext::End => {
+                decoder.drain(&mut out);
+                if out.is_empty() {
+                    break;
+                }
+            }
+        }
+        for f in out.drain(..) {
+            // (the frame on screen at `us`: the last one at or before it, the first after it where none is)
+            if f.pts_us > us && last.is_some() {
+                done = true;
+                break;
+            }
+            let past = f.pts_us >= us;
+            last = Some(f);
+            if past {
+                done = true;
+                break;
+            }
+        }
+        if done {
+            break;
+        }
+    }
+    let frame = last?.frame;
+    let (w, h, rgba) = kompoz_video::cpu::to_rgba(&frame, kompoz_video::cpu::SdrTarget::default())?;
+    Some(VideoFrame::new(w, h, rgba))
+}
+
+#[derive(Default)]
+struct Shared {
+    listener: Option<SessionListener>,
+    video: Option<Arc<SoftwareVideo>>,
+    sound: Option<Arc<SoftwareSound>>,
+    /// What the file is (for a sound track chosen later), and the opener's arguments.
+    info: Option<Demuxed>,
+    reopen: Option<(SourceOpener, String, BTreeMap<String, String>)>,
+    output: SoundOutput,
+    /// The sound track played, and the one chosen by the app (none: the default).
+    sound_track: Option<u64>,
+    chosen_sound: Option<u64>,
+    released: bool,
+    ready: bool,
+    playing: bool,
+    duration_us: i64,
+    /// The seek waiting for its first frame: its number, where it was asked to, whether to the key frame before.
+    seek: Option<(u64, i64, bool)>,
+    /// The seek waiting for its sound (a media without a picture): its number, where.
+    sound_seek: Option<(u64, i64)>,
+    video_ended: bool,
+    sound_ended: bool,
+    mode: SeekMode,
+    volume: f32,
+    rate: f32,
+    keep_pitch: bool,
+}
+
+/// A session of the engine of KompozR's own.
+struct SoftwareSession {
+    shared: Arc<Mutex<Shared>>,
+    clock: Arc<MediaClock>,
+    output: VideoOutput,
+    effects: Arc<AudioEffects>,
+    skipper: Arc<SilenceSkipper>,
+}
+
+fn lock(m: &Mutex<Shared>) -> std::sync::MutexGuard<'_, Shared> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// What a session needs to play.
+struct Opening {
+    opener: SourceOpener,
+    uri: String,
+    headers: BTreeMap<String, String>,
+    mode: ExtensionRendererMode,
+    audio_only: bool,
+    sound_output: SoundOutput,
+    listener: SessionListener,
+    shared: Arc<Mutex<Shared>>,
+    clock: Arc<MediaClock>,
+    output: VideoOutput,
+    effects: Arc<AudioEffects>,
+    skipper: Arc<SilenceSkipper>,
+}
+
+/// The sound track played by default: the container's default one KompozR decodes, else the first it decodes.
+fn default_sound(info: &Demuxed) -> Option<u64> {
+    let decodes = |id: u64| info.sound.iter().any(|s| s.id == id && s.codec.is_some_and(SoundCodec::decodes));
+    let listed = info.tracks.iter().filter(|t| t.kind == TrackType::AUDIO);
+    listed.clone().find(|t| t.default && decodes(t.id)).or_else(|| listed.clone().find(|t| decodes(t.id))).map(|t| t.id)
+}
+
+/// Starts the sound of track `id` at `at_us` (none where it can't be read or decoded).
+fn start_sound(
+    shared: &Arc<Mutex<Shared>>,
+    clock: &Arc<MediaClock>,
+    effects: &Arc<AudioEffects>,
+    skipper: &Arc<SilenceSkipper>,
+    id: u64,
+    at_us: i64,
+) -> Option<Arc<SoftwareSound>> {
+    let (opener, uri, headers, stream) = {
+        let s = lock(shared);
+        let (opener, uri, headers) = s.reopen.clone()?;
+        let stream = s.info.as_ref()?.sound.iter().find(|t| t.id == id)?.clone();
+        (opener, uri, headers, (stream, s.output.clone()))
+    };
+    let (stream, output) = stream;
+    let codec = stream.codec.filter(|c| c.decodes())?;
+    let source = opener(&uri, &headers)?;
+    let demuxer = VideoDemuxer::open_sound(source, id)?;
+    let decoder = match SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels) {
+        Ok(d) => d,
+        Err(e) => {
+            crate::util::TaggedLogger::new("SoftwareSound").w(|| format!("decoder: {e}"));
+            return None;
+        }
+    };
+    let timing = SoundTiming { preroll_us: codec.preroll_us(), end_us: stream.end_us };
+    let events = {
+        let (shared, clock, effects, skipper) =
+            (Arc::clone(shared), Arc::clone(clock), Arc::clone(effects), Arc::clone(skipper));
+        move |event: SoundEvent| match event {
+            SoundEvent::Seeked(n) => {
+                let mut s = lock(&shared);
+                if let Some((m, target)) = s.sound_seek
+                    && m == n
+                {
+                    s.sound_seek = None;
+                    if let Some(l) = s.listener.as_ref().filter(|_| !s.released) {
+                        l.on_seek_completed(target / 1000);
+                    }
+                }
+            }
+            SoundEvent::Ended => {
+                let mut s = lock(&shared);
+                s.sound_ended = true;
+                if s.video.is_none() || s.video_ended {
+                    end(&mut s, &clock);
+                }
+            }
+            SoundEvent::Skip(to_us) => {
+                let mut s = lock(&shared);
+                if !s.released {
+                    seek_all(&mut s, &clock, to_us, true, false);
+                }
+            }
+            SoundEvent::Error(e) => {
+                crate::util::TaggedLogger::new("SoftwareSound").w(|| format!("decoder: {e}"));
+                let _ = (&effects, &skipper);
+            }
+        }
+    };
+    let sound = Arc::new(SoftwareSound::start(
+        Box::new(demuxer),
+        decoder,
+        timing,
+        Arc::clone(clock),
+        Arc::clone(effects),
+        Arc::clone(skipper),
+        output,
+        Box::new(events),
+    ));
+    if at_us > 0 {
+        sound.seek(at_us);
+    }
+    Some(sound)
+}
+
+/// The media has ended: told once, the clock stopped at its end.
+fn end(s: &mut Shared, clock: &MediaClock) {
+    if s.seek.is_some() || s.sound_seek.is_some() || s.released {
+        return;
+    }
+    clock.set_playing(false);
+    if s.duration_us > 0 {
+        clock.set_position_us(s.duration_us);
+    }
+    if let Some(l) = &s.listener {
+        l.on_ended();
+    }
+}
+
+/// Seeks the picture and the sound to `us` (`exact`: not the key frame before); `told`: the session reports it
+/// done (a jump over a silence isn't).
+fn seek_all(s: &mut Shared, clock: &MediaClock, us: i64, exact: bool, told: bool) {
+    let us = us.max(0);
+    let us = if s.duration_us > 0 { us.min(s.duration_us) } else { us };
+    clock.set_position_us(us);
+    s.video_ended = false;
+    s.sound_ended = false;
+    if let Some(v) = s.video.clone() {
+        let n = v.seek(us, exact);
+        s.seek = told.then_some((n, us, !exact));
+    }
+    if let Some(sound) = s.sound.clone() {
+        let n = sound.seek(us);
+        s.sound_seek = (told && s.video.is_none()).then_some((n, us));
+    }
+    if told
+        && s.video.is_none()
+        && s.sound.is_none()
+        && let Some(l) = &s.listener
+    {
+        l.on_seek_completed(us / 1000);
+    }
+}
+
+fn open_session(o: Opening) {
+    let Opening {
+        opener,
+        uri,
+        headers,
+        mode,
+        audio_only,
+        sound_output,
+        listener,
+        shared,
+        clock,
+        output,
+        effects,
+        skipper,
+    } = o;
+    let fail = |kind, message: String| {
+        let s = lock(&shared);
+        if !s.released {
+            listener.on_error(kind, message);
+        }
+    };
+    let Some(source) = opener(&uri, &headers) else {
+        return fail(SessionErrorKind::Source, format!("{uri}: can't be read"));
+    };
+    let Some(demuxer) = VideoDemuxer::open(source) else {
+        return fail(SessionErrorKind::Source, "format not supported: not a container KompozR reads".into());
+    };
+    let info = demuxer.info().clone();
+    if mode == ExtensionRendererMode::OFF {
+        return fail(
+            SessionErrorKind::Codec,
+            "format not supported: KompozR's own decoders are off (ExtensionRendererMode.OFF)".into(),
+        );
+    }
+    let stream = info.video.clone().filter(|_| !audio_only);
+    let video_codec = stream.as_ref().and_then(|v| v.codec).filter(|c| c.decodes());
+    let sound_id = default_sound(&info);
+    {
+        let mut s = lock(&shared);
+        s.info = Some(info.clone());
+        s.reopen = Some((Arc::clone(&opener), uri.clone(), headers.clone()));
+        s.output = sound_output;
+    }
+    if video_codec.is_none() && sound_id.is_none() {
+        let tracks = tracks_of(&info, None);
+        if let Some(why) = unplayable_sound(&tracks, false).filter(|_| !info.sound.is_empty()) {
+            return fail(SessionErrorKind::Codec, why);
+        }
+        let what = stream
+            .as_ref()
+            .and_then(|v| info.tracks.iter().find(|t| t.id == v.id))
+            .and_then(|t| t.mime.clone())
+            .unwrap_or_else(|| "an unknown format".into());
+        return fail(SessionErrorKind::Codec, format!("format not supported: no decoder for the video ({what})"));
+    }
+    clock.set_end_us((info.duration_us > 0).then_some(info.duration_us));
+    let mut video = None;
+    let mut media = MediaInfo::new(info.duration_us / 1000, 0, 0);
+    if let (Some(codec), Some(stream)) = (video_codec, stream.as_ref()) {
+        let decoder = match SoftwareVideoDecoder::new(codec, &stream.config, stream.hints, 0) {
+            Ok(d) => d,
+            Err(e) => return fail(SessionErrorKind::Codec, e),
+        };
+        let events = {
+            let (shared, listener, clock) = (Arc::clone(&shared), listener.clone(), Arc::clone(&clock));
+            move |event: PresenterEvent| {
+                let mut s = lock(&shared);
+                if s.released {
+                    return;
+                }
+                match event {
+                    PresenterEvent::Size(w, h) => listener.on_video_size(w, h),
+                    PresenterEvent::Shown { pts_us, seek } => {
+                        if let Some((n, target, to_key)) = s.seek
+                            && n == seek
+                        {
+                            s.seek = None;
+                            let at = if to_key { pts_us } else { target };
+                            clock.set_position_us(at);
+                            // (to the key frame: the sound goes there too)
+                            if to_key
+                                && at != target
+                                && let Some(sound) = &s.sound
+                            {
+                                sound.seek(at);
+                            }
+                            listener.on_seek_completed(at / 1000);
+                        }
+                    }
+                    PresenterEvent::Ended => {
+                        s.video_ended = true;
+                        if s.sound.is_none() || s.sound_ended {
+                            end(&mut s, &clock);
+                        }
+                    }
+                    PresenterEvent::Error(e) => {
+                        crate::util::TaggedLogger::new("SoftwareVideo").w(|| format!("decoder: {e}"));
+                    }
+                }
+            }
+        };
+        let presenter = SoftwareVideo::start(
+            Box::new(demuxer),
+            decoder,
+            output,
+            Arc::clone(&clock) as Arc<dyn PresentationClock>,
+            Box::new(events),
+        );
+        video = Some(Arc::new(presenter));
+        let (w, h) = stream.display_size();
+        media = MediaInfo {
+            mime_type: Some(info.container.mime(info.webm).into()),
+            frame_rate: stream.frame_rate,
+            ..MediaInfo::new(info.duration_us / 1000, w, h)
+        };
+    } else {
+        media.mime_type = Some(info.container.sound_mime(info.webm).into());
+    }
+    let sound = sound_id.and_then(|id| start_sound(&shared, &clock, &effects, &skipper, id, 0));
+    media.has_audio = sound.is_some();
+    let mut s = lock(&shared);
+    if s.released {
+        drop(s);
+        if let Some(v) = video {
+            v.release();
+        }
+        if let Some(a) = sound {
+            a.release();
+        }
+        return;
+    }
+    if video.is_none() && sound.is_none() {
+        drop(s);
+        return fail(SessionErrorKind::Codec, "format not supported: the media's sound can't be decoded".into());
+    }
+    s.duration_us = info.duration_us;
+    s.ready = true;
+    clock.set_playing(s.playing);
+    if let Some(a) = &sound {
+        a.set_volume(s.volume);
+        a.set_speed(s.rate, s.keep_pitch);
+        if s.playing {
+            a.play();
+        }
+    }
+    s.sound_track = sound.as_ref().and(sound_id);
+    s.video = video.clone();
+    s.sound = sound.clone();
+    s.listener = Some(listener.clone());
+    listener.on_tracks(tracks_of(&info, s.sound_track));
+    listener.on_ready(media);
+    #[cfg(target_family = "wasm")]
+    {
+        if let Some(v) = &video {
+            pumped::add(v);
+        }
+        if let Some(a) = &sound {
+            pumped::add_sound(a);
+        }
+    }
+    let _ = (&video, &sound);
+}
+
+impl SoftwareSession {
+    fn new() -> SoftwareSession {
+        SoftwareSession {
+            shared: Arc::new(Mutex::new(Shared { volume: 1.0, rate: 1.0, keep_pitch: true, ..Shared::default() })),
+            clock: Arc::new(MediaClock::new()),
+            output: VideoOutput::new(),
+            effects: AudioEffects::new(),
+            skipper: SilenceSkipper::new(),
+        }
+    }
+
+    /// Plays sound track `id` (none: the default) from where the media is.
+    fn switch_sound(&self, id: Option<u64>) {
+        let (old, wanted, at, playing) = {
+            let mut s = lock(&self.shared);
+            s.chosen_sound = id;
+            let Some(info) = s.info.as_ref() else { return };
+            let wanted = id.or_else(|| default_sound(info));
+            if wanted == s.sound_track || !s.ready {
+                return;
+            }
+            (s.sound.take(), wanted, self.clock.position_us(), s.playing)
+        };
+        if let Some(old) = old {
+            old.release();
+        }
+        let sound = wanted.and_then(|w| start_sound(&self.shared, &self.clock, &self.effects, &self.skipper, w, at));
+        let mut s = lock(&self.shared);
+        if let Some(a) = &sound {
+            a.set_volume(s.volume);
+            a.set_speed(s.rate, s.keep_pitch);
+            if playing {
+                a.play();
+            }
+            #[cfg(target_family = "wasm")]
+            pumped::add_sound(a);
+        }
+        s.sound_track = sound.as_ref().and(wanted);
+        s.sound = sound;
+        s.sound_ended = false;
+        if let (Some(info), Some(l)) = (s.info.as_ref(), s.listener.as_ref()) {
+            l.on_tracks(tracks_of(info, s.sound_track));
+        }
+    }
+}
+
+impl PlaybackSession for SoftwareSession {
+    fn play(&self) {
+        let mut s = lock(&self.shared);
+        s.playing = true;
+        if s.ready {
+            self.clock.set_playing(true);
+        }
+        if let Some(a) = &s.sound {
+            a.play();
+        }
+        if let Some(v) = &s.video {
+            v.wake();
+        }
+    }
+
+    fn pause(&self) {
+        let mut s = lock(&self.shared);
+        s.playing = false;
+        self.clock.set_playing(false);
+        if let Some(a) = &s.sound {
+            a.pause();
+        }
+        if let Some(v) = &s.video {
+            v.wake();
+        }
+    }
+
+    fn seek_to(&self, position_ms: i64) {
+        let mut s = lock(&self.shared);
+        let exact = s.mode != SeekMode::CLOSEST_SYNC;
+        seek_all(&mut s, &self.clock, position_ms.saturating_mul(1000), exact, true);
+    }
+
+    fn set_seek_mode(&self, mode: SeekMode) {
+        lock(&self.shared).mode = mode;
+    }
+
+    fn seeks_to_key_frames(&self) -> bool {
+        true
+    }
+
+    fn set_volume(&self, volume: f32) {
+        let mut s = lock(&self.shared);
+        s.volume = volume;
+        if let Some(a) = &s.sound {
+            a.set_volume(volume);
+        }
+    }
+
+    fn set_rate(&self, rate: f32) {
+        let mut s = lock(&self.shared);
+        s.rate = rate;
+        self.clock.set_rate(f64::from(rate));
+        if let Some(a) = &s.sound {
+            a.set_speed(rate, s.keep_pitch);
+        }
+        if let Some(v) = &s.video {
+            v.wake();
+        }
+    }
+
+    fn set_preserves_pitch(&self, preserves: bool) {
+        let mut s = lock(&self.shared);
+        s.keep_pitch = preserves;
+        if let Some(a) = &s.sound {
+            a.set_speed(s.rate, preserves);
+        }
+    }
+
+    fn set_skip_silence(&self, skip: bool) {
+        self.skipper.set_enabled(skip);
+    }
+
+    fn skips_silence(&self) -> bool {
+        true
+    }
+
+    fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+        self.effects.set(loudness_gain_db, bands);
+    }
+
+    fn output_level_db(&self) -> Option<f32> {
+        self.effects.level_db()
+    }
+
+    fn select_track(&self, id: &str) {
+        let Ok(id) = id.parse::<u64>() else { return };
+        let is_sound = {
+            let s = lock(&self.shared);
+            s.info.as_ref().is_some_and(|i| i.sound.iter().any(|t| t.id == id))
+        };
+        if is_sound {
+            self.switch_sound(Some(id));
+        }
+    }
+
+    fn clear_track_selection(&self, r#type: TrackType) {
+        if r#type == TrackType::AUDIO {
+            self.switch_sound(None);
+        }
+    }
+
+    fn position_ms(&self) -> i64 {
+        self.clock.position_us() / 1000
+    }
+
+    fn displayed_frame_ms(&self) -> Option<i64> {
+        lock(&self.shared).video.as_ref()?.displayed_us().map(|us| us / 1000)
+    }
+
+    fn stats(&self) -> PlaybackStats {
+        let Some(v) = lock(&self.shared).video.clone() else { return PlaybackStats::default() };
+        let st = v.stats();
+        PlaybackStats { rendered_frames: st.shown as i64, dropped_frames: st.dropped as i64, buffered_ahead_ms: 0 }
+    }
+
+    fn video_output(&self) -> Option<VideoOutput> {
+        Some(self.output.clone())
+    }
+
+    fn release(&self) {
+        let (video, sound) = {
+            let mut s = lock(&self.shared);
+            s.released = true;
+            s.listener = None;
+            (s.video.take(), s.sound.take())
+        };
+        if let Some(v) = video {
+            v.release();
+        }
+        if let Some(a) = sound {
+            a.release();
+        }
+        self.clock.set_playing(false);
+    }
+}
+
+/// The web's decoding, pumped by the platform's loop (a module there has no threads).
+#[cfg(target_family = "wasm")]
+pub(crate) mod pumped {
+    use super::{SoftwareSound, SoftwareVideo};
+    use std::sync::{Arc, Weak};
+
+    kompoz_runtime::tls::thread_local! {
+        static LIVE: std::cell::RefCell<Vec<Weak<SoftwareVideo>>> = const { std::cell::RefCell::new(Vec::new()) };
+        static SOUND: std::cell::RefCell<Vec<Weak<SoftwareSound>>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    pub(crate) fn add(video: &Arc<SoftwareVideo>) {
+        LIVE.with(|l| l.borrow_mut().push(Arc::downgrade(video)));
+    }
+
+    pub(crate) fn add_sound(sound: &Arc<SoftwareSound>) {
+        SOUND.with(|l| l.borrow_mut().push(Arc::downgrade(sound)));
+    }
+
+    /// Runs the decoding of every session for up to `budget` each.
+    pub fn pump(budget: std::time::Duration) {
+        // (the sound first: what is heard must not run dry)
+        let sound: Vec<Arc<SoftwareSound>> = SOUND.with(|l| {
+            let mut l = l.borrow_mut();
+            l.retain(|w| w.strong_count() > 0);
+            l.iter().filter_map(Weak::upgrade).collect()
+        });
+        for a in sound {
+            a.pump(budget);
+        }
+        let live: Vec<Arc<SoftwareVideo>> = LIVE.with(|l| {
+            let mut l = l.borrow_mut();
+            l.retain(|w| w.strong_count() > 0);
+            l.iter().filter_map(Weak::upgrade).collect()
+        });
+        for v in live {
+            v.pump(budget);
+        }
+    }
+}
+
+/// Runs the decoding of every session of KompozR's own decoders for up to `budget` each: the web platform's loop
+/// calls it at each animation frame (a module there has no threads). Nothing elsewhere.
+pub fn pump(budget: std::time::Duration) {
+    #[cfg(target_family = "wasm")]
+    pumped::pump(budget);
+    #[cfg(not(target_family = "wasm"))]
+    let _ = budget;
+}

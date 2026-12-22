@@ -1,0 +1,16 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* kompozable ActionSlot r crates/libs/kompoz-sonner/src/state.rs
+* kompozable IconSlot r crates/libs/kompoz-sonner/src/state.rs
+* super InWindow - PopupPositionProvider
+* kompozable MessageSlot r crates/libs/kompoz-sonner/src/state.rs
+* lambdas TextToastAction 2/1:on_click:F1 crates/libs/kompoz-sonner/src/state.rs
+* kompozable ToastCloseButton rd crates/libs/kompoz-sonner/src/toaster.rs
+* lambdas ToastCloseButton 2/0:on_click:F0 crates/libs/kompoz-sonner/src/toaster.rs
+* kompozable ToastItem rrrrrrr crates/libs/kompoz-sonner/src/toaster.rs
+* kompozable Toaster rdddddddddddddddddddddddddddd crates/libs/kompoz-sonner/src/toaster.rs
+* builder dismiss - crates/libs/kompoz-sonner/src/state.rs ToasterState
+* kompozable remember_toaster_state d crates/libs/kompoz-sonner/src/state.rs
+* method show rddddd crates/libs/kompoz-sonner/src/state.rs ToasterState

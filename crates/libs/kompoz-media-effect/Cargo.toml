@@ -1,0 +1,22 @@
+[package]
+name = "kompoz-media-effect"
+description = "KompozR's video effects with Media3's API (androidx.media3.effect 1.11): ScaleAndRotateTransformation, Presentation, Crop, matrix transformations, RgbMatrix, HslAdjustment, SingleColorLut (.cube files), OverlayEffect with text and bitmap overlays; drawn by KompozR's renderer, the same for a player's preview and the media transformer's export, HDR kept"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }

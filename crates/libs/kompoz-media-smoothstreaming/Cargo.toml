@@ -1,0 +1,28 @@
+[package]
+name = "kompoz-media-smoothstreaming"
+description = "KompozR's Microsoft Smooth Streaming (Nucleus's media-smoothstreaming): the client manifest read into kompoz-media-engine's adaptive stream description, its tracks' initialization segments made from their codec data and its fragments given their decode times (what Media Source Extensions and HLS need), stored for offline playback; Android's half is Media3's Smooth Streaming module (the :kompoz-media-smoothstreaming Gradle module)"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media.smoothstreaming"
+min-sdk = 29
+compile-sdk = 36
+maven = ["androidx.media3:media3-exoplayer-smoothstreaming:1.11.1"]
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
+# (stage 20: a KompozR library, registered as it is linked)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+roxmltree = "0.21"

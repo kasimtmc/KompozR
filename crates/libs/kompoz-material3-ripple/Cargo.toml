@@ -1,0 +1,31 @@
+[package]
+name = "kompoz-material3-ripple"
+description = "KompozR's Material 3 ripple node (androidx.compose.material3:material3-ripple 1.6.0-alpha01): ripples spreading from presses, opacity state layers for hovers, focuses and drags, or an inset focus ring, each as a configuration says"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../../core/kompoz-animation", version = "0.4.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-material-ripple = { path = "../kompoz-material-ripple", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+
+[[test]]
+name = "ripple"
+harness = false

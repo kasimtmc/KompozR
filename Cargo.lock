@@ -95,10 +95,11 @@ dependencies = [
 
 [[package]]
 name = "counter"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-gpu",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-platform",
  "kompoz-runtime",
@@ -108,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "counter-kotlin"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz",
  "kompoz-foundation",
@@ -183,7 +184,7 @@ dependencies = [
 
 [[package]]
 name = "filekit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz",
 ]
@@ -272,7 +273,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "guide-examples"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz",
 ]
@@ -592,12 +593,14 @@ dependencies = [
 
 [[package]]
 name = "kompoz"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz",
  "kompoz-animation",
  "kompoz-animation-graphics",
  "kompoz-audio-player",
+ "kompoz-authentication",
+ "kompoz-camera",
  "kompoz-chiptextfield",
  "kompoz-coil",
  "kompoz-colorpicker",
@@ -605,9 +608,12 @@ dependencies = [
  "kompoz-datatable",
  "kompoz-filekit",
  "kompoz-fluent",
+ "kompoz-folder-watch",
  "kompoz-foundation",
  "kompoz-gpu",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
+ "kompoz-haptics",
  "kompoz-jewel",
  "kompoz-kotlin-macro",
  "kompoz-kotstep",
@@ -621,6 +627,7 @@ dependencies = [
  "kompoz-material3-adaptive",
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-material3-ripple",
+ "kompoz-media",
  "kompoz-media-control",
  "kompoz-media-dash",
  "kompoz-media-effect",
@@ -635,6 +642,7 @@ dependencies = [
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
+ "kompoz-notifications",
  "kompoz-placeholder",
  "kompoz-platform",
  "kompoz-preview",
@@ -645,14 +653,19 @@ dependencies = [
  "kompoz-richtext",
  "kompoz-runtime",
  "kompoz-scaling",
+ "kompoz-secrets",
  "kompoz-shimmer",
+ "kompoz-single-instance",
  "kompoz-sonner",
  "kompoz-splitpane",
+ "kompoz-storage-volumes",
  "kompoz-test",
  "kompoz-text",
+ "kompoz-tray",
  "kompoz-ui",
  "kompoz-unstyled",
  "kompoz-vico",
+ "kompoz-video",
  "kompoz-webview",
  "kompoz-zoomable",
  "trybuild",
@@ -660,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-animation"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -673,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-animation-graphics"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -685,8 +698,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-api-index"
+version = "0.4.0"
+
+[[package]]
 name = "kompoz-audio-player"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-media-engine",
  "kompoz-runtime",
@@ -695,8 +712,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-authentication"
+version = "0.4.0"
+dependencies = [
+ "block2",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-av1"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bitflags",
  "cc",
@@ -714,8 +743,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-camera"
+version = "0.4.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-chiptextfield"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -729,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-coil"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -742,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-colorpicker"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -754,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-coroutines"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-lifecycle",
  "kompoz-runtime",
@@ -763,11 +810,11 @@ dependencies = [
 
 [[package]]
 name = "kompoz-cpus"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-datatable"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -780,22 +827,30 @@ dependencies = [
 
 [[package]]
 name = "kompoz-filekit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "block2",
  "kompoz-coroutines",
  "kompoz-foundation",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+ "kompoz-web",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]
 name = "kompoz-flac"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-fluent"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -808,8 +863,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-folder-watch"
+version = "0.4.0"
+dependencies = [
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "libc",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-foundation"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -822,17 +890,15 @@ dependencies = [
 
 [[package]]
 name = "kompoz-gpu"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ash",
  "block2",
- "kompoz-av1",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-text",
- "kompoz-theora",
  "kompoz-ui",
- "kompoz-vpx",
  "kompoz-web",
  "libloading",
  "objc2",
@@ -848,21 +914,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-gpu-gles"
+version = "0.4.0"
+dependencies = [
+ "kompoz-gpu",
+ "kompoz-platform-sys",
+ "kompoz-web",
+]
+
+[[package]]
 name = "kompoz-graphics"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image-webp",
- "kompoz-av1",
  "kompoz-cpus",
  "kompoz-runtime",
- "kompoz-theora",
- "kompoz-vpx",
  "png",
 ]
 
 [[package]]
+name = "kompoz-haptics"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "objc2-app-kit",
+]
+
+[[package]]
 name = "kompoz-jewel"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -876,8 +960,10 @@ dependencies = [
 
 [[package]]
 name = "kompoz-kotlin"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "kompoz-api-index",
+ "kompoz-kotlin",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -885,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-kotlin-macro"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-kotlin",
  "proc-macro-crate",
@@ -896,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-kotstep"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -911,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-lifecycle"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -922,19 +1008,22 @@ dependencies = [
 
 [[package]]
 name = "kompoz-lsp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "kompoz-api-index",
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-kotlin",
  "proc-macro2",
  "quote",
+ "windows",
 ]
 
 [[package]]
 name = "kompoz-macros"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "kompoz-api-index",
  "proc-macro-crate",
  "proc-macro2",
  "quote",
@@ -943,7 +1032,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-markdown"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coil",
  "kompoz-foundation",
@@ -957,7 +1046,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material-icons-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
@@ -965,7 +1054,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material-icons-extended"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-material-icons-core",
@@ -973,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material-ripple"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -987,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "icu_calendar",
  "icu_datetime",
@@ -1017,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3-adaptive"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1035,7 +1124,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3-adaptive-navigation-suite"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1053,7 +1142,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3-ripple"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1066,34 +1155,73 @@ dependencies = [
 ]
 
 [[package]]
-name = "kompoz-media-control"
-version = "0.3.0"
+name = "kompoz-media"
+version = "0.4.0"
 dependencies = [
+ "block2",
+ "dispatch2",
  "kompoz-coroutines",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-media-dash",
+ "kompoz-media-engine",
+ "kompoz-media-hls",
+ "kompoz-media-smoothstreaming",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-ui",
+ "kompoz-video",
+ "kompoz-web",
+ "libc",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-video",
+ "objc2-foundation",
+ "windows",
+ "windows-core",
+ "windows-numerics",
+]
+
+[[package]]
+name = "kompoz-media-control"
+version = "0.4.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]
 name = "kompoz-media-dash"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-platform-sys",
  "roxmltree",
 ]
 
 [[package]]
 name = "kompoz-media-effect"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
 name = "kompoz-media-engine"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-av1",
  "kompoz-coroutines",
@@ -1101,11 +1229,13 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-flac",
  "kompoz-graphics",
+ "kompoz-media-engine",
  "kompoz-mp3",
  "kompoz-opus",
  "kompoz-runtime",
  "kompoz-theora",
  "kompoz-thread",
+ "kompoz-video",
  "kompoz-vorbis",
  "kompoz-vpx",
  "parking_lot",
@@ -1113,51 +1243,63 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-hls"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-platform-sys",
 ]
 
 [[package]]
 name = "kompoz-media-player"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-filekit",
  "kompoz-foundation",
+ "kompoz-gpu",
+ "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-media-effect",
  "kompoz-media-engine",
+ "kompoz-platform",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
 name = "kompoz-media-session"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-lifecycle",
  "kompoz-media-control",
  "kompoz-media-engine",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+ "kompoz-web",
 ]
 
 [[package]]
 name = "kompoz-media-smoothstreaming"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-platform-sys",
  "roxmltree",
 ]
 
 [[package]]
 name = "kompoz-media-transformer"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-cpus",
@@ -1168,11 +1310,12 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
 name = "kompoz-motion"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -1185,27 +1328,29 @@ dependencies = [
 
 [[package]]
 name = "kompoz-mp3"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-mpv"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
  "libc",
  "parking_lot",
 ]
 
 [[package]]
 name = "kompoz-navigation"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1221,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-navigation3"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1236,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-navigationevent"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-graphics",
@@ -1246,12 +1391,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-notifications"
+version = "0.4.0"
+dependencies = [
+ "block2",
+ "kompoz-coroutines",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "libc",
+ "objc2",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-opus"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-placeholder"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1266,62 +1427,74 @@ dependencies = [
 
 [[package]]
 name = "kompoz-platform"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block2",
- "cc",
  "dispatch2",
  "kompoz-coroutines",
- "kompoz-filekit",
  "kompoz-foundation",
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
- "kompoz-media-control",
- "kompoz-media-dash",
- "kompoz-media-engine",
- "kompoz-media-hls",
- "kompoz-media-player",
- "kompoz-media-session",
- "kompoz-media-smoothstreaming",
- "kompoz-preview",
+ "kompoz-notifications",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
+ "kompoz-tray",
  "kompoz-ui",
  "kompoz-web",
- "kompoz-webview",
  "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
- "objc2-core-graphics",
  "objc2-core-video",
  "objc2-foundation",
  "objc2-quartz-core",
- "objc2-web-kit",
  "windows",
  "windows-core",
- "windows-numerics",
+]
+
+[[package]]
+name = "kompoz-platform-sys"
+version = "0.4.0"
+dependencies = [
+ "cc",
+ "dispatch2",
+ "kompoz-platform-sys-fixture",
+ "kompoz-runtime",
+ "kompoz-web",
+ "libc",
+ "objc2",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
+name = "kompoz-platform-sys-fixture"
+version = "0.4.0"
+dependencies = [
+ "kompoz-platform-sys",
 ]
 
 [[package]]
 name = "kompoz-preview"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-macros",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-preview-fixture",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
- "kompoz-web",
 ]
 
 [[package]]
 name = "kompoz-preview-fixture"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1334,8 +1507,9 @@ dependencies = [
 
 [[package]]
 name = "kompoz-qr"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "kompoz-camera",
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1351,7 +1525,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-ratingbar"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1362,7 +1536,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-reorderable"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1376,7 +1550,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-resources"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1391,7 +1565,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-richtext"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1405,13 +1579,14 @@ dependencies = [
 
 [[package]]
 name = "kompoz-runtime"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "icu_calendar",
  "icu_datetime",
  "icu_decimal",
  "icu_locale_core",
  "icu_time",
+ "kompoz-graphics",
  "kompoz-macros",
  "libc",
  "parking_lot",
@@ -1422,7 +1597,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-scaling"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1439,8 +1614,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-secrets"
+version = "0.4.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-shimmer"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1450,8 +1634,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-single-instance"
+version = "0.4.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-ui",
+ "libc",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-sonner"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1467,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-splitpane"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1478,8 +1672,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-storage-volumes"
+version = "0.4.0"
+dependencies = [
+ "block2",
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-test"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1492,7 +1700,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-text"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "fontique",
  "harfrust",
@@ -1509,15 +1717,34 @@ dependencies = [
 
 [[package]]
 name = "kompoz-theora"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-thread"
-version = "0.3.0"
+version = "0.4.0"
+
+[[package]]
+name = "kompoz-tray"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-notifications",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
 
 [[package]]
 name = "kompoz-ui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1532,7 +1759,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-unstyled"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -1545,7 +1772,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-vico"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1559,12 +1786,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-video"
+version = "0.4.0"
+dependencies = [
+ "kompoz-av1",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-runtime",
+ "kompoz-theora",
+ "kompoz-ui",
+ "kompoz-video",
+ "kompoz-vpx",
+ "kompoz-web",
+]
+
+[[package]]
 name = "kompoz-vorbis"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-vpx"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-cpus",
  "kompoz-thread",
@@ -1572,35 +1814,49 @@ dependencies = [
 
 [[package]]
 name = "kompoz-web"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-runtime",
 ]
 
 [[package]]
 name = "kompoz-web-decoder"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
- "kompoz-platform",
+ "kompoz-media",
+ "kompoz-media-engine",
  "kompoz-thread",
 ]
 
 [[package]]
 name = "kompoz-webview"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "block2",
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+ "kompoz-web",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-web-kit",
  "parking_lot",
+ "windows",
+ "windows-core",
+ "windows-numerics",
 ]
 
 [[package]]
 name = "kompoz-zoomable"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -2080,7 +2336,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "showcase"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz",
  "kompoz-platform",
@@ -2299,14 +2555,14 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "videowindow"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz",
 ]
 
 [[package]]
 name = "webview"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "kompoz",
 ]
@@ -2459,14 +2715,13 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
- "libc",
+ "kompoz-api-index",
  "miniz_oxide 0.9.1",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
- "windows",
 ]
 
 [[package]]

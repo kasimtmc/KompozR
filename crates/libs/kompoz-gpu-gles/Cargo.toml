@@ -1,0 +1,40 @@
+[package]
+name = "kompoz-gpu-gles"
+description = "KompozR's OpenGL ES 3 / WebGL 2 GPU backend, a KompozR library for old and limited hardware: OpenGL ES 3.0 through EGL on Linux and Android, WebGL 2 on the web, drawing what the core's Vulkan, Metal and WebGPU backends draw with the same shaders (their GLSL ES), chosen by the app or after the platform's own backends"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+# (the web: WebGL 2's calls, a part of the page's glue)
+[package.metadata.kompoz.web]
+module = "src/web/webgl.js"
+
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
+[[package.metadata.kompoz.system]]
+name = "OpenGL ES"
+platforms = ["linux", "android"]
+files = ["libEGL.so.1", "libGLESv2.so.2"]
+required = true
+note = "OpenGL ES 3.0 through EGL"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer: the library's registration)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+
+# The backend where OpenGL ES 3 / WebGL 2 is: the renderer's device layer, with the shaders' GLSL ES.
+[target.'cfg(any(target_os = "linux", target_os = "android", target_family = "wasm"))'.dependencies]
+kompoz-gpu = { path = "../../core/kompoz-gpu", version = "0.4.0", features = ["gles"] }
+
+# (the web: the glue's handles and results)
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }

@@ -2,12 +2,12 @@
 //! ui-android 1.14.0-alpha01's `res/values*/values*.xml`, the aar of the compose-bom-alpha that pairs it with material3
 //! 1.6.0-alpha01), in every language it has, for KompozR:
 //!
-//! - Android's resources, `crates/kompoz-platform/android/src/main/res/values{,-<qualifier>}/strings.xml`: the states
-//!   and roles the accessibility bridge says where a node says none of its own, under Compose's names prefixed
+//! - Android's resources, `crates/core/kompoz-platform/android/src/main/res/values{,-<qualifier>}/strings.xml`: the
+//!   states and roles the accessibility bridge says where a node says none of its own, under Compose's names prefixed
 //!   `kompoz_` (`tab`, `state_on`, `state_off`, `indeterminate`, `selected`, `not_selected`, `template_percent`,
 //!   `in_progress`, `state_empty`), one directory a qualifier Compose has (the default one English);
-//! - `crates/kompoz-ui/src/strings_l10n.rs`: the two of KompozR's own texts ([`Strings`]) Compose's ui translates —
-//!   `selected` and `partially_checked` (Compose's `indeterminate`) — by BCP 47 tag, what `Strings::for_language`
+//! - `crates/core/kompoz-ui/src/strings_l10n.rs`: the two of KompozR's own texts ([`Strings`]) Compose's ui translates
+//!   — `selected` and `partially_checked` (Compose's `indeterminate`) — by BCP 47 tag, what `Strings::for_language`
 //!   takes for the languages KompozR has no texts of its own in.
 //!
 //! It reads the aar from Gradle's cache or `~/.cache/compose-src/` (crate::jar); `--check` compares where the aar is
@@ -23,7 +23,7 @@ use std::path::Path;
 const GROUP: &str = "androidx.compose.ui";
 const ARTIFACT: &str = "ui-android";
 const VERSION: &str = "1.14.0-alpha01";
-const RES: &str = "crates/kompoz-platform/android/src/main/res";
+const RES: &str = "crates/core/kompoz-platform/android/src/main/res";
 
 /// The Android side's texts (Compose's names), in the order the resources list them.
 const ANDROID: [&str; 9] = [
@@ -119,7 +119,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
     s.push_str("];\n");
     let mut one = BTreeMap::new();
     one.insert("strings_l10n.rs".to_string(), s);
-    write_files(root, "crates/kompoz-ui/src", &one, check, |name| name == "strings_l10n.rs")?;
+    write_files(root, "crates/core/kompoz-ui/src", &one, check, |name| name == "strings_l10n.rs")?;
     Ok(())
 }
 

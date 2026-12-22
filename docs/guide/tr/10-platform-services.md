@@ -102,6 +102,130 @@ id = "com.example.notes"
 
 ve uygulamaya, başlarken programlarının (1. bölüm) yaptığı gibi verin: `App::new("Hello").id(kompoz::app_id!())`. Makro bu kimliği derleme sırasında okur (yoksa paketin adını); böylece çalışan uygulama ve paketleri (13. bölüm) aynı kimliği söyler, masaüstü de uygulamanın pencereleri için adını ve simgesini bulur. Çalışırken sırasıyla `FLATPAK_ID` (bir Flatpak'in korumalı alanında), `KOMPOZ_APP_ID` (bir başlatıcınınki ya da bir sınamanınki), uygulamanın kendi kimliği ve programın adı belirler; sonucu `kompoz::platform::system::app_id()` okur.
 
+## KompozR kütüphaneleri ve kurucuları
+
+Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oynatıcısı; her platformun medya motorları
+(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 ve MediaCodec, web'in `<video>`'su ve KompozR'ın
+kendi oynatıcısı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
+Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`); HLS, DASH ve Smooth Streaming (her biri kendi
+biçimini kaydeder); WebView'in motorları (`kompoz-webview`); FileKit'in dosya pencereleri (`kompoz-filekit`);
+uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); sistem hizmetleri (gizli
+bilgi deposu, kimlik doğrulama istemi, titreşim motoru, kamera, … aşağıda) — ve onları platform başlarken kurar
+(Android'de ayrıca uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek platform
+hiçbirinin adını anmaz; onları eklemeyen uygulama hiçbirini derlemez: bir kütüphane ancak uygulama ona bağımlıysa
+programdadır. Çekirdek onların adını anmaz: bir kütüphane
+programda bulunmakla kendini kaydeder; her platform, her kütüphanenin kurucularını aynı noktalarda, belirli bir
+sırayla (kütüphanenin sırası, sonra adı) ve her birini bir kez çalıştırır.
+
+Şemsiye `kompoz` paketini kullanan uygulama hiçbir şey yazmaz: şemsiye, uygulamanın özelliklerini açtığı kütüphaneleri
+bağlar (1. bölüm, "Özellikler"). Paketlere
+doğrudan bağımlı olan uygulama eklediği kütüphaneleri `main.rs`'te (ya da Android kütüphanesinin `lib.rs`'inde) bir
+kez adlarıyla bağlar — programın hiç anmadığı bir kütüphane bağlanmaz, kurucuları da çalışmaz:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session, kompoz_webview, kompoz_filekit);
+```
+
+Kütüphanenin öbür yarıları da onunla aynı yoldan gelir. Android'de paketinin yanında kendi Gradle modülü vardır
+(`kompoz-media/android`, `:kompoz-media`'dır; manifestosunun izinleri ve servisleriyle; `kompoz-webview/android`
+`:kompoz-webview`, `kompoz-filekit/android` FileKit'in pencere etkinliğiyle `:kompoz-filekit`'tir); uygulamanın
+settings.gradle.kts'i, `kompoz new --android`'in yazdığı gibi, her paketin klasörünü `cargo metadata` ile bulur.
+Web'de manifestosunda adı geçen kendi JavaScript modülü vardır:
+
+```toml
+[package.metadata.kompoz.web]
+module = "src/web/media.js"            # sayfanın yapıştırıcısının bir parçası: `imports(glue)`'su
+files = ["src/web/decoder-worker.js"]  # yanında sunulur
+```
+
+`kompoz web build` (ve `package web`) uygulamanın bağımlılıklarında böyle kütüphaneleri arar, her modülü
+sayfanın yanına `<paket>.js` olarak koyar ve onları sayfanın platformun kendi parçasından sonra yüklediği
+`libraries.js`'te sayar; modülün içe aktarımları paketinin Rust'ının bildirdikleridir, uygulamaya söyledikleri de kendi
+türünden kayıtlar olarak döner (`kompoz_platform::backend::web::on_record`).
+
+Program böyle bağlanamıyorsa (başka bir bağlayıcıya verilen statik kütüphane) ya da bir sınamada, kütüphaneyi açıkça
+kaydedin: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. Kütüphanenin kendi paketi kökünde bir kez `library!`
+yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir kez `on_register`, Android'de
+`on_jni_load`, her platform başlangıcında `on_start` ve `on_stop`, `KOMPOZ_INFO=1` bloğundaki satırı için
+`on_info`, medya kütüphanesinin motorunu adlandırdığı gibi); `KOMPOZ_LOG_LIBRARIES=1` platformun başlattığı
+kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten kompoz-platform-sys'in FFI yardımcılarının
+(paylaşılan `dl` yükleyicisi, JNI, HTTP istemcisi …) ötesinde istedikleri belgelenmiş `kompoz_platform::backend`
+modülündedir: ekranın tepe parlaklığı ve HDR payı, çekirdeğin resim içinde resim denetimlerinin gösterdiği etkin medya,
+web sayfasının kayıtları ve turları, seçilen dosyaları ve indirmeleri, bir de uygulama girişinin kancası
+(`set_entry_hook`: kompoz-preview'un uygulama yerine çalıştırdığı). Ana makinenin kendi penceresi
+`PlatformCallbacks::native_window`'dur (masaüstü portalı için de `portal_parent_window`); bir kütüphanenin Android kodu
+uygulamaya çekirdek modülün herkese açık `KompozRuntime.applicationContext` ve `KompozRuntime.activity`'siyle ulaşır
+(görünümü `KompozActivity.kompozView()`).
+
+Her Android parçasının tek bir Kotlin paketi vardır: çekirdeğinki (`KompozRuntime`, `KompozActivity`, `KompozService`,
+…) `dev.kompozr`, bir kütüphaneninki `dev.kompozr.<kütüphane>`'dir (`dev.kompozr.webview.KompozWebView`,
+`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.KompozMediaPlayer`); crate adının her sözcüğü için bir nokta
+(`kompoz-storage-volumes`: `dev.kompozr.storage.volumes`, `kompoz-media-dash`: `dev.kompozr.media.dash`). Gradle
+modülünün `namespace`'i o pakettir; `cargo xtask android-packages --check` ikisini de ve Rust tarafının adını verdiği
+her sınıfın (`find_class`, bir JNI imzasının `Ldev/kompozr/…;`'u, bir `Java_dev_kompozr_…` sembolü) var olduğunu
+denetler.
+
+20. aşamanın üçüncü adımında çekirdekten çıkanlar ve değişen yollar:
+
+| Eskiden | Şimdi |
+|---|---|
+| `kompoz_platform::linux::webview` (WPE WebKit), Windows, macOS, Android ve web motorları, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, kompoz-webview'un başlangıç kancasıyla kurulur |
+| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozWebView` | `crates/libs/kompoz-webview/android`'daki `dev.kompozr.webview.KompozWebView` (`:kompoz-webview`) |
+| `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` ve türü paketin kökünde de) |
+| `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, her arayüz iş parçacığında `set_file_dialogs` ile kurulur (platformunki yerine bir sınamanınki) |
+| `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
+| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozFiles` ve manifesto girdisi | `crates/libs/kompoz-filekit/android`'daki `dev.kompozr.filekit.KompozFiles` (`:kompoz-filekit`) |
+| `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, `backend::set_entry_hook` üzerinden çalışır |
+| `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (eski yerinden de dışa aktarılır) |
+
+Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama artık `set_file_dialogs(Some(…))`'a bir
+`FileDialogs` verir; Kotlin'de `FileKitType`, `plyg.kompozr.filekit.FileKitType`'tır.
+
+### KompozR kütüphaneleri olarak sistem hizmetleri
+
+20. aşamadan beri sistem hizmetleri de KompozR kütüphaneleridir; her biri kendi platform parçalarını taşır:
+`kompoz-secrets` (gizli bilgi deposu), `kompoz-folder-watch` (izlenen klasörler), `kompoz-storage-volumes` (depolama
+birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
+`kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
+açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda) ve
+`kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte). Şemsiye
+hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
+`kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
+```
+
+Android'de her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`, `:kompoz-camera`,
+`:kompoz-notifications`, …); kendi izinlerini (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`,
+`FOREGROUND_SERVICE`, …) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın manifest'i hiçbirini
+bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`, `set_camera_backend`,
+`set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+
+Tepsinin Android ya da web tarafı yoktur: orada `isTraySupported()` `false`'tur ve bir `Tray` hiçbir şey göstermez.
+Arka uçları kütüphanenin kendisinindir (Linux'ta StatusNotifierItem ve izleyicisi, Windows'ta bildirim alanı, macOS'ta
+durum çubuğunun öğeleri); başsız platformda kendisine verileni kaydeder (`kompoz::tray::RecordingTray`) ve
+`kompoz::tray::trays()` oluşturmadaki tepsi simgelerini listeler. Çekirdekten aldıkları `kompoz_platform::backend`'de
+belgelenmiştir: piksellere çizilen bir simge (`paint_image`), bir menünün öğeleri platformların gösterdiği gibi
+(`menu_item` ve Linux'ta pencere menülerinin de paylaştığı dbusmenu), Windows'ta açılır menü, macOS'ta menü öğeleri ve
+ekranın yüksekliği; bir tepsi simgesi uygulamayı penceresizken kompoz-ui'nin `WindowRegistry::hold_keep_alive`'ı ile
+çalışır tutar. Genel menü için D-Bus üzerinden dışa verilen pencere menüleri çekirdekte kalır.
+
+Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
+ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
+aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve çalışan uygulamanın duyduğu açılışlar
+(Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu duvar kâğıdı paleti
+(koyu tema ve vurgu rengi gibi sistemin görünüşünün bir parçası) ve resim içinde resim (uygulamanın bir penceresi ya da
+Android'de etkinliğin kipi). Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
+modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
+masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki, bildirimlerinki),
+Windows'ta platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi (ve açılır menüsü: bir tepsi
+simgesininki) ve macOS'ta Bildirim Merkezi'nin ve durum çubuğu öğelerinin gerektirdikleri (`backend::macos`: uygulamanın
+paketi, birkaç boyutlu bir görüntü, bir menü öğesi; tepsi simgelerinin bildirimlerinin de paylaştığı, süreç için tek
+temsilcisiyle Bildirim Merkezi'nin kendisi `kompoz-notifications`'ındır).
+Android'de bir kütüphanenin Kotlin'i uygulamayı açan intent'leri `KompozRuntime.addOpenedHandler` ile duyar (tıklanan
+bir bildirim).
+
 ## Tek örnek
 
 Bir kez çalışması gereken bir uygulama (bir düzenleyici, bir oynatıcı, bağlantılarla açılan bir uygulama) bunu başlarken ister: `App::new("Düzenleyici").single_instance(true)`, Kotlin sözdiziminde `application(singleInstance = true)`. Çalışırken yeniden başlatılınca yeni süreç komut satırını, başlatıldığı dizini ve etkinleştirme jetonunu çalışana verir ve pencere açmadan biter (çıkış kodu 0). Çalışan uygulama penceresini öne getirir (bunu başlatmanın jetonu izinli kılar: Wayland'in xdg-activation'ı, X11'in başlatma bildirimi, Windows'un `AllowSetForegroundWindow`'u), argümanlardaki bir adresi derin bağlantı olarak açar (8. bölüm) ve başlatmayı `SecondInstanceHandler`'larına verir: `args` (önce programın adı), `cwd`, `activationToken`.
@@ -222,9 +346,17 @@ pub fn DrawnWith() {
 
 `activeGpuName()` (`active_gpu_name()`) neyin çizdiğini adıyla verir: "Direct3D 11 · AMD Radeon RX 6600, feature level 11_1"; `active_gpu()` arayüzü ve aygıtın adını değer olarak verir. Pencere açılırken günlük de yazar: `kompoz: renderer: KompozR on d3d11 (…)`.
 
-Bir paket tek bir arka uç için derlenebilir: `cargo xtask windows-dist uygulamam --gpu-backend d3d11` (ya da `vulkan`, `software`, `auto`) programı bu seçimle derler; bu seçim uygulamanın kendi seçiminin önüne geçer. Direct3D 11 paketi yazılım Vulkan'ı getirmez (lavapipe ve `vulkan-1.dll` yok): Direct3D 11 de WARP da Windows'un parçasıdır. Ortam ikisinin de önüne geçer, kullanıcılar ve hata ayıklama için: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` ya da `auto` (orada adı verilen arka uç tek denenendir), `KOMPOZ_GPU_SOFTWARE=1` (işlemcide: Direct3D 11 için WARP, Vulkan için lavapipe), `KOMPOZ_GPU_DEVICE=<adın bir parçası>` (hangi GPU), `KOMPOZ_GPU_VALIDATION=1` (Windows'un isteğe bağlı Grafik Araçları kuruluysa Direct3D'nin hata ayıklama katmanı). KompozR yanlış çizdiğini bildiği sürücüleri atlar (henüz listede sürücü yok; `KOMPOZ_GPU_BLOCK=<adın bir parçası>` bu yolu dener).
+Bir paket tek bir arka uç için derlenebilir: `kompoz windows-dist --gpu-backend d3d11` (ya da `vulkan`, `software`, `auto`) programı bu seçimle derler; bu seçim uygulamanın kendi seçiminin önüne geçer. Direct3D 11 paketi yazılım Vulkan'ı getirmez (lavapipe ve `vulkan-1.dll` yok): Direct3D 11 de WARP da Windows'un parçasıdır. Ortam ikisinin de önüne geçer, kullanıcılar ve hata ayıklama için: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` ya da `auto` (orada adı verilen arka uç tek denenendir), `KOMPOZ_GPU_SOFTWARE=1` (işlemcide: Direct3D 11 için WARP, Vulkan için lavapipe), `KOMPOZ_GPU_DEVICE=<adın bir parçası>` (hangi GPU), `KOMPOZ_GPU_VALIDATION=1` (Windows'un isteğe bağlı Grafik Araçları kuruluysa Direct3D'nin hata ayıklama katmanı). KompozR yanlış çizdiğini bildiği sürücüleri atlar (henüz listede sürücü yok; `KOMPOZ_GPU_BLOCK=<adın bir parçası>` bu yolu dener).
 
 Direct3D 11'de uygulama Vulkan'da aldığı her şeyi alır: yollar, kırpmalar, katmanlar, efektler ve gölgeler, yazılar ve renkli glifler, kendi renk uzaylarında resimler, Windows'un çözücüleriyle kopyasız paylaşılan video kareleri (NV12, P010), HDR pencereler (Windows'un HDR'ı açıkken HDR10 ve scRGB), yerel video katmanlarının altında DirectComposition, pikselleri geri okumak. Windows'un kaldırdığı bir aygıt (sürücünün sıfırlanması, güncellenmesi ya da çökmesi) yeniden yapılır, pencere onda yeniden çizilir. Bkz. [sınırlar](../../limits.tr.md).
+
+## Eski donanım için OpenGL ES 3 ve WebGL 2
+
+Vulkan'ın ya da WebGPU'nun bulunamadığı yerde de çalışması gereken bir uygulama — Vulkan sürücüsü olmayan ya da KompozR'ın atladığı bir sürücüsü olan bir GPU; WebGPU'su olmayan bir tarayıcı (26'dan önceki Safari, Linux'ta WebKit) — `gles` kütüphanesini ekler: `kompoz = { …, features = ["gles"] }` (doğrudan sandıklar üzerindeki bir uygulama `kompoz-gpu-gles`'i ekler ve bir kez adını verir: `kompoz_platform::link_libraries!(kompoz_gpu_gles);`). OpenGL ES 3.0 ile (Linux'ta — Wayland, X11 — ve Android'de EGL üzerinden) ve web'de WebGL 2 ile çizer; öteki arka uçlarla aynı gölgelendiriciler (aynı kaynaklardan üretilen GLSL ES'leri), aynı resimler. Onu eklemeyen uygulama ondan hiçbir şey taşımaz: ne arka ucu ne gölgelendiricilerin GLSL ES'ini.
+
+Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından sonra alır: Linux'ta GPU'da Vulkan, sonra GPU'da OpenGL ES, sonra işlemcide Vulkan (lavapipe), sonra işlemcide OpenGL ES (llvmpipe: hiç Vulkan sürücüsü olmayan yerde); Android'de Vulkan, sonra OpenGL ES; web'de WebGPU, sonra WebGL 2; ekransız (headless) çalıştırmalar (testler, ekran görüntüleri) kendi arka uçlarını önde tutar, resimleri lavapipe'ınki kalır. Uygulama da onu seçebilir: `GpuBackend.Gles` (`GpuBackend::Gles`), yedek seçim yukarıdaki gibi; `KOMPOZ_GPU=gles` ikisinin de önüne geçer. Masaüstü OpenGL yoktur; Windows'ta ve Apple'ın sistemlerinde de bir şey yoktur (kütüphane orada hiçbir şey kaydetmez).
+
+Öteki arka uçlardan eksiği vardır: HDR pencere yok, çözücülerle kopyasız paylaşılan video kareleri yok (yüklenirler; web bir `<video>`'nun karelerini kopyalar), GPU zamanlaması yok, ardışık düzenler uygulama çalışırken kaynaktan derlenir (çalıştırmalar arasında saklanmaz), 16 bitlik video düzlemleri yalnızca sürücüde `EXT_texture_norm16` varsa. Bkz. [sınırlar](../../limits.tr.md).
 
 ## Pano
 
@@ -461,13 +593,13 @@ FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux't
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.filekit.FileKitType
 import plyg.kompozr.filekit.name
 import plyg.kompozr.filekit.readString
 import plyg.kompozr.filekit.rememberFilePickerLauncher
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.FileKitType
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable
@@ -533,6 +665,7 @@ pub fn OpenNote() {
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.authentication.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
 import plyg.kompozr.material3.*
@@ -608,13 +741,13 @@ pub fn LockedNote(note: String) {
 }
 ```
 
-Android'de istemin iznini uygulamanın `AndroidManifest.xml`'inde bildirin (kullanıcıya sorulmaz). Bildirilmezse `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
+İstem, KompozR kütüphanesi `kompoz-authentication`'dır (şemsiye onu `kompoz::authentication` olarak sunar). Android'de onun Gradle modülü `:kompoz-authentication`, istemin iznini bildirir (kullanıcıya sorulmaz); izin uygulamanın manifest'ine katılır. İzni birleşik manifest'inden çıkaran bir uygulamada `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
 
 ```xml
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 ```
 
-Linux'ta istem, uygulamanın paketinin kurduğu kendi polkit eylemidir. İstemin ne diyeceğini uygulamanın `Cargo.toml`'una yazın; `cargo xtask package linux` (13. bölüm) eylemi ekler. polkit onu `/usr/share/polkit-1/actions` altından okur, bu yüzden derleme klasöründen çalıştırılan bir programın istemi yoktur:
+Linux'ta istem, uygulamanın paketinin kurduğu kendi polkit eylemidir. İstemin ne diyeceğini uygulamanın `Cargo.toml`'una yazın; `kompoz package linux` (13. bölüm) eylemi ekler. polkit onu `/usr/share/polkit-1/actions` altından okur, bu yüzden derleme klasöründen çalıştırılan bir programın istemi yoktur:
 
 ```toml
 [package.metadata.kompoz]
@@ -639,6 +772,7 @@ import kotlinx.coroutines.launch
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.secrets.*
 import plyg.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
@@ -740,6 +874,7 @@ Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökeninde
 package guide.platform
 
 import plyg.kompozr.foundation.*
+import plyg.kompozr.haptics.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*
@@ -817,7 +952,7 @@ pub fn Heart() {
 
 `capabilities()` aygıtın neler yapabildiğini söyler: titreşim motoru var mı, gücü ayarlanabiliyor mu, Android'in hazır vuruşlarından hangileri var. Android'de vuruşlar, varsa motorun kendi hazır vuruşlarıdır; süren titreşimlerin keskinliğine Android 16'da bunu yapabilen donanım uyar; gerisi güç basamaklarından ya da açıp kapamadan oluşur. Hissedilip hissedilmeyeceğine kullanıcının dokunma geri bildirimi ayarı karar verir. Web'de telefonun tarayıcısı motoru açıp kapar (Android'de Chrome), Linux telefonlarda feedbackd titretir, Mac'in izleme dörtgeni hazır etkileri verir; başka yerlerde çağrılar bir şey yapmaz ve `false` döner.
 
-Android'de izni uygulamanın kendi bildirim dosyası (`AndroidManifest.xml`) ister; sıradan bir izindir, kullanıcıya sorulmaz. İzin yoksa hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
+Motor, KompozR kütüphanesi `kompoz-haptics`'tir (şemsiye onu `kompoz::haptics` olarak sunar); bileşenlerin istediği, sistemin kendi geri bildirimi `LocalHapticFeedback` ise çekirdekte kalır. Android'de kütüphanenin Gradle modülü `:kompoz-haptics` izni bildirir (sıradan bir izindir, kullanıcıya sorulmaz); izin uygulamanın manifest'ine katılır. İzni birleşik manifest'inden çıkaran bir uygulamada hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
 
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />
@@ -908,7 +1043,7 @@ pub fn Pairing(link: String) {
 }
 ```
 
-Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Android'de Camera2, macOS'ta AVFoundation, Windows'ta Media Foundation, Linux'ta V4L2; web'de ve ekransız çalışmada kamera yoktur. Android'de izni ve uygulamanın kamerasız da çalıştığını uygulamanın kendi bildirim dosyası söyler (tehlikeli bir izindir: tarayıcı kullanıcıya çalışırken sorar); macOS'ta Info.plist kameranın neden kullanıldığını söyler (`NSCameraUsageDescription`); bu yokken sormak sistemin uygulamayı kapatmasına yol açacağından KompozR sormaz, kamera kullanılamaz ve günlük nedenini söyler:
+Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Android'de Camera2, macOS'ta AVFoundation, Windows'ta Media Foundation, Linux'ta V4L2; web'de ve ekransız çalışmada kamera yoktur. Kamera, KompozR kütüphanesi `kompoz-camera`'dır (şemsiye onu `kompoz::camera` olarak sunar; `kompoz-qr` onu kullanır). Android'de izni ve uygulamanın kamerasız da çalıştığını onun Gradle modülü `:kompoz-camera` bildirir (tehlikeli bir izindir: tarayıcı kullanıcıya çalışırken sorar); bunlar uygulamanın manifest'ine katılır; macOS'ta Info.plist kameranın neden kullanıldığını söyler (`NSCameraUsageDescription`); bu yokken sormak sistemin uygulamayı kapatmasına yol açacağından KompozR sormaz, kamera kullanılamaz ve günlük nedenini söyler:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
@@ -917,7 +1052,7 @@ Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermiss
 
 ## Uygulamanın bildirimleri ve uzun işler
 
-`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si ve `ongoing`'i (kullanıcı onu kaydırıp atamaz) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
+`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). Bunlar KompozR kütüphanesi `kompoz-notifications`'tır (`kompoz::notifications`; `kompoz::ui::notifications` da durur), Android modülü `:kompoz-notifications`. `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si ve `ongoing`'i (kullanıcı onu kaydırıp atamaz) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
 
 Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActionHandler`'a bir `NotificationActionEvent` olarak gelir: bildirimin kimliği ve düğmenin `actionId`'si (bildirimin kendisi tıklandıysa boş: `isDefault()`). Hiçbiri oluşturulmamışken gelen olaylar birini bekler; platform hangi iş parçacığında söylerse oradan gelirler.
 
@@ -1027,7 +1162,7 @@ pub fn Copier(files: i32) {
 }
 ```
 
-Android'de iş KompozR'ın ön plan hizmetinde çalışır; böylece kullanıcı başka yerdeyken sistem uygulamanın sürecini çalıştırmayı sürdürür: `ForegroundServiceType.DataSync` (varsayılan: aktarımlar için; Android 15 bu hizmetlere günde altı saat verir) ya da `ShortService` (birkaç dakika, kısa sürede bitmesi gereken işler için; kendi izni yoktur). Sistem hizmeti durdurursa (süresi dolduysa) işler iptal edilir. Bildirimler Android 13+'ta `POST_NOTIFICATIONS` ister; `requestPermission()` onu sorar (daha eskilerde verilmiştir). İzinleri uygulamanın manifest'i bildirir; hizmet, yayınları ve iznin etkinliği KompozR'ın kendi manifest'inde gelir:
+Android'de iş KompozR'ın ön plan hizmetinde çalışır; böylece kullanıcı başka yerdeyken sistem uygulamanın sürecini çalıştırmayı sürdürür: `ForegroundServiceType.DataSync` (varsayılan: aktarımlar için; Android 15 bu hizmetlere günde altı saat verir) ya da `ShortService` (birkaç dakika, kısa sürede bitmesi gereken işler için; kendi izni yoktur). Sistem hizmeti durdurursa (süresi dolduysa) işler iptal edilir. Bildirimler Android 13+'ta `POST_NOTIFICATIONS` ister; `requestPermission()` onu sorar (daha eskilerde verilmiştir). İzinleri, hizmeti ve yayınlarının alıcısını `:kompoz-notifications` modülünün manifest'i bildirir, bunlar uygulamanınkine katılır (iznin etkinliği çekirdeğindir); uygulamanın manifest'i hiçbirini bildirmez:
 
 ```xml
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -1036,10 +1171,12 @@ Android'de iş KompozR'ın ön plan hizmetinde çalışır; böylece kullanıcı
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 ```
 
-Google Play, ön plan hizmeti bildiren uygulamalara nedenini sorar (Play Console'un ön plan hizmeti beyanı). Uzun iş çalıştırmayan bir uygulama hizmeti birleşik manifest'inden çıkarabilir:
+Google Play, ön plan hizmeti bildiren uygulamalara nedenini sorar (Play Console'un ön plan hizmeti beyanı). Uzun iş çalıştırmayan bir uygulama hizmeti ve iki iznini birleşik manifest'inden çıkarabilir:
 
 ```xml
-<service android:name="dev.kompozr.KompozNotifications$JobService" tools:node="remove" />
+<service android:name="dev.kompozr.notifications.KompozNotifications$JobService" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
 ```
 
 Bildirimlerin küçük simgesi beyaz bir zildir; bir uygulama kendininkini `<application>`'ının `dev.kompozr.notification_icon` meta-data'sıyla (bir drawable) verir. Bir bildirime tıklamak uygulamayı açar ve işleyiciye söylenir; düğmeleri uygulamayı açmadan söylenir.
@@ -1136,6 +1273,7 @@ package guide.platform
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.storage.volumes.*
 import plyg.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
@@ -1482,7 +1620,7 @@ izi o zaman oynatılamaz diye bildirilir).
   çözemediği HLS ve DASH sürümleri (Media Source Extensions'ının almadığı AV1 ya da VP9) aynı çözücülerle oynar,
   kaydedilmiş indirmeler de Cache Storage'dan çevrimdışı oynar. Çapraz köken yalıtımlı bir sayfada
   (`Cross-Origin-Opener-Policy: same-origin` ve `Cross-Origin-Embedder-Policy: require-corp` başlıklarıyla sunulan,
-  uygulaması `cargo xtask web build --threads` ile derlenmiş) AV1 ve VP9 birden çok iş parçacığında çözülür, böylece
+  uygulaması `kompoz web build --threads` ile derlenmiş) AV1 ve VP9 birden çok iş parçacığında çözülür, böylece
   1080p yetişir; başka yerlerde işçinin tek iş parçacığında. Barındırma için
   [başvuruya](../../reference/tr/software-video-decoders.md) bakın.
 - **Başsız (headless)**: bu kodekleri KompozR'ın kendi motoru oynatır, her makinede aynı.
@@ -1743,7 +1881,7 @@ verisi (sahnenin tepesi ton eşlemeyi yönlendirir; platformun çözücüsü onu
 okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve Dolby Vision, platformun Dolby Vision
 çözücüsüyle, yoksa uyumlu temel katmanıyla oynatılır; Dolby Vision çözücüsü olmayan bir aygıtta profil 5 akışı bunu
 söyleyen bir `VideoPlayerError::CodecError`'dır, asla yanlış renkli bir resim değil.
-`kompoz_graphics::video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
+`kompoz_video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
 dolby_vision, hdr10plus }`), bir kitaplığın videolarının oynamadan önce ne olduğunu söylemek için.
 
 ## Video düzenleme ve dışa aktarma
@@ -1827,8 +1965,8 @@ desteklenmediğini söyler (sınırlara bakın).
 süzgeçleri, altyazı çizicisi ve seçenekleri, resmi uygulamanın penceresinin içinde. libmpv bağlanmaz: uygulama
 çalışırken yüklenir (`libmpv.so.2`; Windows'ta `libmpv-2.dll`; macOS'ta `libmpv.2.dylib`, Homebrew'un yerleri de),
 böylece bir uygulama kurulu olmadığı yerde de derlenir ve çalışır, orada bunu söyler. Linux'ta bir uygulamanın
-AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`cargo xtask package linux`), önce o yüklenir;
-Windows'ta klasörü ve zip'i programın yanında `libmpv-2.dll`'yi taşır (`--mpv` ile `cargo xtask windows-dist` ve
+AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`kompoz package linux`), önce o yüklenir;
+Windows'ta klasörü ve zip'i programın yanında `libmpv-2.dll`'yi taşır (`--mpv` ile `kompoz windows-dist` ve
 `package windows`: araçlar bölümünün paketleme kısmına bakın), Windows önce onu yükler. `KOMPOZ_MPV_LIBRARY=<dosya>`
 başka bir dosyayı yükler, `KOMPOZ_NO_MPV=1` hiçbirini.
 
@@ -1981,6 +2119,7 @@ kip: kaydırınca bir anlığına görünürler).
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.folder.watch.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*

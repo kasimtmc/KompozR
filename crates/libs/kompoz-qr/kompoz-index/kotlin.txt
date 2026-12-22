@@ -1,0 +1,494 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_qr's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_qr
+item	ALL	ALL	Constant	encode	QrErrorCorrection		None	[QrErrorCorrection; 4]	
+item	Accurate	Accurate	Method	options	QrLogoPadding		Ref	QrLogoPadding	NAMED
+param	size	size	f32	none		0
+item	Alphanumeric	Alphanumeric	Variant	encode	QrMode		None	QrMode	
+item	Auto	Auto	Variant	options	QrErrorCorrectionLevel		None	QrErrorCorrectionLevel	
+item	Background	Background	Variant	options	PixelType		None	PixelType	
+item	Byte	Byte	Variant	encode	QrMode		None	QrMode	
+item	DarkPixel	DarkPixel	Variant	options	PixelType		None	PixelType	
+item	DataTooLong	DataTooLong	Variant	encode	QrEncodeError		None	QrEncodeError	
+item	Default	Default	Constant	options	QrBrush		None	QrBrush	
+item	Default	Default	Constant	options	QrCodeShape		None	QrCodeShape	
+item	Eci	Eci	Variant	encode	QrMode		None	QrMode	
+item	Empty	Empty	Constant	options	Neighbors		None	Neighbors	
+item	Empty	Empty	Constant	options	QrLogoPadding		None	QrLogoPadding	
+item	H	H	Variant	encode	QrErrorCorrection		None	QrErrorCorrection	
+item	High	High	Variant	options	QrErrorCorrectionLevel		None	QrErrorCorrectionLevel	
+item	Join	Join	Variant	options	QrBrushMode		None	QrBrushMode	
+item	Kanji	Kanji	Variant	encode	QrMode		None	QrMode	
+item	L	L	Variant	encode	QrErrorCorrection		None	QrErrorCorrection	
+item	LightPixel	LightPixel	Variant	options	PixelType		None	PixelType	
+item	Logo	Logo	Variant	options	PixelType		None	PixelType	
+item	Low	Low	Variant	options	QrErrorCorrectionLevel		None	QrErrorCorrectionLevel	
+item	M	M	Variant	encode	QrErrorCorrection		None	QrErrorCorrection	
+item	Medium	Medium	Variant	options	QrErrorCorrectionLevel		None	QrErrorCorrectionLevel	
+item	MediumHigh	MediumHigh	Variant	options	QrErrorCorrectionLevel		None	QrErrorCorrectionLevel	
+item	Natural	Natural	Method	options	QrLogoPadding		Ref	QrLogoPadding	NAMED
+param	size	size	f32	none		0
+item	Neighbors	Neighbors	Function	options			None	Neighbors	NAMED
+param	top_left	topLeft	bool	rust	false	0
+param	top_right	topRight	bool	rust	false	0
+param	left	left	bool	rust	false	0
+param	top	top	bool	rust	false	0
+param	right	right	bool	rust	false	0
+param	bottom_left	bottomLeft	bool	rust	false	0
+param	bottom	bottom	bool	rust	false	0
+param	bottom_right	bottomRight	bool	rust	false	0
+item	Numeric	Numeric	Variant	encode	QrMode		None	QrMode	
+item	PATTERN000	PATTERN000	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	PATTERN001	PATTERN001	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	PATTERN010	PATTERN010	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	PATTERN011	PATTERN011	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	PATTERN100	PATTERN100	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	PATTERN101	PATTERN101	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	PATTERN110	PATTERN110	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	PATTERN111	PATTERN111	Variant	encode	QrMaskPattern		None	QrMaskPattern	
+item	Q	Q	Variant	encode	QrErrorCorrection		None	QrErrorCorrection	
+item	QrBackground	QrBackground	Function	options			None	QrBackground	NAMED
+param	painter	painter	Option<Rc<dyn Painter>>	rust	None	0
+param	fill	fill	Option<Brush>	rust	None	0
+param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
+item	QrBrush	QrBrush	Value	options			None	QrBrush	
+item	QrCodePainter	QrCodePainter	Function	painter			None	QrCodePainter	NAMED
+param	data	data	String	none		0
+param	options	options	QrOptions	rust	QrOptions::default()	0
+item	QrCodeShape	QrCodeShape	Value	options			None	QrCodeShape	
+item	QrColors	QrColors	Function	options			None	QrColors	NAMED
+param	dark	dark	QrBrush	rust	QrBrush::Default	0
+param	light	light	QrBrush	rust	QrBrush::Unspecified	0
+param	ball	ball	QrBrush	rust	QrBrush::Unspecified	0
+param	frame	frame	QrBrush	rust	QrBrush::Unspecified	0
+item	QrLogo	QrLogo	Function	options			None	QrLogo	NAMED
+param	painter	painter	Option<Rc<dyn Painter>>	rust	None	0
+param	size	size	f32	rust	0.25	0
+param	padding	padding	QrLogoPadding	rust	QrLogoPadding::Empty	0
+param	shape	shape	QrLogoShape	rust	QrLogoShape::Default	0
+item	QrLogoPadding	QrLogoPadding	Value	options			None	QrLogoPadding	
+item	QrOptions	QrOptions	Function	options			None	QrOptions	NAMED
+param	shapes	shapes	QrShapes	rust	QrShapes::default()	0
+param	colors	colors	QrColors	rust	QrColors::default()	0
+param	logo	logo	QrLogo	rust	QrLogo::default()	0
+param	background	background	QrBackground	rust	QrBackground::default()	0
+param	error_correction_level	errorCorrectionLevel	QrErrorCorrectionLevel	rust	QrErrorCorrectionLevel::Auto	0
+param	four_eyed	fourEyed	bool	rust	false	0
+param	scale	scale	f32	rust	1.0	0
+param	quiet_zone	quietZone	i32	rust	0	0
+item	QrOptions	qr_options	Function	options			None	QrOptions	
+param	block	block	impl Fn(&mut QrOptionsBuilderScope)	none		0	Fn	1	&mut QrOptionsBuilderScope	()	QrOptionsBuilderScope	0	0
+item	QrScanner	QrScanner	Function	scanner			None	()	KOMPOZABLE|NAMED
+param	on_result	onResult	impl Fn(QrScanResult) + 'static	none		0	Fn	1	QrScanResult	()		0	0
+param	on_cancel	onCancel	impl Fn() + 'static	none		0	Fn	0	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	facing	facing	CameraFacing	rust	CameraFacing::Back	0
+param	strings	strings	QrScannerStrings	rust	QrScannerStrings::current()	0
+item	QrShapes	QrShapes	Function	options			None	QrShapes	NAMED
+param	code	code	QrCodeShape	rust	QrCodeShape::Default	0
+param	dark_pixel	darkPixel	QrPixelShape	rust	QrPixelShape::Default	0
+param	light_pixel	lightPixel	QrPixelShape	rust	QrPixelShape::Default	0
+param	ball	ball	QrBallShape	rust	QrBallShape::Default	0
+param	frame	frame	QrFrameShape	rust	QrFrameShape::Default	0
+param	central_symmetry	centralSymmetry	bool	rust	true	0
+item	Separate	Separate	Variant	options	QrBrushMode		None	QrBrushMode	
+item	Unspecified	Unspecified	Constant	options	QrBrush		None	QrBrush	
+item	alphanumeric	alphanumeric	Function	encode	QrSegment		None	Option<QrSegment>	
+param	text	text	&str	none		0
+item	asPixel	as_pixel	Method	options	QrBallShape		Ref	QrBallShape	NAMED
+param	pixel_shape	pixelShape	QrPixelShape	none		0
+item	asPixel	as_pixel	Method	options	QrFrameShape		Ref	QrFrameShape	NAMED
+param	pixel_shape	pixelShape	QrPixelShape	none		0
+item	background	background	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	block	block	impl Fn(&mut QrBackgroundBuilderScope)	none		0	Fn	1	&mut QrBackgroundBuilderScope	()	QrBackgroundBuilderScope	0	0
+item	ball	ball	Method	options	QrColorsBuilderScope		Ref	QrBrush	NAMED
+item	ball	ball	Method	options	QrShapesBuilderScope		Ref	QrBallShape	NAMED
+item	brush	brush	Method	options	QrBrush		Ref	QrBrush	NAMED
+param	mode	mode	QrBrushMode	rust	QrBrushMode::Join	0
+param	builder	builder	impl Fn(f32) -> Brush + 'static	none		0	Fn	1	f32	Brush		0	0
+item	brushOf	brush_of	Method	options	QrBrush		Ref	Brush	
+param	size	size	f32	none		0
+param	neighbors	neighbors	Neighbors	none		0
+item	bytes	bytes	Property	decode	QrScanResult		Ref	Vec<u8>	
+item	bytes	bytes	Function	encode	QrSegment		None	QrSegment	
+param	data	data	&[u8]	none		0
+item	circle	circle	Method	options	QrBallShape		Ref	QrBallShape	NAMED
+param	size	size	f32	rust	1.0	0
+item	circle	circle	Method	options	QrCodeShape		Ref	QrCodeShape	NAMED
+param	padding	padding	f32	rust	1.1	0
+param	precise	precise	bool	rust	true	0
+param	random	random	Random	rust	Random(233)	0
+item	circle	circle	Method	options	QrFrameShape		Ref	QrFrameShape	NAMED
+param	size	size	f32	rust	1.0	0
+item	circle	circle	Method	options	QrLogoShape		Ref	QrLogoShape	NAMED
+item	circle	circle	Method	options	QrPixelShape		Ref	QrPixelShape	NAMED
+param	size	size	f32	rust	1.0	0
+item	colors	colors	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	block	block	impl Fn(&mut QrColorsBuilderScope)	none		0	Fn	1	&mut QrColorsBuilderScope	()	QrColorsBuilderScope	0	0
+item	corners	corners	Property	decode	QrScanResult		Ref	[Offset; 4]	
+item	current	current	Function	scanner	QrScannerStrings		None	QrScannerStrings	
+item	custom	custom	Function	options	QrCodeShape		None	QrCodeShape	
+param	size_increase	sizeIncrease	f32	none		0
+param	transform	transform	impl Fn(&QrCodeMatrix) -> QrCodeMatrix + 'static	none		0	Fn	1	&QrCodeMatrix	QrCodeMatrix		0	0
+item	dark	dark	Method	options	QrColorsBuilderScope		Ref	QrBrush	NAMED
+item	darkPixel	dark_pixel	Method	options	QrShapesBuilderScope		Ref	QrPixelShape	NAMED
+item	data	data	Method	painter	QrCodePainter		Ref	&str	
+item	decodeQrCode	decode_qr_code	Function	decode			None	Option<QrScanResult>	
+param	bitmap	bitmap	&ImageBitmap	none		0
+item	decodeQrCodes	decode_qr_codes	Function	decode			None	Vec<QrScanResult>	
+param	bitmap	bitmap	&ImageBitmap	none		0
+item	decodeQrCodesLuminance	decode_qr_codes_luminance	Function	decode			None	Vec<QrScanResult>	
+param	width	width	usize	none		0
+param	height	height	usize	none		0
+param	stride	stride	usize	none		0
+param	luminance	luminance	&[u8]	none		0
+item	distance	distance	Method	decode::transform	Point		Value	f32	
+param	other	other	Point	none		0
+item	eci	eci	Function	encode	QrSegment		None	Option<QrSegment>	
+param	designator	designator	u32	none		0
+item	encodeBytes	encode_bytes	Function	encode	QrCode		None	Result<QrCode, QrEncodeError>	
+param	data	data	&[u8]	none		0
+param	error_correction	errorCorrection	QrErrorCorrection	none		0
+item	encodeSegments	encode_segments	Function	encode	QrCode		None	Result<QrCode, QrEncodeError>	
+param	segments	segments	&[QrSegment]	none		0
+param	error_correction	errorCorrection	QrErrorCorrection	none		0
+param	min_version	minVersion	u8	none		0
+param	max_version	maxVersion	u8	none		0
+param	mask	mask	Option<QrMaskPattern>	none		0
+param	boost_error_correction	boostErrorCorrection	bool	none		0
+item	encodeText	encode_text	Function	encode	QrCode		None	Result<QrCode, QrEncodeError>	
+param	text	text	&str	none		0
+param	error_correction	errorCorrection	QrErrorCorrection	none		0
+item	english	english	Function	scanner	QrScannerStrings		None	QrScannerStrings	
+item	error	error	Method	painter	QrCodePainter		Ref	Option<&QrEncodeError>	
+item	errorCorrection	error_correction	Property	decode	QrScanResult		Ref	QrErrorCorrection	
+item	errorCorrection	error_correction	Method	encode	QrCode		Ref	QrErrorCorrection	
+item	errorCorrection	error_correction	Method	options	QrErrorCorrectionLevel		Value	crate::QrErrorCorrection	
+item	errorCorrectionLevel	error_correction_level	Method	options	QrOptionsBuilderScope		Ref	QrErrorCorrectionLevel	NAMED
+item	fill	fill	Method	options	QrBackgroundBuilderScope		Ref	Option<Brush>	NAMED
+item	fit	fit	Method	options	QrErrorCorrectionLevel		Value	QrErrorCorrectionLevel	
+param	options	options	&QrOptions	none		0
+item	fourEyed	four_eyed	Method	options	QrOptionsBuilderScope		Ref	bool	NAMED
+item	frame	frame	Method	options	QrColorsBuilderScope		Ref	QrBrush	NAMED
+item	frame	frame	Method	options	QrShapesBuilderScope		Ref	QrFrameShape	NAMED
+item	get	get	Method	decode::binarize	BitImage		Ref	bool	
+param	x	x	i32	none		0
+param	y	y	i32	none		0
+item	get	get	Method	encode	QrCode		Ref	bool	
+param	x	x	usize	none		0
+param	y	y	usize	none		0
+item	get	get	Method	options	QrCodeMatrix		Ref	PixelType	
+param	x	x	usize	none		0
+param	y	y	usize	none		0
+item	hasAll	has_all	Method	options	Neighbors		Ref	bool	
+item	hasAllNearest	has_all_nearest	Method	options	Neighbors		Ref	bool	
+item	hasAny	has_any	Method	options	Neighbors		Ref	bool	
+item	hexagon	hexagon	Method	options	QrCodeShape		Ref	QrCodeShape	NAMED
+param	rotation	rotation	f32	rust	30.0	0
+param	precise	precise	bool	rust	true	0
+param	random	random	Random	rust	Random(233)	0
+item	horizontalLines	horizontal_lines	Method	options	QrPixelShape		Ref	QrPixelShape	NAMED
+param	width	width	f32	rust	1.0	0
+item	image	image	Method	options	QrBrush		Ref	QrBrush	NAMED
+param	painter	painter	Rc<dyn Painter>	none		0
+param	alpha	alpha	f32	rust	1.0	0
+param	color_filter	colorFilter	Option<ColorFilter>	rust	None	0
+item	inverted	inverted	Method	decode::binarize	BitImage		Ref	BitImage	
+item	isSpecified	is_specified	Method	options	QrBrush		Ref	bool	
+item	isUnspecified	is_unspecified	Method	options	QrBrush		Ref	bool	
+item	light	light	Method	options	QrColorsBuilderScope		Ref	QrBrush	NAMED
+item	lightPixel	light_pixel	Method	options	QrShapesBuilderScope		Ref	QrPixelShape	NAMED
+item	logo	logo	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	block	block	impl Fn(&mut QrLogoBuilderScope)	none		0	Fn	1	&mut QrLogoBuilderScope	()	QrLogoBuilderScope	0	0
+item	luminanceOfRgba	luminance_of_rgba	Function	decode			None	Vec<u8>	
+param	width	width	usize	none		0
+param	height	height	usize	none		0
+param	rgba	rgba	&[u8]	none		0
+item	map	map	Method	decode::transform	Perspective		Ref	Point	
+param	p	p	Point	none		0
+item	mask	mask	Method	encode	QrCode		Ref	QrMaskPattern	
+item	matrix	matrix	Method	painter	QrCodePainter		Ref	Option<&QrCodeMatrix>	
+item	mode	mode	Method	encode	QrSegment		Ref	QrMode	
+item	mode	mode	Method	options	QrBrush		Ref	QrBrushMode	
+item	neighbors	neighbors	Method	options	QrCodeMatrix		Ref	Neighbors	
+param	x	x	usize	none		0
+param	y	y	usize	none		0
+item	new	new	Function	decode::transform	Point		None	Point	CONST
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+item	new	new	Function	options	QrCodeMatrix		None	QrCodeMatrix	
+param	size	size	usize	none		0
+param	fill	fill	PixelType	none		0
+item	numeric	numeric	Function	encode	QrSegment		None	Option<QrSegment>	
+param	digits	digits	&str	none		0
+item	of	of	Function	encode	QrMaskPattern		None	Option<QrMaskPattern>	
+param	reference	reference	u8	none		0
+item	ofCode	of_code	Function	options	QrCodeMatrix		None	QrCodeMatrix	
+param	code	code	&crate::QrCode	none		0
+item	ofText	of_text	Function	encode	QrSegment		None	Vec<QrSegment>	
+param	text	text	&str	none		0
+item	options	options	Method	painter	QrCodePainter		Ref	&QrOptions	
+item	oval	oval	Method	options	QrLogoShape		Ref	QrLogoShape	NAMED
+param	aspect_ratio	aspectRatio	f32	none		0
+item	padding	padding	Method	options	QrLogoBuilderScope		Ref	QrLogoPadding	NAMED
+item	painter	painter	Method	options	QrBackgroundBuilderScope		Ref	Option<Rc<dyn Painter>>	NAMED
+item	painter	painter	Method	options	QrLogoBuilderScope		Ref	Option<Rc<dyn Painter>>	NAMED
+item	pattern	pattern	Method	options	QrShapesBuilderScope		Ref	QrCodeShape	NAMED
+item	quadToQuad	quad_to_quad	Function	decode::transform	Perspective		None	Perspective	
+param	from	from	[Point; 4]	none		0
+param	to	to	[Point; 4]	none		0
+item	quietZone	quiet_zone	Method	options	QrOptionsBuilderScope		Ref	i32	NAMED
+item	random	random	Method	options	QrBrush		Ref	QrBrush	NAMED
+param	probabilities	probabilities	Vec<(f32, Color)>	none		1
+param	random	random	Random	rust	Random(13)	0
+item	rect	rect	Method	options	QrLogoShape		Ref	QrLogoShape	NAMED
+param	aspect_ratio	aspectRatio	f32	none		0
+param	corner_radius	cornerRadius	f32	rust	0.0	0
+item	reference	reference	Method	encode	QrMaskPattern		Value	u8	
+item	rememberQrCodePainter	remember_qr_code_painter	Function	painter			None	QrCodePainter	KOMPOZABLE
+param	data	data	impl Into<String>	none		0
+param	options	options	impl Fn(&mut QrOptionsBuilderScope) + 'static	none		0	Fn	1	&mut QrOptionsBuilderScope	()	QrOptionsBuilderScope	0	0
+item	rememberQrCodePainter	remember_qr_code_painter_flat	Function	painter			None	QrCodePainter	KOMPOZABLE|NAMED
+param	data	data	impl Into<String>	none		0
+param	code_shape	codeShape	QrCodeShape	rust	QrCodeShape::Default	0
+param	dark_pixel_shape	darkPixelShape	QrPixelShape	rust	QrPixelShape::Default	0
+param	light_pixel_shape	lightPixelShape	QrPixelShape	rust	QrPixelShape::Default	0
+param	ball_shape	ballShape	QrBallShape	rust	QrBallShape::Default	0
+param	frame_shape	frameShape	QrFrameShape	rust	QrFrameShape::Default	0
+param	central_symmetry	centralSymmetry	bool	rust	true	0
+param	dark_brush	darkBrush	QrBrush	rust	QrBrush::Default	0
+param	light_brush	lightBrush	QrBrush	rust	QrBrush::Unspecified	0
+param	ball_brush	ballBrush	QrBrush	rust	QrBrush::Unspecified	0
+param	frame_brush	frameBrush	QrBrush	rust	QrBrush::Unspecified	0
+param	logo_painter	logoPainter	Option<Rc<dyn Painter>>	rust	None	0
+param	logo_size	logoSize	f32	rust	0.25	0
+param	logo_padding	logoPadding	QrLogoPadding	rust	QrLogoPadding::Empty	0
+param	logo_shape	logoShape	QrLogoShape	rust	QrLogoShape::Default	0
+param	background_painter	backgroundPainter	Option<Rc<dyn Painter>>	rust	None	0
+param	background_fill	backgroundFill	Option<Brush>	rust	None	0
+param	background_shape	backgroundShape	Arc<dyn Shape>	rust	Arc::new(kompoz_graphics::RectangleShape)	0
+param	error_correction_level	errorCorrectionLevel	QrErrorCorrectionLevel	rust	QrErrorCorrectionLevel::Auto	0
+param	four_eyed	fourEyed	bool	rust	false	0
+param	scale	scale	f32	rust	1.0	0
+param	quiet_zone	quietZone	i32	rust	0	0
+item	rememberQrCodePainter	remember_qr_code_painter_options	Function	painter			None	QrCodePainter	KOMPOZABLE
+param	data	data	impl Into<String>	none		0
+param	options	options	QrOptions	none		0
+item	rememberQrCodePainter	remember_qr_code_painter_parts	Function	painter			None	QrCodePainter	KOMPOZABLE|NAMED
+param	data	data	impl Into<String>	none		0
+param	shapes	shapes	QrShapes	rust	QrShapes::default()	0
+param	colors	colors	QrColors	rust	QrColors::default()	0
+param	logo	logo	QrLogo	rust	QrLogo::default()	0
+param	background	background	QrBackground	rust	QrBackground::default()	0
+param	error_correction_level	errorCorrectionLevel	QrErrorCorrectionLevel	rust	QrErrorCorrectionLevel::Auto	0
+param	four_eyed	fourEyed	bool	rust	false	0
+param	scale	scale	f32	rust	1.0	0
+param	quiet_zone	quietZone	i32	rust	0	0
+item	roundCorners	round_corners	Method	options	QrBallShape		Ref	QrBallShape	NAMED
+param	radius	radius	f32	none		0
+param	top_left	topLeft	bool	rust	true	0
+param	bottom_left	bottomLeft	bool	rust	true	0
+param	top_right	topRight	bool	rust	true	0
+param	bottom_right	bottomRight	bool	rust	true	0
+item	roundCorners	round_corners	Method	options	QrFrameShape		Ref	QrFrameShape	NAMED
+param	corner	corner	f32	none		0
+param	width	width	f32	rust	1.0	0
+param	top_left	topLeft	bool	rust	true	0
+param	bottom_left	bottomLeft	bool	rust	true	0
+param	top_right	topRight	bool	rust	true	0
+param	bottom_right	bottomRight	bool	rust	true	0
+item	roundCorners	round_corners	Method	options	QrLogoShape		Ref	QrLogoShape	NAMED
+param	radius	radius	f32	none		0
+item	roundCorners	round_corners	Method	options	QrPixelShape		Ref	QrPixelShape	NAMED
+param	radius	radius	f32	rust	0.5	0
+item	scale	scale	Method	options	QrOptionsBuilderScope		Ref	f32	NAMED
+item	set	set	Method	options	QrCodeMatrix		RefMut	()	
+param	x	x	usize	none		0
+param	y	y	usize	none		0
+param	kind	kind	PixelType	none		0
+item	setBall	set_ball	Method	options	QrColorsBuilderScope		RefMut	()	NAMED
+param	brush	brush	QrBrush	none		0
+item	setBall	set_ball	Method	options	QrShapesBuilderScope		RefMut	()	NAMED
+param	shape	shape	QrBallShape	none		0
+item	setDark	set_dark	Method	options	QrColorsBuilderScope		RefMut	()	NAMED
+param	brush	brush	QrBrush	none		0
+item	setDarkPixel	set_dark_pixel	Method	options	QrShapesBuilderScope		RefMut	()	NAMED
+param	shape	shape	QrPixelShape	none		0
+item	setErrorCorrectionLevel	set_error_correction_level	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	level	level	QrErrorCorrectionLevel	none		0
+item	setFill	set_fill	Method	options	QrBackgroundBuilderScope		RefMut	()	NAMED
+param	fill	fill	Option<Brush>	none		0
+item	setFourEyed	set_four_eyed	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	four_eyed	fourEyed	bool	none		0
+item	setFrame	set_frame	Method	options	QrColorsBuilderScope		RefMut	()	NAMED
+param	brush	brush	QrBrush	none		0
+item	setFrame	set_frame	Method	options	QrShapesBuilderScope		RefMut	()	NAMED
+param	shape	shape	QrFrameShape	none		0
+item	setLight	set_light	Method	options	QrColorsBuilderScope		RefMut	()	NAMED
+param	brush	brush	QrBrush	none		0
+item	setLightPixel	set_light_pixel	Method	options	QrShapesBuilderScope		RefMut	()	NAMED
+param	shape	shape	QrPixelShape	none		0
+item	setPadding	set_padding	Method	options	QrLogoBuilderScope		RefMut	()	NAMED
+param	padding	padding	QrLogoPadding	none		0
+item	setPainter	set_painter	Method	options	QrBackgroundBuilderScope		RefMut	()	NAMED
+param	painter	painter	Option<Rc<dyn Painter>>	none		0
+item	setPainter	set_painter	Method	options	QrLogoBuilderScope		RefMut	()	NAMED
+param	painter	painter	Option<Rc<dyn Painter>>	none		0
+item	setPattern	set_pattern	Method	options	QrShapesBuilderScope		RefMut	()	NAMED
+param	shape	shape	QrCodeShape	none		0
+item	setQuietZone	set_quiet_zone	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	quiet_zone	quietZone	i32	none		0
+item	setScale	set_scale	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	scale	scale	f32	none		0
+item	setShape	set_shape	Method	options	QrBackgroundBuilderScope		RefMut	()	NAMED
+param	shape	shape	Arc<dyn Shape>	none		0
+item	setShape	set_shape	Method	options	QrLogoBuilderScope		RefMut	()	NAMED
+param	shape	shape	QrLogoShape	none		0
+item	setSize	set_size	Method	options	QrLogoBuilderScope		RefMut	()	NAMED
+param	size	size	f32	none		0
+item	shape	shape	Method	options	QrBackgroundBuilderScope		Ref	Arc<dyn Shape>	NAMED
+item	shape	shape	Method	options	QrLogoBuilderScope		Ref	QrLogoShape	NAMED
+item	shapeSizeIncrease	shape_size_increase	Method	options	QrCodeShape		Ref	f32	
+item	shapes	shapes	Method	options	QrOptionsBuilderScope		RefMut	()	NAMED
+param	central_symmetry	centralSymmetry	bool	rust	true	0
+param	block	block	impl Fn(&mut QrShapesBuilderScope)	none		0	Fn	1	&mut QrShapesBuilderScope	()	QrShapesBuilderScope	0	0
+item	size	size	Method	encode	QrCode		Ref	usize	
+item	size	size	Method	options	QrCodeMatrix		Ref	usize	
+item	size	size	Method	options	QrLogoBuilderScope		Ref	f32	NAMED
+item	size	size	Method	options	QrLogoPadding		Ref	f32	
+item	solid	solid	Method	options	QrBrush		Ref	QrBrush	NAMED
+param	color	color	Color	none		0
+item	square	square	Method	options	QrBallShape		Ref	QrBallShape	NAMED
+param	size	size	f32	rust	1.0	0
+item	square	square	Method	options	QrFrameShape		Ref	QrFrameShape	NAMED
+param	size	size	f32	rust	1.0	0
+item	square	square	Method	options	QrPixelShape		Ref	QrPixelShape	NAMED
+param	size	size	f32	rust	1.0	0
+item	text	text	Property	decode	QrScanResult		Ref	String	
+item	transform	transform	Method	options	QrCodeShape		Ref	QrCodeMatrix	
+param	m	m	&QrCodeMatrix	none		0
+item	turkish	turkish	Function	scanner	QrScannerStrings		None	QrScannerStrings	
+item	version	version	Property	decode	QrScanResult		Ref	u8	
+item	version	version	Method	encode	QrCode		Ref	u8	
+item	verticalLines	vertical_lines	Method	options	QrPixelShape		Ref	QrPixelShape	NAMED
+param	width	width	f32	rust	1.0	0
+deref	QrCodePainter	Painter
+alias	ShapeFunction	Rc<dyn Fn(f32, Neighbors) -> Path>
+param-bounds	BitReader	1	1	BufRead
+package	Accurate
+package	BitImage
+package	Natural
+package	Neighbors
+package	Perspective
+package	PixelType
+package	Point
+package	QrBackground
+package	QrBackgroundBuilderScope
+package	QrBallShape
+package	QrBrush
+package	QrBrushMode
+package	QrCode
+package	QrCodeMatrix
+package	QrCodePainter
+package	QrCodeShape
+package	QrColors
+package	QrColorsBuilderScope
+package	QrEncodeError
+package	QrErrorCorrection
+package	QrErrorCorrectionLevel
+package	QrFrameShape
+package	QrLogo
+package	QrLogoBuilderScope
+package	QrLogoPadding
+package	QrLogoShape
+package	QrMaskPattern
+package	QrMode
+package	QrOptions
+package	QrOptionsBuilderScope
+package	QrPixelShape
+package	QrScanResult
+package	QrScanner
+package	QrScannerStrings
+package	QrSegment
+package	QrShapes
+package	QrShapesBuilderScope
+package	ShapeFunction
+package	asPixel
+package	background
+package	ball
+package	brush
+package	brushOf
+package	circle
+package	colors
+package	dark
+package	darkPixel
+package	data
+package	decodeQrCode
+package	decodeQrCodes
+package	decodeQrCodesLuminance
+package	distance
+package	error
+package	errorCorrection
+package	errorCorrectionLevel
+package	fill
+package	fit
+package	fourEyed
+package	frame
+package	get
+package	hasAll
+package	hasAllNearest
+package	hasAny
+package	hexagon
+package	horizontalLines
+package	image
+package	inverted
+package	isSpecified
+package	isUnspecified
+package	light
+package	lightPixel
+package	logo
+package	luminanceOfRgba
+package	map
+package	mask
+package	matrix
+package	mode
+package	neighbors
+package	options
+package	oval
+package	padding
+package	painter
+package	pattern
+package	quietZone
+package	random
+package	rect
+package	reference
+package	rememberQrCodePainter
+package	roundCorners
+package	scale
+package	set
+package	setBall
+package	setDark
+package	setDarkPixel
+package	setErrorCorrectionLevel
+package	setFill
+package	setFourEyed
+package	setFrame
+package	setLight
+package	setLightPixel
+package	setPadding
+package	setPainter
+package	setPattern
+package	setQuietZone
+package	setScale
+package	setShape
+package	setSize
+package	shape
+package	shapeSizeIncrease
+package	shapes
+package	size
+package	solid
+package	square
+package	transform
+package	version
+package	verticalLines

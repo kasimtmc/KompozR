@@ -175,7 +175,7 @@ export function installDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.Plat
 export function notFoundMessage(found: Found): string {
     const what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kt files.";
     const install =
-        "Install it with `cargo install --path crates/kompoz-lsp` in KompozR's repository (or build it there with " +
+        "Install it with `cargo install --path editors/kompoz-lsp` in KompozR's repository (or build it there with " +
         "`cargo build -p kompoz-lsp`), then open the file again; or set its path in the kompozr.server.path setting.";
     if (found.set) {
         return `KompozR: kompoz-lsp not found: ${found.set.by} is ${found.set.value}, which isn't there or isn't a program. ` +

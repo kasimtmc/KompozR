@@ -134,7 +134,7 @@ fn fixture(dir: &Path) -> Result<PathBuf, String> {
 /// silence in it (2 s of tone, 3 s of silence, 3 s of tone); and make-advanced.sh's HDR10+ clip as VP9 in WebM.
 fn own_fixtures(workspace: &Path, dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let media = workspace.join("crates/kompoz-platform/tests/media");
+    let media = workspace.join("crates/libs/kompoz-media/tests/media");
     for name in ["sw-theora.ogv", "sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv"] {
         std::fs::copy(media.join(name), dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
     }
@@ -429,7 +429,7 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     let body = std::fs::read(&fixture).map_err(|e| format!("{}: {e}", fixture.display()))?;
     let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
     let port = server(Files::One(body), seen.clone(), stop.clone())?;
-    let streams = workspace.join("crates/kompoz-platform/tests/media/streams");
+    let streams = workspace.join("crates/libs/kompoz-media/tests/media/streams");
     if !streams.join("hls-master.m3u8").is_file() {
         return Err(format!("no stream fixtures in {} (its make.sh makes them)", streams.display()));
     }
@@ -443,7 +443,7 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         browsers_find(o, &apk)?;
         adb(o, &["push", &fixture.to_string_lossy(), "/data/local/tmp/kompoz-media-fixture.mkv"])?;
         // (stage 17 V9) The advanced-colour fixtures (tests/media/make-advanced.sh's), in the app's files.
-        let media = workspace.join("crates/kompoz-platform/tests/media");
+        let media = workspace.join("crates/libs/kompoz-media/tests/media");
         for clip in ADVANCED {
             adb(o, &["push", &media.join(clip).to_string_lossy(), &format!("/data/local/tmp/kompoz-{clip}")])?;
             run_as(o, &format!("mkdir -p files/advanced && cp /data/local/tmp/kompoz-{clip} files/advanced/{clip}"))?;

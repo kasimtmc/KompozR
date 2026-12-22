@@ -2,7 +2,7 @@
 
 ## Kurulum
 
-KompozR, Rust'ın kararlı araç takımını ve derlediğiniz her platformun kendi parçalarını ister: Linux'ta ve Windows'ta Vulkan yükleyicisi, macOS'ta Xcode'un komut satırı araçları, Android için Android SDK ve NDK, web için `rust-src` ile birlikte gecelik (nightly) araç takımı. Kurulum betikleri neyin olduğuna bakar, eksikleri her adımdan önce sorarak kurar; yönetici yetkisi isteyen komutu olduğu gibi yazar ve ancak siz evet dedikten sonra çalıştırır:
+KompozR, Rust'ın kararlı araç takımını (Rust 1.95 ya da daha yenisi: en düşük sürümü, MSRV; yalnızca bir ara sürümle yükseltilir) ve derlediğiniz her platformun kendi parçalarını ister: Linux'ta ve Windows'ta Vulkan yükleyicisi, macOS'ta Xcode'un komut satırı araçları, Android için Android SDK ve NDK, web için `rust-src` ile birlikte gecelik (nightly) araç takımı. Kurulum betikleri neyin olduğuna bakar, eksikleri her adımdan önce sorarak kurar; yönetici yetkisi isteyen komutu olduğu gibi yazar ve ancak siz evet dedikten sonra çalıştırır:
 
 ```bash
 scripts/install.sh --check      # Linux ve macOS: yalnızca neyin olup neyin eksik olduğunu söyler
@@ -15,23 +15,105 @@ scripts\install.ps1 -Check      # Windows
 
 İletileri, sisteminizin diline göre İngilizce ya da Türkçedir.
 
-## Yeni bir uygulama
-
-KompozR'ın bir kopyasının içinden:
+Ardından KompozR'ın komut satırı aracı `kompoz`, kendi deposundan ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): yeni uygulamalar yapar, onlara kütüphane ekler, onları çalıştırır, önizler ve paketler; bilgisayarınızda her platform için neyin eksik olduğunu da söyler:
 
 ```bash
-cargo xtask new my-app                    # arayüzü Kotlin yazımıyla (src/app.kt)
-cargo xtask new my-app --rust             # arayüzü Rust ile (src/lib.rs)
-cargo xtask new my-app --android --web    # Android projesi ve web sayfasıyla birlikte
+cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # crates.io'ya çıkınca: cargo install kompoz-tool
+kompoz doctor                   # her platformun istedikleri: neyin olup neyin eksik olduğu
 ```
 
-Uygulama bulunduğunuz klasörde, ya da `--path <klasör>` ile verilen klasörde yapılır. Kopyanın `examples/` klasöründe yapılırsa (`--path examples`) KompozR'ın çalışma alanının bir paketi olur ve aşağıdaki görevler onu adıyla bulur; başka her yerde kendi çalışma alanıdır.
+## Yeni bir uygulama
+
+```bash
+kompoz new my-app                    # arayüzü Kotlin yazımıyla (src/app.kt)
+kompoz new my-app --rust             # arayüzü Rust ile (src/lib.rs)
+kompoz new my-app --android --web    # Android projesi ve web sayfasıyla birlikte
+```
+
+Uygulama bulunduğunuz klasörde, ya da `--path <klasör>` ile verilen klasörde, kendi çalışma alanı olarak yapılır. KompozR'ı `--framework`'ün söylediği yerden alır: `git` (KompozR'ın deposu, aracın bildiği sürüm etiketinde: KompozR crates.io'ya çıkana dek varsayılan budur; `git:<adres>#tag=…`, `#branch=…` ya da `#rev=…` başkasını adlandırır), `path:<kopya>` (sizin bir KompozR kopyanız) ya da `crates-io[:<sürüm>]`.
 
 Yeni paket; bildirim dosyasını (`[package.metadata.kompoz]` ile: uygulamanın adı, kimliği, simgeleri, paketlerin onun için söyledikleri), simgelerini, Windows kaynaklarını ve tıklamaları sayan bir arayüzü içerir. `cargo run` ile çalışır; ekran yoksa `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` onu bir PNG'ye çizer.
 
+## Özellikler: çekirdek ve kütüphaneler
+
+`kompoz` tek başına KompozR'ın çekirdeğidir: çalışma zamanı, arayüz, foundation, grafikler, metin, animasyon, yaşam döngüsü ve gezinme olayları, platform, GPU çizicisi ve makrolar (Kotlin yazımı da onlarla). KompozR'ın her kütüphanesi `kompoz`'un bir özelliğidir: uygulama kullandıklarını açar, başka hiçbir şey derlenmez, bağlanmaz, paketlenmez:
+
+```toml
+[dependencies]
+kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3", "icons", "navigation"] }
+```
+
+`kompoz add` onları sizin için açar: `kompoz add navigation icons` özellikleri `kompoz`'un `features` listesine, bildirim dosyasının yorumlarını ve düzenini koruyarak yazar; uygulamanın ardından çözülen KompozR paketlerinin birbiriyle uyduğunu denetler; onlarla hangi Android modüllerinin ve izinlerinin geldiğini söyler; bir kütüphanenin bu bilgisayarda istediği önceden derlenmiş parçaları indirmeyi önerir (örneğin Linux'ta `media` için GStreamer). `kompoz remove navigation` birini yeniden çıkarır (13. bölüm).
+
+KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki `crates/libs/` altındadır (tek çalışma alanı).
+
+`full` bütün kütüphaneleri açar (KompozR'ın vitrin uygulaması ve bu kılavuzun örnekleri onu kullanır). `kompoz new`, şablonu Material 3 kullandığı için uygulamayı `material3` ile yapar. Bir kütüphanenin özelliği, kütüphanenin üstüne kurulduğu kütüphaneleri de açar (`qr`, `camera`'yı; `media`, `video`'yu ve `filekit`'i açar); bir özelliği açmak yalnızca ad ekler: kullandığınız bir ad, başka neyi açarsanız açın aynı ögeyi anlatır. Özelliği kapalı bir kütüphanenin adı, hangi özelliğin açılacağını söyleyen bir hatadır: Kotlin yazımında "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; Rust'ta prelude'un adı, kullanımdan kaldırma notu aynısını söyleyen bir yer tutucudur, bir modülün ya da bir simgenin yolu ise bulunamaz (`Icons` temalarının modülleri, simgelerinin hangi özellikte olduğunu söyler).
+
+| Özellik | Getirdiği | Alt özellikleri ve açtıkları |
+|---|---|---|
+| `material3` | Material 3: bileşenleri, teması, yazı biçimleri ve dalgalanma efekti | `material-ripple`'ı açar |
+| `material-ripple` | Material'ın dalgalanma efekti (`kompoz::material_ripple`) | |
+| `material3-adaptive` | Material 3 Adaptive: pencere boyut sınıfları, liste-ayrıntı ve destek bölmeleri, gezinme takımı | `material3`'ü açar |
+| `icons` | Material simgeleri: çekirdek takım, dolgulu (`Icons.Filled`, `Icons.Default`, `Icons.AutoMirrored.Filled`) | `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`: temanın bütün simgeleri (genişletilmiş takımınkiler de); her biri `icons`'u açar |
+| `navigation` | Gezinme: `NavHost`, `NavController`, rotalar | |
+| `navigation3` | Navigation 3 | |
+| `resources` | Kaynaklar: `Res`'in dizgileri, çizimleri ve yazı tipleri; canlandırılmış vektörler | |
+| `coil` | Coil'in `AsyncImage`'ı | |
+| `vico` | Vico'nun grafikleri | `material3`'ü açar |
+| `markdown` | Markdown çizimi | `coil`'i, `material3`'ü açar |
+| `richtext` | Zengin metin düzenleyicisi | `markdown`'ı, `material3`'ü açar |
+| `chiptextfield` | `ChipTextField` | `material3`'ü, `icons`'u açar |
+| `placeholder` | Yer tutucular | `material3`'ü açar |
+| `shimmer` | Parıltı efekti | |
+| `sonner` | Bildirim baloncukları (compose-sonner) | `material3`'ü, `icons`'u açar |
+| `unstyled` | Compose Unstyled | |
+| `reorderable` | Yeniden sıralanabilir listeler ve ızgaralar | |
+| `splitpane` | `SplitPane` | `material3`'ü açar |
+| `jewel` | Jewel'in `LazyTree`'si | `material3`'ü, `icons`'u açar |
+| `datatable` | Veri tabloları | `material3`'ü, `icons`'u açar |
+| `zoomable` | Yakınlaştırma (telephoto'nunki) | |
+| `ratingbar` | Puanlama çubukları | |
+| `kotstep` | KotStep'in adım göstergeleri | `material3`'ü, `icons`'u açar |
+| `fluent` | Fluent'in `BreadcrumbBar`'ı | `material3`'ü, `icons`'u açar |
+| `colorpicker` | Renk seçiciler | |
+| `qr` | QR kodları ve QR tarayıcısı | `camera`'yı, `material3`'ü, `icons`'u açar |
+| `scaling` | Yumuşak ölçekleme | `material3`'ü, `material3-adaptive`'i, `icons`'u açar |
+| `motion` | KompozR'ın hareket bileşenleri | `material3`'ü açar |
+| `webview` | WebView | |
+| `filekit` | FileKit: dosya pencereleri, `PlatformFile` | |
+| `preview` | Önizlemeler (`#[preview]`, `@Preview`) | |
+| `video` | Video kareleri ve çizimleri | |
+| `mpv` | Pencerede mpv (libmpv çalışma zamanında yüklenir) | `video`'yu açar |
+| `media` | Her platformun kendi motoru üzerindeki ortam motoru, oynatıcı, ses oynatıcısı, efektler, dönüştürücü | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR'ın kendi çözücüleri, tek tek (AV1'in derlenmesi nasm ister); `media-codecs` hepsi; `video`'yu, `filekit`'i açar |
+| `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | `media`'yı açar |
+| `media-control` | Sistemin ortam denetimleri, bir oynatmanın ortam oturumu | `media`'yı açar |
+| `secrets` | Gizli bilgi deposu | |
+| `folder-watch` | Klasörleri izlemek | |
+| `storage-volumes` | Depolama birimleri | |
+| `authentication` | Kimlik doğrulama istemi | |
+| `haptics` | Dokunsal geri bildirim | |
+| `camera` | Kamera | |
+| `single-instance` | Tek kopya | |
+| `notifications` | Uygulamanın bildirimleri ve uzun işleri | |
+| `tray` | Masaüstünün tepsi simgeleri, menüleri ve bildirimleri (Linux, Windows, macOS) | `notifications`'ı açar |
+| `gles` | Eski donanım ve WebGPU'su olmayan tarayıcılar için OpenGL ES 3 / WebGL 2 GPU arka ucu (Linux, Android, web) | |
+| `test` | Test kuralı, `kompoz::test` (bir geliştirme bağımlılığının özelliği) | |
+| `full` | Yukarıdaki bütün kütüphaneler (`test` değil) | |
+
+KompozR'ın CI'ı çekirdeği tek başına, her özelliği tek başına, önemli birleşimleri ve `full`'u denetler (`cargo xtask features`).
+
+## Sürümler ve uyumluluk
+
+Çekirdeğin ve her kütüphanenin kendi sürümü vardır, anlamlı sürümleme kuralıyla: yama düzeltir, ara sürüm uyumlu yenilik getirir, ana sürüm (0.x'te ara sürüm) uyumu kırar. Her kütüphane hangi çekirdek sürümleriyle çalıştığını bildirir ve çekirdeğin paketlerine bağımlılıkları tam olarak bunları ister; uyan sürümleri böylece Cargo'nun kendisi seçer.
+
+- **Şemsiye, denenmiş takımdır.** Özellikleriyle `kompoz`, kütüphanelerin kendi çekirdeğiyle birlikte denenmiş sürümlerini alır (Compose'un BOM'u gibi): kütüphanelerini onun özellikleriyle ekleyen uygulama hiçbir uyumsuzlukla karşılaşmaz. Takım `kompoz`'la birlikte yayımlanır (`kompoz-set.txt`), CI'ın birlikte derlediği her kütüphane sürümü ve çekirdek sürümünün tablosu da (`compat-matrix.txt`).
+- **Kütüphaneleri tek tek** eklemek de serbesttir: `kompoz-runtime = "0.4"` yanında `kompoz-media = "0.4"`. Kütüphanenin bildirimi hangi çekirdeği aldığını söyler (`[package.metadata.kompoz] core = "0.4.0"`); Android modülü (Maven paketleri ve SDK düzeyleri), web için JavaScript'i ve çalışırken yüklediği sistem kütüphaneleri de oradadır (libmpv 0.35 ya da sonrası, GStreamer 1.22 ya da sonrası, WPE WebKit 2.5x …).
+- **Uygulama başına tek çekirdek.** Başka bir çekirdek için yapılmış kütüphane, Cargo bağımlılıkları çözerken, hiçbir şey derlenmeden hata verir: çekirdeğin çalışma zamanı `kompozr-core`'a `links` eder ve Cargo bir derlemede bir `links` değerinden tek paket kabul eder; Cargo'nun iletisi çekirdek isteyen iki paketi de adlandırır. Bildirimi senin çekirdeğini almayan bir kütüphane (Cargo gereksinimi denendiğinden geniş olan) derlemenin ilk makrosunda hata olur: "`kompoz-foo 1.2.0 works with KompozR's core 0.4.0, and this app's core is 0.3.0: use …`".
+- **Kullanımdan kalkanlar.** Bir API kaldırılmadan önce en az bir ara sürüm boyunca "kullanımdan kalkacak" diye işaretlenir; rustc her kullanımında, Rust'ta da Kotlin yazımında da, yerine geleni söyleyerek uyarır (oluşturulabilir, işlev ya da yöntem üstünde `#[deprecated(note = "…")]`; Kotlin'in `@Deprecated("…", ReplaceWith("…"))`'i). Kotlin işlevinde `@Suppress("DEPRECATION")`, Rust'ta `#[allow(deprecated)]` bir kullanımı susturur.
+
 ## İki yazım
 
-`cargo xtask new`'in yazdığı arayüz, Kotlin yazımıyla: bir Compose uygulamasının yazdığı Kotlin'in ta kendisi, içe aktarmalarıyla birlikte.
+`kompoz new`'un yazdığı arayüz, Kotlin yazımıyla: bir Compose uygulamasının yazdığı Kotlin'in ta kendisi, içe aktarmalarıyla birlikte.
 
 <!-- example: kt/getting_started/app.kt -->
 ```kotlin
@@ -141,12 +223,12 @@ fn main() -> ExitCode {
 
 ```bash
 cargo run                                          # bu bilgisayar: Wayland ya da X11, Windows, macOS
-cargo xtask dev -p my-app                          # her kaydedişte yeniden derlenip başlatılır (13. bölüm)
-cargo xtask dev web -p my-app                      # web: http://127.0.0.1:8765/ adresinde
-cargo xtask dev android -p my-app                  # Android, bir cihazda ya da öykünücüde (adb ile)
-cargo xtask package linux --package my-app         # dağıtacağınız paketler (13. bölüm)
+kompoz dev                                         # her kaydedişte yeniden derlenip başlatılır (13. bölüm)
+kompoz dev web                                     # web: http://127.0.0.1:8765/ adresinde
+kompoz dev android                                 # Android, bir cihazda ya da öykünücüde (adb ile)
+kompoz package linux                               # dağıtacağınız paketler (13. bölüm)
 ```
 
-`-p` ve `--package`, KompozR'ın çalışma alanındaki bir paketi adlandırır: `--path examples` ile yapılmış bir uygulamayı. Başka bir yerde yapılmış bir uygulamanın kendi klasöründe `cargo kompoz …` vardır (kopyaya yol ile bağlıysa, kopyanın görevleri) ve görevler onu bildirim dosyasından alır: orada çalıştırılan `cargo kompoz dev`, `cargo kompoz dev web`, `cargo kompoz dev android` ve `cargo kompoz preview` klasörün kendi uygulamasını alır (`--manifest-path <Cargo.toml>` başkasını adlandırır), paketleri de `cargo kompoz package linux --manifest-path Cargo.toml` ile yapılır. Sıcak yeniden başlatma uygulamanın kendi çalışma alanını izler; `dev android` uygulamanın kendi Android projesini (`new --android`'in yaptığı `android/` klasörü) derler.
+Araç, içinde çalıştığı klasörün uygulamasıyla çalışır; uygulama KompozR'ı bir yoldan, Git'ten ya da crates.io'dan alıyor olabilir. Birkaç paketli bir çalışma alanında `-p <paket>` birini adlandırır (KompozR'ın kopyasında `-p showcase`), `--manifest-path <Cargo.toml>` ise herhangi bir yerdeki bir uygulamayı. Sıcak yeniden başlatma uygulamanın kendi çalışma alanını izler; `dev android` uygulamanın kendi Android projesini (`new --android`'in yaptığı `android/` klasörü), böyle bir projesi olmayan uygulama içinse aracın onun hedef dizininde yaptığı projeyi derler.
 
 Her platform KompozR'ın kendisinindir: Wayland ve X11 (XDG portalları ve AT-SPI ile), Win32 (UI Automation ile), AppKit (NSAccessibility ile), Android (etkinliği, giriş bağlantısı ve erişilebilirliği) ve web (WebGPU, DOM'un girişi ve erişilebilirliği). Çizici Vulkan, Metal ya da WebGPU ile, Windows'ta Direct3D 11 ile de çizer (10. bölüm).

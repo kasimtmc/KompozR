@@ -3,6 +3,699 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [0.4.0] - 2026-12-22
+
+### The core and the KompozR libraries (stage 20, first step)
+
+- `kompoz-platform-sys`, a new crate: the platform internals the core platform and the KompozR libraries' own
+  platform backends share — the log, the app's id and name, files and directories, the HTTP client (libcurl, WinHTTP,
+  HttpURLConnection), the kernel's facilities and `dlopen` (Linux, Android), KompozR's D-Bus client and libcurl
+  (Linux), Win32 helpers and WinHTTP (Windows), the system's log, run loop and Objective-C exceptions' catch
+  (macOS), JNI, the NDK, the process's VM and the natives' guard (Android). `kompoz-platform` re-exports each at its
+  old path (`kompoz_platform::system`, `image_loader::http_get`, `unix::sys`, `linux::dbus`, …).
+- The libraries' link-time registry (`kompoz_platform_sys::library`): a library registers its installers by being
+  linked (`library!`, gathered from the program's ELF, Mach-O and PE sections and the web module's exports); every
+  platform calls them at fixed points — register once per process, Android's natives in `JNI_OnLoad`, start and stop
+  per platform start — in a fixed order, each once whichever entry point reaches them (`App::run`, `JNI_OnLoad`,
+  `KompozRuntime.ensureStarted`). The umbrella `kompoz` links its libraries; an app on the crates directly writes
+  `kompoz_platform::link_libraries!(…)` once; `App::library(..)` registers one explicitly. `KOMPOZ_LOG_LIBRARIES=1`
+  logs them.
+- `kompoz-media-control` sets the app's identity through its own installer (the core no longer names it);
+  `kompoz-mpv` is registered as a library. The previews' registry (`kompoz-preview`) uses the same linked sections.
+
+### The API index per library
+
+- Each library ships its own part of the API index, a fragment in its `kompoz-index/` (`macros.txt` for the macros,
+  `kotlin.txt` for the Kotlin syntax; plain text, its format documented in `kompoz-api-index`), written by `cargo
+  xtask kotlin-index` and checked by `--check`. At macro time the Kotlin syntax reads the fragments of the
+  packages the crate being compiled depends on, the macros those of every package of the build's resolve (cargo's
+  resolve, cached between macro calls); no index is compiled into a crate, and third-party libraries can ship
+  fragments the same way. The
+  34,566-line `index/generated.rs` and `api-index.txt` are gone.
+- A name or an import of a library your crate hasn't added is an error that says what to add: "`VideoPlayerSurface`
+  needs the `media` library (feature `media` of `kompoz`)". Through the `kompoz` crate, a library behind one of its
+  features gets the same error when the feature is off.
+- The umbrella's libraries table (`crates/kompoz/libraries.txt`): each crate's library and feature, and the one
+  clash table the prelude's picks (Rust's `kompoz::prelude` and the Kotlin syntax's) are generated from. `cargo
+  xtask kotlin-index --check` checks the prelude additive: enabling a feature only adds names, never changes what
+  one means.
+
+### Media and video leave the core (stage 20, second step)
+
+- `kompoz-video`, a new KompozR library: decoded video frames (their pixel formats, colours and HDR metadata), the
+  conversion pass the GPU draws them with — a plug-in of the renderer's (`kompoz_gpu::renderer::content`) — and the
+  native video layers' plans, with the AV1, VP8/VP9 and Theora decoders as its features. The core keeps what images
+  and devices need under general names (`kompoz_graphics::colorimetry`, `kompoz_graphics::external`).
+- `kompoz-media`, a new KompozR library: every platform's media engine (GStreamer on Linux, Media Foundation on
+  Windows, AVFoundation on macOS, Media3's ExoPlayer and the NDK's MediaCodec on Android, the web's `<video>`,
+  KompozR's own player with WebCodecs or its decoders in a worker, adaptive streams over Media Source Extensions, the
+  headless engine), the sound outputs and the downloads, installed by its own hooks. Its Android half is its Gradle
+  module `kompoz-media/android` (`:kompoz-media`, with `KompozMediaCodecSupport`), its web half `media.js` and
+  `decoder-worker.js`.
+- `kompoz-media-control` holds MPRIS, System Media Transport Controls and Now Playing; `kompoz-media-session` Android's
+  media session and library and the web's `navigator.mediaSession`; HLS, DASH and Smooth Streaming register their
+  formats as they are linked, their Android modules beside their crates. Codecs are features of
+  `kompoz-media-engine`, none by default; the umbrella `kompoz` enables them all and links every media library.
+- The core platform names no media crate, in any configuration: an app without media builds none of it. What the
+  libraries' backends need of it is the documented `kompoz_platform::backend` module (the display's peak and HDR
+  headroom, the active media the picture-in-picture window's controls show and drive, the web page's records and
+  turns); `kompoz-platform-sys` gains the cross-platform `dl` loader (kompoz-mpv's too) and Media Foundation's
+  start-up.
+- Web: a KompozR library ships a JavaScript module of its own (`[package.metadata.kompoz.web]` in its manifest);
+  `cargo xtask web build` and `package web` put the linked libraries' modules beside the page and list them in
+  `libraries.js`, which the page loads after the platform's part (`platform.js`'s `libraryPart`).
+- Android: the app template's `settings.gradle.kts` finds every KompozR crate's folder through `cargo metadata`
+  (`kompozCrate(name)`); the media modules moved (`crates/kompoz-media/android`, `crates/kompoz-media-hls/android`, …).
+- Paths that moved: `kompoz::platform::android::media_session` → `kompoz::media_session::android`,
+  `kompoz::platform::web::media_session` → `kompoz::media_session::web`; `PipMediaControl::command` returns the
+  core's `MediaCommand`, `pip_media_controls` takes an `ActiveMediaState`. The media fixtures are in
+  `crates/kompoz-media/tests/media`.
+
+### WebView, file dialogs and previews leave the core (stage 20, third step)
+
+- `kompoz-webview` carries every platform's WebView engine: WPE WebKit on Linux, WebView2 on Windows, WKWebView on
+  macOS, Android's `WebView` and the web's `iframe` (its JavaScript `webview.js`), installed by its own start hook. Its
+  Android half is the Gradle module `crates/kompoz-webview/android` (`:kompoz-webview`, with `KompozWebView`).
+- `kompoz-filekit` carries every platform's file dialogs: the desktop portal (zenity or kdialog without one) on Linux,
+  the common item dialogs on Windows, NSOpenPanel and NSSavePanel on macOS, the document and photo pickers on Android
+  (`crates/kompoz-filekit/android`, `:kompoz-filekit`, with `KompozFiles` and its manifest entry) and the browser's
+  pickers on the web (`filekit.js`). The dialogs are a `FileDialogs` set per UI thread (`set_file_dialogs`); the
+  request and result types moved from `kompoz_ui::file_dialog` to `kompoz_filekit::file_dialog`, and
+  `PlatformCallbacks::file_dialog` gave way to `PlatformCallbacks::portal_parent_window` (the portal's parent window).
+  In Kotlin `FileKitType` is `plyg.kompozr.filekit.FileKitType`.
+- `kompoz-preview` runs the previews instead of the app (`KOMPOZ_PREVIEW`, `KOMPOZ_PREVIEW_LIST`,
+  `KOMPOZ_PREVIEW_RENDER`; `kompoz_preview::render`, was `kompoz_platform::app::preview::render`) through the core's
+  new `kompoz_platform::backend::set_entry_hook`; without it linked, a `KOMPOZ_PREVIEW…` variable says so in the log.
+- The core platform names none of the three, in any configuration. New public hooks: `backend::set_entry_hook`,
+  `backend::web::{set_picked_files, save_file, transfer_items, transfer_data}`, `kompoz_ui::platform::visible_parts`
+  (was `kompoz_webview::engine::visible_parts`, still re-exported there), and on Android `KompozRuntime.activity`
+  and `KompozActivity.kompozView()`. The umbrella `kompoz` links all three.
+- An app's Android project includes `:kompoz-webview` and `:kompoz-filekit` (the showcase's and the template's
+  `settings.gradle.kts` do); without them a WebView or a file dialog says it can't be shown. Tests moved with their
+  code: `-p kompoz-webview --test wpe_webview` and `--test webview_display`, `-p kompoz-filekit --test
+  file_dialog_display` and `--test portal`.
+
+### The system services leave the core (stage 20, fourth step)
+
+- Each system service is a KompozR library of its own, carrying its platforms' backends and installed by its own
+  hooks: `kompoz-secrets` (the secret store: Secret Service, Credential Manager, the Keychain, Android's Keystore),
+  `kompoz-folder-watch` (inotify, ReadDirectoryChangesW, FSEvents), `kompoz-storage-volumes` (UDisks2, the Windows
+  volumes, DiskArbitration, Android's StorageManager), `kompoz-authentication` (polkit, Windows Hello,
+  LocalAuthentication, BiometricPrompt), `kompoz-haptics` (the haptics engine: Android's vibrator, the Vibration API,
+  feedbackd, a Force Touch trackpad), `kompoz-camera` (Camera2, V4L2, Media Foundation, AVFoundation; `kompoz-qr`
+  depends on it) and `kompoz-single-instance` (how a desktop app's launches find each other). The umbrella links them
+  all and keeps their old paths (`kompoz::ui::authentication`, `kompoz::ui::haptics`, …) beside the new ones
+  (`kompoz::authentication`, `kompoz::haptics`, `kompoz::camera`, …); the prelude's names stay.
+- `PlatformCallbacks` loses `authentication_availability`, `authenticate`, `haptics` and `camera`: each library has
+  its backend setter for tests (`set_authentication_backend`, `set_haptics_backend`, `set_camera_backend`, …).
+- What the core keeps, and the hooks the libraries use: `LocalHapticFeedback` (the system's own feedback the
+  components ask for) with a new hook on the hosts' lifecycle (`kompoz_ui::host::on_lifecycle_changed`); the run-time
+  permissions, with a provider a library sets for a permission a desktop asks for itself
+  (`kompoz_ui::permissions::set_permission_provider`: the camera's); the single instance's wish, queue and Android's
+  and a macOS bundle's own ways, with the claim a library sets (`set_single_instance_claim`); whether a device has a
+  camera (the media query's); Full Disk Access; secure windows; Windows' helper window, whose messages a library
+  hooks (`kompoz_platform_sys::windows::helper`: the storage volumes' device changes). `kompoz_platform::backend`
+  documents them.
+- Android: each library's Kotlin is in its own Gradle module beside its crate (`:kompoz-secrets`,
+  `:kompoz-storage-volumes`, `:kompoz-authentication`, `:kompoz-haptics`, `:kompoz-camera`), its class in its own
+  package (`dev.kompozr.haptics.KompozHaptics`, …), declaring its own permissions (`USE_BIOMETRIC`, `VIBRATE`, `CAMERA`
+  with the optional camera feature) and activities; the app's manifest no longer declares them. Their Kotlin reaches
+  the app through `KompozRuntime` only (`applicationContext`, and `activity`, the app's activity while there is one).
+- Web: the haptics engine's Vibration API is `kompoz-haptics`' own JavaScript (`haptics.js`); the core keeps the
+  short pulse of `LocalHapticFeedback`.
+- The D-Bus tests of polkit, feedbackd and the single instance moved with their libraries
+  (`crates/kompoz-authentication/tests/polkit.rs`, …).
+
+### The app's notifications leave the core (stage 20, fifth step)
+
+- The app's notifications, their channels, buttons and progress, and the long jobs with Android's foreground service
+  are the KompozR library `kompoz-notifications` (`LocalNotificationManager`, `NotificationManager`,
+  `NotificationActionHandler`, `startForegroundJob`, `launchForegroundJob` …), carrying their backends: the desktop's
+  notification server and the portal on Linux, toasts on Windows, the Notification Center on macOS, Android's
+  NotificationManager and the job's foreground service, the web's Notification API. The umbrella links it as
+  `kompoz::notifications` and keeps `kompoz::ui::notifications`; the prelude's names stay.
+- `PlatformCallbacks` loses `notifications`; a test sets its own (`set_notifications_backend`, or
+  `NotificationManager::with_backend`). On the headless platform the library writes the app's notifications
+  down, allowed, as the platform did (a `RecordingNotifications` each time one starts).
+- The core's line: the data a notification carries (`Notification`, `NotificationType`, `NotificationAction`,
+  `NotificationProgress`) stays kompoz-ui's, as the tray icons' `sendNotification` still sends it. On a desktop and the
+  web `POST_NOTIFICATIONS` is the library's permission provider's (`PermissionProvider::request` now takes an answer
+  given from any thread). On macOS the Notification Center, whose one delegate the tray icons' notifications share,
+  stays the platform's, the library showing the app's through `kompoz_platform::backend::macos`.
+- Android: `KompozNotifications` is `dev.kompozr.notifications.KompozNotifications` in the Gradle module
+  `:kompoz-notifications`, whose manifest declares `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`,
+  `FOREGROUND_SERVICE_DATA_SYNC`, the job's service and the buttons' receiver; neither the core's nor the app's
+  manifest declares them any more. A notification that opened the app reaches it through a new core hook,
+  `KompozRuntime.addOpenedHandler`. `KompozService` (the app's own services) stays the core's.
+- Web: the notifications are `kompoz-notifications`' own JavaScript (`notifications.js`), their records (a click, the
+  permission's answer) the library's through `backend::web`. This also brings back web notifications for apps without
+  `kompoz-media-session`, whose `session.js` had taken the page's notification methods with it in the second step.
+- `kompoz::ui::file_dialog` is back, as a re-export of `kompoz::filekit::file_dialog`.
+- The D-Bus test of the app's notifications moved with the library
+  (`crates/kompoz-notifications/tests/notifications_bus.rs`).
+
+### The tray leaves the core (stage 20, sixth step)
+
+- The desktops' tray icons are the KompozR library `kompoz-tray` (`Tray`, `rememberTrayState`, `TrayState`,
+  `TrayRequest`, `isTraySupported`), carrying their backends: the StatusNotifierItem and its watcher on Linux (its own
+  D-Bus connection), the notification area on Windows (hooked on the platform's helper window), the status bar's
+  items on macOS. The umbrella links it as `kompoz::tray` and keeps the old paths (`kompoz::ui::window::Tray` …); the
+  prelude's names stay. The tray has no Android or web side.
+- The data a notification carries (`Notification`, `NotificationType`, `NotificationAction`, `NotificationProgress`,
+  `DEFAULT_CHANNEL_ID`, `rememberNotification`) moved from kompoz-ui to `kompoz-notifications`, which the tray uses;
+  `kompoz::ui::window::Notification` and `kompoz::ui::notifications` stay. On macOS the Notification Center (one
+  delegate for the process) moved with it (`kompoz_notifications::macos_center`: the tray icons' notifications sent
+  through `notify_tray`, their clicks heard through `set_tray_click_handler`).
+- `Platform` loses `tray_supported`, `sync_trays` and `send_notification`, `Event` loses `TrayAction` and
+  `TrayMenuItem`, `ApplicationControl` loses `tray_supported`, `WindowRegistry` its tray list (`kompoz::tray::trays()`
+  lists them now). The library's events reach their `Tray` through a coroutine of its own, not the app's event loop.
+  A test sets its own backend (`set_tray_backend`); the headless platform's is the library's `RecordingTray`.
+- New core hooks (`kompoz_platform::backend`): `paint_image`, `menu_item`, `linux::dbusmenu` (the dbusmenu the window
+  menus and the tray icons' menus share), `windows_popup_menu`, and on macOS `menu_item`, `image_of_sizes`,
+  `primary_screen_height`, `bundle_identifier`, `bundle_registered`; kompoz-ui's
+  `WindowRegistry::{hold_keep_alive, release_keep_alive, keeps_alive}` keeps the app running without a window.
+- Linux: the window menus exported for the global menu stay the core's (`linux::global_menu`, the desktop's option
+  `global_menu`, before `tray`). The D-Bus test of the tray icons moved with the library
+  (`crates/kompoz-tray/tests/tray_bus.rs`), and the headless tests of a tray icon too (`crates/kompoz-tray/tests/headless.rs`).
+
+### Android without Gradle (stage 20)
+
+- `kompoz package android` builds an app with no Kotlin or Java of its own (its activities extending KompozActivity
+  with nothing in them, as `kompoz new --android` writes them) without Gradle and without a JDK: from KompozR's
+  prebuilt Android bridges, the SDK's aapt2, and the kompoz tool's own dex writer (the R classes of each module and
+  library package, written after aapt2 gives the ids, and the app's activities), zip writer (4-byte aligned dex and
+  resources, 16 KiB aligned native libraries) and APK signature (v2 and v3, RSA with SHA-256; the debug key made by
+  the tool when there is none, PKCS12 and JKS keystores read). `--bundle` adds the app bundle (JAR-signed),
+  `--release` a release build, `--keystore` its key (passwords from `KOMPOZ_KEYSTORE_PASSWORD` and
+  `KOMPOZ_KEY_PASSWORD`). `--gradle` builds with Gradle as before; it is chosen by itself where the app has code of
+  its own or the bridges aren't there. The bridges must be of the KompozR the app links: each module's version, and
+  where the app's graph has a module's sources, their hash (carriage returns left out).
+- `cargo xtask android bridges` makes the bridges: each module's AAR and the Maven libraries they use (the
+  showcase's release classpath, one version of each), dexed by d8 with no R class inside, their manifests,
+  resources, assets and native libraries laid out with an index (`kompozr-android-bridges.txt`).
+- `KompozResourcesCheck`: a debuggable app's launch intent with `dev.kompozr.check.resources` (packages) checks at
+  run time that every R field of those packages names its own resource and every string resolves in every locale of
+  the APK; `cargo xtask android resources-check --apk <apk>` asks for it with every bridge package that has resources
+  and reads the verdict from the log. CI builds the showcase both ways and runs the check on the emulator on both
+  APKs, and the media check on the one built without Gradle.
+- The Counter and the Kotlin Counter are Android apps too (`kompoz package android -p counter`): their UI is a
+  library (`src/lib.rs`, with `android_app!`) that the desktop program runs as before. Measured (arm64-v8a, release,
+  without Gradle): 16.3 MB APK, of which 13.7 MB is the stripped native library and 2.6 MB the dex of the platform's
+  bridge with kotlin-stdlib (7.6 MB gzipped); Gradle's APK is the same within 9 KB.
+
+### GPU lightness: shaders per target, Direct3D 11's cache (stage 20)
+
+- A binary includes only the shader forms its target's backends read, no longer all four (803 KB in every binary:
+  SPIR-V 369 KB, MSL 153 KB, WGSL 148 KB, HLSL 134 KB): SPIR-V where Vulkan is (Linux, Android, Windows), MSL on
+  macOS and iOS, WGSL on the web, HLSL on Windows. `ShaderSource`'s and `ShaderCode`'s fields are under those
+  targets' cfgs (`cargo xtask shaders` writes them so); `ShaderSource::code()` makes a device's `ShaderCode` of the
+  target's forms. A Linux release build of the counter example is 334 KiB smaller stripped (16,345,248 → 16,002,928
+  bytes; `.rodata` 3,566 KiB → 3,233 KiB).
+- Direct3D 11's compiled shaders are kept for the KompozR version, the build of `d3dcompiler_47.dll` (its PE headers)
+  and the compile flags they were compiled with: an update of either, or other flags, makes the whole cache stale
+  (compiled again, and the file written again with the new bytecode alone, not growing with each update); an entry
+  cut short or not a whole DXBC container is a miss. `KOMPOZ_GPU_TRACE=1` logs the cache's hits and misses and the
+  time spent compiling, to measure a Windows cold start.
+
+### The first frame sooner; the start's diagnostics (stage 20)
+
+- The parts of a start and of a frame are timed (`kompoz_runtime::timing`): with `KOMPOZ_FRAME_TIMES=1` or
+  `KOMPOZ_PROFILE=1` a `start-parts` line as the app starts and a `frame-parts` line after a frame that had any —
+  the window, the GPU device, the system's font scan, font files and matching, text layout, shaping, line-break
+  segmenting, glyphs, the hinter, path splitting, pipelines made in the frame, waited for, and made ahead.
+- What the Counter's first frame waited for, measured: the system's font scan (fontconfig's list read by fontique,
+  ~23 ms of the ~25 ms composing a 6-node UI) and, on a first start, two pipelines made in the frame (~48 ms each on
+  an Intel laptop's GPU). The font scan now starts on a thread of its own as the app starts (beside the window's and
+  the GPU device's making; `KOMPOZ_FONTS` set: none), and the frame takes its result.
+- A first start, before the app has its own pipeline list, warms a built-in list of the pipelines a first frame
+  usually needs (`renderer/first_start_pipelines.txt`); the pipelines listed are made on up to four threads in
+  parallel (the cores less two). The list file is written on a first start too: its directory is made if nothing
+  had made it yet (before, a first start's list was lost and the second start warmed nothing).
+- An app of windows (`application { Window { … } }`, as the showcase is) warms and keeps the pipeline list in its
+  windows, which draw, no longer in its root, which draws nothing (before, its windows made every pipeline in their
+  first frames at every cold start: the showcase's 15, ~440 ms on an Intel laptop's GPU). The built-in first-start
+  list holds the showcase's first screen's pipelines too (11, the Counter's two first): the showcase's cold first
+  frame 746 → 315 ms; a Counter's first start pays ~13 ms for the others compiled beside its own.
+- macOS: an app's next start no longer dies of a SIGTRAP before its window shows when it needs a pipeline the
+  pipelines it kept don't hold. Compiling a pipeline into the Metal binary archive read from the file, its shader's
+  function specialized in a way the archive didn't hold, broke Metal's own bookkeeping on macOS 26 ("Unbalanced call
+  to dispatch_group_leave()"); nothing is compiled into the archive read any more: the first pipeline it doesn't
+  have puts a new archive in its place, which the pipelines made from it are compiled into too.
+  `KOMPOZ_GPU_TRACE=1` logs the Metal archive read or made, each pipeline not in it, and the read one replaced.
+- `KOMPOZ_INFO=1` logs one block as the app starts (`kompoz: info: …`): KompozR's version and the system, the GPU
+  (backend, adapter and what chose them), the window system (Wayland or X11 and the desktop, Win32, AppKit, Android,
+  the browser, headless), the media engine, the libraries registered and the dynamic libraries loaded
+  (`kompoz_platform_sys::loaded::loaded_libraries`: `/proc/self/maps`, the process's modules on Windows, dyld's
+  images on macOS). A library adds its own line with `Library::on_info`; kompoz-media's says its engine.
+- Windows: kompoz-platform enables only the windows crate's modules it calls (no longer the Storage, Storage
+  Streams, Enhanced Storage, Appx packaging, property system and WinHTTP modules the media controls, the
+  notifications and the media library use: each declares its own); Media Foundation's start
+  (`kompoz_platform_sys::windows::media_foundation`) is behind kompoz-platform-sys's `media-foundation` feature, which
+  the camera and the media library enable. The windows crate's modules a Counter compiles: 48 → 42, 22.8 → 18.0 MB of
+  source.
+- CI's windows job measures Direct3D 11's cold start with its bytecode cache (the Counter on WARP, three runs without
+  the cache and three with it: the first frame, its parts and the cache's hits, misses and compile time in the job's
+  summary).
+
+### OpenGL ES 3 and WebGL 2 for old hardware (stage 20)
+
+- `kompoz-gpu-gles`, a new KompozR library (the umbrella's `gles` feature): a GPU backend of OpenGL ES 3.0 through EGL
+  on Linux (Wayland, X11, and Mesa's surfaceless platform without a window) and Android, and WebGL 2 on the web (its
+  JavaScript, `webgl.js`, a part of the page's glue). It draws with the same shaders as the other backends: `cargo
+  xtask shaders` writes their GLSL ES 3.00 too (Slang to SPIR-V, then SPIRV-Cross from its pinned tag, checked by
+  glslang's validator), which a binary holds only with kompoz-gpu's `gles` feature (134 KB; the library turns it on:
+  an app without it carries none of it, its crate count and size unchanged).
+- `Backend::Gles` and `GpuBackend::Gles` (`KOMPOZ_GPU=gles`, also `webgl2`); a backend of another crate registers
+  with the device layer (`kompoz_gpu::device::register_backend`, `BackendFactory`; `has_backend` asks it). The
+  platforms' automatic order takes OpenGL ES after their own: Linux Vulkan on a GPU, then OpenGL ES, then Vulkan on
+  the CPU (lavapipe); Android Vulkan, then OpenGL ES; the web WebGPU, then WebGL 2; the headless platform keeps its
+  native backend first (its pictures the tests' and shots'). The Wayland, X11, Android, web and headless platforms
+  open their windows for it (`Surface::gles`: `GlesSurface`, `GlesWindow`). A device makes its context current on
+  its thread before each use, so two (an app's windows) share the render thread.
+- What it hasn't (docs/limits.md): HDR, zero-copy video, GPU timing, pipelines made on another thread or kept between
+  runs; 16-bit normalized textures and float targets only where the driver has them.
+- The GPU tests run through it (`KOMPOZ_GPU=gles`; `cargo xtask web-gpu-test` passes `KOMPOZ_GPU` to the page): CI's
+  gpu job on Mesa's llvmpipe through EGL, the web-gpu job through WebGL 2 in Chrome and Firefox (Firefox on Xvfb,
+  `KOMPOZ_FIREFOX_HEADLESS=0`: headless Firefox on Linux has no GL to make a WebGL context with; told to take WebGL
+  on the CPU: `webgl.force-enabled`, `webgl.forbid-software` off). A context the browser refuses says its reason
+  (its `webglcontextcreationerror` message).
+- Linux's automatic order takes OpenGL ES ahead of lavapipe on a GPU only: `GpuAttempt::gpu_only` (and
+  `Surface::gpu_only`, which the OpenGL ES device reads) makes it refuse a renderer on the CPU (llvmpipe, softpipe,
+  swrast, SwiftShader), the log saying so ("gles (a GPU's only) didn't start: vulkan next"); OpenGL ES on the CPU is
+  tried after lavapipe, for a system without any Vulkan driver. Chosen (`GpuBackend::Gles`, `KOMPOZ_GPU=gles`), it
+  takes what the system has.
+- OpenGL ES windows show a native video layer under them: their frames' alpha is presented while the window shows
+  what is behind it (`GlesSurface::transparent`, asked each frame: Wayland's while a layer is under the window,
+  Android's while KompozView is translucent; the web's canvas, always with alpha, while the page has a layer under
+  it); an X11 window's EGL configuration is its visual's (`GlesWindow::X11`'s `visual`). CI's linux-display job runs
+  the Counter (`--features gles`) and the showcase's native layer on Weston and Xvfb through OpenGL ES too.
+- OpenGL ES picks its GPU as Vulkan does: a device without a window draws on the GPU EGL's devices rank first
+  (`EGL_EXT_platform_device`): the one `KOMPOZ_GPU_DEVICE` names, else the screen's on Auto (an Optimus laptop's
+  NVIDIA GPU left asleep: Mesa's surfaceless platform went to libglvnd's first vendor, NVIDIA's), the other on
+  `GpuPriority::Discrete`, llvmpipe with `KOMPOZ_GPU_SOFTWARE=1` or `LIBGL_ALWAYS_SOFTWARE=1`; a window's GPU is the
+  window system's unless one is asked for (`KOMPOZ_GPU_DEVICE`, Discrete: `EGL_EXT_explicit_device`, its own GPU
+  where that one can't draw for the display). Checked in real windows on a laptop's Intel iGPU and NVIDIA RTX 4060
+  under KDE Plasma's Wayland session and its Xwayland.
+- Fixed: a Wayland window on OpenGL ES presented its first frame in a 1x1 buffer on Mesa (its `wl_egl_window` was
+  made before the window's size was known; now made at it), and on Mesa's llvmpipe a resized window's next frame at
+  the old size (its EGL surface is made again then). With `KOMPOZ_GPU_VALIDATION=1` a Wayland buffer of another size
+  than the frame's is logged as an OpenGL ES error (CI's Weston runs fail on it).
+
+### `kompoz` is the core; each library is a feature (stage 20, breaking)
+
+- **Breaking:** the umbrella crate `kompoz` alone is now KompozR's core — the runtime, the UI, foundation, graphics,
+  text, animation, lifecycle and navigation events, the platform, the GPU renderer and the macros. Each KompozR
+  library is a feature of `kompoz`, its crates optional: an app builds, links and packages only what it enables. An
+  app adds what it uses, for example
+  `kompoz = { …, features = ["material3", "icons", "navigation"] }`, or `features = ["full"]` for every library (as
+  before this change). The features: `material3`, `material-ripple`, `material3-adaptive`, `icons` (the core set,
+  filled) with `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone` (every icon of the
+  theme), `navigation`, `navigation3`, `resources`, `coil`, `vico`, `markdown`, `richtext`, `chiptextfield`,
+  `placeholder`, `shimmer`, `sonner`, `unstyled`, `reorderable`, `splitpane`, `jewel`, `datatable`, `zoomable`,
+  `ratingbar`, `kotstep`, `fluent`, `colorpicker`, `qr`, `scaling`, `motion`, `webview`, `filekit`, `preview`,
+  `video`, `mpv`, `media` with `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` (KompozR's
+  own decoders one by one; `media-codecs` all of them; `media` alone has none, the platform's engines only),
+  `media-streaming`, `media-control`, `secrets`, `folder-watch`, `storage-volumes`, `authentication`, `haptics`,
+  `camera`, `single-instance`, `notifications`; `test` as before. The guide's part 1 has the table ("Features").
+- A library's feature enables those of the libraries it builds on (`qr` → `camera`, `media` → `video` and `filekit`,
+  `material3` → `material-ripple`). The umbrella anchors only the enabled libraries' installers
+  (`link_libraries!`), re-exports only their crates (`kompoz::media`, `kompoz::ui::camera` …) and their prelude names.
+- Enabling a feature only adds names (U15): every name the prelude has means the same item whatever else is enabled.
+  The names several crates have are picked in `crates/kompoz/libraries.txt` (`Image`, `Font`, `Job`, `Node`,
+  `Content` … the core's; `Contrast`, `Presentation` the media effects'; `Posture`, `WindowSizeClass` Material 3
+  Adaptive's …), and a library's pick without its feature is a placeholder whose deprecation note says which feature
+  to enable. `cargo xtask kotlin-index --check` checks it in the core alone, each feature alone (with what it
+  enables), the key combinations and all of them.
+- Kotlin's syntax: a name of a library whose feature is off is the error "`Surface` needs the `material3` library
+  (feature `material3` of `kompoz`)"; `Icons.Outlined` and the other themes' modules are empty without their feature
+  (their doc says which).
+- No KompozR crate takes another's default features any more: the components' libraries take the icons' filled
+  theme only (the icons crates' defaults are every theme), the media engine and kompoz-video name kompoz-av1's
+  assembly and bit depths. `cargo xtask features --check` checks it, and that each library's feature enables the
+  features of the libraries its crates depend on, that `full` is every feature.
+- `cargo xtask features` builds the matrix without any tool to install: `cargo check -p kompoz` with no feature,
+  each feature alone, the key combinations (`material3` + `icons`; `media` + `media-streaming` + `media-control`; the
+  template's `material3`; an adaptive app's), `full`, each example alone, and a crate without features whose Kotlin
+  and Rust uses of gated names must fail with the messages above. CI runs it in chunks (the `features` job).
+- Budgets: `cargo xtask budgets --check` fails when the counter example (106 crates) or the umbrella's core (108)
+  builds more crates than `xtask/budgets.txt` says (`cargo tree -e normal,build`); `full` is 185.
+- `cargo xtask new` makes the app with `features = ["material3"]`, which its template uses; the examples enable
+  what they use (the showcase and the guide's examples `full`).
+
+### Memory safety: Miri over the pure crates (stage 20)
+
+- CI's `miri` job is a matrix: the runtime as before, and the decoders' own tests on every push: `kompoz-av1`
+  (DisjointMut, aligned buffers, atomics), `kompoz-vpx` (the scoped workers), `kompoz-graphics`' JPEG decoder (its
+  SSE2 code against the plain code), `kompoz-vorbis`, `kompoz-mp3`, `kompoz-flac` and `kompoz-cpus`. A new weekly
+  workflow, `miri-weekly.yml` (and by hand), runs the slower set: AV1 on a real stream on one and two threads (Miri's
+  data race checks over the decoder's threads) and its tests in a release build, VP8 and VP9 at 10 bits on one and
+  two threads and frame-parallel, `kompoz-gpu`'s pure parts, Theora and Opus. Tests too slow under Miri take
+  smaller inputs under `cfg(miri)`, the unsafe paths still taken.
+- `kompoz-av1` leaves its assembly out under Miri by itself (`KOMPOZ_AV1_NO_ASM` is no longer needed for it).
+- Fixed: two of `kompoz-av1`'s DisjointMut tests were undefined behaviour in release builds (Miri's `--release` run
+  flagged them): one made overlapping borrows on purpose where nothing checks them (now run in debug builds alone,
+  where the overlap panics), one read through a guard after a raw pointer write into the guard's range (now reads
+  through a slice taken before the write, the rule written down). The decoder itself was not affected.
+- CONTRIBUTING (both languages) says how to run Miri locally.
+
+### Fuzzing: the parsers and decoders of untrusted input (stage 20)
+
+- A `fuzz/` crate (its own workspace: nobody else builds it) of 20 cargo-fuzz targets in five groups: `kotlin`
+  (the Kotlin lexer and parser, the translator), `linux` (D-Bus messages, encoded back the same; the Wayland events'
+  decoders), `graphics` (XML, vector drawables, SVG, path data, images), `codecs` (AV1, VP8, VP9, Theora, Opus,
+  Vorbis, MP3, FLAC) and `media` (the container probes, the demuxers, HLS/DASH/Smooth Streaming manifests).
+- `cargo xtask fuzz list`, `cargo xtask fuzz run <target>… | --group <g> | --all [--time <s>]`: each target for a
+  bounded time with ASan and overflow checks, its corpus seeded from the tests' fixtures (a few small seeds are
+  committed under `fuzz/seeds/`); `cargo xtask fuzz --check` holds the table and `fuzz/Cargo.toml` together.
+- A weekly workflow, `fuzz-weekly.yml` (and by hand: its seconds and group), runs each group's targets; crashes are
+  kept as artifacts for 7 days. Changes to `fuzz/` alone start no job of CI.
+- Under `cfg(fuzzing)` FLAC's and Ogg's (Theora) checksums are not checked, so mutated input reaches the decoders.
+- Fixed, all found by the fuzzing, each with a regression test: an overflow reading an ASF object's length (and the
+  four-character-code readers' offsets); a hang of the FLAC demuxer's frame search on its last 16 bytes; a panic on
+  a Smooth Streaming `CodecPrivateData` with non-ASCII characters; an overflow of an AVI stream header's duration; HLS
+  playlists' overflows on the largest sequence numbers, durations and byte ranges; an overflow on a DASH byte range
+  that runs backward; Smooth Streaming's and DASH's
+  repeat counts and durations asking for gigabytes of segments (each track now lists at most `MAX_SEGMENTS`,
+  200,000).
+- CONTRIBUTING (both languages) says how to run the fuzzing locally.
+
+### One Kotlin package scheme for the Android parts (stage 20, breaking)
+
+- The core's Android classes (`KompozRuntime`, `KompozActivity`, `KompozService`, …) stay in `dev.kompozr`; each
+  library's are in `dev.kompozr.<library>`, a dot for each word of its crate's name, the same as its Gradle module's
+  namespace. Breaking for Kotlin of an app's own that names these classes:
+  - `dev.kompozr.KompozWebView` is `dev.kompozr.webview.KompozWebView` (`:kompoz-webview`);
+  - `dev.kompozr.KompozFiles` is `dev.kompozr.filekit.KompozFiles` (`:kompoz-filekit`; its manifest entry and keep
+    rule follow, so an app's manifest that overrides the activity names the new class);
+  - `dev.kompozr.KompozMediaCodecSupport` is `dev.kompozr.media.KompozMediaCodecSupport` (`:kompoz-media`, now with
+    the rest of the media's classes);
+  - `dev.kompozr.storage.KompozStorageVolumes` is `dev.kompozr.storage.volumes.KompozStorageVolumes`, and the
+    `:kompoz-storage-volumes` module's namespace `dev.kompozr.storage.volumes` (its R class's package too).
+- `cargo xtask android-packages --check` (in CI) keeps it so: each `crates/<crate>/android` module's namespace, its
+  Kotlin and Java files' `package` lines and folders, its manifest's components and its keep rules follow the
+  scheme, and every class the Rust side names (`find_class`, a JNI signature's `Ldev/kompozr/…;`, a
+  `Java_dev_kompozr_…` symbol) is a class of the Android parts.
+
+### Packaging follows the app's features (stage 20)
+
+- An app ships only the KompozR libraries it added. xtask reads them from the app's own dependency graph for the
+  target (`cargo tree -p <app> --target <target> -e normal`: its features as its Cargo.toml enables them, not the
+  workspace's unified resolve; a library's crate depended on directly counts too) and maps the crates to libraries
+  through `crates/kompoz/libraries.txt` (xtask's `linked.rs`).
+- Android: the Gradle settings (the showcase's, and the ones `cargo xtask new --android` writes) find the app's
+  modules themselves (`cargo tree`, `cargo metadata`): `:kompoz` and each linked KompozR crate's `android/` module,
+  the app depending on each. No fixed list any more, and `./gradlew` alone still builds; the list is written to
+  `build/kompozr-modules.txt`, which `cargo xtask package android --check` compares with xtask's own, and it checks
+  that no left-out module's permission is in the merged manifest. The counter gets `:kompoz` alone, an app with
+  `camera` `:kompoz-camera` and CAMERA, the showcase every module. The showcase's Android Auto entry moved to
+  `app/src/media/AndroidManifest.xml`, added with `:kompoz-media` (another crate built in its project has no media).
+- The web: a library's JavaScript is in the page only when the app's wasm32 graph has its crate (it followed the
+  workspace's unified resolve before: a workspace member got every library's script).
+- Linux: the .deb, .rpm and AUR package recommend GStreamer with `media` and WPE WebKit with `webview` (new), libmpv
+  only with `mpv` (where the manifest doesn't say), polkit only with `authentication`; the Flatpak's permissions are
+  the libraries' (the tray's StatusNotifierWatcher and notification server, before given to every app; new: the
+  Secret Service with `secrets`, the MPRIS name with `media-control`, feedbackd with `haptics`, every device with
+  `camera`).
+- macOS: the bundle's Info.plist has `NSCameraUsageDescription` with `camera` (without it macOS gave no camera).
+  Windows: `--no-mpv` where the app has no `mpv` and the manifest doesn't say.
+- The guide's packaging part says what's packaged follows the features.
+
+### Icon themes' messages; the binary size an enforced budget (stage 20)
+
+- The Kotlin syntax's icons of a theme whose feature is off say what to enable: `Icons.Outlined.Search` without
+  `icons-outlined` fails with "`Icons.Outlined.Search` needs the `icons-outlined` library (feature `icons-outlined`
+  of `kompoz`)", the same for `Icons.Rounded`, `Icons.Sharp`, `Icons.TwoTone` and their `Icons.AutoMirrored` forms,
+  for an extended filled icon without `icons-filled` (`Icons.Filled.Alarm`, `Icons.Default.Alarm`) and for a core
+  set's icon without `icons`. The themes are a table (`icon-theme` lines of `crates/kompoz/libraries.txt`; the
+  umbrella's `umbrella.txt` has each theme's feature and the core set's 56 filled icon names), not an item an icon:
+  the thousands of extended icons add nothing to a build. In Rust, a theme whose feature is off is a deprecated
+  placeholder: `Icons::Outlined::Search()` warns "`Icons::Outlined` needs the `icons-outlined` library …" beside
+  rustc's error.
+- Fixed: Kotlin's backing `field` (in a property's accessor) was taken for the tray library's `field` and failed to
+  build without the `tray` feature.
+- The features matrix has a crate with `icons` only, whose Kotlin and Rust icons of other themes must fail with
+  those messages and which builds with the themes' features (no false positive; Kotlin's `List`, a core icon's
+  name too, isn't one).
+- `cargo xtask budgets --size`: the counter's release binary, stripped, against its target's budget in
+  `xtask/budgets.txt` (15,870,720 bytes on x86_64 Linux, measured locally until CI records its own) plus a 3%
+  tolerance, failing above it where the number was measured (CI against CI's, a machine of one's own against its);
+  the release build's time (a clean build's) a warning above 1.5 times the recorded one, never a failure. CI's `linux` job runs it and writes the size, the delta and the lines to record
+  into its summary; `--size --update` rewrites the host's lines. CONTRIBUTING (both languages) says what the budgets
+  are and how one is changed on purpose.
+
+### Change-based CI (stage 20)
+
+- CI tests what a change touches. A first job, `changes`, runs `cargo xtask affected`, and every other job runs only
+  if its answer names the job. The answer comes from the changed files: the packages whose folders hold them (or
+  that read them from another package's folder), then the packages whose builds have those, with cargo's own
+  feature rules. A library's change tests the library, the umbrella and the apps that enable it.
+- A job runs when a package it tests or builds is affected, in its build for the job's platform (that target's
+  dependencies). What a job tests or builds comes from its steps: every `-p`, example and xtask command that builds
+  an app. The gpu and web-gpu jobs compare the showcase's pages with approved pictures, and the showcase shows every
+  library, so a change to any library, such as kompoz-sonner, runs them and they catch its broken look.
+- The OS jobs (Windows, macOS, Android and its emulator, cross, the Linux display and the packages) run when a
+  changed package carries that OS's code (the core carries every platform), or when a file of their own changes.
+  Their tested sets are declared and checked too, but don't select them: a library without an OS's code compiles
+  to the same code on every OS, and what differs by OS (fonts, the GPU backend, windowing) lives in the core or in
+  the platform libraries, whose changes run these jobs.
+  A change to the core, to xtask or to the build (`ci.yml`, the root manifest and lock file, the toolchain,
+  `.cargo/`) runs everything. Docs-only changes run the new `docs` job only (`docs --check`,
+  `components-list --check`, moved out of the linux job).
+- The linux job's clippy and tests run on the affected packages (`-p …`), and so do the cross, Android, Windows,
+  macOS and web-check jobs' workspace steps when their jobs run. A full run keeps `--workspace`. A change that
+  reaches no app gpu or web-gpu render and carries no OS's code, such as a guide example, runs the Linux jobs only.
+- Everything runs on a push to main, on a tag, and on a run by hand by default. The new `selection` input
+  (`gh workflow run ci.yml -f selection=affected`) runs only the branch's change against main, or against the
+  `base` input's branch or commit (`-f base=stage20`: a branch made from a stage's branch, whose own change to
+  `ci.yml` would run everything against main).
+- One table, `JOBS` in `xtask/src/affected.rs`, says what each job tests or builds, and `PLATFORMS` says which
+  platforms each package carries. `cargo xtask affected --check` (in the linux job) fails on a `ci.yml` job missing
+  from the table, on a package a job's steps build that its entry doesn't list (or one it lists that no step
+  builds), on an undeclared step over the affected packages, and on a platform the code gates but the table doesn't
+  declare.
+- `ci-ok` is the one check branch protection should require. It needs every job and passes when none failed (a
+  skipped job passes).
+- `xtask/ci-times.txt` holds the jobs' times on five full runs before this change. A full run had a median of 192
+  minutes of wall clock and 747 runner minutes; Windows took 183 minutes and macOS 140. It also holds targets for
+  each kind of change: full 240/900, platform 240/800, packages 75/180, docs 10/10, other 60/90 (wall/runner
+  minutes). `cargo xtask affected` estimates a change's time from them; for example, kompoz-sonner's change runs 9
+  of 23 jobs, about 59 minutes of wall clock and 161 runner minutes; kompoz-webview's runs 18, about 184 and 765 (a
+  core change runs all 23: 184 and 781); a guide example runs 6 jobs in about 59 minutes, and a docs page runs 4
+  jobs in about a minute (the selection's own jobs measured on CI: changes, docs and ci-times half a minute each).
+  The last job, `ci-times`, measures each run against its kind's target and warns above it.
+- The lsp job runs `cargo xtask check -p counter-kotlin` too: the Kotlin Counter checked through the language
+  server's shadow project, its errors and warnings on the .kt lines, so it also runs when the Kotlin Counter is
+  affected (material3's change, for example).
+- The Windows job is split in four, side by side on six runners: clippy; the workspace's tests in three shards
+  (the showcase, the core's kompoz and kompoz-gpu, the rest); the app in real windows and on Direct3D 11's WARP; the
+  showcase packaged on lavapipe and for Direct3D 11. The runner's lavapipe, validation layer and Media Foundation are
+  one composite action. A full run's Windows part takes 54 minutes instead of 2h20m-3h30m; no check was dropped.
+
+
+### The repository's layout: the core and the libraries (stage 20)
+
+- One workspace, the crates in two folders: `crates/core/*` is the core every app gets (`kompoz`, the runtime, the
+  coroutines, the UI, foundation, graphics, text, animation, lifecycle, navigation events, the platform and
+  `kompoz-platform-sys`, the GPU renderer, the web's glue, the core count, the macros, the Kotlin syntax and its
+  macro, the API index, the test support); `crates/libs/*` are the add-on libraries (Material 3 and its ripples,
+  the icons, navigation and Navigation 3, resources and animated vectors, Coil, the components' libraries, WebView,
+  FileKit, previews, video, mpv, media with its streaming, controls and codecs, the decoders' threads, the web's
+  decoding module, the system services, the tray). The language server is `editors/kompoz-lsp`, beside the
+  editors' plugins that start it (`cargo install --path editors/kompoz-lsp`).
+- The crates moved with their history (`git mv`); nothing else changed. Every path follows: the workspace's
+  members and the path dependencies, the tests' fixtures, `include_str!`/`#[path]`, xtask's commands (`crate_dirs`:
+  the Android modules, the features' manifests, packaging's left-out modules, `new`'s paths), CI's artifacts, the
+  docs. An app depending on a checkout by path changes `crates/kompoz` to `crates/core/kompoz`; an app depending on
+  the repository by git needs no change.
+
+### Versions and compatibility; ready for crates.io (stage 20)
+
+- Every package says what it is and which core it works with, in `[package.metadata.kompoz]`: `part` (`core`,
+  `library`, `tool`) and a library's `core` (Cargo's requirement syntax). The core's crates have one version, the
+  workspace's; each library has its own (the crates of one library one), written in its manifest. Every dependency
+  on another KompozR package has a version — a library's on the core its `core`, any other the package's version —,
+  so each package can be published on its own.
+- What Cargo doesn't resolve is declared beside it: `[package.metadata.kompoz.android]` (the Android module's
+  namespace, SDK levels and Maven artifacts, written from its `build.gradle.kts`), `[package.metadata.kompoz.web]`,
+  and `[[package.metadata.kompoz.system]]`, the system libraries a package loads at run time with the versions that
+  work (libmpv 0.35 or later, GStreamer 1.22 or later, WPE WebKit 2.5x, the WebView2 runtime, the Vulkan loader,
+  OpenGL ES, libcurl, Wayland's and X11's libraries).
+- The tested set (a BOM), `kompoz-set.txt`, and the compatibility matrix, `compat-matrix.txt`, published with the
+  umbrella: every package's version and declaration, and every (package version, core version) pair CI built.
+  kompoz-api-index's new `compat` module reads them (versions and Cargo's requirements, the set, the matrix, an
+  app's check with what to use instead) for the `kompoz` tool.
+- One core per app: `kompoz-runtime` `links` to `kompozr-core`, so a library made for another core fails as Cargo
+  resolves the dependencies, before anything is built, instead of building two cores and failing on their types.
+  A library whose declaration doesn't take the app's core is an error at the build's first macro, saying which
+  version to use.
+- `#[deprecated]` reaches the user: `#[kompozable]` and `#[named]` put it on what callers name (the composable's
+  constant, the function, the builder of a call by name, the method and its builder, an extension trait's
+  declarations) instead of the hidden function, where only the crate's own generated call saw it. A use from Rust or
+  from the Kotlin syntax now warns with the note; Kotlin's `@Deprecated(message, ReplaceWith(…))` becomes
+  `#[deprecated(note = …)]`. An API is deprecated for at least one minor version before it is removed.
+- xtask: `cargo xtask versions [--check | --set <core|library|crate> <version>]` writes and checks all of the above;
+  `cargo xtask compat` builds the matrix's pairs crossed with the releases (`v*` tags with a set); `cargo xtask
+  publish --list | --dry-run [--verify] | --yes` orders the packages by their dependencies and checks what
+  crates.io would get (each package's files, its `.crate`), or publishes on a maintainer's decision. CI's linux job
+  runs `versions --check`, `publish --dry-run` and `compat`.
+- kompoz-macros compiles its own copy of kompoz-resources' XML reader (a `#[path]` out of the package wouldn't be
+  in it once published; `cargo xtask versions` keeps the copy the same).
+
+### The `kompoz` tool (stage 20, breaking)
+
+- The app-facing commands moved out of xtask into `kompoz`, a command-line tool of its own repository
+  ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool); `cargo install --locked --git
+  https://github.com/kasimtmc/kompoz-tool kompoz-tool` until it is on crates.io): `kompoz new | dev | check | preview
+  | package | windows-dist | web build|serve` work on any app in its folder (`-p`, `--manifest-path`), with KompozR
+  from a path, Git or crates.io (`new --framework`), so `cargo kompoz` is gone; an app without its own `android/` gets
+  a Gradle project made in its target directory.
+- New commands: `kompoz add`/`remove` (a library's feature or crates in Cargo.toml, comments kept; the resolved
+  KompozR packages checked to go together; the Android modules and permissions said; the prebuilt parts fetched,
+  asking first), `kompoz doctor` (the toolchain per platform, an app's compatibility, `--install`/`--update` after a
+  yes, `--sysinfo`), `kompoz licenses` (what the app ships and its licenses, `--out`, `--json`) and `kompoz packages`
+  (GStreamer, WPE WebKit, libmpv, lavapipe and the Vulkan loader, prebuilt, SHA-256 checked, in a per-user store).
+- `cargo xtask new | package | windows-dist | dev | check | preview | web build|serve` stay for KompozR's CI and
+  release: they run the tool (xtask/src/tool.rs) at the revision `xtask/kompoz-tool.toml` pins (`cargo xtask tool
+  install`; `cargo xtask tool test` runs the tool's tests on this checkout).
+- The editors run `kompoz`: VS Code's **KompozR: New App / Add Library / Remove Library / Doctor / Package App**
+  (tasks in the terminal; `kompozr.tool.path`), RustRover's and CLion's Tools, KompozR actions (the Run tool window;
+  adding downloads prebuilt parts only when the user says so), and Kate's external tools that `kompoz-lsp --kate`
+  installs (New App, Add Library and Remove Library from the selected text, Doctor, Package).
+
+### The stable API: the MSRV, the API-break check, the manifest standard, third parties' libraries (stage 20)
+
+- **The MSRV is Rust 1.95**, the workspace's `rust-version`, inherited by every package: the newest `rust-version`
+  of the dependencies (parking_lot's `lock_api` 0.5). Raised only by a minor release (0.x: a minor one). `cargo
+  xtask msrv --check` (the linux job) holds it to the dependencies, CI and the docs; CI's new `msrv` job checks the
+  affected packages with Rust 1.95 itself. The one newer API our code used (`isolate_lowest_one`, Rust 1.97, in
+  Kotlin's `Random.nextInt`) is written out.
+- **The API-break check**: `cargo xtask api` (CI's new `api` job) compares every package's public API with the last
+  release's (the newest `v*` tag) under each feature set of the umbrella's matrix, from rustdoc's JSON on the web's
+  pinned nightly (nothing to install), the re-exports followed across the crates. A removed, gated or changed path
+  must be deprecated in the release or acknowledged with its reason in `xtask/api-breaks.txt`; a package with breaks
+  must take a breaking version. The breaks since 0.3.0 (the libraries out of the core and behind features, the
+  platform crates' split) are acknowledged there.
+- **cargo-semver-checks' lints** beside it: `cargo xtask semver` (the api job's next step, cargo-semver-checks 0.52.0
+  pinned in CI) runs them on the api check's rustdoc JSON of both trees, each package configuration under each
+  feature set, for what a signature doesn't show (auto traits and trait impls lost, exhaustive structs and enums
+  grown, traits gaining required items or sealed, `#[must_use]`, `#[repr]` …). Their breaks are acknowledged in
+  `xtask/api-breaks.txt` as the api check's, or per lint (`semver:<lint> <path pattern> <why>`).
+- **The manifest standard**: what an app's and a KompozR package's `[package.metadata.kompoz]` carry, their types and
+  values, as data (kompoz-api-index's `manifest` module) and as a reference page
+  ([docs/reference/en/manifest.md](docs/reference/en/manifest.md): the keys, Cargo's fields, the version,
+  permissions, file types, signing). `cargo xtask manifests --check` (the linux job) checks every manifest of the
+  repository against it, unknown keys with the nearest known one suggested.
+- **Libraries on top of KompozR**: the rules a third party's library keeps (name, manifest, `part = "library"` and
+  its core, `kompoz` without default features, Compose's API shape and a `prelude`, Kotlin packages and index
+  fragments, platform parts, licences, tests): [docs/reference/en/libraries.md](docs/reference/en/libraries.md); the
+  `kompoz` tool's `kompoz new --library` makes one that keeps them.
+
+### Android's accessibility leaves out what is covered (stage 20)
+
+- Android's accessibility tree and content capture (and the translations shown) leave out the nodes covered by the
+  siblings drawn over them, as Compose's Android `getAllUncoveredSemanticsNodesToIntObjectMap` does: a window's
+  unmerged tree walked from each node's last-drawn child (`z_index` counted), a node that tells accessibility
+  something (not hidden nor transparent; merging, or with an accessibility property) covering its touch bounds for
+  those below it; a node with nothing uncovered is left out with everything in it, and each node shown is told with
+  the box around its uncovered part (`SemanticsNode::uncovered_nodes`). A button under a surface is no longer
+  reachable by TalkBack. The desktops' and the web's trees keep covered nodes, as Compose Desktop's do.
+
+### VoiceOver on CI's Mac (stage 20)
+
+- The macos job reads a test window from another process through the macOS Accessibility API, as VoiceOver reads
+  it (`kompoz-platform`'s `macos_assistive`): roles, subroles, role descriptions, labels, titles, values and ranges,
+  frames on the screen, parents up to the window, the actions offered, the element at a point, presses, a slider
+  stepped and set, a field focused with its selection and value set, Tab moving the focus, AppKit's notifications
+  through an AXObserver. Then VoiceOver itself, made scriptable on the throwaway runner
+  (`scripts/macos-voiceover-setup.sh`, as guidepup's setup does): its cursor moved over the window, what it says
+  read back, its action on a button and a switch. The runner image grants the Accessibility permission to the
+  runner's agent; without it, or without VoiceOver's AppleScript, the tests skip, and CI requires both.
+- Fixed on macOS: VoiceOver said every element was collapsed, and every element offered every action — AppKit lists
+  an attribute or an action for each method an element implements unless the element says which apply
+  (`isAccessibilitySelectorAllowed:`, now answered from the node); a field's label was said twice (its description
+  and its title; now its title alone).
+
+### Touch selection on the web: the text toolbar, the keyboard kept up (stage 20)
+
+- A touch selection on the web shows the text toolbar (Compose's TextToolbar: Copy, Paste, Cut, Select all, the
+  items the field or the SelectionContainer offers), where before nothing showed. A page can't open the browser's
+  own menu over a canvas, so the page draws one over the selection, in the platform's look and order (Android's
+  floating toolbar; Apple's edit menu: Cut, Copy, Paste), its texts the framework's in the app's language (the
+  browser's, or the one the app asks for with `KOMPOZ_LANGUAGE`, as the app's own texts are). Copy and
+  Cut write the clipboard inside a copy or cut event of the page's own, as Ctrl+C does, so they work in a page served
+  over plain http too (a phone opening `kompoz dev web`'s address), where the Clipboard API isn't there; Paste reads
+  the clipboard through the Clipboard API, asked within the tap (Chrome's permission prompt, Safari's and Firefox's
+  paste button), else pastes what the app copied. The clipboard can't be read without asking, so a field taking the
+  typing is always offered Paste, as the browser's own fields are.
+- The on-screen keyboard no longer closes and opens again each time the selection changes (a handle dragged, a new
+  long press): the hidden text area's keyboard attributes (`inputmode`, `enterkeyhint`, `autocapitalize`,
+  `autocorrect`, `spellcheck`) and its place were written again at each move, to the same values, and a phone's
+  browser restarts its keyboard as an attribute of the focused field is written. Only what changed is written now,
+  `aria-multiline` (written at each move of the caret) too.
+- Nor at the end of a long press on a field: Chrome on Android shows its context menu as the finger lifts, and
+  first moves the focus as a mouse's press there would, taking it from the hidden text area (the keyboard closed,
+  then opened again as the app gave the focus back). A finger's or a pen's press on the canvas while a field is typed
+  into now calls off its pointerdown, as a mouse's mousedown already was: the browser makes no mouse events of the
+  touch and leaves the focus where it is. The app's touches, its scrolling and the tap's click are unchanged.
+- The web's languages begin with the browser's own (the one it speaks to the user in, its default locale), then
+  the ones it asks websites for (`navigator.languages`), as an Android app follows the system's language: a phone's
+  Chrome in Turkish whose content languages began with English (they are set apart from its own language) showed the
+  framework's texts in English — the text toolbar's Copy, Paste beside Chrome's own Turkish clipboard prompt, and
+  the date picker's, the menus', the screen readers' names. The list is read again when the browser says it
+  changed (`languagechange`), and the document's language (`<html lang>`, what a screen reader reads the mirror in)
+  is the app's, no longer always English.
+- `cargo xtask web test`: the showcase's script on the web adds a finger's long presses on a field, the toolbar's
+  items, Copy and Paste tapped, and that the text area's attributes were not written again nor its focus lost
+  meanwhile (app.js's new `touchdown`, `touchup`, `toolbar`, `toolbarclick`, `watch` and `watched` actions). In
+  Chrome the fingers are a touch screen's, sent through the DevTools protocol (Chrome opened with a DevTools port;
+  xtask's devtools.rs, std alone), so the browser's own gestures follow them.
+  Chrome runs in Turkish asking websites for English, the page's query naming no language: the toolbar's and the
+  mirror's Turkish are the browser's language's.
+
+### Video effects' colours on frames in memory: OpenGL ES on Android (stage 20)
+
+- A player's video effects' colours (`set_video_effects`: `HslAdjustment`, `RgbMatrix` and its filters, `Contrast`,
+  `Brightness`, `RgbAdjustment`, `SingleColorLut`) and its colour transform (log footage, a LUT) are now drawn on
+  frames that come in memory too, where before they were drawn only on decoders' frames. On Android with OpenGL ES
+  (no hardware buffer imported: ExoPlayer's frames drawn into RGBA) black and white showed the video in colour, while
+  the geometry and the overlays were drawn. The surface now draws such a frame as a decoder's frame of its pixels
+  through the same LUT (no copy), and draws the paused frame again when the effects or the transform change.
+- `video_surface` (kompoz-media-player): each colour effect, several at once and with a quarter turn, set while
+  paused, on frames in memory and on decoders' frames, the colour the effects' model gives; it runs on OpenGL ES
+  too (`KOMPOZ_GPU=gles`).
+
+### NVIDIA's decoded frames on the GPU without a trip through the CPU (stage 20)
+
+- Linux's GStreamer engine (kompoz-media): NVIDIA's own decoders (`nvh264dec`, `nvh265dec`, `nvav1dec`, `nvvp9dec`…:
+  NVDEC's, gst-plugins-bad's nvcodec) gave each frame in memory — copied out of the GPU by the decoder, uploaded again
+  by the renderer. Where the renderer draws on that NVIDIA GPU with Vulkan, the app sink now asks for CUDA's memory
+  (`memory:CUDAMemory`: NV12, P010, P012, 4:4:4 and G'B'R' at 8 bits) and hands each frame over as it is
+  (`VideoBuffer::Cuda`): the renderer makes images of its own, one per plane, in memory exported as opaque file
+  descriptors (VK_KHR_external_memory_fd), which CUDA imports (`cuImportExternalMemory`) and copies the frame into,
+  inside the GPU (CUDA's memory can't be given to Vulkan as it is: one copy in video memory, none through the CPU or
+  across the bus). A few image sets per video size are taken in turn, never one a frame in flight still reads; a
+  frame drawn again (a paused video) isn't copied again.
+- The CUDA driver API (`libcuda.so.1`, NVIDIA's driver's) and GStreamer's CUDA library (`libgstcuda-1.0.so.0`) are
+  loaded at run time, only when the renderer's GPU is an NVIDIA one (never linked; nothing for an app or a machine
+  without them, and a laptop's sleeping NVIDIA GPU isn't woken when the integrated one draws). Elsewhere — another GPU
+  drawing, OpenGL ES, no CUDA, `KOMPOZ_NO_CUDA=1` — the frames come in memory as before; a renderer that can't take a
+  CUDA frame draws it read back, and a copy that fails turns the path off for later players (logged).
+- Measured on an RTX 4060 laptop GPU (release build, each frame drawn): 1080p60 H.264 from about 37 % of a core to
+  19 %, 4K30 10-bit HEVC from about 76 % to 34 %.
+- Where the renderer draws on the GPU of the VA-API decoders GStreamer picks (the dmabuf path), those decoders now
+  rank above NVIDIA's (GStreamer ranks both primary + 1; NVIDIA's came first by name): a laptop drawing on its
+  integrated GPU decodes there and imports the frames where they are, its NVIDIA GPU left asleep, rather than having
+  NVIDIA's decoder copy each frame out and the renderer upload it (here 1080p60 from about 66 % of a core to 38 %,
+  4K30 10-bit from 148 % with dropped frames to 69 %). A codec the VA-API driver doesn't decode still goes to
+  NVIDIA's; a rank set with `GST_PLUGIN_FEATURE_RANK` is kept.
+- kompoz-graphics/kompoz-video: `ExternalBuffer::Cuda` (`VideoBuffer::Cuda`), the `CudaFrame` trait and
+  `CudaTarget`, `ExternalImports::cuda_device_uuid`; kompoz-gpu: `Device::cuda_device_uuid`; kompoz-media:
+  `linux::player::cuda_frames_copied()`. CUDA is listed among kompoz-media's optional system libraries.
+- The `nvidia_cuda` test (kompoz-media) draws NV12 and 10-bit frames of NVIDIA's decoders on the NVIDIA GPU, each
+  copied once by CUDA and the same as the frame read back, a playing video's frames through the image sets, clean
+  under Vulkan's validation; it is skipped without an NVIDIA GPU (CI has none). `KOMPOZ_CUDA_MEASURE=<video>` measures
+  the CPU time of playing a video so.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

@@ -1,7 +1,7 @@
 //! `cargo xtask material-icons [--check]`: the material icons (Compose's `androidx.compose.material.icons`, each a
 //! Kotlin file building an `ImageVector` with `materialIcon { materialPath { moveTo(…) … } }`) converted to data
-//! for their crates: `crates/kompoz-material-icons-core/` (material-icons-core 1.7.8's Filled, Outlined, Rounded,
-//! Sharp, TwoTone and AutoMirrored themes) and `crates/kompoz-material-icons-extended/` (material-icons-extended
+//! for their crates: `crates/libs/kompoz-material-icons-core/` (material-icons-core 1.7.8's Filled, Outlined, Rounded,
+//! Sharp, TwoTone and AutoMirrored themes) and `crates/libs/kompoz-material-icons-extended/` (material-icons-extended
 //! 1.7.8's, the same themes: the rest of Material's icons). Each theme is a data file (`data/<theme>.txt`: an icon a line, its name
 //! and its paths — fill alpha, stroke alpha, fill type and SVG path data, the builder's calls written as the path
 //! commands they add) and a Rust file (`src/generated/<theme>.rs`) listing the icons with where their line is,
@@ -40,8 +40,8 @@ const THEMES: [(&str, &str, &str); 10] = [
 
 /// The icon libraries: their artifact in Gradle's cache, their name and their crate.
 const LIBRARIES: [(&str, &str, &str); 2] = [
-    ("material-icons-core-android", "material-icons-core", "crates/kompoz-material-icons-core"),
-    ("material-icons-extended-android", "material-icons-extended", "crates/kompoz-material-icons-extended"),
+    ("material-icons-core-android", "material-icons-core", "crates/libs/kompoz-material-icons-core"),
+    ("material-icons-extended-android", "material-icons-extended", "crates/libs/kompoz-material-icons-extended"),
 ];
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {

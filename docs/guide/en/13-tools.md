@@ -1,8 +1,10 @@
 # 13. Tools
 
+This part's tools are the `kompoz` tool's, KompozR's command line, from its own repository ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): `cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool` installs it (once it is on crates.io, `cargo install kompoz-tool`). It works on the app of the folder it runs in, whether the app takes KompozR from a path, from Git or from crates.io; in a workspace of several packages `-p <package>` names one, and `--manifest-path <Cargo.toml>` names an app anywhere. `kompoz <command> --help` says a command's options.
+
 ## Hot restart
 
-`cargo xtask dev -p <package>` (an app elsewhere: `cargo kompoz dev` in its folder, or `--manifest-path`) watches the app's sources and, at each save, rebuilds the app and starts it again in place of the old one, with its saved state (`rememberSaveable`, `SavedStateHandle`, the navigation back stack) and its window's place kept; on the web the page reloads, on Android the new library is pushed to the device. The whole reference: [hot restart](../../reference/en/hot-restart.md).
+`kompoz dev` (`kompoz dev web`, `kompoz dev android`) watches the app's sources and, at each save, rebuilds the app and starts it again in place of the old one, with its saved state (`rememberSaveable`, `SavedStateHandle`, the navigation back stack) and its window's place kept; on the web the page reloads, on Android the new library is pushed to the device. The whole reference: [hot restart](../../reference/en/hot-restart.md).
 
 ## Previews
 
@@ -23,7 +25,7 @@ fun Badge(count: Int) {
     Text(if (count > 99) "99+" else "$count")
 }
 
-// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+// Previews: drawn by the editor's preview pane on save, or opened with `kompoz preview`.
 @Preview(name = "Few", showBackground = true)
 @Kompozable
 fun BadgePreview() {
@@ -57,7 +59,7 @@ pub fn Badge(count: i32) {
     Text(if count > 99 { "99+".to_string() } else { format!("{count}") });
 }
 
-// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+// Previews: drawn by the editor's preview pane on save, or opened with `kompoz preview`.
 #[preview(name = "Few", show_background = true)]
 #[kompozable]
 pub fn BadgePreview() {
@@ -87,29 +89,55 @@ pub fn CountsPreview(#[preview_parameter(CountProvider)] count: i32) {
 }
 ```
 
-A parameter marked `@PreviewParameter` (`#[preview_parameter]`) takes its values from a provider, and each value is a preview of its own, named as Android Studio names it. The editors draw a source's previews each time it is saved; `cargo xtask preview -p <package>` lists them and opens one in a window, and `KOMPOZ_PREVIEW=BadgePreview cargo run` shows one instead of the app. The whole reference: [previews](../../reference/en/previews.md).
+A parameter marked `@PreviewParameter` (`#[preview_parameter]`) takes its values from a provider, and each value is a preview of its own, named as Android Studio names it. The editors draw a source's previews each time it is saved; `kompoz preview` lists them and opens one in a window, and `KOMPOZ_PREVIEW=BadgePreview cargo run` shows one instead of the app. The whole reference: [previews](../../reference/en/previews.md).
+
+## Libraries: `kompoz add` and `kompoz remove`
+
+`kompoz add <library | feature | crate[@version]>…` adds to the app's Cargo.toml, keeping its comments and layout: a KompozR library's feature goes in the `kompoz` dependency's `features` (an app without the umbrella `kompoz` crate gets the library's crates, from where its other KompozR crates come), and any other crate is added through `cargo add`. Then:
+
+- the KompozR packages of the app's resolved dependency graph are checked to go together: a library that doesn't work with the app's core is taken back out, saying what to do (`--force` keeps it);
+- it says which Android modules and permissions came with it (the app's Gradle settings take the modules from its dependency graph, so nothing is written there);
+- it fetches the prebuilt non-Rust parts the library needs on this machine and on each `--target` (below): it says which first and asks, unless `--yes`; `--no-fetch` leaves them.
+
+```bash
+kompoz add media camera                 # two KompozR libraries
+kompoz add webview --target aarch64-linux-android --dry-run   # what would change, changing nothing
+kompoz remove camera
+```
+
+`kompoz remove` does the reverse: the features that enable the library go too, and it says which modules and permissions went, the app's own permissions only that library needed, and the prebuilt packages nothing needs any longer. `--dry-run` shows what would change; `--json` says it for editors and scripts.
 
 ## The editors
 
 The Kotlin syntax has its language server, `kompoz-lsp`: errors on the Kotlin's own lines (the translation's and rustc's), hovers, completion, going to definitions, in `.kt` files and in `kompoz! { }` blocks. It stands in front of rust-analyzer, which answers for the Rust around the Kotlin.
 
-- **VS Code**: the extension in [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md): highlighting (the Kotlin inside `kompoz!` too), the language server, the previews beside the source.
-- **RustRover and CLion**: the plugin in [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md): the language server for the Kotlin, `.kt` highlighting, the KompozR Previews tool window.
-- **Kate**: `kompoz-lsp --kate` installs its language server settings and a command that opens a source's previews.
+- **VS Code**: the extension in [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md): highlighting (the Kotlin inside `kompoz!` too), the language server, the previews beside the source, and the `kompoz` tool's commands (KompozR: New App, Add Library, Remove Library, Doctor, Package App).
+- **RustRover and CLion**: the plugin in [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md): the language server for the Kotlin, `.kt` highlighting, the KompozR Previews tool window, and the `kompoz` tool's actions (Tools, KompozR: New App, Add Library, Remove Library, Doctor, Package App).
+- **Kate**: `kompoz-lsp --kate` installs its language server settings, a command that opens a source's previews, and the `kompoz` tool's commands as external tools (Tools, External Tools, KompozR: New App, Add Library and Remove Library take the selected text's names; Doctor; Package for the platform Kate runs on).
 
-Build the server with `cargo install --path crates/kompoz-lsp` in KompozR's checkout.
+Build the server with `cargo install --path editors/kompoz-lsp` in KompozR's checkout. `kompoz check` runs `cargo check` with its errors on the Kotlin syntax's own lines, as the editors show them (through `kompoz-lsp`).
 
 ## Packaging
 
-`cargo xtask package <platform>` makes what you ship, from the app's `[package.metadata.kompoz]` (its name, id, icons, menu categories), and `--check` runs each package as a user would get it:
+`kompoz package <platform>` makes what you ship, from the app's `[package.metadata.kompoz]` (its name, id, icons, menu categories), and `--check` runs each package as a user would get it:
 
 ```bash
-cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak, .deb, .rpm, an AUR package
-cargo xtask package windows --package my-app   # .zip (the program, its files, the Vulkan loader and lavapipe for computers without a GPU driver, libmpv where it plays with mpv)
-cargo xtask package macos --package my-app     # .app, ad hoc signed, as .zip and .dmg
-cargo xtask package android --package my-app   # an APK signed with the debug key
-cargo xtask package web --package my-app       # the page and its files, as .zip
+kompoz package linux                           # .tar.gz, AppImage, Flatpak, .deb, .rpm, an AUR package
+kompoz package windows                         # .zip (the program, its files, the Vulkan loader and lavapipe for computers without a GPU driver, libmpv where it plays with mpv)
+kompoz package macos                           # .app, ad hoc signed, as .zip and .dmg
+kompoz package android                         # an APK signed with the debug key (--bundle: and an .aab; --release, --keystore)
+kompoz package web                             # the page and its files, as .zip
 ```
+
+What's packaged follows your features: an app ships only the KompozR libraries it added. `kompoz package` reads the libraries from the app's own dependency graph for the platform (`cargo tree -p my-app --target …`: the `kompoz` features its Cargo.toml enables, or a library's crate it depends on directly), and each library brings its platform parts only when it is there:
+
+- Android: its Gradle module (`:kompoz-camera` with `camera`, `:kompoz-media` and the streaming formats' with `media`, …) and, merged from the module's manifest, its permissions and components (CAMERA only with `camera`; POST_NOTIFICATIONS and the job service only with `notifications`). The app's `android/settings.gradle.kts` (the one `kompoz new --android` writes) finds the modules itself by running `cargo tree` and `cargo metadata`, so `./gradlew assembleDebug` alone builds the same APK; adding a feature to Cargo.toml adds its module at the next build. It writes the list to `android/build/kompozr-modules.txt`, which `package android --check` compares with its own, and checks that no left-out module's permission is in the merged manifest. An app without its own `android/` project is built in one the tool makes for it from the same template in its target directory, made again at each build.
+- Android without Gradle: an app with no Kotlin or Java of its own (its activities extending KompozActivity with nothing in them, as `kompoz new --android` writes them) is built without Gradle or a JDK: KompozR's prebuilt Android bridges (each module and the libraries it uses, already dexed; `--bridges <dir>`, `KOMPOZ_ANDROID_BRIDGES` or the package store's), the SDK's aapt2, and the tool's own R classes, zip and APK signature (v2 and v3). The same modules, permissions and components as with Gradle; `--check` checks them the same way. `--gradle` builds with Gradle; it is chosen by itself where the app has code of its own or the bridges aren't there. A release build (`--release`) is signed with `--keystore`'s key, its passwords in `KOMPOZ_KEYSTORE_PASSWORD` and `KOMPOZ_KEY_PASSWORD`.
+- The web: the library's JavaScript (`[package.metadata.kompoz.web]`: the media library's decoding worker, the WebView's, …) beside the page.
+- Linux: what the .deb, .rpm and AUR package ask of the system (GStreamer recommended with `media`, WPE WebKit with `webview`, libmpv with `mpv`, polkit with `authentication`) and the Flatpak's permissions (the Secret Service with `secrets`, the tray's D-Bus names with `tray`, the MPRIS name with `media-control`, feedbackd with `haptics`, every device with `camera`).
+- macOS: the Info.plist's `NSCameraUsageDescription` with `camera`. Windows: libmpv only with `mpv`.
+
+The counter (the core alone) gets `:kompoz` (the core's Android half), no library's module, script or system package; the showcase (`full`) gets all of them.
 
 On Linux the .deb (dpkg-deb), the .rpm (rpmbuild) and the AUR's package (its PKGBUILD and .SRCINFO, built by makepkg on Arch) install the app under /usr and say what it needs of the system: the Vulkan loader, the display's libraries, libmpv where it plays with mpv. Each is made where its tool is (`--deb`, `--rpm`, `--aur` require it; `--no-deb` … leave it out). The desktop entry says what the app opens and how it is given several files at once ("Open with"), from the manifest:
 
@@ -121,15 +149,36 @@ opens = "uris"   # Exec=my-app %U; "files": %F (the default without a scheme amo
 
 An app that plays with libmpv (`kompoz::mpv`) ships it in its AppImage and Flatpak, with the libraries it needs that a desktop doesn't have, beside its program (`lib/<package>/mpv/`, which KompozR loads first); the .deb, .rpm and AUR package depend on the system's (`mpv = true` or `false` in the manifest overrides what the program says).
 
-Windows has no libmpv, so its folder (`cargo xtask windows-dist`) and zip (`package windows`) ship one beside the program, where Windows loads it from. Nothing is downloaded: give it with `--mpv <libmpv-2.dll or the folder holding it>` (or `KOMPOZ_MPV_WINDOWS`), from shinchiro's [mpv-winbuild-cmake releases](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<date>-git-<commit>.7z`, extracted: `libmpv-2.dll`). An app that plays with mpv is refused without it, saying where to get it; `--no-mpv` makes a package without it (its mpv player then says mpv isn't there). That build is under the GPL (version 2 or later: mpv's and FFmpeg's GPL parts), and its notice is shipped with it (`licenses/mpv/libmpv.txt`, naming its source): whoever passes the package on passes libmpv on under the GPL.
+Windows has no libmpv, so its folder (`kompoz windows-dist`) and zip (`package windows`) ship one beside the program, where Windows loads it from. Nothing is downloaded: give it with `--mpv <libmpv-2.dll or the folder holding it>` (or `KOMPOZ_MPV_WINDOWS`), from shinchiro's [mpv-winbuild-cmake releases](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<date>-git-<commit>.7z`, extracted: `libmpv-2.dll`), or install the tool's `libmpv` package for Windows (`kompoz packages install libmpv --target x86_64-pc-windows-msvc`), which is shipped when neither is given. An app that plays with mpv is refused without it, saying where to get it; `--no-mpv` makes a package without it (its mpv player then says mpv isn't there). That build is under the GPL (version 2 or later: mpv's and FFmpeg's GPL parts), and its notice is shipped with it (`licenses/mpv/libmpv.txt`, naming its source): whoever passes the package on passes libmpv on under the GPL.
 
 They are made as the distributions' linters want them: the program stripped of its symbol table (an optimized build's; a `--profile dev` build's is kept as built), its manual page, the .deb's Debian copyright and changelog, the .rpm's group and changelog. Their maintainer is the manifest's `maintainer = "Name <mail@example.com>"` (else the crate's first author with an address): Debian's tools want an address. Where lintian and rpmlint are installed, `--check` runs them on the .deb (lintian's Debian profile) and the .rpm, and their errors fail it; what they flag that is a choice, not a fault, is said in the packages themselves (the .deb's lintian overrides, the .rpm's rpmlint filters beside its spec).
 
 No package is signed with a developer's identity: sign them with yours before publishing them in a store.
 
+## The toolchain: `kompoz doctor`
+
+`kompoz doctor` says what each platform needs and what this machine has of it: Rust and its targets, the Android SDK, NDK and cargo-ndk, the web's nightly toolchain and browsers, Windows' cross linker and software Vulkan, the Linux packaging tools, macOS' tools, `kompoz-lsp` and the prebuilt packages installed. In an app's folder it also says whether the app's KompozR packages go together (each says in its `[package.metadata.kompoz]` which cores it works with). Each missing part says what installs it: `--install <part>` (`kompoz doctor --install android`) and `--update` show the commands they would run and run them only after you say yes (`--yes` says it beforehand); what needs a system package manager is said, not run. `--sysinfo` prints what a bug report needs: the system, its CPU and memory, each GPU with its driver and Vulkan version, the display, the media engines the system has, the toolchain, and in an app's folder the app's KompozR and the KompozR libraries it links (`--sysinfo --run` also runs the app headless and adds its own `KOMPOZ_INFO=1` block). `--json` is for editors and scripts.
+
+## Licenses: `kompoz licenses`
+
+`kompoz licenses` lists the licenses of everything the app ships, from its own dependency graph for the target (`--target <triple>` or `--platform <platform>`): each crate built into the program with its license and license files, the patent licenses among them (PATENTS files, told apart), KompozR's LICENSE and NOTICE, the system libraries its packages ship or ask the system for, and the prebuilt packages. `--out <dir>` writes the folder a package ships (`THIRD-PARTY.txt` and the texts); `--json` gives it in the form an app's licenses screen reads.
+
+## Prebuilt parts: `kompoz packages`
+
+Some libraries need non-Rust parts a platform doesn't have: GStreamer for `media` on Linux, WPE WebKit for the WebView, libmpv for `mpv`, Mesa's lavapipe and the Vulkan loader for Windows. The tool installs them from its package repository (its GitHub releases, or a folder with `--repository <folder>`) into a store of your own (`KOMPOZ_PACKAGES_HOME`, else your data folder's `kompoz/packages`), each checked by its SHA-256 before it is unpacked; `kompoz package` and `kompoz dev` take them from there. Nothing is downloaded unless you ask.
+
+```bash
+kompoz packages list --available                # what the repository has
+kompoz packages install gstreamer-core          # for this machine (--target <triple>: another's)
+kompoz packages update
+kompoz packages remove gstreamer-core
+```
+
 ## Profiling and scripts
 
 - `KOMPOZ_PROFILE=1`: where frame time goes (each slow frame logged: input, composition, layout, drawing, the GPU).
 - `KOMPOZ_TRACE=1`: what each recomposition ran.
+- `KOMPOZ_FRAME_TIMES=1`: every frame's phases on a line (`frame-times`: compose, wait, record, render, present …). With it or `KOMPOZ_PROFILE=1`, the parts inside them are timed too: a `start-parts` line as the app starts and a `frame-parts` line after each frame that had any, in ms and how many times — `window`, `device` (the GPU device made), `font-scan` (the system's fonts listed), `font-files`, `font-match`, `text-layout`, `shaping`, `segmenting` (line breaks), `glyphs`, `hinter`, `path-split`, `pipelines` (made in the frame), `pipeline-wait`, `pipelines-ahead` (made beside the frames, on their own threads). A part inside another (the hinter inside glyphs, shaping inside text layout) is counted in both.
+- `KOMPOZ_INFO=1`: one block as the app starts, the lines a bug report wants — KompozR's version and the system, the GPU (backend, adapter and what chose them), the window system (Wayland or X11 and the desktop, Win32, AppKit, Android, the browser), the media engine (the `media` library's, or none), the libraries registered and the dynamic libraries loaded. `kompoz doctor --sysinfo` gives the machine's side without running an app.
 - `KOMPOZ_HEADLESS=1`: the app without a display; `KOMPOZ_SCRIPT="wait 30; click 70 70; shot a.png; quit"` drives it, on the headless platform and on the real ones.
 - `KOMPOZ_STATE_FILE=<file>`: the app's saved state written there when it ends and read back when it starts.

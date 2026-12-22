@@ -1,0 +1,32 @@
+[package]
+name = "kompoz-reorderable"
+description = "KompozR's port of Calvin-LL's Reorderable (sh.calvin.reorderable): lazy lists and grids, and ReorderableColumn/Row, whose items the user reorders by dragging"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../../core/kompoz-animation", version = "0.4.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# The reorderable tests (reorderable_*), one thread, in sequence.
+[[test]]
+name = "reorderable"
+harness = false

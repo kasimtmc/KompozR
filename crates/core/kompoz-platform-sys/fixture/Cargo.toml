@@ -1,0 +1,15 @@
+[package]
+name = "kompoz-platform-sys-fixture"
+description = "kompoz-platform-sys's tests' fixture: a KompozR library in a crate of its own, registered by being linked (the registry gathers several crates' sections), whose hooks record their calls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-platform-sys = { path = ".." }

@@ -78,7 +78,9 @@ ilk tasarımdır; bugün bunlara medya, çözücü, WebView, FileKit, ikon, QR v
 (`crates/`). 20. aşamada paketler çekirdek ve eklenti kütüphaneleri olarak yeniden düzenlenir (1. bölümdeki
 ilkeler): `kompoz` şemsiye paketi o zaman her şeyi değil, ince varsayılanda yalnız çekirdeği dışa verir, öbürleri
 özellik olarak açılır; `kompoz-platform`'un medya, WebView ve çekirdek dışı platform hizmetleri kendi
-kütüphanelerine taşınır; Material 3'ün simgeleri ayrı ikon paketlerindedir.
+kütüphanelerine taşınır; Material 3'ün simgeleri ayrı ikon paketlerindedir. Depo düzeni (20. aşama): tek çalışma
+alanı, çekirdeğin paketleri `crates/core/*`, eklenti kütüphaneleri `crates/libs/*`, dil sunucusu düzenleyici
+eklentilerinin yanında `editors/kompoz-lsp`.
 
 ```
 kompoz                  şemsiye paket, `use kompoz::prelude::*` (20. aşamada: ince varsayılan = çekirdek)
@@ -286,7 +288,7 @@ sapılmaz. Çekirdek: çalışma zamanı, eşyordamlar, grafik, metin, arayüz, 
 platformun yalnız temeli (pencere, olaylar, GPU, giriş, erişilebilirlik, pano). Medya (motor, çözücüler,
 HLS/DASH/Smooth Streaming, denetim ve oturum, mpv), WebView, FileKit, önizleme, Material 3 ve uyarlanabilir düzen,
 ikon setleri, gezinme, kaynaklar, Coil, Vico, Markdown, zengin metin, tablo ve küçük bileşen paketleri çekirdeğin
-dışındadır. Bağımlılığın yönü tersine çevrilir: `kompoz-platform` bugün medyayı, çözücüleri ve WebView'ı koşulsuz
+dışındadır. Kullanıcının kararları (2026-12-19): pano ve pano izleme çekirdekte kalır; medya dört birimdir, her biri kendi paketi ve şemsiye özelliği: `media` (motor, oynatıcı, ses oynatıcı, efektler), `media-streaming` (HLS, DASH, Smooth Streaming), `media-control` (denetim ve oturum), `media-codecs` (her çözücü ayrı özellik: av1, vpx, theora, opus, vorbis, flac, mp3 …); servisler (bildirimler, tepsi, kamera ve QR, gizli bilgi deposu, biyometrik doğrulama, titreşim, depolama birimleri ve klasör izleme, tek örnek, duvar kâğıdı renkleri, resim içinde resim) ayrı kütüphanelerdir, dosya iletişim kutuları FileKit'e gider; kütüphaneler bağlayıcı bölümlerindeki bir kayıtla (eklemek yeter; açık çağrı yedek) çekirdeğe kaydolur; platform iç parçaları (dlopen, D-Bus, JNI, HTTP, günlük) ayrı bir `kompoz-platform-sys` paketindedir; video çizimi ayrı bir `kompoz-video` kütüphanesidir; Kotlin ve makro API dizini kütüphane başına parçalardır; her kütüphanenin kendi Gradle modülü ve web JS modülü vardır; tek depo (`crates/core`, `crates/libs`). Özellik kuralları: KompozR paketleri birbirinin varsayılan özelliklerini açmaz (CI denetler), paketleme, prelude, `Icons` ve Kotlin dizini açık özellikleri izler, bir özelliği açmak prelude'a yalnız ad ekler (hiçbir adı silmez ya da başka öğeye bağlamaz), çakışan adlar Rust ve Kotlin için tek tablodan çözülür, her özellik tek başına ve önemli birleşimleriyle CI'da derlenir. Ayrıntı: tasarım notları (stage20 design). Bağımlılığın yönü tersine çevrilir: `kompoz-platform` bugün medyayı, çözücüleri ve WebView'ı koşulsuz
 çekiyor; bundan sonra her kütüphane kendi platform arka uçlarını (Media Foundation, GStreamer, Android Media3 köprüsü,
 WebView sunucuları …) kendisi taşır ve çekirdeğe kaydolur, çekirdek onların varlığını bilmez ve hiçbir yapılandırmada
 onları derlemez. Android'de her kütüphanenin Kotlin/Java sınıfları ve izinleri ayrı Gradle modülündedir (androidx'in
@@ -306,7 +308,7 @@ Ana dala ve etikete giden her şeyde tam CI yine koşar. Hazır paket deposu (1.
 gelir): uygulamayı kullananlara sistem kurulumu gerektirmeyen, geliştiricinin seçtiği parçalar (GStreamer parça
 parça, WPE WebKit üç yapıda, libmpv, lavapipe). Süreler önce ve sonra ölçülür, hedefler yazılır (çekirdek
 değişikliği, kütüphane değişikliği, belge değişikliği için ayrı ayrı) ve bütçe gibi denetlenir. Ölçüm önce ve sonra, `-p counter` ile tek başına: derlenen paket sayısı
-(bugün 166), derleme süresi, çalıştırılabilir dosya ve APK boyutu, açılış süresi. İlk karelerin takılmaları (40–58
+(aşamanın başında 137, ayrımdan sonra 108), derleme süresi, çalıştırılabilir dosya ve APK boyutu, açılış süresi. İlk karelerin takılmaları (40–58
 ms): profilde boru hattı derleme, glif çizimi, yol bölme ve
 hinter süreleri ayrı ayrı, nedenin bulunup giderilmesi, ilk açılış için hazır boru hattı listesi. kompoz-lsp ve Kotlin
 yazımı: uyarıların da Kotlin satırına eşlenmesi, imzaların Kotlin tipleriyle gösterilmesi, alakaya göre sıralanan

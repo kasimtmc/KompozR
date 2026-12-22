@@ -1,13 +1,13 @@
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.filekit.FileKitType
 import plyg.kompozr.filekit.name
 import plyg.kompozr.filekit.readString
 import plyg.kompozr.filekit.rememberFilePickerLauncher
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.FileKitType
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable

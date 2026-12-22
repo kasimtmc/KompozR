@@ -102,6 +102,124 @@ id = "com.example.notes"
 
 and give it to the app as the getting-started programs (part 1) do: `App::new("Hello").id(kompoz::app_id!())`. The macro reads that id at compile time (without one, the package's name), so the running app and its packages (part 13) say the same id, and the desktop finds the app's name and icon for its windows. At run time `FLATPAK_ID` (in a Flatpak's sandbox), then `KOMPOZ_APP_ID` (a launcher's or a test's), then the app's own id, then the program's name decide it; `kompoz::platform::system::app_id()` reads the result.
 
+## KompozR libraries and their installers
+
+Some KompozR libraries carry their own platform parts — mpv's player; the media engines of every platform
+(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 and MediaCodec, the web's `<video>` and KompozR's
+own player); the system's media controls (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
+Playing); the media sessions of Android and the web (`kompoz-media-session`); HLS, DASH and Smooth Streaming (each
+registering its format); the WebView's engines (`kompoz-webview`); FileKit's file dialogs (`kompoz-filekit`); the
+previews the app's entry runs instead of the app (`kompoz-preview`); and the system services (the secret store, the
+authentication prompt, the haptics engine, the camera, … below) —
+and install them as the platform starts (on Android also registering their natives as the app's library loads). The core platform names none
+of them, and an app without them builds none of them: a library is in the program only if the app depends on it. The core doesn't name them: a library registers itself
+by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by
+the library's rank, then its name), each once.
+
+An app on the umbrella `kompoz` crate writes nothing: the umbrella links the libraries whose features the app enables
+(Part 1, "Features"). An app that depends
+on the crates directly links the libraries it added once, in `main.rs` (or its Android library's `lib.rs`), by name —
+a library the program never names wouldn't be linked, and its installers wouldn't run:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session, kompoz_webview, kompoz_filekit);
+```
+
+A library's other halves come with it the same way. On Android it has a Gradle module of its own beside its crate
+(`kompoz-media/android` is `:kompoz-media`, with its manifest's permissions and services; `kompoz-webview/android`
+is `:kompoz-webview`, `kompoz-filekit/android` `:kompoz-filekit`, with FileKit's dialog activity; the app's
+settings.gradle.kts finds each crate's folder through `cargo metadata`, as `kompoz new --android` writes it). On
+the web it has a JavaScript module of its own, named in its manifest:
+
+```toml
+[package.metadata.kompoz.web]
+module = "src/web/media.js"            # a part of the page's glue: its `imports(glue)`
+files = ["src/web/decoder-worker.js"]  # served beside it
+```
+
+`kompoz web build` (and `package web`) walks the app's dependencies for such libraries, puts each module beside
+the page as `<crate>.js` and lists them in `libraries.js`, which the page loads after the platform's own part; the
+module's imports are those its crate's Rust declares, and what it tells the app comes back as records of its own kind
+(`kompoz_platform::backend::web::on_record`).
+
+Where a program can't be linked that way (a static library handed to another linker) or in a test, register one
+explicitly: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. A library's own crate writes `library!` once at its
+root, with the hooks it needs (`kompoz_platform_sys::library`: `on_register` once per process, `on_jni_load` on
+Android, `on_start` and `on_stop` per platform start, `on_info` for its line in `KOMPOZ_INFO=1`'s block,
+as the media library names its engine); `KOMPOZ_LOG_LIBRARIES=1` logs the libraries a platform starts.
+What a library's backend needs of the core beyond kompoz-platform-sys's FFI helpers (the shared `dl` loader, JNI, the
+HTTP client …) is the documented `kompoz_platform::backend` module: the display's peak and HDR headroom, the active
+media the core's picture-in-picture controls show, the web page's records and turns, its picked files and downloads,
+and the app entry's hook (`set_entry_hook`: what kompoz-preview runs instead of the app). The host's own window is
+`PlatformCallbacks::native_window` (and, for the desktop portal, `portal_parent_window`); a library's Android code
+reaches the app through the core module's public `KompozRuntime.applicationContext` and `KompozRuntime.activity`
+(`KompozActivity.kompozView()` its view).
+
+Each Android part has one Kotlin package: the core's (`KompozRuntime`, `KompozActivity`, `KompozService`, …) is
+`dev.kompozr`, a library's is `dev.kompozr.<library>` (`dev.kompozr.webview.KompozWebView`,
+`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.KompozMediaPlayer`), with a dot for each word of a crate's name
+(`kompoz-storage-volumes`: `dev.kompozr.storage.volumes`, `kompoz-media-dash`: `dev.kompozr.media.dash`). Its Gradle
+module's `namespace` is that package; `cargo xtask android-packages --check` checks both, and that every class the
+Rust side names (`find_class`, a JNI signature's `Ldev/kompozr/…;`, a `Java_dev_kompozr_…` symbol) is there.
+
+What moved out of the core in stage 20's third step, and the paths that changed:
+
+| Was | Is |
+|---|---|
+| `kompoz_platform::linux::webview` (WPE WebKit), the Windows, macOS, Android and web engines, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, installed by kompoz-webview's start hook |
+| `dev.kompozr.KompozWebView` in the core's Gradle module | `dev.kompozr.webview.KompozWebView` in `crates/libs/kompoz-webview/android` (`:kompoz-webview`) |
+| `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` and its kind also at the crate's root) |
+| `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, set per UI thread with `set_file_dialogs` (a test's own in place of the platform's) |
+| `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
+| `dev.kompozr.KompozFiles` and its manifest entry in the core's Gradle module | `dev.kompozr.filekit.KompozFiles` in `crates/libs/kompoz-filekit/android` (`:kompoz-filekit`) |
+| `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, run through `backend::set_entry_hook` |
+| `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (re-exported where it was) |
+
+A test that answered file dialogs through `rule.host().set_callbacks(…)` gives `set_file_dialogs(Some(…))` a
+`FileDialogs` instead; in Kotlin `FileKitType` is `plyg.kompozr.filekit.FileKitType`.
+
+### The system services as KompozR libraries
+
+Since stage 20 the system services are KompozR libraries too, each carrying its platforms' parts: `kompoz-secrets`
+(the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
+`kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
+camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
+`kompoz-notifications` (the app's notifications and long jobs, below) and `kompoz-tray` (the desktops' tray icons,
+`Tray` and `rememberTrayState`, with their notifications). The umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
+`kompoz::ui::haptics` stay); an app on the crates links those it added:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
+```
+
+On Android each has its Gradle module beside its crate (`:kompoz-haptics`, `:kompoz-camera`,
+`:kompoz-notifications`, …), which declares its own permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`,
+`POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …), merged into the app's manifest: the app's manifest declares none of
+them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
+`set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+
+The tray has no Android or web side: there `isTraySupported()` is `false` and a `Tray` shows nothing. Its backends are
+the library's own (the StatusNotifierItem and its watcher on Linux, the notification area on Windows, the status bar's
+items on macOS); on the headless platform it records what it was given (`kompoz::tray::RecordingTray`), and
+`kompoz::tray::trays()` lists the tray icons composed. What it takes from the core is documented in
+`kompoz_platform::backend`: an icon drawn into pixels (`paint_image`), a menu's items as the platforms show them
+(`menu_item`, and on Linux the dbusmenu the window menus share), the popup menu on Windows, the menu items and
+screen's height on macOS; a tray icon keeps the app running without a window through kompoz-ui's
+`WindowRegistry::hold_keep_alive`. The window menus exported over D-Bus for the global menu stay the core's.
+
+The core keeps what its own components and the app's structure need: `LocalHapticFeedback` (the system's feedback a
+long press or a text handle asks for), the run-time permissions, secure windows, whether a device has a camera (the
+media query's), the single instance's wish and the launches a running app hears (Android's new intents, a macOS
+bundle opened again), the wallpaper's palette that `dynamicColorScheme` reads (a part of the system's appearance, as
+the dark theme and the accent colour are), and picture-in-picture (a window of the app's, or the activity's mode on
+Android). What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
+and the media's, the hosts' lifecycle (`on_lifecycle_changed`), the provider of a permission a desktop asks for itself
+(`set_permission_provider`: the camera's, the notifications'), on Windows the platform's helper window, whose messages a
+library hooks (and its popup menu: a tray icon's), and on macOS what the Notification Center and the status bar's items
+need (`backend::macos`: the app's bundle, an image of several sizes, a menu's item; the Notification Center itself, one
+delegate for the process that the tray icons' notifications share, is `kompoz-notifications`'). On Android a library's Kotlin hears the intents that open the
+app through `KompozRuntime.addOpenedHandler` (a notification clicked).
+
 ## A single instance
 
 An app that should run once — an editor, a player, an app opened by links — asks for it as it starts: `App::new("Editor").single_instance(true)`, or `application(singleInstance = true)` in Kotlin's syntax. Launched again while it runs, the new process hands its command line, the directory it was started in and its activation token to the running one and ends (exit code 0) before it opens a window. The running app brings its window to the front (the launch's token makes that allowed: Wayland's xdg-activation, X11's startup notification, Windows' `AllowSetForegroundWindow`), opens an address among the arguments as a deep link (part 8), and gives the launch to its `SecondInstanceHandler`s: `args` (the program first), `cwd`, `activationToken`.
@@ -222,9 +340,17 @@ pub fn DrawnWith() {
 
 `activeGpuName()` (`active_gpu_name()`) names what draws, "Direct3D 11 · AMD Radeon RX 6600, feature level 11_1"; `active_gpu()` gives the API and the device's name as values. The log says it too as the window opens: `kompoz: renderer: KompozR on d3d11 (…)`.
 
-A package can be built for one backend: `cargo xtask windows-dist my-app --gpu-backend d3d11` (or `vulkan`, `software`, `auto`) builds the program with that choice, which then wins over the app's own. A Direct3D 11 package ships no software Vulkan (no lavapipe, no `vulkan-1.dll`): Direct3D 11 and WARP are part of Windows. The environment overrides both, for users and for debugging: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` or `auto` (a backend named there is the only one tried), `KOMPOZ_GPU_SOFTWARE=1` (on the CPU: WARP for Direct3D 11, lavapipe for Vulkan), `KOMPOZ_GPU_DEVICE=<part of a name>` (which GPU), `KOMPOZ_GPU_VALIDATION=1` (Direct3D's debug layer, where Windows' optional Graphics Tools are installed). KompozR passes over drivers it knows draw wrongly (none are listed yet; `KOMPOZ_GPU_BLOCK=<part of a name>` tries that path).
+A package can be built for one backend: `kompoz windows-dist --gpu-backend d3d11` (or `vulkan`, `software`, `auto`) builds the program with that choice, which then wins over the app's own. A Direct3D 11 package ships no software Vulkan (no lavapipe, no `vulkan-1.dll`): Direct3D 11 and WARP are part of Windows. The environment overrides both, for users and for debugging: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` or `auto` (a backend named there is the only one tried), `KOMPOZ_GPU_SOFTWARE=1` (on the CPU: WARP for Direct3D 11, lavapipe for Vulkan), `KOMPOZ_GPU_DEVICE=<part of a name>` (which GPU), `KOMPOZ_GPU_VALIDATION=1` (Direct3D's debug layer, where Windows' optional Graphics Tools are installed). KompozR passes over drivers it knows draw wrongly (none are listed yet; `KOMPOZ_GPU_BLOCK=<part of a name>` tries that path).
 
 On Direct3D 11 the app gets everything it gets on Vulkan: paths, clips, layers, effects and shadows, text and colour glyphs, images in their colour spaces, video frames shared with Windows' decoders without a copy (NV12, P010), HDR windows (HDR10 and scRGB while Windows' HDR is on), DirectComposition under native video layers, reading pixels back. A device Windows removes (a driver's reset, update or crash) is made again, and the window drawn again on it. See [the limits](../../limits.md).
+
+## OpenGL ES 3 and WebGL 2 for old hardware
+
+An app that must run where Vulkan or WebGPU can't be had — a GPU without a Vulkan driver, or with one KompozR passes over; a browser without WebGPU (Safari before 26, WebKit on Linux) — adds the `gles` library: `kompoz = { …, features = ["gles"] }` (an app on the crates directly adds `kompoz-gpu-gles` and names it once: `kompoz_platform::link_libraries!(kompoz_gpu_gles);`). It draws through OpenGL ES 3.0 (EGL on Linux — Wayland, X11 — and Android) and WebGL 2 on the web, with the same shaders as the other backends (their GLSL ES, generated from the same sources), the same pictures. An app without it carries none of it: neither the backend nor the shaders' GLSL ES.
+
+With it, the platform's automatic order takes it after its own backends: on Linux Vulkan on a GPU, then OpenGL ES on a GPU, then Vulkan on the CPU (lavapipe), then OpenGL ES on the CPU (llvmpipe: where there is no Vulkan driver at all); on Android Vulkan, then OpenGL ES; on the web WebGPU, then WebGL 2; headless runs (tests, shots) keep the native backend first, so their pictures stay lavapipe's. The app can choose it too: `GpuBackend.Gles` (`GpuBackend::Gles`), with the fallback as above; `KOMPOZ_GPU=gles` overrides both. There is no desktop OpenGL, and nothing on Windows or Apple's systems (the library registers nothing there).
+
+It has less than the other backends: no HDR windows, no video frames shared with the decoders without a copy (they are uploaded; the web copies a `<video>`'s frames), no GPU timing, pipelines compiled from source as the app runs (none kept between runs), 16-bit video planes only where the driver has `EXT_texture_norm16`. See [the limits](../../limits.md).
 
 ## The clipboard
 
@@ -461,13 +587,13 @@ FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal'
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.filekit.FileKitType
 import plyg.kompozr.filekit.name
 import plyg.kompozr.filekit.readString
 import plyg.kompozr.filekit.rememberFilePickerLauncher
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.FileKitType
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable
@@ -533,6 +659,7 @@ pub fn OpenNote() {
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.authentication.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
 import plyg.kompozr.material3.*
@@ -608,13 +735,13 @@ pub fn LockedNote(note: String) {
 }
 ```
 
-On Android, declare the prompt's permission in the app's `AndroidManifest.xml` (the user isn't asked for it). Without it `availability` and `authenticate` answer `MissingPermission`, and the log names the permission:
+The prompt is the KompozR library `kompoz-authentication` (the umbrella has it as `kompoz::authentication`). On Android its Gradle module, `:kompoz-authentication`, declares the prompt's permission (the user isn't asked for it), merged into the app's manifest. An app that takes it out of its merged manifest gets `MissingPermission` from `availability` and `authenticate`, and the log names the permission:
 
 ```xml
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 ```
 
-On Linux the prompt is the app's own polkit action, which its package installs. Write what the prompt says in the app's `Cargo.toml`, and `cargo xtask package linux` (part 13) adds the action; polkit reads it from `/usr/share/polkit-1/actions`, so a program run from its build folder has no prompt:
+On Linux the prompt is the app's own polkit action, which its package installs. Write what the prompt says in the app's `Cargo.toml`, and `kompoz package linux` (part 13) adds the action; polkit reads it from `/usr/share/polkit-1/actions`, so a program run from its build folder has no prompt:
 
 ```toml
 [package.metadata.kompoz]
@@ -639,6 +766,7 @@ import kotlinx.coroutines.launch
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.secrets.*
 import plyg.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
@@ -740,6 +868,7 @@ The web has no secret store: whatever a page keeps, any script of its origin rea
 package guide.platform
 
 import plyg.kompozr.foundation.*
+import plyg.kompozr.haptics.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*
@@ -817,7 +946,7 @@ pub fn Heart() {
 
 `capabilities()` says what the device can do: whether there is a vibrator, whether it vibrates stronger and weaker, which of Android's primitives it has. On Android the taps are the vibrator's own primitives where it has them, vibrations follow their sharpness on Android 16 hardware that can, and everything else is made of amplitudes, or of on and off; the user's touch feedback setting decides whether any of it is felt. On the web a phone's browser switches the motor on and off (Chrome on Android), on Linux phones feedbackd vibrates, a Mac's trackpad performs the ready-made effects; elsewhere the calls do nothing and give `false`.
 
-On Android the app's own manifest declares the permission (a normal one: the user isn't asked). Without it nothing plays, the log names the permission, and `capabilities().isPermissionMissing` is true:
+The engine is the KompozR library `kompoz-haptics` (the umbrella has it as `kompoz::haptics`); `LocalHapticFeedback`, the system's own feedback that the components ask for, stays the core's. On Android the library's Gradle module, `:kompoz-haptics`, declares the permission (a normal one: the user isn't asked), merged into the app's manifest. An app that takes it out of its merged manifest plays nothing, the log names the permission, and `capabilities().isPermissionMissing` is true:
 
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />
@@ -908,7 +1037,7 @@ pub fn Pairing(link: String) {
 }
 ```
 
-The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Camera2 on Android, AVFoundation on macOS, Media Foundation on Windows, V4L2 on Linux; the web and headless runs have none. On Android the app's manifest declares the permission (a dangerous one: the scanner asks the user at run time) and that the app runs without a camera; on macOS its Info.plist says why it uses one (`NSCameraUsageDescription`): without it the system would end the app as it asked, so KompozR doesn't ask, the camera is unavailable and the log says why:
+The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Camera2 on Android, AVFoundation on macOS, Media Foundation on Windows, V4L2 on Linux; the web and headless runs have none. The camera is the KompozR library `kompoz-camera` (the umbrella has it as `kompoz::camera`; `kompoz-qr` uses it). On Android its Gradle module, `:kompoz-camera`, declares the permission (a dangerous one: the scanner asks the user at run time) and that the app runs without a camera, merged into the app's manifest; on macOS its Info.plist says why it uses one (`NSCameraUsageDescription`): without it the system would end the app as it asked, so KompozR doesn't ask, the camera is unavailable and the log says why:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
@@ -917,7 +1046,7 @@ The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermissi
 
 ## The app's notifications and long jobs
 
-`LocalNotificationManager` is the app's own notifications, as Android's `NotificationManager` (a tray icon's `sendNotification` is still there for the desktops' tray). `notify(id, Notification(…))` shows one, or replaces the one shown under the same id in place (its text, its progress) without alerting again; `cancel(id)` takes it away. A `Notification` has, besides its title, text and type, up to a few buttons (`actions = listOf(NotificationAction(id, title))`), a `progress` (`NotificationProgress(progress, max = 100, indeterminate = false)`), a `channelId` and `ongoing` (the user can't swipe it away). `createNotificationChannel(NotificationChannel(id, name, importance))` makes an Android channel (elsewhere a quiet channel's notifications are silent). `requestPermission()` asks the user (it suspends until they answer; `true` where they allowed it), `areNotificationsEnabled()` says whether they did.
+`LocalNotificationManager` is the app's own notifications, as Android's `NotificationManager` (a tray icon's `sendNotification` is still there for the desktops' tray). They are the KompozR library `kompoz-notifications` (`kompoz::notifications`; `kompoz::ui::notifications` stays), its Android module `:kompoz-notifications`. `notify(id, Notification(…))` shows one, or replaces the one shown under the same id in place (its text, its progress) without alerting again; `cancel(id)` takes it away. A `Notification` has, besides its title, text and type, up to a few buttons (`actions = listOf(NotificationAction(id, title))`), a `progress` (`NotificationProgress(progress, max = 100, indeterminate = false)`), a `channelId` and `ongoing` (the user can't swipe it away). `createNotificationChannel(NotificationChannel(id, name, importance))` makes an Android channel (elsewhere a quiet channel's notifications are silent). `requestPermission()` asks the user (it suspends until they answer; `true` where they allowed it), `areNotificationsEnabled()` says whether they did.
 
 What the user does with a notification comes to the `NotificationActionHandler` composed last, as a `NotificationActionEvent`: its notification's id and the button's `actionId` (empty, `isDefault()`, where the notification itself was clicked). Events that come while none is composed wait for one; they come from any thread the platform tells them on.
 
@@ -1027,7 +1156,7 @@ pub fn Copier(files: i32) {
 }
 ```
 
-On Android the job runs in KompozR's foreground service, so that the system lets the app's process run while the user is elsewhere: `ForegroundServiceType.DataSync` (the default: for transfers; Android 15 gives such services six hours a day) or `ShortService` (a few minutes, for work that has to end soon; no permission of its own). Where the system stops the service (its time is up), the jobs are cancelled. Notifications need `POST_NOTIFICATIONS` on Android 13+, which `requestPermission()` asks for (on older ones it is granted). The app's manifest declares the permissions; the service, its broadcasts and the permission's activity come in KompozR's own manifest:
+On Android the job runs in KompozR's foreground service, so that the system lets the app's process run while the user is elsewhere: `ForegroundServiceType.DataSync` (the default: for transfers; Android 15 gives such services six hours a day) or `ShortService` (a few minutes, for work that has to end soon; no permission of its own). Where the system stops the service (its time is up), the jobs are cancelled. Notifications need `POST_NOTIFICATIONS` on Android 13+, which `requestPermission()` asks for (on older ones it is granted). The `:kompoz-notifications` module's manifest declares the permissions, the service and its broadcasts' receiver, merged into the app's (the permission's activity is the core's); the app's manifest declares none of them:
 
 ```xml
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -1036,10 +1165,12 @@ On Android the job runs in KompozR's foreground service, so that the system lets
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 ```
 
-Google Play asks apps that declare a foreground service why (the Play Console's foreground service declaration). An app that runs no long job can leave the service out of its merged manifest:
+Google Play asks apps that declare a foreground service why (the Play Console's foreground service declaration). An app that runs no long job can leave the service and its two permissions out of its merged manifest:
 
 ```xml
-<service android:name="dev.kompozr.KompozNotifications$JobService" tools:node="remove" />
+<service android:name="dev.kompozr.notifications.KompozNotifications$JobService" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
 ```
 
 The notifications' small icon is a white bell; an app names its own with the `dev.kompozr.notification_icon` meta-data of its `<application>` (a drawable). A click on a notification opens the app and is told to the handler; its buttons are told without opening it.
@@ -1136,6 +1267,7 @@ package guide.platform
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.storage.volumes.*
 import plyg.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
@@ -1481,7 +1613,7 @@ device; `OFF` never (such a video's track is then reported not playable).
   DASH renditions the browser can't decode (AV1 or VP9 its Media Source Extensions don't take) play through the same
   decoders, and stored downloads play offline from Cache Storage. On a cross-origin isolated page (served with
   `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, the app built with
-  `cargo xtask web build --threads`) AV1 and VP9 decode on several threads, so 1080p keeps up; elsewhere on the
+  `kompoz web build --threads`) AV1 and VP9 decode on several threads, so 1080p keeps up; elsewhere on the
   worker's one thread. See [the reference](../../reference/en/software-video-decoders.md) for hosting it.
 - **Headless**: KompozR's own engine plays these codecs, the same on every machine.
 
@@ -1736,7 +1868,7 @@ names (MP4/MOV boxes, Matroska tags; Apple Log as AVFoundation tags it), the HDR
 scene's peak steers the tone mapping; read from the file's own samples where the platform's decoder doesn't hand it
 over — not on the web, whose browsers give no frame's metadata) and Dolby Vision, played by the platform's Dolby
 Vision decoder, else by its compatible base layer; a profile 5 stream on a device without a Dolby Vision decoder is a
-`VideoPlayerError::CodecError` saying so, never a picture in wrong colours. `kompoz_graphics::video::container::probe`
+`VideoPlayerError::CodecError` saying so, never a picture in wrong colours. `kompoz_video::container::probe`
 gives an app the same reading of a file (`ContainerColor { log, dolby_vision, hdr10plus }`), to say what a library's
 videos are before they play.
 
@@ -1819,8 +1951,8 @@ supported there yet (see the limits).
 renderer and option mpv has, its picture inside the app's window. libmpv isn't linked: it is loaded as the app runs
 (`libmpv.so.2`; `libmpv-2.dll` on Windows; `libmpv.2.dylib` on macOS, Homebrew's places too), so an app builds and
 runs where it isn't installed, and says so there. On Linux an app's AppImage and Flatpak ship their own libmpv
-beside the program (`cargo xtask package linux`), loaded first; on Windows its folder and zip ship `libmpv-2.dll`
-beside the program (`cargo xtask windows-dist` and `package windows` with `--mpv`: see the tools chapter's
+beside the program (`kompoz package linux`), loaded first; on Windows its folder and zip ship `libmpv-2.dll`
+beside the program (`kompoz windows-dist` and `package windows` with `--mpv`: see the tools chapter's
 packaging), which Windows loads first. `KOMPOZ_MPV_LIBRARY=<file>` loads another file, `KOMPOZ_NO_MPV=1` none.
 
 `rememberMpvPlayerState(options)` makes an mpv instance for as long as the composition holds it (its options set
@@ -1968,6 +2100,7 @@ swipe shows them a moment).
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.folder.watch.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*

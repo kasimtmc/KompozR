@@ -63,7 +63,11 @@ looked at by hand. The rest below has not been tried by hand.
 
 macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), never on a real Mac.
 
-- VoiceOver and Accessibility Inspector have not been tried; accessibility is tested in process.
+- VoiceOver has run only on CI's virtual Mac. Each run checks a test window read from another process through the
+  Accessibility API, as VoiceOver reads it (roles, labels, values, frames, parents, actions, focus, Tab,
+  notifications), and VoiceOver's cursor moved over it (what it says, its action on a button and a switch). The
+  rotor, quick nav, the trackpad commander, braille, lists, grids, dialogs and scrolling with VoiceOver, Accessibility
+  Inspector and a real Mac have not been tried.
 - Input methods: the press-and-hold accent menu, Japanese reconversion away from the caret and dictation
   corrections have not been tried.
 - Status items and notifications by hand (real clicks, the dark menu bar, the permission prompt, banners) and window
@@ -80,16 +84,23 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   frame-rate vote categories, dynamic colors from a real wallpaper, drags from and to other apps.
 - Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
   emulator can't simulate one.
-- Older or low-end devices without Vulkan (roughly before Android 7) are not supported: there is no OpenGL ES
-  backend.
+- (stage 20) A device whose Vulkan driver is missing or on the broken-driver list draws through OpenGL ES 3 where
+  the app added the `gles` library (kompoz-gpu-gles); without it, it isn't supported. The OpenGL ES backend has run on
+  one phone (Xiaomi 14 Ultra, Adreno 750, `KOMPOZ_GPU=gles`): it draws, and its EGL surface is made again as the
+  SurfaceView's window changes (turned, sent to the background and back); not on the emulator, nor on a device
+  without Vulkan.
 - Each popup and dialog has its own `WindowInfo` (as Compose's own windows), but its window focus is KompozR's: the
   topmost focusable one is focused while the activity's window is; a popup that shows above a dialog the system draws
   (another app's, the input method's picker) isn't told apart.
 - An activity made again in the same process keeps the app's composition and all its state; what lives in the
   activity's own objects of an app's Java or Kotlin code (fields of its `KompozActivity` subclass) is the activity's,
   made anew. A process the system kills is started again from nothing (the saved state of `rememberSaveable` aside).
-- The accessibility tree of what shows doesn't leave out nodes covered by their siblings.
-- Hot restart (`cargo xtask dev android`) has not been run on a device or emulator yet.
+- (stage 20) The accessibility tree and content capture leave out the nodes covered by the siblings drawn over them,
+  as Compose's Android does (each node told with the part of its touch bounds nothing covers); the desktops and the
+  web keep them, as Compose Desktop does. Tested in process (the host's tree as Android reads it) and on one
+  phone (Xiaomi 14 Ultra: a button under a surface is gone from `uiautomator dump`); TalkBack not walked yet.
+- Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
+  of the framework's is built, installed or restarted with its state kept, with Gradle and without it (stage 20); not on the emulator.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
 - Precision pointer sizing (smaller components while a mouse and keyboard are attached) isn't turned on: Android's
   input devices aren't listened to, so it stays off as on the desktop.
@@ -100,7 +111,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Web
 
-- Browsers without WebGPU are not supported: there is no WebGL 2 backend.
+- (stage 20) Browsers without WebGPU (Safari before 26, WebKit on Linux, a browser with it turned off) draw through
+  WebGL 2 where the app added the `gles` library (kompoz-gpu-gles); without it they aren't supported.
 - Tested in headless Chrome (SwiftShader's WebGPU) and Firefox only; no real GPU in CI. Headless Chrome with a real
   NVIDIA GPU lost its device in local runs.
 - The IME (hidden text area), clipboard, drops and the saved state in `sessionStorage` are verified by unit tests
@@ -108,16 +120,52 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - An app's drag can leave the page only when it began with the browser's `dragstart` (a press held and moved), not
   when it leaves the canvas later.
 - The file pickers have not been opened in a real browser (headless browsers can't show them).
-- Hot restart (`cargo xtask dev web`) has not been run in a real browser yet.
+- Hot restart (`kompoz dev web`) has not been run in a real browser yet.
 - A pen's tilt is not passed on.
+- (stage 20) Touch selection: tried on a real phone (Chrome on Android 16) for the selection and its handles and
+  for typing Turkish with the keyboard's suggestions. The text toolbar and the keyboard kept up while the selection
+  moves are checked in headless Chrome (CDP's touch events: Copy, Cut, Paste — of the app's copy and of another
+  app's — written to and read from the clipboard) and by `cargo xtask web test`'s script; on a phone they are still
+  to be tried. The toolbar is the page's own element, not the browser's menu (no Share, Translate or the system's
+  other items); Paste is offered in a field even when the clipboard is empty (the page can't know without asking),
+  and the first Paste asks the browser's permission (Chrome) or shows its paste button (Safari, Firefox); in a page
+  served over plain http (not localhost) the browser has no Clipboard API, so Paste pastes only what the app copied.
+  Autofill is never offered on the web.
 
 ## GPU and rendering
 
-- Backends: Vulkan, Metal, WebGPU and (on Windows) Direct3D 11 only; no OpenGL ES, WebGL 2 or Direct3D 12 (see
-  Android and Web). Direct3D 11 needs feature level 11_0: 10_x hardware draws on WARP instead.
+- Backends: Vulkan, Metal, WebGPU, (on Windows) Direct3D 11 and (stage 20, with the `gles` library: Linux, Android,
+  the web) OpenGL ES 3.0 / WebGL 2; no desktop OpenGL, OpenGL ES 2 or Direct3D 12. Direct3D 11 needs feature level
+  11_0: 10_x hardware draws on WARP instead.
+- (stage 20) OpenGL ES 3 / WebGL 2 (kompoz-gpu-gles), the backend of old and limited hardware, draws what the others
+  draw with the same shaders (their GLSL ES 3.00), but has less: no HDR output (EGL's windows and WebGL's canvas are
+  shown in SDR); no zero-copy video (no dmabuf, `AHardwareBuffer` or shared texture is imported: decoded frames are
+  uploaded, the web's `<video>` frames copied with `texSubImage2D`); no GPU timing; pipelines made on the render
+  thread only (none warmed on another), and compiled from source as the app runs (no pipeline cache: a pipeline's
+  first use takes longer, every run); `R16`/`Rg16` textures only with `EXT_texture_norm16` (video planes fall back to
+  half floats), float targets only where the driver can draw into them (`EXT_color_buffer_float` or
+  `_half_float`, OpenGL ES 3.2); the window drawn into a texture and copied to the window's buffer at each frame's
+  end (no age of the buffer kept: every frame drawn whole); WebGL can't wait for the GPU (its frames are the
+  browser's to pace). Linux's automatic order takes it after Vulkan on a GPU and before Vulkan on the CPU (lavapipe),
+  on a GPU only there: a renderer on the CPU (llvmpipe, softpipe, SwiftShader) is passed over for lavapipe, and taken
+  only after it (a system with no Vulkan driver at all), or when the app or `KOMPOZ_GPU=gles` chooses OpenGL ES;
+  Android's after Vulkan; the web's after WebGPU; the headless platform's (tests, shots) keeps Vulkan first. A
+  window's frames keep their alpha while it shows what is behind it (a transparent window, a native video layer
+  under it: Wayland's EGL buffers ARGB, an X11 window's configuration its visual's); a WebGL canvas always has an
+  alpha channel (a context's can't change as a native layer comes), made opaque at each frame's end while nothing
+  shows through it. It has run the GPU tests on Linux (Mesa's Intel driver and llvmpipe, NVIDIA's), on the web in
+  headless Chrome, Firefox (on Xvfb, llvmpipe: headless Firefox on Linux makes no WebGL context) and WebKit; CI
+  runs the Counter and the native video layer in its Wayland (Weston) and X11 (Xvfb) windows on llvmpipe; real
+  windows ran on a laptop's Intel iGPU and NVIDIA RTX 4060 under KDE Plasma's Wayland session and its Xwayland (the
+  Counter clicked and resized, the native video layer, a transparent window); on Android one phone (Adreno 750) by
+  hand. A window's GPU is the window system's (the screen's; PRIME's offload GPU with `__NV_PRIME_RENDER_OFFLOAD=1`
+  or `DRI_PRIME=1`) unless `KOMPOZ_GPU_DEVICE` or the Discrete priority asks for another
+  (`EGL_EXT_explicit_device`; where that GPU can't draw for the display, as under a nested compositor, the window
+  system's again); a device without a window picks among EGL's devices as Vulkan picks its GPUs.
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
-  the app's cache directory after. It is compiled unoptimized (the driver optimizes it as it makes its own code):
+  the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,
+  misses and the time spent compiling). It is compiled unoptimized (the driver optimizes it as it makes its own code):
   optimized by `d3dcompiler_47.dll`, its branches drew wrongly on AMD's driver. Its swapchain is FLIP_DISCARD: every frame copies the kept frame whole into it (Vulkan's reuses what an image still holds). A
   removed device (TDR) is made again and everything drawn again; Vulkan doesn't recover from a lost device yet.
   Three-plane shared video textures (I420) aren't imported (Windows' decoders give NV12 and P010).
@@ -235,7 +283,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Compose's Android controller relaunches its activity with it.
 - KompozR has no notifications of its own: an app makes its notification's `PendingIntent` from `androidIntentUri`'s
   intent (`Intent.parseUri`) in its own Android code. The app's activity needs an intent filter for its links' scheme
-  (the showcase's has `kompoz`; `cargo xtask new --android`'s has none until the app adds its own).
+  (the showcase's has `kompoz`; `kompoz new --android`'s has none until the app adds its own).
 - A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
 
 ## Rust syntax
@@ -321,7 +369,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
   formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
   error saying so. Android's is Media3's ExoPlayer (1.11), from KompozR's `:kompoz-media` Gradle module (the
-  showcase's and `cargo xtask new --android`'s include it), or KompozR's own MediaCodec engine (in an app without
+  showcase's and `kompoz new --android`'s include it), or KompozR's own MediaCodec engine (in an app without
   it, or when asked for: "Android has two engines" below). Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
   `<video>` per session.
@@ -330,7 +378,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   KompozR's own software decoders give (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; every engine's where the
   platform can't decode a video: below): three planes at 4:2:0, 4:2:2, 4:4:0 or 4:4:4, 8, 10 or 12 bits; RGB coded in planes (VP9's sRGB, AV1's
   identity matrix); luma alone (AV1's monochrome, shown grey). Their frames are handed over without a copy
-  (`video::software` in kompoz-graphics) and uploaded as planes; tests compare each layout with FFmpeg's own
+  (kompoz-video's `software`) and uploaded as planes; tests compare each layout with FFmpeg's own
   conversion. Subsampled chroma is interpolated by the renderer's shader itself, in 32-bit floats, not by the GPU's
   texture filter (which works at 8 bits on most GPUs and short of 16 bits on Apple's): the same on every GPU, within
   float arithmetic of an exact conversion. Every matrix of H.273 is converted as it
@@ -346,12 +394,26 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   constant luminance through its OETF; tests compare each with zimg's linear light. Only what is left unspecified
   (2) or reserved is guessed: BT.601 or BT.709 by the picture's height. Linux: a VA-API decoder's dmabufs
   imported where they are when the renderer's GPU is the decoder's (else, and for software decoders, the planes in
-  memory, uploaded: one copy, no conversion on the CPU); NVIDIA's own decoders give frames in memory (NVDEC's CUDA memory isn't
-  imported). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures
+  memory, uploaded: one copy, no conversion on the CPU). (stage 20) NVIDIA's own decoders (GStreamer's `nvh264dec`,
+  `nvh265dec`, `nvav1dec`, `nvvp9dec`…: NVDEC's) give frames in CUDA's memory where the renderer draws on that NVIDIA
+  GPU with Vulkan: CUDA can't hand its memory to Vulkan as it is, so it copies each frame, inside the GPU, into images
+  the renderer made and exported to it (one copy in video memory, none through the CPU or across the bus; NV12, P010,
+  P012, 4:4:4 and G'B'R' at 8 bits; the CUDA driver API and GStreamer's CUDA library loaded at run time only then).
+  Where another GPU draws (a laptop's integrated one: the automatic choice), with OpenGL ES, without CUDA or with
+  `KOMPOZ_NO_CUDA=1`, they give frames in memory as before (copied out of the GPU by the decoder, uploaded again).
+  Measured here (an RTX 4060 laptop GPU beside an Intel one; a release build drawing each frame): 1080p60 H.264 from
+  about 37 % of a core to 19 %, 4K30 10-bit HEVC from about 76 % to 34 % (187 MB and 746 MB a second no longer
+  copied across the bus each way). Where the renderer draws on the GPU of the VA-API decoders GStreamer picks (the
+  dmabuf path above), those decoders now rank above NVIDIA's (GStreamer ranks both the same, and NVIDIA's came first
+  by name): a laptop drawing on its integrated GPU decodes there, its frames imported where they are and the NVIDIA
+  GPU left asleep (here 1080p60 from about 66 % of a core to 38 %, 4K30 10-bit from 148 %, frames dropped, to 69 %);
+  a codec its VA-API driver doesn't decode still goes to NVIDIA's. mpv's player (kompoz-mpv) needs none of this: mpv
+  decodes with NVDEC into the OpenGL it draws with on the renderer's GPU itself (checked here: `hwdec-current`
+  `nvdec`, drawn into dmabufs). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures
   shared with Vulkan where both are on the same adapter (else read back into memory: a software Vulkan such as
-  lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture and dmabuf paths are tested where there is a
-  GPU (the dmabuf one on this machine's Intel GPU; the Direct3D 11 one has no GPU on CI: its import isn't run
-  there).
+  lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture, dmabuf and CUDA paths are tested where there
+  is a GPU (the dmabuf one on this machine's Intel GPU, the CUDA one on its NVIDIA GPU — an RTX 4060 laptop GPU,
+  driver 620 —, skipped elsewhere; the Direct3D 11 one has no GPU on CI: its import isn't run there).
 - (stage 18) AV1, VP9, VP8 and Theora decoded by KompozR itself (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`) where
   the platform has no decoder for the video, its profile or depth (`ExtensionRendererMode.ON`, the default), for every
   such video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; on the web only
@@ -574,7 +636,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   the curve's published inverse → linear → its gamut made BT.709's with a film-like curve, or BT.2020 PQ with diffuse
   white at 203 cd/m² for an HDR view), a `.cube` LUT (`Lut3d::parse_cube`, 3D or 1D, any size and domain; at the input
   or the display stage), or both composed into one 33³ table. What the container says is read the same way by every
-  engine (kompoz-graphics' `video::container`): a log curve from the camera's metadata strings in an MP4/MOV's
+  engine (kompoz-video's `container`): a log curve from the camera's metadata strings in an MP4/MOV's
   `udta`/`meta`/`uuid`/`XMP_` boxes or a Matroska file's tags and info (Sony's XAVC XML, Apple's, phones'), only where
   the camera names it — DJI, Nikon, Xiaomi, Samsung and other unpublished curves are reported as an unknown log (shown
   as it is; viewable with the maker's LUT); macOS also takes Apple Log as AVFoundation tags its pixel buffers. The
@@ -709,7 +771,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - `AndroidEmbeddedExternalSurface`'s frames are drawn by GLES into an RGBA image, copied and uploaded (as the media
   player's Android frames are): dearer than the other one, for a picture that must take part in the UI's effects.
 - Picture-in-picture: the app's manifest must allow it (`android:supportsPictureInPicture="true"` on its activity:
-  the showcase's does, `cargo xtask new`'s template says where); an aspect ratio outside Android's 1:2.39 to 2.39:1 is
+  the showcase's does, `kompoz new`'s template says where); an aspect ratio outside Android's 1:2.39 to 2.39:1 is
   brought within it; an action's icon is an encoded image or a drawable named by its package and name (the system's
   `android` media icons), not a vector; auto-enter before Android 12 is KompozActivity's `onUserLeaveHint`. The title,
   subtitle, close action and expanded aspect ratio need Android 13; auto-enter and seamless resize Android 12.
@@ -1003,7 +1065,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   time. What the page hands the Notification API and a hidden page's turns are checked headlessly (`cargo xtask web
   notifications-check`); what Edge on Windows then shows (the notification center's progress going on,
   the toast's first state) was checked by hand, not here.
-- Headless and in tests: no notifications unless the test gives its own (`RecordingNotifications`).
+- Headless and in tests: notifications written down, not shown (a `RecordingNotifications` each time a headless
+  platform starts, allowed); a test gives its own to read them (`set_notifications_backend`).
 
 ## Scrolling with a mouse
 
@@ -1132,10 +1195,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
   directory.
 - Hot restart and previews: file watchers on Windows and macOS are compiled but have not run on those systems.
-- `cargo xtask dev` and `cargo xtask preview` take packages of KompozR's own workspace only (an app made with
-  `cargo xtask new --path examples`): an app made elsewhere is packaged through `cargo kompoz package …
-  --manifest-path Cargo.toml`, but has no hot restart or previews. `cargo xtask dev android` builds the showcase's
-  Gradle project with the app's code, not an app's own `android/` project.
+- The `kompoz` tool is installed from its Git repository until it is published on crates.io, and a new app takes
+  KompozR from Git at a release tag until KompozR is published there (`kompoz new --framework` names another source).
 
 ## Packaging and release
 

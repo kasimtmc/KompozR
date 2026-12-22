@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's notifications (KompozNotifications), merged into the app's manifest: the permission to notify (a
+     dangerous one on Android 13+, asked at run time through the core's KompozPermissions), the buttons' broadcasts and
+     the long jobs' foreground service (dataSync; shortService for short ones) with its permissions. An app that runs
+     no long job may take the service and its two permissions out of its merged manifest (tools:node="remove"), so
+     that Google Play doesn't ask it about foreground services. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <application>
+        <receiver
+            android:name="dev.kompozr.notifications.KompozNotifications$Receiver"
+            android:exported="false" />
+        <service
+            android:name="dev.kompozr.notifications.KompozNotifications$JobService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|shortService" />
+    </application>
+</manifest>

@@ -1,13 +1,13 @@
-# Sıcak yeniden başlatma: `cargo xtask dev`
+# Sıcak yeniden başlatma: `kompoz dev`
 
-`cargo xtask dev` uygulamanın kaynaklarını izler ve her kaydedişte uygulamayı yeniden derleyip yeni derlemeyi eskisinin yerine başlatır. Uygulamanın kaydettiği durum yeniden başlatmadan sonra da yerindedir, penceresi de olduğu yerde kalır; böylece değişikliğinizi kaldığınız yerde görürsünüz.
+[`kompoz` aracının](https://github.com/kasimtmc/kompoz-tool) bir komutu olan `kompoz dev`, uygulamanın kaynaklarını izler ve her kaydedişte uygulamayı yeniden derleyip yeni derlemeyi eskisinin yerine başlatır. Uygulamanın kaydettiği durum yeniden başlatmadan sonra da yerindedir, penceresi de olduğu yerde kalır; böylece değişikliğinizi kaldığınız yerde görürsünüz.
 
 ```bash
-cargo xtask dev -p counter                 # bu bilgisayarda (varsayılan: masaüstü)
-cargo xtask dev web -p counter             # tarayıcıda: http://127.0.0.1:8765/
-cargo xtask dev android -p showcase        # bir cihazda ya da öykünücüde (adb)
-cargo kompoz dev                           # başka bir yerde yapılmış bir uygulamanın klasöründe (`cargo xtask new`)
-cargo xtask dev --manifest-path ../my-app/Cargo.toml
+kompoz dev                                 # uygulamanın klasöründe, bu bilgisayarda (varsayılan: masaüstü)
+kompoz dev web                             # tarayıcıda: http://127.0.0.1:8765/
+kompoz dev android                         # bir cihazda ya da öykünücüde (adb)
+kompoz dev -p counter                      # bulunduğunuz çalışma alanının bir paketi (KompozR'ın kopyasında: örnekleri)
+kompoz dev --manifest-path ../my-app/Cargo.toml
 ```
 
 ## Ne korunur
@@ -25,8 +25,8 @@ Düz `remember` durumu, süreç ölümünde olduğu gibi baştan başlar. Yenide
 
 | Seçenek | |
 | --- | --- |
-| `-p <paket>` | Uygulamanın paketi, KompozR'ın çalışma alanından biri. |
-| `--manifest-path <Cargo.toml>` | Bildirim dosyasıyla uygulama: başka bir yerde yapılmış, kendi çalışma alanında derlenen bir uygulama. Bu da `-p` de yoksa bulunulan klasörün Cargo.toml'u (bir uygulamanın klasöründe `cargo kompoz dev` çalıştığında). |
+| `-p <paket>` | Uygulamanın paketi, aracın içinde çalıştığı çalışma alanından biri. |
+| `--manifest-path <Cargo.toml>` | Bildirim dosyasıyla uygulama: herhangi bir yerde, kendi çalışma alanında derlenen bir uygulama. Bu da `-p` de yoksa bulunulan klasörün Cargo.toml'u. |
 | `--bin <ad>` | Birden çok programı varsa hangisi. |
 | `--release` | Yayın derlemesi. |
 | `--headless` | Masaüstü: uygulama ekransız platformda (`KOMPOZ_HEADLESS=1`), betikler ve sürekli tümleştirme için. |
@@ -51,10 +51,10 @@ Düz `remember` durumu, süreç ölümünde olduğu gibi baştan başlar. Yenide
 
 Uygulamayı kendiniz kapatırsanız `dev` bekler: bir sonraki değişiklik onu yeniden başlatır. Ctrl+C `dev`'i ve uygulamayı bitirir.
 
-**Web.** Uygulama web için derlenir (`cargo xtask web build` gibi) ve sunulur. Sunulan sayfa sunucuya bir sonraki derlemeyi sorar ve olunca yeniden yüklenir; web platformu uygulamanın durumunu, her yeniden yüklemede olduğu gibi, sekmenin `sessionStorage`'ında tutar. Başarısız bir derleme sayfayı olduğu gibi bırakır ve bunu konsoluna yazar.
+**Web.** Uygulama web için derlenir (`kompoz web build` gibi) ve sunulur. Sunulan sayfa sunucuya bir sonraki derlemeyi sorar ve olunca yeniden yüklenir; web platformu uygulamanın durumunu, her yeniden yüklemede olduğu gibi, sekmenin `sessionStorage`'ında tutar. Başarısız bir derleme sayfayı olduğu gibi bırakır ve bunu konsoluna yazar.
 
-**Android.** Uygulama kendi Gradle projesinindir, `cargo xtask new --android`'in bildirim dosyasının yanına yaptığı `android/` klasörü: uygulama kimliği `[package.metadata.kompoz]` kimliği, etkinliği o kimliğin `MainActivity`'sidir. Böyle bir projesi olmayan, KompozR'ın çalışma alanındaki bir paket vitrinin Gradle projesiyle, `-Pkompozr.crate=<paket>` ile derlenir: `showcase` için vitrinin kendi uygulaması, başka bir paket için `dev.kompozr.showcase.<paket>` (adındaki `-` yerine `_`). Önce cihazın ABI'si için derlenip kurulur. Ondan sonra Rust'taki (ya da Kotlin yazımının bir `.kt` dosyasındaki) bir değişiklik, Gradle derlemesinin yaptığı gibi yalnızca kitaplığı cargo-ndk ile yeniden derler, uygulamanın kendi dosyalarına iter (`run-as`: yani bir hata ayıklama derlemesi) ve uygulamayı bir süreç ölümünden geçirerek geri getirir: HOME (Android etkinliğin durumunu kaydeder), `am kill`, `am start`. `KompozActivity` hata ayıklanabilir bir uygulamada itilen kitaplığı APK'dakinden önce yükler; bir yayın derlemesi ona hiç bakmaz. Bir Gradle projesinin kendi dosyalarındaki (Kotlin'i, bildirim dosyası, kaynakları) bir değişiklik APK'yı yeniden derleyip kurar; kurulum uygulamayı bitirir, durumu o zaman baştan başlar.
+**Android.** Uygulama kendi Gradle projesinindir, `kompoz new --android`'in bildirim dosyasının yanına yaptığı `android/` klasörü, ya da böyle bir klasörü olmayan uygulama için aracın aynı şablondan onun hedef dizininde yaptığı proje (`target/kompoz/android/<paket>/`): uygulama kimliği `[package.metadata.kompoz]` kimliği, etkinliği o kimliğin `MainActivity`'sidir. Önce cihazın ABI'si için derlenip kurulur: uygulamanın boş etkinliğinden başka kendi Kotlin'i yoksa ve KompozR'ın hazır Android köprüleri onun KompozR'ına uyuyorsa Gradle'sız ve JDK'sız (`kompoz package android`'in derlediği gibi), yoksa Gradle ile; araç nedenini söyler. `--gradle` ve `--no-gradle` seçer, `--bridges <dizin>` köprülerin yerini verir. Yol her kurulumda yeniden seçilir. Ondan sonra Rust'taki (ya da Kotlin yazımının bir `.kt` dosyasındaki) bir değişiklik, Gradle derlemesinin yaptığı gibi yalnızca kitaplığı cargo-ndk ile yeniden derler, uygulamanın kendi dosyalarına iter (`run-as`: yani bir hata ayıklama derlemesi) ve uygulamayı bir süreç ölümünden geçirerek geri getirir: HOME (Android etkinliğin durumunu kaydeder), `am kill`, `am start`. `KompozActivity` hata ayıklanabilir bir uygulamada itilen kitaplığı APK'dakinden önce yükler; bir yayın derlemesi ona hiç bakmaz. Uygulamanın Android projesinin kendi dosyalarındaki (Kotlin'i, bildirim dosyası, kaynakları) bir değişiklik APK'yı aynı yoldan yeniden derleyip kurar; kurulum uygulamayı bitirir, durumu o zaman baştan başlar.
 
 ## Kendi uygulamanızda
 
-Eklenecek bir şey yok: `App::run`, `application` ve `single_window_application` bu değişkenleri okur. Aynı değişkenler `xtask` olmadan da çalışır: kaydedilen durumunu çalıştırmalar arasında korumak için uygulamanızı `KOMPOZ_STATE_FILE=state.bin` ile çalıştırın.
+Eklenecek bir şey yok: `App::run`, `application` ve `single_window_application` bu değişkenleri okur. Aynı değişkenler `kompoz dev` olmadan da çalışır: kaydedilen durumunu çalıştırmalar arasında korumak için uygulamanızı `KOMPOZ_STATE_FILE=state.bin` ile çalıştırın.

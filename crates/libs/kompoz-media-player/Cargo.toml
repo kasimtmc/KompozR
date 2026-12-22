@@ -1,0 +1,52 @@
+[package]
+name = "kompoz-media-player"
+description = "KompozR's video player (Nucleus's media-player, ComposeMediaPlayer's successor: VideoPlayerState, VideoPlayerSurface, playlists, tracks, SRT and WebVTT subtitles drawn over the picture, fullscreen, thumbnails) over kompoz-media-engine's playback"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.4.0" }
+kompoz-media-effect = { path = "../kompoz-media-effect", version = "0.4.0" }
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+# (video_surface: the player's surface drawn by the app core on the headless platform)
+kompoz-gpu = { path = "../../core/kompoz-gpu" }
+kompoz-platform = { path = "../../core/kompoz-platform" }
+
+# (stage 20) video_surface through OpenGL ES too (`KOMPOZ_GPU=gles`): the backend kompoz-gpu-gles registers.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dev-dependencies]
+kompoz-gpu-gles = { path = "../kompoz-gpu-gles" }
+
+# Nucleus's media-player tests (VideoPlayerStateTest, VideoPlayerSurfaceTest, SrtParserTest, WebVttParserTest,
+# SubtitleTrackTest, VideoPlayerErrorTest, VideoMetadataTest) and KompozR's own of the surface: its frames drawn
+# with each content scale, the subtitles and cues over them, the overlay, fullscreen, thumbnails — over the
+# scripted test engine.
+[[test]]
+name = "media_player"
+harness = false
+
+# (stage 17 V6d) The video player's surface drawn by the app core on the headless platform (a GPU device: lavapipe in
+# CI): an upright phone's picture in the page and fullscreen, its shape kept, an anamorphic video's frames.
+[[test]]
+name = "video_surface"
+harness = false

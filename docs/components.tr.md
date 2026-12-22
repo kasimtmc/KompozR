@@ -36,13 +36,10 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 - *back*: `BackHandler`, `PredictiveBackHandler`
 - *clipboard_watch*: `ClipboardChangedEffect`
 - *draw*: `Group`, `Path`, `RenderVectorGroup`
-- *folder_watch*: `FolderWatchEffect`
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
-- *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *storage_volumes*: `StorageVolumeChangeHandler`
-- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
+- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Window`
 
 **Değiştiriciler**
 
@@ -58,12 +55,10 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 **Durum ve etkiler**
 
 - *draw*: `rememberGraphicsLayer`, `rememberVectorPainter`
-- *haptics*: `rememberHapticPlayer`
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
-- *storage_volumes*: `rememberStorageVolumes`
 - *text*: `rememberTextMeasurer`
-- *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberNotification`, `rememberPopupPositionProviderAtPosition`, `rememberTrayState`, `rememberWindowState`
+- *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberPopupPositionProviderAtPosition`, `rememberWindowState`
 
 ## foundation
 
@@ -624,6 +619,50 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 
 - *indicators*: `DotsProgressIndicator`, `GradientCircularProgressIndicator`, `PulsingLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `StripedLinearProgressIndicator`
 - *thumbs*: `HaloThumb`, `MorphThumb`, `SunThumb`
+
+## services
+
+### kompoz-folder-watch — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `FolderWatchEffect`
+
+### kompoz-storage-volumes — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `StorageVolumeChangeHandler`
+
+**Durum ve etkiler**
+
+- *(kök)*: `rememberStorageVolumes`
+
+### kompoz-haptics — KompozR'ın kendi
+
+**Durum ve etkiler**
+
+- *(kök)*: `rememberHapticPlayer`
+
+### kompoz-notifications — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `NotificationActionHandler`
+
+**Durum ve etkiler**
+
+- *data*: `rememberNotification`
+
+### kompoz-tray — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `Tray`
+
+**Durum ve etkiler**
+
+- *(kök)*: `rememberTrayState`
 
 ---
 

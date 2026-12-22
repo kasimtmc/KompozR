@@ -1,0 +1,22 @@
+[package]
+name = "kompoz-shimmer"
+description = "KompozR's port of valentinilk's compose-shimmer: Modifier.shimmer, rememberShimmer, ShimmerTheme, ShimmerBounds"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../../core/kompoz-animation", version = "0.4.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }

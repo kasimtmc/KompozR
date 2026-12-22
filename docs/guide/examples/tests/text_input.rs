@@ -1,7 +1,11 @@
 //! The text-and-input part: styled text (spans, one line with an ellipsis), a text that changes smoothly
-//! (SmoothText) and a text field; each in Kotlin's syntax and in Rust, composed headless, typed into.
+//! (SmoothText), a text field, keys read without a field and a text input session of its own; each in Kotlin's
+//! syntax and in Rust, composed headless, typed into.
 
 #![allow(non_snake_case)]
+// (the guide writes Material's value-based text fields and value sliders, the Compose code most apps still have,
+// which Compose deprecated for the state-based ones: their uses warn since `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
@@ -11,10 +15,16 @@ mod kotlin {
     kompoz_file!("kt/text_input/styled.kt");
     kompoz_file!("kt/text_input/field.kt");
     kompoz_file!("kt/text_input/smooth.kt");
+    kompoz_file!("kt/text_input/keys.kt");
+    kompoz_file!("kt/text_input/console.kt");
 }
 
+#[path = "../rs/text_input/console.rs"]
+mod console;
 #[path = "../rs/text_input/field.rs"]
 mod field;
+#[path = "../rs/text_input/keys.rs"]
+mod keys;
 #[path = "../rs/text_input/smooth.rs"]
 mod smooth;
 #[path = "../rs/text_input/styled.rs"]
@@ -90,4 +100,58 @@ fn smooth_rust() {
     sync_status(|n, s| KompozTestRule::new(kompozable_lambda!(move || smooth::SyncStatus(n.get(), 10, s.get()))));
 }
 
-guide_examples::checks!(styled_kotlin, styled_rust, smooth_kotlin, smooth_rust, field_kotlin, field_rust);
+// Keys typed into the focused box: their characters kept, Backspace takes one back, Shift types nothing itself.
+fn key_pad(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("Typed: ").assert_exists();
+    rule.on_root().perform_key_input(|k| {
+        k.press_key(Key::H);
+        k.press_key(Key::I);
+        k.with_key_down(Key::ShiftLeft, |k| k.press_key(Key::One));
+        k.press_key(Key::X);
+        k.press_key(Key::Backspace);
+    });
+    rule.on_node_with_text("Typed: hi!").assert_exists();
+}
+
+fn keys_kotlin() {
+    key_pad(kompozable_lambda!(|| kotlin::KeyPad()));
+}
+fn keys_rust() {
+    key_pad(kompozable_lambda!(|| keys::KeyPad()));
+}
+
+// The input method's text arrives through the session, with no text field: composing shown, then committed.
+fn console(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let host = rule.host();
+    assert!(host.set_composing_text("ni", 1), "a session takes the composition");
+    rule.wait_for_idle();
+    rule.on_node_with_text("> ni").assert_exists();
+    assert!(host.text_input("你"));
+    rule.wait_for_idle();
+    rule.on_node_with_text("> 你").assert_exists();
+    assert!(host.text_input("好"));
+    rule.wait_for_idle();
+    rule.on_node_with_text("> 你好").assert_exists();
+}
+
+fn console_kotlin() {
+    console(kompozable_lambda!(|| kotlin::Console()));
+}
+fn console_rust() {
+    console(kompozable_lambda!(|| console::Console()));
+}
+
+guide_examples::checks!(
+    styled_kotlin,
+    styled_rust,
+    smooth_kotlin,
+    smooth_rust,
+    field_kotlin,
+    field_rust,
+    keys_kotlin,
+    keys_rust,
+    console_kotlin,
+    console_rust
+);

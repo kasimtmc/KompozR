@@ -68,7 +68,12 @@ testleri ve gösteri uygulaması elle bakılarak. Aşağıdakiler elle denenmedi
 macOS yalnızca GitHub'ın sanal Mac'lerinde (Apple'ın sanallaştırılmış Metal aygıtı) çalıştı, gerçek bir Mac'te
 hiç çalışmadı.
 
-- VoiceOver ve Accessibility Inspector denenmedi; erişilebilirlik süreç içinde sınanır.
+- VoiceOver yalnızca sürekli tümleştirmenin sanal Mac'inde çalıştı. Her çalıştırmada bir sınama penceresi,
+  VoiceOver'ın okuduğu gibi başka bir süreçten Erişilebilirlik arayüzüyle okunur (roller, etiketler, değerler,
+  çerçeveler, üst öğeler, eylemler, odak, Sekme tuşu, bildirimler) ve VoiceOver imleci pencerede gezdirilir
+  (söyledikleri, bir düğmeye ve bir anahtara uyguladığı eylem). Rotor, hızlı gezinme, izleme dörtgeni komutları,
+  kabartma yazı, VoiceOver ile listeler, ızgaralar, iletişim kutuları ve kaydırma, Accessibility Inspector ve gerçek
+  bir Mac denenmedi.
 - Giriş yöntemleri: basılı tutunca açılan aksan menüsü, imleçten uzakta Japonca yeniden dönüştürme ve dikte
   düzeltmeleri denenmedi.
 - Durum öğeleri ve bildirimler elle (gerçek tıklamalar, koyu menü çubuğu, izin sorusu, bildirim balonları) ve
@@ -86,8 +91,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uygulamalardan ve başka uygulamalara sürüklemeler.
 - Kalemle el yazısı ve kalem hareketleri (API 34 ve sonrası) hiçbir aygıtta denenmedi: telefonda kalem yok,
   öykünücü de kalem taklit edemiyor.
-- Vulkan'ı olmayan eski ya da düşük donanımlı aygıtlar (kabaca Android 7 öncesi) desteklenmez: OpenGL ES arka
-  ucu yok.
+- (aşama 20) Vulkan sürücüsü olmayan ya da sürücüsü bozuk sürücüler listesinde olan bir aygıt, uygulama `gles`
+  kütüphanesini (kompoz-gpu-gles) eklediyse OpenGL ES 3 ile çizer; eklemediyse desteklenmez. OpenGL ES arka ucu
+  bir telefonda çalıştı (Xiaomi 14 Ultra, Adreno 750, `KOMPOZ_GPU=gles`): çizer ve SurfaceView'in penceresi
+  değiştikçe (döndürülünce, arka plana gidip gelince) EGL yüzeyi yeniden yapılır; öykünücüde ve Vulkan'ı olmayan
+  bir aygıtta denenmedi.
 - Her açılır pencerenin ve iletişim kutusunun kendi `WindowInfo`'su vardır (Compose'un kendi pencereleri gibi), ama
   pencere odağı KompozR'ınkidir: etkinliğin penceresi odaktayken en üstteki odaklanabilir olanı odaktadır; sistemin
   çizdiği bir iletişim kutusunun (başka bir uygulamanınki, giriş yönteminin seçicisi) üstünde görünen bir açılır
@@ -95,8 +103,14 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Aynı süreçte yeniden yapılan bir etkinlik uygulamanın kompozisyonunu ve tüm durumunu korur; uygulamanın Java ya da
   Kotlin kodunun etkinliğin kendi nesnelerinde tuttuğu (`KompozActivity` alt sınıfının alanları) etkinliğindir, yeniden
   yapılır. Sistemin öldürdüğü bir süreç sıfırdan başlar (`rememberSaveable`'ın kaydedilen durumu dışında).
-- Görünenlerin erişilebilirlik ağacı, kardeşlerinin altında kalan düğümleri dışarıda bırakmaz.
-- Sıcak yeniden başlatma (`cargo xtask dev android`) henüz bir aygıtta ya da öykünücüde çalıştırılmadı.
+- (aşama 20) Erişilebilirlik ağacı ve içerik yakalama, üstlerine çizilen kardeşlerinin altında kalan düğümleri
+  Compose'un Android'deki gibi dışarıda bırakır (her düğüm, dokunma sınırlarının hiçbir şeyin örtmediği kısmıyla
+  bildirilir); masaüstleri ve web, Compose Desktop'taki gibi onları tutar. Süreç içinde (konağın ağacı
+  Android'in okuduğu gibi) ve bir telefonda sınandı (Xiaomi 14 Ultra: bir yüzeyin altındaki düğme
+  `uiautomator dump`'ta yok); TalkBack ile henüz gezilmedi.
+- Sıcak yeniden başlatma (`kompoz dev android`) bir telefonda (Xiaomi 14 Ultra) çalıştı: uygulamanın kendi
+  kaynaklarının ya da platformun bir değişikliği derlenir, yüklenir ya da durumu korunarak yeniden başlatılır;
+  Gradle ile de Gradle'sız da (20. aşama); öykünücüde denenmedi.
 - Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
   masaüstündeki gibi.
 - Hassas işaretçi boyutlandırması (fare ve klavye takılıyken daha küçük bileşenler) açılmaz: Android'in giriş
@@ -109,7 +123,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Web
 
-- WebGPU'su olmayan tarayıcılar desteklenmez: WebGL 2 arka ucu yok.
+- (aşama 20) WebGPU'su olmayan tarayıcılar (26'dan önceki Safari, Linux'ta WebKit, onu kapatmış bir tarayıcı),
+  uygulama `gles` kütüphanesini (kompoz-gpu-gles) eklediyse WebGL 2 ile çizer; eklemediyse desteklenmez.
 - Yalnızca başsız Chrome'da (SwiftShader'ın WebGPU'su) ve Firefox'ta sınandı; sürekli tümleştirmede gerçek GPU
   yok. Gerçek bir NVIDIA GPU'lu başsız Chrome yerel denemelerde aygıtını yitirdi.
 - Giriş yöntemi (gizli metin alanı), pano, bırakmalar ve `sessionStorage`'daki kayıtlı durum yalnızca birim
@@ -117,16 +132,55 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Uygulamanın bir sürüklemesi sayfadan yalnızca tarayıcının `dragstart`'ıyla başladıysa (basılı tutulup
   kaydırılınca) çıkabilir; tuvalden sonradan çıkan bir sürükleme çıkamaz.
 - Dosya seçiciler gerçek bir tarayıcıda açılmadı (başsız tarayıcılar onları gösteremez).
-- Sıcak yeniden başlatma (`cargo xtask dev web`) henüz gerçek bir tarayıcıda çalıştırılmadı.
+- Sıcak yeniden başlatma (`kompoz dev web`) henüz gerçek bir tarayıcıda çalıştırılmadı.
 - Kalemin eğimi iletilmez.
+- (aşama 20) Dokunarak seçme: gerçek bir telefonda (Android 16'da Chrome) seçim ve tutamakları ile klavyenin
+  önerileriyle Türkçe yazma denendi. Metin araç çubuğu ve seçim kaydıkça klavyenin açık kalması başsız Chrome'da
+  (CDP'nin dokunma olaylarıyla: Kopyala, Kes, Yapıştır — uygulamanın kopyaladığı ve başka bir uygulamanınki —, panoya
+  yazılıp panodan okunarak) ve `cargo xtask web test`'in betiğiyle sınandı; bir telefonda henüz denenmedi. Araç
+  çubuğu tarayıcının menüsü değil, sayfanın kendi öğesidir (Paylaş, Çevir ya da sistemin öbür öğeleri yok); pano boş
+  olsa bile bir alanda Yapıştır sunulur (sayfa sormadan bilemez) ve ilk Yapıştır tarayıcının iznini sorar (Chrome) ya
+  da yapıştırma düğmesini gösterir (Safari, Firefox); düz http ile sunulan bir sayfada (localhost değilse) tarayıcının
+  Clipboard API'si yoktur, Yapıştır yalnızca uygulamanın kopyaladığını yapıştırır. Web'de otomatik doldurma hiç
+  sunulmaz.
 
 ## GPU ve çizim
 
-- Arka uçlar: yalnızca Vulkan, Metal, WebGPU ve (Windows'ta) Direct3D 11; OpenGL ES, WebGL 2 ya da Direct3D 12 yok
-  (Android ve Web'e bakın). Direct3D 11 özellik düzeyi 11_0 ister: 10_x donanımda WARP çizer.
+- Arka uçlar: Vulkan, Metal, WebGPU, (Windows'ta) Direct3D 11 ve (aşama 20, `gles` kütüphanesiyle: Linux, Android,
+  web) OpenGL ES 3.0 / WebGL 2; masaüstü OpenGL, OpenGL ES 2 ya da Direct3D 12 yok. Direct3D 11 özellik düzeyi 11_0
+  ister: 10_x donanımda WARP çizer.
+- (aşama 20) Eski ve sınırlı donanımın arka ucu OpenGL ES 3 / WebGL 2 (kompoz-gpu-gles), ötekilerin çizdiğini aynı
+  gölgelendiricilerle (GLSL ES 3.00'leri) çizer, ama eksiği vardır: HDR çıktı yok (EGL'in pencereleri de WebGL'in
+  tuvali de SDR gösterilir); kopyasız video yok (dmabuf, `AHardwareBuffer` ya da paylaşılan doku içe alınmaz: çözülen
+  kareler yüklenir, web'in `<video>` kareleri `texSubImage2D` ile kopyalanır); GPU zamanlaması yok; ardışık düzenler
+  yalnızca çizim iş parçacığında yapılır (başka birinde ısıtılan yok) ve uygulama çalışırken kaynaktan derlenir
+  (ardışık düzen önbelleği yok: bir ardışık düzenin ilk kullanımı her çalıştırmada uzun sürer); `R16`/`Rg16` dokular
+  yalnızca `EXT_texture_norm16` ile (video düzlemleri yarım kayan noktalıya düşer), kayan noktalı hedefler yalnızca
+  sürücü onlara çizebiliyorsa (`EXT_color_buffer_float` ya da `_half_float`, OpenGL ES 3.2); pencere bir dokuya
+  çizilir ve her karenin sonunda pencerenin arabelleğine kopyalanır (arabelleğin yaşı tutulmaz: her kare baştan
+  çizilir); WebGL GPU'yu bekleyemez (kareleri tarayıcı ayarlar). Linux'un kendiliğinden sırası onu GPU'da Vulkan'dan
+  sonra ve işlemcide Vulkan'dan (lavapipe) önce alır, orada yalnızca bir GPU'da: işlemcide çizen bir sürücü
+  (llvmpipe, softpipe, SwiftShader) lavapipe için atlanır, ancak ondan sonra (hiç Vulkan sürücüsü olmayan bir sistem)
+  ya da uygulama veya `KOMPOZ_GPU=gles` OpenGL ES'i seçtiğinde alınır; Android'inki Vulkan'dan, web'inki WebGPU'dan
+  sonra; ekransız platformunki (testler, ekran görüntüleri) Vulkan'ı önde tutar. Bir pencerenin kareleri, pencere
+  arkasındakini gösterdiği sürece (saydam bir pencere, altında yerel bir video katmanı) alfalarını korur (Wayland'de
+  EGL'in arabellekleri ARGB, X11'de pencerenin yapılandırması kendi görselininki); WebGL tuvalinin her zaman bir alfa
+  kanalı vardır (bir bağlamınki yerel bir katman geldiğinde değişemez), içinden bir şey görünmediği sürece her karenin
+  sonunda opak yapılır. GPU testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız
+  Chrome'da, Firefox'ta (Xvfb'de, llvmpipe: Linux'ta başsız Firefox WebGL bağlamı yapamıyor) ve WebKit'te
+  çalıştı; CI, Sayaç'ı ve yerel video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb) pencerelerinde
+  çalıştırır; gerçek pencereler bir dizüstünün Intel iGPU'sunda ve NVIDIA RTX 4060'ında KDE Plasma'nın Wayland
+  oturumunda ve Xwayland'inde çalıştı (Sayaç tıklandı ve yeniden boyutlandı, yerel video katmanı, saydam bir
+  pencere); Android'de bir telefonda (Adreno 750) elle denendi. Bir pencerenin GPU'su pencere sisteminindir (ekranın;
+  `__NV_PRIME_RENDER_OFFLOAD=1` ya da `DRI_PRIME=1` ile PRIME'ın yük aktarım GPU'su), meğer ki `KOMPOZ_GPU_DEVICE`
+  ya da Discrete önceliği başkasını istesin (`EGL_EXT_explicit_device`; o GPU ekran için çizemiyorsa, iç içe bir
+  bileşikleştiricinin altındaki gibi, yine pencere sisteminin GPU'su); penceresiz bir aygıt EGL'in aygıtları
+  arasından Vulkan'ın GPU'larını seçtiği gibi seçer.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
-  kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde tutulur. Eniyilenmeden derlenir (sürücü
+  kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici
+  güncellenene dek tutulur (`KOMPOZ_GPU_TRACE=1` önbellekte bulunanları, bulunmayanları ve derlemenin süresini
+  günlüğe yazar). Eniyilenmeden derlenir (sürücü
   kendi kodunu yaparken eniyiler): `d3dcompiler_47.dll` eniyilediğinde dalları AMD'nin sürücüsünde yanlış çizdi. Takas zinciri FLIP_DISCARD'dır: her kare tutulan kareyi bütünüyle ona kopyalar
   (Vulkan'ınki bir görüntünün hâlâ tuttuğunu yeniden kullanır). Kaldırılan bir aygıt (TDR) yeniden yapılır ve her şey
   yeniden çizilir; Vulkan kaybedilen bir aygıttan henüz dönmez. Üç düzlemli paylaşılan video dokuları (I420) alınmaz
@@ -249,7 +303,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   grafiğin yığınına gider.
 - KompozR'ın kendi bildirimleri yoktur: uygulama bildiriminin `PendingIntent`'ini `androidIntentUri`'nin niyetinden
   (`Intent.parseUri`) kendi Android kodunda yapar. Uygulamanın etkinliğinin, bağlantılarının şeması için bir niyet
-  süzgeci olmalıdır (vitrininkinde `kompoz` vardır; `cargo xtask new --android`'in yaptığında, uygulama kendininkini
+  süzgeci olmalıdır (vitrininkinde `kompoz` vardır; `kompoz new --android`'in yaptığında, uygulama kendininkini
   ekleyene kadar yoktur).
 - Bir `NavType`'ın float ve double bağımsız değişkenleri Java'nın on altılık kayan noktalı sayılarını (`0x1.8p1`)
   okumaz.
@@ -343,7 +397,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Linux'un motoru GStreamer'dır (`playbin3` ile 1.22 ya da sonrası; yaygın biçimler için gst-plugins-base ve -good,
   H.264 ve ötekiler için gst-libav ya da -bad), çalışırken yüklenir: yoksa bir ortam açmak bunu söyleyen bir hatayla
   biter. Android'inki Media3'ün ExoPlayer'ıdır (1.11), KompozR'ın `:kompoz-media` Gradle modülünden (vitrininki ve
-  `cargo xtask new --android`'inki içerir), ya da KompozR'ın kendi MediaCodec motoru (onu içermeyen bir uygulamada,
+  `kompoz new --android`'inki içerir), ya da KompozR'ın kendi MediaCodec motoru (onu içermeyen bir uygulamada,
   ya da istendiğinde: aşağıda "Android'in iki motoru"). Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
   Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
   oturum için bir HTML `<video>`.
@@ -352,7 +406,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   çözücülerinin (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; platformun bir videoyu çözemediği yerde her motorun: aşağıda) verdiği
   her düzeni de çizer: 4:2:0, 4:2:2, 4:4:0 ya da 4:4:4 üç düzlem, 8, 10 ya da 12 bit; düzlemlerde kodlanmış RGB
   (VP9'un sRGB'si, AV1'in birim matrisi); yalnız parlaklık (AV1'in tek renklisi, gri gösterilir). Kareleri
-  kopyalanmadan verilir (kompoz-graphics'te `video::software`) ve düzlemler olarak yüklenir; sınamalar her düzeni
+  kopyalanmadan verilir (kompoz-video'nun `software`'ı) ve düzlemler olarak yüklenir; sınamalar her düzeni
   FFmpeg'in kendi çevirmesiyle karşılaştırır. Alt örneklenmiş renk, GPU'nun doku süzgecinde değil (çoğu GPU'da 8
   bit, Apple'ınkilerde 16 bitin altında duyarlıkla çalışır) çizicinin gölgelendiricisinde 32 bitlik kayan noktayla
   ara değerlenir: her GPU'da aynı, tam bir çevirmeden yalnız kayan nokta hesabı kadar uzak. H.273'ün her matrisi dediği gibi çevrilir: BT.601, BT.709, BT.2020, FCC'ninki, SMPTE 240M, YCgCo, ST
@@ -369,11 +423,28 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   birini zimg'in doğrusal ışığıyla karşılaştırır. Yalnız belirtilmemiş (2) ya da ayrılmış olan tahmin edilir:
   resmin yüksekliğine göre BT.601 ya da BT.709. Linux: çizicinin GPU'su çözücününkiyse VA-API
   çözücünün dmabuf'ları yerinde alınır (yoksa ve yazılım çözücülerde düzlemler bellekte, yüklenir: tek kopya, işlemcide
-  çevirme yok); NVIDIA'nın kendi çözücüleri kareleri bellekte verir. macOS: piksel tamponlarının IOSurface'ları
+  çevirme yok). (aşama 20) NVIDIA'nın kendi çözücüleri (GStreamer'ın `nvh264dec`, `nvh265dec`, `nvav1dec`,
+  `nvvp9dec`… öğeleri: NVDEC'inkiler), çizici o NVIDIA GPU'sunda Vulkan'la çiziyorsa kareleri CUDA'nın belleğinde
+  verir: CUDA belleğini Vulkan'a olduğu gibi veremediğinden her kareyi GPU'nun içinde, çizicinin yapıp ona dışa
+  aktardığı görüntülere kopyalar (video belleğinde tek kopya; işlemciden ya da veri yolundan geçen bayt yok; 8 bitte
+  NV12, P010, P012, 4:4:4 ve G'B'R'; CUDA'nın sürücü arayüzü ile GStreamer'ın CUDA kitaplığı yalnızca o zaman, çalışma
+  anında yüklenir). Başka bir GPU çiziyorsa (bir dizüstünün tümleşik GPU'su: kendiliğinden seçilen), OpenGL ES'te,
+  CUDA yoksa ya da `KOMPOZ_NO_CUDA=1` ile kareler eskisi gibi bellekte gelir (çözücü GPU'dan dışarı kopyalar, çizici
+  yeniden yükler). Burada ölçülen (bir Intel GPU'nun yanında bir RTX 4060 dizüstü GPU'su; her kareyi çizen bir
+  sürüm derlemesi): 1080p60 H.264 bir çekirdeğin yaklaşık %37'sinden %19'una, 4K30 10 bitlik HEVC yaklaşık %76'dan
+  %34'e iner (saniyede 187 MB ve 746 MB artık veri yolundan iki yönde de kopyalanmaz). Çizici, GStreamer'ın seçtiği
+  VA-API çözücülerinin GPU'sunda çiziyorsa (yukarıdaki dmabuf yolu) bu çözücüler artık NVIDIA'nınkilerin üstünde
+  sıralanır (GStreamer ikisine aynı sırayı verir, NVIDIA'nınkiler adları yüzünden önce gelirdi): tümleşik GPU'sunda
+  çizen bir dizüstü videoyu orada çözer, kareler yerinde alınır, NVIDIA GPU'su uykuda kalır (burada 1080p60 bir
+  çekirdeğin yaklaşık %66'sından %38'ine, 4K30 10 bit kare düşürerek %148'den %69'a); VA-API sürücüsünün çözemediği
+  bir biçim yine NVIDIA'nınkilere gider. mpv oynatıcısının (kompoz-mpv) bunlara gereksinimi yok: mpv, çizicinin
+  GPU'sunda çizdiği OpenGL'e NVDEC ile kendisi çözer (burada denendi: `hwdec-current` `nvdec`, dmabuf'lara çizim).
+  macOS: piksel tamponlarının IOSurface'ları
   yerinde örneklenir. Windows: motorun Direct3D 11 dokuları ikisi aynı bağdaştırıcıdaysa Vulkan'la paylaşılır (yoksa
-  belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku ve
-  dmabuf yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda; Direct3D 11 içe alımı CI'da GPU
-  olmadığından orada çalışmaz).
+  belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku,
+  dmabuf ve CUDA yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda, CUDA onun NVIDIA GPU'sunda —
+  bir RTX 4060 dizüstü GPU'su, 620 sürücüsü —, başka yerde atlanır; Direct3D 11 içe alımı CI'da GPU olmadığından
+  orada çalışmaz).
 - (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı
   yerde (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`)
   KompozR'ın kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden
@@ -598,7 +669,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   (`ColorTransform::ToDisplay`: eğrinin yayımlanmış tersi → doğrusal → gamı film benzeri bir eğriyle BT.709'unkine, ya
   da HDR görünümü için dağınık beyazı 203 cd/m²'de BT.2020 PQ'ya), bir `.cube` LUT'u (`Lut3d::parse_cube`, 3B ya da 1B,
   her boyut ve tanım aralığı; giriş ya da gösterim aşamasında) ya da ikisi tek bir 33³ tabloda birleştirilir. Kabın
-  söyledikleri her motorda aynı biçimde okunur (kompoz-graphics'in `video::container`'ı): log eğrisi bir MP4/MOV'un
+  söyledikleri her motorda aynı biçimde okunur (kompoz-video'nun `container`'ı): log eğrisi bir MP4/MOV'un
   `udta`/`meta`/`uuid`/`XMP_` kutularındaki ya da bir Matroska dosyasının etiketleri ve bilgisindeki kamera üst veri
   metinlerinden (Sony'nin XAVC XML'i, Apple'ınki, telefonlarınki), yalnızca kamera onu adlandırıyorsa — DJI, Nikon,
   Xiaomi, Samsung ve yayımlanmamış öteki eğriler bilinmeyen log olarak bildirilir (olduğu gibi gösterilir; üreticinin
@@ -739,7 +810,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - `AndroidEmbeddedExternalSurface`'ın kareleri GLES ile bir RGBA görüntüsüne çizilir, kopyalanır ve yüklenir (ortam
   oynatıcısının Android kareleri gibi): ötekinden pahalıdır; arayüzün efektlerine katılması gereken bir görüntü için.
 - Resim içinde resim: uygulamanın manifest'i buna izin vermelidir (etkinliğinde
-  `android:supportsPictureInPicture="true"`: vitrininkinde var, `cargo xtask new`'ün şablonu nereye yazılacağını
+  `android:supportsPictureInPicture="true"`: vitrininkinde var, `kompoz new`'un şablonu nereye yazılacağını
   söyler); Android'in 1:2.39 ile 2.39:1 aralığı dışındaki bir en-boy oranı aralığa getirilir; bir eylemin simgesi
   kodlanmış bir görüntü ya da paketi ve adıyla anılan bir drawable'dır (sistemin `android` ortam simgeleri), vektör
   değil; Android 12'den önce kendiliğinden girme KompozActivity'nin `onUserLeaveHint`'idir. Başlık, alt başlık,
@@ -1044,7 +1115,8 @@ Android telefon).
   API'ye verdiği ve gizli bir sayfanın turları başsız denetlenir (`cargo xtask web notifications-check`); Windows'taki
   Edge'in sonra gösterdiği (bildirim merkezinde ilerleyen yüzde, ekrana çıkan bildirimin ilk hâli) elle denetlendi,
   burada değil.
-- Headless ve testlerde: test kendininkini vermedikçe (`RecordingNotifications`) bildirim yok.
+- Headless ve testlerde: bildirimler gösterilmez, yazılır (her headless platform başlarken izinli bir
+  `RecordingNotifications`); okumak isteyen test kendininkini verir (`set_notifications_backend`).
 
 ## Fareyle kaydırma
 
@@ -1182,10 +1254,8 @@ Android telefon).
   dizini kullanılır.
 - Sıcak yeniden başlatma ve önizlemeler: Windows ve macOS'taki dosya izleyiciler derlenir ama o sistemlerde
   çalıştırılmadı.
-- `cargo xtask dev` ve `cargo xtask preview` yalnızca KompozR'ın kendi çalışma alanının paketlerini alır
-  (`cargo xtask new --path examples` ile yapılan bir uygulama): başka yerde yapılan bir uygulama `cargo kompoz package …
-  --manifest-path Cargo.toml` ile paketlenir, ama sıcak yeniden başlatması ve önizlemeleri yoktur. `cargo xtask dev
-  android` uygulamanın kendi `android/` projesini değil, uygulamanın koduyla vitrinin Gradle projesini derler.
+- `kompoz` aracı crates.io'da yayımlanana dek Git deposundan kurulur; yeni bir uygulama da KompozR'ı, KompozR orada
+  yayımlanana dek Git'ten bir sürüm etiketinde alır (`kompoz new --framework` başka bir kaynak adlandırır).
 
 ## Paketleme ve yayın
 

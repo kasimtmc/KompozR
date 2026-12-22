@@ -188,3 +188,169 @@ pub fn NameField() {
 ```
 
 Giriş her platformun kendi giriş yönteminden geçer: Wayland'in text-input'u, X11'in XIM'i, Windows'un TSF ve IMM'si, macOS'un NSTextInputClient'ı, Android'in InputConnection'ı, webin bileşim (composition) olayları; Android'in yazılım klavyesi ve IME eylemleri, `KeyboardOptions` ve `KeyboardActions`, parolalar için `BasicSecureTextField`, giriş ve çıkış dönüşümleri.
+
+## Yazılan metin nasıl gelir
+
+Metin bir uygulamaya iki yoldan ulaşır; hangisi olduğu, yazanın ne olduğuna bağlıdır.
+
+- **Tuş olayları**: basılıp bırakılan bir donanım tuşu. Odaklı öğenin `Modifier.onKeyEvent`'i (ve çocuklarından önce `onPreviewKeyEvent`'i) bir `KeyEvent` alır: `key`'i, `type`'ı (`KeyDown`, `KeyUp`), değiştirici tuşlar (`isCtrlPressed`, `isShiftPressed`…) ve `utf16CodePoint`, tuşun o anki klavye düzeni ve Shift ile yazdığı karakter. Adına karşın Unicode karakterinin tamamıdır; tuş bir şey yazmıyorsa 0'dır: oklar, Shift, F tuşları, ölü bir tuş (vurgusu sonraki tuşu bekler).
+- **Metin girişi oturumu**: bir giriş yönteminin ürettiği (bileşik vurgular, Çince, Japonca ve Korece giriş, dikte, telefonun yazılım klavyesi, sistemin seçicisinden yapıştırılan bir emoji). Hiçbir zaman tuş olayı olarak gelmez: düzenleme komutları olarak, açık olan tek oturuma gelir: işlenen metin ve hâlâ bileşmekte olan metin (imlecin altında gösterilir, henüz kesin değildir), imlecin çevresinden silmeler, bir seçim. Bir metin alanı odaklıyken bir oturum açar; bu metni başka hiçbir şey almaz.
+
+Yani metin için istediğiniz bir metin alanıdır. Alanı olmayan bir görünüm, bir oyun ya da terminal benzeri bir görünüm, neye ihtiyacı olduğuna göre seçer:
+
+- Yalnızca tuşlar (bir oyunun WASD'si, kısayollar, bir terminalin Ctrl+C'si ve okları, donanım klavyesiyle düz yazı): odaklanabilir yapın, odağı isteyin, `onKeyEvent`'i okuyun. Tuş olayları yalnızca odaklı öğeye gider, bu yüzden `focusRequester` + `focusable()` + `requestFocus()` gerekir; pencerenin kendi `onPreviewKeyEvent`'i (masaüstünün `Window`'u ve `singleWindowApplication`) her tuşu odaklı öğeden önce görür, `onKeyEvent`'i ise odaklı yolun almadığı her tuşu.
+
+<!-- example: kt/text_input/keys.kt -->
+```kotlin
+package guide.text
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A game's or a terminal's keys, no text field: the focused element gets each key event, with the character the
+// key types (0 for none: arrows, Shift, a dead key).
+@Kompozable
+fun KeyPad() {
+    var typed by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    Box(
+        modifier = Modifier
+            .size(240.dp, 80.dp)
+            .focusRequester(focus)
+            .onKeyEvent { e ->
+                when {
+                    e.type != KeyEventType.KeyDown -> false
+                    e.key == Key.Backspace -> {
+                        typed = typed.dropLast(1)
+                        true
+                    }
+                    e.utf16CodePoint > 0 && !e.isCtrlPressed -> {
+                        typed += e.utf16CodePoint.toChar()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .focusable(),
+    ) {
+        Text("Typed: $typed")
+    }
+    // Key events go to the focused element: this one asks for the focus.
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+```
+
+<!-- example: rs/text_input/keys.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A game's or a terminal's keys, no text field: the focused element gets each key event, with the character the
+// key types (0 for none: arrows, Shift, a dead key).
+#[kompozable]
+pub fn KeyPad() {
+    let typed = remember(mutable_state_of(String::new()));
+    let focus = remember(FocusRequester::new());
+    let on_key = {
+        let typed = typed.clone();
+        move |e: &KeyEvent| {
+            if e.r#type != KeyEventType::KeyDown {
+                return false;
+            }
+            if e.key == Key::Backspace {
+                typed.update(|t| {
+                    t.pop();
+                });
+                return true;
+            }
+            match char::from_u32(e.utf16_code_point as u32) {
+                Some(c) if e.utf16_code_point > 0 && !e.is_ctrl_pressed() => {
+                    typed.update(|t| t.push(c));
+                    true
+                }
+                _ => false,
+            }
+        }
+    };
+    Box(
+        modifier = Modifier.size_wh(240.dp(), 80.dp()).focus_requester(&focus).on_key_event(on_key).focusable(),
+        content = { Text(format!("Typed: {}", typed.get())) },
+    );
+    // Key events go to the focused element: this one asks for the focus.
+    LaunchedEffect((), {
+        focus.request_focus();
+    });
+}
+```
+
+- Yazılan her metin (bir giriş yönteminin, bir telefonun yazılım klavyesinin): kendiniz bir metin girişi oturumu açın, `LocalTextInputService.current.startInput(…)` ile. Açıkken giriş yöntemi etkindir, yazılım klavyesi istenir (`ImeOptions`'ın klavye türü ve eylemi hangisi olduğunu söyler) ve her düzenleme geri çağırmanıza gelir; görünüm ayrılınca onu `dispose()` edin (bir `DisposableEffect`). Bir `EditProcessor` komutları bir alanın uyguladığı gibi uygular; Rust'ta onları kendiniz de eşleyebilirsiniz (`EditCommand::CommitText { text, .. }`, `SetComposingText`, `Backspace`…). `notifyFocusedRect`, aday penceresi için giriş yöntemine imlecinizin nerede olduğunu söyler. Bir anda yalnızca bir oturum açıktır: sonradan odaklanan bir metin alanı onu devralır ve sizinki biter.
+
+<!-- example: kt/text_input/console.kt -->
+```kotlin
+package guide.text
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.EditProcessor
+import plyg.kompozr.ui.*
+
+// Typed text with the input method (accents, Chinese, Japanese, the phone's keyboard) and no text field: a text
+// input session of its own. The input method sends edit commands (text committed, text still being composed,
+// a backspace…); an EditProcessor applies them as a text field would.
+@Kompozable
+fun Console() {
+    var line by remember { mutableStateOf("") }
+    val input = LocalTextInputService.current
+    DisposableEffect(Unit) {
+        val processor = EditProcessor()
+        val session = input.startInput(
+            TextEditState(),
+            ImeOptions(),
+            { commands -> line = processor.apply(commands).text },
+            { action -> },
+        )
+        onDispose { session.dispose() }
+    }
+    Text("> $line")
+}
+```
+
+<!-- example: rs/text_input/console.rs -->
+```rust
+use kompoz::prelude::*;
+use std::cell::RefCell;
+
+// Typed text with the input method (accents, Chinese, Japanese, the phone's keyboard) and no text field: a text
+// input session of its own. The input method sends edit commands (text committed, text still being composed,
+// a backspace…); an EditProcessor applies them as a text field would.
+#[kompozable]
+pub fn Console() {
+    let line = remember(mutable_state_of(String::new()));
+    let input = LocalTextInputService.current();
+    let shown = line.clone();
+    DisposableEffect((), move || {
+        let processor = RefCell::new(EditProcessor::new());
+        let shown = shown.clone();
+        let session = input.start_input(
+            TextEditState::default(),
+            ImeOptions::default(),
+            move |commands: &[EditCommand]| shown.set(processor.borrow_mut().apply(commands).text().to_string()),
+            |_: ImeAction| {},
+        );
+        on_dispose(move || session.dispose())
+    });
+    Text(format!("> {}", line.get()));
+}
+```
+
+Bir terminal genellikle ikisini de ister: Enter, oklar, Ctrl ve işlev tuşları için tuş olaylarını, metnin kendisi için oturumu. Bir oturum açıkken, yazan bir tuş iki yoldan da gelir, bir tuş olayı olarak ve oturumun metni olarak: karakterleri oturumdan, diğer tuşları `onKeyEvent`'ten alın.
+
+Platformlara göre:
+
+- Giriş yöntemi her yerde yalnızca bir oturum açıkken etkindir: oturum yokken yazmak, bileşim olmadan yalnızca tuş olayları verir.
+- Windows: karakterler `WM_CHAR`'dan, giriş yöntemleri TSF üzerinden (`KOMPOZ_WIN_IME=imm32` onun yerine IMM32'yi kullanır). macOS: `NSTextInputClient`. Linux: Wayland'in text-input-v3'ü, X11'in XIM'i.
+- Android: bir donanım klavyesinin tuşları karakterleriyle birlikte tuş olaylarıdır; yazılım klavyesi tuş göndermez: oturumun `InputConnection`'ı üzerinden düzenler (işlemeler, bileşimler, imlecin çevresinden silmeler), bu yüzden yalnızca tuş olaylarını okuyan bir görünüm ondan neredeyse hiçbir şey almaz.
+- Web: bir şey bileşmiyorken tarayıcının tuşları; giriş yöntemleri gizli bir metin alanına yazar ve oturum onun bileşim olaylarını alır; bir bileşim sırasında basılan tuşlar iletilmez.

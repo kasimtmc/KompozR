@@ -5,7 +5,7 @@ pub fn Badge(count: i32) {
     Text(if count > 99 { "99+".to_string() } else { format!("{count}") });
 }
 
-// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+// Previews: drawn by the editor's preview pane on save, or opened with `kompoz preview`.
 #[preview(name = "Few", show_background = true)]
 #[kompozable]
 pub fn BadgePreview() {

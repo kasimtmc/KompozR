@@ -1,0 +1,32 @@
+[package]
+name = "kompoz-chiptextfield"
+description = "KompozR's port of dokar3's ChipTextField (Material 3): ChipTextField, OutlinedChipTextField, BasicChipTextField, Chip, ChipTextFieldState"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core", version = "0.4.0", default-features = false, features = ["filled"] }
+kompoz-material3 = { path = "../kompoz-material3", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# The chip text field test (chip_text_field_makes_chips_of_what_is_typed), one thread, in sequence.
+[[test]]
+name = "chip_text_field"
+harness = false

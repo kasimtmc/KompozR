@@ -1,0 +1,22 @@
+# KompozR's budgets (stage 20; how to change one on purpose: CONTRIBUTING's "Budgets"). A budget only goes down by a
+# commit; raising one is a decision written in its commit message.
+#
+# `cargo xtask budgets --check` (CI's linux job) fails when a package builds more crates than its line says;
+# `cargo xtask budgets` writes the numbers measured.
+# crates <package> <features, `-` for none> <the most crates it may build: cargo tree -e normal,build, the host's>
+crates counter - 106
+crates kompoz - 108
+crates kompoz gles 109
+
+# `cargo xtask budgets --size` (CI's linux job) builds the package in release for the host, strips a copy and fails
+# when it is over the bytes plus the tolerance — where the line was measured (`ci-…` on CI, `local-…` on a machine of
+# one's own; elsewhere a warning). `cargo xtask budgets --size --update` writes the host's lines from what it measured
+# there; CI's job summary prints the lines CI measured.
+# size <package> <target> <stripped release binary, bytes> <tolerance, %> <where measured: ci|local-rustc-<version>>
+size counter x86_64-unknown-linux-gnu 15825800 3 ci-rustc-1.100.1
+# The release build's time: a warning above the seconds times the factor, never a failure.
+# build-seconds <package> <target> <seconds> <warning factor> <where measured>
+build-seconds counter x86_64-unknown-linux-gnu 177 1.5 ci-rustc-1.100.1
+
+# record <what> <value> <how it was measured> — kept for comparison, not checked (see xtask/src/budgets.rs)
+record kompoz-full-crates 185 cargo-tree-e-normal,build-linux-2026-12-20

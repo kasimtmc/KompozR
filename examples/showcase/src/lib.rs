@@ -10,6 +10,10 @@
 //! doesn't translate yet (each says why).
 
 #![allow(non_snake_case, non_upper_case_globals)]
+// (the showcase shows Compose's components as Compose apps write them, deprecated overloads too — the value-based
+// text fields, value sliders, the older list item, rememberModalBottomSheetState: their uses warn since
+// `#[deprecated]` reaches callers)
+#![allow(deprecated)]
 
 use kompoz::foundation::interaction::{
     DragInteraction, FocusInteraction, HoverInteraction, InteractionSource, PressInteraction,
@@ -72,8 +76,6 @@ mod controls {
     kompoz::kompoz_file!("src/material/controls.kt");
 }
 mod containers {
-    // (rememberModalBottomSheetState, deprecated by material3 1.5.0-alpha20: Kotlin warns of it as Rust does)
-    #![allow(deprecated)]
     use super::*;
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/material/containers.kt");
@@ -496,8 +498,8 @@ pub fn remove_watched_files() {
 }
 
 /// What a folder's events say, a line each (the files' names: the folder is the section's).
-pub fn describe_folder_events(events: Vec<kompoz::ui::folder_watch::FolderEvent>) -> Vec<String> {
-    use kompoz::ui::folder_watch::FolderEvent;
+pub fn describe_folder_events(events: Vec<kompoz::folder_watch::FolderEvent>) -> Vec<String> {
+    use kompoz::folder_watch::FolderEvent;
     let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     events
         .iter()

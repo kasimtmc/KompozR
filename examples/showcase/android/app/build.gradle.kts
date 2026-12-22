@@ -16,11 +16,11 @@ val rustAbis: List<String> =
 val rustCrate: String = providers.gradleProperty("kompozr.crate").orElse("showcase").get()
 // (its library's name, and a name an application id takes: a package's `-` is `_` there, `my-app`'s libmy_app.so)
 val rustLibrary: String = rustCrate.replace('-', '_')
-// Another app packaged in this project (`cargo xtask package android --package <crate>`): its own id, name and version
+// Another app packaged in this project (`kompoz package android --package <crate>`): its own id, name and version
 // (its [package.metadata.kompoz]), else the showcase's id with the crate's name after it.
 val appId: String? = providers.gradleProperty("kompozr.applicationId").orNull
 val appLabel: String = providers.gradleProperty("kompozr.label").orElse("KompozR").get()
-val appVersion: String = providers.gradleProperty("kompozr.versionName").orElse("0.3.0").get()
+val appVersion: String = providers.gradleProperty("kompozr.versionName").orElse("0.4.0").get()
 val minSdkLevel = 29
 val ndkRelease = "29.0.14206865"
 
@@ -38,7 +38,7 @@ android {
         manifestPlaceholders["kompozrLabel"] = appLabel
         minSdk = minSdkLevel
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = appVersion
         ndk {
             abiFilters += rustAbis
@@ -52,13 +52,12 @@ android {
 }
 
 dependencies {
-    implementation(project(":kompoz"))
-    // (the video and audio players' engine; an app that plays no media can drop it and its settings line)
-    implementation(project(":kompoz-media"))
-    // (HLS, MPEG-DASH and Smooth Streaming: each format's Media3 module; an app drops those it doesn't play)
-    implementation(project(":kompoz-media-hls"))
-    implementation(project(":kompoz-media-dash"))
-    implementation(project(":kompoz-media-smoothstreaming"))
+    // (KompozR's modules the app's crate links: `:kompoz` and those of the KompozR libraries it added — the settings
+    // find them from its Cargo.toml's features, so adding a library to the crate adds its module here)
+    @Suppress("UNCHECKED_CAST")
+    for (module in gradle.extra["kompozrModules"] as List<String>) {
+        implementation(project(module))
+    }
 }
 
 /**
@@ -119,8 +118,15 @@ val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
     outputs.upToDateWhen { false }
 }
 
+// (the app's manifest's part for the media library, where it has one and its crate the library: Android Auto's
+// listing, which names :kompoz-media's resource)
+@Suppress("UNCHECKED_CAST")
+val mediaManifest: File? = file("src/media/AndroidManifest.xml")
+    .takeIf { it.isFile && ":kompoz-media" in gradle.extra["kompozrModules"] as List<String> }
+
 androidComponents {
     onVariants { variant ->
+        mediaManifest?.let { variant.sources.manifests.addStaticManifestFile(it.path) }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdk, CargoNdk::output)
     }
 }

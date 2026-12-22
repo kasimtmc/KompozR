@@ -1,0 +1,46 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_unstyled's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_unstyled
+item	DisclosedContent	DisclosedContent	Function	disclosure			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enter	enter	EnterTransition	rust	fade_in() + expand_vertically()	0
+param	exit	exit	ExitTransition	rust	fade_out() + shrink_vertically()	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	Disclosure	Disclosure	Function	disclosure			None	()	KOMPOZABLE|NAMED
+param	expanded	expanded	bool	none		0
+param	on_expanded_change	onExpandedChange	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	DisclosureButton	DisclosureButton	Function	disclosure			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enabled	enabled	bool	rust	true	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::Zero	0
+param	indication	indication	Option<Rc<dyn Indication>>	rust	Some(LocalIndication.current())	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+param	content_alignment	contentAlignment	Alignment	rust	Alignment::CenterStart	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	UnstyledDisclosedContent	UnstyledDisclosedContent	Function	disclosure			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enter	enter	EnterTransition	rust	fade_in() + expand_vertically()	0
+param	exit	exit	ExitTransition	rust	fade_out() + shrink_vertically()	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	UnstyledDisclosure	UnstyledDisclosure	Function	disclosure			None	()	KOMPOZABLE|NAMED
+param	expanded	expanded	bool	none		0
+param	on_expanded_change	onExpandedChange	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	UnstyledDisclosureButton	UnstyledDisclosureButton	Function	disclosure			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	enabled	enabled	bool	rust	true	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::Zero	0
+param	indication	indication	Option<Rc<dyn Indication>>	rust	Some(LocalIndication.current())	0
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
+param	content_alignment	contentAlignment	Alignment	rust	Alignment::CenterStart	0
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+package	DisclosedContent
+package	Disclosure
+package	DisclosureButton
+package	UnstyledDisclosedContent
+package	UnstyledDisclosure
+package	UnstyledDisclosureButton

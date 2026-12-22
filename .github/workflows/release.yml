@@ -49,10 +49,15 @@ jobs:
         with:
           path: ~/.local/share/flatpak
           key: flatpak-freedesktop-26.08
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - name: cargo xtask package linux --flatpak --deb --rpm --check
         run: cargo xtask package linux --flatpak --deb --rpm --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-linux
           path: |
             dist/*.tar.gz
@@ -110,6 +115,10 @@ jobs:
           [ -n "$loader" ] || loader=/c/Windows/System32/vulkan-1.dll
           cp "$loader" vulkan-sdk/runtime/vulkan-1.dll
           find "$sdk" -maxdepth 1 -type f -iname '*licen*' -exec cp {} vulkan-sdk/licenses/ \;
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - name: cargo xtask package windows --check --no-mpv
         env:
           KOMPOZ_LAVAPIPE: mesa
@@ -117,6 +126,7 @@ jobs:
         run: cargo xtask package windows --check --no-mpv --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-windows
           path: dist/*.zip
           if-no-files-found: error
@@ -129,10 +139,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - name: cargo xtask package macos --check
         run: cargo xtask package macos --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-macos
           path: |
             dist/*.zip
@@ -167,10 +182,15 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}" > /dev/null
       - name: cargo-ndk
         run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - name: cargo xtask package android --online --check
         run: gradle-retry-on-429 cargo xtask package android --online --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-android
           path: dist/*.apk
           if-no-files-found: error
@@ -194,10 +214,15 @@ jobs:
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - name: cargo xtask package web --check
         run: cargo xtask package web --check --out dist
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: package-web
           path: dist/*.zip
           if-no-files-found: error

@@ -1,0 +1,65 @@
+[package]
+name = "kompoz-animation"
+description = "KompozR's animation value layer (androidx.compose.animation.core and animation's decay): Animatable, AnimationState, animate, specs (spring, tween, snap, keyframes, repeatable), easings, vector converters, decays and Android's fling spline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-test = { path = "../kompoz-test" }
+
+[[test]]
+name = "specs"
+harness = false
+
+[[test]]
+name = "animatable"
+harness = false
+
+[[test]]
+name = "lookahead"
+harness = false
+
+[[test]]
+name = "clock"
+harness = false
+
+[[test]]
+name = "as_state"
+harness = false
+
+[[test]]
+name = "transition"
+harness = false
+
+[[test]]
+name = "infinite_transition"
+harness = false
+
+[[test]]
+name = "bounds"
+harness = false
+
+[[test]]
+name = "animated"
+harness = false
+
+[[test]]
+name = "shared"
+harness = false

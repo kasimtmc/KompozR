@@ -1,0 +1,120 @@
+# KompozR's libraries as the umbrella crate (`kompoz`) has them: which library each of its crates is part of, and
+# the umbrella's feature that enables it; and the prelude's picks of the names several crates have. The one table
+# both the Rust prelude and the Kotlin front end follow (stage 20, U7/U14/U15): `cargo xtask kotlin-index` writes
+# from it `kompoz-index/umbrella.txt` (the Kotlin front end's: "`VideoPlayerSurface` needs the `media` library
+# (feature `media` of `kompoz`)", PRELUDE_PICKS), `src/prelude_picks.rs` (the prelude's picks) and
+# `src/libraries.rs` (the markers the Kotlin output calls), and checks that every name the prelude has means the
+# same item in every combination of the features (enabling one only adds names).
+#
+# A library is gated when this crate's Cargo.toml has its feature (since stage 20 every library is: `kompoz` alone is
+# the core, `full` every library). Adding a library is a change of data: its feature in Cargo.toml (its crates
+# optional, the features of the libraries it builds on), its `pub use`s `#[cfg(feature = "…")]`, a line here; the
+# rest follows from here (`cargo xtask features --check` checks the manifest's side).
+#
+# library <library> <feature> <crate>…      (feature `-`: the core, always there)
+library core - kompoz_runtime kompoz_coroutines kompoz_graphics kompoz_text kompoz_ui kompoz_foundation kompoz_animation kompoz_lifecycle kompoz_navigationevent kompoz_platform kompoz_gpu kompoz_macros kompoz_kotlin_macro
+library test test kompoz_test
+library material3 material3 kompoz_material3 kompoz_material3_ripple
+library material-ripple material-ripple kompoz_material_ripple
+library icons icons kompoz_material_icons_core kompoz_material_icons_extended
+library material3-adaptive material3-adaptive kompoz_material3_adaptive kompoz_material3_adaptive_navigation_suite
+library navigation navigation kompoz_navigation
+library navigation3 navigation3 kompoz_navigation3
+library resources resources kompoz_resources kompoz_animation_graphics
+library coil coil kompoz_coil
+library vico vico kompoz_vico
+library markdown markdown kompoz_markdown
+library richtext richtext kompoz_richtext
+library chiptextfield chiptextfield kompoz_chiptextfield
+library placeholder placeholder kompoz_placeholder
+library shimmer shimmer kompoz_shimmer
+library sonner sonner kompoz_sonner
+library unstyled unstyled kompoz_unstyled
+library reorderable reorderable kompoz_reorderable
+library splitpane splitpane kompoz_splitpane
+library jewel jewel kompoz_jewel
+library datatable datatable kompoz_datatable
+library zoomable zoomable kompoz_zoomable
+library ratingbar ratingbar kompoz_ratingbar
+library kotstep kotstep kompoz_kotstep
+library fluent fluent kompoz_fluent
+library colorpicker colorpicker kompoz_colorpicker
+library qr qr kompoz_qr
+library scaling scaling kompoz_scaling
+library motion motion kompoz_motion
+library webview webview kompoz_webview
+library filekit filekit kompoz_filekit
+library preview preview kompoz_preview
+library mpv mpv kompoz_mpv
+library video video kompoz_video
+library media media kompoz_media kompoz_media_engine kompoz_media_player kompoz_audio_player kompoz_media_effect kompoz_media_transformer
+library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompoz_media_smoothstreaming
+library media-control media-control kompoz_media_control kompoz_media_session
+library secrets secrets kompoz_secrets
+library folder-watch folder-watch kompoz_folder_watch
+library storage-volumes storage-volumes kompoz_storage_volumes
+library authentication authentication kompoz_authentication
+library haptics haptics kompoz_haptics
+library camera camera kompoz_camera
+library single-instance single-instance kompoz_single_instance
+library notifications notifications kompoz_notifications
+library tray tray kompoz_tray
+library gles gles kompoz_gpu_gles
+
+# pick <name> <crate> <its path in the crate>
+# (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a
+# Kotlin file's import of their package. Stage 20 U15: each the item Rust's prelude meant with every library — the
+# core's where the core has one, else the library's, nothing without its feature —, so that enabling a feature only
+# adds names)
+pick Canvas kompoz_ui draw::Canvas
+pick Composition kompoz_runtime Composition
+pick Content kompoz_runtime Content
+pick Contrast kompoz_media_effect Contrast
+pick DecorationBox kompoz_foundation prelude::DecorationBox
+pick Fill kompoz_graphics Fill
+pick Font kompoz_text Font
+pick Group kompoz_ui draw::vector::Group
+pick Icon kompoz_material3 Icon
+pick Image kompoz_foundation prelude::Image
+pick Interaction kompoz_foundation prelude::Interaction
+pick Job kompoz_coroutines Job
+pick Key kompoz_ui input::Key
+pick MediaPlaybackState kompoz_media_engine MediaPlaybackState
+pick NavigationBackHandler kompoz_navigationevent NavigationBackHandler
+pick Node kompoz_runtime Node
+pick Path kompoz_ui draw::vector::Path
+pick Posture kompoz_material3_adaptive Posture
+pick Presentation kompoz_media_effect Presentation
+pick PreviewParameterProvider kompoz_ui tooling::preview::PreviewParameterProvider
+pick RepeatMode kompoz_animation RepeatMode
+pick SelectionMode kompoz_jewel SelectionMode
+pick SemanticsProperties kompoz_material3_adaptive prelude::SemanticsProperties
+pick Surface kompoz_material3 Surface
+pick Window kompoz_ui window::Window
+
+# none <name>
+# (a name several crates' packages have that no crate's prelude has as an item: a method's or a variant's —
+# `MenuScope::Item`, `MenuItemKind::Item` —, a private module's sealed trait)
+none Insets
+none Item
+none Sealed
+
+# only <name> <crate>
+# (a name several crates' packages have that only this crate's prelude has as a Rust item of that name: the others'
+# Kotlin name is another Rust one's — Material 3's `WindowSizeClass` is `Material3WindowSizeClass` —; Kotlin files keep
+# naming theirs by their imports)
+only WindowHeightSizeClass kompoz_material3_adaptive
+only WindowSizeClass kompoz_material3_adaptive
+only WindowWidthSizeClass kompoz_material3_adaptive
+
+# icon-theme <Kotlin theme> <feature> [core]
+# (stage 20: Material's icon themes, `Icons.Outlined` and `Icons.AutoMirrored.Outlined`, and the umbrella's feature
+# having every icon of one; `core`: the `icons` library has the core set's icons of the theme — their names are
+# kompoz-material-icons-core's data (`data/<theme>.txt`, `data/auto_mirrored_<theme>.txt`) —, the feature the rest.
+# The Kotlin syntax's `Icons.Outlined.Search` without `icons-outlined` calls the theme's marker: "`Icons.Outlined.Search`
+# needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)"; a table, not an item an icon)
+icon-theme Filled icons-filled core
+icon-theme Outlined icons-outlined
+icon-theme Rounded icons-rounded
+icon-theme Sharp icons-sharp
+icon-theme TwoTone icons-twotone

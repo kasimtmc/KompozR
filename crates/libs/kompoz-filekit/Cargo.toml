@@ -1,0 +1,87 @@
+[package]
+name = "kompoz-filekit"
+description = "KompozR's file dialogs and files library (vinceglb's FileKit: rememberFilePickerLauncher, rememberFileSaverLauncher, rememberDirectoryPickerLauncher, FileKit's coroutine API, PlatformFile) and each platform's own dialogs it carries: the desktop portal, zenity or kdialog on Linux, the common item dialogs on Windows, NSOpenPanel/NSSavePanel, Android's document and photo pickers, the browser's; installed as the platform starts"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.filekit"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+# (stage 20) Its JavaScript on the web: a part of the page's glue (`module`, its `imports` the page's), loaded as the
+# library is linked (`cargo xtask web`).
+[package.metadata.kompoz.web]
+module = "src/web/filekit.js"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+# (the app's texts — a dialog's title where the request has none —, the web's page through the core's hooks)
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false, features = ["platform"] }
+# (the libraries' registry, its installers; D-Bus, JNI, Win32's helpers, the catch of Objective-C exceptions)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+# (the web's: a transfer of the page's let go of)
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
+
+# The Windows dialogs: the common item dialogs (IFileOpenDialog, IFileSaveDialog) through COM.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"]
+
+# The macOS dialogs: NSOpenPanel and NSSavePanel through objc2's thin bindings, UTType through the runtime.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSPanel", "NSResponder", "NSSavePanel", "NSOpenPanel", "NSView", "NSWindow"] }
+
+[dev-dependencies]
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# (file_dialog_display's Windows steps: a window of the test's owning the dialogs, their controls driven)
+[target.'cfg(windows)'.dev-dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"]
+
+# (file_dialog_display's macOS steps: a window of the test's, the panels' sheets ended)
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSApplication", "NSEvent", "NSGraphics", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSWindow"] }
+
+# The FileKit tests on a file dialog of the test's: the launchers and what they
+# give back, the WithState modes' states, the coroutine API, no dialogs, PlatformFile's operations on real files and
+# on content URIs through a provider of the test's.
+[[test]]
+name = "filekit"
+harness = false
+
+# The platform's own file dialogs for real (KOMPOZ_DISPLAY_TESTS=1; Windows' common item dialogs — under wine here —,
+# macOS's NSSavePanel and NSOpenPanel): a name typed and saved, a file opened through the type box's filter, a dialog
+# cancelled.
+[[test]]
+name = "file_dialog_display"
+harness = false
+
+# (Linux) The desktop's file dialogs on a D-Bus of the test's own (a dbus-daemon started for it): the FileChooser
+# portal's OpenFile and SaveFile (a fake portal of the test's: the request's options, its Response; an older portal's
+# own Request path), then zenity's and kdialog's (scripts of the test's) where there is no portal (skipped without
+# dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
+[[test]]
+name = "portal"
+harness = false

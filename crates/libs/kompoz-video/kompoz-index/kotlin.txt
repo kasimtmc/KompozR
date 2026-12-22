@@ -1,0 +1,410 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_video's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_video
+item	Affine	Affine	Variant		MatrixStep		None	MatrixStep	REACHABLE
+item	Av1	Av1	Variant	dynamic	SampleCodec		None	SampleCodec	REACHABLE
+item	BT709	BT709	Constant		VideoColor		None	VideoColor	REACHABLE
+item	BaseLayer	BaseLayer	Variant	dynamic	DolbyVisionPlayback		None	DolbyVisionPlayback	REACHABLE
+param	mime	mime	&'static str	none		0
+param	transfer	transfer	ColorTransfer	none		0
+param	primaries	primaries	ColorPrimaries	none		0
+param	matrix	matrix	YCbCrMatrix	none		0
+item	Bt2020	Bt2020	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	Bt2020Constant	Bt2020Constant	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	Bt601	Bt601	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	Bt709	Bt709	Variant		StepCurve		None	StepCurve	REACHABLE
+item	Bt709	Bt709	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	CENTER	CENTER	Constant		ChromaSiting		None	ChromaSiting	REACHABLE
+item	ChromaticityDerived	ChromaticityDerived	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	ChromaticityDerivedConstant	ChromaticityDerivedConstant	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	ConstantLuminance	ConstantLuminance	Variant		MatrixStep		None	MatrixStep	REACHABLE
+param	0	0	StepCurve	none		0
+item	Display	Display	Variant	grading	LutStage		None	LutStage	REACHABLE
+item	DolbyVisionDecoder	DolbyVisionDecoder	Variant	dynamic	DolbyVisionPlayback		None	DolbyVisionPlayback	REACHABLE
+item	Fcc	Fcc	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	Full	Full	Variant		ColorRange		None	ColorRange	REACHABLE
+item	H264	H264	Variant	dynamic	SampleCodec		None	SampleCodec	REACHABLE
+item	HDR_LOOK_EXPORT_SIZE	HDR_LOOK_EXPORT_SIZE	Value	grading			None	usize	REACHABLE
+item	HLG_PEAK	HLG_PEAK	Value	grading			None	f32	REACHABLE
+item	Hdr	Hdr	Variant	grading	LogView		None	LogView	REACHABLE
+item	Hevc	Hevc	Variant	dynamic	SampleCodec		None	SampleCodec	REACHABLE
+item	Hlg	Hlg	Variant		StepCurve		None	StepCurve	REACHABLE
+item	ICtCp	ICtCp	Variant		MatrixStep		None	MatrixStep	REACHABLE
+param	hlg	hlg	bool	none		0
+item	ICtCp	ICtCp	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	Identity	Identity	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	Input	Input	Variant	grading	LutStage		None	LutStage	REACHABLE
+item	KeepHdr	KeepHdr	Variant	grading	LookHdr		None	LookHdr	REACHABLE
+item	LEFT	LEFT	Constant		ChromaSiting		None	ChromaSiting	REACHABLE
+item	LOOK_SDR_WHITE	LOOK_SDR_WHITE	Value	grading			None	f32	REACHABLE
+item	LUT_SIZE	LUT_SIZE	Value	grading			None	usize	REACHABLE
+item	Limited	Limited	Variant		ColorRange		None	ColorRange	REACHABLE
+item	Linear	Linear	Variant		StepCurve		None	StepCurve	REACHABLE
+item	Lut	Lut	Variant	grading	ColorTransform		None	ColorTransform	REACHABLE
+param	lut	lut	Arc<Lut3d>	none		0
+param	stage	stage	LutStage	none		0
+item	None	None	Variant	grading	ColorTransform		None	ColorTransform	REACHABLE
+item	Pq	Pq	Variant		StepCurve		None	StepCurve	REACHABLE
+item	Sdr	Sdr	Variant		StepCurve		None	StepCurve	REACHABLE
+param	0	0	SdrCurve	none		0
+item	Sdr	Sdr	Variant	grading	LogView		None	LogView	REACHABLE
+item	Smpte240	Smpte240	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	St2085	St2085	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	TOP_LEFT	TOP_LEFT	Constant		ChromaSiting		None	ChromaSiting	REACHABLE
+item	ToDisplay	ToDisplay	Variant	grading	ColorTransform		None	ColorTransform	REACHABLE
+param	curve	curve	Option<LogCurve>	none		0
+param	view	view	LogView	none		0
+item	ToDisplayThenLut	ToDisplayThenLut	Variant	grading	ColorTransform		None	ColorTransform	REACHABLE
+param	curve	curve	Option<LogCurve>	none		0
+param	lut	lut	Arc<Lut3d>	none		0
+item	ToneMapToSdr	ToneMapToSdr	Variant	grading	LookHdr		None	LookHdr	REACHABLE
+item	Unsupported	Unsupported	Variant	dynamic	DolbyVisionPlayback		None	DolbyVisionPlayback	REACHABLE
+param	0	0	&'static str	none		0
+item	YCgCo	YCgCo	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	YCgCoR	YCgCoR	Variant		MatrixStep		None	MatrixStep	REACHABLE
+item	YCgCoRe	YCgCoRe	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	YCgCoRo	YCgCoRo	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	apply	apply	Method	container	ContainerColor		Ref	()	REACHABLE
+param	color	color	&mut VideoColor	none		0
+param	forced	forced	Option<(ColorTransfer, ColorPrimaries, YCbCrMatrix)>	none		0
+item	applyColors	apply_colors	Function	container			None	()	REACHABLE
+param	color	color	&mut VideoColor	none		0
+param	forced	forced	Option<(ColorTransfer, ColorPrimaries, YCbCrMatrix)>	none		0
+param	log	log	Option<LogCurve>	none		0
+item	at	at	Method	container	Hdr10PlusIndex		RefMut	Option<DynamicHdr>	REACHABLE
+param	pts_us	ptsUs	i64	none		0
+item	baseMime	base_mime	Method	dynamic	DolbyVisionConfig		Ref	Option<&'static str>	REACHABLE
+item	chromaSiting	chroma_siting	Property		VideoColor		Ref	ChromaSiting	REACHABLE
+item	code	code	Method		MatrixStep		Value	u32	CONST|REACHABLE
+item	code	code	Method		StepCurve		Value	u32	CONST|REACHABLE
+item	color	color	Method	software	BitstreamColor		Ref	VideoColor	REACHABLE
+param	hints	hints	&StreamHints	none		0
+param	height	height	i32	none		0
+item	color	color	Method	software	PlanarFrame		Ref	VideoColor	REACHABLE
+param	hints	hints	&StreamHints	none		0
+item	contentPeak	content_peak	Method		GpuVideoFrame		Ref	f32	REACHABLE
+param	fallback	fallback	f32	none		0
+item	convertUniforms	convert_uniforms	Function	draw			None	VideoPassUniforms	REACHABLE
+param	frame	frame	&GpuVideoFrame	none		0
+param	plane0	plane0	(i32, i32)	none		0
+param	target	target	VideoTarget	none		0
+param	out_hdr	outHdr	bool	none		0
+param	swapped	swapped	bool	none		0
+param	converted	converted	bool	none		0
+item	decide	decide	Method	dynamic	DolbyVisionConfig		Ref	Result<Option<(ColorTransfer, ColorPrimaries, YCbCrMatrix)>, String>	REACHABLE
+param	has_dv_decoder	hasDvDecoder	bool	none		0
+param	has_decoder	hasDecoder	impl Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
+item	deviceMut	device_mut	Method	layer	LayerDrawer		RefMut	&mut dyn Device	REACHABLE
+item	dolbyVisionObu	dolby_vision_obu	Function	dynamic::craft			None	Vec<u8>	REACHABLE
+param	rpu	rpu	&[u8]	none		0
+item	dolbyVisionRpu	dolby_vision_rpu	Function	dynamic			None	Option<DynamicHdr>	REACHABLE
+param	rpu	rpu	&[u8]	none		0
+item	dolbyVisionRpuBytes	dolby_vision_rpu_bytes	Function	dynamic::craft			None	Vec<u8>	REACHABLE
+param	l1	l1	(u32, u32, u32)	none		0
+param	pieces	pieces	u32	none		0
+param	linear	linear	bool	none		0
+item	dolbyVisionT35	dolby_vision_t35	Function	dynamic			None	Option<DynamicHdr>	REACHABLE
+param	payload	payload	&[u8]	none		0
+item	draw	draw	Method	layer	LayerDrawer		RefMut	bool	REACHABLE
+param	frame	frame	&Arc<GpuVideoFrame>	none		0
+param	target	target	TextureId	none		0
+param	how	how	&LayerDraw	none		0
+item	draw	draw	Method	layer	LayerScratch		RefMut	bool	REACHABLE
+param	renderer	renderer	&mut Renderer	none		0
+param	frame	frame	&Arc<GpuVideoFrame>	none		0
+param	target	target	TextureId	none		0
+param	how	how	&LayerDraw	none		0
+item	draw	draw	Method	layer	VideoLayerRenderer		Ref	bool	REACHABLE
+param	frame	frame	&Arc<GpuVideoFrame>	none		0
+param	target	target	ExternalTarget	none		0
+param	size	size	(i32, i32)	none		0
+param	format	format	Format	none		0
+param	how	how	LayerDraw	none		0
+item	dynamic	dynamic	Method	dynamic	Hdr10Plus		Ref	DynamicHdr	REACHABLE
+item	dynamicInSample	dynamic_in_sample	Function	dynamic			None	Option<DynamicHdr>	REACHABLE
+param	sample	sample	&[u8]	none		0
+param	codec	codec	SampleCodec	none		0
+param	length_size	lengthSize	usize	none		0
+item	exact	exact	Method	container	Hdr10PlusIndex		RefMut	Option<DynamicHdr>	REACHABLE
+param	pts_us	ptsUs	i64	none		0
+item	fitted	fitted	Function	layer			None	[f32; 4]	REACHABLE
+param	frame	frame	(i32, i32)	none		0
+param	target	target	(i32, i32)	none		0
+item	forget	forget	Method	layer	LayerDrawer		RefMut	()	REACHABLE
+param	target	target	ExternalTarget	none		0
+item	forget	forget	Method	layer	VideoLayerRenderer		Ref	()	REACHABLE
+param	target	target	ExternalTarget	none		0
+item	format	format	Method	software	PlanarFrame		Ref	Option<VideoPixelFormat>	REACHABLE
+item	fromFn	from_fn	Function	grading	Lut3d		None	Lut3d	REACHABLE
+param	size	size	usize	none		0
+param	f	f	impl FnMut([f32; 3]) -> [f32; 3]	none		0	FnMut	1	[f32; 3]	[f32; 3]		0	0
+item	fromH273	from_h273	Function		VideoColor		None	VideoColor	REACHABLE
+param	primaries	primaries	u8	none		0
+param	transfer	transfer	u8	none		0
+param	matrix	matrix	u8	none		0
+param	full_range	fullRange	bool	none		0
+param	height	height	i32	none		0
+item	fromLinear	from_linear	Method		StepCurve		Value	f32	REACHABLE
+param	l	l	f32	none		0
+item	fromMediaCodecProfile	from_media_codec_profile	Function	dynamic	DolbyVisionConfig		None	Option<DolbyVisionConfig>	REACHABLE
+param	profile_flag	profileFlag	i32	none		0
+item	fromPlanes	from_planes	Function		GpuVideoFrame		None	GpuVideoFrame	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	format	format	VideoPixelFormat	none		0
+param	color	color	VideoColor	none		0
+param	data	data	Vec<u8>	none		0
+param	planes	planes	Vec<PlaneLayout>	none		0
+item	hdr	hdr	Property		VideoColor		Ref	Option<HdrMetadata>	REACHABLE
+item	hdr10plusInSample	hdr10plus_in_sample	Function	dynamic			None	Option<Hdr10Plus>	REACHABLE
+param	sample	sample	&[u8]	none		0
+param	codec	codec	SampleCodec	none		0
+param	length_size	lengthSize	usize	none		0
+item	hdr10plusPayload	hdr10plus_payload	Function	dynamic::craft			None	Vec<u8>	REACHABLE
+param	maxscl	maxscl	[u32; 3]	none		0
+item	hdrCodeToRelative	hdr_code_to_relative	Function	grading			None	[f32; 3]	REACHABLE
+param	code	code	[f32; 3]	none		0
+param	transfer	transfer	ColorTransfer	none		0
+item	identity	identity	Function	grading	Lut3d		None	Lut3d	REACHABLE
+param	size	size	usize	none		0
+item	import	import	Method	layer	LayerDrawer		RefMut	Option<TextureId>	REACHABLE
+param	target	target	ExternalTarget	none		0
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	format	format	Format	none		0
+item	intoPlanar	into_planar	Method	software		SoftwareFrame	Value	PlanarFrame	REACHABLE
+item	intoVideoFrame	into_video_frame	Method	software		SoftwareFrame	Value	Option<GpuVideoFrame>	REACHABLE
+param	hints	hints	&StreamHints	none		0
+item	intoVideoFrame	into_video_frame	Method	software	PlanarFrame		Value	Option<GpuVideoFrame>	REACHABLE
+param	hints	hints	&StreamHints	none		0
+item	isEmpty	is_empty	Method	container		ByteSource	Ref	bool	REACHABLE
+item	isHdr	is_hdr	Method		GpuVideoFrame		Ref	bool	REACHABLE
+item	isHdr	is_hdr	Method		VideoColor		Ref	bool	REACHABLE
+item	krKb	kr_kb	Method		VideoColor		Ref	(f32, f32)	REACHABLE
+item	krKb	kr_kb	Method		YCbCrMatrix		Value	(f32, f32)	CONST|REACHABLE
+item	layoutFits	layout_fits	Method		GpuVideoFrame		Ref	bool	REACHABLE
+param	data	data	&[u8]	none		0
+param	planes	planes	&[PlaneLayout]	none		0
+item	len	len	Method	container		ByteSource	Ref	u64	REACHABLE
+item	localPath	local_path	Function	container			None	Option<std::path::PathBuf>	REACHABLE
+param	uri	uri	&str	none		0
+item	logCurveInMp4	log_curve_in_mp4	Function	container			None	Option<LogCurve>	REACHABLE
+param	head	head	&[u8]	none		0
+param	tail	tail	&[u8]	none		0
+item	logToDisplay	log_to_display	Function	grading			None	(Lut3d, (ColorTransfer, ColorPrimaries))	REACHABLE
+param	curve	curve	LogCurve	none		0
+param	view	view	LogView	none		0
+item	lookOnLight	look_on_light	Function	grading			None	[f32; 3]	REACHABLE
+param	look	look	&Lut3d	none		0
+param	light	light	[f32; 3]	none		0
+item	lut	lut	Method		GpuVideoFrame		Ref	Option<Arc<VideoLut>>	REACHABLE
+item	matrix	matrix	Property		VideoColor		Ref	YCbCrMatrix	REACHABLE
+item	matrixStep	matrix_step	Method		VideoColor		Ref	MatrixStep	REACHABLE
+param	format	format	VideoPixelFormat	none		0
+item	matrixStep	matrix_step	Function	cpu			None	[f32; 3]	REACHABLE
+param	step	step	MatrixStep	none		0
+param	rows	rows	&[[f32; 4]; 3]	none		0
+param	sample	sample	[f32; 3]	none		0
+item	new	new	Function		GpuVideoFrame		None	GpuVideoFrame	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	format	format	VideoPixelFormat	none		0
+param	color	color	VideoColor	none		0
+param	buffer	buffer	VideoBuffer	none		0
+param	release	release	Option<Box<dyn FnOnce() + Send>>	none		0	FnOnce	0	()		0	0
+item	new	new	Function	grading	VideoLut		None	VideoLut	REACHABLE
+param	lut	lut	Lut3d	none		0
+param	stage	stage	LutStage	none		0
+param	output	output	(ColorTransfer, ColorPrimaries)	none		0
+item	new	new	Function	layer	LayerDrawer		None	Option<LayerDrawer>	REACHABLE
+param	device	device	Box<dyn Device>	none		0
+item	open	open	Function	container	Hdr10PlusIndex		None	Option<Hdr10PlusIndex>	REACHABLE
+param	source	source	Box<dyn ByteSource + Send>	none		0
+item	openFile	open_file	Function	container	Hdr10PlusIndex		None	Option<Hdr10PlusIndex>	REACHABLE
+param	path	path	&std::path::Path	none		0
+item	parse	parse	Function	dynamic	DolbyVisionConfig		None	Option<DolbyVisionConfig>	REACHABLE
+param	record	record	&[u8]	none		0
+item	parseCube	parse_cube	Function	grading	Lut3d		None	Result<Lut3d, String>	REACHABLE
+param	text	text	&str	none		0
+item	parseT35	parse_t35	Function	dynamic	Hdr10Plus		None	Option<Hdr10Plus>	REACHABLE
+param	payload	payload	&[u8]	none		0
+item	planesFit	planes_fit	Method		GpuVideoFrame		Ref	bool	REACHABLE
+item	playback	playback	Method	dynamic	DolbyVisionConfig		Ref	DolbyVisionPlayback	REACHABLE
+param	has_dv_decoder	hasDvDecoder	bool	none		0
+item	primaries	primaries	Property		VideoColor		Ref	ColorPrimaries	REACHABLE
+item	probe	probe	Function	container			None	ContainerColor	REACHABLE
+param	source	source	&mut dyn ByteSource	none		0
+item	probeFile	probe_file	Function	container			None	ContainerColor	REACHABLE
+param	path	path	&std::path::Path	none		0
+item	range	range	Property		VideoColor		Ref	ColorRange	REACHABLE
+item	readAt	read_at	Method	container		ByteSource	RefMut	usize	REACHABLE
+param	at	at	u64	none		0
+param	buf	buf	&mut [u8]	none		0
+item	register	register	Function	draw			None	()	REACHABLE
+item	relativeToHlg	relative_to_hlg	Function	grading			None	[f32; 3]	REACHABLE
+param	light	light	[f32; 3]	none		0
+item	relativeToPq	relative_to_pq	Function	grading			None	[f32; 3]	REACHABLE
+param	light	light	[f32; 3]	none		0
+item	resolve	resolve	Method	grading	ColorTransform		Ref	Option<VideoLut>	REACHABLE
+param	transfer	transfer	ColorTransfer	none		0
+item	resolveWithLook	resolve_with_look	Function	grading			None	Option<VideoLut>	REACHABLE
+param	transform	transform	&ColorTransform	none		0
+param	look	look	Option<&VideoLook>	none		0
+param	transfer	transfer	ColorTransfer	none		0
+param	size	size	usize	none		0
+param	peak	peak	f32	none		0
+item	sample	sample	Method	grading	Lut3d		Ref	[f32; 3]	REACHABLE
+param	c	c	[f32; 3]	none		0
+item	setLut	set_lut	Method		GpuVideoFrame		Ref	()	REACHABLE
+param	lut	lut	Option<Arc<VideoLut>>	none		0
+item	showVideoFrame	show_video_frame	Method	draw		VideoBitmap	Ref	bool	REACHABLE
+param	frame	frame	Arc<GpuVideoFrame>	none		0
+item	shownAsItIs	shown_as_it_is	Function	cpu			None	bool	REACHABLE
+param	transfer	transfer	ColorTransfer	none		0
+param	primaries	primaries	ColorPrimaries	none		0
+item	spawn	spawn	Function	layer	VideoLayerRenderer		None	Option<VideoLayerRenderer>	REACHABLE
+item	tableFor	table_for	Method	grading	VideoLook		Ref	Option<(Lut3d, (ColorTransfer, ColorPrimaries))>	REACHABLE
+param	transfer	transfer	ColorTransfer	none		0
+param	size	size	usize	none		0
+param	peak	peak	f32	none		0
+item	then	then	Method	grading	Lut3d		Ref	Lut3d	REACHABLE
+param	next	next	&Lut3d	none		0
+item	toBt709	to_bt709	Function	cpu			None	[f32; 3]	REACHABLE
+param	c	c	[f32; 3]	none		0
+param	primaries	primaries	ColorPrimaries	none		0
+item	toHalf	to_half	Function	cpu			None	u16	REACHABLE
+param	v	v	f32	none		0
+item	toLinear	to_linear	Method		StepCurve		Value	f32	REACHABLE
+param	v	v	f32	none		0
+item	toRgba	to_rgba	Function	cpu			None	Option<(i32, i32, Vec<u8>)>	REACHABLE
+param	frame	frame	&GpuVideoFrame	none		0
+param	target	target	SdrTarget	none		0
+item	toScrgb	to_scrgb	Function	cpu			None	Option<(i32, i32, Vec<u16>)>	REACHABLE
+param	frame	frame	&GpuVideoFrame	none		0
+param	target	target	SdrTarget	none		0
+item	toneMapLight	tone_map_light	Function	grading			None	[f32; 3]	REACHABLE
+param	light	light	[f32; 3]	none		0
+param	peak	peak	f32	none		0
+item	transfer	transfer	Property		VideoColor		Ref	ColorTransfer	REACHABLE
+item	videoFrame	video_frame	Method	draw		VideoBitmap	Ref	Option<Arc<GpuVideoFrame>>	REACHABLE
+item	ycbcrToRgb	ycbcr_to_rgb	Method		VideoColor		Ref	[[f32; 4]; 3]	REACHABLE
+param	format	format	VideoPixelFormat	none		0
+item	ycbcrToRgb	ycbcr_to_rgb	Function	cpu			None	[f32; 3]	REACHABLE
+param	color	color	&VideoColor	none		0
+param	format	format	VideoPixelFormat	none		0
+param	sample	sample	[f32; 3]	none		0
+item	ycbcrToRgbConverted	ycbcr_to_rgb_converted	Method		VideoColor		Ref	[[f32; 4]; 3]	REACHABLE
+param	format	format	VideoPixelFormat	none		0
+deref	Bytes	ByteSource
+deref	File	ByteSource
+deref	Frame	SoftwareFrame
+deref	HeadAndTail	ByteSource
+deref	ImageBitmap	VideoBitmap
+deref	Seekable	ByteSource
+generics	Seekable	1	R
+alias	SharedVideoFrame	Arc<GpuVideoFrame>
+package	BitstreamColor
+package	ByteSource
+package	Bytes
+package	ChromaSiting
+package	ColorRange
+package	ColorTransform
+package	ContainerColor
+package	DolbyVisionConfig
+package	DolbyVisionPlayback
+package	DynamicHdr
+package	GpuVideoFrame
+package	HDR_LOOK_EXPORT_SIZE
+package	HLG_PEAK
+package	Hdr10Plus
+package	Hdr10PlusIndex
+package	HeadAndTail
+package	LOOK_SDR_WHITE
+package	LUT_SIZE
+package	LayerDraw
+package	LayerDrawer
+package	LayerScratch
+package	LogView
+package	LookHdr
+package	Lut3d
+package	LutStage
+package	MatrixStep
+package	PlanarFrame
+package	SampleCodec
+package	SdrTarget
+package	Seekable
+package	SharedVideoFrame
+package	SoftwareFrame
+package	StepCurve
+package	StreamHints
+package	VideoBitmap
+package	VideoColor
+package	VideoLayerRenderer
+package	VideoLook
+package	VideoLut
+package	YCbCrMatrix
+package	apply
+package	applyColors
+package	at
+package	baseMime
+package	code
+package	color
+package	contentPeak
+package	convertUniforms
+package	decide
+package	deviceMut
+package	dolbyVisionObu
+package	dolbyVisionRpu
+package	dolbyVisionRpuBytes
+package	dolbyVisionT35
+package	draw
+package	dynamic
+package	dynamicInSample
+package	exact
+package	fitted
+package	forget
+package	format
+package	fromLinear
+package	hdr10plusInSample
+package	hdr10plusPayload
+package	hdrCodeToRelative
+package	import
+package	intoPlanar
+package	intoVideoFrame
+package	isEmpty
+package	isHdr
+package	krKb
+package	layoutFits
+package	len
+package	localPath
+package	logCurveInMp4
+package	logToDisplay
+package	lookOnLight
+package	lut
+package	matrixStep
+package	planesFit
+package	playback
+package	probe
+package	probeFile
+package	readAt
+package	register
+package	relativeToHlg
+package	relativeToPq
+package	resolve
+package	resolveWithLook
+package	sample
+package	setLut
+package	showVideoFrame
+package	shownAsItIs
+package	tableFor
+package	then
+package	toBt709
+package	toHalf
+package	toLinear
+package	toRgba
+package	toScrgb
+package	toneMapLight
+package	videoFrame
+package	ycbcrToRgb
+package	ycbcrToRgbConverted

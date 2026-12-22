@@ -1,0 +1,83 @@
+[package]
+name = "kompoz-platform-sys"
+description = "KompozR's platform internals shared by the core platform and the KompozR libraries that carry their own platform backends: the libraries' link-time registry (what a library's installers are, gathered by the linker), the log and the app's identity, files and directories, the HTTP client, and per system the kernel's and C library's facilities and dlopen (Linux, Android), KompozR's own D-Bus client and libcurl (Linux), Win32 helpers and WinHTTP (Windows), the catch of Objective-C exceptions (macOS), JNI, the NDK's log and the process's VM (Android)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
+[[package.metadata.kompoz.system]]
+name = "libcurl"
+platforms = ["linux"]
+files = ["libcurl.so.4", "libcurl-gnutls.so.4"]
+required = false
+note = "the HTTP client's (libcurl 4's ABI); without it a request fails saying so"
+
+[lints]
+workspace = true
+
+[features]
+# (stage 20, U11) Media Foundation started once (`windows::media_foundation`): the camera's and the media library's,
+# which enable it; the windows crate's Media Foundation module is compiled only for an app that has one of them.
+media-foundation = ["windows/Win32_Media_MediaFoundation"]
+
+[dependencies]
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+
+# (Linux and Android: eventfds, timerfds, poll, dlopen; Linux's memfds, signals, D-Bus's socket; the NDK's log)
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# (the web: a module's exported registry slots, read through the page's glue)
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../kompoz-web", version = "0.4.0" }
+
+# (Windows: the Win32 helpers and WinHTTP; the `windows` crate kompoz-platform uses, a subset of its features)
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Networking_WinHttp",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Shell",
+]
+
+# (macOS: the system's log, the display's power assertion, quit signals and the main run loop below AppKit; the
+# catch of Objective-C exceptions)
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+
+# (macOS: build.rs compiles `src/macos/exception.m`, the catch of Objective-C exceptions)
+[build-dependencies]
+cc = "1.11"
+
+[dev-dependencies]
+# (a library linked from another crate: the registry gathers several crates' sections)
+kompoz-platform-sys-fixture = { path = "fixture" }
+
+# The registry as a program links it: the linked libraries, the explicit ones, their order, every entry point
+# reached twice; one process, in sequence.
+[[test]]
+name = "libraries"
+harness = false
+
+# A library only anchored (`link_libraries!`), nothing of it used: linked, its hooks run (debug, and release with LTO).
+[[test]]
+name = "anchored"
+harness = false
+
+# The same without the anchor: not linked (why anchors are written); the explicit fallback.
+[[test]]
+name = "unanchored"
+harness = false

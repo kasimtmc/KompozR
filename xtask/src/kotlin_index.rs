@@ -1,12 +1,14 @@
 //! `cargo xtask kotlin-index [--check]`: the API index, from the workspace's sources (read with syn, nothing
-//! compiled), into two files that are committed:
+//! compiled), into files that are committed. (stage 20 WP-IDX) Each package's part is its own, a fragment in its
+//! `kompoz-index/` (the format, and how a build finds the fragments of the packages it depends on:
+//! crates/core/kompoz-api-index), plain text read at macro time, no Rust compiled of it:
 //!
-//! - `crates/kompoz-macros/api-index.txt`, what the macros read (its format and its writer:
-//!   `crates/kompoz-macros/src/api_index.rs`, shared here by `#[path]`): every `#[named]` and `#[kompozable]`
+//! - `kompoz-index/macros.txt`, what the macros read (its format and its writer:
+//!   `crates/core/kompoz-macros/src/api_index.rs`, shared here by `#[path]`): every `#[named]` and `#[kompozable]`
 //!   function and every `#[named]` impl's method with a defaulted or `#[memoized]` parameter, of every target of every
 //!   package, with which of their parameters have defaults and which are memoized;
-//! - `crates/kompoz-kotlin/src/index/generated.rs`, what the Kotlin syntax's generator reads (its types:
-//!   `crates/kompoz-kotlin/src/index/mod.rs`): the public API of the crates Kotlin code calls — functions,
+//! - `kompoz-index/kotlin.txt`, what the Kotlin syntax's generator reads (its types:
+//!   `crates/core/kompoz-kotlin/src/index/mod.rs`, read by its `load`): the public API of the crates Kotlin code calls — functions,
 //!   methods, extension traits' methods, associated functions, properties (`#[derive(KotlinProperties)]`), value
 //!   objects (`Modifier`, `LocalDensity`), constants and enum entries (`Color::Red`, `TextAlign::Center`) — each
 //!   with its Kotlin name (Rust's in camelCase, or what a doc line ``Kotlin: `name(…)` `` says), its parameters in
@@ -21,7 +23,13 @@
 //!   constructor takes; the parameters suspending twins bound by a narrower trait than their functions do, with the
 //!   types each trait is implemented for (`TWIN_BOUNDS`: Kotlin's overloads taking their lambda `crossinline`).
 //!
-//! `--check` builds both and fails if what is committed differs (CI).
+//! - the umbrella's (`libraries`, from crates/core/kompoz/libraries.txt):
+//!   `crates/core/kompoz/kompoz-index/umbrella.txt` (each crate's library and feature, the prelude's picks, every
+//!   library's names), `crates/core/kompoz/src/prelude_picks.rs` and `crates/core/kompoz/src/libraries.rs` (the
+//!   features' markers); the prelude checked additive.
+//!
+//! `--check` builds them all and fails if what is committed differs, or a fragment is left of a package that has
+//! none now (CI).
 
 use crate::api_index::{self, Entry, Kind as EntryKind, LambdaParam, LambdaShape, Scope};
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
@@ -36,10 +44,8 @@ use syn::{
     Type, TypeParamBound, Visibility, WherePredicate,
 };
 
-const API_INDEX: &str = "crates/kompoz-macros/api-index.txt";
-const KOTLIN_INDEX: &str = "crates/kompoz-kotlin/src/index/generated.rs";
 /// (stage 18) The API's types Kotlin names otherwise, for a value's `::class` at run time.
-const CLASS_NAMES: &str = "crates/kompoz-runtime/src/kt/class_names.rs";
+const CLASS_NAMES: &str = "crates/core/kompoz-runtime/src/kt/class_names.rs";
 
 /// The crates Kotlin code calls into: their library's public API goes into the Kotlin index.
 const API_CRATES: &[&str] = &[
@@ -100,6 +106,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-motion",
     // (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
     "kompoz-filekit",
+    // (stage 20 U4: decoded video frames, their colours and drawing)
+    "kompoz-video",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
     "kompoz-media-engine",
     "kompoz-media-player",
@@ -116,6 +124,18 @@ const API_CRATES: &[&str] = &[
     "kompoz-media-smoothstreaming",
     // (stage 19: mpv in the window, libmpv loaded at run time)
     "kompoz-mpv",
+    // (stage 20 WP4: the system services, each a KompozR library of its own)
+    "kompoz-secrets",
+    "kompoz-folder-watch",
+    "kompoz-storage-volumes",
+    "kompoz-authentication",
+    "kompoz-haptics",
+    "kompoz-camera",
+    "kompoz-single-instance",
+    // (stage 20 WP4b: the app's notifications and long jobs)
+    "kompoz-notifications",
+    // (stage 20 WP4c: the tray icons)
+    "kompoz-tray",
     "kompoz-test",
 ];
 
@@ -124,42 +144,101 @@ const API_CRATES: &[&str] = &[
 /// of graphics API (`GpuBackend`, `GpuFallback`), not the renderer.
 const API_MODULES: &[(&str, &[&str])] = &[("kompoz-platform", &["app::entry"]), ("kompoz-gpu", &["device::choice"])];
 
+/// (stage 20) The modules of an API crate that are its platform backends, not Kotlin's API (by crate; each with the
+/// modules under it): what a KompozR library carries of each platform — public where its tests drive them — left
+/// out of the index, as the core platform's are.
+const BACKEND_MODULES: &[(&str, &[&str])] = &[
+    ("kompoz-webview", &["android", "linux", "macos", "overlay", "web", "windows"]),
+    ("kompoz-filekit", &["android", "linux", "macos", "web", "windows", "windows_file_filters_tested_here"]),
+];
+
+/// Whether `module` (a top-level module of crate `package`) is one of its platform backends ([`BACKEND_MODULES`]).
+fn is_backend(package: &str, module: &str) -> bool {
+    BACKEND_MODULES.iter().any(|(c, m)| *c == package && m.contains(&module))
+}
+
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     let packages = packages(root)?;
-    let (kotlin, supers, class_names) = kotlin_index(root, &packages)?;
+    let index = kotlin_index(root, &packages)?;
     let mut entries = api_entries(root, &packages)?;
+    // (each crate's package, by the crate's name)
+    let package_of: BTreeMap<&str, &Package> =
+        packages.iter().filter_map(|p| p.targets.iter().find(|t| t.lib).map(|t| (t.krate.as_str(), p))).collect();
     // (the API's supertypes, for the macros: a method call whose receiver's written type has none owning a `#[named]`
-    // method of that name keeps its plain call)
-    for (ty, sup) in &supers {
+    // method of that name keeps its plain call; in the fragment of each crate saying it)
+    for (ty, sup, krates) in &index.supers {
         let name_ok = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_');
-        if name_ok(ty) && name_ok(sup) {
-            entries.push(Entry {
-                scope: Scope::All,
-                kind: EntryKind::Super,
-                name: ty.clone(),
-                defaults: Vec::new(),
-                memoized: Vec::new(),
-                owner: sup.clone(),
-                lambdas: Vec::new(),
-                params: 0,
-            });
+        if !(name_ok(ty) && name_ok(sup)) {
+            continue;
+        }
+        assert!(!krates.is_empty(), "the supertype {sup} of {ty} no crate's sources say");
+        for k in krates {
+            let package = package_of.get(k.as_str()).ok_or_else(|| format!("no package of the crate {k}"))?;
+            entries.push((
+                package.name.clone(),
+                Entry {
+                    scope: Scope::All,
+                    kind: EntryKind::Super,
+                    name: ty.clone(),
+                    defaults: Vec::new(),
+                    memoized: Vec::new(),
+                    owner: sup.clone(),
+                    lambdas: Vec::new(),
+                    params: 0,
+                },
+            ));
         }
     }
     // (a name that isn't one — a generic type's text — can't be a receiver's)
-    entries.retain(|e| {
+    entries.retain(|(_, e)| {
         e.kind != EntryKind::Super
             || [&e.name, &e.owner].iter().all(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_'))
     });
-    let api = api_index::render(&entries);
-    let mut files =
-        vec![(API_INDEX.to_string(), api), (KOTLIN_INDEX.to_string(), kotlin), (CLASS_NAMES.to_string(), class_names)];
+    let rel = |dir: &Path, file: &str| -> String {
+        let dir = dir.strip_prefix(root).unwrap_or(dir);
+        let mut path = dir.join(kompoz_api_index::DIR).join(file).to_string_lossy().replace('\\', "/");
+        if path.starts_with('/') {
+            path.remove(0);
+        }
+        path
+    };
+    let mut files: Vec<(String, String)> = Vec::new();
+    // (the macros' fragments: each package's lines, its library's and its other targets')
+    let mut by_package: BTreeMap<&str, Vec<Entry>> = BTreeMap::new();
+    for (package, e) in entries {
+        let p = packages.iter().find(|p| p.name == package).expect("a package of the workspace");
+        by_package.entry(p.name.as_str()).or_default().push(e);
+    }
+    for (name, list) in by_package {
+        let p = packages.iter().find(|p| p.name == name).expect("a package");
+        files.push((rel(&p.dir, kompoz_api_index::MACROS), api_index::render(&list)));
+    }
+    // (the Kotlin front end's fragments)
+    for (krate, text) in &index.fragments {
+        let p = package_of.get(krate.as_str()).ok_or_else(|| format!("no package of the crate {krate}"))?;
+        files.push((rel(&p.dir, kompoz_api_index::KOTLIN), text.clone()));
+    }
+    files.push((CLASS_NAMES.to_string(), index.class_names.clone()));
     files.extend(kotlin_names(root, &packages)?);
+    // (the umbrella's table of libraries, catalog and prelude picks)
+    files.extend(crate::libraries::generate(root, &index.packages)?);
+    // (fragments the sources no longer make: a crate without API now)
+    let stale_fragments: Vec<PathBuf> = packages
+        .iter()
+        .flat_map(|p| [kompoz_api_index::KOTLIN, kompoz_api_index::MACROS].map(|f| (p, f)))
+        .filter(|(p, f)| {
+            let path = rel(&p.dir, f);
+            root.join(&path).is_file() && !files.iter().any(|(f, _)| *f == path)
+        })
+        .map(|(p, f)| root.join(rel(&p.dir, f)))
+        .collect();
     if check {
-        let stale: Vec<&str> = files
+        let mut stale: Vec<String> = files
             .iter()
             .filter(|(path, text)| fs::read_to_string(root.join(path)).ok().as_deref() != Some(text.as_str()))
-            .map(|(path, _)| path.as_str())
+            .map(|(path, _)| path.clone())
             .collect();
+        stale.extend(stale_fragments.iter().map(|p| format!("{} (to be removed)", p.display())));
         if !stale.is_empty() {
             for s in &stale {
                 eprintln!("out of date: {s}");
@@ -168,6 +247,10 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
         }
         println!("kotlin-index: up to date");
         return Ok(());
+    }
+    for path in &stale_fragments {
+        fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("removed {}", path.display());
     }
     for (path, text) in &files {
         let full = root.join(path);
@@ -186,6 +269,8 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
 
 struct Package {
     name: String,
+    /// (stage 20 WP-IDX) Its directory: where its index fragments go.
+    dir: PathBuf,
     targets: Vec<Target>,
 }
 
@@ -302,7 +387,7 @@ fn package(dir: &Path) -> Result<Package, String> {
             targets.push(Target { lib: false, krate: krate(&n), root });
         }
     }
-    Ok(Package { name, targets })
+    Ok(Package { name, dir: dir.to_path_buf(), targets })
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -560,11 +645,13 @@ fn kotlin_doc(attrs: &[Attribute]) -> Option<String> {
     None
 }
 
-// ---- api-index.txt ----
+// ---- kompoz-index/macros.txt ----
 
-fn api_entries(root: &Path, packages: &[Package]) -> Result<Vec<Entry>, String> {
-    let mut entries = Vec::new();
+/// The macros' entries of every package, each with its package (whose fragment it goes into).
+fn api_entries(root: &Path, packages: &[Package]) -> Result<Vec<(String, Entry)>, String> {
+    let mut tagged = Vec::new();
     for p in packages {
+        let mut entries = Vec::new();
         for t in &p.targets {
             let scope =
                 if t.lib { Scope::All } else { Scope::Target { package: p.name.clone(), krate: t.krate.clone() } };
@@ -573,14 +660,33 @@ fn api_entries(root: &Path, packages: &[Package]) -> Result<Vec<Entry>, String> 
             for s in sources(t)? {
                 // (not the Kotlin syntax's shims, `kt`: what its generated code calls, with closures as written —
                 // their names, Kotlin's `run`, `lazy`, would be taken for a body's own functions of those names)
-                let api = api && !s.module.first().is_some_and(|m| m == "kt");
+                let api = api && !s.module.first().is_some_and(|m| m == "kt" || is_backend(&p.name, m));
                 let mut v =
                     ApiVisitor { scope: &scope, file: shown(root, &s.path), out: &mut entries, api, impls: Vec::new() };
                 v.visit_file(&s.file);
             }
         }
+        tagged.extend(entries.into_iter().map(|e| (p.name.clone(), e)));
     }
-    Ok(entries)
+    // ((stage 20 WP-IDX) a `builder` line where a `method` line of its name is another package's: the macros give
+    // such a method a builder where the index has its name, which a package's dependencies' fragments may not)
+    let methods: BTreeSet<String> = tagged
+        .iter()
+        .filter(|(_, e)| e.kind == EntryKind::Method)
+        .map(|(p, e)| format!("{p}\u{1}{}", e.name))
+        .collect();
+    let method_names: BTreeMap<&str, usize> = methods.iter().fold(BTreeMap::new(), |mut m, k| {
+        *m.entry(k.split('\u{1}').nth(1).unwrap_or_default()).or_insert(0) += 1;
+        m
+    });
+    let methods = &methods;
+    tagged.retain(|(p, e)| {
+        e.kind != EntryKind::Builder || {
+            let own = methods.contains(&format!("{p}\u{1}{}", e.name)) as usize;
+            method_names.get(e.name.as_str()).is_some_and(|n| *n > own)
+        }
+    });
+    Ok(tagged)
 }
 
 struct ApiVisitor<'a> {
@@ -732,13 +838,17 @@ impl<'ast> Visit<'ast> for ApiVisitor<'_> {
             for item in &imp.items {
                 let ImplItem::Fn(m) = item else { continue };
                 let (defaults, memoized) = (defaults_of(&m.sig), memoized_of(&m.sig));
-                if defaults.iter().any(|d| *d) || memoized.iter().any(|m| *m) {
+                // ((stage 20 WP-IDX) one without them and with a receiver: a `builder` line, kept by `api_entries`
+                // where another package's `method` line has its name)
+                let with = defaults.iter().any(|d| *d) || memoized.iter().any(|m| *m);
+                let receiver = matches!(m.sig.inputs.first(), Some(FnArg::Receiver(_)));
+                if with || receiver {
                     self.out.push(Entry {
                         scope: self.scope.clone(),
-                        kind: EntryKind::Method,
+                        kind: if with { EntryKind::Method } else { EntryKind::Builder },
                         name: unraw(&m.sig.ident),
-                        defaults,
-                        memoized,
+                        defaults: if with { defaults } else { Vec::new() },
+                        memoized: if with { memoized } else { Vec::new() },
                         owner: owner.clone(),
                         lambdas: Vec::new(),
                         params: 0,
@@ -969,7 +1079,7 @@ fn write_tokens(ts: TokenStream, out: &mut String) {
 
 // ---- The Kotlin index ----
 
-/// What the generator gets of an item (the types of crates/kompoz-kotlin/src/index/mod.rs, as text).
+/// What the generator gets of an item (the types of crates/core/kompoz-kotlin/src/index/mod.rs, as text).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct KItem {
     kotlin: String,
@@ -1184,8 +1294,30 @@ struct Scan {
     supertraits_only: BTreeSet<String>,
     /// (stage 16 KN) The public types (structs, enums, traits, type aliases) of each crate by Kotlin's name (a doc
     /// line's first name, `Arrangement` of `Arrangement.Absolute`, else Rust's): (name, crate), what an import of the
-    /// crate's package names besides its free items ([`PACKAGES`](render_packages)).
+    /// crate's package names besides its free items ([`package_names`]).
     declared: BTreeSet<(String, String)>,
+    /// (stage 20 WP-IDX) The crate whose files are being read ([`Scan::note`]).
+    krate: String,
+    /// (stage 20 WP-IDX) The crates whose sources say each fact of the index's tables (by table and key): the
+    /// fragments the fact goes into.
+    origins: BTreeMap<(&'static str, String), BTreeSet<String>>,
+}
+
+impl Scan {
+    /// (stage 20 WP-IDX) The crate being read says the fact `key` of `table`.
+    fn note(&mut self, table: &'static str, key: String) {
+        self.origins.entry((table, key)).or_default().insert(self.krate.clone());
+    }
+
+    /// The crates that say the fact `key` of `table`.
+    fn origin(&self, table: &'static str, key: &str) -> impl Iterator<Item = &String> {
+        self.origins.get(&(table, key.to_string())).into_iter().flatten()
+    }
+}
+
+/// A pair as an origin's key.
+fn pair(a: &str, b: &str) -> String {
+    format!("{a}\u{1}{b}")
 }
 
 /// The traits of Rust's standard library a bound may name: not what [`Scan::param_bounds`] records (a Kotlin value is
@@ -1249,6 +1381,7 @@ fn note_param_bounds(imp: &syn::ItemImpl, scan: &mut Scan) {
             _ => None,
         })
         .collect();
+    scan.note("param-bounds", last.ident.to_string());
     let entry = scan.param_bounds.entry(last.ident.to_string()).or_default();
     if entry.len() < types.len() {
         entry.resize(types.len(), BTreeSet::new());
@@ -1282,7 +1415,17 @@ struct KBase {
     assoc: Vec<String>,
 }
 
-fn kotlin_index(root: &Path, packages: &[Package]) -> Result<(String, BTreeSet<(String, String)>, String), String> {
+/// (stage 20 WP-IDX) What the Kotlin index's scan gives: each crate's fragment, the supertypes the macros read (with
+/// the crates saying them), `kompoz-runtime`'s table of renamed types, and every crate's package names (the
+/// umbrella's catalog).
+struct KotlinIndex {
+    fragments: BTreeMap<String, String>,
+    supers: Vec<(String, String, BTreeSet<String>)>,
+    class_names: String,
+    packages: BTreeSet<(String, String)>,
+}
+
+fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String> {
     let mut scan = Scan::default();
     let mut files = Vec::new();
     let only = |name: &str| API_MODULES.iter().find(|(c, _)| *c == name).map(|(_, m)| *m);
@@ -1294,34 +1437,46 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<(String, BTreeSet<(
                 {
                     continue;
                 }
+                if s.module.first().is_some_and(|top| is_backend(&p.name, top)) {
+                    continue;
+                }
                 expand_local_macros(&mut s.file.items);
                 files.push((lib.krate.clone(), s));
             }
         }
     }
     // (first what every file says of futures and overloads, which the items then read)
-    for (_, s) in &files {
+    for (krate, s) in &files {
+        scan.krate = krate.clone();
         prescan(&s.file.items, &mut scan);
     }
     for (krate, s) in &files {
+        scan.krate = krate.clone();
         let module = s.module.join("::");
         let cx = Cx { krate, module: &module, public: s.public };
         collect(&s.file.items, &cx, &mut scan);
     }
-    let mut items = scan.items;
+    let mut items = std::mem::take(&mut scan.items);
     items.retain(|i| !NOT_KOTLIN.contains(&(i.krate.as_str(), i.rust.as_str())));
     items.sort();
     items.dedup();
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
-    let mut text = render_kotlin(&items, &scan.derefs, &scan.types, &scan.generics, &scan.type_aliases, &scan.bases);
-    text.push_str(&render_param_bounds(&scan.param_bounds));
-    text.push_str(&render_subtypes(&scan.subtypes));
-    text.push_str(&render_thread_safe(&scan.thread_safe));
-    text.push_str(&render_supertraits_only(&scan.supertraits_only));
-    text.push_str(&render_packages(&items, &scan.declared, &scan.types, root)?);
-    let mut supers = scan.derefs;
-    supers.extend(scan.alias_supers);
-    Ok((text, supers, render_class_names(&scan.type_crates)))
+    let names = package_names(&items, &scan.declared, &scan.types, root)?;
+    let fragments = render_fragments(&items, &scan, &names);
+    let mut supers: Vec<(String, String, BTreeSet<String>)> = Vec::new();
+    for (ty, sup) in &scan.derefs {
+        supers.push((ty.clone(), sup.clone(), deref_origin(&scan, ty, sup)));
+    }
+    for (ty, sup) in &scan.alias_supers {
+        supers.push((ty.clone(), sup.clone(), scan.origin("alias-super", &pair(ty, sup)).cloned().collect()));
+    }
+    Ok(KotlinIndex { fragments, supers, class_names: render_class_names(&scan.type_crates), packages: names })
+}
+
+/// The crates saying a type's supertype: where the `Deref`, the supertrait or the interface's impl is.
+fn deref_origin(scan: &Scan, ty: &str, sup: &str) -> BTreeSet<String> {
+    let key = pair(ty, sup);
+    scan.origin("deref", &key).chain(scan.origin("impl", &key)).cloned().collect()
 }
 
 /// (stage 18) `kompoz-runtime`'s table of the API's types Kotlin names otherwise than Rust does, by crate: what a
@@ -1499,6 +1654,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                         && every_value(&last.arguments)
                     {
                         scan.trait_impls.insert((last.ident.to_string(), trait_name.clone()));
+                        scan.note("impl", pair(&last.ident.to_string(), &trait_name));
                     }
                     if trait_name == "Future" {
                         scan.futures.insert(type_name(&imp.self_ty));
@@ -1509,6 +1665,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                             _ => None,
                         })
                     {
+                        scan.note("deref", pair(&type_name(&imp.self_ty), &target));
                         scan.derefs.insert((type_name(&imp.self_ty), target));
                     }
                     if trait_name == "From"
@@ -1518,6 +1675,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                         let sup = type_name(&imp.self_ty);
                         match doc.split_once(" : ") {
                             Some((a, b)) if a.trim() == sub && b.trim() == sup => {
+                                scan.note("subtype", pair(&sub, &sup));
                                 scan.subtypes.insert((sub, sup));
                             }
                             _ => panic!("`impl From<{sub}> for {sup}`'s doc line must be ``Kotlin: `{sub} : {sup}` ``"),
@@ -1582,6 +1740,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                     && let Some(seg) = tb.path.segments.last()
                 {
                     scan.alias_supers.insert((seg.ident.to_string(), t.ident.to_string()));
+                    scan.note("alias-super", pair(&seg.ident.to_string(), &t.ident.to_string()));
                 }
             }
             Item::Type(t) if t.generics.params.is_empty() && is_pub(&t.vis) => {
@@ -1616,6 +1775,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                     })
                     .collect();
                 if !params.is_empty() {
+                    scan.note("generics", ident.to_string());
                     let entry = scan.generics.entry(ident.to_string()).or_insert_with(|| Some(params.clone()));
                     if entry.as_ref().is_some_and(|known| *known != params) {
                         *entry = None;
@@ -1626,6 +1786,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                 if let Item::Trait(t) = item {
                     if t.items.is_empty() && !t.supertraits.is_empty() && matches!(t.vis, syn::Visibility::Public(_)) {
                         scan.supertraits_only.insert(ident.to_string());
+                        scan.note("supertraits-only", ident.to_string());
                     }
                     for bound in &t.supertraits {
                         let TypeParamBound::Trait(tb) = bound else { continue };
@@ -1633,6 +1794,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                         let name = seg.ident.to_string();
                         if name == "Send" || name == "Sync" {
                             scan.thread_safe.insert(ident.to_string());
+                            scan.note("thread-safe", ident.to_string());
                         }
                         if name == "Deref" {
                             if let syn::PathArguments::AngleBracketed(a) = &seg.arguments
@@ -1643,6 +1805,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                                     _ => None,
                                 })
                             {
+                                scan.note("deref", pair(&ident.to_string(), &target));
                                 scan.derefs.insert((ident.to_string(), target));
                             }
                         } else if !matches!(
@@ -1667,6 +1830,7 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                                 | "Borrow"
                                 | "Sealed"
                         ) {
+                            scan.note("deref", pair(&ident.to_string(), &name));
                             scan.derefs.insert((ident.to_string(), name));
                         }
                     }
@@ -1793,6 +1957,7 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                 // (an alias of a named type, not of a trait object or a closure: Kotlin's `typealias`)
                 if matches!(&*ty.ty, Type::Path(_)) && boxed_future_output(&ty.ty).is_none() {
                     let target = text(ty.ty.to_token_stream());
+                    scan.note("alias", ty.ident.to_string());
                     let entry = scan.type_aliases.entry(ty.ident.to_string()).or_insert_with(|| Some(target.clone()));
                     if entry.as_ref().is_some_and(|known| *known != target) {
                         *entry = None;
@@ -1862,6 +2027,7 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                                 _ => None,
                             })
                             .collect();
+                        scan.note("base", via.clone());
                         scan.bases.insert(KBase {
                             kotlin: name,
                             rust: via.clone(),
@@ -2548,178 +2714,6 @@ fn receiver_of(first: &Type) -> String {
     if scope { name } else { String::new() }
 }
 
-// ---- generated.rs ----
-
-fn render_kotlin(
-    items: &[KItem],
-    derefs: &BTreeSet<(String, String)>,
-    types: &BTreeSet<(String, String)>,
-    generics: &BTreeMap<String, Option<Vec<String>>>,
-    aliases: &BTreeMap<String, Option<String>>,
-    bases: &BTreeSet<KBase>,
-) -> String {
-    let mut out = String::from(
-        "// The API index the Kotlin syntax's generator reads: written by `cargo xtask kotlin-index` from the\n\
-         // workspace's sources (don't edit by hand; `--check` in CI). Its types: `super` (index/mod.rs).\n\
-         \n\
-         use super::*;\n\
-         \n\
-         /// Every item, sorted by Kotlin name (then crate, module, owner, Rust name).\n\
-         pub static ITEMS: &[Item] = &[\n",
-    );
-    for it in items {
-        let flags = if it.flags.is_empty() {
-            "0".to_string()
-        } else {
-            it.flags.iter().map(|f| format!("flags::{f}")).collect::<Vec<_>>().join(" | ")
-        };
-        let params: Vec<String> = it.params.iter().map(render_param).collect();
-        let _ = writeln!(
-            out,
-            "    Item {{ kotlin: {:?}, rust: {:?}, kind: Kind::{}, krate: {:?}, module: {:?}, owner: {:?}, via: {:?}, \
-             receiver: Receiver::{}, params: &[{}], ret: {:?}, flags: {} }},",
-            it.kotlin,
-            it.rust,
-            it.kind,
-            it.krate,
-            it.module,
-            it.owner,
-            it.via,
-            it.receiver,
-            params.join(", "),
-            it.ret,
-            flags
-        );
-    }
-    out.push_str(
-        "];\n\n/// What a type's values have of another's members (`impl Deref for X { type Target = Y; }`): (X, Y).\n",
-    );
-    out.push_str("pub static DEREFS: &[(&str, &str)] = &[\n");
-    for (from, to) in derefs {
-        let _ = writeln!(out, "    ({from:?}, {to:?}),");
-    }
-    out.push_str("];\n\n/// Kotlin's names of types Rust names otherwise (`Arrangement.Absolute` → `AbsoluteArrangement`): (Kotlin, Rust).\n");
-    out.push_str("pub static TYPES: &[(&str, &str)] = &[\n");
-    for (kotlin, rust) in types {
-        let _ = writeln!(out, "    ({kotlin:?}, {rust:?}),");
-    }
-    out.push_str(
-        "];\n\n/// The generic types' type parameters, in order (`Animatable` → `T`, `V`): what a member's `T` is of a value's \
-         type arguments.\n",
-    );
-    out.push_str("pub static GENERICS: &[(&str, &[&str])] = &[\n");
-    for (name, params) in generics {
-        if let Some(params) = params {
-            let list = params.iter().map(|p| format!("{p:?}")).collect::<Vec<_>>().join(", ");
-            let _ = writeln!(out, "    ({name:?}, &[{list}]),");
-        }
-    }
-    out.push_str(
-        "];\n\n/// The parameters suspending twins take fewer types of than their functions: Kotlin's overloads taking the \
-         others take their lambda `crossinline`.\n",
-    );
-    out.push_str("pub static TWIN_BOUNDS: &[TwinBound] = &[\n");
-    let bounds: BTreeSet<(&KItem, &(String, Vec<String>, Vec<String>))> =
-        items.iter().flat_map(|it| it.twin_bounds.iter().map(move |b| (it, b))).collect();
-    let mut seen = BTreeSet::new();
-    for (it, (param, taken, crossinline)) in bounds {
-        if !seen.insert((&it.krate, &it.module, &it.owner, &it.rust, param)) {
-            continue;
-        }
-        let list = |l: &[String]| l.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>().join(", ");
-        let _ = writeln!(
-            out,
-            "    TwinBound {{ krate: {:?}, module: {:?}, owner: {:?}, rust: {:?}, param: {param:?}, suspending: &[{}], \
-             crossinline: &[{}] }},",
-            it.krate,
-            it.module,
-            it.owner,
-            it.rust,
-            list(taken),
-            list(crossinline)
-        );
-    }
-    out.push_str(
-        "];\n\n/// (stage 14 FINAL) The generic functions' type parameters' trait bounds, in order: (crate, module, owner, \
-         Rust name, [(parameter, bounds)]).\n",
-    );
-    out.push_str("pub static FN_BOUNDS: &[(&str, &str, &str, &str, &[(&str, &str)])] = &[\n");
-    let mut seen = BTreeSet::new();
-    for it in items.iter().filter(|it| !it.type_bounds.is_empty()) {
-        if !seen.insert((&it.krate, &it.module, &it.owner, &it.rust)) {
-            continue;
-        }
-        let list = it.type_bounds.iter().map(|(p, b)| format!("({p:?}, {b:?})")).collect::<Vec<_>>().join(", ");
-        let _ = writeln!(out, "    ({:?}, {:?}, {:?}, {:?}, &[{list}]),", it.krate, it.module, it.owner, it.rust);
-    }
-    out.push_str("];\n\n/// The API's `pub type` aliases (name, target).\n");
-    out.push_str("pub static ALIASES: &[(&str, &str)] = &[\n");
-    for (name, target) in aliases {
-        // (not a module's own name of a nested type Kotlin names through its outer one — line_height_style's
-        // `Alignment` for `LineHeightStyle.Alignment` —: Kotlin's `Alignment` is another type)
-        if let Some(target) = target
-            && !types.iter().any(|(_, rust)| rust == target)
-        {
-            let _ = writeln!(out, "    ({name:?}, {target:?}),");
-        }
-    }
-    out.push_str(
-        "];\n\n/// The API's abstract and open classes Kotlin's classes derive from (a trait's doc line `Kotlin: abstract \
-         class …`).\n",
-    );
-    out.push_str("pub static BASES: &[Base] = &[\n");
-    let list = |v: &[String]| v.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join(", ");
-    for b in bases {
-        let _ = writeln!(
-            out,
-            "    Base {{ kotlin: {:?}, rust: {:?}, open: {}, required: &[{}], value: {:?}, params: &[{}], assoc: &[{}] }},",
-            b.kotlin,
-            b.rust,
-            b.open,
-            list(&b.required),
-            b.value,
-            list(&b.params),
-            list(&b.assoc)
-        );
-    }
-    out.push_str("];\n");
-    out
-}
-
-/// (stage 14 FINAL-T) [`Scan::param_bounds`] as the index's `PARAM_BOUNDS`.
-fn render_param_bounds(bounds: &BTreeMap<String, Vec<BTreeSet<String>>>) -> String {
-    let mut out = String::from(
-        "\n/// What the API's generic types need of their type parameters (the crates' own traits bounding them in their \
-         inherent impls): by type, each parameter's.\n",
-    );
-    out.push_str("pub static PARAM_BOUNDS: &[(&str, &[&[&str]])] = &[\n");
-    for (name, params) in bounds {
-        if params.iter().all(BTreeSet::is_empty) {
-            continue;
-        }
-        let each: Vec<String> = params
-            .iter()
-            .map(|b| format!("&[{}]", b.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>().join(", ")))
-            .collect();
-        let _ = writeln!(out, "    ({name:?}, &[{}]),", each.join(", "));
-    }
-    out.push_str("];\n");
-    out
-}
-
-fn render_supertraits_only(traits: &BTreeSet<String>) -> String {
-    let mut out = String::from(
-        "\n/// (stage 18) The API's traits of supertraits only, nothing of their own (`StyleScope`): Kotlin's interfaces, \
-         though no method is theirs.\n",
-    );
-    out.push_str("pub static SUPERTRAITS_ONLY: &[&str] = &[\n");
-    for name in traits {
-        let _ = writeln!(out, "    {name:?},");
-    }
-    out.push_str("];\n");
-    out
-}
-
 /// (stage 18) A `From` trait path's source type, a plain name (`From<HslAdjustment>`'s `HslAdjustment`).
 fn from_source(path: &syn::Path) -> Option<String> {
     let syn::PathArguments::AngleBracketed(a) = &path.segments.last()?.arguments else { return None };
@@ -2729,31 +2723,174 @@ fn from_source(path: &syn::Path) -> Option<String> {
     }
 }
 
-/// (stage 18) [`Scan::subtypes`] as the index's `SUBTYPES`.
-fn render_subtypes(subtypes: &BTreeSet<(String, String)>) -> String {
-    let mut out = String::from(
-        "\n/// Kotlin's subtypes of the API's interfaces Rust has as conversions (`impl From<X> for Y` doc-lined \
-         ``Kotlin: `X : Y` ``): (X, Y), a value of X converted where a Y is taken.\n",
-    );
-    out.push_str("pub static SUBTYPES: &[(&str, &str)] = &[\n");
-    for (sub, sup) in subtypes {
-        let _ = writeln!(out, "    ({sub:?}, {sup:?}),");
+// ---- The Kotlin index's fragments: kompoz-index/kotlin.txt of each crate ----
+
+/// A record of the fragments' text format (kompoz-api-index): its fields escaped, separated by tabs.
+struct Record(String);
+
+impl Record {
+    fn new(kind: &str) -> Record {
+        Record(kind.to_string())
     }
-    out.push_str("];\n");
-    out
+
+    fn f(mut self, field: &str) -> Record {
+        self.0.push('\t');
+        self.0.push_str(&kompoz_api_index::escape(field));
+        self
+    }
+
+    fn flag(self, b: bool) -> Record {
+        self.f(if b { "1" } else { "0" })
+    }
+
+    /// A list: its length, then its elements.
+    fn list<S: AsRef<str>>(mut self, l: &[S]) -> Record {
+        self = self.f(&l.len().to_string());
+        for x in l {
+            self = self.f(x.as_ref());
+        }
+        self
+    }
 }
 
-fn render_thread_safe(traits: &BTreeSet<String>) -> String {
-    let mut out = String::from(
-        "\n/// (stage 16 K5) The API's traits that are `Send` or `Sync` themselves (a supertrait): what a class implementing \
-         one has a thread-safe object for.\n",
-    );
-    out.push_str("pub static THREAD_SAFE: &[&str] = &[\n");
-    for name in traits {
-        let _ = writeln!(out, "    {name:?},");
+/// (stage 20 WP-IDX) Each crate's fragment of the Kotlin index: its items (in the index's order), and the facts of
+/// the other tables its sources say (a fact two crates say is in both: the front end merges the fragments).
+fn render_fragments(items: &[KItem], scan: &Scan, packages: &BTreeSet<(String, String)>) -> BTreeMap<String, String> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for it in items {
+        let mut lines = vec![
+            Record::new("item")
+                .f(&it.kotlin)
+                .f(&it.rust)
+                .f(it.kind)
+                .f(&it.module)
+                .f(&it.owner)
+                .f(&it.via)
+                .f(it.receiver)
+                .f(&it.ret)
+                .f(&it.flags.iter().copied().collect::<Vec<_>>().join("|"))
+                .0,
+        ];
+        lines.extend(it.params.iter().map(|p| param_record(p).0));
+        out.entry(it.krate.clone()).or_default().extend(lines);
     }
-    out.push_str("];\n");
-    out
+    let mut orphans = Vec::new();
+    let mut put = |krates: &mut dyn Iterator<Item = &String>, what: &str, line: Record| {
+        let mut any = false;
+        for k in krates {
+            out.entry(k.clone()).or_default().push(line.0.clone());
+            any = true;
+        }
+        if !any {
+            orphans.push(what.to_string());
+        }
+    };
+    for (from, to) in &scan.derefs {
+        put(&mut deref_origin(scan, from, to).iter(), "deref", Record::new("deref").f(from).f(to));
+    }
+    for (kotlin, rust) in &scan.types {
+        let krates: BTreeSet<&String> =
+            scan.type_crates.iter().filter(|(_, r, k)| r == rust && k == kotlin).map(|(c, _, _)| c).collect();
+        put(&mut krates.into_iter(), "type", Record::new("type").f(kotlin).f(rust));
+    }
+    for (name, params) in &scan.generics {
+        if let Some(params) = params {
+            put(&mut scan.origin("generics", name), "generics", Record::new("generics").f(name).list(params));
+        }
+    }
+    let bounds: BTreeSet<(&KItem, &(String, Vec<String>, Vec<String>))> =
+        items.iter().flat_map(|it| it.twin_bounds.iter().map(move |b| (it, b))).collect();
+    let mut seen = BTreeSet::new();
+    for (it, (param, taken, crossinline)) in bounds {
+        if !seen.insert((&it.krate, &it.module, &it.owner, &it.rust, param)) {
+            continue;
+        }
+        let line = Record::new("twin").f(&it.module).f(&it.owner).f(&it.rust).f(param).list(taken).list(crossinline);
+        put(&mut std::iter::once(&it.krate), "twin", line);
+    }
+    let mut seen = BTreeSet::new();
+    for it in items.iter().filter(|it| !it.type_bounds.is_empty()) {
+        if !seen.insert((&it.krate, &it.module, &it.owner, &it.rust)) {
+            continue;
+        }
+        let mut line =
+            Record::new("fn-bounds").f(&it.module).f(&it.owner).f(&it.rust).f(&it.type_bounds.len().to_string());
+        for (p, b) in &it.type_bounds {
+            line = line.f(p).f(b);
+        }
+        put(&mut std::iter::once(&it.krate), "fn-bounds", line);
+    }
+    for (name, target) in &scan.type_aliases {
+        // (not a module's own name of a nested type Kotlin names through its outer one — line_height_style's
+        // `Alignment` for `LineHeightStyle.Alignment` —: Kotlin's `Alignment` is another type)
+        if let Some(target) = target
+            && !scan.types.iter().any(|(_, rust)| rust == target)
+        {
+            put(&mut scan.origin("alias", name), "alias", Record::new("alias").f(name).f(target));
+        }
+    }
+    for b in &scan.bases {
+        let line = Record::new("base")
+            .f(&b.kotlin)
+            .f(&b.rust)
+            .flag(b.open)
+            .f(&b.value)
+            .list(&b.required)
+            .list(&b.params)
+            .list(&b.assoc);
+        put(&mut scan.origin("base", &b.rust), "base", line);
+    }
+    for (name, params) in &scan.param_bounds {
+        if params.iter().all(BTreeSet::is_empty) {
+            continue;
+        }
+        let mut line = Record::new("param-bounds").f(name).f(&params.len().to_string());
+        for p in params {
+            line = line.list(&p.iter().collect::<Vec<_>>());
+        }
+        put(&mut scan.origin("param-bounds", name), "param-bounds", line);
+    }
+    for (sub, sup) in &scan.subtypes {
+        put(&mut scan.origin("subtype", &pair(sub, sup)), "subtype", Record::new("subtype").f(sub).f(sup));
+    }
+    for name in &scan.thread_safe {
+        put(&mut scan.origin("thread-safe", name), "thread-safe", Record::new("thread-safe").f(name));
+    }
+    for name in &scan.supertraits_only {
+        put(&mut scan.origin("supertraits-only", name), "supertraits-only", Record::new("supertraits-only").f(name));
+    }
+    for (name, krate) in packages {
+        put(&mut std::iter::once(krate), "package", Record::new("package").f(name));
+    }
+    assert!(orphans.is_empty(), "facts of the Kotlin index no crate's sources say: {orphans:?}");
+    out.into_iter()
+        .map(|(krate, lines)| {
+            let mut text = format!(
+                "{}\n# KompozR's API index for the Kotlin front end: {krate}'s fragment. Written by `cargo xtask kotlin-index`\n\
+                 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.\n\
+                 crate\t{krate}\n",
+                kompoz_api_index::KOTLIN_HEADER
+            );
+            for l in lines {
+                text.push_str(&l);
+                text.push('\n');
+            }
+            (krate, text)
+        })
+        .collect()
+}
+
+fn param_record(p: &KParam) -> Record {
+    let (kind, default) = match &p.default {
+        None => ("none", ""),
+        Some((false, d)) => ("rust", d.as_str()),
+        Some((true, d)) => ("kotlin", d.as_str()),
+    };
+    let r = Record::new("param").f(&p.rust).f(&p.kotlin).f(&p.ty).f(kind).f(default).flag(p.vararg);
+    match &p.lambda {
+        None => r,
+        Some(l) => r.f(l.kind).list(&l.inputs).f(&l.output).f(&l.receiver).flag(l.suspend).flag(l.boxed),
+    }
 }
 
 /// (stage 16 KN) Kotlin's names that are no Rust item of their crate, by crate: the annotations the generator reads
@@ -2798,12 +2935,12 @@ const KOTLIN_ONLY: &[(&str, &str)] = &[
 /// top-level functions and extensions), the types ([`Scan::declared`]), the Material icons (each crate's, by name:
 /// Compose imports each, `androidx.compose.material.icons.filled.Add`) and [`KOTLIN_ONLY`]. The kt shims are Kotlin's
 /// own names, but Compose's state-delegate operators (`getValue`, `setValue`: `import …runtime.getValue`).
-fn render_packages(
+fn package_names(
     items: &[KItem],
     declared: &BTreeSet<(String, String)>,
     types: &BTreeSet<(String, String)>,
     root: &Path,
-) -> Result<String, String> {
+) -> Result<BTreeSet<(String, String)>, String> {
     let mut names: BTreeSet<(String, String)> = declared.clone();
     for it in items {
         let delegate = it.krate == "kompoz_runtime" && matches!(it.kotlin.as_str(), "getValue" | "setValue");
@@ -2841,8 +2978,8 @@ fn render_packages(
         }
     }
     for (krate, dir) in [
-        ("kompoz_material_icons_core", "crates/kompoz-material-icons-core/src/generated"),
-        ("kompoz_material_icons_extended", "crates/kompoz-material-icons-extended/src/generated"),
+        ("kompoz_material_icons_core", "crates/libs/kompoz-material-icons-core/src/generated"),
+        ("kompoz_material_icons_extended", "crates/libs/kompoz-material-icons-extended/src/generated"),
     ] {
         let mut files: Vec<PathBuf> = fs::read_dir(root.join(dir))
             .map_err(|e| format!("{dir}: {e}"))?
@@ -2868,96 +3005,7 @@ fn render_packages(
     for (name, krate) in KOTLIN_ONLY {
         names.insert((name.to_string(), krate.to_string()));
     }
-    let mut out = String::from(
-        "\n/// (stage 16 KN) The names an import of KompozR's packages names, sorted: (Kotlin's name, the crate whose \
-         package has it; `kompoz_material3` is `plyg.kompozr.material3`, `kompoz_motion` `dev.kompozr.motion`).\n",
-    );
-    out.push_str("pub static PACKAGES: &[(&str, &str)] = &[\n");
-    for (name, krate) in &names {
-        let _ = writeln!(out, "    ({name:?}, {krate:?}),");
-    }
-    out.push_str("];\n");
-    out.push_str(&render_prelude_picks(&names, root)?);
-    Ok(out)
-}
-
-/// (stage 17 K8) The names two crates' packages have that the umbrella crate's prelude takes from one of them by
-/// name (`pub use kompoz_animation::RepeatMode;`, the media engine having one too): what a bare name means where the
-/// prelude is used — another crate's is named by its path (`::kompoz::media_engine::RepeatMode`).
-fn render_prelude_picks(names: &BTreeSet<(String, String)>, root: &Path) -> Result<String, String> {
-    let path = root.join("crates/kompoz/src/lib.rs");
-    let text = read(&path)?;
-    let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut picks: BTreeSet<(String, String)> = BTreeSet::new();
-    fn walk(tree: &syn::UseTree, krate: Option<&str>, out: &mut Vec<(String, String)>) {
-        match tree {
-            syn::UseTree::Path(p) => {
-                let first = p.ident.to_string();
-                walk(&p.tree, Some(krate.unwrap_or(&first)), out);
-            }
-            syn::UseTree::Name(n) => {
-                if let Some(k) = krate {
-                    out.push((n.ident.to_string(), k.to_string()));
-                }
-            }
-            syn::UseTree::Group(g) => g.items.iter().for_each(|t| walk(t, krate, out)),
-            syn::UseTree::Rename(_) | syn::UseTree::Glob(_) => {}
-        }
-    }
-    for item in &file.items {
-        let Item::Mod(m) = item else { continue };
-        if m.ident != "prelude" {
-            continue;
-        }
-        let Some((_, items)) = &m.content else { continue };
-        for it in items {
-            let Item::Use(u) = it else { continue };
-            let mut found = Vec::new();
-            walk(&u.tree, None, &mut found);
-            for (name, krate) in found {
-                let clashes = names.iter().any(|(n, k)| *n == name && *k != krate);
-                let its = names.contains(&(name.clone(), krate.clone()));
-                let type_name = name.starts_with(|c: char| c.is_ascii_uppercase());
-                if krate.starts_with("kompoz_") && type_name && its && clashes {
-                    picks.insert((name, krate));
-                }
-            }
-        }
-    }
-    let mut out = String::from(
-        "\n/// (stage 17 K8) The names of more than one crate's package the umbrella crate's prelude takes from one by \
-         name: (the name, that crate). Another crate's is named by its path where the prelude is the scope.\n",
-    );
-    out.push_str("pub static PRELUDE_PICKS: &[(&str, &str)] = &[\n");
-    for (name, krate) in &picks {
-        let _ = writeln!(out, "    ({name:?}, {krate:?}),");
-    }
-    out.push_str("];\n");
-    Ok(out)
-}
-
-fn render_param(p: &KParam) -> String {
-    let default = match &p.default {
-        None => "Default::None".to_string(),
-        Some((false, d)) => format!("Default::Rust({d:?})"),
-        Some((true, d)) => format!("Default::Kotlin({d:?})"),
-    };
-    let lambda = match &p.lambda {
-        None => "None".to_string(),
-        Some(l) => format!(
-            "Some(Lambda {{ kind: LambdaKind::{}, inputs: &[{}], output: {:?}, receiver: {:?}, suspend: {}, boxed: {} }})",
-            l.kind,
-            l.inputs.iter().map(|i| format!("{i:?}")).collect::<Vec<_>>().join(", "),
-            l.output,
-            l.receiver,
-            l.suspend,
-            l.boxed
-        ),
-    };
-    format!(
-        "Param {{ rust: {:?}, kotlin: {:?}, ty: {:?}, default: {default}, vararg: {}, lambda: {lambda} }}",
-        p.rust, p.kotlin, p.ty, p.vararg
-    )
+    Ok(names)
 }
 
 // ---- kotlin_names.rs: Kotlin's toString() of the API's enums ----

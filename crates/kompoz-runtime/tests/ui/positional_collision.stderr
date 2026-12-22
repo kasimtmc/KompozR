@@ -1,8 +1,0 @@
-error[E0599]: no method named `__kz_copy` found for struct `Ruler` in the current scope
-  --> tests/ui/positional_collision.rs:20:19
-   |
- 8 | struct Ruler(i32);
-   | ------------ method `__kz_copy` not found for this struct
-...
-20 |     let _ = other.copy(2);
-   |                   ^^^^ method not found in `Ruler`
