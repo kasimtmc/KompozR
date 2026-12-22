@@ -159,6 +159,11 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
 const ON_THEIR_OWN: &[(&str, fn())] = &[
     ("pipelines_are_kept_between_runs", device::pipelines_are_kept_between_runs),
     ("kept_pipelines_are_made_on_other_threads", device::kept_pipelines_are_made_on_other_threads),
+    #[cfg(all(target_vendor = "apple", not(target_family = "wasm")))]
+    (
+        "pipelines_kept_with_another_validation_are_passed_over",
+        device::pipelines_kept_with_another_validation_are_passed_over,
+    ),
     ("goldens_compare_as_they_should", device::goldens_compare_as_they_should),
     #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     ("a_window_turns_translucent_and_back", device::a_window_turns_translucent_and_back),

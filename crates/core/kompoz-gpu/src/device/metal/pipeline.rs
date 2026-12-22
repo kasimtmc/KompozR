@@ -5,8 +5,11 @@
 //! The binary archive is Metal's pipeline cache: the GPU's binaries of the pipelines made, which a pipeline made with
 //! the archive takes instead of compiling them again. It is serialized into a file of Metal's own, which the device
 //! keeps inside the pipeline cache file every backend has (`KPZPIPE2`, whole or not at all: [`write_pipeline_cache`])
-//! behind a header naming the GPU and the system it was compiled for (the archive of another GPU or system is passed
-//! over, as Vulkan's driver passes over another's cache by its header). A pipeline is first asked of the archive
+//! behind a header naming the GPU and the system it was compiled for, and Metal's validation as the process had it
+//! (the archive of another GPU, system or validation is passed over, as Vulkan's driver passes over another's cache by
+//! its header: an archive kept by a run with Metal's validation layer on, added to by one without it, broke Metal's
+//! own bookkeeping on macOS 26 — "BUG IN CLIENT OF LIBDISPATCH: Unbalanced call to dispatch_group_leave()" in
+//! `VariantEntry::insertVariant`, a SIGTRAP as the app started). A pipeline is first asked of the archive
 //! alone (`FailOnBinaryArchiveMiss`), so that the device knows when it compiled one: only then is the archive written
 //! again, at a frame's end. (Compiling a library's MSL into Metal's intermediate code is cached by the system itself,
 //! per user, between runs.)
@@ -29,7 +32,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 /// The device's own pipeline (not the renderer's): what clears part of a target, where a pass with an area clears
 /// only there (a render pass's clear is all of its target's on Metal; Vulkan's render area clears only within it).
@@ -88,8 +91,8 @@ struct Archive(Retained<ProtocolObject<dyn MTLBinaryArchive>>);
 
 // SAFETY: Metal's objects other than command buffers and encoders may be used from any thread (Apple's "Metal
 // objects… are thread-safe" for devices, libraries, pipeline states and archives); objc2 leaves the archive's protocol
-// without Send and Sync only because its header doesn't say so. Everything done with it (pipelines looked up in it,
-// added to it, made from it, it serialized) is done under PipelineCache's lock: see `Maker::state`.
+// without Send and Sync only because its header doesn't say so. What changes it (adding pipelines, serializing) is
+// done under PipelineCache's lock.
 unsafe impl Send for Archive {}
 // SAFETY: as above.
 unsafe impl Sync for Archive {}
@@ -104,10 +107,6 @@ pub(super) struct PipelineCache {
     loaded: Option<PathBuf>,
     /// Pipelines were compiled that the archive didn't have: it is written again.
     made: AtomicBool,
-    /// Held across each use of the archive: a pipeline looked up in it, compiled into it and made from it, and its
-    /// serializing. (Metal's archive isn't safe to look a pipeline up in while another thread adds one: macOS 26's
-    /// broke its own bookkeeping — "BUG IN CLIENT OF LIBDISPATCH: Unbalanced call to dispatch_group_leave()" in
-    /// `VariantEntry::insertVariant`, a SIGTRAP — when the warming threads made pipelines from a kept archive.)
     lock: Mutex<()>,
 }
 
@@ -125,11 +124,17 @@ fn file_url(path: &Path) -> Retained<NSURL> {
 }
 
 impl PipelineCache {
-    /// The archive kept in `file` if it is this GPU's and system's, else a new one; none if Metal can't make one.
+    /// The archive kept in `file` if it is this GPU's, system's and validation's, else a new one; none if Metal can't
+    /// make one.
     pub fn open(device: &ProtocolObject<dyn MTLDevice>, file: PathBuf) -> Option<PipelineCache> {
-        let mut header = b"KPZMTLA1".to_vec();
+        let mut header = b"KPZMTLA2".to_vec();
         let os = NSProcessInfo::processInfo().operatingSystemVersionString().to_string();
-        for part in [device.name().to_string(), os] {
+        // (Metal's validation as the process's environment sets it, which Metal reads as it makes its first device.)
+        let validation: String = ["MTL_DEBUG_LAYER", "MTL_SHADER_VALIDATION"]
+            .iter()
+            .map(|name| format!("{name}={};", kompoz_runtime::environment::var(name).unwrap_or_default()))
+            .collect();
+        for part in [device.name().to_string(), os, validation] {
             header.extend_from_slice(&(part.len() as u32).to_le_bytes());
             header.extend_from_slice(part.as_bytes());
         }
@@ -174,8 +179,9 @@ impl PipelineCache {
         })
     }
 
-    /// The pipeline's binaries into the archive (compiled for it), with the archive's lock `_held`.
-    fn add(&self, _held: &MutexGuard<'_, ()>, descriptor: &MTLRenderPipelineDescriptor) {
+    /// The pipeline's binaries into the archive (compiled for it).
+    fn add(&self, descriptor: &MTLRenderPipelineDescriptor) {
+        let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         match self.archive.0.addRenderPipelineFunctionsWithDescriptor_error(descriptor) {
             Ok(()) => self.made.store(true, Ordering::Relaxed),
             Err(error) => log(&format!("Metal: a pipeline wasn't kept: {}", describe(Some(&error)))),
@@ -350,10 +356,7 @@ impl Maker {
         color.setRgbBlendOperation(mtl_op(desc.blend.color_op));
         color.setAlphaBlendOperation(mtl_op(desc.blend.alpha_op));
         let cache = self.cache.as_ref().filter(|_| cached);
-        // (The archive used by one thread at a time — the lock's comment says why —, this pipeline's whole use of it:
-        // the shaders' functions above, the slow part on a first start, are still made in parallel.)
-        let held = cache.map(|cache| cache.lock.lock().unwrap_or_else(|e| e.into_inner()));
-        if let (Some(cache), Some(held)) = (cache, &held) {
+        if let Some(cache) = cache {
             d.setBinaryArchives(Some(&NSArray::from_retained_slice(std::slice::from_ref(&cache.archive.0))));
             let options = MTLPipelineOption::FailOnBinaryArchiveMiss;
             if let Ok(state) =
@@ -362,7 +365,7 @@ impl Maker {
                 return Some(state);
             }
             // (Not in the archive: compiled into it, then made from it.)
-            cache.add(held, &d);
+            cache.add(&d);
         }
         match self.device.newRenderPipelineStateWithDescriptor_error(&d) {
             Ok(state) => Some(state),

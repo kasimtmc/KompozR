@@ -236,10 +236,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   first frames at every cold start: the showcase's 15, ~440 ms on an Intel laptop's GPU). The built-in first-start
   list holds the showcase's first screen's pipelines too (11, the Counter's two first): the showcase's cold first
   frame 746 → 315 ms; a Counter's first start pays ~13 ms for the others compiled beside its own.
-- macOS: an app's next start no longer dies of a SIGTRAP before its window shows. Its pipelines, warmed on threads
-  of their own from the binary archive the last start kept, were looked up in Metal's archive on one thread while
-  another compiled one into it, which broke Metal's own bookkeeping ("Unbalanced call to dispatch_group_leave()");
-  the archive is now used by one thread at a time (the shaders' functions are still made in parallel).
+- macOS: an app's next start no longer dies of a SIGTRAP before its window shows when the pipelines it kept were
+  kept by a run with Metal's validation layer on (`MTL_DEBUG_LAYER=1`) and it runs without it, or the other way:
+  compiling into such an archive broke Metal's own bookkeeping ("Unbalanced call to dispatch_group_leave()"). The
+  kept Metal archive's header names the validation it was kept with (`MTL_DEBUG_LAYER`, `MTL_SHADER_VALIDATION`),
+  and another's is passed over, as another GPU's or system's is.
 - `KOMPOZ_INFO=1` logs one block as the app starts (`kompoz: info: …`): KompozR's version and the system, the GPU
   (backend, adapter and what chose them), the window system (Wayland or X11 and the desktop, Win32, AppKit, Android,
   the browser, headless), the media engine, the libraries registered and the dynamic libraries loaded

@@ -21,7 +21,9 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_GPU_REQUIRED: "1"
-        run: for i in 1 2 3; do cargo test -p kompoz-gpu --test gpu -- kept pipelines_are; done
+        run: |
+          cargo test -p kompoz-gpu --test gpu -- kept pipelines_are
+          MTL_DEBUG_LAYER=1 cargo test -p kompoz-gpu --test gpu -- kept pipelines_are
       - name: The macOS platform in real windows (as ci.yml runs it)
         if: success() || failure()
         env:
