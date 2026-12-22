@@ -8,7 +8,8 @@
 //! behind a header naming the GPU and the system it was compiled for (the archive of another GPU or system is passed
 //! over, as Vulkan's driver passes over another's cache by its header). A pipeline is first asked of the archive
 //! alone (`FailOnBinaryArchiveMiss`), so that the device knows when it compiled one: only then is the archive written
-//! again, at a frame's end. (Compiling a library's MSL into Metal's intermediate code is cached by the system itself,
+//! again, at a frame's end. Nothing is compiled into an archive read from the file: the first pipeline it doesn't
+//! have puts a new archive in its place, which the pipelines made from it are compiled into too ([`Archives`]). (Compiling a library's MSL into Metal's intermediate code is cached by the system itself,
 //! per user, between runs.)
 
 use super::{describe, mtl_format};
@@ -29,7 +30,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// The device's own pipeline (not the renderer's): what clears part of a target, where a pass with an area clears
 /// only there (a render pass's clear is all of its target's on Metal; Vulkan's render area clears only within it).
@@ -83,28 +84,42 @@ fn mtl_op(op: BlendOp) -> MTLBlendOperation {
     }
 }
 
-/// The binary archive, used from the threads pipelines are made on.
-struct Archive(Retained<ProtocolObject<dyn MTLBinaryArchive>>);
+/// A binary archive or a pipeline's descriptor, used from the threads pipelines are made on.
+struct Shared<T: ?Sized>(Retained<T>);
 
 // SAFETY: Metal's objects other than command buffers and encoders may be used from any thread (Apple's "Metal
 // objects… are thread-safe" for devices, libraries, pipeline states and archives); objc2 leaves the archive's protocol
-// without Send and Sync only because its header doesn't say so. What changes it (adding pipelines, serializing) is
-// done under PipelineCache's lock.
-unsafe impl Send for Archive {}
+// without Send and Sync only because its header doesn't say so. What changes an archive (adding pipelines,
+// serializing) is done under PipelineCache's lock; a descriptor kept there is changed only there.
+unsafe impl<T: ?Sized> Send for Shared<T> {}
 // SAFETY: as above.
-unsafe impl Sync for Archive {}
+unsafe impl<T: ?Sized> Sync for Shared<T> {}
+
+/// The archive pipelines are looked up in and compiled into.
+struct Archives {
+    archive: Shared<ProtocolObject<dyn MTLBinaryArchive>>,
+    /// The archive is the one read from the file, which nothing is compiled into: the descriptors of the pipelines
+    /// made from it, for the archive that takes its place as soon as a pipeline isn't in it. (Compiled into an
+    /// archive read from a file, a function's specialization it didn't hold broke Metal's own bookkeeping on macOS
+    /// 26 — "BUG IN CLIENT OF LIBDISPATCH: Unbalanced call to dispatch_group_leave()" in
+    /// `VariantEntry::insertVariant`, a SIGTRAP —: an app's next start that needed another pipeline died before its
+    /// window showed. An archive made in the process takes them.)
+    read: Option<Vec<Shared<MTLRenderPipelineDescriptor>>>,
+}
 
 /// The pipelines kept between runs: the binary archive pipelines are made with, and its file.
 pub(super) struct PipelineCache {
     file: PathBuf,
     /// What the archive's data starts with in the file: this GPU's and system's.
     header: Vec<u8>,
-    archive: Archive,
+    archives: Mutex<Archives>,
     /// The archive's own file it was read from (Metal reads it as it needs it): removed with the device.
     loaded: Option<PathBuf>,
     /// Pipelines were compiled that the archive didn't have: it is written again.
     made: AtomicBool,
-    lock: Mutex<()>,
+    /// `KOMPOZ_GPU_TRACE`: the archive read or made anew, each pipeline it didn't have, and the read one's place
+    /// taken, logged.
+    trace: bool,
 }
 
 /// A file beside `file` of its own (another run of the app has its own, and so has another device in this one).
@@ -118,6 +133,18 @@ fn beside(file: &Path, what: &str) -> PathBuf {
 
 fn file_url(path: &Path) -> Retained<NSURL> {
     NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()))
+}
+
+/// A new, empty archive.
+fn new_archive(
+    device: &ProtocolObject<dyn MTLDevice>,
+    from: Option<&Path>,
+) -> Result<Retained<ProtocolObject<dyn MTLBinaryArchive>>, Retained<objc2_foundation::NSError>> {
+    let descriptor = MTLBinaryArchiveDescriptor::new();
+    if let Some(from) = from {
+        descriptor.setUrl(Some(&file_url(from)));
+    }
+    device.newBinaryArchiveWithDescriptor_error(&descriptor)
 }
 
 impl PipelineCache {
@@ -137,21 +164,14 @@ impl PipelineCache {
                 loaded = Some(path);
             }
         }
-        let made = |from: Option<&Path>| {
-            let descriptor = MTLBinaryArchiveDescriptor::new();
-            if let Some(from) = from {
-                descriptor.setUrl(Some(&file_url(from)));
-            }
-            device.newBinaryArchiveWithDescriptor_error(&descriptor)
-        };
-        let archive = match made(loaded.as_deref()) {
+        let archive = match new_archive(device, loaded.as_deref()) {
             Ok(archive) => archive,
             Err(error) => {
                 if let Some(path) = loaded.take() {
                     log(&format!("Metal: the kept pipelines couldn't be read: {}", describe(Some(&error))));
                     let _ = std::fs::remove_file(path);
                 }
-                match made(None) {
+                match new_archive(device, None) {
                     Ok(archive) => archive,
                     Err(error) => {
                         log(&format!("Metal: no binary archive for the pipelines: {}", describe(Some(&error))));
@@ -160,20 +180,83 @@ impl PipelineCache {
                 }
             }
         };
+        let trace = kompoz_runtime::environment::var("KOMPOZ_GPU_TRACE").is_some_and(|v| !v.is_empty() && v != "0");
+        if trace {
+            let kept = if loaded.is_some() { "read from" } else { "made anew for" };
+            log(&format!("kompoz: GPU trace: Metal's pipeline archive {kept} {}", file.display()));
+        }
+        let read = loaded.is_some().then(Vec::new);
         Some(PipelineCache {
             file,
             header,
-            archive: Archive(archive),
+            archives: Mutex::new(Archives { archive: Shared(archive), read }),
             loaded,
             made: AtomicBool::new(false),
-            lock: Mutex::new(()),
+            trace,
         })
     }
 
-    /// The pipeline's binaries into the archive (compiled for it).
-    fn add(&self, descriptor: &MTLRenderPipelineDescriptor) {
-        let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        match self.archive.0.addRenderPipelineFunctionsWithDescriptor_error(descriptor) {
+    fn lock(&self) -> MutexGuard<'_, Archives> {
+        self.archives.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The archive pipelines are looked up in now.
+    fn archive(&self) -> Retained<ProtocolObject<dyn MTLBinaryArchive>> {
+        self.lock().archive.0.clone()
+    }
+
+    /// A pipeline made from `archive` (looked up in it, found): kept for the archive that may take the read one's
+    /// place, or compiled into the one that took it already.
+    fn found(
+        &self,
+        archive: &ProtocolObject<dyn MTLBinaryArchive>,
+        descriptor: &Retained<MTLRenderPipelineDescriptor>,
+    ) {
+        let mut archives = self.lock();
+        if let Some(read) = &mut archives.read {
+            read.push(Shared(descriptor.clone()));
+        } else if !std::ptr::eq(&*archives.archive.0, archive) {
+            self.compile_into(&archives.archive.0, descriptor);
+        }
+    }
+
+    /// The pipeline's binaries compiled into the archive (not in it): a new archive in the read one's place first,
+    /// the pipelines made from the read one compiled into it too.
+    fn add(&self, device: &ProtocolObject<dyn MTLDevice>, descriptor: &MTLRenderPipelineDescriptor) {
+        let mut archives = self.lock();
+        if archives.read.is_some() {
+            match new_archive(device, None) {
+                Ok(archive) => {
+                    let read = archives.read.take().unwrap_or_default();
+                    if self.trace {
+                        log(&format!(
+                            "kompoz: GPU trace: a pipeline not in the archive read: a new one in its place, the {} \
+                             made from it compiled into it",
+                            read.len()
+                        ));
+                    }
+                    archives.archive = Shared(archive);
+                    for made in &read {
+                        self.compile_into(&archives.archive.0, &made.0);
+                    }
+                }
+                Err(error) => {
+                    log(&format!("Metal: a pipeline wasn't kept (no new archive): {}", describe(Some(&error))));
+                    return;
+                }
+            }
+        }
+        self.compile_into(&archives.archive.0, descriptor);
+    }
+
+    /// The pipeline's binaries compiled into `archive` (the lock held), the descriptor made with it.
+    fn compile_into(
+        &self,
+        archive: &Retained<ProtocolObject<dyn MTLBinaryArchive>>,
+        descriptor: &MTLRenderPipelineDescriptor,
+    ) {
+        descriptor.setBinaryArchives(Some(&NSArray::from_retained_slice(std::slice::from_ref(archive))));
+        match archive.addRenderPipelineFunctionsWithDescriptor_error(descriptor) {
             Ok(()) => self.made.store(true, Ordering::Relaxed),
             Err(error) => log(&format!("Metal: a pipeline wasn't kept: {}", describe(Some(&error)))),
         }
@@ -184,7 +267,7 @@ impl PipelineCache {
         if !self.made.swap(false, Ordering::Relaxed) {
             return;
         }
-        let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let archives = self.lock();
         let out = beside(&self.file, "out");
         // (Metal writes the archive only into a directory there is — "Output URL is invalid" — and the cache's isn't
         // yet in the first run: it is made here, as writing the cache would.)
@@ -192,7 +275,7 @@ impl PipelineCache {
             let _ = std::fs::create_dir_all(parent);
         }
         let _ = std::fs::remove_file(&out);
-        match self.archive.0.serializeToURL_error(&file_url(&out)) {
+        match archives.archive.0.serializeToURL_error(&file_url(&out)) {
             Ok(()) => match std::fs::read(&out) {
                 Ok(bytes) => {
                     let mut data = self.header.clone();
@@ -348,15 +431,27 @@ impl Maker {
         color.setAlphaBlendOperation(mtl_op(desc.blend.alpha_op));
         let cache = self.cache.as_ref().filter(|_| cached);
         if let Some(cache) = cache {
-            d.setBinaryArchives(Some(&NSArray::from_retained_slice(std::slice::from_ref(&cache.archive.0))));
+            let archive = cache.archive();
+            d.setBinaryArchives(Some(&NSArray::from_retained_slice(std::slice::from_ref(&archive))));
             let options = MTLPipelineOption::FailOnBinaryArchiveMiss;
-            if let Ok(state) =
-                self.device.newRenderPipelineStateWithDescriptor_options_reflection_error(&d, options, None)
-            {
-                return Some(state);
+            match self.device.newRenderPipelineStateWithDescriptor_options_reflection_error(&d, options, None) {
+                Ok(state) => {
+                    cache.found(&archive, &d);
+                    return Some(state);
+                }
+                Err(error) if cache.trace => log(&format!(
+                    "kompoz: GPU trace: not in Metal's archive: {} {} {:?} {:?} blend {}: {}",
+                    desc.vertex.entry,
+                    desc.fragment.entry,
+                    desc.constants,
+                    desc.target,
+                    desc.blend.enabled,
+                    describe(Some(&error))
+                )),
+                Err(_) => {}
             }
             // (Not in the archive: compiled into it, then made from it.)
-            cache.add(&d);
+            cache.add(&self.device, &d);
         }
         match self.device.newRenderPipelineStateWithDescriptor_error(&d) {
             Ok(state) => Some(state),

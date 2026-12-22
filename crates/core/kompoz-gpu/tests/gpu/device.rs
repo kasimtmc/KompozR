@@ -535,6 +535,60 @@ pub fn pipelines_are_kept_between_runs() {
     crate::files::remove(&file);
 }
 
+/// `kinds` kinds of pipeline (of twelve: the target's format; blending or not; the constant, red and blue swapped
+/// or not, the last six's) made on eight threads at once by a device keeping its pipelines in `file`, each thread taking them in an
+/// order of its own; whether each thread made them all (none: the device makes pipelines on its own thread only).
+fn made_on_threads(file: &std::path::Path, kinds: usize) -> Option<Vec<bool>> {
+    let g = match Gpu::start(Some(file.to_path_buf())) {
+        Ok(g) => g,
+        Err(why) => {
+            check!(false, "  no device: {why}");
+            return Some(Vec::new());
+        }
+    };
+    let factory = g.device.pipeline_factory()?;
+    let desc_of = |kind: usize| {
+        let mut desc = quad_desc(&COLOR_FRAGMENT);
+        desc.constants = vec![i32::from(kind >= 6)];
+        desc.target = [Format::Rgba8, Format::Bgra8, Format::Rgba16f][kind % 3];
+        if kind / 3 % 2 == 1 {
+            desc.blend = BlendState::OFF;
+        }
+        desc
+    };
+    let threads: Vec<_> = (0..8usize)
+        .map(|t| {
+            let factory = factory.clone();
+            std::thread::spawn(move || {
+                (0..kinds).filter(|i| factory.create_pipeline(&desc_of((i * 5 + t) % kinds)).is_some()).count() == kinds
+            })
+        })
+        .collect();
+    let made = threads.into_iter().map(|t| t.join().unwrap_or(false)).collect();
+    check!(g.device.validation_errors() == 0);
+    // (The device gone: what it made kept in the file, for the next start.)
+    Some(made)
+}
+
+/// Pipelines made on other threads at once by a device started from the pipelines kept in its file, some of them in
+/// it and some not (an app's next start, its pipelines warmed on threads of their own): each made, nothing reported.
+/// (Metal: a pipeline compiled into the archive read from the file, its shader's function specialized as it didn't
+/// hold — the second start's constant —, broke Metal's own bookkeeping on macOS 26, a SIGTRAP: on CI's Mac an app's
+/// next start died before its window showed.)
+pub fn kept_pipelines_are_made_on_other_threads() {
+    let file = crate::files::temp_path("kompoz_gpu_tests_pipelines_threads");
+    crate::files::remove(&file);
+    // Each start the kinds before it (kept) and as many again (not yet).
+    for (start, kinds) in [4usize, 8, 12].into_iter().enumerate() {
+        let Some(made) = made_on_threads(&file, kinds) else {
+            println!("  (this device makes pipelines on its own thread only)");
+            break;
+        };
+        check!(made.iter().all(|&m| m), "  start {start}: made by each thread: {made:?}");
+    }
+    crate::files::remove(&file);
+}
+
 /// The golden comparison: every picture there is read, of its size; a picture matches itself, and pixels off by 3
 /// still match while those off by more are counted, the picture as it came and where it differs written beside it;
 /// updating writes it anew.

@@ -250,3 +250,37 @@ pub fn a_path_keeps_its_coverage(g: &mut Gpu) {
     }
     check!(worst <= 1, "  off by {worst}"); // (those kept at a 64th of a pixel from where they were first)
 }
+
+/// A renderer keeping its pipelines in a file (the app's pipeline cache) and listing them, started again and again
+/// from both, as an app is: warmed on threads of their own from the list (the first start from the built-in one),
+/// made from the kept pipelines or compiled into them, the same pictures each start.
+pub fn kept_pipelines_are_warmed_at_the_next_start() {
+    if cfg!(target_family = "wasm") {
+        println!("  (the web has no files to keep the pipelines in: a native app's)");
+        return;
+    }
+    let file = crate::files::temp_path("kompoz_gpu_tests_kept_warmed");
+    let list = crate::files::temp_path("kompoz_gpu_tests_kept_warmed_list");
+    crate::files::remove(&file);
+    crate::files::remove(&list);
+    let scenes: [fn(&mut Renderer); 4] = [rects, text_scene, blend_modes, paths];
+    let mut first: Option<Vec<Pixels>> = None;
+    for start in 0..3 {
+        let mut g = match Gpu::start(Some(file.clone())) {
+            Ok(g) => g,
+            Err(why) => {
+                check!(false, "  no device: {why}");
+                break;
+            }
+        };
+        g.renderer.warm_pipelines(&list);
+        let drawn: Vec<Pixels> = scenes.iter().map(|&draw| g.render(192, 192, draw)).collect();
+        check!(g.device.validation_errors() == 0, "  start {start}");
+        match &first {
+            Some(first) => check!(*first == drawn, "  start {start}: other pictures"),
+            None => first = Some(drawn),
+        }
+    }
+    crate::files::remove(&file);
+    crate::files::remove(&list);
+}
