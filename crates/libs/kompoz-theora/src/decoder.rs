@@ -46,6 +46,12 @@ const HILBERT: [(usize, usize); 16] = [
     (3, 0),
 ];
 
+/// How far a frame's reads may run past its packet's end (the bits there read as zeros, as the specification says:
+/// an encoder may leave a packet's trailing zeros out). Further on, the frame is refused: data that ended long ago
+/// isn't a frame, and decoding the zeros would cost as much as the whole frame (every block's 64 coefficients,
+/// however few bytes the packet has).
+const OVERRUN_BITS: usize = 256;
+
 /// The DC predictor's weights of (L, DL, D, DR) and divisor, by the mask of the neighbours there are (7.8.1).
 const DC_WEIGHTS: [([i32; 4], i32); 16] = [
     ([0, 0, 0, 0], 1),
@@ -135,17 +141,32 @@ pub struct TheoraDecoder {
 }
 
 impl TheoraDecoder {
-    /// A decoder of the stream whose three header packets (identification, comment, setup, in order) these are.
+    /// The largest frame [`TheoraDecoder::new`] decodes, in luma samples (the coded frame's width × height): 8192 ×
+    /// 8192, more than 8K's 8192 × 4320. The identification header may declare up to 1048560 × 1048560, and a frame's
+    /// memory and work grow with its size, however small its packets are.
+    pub const DEFAULT_FRAME_SIZE_LIMIT: u64 = 8192 * 8192;
+
+    /// A decoder of the stream whose three header packets (identification, comment, setup, in order) these are; a
+    /// stream whose frames are larger than [`Self::DEFAULT_FRAME_SIZE_LIMIT`] is refused ([`Error::BadHeader`]).
     pub fn new<'a>(headers: impl IntoIterator<Item = &'a [u8]>) -> Result<TheoraDecoder> {
+        TheoraDecoder::with_frame_size_limit(headers, Self::DEFAULT_FRAME_SIZE_LIMIT)
+    }
+
+    /// [`TheoraDecoder::new`] with another limit on the frame's size, in luma samples (the coded frame's width ×
+    /// height; `u64::MAX`: none): a stream whose frames are larger is refused ([`Error::BadHeader`]).
+    pub fn with_frame_size_limit<'a>(headers: impl IntoIterator<Item = &'a [u8]>, limit: u64) -> Result<TheoraDecoder> {
         let mut headers = headers.into_iter();
         let mut next = || headers.next().ok_or(Error::BadHeader("fewer than three header packets"));
         let info = headers::parse_info(next()?)?;
+        if info.frame_width as u64 * info.frame_height as u64 > limit {
+            return Err(Error::BadHeader("the frame is larger than the decoder's limit"));
+        }
         let comments = headers::parse_comments(next()?)?;
         let setup = headers::parse_setup(next()?)?;
-        Ok(TheoraDecoder::with_headers(info, comments, setup))
+        Ok(TheoraDecoder::from_headers(info, comments, setup))
     }
 
-    fn with_headers(info: Info, comments: Comments, setup: Setup) -> TheoraDecoder {
+    fn from_headers(info: Info, comments: Comments, setup: Setup) -> TheoraDecoder {
         let (sx, sy) = info.pixel_format.chroma_shift();
         let (fw, fh) = (info.frame_width as usize, info.frame_height as usize);
         let mut planes = [None; 3];
@@ -323,7 +344,11 @@ impl TheoraDecoder {
         self.read_coded_flags(&mut b, intra);
         self.read_modes(&mut b, intra);
         self.read_qii(&mut b, nqis);
-        self.read_tokens(&mut b)?;
+        let end = packet.len() * 8 + OVERRUN_BITS;
+        if b.bits_read() > end {
+            return Err(Error::Corrupt("the frame's data ends early"));
+        }
+        self.read_tokens(&mut b, end)?;
         self.undo_dc_prediction();
 
         // A buffer no frame uses.
@@ -556,8 +581,9 @@ impl TheoraDecoder {
         self.run_bits = bits;
     }
 
-    /// 7.7: the DCT coefficients' tokens, coefficient index by index across every coded block.
-    fn read_tokens(&mut self, b: &mut BitReader) -> Result<()> {
+    /// 7.7: the DCT coefficients' tokens, coefficient index by index across every coded block; refused once more than
+    /// `end` bits are read.
+    fn read_tokens(&mut self, b: &mut BitReader, end: usize) -> Result<()> {
         for &f in &self.coded_list {
             self.coeffs[f as usize] = [0; 64];
             self.tis[f as usize] = 0;
@@ -593,6 +619,9 @@ impl TheoraDecoder {
                     } else {
                         let table = if f < luma_fragments { luma_table } else { chroma_table };
                         let token = table.decode(b);
+                        if b.bits_read() > end {
+                            return Err(Error::Corrupt("the frame's data ends early"));
+                        }
                         if token < 7 {
                             let run = match token {
                                 0..=2 => token as usize + 1,
