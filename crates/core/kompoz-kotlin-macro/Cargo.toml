@@ -17,7 +17,7 @@ proc-macro = true
 workspace = true
 
 [dependencies]
-kompoz-kotlin = { path = "../kompoz-kotlin", version = "0.3.0" }
+kompoz-kotlin = { path = "../kompoz-kotlin", version = "0.4.0" }
 proc-macro-crate = "3"
 proc-macro2.workspace = true
 quote.workspace = true

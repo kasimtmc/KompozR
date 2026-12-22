@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-material3"
 description = "KompozR's Material 3 (androidx.compose.material3 1.6): the theme — color schemes (dynamic and from the wallpaper too), typography, shapes, motion —, Text, Surface, Icon, the ripple, dividers, scrims, the design tokens and texts in some 80 languages, and the components"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,25 +9,25 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-animation = { path = "../../core/kompoz-animation", version = "0.3.0" }
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
-kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.3.0" }
-kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
+kompoz-animation = { path = "../../core/kompoz-animation", version = "0.4.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 # (stage 15 closing: material3-window-size-class's calculateWindowSizeClass(activity))
-kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.3.0" }
-kompoz-material-ripple = { path = "../kompoz-material-ripple", version = "0.3.0" }
-kompoz-material3-ripple = { path = "../kompoz-material3-ripple", version = "0.3.0" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.4.0" }
+kompoz-material-ripple = { path = "../kompoz-material-ripple", version = "0.4.0" }
+kompoz-material3-ripple = { path = "../kompoz-material3-ripple", version = "0.4.0" }
 # (stage 16: material3 1.6's navigation transitions take androidx.navigationevent's NavigationEvent)
-kompoz-navigationevent = { path = "../../core/kompoz-navigationevent", version = "0.3.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
-kompoz-text = { path = "../../core/kompoz-text", version = "0.3.0" }
-kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
+kompoz-navigationevent = { path = "../../core/kompoz-navigationevent", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 # (WP6: pickers) Dates and times by the locale (D4): CLDR's patterns, names, first day of the week, digits; "today"
 # in the system's time zone, kompoz-runtime's (stage 15: every target's).
 icu_calendar = "2.4.0"

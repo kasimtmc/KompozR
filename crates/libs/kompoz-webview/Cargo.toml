@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-webview"
 description = "KompozR's WebView library (KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, the console, cookies, request interception) and each platform's own engine it carries: WPE WebKit on Linux, android.webkit.WebView, WebView2, WKWebView, an <iframe> on the web, installed as the platform starts"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -44,19 +44,19 @@ note = "Edge's WebView2 runtime, installed or the app's fixed version; WebView2L
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
-kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.3.0" }
-kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 # (the libraries' registry, its installers; JNI, Win32's and the log's helpers the engines use)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
-kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 parking_lot = { workspace = true }
 
 # (the web's engine: the iframes through the web glue, their records through the core platform's hooks)
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false, features = ["platform"] }
-kompoz-web = { path = "../../core/kompoz-web", version = "0.3.0" }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false, features = ["platform"] }
+kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
 
 # The Windows engine: Microsoft Edge WebView2 (its COM interfaces our own, its loader found by the registry or beside
 # the app), its page drawn into a visual of Windows.UI.Composition captured (Windows.Graphics.Capture) into Direct3D 11

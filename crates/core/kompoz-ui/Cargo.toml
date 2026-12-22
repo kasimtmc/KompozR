@@ -14,15 +14,15 @@ part = "core"
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.3.0" }
-kompoz-graphics = { path = "../kompoz-graphics", version = "0.3.0" }
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
 # (the host is the app's lifecycle owner: LocalLifecycleOwner, as CMP's ui is)
-kompoz-lifecycle = { path = "../kompoz-lifecycle", version = "0.3.0" }
+kompoz-lifecycle = { path = "../kompoz-lifecycle", version = "0.4.0" }
 # (the host is the app's root navigation event dispatcher owner, back handling is on it: CMP's ui depends on
 # navigationevent)
-kompoz-navigationevent = { path = "../kompoz-navigationevent", version = "0.3.0" }
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
-kompoz-text = { path = "../kompoz-text", version = "0.3.0" }
+kompoz-navigationevent = { path = "../kompoz-navigationevent", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
 parking_lot.workspace = true
 
 [dev-dependencies]

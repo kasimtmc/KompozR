@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-navigation"
 description = "KompozR's navigation (androidx.navigation 2.10: navigation-common, navigation-runtime, navigation-compose): NavHost, NavController, the navigation graph and its builders, typed routes (#[derive(Route)]), NavType, deep links, NavOptions, back stack entries with their lifecycles, ViewModels and saved state (Navigation 3 is kompoz-navigation3)"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,23 +9,23 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (navigation-compose: NavHost's AnimatedContent and SeekableTransitionState, the destinations' transitions)
-kompoz-animation = { path = "../../core/kompoz-animation", version = "0.3.0" }
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
-kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.3.0" }
+kompoz-animation = { path = "../../core/kompoz-animation", version = "0.4.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.4.0" }
 # (#[derive(Route)] and #[derive(RouteValue)])
-kompoz-macros = { path = "../../core/kompoz-macros", version = "0.3.0" }
+kompoz-macros = { path = "../../core/kompoz-macros", version = "0.4.0" }
 # (navigation-compose: NavHost's back handler and its predictive back)
-kompoz-navigationevent = { path = "../../core/kompoz-navigationevent", version = "0.3.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-navigationevent = { path = "../../core/kompoz-navigationevent", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 # (the host's deep links: DeepLinks; navigation-compose's Modifier, Alignment, Dialog)
-kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 
 [dev-dependencies]
 # (navigation-compose's tests: NavHost composed in a test rule's host — its screens' texts, buttons, scrolling lists)

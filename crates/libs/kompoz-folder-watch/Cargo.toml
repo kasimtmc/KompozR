@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-folder-watch"
 description = "KompozR's folder watching (FolderWatchEffect, FolderWatcher: a folder's files created, removed, renamed and changed told to the app), a KompozR library installing its own backends: inotify on Linux and Android, ReadDirectoryChangesW on Windows, FSEvents on macOS"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,16 +9,16 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
 # (its installer; Linux's and Android's inotify, eventfds and poll; Windows' wide strings)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 
 # (inotify's flags)
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]

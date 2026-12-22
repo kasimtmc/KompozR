@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-av1"
 description = "KompozR's AV1 software decoder: a port of rav1d (itself a Rust port of dav1d) kept and maintained in KompozR, with a Rust API whose frames are planar YUV for the GPU"
-version = "0.3.0"
+version = "0.4.0"
 # (2021, not the workspace's 2024: the ported code is written to 2021's rules, e.g. its `extern` blocks and macros.)
 edition = "2021"
 rust-version.workspace = true
@@ -12,7 +12,7 @@ build = "build.rs"
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
@@ -30,7 +30,7 @@ bitdepth_16 = []
 [dependencies]
 bitflags = "2.4"
 cfg-if = "1"
-kompoz-thread = { path = "../kompoz-thread", version = "0.3.0" }
+kompoz-thread = { path = "../kompoz-thread", version = "0.4.0" }
 parking_lot = { workspace = true }
 paste = "1.0.14"
 static_assertions = "1.1"
@@ -42,7 +42,7 @@ zerocopy = { version = "0.8", features = ["derive"] }
 # with wasm's atomic wait (its "nightly" parker; the module is built on a nightly); without it they can't park.
 # (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.3.0" }
+kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.4.0" }
 
 [target.'cfg(all(target_family = "wasm", target_feature = "atomics"))'.dependencies]
 parking_lot_core = { version = "0.10", features = ["nightly"] }

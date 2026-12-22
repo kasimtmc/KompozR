@@ -14,10 +14,10 @@ part = "core"
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.3.0" }
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
 # (stage 17 A1: a picture-in-picture source rect)
-kompoz-graphics = { path = "../kompoz-graphics", version = "0.3.0" }
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
 
 [dev-dependencies]
 # (the effects composed in a test rule's host: the app's lifecycle owner)

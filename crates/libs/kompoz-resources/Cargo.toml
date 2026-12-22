@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-resources"
 description = "KompozR's resources (Compose Multiplatform's components-resources): a kompozResources/ directory's drawables (bitmaps, vector drawables, SVGs), fonts, strings, quantity strings and string arrays, picked by language, region, theme and density, read through the Res the kompoz_resources! macro generates"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,21 +9,21 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
-kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
-kompoz-macros = { path = "../../core/kompoz-macros", version = "0.3.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
-kompoz-text = { path = "../../core/kompoz-text", version = "0.3.0" }
-kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-macros = { path = "../../core/kompoz-macros", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
-kompoz-web = { path = "../../core/kompoz-web", version = "0.3.0" }
+kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
 
 [dev-dependencies]
 kompoz-foundation = { path = "../../core/kompoz-foundation" }

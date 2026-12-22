@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-media-engine"
 description = "KompozR's media playback without UI (Nucleus's media-engine: MediaPlaybackState, playlists, tracks, seeks, live windows, errors, metadata) over each platform's own engine (kompoz-platform's: GStreamer, Media Foundation, AVFoundation, ExoPlayer or MediaCodec, the web's <video>), and the engine contract a platform implements"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
@@ -30,19 +30,19 @@ flac = ["dep:kompoz-flac"]
 mp3 = ["dep:kompoz-mp3"]
 
 [dependencies]
-kompoz-thread = { path = "../kompoz-thread", version = "0.3.0" }
-kompoz-av1 = { path = "../kompoz-av1", version = "0.3.0", default-features = false, optional = true }
-kompoz-vpx = { path = "../kompoz-vpx", version = "0.3.0", optional = true }
-kompoz-theora = { path = "../kompoz-theora", version = "0.3.0", optional = true }
-kompoz-opus = { path = "../kompoz-opus", version = "0.3.0", optional = true }
-kompoz-vorbis = { path = "../kompoz-vorbis", version = "0.3.0", optional = true }
-kompoz-flac = { path = "../kompoz-flac", version = "0.3.0", optional = true }
-kompoz-mp3 = { path = "../kompoz-mp3", version = "0.3.0", optional = true }
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
-kompoz-filekit = { path = "../kompoz-filekit", version = "0.3.0" }
-kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
-kompoz-video = { path = "../kompoz-video", version = "0.3.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-thread = { path = "../kompoz-thread", version = "0.4.0" }
+kompoz-av1 = { path = "../kompoz-av1", version = "0.4.0", default-features = false, optional = true }
+kompoz-vpx = { path = "../kompoz-vpx", version = "0.4.0", optional = true }
+kompoz-theora = { path = "../kompoz-theora", version = "0.4.0", optional = true }
+kompoz-opus = { path = "../kompoz-opus", version = "0.4.0", optional = true }
+kompoz-vorbis = { path = "../kompoz-vorbis", version = "0.4.0", optional = true }
+kompoz-flac = { path = "../kompoz-flac", version = "0.4.0", optional = true }
+kompoz-mp3 = { path = "../kompoz-mp3", version = "0.4.0", optional = true }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 parking_lot = { workspace = true }
 
 # (the unit tests decode with every one of KompozR's own decoders)
@@ -58,4 +58,4 @@ harness = false
 
 # (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.3.0" }
+kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.4.0" }

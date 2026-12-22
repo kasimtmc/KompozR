@@ -35,7 +35,7 @@ icu_time = "2.4.0"
 libc = "0.2"
 
 [dependencies]
-kompoz-macros = { path = "../kompoz-macros", version = "0.3.0" }
+kompoz-macros = { path = "../kompoz-macros", version = "0.4.0" }
 parking_lot.workspace = true
 # (stage 14 WPD) The kt shims' java.text.SimpleDateFormat and java.util.Calendar/Locale: CLDR's names, digits and
 # week data, as the JDK's locale data.

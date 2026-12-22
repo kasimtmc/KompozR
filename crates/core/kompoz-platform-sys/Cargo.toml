@@ -28,7 +28,7 @@ workspace = true
 media-foundation = ["windows/Win32_Media_MediaFoundation"]
 
 [dependencies]
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
 
 # (Linux and Android: eventfds, timerfds, poll, dlopen; Linux's memfds, signals, D-Bus's socket; the NDK's log)
 [target.'cfg(unix)'.dependencies]
@@ -36,7 +36,7 @@ libc = "0.2"
 
 # (the web: a module's exported registry slots, read through the page's glue)
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../kompoz-web", version = "0.3.0" }
+kompoz-web = { path = "../kompoz-web", version = "0.4.0" }
 
 # (Windows: the Win32 helpers and WinHTTP; the `windows` crate kompoz-platform uses, a subset of its features)
 [target.'cfg(windows)'.dependencies.windows]

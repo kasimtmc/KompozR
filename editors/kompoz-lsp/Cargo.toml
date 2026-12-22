@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-lsp"
 description = "KompozR's language server: the Kotlin syntax (kompoz! { … } blocks, .kt files) read by kompoz-kotlin, the Rust around it by the toolchain's rust-analyzer, behind one server"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "tool"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
@@ -23,9 +23,9 @@ name = "kompoz-lsp"
 path = "src/main.rs"
 
 [dependencies]
-kompoz-kotlin = { path = "../../crates/core/kompoz-kotlin", version = "0.3.0" }
+kompoz-kotlin = { path = "../../crates/core/kompoz-kotlin", version = "0.4.0" }
 # (stage 20: the crates a package depends on, its completion's names first)
-kompoz-api-index = { path = "../../crates/core/kompoz-api-index", version = "0.3.0" }
+kompoz-api-index = { path = "../../crates/core/kompoz-api-index", version = "0.4.0" }
 proc-macro2 = { workspace = true, features = ["span-locations"] }
 quote.workspace = true
 

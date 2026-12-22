@@ -14,8 +14,8 @@ part = "core"
 workspace = true
 
 [dependencies]
-kompoz-cpus = { path = "../kompoz-cpus", version = "0.3.0" }
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
+kompoz-cpus = { path = "../kompoz-cpus", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
 png = "0.18"
 
 [dev-dependencies]

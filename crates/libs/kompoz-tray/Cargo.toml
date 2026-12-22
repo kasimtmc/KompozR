@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-tray"
 description = "KompozR's tray icons (Compose Desktop's Tray, TrayState, rememberTrayState, isTraySupported: an icon in the system tray, its menu, its notifications), a KompozR library installing its own backends: a StatusNotifierItem on Linux, the notification area on Windows, an NSStatusItem on macOS"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,24 +9,24 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.4.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (each Tray's clicks heard on the UI thread's coroutines)
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.3.0" }
-kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.3.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 # (what a tray icon's notification carries)
-kompoz-notifications = { path = "../kompoz-notifications", version = "0.3.0" }
+kompoz-notifications = { path = "../kompoz-notifications", version = "0.4.0" }
 # (the icon drawn at the trays' sizes, its menu's items as the platforms show them, Linux's dbusmenu)
-kompoz-platform = { path = "../../core/kompoz-platform", version = "0.3.0", default-features = false, features = ["platform"] }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false, features = ["platform"] }
 # (its installer; the app's name, the log; Linux's D-Bus client and eventfds; Windows' helper window)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.3.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.3.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 # (the menu's scope, the window registry's keep-alive, the painter)
-kompoz-ui = { path = "../../core/kompoz-ui", version = "0.3.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 
 # Windows' backend: the notification area's icons (Shell_NotifyIconW), icons made from pixels, the DPI and metrics.
 [target.'cfg(windows)'.dependencies.windows]

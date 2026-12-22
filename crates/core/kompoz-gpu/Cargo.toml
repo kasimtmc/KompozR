@@ -35,10 +35,10 @@ workspace = true
 gles = []
 
 [dependencies]
-kompoz-graphics = { path = "../kompoz-graphics", version = "0.3.0" }
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0" }
-kompoz-text = { path = "../kompoz-text", version = "0.3.0" }
-kompoz-ui = { path = "../kompoz-ui", version = "0.3.0" }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../kompoz-ui", version = "0.4.0" }
 skrifa = "0.50.0"
 
 # (stage 15) Vulkan where it is the target's API: not on Apple's systems (Metal is), nor on the web (no Vulkan loader:
@@ -84,7 +84,7 @@ objc2-core-graphics = { version = "0.3.2", default-features = false, features = 
 
 # (stage 15) The web's: WebGPU through our own JavaScript glue (kompoz-web).
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../kompoz-web", version = "0.3.0" }
+kompoz-web = { path = "../kompoz-web", version = "0.4.0" }
 
 
 # The GPU tests: one binary on one device, the tests in sequence (harness = false).

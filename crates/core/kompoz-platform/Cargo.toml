@@ -74,17 +74,17 @@ platform = [
 ]
 
 [dependencies]
-kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.3.0", optional = true }
-kompoz-foundation = { path = "../kompoz-foundation", version = "0.3.0", optional = true }
-kompoz-gpu = { path = "../kompoz-gpu", version = "0.3.0", optional = true }
-kompoz-graphics = { path = "../kompoz-graphics", version = "0.3.0", optional = true }
-kompoz-lifecycle = { path = "../kompoz-lifecycle", version = "0.3.0", optional = true }
+kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0", optional = true }
+kompoz-foundation = { path = "../kompoz-foundation", version = "0.4.0", optional = true }
+kompoz-gpu = { path = "../kompoz-gpu", version = "0.4.0", optional = true }
+kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0", optional = true }
+kompoz-lifecycle = { path = "../kompoz-lifecycle", version = "0.4.0", optional = true }
 # (stage 20 WP1) The platform internals the KompozR libraries' backends use too (the log, the app's id, HTTP, dlopen,
 # D-Bus, JNI, Win32 helpers…) and the libraries' link-time registry, whose installers the platforms call.
-kompoz-platform-sys = { path = "../kompoz-platform-sys", version = "0.3.0", optional = true }
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.3.0", optional = true }
-kompoz-text = { path = "../kompoz-text", version = "0.3.0", optional = true }
-kompoz-ui = { path = "../kompoz-ui", version = "0.3.0", optional = true }
+kompoz-platform-sys = { path = "../kompoz-platform-sys", version = "0.4.0", optional = true }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0", optional = true }
+kompoz-text = { path = "../kompoz-text", version = "0.4.0", optional = true }
+kompoz-ui = { path = "../kompoz-ui", version = "0.4.0", optional = true }
 
 # The unix module (Linux and Android): eventfd, timerfd, poll, dlopen.
 [target.'cfg(unix)'.dependencies]
@@ -92,7 +92,7 @@ libc = { version = "0.2", optional = true }
 
 # (stage 15) The web platform: the page through our own JavaScript glue (kompoz-web), as the WebGPU device's.
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../kompoz-web", version = "0.3.0", optional = true }
+kompoz-web = { path = "../kompoz-web", version = "0.4.0", optional = true }
 
 # (stage 15) The Windows platform: Win32 through the `windows` crate's bindings (the version fontique's DirectWrite
 # backend already brings), every behaviour our own (windows/).

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/core/*", "crates/libs/*", "editors/kompoz-lsp", "examples/*", "docs/guide/examples", "xtask"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 # The oldest Rust that builds KompozR (its MSRV, CI's msrv job; `cargo xtask msrv` says why this one): raised only in a
 # minor release (0.x: a minor one), never in a patch.
