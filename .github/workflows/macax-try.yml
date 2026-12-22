@@ -16,7 +16,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build -p kompoz-platform --test macos_assistive --test macos_display -p counter -p showcase --tests
+      - run: cargo build -p kompoz-platform --test macos_assistive --test macos_display -p counter -p showcase -p kompoz-gpu --tests
+      - name: Kept pipelines made on other threads (Metal, no validation layer)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: for i in 1 2 3; do cargo test -p kompoz-gpu --test gpu -- kept pipelines_are; done
       - name: The macOS platform in real windows (as ci.yml runs it)
         if: success() || failure()
         env:
