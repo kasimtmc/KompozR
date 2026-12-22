@@ -3,6 +3,18 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [Unreleased]
+
+### Fixes
+
+- `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,
+  for every block of the frame, so a few hundred bytes made a frame as large as its headers said (the weekly fuzz
+  run's first timeout: a 48 × 1045104 frame, 111 million bits read from a 470-byte packet, 9 s a frame with
+  AddressSanitizer). A frame's reads may now run at most 256 bits past its end (`Error::Corrupt`). Frames larger
+  than `TheoraDecoder::DEFAULT_FRAME_SIZE_LIMIT` (8192 × 8192 luma samples) are refused with the headers
+  (`Error::BadHeader`; the header can declare up to 1048560 × 1048560); `TheoraDecoder::with_frame_size_limit` sets
+  another limit, as the fuzz target does (1024 × 1024).
+
 ## [0.4.0] - 2026-12-22
 
 ### The core and the KompozR libraries (stage 20, first step)

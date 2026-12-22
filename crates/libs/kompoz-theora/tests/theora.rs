@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use kompoz_theora::ogg::OggReader;
-use kompoz_theora::{Frame, PixelFormat, TheoraDecoder};
+use kompoz_theora::{Error, Frame, PixelFormat, TheoraDecoder};
 
 fn decode_file(ogv: &[u8]) -> (TheoraDecoder, Vec<Frame>) {
     let mut ogg = OggReader::new();
@@ -202,6 +202,33 @@ fn damaged_frames_are_refused_without_panicking() {
             let _ = decoder.decode(&packet);
         }
     }
+}
+
+/// The fuzzer's timeout (the weekly run's first, 2026-12): a 48 × 1045104 frame (its headers say so) whose key frames
+/// are packets of 470 bytes. Their tokens were read on past the packet's end, as zeros, for every one of the frame's
+/// 1.2 million blocks (111 million bits; 9 s a frame with AddressSanitizer): now refused a little past the end. And
+/// a frame larger than the decoder's limit is refused with the headers.
+#[test]
+fn a_frame_whose_data_ends_early_is_refused() {
+    let ogv = std::fs::read(data_dir().join("fuzz/tall-frame-short-packet.ogv")).unwrap();
+    let mut ogg = OggReader::new();
+    ogg.push(&ogv);
+    let (serial, headers) = ogg.theora_headers().unwrap();
+    let mut decoder = TheoraDecoder::new(headers.iter().map(|h| h.as_slice())).unwrap();
+    assert_eq!((decoder.info().frame_width, decoder.info().frame_height), (48, 1045104));
+    let packet = std::iter::from_fn(|| ogg.next_packet()).find(|p| p.serial == serial).unwrap();
+    assert_eq!(packet.data.len(), 470);
+    assert_eq!(decoder.decode(&packet.data).unwrap_err(), Error::Corrupt("the frame's data ends early"));
+
+    let refused = |limit| TheoraDecoder::with_frame_size_limit(headers.iter().map(|h| h.as_slice()), limit).err();
+    let too_large = Some(Error::BadHeader("the frame is larger than the decoder's limit"));
+    assert_eq!(refused(48 * 1045104 - 1), too_large);
+    assert_eq!(refused(48 * 1045104), None);
+    // The largest frame the header can declare, 1048560 × 1048560 (its macro blocks 65535 each way).
+    let mut info = headers[0].clone();
+    info[10..14].copy_from_slice(&[0xff; 4]);
+    let largest = [info.as_slice(), &headers[1], &headers[2]];
+    assert_eq!(TheoraDecoder::new(largest).err(), too_large);
 }
 
 /// Decoding speed at 1080p (`cargo test --release -p kompoz-theora --test theora -- --ignored --nocapture`).
