@@ -108,6 +108,8 @@ pub(super) struct PipelineCache {
     /// Pipelines were compiled that the archive didn't have: it is written again.
     made: AtomicBool,
     lock: Mutex<()>,
+    /// `KOMPOZ_GPU_TRACE`: the archive read or made anew, and each pipeline it didn't have, logged.
+    trace: bool,
 }
 
 /// A file beside `file` of its own (another run of the app has its own, and so has another device in this one).
@@ -169,7 +171,13 @@ impl PipelineCache {
                 }
             }
         };
+        let trace = kompoz_runtime::environment::var("KOMPOZ_GPU_TRACE").is_some_and(|v| !v.is_empty() && v != "0");
+        if trace {
+            let kept = if loaded.is_some() { "read from" } else { "made anew for" };
+            log(&format!("kompoz: GPU trace: Metal's pipeline archive {kept} {}", file.display()));
+        }
         Some(PipelineCache {
+            trace,
             file,
             header,
             archive: Archive(archive),
@@ -359,10 +367,18 @@ impl Maker {
         if let Some(cache) = cache {
             d.setBinaryArchives(Some(&NSArray::from_retained_slice(std::slice::from_ref(&cache.archive.0))));
             let options = MTLPipelineOption::FailOnBinaryArchiveMiss;
-            if let Ok(state) =
-                self.device.newRenderPipelineStateWithDescriptor_options_reflection_error(&d, options, None)
-            {
-                return Some(state);
+            match self.device.newRenderPipelineStateWithDescriptor_options_reflection_error(&d, options, None) {
+                Ok(state) => return Some(state),
+                Err(error) if cache.trace => log(&format!(
+                    "kompoz: GPU trace: not in Metal's archive: {} {} {:?} {:?} blend {}: {}",
+                    desc.vertex.entry,
+                    desc.fragment.entry,
+                    desc.constants,
+                    desc.target,
+                    desc.blend.enabled,
+                    describe(Some(&error))
+                )),
+                Err(_) => {}
             }
             // (Not in the archive: compiled into it, then made from it.)
             cache.add(&d);
