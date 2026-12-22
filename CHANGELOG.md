@@ -198,6 +198,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the APK; `cargo xtask android resources-check --apk <apk>` asks for it with every bridge package that has resources
   and reads the verdict from the log. CI builds the showcase both ways and runs the check on the emulator on both
   APKs, and the media check on the one built without Gradle.
+- The Counter and the Kotlin Counter are Android apps too (`kompoz package android -p counter`): their UI is a
+  library (`src/lib.rs`, with `android_app!`) that the desktop program runs as before. Measured (arm64-v8a, release,
+  without Gradle): 16.3 MB APK, of which 13.7 MB is the stripped native library and 2.6 MB the dex of the platform's
+  bridge with kotlin-stdlib (7.6 MB gzipped); Gradle's APK is the same within 9 KB.
 
 ### GPU lightness: shaders per target, Direct3D 11's cache (stage 20)
 
@@ -227,6 +231,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   usually needs (`renderer/first_start_pipelines.txt`); the pipelines listed are made on up to four threads in
   parallel (the cores less two). The list file is written on a first start too: its directory is made if nothing
   had made it yet (before, a first start's list was lost and the second start warmed nothing).
+- An app of windows (`application { Window { … } }`, as the showcase is) warms and keeps the pipeline list in its
+  windows, which draw, no longer in its root, which draws nothing (before, its windows made every pipeline in their
+  first frames at every cold start: the showcase's 15, ~440 ms on an Intel laptop's GPU). The built-in first-start
+  list holds the showcase's first screen's pipelines too (11, the Counter's two first): the showcase's cold first
+  frame 746 → 315 ms; a Counter's first start pays ~13 ms for the others compiled beside its own.
 - `KOMPOZ_INFO=1` logs one block as the app starts (`kompoz: info: …`): KompozR's version and the system, the GPU
   (backend, adapter and what chose them), the window system (Wayland or X11 and the desktop, Win32, AppKit, Android,
   the browser, headless), the media engine, the libraries registered and the dynamic libraries loaded

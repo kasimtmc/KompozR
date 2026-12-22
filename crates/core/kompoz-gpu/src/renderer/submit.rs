@@ -237,8 +237,9 @@ fn lock(made: &Mutex<Made>) -> MutexGuard<'_, Made> {
 }
 
 /// (stage 20) The pipelines an app's first frames need on its first start, before it has a list of its own: what
-/// the Counter's and the Kotlin Counter's first screens made (their lists, merged), in the order
-/// they were first needed. (A window's frame is drawn into its kept frame, RGBA8 — half floats only on an HDR
+/// the Counter's and the Kotlin Counter's first screens made (their lists, merged), in the order they were first
+/// needed, then the rest of what the showcase's first screen made (Material's components, text, shapes, shadows and
+/// clips: eleven in all; the Counter's two come first, so a small app's are made first). (A window's frame is drawn into its kept frame, RGBA8 — half floats only on an HDR
 /// display —, whatever the swapchain's format: the keys hold for every window.) The list's format: fifteen numbers a
 /// pipeline, nothing else (no comments: [`PipelineKey::parse_list`] stops at the first word that isn't one).
 const FIRST_START: &str = include_str!("first_start_pipelines.txt");

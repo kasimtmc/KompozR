@@ -1364,9 +1364,13 @@ impl<P: Platform> AppCore<P> {
             }
             surface.pipeline_cache = Some(dir.join(name));
         }
-        // The pipelines made in earlier runs, made again ahead of the frames that need them (the app's first window's).
+        // The pipelines made in earlier runs, made again ahead of the frames that need them: the app's window's, or
+        // (stage 20) in an app of windows (`application { Window { … } }`, as the showcase is) each window's — each
+        // has a device of its own —, not its root's, which draws nothing (before, the windows warmed nothing and
+        // listed nothing: the showcase's first frame made its 15 pipelines in the frame, ~440 ms cold on an Intel
+        // laptop's GPU). The windows share the list (each key once in it: a read list's repeats are dropped).
         let warm_list = app_cache_directory(&self.config.title)
-            .filter(|_| self.is_root())
+            .filter(|_| !self.is_application())
             .map(|dir| dir.join(format!("pipelines-{}.list", backend.name())));
         let options = GpuOptions {
             transparent: spec.transparent,
