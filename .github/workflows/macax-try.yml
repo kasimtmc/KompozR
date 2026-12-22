@@ -1,0 +1,75 @@
+# (temporary, s20-macax only: the macos job's display steps then its Accessibility step, with crash reports; removed
+# before the merge)
+name: macax-try
+on:
+  push:
+    branches: [s20-macax]
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p kompoz-platform --test macos_assistive --test macos_display -p counter -p showcase --tests
+      - name: The macOS platform in real windows (as ci.yml runs it)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: |
+          cargo test -p kompoz-platform --test macos_display
+          cargo test -p counter --test macos
+          cargo test -p showcase --test macos
+      - name: Caches after the display tests
+        if: always()
+        run: ls -la ~/Library/Caches/ | head -80; ls -la ~/Library/Caches/Eri* 2>/dev/null || true
+      - name: The app through the Accessibility API from another process, and through VoiceOver
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_AX_REQUIRED: "1"
+          KOMPOZ_VOICEOVER_TESTS: "1"
+          KOMPOZ_VOICEOVER_REQUIRED: "1"
+          RUST_BACKTRACE: "1"
+        run: |
+          scripts/macos-voiceover-setup.sh
+          cargo test -p kompoz-platform --test macos_assistive
+      - name: VoiceOver off
+        if: always()
+        run: pkill -x VoiceOver || true
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p target/tmp/macos-assistive/crashes
+          for d in ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports; do
+            ls -la "$d" 2>/dev/null || true
+            find "$d" -name 'macos_*' -exec cp {} target/tmp/macos-assistive/crashes/ \; 2>/dev/null || true
+          done
+          for f in target/tmp/macos-assistive/crashes/*; do
+            [ -f "$f" ] || continue
+            echo "=== $f"
+            python3 -c 'import json,sys
+          t=open(sys.argv[1]).read().split("\n",1)
+          r=json.loads(t[1])
+          print(r.get("exception"), r.get("termination"), r.get("asi"))
+          th=r["threads"][r.get("faultingThread",0)]
+          print("faulting thread:", th.get("name"), th.get("queue"))
+          imgs=r.get("usedImages",[])
+          for fr in th["frames"][:60]:
+            im=imgs[fr["imageIndex"]] if fr.get("imageIndex") is not None and fr["imageIndex"]<len(imgs) else {}
+            print(im.get("name","?"), fr.get("symbol","?"), fr.get("imageOffset"), fr.get("sourceFile",""), fr.get("sourceLine",""))' "$f" || head -c 6000 "$f"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-assistive
+          path: target/tmp/macos-assistive/
+          if-no-files-found: ignore
