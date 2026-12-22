@@ -23,6 +23,7 @@ kompoz-platform/macos_display kompozable Focus rr crates/core/kompoz-platform/te
 kompoz-platform/win32_windows kompozable Focus rr crates/core/kompoz-platform/tests/win32_windows.rs
 kompoz-platform/app_core kompozable Framer r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/windows kompozable LastWindow r crates/core/kompoz-platform/tests/windows.rs
+kompoz-platform/windows kompozable Listed - crates/core/kompoz-platform/tests/windows.rs
 * kompozable MenuBarView r crates/core/kompoz-platform/src/app/menu_bar.rs
 * kompozable MenuPanel rr crates/core/kompoz-platform/src/app/menu_bar.rs
 * kompozable MenuRow rrr crates/core/kompoz-platform/src/app/menu_bar.rs

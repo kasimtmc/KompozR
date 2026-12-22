@@ -23,6 +23,7 @@ use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 fn config() -> AppConfig {
     AppConfig {
@@ -802,6 +803,53 @@ fn an_app_of_windows_quits_after_its_windows_shots() {
     assert!(last.exists(), "the shot handed on with the quit taken before the app ended");
 }
 
+/// What the pipeline list's test draws: a rounded, see-through shape and text over white.
+#[kompozable]
+fn Listed() {
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White),
+        content_alignment = Alignment::Center,
+        content = || {
+            Box(modifier = Modifier
+                .size_wh(Dp(60.0), Dp(40.0))
+                .background(Color::from_argb(0x803f51b5), shape = Arc::new(RoundedCornerShape(Dp(12.0)))));
+            BasicText("Ab");
+        },
+    );
+}
+
+/// The pipelines in the app's list (`pipelines-<backend>.list` in its cache directory), each a line.
+fn listed_pipelines(cache: &Path) -> std::collections::BTreeSet<String> {
+    let list = std::fs::read_dir(cache.join(&config().title))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|e| e == "list"));
+    list.map(|l| std::fs::read_to_string(l).unwrap_or_default()).unwrap_or_default().lines().map(String::from).collect()
+}
+
+/// (stage 20) In an app of windows (`application { Window { … } }`) the window's renderer, not the root's (which
+/// draws nothing), lists the pipelines its frames made, and is given the list to make ahead: the same as an app's
+/// main window drawing the same.
+fn an_app_of_windows_lists_its_windows_pipelines() {
+    let dir = temp_dir("pipeline-list");
+    let (main, windows) = (dir.join("main"), dir.join("windows"));
+    kompoz_platform::system::set_cache_directory(Some(main.join(&config().title)));
+    run(AppContent::Window(Rc::new(kompozable_lambda!(|| Listed()))), "wait 4; quit", &[]);
+    kompoz_platform::system::set_cache_directory(Some(windows.join(&config().title)));
+    let content = AppContent::Application(Rc::new(|_: &ApplicationScope| {
+        kompozable_block!({
+            Window(on_close_request = || {}, title = "Listed".to_string(), content = |_: &FrameWindowScope| Listed());
+        });
+    }));
+    run(content, "wait 4; quit", &[]);
+    kompoz_platform::system::set_cache_directory(None);
+    let (by_main, by_window) = (listed_pipelines(&main), listed_pipelines(&windows));
+    assert!(!by_main.is_empty(), "the main window listed its pipelines");
+    assert!(by_main.is_subset(&by_window), "the window listed what the main window did: {by_main:?} {by_window:?}");
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -829,6 +877,8 @@ fn main() {
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
         ("a_single_window_application_ends_with_its_window", a_single_window_application_ends_with_its_window),
         ("an_app_of_windows_quits_after_its_windows_shots", an_app_of_windows_quits_after_its_windows_shots),
+        // (last: it sets the process's cache directory)
+        ("an_app_of_windows_lists_its_windows_pipelines", an_app_of_windows_lists_its_windows_pipelines),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;
