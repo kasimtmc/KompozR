@@ -535,6 +535,54 @@ pub fn pipelines_are_kept_between_runs() {
     crate::files::remove(&file);
 }
 
+/// Pipelines made on other threads at once by a device started from the pipelines kept in its file, some of them in
+/// it and some not (an app's next start, its pipelines warmed on threads of their own): each made, nothing reported.
+/// (Metal's binary archive, a pipeline looked up in it on one thread while another thread added one, broke Metal's
+/// own bookkeeping on CI's Mac: a SIGTRAP, the app gone before its window showed.)
+pub fn kept_pipelines_are_made_on_other_threads() {
+    let file = crate::files::temp_path("kompoz_gpu_tests_pipelines_threads");
+    crate::files::remove(&file);
+    // Twelve kinds of pipeline: the constant (red and blue swapped or not), the target's format, blending or not.
+    let desc_of = |kind: usize| {
+        let mut desc = quad_desc(&COLOR_FRAGMENT);
+        desc.constants = vec![(kind % 2) as i32];
+        desc.target = [Format::Rgba8, Format::Bgra8, Format::Rgba16f][kind / 2 % 3];
+        if kind >= 6 {
+            desc.blend = BlendState::OFF;
+        }
+        desc
+    };
+    // Each start the kinds before it (kept) and as many again (not yet), each thread taking them in an order of its
+    // own: some looked up while others are compiled into the kept ones.
+    for (start, kinds) in [4usize, 8, 12].into_iter().enumerate() {
+        let g = match Gpu::start(Some(file.clone())) {
+            Ok(g) => g,
+            Err(why) => {
+                check!(false, "  no device: {why}");
+                return;
+            }
+        };
+        let Some(factory) = g.device.pipeline_factory() else {
+            println!("  (this device makes pipelines on its own thread only)");
+            break;
+        };
+        let threads: Vec<_> = (0..8usize)
+            .map(|t| {
+                let factory = factory.clone();
+                std::thread::spawn(move || {
+                    (0..kinds).filter(|i| factory.create_pipeline(&desc_of((i * 5 + t) % kinds)).is_some()).count()
+                        == kinds
+                })
+            })
+            .collect();
+        let made: Vec<bool> = threads.into_iter().map(|t| t.join().unwrap_or(false)).collect();
+        check!(made.iter().all(|&m| m), "  start {start}: made by each thread: {made:?}");
+        check!(g.device.validation_errors() == 0, "  start {start}");
+        // (The device gone: what it made kept in the file, for the next start.)
+    }
+    crate::files::remove(&file);
+}
+
 /// The golden comparison: every picture there is read, of its size; a picture matches itself, and pixels off by 3
 /// still match while those off by more are counted, the picture as it came and where it differs written beside it;
 /// updating writes it anew.

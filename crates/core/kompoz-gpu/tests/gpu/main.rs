@@ -158,6 +158,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
 /// Tests that make devices of their own, one after another (after the one device is gone), or need none.
 const ON_THEIR_OWN: &[(&str, fn())] = &[
     ("pipelines_are_kept_between_runs", device::pipelines_are_kept_between_runs),
+    ("kept_pipelines_are_made_on_other_threads", device::kept_pipelines_are_made_on_other_threads),
     ("goldens_compare_as_they_should", device::goldens_compare_as_they_should),
     #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     ("a_window_turns_translucent_and_back", device::a_window_turns_translucent_and_back),

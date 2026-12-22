@@ -29,7 +29,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// The device's own pipeline (not the renderer's): what clears part of a target, where a pass with an area clears
 /// only there (a render pass's clear is all of its target's on Metal; Vulkan's render area clears only within it).
@@ -88,8 +88,8 @@ struct Archive(Retained<ProtocolObject<dyn MTLBinaryArchive>>);
 
 // SAFETY: Metal's objects other than command buffers and encoders may be used from any thread (Apple's "Metal
 // objects… are thread-safe" for devices, libraries, pipeline states and archives); objc2 leaves the archive's protocol
-// without Send and Sync only because its header doesn't say so. What changes it (adding pipelines, serializing) is
-// done under PipelineCache's lock.
+// without Send and Sync only because its header doesn't say so. Everything done with it (pipelines looked up in it,
+// added to it, made from it, it serialized) is done under PipelineCache's lock: see `Maker::state`.
 unsafe impl Send for Archive {}
 // SAFETY: as above.
 unsafe impl Sync for Archive {}
@@ -104,6 +104,10 @@ pub(super) struct PipelineCache {
     loaded: Option<PathBuf>,
     /// Pipelines were compiled that the archive didn't have: it is written again.
     made: AtomicBool,
+    /// Held across each use of the archive: a pipeline looked up in it, compiled into it and made from it, and its
+    /// serializing. (Metal's archive isn't safe to look a pipeline up in while another thread adds one: macOS 26's
+    /// broke its own bookkeeping — "BUG IN CLIENT OF LIBDISPATCH: Unbalanced call to dispatch_group_leave()" in
+    /// `VariantEntry::insertVariant`, a SIGTRAP — when the warming threads made pipelines from a kept archive.)
     lock: Mutex<()>,
 }
 
@@ -170,9 +174,8 @@ impl PipelineCache {
         })
     }
 
-    /// The pipeline's binaries into the archive (compiled for it).
-    fn add(&self, descriptor: &MTLRenderPipelineDescriptor) {
-        let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    /// The pipeline's binaries into the archive (compiled for it), with the archive's lock `_held`.
+    fn add(&self, _held: &MutexGuard<'_, ()>, descriptor: &MTLRenderPipelineDescriptor) {
         match self.archive.0.addRenderPipelineFunctionsWithDescriptor_error(descriptor) {
             Ok(()) => self.made.store(true, Ordering::Relaxed),
             Err(error) => log(&format!("Metal: a pipeline wasn't kept: {}", describe(Some(&error)))),
@@ -347,7 +350,10 @@ impl Maker {
         color.setRgbBlendOperation(mtl_op(desc.blend.color_op));
         color.setAlphaBlendOperation(mtl_op(desc.blend.alpha_op));
         let cache = self.cache.as_ref().filter(|_| cached);
-        if let Some(cache) = cache {
+        // (The archive used by one thread at a time — the lock's comment says why —, this pipeline's whole use of it:
+        // the shaders' functions above, the slow part on a first start, are still made in parallel.)
+        let held = cache.map(|cache| cache.lock.lock().unwrap_or_else(|e| e.into_inner()));
+        if let (Some(cache), Some(held)) = (cache, &held) {
             d.setBinaryArchives(Some(&NSArray::from_retained_slice(std::slice::from_ref(&cache.archive.0))));
             let options = MTLPipelineOption::FailOnBinaryArchiveMiss;
             if let Ok(state) =
@@ -356,7 +362,7 @@ impl Maker {
                 return Some(state);
             }
             // (Not in the archive: compiled into it, then made from it.)
-            cache.add(&d);
+            cache.add(held, &d);
         }
         match self.device.newRenderPipelineStateWithDescriptor_error(&d) {
             Ok(state) => Some(state),
