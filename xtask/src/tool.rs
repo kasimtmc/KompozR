@@ -172,13 +172,26 @@ pub(crate) fn tool(root: &Path, args: &[&str]) -> Result<(), String> {
         ["test", rest @ ..] => {
             // (the tool's source at the pin, fetched into the target directory)
             let source = root.join("target/kompoz-tool-source");
+            // (git told its repository and work tree outright: a `.git` a cache restored only in part must never
+            // make git walk up to this checkout's own repository and check the tool out over it)
+            let git_dir = source.join(".git");
             let git = |args: &[&str]| -> Result<(), String> {
-                let status =
-                    Command::new("git").current_dir(&source).args(args).status().map_err(|e| format!("git: {e}"))?;
+                let status = Command::new("git")
+                    .current_dir(&source)
+                    .arg("--git-dir")
+                    .arg(&git_dir)
+                    .arg("--work-tree")
+                    .arg(&source)
+                    .args(args)
+                    .status()
+                    .map_err(|e| format!("git: {e}"))?;
                 if status.success() { Ok(()) } else { Err(format!("git {}: {status}", args.join(" "))) }
             };
             std::fs::create_dir_all(&source).map_err(|e| format!("{}: {e}", source.display()))?;
-            if !source.join(".git").exists() {
+            if !git_dir.join("HEAD").is_file() {
+                if git_dir.exists() {
+                    std::fs::remove_dir_all(&git_dir).map_err(|e| format!("{}: {e}", git_dir.display()))?;
+                }
                 git(&["init", "-q"])?;
             }
             git(&["fetch", "-q", "--depth", "1", &repository, &rev])?;
