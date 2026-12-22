@@ -535,8 +535,8 @@ pub fn pipelines_are_kept_between_runs() {
     crate::files::remove(&file);
 }
 
-/// `kinds` kinds of pipeline (of twelve: the constant, red and blue swapped or not; the target's format; blending
-/// or not) made on eight threads at once by a device keeping its pipelines in `file`, each thread taking them in an
+/// `kinds` kinds of pipeline (of twelve: the target's format; blending or not; the constant, red and blue swapped
+/// or not, the last six's) made on eight threads at once by a device keeping its pipelines in `file`, each thread taking them in an
 /// order of its own; whether each thread made them all (none: the device makes pipelines on its own thread only).
 fn made_on_threads(file: &std::path::Path, kinds: usize) -> Option<Vec<bool>> {
     let g = match Gpu::start(Some(file.to_path_buf())) {
@@ -549,9 +549,9 @@ fn made_on_threads(file: &std::path::Path, kinds: usize) -> Option<Vec<bool>> {
     let factory = g.device.pipeline_factory()?;
     let desc_of = |kind: usize| {
         let mut desc = quad_desc(&COLOR_FRAGMENT);
-        desc.constants = vec![(kind % 2) as i32];
-        desc.target = [Format::Rgba8, Format::Bgra8, Format::Rgba16f][kind / 2 % 3];
-        if kind >= 6 {
+        desc.constants = vec![i32::from(kind >= 6)];
+        desc.target = [Format::Rgba8, Format::Bgra8, Format::Rgba16f][kind % 3];
+        if kind / 3 % 2 == 1 {
             desc.blend = BlendState::OFF;
         }
         desc
@@ -572,14 +572,12 @@ fn made_on_threads(file: &std::path::Path, kinds: usize) -> Option<Vec<bool>> {
 
 /// Pipelines made on other threads at once by a device started from the pipelines kept in its file, some of them in
 /// it and some not (an app's next start, its pipelines warmed on threads of their own): each made, nothing reported.
-/// The file is `KOMPOZ_GPU_TESTS_PIPELINE_FILE` if set (kept: another run's, see
-/// `pipelines_kept_with_another_validation_are_passed_over`).
+/// (Metal: a pipeline compiled into the archive read from the file, its shader's function specialized as it didn't
+/// hold — the second start's constant —, broke Metal's own bookkeeping on macOS 26, a SIGTRAP: on CI's Mac an app's
+/// next start died before its window showed.)
 pub fn kept_pipelines_are_made_on_other_threads() {
-    let given = kompoz_runtime::environment::var("KOMPOZ_GPU_TESTS_PIPELINE_FILE").map(PathBuf::from);
-    let file = given.clone().unwrap_or_else(|| crate::files::temp_path("kompoz_gpu_tests_pipelines_threads"));
-    if given.is_none() {
-        crate::files::remove(&file);
-    }
+    let file = crate::files::temp_path("kompoz_gpu_tests_pipelines_threads");
+    crate::files::remove(&file);
     // Each start the kinds before it (kept) and as many again (not yet).
     for (start, kinds) in [4usize, 8, 12].into_iter().enumerate() {
         let Some(made) = made_on_threads(&file, kinds) else {
@@ -587,33 +585,6 @@ pub fn kept_pipelines_are_made_on_other_threads() {
             break;
         };
         check!(made.iter().all(|&m| m), "  start {start}: made by each thread: {made:?}");
-    }
-    if given.is_none() {
-        crate::files::remove(&file);
-    }
-}
-
-/// (Metal) Pipelines kept by a run with Metal's validation layer on (`MTL_DEBUG_LAYER=1`), or off, made on other
-/// threads by a run the other way (this test's program run again for the first): the archive passed over, each
-/// made. (Added to an archive kept the other way, Metal's own bookkeeping broke on macOS 26 — "Unbalanced call to
-/// dispatch_group_leave()", a SIGTRAP —: on CI's Mac, an app's next start died before its window showed.)
-#[cfg(all(target_vendor = "apple", not(target_family = "wasm")))]
-pub fn pipelines_kept_with_another_validation_are_passed_over() {
-    let file = crate::files::temp_path("kompoz_gpu_tests_pipelines_validation");
-    crate::files::remove(&file);
-    let mut other = std::process::Command::new(std::env::current_exe().expect("the test's program"));
-    other.arg("kept_pipelines_are_made_on_other_threads").env("KOMPOZ_GPU_TESTS_PIPELINE_FILE", &file);
-    if kompoz_runtime::environment::var("MTL_DEBUG_LAYER").is_some_and(|v| !v.is_empty() && v != "0") {
-        other.env_remove("MTL_DEBUG_LAYER");
-    } else {
-        other.env("MTL_DEBUG_LAYER", "1");
-    }
-    let ran = other.status();
-    check!(ran.as_ref().is_ok_and(|s| s.success()), "  the other run: {ran:?}");
-    check!(!read_pipeline_cache(&file).is_empty(), "  the other run kept no pipelines");
-    for start in 0..2 {
-        let made = made_on_threads(&file, 12).unwrap_or_default();
-        check!(!made.is_empty() && made.iter().all(|&m| m), "  start {start}: made by each thread: {made:?}");
     }
     crate::files::remove(&file);
 }
