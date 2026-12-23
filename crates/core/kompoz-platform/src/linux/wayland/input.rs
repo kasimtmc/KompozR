@@ -622,9 +622,11 @@ impl WaylandPlatform {
             }
             WlKeyboardEvent::Enter { serial, .. } => {
                 self.last_serial = serial;
+                self.shared.clipboard.borrow_mut().focused = true;
                 self.win.events.push_back(Event::FocusGained);
             }
             WlKeyboardEvent::Leave { .. } => {
+                self.shared.clipboard.borrow_mut().focused = false;
                 let timer = self.keyboard.leave();
                 self.repeat(timer);
                 self.win.events.push_back(Event::FocusLost);

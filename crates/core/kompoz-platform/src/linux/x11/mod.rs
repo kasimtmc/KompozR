@@ -507,8 +507,10 @@ impl Shared {
         Some(ClipEntry::with_metadata(vec![ClipItem::from_reader(data, Rc::new(reader))], metadata))
     }
 
-    /// `entry` on the clipboard (all its types): the window owns CLIPBOARD, answering for
-    /// it with each type the entry is offered as; none: the clipboard let go.
+    /// `entry` on the clipboard (all its types: [`Payload::for_linux_clipboard`]): the clipboard's own hidden window
+    /// (made with the connection, kept while it lives: the app copies with no window of its own open, from
+    /// `application { }` or a tray icon) owns CLIPBOARD, answering for it with each type the entry is offered as;
+    /// none: the clipboard let go.
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         let window = self.selection;
         let Some(entry) = entry else {
@@ -521,7 +523,7 @@ impl Shared {
             c.targets.clear();
             return;
         };
-        let payload = Payload::of_entry(&entry); // (another app's read now: it goes once the app owns it)
+        let payload = Payload::for_linux_clipboard(&entry); // (another app's read now: it goes once the app owns it)
         let names = payload.offered(X11_TEXT_TYPES);
         let targets: Vec<(Atom, String)> = names.into_iter().map(|n| (self.display.intern_atom(&n), n)).collect();
         self.display.set_selection_owner(self.atoms.CLIPBOARD, window, self.last_time.get());

@@ -27,6 +27,9 @@ does; a difference that isn't listed is a bug worth reporting.
 - A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
 - Input methods can't commit rich content (images, files): text-input-v3 carries text only.
 - The PRIMARY selection (middle-click paste) is not supported, as in Compose for Desktop.
+- (stage 20) Without ext-data-control or wlr-data-control (GNOME's Mutter, Weston) the app can copy only while a window
+  of its own has the keyboard: wl_data_device's selection is taken from the focused client alone. With either (KDE
+  Plasma, wlroots compositors) it copies in the background and with no window open too.
 - A stylus can't move a window by its title bar: its press isn't given to the compositor as the move's serial.
 
 ## Linux (X11)

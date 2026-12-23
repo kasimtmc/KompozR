@@ -30,6 +30,9 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   masaüstlerinde gitmez.
 - Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
 - PRIMARY seçimi (orta tıkla yapıştırma) desteklenmez; Compose for Desktop'ta da yoktur.
+- (aşama 20) ext-data-control ya da wlr-data-control yoksa (GNOME'un Mutter'ı, Weston) uygulama yalnızca kendi
+  penceresinde klavye varken kopyalayabilir: wl_data_device'ın seçimini yalnızca odaktaki istemci belirleyebilir.
+  Bunlardan biri varsa (KDE Plasma, wlroots birleştiricileri) arka planda ve hiçbir pencere açık değilken de kopyalar.
 - Kalem bir pencereyi başlık çubuğundan taşıyamaz: basışı, taşımanın sıra numarası olarak birleştiriciye verilmez.
 
 ## Linux (X11)

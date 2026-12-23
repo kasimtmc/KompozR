@@ -6,6 +6,12 @@
 //! what another app copied can be read while none of the app's windows has the keyboard (wl_data_device tells a
 //! client the selection only as it gets the keyboard).
 //!
+//! (stage 20) The app's own copies go through it as well wherever the compositor has it ([`DataControl::set`]): a
+//! data-control source offering the entry's types, made the selection with no serial and no window — what
+//! wl_data_device can't do for a client without the keyboard (an app in the background, or with only a tray icon).
+//! The source answers each paste until another selection cancels it; the device is kept while it does, followed or
+//! not.
+//!
 //! Without the protocol (GNOME's Mutter, Weston), the platform follows the clipboard through wl_data_device alone:
 //! a selection told as a window gets the keyboard counts as a change if what it offers differs from the last one
 //! seen (its types, and its text, read: [`super::data_device`]), and the app's own copies are changes too.
@@ -27,8 +33,24 @@ pub(crate) enum Manager {
 
 /// The seat's data-control device (its destructor sent as it is dropped).
 enum Device {
-    Ext(#[allow(dead_code)] ExtDataControlDeviceV1),
-    Wlr(#[allow(dead_code)] ZwlrDataControlDeviceV1),
+    Ext(ExtDataControlDeviceV1),
+    Wlr(ZwlrDataControlDeviceV1),
+}
+
+/// (stage 20) The app's own selection made through data-control (destroyed as it is dropped: the selection then
+/// cleared by the compositor, if it still was ours).
+enum Source {
+    Ext(ExtDataControlSourceV1),
+    Wlr(ZwlrDataControlSourceV1),
+}
+
+impl Source {
+    fn id(&self) -> ObjectId {
+        match self {
+            Source::Ext(s) => s.id(),
+            Source::Wlr(s) => s.id(),
+        }
+    }
 }
 
 /// An offer of the device's.
@@ -56,9 +78,20 @@ struct Known {
 /// What the device tells, in the protocol's terms the platform passes on (both protocols' events alike).
 pub(crate) enum ControlEvent {
     DataOffer(Offer),
-    Offered { offer: ObjectId, mime_type: String },
+    Offered {
+        offer: ObjectId,
+        mime_type: String,
+    },
     Selection(Option<ObjectId>),
     Finished,
+    /// (stage 20) Our source asked for `mime_type` into `fd`.
+    Send {
+        source: ObjectId,
+        mime_type: String,
+        fd: std::os::fd::OwnedFd,
+    },
+    /// (stage 20) Our source replaced by another selection.
+    Cancelled(ObjectId),
 }
 
 impl ControlEvent {
@@ -83,6 +116,14 @@ impl ControlEvent {
             Event::ZwlrDataControlOfferV1(ZwlrDataControlOfferV1Event::Offer { mime_type }) => {
                 ControlEvent::Offered { offer: sender, mime_type }
             }
+            Event::ExtDataControlSourceV1(ExtDataControlSourceV1Event::Send { mime_type, fd })
+            | Event::ZwlrDataControlSourceV1(ZwlrDataControlSourceV1Event::Send { mime_type, fd }) => {
+                ControlEvent::Send { source: sender, mime_type, fd }
+            }
+            Event::ExtDataControlSourceV1(ExtDataControlSourceV1Event::Cancelled)
+            | Event::ZwlrDataControlSourceV1(ZwlrDataControlSourceV1Event::Cancelled) => {
+                ControlEvent::Cancelled(sender)
+            }
             _ => return None,
         })
     }
@@ -98,6 +139,10 @@ pub(crate) struct DataControl {
     /// The device told the selection as it was made (what isn't a change).
     primed: bool,
     next_offer: u64,
+    /// The app follows the clipboard through the device (else it is there only while our source is).
+    following: bool,
+    /// (stage 20) The app's own selection, while it is the selection.
+    source: Option<Source>,
 }
 
 impl DataControl {
@@ -111,14 +156,20 @@ impl DataControl {
         self.device.is_some()
     }
 
-    /// The device made for `seat` (`on`), or let go with its offers.
+    /// The device made for `seat` (`on`), or let go with its offers (kept while our source is the selection).
     pub fn follow(&mut self, seat: Option<&WlSeat>, on: bool) {
+        self.following = on;
         if !on {
-            self.device = None;
-            self.offers.clear();
-            self.selection = None;
+            if self.source.is_none() {
+                self.drop_device();
+            }
             return;
         }
+        self.make_device(seat);
+    }
+
+    /// The device made for `seat`, if it isn't there.
+    fn make_device(&mut self, seat: Option<&WlSeat>) {
         if self.device.is_some() {
             return;
         }
@@ -129,6 +180,53 @@ impl DataControl {
             Some(Manager::Wlr(m)) => m.get_data_device(seat).map(Device::Wlr),
             None => None,
         };
+    }
+
+    /// The device let go (destroyed), with its offers.
+    fn drop_device(&mut self) {
+        self.device = None;
+        self.offers.clear();
+        self.selection = None;
+    }
+
+    /// (stage 20) The selection set to a source of ours offering `types` (none: cleared), through the device made
+    /// for `seat` if it isn't there: no serial, no window, no keyboard needed. False where it can't be (no protocol,
+    /// no seat): the caller goes through wl_data_device.
+    pub fn set(&mut self, seat: Option<&WlSeat>, types: Option<&[String]>) -> bool {
+        self.make_device(seat);
+        let made = match (&self.manager, &self.device, types) {
+            (_, Some(Device::Ext(d)), None) => {
+                d.set_selection(None);
+                None
+            }
+            (_, Some(Device::Wlr(d)), None) => {
+                d.set_selection(None);
+                None
+            }
+            (Some(Manager::Ext(m)), Some(Device::Ext(d)), Some(types)) => {
+                let Some(source) = m.create_data_source() else { return false };
+                types.iter().for_each(|t| source.offer(t)); // (all before it is the selection: the protocol's rule)
+                d.set_selection(Some(&source));
+                Some(Source::Ext(source))
+            }
+            (Some(Manager::Wlr(m)), Some(Device::Wlr(d)), Some(types)) => {
+                let Some(source) = m.create_data_source() else { return false };
+                types.iter().for_each(|t| source.offer(t));
+                d.set_selection(Some(&source));
+                Some(Source::Wlr(source))
+            }
+            _ => return false,
+        };
+        self.source = made; // (the one before destroyed: no longer the selection)
+        if self.source.is_none() && !self.following {
+            self.drop_device();
+        }
+        true
+    }
+
+    /// (stage 20) Whether `id` is our source (the selection the app set through the device).
+    pub fn is_source(&self, id: ObjectId) -> bool {
+        self.source.as_ref().is_some_and(|s| s.id() == id)
     }
 
     /// One of the device's events: whether the clipboard changed (a selection after the first).
@@ -159,7 +257,18 @@ impl DataControl {
                 std::mem::replace(&mut self.primed, true)
             }
             ControlEvent::Finished => {
-                self.follow(None, false);
+                self.drop_device();
+                false
+            }
+            // (Our source's: the platform's, `Clipboard::on_control_source`.)
+            ControlEvent::Send { .. } => false,
+            ControlEvent::Cancelled(id) => {
+                if self.is_source(id) {
+                    self.source = None; // (destroyed)
+                    if !self.following {
+                        self.drop_device();
+                    }
+                }
                 false
             }
         }
