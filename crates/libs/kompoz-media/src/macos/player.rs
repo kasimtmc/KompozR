@@ -196,13 +196,13 @@ impl CMTimeRange {
 /// `CGAffineTransform` (CGFloat is a double on every 64-bit Mac).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct CGAffineTransform {
-    a: f64,
-    b: f64,
-    c: f64,
-    d: f64,
-    tx: f64,
-    ty: f64,
+pub(super) struct CGAffineTransform {
+    pub(super) a: f64,
+    pub(super) b: f64,
+    pub(super) c: f64,
+    pub(super) d: f64,
+    pub(super) tx: f64,
+    pub(super) ty: f64,
 }
 
 // SAFETY: the C struct's layout and encoding (`{CGAffineTransform=dddddd}`).
@@ -401,10 +401,10 @@ const RGBA_BITMAP: u32 = 1 | (4 << 12);
 // AVFoundation's constants, each there since macOS 10.12 at the latest (the oldest system Rust builds for).
 #[link(name = "AVFoundation", kind = "framework")]
 unsafe extern "C" {
-    static AVMediaTypeVideo: &'static NSString;
+    pub(super) static AVMediaTypeVideo: &'static NSString;
     static AVLayerVideoGravityResize: &'static NSString;
     static AVAssetImageGeneratorApertureModeCleanAperture: &'static NSString;
-    static AVMediaTypeAudio: &'static NSString;
+    pub(super) static AVMediaTypeAudio: &'static NSString;
     static AVMediaCharacteristicAudible: &'static NSString;
     static AVMediaCharacteristicLegible: &'static NSString;
     static AVPlayerItemDidPlayToEndTimeNotification: &'static NSString;
@@ -468,7 +468,7 @@ pub(super) fn media_log(what: impl FnOnce() -> String) {
 ///
 /// # Safety
 /// `array` is nil or an NSArray.
-unsafe fn items(array: Option<&AnyObject>) -> Vec<Retained<AnyObject>> {
+pub(super) unsafe fn items(array: Option<&AnyObject>) -> Vec<Retained<AnyObject>> {
     let Some(array) = array else { return Vec::new() };
     // SAFETY: NSArray's `count` and `objectAtIndex:` within it.
     unsafe {
@@ -478,7 +478,7 @@ unsafe fn items(array: Option<&AnyObject>) -> Vec<Retained<AnyObject>> {
 }
 
 /// An NSString's text (empty for nil).
-fn text(s: Option<Retained<NSString>>) -> String {
+pub(super) fn text(s: Option<Retained<NSString>>) -> String {
     s.map(|s| s.to_string()).unwrap_or_default()
 }
 
@@ -505,7 +505,7 @@ fn fourcc_mime(code: u32) -> Option<String> {
 }
 
 /// The codec's MIME type of an AVAssetTrack (its first format description's media subtype).
-fn track_mime(track: &AnyObject) -> Option<String> {
+pub(super) fn track_mime(track: &AnyObject) -> Option<String> {
     // SAFETY: AVAssetTrack's `formatDescriptions` (an NSArray of CMFormatDescriptions), its first one's subtype.
     unsafe {
         let formats: Option<Retained<AnyObject>> = msg_send![track, formatDescriptions];
@@ -565,7 +565,7 @@ fn ptr_of(object: &AnyObject) -> usize {
 }
 
 /// The URL `uri` names: a path, or anything with a scheme; why not when it can't be one.
-fn url_of(uri: &str) -> Result<Retained<AnyObject>, String> {
+pub(super) fn url_of(uri: &str) -> Result<Retained<AnyObject>, String> {
     let s = NSString::from_str(uri);
     // SAFETY: NSURL's constructors, each given a string (nil back when it isn't a URL).
     let url: Option<Retained<AnyObject>> = unsafe {
@@ -579,7 +579,7 @@ fn url_of(uri: &str) -> Result<Retained<AnyObject>, String> {
 }
 
 /// A file URL's path, when the URL is one.
-fn file_path(url: &AnyObject) -> Option<String> {
+pub(super) fn file_path(url: &AnyObject) -> Option<String> {
     // SAFETY: NSURL's `isFileURL` and `path`.
     unsafe {
         let is_file: bool = msg_send![url, isFileURL];
@@ -592,7 +592,7 @@ fn file_path(url: &AnyObject) -> Option<String> {
 }
 
 /// The asset of `url`, exact in its timing, `headers` sent with each of its requests.
-fn asset_of(url: &AnyObject, headers: &BTreeMap<String, String>) -> Retained<AnyObject> {
+pub(super) fn asset_of(url: &AnyObject, headers: &BTreeMap<String, String>) -> Retained<AnyObject> {
     let precise = NSNumber::new_bool(true);
     let mut header_fields = None;
     let mut agent = None;
@@ -710,7 +710,7 @@ fn underlying(error: &AnyObject) -> Option<Retained<AnyObject>> {
 }
 
 /// An error and its underlying ones, as text.
-fn describe(error: Option<&AnyObject>) -> String {
+pub(super) fn describe(error: Option<&AnyObject>) -> String {
     let mut out = Vec::new();
     let mut next = error.map(|e| e.retain());
     while let Some(e) = next {
@@ -727,7 +727,7 @@ fn describe(error: Option<&AnyObject>) -> String {
 
 /// A track's preferred transform reduced to its quarter turns and mirrors: `[a, b, c, d]` with displayed = M stored
 /// (centred coordinates, y down), M = [[a, c], [b, d]]; the identity when it is something else.
-fn quarter_turns(t: &CGAffineTransform) -> [i32; 4] {
+pub(super) fn quarter_turns(t: &CGAffineTransform) -> [i32; 4] {
     let sign = |v: f64| -> i32 {
         if v > 0.5 {
             1
@@ -742,7 +742,7 @@ fn quarter_turns(t: &CGAffineTransform) -> [i32; 4] {
 }
 
 /// The displayed size of a `width` × `height` picture turned by `m`.
-fn turned_size(width: i32, height: i32, m: [i32; 4]) -> (i32, i32) {
+pub(super) fn turned_size(width: i32, height: i32, m: [i32; 4]) -> (i32, i32) {
     if m[0] == 0 { (height, width) } else { (width, height) }
 }
 
@@ -770,7 +770,7 @@ fn playing_variant(item: &Item) -> Option<usize> {
 
 /// How many times as wide as high a pixel buffer's pixels are shown: its pixel aspect ratio attachment (the
 /// decoder's, from the stream's), 1 where it has none.
-fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
+pub(super) fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
     // SAFETY: the buffer's attachment (a +1 CFDictionary, toll-free an NSDictionary, released by the CFRetained), its
     // two spacings read as NSNumbers (CFNumbers) under keys that are CFStrings (NSStrings).
     unsafe {
@@ -793,7 +793,7 @@ fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
 
 /// A preferred transform's quarter turns and mirror (`[a, b, c, d]` of [`quarter_turns`]) as a frame's: quarter
 /// turns clockwise, and mirrored left to right before turning.
-fn orientation(m: [i32; 4]) -> (i32, bool) {
+pub(super) fn orientation(m: [i32; 4]) -> (i32, bool) {
     match m {
         [0, 1, -1, 0] => (1, false),
         [-1, 0, 0, -1] => (2, false),
@@ -823,7 +823,7 @@ unsafe extern "C" {
 ///
 /// # Safety
 /// `buffer` is a live pixel buffer.
-unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> VideoColor {
+pub(super) unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> VideoColor {
     // SAFETY: the caller's buffer; attachments copied (+1, released) and read as the types CoreVideo documents.
     unsafe {
         let string = |key: &CFString| -> Option<CFRetained<CFString>> {
@@ -885,7 +885,7 @@ unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> Video
 
 /// A pixel buffer as a frame for the GPU: its IOSurface in its own format, its colors, turned as `m` says; none for a
 /// format the renderer doesn't sample or a buffer without an IOSurface.
-fn gpu_frame(buffer: CFRetained<CVPixelBuffer>, m: [i32; 4]) -> Option<GpuVideoFrame> {
+pub(super) fn gpu_frame(buffer: CFRetained<CVPixelBuffer>, m: [i32; 4]) -> Option<GpuVideoFrame> {
     // ('x420', 'xf20': 10 bits in two planes, video and full range; '420v', '420f': 8 bits; 'BGRA'.)
     let (format, full) = match CVPixelBufferGetPixelFormatType(&buffer) {
         0x7834_3230 => (VideoPixelFormat::P010, false),

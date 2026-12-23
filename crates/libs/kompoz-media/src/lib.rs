@@ -70,10 +70,17 @@ fn start(start: &Start) {
         }
         #[cfg(target_os = "linux")]
         PlatformKind::Wayland | PlatformKind::X11 => linux::player::install_media_engine(),
+        // (and the media transformer's exports: the platform's decoders, encoders and muxer)
         #[cfg(windows)]
-        PlatformKind::Windows => windows::player::install_media_engine(),
+        PlatformKind::Windows => {
+            windows::player::install_media_engine();
+            windows::export::install();
+        }
         #[cfg(target_os = "macos")]
-        PlatformKind::MacOs => macos::player::install_media_engine(),
+        PlatformKind::MacOs => {
+            macos::player::install_media_engine();
+            macos::export::install();
+        }
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
         PlatformKind::Web => web::start(),
         #[cfg(target_os = "android")]

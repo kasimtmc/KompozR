@@ -718,10 +718,20 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Video editing and export
 
-- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Android only (MediaCodec's
-  decoders and encoders, MediaMuxer). Linux, Windows, macOS and the web tell the listener's `on_error`
-  (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't supported there yet; a player's `set_video_effects` works
-  everywhere.
+- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Android (MediaCodec's
+  decoders and encoders, MediaMuxer), Windows (Media Foundation: an `IMFSourceReader`'s frames, Windows' H.264, HEVC
+  and AAC encoders, an `IMFSinkWriter`'s MP4) and macOS (AVFoundation: an `AVAssetReader`'s frames, VideoToolbox's
+  H.264 and HEVC, AudioToolbox's AAC, an `AVAssetWriter`'s MP4 — a QuickTime movie where the path ends in `.mov`).
+  Linux and the web tell the listener's `on_error` (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't
+  supported there yet; a player's `set_video_effects` works everywhere.
+- On Windows, HEVC needs the HEVC Video Extensions or a GPU's encoder (without one the transformer writes H.264 and
+  says so in `on_fallback_applied`), and HDR (HEVC Main 10) an encoder taking P010 (a GPU's), else the video is tone
+  mapped to SDR. Media Foundation's AAC encoder takes 44.1 and 48 kHz only: sound at another rate is resampled to
+  48 kHz. A Windows Server without its Media Foundation feature has no encoders: exports fail there with
+  `ERROR_CODE_ENCODER_INIT_FAILED`.
+- On Windows and macOS the decoded pictures come in memory (the export's renderer imports no decoder's buffers
+  there): one copy a picture. The encoder names in `ExportResult` are the platform's (Windows' MFT friendly names;
+  on macOS VideoToolbox's first encoder of the codec, AudioToolbox's AAC).
 - Its items are video and audio files; image items (Media3's `setImageDurationMs`) aren't supported, and
   `set_transmux_audio` / `set_transmux_video` are ignored: everything is decoded and encoded again.
   `set_flatten_for_slow_motion` is kept but does nothing.

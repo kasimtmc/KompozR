@@ -287,7 +287,8 @@ impl Transformer {
             None => hand((
                 Err(ExportException::new(
                     ExportException::ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED,
-                    "the media transformer isn't supported on this platform yet (Android only for now)",
+                    "the media transformer isn't supported on this platform yet (Android, Windows and macOS for now, with \
+                     the kompoz-media library)",
                 )),
                 Vec::new(),
             )),

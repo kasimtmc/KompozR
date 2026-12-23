@@ -1168,6 +1168,7 @@ dependencies = [
  "kompoz-media-engine",
  "kompoz-media-hls",
  "kompoz-media-smoothstreaming",
+ "kompoz-media-transformer",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",

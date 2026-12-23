@@ -25,7 +25,8 @@
 //!
 //! The pictures go through KompozR's GPU renderer (the effects of kompoz-media-effect, drawn as a player draws
 //! them); the platform decodes, encodes and writes the file (kompoz-media-engine's `export` contract: Android's
-//! MediaCodec and MediaMuxer; other platforms fail with an error saying they can't export yet).
+//! MediaCodec and MediaMuxer, Windows' Media Foundation, macOS' AVFoundation; other platforms fail with an error
+//! saying they can't export yet).
 
 pub mod audio;
 pub mod composition;

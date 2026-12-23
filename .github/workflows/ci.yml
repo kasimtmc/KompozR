@@ -1253,6 +1253,16 @@ jobs:
             cargo test -p showcase --lib
             cargo test -p showcase --test headless
           fi
+      # (stage 20) The media transformer's exports on Media Foundation for real: the bundled clip trimmed and exported
+      # to H.264 and AAC in MP4 by Windows' encoders through a sink writer, then to HEVC (H.264 where the runner has no
+      # HEVC encoder: the transformer's fallback), each output checked by its boxes and decoded again. Required here:
+      # Media Foundation is installed above. The encoders found are logged.
+      - name: Video export on Media Foundation
+        if: (success() || failure()) && matrix.shard == 'rest'
+        env:
+          KOMPOZ_EXPORT_REQUIRED: "1"
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test -p kompoz-media --test platform_export -- --nocapture
       - name: The showcase's headless pictures
         if: always() && matrix.shard == 'showcase'
         uses: actions/upload-artifact@v4
@@ -1699,6 +1709,15 @@ jobs:
         env:
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-media --test avfoundation_player
+      # (stage 20) The media transformer's exports on AVFoundation for real: the bundled clip trimmed and exported to
+      # H.264 and AAC in MP4 by VideoToolbox and AudioToolbox through an AVAssetWriter, then to HEVC, each output
+      # checked by its boxes and decoded again by an AVAssetReader. The encoders found are logged.
+      - name: Video export on AVFoundation
+        if: success() || failure()
+        env:
+          KOMPOZ_EXPORT_REQUIRED: "1"
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test -p kompoz-media --test platform_export -- --nocapture
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer under
       # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
       # its colours checked: the bars, the green controls, the translucent band blended with the bars;

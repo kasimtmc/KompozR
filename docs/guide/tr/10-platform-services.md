@@ -1960,8 +1960,10 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   çizdiği yerel katmanında (Windows; Android'de KompozR'ın çözücülerinin kareleri); platformun çözücüsünün karelerini
   kendisinin gösterdiği yerde değil.
 
-Dışa aktarma Android'de çalışır (MediaCodec ve MediaMuxer); öteki platformlar dinleyicinin `on_error`'ına orada henüz
-desteklenmediğini söyler (sınırlara bakın).
+Dışa aktarma Android'de (MediaCodec ve MediaMuxer), Windows'ta (Media Foundation'ın kaynak okuyucusu, kodlayıcıları ve
+hedef yazıcısı) ve macOS'ta (AVFoundation'ın AVAssetReader'ı ve AVAssetWriter'ı, VideoToolbox'ın ve AudioToolbox'ın
+kodlayıcıları) çalışır; öteki platformlar dinleyicinin `on_error`'ına orada henüz desteklenmediğini söyler (sınırlara
+bakın).
 
 ## Pencerenin içinde mpv
 
