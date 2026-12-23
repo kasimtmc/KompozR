@@ -4,19 +4,19 @@
 
 `Canvas` (ve `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) bir `DrawScope` verir: çizgiler, dikdörtgenler, daireler, yaylar, yollar, resimler, metin, renk geçişleri; öğenin boyutunda, piksel cinsinden. KompozR'ın GPU çizicisi bunları Vulkan, Metal, WebGPU ya da (Windows'ta) Direct3D 11 ile; kenarları yumuşatılmış yollar, bulanık gölgeler, katmanlar ve karıştırma kiplerine kadar çizer.
 
-<!-- example: kt/graphics_animation/gauge.kt -->
+<!-- example: kr/graphics_animation/gauge.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.Size
-import plyg.kompozr.graphics.Stroke
-import plyg.kompozr.graphics.StrokeCap
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.Stroke
+import dev.kompozr.graphics.StrokeCap
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // A Canvas draws with DrawScope's functions, in pixels of its size.
 @Kompozable
@@ -81,14 +81,14 @@ Bir resim, dosyasının söylediği renklerde gösterilir: JPEG'in, PNG'nin ya d
 
 Daha küçük çözülen bir JPEG bütünüyle çözülür, sonra piksellerinin ortalaması alınır; bir Coil isteğinde ya da yükleyicisinde `allowJpegDctScaling(true)` ile (isteğin seçimi yükleyicisininkinden önce gelir; Rust: `allow_jpeg_dct_scaling`, `decode_image` için `ImageRequestSize::with_jpeg_dct_scaling`), libjpeg'in `scale_denom`'u ve BitmapFactory'nin `inSampleSize`'ı gibi, çözülürken 1/2, 1/4 ya da 1/8'ine küçültülür. 37 MB'lik 8064 x 4536 bir fotoğraf o zaman 1/2'de yaklaşık yarı sürede, 1/4'te üçte birinde çözülür (tek masaüstü çekirdeğinde 340, 184 ve 130 ms), yolda da 146 MB yerine gösterilen bitmap kadar yer tutar. Resim iki yolda da aynı boyuttadır ve EXIF yönüne göre aynı biçimde çevrilir; pikselleri biraz farklıdır, bu yüzden her yolun resmi bellek önbelleğinde ayrıdır. Yalnız JPEG'ler içindir; web'de tarayıcının çözdüğü http(s) adreslerine etkisi yoktur.
 
-<!-- example: kt/graphics_animation/photo.kt -->
+<!-- example: kr/graphics_animation/photo.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
 @Kompozable
@@ -127,15 +127,15 @@ Boyutun ne kadar tam tutturulacağı Coil'in `precision`'ıdır. Bir isteğin va
 
 Bir Ultra HDR fotoğraf (Android kameralarının yazdığı gibi kazanç haritalı bir JPEG), istek fazlasına izin vermedikçe SDR resmiyle gösterilir: bir Coil isteğinde ya da yükleyicisinde `allowHdr(true)` ile (Rust: `allow_hdr`, `decode_image` için `ImageRequestSize::with_allow_hdr`) ekranın o an gösterebildiği kadar parlaktır; fotoğraf oradayken penceresi, HDR videoda olduğu gibi HDR çıkışındadır. Tek fotoğraf gösteren bir görüntüleyici bunu ister, bir fotoğraf ızgarası istemez. Kırpma, yakınlaştırma ve EXIF yönü iki yolda da aynıdır; ekranda ya da platformda HDR yoksa SDR resmi gösterilir. Bir `ImageBitmap`'in kazanç haritası, Android'in `Bitmap.getGainmap`'i gibi `gainmap()`'tir (`set_gainmap` ona bir tane verir); `decode_gainmap` bir dosyanınkini bütünüyle okur.
 
-<!-- example: kt/graphics_animation/viewed.kt -->
+<!-- example: kr/graphics_animation/viewed.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.lifecycle.ActivityInfo
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.*
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.lifecycle.ActivityInfo
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.*
 
 // One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
 @Kompozable
@@ -170,13 +170,13 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 
 Animasyonlu GIF'leri ve WebP'leri `AsyncImage` ve boyacılar, bir URI'den ya da baytlardan, her platformda KompozR'ın kendi çözücüleriyle oynatır: her kareyi dosyanın dediği kadar (10 ms ve daha kısasını, tarayıcılar gibi, 100 ms), dosyanın dediği kez. Yeni bir kare yalnızca çizilir (yeniden birleştirme de yerleşim de olmaz), hemen öncesinde bir işçi iş parçacığında çözülür; kaç kare olursa olsun bellekte iki kadarı durur. Çizilmediği yerde — kaydırılıp gittiğinde, pencere simge durumundayken, uygulama arka plandayken — durur, sonra kaldığı yerden sürer. İstekte coil-gif'teki gibi `repeatCount` (`ImageRequest.REPEAT_INFINITE`, varsayılan olarak `ENCODED_LOOP_COUNT`), `onAnimationStart`, `onAnimationEnd` vardır; bir istekte ya da yükleyicide `allowAnimation(false)` yalnız ilk kareyi gösterir. `decode_image` ilk kareyi verir; `ImageRequestSize::with_allow_animation(true)` ile ötekileri bitmap'in `animation()`'ı verir.
 
-<!-- example: kt/graphics_animation/sticker.kt -->
+<!-- example: kr/graphics_animation/sticker.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
 @Kompozable
@@ -223,13 +223,13 @@ Bitmap'ler PNG ya da JPEG olarak yazılır: Android'in `Bitmap.compress`'i gibi 
 
 Bir bitmap üzerindeki tuvalin çizdiği, tuval giderken — deyiminin ya da bloğunun sonunda — bitmap'e ulaşır; pikselleri ondan sonra okuyun.
 
-<!-- example: kt/graphics_animation/framed.kt -->
+<!-- example: kr/graphics_animation/framed.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A photo at its full size with a frame round it, written as a JPEG with the photo's EXIF metadata (marked
 // upright: its pixels were turned as it said). A bitmap bigger than the GPU's textures is drawn in tiles.
@@ -274,13 +274,13 @@ pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
 
 Bir JPEG, renklerinin ICC profilini ve bir kazanç haritasını da alır: `JpegOptions.withIccProfile(readIccProfile(photoFile))` bir bitmap'in piksellerini fotoğrafın kendi renklerinde yazar (örneğin Display P3; o olmadan sRGB; `encodeJpegWith` zaten o renklerde olan ham pikselleri alır), `withGainmap(gainmap)` onu bir Ultra HDR fotoğraf yapar; kazanç haritası bilmeyen, SDR resmi gösterir. `decodeGainmap(photoFile)` bir dosyanın kazanç haritasını saklandığı gibi, `withAllowHdr(true)` ile çözülen bir fotoğrafın `gainmap()`'i onunla birlikte çevrilmiş ve küçültülmüş olanı verir: `gainmapContents`'i, fotoğraf gibi kırpılacak, çevrilecek, bükülecek bir bitmap'tir.
 
-<!-- example: kt/graphics_animation/cropped.kt -->
+<!-- example: kr/graphics_animation/cropped.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
 // stretched over the photo) cropped the same, and a photo in colors of its own (a phone's, Display P3) is written in
@@ -336,21 +336,21 @@ pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) 
 
 `animate*AsState`, hedefi her değiştiğinde bir değeri hedefine doğru canlandırır; `AnimatedVisibility` içeriği canlandırarak gösterip gizler.
 
-<!-- example: kt/graphics_animation/expand.kt -->
+<!-- example: kr/graphics_animation/expand.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.animation.AnimatedVisibility
-import plyg.kompozr.animation.animateColorAsState
-import plyg.kompozr.animation.animateDpAsState
-import plyg.kompozr.animation.tween
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.testTag
+import dev.kompozr.animation.AnimatedVisibility
+import dev.kompozr.animation.animateColorAsState
+import dev.kompozr.animation.animateDpAsState
+import dev.kompozr.animation.tween
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.testTag
 
 @Kompozable
 fun ExpandingCard() {

@@ -932,3 +932,6 @@ package	withKeyDown
 package	withKeyToggled
 package	withKeysDown
 package	withKeysToggled
+outside	KompozTestRule	
+outside	KompozTimeoutException	
+outside	MainClock	

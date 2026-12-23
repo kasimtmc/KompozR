@@ -872,7 +872,7 @@ fn bottom_app_bar_defaults_give_the_behavior_its_specs() {
 }
 
 // ---- 1.6's samples ---------------------------------------------------------------------------------------------
-// (as written, in Rust; Kotlin's twins in crates/core/kompoz/tests/kt/bottom_app_bars.kt)
+// (as written, in Rust; Kotlin's twins in crates/core/kompoz/tests/kr/bottom_app_bars.kr)
 
 /// The samples' plain tooltips (1.6's `PlainTooltip(modifier = Modifier.semantics { liveRegion =
 /// LiveRegionMode.Assertive; paneTitle = text }) { Text(text) }`: said as it shows).

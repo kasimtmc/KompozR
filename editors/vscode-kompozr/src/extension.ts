@@ -1,5 +1,5 @@
-// KompozR in VS Code. KompozR's UI code is Kotlin: inside kompoz! { … } blocks of Rust sources, and in whole .kt
-// files read by kompoz_file!. The Kotlin is highlighted as Kotlin (a grammar of .kt files' own, and one injected
+// KompozR in VS Code. KompozR's UI code is Kotlin: inside kompoz! { … } blocks of Rust sources, and in whole .kr
+// files read by kompoz_file!. The Kotlin is highlighted as Kotlin (a grammar of .kr files' own, and one injected
 // into Rust's for kompoz!), and kompoz-lsp, KompozR's language server, answers for it: the generator's errors on
 // the Kotlin's lines (rustc's too, through its shadow-project bridge), hovers, completion, going to definitions.
 // In front of the toolchain's rust-analyzer it answers for the Rust around it as well, unless the rust-analyzer
@@ -142,7 +142,7 @@ async function startClient(always: boolean): Promise<void> {
     const options: LanguageClientOptions = {
         documentSelector: [
             { scheme: "file", language: "rust" },
-            { scheme: "file", language: "kotlin" },
+            { scheme: "file", language: "kompozr" },
         ],
         outputChannel: output,
         // (the previews drawn as sources are saved, for the pane: kompoz-lsp's `kompoz/previews`)
@@ -226,7 +226,7 @@ async function newApp(): Promise<void> {
     const name = await vscode.window.showInputBox({ prompt: "The app's name (its crate's)", placeHolder: "my-app", validateInput: (v) => tool.validAppName(v.trim()) });
     if (!name) return;
     const syntax = await vscode.window.showQuickPick(
-        [{ label: "Kotlin", description: "its UI in Kotlin's syntax (src/app.kt)", value: "kotlin" as const }, { label: "Rust", description: "its UI in Rust (src/lib.rs)", value: "rust" as const }],
+        [{ label: "Kotlin", description: "its UI in Kotlin's syntax (src/app.kr)", value: "kotlin" as const }, { label: "Rust", description: "its UI in Rust (src/lib.rs)", value: "rust" as const }],
         { placeHolder: "The UI's syntax" },
     );
     if (!syntax) return;

@@ -177,3 +177,8 @@ package	stop
 package	trackId
 package	uri
 package	volume
+outside	Mpris	mpris
+outside	MprisState	mpris
+outside	NowPlaying	now_playing
+outside	PlaybackChange	mpris
+outside	Smtc	smtc

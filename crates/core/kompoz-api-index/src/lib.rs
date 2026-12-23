@@ -48,6 +48,7 @@
 //! thread-safe <trait>
 //! supertraits-only <trait>
 //! package <name>
+//! outside <name> <module>
 //! ```
 //!
 //! - `item`: an item of the API: `kind` one of `Function`, `Method`, `Property`, `Value`, `Constant`, `Variant`,
@@ -66,6 +67,8 @@
 //! - `alias`: a `pub type`; `base`: an abstract or open class (a trait whose doc line says so); `subtype`: Kotlin's
 //!   subtyping Rust has as a conversion; `thread-safe`, `supertraits-only`: traits.
 //! - `package`: a name the crate's Kotlin package has (what `import <package>.<name>` imports).
+//! - `outside`: a public type of the crate's Kotlin package that the umbrella's prelude doesn't bring into scope,
+//!   and its module (`ClipboardManager`, `platform`): the Kotlin syntax names it bare, the generated Rust by its path.
 //!
 //! `umbrella.txt` starts with `kompoz-umbrella-index 1` ([`UMBRELLA_HEADER`]), then `crate <name>`, then:
 //!

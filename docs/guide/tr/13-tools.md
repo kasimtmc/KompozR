@@ -10,15 +10,15 @@ Bu bölümün araçları KompozR'ın komut satırı aracı `kompoz`'dadır; ara�
 
 Önizleme bir oluşturulabiliri tek başına, verdiğiniz boyut, tema, yazı ölçeği ve dille gösterir: Compose'un `@Preview`'i, Rust'ta `#[preview]`.
 
-<!-- example: kt/tools/preview.kt -->
+<!-- example: kr/tools/preview.kr -->
 ```kotlin
 package guide.tools
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.preview.Preview
-import plyg.kompozr.preview.PreviewParameter
-import plyg.kompozr.preview.PreviewParameterProvider
-import plyg.kompozr.runtime.*
+import dev.kompozr.material3.*
+import dev.kompozr.preview.Preview
+import dev.kompozr.preview.PreviewParameter
+import dev.kompozr.preview.PreviewParameterProvider
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Badge(count: Int) {
@@ -109,10 +109,10 @@ kompoz remove camera
 
 ## Düzenleyiciler
 
-Kotlin yazımının dil sunucusu `kompoz-lsp`'dir: Kotlin'in kendi satırlarında hatalar (çevirininkiler ve rustc'ninkiler), üzerine gelince bilgi, tamamlama, tanıma gitme; `.kt` dosyalarında ve `kompoz! { }` bloklarında. Kotlin'in çevresindeki Rust'a yanıt veren rust-analyzer'ın önünde durur.
+Kotlin yazımının dil sunucusu `kompoz-lsp`'dir: Kotlin'in kendi satırlarında hatalar (çevirininkiler ve rustc'ninkiler), üzerine gelince bilgi, tamamlama, tanıma gitme; `.kr` dosyalarında ve `kompoz! { }` bloklarında. Kotlin'in çevresindeki Rust'a yanıt veren rust-analyzer'ın önünde durur.
 
 - **VS Code**: [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md) eklentisi: renklendirme (`kompoz!` içindeki Kotlin de), dil sunucusu, kaynağın yanında önizlemeler ve `kompoz` aracının komutları (KompozR: New App, Add Library, Remove Library, Doctor, Package App).
-- **RustRover ve CLion**: [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md) eklentisi: Kotlin için dil sunucusu, `.kt` renklendirmesi, KompozR Previews araç penceresi ve `kompoz` aracının eylemleri (Tools, KompozR: New App, Add Library, Remove Library, Doctor, Package App).
+- **RustRover ve CLion**: [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md) eklentisi: Kotlin için dil sunucusu, `.kr` renklendirmesi, KompozR Previews araç penceresi ve `kompoz` aracının eylemleri (Tools, KompozR: New App, Add Library, Remove Library, Doctor, Package App).
 - **Kate**: `kompoz-lsp --kate` dil sunucusu ayarlarını, bir kaynağın önizlemelerini açan bir komutu ve `kompoz` aracının komutlarını dış araçlar olarak kurar (Tools, External Tools, KompozR: New App, Add Library ve Remove Library adları seçili metinden alır; Doctor; Kate'in çalıştığı platform için Package).
 
 Sunucuyu KompozR'ın kopyasında `cargo install --path editors/kompoz-lsp` ile derleyin. `kompoz check`, `cargo check`'i çalıştırır ve hatalarını, düzenleyicilerin gösterdiği gibi Kotlin yazımının kendi satırlarında verir (`kompoz-lsp` aracılığıyla).

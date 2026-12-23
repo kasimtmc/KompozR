@@ -10,14 +10,14 @@ error: kompoz: `createComposeRule` is Compose's name: use `createKompozRule`
 15 |     fun rule() { createComposeRule() }
    |                  ^^^^^^^^^^^^^^^^^
 
-error: kompoz: `import androidx.compose.material3.Text` is Compose's package: use `import plyg.kompozr.material3.Text`
+error: kompoz: `import androidx.compose.material3.Text` is Compose's package: use `import dev.kompozr.material3.Text`
  --> tests/compile-fail/compose_names.rs:7:5
   |
 7 |     import androidx.compose.material3.Text
   |     ^^^^^^
 
-error: kompoz: `Button` isn't in `plyg.kompozr.foundation`: use `import plyg.kompozr.material3.Button`
+error: kompoz: `Button` isn't in `dev.kompozr.foundation`: use `import dev.kompozr.material3.Button`
  --> tests/compile-fail/compose_names.rs:8:5
   |
-8 |     import plyg.kompozr.foundation.Button
+8 |     import dev.kompozr.foundation.Button
   |     ^^^^^^

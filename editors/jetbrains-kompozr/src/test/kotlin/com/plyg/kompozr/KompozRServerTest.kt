@@ -38,7 +38,7 @@ class KompozRServerTest {
     fun `Rust sources with kompoz are told from plain Rust`() {
         assertTrue(KompozRServer.hasKompoz("kompoz! {\n    fun A() {}\n}\n"))
         assertTrue(KompozRServer.hasKompoz("let p = kompoz![Text(\"a\")];"))
-        assertTrue(KompozRServer.hasKompoz("kompoz::kompoz_file!(\"src/main.kt\");"))
+        assertTrue(KompozRServer.hasKompoz("kompoz::kompoz_file!(\"src/main.kr\");"))
         assertFalse(KompozRServer.hasKompoz("fn main() { println!(\"kompoz\"); }"))
         assertFalse(KompozRServer.hasKompoz("my_kompoz! {}"))
     }

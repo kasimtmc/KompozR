@@ -1,4 +1,4 @@
-//! A Kotlin animation test, `animation_as_compose_writes_it` (its whole `Animations` source in a `.kt` file of its
+//! A Kotlin animation test, `animation_as_compose_writes_it` (its whole `Animations` source in a `.kr` file of its
 //! own: kompoz_file!): `animateFloatAsState`/`animateColorAsState` by
 //! delegate, `updateTransition(…).animateDp`, `rememberInfiniteTransition().animateFloat`, an Animatable shaken in a
 //! LaunchedEffect, AnimatedVisibility with `fadeIn() + expandVertically()`, AnimatedContent with `togetherWith` and
@@ -12,7 +12,7 @@ mod common;
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 
-kompoz_file!("tests/kt/animations_all.kt");
+kompoz_file!("tests/kr/animations_all.kr");
 
 fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     rule.on_node_with_tag(tag).get_unclipped_bounds_in_root()

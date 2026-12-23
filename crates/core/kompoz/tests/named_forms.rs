@@ -2689,11 +2689,11 @@ fn drawing_forms_take_compose_named_arguments() {
 // ---- State factories named as their interfaces ---------------------------------------------------------------------
 // Compose's factory functions named as the interface they make (`BottomAppBarState(…)` making a `BottomAppBarState`),
 // with their defaults: `#[named(dyn)]`, their builders the trait objects' (stage 16 MD). Kotlin's in
-// kt/state_factories.kt, with a user's interface and its factory (and a generic one); the Rust form beside it.
+// kr/state_factories.kr, with a user's interface and its factory (and a generic one); the Rust form beside it.
 
-kompoz_file!("tests/kt/state_factories.kt");
+kompoz_file!("tests/kr/state_factories.kr");
 
-/// The Rust form of kt/state_factories.kt's `factoryStates()`: the parameters without a default plain, the others by
+/// The Rust form of kr/state_factories.kr's `factoryStates()`: the parameters without a default plain, the others by
 /// name through `named_args!`.
 fn rust_factory_states() -> Vec<String> {
     let bar = BottomAppBarState();

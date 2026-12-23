@@ -1,7 +1,7 @@
 //! Material's adaptive layouts and navigation suite in Kotlin's syntax, as a Compose user writes them: pane
 //! scaffolds (a sample app's NavigationSuiteScaffold is whole in kotlin_material_sources.rs; the named-form pane
 //! scaffolds) and adaptive tests written in Kotlin through `kompoz!`, and the
-//! adaptive-layout and navigation-suite samples from `.kt` files (kompoz_file!).
+//! adaptive-layout and navigation-suite samples from `.kr` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -216,11 +216,11 @@ fn layout_forms_take_compose_named_arguments_panes() {
 }
 
 // ---- samples ------------------------------------------------------------------------------------------------------
-// adaptive-layout 1.2.0's ThreePaneScaffoldSample.kt from tests/kt/adaptive_layout.kt, their behaviour checked as
+// adaptive-layout 1.2.0's ThreePaneScaffoldSample.kt from tests/kr/adaptive_layout.kr, their behaviour checked as
 // the Rust syntax's twins in kompoz-material3-adaptive's tests/samples.rs check it (their `NavItemData` a Parcelable
 // of the file's, saved by what it writes into its parcel).
 
-kompoz_file!("tests/kt/adaptive_layout.kt");
+kompoz_file!("tests/kr/adaptive_layout.kr");
 
 /// The samples' `NavItemData : Parcelable`: saved as what its `writeToParcel` writes (its index, then its flag), read
 /// back by its `CREATOR`'s `createFromParcel` (its constructor of a `Parcel`); what isn't a parcel's isn't one.
@@ -500,7 +500,7 @@ fn navigable_list_detail_pane_scaffold_sample_in_kotlin() {
 // navigation_suite_items_suit_each_type, the NavigationSuiteScaffoldLayout cases of
 // scaffold_bodies_and_carousel_items_leave_content_its_own_size_as_compose) written in Kotlin, checked as
 // crates/libs/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs checks them (M15's values), and
-// NavigationSuiteScaffoldSamples from kt/navigation_suite.kt.
+// NavigationSuiteScaffoldSamples from kr/navigation_suite.kr.
 
 kompoz! {
     @Kompozable
@@ -781,7 +781,7 @@ fn navigation_suite_scaffold_bodies_in_kotlin() {
     }
 }
 
-kompoz_file!("tests/kt/navigation_suite.kt");
+kompoz_file!("tests/kr/navigation_suite.kr");
 
 fn navigation_suite_scaffold_samples() {
     // NavigationSuiteScaffoldSample: the window's type (V2) told, the items picked, the component hidden and shown.

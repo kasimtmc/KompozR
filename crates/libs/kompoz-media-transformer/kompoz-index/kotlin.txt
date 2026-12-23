@@ -394,3 +394,22 @@ package	transmuxVideo
 package	uri
 package	videoMimeType
 package	waitForCompletion
+outside	AudioFormat	audio
+outside	ClippingConfigurationBuilder	composition
+outside	CompositionBuilder	composition
+outside	EditedMediaItemBuilder	composition
+outside	EditedMediaItemSequenceBuilder	composition
+outside	FrameRenderer	pipeline
+outside	GpuFrames	gpu
+outside	HdrMode	composition
+outside	Listener	transformer
+outside	ListenerFns	transformer
+outside	MediaItemBuilder	composition
+outside	ProgressState	transformer
+outside	RendererFactory	pipeline
+outside	Resampler	audio
+outside	SegmentSpeedProvider	speed
+outside	SpeedSegment	speed
+outside	TimeMap	speed
+outside	TransformerBuilder	transformer
+outside	UnhandledAudioFormatException	audio

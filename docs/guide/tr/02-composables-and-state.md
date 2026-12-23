@@ -6,13 +6,13 @@ Oluşturulabilir (composable) işlev, arayüzü tarif eden bir işlevdir. Okudu�
 
 `mutableStateOf` gözlenebilir bir değer yapar; `remember` onu yeniden oluşturmalar boyunca saklar.
 
-<!-- example: kt/state/counter.kt -->
+<!-- example: kr/state/counter.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter() {
@@ -81,13 +81,13 @@ Bir `#[kompozable]` gövdesinin dışında (düz bir işlevde, bir özelliğin (
 
 Kendi durumunu tutmayan bir oluşturulabilir kolay yeniden kullanılır ve kolay sınanır: bir değeri gösterir ve değişmesini istediğinde haber verir. Durumu çağıran tutar ve paylaşabilir. `rememberSaveable` değeri uygulama yeniden başladığında da korur (Android onu arka planda kapattıktan sonra, sıcak yeniden başlatmada, `KOMPOZ_STATE_FILE` ile).
 
-<!-- example: kt/state/hoisting.kt -->
+<!-- example: kr/state/hoisting.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // Stateless: shows a value and says when the user wants it changed.
 @Kompozable
@@ -143,14 +143,14 @@ Bir Rust oluşturulabilirinin kapanış parametresi `impl Fn(…) + 'static`'tir
 
 `LaunchedEffect(key)` oluşturmaya girdiğinde ve anahtarı her değiştiğinde bir eşyordam başlatır, öncekini iptal eder. `derivedStateOf` başka durumlardan bir değer hesaplar ve okuyanlara yalnızca sonuç değişince haber verir. `delay` kare saatinde bekler; bu yüzden bir sınama saati ileri alabilir (12. bölüm).
 
-<!-- example: kt/state/effects.kt -->
+<!-- example: kr/state/effects.kr -->
 ```kotlin
 package guide.state
 
 import kotlinx.coroutines.delay
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Stopwatch() {

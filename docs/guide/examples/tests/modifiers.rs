@@ -10,8 +10,8 @@ use std::rc::Rc;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/modifiers/order.kt");
-    kompoz_file!("kt/modifiers/custom.kt");
+    kompoz_file!("kr/modifiers/order.kr");
+    kompoz_file!("kr/modifiers/custom.kr");
 }
 
 #[path = "../rs/modifiers/custom.rs"]

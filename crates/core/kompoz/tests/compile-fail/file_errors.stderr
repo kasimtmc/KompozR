@@ -1,19 +1,25 @@
-error: kompoz: tests/compile-fail/parse_error.kt:6:20: expected a type, found `)`
+error: kompoz: tests/compile-fail/parse_error.kr:6:20: expected a type, found `)`
  --> tests/compile-fail/file_errors.rs:7:14
   |
-7 | kompoz_file!("tests/compile-fail/parse_error.kt");
+7 | kompoz_file!("tests/compile-fail/parse_error.kr");
   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error: kompoz: tests/compile-fail/parse_error.kt:12:9: a type alias can't be local (Kotlin's rule): declare it at the top level
+error: kompoz: tests/compile-fail/parse_error.kr:12:9: a type alias can't be local (Kotlin's rule): declare it at the top level
  --> tests/compile-fail/file_errors.rs:7:14
   |
-7 | kompoz_file!("tests/compile-fail/parse_error.kt");
+7 | kompoz_file!("tests/compile-fail/parse_error.kr");
   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: kompoz: `tests/compile-fail/old_name.kt`: KompozR's Kotlin files are `.kr` now: rename it to `tests/compile-fail/old_name.kr`
+  --> tests/compile-fail/file_errors.rs:11:14
+   |
+11 | kompoz_file!("tests/compile-fail/old_name.kt");
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0308]: mismatched types
  --> tests/compile-fail/file_errors.rs:9:14
   |
-9 | kompoz_file!("tests/compile-fail/type_error.kt");
+9 | kompoz_file!("tests/compile-fail/type_error.kr");
   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |              |
   |              expected `i32`, found `String`
@@ -22,5 +28,5 @@ error[E0308]: mismatched types
 note: method defined here
  --> tests/compile-fail/file_errors.rs:9:14
   |
-9 | kompoz_file!("tests/compile-fail/type_error.kt");
+9 | kompoz_file!("tests/compile-fail/type_error.kr");
   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,12 +1,12 @@
 //! KompozR's Kotlin syntax in Rust sources: `kompoz! { … }` (Kotlin declarations in place) and
-//! `kompoz_file!("ui.kt")` (a `.kt` file's), translated by kompoz-kotlin into the Rust `#[kompozable]` processes.
+//! `kompoz_file!("ui.kr")` (a `.kr` file's), translated by kompoz-kotlin into the Rust `#[kompozable]` processes.
 //!
 //! ```ignore
 //! kompoz! {
 //!     @Kompozable
 //!     fun Greeting() {}
 //! }
-//! kompoz_file!("src/screens.kt");
+//! kompoz_file!("src/screens.kr");
 //! ```
 //!
 //! `kompoz!` takes its text from the tokens' source text (see `text`): positions are the Rust file's own lines and
@@ -49,19 +49,23 @@ pub fn kompoz(input: TokenStream) -> TokenStream {
     out.into()
 }
 
-/// A `.kt` file's declarations (a path relative to the crate's directory), translated in place.
+/// A `.kr` file's declarations (a path relative to the crate's directory), translated in place.
 #[proc_macro]
 pub fn kompoz_file(input: TokenStream) -> TokenStream {
     let lit = match syn::parse::<syn::LitStr>(input) {
         Ok(lit) => lit,
         Err(e) => {
-            return syn::Error::new(e.span(), "kompoz: kompoz_file! takes a file's path: kompoz_file!(\"ui.kt\")")
+            return syn::Error::new(e.span(), "kompoz: kompoz_file! takes a file's path: kompoz_file!(\"ui.kr\")")
                 .to_compile_error()
                 .into();
         }
     };
     let span = lit.span();
     let name = lit.value();
+    if let Err(e) = kompoz_kotlin::check_file_name(&name) {
+        let message = format!("kompoz: {e}");
+        return quote_spanned!(span=> ::core::compile_error! { #message }).into();
+    }
     let dir = std::env::var_os("CARGO_MANIFEST_DIR").map(std::path::PathBuf::from).unwrap_or_default();
     let path = dir.join(&name);
     let content = match std::fs::read_to_string(&path) {

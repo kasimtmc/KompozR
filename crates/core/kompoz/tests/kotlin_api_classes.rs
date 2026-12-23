@@ -102,7 +102,7 @@ fn shapes_tell_their_class() {
          [RoundedCornerShape, RoundedCornerShape, CutCornerShape, Tri]"
     );
     // ((stage 18) the API's class: in its crate's package, as the Kotlin syntax imports it)
-    assert_eq!(shape_qualified_name(), "plyg.kompozr.graphics.RoundedCornerShape");
+    assert_eq!(shape_qualified_name(), "dev.kompozr.graphics.RoundedCornerShape");
 }
 
 fn painters_tell_their_class() {

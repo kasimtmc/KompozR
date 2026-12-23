@@ -1,4 +1,4 @@
-//! An open document: its text as the editor has it, where its Kotlin is (a `.rs` file's `kompoz!` blocks, a `.kt`
+//! An open document: its text as the editor has it, where its Kotlin is (a `.rs` file's `kompoz!` blocks, a `.kr`
 //! file whole: its regions), and what the generator made of each region (its diagnostics and analysis).
 //!
 //! Offsets: a region is a stretch of the document's [`Normalized`] text (what rustc reads, which the Kotlin front end's
@@ -19,7 +19,7 @@ use std::sync::Arc;
 pub enum Lang {
     /// A `.rs` file: rust-analyzer's, with Kotlin in its `kompoz!` blocks.
     Rust,
-    /// A `.kt` file: Kotlin throughout, the server's alone.
+    /// A `.kr` file: Kotlin throughout, the server's alone.
     Kotlin,
     /// Anything else: rust-analyzer's (a `Cargo.toml`, …).
     Other,
@@ -60,6 +60,9 @@ pub struct Doc {
     pub norm: Normalized,
     pub lines: Lines,
     pub regions: Vec<Region>,
+    /// A `.rs` file's `kompoz_file!` calls of a file KompozR doesn't read (a `.kt` file: KompozR's are `.kr`): the
+    /// error, its argument's offsets in the normalized text.
+    pub file_errors: Vec<(String, std::ops::Range<usize>)>,
     /// The package it is in (its Kotlin is translated with its crate's module table; none: not a crate's).
     pub manifest: Option<PathBuf>,
     /// The regions' translations (one each, in order), as of the last [`Doc::translate`].
@@ -79,7 +82,7 @@ impl Doc {
         let path = uri_to_path(uri);
         let lang = match path.as_ref().and_then(|p| p.extension()).and_then(|e| e.to_str()) {
             Some("rs") => Lang::Rust,
-            Some("kt") => Lang::Kotlin,
+            Some("kr") => Lang::Kotlin,
             _ => Lang::Other,
         };
         let manifest = path.as_deref().and_then(workspace::manifest_dir);
@@ -92,6 +95,7 @@ impl Doc {
             norm: Normalized::default(),
             lines: Lines::default(),
             regions: Vec::new(),
+            file_errors: Vec::new(),
             manifest,
             translated: Vec::new(),
             module_decls: Arc::new(Vec::new()),
@@ -107,17 +111,26 @@ impl Doc {
     pub fn refresh(&mut self) {
         self.norm = Normalized::new(&self.text);
         self.lines = Lines::new(&self.text);
+        self.file_errors.clear();
         self.regions = match self.lang {
             Lang::Kotlin => vec![Region { start: 0, end: self.norm.text.len(), base: Pos::start(1, 1) }],
-            Lang::Rust => kompoz_kotlin::module::kotlin_in(&self.norm.text)
-                .blocks
-                .into_iter()
-                .map(|b| Region {
-                    start: b.start,
-                    end: b.end,
-                    base: kompoz_kotlin::module::pos_in(&self.norm.text, b.start),
-                })
-                .collect(),
+            Lang::Rust => {
+                let found = kompoz_kotlin::module::kotlin_in(&self.norm.text);
+                self.file_errors = found
+                    .kt_files
+                    .into_iter()
+                    .filter_map(|(name, lit)| Some((kompoz_kotlin::check_file_name(&name).err()?, lit)))
+                    .collect();
+                found
+                    .blocks
+                    .into_iter()
+                    .map(|b| Region {
+                        start: b.start,
+                        end: b.end,
+                        base: kompoz_kotlin::module::pos_in(&self.norm.text, b.start),
+                    })
+                    .collect()
+            }
             Lang::Other => Vec::new(),
         };
         self.dirty = true;
@@ -174,7 +187,7 @@ impl Doc {
     }
 
     /// (stage 17 K8, K10) Where a region's Kotlin is translated, as the macros see it: a `.rs` document's own file at
-    /// the region's line (its `kompoz!` block), a `.kt` file's at the `kompoz_file!` call reading it — the private
+    /// the region's line (its `kompoz!` block), a `.kr` file's at the `kompoz_file!` call reading it — the private
     /// functions of that call's Rust module are the Kotlin's to call.
     pub fn call_site(&self, table: Option<&ModuleTable>, region: usize) -> (Option<PathBuf>, Option<u32>) {
         let Some(path) = self.path.as_ref().and_then(|p| p.canonicalize().ok()) else { return (None, None) };
@@ -218,7 +231,19 @@ impl Doc {
         if self.manifest.is_none() {
             return Vec::new();
         }
-        let mut out = Vec::new();
+        let mut out: Vec<Json> = self
+            .file_errors
+            .iter()
+            .map(|(message, lit)| {
+                let (from, to) = (self.norm.to_original(lit.start), self.norm.to_original(lit.end));
+                Json::object([
+                    ("range", self.lines.range(&self.text, from, to)),
+                    ("severity", Json::from(1)),
+                    ("source", "kompoz".into()),
+                    ("message", message.clone().into()),
+                ])
+            })
+            .collect();
         for (i, t) in self.translated.iter().enumerate() {
             for d in &t.diagnostics {
                 let mut loc = d.loc;
@@ -369,5 +394,24 @@ mod tests {
         assert_eq!((r, &d.kotlin(0)[k..k + 1]), (0, "B"));
         assert_eq!(d.doc_offset(0, k), b);
         assert!(!d.in_kotlin(0));
+    }
+
+    #[test]
+    fn a_kt_file_read_is_an_error_at_its_name() {
+        let text = "// ui\r\nkompoz_file!(\"src/ui.kr\");\r\nkompoz_file!(\"src/app.kt\");\r\n".to_string();
+        let mut d = Doc::new("file:///nowhere/src/main.rs", text, 1);
+        d.manifest = Some(PathBuf::from("/nowhere"));
+        let found = d.kotlin_diagnostics();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(
+            found[0]["message"].str(),
+            "`src/app.kt`: KompozR's Kotlin files are `.kr` now: rename it to `src/app.kr`"
+        );
+        assert_eq!(found[0]["severity"].as_i64(), Some(1));
+        let range = &found[0]["range"];
+        assert_eq!((range["start"]["line"].as_i64(), range["start"]["character"].as_i64()), (Some(2), Some(13)));
+        assert_eq!((range["end"]["line"].as_i64(), range["end"]["character"].as_i64()), (Some(2), Some(25)));
+        // (a `.kt` file isn't KompozR's: an Android app's own Kotlin)
+        assert_eq!(Doc::new("file:///nowhere/src/Main.kt", String::new(), 1).lang, Lang::Other);
     }
 }

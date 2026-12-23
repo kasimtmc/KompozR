@@ -115,8 +115,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   WebGL 2 where the app added the `gles` library (kompoz-gpu-gles); without it they aren't supported.
 - Tested in headless Chrome (SwiftShader's WebGPU) and Firefox only; no real GPU in CI. Headless Chrome with a real
   NVIDIA GPU lost its device in local runs.
-- The IME (hidden text area), clipboard, drops and the saved state in `sessionStorage` are verified by unit tests
-  only, not driven in a browser.
+- (stage 20) The IME (hidden text area), the clipboard and the saved state in `sessionStorage` are driven end to end
+  in headless Chrome and Firefox by `cargo xtask web test`: an input method's composition through the browser's own
+  pipeline (Chrome's DevTools `Input.imeSetComposition`, Firefox's TextInputProcessor over WebDriver BiDi) — composing
+  text grown, its caret moved inside it, committed, called off —, the field's text, caret and composing span checked
+  at each step; Ctrl+A, Ctrl+C and Ctrl+V and the text toolbar's Copy and Paste with the browser's clipboard (another
+  part of the page's copy pasted); the state back after a reload and not in a new tab. Not driven: a real input
+  method's own UI (a CJK IME's candidate window, a phone keyboard's suggestions: tried by hand on a phone's Chrome),
+  another application's copy (the headless browsers' clipboard is their own), and drops (unit tests only).
 - An app's drag can leave the page only when it began with the browser's `dragstart` (a press held and moved), not
   when it leaves the canvas later.
 - The file pickers have not been opened in a real browser (headless browsers can't show them).
@@ -311,10 +317,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - Inside `kompoz! { }` Rust's lexer reads the text first, so what it rejects can't be written there: backticked
   names, the escapes `\$`, `\b` and four-digit `\u`, raw strings with backslashes, a name right before a quote.
-  Use a `.kt` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
-- rustc's own errors (a type mismatch) in a `.kt` file point at the `kompoz_file!` call, not at the Kotlin line;
+  Use a `.kr` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
+- rustc's own errors (a type mismatch) in a `.kr` file point at the `kompoz_file!` call, not at the Kotlin line;
   kompoz-lsp shows them on the Kotlin line.
-- Kotlin's `import` and `package` are not translated: imports are checked against KompozR's packages (`plyg.kompozr.…`;
+- Kotlin's `import` and `package` are not translated: imports are checked against KompozR's packages (`dev.kompozr.…`;
   Compose's `androidx.*` ones are errors), but names come from the Rust module's `use`s (the prelude).
 - Errors on purpose, as KompozR has no place for them: context parameters (`context(…)`), definitely non-null types
   (`T & Any`), callable references on a type with type arguments, collection literals outside annotations.
@@ -1193,7 +1199,7 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
   its notifications and preview pane have not been seen in a running IDE.
 - VS Code: the extension is tested with its unit tests; its notifications have not been seen in a running editor.
-- Kate: the routing of `.kt` files to the KompozR highlighting has not been verified in a running Kate.
+- Kate: the routing of `.kr` files to the KompozR highlighting has not been verified in a running Kate.
 - kompoz-lsp: completion is capped at 400 items; API signatures are shown in Rust types; only rustc's errors (not
   warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
   directory.

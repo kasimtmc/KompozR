@@ -1,5 +1,5 @@
 //! The language server driven as an editor drives it, over stdio: a crate of its own (written under the target's
-//! temporary directory: a `kompoz!` block in its `lib.rs`, a `.kt` file it reads, its own `[workspace]`, and stand-ins
+//! temporary directory: a `kompoz!` block in its `lib.rs`, a `.kr` file it reads, its own `[workspace]`, and stand-ins
 //! for the macros so rust-analyzer needs no dependency).
 //!
 //! The Kotlin's answers are checked with and without rust-analyzer (`--no-rust-analyzer`: the server's own
@@ -70,14 +70,14 @@ kompoz! {
     fun stampText(stamp: Stamp): String = stamp.mark() + level(1)
 }
 
-kompoz_file!("src/ui.kt");
+kompoz_file!("src/ui.kr");
 
 pub fn twice(n: i32) -> i32 {
     helper(helper( n ))
 }
 "##;
 
-const KT: &str = "import plyg.kompozr.material3.Text\n\nval Shout = \"!\"\n\nfun doubled(n: Int) = secret(n)\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n\nclass Stamp(val mark: String) {\n    fun mark(): String = \"fn \" + mark\n}\n\nfun level(n: Int): Int = n\n\nfun level(s: String): Int = s.length\n";
+const KT: &str = "import dev.kompozr.material3.Text\n\nval Shout = \"!\"\n\nfun doubled(n: Int) = secret(n)\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n\nclass Stamp(val mark: String) {\n    fun mark(): String = \"fn \" + mark\n}\n\nfun level(n: Int): Int = n\n\nfun level(s: String): Int = s.length\n";
 
 /// The fixture crate, removed after.
 struct Fixture(PathBuf);
@@ -91,7 +91,7 @@ impl Fixture {
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("Cargo.toml"), MANIFEST).unwrap();
         std::fs::write(dir.join("src/lib.rs"), LIB).unwrap();
-        std::fs::write(dir.join("src/ui.kt"), KT).unwrap();
+        std::fs::write(dir.join("src/ui.kr"), KT).unwrap();
         Fixture(dir.canonicalize().unwrap())
     }
 
@@ -355,10 +355,10 @@ fn on_line(line: usize, source: Option<&str>, message: Option<&str>) -> impl Fn(
 /// What both runs check of the Kotlin.
 fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer: bool) {
     let mut rs = open(client, &f.uri("src/lib.rs"), LIB, "rust");
-    let kt = open(client, &f.uri("src/ui.kt"), KT, "kotlin");
+    let kt = open(client, &f.uri("src/ui.kr"), KT, "kotlin");
     let clean = |d: &[Json]| !d.iter().any(|x| x["source"].str() == "kompoz");
     client.wait_for("the Kotlin as it is: no kompoz diagnostics", &rs.uri.clone(), 120, clean);
-    client.wait_for("the .kt file as it is: none either", &kt.uri.clone(), 30, |d| d.is_empty());
+    client.wait_for("the .kr file as it is: none either", &kt.uri.clone(), 30, |d| d.is_empty());
 
     // Semantic tokens: the Kotlin's own (keywords, declarations, calls, strings, annotations).
     let seen = tokens(client, &rs, legend);
@@ -400,7 +400,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         );
     }
 
-    // Hover: a parameter, a property of the crate's data class, an API composable, a declaration of the .kt file.
+    // Hover: a parameter, a property of the crate's data class, an API composable, a declaration of the .kr file.
     let hover = |client: &mut Client, text: &Text, needle: &str, n: usize| {
         let h = client.request("textDocument/hover", text.params(text.at(needle, n)));
         h["contents"]["value"].str().to_string()
@@ -432,8 +432,8 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     );
     let h = hover(client, &rs, "+ Shout", 3);
     client.check(
-        &format!("hover on the .kt file's val: its header ({h:?})"),
-        h.contains("val Shout") && h.contains("ui.kt"),
+        &format!("hover on the .kr file's val: its header ({h:?})"),
+        h.contains("val Shout") && h.contains("ui.kr"),
     );
     // ((stage 17 K11) a property and a function of one name: the one read, the one called — its Rust name)
     let h = hover(client, &rs, "val read = badge.label", 18);
@@ -444,29 +444,29 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         &format!("hover on the function beside a property of its name: it, Rust's `label_0` ({h:?})"),
         h.contains("fun label(): String") && h.contains("`label_0`"),
     );
-    // ((stage 17 K11) the .kt file's function beside a property of its name, its overloads: their Rust names)
+    // ((stage 17 K11) the .kr file's function beside a property of its name, its overloads: their Rust names)
     let h = hover(client, &rs, "stamp.mark()", 7);
     client.check(
-        &format!("hover on the .kt file's function beside a property: Rust's `mark_0` ({h:?})"),
-        h.contains("fun mark(): String") && h.contains("`mark_0`") && h.contains("ui.kt"),
+        &format!("hover on the .kr file's function beside a property: Rust's `mark_0` ({h:?})"),
+        h.contains("fun mark(): String") && h.contains("`mark_0`") && h.contains("ui.kr"),
     );
     let h = hover(client, &rs, "level(1)", 1);
     client.check(
-        &format!("hover on the .kt file's overload: Rust's `level_int` ({h:?})"),
+        &format!("hover on the .kr file's overload: Rust's `level_int` ({h:?})"),
         h.contains("fun level(n: Int): Int") && h.contains("`level_int`"),
     );
     let h = hover(client, &kt, "val shown", 5);
-    client.check(&format!("hover in the .kt file: a local ({h:?})"), h.contains("val shown: String"));
+    client.check(&format!("hover in the .kr file: a local ({h:?})"), h.contains("val shown: String"));
     // ((stage 17 K10) the calling file's private function, as the macro's Kotlin sees it)
     let h = hover(client, &kt, "secret(n)", 2);
     client.check(
-        &format!("hover in the .kt file: the calling file's private fn ({h:?})"),
+        &format!("hover in the .kr file: the calling file's private fn ({h:?})"),
         h.contains("secret") && h.contains("`Int`"),
     );
     let r = client.request("textDocument/completion", kt.params(kt.at("secret(n)", 3)));
     let got = r["items"].array().iter().map(|i| i["label"].str().to_string()).collect::<Vec<_>>();
     client.check(
-        &format!("completion in the .kt file: the calling file's private fn, not another module's ({got:?})"),
+        &format!("completion in the .kr file: the calling file's private fn, not another module's ({got:?})"),
         got.contains(&"secret".to_string()) && !got.contains(&"secretTwin".to_string()),
     );
 
@@ -494,7 +494,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         kinds.contains(&10) && kinds.contains(&2),
     );
     rs.replace(client, "val read = badge.lab", "val read = badge.label");
-    // ((stage 17 K11) the .kt file's class's: its function's Rust name in the item's documentation)
+    // ((stage 17 K11) the .kr file's class's: its function's Rust name in the item's documentation)
     rs.replace(client, "stamp.mark() + level", "stamp.ma + level");
     let r = client.request("textDocument/completion", rs.params(rs.at("stamp.ma + level", 8)));
     let docs: Vec<String> = r["items"]
@@ -504,8 +504,8 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         .map(|i| i["documentation"]["value"].str().to_string())
         .collect();
     client.check(
-        &format!("completion after `stamp.`: the .kt file's function `mark()`, Rust's `mark_0` ({docs:?})"),
-        docs.iter().any(|d| d.contains("`mark_0`") && d.contains("ui.kt")),
+        &format!("completion after `stamp.`: the .kr file's function `mark()`, Rust's `mark_0` ({docs:?})"),
+        docs.iter().any(|d| d.contains("`mark_0`") && d.contains("ui.kr")),
     );
     rs.replace(client, "stamp.ma + level", "stamp.mark() + level");
     rs.replace(client, "Text(StickerGreeting", "Text(Sti");
@@ -524,7 +524,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     rs.replace(client, "\"selam \" + Shout", "\"selam \" + Sh");
     let r = client.request("textDocument/completion", rs.params(rs.at("\"selam \" + Sh", 13)));
     let got = labels(&r);
-    client.check(&format!("completion of a name: the .kt file's val ({got:?})"), got.contains(&"Shout".to_string()));
+    client.check(&format!("completion of a name: the .kr file's val ({got:?})"), got.contains(&"Shout".to_string()));
     rs.replace(client, "\"selam \" + Sh", "\"selam \" + Shout");
     rs.replace(client, "Column {", "Colu {");
     let r = client.request("textDocument/completion", rs.params(rs.at("Colu {", 4)));
@@ -538,7 +538,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     );
     rs.replace(client, "Colu {", "Column {");
 
-    // KompozR's own names in the .kt file: an API name's import added (`plyg.kompozr.<crate>`), the import line
+    // KompozR's own names in the .kr file: an API name's import added (`dev.kompozr.<crate>`), the import line
     // completed package by package, `@` completed with the annotations and their imports.
     let mut kt = kt;
     kt.replace(client, "    Text(shown)", "    Colu");
@@ -546,9 +546,9 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     let column = r["items"].array().iter().find(|i| i["label"].str() == "Column").cloned().unwrap_or_default();
     let edits = column["additionalTextEdits"].array();
     client.check(
-        &format!("completion of an API name in a .kt file: its import added, among the imports ({})", column.dump()),
+        &format!("completion of an API name in a .kr file: its import added, among the imports ({})", column.dump()),
         edits.len() == 1
-            && edits[0]["newText"].str() == "import plyg.kompozr.foundation.Column\n"
+            && edits[0]["newText"].str() == "import dev.kompozr.foundation.Column\n"
             && edits[0]["range"]["start"]["line"].int() == 0
             && edits[0]["range"]["start"]["character"].int() == 0,
     );
@@ -559,40 +559,40 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         &format!("completion of a name imported already: no import ({})", text.dump()),
         !text.is_null() && text["additionalTextEdits"].is_null(),
     );
-    kt.replace(client, "import plyg.kompozr.material3.Text", "import plyg.kompozr.mat");
-    let r = client.request("textDocument/completion", kt.params(kt.at("import plyg.kompozr.mat", 23)));
+    kt.replace(client, "import dev.kompozr.material3.Text", "import dev.kompozr.mat");
+    let r = client.request("textDocument/completion", kt.params(kt.at("import dev.kompozr.mat", 22)));
     let got = labels(&r);
     client.check(
         &format!("completion of an import line: KompozR's packages ({got:?})"),
         got.contains(&"material3".to_string()) && !got.contains(&"foundation".to_string()),
     );
-    kt.replace(client, "import plyg.kompozr.mat", "import plyg.kompozr.material3.Tex");
-    let r = client.request("textDocument/completion", kt.params(kt.at("import plyg.kompozr.material3.Tex", 33)));
+    kt.replace(client, "import dev.kompozr.mat", "import dev.kompozr.material3.Tex");
+    let r = client.request("textDocument/completion", kt.params(kt.at("import dev.kompozr.material3.Tex", 32)));
     let got = labels(&r);
     client.check(
         &format!("completion of an import line: the package's names ({got:?})"),
         got.contains(&"Text".to_string()) && got.contains(&"TextButton".to_string()),
     );
-    kt.replace(client, "import plyg.kompozr.material3.Tex", "import plyg.kompozr.material3.Text");
+    kt.replace(client, "import dev.kompozr.material3.Tex", "import dev.kompozr.material3.Text");
     kt.replace(client, "@Kompozable", "@Kom");
     let r = client.request("textDocument/completion", kt.params(kt.at("@Kom", 4)));
     let kompozable = r["items"].array().iter().find(|i| i["label"].str() == "Kompozable").cloned().unwrap_or_default();
     let edits = kompozable["additionalTextEdits"].array();
     client.check(
-        &format!("completion after `@`: @Kompozable, imported from plyg.kompozr.runtime ({})", r.dump()),
+        &format!("completion after `@`: @Kompozable, imported from dev.kompozr.runtime ({})", r.dump()),
         labels(&r) == ["Kompozable"]
             && edits.len() == 1
-            && edits[0]["newText"].str() == "\nimport plyg.kompozr.runtime.Kompozable"
+            && edits[0]["newText"].str() == "\nimport dev.kompozr.runtime.Kompozable"
             && edits[0]["range"]["start"]["line"].int() == 0,
     );
     kt.replace(client, "@Kom", "@Kompozable");
     let h = client.request("textDocument/hover", rs.params(rs.at("Column {", 2)));
     client.check(
         &format!("hover on an API name: its import ({})", h.dump()),
-        h["contents"]["value"].str().contains("`import plyg.kompozr.foundation.Column`"),
+        h["contents"]["value"].str().contains("`import dev.kompozr.foundation.Column`"),
     );
 
-    // Definition: a local, the block's declaration, the .kt file's.
+    // Definition: a local, the block's declaration, the .kr file's.
     let def = |client: &mut Client, text: &Text, needle: &str, n: usize| {
         client.request("textDocument/definition", text.params(text.at(needle, n)))
     };
@@ -608,7 +608,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     );
     let d = def(client, &rs, "+ Shout", 3);
     client.check(
-        &format!("definition of the .kt file's val: in it ({})", d.dump()),
+        &format!("definition of the .kr file's val: in it ({})", d.dump()),
         d["uri"].str() == kt.uri
             && d["range"]["start"]["line"].int() == 2
             && d["range"]["start"]["character"].int() == 4,
@@ -653,7 +653,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     let s = client.request("textDocument/documentSymbol", Json::object([("textDocument", kt.doc())]));
     let names: Vec<&str> = s.array().iter().map(|x| x["name"].str()).collect();
     client.check(
-        &format!("the .kt file's symbols ({names:?})"),
+        &format!("the .kr file's symbols ({names:?})"),
         names == ["Shout", "doubled", "Greeting", "Stamp", "level", "level"],
     );
 
@@ -661,7 +661,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     let options = Json::object([("tabSize", 4.into()), ("insertSpaces", true.into())]);
     let r = client
         .request("textDocument/formatting", Json::object([("textDocument", kt.doc()), ("options", options.clone())]));
-    client.check("no formatting of a .kt file", r.is_null());
+    client.check("no formatting of a .kr file", r.is_null());
     let r = client.request(
         "textDocument/rangeFormatting",
         Json::object([
@@ -690,17 +690,17 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     rs.replace(client, "StickerRow((", "StickerRow(");
     client.wait_for("fixed: gone", &rs.uri.clone(), 30, clean);
 
-    // An edit of the .kt file (unsaved) is what the block's Kotlin sees.
+    // An edit of the .kr file (unsaved) is what the block's Kotlin sees.
     kt.replace(client, "fun Greeting(name: String)", "fun Greeting(name: String, times: Int)");
     let r = client.request("textDocument/hover", rs.params(rs.at("+ Shout", 3)));
     client.check(
-        "hover in the block still reads the .kt file as edited",
+        "hover in the block still reads the .kr file as edited",
         r["contents"]["value"].str().contains("val Shout"),
     );
     let r = client.request("textDocument/documentSymbol", Json::object([("textDocument", kt.doc())]));
     let detail = r.array().iter().find(|x| x["name"].str() == "Greeting").map(|x| x["detail"].str().to_string());
     client.check(
-        &format!("the .kt file's symbols as edited ({detail:?})"),
+        &format!("the .kr file's symbols as edited ({detail:?})"),
         detail.is_some_and(|d| d.contains("times: Int")),
     );
 }
@@ -787,14 +787,14 @@ static ANALYZER: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn the_workspaces_kotlin_has_no_errors() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
     let files = [
-        "examples/counter-kotlin/src/counter.kt",
-        "examples/showcase/src/main.kt",
-        "examples/showcase/src/common.kt",
-        "examples/showcase/src/material/controls.kt",
-        "examples/showcase/src/places/places.kt",
+        "examples/counter-kotlin/src/counter.kr",
+        "examples/showcase/src/main.kr",
+        "examples/showcase/src/common.kr",
+        "examples/showcase/src/material/controls.kr",
+        "examples/showcase/src/places/places.kr",
         "crates/core/kompoz/tests/kotlin_classes.rs",
         "crates/core/kompoz/tests/kotlin_lazy.rs",
-        "crates/core/kompoz/tests/kt/ui.kt",
+        "crates/core/kompoz/tests/kr/ui.kr",
     ];
     let mut client = Client::start(&["--no-rust-analyzer", "--no-shadow"], &root);
     initialize(&mut client, &root, Json::Null);
@@ -802,7 +802,7 @@ fn the_workspaces_kotlin_has_no_errors() {
         let path = root.join(f);
         let text = std::fs::read_to_string(&path).unwrap();
         let uri = kompoz_lsp::doc::path_to_uri(&path);
-        let language = if f.ends_with(".kt") { "kotlin" } else { "rust" };
+        let language = if f.ends_with(".kr") { "kotlin" } else { "rust" };
         let doc = open(&mut client, &uri, &text, language);
         let errors = |d: &[Json]| !d.iter().any(|x| x["source"].str() == "kompoz" && x["severity"].int() == 1);
         client.wait_for(&format!("{f}: no errors in its Kotlin"), &uri, 60, errors);
@@ -814,7 +814,7 @@ fn the_workspaces_kotlin_has_no_errors() {
 }
 
 /// Compose's names in the Kotlin are the generator's errors naming KompozR's (`@Composable` → `@Kompozable`,
-/// `import androidx.…` → `import plyg.kompozr.…`), and their quick fixes write KompozR's: one each, one for the
+/// `import androidx.…` → `import dev.kompozr.…`), and their quick fixes write KompozR's: one each, one for the
 /// whole file, and the file's as `source.fixAll` (an editor's fixes on save).
 #[test]
 fn compose_names_are_quick_fixes() {
@@ -823,7 +823,7 @@ fn compose_names_are_quick_fixes() {
     initialize(&mut client, &f.0, Json::Null);
     let text = "import androidx.compose.runtime.Composable\nimport androidx.compose.material3.Text as T\n\n\
                 @Composable\nfun Old() {\n    T(\"old\")\n}\n";
-    let kt = open(&mut client, &f.uri("src/old.kt"), text, "kotlin");
+    let kt = open(&mut client, &f.uri("src/old.kr"), text, "kotlin");
     let uri = kt.uri.clone();
     client.wait_for("Compose's names: the generator's errors", &uri, 60, |d| {
         d.iter().filter(|x| x["source"].str() == "kompoz" && x["message"].str().contains("use `")).count() >= 3
@@ -856,14 +856,14 @@ fn compose_names_are_quick_fixes() {
     let r = actions(&mut client, line(0), None);
     let fix = r.array().iter().find(|a| a["kind"].str() == "quickfix" && a["isPreferred"].as_bool() == Some(true));
     client.check(
-        &format!("import androidx…Composable: the quick fix imports plyg.kompozr.runtime.Kompozable ({})", r.dump()),
-        fix.is_some_and(|a| new_texts(a) == ["import plyg.kompozr.runtime.Kompozable"]),
+        &format!("import androidx…Composable: the quick fix imports dev.kompozr.runtime.Kompozable ({})", r.dump()),
+        fix.is_some_and(|a| new_texts(a) == ["import dev.kompozr.runtime.Kompozable"]),
     );
     let r = actions(&mut client, line(1), None);
     let fix = r.array().iter().find(|a| a["isPreferred"].as_bool() == Some(true));
     client.check(
         &format!("an aliased import: KompozR's, the alias kept ({})", r.dump()),
-        fix.is_some_and(|a| new_texts(a) == ["import plyg.kompozr.material3.Text as T"]),
+        fix.is_some_and(|a| new_texts(a) == ["import dev.kompozr.material3.Text as T"]),
     );
     let all = r.array().iter().find(|a| a["title"].str() == "Use KompozR's names throughout the file");
     client.check("and one for the whole file", all.is_some_and(|a| new_texts(a).len() == 3));
@@ -874,5 +874,52 @@ fn compose_names_are_quick_fixes() {
     );
     let r = actions(&mut client, line(5), None);
     client.check(&format!("nothing to fix on a line without errors ({})", r.dump()), r.array().is_empty());
+    finish(client.stop());
+}
+
+/// (stage 20) An import of KompozR's old root (`plyg.kompozr`) is a warning on its line naming the new import
+/// (`dev.kompozr`), one per import line, and its quick fix writes it, an alias kept.
+#[test]
+fn old_root_imports_are_warnings_with_quick_fixes() {
+    let f = Fixture::new();
+    let mut client = Client::start(&["--no-rust-analyzer", "--no-shadow"], &f.0);
+    initialize(&mut client, &f.0, Json::Null);
+    let text = "import plyg.kompozr.material3.Text as T\nimport plyg.kompozr.runtime.*\nimport dev.kompozr.ui.Modifier\n\n\
+                @Kompozable\nfun Old() {\n    T(\"old\")\n}\n";
+    let kt = open(&mut client, &f.uri("src/old.kr"), text, "kotlin");
+    let uri = kt.uri.clone();
+    let old = |x: &Json| x["source"].str() == "kompoz" && x["message"].str().contains("imports are deprecated");
+    client.wait_for("the old root's imports: warnings", &uri, 60, |d| d.iter().filter(|x| old(x)).count() >= 2);
+    let diags: Vec<Json> = client.diagnostics.get(&uri).map(|d| d.array().to_vec()).unwrap_or_default();
+    let warnings: Vec<&Json> = diags.iter().filter(|x| old(x)).collect();
+    client.check(
+        &format!("one warning per old import line, on its line ({})", Json::Array(diags.clone()).dump()),
+        warnings.len() == 2
+            && warnings.iter().all(|w| w["severity"].as_i64() == Some(2))
+            && warnings[0]["range"]["start"]["line"].as_i64() == Some(0)
+            && warnings[1]["range"]["start"]["line"].as_i64() == Some(1)
+            && warnings[0]["message"].str().starts_with("`plyg.kompozr.material3` is now `dev.kompozr.material3`"),
+    );
+    client.check(
+        &format!("no error: the old imports translate ({})", Json::Array(diags.clone()).dump()),
+        !diags.iter().any(|x| x["severity"].as_i64() == Some(1)),
+    );
+    let range = Json::object([
+        ("start", Json::object([("line", 0.into()), ("character", 0.into())])),
+        ("end", Json::object([("line", 0.into()), ("character", 1.into())])),
+    ]);
+    let context = Json::object([("diagnostics", Json::Array(Vec::new()))]);
+    let r = client.request(
+        "textDocument/codeAction",
+        Json::object([("textDocument", kt.doc()), ("range", range), ("context", context)]),
+    );
+    let new_texts = |a: &Json| -> Vec<String> {
+        a["edit"]["changes"][uri.as_str()].array().iter().map(|e| e["newText"].str().to_string()).collect()
+    };
+    let fix = r.array().iter().find(|a| a["kind"].str() == "quickfix" && a["isPreferred"].as_bool() == Some(true));
+    client.check(
+        &format!("the quick fix writes the new import, its alias left as it is ({})", r.dump()),
+        fix.is_some_and(|a| new_texts(a) == ["import dev.kompozr.material3.Text"]),
+    );
     finish(client.stop());
 }

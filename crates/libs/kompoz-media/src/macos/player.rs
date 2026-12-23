@@ -1720,7 +1720,7 @@ impl PlaybackEngine for AvEngine {
         headers: &BTreeMap<String, String>,
     ) -> Rc<dyn PlaybackSession> {
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
-        let queue = DispatchQueue::new(&format!("plyg.kompozr.media.{id}"), DispatchQueueAttr::SERIAL);
+        let queue = DispatchQueue::new(&format!("dev.kompozr.media.{id}"), DispatchQueueAttr::SERIAL);
         // (stage 17 V6a) A stored download plays from the device; DASH and Smooth Streaming (which AVFoundation
         // doesn't play) through the bridge, as HLS on loopback (it sends the headers).
         let playable = kompoz_media_engine::downloads::playable_uri(uri);

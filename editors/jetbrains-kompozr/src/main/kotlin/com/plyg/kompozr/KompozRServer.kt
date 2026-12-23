@@ -144,7 +144,7 @@ object KompozRServer {
 
     /** What the notification says when kompoz-lsp isn't found: where it was looked for, how to install it or set it. */
     fun notFoundMessage(found: Found): String {
-        val what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kt files."
+        val what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kr files."
         val install = "Install it with <code>cargo install --path editors/kompoz-lsp</code> in KompozR's repository (or build it " +
             "there with <code>cargo build -p kompoz-lsp</code>), then open the file again; or set its path in Settings, Tools, KompozR."
         val set = found.set

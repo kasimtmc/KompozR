@@ -6,17 +6,17 @@ Layout is Compose's: constraints go down, sizes come up, each node is measured o
 
 `Row` and `Column` place their children one after the other, `Box` on top of each other. `Arrangement` spaces them along the main axis, `Alignment` places them across it, and `Modifier.weight` shares the space left over.
 
-<!-- example: kt/layout/profile.kt -->
+<!-- example: kr/layout/profile.kr -->
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.CircleShape
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Alignment
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Alignment
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun ProfileRow(name: String, role: String) {
@@ -83,15 +83,15 @@ In Rust, `Modifier.weight(…)` and `Modifier.align(…)` are written as they ar
 
 `LazyColumn`, `LazyRow`, the lazy grids and staggered grids, and `HorizontalPager`/`VerticalPager` compose only what is on screen. Give items keys so that their state (scroll position, remembered values, animations) stays with them when the list changes.
 
-<!-- example: kt/layout/list.kt -->
+<!-- example: kr/layout/list.kr -->
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 data class Contact(val id: Int, val name: String)
 
@@ -158,15 +158,15 @@ A finger, a pen, a trackpad's pans and the keys scroll the same everywhere. A mo
 
 A mouse's drag starts past the touch slop, as a finger's: a click without a move still clicks an item, a drag cancels the click; a text's selection, a text field and a drag-and-drop source inside keep their own drags. Shift and the wheel scroll sideways. A horizontal scrollable taking the wheel also scrolls by a vertical turn where nothing under the pointer scrolls vertically (in a dialog, a screen that fits); inside a vertical page that scrolls, and over a pager's page that scrolls, the page keeps the wheel. A row inside a drawer's, a sheet's or a pager's content keeps a mouse's drag that goes its way; where it can't scroll that way (at its start), the drawer opens. Material's pull to refresh is pulled by a mouse's drag (the list inside it takes a mouse's drags), never by the wheel.
 
-<!-- example: kt/layout/mouse_scroll.kt -->
+<!-- example: kr/layout/mouse_scroll.kr -->
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // The whole app: vertical lists scroll by a mouse's drag too (a kiosk's touch-like feel); horizontal ones keep
 // the default, the wheel and a drag.
@@ -226,14 +226,14 @@ pub fn PhotoStrip(photos: Vec<String>) {
 
 `Layout` takes a measure policy: measure the children with constraints, then place them. Here each child goes one step to the right of the one above.
 
-<!-- example: kt/layout/staircase.kt -->
+<!-- example: kr/layout/staircase.kr -->
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.graphics.Dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Layout
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.graphics.Dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Layout
+import dev.kompozr.ui.Modifier
 
 // A layout of its own: each child one step to the right of the one above it.
 @Kompozable
@@ -287,21 +287,21 @@ pub fn Staircase(step: Dp, #[default(Modifier)] modifier: Modifier, content: imp
 
 ## Smooth scaling
 
-KompozR's own `plyg.kompozr.scaling` (`kompoz::scaling` in Rust, in the prelude) makes one layout fit a phone and a
+KompozR's own `dev.kompozr.scaling` (`kompoz::scaling` in Rust, in the prelude) makes one layout fit a phone and a
 wide desktop window without jumps and without cutting anything off. Compose's own APIs stay as they are; these are
 added beside them.
 
-<!-- example: kt/layout/article.kt -->
+<!-- example: kr/layout/article.kr -->
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.graphics.sp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.scaling.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.graphics.sp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.scaling.*
+import dev.kompozr.ui.Modifier
 
 // A page that scales with its window: padding and title between a floor and a ceiling, actions hidden by
 // priority as the window narrows, lines no wider than reads well.
@@ -400,22 +400,22 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
 An app's shell scales the same way: `smoothNavigationSuiteType()` gives a `NavigationSuiteScaffold` its form, and the
 change from one form to another glides.
 
-<!-- example: kt/layout/smooth_shell.kt -->
+<!-- example: kr/layout/smooth_shell.kr -->
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Add
-import plyg.kompozr.material.icons.core.Email
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material.icons.core.Settings
-import plyg.kompozr.material.icons.core.Star
-import plyg.kompozr.material3.*
-import plyg.kompozr.material3.adaptive.navigation.suite.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.scaling.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Add
+import dev.kompozr.material.icons.core.Email
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material.icons.core.Settings
+import dev.kompozr.material.icons.core.Star
+import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.navigation.suite.*
+import dev.kompozr.runtime.*
+import dev.kompozr.scaling.*
+import dev.kompozr.ui.Modifier
 
 // An app's shell that scales smoothly: a bar on a narrow window, a rail on a wider one where the screen fits beside
 // it, the change gliding; the window can't be made smaller than the screen needs (its labels on one line, its cards
@@ -552,21 +552,21 @@ What you write is in dp (density-independent pixels) and sp (dp that follow the 
 - Pointer input is in pixels: `pointerInput`'s positions (`offset`, `change.position`), its `size`. Its scope isn't a `Density` you can call `toDp()` on directly: take `LocalDensity.current` before it (as below), or the scope's `density()` in Rust.
 - Modifiers that take lengths (`size`, `padding`, `offset`, `border`) take dp; `Modifier.offset { IntOffset(x, y) }`, the lambda form, takes pixels (for values that change every frame).
 
-<!-- example: kt/layout/density.kt -->
+<!-- example: kr/layout/density.kr -->
 ```kotlin
 package guide.layout
 
 import kotlin.math.roundToInt
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Dp
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.LocalDensity
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.pointerInput
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Dp
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.LocalDensity
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.pointerInput
 
 // Sizes are written in dp; pointer positions, drawing and layout are in pixels. The density converts.
 @Kompozable

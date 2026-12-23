@@ -1,8 +1,8 @@
 //! Material's selection controls in Kotlin's syntax, as a Compose user writes them (the NamedHeads, with their
 //! Checkbox, are kotlin_buttons.rs' `required_arguments_by_name`): material3's samples for Checkbox,
-//! TriStateCheckbox, RadioButton and Switch (with an icon in its thumb) from a `.kt` file
+//! TriStateCheckbox, RadioButton and Switch (with an icon in its thumb) from a `.kr` file
 //! (kompoz_file!), with colors given through `CheckboxDefaults.colors(…)`, `RadioButtonDefaults.colors(…)` and
-//! `SwitchDefaults.colors(…)`; the sliders (kt/slider.kt): the slider half of an Expressive sample
+//! `SwitchDefaults.colors(…)`; the sliders (kr/slider.kr): the slider half of an Expressive sample
 //! (`expressive_buttons_and_sliders_as_compose_writes_them`) as M15 accepts it and material3's
 //! SliderSamples.
 
@@ -17,9 +17,9 @@ use kompoz::test::InjectionScope;
 use kompoz::test::{KompozTestRule, has_role, is_off, is_on, is_toggleable};
 use kompoz::ui::semantics::{Role, SemanticsActions, SemanticsProperties, ToggleableState};
 
-// ---- material3's samples (kt/controls.kt) -----------------------------------------------------------------------
+// ---- material3's samples (kr/controls.kr) -----------------------------------------------------------------------
 
-kompoz_file!("tests/kt/controls.kt");
+kompoz_file!("tests/kr/controls.kr");
 
 /// The toggleable (merged) nodes and their states, in order.
 fn toggle_states(rule: &KompozTestRule) -> Vec<Option<ToggleableState>> {
@@ -137,9 +137,9 @@ fn control_colors_by_name() {
     rule.on_node_with_tag("kutu").assert_is_not_enabled();
 }
 
-// ---- the sliders (kt/slider.kt) ---------------------------------------------------------------------------------
+// ---- the sliders (kr/slider.kr) ---------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/slider.kt");
+kompoz_file!("tests/kr/slider.kr");
 
 /// Sets a slider's value as accessibility does (its `SetProgress` action).
 fn set_progress(node: kompoz::test::SemanticsNodeInteraction<'_>, value: f32) {

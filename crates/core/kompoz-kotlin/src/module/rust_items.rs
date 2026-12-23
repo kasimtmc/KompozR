@@ -67,7 +67,9 @@ fn collect(items: &[Item], module: &str, out: &mut Vec<RustItem>) {
             }
             Item::Struct(s) if visible(&s.vis) => {
                 let owner = unraw(&s.ident);
-                out.push(type_item(&owner, module));
+                let mut it = type_item(&owner, module);
+                record(s, &mut it);
+                out.push(it);
                 properties(s, &owner, module, out);
             }
             Item::Enum(e) if visible(&e.vis) => {
@@ -439,24 +441,98 @@ fn impl_block(imp: &syn::ItemImpl, module: &str, out: &mut Vec<RustItem>) {
     }
 }
 
-/// A `#[derive(KotlinProperties)]` struct's `pub` named fields as Kotlin properties, read by reference.
-fn properties(s: &syn::ItemStruct, owner: &str, module: &str, out: &mut Vec<RustItem>) {
-    let derives = s.attrs.iter().any(|a| {
+/// Whether a struct derives `name` (`#[derive(Clone, KotlinProperties)]`).
+fn derives(s: &syn::ItemStruct, name: &str) -> bool {
+    s.attrs.iter().any(|a| {
         a.path().is_ident("derive")
-            && matches!(&a.meta, syn::Meta::List(l) if l.tokens.to_string().contains("KotlinProperties"))
-    });
+            && matches!(&a.meta, syn::Meta::List(l) if l.tokens.clone().into_iter().any(|t| t.to_string() == name))
+    })
+}
+
+/// Whether `#[kotlin(set)]` is among the attributes (a struct's: all its fields' setters; a field's: its own).
+fn kotlin_set(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        a.path().is_ident("kotlin")
+            && matches!(&a.meta, syn::Meta::List(l) if l.tokens.clone().into_iter().any(|t| t.to_string() == "set"))
+    })
+}
+
+/// A `#[derive(KotlinProperties)]` struct's `pub` named fields as Kotlin properties, read by reference; a
+/// `#[kotlin(set)]` one (or every one, the struct's) written through its setter ([`flags::SETTER`]).
+fn properties(s: &syn::ItemStruct, owner: &str, module: &str, out: &mut Vec<RustItem>) {
     let Fields::Named(fields) = &s.fields else { return };
-    if !derives {
+    if !derives(s, "KotlinProperties") {
         return;
     }
+    let all_set = kotlin_set(&s.attrs);
     for f in fields.named.iter().filter(|f| visible(&f.vis)) {
         let Some(ident) = &f.ident else { continue };
         let name = unraw(ident);
         let mut it = base(&camel(&name), &name, Kind::Property, owner, module);
         it.receiver = Receiver::Ref;
         it.ret = text(f.ty.to_token_stream());
+        if all_set || kotlin_set(&f.attrs) {
+            it.flags |= flags::SETTER;
+        }
         out.push(it);
     }
+}
+
+/// (stage 20) A `#[derive(KotlinProperties)]` struct whose fields are all visible as Kotlin's data class: its type's
+/// item `it` flagged [`flags::RECORD`], its parameters the fields (Kotlin's names, Rust's types), each defaulted when
+/// the struct derives `Default` (an `impl Default` of the crate's: [`default_impls`], the scan's).
+fn record(s: &syn::ItemStruct, it: &mut RustItem) {
+    let Fields::Named(fields) = &s.fields else { return };
+    if !derives(s, "KotlinProperties") || !s.generics.params.is_empty() || !fields.named.iter().all(|f| visible(&f.vis))
+    {
+        return;
+    }
+    let default = derives(s, "Default").then(|| "Default::default()".to_string());
+    it.flags |= flags::RECORD;
+    it.params = fields
+        .named
+        .iter()
+        .filter_map(|f| {
+            let name = unraw(f.ident.as_ref()?);
+            Some(RustParam {
+                kotlin: camel(&name),
+                rust: name,
+                ty: text(f.ty.to_token_stream()),
+                default: default.clone(),
+                kotlin_default: None,
+                vararg: false,
+            })
+        })
+        .collect();
+}
+
+/// (stage 20) The types a Rust file's text implements `Default` for by hand (`impl Default for Settings`): a
+/// [`flags::RECORD`] struct of one of those names takes its omitted fields from it.
+pub fn default_impls(text: &str) -> Vec<String> {
+    fn collect(items: &[Item], out: &mut Vec<String>) {
+        for item in items {
+            match item {
+                Item::Impl(imp)
+                    if imp
+                        .trait_
+                        .as_ref()
+                        .is_some_and(|t| t.0.segments.last().is_some_and(|s| s.ident == "Default")) =>
+                {
+                    out.push(type_name(&imp.self_ty));
+                }
+                Item::Mod(m) => {
+                    if let Some((_, inner)) = &m.content {
+                        collect(inner, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let Ok(file) = syn::parse_file(text) else { return Vec::new() };
+    let mut out = Vec::new();
+    collect(&file.items, &mut out);
+    out
 }
 
 /// A `thread_local!`'s visible statics (`pub static X: T = …;`), each a value read with `.with(…)`.

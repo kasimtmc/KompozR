@@ -6,16 +6,16 @@ What an app asks of the system goes through each platform's own interfaces, writ
 
 An app of several windows is Compose Desktop's: `application { }` runs it, each `Window` is a window of the system while it is in the composition, `Tray` puts an icon in the system's tray (the StatusNotifierItem on Linux, the notification area on Windows, the menu bar's extras on macOS) and sends notifications through its state.
 
-<!-- example: kt/platform/windows.kt -->
+<!-- example: kr/platform/windows.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.DpSize
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
 @Kompozable
@@ -176,7 +176,7 @@ What moved out of the core in stage 20's third step, and the paths that changed:
 | `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (re-exported where it was) |
 
 A test that answered file dialogs through `rule.host().set_callbacks(…)` gives `set_file_dialogs(Some(…))` a
-`FileDialogs` instead; in Kotlin `FileKitType` is `plyg.kompozr.filekit.FileKitType`.
+`FileDialogs` instead; in Kotlin `FileKitType` is `dev.kompozr.filekit.FileKitType`.
 
 ### The system services as KompozR libraries
 
@@ -224,13 +224,13 @@ app through `KompozRuntime.addOpenedHandler` (a notification clicked).
 
 An app that should run once — an editor, a player, an app opened by links — asks for it as it starts: `App::new("Editor").single_instance(true)`, or `application(singleInstance = true)` in Kotlin's syntax. Launched again while it runs, the new process hands its command line, the directory it was started in and its activation token to the running one and ends (exit code 0) before it opens a window. The running app brings its window to the front (the launch's token makes that allowed: Wayland's xdg-activation, X11's startup notification, Windows' `AllowSetForegroundWindow`), opens an address among the arguments as a deep link (part 8), and gives the launch to its `SecondInstanceHandler`s: `args` (the program first), `cwd`, `activationToken`.
 
-<!-- example: kt/platform/single_instance.kt -->
+<!-- example: kr/platform/single_instance.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An editor that runs once: started again with files, it opens them in the window already there.
 fun editorMain() = application(singleInstance = true) { Editor() }
@@ -297,13 +297,13 @@ KompozR's renderer draws with Vulkan or with Direct3D 11 on Windows, the same pi
 
 `gpuFallback` says what happens when the chosen backend can't be had: `GpuFallback.Auto` (the default) tries `Auto`'s order next, so the app runs and its log says what drew; `GpuFallback.Fail` doesn't start the app (an error is shown, as when there is no GPU at all). On the other platforms there is one API (Vulkan on Linux and Android, Metal on Apple's systems, WebGPU on the web): a choice it hasn't is never tried: it is `Auto` there, or no start with `Fail`, the log saying why. Which GPU draws where there are two (`App::gpu_priority`, `KOMPOZ_GPU_PRIORITY=auto|integrated|discrete`: the screen's, an integrated one, a discrete one) is its own choice, the same with either backend.
 
-<!-- example: kt/platform/gpu_backend.kt -->
+<!-- example: kr/platform/gpu_backend.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A tool that draws with Direct3D 11 on Windows (elsewhere, and where it can't be had, the platform's own order).
 fun toolMain() = application(gpuBackend = GpuBackend.Direct3D11, gpuFallback = GpuFallback.Auto) { Tool() }
@@ -356,16 +356,16 @@ It has less than the other backends: no HDR windows, no video frames shared with
 
 `LocalClipboard` is the system's clipboard; reading and writing it suspend, as in Compose, so they run in a coroutine. Text, HTML, images and files go through each platform's formats.
 
-<!-- example: kt/platform/clipboard.kt -->
+<!-- example: kr/platform/clipboard.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.ClipEntry
-import plyg.kompozr.ui.LocalClipboard
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.ClipEntry
+import dev.kompozr.ui.LocalClipboard
 
 // The system's clipboard: its reads and writes suspend, so they run in a coroutine.
 @Kompozable
@@ -420,14 +420,14 @@ pub fn ShareCode(code: String) {
 - `WhileFocused`: only while the app has the keyboard's focus — Wayland without data-control (the selection is told to the focused client alone), Android 10 and later (the system tells only the app in the foreground, or the input method);
 - `Unsupported`: never — the web (no event exists, and reading the clipboard without a gesture asks the user's permission).
 
-<!-- example: kt/platform/clipboard_watch.kt -->
+<!-- example: kr/platform/clipboard_watch.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // The texts copied while the app runs, newest first: in this app or another, as the platform tells.
 @Kompozable
@@ -481,15 +481,15 @@ pub fn CopiedTexts() {
 
 A source gives what its drag carries as the drag starts; a target says, as each drag starts, whether it wants it (here: one that may carry text), and takes what is dropped on it. `event.dragData()` reads it as Compose for desktop does: the basket below takes the fruits and text dropped from another app alike.
 
-<!-- example: kt/platform/dragdrop.kt -->
+<!-- example: kr/platform/dragdrop.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Fruits dragged into a basket: each fruit a source carrying its name as text, the basket a target taking text —
 // from the fruits, or dropped from another app.
@@ -582,18 +582,18 @@ pub fn FruitBasket() {
 
 FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal's file chooser on Linux, `IFileOpenDialog` on Windows, `NSOpenPanel`/`NSSavePanel` on macOS, the Storage Access Framework on Android, the browser's pickers on the web. A `PlatformFile` reads and writes what was chosen.
 
-<!-- example: kt/platform/files.kt -->
+<!-- example: kr/platform/files.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.filekit.FileKitType
-import plyg.kompozr.filekit.name
-import plyg.kompozr.filekit.readString
-import plyg.kompozr.filekit.rememberFilePickerLauncher
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.filekit.FileKitType
+import dev.kompozr.filekit.name
+import dev.kompozr.filekit.readString
+import dev.kompozr.filekit.rememberFilePickerLauncher
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable
@@ -654,17 +654,17 @@ pub fn OpenNote() {
 
 `Modifier.secureWindow()` keeps the window out of screenshots, screen recordings and shares, and its picture off Android's recents screen, while the layout is in the tree, as `keepScreenOn` holds: in a dialog or a popup too, and for the `Window`s a secure window opens. Android, Windows and macOS have it; Linux and the web don't let a window leave itself out of captures.
 
-<!-- example: kt/platform/authentication.kt -->
+<!-- example: kr/platform/authentication.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.authentication.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.authentication.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.rememberIsTopResumedActivity
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
 // don't have the window; as the swipe to the recents screen starts, the note is covered.
@@ -758,16 +758,16 @@ Each call gives a `Result`: in Kotlin `getOrThrow()`, `getOrNull()`, `isSuccess`
 
 The values are kept as they are given: an app that wants its own encryption on top does it before `set`, with what it likes.
 
-<!-- example: kt/platform/secrets.kt -->
+<!-- example: kr/platform/secrets.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.secrets.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.secrets.*
+import dev.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
 // nothing kept reads as null.
@@ -863,15 +863,15 @@ The web has no secret store: whatever a page keeps, any script of its origin rea
 
 `rememberHapticPlayer` (or the engine's `prepare`) makes a pattern ready ahead, so that `start` has only to tell the system. A looping player starts again after the pattern's `durationMillis`; its `intensity` and `sharpness` can be changed while it plays. One thing is felt at a time: what starts stops the rest, and everything stops when the app is hidden.
 
-<!-- example: kt/platform/haptics.kt -->
+<!-- example: kr/platform/haptics.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.haptics.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.haptics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Two taps, the second weaker and duller, every 0.9 seconds.
 val heartbeat = HapticPattern(
@@ -958,15 +958,15 @@ The engine is the KompozR library `kompoz-haptics` (the umbrella has it as `komp
 
 `QrScanner(onResult, onCancel)` reads codes from the device's camera: it fills its space with the camera's picture under a viewfinder, reads each frame off the UI thread as it comes, and gives `onResult` each code read once while it stays in view. It asks for the camera's permission itself: at once where the user wasn't asked, after a no it says why with a button to ask again, after a no for good a button to the system's settings (and looks again when the app comes back); where there is no camera it says so. Its close button and the system's back call `onCancel`; the camera runs only while the app is in front. The encoder and the decoder are KompozR's own, in pure Rust, with no Play services or ML Kit: `decodeQrCode(bitmap)` reads a picture too.
 
-<!-- example: kt/platform/qr.kt -->
+<!-- example: kr/platform/qr.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.qr.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.qr.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A pairing screen: this device's link as a QR code (qrose's rounded pixels and round eyes, in green), and a button
 // that scans the other device's code instead; the scanner asks for the camera itself.
@@ -1054,14 +1054,14 @@ What the user does with a notification comes to the `NotificationActionHandler` 
 
 `launchForegroundJob(id, notification, cancelTitle = …, serviceType = …) { … }` is the same long job as a coroutine of the UI thread's: its lambda suspends, waiting with `delay(ms)` (not `sleep`, which would hold the UI thread) and handing heavy work to `withBackground`, the UI going on meanwhile; the notification, the Cancel button, Android's foreground service and the `ForegroundJob` are as above. Cancelled, it stops at its next suspension, as a cancelled coroutine does. It is the way to a job whose progress is seen on the web, where the page has no thread to give a job (below); elsewhere either does.
 
-<!-- example: kt/platform/notifications.kt -->
+<!-- example: kr/platform/notifications.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Copies files as a long job: its progress in an ongoing notification (on Android a foreground service), with a
 // Cancel button there. When it is done, a notification with two buttons; what the user presses comes back here.
@@ -1183,14 +1183,14 @@ On Linux the desktop's notification server shows them (`org.freedesktop.Notifica
 
 In a composable, Accompanist's way: `rememberPermissionState(permission) { granted -> … }` gives a state whose `status` is read (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) and whose `launchPermissionRequest()` is called from an event handler; `rememberMultiplePermissionsState(permissions) { result -> … }` the same for several (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`, the result a map of each permission asked to whether it was granted). Both read their statuses again as the app comes back to the foreground: the user may have changed them in the settings meanwhile.
 
-<!-- example: kt/platform/permissions.kt -->
+<!-- example: kr/platform/permissions.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
 // after a no for good. As the user comes back from the settings, the status is read again.
@@ -1260,15 +1260,15 @@ Google Play lets only apps whose core use needs it (file managers, backup, antiv
 
 `LocalStorageManager` (as Android's `StorageManager`) lists the system's storage volumes: `storageVolumes`, `primaryStorageVolume` and `storageVolumeOf(path)`. A `StorageVolume` has its `id`, `uuid`, `description` (as the system shows it: "Internal storage", "SanDisk", a drive's label), `directory`, whether it `isPrimary`, `isRemovable`, `isEmulated`, its `state` (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), its `kind` (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`, `totalBytes` and `freeBytes`. `rememberStorageVolumes()` is the list as a state, kept up to date as a card or a drive comes and goes; `StorageVolumeChangeHandler { change -> … }` is told each change (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
 
-<!-- example: kt/platform/storage_volumes.kt -->
+<!-- example: kr/platform/storage_volumes.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.storage.volumes.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
 // come and go; a line says what changed last.
@@ -1343,17 +1343,17 @@ Each popup and dialog has its own `LocalWindowInfo` on Android, as Compose's own
 
 `kompoz-webview` is compose-webview-multiplatform's API over each platform's own engine: WPE WebKit on Linux and Android's `WebView` (both drawn into KompozR's own content), WebView2 on Windows (drawn into the content too, so other content can be drawn over it), WKWebView on macOS and an `iframe` on the web (both placed over the window, cut to the part of them that shows and where the app draws over them, but not rotated, scaled or shaped).
 
-<!-- example: kt/platform/webview.kt -->
+<!-- example: kr/platform/webview.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.webview.WebView
-import plyg.kompozr.webview.rememberWebViewNavigator
-import plyg.kompozr.webview.rememberWebViewState
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.webview.WebView
+import dev.kompozr.webview.rememberWebViewNavigator
+import dev.kompozr.webview.rememberWebViewState
 
 // A web page in the UI, by the platform's own engine; its state says what it shows.
 @Kompozable
@@ -1405,17 +1405,17 @@ A video drawn by a player of the app's own (libmpv, MediaCodec, a renderer of it
 
 Picture-in-picture is the activity's (`LocalActivity.current`): `enterPictureInPictureMode` and `setPictureInPictureParams` with Android's `PictureInPictureParams.Builder()` (aspect ratio, auto-enter, seamless resize, actions as `RemoteAction`s that run a lambda), `Modifier.pictureInPictureSourceRectHint()` for where its window grows from, `rememberIsInPipMode()` for the UI to show the picture alone there. To enter it by itself as the user leaves the app only while a video plays (Android's recommended pattern), keep `setAutoEnterEnabled(isPlaying)` in the params as playback changes (an effect keyed on it) and set it back to `false` as the player's screen leaves the composition (`DisposableEffect`'s `onDispose`); KompozR's activity enters it on older Androids too (`onUserLeaveHint`). Where the app's root shows only the video in it, keep the player outside the screen that leaves the composition meanwhile (a ViewModel), so it plays on and the screen finds it again. Closing the window with its X stops the activity (`ON_STOP`) while it is in picture-in-picture or just out of it, before any `ON_RESUME`: pause the video then, as Android's guidance does, but not when it goes back to full screen (resumed). The activity needs `android:supportsPictureInPicture="true"` in the app's manifest. `Modifier.screenBrightness`, `Modifier.screenOrientation` and `Modifier.hideSystemBars` hold while the layout is in the tree, as `keepScreenOn` does.
 
-<!-- example: kt/platform/video.kt -->
+<!-- example: kr/platform/video.kr -->
 ```kotlin
 package guide.platform
 
 import android.util.Rational
 import android.view.Surface
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // What draws the video: a player of the app's own (libmpv, MediaCodec, a renderer), given the surface itself.
 interface VideoRenderer {
@@ -1668,11 +1668,11 @@ The platforms' own engines use KompozR's sound decoders inside them, the rest of
 AAC, AC-3, E-AC-3, DTS, TrueHD and the other sounds KompozR has no decoder of are left to the platform: where it has
 none, their tracks are listed with `playable` false.
 
-<!-- example: kt/platform/software_decoders.kt -->
+<!-- example: kr/platform/software_decoders.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
 // A player of a video library made of AV1 and VP9 files: KompozR's own decoders decode them on every device, the
 // same pictures everywhere, rather than the platform's where it has one (Media3's EXTENSION_RENDERER_MODE_PREFER).
@@ -1726,11 +1726,11 @@ an app can say why. A media whose only sound is such a track and that shows no p
 same where it has no decoder).
 
 
-<!-- example: kt/platform/media_engine.kt -->
+<!-- example: kr/platform/media_engine.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
 // An app that carries no Google or AndroidX library has `media` without `media-exoplayer`: its players play through
 // KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
@@ -1773,13 +1773,13 @@ read:
   profile and its base layer's compatibility id), `color` and a camera's `logCurve`;
 - `audioTracks` (`mimeType`, `channels`, `sampleRate`, `language`, `label`, `isDefault`) and `subtitleTracks`.
 
-<!-- example: kt/platform/media_probe.kt -->
+<!-- example: kr/platform/media_probe.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.media.engine.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.engine.*
+import dev.kompozr.runtime.*
 
 // What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
 suspend fun describeVideo(uri: String): String {
@@ -1971,15 +1971,15 @@ states a composition reads (`timePos`, `duration`, `progress`, `isPaused`, `isPl
 `events` (a flow of mpv's events: file loaded, end of file and why, seeks, log messages…), and `state.mpv` for the
 instance itself. A command mpv refuses, or a file it can't play, is the state's `error`.
 
-<!-- example: kt/platform/mpv.kt -->
+<!-- example: kr/platform/mpv.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.mpv.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mpv.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
 // position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be
@@ -2100,16 +2100,16 @@ back as it was placed before), and `FullscreenEffect()` holds it full screen whi
 the web it is the Fullscreen API (from a press, as browsers ask), on Android the system bars hidden (immersive: a
 swipe shows them a moment).
 
-<!-- example: kt/platform/desktop_services.kt -->
+<!-- example: kr/platform/desktop_services.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.folder.watch.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.folder.watch.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An inbox folder followed as files come and go (the system's own notifications, a burst told at once), its newest
 // file shown selected in the file manager, the user's Downloads folder named, and the window taken full screen.

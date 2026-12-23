@@ -1,9 +1,9 @@
-// src/main.rs of an app whose UI is in Kotlin's syntax: the .kt file is translated where it is read.
+// src/main.rs of an app whose UI is in Kotlin's syntax: the .kr file is translated where it is read.
 
 use kompoz::prelude::*;
 use std::process::ExitCode;
 
-kompoz_file!("kt/getting_started/app.kt");
+kompoz_file!("kr/getting_started/app.kr");
 
 fn main() -> ExitCode {
     // (its id is Cargo.toml's [package.metadata.kompoz] one: the one its packages have)

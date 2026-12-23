@@ -1,5 +1,5 @@
-//! Golden tests of the generator: each `tests/golden/*.kt` translated (through the umbrella crate's paths, as an
-//! app's `kompoz!` is; a `*.file.kt` as `kompoz_file!` translates a file, its calls keyed by their positions) and
+//! Golden tests of the generator: each `tests/golden/*.kr` translated (through the umbrella crate's paths, as an
+//! app's `kompoz!` is; a `*.file.kr` as `kompoz_file!` translates a file, its calls keyed by their positions) and
 //! compared with the `*.rs` next to it — the Rust, formatted by the installed `rustfmt` when there is one (else as
 //! the tokens print), then the diagnostics as comments (`// error 3:5: …`).
 //!
@@ -60,14 +60,14 @@ fn goldens() {
     let mut files: Vec<PathBuf> = std::fs::read_dir(golden_dir())
         .expect("tests/golden")
         .map(|e| e.expect("an entry").path())
-        .filter(|p| p.extension().is_some_and(|e| e == "kt"))
+        .filter(|p| p.extension().is_some_and(|e| e == kompoz_kotlin::FILE_EXTENSION))
         .collect();
     files.sort();
     assert!(!files.is_empty(), "no golden files");
     let mut failed = Vec::new();
     for kt in &files {
-        let text = std::fs::read_to_string(kt).expect("a .kt file");
-        let file = kt.to_string_lossy().ends_with(".file.kt");
+        let text = std::fs::read_to_string(kt).expect("a .kr file");
+        let file = kt.to_string_lossy().ends_with(".file.kr");
         let got = generated(&text, file);
         let rs = kt.with_extension("rs");
         if update {
@@ -84,17 +84,17 @@ fn goldens() {
     assert!(failed.is_empty(), "golden files differ: {failed:?} (UPDATE_GOLDEN=1 writes them)");
 }
 
-/// What a `.kt` file of the workspace becomes, printed (a `.kt` a test's `kompoz_file!` reads: rustc's errors in it
+/// What a `.kr` file of the workspace becomes, printed (a `.kr` a test's `kompoz_file!` reads: rustc's errors in it
 /// point at the macro's argument, the Rust shows what they are about): `KOTLIN_DUMP=path cargo test -p kompoz-kotlin
 /// --test golden dump -- --ignored --nocapture` (relative to the crate; `kompoz_file!`'s form unless the path ends
-/// with `.snippet.kt`).
+/// with `.snippet.kr`).
 #[test]
 #[ignore]
 fn dump() {
     let Some(path) = std::env::var_os("KOTLIN_DUMP") else { return };
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
-    let text = std::fs::read_to_string(&path).expect("the .kt file");
-    println!("{}", generated(&text, !path.to_string_lossy().ends_with(".snippet.kt")));
+    let text = std::fs::read_to_string(&path).expect("the .kr file");
+    println!("{}", generated(&text, !path.to_string_lossy().ends_with(".snippet.kr")));
 }
 
 /// The lines that differ, `-` expected, `+` generated (the first few).

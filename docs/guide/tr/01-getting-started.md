@@ -25,7 +25,7 @@ kompoz doctor                   # her platformun istedikleri: neyin olup neyin e
 ## Yeni bir uygulama
 
 ```bash
-kompoz new my-app                    # arayüzü Kotlin yazımıyla (src/app.kt)
+kompoz new my-app                    # arayüzü Kotlin yazımıyla (src/app.kr)
 kompoz new my-app --rust             # arayüzü Rust ile (src/lib.rs)
 kompoz new my-app --android --web    # Android projesi ve web sayfasıyla birlikte
 ```
@@ -116,18 +116,18 @@ KompozR'ın CI'ı çekirdeği tek başına, her özelliği tek başına, önemli
 
 `kompoz new`'un yazdığı arayüz, Kotlin yazımıyla: bir Compose uygulamasının yazdığı Kotlin'in ta kendisi, içe aktarmalarıyla birlikte.
 
-<!-- example: kt/getting_started/app.kt -->
+<!-- example: kr/getting_started/app.kr -->
 ```kotlin
-// src/app.kt: the app's UI, as a Compose app writes it.
+// src/app.kr: the app's UI, as a Compose app writes it.
 
 package guide.start
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Alignment
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Alignment
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun App() {
@@ -150,16 +150,16 @@ fun App() {
 }
 ```
 
-Program `.kt` dosyasını `kompoz_file!` ile okur; bu makro dosyayı derleme sırasında, bulunduğu yerde Rust'a çevirir:
+Program `.kr` dosyasını `kompoz_file!` ile okur; bu makro dosyayı derleme sırasında, bulunduğu yerde Rust'a çevirir:
 
 <!-- example: examples/hello_kotlin.rs -->
 ```rust
-// src/main.rs of an app whose UI is in Kotlin's syntax: the .kt file is translated where it is read.
+// src/main.rs of an app whose UI is in Kotlin's syntax: the .kr file is translated where it is read.
 
 use kompoz::prelude::*;
 use std::process::ExitCode;
 
-kompoz_file!("kt/getting_started/app.kt");
+kompoz_file!("kr/getting_started/app.kr");
 
 fn main() -> ExitCode {
     // (its id is Cargo.toml's [package.metadata.kompoz] one: the one its packages have)

@@ -45,7 +45,7 @@
 //! call (`Modifier.framed()`, or `framed()` inside another extension of `Modifier`) is a method call: the trait is
 //! in scope where the function is (Rust code elsewhere imports it, as Kotlin imports an extension).
 //!
-//! Kotlin's imports are checked (stage 16 KN, [`crate::names`]: KompozR's packages, `plyg.kompozr.material3.Text`, not
+//! Kotlin's imports are checked (stage 16 KN, [`crate::names`]: KompozR's packages, `dev.kompozr.material3.Text`, not
 //! Compose's) but not translated, nor is the package: the names come from the Rust module's own `use`s (the
 //! prelude: `use kompoz::prelude::*;`), the kt shims' traits from a `use` the generated bodies have.
 //!
@@ -293,7 +293,8 @@ pub fn generate(
                 .iter()
                 .map(|s| {
                     let mut d = Diagnostics::default();
-                    let tokens = crate::lexer::lex(&s.text, s.base, &mut d);
+                    let mut tokens = crate::lexer::lex(&s.text, s.base, &mut d);
+                    crate::names::legacy_imports(&mut tokens, &mut d);
                     // ((stage 16 K3) its declared types settled as the text's are: one function's the same in both)
                     let mut f = crate::parser::parse(&tokens, &mut d);
                     crate::refine::state_collections(&mut f);
@@ -343,10 +344,11 @@ pub fn generate(
                 diags.push(crate::diag::Diagnostic::error(first.loc, format!("kompoz: the API index: {e}")));
             }
         }
-        crate::libraries::check(cx.tokens, &declared, cx.paths.umbrella.as_ref(), cx.spans, diags)
+        crate::libraries::check(file, cx.tokens, &declared, cx.paths.umbrella.as_ref(), cx.spans, diags)
     };
     let mut g = Gen::new(cx, diags);
     g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module, cx.call_file, cx.call_line)));
+    crate::libraries::bound_in_file(file, &mut g.file.bound);
     g.collect(file, &own, &module);
     g.protected_uses(file);
     let mut out = g.crate_import_uses();
@@ -585,6 +587,11 @@ impl<'a, 'd> Gen<'a, 'd> {
     /// RepeatMode`) where the name in scope is another crate's type (the prelude's `RepeatMode` is the animations'),
     /// else none: the name itself means it.
     pub(crate) fn crate_qualified(&self, name: &str, krate: &str, span: Span) -> Option<TokenStream> {
+        if !krate.is_empty()
+            && let Some(path) = self.outside_path(name, Some(krate), span)
+        {
+            return Some(path);
+        }
         let umbrella = self.cx.paths.umbrella.as_ref()?;
         if krate.is_empty() || self.crate_in_scope(name)? == krate {
             return None;
@@ -593,6 +600,33 @@ impl<'a, 'd> Gen<'a, 'd> {
         let i = proc_macro2::Ident::new(name, span);
         let umbrella = respan(umbrella.clone(), span);
         Some(quote_spanned!(span=> #umbrella::#module::#i))
+    }
+
+    /// (stage 20) An API type the prelude doesn't bring into scope by its path (`::kompoz::ui::platform::
+    /// ClipboardManager`), Kotlin naming it bare as Compose code does: `krate`'s, or the one crate's of the name (none:
+    /// the prelude has it, the file declares or binds the name, or several crates have it outside the prelude).
+    pub(crate) fn outside_path(&self, name: &str, krate: Option<&str>, span: Span) -> Option<TokenStream> {
+        if self.file.bound.contains(name) || self.user_class(name).is_some() {
+            return None;
+        }
+        let (krate, module) = match krate {
+            Some(k) => crate::index::OUTSIDE.iter().find(|(n, c, _)| *n == name && *c == k).map(|(_, c, m)| (*c, *m)),
+            None => crate::index::outside_prelude(name),
+        }?;
+        let base = match &self.cx.paths.umbrella {
+            Some(u) => {
+                let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, span);
+                let u = respan(u.clone(), span);
+                quote_spanned!(span=> #u::#module)
+            }
+            None => {
+                let k = proc_macro2::Ident::new(krate, span);
+                quote_spanned!(span=> ::#k)
+            }
+        };
+        let segs = module.split("::").filter(|s| !s.is_empty()).map(|s| proc_macro2::Ident::new(s, span));
+        let i = proc_macro2::Ident::new(name, span);
+        Some(quote_spanned!(span=> #base #(::#segs)*::#i))
     }
 
     /// (stage 17 K8) The `use`s of the types the file imports from another crate than the prelude's of their name

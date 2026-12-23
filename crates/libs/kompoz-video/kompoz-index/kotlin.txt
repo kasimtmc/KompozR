@@ -408,3 +408,32 @@ package	toneMapLight
 package	videoFrame
 package	ycbcrToRgb
 package	ycbcrToRgbConverted
+outside	BitstreamColor	software
+outside	ByteSource	container
+outside	Bytes	container
+outside	ChromaSiting	
+outside	ContainerColor	container
+outside	DolbyVisionConfig	dynamic
+outside	DolbyVisionPlayback	dynamic
+outside	DynamicHdr	dynamic
+outside	GpuVideoFrame	
+outside	Hdr10Plus	dynamic
+outside	Hdr10PlusIndex	container
+outside	HeadAndTail	container
+outside	LayerDraw	layer
+outside	LayerDrawer	layer
+outside	LayerScratch	layer
+outside	LookHdr	grading
+outside	MatrixStep	
+outside	PlanarFrame	software
+outside	SampleCodec	dynamic
+outside	SdrTarget	cpu
+outside	Seekable	container
+outside	SharedVideoFrame	
+outside	SoftwareFrame	software
+outside	StepCurve	
+outside	StreamHints	software
+outside	VideoBitmap	draw
+outside	VideoLayerRenderer	layer
+outside	VideoLook	grading
+outside	VideoLut	grading

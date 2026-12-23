@@ -298,3 +298,8 @@ package	titleOr
 package	total
 package	write
 package	writeString
+outside	FileDialogDone	file_dialog
+outside	FileDialogKind	file_dialog
+outside	FileDialogRequest	file_dialog
+outside	FileDialogResult	file_dialog
+outside	FileKitTypeKind	file_dialog

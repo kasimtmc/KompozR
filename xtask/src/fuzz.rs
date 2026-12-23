@@ -34,9 +34,9 @@ pub(crate) struct Seeds {
 }
 
 const KOTLIN: &[Seeds] = &[
-    Seeds { dir: "crates/core/kompoz-kotlin/tests", suffixes: &[".kt"], max: 32 << 10 },
-    Seeds { dir: "examples", suffixes: &[".kt"], max: 32 << 10 },
-    Seeds { dir: "docs/guide/examples", suffixes: &[".kt"], max: 32 << 10 },
+    Seeds { dir: "crates/core/kompoz-kotlin/tests", suffixes: &[".kr"], max: 32 << 10 },
+    Seeds { dir: "examples", suffixes: &[".kr"], max: 32 << 10 },
+    Seeds { dir: "docs/guide/examples", suffixes: &[".kr"], max: 32 << 10 },
 ];
 const XML: &[Seeds] = &[
     Seeds { dir: "crates/libs/kompoz-resources/tests", suffixes: &[".xml", ".svg"], max: 32 << 10 },

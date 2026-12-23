@@ -2413,3 +2413,22 @@ package	wordBreaks
 package	wordEnd
 package	wordStart
 package	words
+outside	FontInstance	shape
+outside	FontRun	shape
+outside	FontRunRequest	shape
+outside	Linearity	style
+outside	Mode	style::line_height_style
+outside	PlatformGlyphImage	font::platform
+outside	PlatformGlyphMetrics	font::platform
+outside	PlatformGlyphs	font::platform
+outside	PlatformStyle	font::platform
+outside	ShapeRequest	shape
+outside	ShapedGlyph	shape
+outside	ShapedRun	shape
+outside	Strategy	style::line_break
+outside	Strictness	style::line_break
+outside	TextStyleMerge	text_style
+outside	Trim	style::line_height_style
+outside	WordBreak	style::line_break
+outside	WordKind	segment
+outside	WordSegment	segment

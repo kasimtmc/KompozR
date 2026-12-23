@@ -1,4 +1,4 @@
-//! KompozR's FileKit: Notes as FileKit's README writes an app (`src/notes.kt`, Kotlin's syntax through
+//! KompozR's FileKit: Notes as FileKit's README writes an app (`src/notes.kr`, Kotlin's syntax through
 //! `kompoz_file!`), on the platform's own file dialogs; and a check of those dialogs (`KOMPOZ_FILEKIT_CHECK=1`, or a
 //! file `kompoz-filekit-check` in the app's files on Android), driven from outside (`cargo xtask android
 //! filekit-check` answers the system's pickers): a file saved where the save dialog says, written and read back, its
@@ -13,7 +13,7 @@
 
 use kompoz::prelude::*;
 
-kompoz_file!("src/notes.kt");
+kompoz_file!("src/notes.kr");
 
 /// The app: Notes, or the dialogs' check.
 #[kompozable]

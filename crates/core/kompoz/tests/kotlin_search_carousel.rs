@@ -1,7 +1,7 @@
 //! Material's search bars, rich tooltips and carousels in Kotlin's syntax, as a Compose user writes them: a sample
 //! app's sources (SectionsForms' rich tooltip; SectionsForms and ScrollForms are whole, their
 //! search bars too, in kotlin_material_sources.rs) through
-//! `kompoz!`, and material3's samples of those components from `.kt` files (kompoz_file!) — their `CarouselItemScope`
+//! `kompoz!`, and material3's samples of those components from `.kr` files (kompoz_file!) — their `CarouselItemScope`
 //! and `TooltipScope` receivers as Compose's.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -20,7 +20,7 @@ use kompoz::test::KompozTestRule;
 // app_bar_with_search_slides_away_with_the_content) written in Kotlin,
 // checked as crates/libs/kompoz-material3/tests/search_bar.rs checks them (M15's values);
 // material3's
-// SearchBarSamples and each public search API by Kotlin's named arguments from kt/search_bar.kt.
+// SearchBarSamples and each public search API by Kotlin's named arguments from kr/search_bar.kr.
 
 // (what Kotlin's imports name, for the Rust the Kotlin becomes: the module's own `use`s)
 use kompoz::ui::input::NestedScrollConnection;
@@ -267,7 +267,7 @@ kompoz! {
     }
 }
 
-kompoz_file!("tests/kt/search_bar.kt");
+kompoz_file!("tests/kr/search_bar.kr");
 
 fn sb_near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
@@ -801,7 +801,7 @@ fn app_bar_with_search_slides_away_with_the_content() {
     assert!(sb_near(sb_bounds(&rule, "çubuk").height(), 64.0, 0.5));
 }
 
-/// SearchBarSamples.kt's `SimpleSearchBarSample` from kt/search_bar.kt, checked as search_bar.rs checks its Rust
+/// SearchBarSamples.kt's `SimpleSearchBarSample` from kr/search_bar.kr, checked as search_bar.rs checks its Rust
 /// one; its icons' tooltip boxes show their tooltips on a long press.
 fn simple_search_bar_sample() {
     let rule = KompozTestRule::with_viewport(SimpleSearchBarSample, IntSize::new(400, 800));
@@ -866,7 +866,7 @@ fn docked_search_bar_scaffold_sample() {
     assert!(rule.host().overlay_count() == 0 && !rule.on_node_with_text("Suggestion 0").exists());
 }
 
-/// Each public search API by Kotlin's named arguments (kt/search_bar.kt `SearchBarsByName`): the colors and
+/// Each public search API by Kotlin's named arguments (kr/search_bar.kr `SearchBarsByName`): the colors and
 /// defaults as given and as the tokens are, the states, the saver, the scroll behavior; each bar form composed, its
 /// field searching.
 fn search_bars_take_compose_named_arguments() {
@@ -938,7 +938,7 @@ fn search_bars_take_compose_named_arguments() {
 // tooltips_as_compose_1_4) written in Kotlin, checked as
 // crates/libs/kompoz-material3/tests/snackbars_tooltips.rs' "(WP7) rich tooltips" section checks them (M15's values);
 // a sample app's SectionsForms' RichTooltip line; material3's four rich TooltipSamples and the rich tooltip's
-// API by Kotlin's named arguments from kt/tooltips.kt. (SectionsForms' TooltipBox/PlainTooltip part is in
+// API by Kotlin's named arguments from kr/tooltips.kr. (SectionsForms' TooltipBox/PlainTooltip part is in
 // kotlin_lists_sheets.rs, WP5's.)
 
 kompoz! {
@@ -994,7 +994,7 @@ kompoz! {
     }
 }
 
-kompoz_file!("tests/kt/tooltips.kt");
+kompoz_file!("tests/kr/tooltips.kr");
 
 /// What a composable handed out of its tooltip's state.
 type TipSlot = std::rc::Rc<std::cell::RefCell<Option<std::rc::Rc<dyn TooltipState>>>>;
@@ -1112,7 +1112,7 @@ fn centered(sample: usize) -> KompozTestRule {
     )
 }
 
-/// TooltipSamples.kt's rich tooltips from kt/tooltips.kt, checked as snackbars_tooltips.rs checks its Rust ones:
+/// TooltipSamples.kt's rich tooltips from kr/tooltips.kr, checked as snackbars_tooltips.rs checks its Rust ones:
 /// shown by a long press above the anchor, staying until the action; the carets' card one path, the caret over the
 /// 4 dp gap; the manual one shown by its button.
 fn rich_tooltip_samples() {
@@ -1152,7 +1152,7 @@ fn rich_tooltip_samples() {
     rule.on_node_with_text(rich_tooltip_text).assert_does_not_exist();
 }
 
-/// The rich tooltip's API by Kotlin's named arguments (kt/tooltips.kt `RichTooltipsByName`): the colors as given,
+/// The rich tooltip's API by Kotlin's named arguments (kr/tooltips.kr `RichTooltipsByName`): the colors as given,
 /// copied and as the theme's, the defaults, the tooltip shown from the start by the deprecated rich position
 /// provider (start aligned above its anchor), its action dismissing it.
 fn rich_tooltips_take_compose_named_arguments() {
@@ -1184,7 +1184,7 @@ fn rich_tooltips_take_compose_named_arguments() {
 
 // ==== carousels =====================================================================================================
 
-// Material3 1.6's CarouselSamples from kt/carousel.kt
+// Material3 1.6's CarouselSamples from kr/carousel.kr
 // (their `Modifier.maskClip(…)` / `maskBorder(…)` and `carouselItemDrawInfo` through the item lambda's
 // CarouselItemScope receiver, the multi-aspect sample's `Modifier.carouselParallaxScrollEffect(…)` of its
 // `CarouselParallaxScrollEffectState`), checked as
@@ -1198,7 +1198,7 @@ mod carousel_kt {
     // KompozR's (Compose Multiplatform's): tests/kompozResources' `Res`, which the Kotlin syntax maps `R.*` to.
     kompoz_resources!(dir = "tests/kompozResources");
 
-    kompoz_file!("tests/kt/carousel.kt");
+    kompoz_file!("tests/kr/carousel.kr");
 }
 
 use carousel_kt::*;

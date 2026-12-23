@@ -127,8 +127,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uygulama `gles` kütüphanesini (kompoz-gpu-gles) eklediyse WebGL 2 ile çizer; eklemediyse desteklenmez.
 - Yalnızca başsız Chrome'da (SwiftShader'ın WebGPU'su) ve Firefox'ta sınandı; sürekli tümleştirmede gerçek GPU
   yok. Gerçek bir NVIDIA GPU'lu başsız Chrome yerel denemelerde aygıtını yitirdi.
-- Giriş yöntemi (gizli metin alanı), pano, bırakmalar ve `sessionStorage`'daki kayıtlı durum yalnızca birim
-  testleriyle doğrulandı, bir tarayıcıda sürülerek denenmedi.
+- (aşama 20) Giriş yöntemi (gizli metin alanı), pano ve `sessionStorage`'daki kayıtlı durum başsız Chrome'da ve
+  Firefox'ta `cargo xtask web test` ile uçtan uca sürülür: bir giriş yönteminin birleştirmesi tarayıcının kendi
+  yolundan (Chrome'da DevTools'un `Input.imeSetComposition`'ı, Firefox'ta WebDriver BiDi üstünden TextInputProcessor)
+  — birleştirilen metin büyür, imleci içinde kayar, onaylanır, iptal edilir —, her adımda alanın metni, imleci ve
+  birleştirilen aralığı denetlenir; Ctrl+A, Ctrl+C ve Ctrl+V ile metin araç çubuğunun Kopyala ve Yapıştır'ı
+  tarayıcının panosuyla (sayfanın başka bir parçasının kopyaladığı yapıştırılarak); durum yeniden yüklemeden sonra
+  geri gelir, yeni bir sekmede gelmez. Sürülmeyenler: gerçek bir giriş yönteminin kendi arayüzü (CJK giriş yönteminin
+  aday penceresi, telefon klavyesinin önerileri: bir telefonun Chrome'unda elle denendi), başka bir uygulamanın
+  kopyaladığı (başsız tarayıcıların panosu kendilerinindir) ve bırakmalar (yalnızca birim testleri).
 - Uygulamanın bir sürüklemesi sayfadan yalnızca tarayıcının `dragstart`'ıyla başladıysa (basılı tutulup
   kaydırılınca) çıkabilir; tuvalden sonradan çıkan bir sürükleme çıkamaz.
 - Dosya seçiciler gerçek bir tarayıcıda açılmadı (başsız tarayıcılar onları gösteremez).
@@ -333,12 +340,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 - `kompoz! { }` içindeki metni önce Rust'ın sözcük çözümleyicisi okur; onun kabul etmediği şeyler orada
   yazılamaz: ters tırnaklı adlar, `\$`, `\b` ve dört basamaklı `\u` kaçışları, ters eğik çizgili ham dizgiler,
-  tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kt` dosyası kullanın (orada bu sınırlar yok) ya da
+  tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kr` dosyası kullanın (orada bu sınırlar yok) ya da
   `${'$'}`, `\u{8}`, `\u{41}` yazın.
-- Bir `.kt` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
+- Bir `.kr` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
   gösterir; kompoz-lsp onları Kotlin satırında gösterir.
 - Kotlin'in `import` ve `package` bildirimleri çevrilmez: içe aktarımlar KompozR'ın paketlerine göre denetlenir
-  (`plyg.kompozr.…`; Compose'un `androidx.*` paketleri hatadır), ama adlar Rust modülünün `use`'larından (prelude'dan) gelir.
+  (`dev.kompozr.…`; Compose'un `androidx.*` paketleri hatadır), ama adlar Rust modülünün `use`'larından (prelude'dan) gelir.
 - KompozR'da yeri olmadığı için bilerek hata verilenler: bağlam parametreleri (`context(…)`), kesin boş olmayan
   türler (`T & Any`), tür bağımsız değişkenli bir türe çağrılabilir başvurular, ek açıklamalar dışında koleksiyon
   değişmezleri.
@@ -1251,7 +1258,7 @@ Android telefon).
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
   çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi.
 - VS Code: eklenti birim testleriyle sınanır; bildirimleri çalışan bir düzenleyicide görülmedi.
-- Kate: `.kt` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
+- Kate: `.kr` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
 - kompoz-lsp: tamamlama 400 öğeyle sınırlıdır; arayüz imzaları Rust türleriyle gösterilir; Kotlin satırlarına
   yalnızca rustc'nin hataları (uyarıları değil) eşlenir; birkaç paketli bir çalışma alanında ilk paketin hedef
   dizini kullanılır.

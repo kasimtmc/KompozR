@@ -131,3 +131,7 @@ package	withBackend
 package	withDefaultService
 package	withMaxSize
 package	withoutPrompts
+outside	MemorySecretBackend	
+outside	SecretBackend	
+outside	SecretCancel	
+outside	SecretService	linux

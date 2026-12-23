@@ -6,18 +6,18 @@
 
 `Scaffold` bir ekranın çubuklarını, yüzen eylem düğmesini ve bildirim şeritlerini yerleştirir; içeriğe onların bıraktığı yeri iç boşluk olarak verir.
 
-<!-- example: kt/material3/scaffold.kt -->
+<!-- example: kr/material3/scaffold.kr -->
 ```kotlin
 package guide.material
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Add
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Add
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun NotesScreen() {
@@ -98,17 +98,17 @@ pub fn NotesScreen() {
 
 `MaterialTheme` içeriğine bir renk şeması, bir tipografi ve şekiller verir; bileşenler renklerini ondan okur. Burada uygulamanın kendi renkleri sistemin açık ya da koyu temasını izler (her platformun kendi ayarı: XDG portalı, Windows'un ve macOS'un görünümü, Android'in gece kipi, tarayıcının `prefers-color-scheme`'i).
 
-<!-- example: kt/material3/theme.kt -->
+<!-- example: kr/material3/theme.kr -->
 ```kotlin
 package guide.material
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.sp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.FontFamily
-import plyg.kompozr.ui.isSystemInDarkTheme
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.sp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.FontFamily
+import dev.kompozr.ui.isSystemInDarkTheme
 
 private val Light = lightColorScheme(primary = Color(0xFF00629D), secondary = Color(0xFF50606F))
 private val Dark = darkColorScheme(primary = Color(0xFF9BCBFF), secondary = Color(0xFFB8C8DA))
@@ -190,16 +190,16 @@ pub fn ThemedButton() {
 - `thumb` yuvası için slider imleçleri: `SunThumb` (ışınlı bir daire: ışınların sayısı, uzunluğu ve kalınlığı; `SunRayMotion` onları döndürür, nabız gibi uzatıp kısaltır ya da ikisini birden yapar), `HaloThumb` ve `MorphThumb` (basılı tutulunca biçim değiştiren bir Material şekli). Her biri basılıyken ya da sürüklenirken büyür.
 - Adımsız bir izde işaretler: `SliderDefaults.MarkedTrack(state, SliderMarks.evenly(3))`, ya da kesirlerde (`SliderMarks.at(…)`) veya değerlerde (`SliderMarks.values(…)`) işaretler. Değer yine serbestçe kayar. Compose'un kendi `SliderDefaults.Track`'i değişmez.
 
-<!-- example: kt/material3/motion.kt -->
+<!-- example: kr/material3/motion.kr -->
 ```kotlin
 package guide.material
 
 import dev.kompozr.motion.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // An upload: KompozR's own striped bar while it is under way, a sun for the slider's thumb, and marks at its
 // quarters without holding the value to them.

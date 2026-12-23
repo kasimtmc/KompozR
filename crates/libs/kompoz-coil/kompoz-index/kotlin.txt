@@ -366,3 +366,28 @@ package	transformOf
 package	useExistingImageAsPlaceholder
 package	width
 package	withPainter
+outside	AnimatedImagePainter	animated
+outside	AnimationListener	animated
+outside	CoilSize	request
+outside	ConstraintsSizeResolver	compose
+outside	CrossfadePainter	compose
+outside	DataSource	request
+outside	Dimension	request
+outside	ErrorResult	request
+outside	ExifOrientationStrategy	request
+outside	ImageData	request
+outside	ImageError	request
+outside	ImageLoaderBuilder	loader
+outside	ImageRequestBuilder	request
+outside	ImageResult	request
+outside	Input	compose
+outside	MemoryCacheKey	request
+outside	PlatformContext	request
+outside	Precision	request
+outside	Scale	request
+outside	SizeResolver	request
+outside	StateListener	compose
+outside	StateTransform	compose
+outside	SubcomposeContent	compose
+outside	SubcomposeSlot	compose
+outside	SuccessResult	request

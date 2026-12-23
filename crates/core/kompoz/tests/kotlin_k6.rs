@@ -1,4 +1,4 @@
-//! (stage 16 K6) Kotlin the guide and the macro packages found the generator refusing (kt/k6_gaps.kt), run as Kotlin
+//! (stage 16 K6) Kotlin the guide and the macro packages found the generator refusing (kr/k6_gaps.kr), run as Kotlin
 //! runs it: a lambda an API may call again using the method's parameter; a sealed interface's nested `object Open`;
 //! an extension whose parameter is named as the receiver's member it calls; `when`/`if` of different cases typed as
 //! their sealed interface; a composable lambda or function reference where the API takes `impl Content`
@@ -12,7 +12,7 @@ mod common;
 use kompoz::prelude::*;
 use kompoz::test::create_kompoz_rule;
 
-kompoz_file!("tests/kt/k6_gaps.kt");
+kompoz_file!("tests/kr/k6_gaps.kr");
 
 fn lambdas_use_the_methods_parameters() {
     assert_eq!(cart_items(), vec!["apple".to_string(), "pear".to_string()]);

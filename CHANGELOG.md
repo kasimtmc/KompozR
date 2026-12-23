@@ -5,6 +5,67 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### KompozR's Kotlin files are `.kr` (stage 20, breaking)
+
+- A Kotlin-syntax file of KompozR's is `src/app.kr`, not `src/app.kt`: `.kt` is JVM Kotlin's (an Android app's own
+  Kotlin, what kotlinc and Gradle read), and editors and tools now tell the two apart. There is no transition: a
+  `.kt` file given to the front end is an error naming the new name, "`src/app.kt`: KompozR's Kotlin files are `.kr`
+  now: rename it to `src/app.kr`" — `kompoz_file!("src/app.kt")` at its argument, kompoz-lsp on that string, and
+  the module scan (`cargo xtask check`, the LSP's shadow project) doesn't read it. Rename the files
+  (`git mv src/app.kt src/app.kr`) and their `kompoz_file!` arguments.
+- Everything of KompozR's moved: the examples (counter-kotlin, showcase, filekit, webview), the tests
+  (`crates/core/kompoz/tests/kr`, the goldens, the compile-fail cases), the guide's examples (`docs/guide/examples/kr`),
+  CI and xtask's globs. kompoz-lsp serves `.kr` files (language id `kompozr`); the VS Code extension's language is
+  `kompozr` (`.kr`, the grammar's scope `source.kotlin.kompozr` as before), so it no longer claims `.kt` beside a
+  Kotlin extension; the JetBrains plugin's file type and Kate's new "KompozR Kotlin" highlighting (`*.kr`, Kate's
+  Kotlin rules) follow. kompoz-tool's `new` template writes `src/app.kr`. Android's real Kotlin stays `.kt`.
+- Rust: `kompoz_kotlin::FILE_EXTENSION` (`"kr"`) and `kompoz_kotlin::check_file_name` are new.
+
+### Kotlin imports are under `dev.kompozr` (stage 20, breaking: deprecated now, removed later)
+
+- The Kotlin syntax imports KompozR's names from `dev.kompozr.<crate>`, by the same rule as before (the crate's name
+  without `kompoz-`, each `-` a `.`): one root for the imports and for the Android parts' Kotlin classes, which have
+  been under `dev.kompozr` since 0.4.0. `kompoz-motion`'s `dev.kompozr.motion` was the one package there already.
+
+  | Crate | Until 0.4.0 | Now |
+  | --- | --- | --- |
+  | kompoz-material3 | `import plyg.kompozr.material3.Text` | `import dev.kompozr.material3.Text` |
+  | kompoz-foundation | `import plyg.kompozr.foundation.*` | `import dev.kompozr.foundation.*` |
+  | kompoz-media-player | `import plyg.kompozr.media.player.VideoPlayerSurface` | `import dev.kompozr.media.player.VideoPlayerSurface` |
+  | kompoz-motion | `import dev.kompozr.motion.SunThumb` | unchanged |
+
+- Deprecated: a `plyg.kompozr` import still translates, as the same import of `dev.kompozr`, with one warning on its
+  line naming the new import: "`plyg.kompozr.material3` is now `dev.kompozr.material3` (`plyg.kompozr` imports are
+  deprecated and removed in a later release): use `import dev.kompozr.material3.Text`". rustc shows it as the front
+  end's other warnings (at the `kompoz! { }` line, or the `kompoz_file!` line of a `.kr` file); kompoz-lsp on the
+  `.kr` line, with a quick fix writing the new import (and `source.fixAll` for the whole file). A later release
+  removes the `plyg.kompozr` imports: they are errors then.
+- What prints a package says the new one: the import checks' errors, "needs the `media` library" and its import's
+  form, the suggested imports for Compose's (`import androidx.compose.material3.Text` → `import
+  dev.kompozr.material3.Text`), kompoz-lsp's completion, auto-import and hovers, the editors' grammars. The guide,
+  the examples and the tests import from `dev.kompozr`. A third party's library still takes its own reverse domain
+  as its Kotlin package, never `androidx.*` or `dev.kompozr.*` (nor `plyg.kompozr.*`).
+- Rust: `kompoz_kotlin::names::ROOT` is `"dev.kompozr"`; `LEGACY_ROOT` (`"plyg.kompozr"`) and `legacy_imports` are
+  new; `OWN_ROOT` is `ROOT`, and `OWN_PACKAGES` says what the rule gives.
+
+### The web's IME, clipboard and session storage tested end to end (stage 20)
+
+- `cargo xtask web test` drives the browser's own input in headless Chrome and Firefox (CI's web-gpu job, both
+  browsers): the page asks its server (`POST /drive`, xtask's drive.rs), which acts through Chrome's DevTools protocol
+  (devtools.rs) or Firefox's WebDriver BiDi (bidi.rs, new; Firefox opened with `--remote-debugging-port=0` and
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` for its TextInputProcessor, and the asynchronous clipboard's testing prefs).
+  - The showcase's e-mail field: a Japanese input method's composition (composing text grown, its caret moved inside
+    it, committed as its conversion, another called off), the field's text, caret and composing span checked at each
+    step; then Ctrl+A, Ctrl+C (the clipboard holds the app's copy), another part of the page's copy, Ctrl+V, and the
+    text toolbar's Copy and Paste clicked as a user's gesture.
+  - A new run, `session`: the Counter's count back after a reload (sessionStorage), not in a new tab.
+- Fixed: a composition's caret on the web. The browsers send `compositionupdate` before the text area holds the new
+  text, so the caret was read from the old one (Chrome's old composing text selected: a selection inside the composing
+  text, or the caret at its start). The caret is now after the composing text, then where the text area's is once its
+  `input` event follows (an input method's caret inside its composition).
+- The web page keeps the focused field as the app last told it (`web_field_state`: its text, selection and composing
+  span), what the tests read.
+
 ### ExoPlayer is a library of its own (stage 20, breaking)
 
 - `media` alone no longer brings Media3 on Android: since 0.4.0 the MediaCodec engine's Java side
@@ -57,6 +118,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Kotlin: a name Kotlin imports into every file (`Unit`, `Map`, `List`, …) is Kotlin's even where a library the
   crate hasn't has an item of that name: `LaunchedEffect(Unit) { … }` said "`Unit` needs the `media` library"
   (kompoz-media-engine has a `Unit` and a `Map` of its own) in a crate without `media`.
+- Kotlin: a platform type the prelude doesn't bring into scope is found by its name, as Compose code writes it:
+  `clipboard: ClipboardManager` (the type of `LocalClipboardManager.current`), `FocusManager`, `HapticFeedback`,
+  `UriHandler`, `WindowInfo`, `Clipboard`, `FocusDirection.Next`, … were "cannot find type" in rustc. The API index
+  lists each public type of a library's Kotlin package that `kompoz::prelude` doesn't reach (`outside` records,
+  read from the prelude's `pub use`s and globs by `cargo xtask kotlin-index`), and the generated Rust names those by
+  their paths (`::kompoz::ui::platform::ClipboardManager`).
+- Kotlin: a name a file binds is never taken for a library's: a loop's `for (i in …)`, a lambda's typed parameter
+  `{ e: Event -> … }` (and every other binding: destructuring, `catch`, a `when`'s subject) said "`i` needs the
+  `media` library" in a crate without it. The library check reads the bindings from the syntax tree.
+- Kotlin: a `List<String>` given where the Rust takes a `&[String]` is its elements: a function's `List` parameter
+  (a view) or a mutable list was made one element of an array, rustc saying "expected `String`, found
+  `ListView<String>`"; a local of one was lent as a slice it isn't.
+- Kotlin: a `vararg` the Rust takes as `impl IntoIterator<Item = S>` (`S: Into<String>`): none given is an empty
+  list of what its elements convert to (`FileKitType.File()`, the default of `FileKit.openFilePicker(mode =
+  FileKitMode.Multiple())`, was "cannot infer type for type parameter `S`"), and a list given to it is its elements
+  (`FileKitType.File(listOf<String>())` was one element, "`From<Vec<String>>` is not implemented for `String`").
+  A function's result inferred from an overloaded call is the overload its named arguments fit
+  (`FileKit.openFilePicker(mode = FileKitMode.Multiple())` gives a list).
+- Kotlin: a crate's `#[derive(KotlinProperties)]` struct, every field visible, is a Kotlin data class:
+  `DeviceSettings(clipboard = c, batteryAlerts = b)` was E0423 ("cannot find value `DeviceSettings`") and
+  `saved.copy(clipboard = c)` E0599 ("no method named `__kz_copy`"). Its constructor takes the fields named or in
+  order, the rest from its `Default` (derived, or an `impl Default` anywhere in the crate; without one the error
+  names the fields missing); `copy` is a clone with the fields given changed.
+- Kotlin: writing a `#[kotlin(set)]` property of a `val` (`val changed = saved; changed.clipboard = c`) was E0596
+  ("cannot borrow `changed` as mutable"). The `val` is a `let mut`: the struct is a value, as a data class is, so
+  the write changes the `val`'s copy, not `saved` (the guide's Kotlin chapter says so).
 
 ## [0.4.0] - 2026-12-22
 

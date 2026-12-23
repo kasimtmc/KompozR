@@ -46,3 +46,5 @@ package	notHere
 package	platformAutoOrder
 package	setSoftware
 package	software
+outside	DriverBlock	device::choice
+outside	GpuAttempt	device::choice

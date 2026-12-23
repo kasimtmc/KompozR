@@ -1,7 +1,7 @@
 //! A text field's model in Kotlin's syntax, as a Compose user writes it (a sample app's phone field): a state
 //! remembered with its text, `InputTransformation.byValue { current, proposed -> }` chained with
 //! `InputTransformation.maxLength`, an `OutputTransformation { … }` inserting separators, `state.edit { append(…);
-//! replace(…) }` — through `kompoz!` and in a `.kt` file (kompoz_file!), the transformations given to Material's
+//! replace(…) }` — through `kompoz!` and in a `.kr` file (kompoz_file!), the transformations given to Material's
 //! OutlinedTextField and typed into. The same behaviour crates/core/kompoz-foundation/tests/text_input.rs
 //! checks in Rust.
 
@@ -40,7 +40,7 @@ fn a_state_edited_from_a_launched_effect() {
     assert_eq!(text_of(&rule, "selam"), "Merhaba, dünya");
 }
 
-kompoz_file!("tests/kt/text_input.kt");
+kompoz_file!("tests/kr/text_input.kr");
 
 /// The text the phone field shows (its EditableText: the output transformation's).
 fn shown(rule: &KompozTestRule) -> String {

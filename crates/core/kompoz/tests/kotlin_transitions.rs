@@ -3,7 +3,7 @@
 //! `updateTransition(targetState =, label =)` and its `animateDp(label =) { }` / `animateFloat { }` by delegate,
 //! `rememberInfiniteTransition(label =).animateFloat(…)` by delegate, and `animateFloatAsState(…, animationSpec =
 //! tween(durationMillis =, easing =))`); a transition spec of a segment (`false isTransitioningTo true`), an
-//! `animateColor`, a `MutableTransitionState` remembered; and in a `.kt` file (kompoz_file!) a SeekableTransitionState
+//! `animateColor`, a `MutableTransitionState` remembered; and in a `.kr` file (kompoz_file!) a SeekableTransitionState
 //! seeked and animated from a coroutine, a child transition, a deferred transition state. The same behaviour
 //! crates/core/kompoz-animation/tests checks in Rust.
 
@@ -110,7 +110,7 @@ fn segment_specs_as_compose_writes_them() {
 
 // ---- kompoz_file! ------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/transitions.kt");
+kompoz_file!("tests/kr/transitions.kr");
 
 fn a_seekable_transition_in_a_kt_file() {
     let state = SeekableTransitionState(false);

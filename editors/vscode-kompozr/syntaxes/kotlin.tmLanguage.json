@@ -1,5 +1,5 @@
 {
-  "$comment": "Kotlin as KompozR's UI code has it (.kt files read by kompoz_file!, and the inside of kompoz! blocks): comments, strings with templates, numbers, annotations, keywords, declarations, calls, types, labels. With a scope name of its own, so that a Kotlin extension's source.kotlin is left alone.",
+  "$comment": "Kotlin as KompozR's UI code has it (.kr files read by kompoz_file!, and the inside of kompoz! blocks): comments, strings with templates, numbers, annotations, keywords, declarations, calls, types, labels. With a scope name of its own, so that a Kotlin extension's source.kotlin is left alone.",
   "name": "Kotlin (KompozR)",
   "scopeName": "source.kotlin.kompozr",
   "patterns": [
@@ -188,7 +188,7 @@
       }
     },
     "headers": {
-      "$comment": "package a.b, import plyg.kompozr.material3.Text, import plyg.kompozr.foundation.*, import a.B as C: the path a namespace (KompozR's packages, plyg.kompozr.<crate>)",
+      "$comment": "package a.b, import dev.kompozr.material3.Text, import dev.kompozr.foundation.*, import a.B as C: the path a namespace (KompozR's packages, dev.kompozr.<crate>)",
       "match": "\\b(package|import)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)(?:(\\.)(\\*))?(?:\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*))?",
       "captures": {
         "1": {

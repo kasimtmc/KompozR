@@ -4,10 +4,11 @@ KompozR'ın Kotlin yazımı, Compose uygulamalarının yazdığı Kotlin'dir; bi
 
 ## Nereye yazılır
 
-- `kompoz_file!("src/app.kt")` ile okunan bir `.kt` dosyasına (yol paketin klasöründen). Dosya düz Kotlin'dir: Kotlin'in izin verdiği her şey yazılabilir, çevirinin hataları dosyanın satırlarını söyler (`dosya:satır:sütun`). Rust'ın kendi derleyicisinin, dosyanın dönüştüğü Rust'taki hataları (bir tür uyuşmazlığı) `kompoz_file!` çağrısında görünür; kompoz-lsp onları Kotlin satırında gösterir.
+- `kompoz_file!("src/app.kr")` ile okunan bir `.kr` dosyasına (yol paketin klasöründen). Dosya düz Kotlin'dir: Kotlin'in izin verdiği her şey yazılabilir, çevirinin hataları dosyanın satırlarını söyler (`dosya:satır:sütun`). Rust'ın kendi derleyicisinin, dosyanın dönüştüğü Rust'taki hataları (bir tür uyuşmazlığı) `kompoz_file!` çağrısında görünür; kompoz-lsp onları Kotlin satırında gösterir.
+  KompozR'ın Kotlin dosyaları `.kt` değil `.kr` uzantılıdır (KompozR'ın ilk ve son harfleri): `.kt` dosyası JVM Kotlin'inindir, örneğin bir Android uygulamasının kotlinc'nin derlediği kendi Kotlin'i; düzenleyiciler ve araçlar ikisini birbirinden ayırır. `kompoz_file!` bir `.kt` dosyasını okumaz, adını değiştirmenizi söyler (`` `src/app.kt`: KompozR's Kotlin files are `.kr` now: rename it to `src/app.kr` ``).
 - Bir Rust kaynağındaki `kompoz! { … }` bloğuna. Bloğu önce Rust'ın sözcük çözümleyicisi okur; bu yüzden Kotlin'in izin verdiği birkaç şey yazılamaz: ters tırnaklı adlar (`` `fun name` ``), `\$` ve `\b` kaçışları, dört haneli `\u` (yerine `${'$'}`, `\u{8}`, `\u{41}` yazın), ters bölü içeren ham dizgiler, tırnaktan hemen önce gelen bir ad (`else"y"`). Makro yerine ne yazılacağını söyler.
 
-Bir paketin `.kt` dosyaları ve `kompoz!` blokları birbirlerini bir Kotlin paketinin bildirimleri gibi görür, paketin `pub` Rust öğelerini de görür; Rust da Kotlin'in bildirdiklerini görür. Burada bir Rust programının içinde Kotlin var ve ikisi birbirini çağırıyor:
+Bir paketin `.kr` dosyaları ve `kompoz!` blokları birbirlerini bir Kotlin paketinin bildirimleri gibi görür, paketin `pub` Rust öğelerini de görür; Rust da Kotlin'in bildirdiklerini görür. Burada bir Rust programının içinde Kotlin var ve ikisi birbirini çağırıyor:
 
 <!-- example: examples/kotlin_inline.rs -->
 ```rust
@@ -45,6 +46,12 @@ pub fn join_with(sep: &str, words: Vec<String>) -> String {
 
 `joinWith(", ", "a", "b")`, `joinWith()`, `joinWith(parts = arrayOf("p", "q"))` ve bir Kotlin fonksiyonunda (`fun f(vararg words: String)`) `joinWith("/", "start", *words)` hepsi onu çağırır.
 
+Rust'ın dilim aldığı yere (`&[String]`) verilen bir Kotlin `List`'i, öğeleridir; değişebilir bir listenin ya da bir fonksiyonun `List` parametresinin öğeleri o anki halleriyle verilir. Rust'ın herhangi bir yinelenebilir olarak aldığı bir `vararg` (`FileKitType.File(vararg extensions: String)` gibi, `S: Into<String>` ile `impl IntoIterator<Item = S>`) listeyi olduğu gibi alır (`FileKitType.File(listOf("png"))`); hiçbir şey verilmezse öğelerinin dönüştüğü türden boş bir listedir.
+
+Paketin `KotlinProperties` türeten ve bütün alanları görünür olan bir `pub` yapısı, orada bir Kotlin data class'ıdır. `DeviceSettings(clipboard = true, batteryAlerts = false)` onu alanlarını adlarıyla (ya da sırasıyla) vererek kurar; verilmeyen alanlar yapının `Default`'undan gelir (türetilmiş olsun, paketin herhangi bir yerinde elle yazılmış olsun); `Default`'u yoksa hata eksik alanları sayar. `saved.copy(clipboard = false)`, o alanları değişmiş bir kopyadır. Alanları özellikleridir; `#[kotlin(set)]` (bir alanda, ya da hepsi için yapının üstünde) onları yazılabilir yapar.
+
+Değerleri, bir data class'ınkiler gibi Rust'ın değerleridir: `val changed = saved`, `saved`'in bir kopyasıdır ve `#[kotlin(set)]` bir alanda `changed.clipboard = false` yalnızca o kopyayı değiştirir (çeviri böyle bir `val`'ı `let mut` yapar). Sınıfın paylaşılan bir nesne olduğu Kotlin'de `saved` da değişirdi; `saved`'in tuttuğunu değiştirmek için onu `var` yapıp yeniden atayın (`saved = saved.copy(clipboard = false)`).
+
 ## Neler çevrilir
 
 Oluşturulabilirler ve Compose'un API'sinin aldığı her şey (adlı ve varsayılan bağımsız değişkenler, sondaki lambdalar, `RowScope.() -> Unit` gibi alıcılar, `Modifier` zincirleri, duruma `by` ile devretme) ve Kotlin'in kendisi: sınıflar (data, enum, sealed, open, abstract, inner, soysal, bildirim yerinde değişkenlikle), arayüzler, nesneler ve eşlik eden nesneler, uzantı işlevleri ve özellikleri, işleçler, aşırı yüklemeler, `when`, `try`/`catch`/`finally` ve `throw`, lambdalardan `return@label`, `suspend` işlevler ve eşyordamlar, `Flow`, kapsam işlevleri, standart kitaplığın koleksiyonları ve dizgileri, `kotlin.time.Duration`, `@Preview` ve `@PreviewParameter`.
@@ -73,13 +80,13 @@ Kotlin'in kendi türlerindeki değişkenlik geçerlidir: bir `List<Dog>` bir `Li
 
 Aynı küçük program iki yazımla; bir data class, bir sealed interface ve bir uzantı işleviyle:
 
-<!-- example: kt/kotlin_syntax/tasks.kt -->
+<!-- example: kr/kotlin_syntax/tasks.kr -->
 ```kotlin
 package guide.kotlin
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 data class Task(val title: String, val done: Boolean = false)
 
@@ -165,35 +172,37 @@ pub fn TaskList(tasks: Vec<Task>, filter: Filter) {
 
 Kotlin yazımı Compose'un değil, KompozR'ın kendi adlarını kullanır.
 
-- **Paketler.** Her crate, `plyg.kompozr` altında bir pakettir: crate'in adından `kompoz-` atılır, `-` yerine `.` gelir. Bir crate'in herkese açık her adı, hangi Rust modülünde olursa olsun, kendi paketindedir.
+- **Paketler.** Her crate, `dev.kompozr` altında bir pakettir: crate'in adından `kompoz-` atılır, `-` yerine `.` gelir. Bir crate'in herkese açık her adı, hangi Rust modülünde olursa olsun, kendi paketindedir.
 
   | Crate | Paket | Örnek |
   | --- | --- | --- |
-  | kompoz-runtime | `plyg.kompozr.runtime` | `import plyg.kompozr.runtime.remember` |
-  | kompoz-graphics | `plyg.kompozr.graphics` | `import plyg.kompozr.graphics.Color`, `….dp` |
-  | kompoz-text | `plyg.kompozr.text` | `import plyg.kompozr.text.TextStyle` |
-  | kompoz-ui | `plyg.kompozr.ui` | `import plyg.kompozr.ui.Modifier` |
-  | kompoz-foundation | `plyg.kompozr.foundation` | `import plyg.kompozr.foundation.*` |
-  | kompoz-animation | `plyg.kompozr.animation` | `import plyg.kompozr.animation.AnimatedVisibility` |
-  | kompoz-material3 | `plyg.kompozr.material3` | `import plyg.kompozr.material3.Text` |
-  | kompoz-material3-adaptive | `plyg.kompozr.material3.adaptive` | `import plyg.kompozr.material3.adaptive.*` |
-  | kompoz-material-icons-core | `plyg.kompozr.material.icons.core` | `import plyg.kompozr.material.icons.core.Icons` |
-  | kompoz-coroutines | `plyg.kompozr.coroutines` | `import plyg.kompozr.coroutines.LaunchedEffect` |
-  | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `plyg.kompozr.lifecycle`, `plyg.kompozr.navigation`, … | |
-  | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
-  | kompoz-media-player, kompoz-media-engine | `plyg.kompozr.media.player`, `plyg.kompozr.media.engine` | `import plyg.kompozr.media.player.VideoPlayerSurface` |
-  | kompoz-media-session, kompoz-media-control, kompoz-audio-player | `plyg.kompozr.media.session`, `plyg.kompozr.media.control`, `plyg.kompozr.audio.player` | `import plyg.kompozr.media.session.MediaSessionEffect` |
-  | kompoz-media-hls, kompoz-media-dash, kompoz-media-smoothstreaming | `plyg.kompozr.media.hls`, `plyg.kompozr.media.dash`, `plyg.kompozr.media.smoothstreaming` | `import plyg.kompozr.media.hls.HlsFormat` |
-  | kompoz-vico | `plyg.kompozr.vico` | `import plyg.kompozr.vico.CartesianChartHost` |
-  | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
+  | kompoz-runtime | `dev.kompozr.runtime` | `import dev.kompozr.runtime.remember` |
+  | kompoz-graphics | `dev.kompozr.graphics` | `import dev.kompozr.graphics.Color`, `….dp` |
+  | kompoz-text | `dev.kompozr.text` | `import dev.kompozr.text.TextStyle` |
+  | kompoz-ui | `dev.kompozr.ui` | `import dev.kompozr.ui.Modifier` |
+  | kompoz-foundation | `dev.kompozr.foundation` | `import dev.kompozr.foundation.*` |
+  | kompoz-animation | `dev.kompozr.animation` | `import dev.kompozr.animation.AnimatedVisibility` |
+  | kompoz-material3 | `dev.kompozr.material3` | `import dev.kompozr.material3.Text` |
+  | kompoz-material3-adaptive | `dev.kompozr.material3.adaptive` | `import dev.kompozr.material3.adaptive.*` |
+  | kompoz-material-icons-core | `dev.kompozr.material.icons.core` | `import dev.kompozr.material.icons.core.Icons` |
+  | kompoz-coroutines | `dev.kompozr.coroutines` | `import dev.kompozr.coroutines.LaunchedEffect` |
+  | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `dev.kompozr.lifecycle`, `dev.kompozr.navigation`, … | |
+  | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `dev.kompozr.webview`, `dev.kompozr.filekit`, … | |
+  | kompoz-media-player, kompoz-media-engine | `dev.kompozr.media.player`, `dev.kompozr.media.engine` | `import dev.kompozr.media.player.VideoPlayerSurface` |
+  | kompoz-media-session, kompoz-media-control, kompoz-audio-player | `dev.kompozr.media.session`, `dev.kompozr.media.control`, `dev.kompozr.audio.player` | `import dev.kompozr.media.session.MediaSessionEffect` |
+  | kompoz-media-hls, kompoz-media-dash, kompoz-media-smoothstreaming | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `import dev.kompozr.media.hls.HlsFormat` |
+  | kompoz-vico | `dev.kompozr.vico` | `import dev.kompozr.vico.CartesianChartHost` |
+  | kompoz-test | `dev.kompozr.test` | `import dev.kompozr.test.createKompozRule` |
 
-  Joker (`import plyg.kompozr.material3.*`) bütün bir paketi alır. Kotlin'in kendi paketleri olduğu gibi kalır: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`) ve KompozR'ın sağladığı JVM ve Android sınıfları (`java.util.Locale`, `android.os.Build`); sizin paketleriniz de öyle.
+  **`plyg.kompozr`'dan geçiş.** 0.4.0'a dek paketler `plyg.kompozr` altındaydı (`import plyg.kompozr.material3.Text`); artık aynı kuralla `dev.kompozr` altındalar, KompozR'ın Android sınıflarının 0.4.0'dan beri olduğu gibi. İçe aktarımlarınızda `plyg.kompozr` yerine `dev.kompozr` yazın: `plyg.kompozr.material3.Text` → `dev.kompozr.material3.Text`, `plyg.kompozr.media.player.*` → `dev.kompozr.media.player.*`. Eski bir içe aktarım yine çevrilir, satırında tek bir uyarıyla: "`plyg.kompozr.material3` is now `dev.kompozr.material3` (`plyg.kompozr` imports are deprecated and removed in a later release): use `import dev.kompozr.material3.Text`". kompoz-lsp'nin hızlı düzeltmesi onu yeniden yazar (bütün dosyanın düzeltmesi ya da kaydederken `source.fixAll` hepsini yazar). Sonraki bir sürüm `plyg.kompozr` içe aktarımlarını kaldırır: o zaman derleme hatası olurlar.
 
-  İki paketin de sahip olduğu bir ad, dosya ötekini almadıkça ön yüklemenin kastettiğidir: `RepeatMode` animasyonlarınkidir (`RepeatMode.Reverse`); `import plyg.kompozr.media.engine.RepeatMode` onu o dosyada video oynatıcınınki yapar, Kotlin'de açık içe aktarma kazandığı gibi. İçe aktarma olmadan da yalnızca ötekinde olan bir üye onu bulur (`playerState.repeatMode = RepeatMode.ALL`).
+  Joker (`import dev.kompozr.material3.*`) bütün bir paketi alır. Kotlin'in kendi paketleri olduğu gibi kalır: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`) ve KompozR'ın sağladığı JVM ve Android sınıfları (`java.util.Locale`, `android.os.Build`); sizin paketleriniz de öyle.
+
+  İki paketin de sahip olduğu bir ad, dosya ötekini almadıkça ön yüklemenin kastettiğidir: `RepeatMode` animasyonlarınkidir (`RepeatMode.Reverse`); `import dev.kompozr.media.engine.RepeatMode` onu o dosyada video oynatıcınınki yapar, Kotlin'de açık içe aktarma kazandığı gibi. İçe aktarma olmadan da yalnızca ötekinde olan bir üye onu bulur (`playerState.repeatMode = RepeatMode.ALL`).
 - **Compose değil, Kompoz.** Compose'ta Compose ya da Composable diyen ek açıklamalar ve API adları burada Kompoz ve Kompozable der: `@Kompozable`, `@ReadOnlyKompozable`, `@NonRestartableKompozable`, `createKompozRule()`, `KompozTimeoutException`, bir gezinme grafiğinin `kompozable<Route> { }`'i; kaynakların klasörü ve makrosu da öyle, `kompozResources/` ve `kompoz_resources!()` ([Kaynaklar](09-resources.md)).
-- **Yalnız bu adlar.** Bir `androidx.*` içe aktarımı, bir KompozR crate'inin uyarladığı kütüphanenin içe aktarımı (`org.jetbrains.compose.resources.*`, `io.github.vinceglb.filekit.*`, …), yanlış paketten alınan bir ad ya da `@Composable`, ne yazılacağını söyleyen bir derleme hatasıdır: "`import androidx.compose.ui.graphics.Color` is Compose's package: use `import plyg.kompozr.graphics.Color`", "`@Composable` is Compose's name: use `@Kompozable`". Bir Compose uygulamasından yapıştırılan kod bunlara uyularak KompozR'ın olur (kompoz-lsp onları yazarken gösterir).
-- **Eklemediğiniz bir kütüphane.** Kotlin kodunun bulduğu adlar, crate'inizin bağımlı olduğu kütüphanelerinkidir: her biri API dizininin kendi parçasını (`kompoz-index/` klasörünü) getirir ve derleme, bağımlılıklarınızdaki kütüphanelerin parçalarını okur. KompozR'ın eklemediğiniz bir kütüphanesinin adı, Rust'ın yalnızca adın bulunamadığını söyleyeceği yerde, neyin ekleneceğini söyleyen bir derleme hatasıdır: "`VideoPlayerSurface` needs the `media` library (feature `media` of `kompoz`)", açmak için gereken satırla birlikte, `kompoz = { …, features = ["media"] }`; paketinin içe aktarımı da aynısını söyler ("`import plyg.kompozr.media.player.VideoPlayerSurface`: `plyg.kompozr.media.player` needs the `media` library …"). `kompoz` crate'i üzerinden, özelliklerinden birinin arkasındaki bir kütüphane crate derlenirken denetlenir: özellik kapalıysa hata aynı iletidir. Bağımlılığı ya da özelliği eklemek düzeltmenin tamamıdır; bir özelliği açmak yalnızca ad ekler, kullandığınız bir adın anlamını hiçbir zaman değiştirmez.
-- **Kullanımdan kalkanlar.** "Kullanımdan kalkacak" diye işaretlenmiş bir KompozR API'si (Rust'ta `#[deprecated]`), Kotlin kodun onu kullandığı yerde yerine geleni söyleyerek uyarır: `kompoz! { }` bloğunda senin satırında, `.kt` dosyası için `kompoz_file!` satırında (rustc yalnızca Rust dosyalarının içini gösterebilir; `.kt` dosyasındaki satırı kompoz-lsp yazarken gösterir); işlevin üstündeki `@Suppress("DEPRECATION")` Kotlin'deki gibi susturur. Kendi işlevine yazdığın `@Deprecated("Use Greeting", ReplaceWith("Greeting(name)"))`, Rust'ın `#[deprecated(note = "Use Greeting (replace with `Greeting(name)`)")]`'i olur; kullanımları Kotlin'de de Rust'ta da uyarır (`level` hep uyarıdır: rustc'nin kullanımdan kalkma hatası yoktur).
+- **Yalnız bu adlar.** Bir `androidx.*` içe aktarımı, bir KompozR crate'inin uyarladığı kütüphanenin içe aktarımı (`org.jetbrains.compose.resources.*`, `io.github.vinceglb.filekit.*`, …), yanlış paketten alınan bir ad ya da `@Composable`, ne yazılacağını söyleyen bir derleme hatasıdır: "`import androidx.compose.ui.graphics.Color` is Compose's package: use `import dev.kompozr.graphics.Color`", "`@Composable` is Compose's name: use `@Kompozable`". Bir Compose uygulamasından yapıştırılan kod bunlara uyularak KompozR'ın olur (kompoz-lsp onları yazarken gösterir).
+- **Eklemediğiniz bir kütüphane.** Kotlin kodunun bulduğu adlar, crate'inizin bağımlı olduğu kütüphanelerinkidir: her biri API dizininin kendi parçasını (`kompoz-index/` klasörünü) getirir ve derleme, bağımlılıklarınızdaki kütüphanelerin parçalarını okur. KompozR'ın eklemediğiniz bir kütüphanesinin adı, Rust'ın yalnızca adın bulunamadığını söyleyeceği yerde, neyin ekleneceğini söyleyen bir derleme hatasıdır: "`VideoPlayerSurface` needs the `media` library (feature `media` of `kompoz`)", açmak için gereken satırla birlikte, `kompoz = { …, features = ["media"] }`; paketinin içe aktarımı da aynısını söyler ("`import dev.kompozr.media.player.VideoPlayerSurface`: `dev.kompozr.media.player` needs the `media` library …"). `kompoz` crate'i üzerinden, özelliklerinden birinin arkasındaki bir kütüphane crate derlenirken denetlenir: özellik kapalıysa hata aynı iletidir. Bağımlılığı ya da özelliği eklemek düzeltmenin tamamıdır; bir özelliği açmak yalnızca ad ekler, kullandığınız bir adın anlamını hiçbir zaman değiştirmez.
+- **Kullanımdan kalkanlar.** "Kullanımdan kalkacak" diye işaretlenmiş bir KompozR API'si (Rust'ta `#[deprecated]`), Kotlin kodun onu kullandığı yerde yerine geleni söyleyerek uyarır: `kompoz! { }` bloğunda senin satırında, `.kr` dosyası için `kompoz_file!` satırında (rustc yalnızca Rust dosyalarının içini gösterebilir; `.kr` dosyasındaki satırı kompoz-lsp yazarken gösterir); işlevin üstündeki `@Suppress("DEPRECATION")` Kotlin'deki gibi susturur. Kendi işlevine yazdığın `@Deprecated("Use Greeting", ReplaceWith("Greeting(name)"))`, Rust'ın `#[deprecated(note = "Use Greeting (replace with `Greeting(name)`)")]`'i olur; kullanımları Kotlin'de de Rust'ta da uyarır (`level` hep uyarıdır: rustc'nin kullanımdan kalkma hatası yoktur).
 - **Onay ek açıklaması yok.** KompozR'da deneysel API'ler için onay işaretleri yoktur: Compose'ta deneysel olan bir API (`TopAppBar`, `ModalBottomSheet`, Expressive bileşenleri, …) öbürleri gibi kullanılır, `@OptIn(ExperimentalMaterial3Api::class)` yazılmaz; Compose'un onu deneysel saydığını Rust belgesi söyler. Compose'tan uyarlanan kod onaylarını koruyabilir: herhangi bir sınıfla `@OptIn(…)` (yazıldığı gibi Compose'un `ExperimentalComposeUiApi`'si de), `@file:OptIn(…)`, bir bildirimi işaretleyen bir onay işareti (`@ExperimentalMaterial3Api`) ve bir işaretin içe aktarımı kabul edilir ve yok sayılır.
 
 İçe aktarımlar denetlenir ama gerekmez: bir ad içe aktarılsa da aktarılmasa da bulunur (Rust modülünün `use kompoz::prelude::*;`'ı API'yi getirir), Kotlin'in bir paketin adlarını bulduğu gibi.

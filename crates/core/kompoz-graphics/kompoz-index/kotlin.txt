@@ -4203,3 +4203,45 @@ package	xyzInViewingConditions
 package	y
 package	yFromLstar
 package	z
+outside	Adaptation	colorspace
+outside	Adapted	colorspace
+outside	ColorModel	colorspace
+outside	ColorSpace	colorspace
+outside	Connector	colorspace
+outside	ContrastCurve	material_color::dynamiccolor
+outside	CudaFrame	external
+outside	CudaTarget	external
+outside	DeltaConstraint	material_color::dynamiccolor
+outside	DislikeAnalyzer	material_color::dislike
+outside	DmaBufPlane	external
+outside	DynamicColor	material_color::dynamiccolor
+outside	DynamicColorBuilder	material_color::dynamiccolor
+outside	ExternalBuffer	external
+outside	ExternalImage	external
+outside	ExternalImports	external
+outside	Hct	material_color::hct
+outside	HdrMetadata	colorimetry
+outside	Lab	colorspace
+outside	Matrix3	colorimetry
+outside	NativeHandle	external
+outside	Oklab	colorspace
+outside	PlanarFormat	external
+outside	PlaneBytes	external
+outside	PlaneLayout	external
+outside	PointProviderLab	material_color::quantize
+outside	QuantizerCelebi	material_color::quantize
+outside	QuantizerMap	material_color::quantize
+outside	QuantizerResult	material_color::quantize
+outside	RenderIntent	colorspace
+outside	Rgb	colorspace
+outside	SchemeFn	material_color::dynamiccolor
+outside	Score	material_color::score
+outside	SdrCurve	colorimetry
+outside	TemperatureCache	material_color::temperature
+outside	TonalPalette	material_color::palettes
+outside	ToneDeltaPair	material_color::dynamiccolor
+outside	TonePolarity	material_color::dynamiccolor
+outside	TransferParameters	colorspace
+outside	WallpaperColors	material_color::wallpaper
+outside	WhitePoint	colorspace
+outside	Xyz	colorspace

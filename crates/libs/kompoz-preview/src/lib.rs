@@ -78,7 +78,7 @@ pub use kompoz_macros::{
     preview, preview_dynamic_colors, preview_font_scale, preview_light_dark, preview_screen_sizes,
 };
 // (Compose's package androidx.compose.ui.tooling.preview has the providers beside `@Preview`: so has this crate, the
-// Kotlin syntax's `plyg.kompozr.preview`)
+// Kotlin syntax's `dev.kompozr.preview`)
 pub use kompoz_ui::tooling::preview::{PreviewParameterProvider, datasource};
 
 /// What `#[preview]`'s expansion names (not for apps).

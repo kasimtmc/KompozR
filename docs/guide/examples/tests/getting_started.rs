@@ -8,7 +8,7 @@ use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/getting_started/app.kt");
+    kompoz_file!("kr/getting_started/app.kr");
 }
 
 #[path = "../rs/getting_started/app.rs"]

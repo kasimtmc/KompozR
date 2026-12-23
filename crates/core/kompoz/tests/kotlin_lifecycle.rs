@@ -1,7 +1,7 @@
 //! Lifecycles in Kotlin's syntax, as a Compose user writes them: a sample app's KitchenForms
 //! (`state_forms_as_kotlin_writes_them`: its lifecycle lines — `collectAsStateWithLifecycle()` as a member,
 //! `LocalLifecycleOwner.current.lifecycle.currentStateAsState()`, `Lifecycle.State.RESUMED` — and the rest of it) and
-//! lifecycle-runtime-compose's samples from kt/lifecycle.kt (kompoz_file!); the rest of the API as an app writes it
+//! lifecycle-runtime-compose's samples from kr/lifecycle.kr (kompoz_file!); the rest of the API as an app writes it
 //! (LifecycleForms: the effects with their scopes' `onStopOrDispose { }`/`onPauseOrDispose { }`, `dropUnless…`,
 //! `LifecycleEventObserver { source, event -> }`, `Lifecycle.Event.upTo`, `repeatOnLifecycle`, `withStarted`,
 //! `flowWithLifecycle`, `lifecycleScope`). The same behaviour crates/core/kompoz-lifecycle/tests/lifecycle.rs checks in
@@ -62,12 +62,12 @@ fn analytics() -> LoggedAnalytics {
     LoggedAnalytics(Rc::default())
 }
 
-kompoz_file!("tests/kt/lifecycle.kt");
+kompoz_file!("tests/kr/lifecycle.kr");
 
 // ---- the rest of the API as an app writes it ------------------------------------------------------------------------
 
 kompoz! {
-    // The effects as the samples' local Analytics write them (kt/lifecycle.kt: functions of their samples, called by
+    // The effects as the samples' local Analytics write them (kr/lifecycle.kr: functions of their samples, called by
     // none), in one composable of the app's, reporting to a log of Rust's.
     @Kompozable
     fun ScreenAnalytics(dataAnalytics: LoggedAnalytics) {

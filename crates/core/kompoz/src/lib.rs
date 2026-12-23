@@ -1,7 +1,7 @@
 //! KompozR — a cross-platform application framework for Rust with Jetpack Compose's runtime, Material 3, navigation,
 //! lifecycle and tooling — under one name: its crates as modules (`kompoz::runtime`, `kompoz::ui`, …), a [`prelude`]
 //! for what an app writes with, and Kotlin's syntax: [`kompoz!`] (Kotlin declarations in a Rust source) and
-//! [`kompoz_file!`] (a `.kt` file's).
+//! [`kompoz_file!`] (a `.kr` file's).
 //!
 //! ```ignore
 //! use kompoz::prelude::*;
@@ -23,7 +23,7 @@
 //! The Kotlin syntax translates Kotlin as Compose apps write it: composables, classes (data, enum, sealed, open and
 //! abstract, inner, generic), interfaces and objects, companions, extension functions and properties, delegates,
 //! overloads, operators, exceptions, suspending functions, jumps out of lambdas (what differs from Kotlin, and why:
-//! kompoz-kotlin's `codegen` docs). The declarations of a crate's other `kompoz!` blocks and `.kt` files are seen as
+//! kompoz-kotlin's `codegen` docs). The declarations of a crate's other `kompoz!` blocks and `.kr` files are seen as
 //! a package's are. Exceptions and jumps out of lambdas unwind: keep `panic = "unwind"` (Rust's default). For the
 //! editor: `kompoz-lsp`, the language server (VS Code and CLion/RustRover plugins under `editors/`, Kate through
 //! `kompoz-lsp --kate`).
@@ -528,7 +528,7 @@ pub mod prelude {
     // (stage 19: io.github.alexzhirkevich.qrose{,.options,.options.dsl})
     #[cfg(feature = "qr")]
     pub use kompoz_qr::prelude::*;
-    // (stage 19 WP-N: plyg.kompozr.scaling — SmoothScaling, fluid, AdaptiveRow…)
+    // (stage 19 WP-N: dev.kompozr.scaling — SmoothScaling, fluid, AdaptiveRow…)
     #[cfg(feature = "scaling")]
     pub use kompoz_scaling::prelude::*;
     // (stage 19: dev.kompozr.motion, KompozR's own)
@@ -574,7 +574,7 @@ pub mod prelude {
     // (stage 17: dev.nucleusframework.mediaplayer — rememberVideoPlayerState, VideoPlayerSurface, MediaItem,
     // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
     // prelude's the animations' as before — the Kotlin syntax names the player's by its path, or by the file's import
-    // of `plyg.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
+    // of `dev.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
     #[cfg(feature = "media")]
     pub use kompoz_media_player::prelude::*;
     // (stage 17 V6b: dev.nucleusframework.mediaplayer.session — MediaSessionEffect, MediaSessionBinding,
@@ -582,7 +582,7 @@ pub mod prelude {
     // dev.nucleusframework.media.control — MediaControlService, MediaControlEvent, MediaMetadata… —; both media-engine
     // and media-control have a `MediaPlaybackState`: the prelude's is the playback's, the media center's named by its
     // path — `kompoz::media_control::MediaPlaybackState`, or the Kotlin syntax's import of
-    // `plyg.kompozr.media.control.MediaPlaybackState`: the index's `PRELUDE_PICKS`)
+    // `dev.kompozr.media.control.MediaPlaybackState`: the index's `PRELUDE_PICKS`)
     #[cfg(feature = "media")]
     pub use kompoz_audio_player::prelude::*;
     #[cfg(feature = "media-control")]
@@ -592,12 +592,12 @@ pub mod prelude {
     // (stage 18: androidx.media3.effect and .transformer — Effect, HslAdjustment, Presentation, OverlayEffect…,
     // Transformer, EditedMediaItem…; Media3's `MediaItem` and `Composition` are the transformer's, the prelude's the
     // player's and the runtime's: named by their path, or the Kotlin syntax's import of
-    // `plyg.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
+    // `dev.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
     #[cfg(feature = "media")]
     pub use kompoz_media_effect::prelude::*;
     #[cfg(feature = "media")]
     pub use kompoz_media_transformer::prelude::*;
-    // (stage 19: plyg.kompozr.mpv — MpvPlayer, rememberMpvPlayerState, MpvPlayerState, MpvSurfaceType, MpvNode…)
+    // (stage 19: dev.kompozr.mpv — MpvPlayer, rememberMpvPlayerState, MpvPlayerState, MpvSurfaceType, MpvNode…)
     #[cfg(feature = "mpv")]
     pub use kompoz_mpv::prelude::*;
 

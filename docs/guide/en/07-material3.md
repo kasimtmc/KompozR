@@ -6,18 +6,18 @@
 
 `Scaffold` places a screen's bars, its floating action button and its snackbars, and gives its content the space they leave as padding.
 
-<!-- example: kt/material3/scaffold.kt -->
+<!-- example: kr/material3/scaffold.kr -->
 ```kotlin
 package guide.material
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Add
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Add
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun NotesScreen() {
@@ -98,17 +98,17 @@ pub fn NotesScreen() {
 
 `MaterialTheme` gives its content a color scheme, a typography and shapes; components read their colors from it. Here the app's own colors follow the system's light or dark theme (each platform's own setting: the XDG portal, Windows' and macOS's appearance, Android's night mode, the browser's `prefers-color-scheme`).
 
-<!-- example: kt/material3/theme.kt -->
+<!-- example: kr/material3/theme.kr -->
 ```kotlin
 package guide.material
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.sp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.FontFamily
-import plyg.kompozr.ui.isSystemInDarkTheme
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.sp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.FontFamily
+import dev.kompozr.ui.isSystemInDarkTheme
 
 private val Light = lightColorScheme(primary = Color(0xFF00629D), secondary = Color(0xFF50606F))
 private val Dark = darkColorScheme(primary = Color(0xFF9BCBFF), secondary = Color(0xFFB8C8DA))
@@ -190,16 +190,16 @@ pub fn ThemedButton() {
 - Slider thumbs for the `thumb` slot: `SunThumb` (a disc with rays: their count, length and width; `SunRayMotion` turns them, pulses them, or both), `HaloThumb` and `MorphThumb` (a Material shape that morphs while it is held). Each grows while it is pressed or dragged.
 - Marks on a track without steps: `SliderDefaults.MarkedTrack(state, SliderMarks.evenly(3))`, or marks at fractions (`SliderMarks.at(…)`) or at values (`SliderMarks.values(…)`). The value still moves freely. Compose's own `SliderDefaults.Track` is unchanged.
 
-<!-- example: kt/material3/motion.kt -->
+<!-- example: kr/material3/motion.kr -->
 ```kotlin
 package guide.material
 
 import dev.kompozr.motion.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // An upload: KompozR's own striped bar while it is under way, a sun for the slider's thumb, and marks at its
 // quarters without holding the value to them.

@@ -1,4 +1,4 @@
-//! (stage 18 E) Vico's charts in Kotlin (kt/vico.kt, kt/vico_fills.kt): its nested names (`VerticalAxis.ItemPlacer.
+//! (stage 18 E) Vico's charts in Kotlin (kr/vico.kr, kr/vico_fills.kr): its nested names (`VerticalAxis.ItemPlacer.
 //! step`), its `Fill` and `Insets` by the file's import, a series' numbers and gaps, its interfaces implemented.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -8,18 +8,18 @@ mod common;
 use kompoz::prelude::*;
 use kompoz::test::{KompozTestRule, RecordingCanvas};
 
-kompoz_file!("tests/kt/vico.kt");
+kompoz_file!("tests/kr/vico.kr");
 
 // (a module of its own: `Fill` by its name, beside Compose's as another)
 mod fills {
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("tests/kt/vico_fills.kt");
+    kompoz::kompoz_file!("tests/kr/vico_fills.kr");
 }
 
 // (scrolling, markers, legends, candlesticks, pies)
 mod more {
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("tests/kt/vico_more.kt");
+    kompoz::kompoz_file!("tests/kr/vico_more.kr");
 }
 
 fn draw(content: impl Fn() + 'static) -> RecordingCanvas {

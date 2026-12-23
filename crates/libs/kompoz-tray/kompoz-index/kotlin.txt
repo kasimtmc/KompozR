@@ -103,3 +103,10 @@ package	tray
 package	trayBackend
 package	trays
 package	version
+outside	NoTrayAction	
+outside	RecordingTray	
+outside	StatusNotifier	linux
+outside	TrayBackend	
+outside	TrayEvent	
+outside	TrayIcon	
+outside	TrayRequest	

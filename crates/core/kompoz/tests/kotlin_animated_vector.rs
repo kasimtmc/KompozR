@@ -1,6 +1,6 @@
 //! Animated vectors in Kotlin's syntax, as a Compose user writes them: `Image(rememberAnimatedVectorPainter(
 //! animatedImageVector = …, atEnd = atEnd), …)` played to its end and back (each frame what the image's
-//! `vector_at` says); and in a `.kt` file (kompoz_file!) Compose's AnimatedVectorSample (its image read from XML,
+//! `vector_at` says); and in a `.kr` file (kompoz_file!) Compose's AnimatedVectorSample (its image read from XML,
 //! Kotlin's `Result.getOrThrow()`, toggled by a click) and a failed read as Kotlin reads a Result. The same behaviour
 //! crates/libs/kompoz-animation-graphics/tests checks in Rust.
 
@@ -78,7 +78,7 @@ fn animated_vector_painter_as_compose_writes_it() {
 
 // ---- kompoz_file! ------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/animated_vector.kt");
+kompoz_file!("tests/kr/animated_vector.kr");
 
 fn the_animated_vector_sample_in_a_kt_file() {
     let seen = Rc::new(RefCell::new(Vec::<(bool, VectorPainter)>::new()));

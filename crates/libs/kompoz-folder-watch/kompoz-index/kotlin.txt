@@ -91,3 +91,6 @@ package	stop
 package	take
 package	to
 package	watch
+outside	FolderEventSink	
+outside	FolderWatchBackend	
+outside	FolderWatchHandle	

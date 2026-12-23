@@ -1,7 +1,7 @@
 //! The state-based text fields in Kotlin's syntax, as a Compose user writes them: a single-line BasicTextField with
 //! its keyboard's action key and a handler of it (`onKeyboardAction = { performDefaultAction -> … }`), one decorated
 //! by a `TextFieldDecorator { innerTextField -> … }`, a BasicSecureTextField hiding its text, and a sample
-//! app's fields on them — through `kompoz!`; and in a `.kt` file
+//! app's fields on them — through `kompoz!`; and in a `.kr` file
 //! (kompoz_file!) a `KeyboardActionHandler { … }` moving the focus on, a secure field with an obfuscation character
 //! of its own and a lambda as its decorator, and a phone field — the sample app's fields Material's
 //! OutlinedTextField as it writes them (kotlin_material_fields.rs has the whole of those Compose sources). The same
@@ -187,7 +187,7 @@ fn text_fields_as_compose_writes_them() {
     assert_eq!(bounds(&rule, "mesaj").height(), 32.0 + 4.0 * line);
 }
 
-kompoz_file!("tests/kt/text_field.kt");
+kompoz_file!("tests/kr/text_field.kr");
 
 /// A `KeyboardActionHandler { … }` on a field whose action is Next: its default action moves the focus to the
 /// password field, whose characters are its own obfuscation character.

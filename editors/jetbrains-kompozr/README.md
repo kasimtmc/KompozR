@@ -1,21 +1,21 @@
 # KompozR for RustRover and CLion
 
 For [KompozR](https://github.com/kasimtmc/kompozr)'s UI code, written in Kotlin's syntax: inside `kompoz! { … }`
-blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.kt")`.
+blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.kr")`.
 
-- **kompoz-lsp**, KompozR's language server, is started for `.kt` files and for Rust sources with `kompoz!` (or
+- **kompoz-lsp**, KompozR's language server, is started for `.kr` files and for Rust sources with `kompoz!` (or
   `kompoz_file!`) in them, as `kompoz-lsp --lsp --no-rust-analyzer`: the IDE's own Rust support keeps the Rust, the
   server the Kotlin (the generator's errors on the Kotlin's lines, and rustc's through its shadow-project bridge;
   hovers, completion, going to definitions). The IDE asks it for its colors (semantic tokens) in these files, the
   Kotlin's.
-- **`.kt` files** are highlighted with the plugin's Kotlin grammar, a TextMate bundle (the VS Code extension's
+- **`.kr` files** are highlighted with the plugin's Kotlin grammar, a TextMate bundle (the VS Code extension's
   grammar, `editors/vscode-kompozr/syntaxes/kotlin.tmLanguage.json`): RustRover and CLion have no Kotlin of their
   own. The VS Code extension's injection for `kompoz!` has no counterpart here: a `.rs` file is the Rust plugin's,
   highlighted by its own lexer, not TextMate, so the Kotlin in a `kompoz!` block takes its colors from the server's
   semantic tokens.
-- **KompozR's own names**: the Kotlin imports KompozR's names from `plyg.kompozr.<crate>` (`kompoz-material3`'s
-  from `plyg.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
-  after `@`) adds its import to a `.kt` file; an `import` line is completed package by package; snippets write a
+- **KompozR's own names**: the Kotlin imports KompozR's names from `dev.kompozr.<crate>` (`kompoz-material3`'s
+  from `dev.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
+  after `@`) adds its import to a `.kr` file; an `import` line is completed package by package; snippets write a
   `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
   quick fixes (Alt+Enter) write KompozR's, one by one or the whole file at once.
 - **Previews**: the KompozR Previews tool window (on the right; Tools, Show KompozR Previews) shows the selected

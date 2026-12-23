@@ -59,7 +59,7 @@ kompoz = { version = "0.4", features = ["material3", "test"] }
 
 Apps write KompozR in Kotlin's syntax too (`kompoz_file!`, `kompoz! { … }`). What the Kotlin front end knows of a library is its **index fragments**, shipped in the package beside its manifest: `kompoz-index/kotlin.txt` (its items, their Kotlin names, parameters and defaults) and `kompoz-index/macros.txt` (what the macros rewrite). The front end finds them in the app's dependencies as it compiles.
 
-- Its Kotlin package is your own reverse domain (`com.example.calendar`), never `androidx.*`, `dev.kompozr.*` or `plyg.kompozr.*`.
+- Its Kotlin package is your own reverse domain (`com.example.calendar`), never `androidx.*` or `dev.kompozr.*` (nor `plyg.kompozr.*`, KompozR's old root, whose imports still translate as `dev.kompozr`'s until a later release removes them).
 - Ship `kompoz-index/` with the crate (a narrowed `include` in `[package]` lists it).
 - KompozR writes its own crates' fragments with `cargo xtask kotlin-index`. The `kompoz` tool doesn't yet write a third party's (planned as `kompoz index`, with its Kotlin package taken from the manifest): until it does, a third party's library is called from Rust's syntax, and a Kotlin file names it through a Rust block. [The known limits](../../limits.md) say where this stands.
 

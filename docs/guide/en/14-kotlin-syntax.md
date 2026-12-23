@@ -4,10 +4,11 @@ KompozR's Kotlin syntax is Kotlin as Compose apps write it, translated to Rust a
 
 ## Where it goes
 
-- A `.kt` file, read by `kompoz_file!("src/app.kt")` (path from the crate's folder). The file is plain Kotlin: anything Kotlin allows can be written in it, and the translation's errors name its lines (`file:line:column`). rustc's own errors in the Rust it becomes (a type mismatch) are at the `kompoz_file!` call; kompoz-lsp shows them on the Kotlin line.
+- A `.kr` file, read by `kompoz_file!("src/app.kr")` (path from the crate's folder). The file is plain Kotlin: anything Kotlin allows can be written in it, and the translation's errors name its lines (`file:line:column`). rustc's own errors in the Rust it becomes (a type mismatch) are at the `kompoz_file!` call; kompoz-lsp shows them on the Kotlin line.
+  KompozR's Kotlin files are `.kr` (KompozR's first and last letters), not `.kt`: a `.kt` file is JVM Kotlin's, such as an Android app's own Kotlin that kotlinc compiles, and editors and tools keep the two apart. `kompoz_file!` refuses a `.kt` file and says to rename it (`` `src/app.kt`: KompozR's Kotlin files are `.kr` now: rename it to `src/app.kr` ``).
 - A `kompoz! { … }` block in a Rust source. Rust's lexer reads the block first, so a few things Kotlin allows can't be written in it: backtick names (`` `fun name` ``), the escapes `\$` and `\b` and four-digit `\u` (write `${'$'}`, `\u{8}`, `\u{41}`), raw strings with backslashes, a name right before a quote (`else"y"`). The macro says what to write instead.
 
-The declarations of a crate's `.kt` files and `kompoz!` blocks see each other as a Kotlin package's do, and they see the crate's `pub` Rust items; Rust sees what the Kotlin declares. Here a Rust program has Kotlin in it, and each calls the other:
+The declarations of a crate's `.kr` files and `kompoz!` blocks see each other as a Kotlin package's do, and they see the crate's `pub` Rust items; Rust sees what the Kotlin declares. Here a Rust program has Kotlin in it, and each calls the other:
 
 <!-- example: examples/kotlin_inline.rs -->
 ```rust
@@ -45,6 +46,12 @@ pub fn join_with(sep: &str, words: Vec<String>) -> String {
 
 `joinWith(", ", "a", "b")`, `joinWith()`, `joinWith(parts = arrayOf("p", "q"))` and, in a Kotlin function `fun f(vararg words: String)`, `joinWith("/", "start", *words)` all call it.
 
+A Kotlin `List` given where the Rust takes a slice (`&[String]`) is its elements, a mutable list's or a function's `List` parameter's as they are then. A `vararg` the Rust takes as any iterable (`impl IntoIterator<Item = S>` with `S: Into<String>`, as `FileKitType.File(vararg extensions: String)` is) takes a list as it is (`FileKitType.File(listOf("png"))`), and none given is an empty list of what its elements convert to.
+
+A `pub` struct of the crate that derives `KotlinProperties`, every field visible, is a Kotlin data class there. `DeviceSettings(clipboard = true, batteryAlerts = false)` builds it with its fields named (or in order); the fields left out are its `Default`'s, a derived one or one written by hand anywhere in the crate, and without a `Default` the error names the fields missing. `saved.copy(clipboard = false)` is a clone with those fields changed. Its fields are its properties, and `#[kotlin(set)]` (on a field, or on the struct for all of them) makes them writable.
+
+Its values are Rust's values, as a data class's are: `val changed = saved` is a copy of `saved`, and `changed.clipboard = false` on a `#[kotlin(set)]` field changes that copy only (the translation makes such a `val` a `let mut`). Kotlin, where a class is a shared object, would change `saved` too; to change what `saved` holds, make it a `var` and assign it (`saved = saved.copy(clipboard = false)`).
+
 ## What is translated
 
 Composables and everything Compose's API takes (named and default arguments, trailing lambdas, receivers such as `RowScope.() -> Unit`, `Modifier` chains, `by` delegates to state), and Kotlin itself: classes (data, enum, sealed, open, abstract, inner, generic, with declaration-site variance), interfaces, objects and companions, extension functions and properties, operators, overloads, `when`, `try`/`catch`/`finally` and `throw`, `return@label` out of lambdas, `suspend` functions and coroutines, `Flow`, scope functions, the standard library's collections and strings, `kotlin.time.Duration`, `@Preview` and `@PreviewParameter`.
@@ -73,13 +80,13 @@ Kotlin's variance of its own types holds: a `List<Dog>` is a `List<Animal>`, and
 
 The same small program in both, with a data class, a sealed interface and an extension function:
 
-<!-- example: kt/kotlin_syntax/tasks.kt -->
+<!-- example: kr/kotlin_syntax/tasks.kr -->
 ```kotlin
 package guide.kotlin
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 data class Task(val title: String, val done: Boolean = false)
 
@@ -165,35 +172,37 @@ pub fn TaskList(tasks: Vec<Task>, filter: Filter) {
 
 The Kotlin syntax uses KompozR's own names, not Compose's.
 
-- **Packages.** Each crate is one package under `plyg.kompozr`: the crate's name without `kompoz-`, with `-` becoming `.`. Every public name of a crate is in its package, whatever Rust module it is in.
+- **Packages.** Each crate is one package under `dev.kompozr`: the crate's name without `kompoz-`, with `-` becoming `.`. Every public name of a crate is in its package, whatever Rust module it is in.
 
   | Crate | Package | Example |
   | --- | --- | --- |
-  | kompoz-runtime | `plyg.kompozr.runtime` | `import plyg.kompozr.runtime.remember` |
-  | kompoz-graphics | `plyg.kompozr.graphics` | `import plyg.kompozr.graphics.Color`, `….dp` |
-  | kompoz-text | `plyg.kompozr.text` | `import plyg.kompozr.text.TextStyle` |
-  | kompoz-ui | `plyg.kompozr.ui` | `import plyg.kompozr.ui.Modifier` |
-  | kompoz-foundation | `plyg.kompozr.foundation` | `import plyg.kompozr.foundation.*` |
-  | kompoz-animation | `plyg.kompozr.animation` | `import plyg.kompozr.animation.AnimatedVisibility` |
-  | kompoz-material3 | `plyg.kompozr.material3` | `import plyg.kompozr.material3.Text` |
-  | kompoz-material3-adaptive | `plyg.kompozr.material3.adaptive` | `import plyg.kompozr.material3.adaptive.*` |
-  | kompoz-material-icons-core | `plyg.kompozr.material.icons.core` | `import plyg.kompozr.material.icons.core.Icons` |
-  | kompoz-coroutines | `plyg.kompozr.coroutines` | `import plyg.kompozr.coroutines.LaunchedEffect` |
-  | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `plyg.kompozr.lifecycle`, `plyg.kompozr.navigation`, … | |
-  | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
-  | kompoz-media-player, kompoz-media-engine | `plyg.kompozr.media.player`, `plyg.kompozr.media.engine` | `import plyg.kompozr.media.player.VideoPlayerSurface` |
-  | kompoz-media-session, kompoz-media-control, kompoz-audio-player | `plyg.kompozr.media.session`, `plyg.kompozr.media.control`, `plyg.kompozr.audio.player` | `import plyg.kompozr.media.session.MediaSessionEffect` |
-  | kompoz-media-hls, kompoz-media-dash, kompoz-media-smoothstreaming | `plyg.kompozr.media.hls`, `plyg.kompozr.media.dash`, `plyg.kompozr.media.smoothstreaming` | `import plyg.kompozr.media.hls.HlsFormat` |
-  | kompoz-vico | `plyg.kompozr.vico` | `import plyg.kompozr.vico.CartesianChartHost` |
-  | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
+  | kompoz-runtime | `dev.kompozr.runtime` | `import dev.kompozr.runtime.remember` |
+  | kompoz-graphics | `dev.kompozr.graphics` | `import dev.kompozr.graphics.Color`, `….dp` |
+  | kompoz-text | `dev.kompozr.text` | `import dev.kompozr.text.TextStyle` |
+  | kompoz-ui | `dev.kompozr.ui` | `import dev.kompozr.ui.Modifier` |
+  | kompoz-foundation | `dev.kompozr.foundation` | `import dev.kompozr.foundation.*` |
+  | kompoz-animation | `dev.kompozr.animation` | `import dev.kompozr.animation.AnimatedVisibility` |
+  | kompoz-material3 | `dev.kompozr.material3` | `import dev.kompozr.material3.Text` |
+  | kompoz-material3-adaptive | `dev.kompozr.material3.adaptive` | `import dev.kompozr.material3.adaptive.*` |
+  | kompoz-material-icons-core | `dev.kompozr.material.icons.core` | `import dev.kompozr.material.icons.core.Icons` |
+  | kompoz-coroutines | `dev.kompozr.coroutines` | `import dev.kompozr.coroutines.LaunchedEffect` |
+  | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `dev.kompozr.lifecycle`, `dev.kompozr.navigation`, … | |
+  | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `dev.kompozr.webview`, `dev.kompozr.filekit`, … | |
+  | kompoz-media-player, kompoz-media-engine | `dev.kompozr.media.player`, `dev.kompozr.media.engine` | `import dev.kompozr.media.player.VideoPlayerSurface` |
+  | kompoz-media-session, kompoz-media-control, kompoz-audio-player | `dev.kompozr.media.session`, `dev.kompozr.media.control`, `dev.kompozr.audio.player` | `import dev.kompozr.media.session.MediaSessionEffect` |
+  | kompoz-media-hls, kompoz-media-dash, kompoz-media-smoothstreaming | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `import dev.kompozr.media.hls.HlsFormat` |
+  | kompoz-vico | `dev.kompozr.vico` | `import dev.kompozr.vico.CartesianChartHost` |
+  | kompoz-test | `dev.kompozr.test` | `import dev.kompozr.test.createKompozRule` |
 
-  A wildcard imports a whole package (`import plyg.kompozr.material3.*`). Kotlin's own packages stay as they are: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`), and the JVM's and Android's classes KompozR provides (`java.util.Locale`, `android.os.Build`); so do your own packages.
+  **Moving from `plyg.kompozr`.** Until 0.4.0 the packages were under `plyg.kompozr` (`import plyg.kompozr.material3.Text`); they are under `dev.kompozr` now, by the same rule, as KompozR's Android classes have been since 0.4.0. Replace `plyg.kompozr` with `dev.kompozr` in your imports: `plyg.kompozr.material3.Text` → `dev.kompozr.material3.Text`, `plyg.kompozr.media.player.*` → `dev.kompozr.media.player.*`. An old import still translates, with one warning on its line: "`plyg.kompozr.material3` is now `dev.kompozr.material3` (`plyg.kompozr` imports are deprecated and removed in a later release): use `import dev.kompozr.material3.Text`". kompoz-lsp's quick fix rewrites it (its fix for the whole file, or `source.fixAll` on save, rewrites them all). A later release removes the `plyg.kompozr` imports: they are errors then.
 
-  A name two packages have is the one the prelude means unless the file imports the other: `RepeatMode` is the animations' (`RepeatMode.Reverse`), and `import plyg.kompozr.media.engine.RepeatMode` makes it the video player's in that file, as Kotlin's explicit import wins. Without the import, a member only the other has still finds it (`playerState.repeatMode = RepeatMode.ALL`).
+  A wildcard imports a whole package (`import dev.kompozr.material3.*`). Kotlin's own packages stay as they are: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`), and the JVM's and Android's classes KompozR provides (`java.util.Locale`, `android.os.Build`); so do your own packages.
+
+  A name two packages have is the one the prelude means unless the file imports the other: `RepeatMode` is the animations' (`RepeatMode.Reverse`), and `import dev.kompozr.media.engine.RepeatMode` makes it the video player's in that file, as Kotlin's explicit import wins. Without the import, a member only the other has still finds it (`playerState.repeatMode = RepeatMode.ALL`).
 - **Kompoz, not Compose.** Annotations and API names that say Compose or Composable in Compose say Kompoz and Kompozable here: `@Kompozable`, `@ReadOnlyKompozable`, `@NonRestartableKompozable`, `createKompozRule()`, `KompozTimeoutException`, a navigation graph's `kompozable<Route> { }`; the resources' folder and macro too, `kompozResources/` and `kompoz_resources!()` ([Resources](09-resources.md)).
-- **Only these names.** An `androidx.*` import, the import of a library a KompozR crate ports (`org.jetbrains.compose.resources.*`, `io.github.vinceglb.filekit.*`, …), a name imported from the wrong package, or `@Composable` is a compile error that names what to write: "`import androidx.compose.ui.graphics.Color` is Compose's package: use `import plyg.kompozr.graphics.Color`", "`@Composable` is Compose's name: use `@Kompozable`". Code pasted from a Compose app becomes KompozR's by following them (kompoz-lsp shows them as you type).
-- **A library you haven't added.** The names Kotlin code finds are those of the libraries your crate depends on: each ships its part of the API index (its `kompoz-index/`), and the build reads the parts of the libraries in your dependencies. A name of one of KompozR's libraries you haven't added is a compile error that says what to add, where Rust would only say the name isn't found: "`VideoPlayerSurface` needs the `media` library (feature `media` of `kompoz`)", with the line to enable it, `kompoz = { …, features = ["media"] }`; an import of its package says the same ("`import plyg.kompozr.media.player.VideoPlayerSurface`: `plyg.kompozr.media.player` needs the `media` library …"). Through the `kompoz` crate, a library behind one of its features is checked when the crate is compiled: with the feature off, the same message is the error. Adding the dependency or the feature is the whole fix; enabling a feature only adds names, it never changes what a name you already use means.
-- **Deprecations.** A KompozR API marked deprecated (`#[deprecated]` in Rust) warns where your Kotlin uses it, with what to use instead: on your line in a `kompoz! { }` block, at the `kompoz_file!` line for a `.kt` file (rustc points only into Rust files; kompoz-lsp shows the line in the `.kt` file as you type); `@Suppress("DEPRECATION")` on the function keeps it quiet, as in Kotlin. Your own `@Deprecated("Use Greeting", ReplaceWith("Greeting(name)"))` on a function becomes Rust's `#[deprecated(note = "Use Greeting (replace with `Greeting(name)`)")]`, so its uses warn in Kotlin and in Rust alike (its `level` is always a warning: rustc has no deprecation error).
+- **Only these names.** An `androidx.*` import, the import of a library a KompozR crate ports (`org.jetbrains.compose.resources.*`, `io.github.vinceglb.filekit.*`, …), a name imported from the wrong package, or `@Composable` is a compile error that names what to write: "`import androidx.compose.ui.graphics.Color` is Compose's package: use `import dev.kompozr.graphics.Color`", "`@Composable` is Compose's name: use `@Kompozable`". Code pasted from a Compose app becomes KompozR's by following them (kompoz-lsp shows them as you type).
+- **A library you haven't added.** The names Kotlin code finds are those of the libraries your crate depends on: each ships its part of the API index (its `kompoz-index/`), and the build reads the parts of the libraries in your dependencies. A name of one of KompozR's libraries you haven't added is a compile error that says what to add, where Rust would only say the name isn't found: "`VideoPlayerSurface` needs the `media` library (feature `media` of `kompoz`)", with the line to enable it, `kompoz = { …, features = ["media"] }`; an import of its package says the same ("`import dev.kompozr.media.player.VideoPlayerSurface`: `dev.kompozr.media.player` needs the `media` library …"). Through the `kompoz` crate, a library behind one of its features is checked when the crate is compiled: with the feature off, the same message is the error. Adding the dependency or the feature is the whole fix; enabling a feature only adds names, it never changes what a name you already use means.
+- **Deprecations.** A KompozR API marked deprecated (`#[deprecated]` in Rust) warns where your Kotlin uses it, with what to use instead: on your line in a `kompoz! { }` block, at the `kompoz_file!` line for a `.kr` file (rustc points only into Rust files; kompoz-lsp shows the line in the `.kr` file as you type); `@Suppress("DEPRECATION")` on the function keeps it quiet, as in Kotlin. Your own `@Deprecated("Use Greeting", ReplaceWith("Greeting(name)"))` on a function becomes Rust's `#[deprecated(note = "Use Greeting (replace with `Greeting(name)`)")]`, so its uses warn in Kotlin and in Rust alike (its `level` is always a warning: rustc has no deprecation error).
 - **No opt-in annotations.** KompozR has no opt-in markers: an API experimental in Compose (`TopAppBar`, `ModalBottomSheet`, the Expressive components, …) is used as any other, with no `@OptIn(ExperimentalMaterial3Api::class)`; its Rust documentation says Compose marks it experimental. Code ported from Compose may keep its opt-ins: an `@OptIn(…)` of any class (Compose's `ExperimentalComposeUiApi` too, as written), `@file:OptIn(…)`, a marker annotating a declaration (`@ExperimentalMaterial3Api`) and a marker's import are accepted and ignored.
 
 Imports are checked, not needed: a name is found whether or not it is imported (the Rust module's `use kompoz::prelude::*;` brings the API in), as Kotlin finds a package's names.

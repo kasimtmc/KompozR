@@ -1,7 +1,7 @@
 //! Lazy lists in Kotlin's syntax, as a Compose user writes them: `LazyColumn { item { … }; items(n) { i -> … } }`,
 //! `items(list, key = { it.id })`, `itemsIndexed`, `stickyHeader`, a list over a `mutableStateListOf`, and
 //! `rememberLazyListState()` scrolled by `animateScrollToItem` in a coroutine, through
-//! `kompoz!`; and in a `.kt` file (kompoz_file!) a snapping LazyRow, items that animate and fill a
+//! `kompoz!`; and in a `.kr` file (kompoz_file!) a snapping LazyRow, items that animate and fill a
 //! fraction of the list, a state read through `layoutInfo`. The same lists crates/core/kompoz-foundation/tests/lazy.rs
 //! checks in Rust.
 
@@ -163,7 +163,7 @@ fn sticky_headers_and_an_animated_scroll() {
 
 // ---- kompoz_file! -------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/lazy.kt");
+kompoz_file!("tests/kr/lazy.kr");
 
 /// A quick finger from `from` to `to`, a move a frame, let go (a fling).
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {

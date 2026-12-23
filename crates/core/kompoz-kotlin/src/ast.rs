@@ -53,7 +53,7 @@ impl Path {
 
 // ---- Files, annotations, modifiers -----------------------------------------------------------------------------
 
-/// What `kompoz! { … }` holds, or a `.kt` file: an optional package, imports, declarations in order.
+/// What `kompoz! { … }` holds, or a `.kr` file: an optional package, imports, declarations in order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct File {
     /// File annotations: `@file:Suppress("…")`.
@@ -1116,7 +1116,7 @@ mod tests {
             loc: Loc::default(),
         };
         assert!(has_kompozable(&[a(&["Preview"]), a(&["Kompozable"])]));
-        assert!(has_kompozable(&[a(&["plyg", "kompozr", "runtime", "Kompozable"])]));
+        assert!(has_kompozable(&[a(&["dev", "kompozr", "runtime", "Kompozable"])]));
         assert!(!has_kompozable(&[a(&["Preview"])]));
         assert_eq!(path(&["a", "b", "C"]).dotted(), "a.b.C");
 

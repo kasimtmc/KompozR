@@ -1,12 +1,12 @@
 //! (stage 14 WPD) The JVM classes a file imports that the API has under another Rust name: Kotlin's `Locale` is
-//! KompozR's text locale (`plyg.kompozr.text.Locale`) unless the file imports `java.util.Locale`, as
+//! KompozR's text locale (`dev.kompozr.text.Locale`) unless the file imports `java.util.Locale`, as
 //! in Kotlin, and the kt shims' `java.util.Locale` is `JavaLocale` (the index's [`TYPES`](crate::index::TYPES) says
 //! so: ``Kotlin: `java.util.Locale` ``). An import naming such a class by its whole name (`import java.util.Locale`,
 //! or `… as JLocale`) makes the file's name for it the Rust type's, before the file is parsed: its type
 //! (`val l: Locale`), constructor (`Locale("he")`) and companion (`Locale.getDefault()`) are that type's.
 //!
 //! (stage 18 E) So are the classes of a KompozR package whose names another package has ([`STARRED`]: Vico's `Fill`
-//! beside Compose's), a wildcard import of the package naming them too: `import plyg.kompozr.vico.*`. Without either
+//! beside Compose's), a wildcard import of the package naming them too: `import dev.kompozr.vico.*`. Without either
 //! import the name is the other one.
 
 use crate::diag::{Diagnostic, Diagnostics};
@@ -242,30 +242,30 @@ mod tests {
     fn vicos_fill_by_its_import() {
         let last = |text: &str| renamed(text).pop().unwrap();
         assert_eq!(last("val f = Fill"), "Fill");
-        assert_eq!(last("import plyg.kompozr.vico.Fill\nval f = Fill"), "VicoFill");
-        assert_eq!(last("import plyg.kompozr.vico.Fill as Paint\nval f = Paint"), "VicoFill");
-        assert_eq!(last("import plyg.kompozr.vico.*\nval f = Fill"), "VicoFill");
-        assert_eq!(last("import plyg.kompozr.vico.*\nval f = Insets"), "VicoInsets");
+        assert_eq!(last("import dev.kompozr.vico.Fill\nval f = Fill"), "VicoFill");
+        assert_eq!(last("import dev.kompozr.vico.Fill as Paint\nval f = Paint"), "VicoFill");
+        assert_eq!(last("import dev.kompozr.vico.*\nval f = Fill"), "VicoFill");
+        assert_eq!(last("import dev.kompozr.vico.*\nval f = Insets"), "VicoInsets");
         // (Vico's `Interaction` by its import; Compose's without one)
         assert_eq!(last("val i = Interaction"), "Interaction");
-        assert_eq!(last("import plyg.kompozr.vico.Interaction\nval i = Interaction"), "CartesianMarkerInteraction");
+        assert_eq!(last("import dev.kompozr.vico.Interaction\nval i = Interaction"), "CartesianMarkerInteraction");
         // (the import by name, the file's own class)
-        assert_eq!(last("import plyg.kompozr.vico.*\nimport plyg.kompozr.graphics.Fill\nval f = Fill"), "Fill");
-        assert_eq!(last("import plyg.kompozr.vico.*\nclass Fill\nval f = Fill"), "Fill");
+        assert_eq!(last("import dev.kompozr.vico.*\nimport dev.kompozr.graphics.Fill\nval f = Fill"), "Fill");
+        assert_eq!(last("import dev.kompozr.vico.*\nclass Fill\nval f = Fill"), "Fill");
         let errors = |text: &str| {
             let mut diags = Diagnostics::default();
             let mut tokens = crate::lexer::lex(text, Pos::start(1, 1), &mut diags);
             rename_imported_jvm_classes(&mut tokens, &mut diags);
             diags.list.iter().map(|d| d.message.clone()).collect::<Vec<_>>()
         };
-        let both = "import plyg.kompozr.graphics.*\nimport plyg.kompozr.vico.*\n";
-        let (one, two) = ("`plyg.kompozr.vico.Fill`", "`plyg.kompozr.graphics.Fill`");
+        let both = "import dev.kompozr.graphics.*\nimport dev.kompozr.vico.*\n";
+        let (one, two) = ("`dev.kompozr.vico.Fill`", "`dev.kompozr.graphics.Fill`");
         assert_eq!(
             errors(&format!("{both}val f = Fill")),
             [format!("`Fill` is {one} or {two} here: import the one you mean by its name")]
         );
         assert!(errors(&format!("{both}val f = PageSize.Fill")).is_empty());
-        assert!(errors(&format!("{both}import plyg.kompozr.vico.Fill\nval f = Fill")).is_empty());
+        assert!(errors(&format!("{both}import dev.kompozr.vico.Fill\nval f = Fill")).is_empty());
     }
 
     #[test]
@@ -290,8 +290,8 @@ mod tests {
         );
         assert_eq!(renamed("val l = Locale(\"he\")"), ["val", "l", "Locale"]);
         assert_eq!(
-            renamed("import plyg.kompozr.text.Locale\nval l = Locale.current"),
-            ["import", "plyg", "kompozr", "text", "Locale", "val", "l", "Locale", "current"]
+            renamed("import dev.kompozr.text.Locale\nval l = Locale.current"),
+            ["import", "dev", "kompozr", "text", "Locale", "val", "l", "Locale", "current"]
         );
         let aliased = renamed("import java.util.Locale as JLocale\nval l = JLocale(\"he\")");
         assert_eq!(aliased[aliased.len() - 1], "JavaLocale");
