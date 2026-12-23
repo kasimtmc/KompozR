@@ -44,10 +44,11 @@
 //!                                the umbrella's features: the manifests' rules (`--check`), then the matrix — the
 //!                                core, each feature alone, the key combinations, `full`, the examples, a missing
 //!                                feature's messages (features.rs)
-//! cargo xtask budgets [--check | --size [--update]]
+//! cargo xtask budgets [--check | --size [--update] | --apk [--update]]
 //!                                the budgets of xtask/budgets.txt: the crates the counter example and the core
 //!                                build; with `--size` the counter's stripped release binary against its target's
-//!                                budget and tolerance, the build time a warning (budgets.rs)
+//!                                budget and tolerance, the build time a failure when its excess is repeated; with
+//!                                `--apk` the counter's release APKs, with Gradle and without (budgets.rs)
 //! cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>]
 //!                                change-based CI: the packages a change touches and affects, and the jobs that
 //!                                must run for it, from one table of what each job covers (affected.rs)
@@ -108,6 +109,7 @@ mod android_packages;
 mod api;
 #[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
+mod budget_history;
 mod budgets;
 mod ci_times;
 mod compat;
@@ -154,7 +156,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
                      [--note <text>] | cargo xtask docs [--check] | cargo xtask features [--check] [--list] [--chunk K/N] | cargo xtask \
-                     budgets [--check | --size [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
+                     budgets [--check | --size [--update] | --apk [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…] \
                      | cargo xtask tzdata [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \

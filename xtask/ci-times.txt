@@ -65,8 +65,10 @@ assume windows-tests (rest)       42
 assume windows-display            54
 assume windows-dist               50
 
-# target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's
-# load are noise; a target only goes down by a commit, or up with its reason in the commit message).
+# target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary, and a failure when the run
+# of the same kind before it on the branch (or its earlier attempt) was over too — the wall and the runner minutes each
+# on their own (one run's queue and runners' load are noise; xtask/src/budget_history.rs). A target only goes down by a
+# commit, or up with its reason in the commit message.
 # - full: everything (main, a tag, by hand; a change to the core, the build, the workflow): the time before.
 # - platform: an OS job runs (Windows', macOS', Android's, cross, the Linux display's, the packages'): a changed
 #   package carries that OS's code (kompoz-webview: 20 jobs, estimated 184 and 800 with msrv and api, 840 the

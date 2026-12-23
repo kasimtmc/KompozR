@@ -15,9 +15,18 @@
 //! rustc): over the tolerance fails only where the line was measured (CI against a `ci-…` line, a machine of its own
 //! against a `local-…` one); elsewhere it is a warning saying how to record that place's number.
 //!
-//! A `build-seconds` line is a warning threshold only: the release build's time `--size` measured (a clean one, or
-//! less where a cache had the dependencies), warned about above the recorded seconds times the line's factor, never a
-//! failure (a loaded runner's time is noise).
+//! A `build-seconds` line holds the release build's time `--size` measured (a clean one, or less where a cache had
+//! the dependencies) to the recorded seconds times the line's factor. A loaded runner's time is noise, so an excess
+//! fails only when it is repeated: where the line was measured (CI), a run over it is a warning, and a failure when
+//! the measurement before (this run's earlier attempt, or the branch's earlier run that measured it) was over too
+//! (budget_history.rs: each run's measurement kept as a notice annotation of its job, read back through GitHub's API).
+//! Elsewhere, and where the history can't be read, an excess is a warning.
+//!
+//! An `apk` line is a hard budget like `size`: an app's release APK for one ABI, built with Gradle or without it
+//! (`kompoz package android -p <package> --abi <abi> --release --gradle|--no-gradle`, the tool's two ways), may be at
+//! most the recorded bytes plus the line's tolerance, a failure only where the line was measured. `--apk` builds and
+//! measures every `apk` line (CI's android job, where KompozR's prebuilt bridges and Gradle are; the bridges from
+//! `target/android-bridges` when it is there, Gradle online on CI only); `--apk --update` writes them.
 //!
 //! `--size --update` writes the host's `size` and `build-seconds` lines from what it measured, where it runs (the
 //! time only from a clean build, no `target/release` before it; an incremental build keeps the time's line): a
@@ -40,7 +49,11 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         ["--check"] => crates(root, true),
         ["--size"] => size(root, false),
         ["--size", "--update"] | ["--update", "--size"] => size(root, true),
-        _ => Err(format!("budgets: unknown arguments {args:?} (--check, --size, --size --update)")),
+        ["--apk"] => apk(root, false),
+        ["--apk", "--update"] | ["--update", "--apk"] => apk(root, true),
+        _ => Err(format!(
+            "budgets: unknown arguments {args:?} (--check, --size, --size --update, --apk, --apk --update)"
+        )),
     }
 }
 
@@ -93,6 +106,25 @@ enum Line {
     Crates,
     Size(Size),
     BuildSeconds(BuildSeconds),
+    Apk(Apk),
+}
+
+/// `apk <package> <abi> <gradle|gradle-free> <bytes> <tolerance %> <where>`.
+#[derive(Debug, PartialEq)]
+struct Apk {
+    package: String,
+    abi: String,
+    /// Built by Gradle (`gradle`) or by the tool alone (`gradle-free`).
+    gradle: bool,
+    bytes: u64,
+    tolerance: f64,
+    place: String,
+}
+
+impl Apk {
+    fn builder(&self) -> &'static str {
+        if self.gradle { "gradle" } else { "gradle-free" }
+    }
 }
 
 /// `size <package> <target> <bytes> <tolerance %> <where>`.
@@ -141,7 +173,16 @@ impl Line {
                 factor: factor.parse().map_err(|_| bad("the factor isn't a number"))?,
                 place: place.to_string(),
             }),
-            _ => return Err(bad("neither `crates …`, `size …`, `build-seconds …` nor `record …`")),
+            ["apk", package, abi, builder @ ("gradle" | "gradle-free"), bytes, tolerance, place] => Line::Apk(Apk {
+                package: package.to_string(),
+                abi: abi.to_string(),
+                gradle: builder == "gradle",
+                bytes: bytes.parse().map_err(|_| bad("the bytes aren't a number"))?,
+                tolerance: tolerance.parse().map_err(|_| bad("the tolerance isn't a number"))?,
+                place: place.to_string(),
+            }),
+            ["apk", ..] => return Err(bad("`apk <package> <abi> gradle|gradle-free <bytes> <tolerance> <where>`")),
+            _ => return Err(bad("neither `crates …`, `size …`, `build-seconds …`, `apk …` nor `record …`")),
         }))
     }
 }
@@ -248,18 +289,36 @@ fn size(root: &Path, update: bool) -> Result<(), String> {
         });
         let kind = if m.clean { "clean" } else { "incremental: the dependencies built before" };
         let mut time = format!("{} s, {kind}", m.seconds);
-        if let Some(b) = seconds_line {
-            let warn_at = (b.seconds as f64 * b.factor) as u64;
+        if let Some(b) = seconds_line.filter(|_| !update) {
+            let most = (b.seconds as f64 * b.factor) as u64;
             println!(
-                "budgets: {} ({target}) release build: {} s, {kind} (recorded {} s, {}; a warning above {warn_at} s)",
+                "budgets: {} ({target}) release build: {} s, {kind} (recorded {} s, {}; at most {most} s, a failure when \
+                 repeated)",
                 s.package, m.seconds, b.seconds, b.place
             );
-            let _ = write!(time, " (recorded {} s)", b.seconds);
-            if m.seconds > warn_at {
-                warn(&format!(
-                    "{}'s release build took {} s, above {warn_at} s ({} s recorded × {}): a warning only",
-                    s.package, m.seconds, b.seconds, b.factor
-                ));
+            let _ = write!(time, " (recorded {} s, at most {most} s)", b.seconds);
+            let what = format!(
+                "{}'s release build took {} s, above {most} s ({} s recorded × {})",
+                s.package, m.seconds, b.seconds, b.factor
+            );
+            if !b.place.starts_with(&format!("{here}-")) {
+                if m.seconds > most {
+                    warn(&format!("{what}; the time was measured at {}, this is {place}: not a failure here", b.place));
+                }
+            } else {
+                let measure = crate::budget_history::Measure {
+                    key: format!("build-seconds {} {target}", s.package),
+                    value: m.seconds as f64,
+                    limit: most as f64,
+                };
+                match crate::budget_history::judge(&measure) {
+                    crate::budget_history::Verdict::Within => {}
+                    crate::budget_history::Verdict::Warning(why) => warn(&format!("{what}: {why}")),
+                    crate::budget_history::Verdict::Failure(why) => {
+                        let _ = write!(time, " — over twice");
+                        failures.push(format!("{what}, {why}: a repeated excess"));
+                    }
+                }
             }
         }
         let _ = writeln!(
@@ -340,16 +399,162 @@ fn size(root: &Path, update: bool) -> Result<(), String> {
     }
 }
 
+/// `--apk`: every `apk` line's APK built by the kompoz tool and measured, held to its tolerance; with `update` the
+/// lines rewritten from what was measured.
+fn apk(root: &Path, update: bool) -> Result<(), String> {
+    let text = read(root)?;
+    let (_, rustc) = host()?;
+    let here = place_kind();
+    let place = format!("{here}-rustc-{rustc}");
+    let lines: Vec<Option<Line>> = text.lines().map(Line::parse).collect::<Result<_, _>>()?;
+    let apks: Vec<&Apk> = lines
+        .iter()
+        .filter_map(|l| match l {
+            Some(Line::Apk(a)) => Some(a),
+            _ => None,
+        })
+        .collect();
+    if apks.is_empty() {
+        return Err(format!(
+            "{BUDGETS}: no `apk` line: add one (`apk counter arm64-v8a gradle-free 0 3 -`) and run \
+             `cargo xtask budgets --apk --update`"
+        ));
+    }
+    let mut failures = Vec::new();
+    let mut summary = String::from(
+        "### Budgets: release APK size\n\n| package | ABI | built | APK | budget | delta | tolerance |\n\
+         |---|---|---|---|---|---|---|\n",
+    );
+    let mut record = Vec::new();
+    for a in apks {
+        let bytes = build_apk(root, a)?;
+        let delta = bytes as i64 - a.bytes as i64;
+        let percent = if a.bytes == 0 { 0.0 } else { delta as f64 * 100.0 / a.bytes as f64 };
+        let limit = (a.bytes as f64 * (1.0 + a.tolerance / 100.0)) as u64;
+        let what = format!("{} ({}, {}, release)", a.package, a.abi, a.builder());
+        println!(
+            "budgets: {what} APK: {} — budget {} ({}), delta {delta:+} B ({percent:+.2}%), tolerance {}% (at most \
+             {limit} B)",
+            shown(bytes),
+            shown(a.bytes),
+            a.place,
+            a.tolerance
+        );
+        let _ = writeln!(
+            summary,
+            "| {} | {} | {} | {} | {} ({}) | {delta:+} B ({percent:+.2}%) | {}% |",
+            a.package,
+            a.abi,
+            a.builder(),
+            shown(bytes),
+            shown(a.bytes),
+            a.place,
+            a.tolerance
+        );
+        if bytes > limit && !update {
+            let over = format!(
+                "{what}'s APK is {bytes} B, over its budget of {} B + {}% ({limit} B) by {} B",
+                a.bytes,
+                a.tolerance,
+                bytes - limit
+            );
+            if a.place.starts_with(&format!("{here}-")) {
+                failures.push(over);
+            } else {
+                warn(&format!("{over}; the budget was measured at {}, this is {place}: not a failure here", a.place));
+            }
+        }
+        record.push(format!("apk {} {} {} {bytes} {} {place}", a.package, a.abi, a.builder(), a.tolerance));
+    }
+    let _ = writeln!(
+        summary,
+        "\nThe lines `cargo xtask budgets --apk --update` would record here ({BUDGETS}):\n\n```\n{}\n```",
+        record.join("\n")
+    );
+    if let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+        use std::io::Write as _;
+        let mut f =
+            fs::OpenOptions::new().append(true).create(true).open(&path).map_err(|e| format!("summary: {e}"))?;
+        let _ = f.write_all(summary.as_bytes());
+    }
+    println!("budgets: the lines measured here:\n{}", record.join("\n"));
+    if update {
+        let new = rewrite_apks(&text, &record);
+        if new != text {
+            write(root, &new)?;
+        }
+        return Ok(());
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}\n(a growth on purpose: `cargo xtask budgets --apk --update` where the line was measured, or the line \
+             the CI job's summary prints, its reason in the commit message)",
+            failures.join("\n")
+        ))
+    }
+}
+
+/// An `apk` line's APK built (`kompoz package android`, into its own folder of `target/budgets`): its bytes.
+fn build_apk(root: &Path, a: &Apk) -> Result<u64, String> {
+    let out = root.join("target/budgets").join(format!("{}-{}-{}", a.package, a.abi, a.builder()));
+    let _ = fs::remove_dir_all(&out);
+    let out_arg = out.to_string_lossy().into_owned();
+    let bridges = root.join("target/android-bridges").to_string_lossy().into_owned();
+    let mut args = vec!["android", "-p", &a.package, "--abi", &a.abi, "--release", "--out", &out_arg];
+    if a.gradle {
+        args.push("--gradle");
+        // (Gradle's dependencies fetched on CI; a machine of one's own builds from its caches, offline)
+        if place_kind() == "ci" {
+            args.push("--online");
+        }
+    } else {
+        args.push("--no-gradle");
+        if root.join("target/android-bridges").is_dir() {
+            args.extend(["--bridges", &bridges]);
+        }
+    }
+    // (the tool's Gradle project for an app of this workspace takes the app's folder for the workspace: the target
+    // directory named, the workspace's, where cargo-ndk puts the library)
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), Into::into);
+    crate::tool::run_with(root, "package", &args, &[("CARGO_TARGET_DIR", target_dir.as_os_str())])?;
+    let apks: Vec<_> = fs::read_dir(&out)
+        .map_err(|e| format!("{}: {e}", out.display()))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "apk"))
+        .collect();
+    let [apk] = apks.as_slice() else {
+        return Err(format!("{}: {} APKs, one expected", out.display(), apks.len()));
+    };
+    Ok(fs::metadata(apk).map_err(|e| format!("{}: {e}", apk.display()))?.len())
+}
+
 /// `text` with the target's `size` and `build-seconds` lines of the measured packages replaced by `new` (each kind
-/// where its old line was; a missing one after the last `size` line).
+/// where its old line was; a missing one at the end).
 fn rewrite(text: &str, target: &str, new: &[String]) -> String {
-    let key = |l: &str| {
+    rewrite_keyed(text, new, |l: &str| {
         let w: Vec<&str> = l.split_whitespace().collect();
         match w[..] {
             [kind @ ("size" | "build-seconds"), package, t, ..] if t == target => Some(format!("{kind} {package}")),
             _ => None,
         }
-    };
+    })
+}
+
+/// `text` with the `apk` lines of `new` in place of the old lines of the same package, ABI and builder.
+fn rewrite_apks(text: &str, new: &[String]) -> String {
+    rewrite_keyed(text, new, |l: &str| {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        match w[..] {
+            ["apk", package, abi, builder, ..] => Some(format!("apk {package} {abi} {builder}")),
+            _ => None,
+        }
+    })
+}
+
+/// `text` with each line of `new` in place of the old line of the same key (a missing one at the end).
+fn rewrite_keyed(text: &str, new: &[String], key: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::new();
     let mut placed = std::collections::BTreeSet::new();
     for line in text.lines() {
@@ -431,6 +636,18 @@ mod tests {
         ));
         assert!(Line::parse("size counter x86_64-unknown-linux-gnu many 3 ci").unwrap_err().contains("bytes"));
         assert!(Line::parse("crate counter - 1").is_err());
+        assert_eq!(
+            Line::parse("apk counter arm64-v8a gradle-free 9000000 3 ci-rustc-1.100.1").unwrap(),
+            Some(Line::Apk(Apk {
+                package: "counter".into(),
+                abi: "arm64-v8a".into(),
+                gradle: false,
+                bytes: 9000000,
+                tolerance: 3.0,
+                place: "ci-rustc-1.100.1".into(),
+            }))
+        );
+        assert!(Line::parse("apk counter arm64-v8a maven 1 3 ci").unwrap_err().contains("gradle|gradle-free"));
     }
 
     #[test]
@@ -450,5 +667,12 @@ mod tests {
         // (a line missing: added)
         let text = "size counter x86_64-unknown-linux-gnu 1 3 local-rustc-1\n";
         assert!(rewrite(text, "x86_64-unknown-linux-gnu", &new).ends_with("20 1.5 ci-rustc-2\n"));
+        // (the APKs' lines, by package, ABI and builder)
+        let text = "apk counter arm64-v8a gradle 1 3 -\n# x\napk counter arm64-v8a gradle-free 2 3 -\n";
+        let new = ["apk counter arm64-v8a gradle-free 5 3 ci-rustc-2".to_string()];
+        assert_eq!(
+            rewrite_apks(text, &new),
+            "apk counter arm64-v8a gradle 1 3 -\n# x\napk counter arm64-v8a gradle-free 5 3 ci-rustc-2\n"
+        );
     }
 }

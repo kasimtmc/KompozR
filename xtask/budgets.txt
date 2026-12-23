@@ -14,9 +14,19 @@ crates kompoz gles 109
 # there; CI's job summary prints the lines CI measured.
 # size <package> <target> <stripped release binary, bytes> <tolerance, %> <where measured: ci|local-rustc-<version>>
 size counter x86_64-unknown-linux-gnu 15825800 3 ci-rustc-1.100.1
-# The release build's time: a warning above the seconds times the factor, never a failure.
-# build-seconds <package> <target> <seconds> <warning factor> <where measured>
+# The release build's time, at most the seconds times the factor: over it is a warning, and a failure when the
+# measurement before was over too (this run's earlier attempt, or the branch's earlier run that measured it: each run's
+# number kept as a notice annotation of its job, read back through GitHub's API; xtask/src/budget_history.rs).
+# build-seconds <package> <target> <seconds> <factor> <where measured>
 build-seconds counter x86_64-unknown-linux-gnu 177 1.5 ci-rustc-1.100.1
+
+# `cargo xtask budgets --apk` (CI's android job, after the showcase's APKs) builds each line's release APK for its ABI
+# with the kompoz tool, with Gradle or without it (`kompoz package android -p <package> --abi <abi> --release
+# --gradle|--no-gradle`), and fails when one is over the bytes plus the tolerance where the line was measured (as
+# `size`); `--apk --update` writes the lines measured, CI's job summary prints them.
+# apk <package> <abi> <gradle|gradle-free> <APK, bytes> <tolerance, %> <where measured: ci|local-rustc-<version>>
+apk counter arm64-v8a gradle 0 3 -
+apk counter arm64-v8a gradle-free 0 3 -
 
 # record <what> <value> <how it was measured> — kept for comparison, not checked (see xtask/src/budgets.rs)
 record kompoz-full-crates 185 cargo-tree-e-normal,build-linux-2026-12-20

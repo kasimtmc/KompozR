@@ -87,6 +87,11 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
+    # (the budgets' build time reads its earlier measurements back: the runs' jobs and their annotations)
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -187,9 +192,13 @@ jobs:
           cargo xtask compat
       # (stage 20) The budgets' sizes: the counter's release binary (this job's target directory and cache), a
       # stripped copy measured against xtask/budgets.txt — the bytes CI measured plus the line's tolerance, over it
-      # fails —; its build time a warning only. The numbers, and the lines to record, in the job's summary.
+      # fails —; its build time over its line a warning, a failure when the measurement before was over too (each
+      # run's number a notice of this job, read back through the API: xtask/src/budget_history.rs). The numbers, and
+      # the lines to record, in the job's summary.
       - run: cargo xtask budgets --size
         if: contains(fromJSON(needs.changes.outputs.packages), 'counter')
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
   # (which the linux job's tests compile and run, both syntaxes), each in both languages' pages; the components list
@@ -874,6 +883,12 @@ jobs:
           name: kompozr-android-bridges
           path: target/android-bridges/
           if-no-files-found: error
+      # (stage 20) The budgets' APK sizes: the counter's release APK for arm64-v8a built by the kompoz tool with Gradle
+      # and without it (the bridges above), each measured against its `apk` line of xtask/budgets.txt — the bytes CI
+      # measured plus the line's tolerance, over it fails. The numbers, and the lines to record, in the job's summary.
+      - name: cargo xtask budgets --apk
+        if: contains(fromJSON(needs.changes.outputs.packages), 'counter')
+        run: gradle-retry-on-429 cargo xtask budgets --apk
       # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
       # library; x86_64 only, the emulator's)
       - name: The WebView check's APK (x86_64)
@@ -2068,14 +2083,16 @@ jobs:
           done
 
   # (stage 20) The run's times against its kind's target (xtask/ci-times.txt: wall clock and runner minutes, from the
-  # run's own jobs as GitHub has them): over a target is a warning in the summary, never a failure (a queue's and a
-  # runner's noise). After every other job; not a required check.
+  # run's own jobs as GitHub has them): over a target is a warning in the summary, and a failure when the branch's run
+  # of the same kind before was over too (one queue's and runner's noise never fails; each run's numbers are notices
+  # of this job, read back through the API: xtask/src/budget_history.rs). After every other job; not a required check.
   ci-times:
     needs: [changes, ci-ok]
     if: always() && needs.changes.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      checks: read
       contents: read
     steps:
       - uses: actions/checkout@v7
@@ -2090,5 +2107,8 @@ jobs:
           KIND: ${{ needs.changes.outputs.kind }}
         run: |
           gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$RUNNER_TEMP/jobs.json"
-          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" | tee "$RUNNER_TEMP/times.txt"
-          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" > "$RUNNER_TEMP/times.txt" || status=$?
+          cat "$RUNNER_TEMP/times.txt"
+          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"

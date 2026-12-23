@@ -403,7 +403,13 @@ pub(crate) const JOBS: &[Job] = &[
     },
     Job {
         name: "android",
-        covers: &[Covers::Carries(Android), Covers::Workspace(Android), Covers::Packages(Android, ANDROID_APPS)],
+        covers: &[
+            Covers::Carries(Android),
+            Covers::Workspace(Android),
+            Covers::Packages(Android, ANDROID_APPS),
+            // (the budgets' APKs: the counter's, with Gradle and without)
+            Covers::Packages(Android, &["counter"]),
+        ],
     },
     // (the android job's APKs on the emulator, the showcase's headless program for x86_64, xtask driving it)
     Job {
@@ -487,7 +493,7 @@ pub(crate) const JOBS: &[Job] = &[
     // (by hand only, as before)
     Job { name: "jetbrains", covers: &[Covers::Files(&["editors/jetbrains-kompozr/**"])] },
     Job { name: "ci-ok", covers: &[Covers::Always] },
-    // The run's times against its kind's target (xtask/ci-times.txt), after ci-ok: a warning, never a failure.
+    // The run's times against its kind's target (xtask/ci-times.txt), after ci-ok: a warning, a failure when repeated.
     Job { name: "ci-times", covers: &[Covers::Always] },
 ];
 
@@ -524,8 +530,10 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     if let Some(path) = times_file {
         let run = json::parse(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)?;
         let kind = kind.ok_or("affected: --times needs --kind")?;
-        print!("{}", crate::ci_times::check_run(&crate::ci_times::Times::read(root)?, &run, kind)?);
-        return Ok(());
+        let times = crate::ci_times::Times::read(root)?;
+        let (report, failures) = crate::ci_times::check_run(&times, &run, kind, crate::budget_history::judge)?;
+        print!("{report}");
+        return if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) };
     }
     let ws = Workspace::read(root)?;
     let selection = if full {
@@ -1217,6 +1225,7 @@ const STEP_APPS: &[(&str, &[&str])] = &[
     ("cargo xtask features --chunk", FEATURES),
     ("cargo xtask shaders", &["kompoz-gpu"]),
     ("cargo xtask budgets --size", &["counter"]),
+    ("cargo xtask budgets --apk", &["counter"]),
     ("cargo xtask android ci-emulator", &["showcase"]),
     ("cargo xtask android media-check", &["showcase"]),
     ("cargo xtask android webview-check", &["webview"]),
