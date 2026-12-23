@@ -61,7 +61,7 @@ kompoz-platform/x11_windows kompozable TwoWindows - crates/core/kompoz-platform/
 * kompozable WindowButtons rrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 * kompozable WindowFrame rrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 * super X11Callbacks - Rc
-* fn application ddddr crates/core/kompoz-platform/src/app/entry.rs
-* lambdas application 5/4:content:F1 crates/core/kompoz-platform/src/app/entry.rs
+* fn application dddddr crates/core/kompoz-platform/src/app/entry.rs
+* lambdas application 6/5:content:F1 crates/core/kompoz-platform/src/app/entry.rs
 * fn single_window_application ddddddddddddddddr crates/core/kompoz-platform/src/app/entry.rs
 * lambdas single_window_application 17/10:on_preview_key_event:V1,11:on_key_event:V1,16:content:F1 crates/core/kompoz-platform/src/app/entry.rs

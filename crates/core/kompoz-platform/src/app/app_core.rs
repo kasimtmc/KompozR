@@ -943,6 +943,11 @@ impl<P: Platform> AppCore<P> {
         if self.draws_bitmaps() {
             self.own_bitmaps();
         }
+        // (stage 20) The app's icon painted for the system services as it is given (the app's own, its windows' and
+        // tray icons' as they are composed), from before its composition: super::app_icon.
+        if self.is_root() {
+            super::app_icon::follow();
+        }
         if self.is_root() && self.flag("KOMPOZ_INFO") {
             for line in self.info_block() {
                 self.logf(&format!("kompoz: info: {line}"));
@@ -1429,6 +1434,8 @@ impl<P: Platform> AppCore<P> {
         }
         self.bitmaps_owner = true;
         WEB_BITMAPS_TAKEN.with(|t| t.set(true));
+        // (the app's icon given before there was a renderer to paint it: now)
+        super::app_icon::paint();
     }
 
     /// The GPU device let go (its frames done), then the window (a `Window` hidden; the core going).
@@ -2975,14 +2982,7 @@ impl<P: Platform> AppCore<P> {
             self.icon_told = true;
             let image = p.icon.as_ref().and_then(|icon| self.painted(&**icon, 64));
             self.platform.set_icon(image.as_ref());
-            // (the app's icon for the system services that show it, its notifications: at a notification's size)
-            if let Some(large) = p.icon.as_ref().and_then(|icon| self.painted(&**icon, 128)) {
-                crate::system::set_app_icon(Some(crate::system::AppIcon {
-                    width: large.width,
-                    height: large.height,
-                    rgba: large.rgba.into(),
-                }));
-            }
+            // (the app's icon, for the system services that show it, is the window's as it is composed: app_icon)
         }
     }
 
@@ -3058,7 +3058,8 @@ pub fn paint_image(painter: &dyn kompoz_ui::draw::Painter, size: i32) -> Option<
             DrawScope::over_canvas(&mut canvas, Size::new(s, s), LayoutDirection::Ltr, Density::new(1.0, 1.0));
         scope.translate_with((s - w) / 2.0, (s - h) / 2.0, |scope| painter.draw(scope, Size::new(w, h), 1.0, None));
     }
-    if bitmap.version() > 0 {
+    // (drawn by a renderer: not waiting for one to come, its pixels still none)
+    if bitmap.version() > 0 && kompoz_ui::draw::pending_draws(&bitmap).is_empty() {
         let rgba = bitmap.pixels();
         return Some(TrayImage { width: size, height: size, rgba: rgba.to_vec() });
     }

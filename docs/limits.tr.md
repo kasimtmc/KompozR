@@ -1120,8 +1120,9 @@ Android telefon).
   etkinleştiricisi gerekir); uygulama çalışırken düğmeler ve tıklamalar ona ulaşır. Paketlenmemiş bir uygulama
   AppUserModelID'sini ilk bildirimde kullanıcının `Software\Classes\AppUserModelId` anahtarına kaydeder (Windows App
   SDK'nın yaptığı gibi); orada kalır. Bir toast'un düğmeleri değişince yerinde değil, yeniden (açılır pencere
-  olmadan) gösterilir. Paketlenmemiş bir uygulamanın oradaki simgesi (`IconUri`'si) penceresinin simgesidir, önbellek
-  klasöründe bir PNG: pencere simgesi olmayan bir uygulamanınki Windows'un kendisininkidir. Bildirimlerinin kendi
+  olmadan) gösterilir. Paketlenmemiş bir uygulamanın oradaki simgesi (`IconUri`'si) uygulamanın simgesidir (kendi
+  simgesi, yoksa penceresininki, o da yoksa tepsi simgesininki), önbellek klasöründe bir PNG: bunların hiçbiri
+  olmayan bir uygulamanınki Windows'un kendisininkidir. Bildirimlerinin kendi
   resimleri (`appLogoOverride`) aynı klasörde, her resim için bir PNG dosyasıdır ve orada kalır.
 - macOS: ilerleme çubuğu yok (Bildirim Merkezi'nde yoktur): yüzde metnin altına yazılır. Bir uygulama paketi dışında
   çalışan bir program bildirimleri `osascript` ile gösterir (Script Editor'ünkü olarak): düğme yok, tıklama geri

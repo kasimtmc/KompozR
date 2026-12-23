@@ -10,6 +10,7 @@
 //! ```
 
 mod app_core;
+mod app_icon;
 mod content_min;
 // (stage 16 T1: hot restart's side in the app, `cargo xtask dev`)
 mod dev;
@@ -191,6 +192,31 @@ impl App {
     /// come before it.
     pub fn id(mut self, id: impl Into<String>) -> App {
         self.config.id = Some(id.into());
+        self
+    }
+
+    /// (stage 20) Its own icon: what the system services show of the app where the system knows no icon of its own
+    /// for it — its notifications on Linux run from its build folder (`cargo run`, no icon installed under its id),
+    /// Windows' of an unpackaged app —, from its start, with no window (an app started in the background, its tray
+    /// icon only) and before any is drawn. It comes before a `Window`'s `icon` and a `Tray`'s, which are the app's
+    /// where it gives none ([`kompoz_ui::window::app_icon`]); it isn't a window's (each window's is its `icon`).
+    /// Painted at a notification's size by the app's renderer as it starts; [`icon_bytes`](App::icon_bytes) has it
+    /// at once. `application(icon = …)` gives it too.
+    pub fn icon(self, icon: Rc<dyn Painter>) -> App {
+        kompoz_ui::window::set_app_icon_painter(kompoz_ui::window::AppIconSource::Explicit, 0, Some(icon));
+        self
+    }
+
+    /// (stage 20) Its own icon, as [`icon`](App::icon), from an image file's bytes (a PNG: `kompoz::app_icon!()`'s,
+    /// the icon its manifest declares for its packages, embedded at build time): decoded now, so that it is there
+    /// before the app's renderer (a notification sent at once has it). Bytes that aren't a picture (an empty
+    /// `app_icon!()`: the manifest declares none) give none.
+    pub fn icon_bytes(self, bytes: &[u8]) -> App {
+        if let Some(icon) = app_icon::decoded(bytes) {
+            // (a painter given before goes first: its pixels are replaced, not taken away after)
+            kompoz_ui::window::set_app_icon_painter(kompoz_ui::window::AppIconSource::Explicit, 0, None);
+            crate::system::set_app_icon(Some(icon));
+        }
         self
     }
 

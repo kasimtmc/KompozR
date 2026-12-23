@@ -7,8 +7,8 @@
 //! buttons ([`NotificationAction`]), a progress bar ([`NotificationProgress`]), a channel, whether the user can
 //! swipe it away (`ongoing`), and (stage 20) its own picture (`large_icon`, Android's `setLargeIcon`). Each shows the
 //! app's own icon, with nothing to set: on Linux the one it is installed under (its id: the desktop entry and the
-//! hicolor icons `kompoz package linux` installs; run from its build folder, its window's icon), on Windows its
-//! package's or its AppUserModelID's, on macOS its bundle's, on Android its `dev.kompozr.notification_icon`, on the
+//! hicolor icons `kompoz package linux` installs; run from its build folder, the app's icon: its own, else its
+//! window's, else its tray icon's), on Windows its package's or its AppUserModelID's, on macOS its bundle's, on Android its `dev.kompozr.notification_icon`, on the
 //! web the page's.
 //!
 //! What the user does with a notification of the app's (a button, or the notification itself clicked) comes to the
@@ -1007,6 +1007,8 @@ pub fn cancel_all_foreground_jobs() {
 #[derive(Default)]
 pub struct RecordingNotifications {
     shown: Mutex<std::collections::BTreeMap<i32, Notification>>,
+    /// (stage 20) The app's icon each was shown with, by id.
+    icons: Mutex<std::collections::BTreeMap<i32, Option<kompoz_platform_sys::system::AppIcon>>>,
     channels: Mutex<Vec<NotificationChannel>>,
     log: Mutex<Vec<String>>,
     /// The user doesn't let the app notify (until asked: then they do, unless `refuses`).
@@ -1028,6 +1030,14 @@ impl RecordingNotifications {
     /// What is shown now, by id.
     pub fn shown(&self) -> std::collections::BTreeMap<i32, Notification> {
         lock(&self.shown).clone()
+    }
+
+    /// (stage 20) The app's icon each notification shown now went with, by id
+    /// (`kompoz_platform_sys::system::app_icon` as it was shown: what a platform shows where the system knows no
+    /// icon of its own for the app — Linux's `image-data` of an app run from its build folder, Windows' `IconUri`
+    /// of an unpackaged one —; none where the app had none then).
+    pub fn app_icons(&self) -> std::collections::BTreeMap<i32, Option<kompoz_platform_sys::system::AppIcon>> {
+        lock(&self.icons).clone()
     }
 
     /// The channels made.
@@ -1056,10 +1066,12 @@ impl PlatformNotifications for RecordingNotifications {
     fn notify(&self, id: i32, notification: &Notification) {
         self.write(format!("notify {id} {}", notification.title));
         lock(&self.shown).insert(id, notification.clone());
+        lock(&self.icons).insert(id, kompoz_platform_sys::system::app_icon());
     }
     fn cancel(&self, id: i32) {
         self.write(format!("cancel {id}"));
         lock(&self.shown).remove(&id);
+        lock(&self.icons).remove(&id);
     }
     fn create_channel(&self, channel: &NotificationChannel) {
         self.write(format!("channel {}", channel.id));
@@ -1080,10 +1092,12 @@ impl PlatformNotifications for RecordingNotifications {
     fn start_foreground(&self, id: i32, notification: &Notification, service_type: ForegroundServiceType) {
         self.write(format!("start {id} {service_type:?}"));
         lock(&self.shown).insert(id, notification.clone());
+        lock(&self.icons).insert(id, kompoz_platform_sys::system::app_icon());
     }
     fn stop_foreground(&self, id: i32) {
         self.write(format!("stop {id}"));
         lock(&self.shown).remove(&id);
+        lock(&self.icons).remove(&id);
     }
 }
 

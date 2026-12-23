@@ -5,6 +5,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The app's icon, independent of its windows: its own, a window's, a tray icon's (stage 20)
+
+- The app's icon — what its notifications show where the system knows none of its own for it (Linux's `image-data`
+  of an app run from its build folder, Windows' `IconUri` of an unpackaged app) — is the first of: the app's own
+  (`application(icon = …)`, a `Painter` as `singleWindowApplication`'s `icon`; `App::icon(painter)`;
+  `App::icon_bytes(bytes)`), else its first `Window`'s `icon`, else its first `Tray`'s `icon`. Before, it was a
+  window's only, set as the window was first drawn: an app started with no window (in the background, its tray icon
+  only) had none, and a notification sent before the window's first frame went without it. Now each counts as it is
+  given: the app's own from its start, a window's as the window is composed (hidden too), a tray icon's as it is
+  composed; painted at 128 pixels by the app's renderer, the root's, started before its composition.
+- `kompoz::app_icon!()`: one of the PNGs the manifest's `[package.metadata.kompoz]` `icons` names for the app's
+  packages (by default `icons/*.png`: the smallest at least 128 pixels wide, else the biggest; empty without one),
+  embedded at build time; `App::new(…).icon_bytes(kompoz::app_icon!())` decodes it at once, before any renderer, so
+  a windowless `cargo run` has its packages' icon from its first moment. Only an app that writes the macro carries the
+  picture. The showcase does (its window's icon is the same bytes).
+- `kompoz_ui::window::app_icon`: the painters given (`AppIconSource`: `Explicit`, `Window`, `Tray`;
+  `set_app_icon_painter`, `app_icon_painter`, `current_app_icon_painter`, `set_app_icon_listener`); the platform paints
+  them into `kompoz_platform_sys::system::app_icon` (now the first of its sources: `AppIconSource`, `app_icon_of`,
+  `set_app_icon_of`; `set_app_icon` sets the app's own). `RecordingNotifications::app_icons`: the app's icon each
+  notification went with. `paint_image` gives none where no renderer drew the picture yet (before: transparent
+  pixels).
+- Tests: a windowless app's notifications (in its first composition and after) carry its tray icon; a notification
+  sent in the composition that asks for a window, before it is opened or drawn, has the window's icon (a hidden
+  window's too); the app's own icon wins over a window's and a tray's, from a PNG's bytes at once; the icons' order;
+  the manifest's `icons` read and the one embedded chosen.
+
 ### A notification shows the app's own icon; a notification's own picture (stage 20, breaking)
 
 - Linux: a notification's `app_icon` is the name the app's icon is installed under (its id from
@@ -12,8 +38,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   icons), found in the icon theme directories of `XDG_DATA_HOME` and `XDG_DATA_DIRS`, else the icon beside the program
   of a package not installed (a .tar.gz unpacked, an AppImage) as a `file://` URI; the `desktop-entry` hint stays the
   app's id. Before, it was the type's icon (`dialog-information` for Info), so an app's notifications didn't show its
-  mark. Run from its build folder, with no icon installed, the app's window icon goes as the `image-data` hint (the
-  platform keeps it: `kompoz_platform_sys::system::app_icon`, set as a window's icon is painted), and `app_icon` is
+  mark. Run from its build folder, with no icon installed, the app's icon goes as the `image-data` hint (the
+  platform keeps it: `kompoz_platform_sys::system::app_icon`; see the entry above), and `app_icon` is
   the type's (`dialog-information` for None too). An installed app's warning or error has its type's icon beside its
   text (`image-path`).
 - `Notification` has `large_icon: Option<ImageBitmap>` (`largeIcon = …`, Android's `setLargeIcon`): Linux's
@@ -23,7 +49,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   building it), and `Notification` (with `RecordingTray`, which records them) is no longer `UnwindSafe` (an
   `ImageBitmap` isn't); `kompoz_notifications::linux::notify_message` takes the app as a `linux::App` (its name, id and icon)
   and the picture's pixels, `portal_notification` the picture's pixels.
-- Windows: an unpackaged app's AppUserModelID is registered with its `IconUri` (its window's icon, a PNG in its cache
+- Windows: an unpackaged app's AppUserModelID is registered with its `IconUri` (the app's icon, a PNG in its cache
   folder), so that its toasts show the app's icon; a packaged one's show its package's logo, as before. macOS: the
   bundle's icon, as before. Android: the small icon stays the `dev.kompozr.notification_icon` meta-data (else the
   bell), the launcher icon not being a silhouette. Web: the page's `<link rel="icon">` is the notification's `icon`.

@@ -8,6 +8,7 @@ param	exit_process_on_exit	exitProcessOnExit	bool	rust	true	0
 param	single_instance	singleInstance	bool	rust	false	0
 param	gpu_backend	gpuBackend	GpuBackend	rust	GpuBackend::Auto	0
 param	gpu_fallback	gpuFallback	GpuFallback	rust	GpuFallback::Auto	0
+param	icon	icon	Option<Rc<dyn Painter>>	rust	None	0
 param	content	content	impl Fn(&ApplicationScope) + 'static	none		0	Fn	1	&ApplicationScope	()	ApplicationScope	0	0
 item	singleWindowApplication	single_window_application	Function	app::entry			None	ExitCode	NAMED|REACHABLE
 param	state	state	WindowState	rust	WindowState::default()	0

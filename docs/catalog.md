@@ -170,7 +170,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 *KompozR's #[kompozable] and #[named]: what Compose's compiler plugin does — identity, restarting and skipping, named and defaulted arguments*
 
 - Rust `kompoz_macros` (no module of the umbrella)
-- **In `kompoz::prelude`:** these names: `app_id`
+- **In `kompoz::prelude`:** these names: `app_icon`, `app_id`
 
 ### kompoz-kotlin-macro
 

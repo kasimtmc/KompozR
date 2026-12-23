@@ -2,8 +2,8 @@
 //! `windows` crate's WinRT bindings (Windows.UI.Notifications), with the app's AppUserModelID — its id, which the
 //! platform gives the process as it starts (`SetCurrentProcessExplicitAppUserModelID`). An app that isn't packaged has
 //! its id registered for toasts under the user's `Software\Classes\AppUserModelId\<id>` (its `DisplayName`: the app's
-//! name, what the toast is signed with; (stage 20) its `IconUri`: the app's icon, a PNG of its window's icon in the
-//! app's cache directory, as a window first has one), as the Windows App SDK does for such apps; a packaged one (MSIX)
+//! name, what the toast is signed with; (stage 20) its `IconUri`: the app's icon — its own, else its window's, else its
+//! tray icon's: `kompoz_platform_sys::system::app_icon` — a PNG in the app's cache directory), as the Windows App SDK does for such apps; a packaged one (MSIX)
 //! toasts as its package, with its package's logo. A notification's own picture (`large_icon`) is the toast's
 //! `appLogoOverride`, a PNG in the app's cache directory.
 //!
@@ -126,8 +126,8 @@ impl Toasts {
         Ok(Toasts { notifier, aumid, packaged, state: Mutex::new(state) })
     }
 
-    /// An unpackaged app's icon registered as its AppUserModelID's `IconUri` (the PNG of its window's icon, as a
-    /// window has one; again where it changed), so that its toasts show it.
+    /// An unpackaged app's icon registered as its AppUserModelID's `IconUri` (the PNG of the app's icon: its own,
+    /// else its window's, else its tray icon's; again where it changed), so that its toasts show it.
     fn register_icon(&self) {
         if self.packaged {
             return;

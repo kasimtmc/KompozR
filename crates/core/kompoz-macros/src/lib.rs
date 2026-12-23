@@ -48,6 +48,7 @@ use syn::*;
 
 // (stage 16 SP: app_id!)
 mod api_index;
+mod app_icon;
 mod app_id;
 mod builder;
 mod known;
@@ -1100,6 +1101,28 @@ pub fn app_id(item: TokenStream) -> TokenStream {
         Ok(ts) => ts.into(),
         Err(message) => {
             let message = format!("kompoz: app_id!(): {message}");
+            quote!(::core::compile_error!(#message);).into()
+        }
+    }
+}
+
+/// (stage 20) The crate's app icon, a `&'static [u8]` at build time: one of the PNGs its Cargo.toml's
+/// `[package.metadata.kompoz]` `icons` names — what `kompoz package` makes its packages' icons of; by default
+/// `icons/*.png`, else `windows/icon-*.png` — embedded in the program: the smallest at least 128 pixels wide (a
+/// notification's), else the biggest; empty where it declares none. Given to the app
+/// (`App::new(title).id(kompoz::app_id!()).icon_bytes(kompoz::app_icon!())`), the running app has its packages' icon
+/// from its start, before any window is drawn and with none (its notifications run from its build folder, started in
+/// the background). Only an app that writes it embeds it. A change of the manifest or of the chosen file rebuilds the
+/// crate.
+#[proc_macro]
+pub fn app_icon(item: TokenStream) -> TokenStream {
+    if !item.is_empty() {
+        return quote!(::core::compile_error!("kompoz: app_icon!() takes nothing");).into();
+    }
+    match app_icon::expand() {
+        Ok(ts) => ts.into(),
+        Err(message) => {
+            let message = format!("kompoz: app_icon!(): {message}");
             quote!(::core::compile_error!(#message);).into()
         }
     }

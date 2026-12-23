@@ -26,6 +26,7 @@
 //! core; a tray icon's panel too (`Window(popup = WindowPopup(anchor = at))` at the point its `on_action` is given:
 //! [`WindowPopup`], KompozR's).
 
+pub mod app_icon;
 pub mod application;
 mod desktop_popup;
 mod dialog;
@@ -33,6 +34,10 @@ pub mod fullscreen;
 pub mod menu;
 mod popup;
 
+pub use app_icon::{
+    AppIconListener, AppIconSource, app_icon_painter, current_app_icon_painter, next_app_icon_holder,
+    set_app_icon_listener, set_app_icon_painter,
+};
 pub use application::{
     ApplicationControl, ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowRegistry,
     SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowPlacement, WindowPopup, WindowPosition,

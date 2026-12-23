@@ -1,5 +1,5 @@
 //! (stage 20) A notification's pictures as the platforms take them: its own (`Notification::large_icon`) and the
-//! app's icon (the one its windows show: `kompoz_platform_sys::system::app_icon`), as straight RGBA pixels made no
+//! app's icon (its own, else its window's, else its tray icon's: `kompoz_platform_sys::system::app_icon`), as straight RGBA pixels made no
 //! bigger than a notification shows them, as a PNG file's bytes (Windows' toasts, macOS's attachments, the portal's
 //! `bytes` icon) and as a `data:` URL (the web's). Plain Rust, tested on every host.
 
@@ -32,7 +32,7 @@ impl Pixels {
         Pixels::new(bitmap.width(), bitmap.height(), &bitmap.pixels()).map(|p| p.fit(MAX_SIZE))
     }
 
-    /// The app's icon as its windows show it, if a window had one.
+    /// The app's icon (its own, else its window's, else its tray icon's), if it has one.
     pub fn app_icon() -> Option<Pixels> {
         let icon = kompoz_platform_sys::system::app_icon()?;
         Pixels::new(icon.width, icon.height, &icon.rgba).map(|p| p.fit(MAX_SIZE))

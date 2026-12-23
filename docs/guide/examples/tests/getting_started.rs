@@ -94,4 +94,9 @@ fn app_id() {
     assert_eq!(kompoz::app_id!(), "org.example.hello");
 }
 
-guide_examples::checks!(app_kotlin, app_rust, names_kotlin, names_rust, outside_kotlin, outside_rust, app_id);
+/// (stage 20) The app's icon its manifest declares, embedded: none here (no `icons`, no icons/ folder), so empty.
+fn app_icon() {
+    assert!(kompoz::app_icon!().is_empty());
+}
+
+guide_examples::checks!(app_kotlin, app_rust, names_kotlin, names_rust, outside_kotlin, outside_rust, app_id, app_icon);

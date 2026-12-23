@@ -72,7 +72,12 @@ pub const APP: &[Key] = &[
     key("summary", Type::Text, "one line of what it is (AppStream, .deb, .rpm); else the description's first sentence"),
     key("developer", Type::Text, "who makes it (AppStream's developer, macOS's copyright); else the id's domain"),
     key("maintainer", Type::Text, "`Name <mail@example.com>`: the .deb's, .rpm's and AUR package's maintainer"),
-    key("icons", Type::Texts, "its icons: square PNG files beside the manifest (16 to 512 pixels); else icons/*.png"),
+    key(
+        "icons",
+        Type::Texts,
+        "its icons: square PNG files beside the manifest (16 to 512 pixels); else icons/*.png; `app_icon!()` embeds \
+         one at build time (the running app's own icon)",
+    ),
     key("categories", Type::Texts, "the menu's categories (freedesktop's: Utility, Development, AudioVideo …)"),
     key(
         "mime_types",

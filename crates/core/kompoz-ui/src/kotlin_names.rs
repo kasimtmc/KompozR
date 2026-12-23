@@ -521,6 +521,19 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::window::app_icon::AppIconSource;
+    impl ::kompoz_runtime::kt::KtToString for AppIconSource {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Tray => "Tray",
+                Self::Window => "Window",
+                Self::Explicit => "Explicit",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::window::application::WindowPlacement;
     impl ::kompoz_runtime::kt::KtToString for WindowPlacement {
         fn kt_write(&self, out: &mut String) {
