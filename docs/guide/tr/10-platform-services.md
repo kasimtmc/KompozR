@@ -418,6 +418,29 @@ pub fn ShareCode(code: String) {
 }
 ```
 
+### Arka planda ve hiçbir pencere açıkken kopyalamak
+
+`LocalClipboard` bir pencereye gerek duymaz: `application { }`'in kendi bileşiminde de vardır; böylece yalnızca bir
+bildirim alanı simgesi olan ya da arka planda çalışan bir uygulama da öndeki bir uygulama gibi kopyalar — örneğin
+genel bir kısayolla ya da başka bir yerden metin geldikçe. Her platform, kopyalananı başka bir kopya onun yerini
+alana dek sunar; pencere açık olsun olmasın: Windows uygulamanın gizli yardımcı penceresiyle, macOS sistemin panosuyla,
+X11 panonun kendine ait gizli bir penceresiyle (uygulama yaşadıkça seçimin sahibi odur). Wayland'de
+uygulama, birleştiricide varsa ext-data-control ya da wlr-data-control ile kopyalar (KDE Plasma, Sway, Hyprland ve
+öbür wlroots birleştiricileri); odakta olsun olmasın: bu yol klavye odağı, bir girdinin sıra numarası ya da yüzey
+istemez, bu yüzden bir pencere odaktayken de kullanılır (odağın nerede olduğuna ve son girdinin ne kadar eski
+olduğuna bağlı olmayan tek bir yol). data-control yoksa (GNOME'un Mutter'ı, Weston) kopya wl_data_device'tan geçer;
+birleştirici bunu yalnızca penceresinde klavye olan uygulamadan kabul eder. Klavye yokken yapılan bir kopyanın büyük
+olasılıkla reddedileceği günlüğe yazılır.
+
+Dosyalar (`ClipEntry.withFiles`) Linux'ta `text/uri-list` olarak (RFC 2483: yüzde kodlamalı `file://` adresleri, her
+biri bir satırda, CRLF ile biten), `x-special/gnome-copied-files` olarak (`copy`, ardından her satırda bir adres:
+Nautilus'un ve GTK uygulamalarının yapıştırdığı) ve girdinin kendi metni yoksa metin olarak yollarıyla (bir uçbirime
+ya da düzenleyiciye yapıştırmak için) sunulur. `ClipMetadata`'sı hassas olan bir girdi (`withSensitive(true)`: bir
+parola) ayrıca içinde `secret` yazan `x-kde-passwordManagerHint` olarak sunulur; Wayland'de de X11'de de, odakta olsun
+olmasın: KDE'nin Klipper'ı ve aynı ipucuna bakan pano geçmişleri (örneğin wlroots'ta cliphist) onu dışarıda bırakır;
+GNOME'un buna uyacak kendi geçmişi yoktur. Windows onu `ExcludeClipboardContentFromMonitorProcessing` ile, macOS
+`org.nspasteboard.ConcealedType` ile işaretler.
+
 ### Panoyu izlemek
 
 `ClipboardChangedEffect`, oluşturulduğu sürece pano her değiştiğinde (başka bir uygulama ya da bu uygulama kopyalayınca) bloğunu çalıştırır (KompozR'ın: Compose'da yok; Android'in `OnPrimaryClipChangedListener`'ı bir oluşturulabilir olarak). `Clipboard`'un `addPrimaryClipChangedListener` ve `removePrimaryClipChangedListener`'ı oluşturulabilir olmadan aynısıdır. Platform panoyu yalnız dinleyen varken izler. Neyi bildirebildiğini `watchSupport()` söyler, içerik oluşturulurken platformdan okunur:

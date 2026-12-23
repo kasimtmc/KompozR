@@ -59,6 +59,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   chunks, CRC and Adler-32), a picture made smaller; the web's `icon` handed to the Notification API
   (`cargo xtask web notifications-check`).
 
+### The clipboard written in the background and with no window open (stage 20)
+
+- Wayland: the app's copies go through ext-data-control (else wlr-data-control) wherever the compositor has it: a
+  data-control source offering the entry's types, made the selection with no serial, no keyboard focus and no
+  surface, and served until another selection cancels it — an app in the background, or `application { }` with only a
+  tray icon and no window, copies as one in front does (`LocalClipboard`, from a global shortcut say). Used even when
+  a window has the focus; without data-control (GNOME, Weston) the copy goes through wl_data_device as before, and one
+  made while no window has the keyboard is logged as likely refused.
+- Linux (Wayland and X11): files on the clipboard are also offered as `x-special/gnome-copied-files` (Nautilus' and
+  GTK's apps' paste) and, where the entry has no text of its own, as their paths in text, beside the `text/uri-list`
+  (RFC 2483). A sensitive entry's `x-kde-passwordManagerHint` (`secret`) goes with every copy, through data-control
+  too. X11's clipboard is owned by a hidden window of its own, so a windowless app copies there as well.
+- Tests: the types and their encodings (unit tests); the application-level `LocalClipboard` with no window open on
+  the headless platform; a windowless app's copy read back by another app's data-control client (and wl-paste) on a
+  nested KWin (ext-data-control) and, in CI, on Sway (wlr-data-control), Weston showing the logged refusal.
+
 ### The catalog of the core and the libraries; bringing names in (stage 20, docs)
 
 - `docs/catalog.md` and `docs/catalog.tr.md`: the core's crates and every KompozR library (each feature of the

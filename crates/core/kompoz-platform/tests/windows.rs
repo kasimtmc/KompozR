@@ -394,6 +394,36 @@ fn an_application_ends_with_exit_or_its_last_window() {
     assert!(!open.peek());
 }
 
+/// (stage 20) `application { }` with no window open (kept running as a tray icon keeps it): its `LocalClipboard` is
+/// the platform's, not a stand-in's — what it copies is on the clipboard (read back through it), files and all.
+fn an_application_copies_with_no_window_open() {
+    let read: Rc<RefCell<Option<kompoz_ui::clipboard::ClipEntry>>> = Rc::default();
+    let r = read.clone();
+    // (an absolute path on any system: the temporary directory's)
+    let file = std::env::temp_dir().join("kompoz pano").join("a.txt").to_string_lossy().into_owned();
+    let f = file.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (r, f) = (r.clone(), f.clone());
+        kompozable_block!({
+            let registry = LocalWindowRegistry.current().expect("the app's registry");
+            let clipboard = kompoz_ui::platform::LocalClipboard.current();
+            let (r, f) = (r.clone(), f.clone());
+            DisposableEffect((), move || {
+                registry.hold_keep_alive(7);
+                clipboard.set_clip_entry_now(Some(kompoz_ui::clipboard::ClipEntry::with_files(vec![f])));
+                *r.borrow_mut() = clipboard.get_clip_entry_now();
+                on_dispose(move || registry.release_keep_alive(7))
+            });
+        });
+    }));
+    let shared = run(content, "wait 3; quit", &[]);
+    assert!(shared.windows().is_empty(), "no window opened");
+    let entry = read.borrow().clone().expect("the platform's clipboard holds it");
+    assert_eq!(entry.files(), std::slice::from_ref(&file));
+    assert_eq!(entry.uris(), [kompoz_ui::clipboard::file_uri(&file)]);
+    assert!(entry.uris()[0].contains("kompoz%20pano"));
+}
+
 /// A `Window` composed in a window opens too; the window's own locals are its own (its registry), the caller's
 /// theme carried.
 fn a_window_in_a_window_opens_too() {
@@ -871,6 +901,7 @@ fn main() {
         ("an_application_ends_with_exit_or_its_last_window", an_application_ends_with_exit_or_its_last_window),
         ("a_secure_window_and_those_it_opened", a_secure_window_and_those_it_opened),
         ("a_window_in_a_window_opens_too", a_window_in_a_window_opens_too),
+        ("an_application_copies_with_no_window_open", an_application_copies_with_no_window_open),
         ("a_disabled_windows_press_is_called_off", a_disabled_windows_press_is_called_off),
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),

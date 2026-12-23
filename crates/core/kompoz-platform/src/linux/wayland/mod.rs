@@ -18,7 +18,7 @@
 //! pointer (wheel notches, touchpad scrolls and pinches), keyboard (xkbcommon, compose sequences, client-side repeat),
 //! touch screen, input method (text-input-v3) and graphics tablets (tablet-v2: styluses, erasers, tablet mice, pads);
 //! cursors by shape (cursor-shape-v1) or from the cursor theme (libwayland-cursor); the clipboard and drops from other
-//! apps (wl_data_device), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
+//! apps (wl_data_device; the clipboard followed and written through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
 //! theme, the accent, the text size, the title bar's buttons, the wallpaper's colors, screen readers, a microphone and
 //! a camera).
 //!
@@ -238,7 +238,8 @@ struct Globals {
     xdg_outputs: Option<ZxdgOutputManagerV1>,
     shm: Option<Rc<WlShm>>,
     subcompositor: Option<Rc<WlSubcompositor>>,
-    seat: Option<WlSeat>,
+    /// (Shared with the clipboard: what a data-control device is made for as the app copies.)
+    seat: Option<Rc<WlSeat>>,
     // (Last of them: the registry the others came from.)
     registry: Option<WlRegistry>,
 }
@@ -888,7 +889,7 @@ impl WaylandPlatform {
         if let Some(on) = self.shared.watch_request.take() {
             let mut clipboard = self.shared.clipboard.borrow_mut();
             clipboard.watching = on;
-            clipboard.control.follow(self.globals.seat.as_ref(), on);
+            clipboard.control.follow(self.globals.seat.as_deref(), on);
             drop(clipboard);
             let _ = self.connection.flush();
         }
@@ -897,7 +898,8 @@ impl WaylandPlatform {
     /// (stage 19) One of data-control's events: a change of the clipboard told to the app.
     fn on_data_control(&mut self, sender: ObjectId, event: generated::Event) {
         let Some(event) = data_control::ControlEvent::of(sender, event) else { return };
-        let changed = self.shared.clipboard.borrow_mut().control.on_event(event);
+        let changed = self.shared.clipboard.borrow_mut().on_control(event);
+        let _ = self.connection.flush();
         if changed {
             self.routed.push_back((Route::App, Event::ClipboardChanged));
         }
@@ -1304,8 +1306,10 @@ impl WaylandPlatform {
             E::ZwpTabletPadV2(e) => self.on_tablet_pad(sender, e),
             e @ (E::ExtDataControlDeviceV1(_)
             | E::ExtDataControlOfferV1(_)
+            | E::ExtDataControlSourceV1(_)
             | E::ZwlrDataControlDeviceV1(_)
-            | E::ZwlrDataControlOfferV1(_)) => self.on_data_control(sender, e),
+            | E::ZwlrDataControlOfferV1(_)
+            | E::ZwlrDataControlSourceV1(_)) => self.on_data_control(sender, e),
             E::WlDataOffer(e) => self.on_data_offer(sender, e),
             E::WlDataDevice(e) => self.on_data_device(e),
             E::WlDataSource(e) if self.outgoing.as_ref().is_some_and(|o| o.is_source(sender)) => {
@@ -1373,7 +1377,7 @@ impl WaylandPlatform {
                     "xdg_toplevel_icon_manager_v1" => g.toplevel_icons = bind(registry, name, version, 1),
                     "zwlr_layer_shell_v1" => g.layer_shell = bind(registry, name, version, 4),
                     "zxdg_output_manager_v1" => g.xdg_outputs = bind(registry, name, version, 3),
-                    "wl_seat" if g.seat.is_none() => g.seat = bind(registry, name, version, 8),
+                    "wl_seat" if g.seat.is_none() => g.seat = bind(registry, name, version, 8).map(Rc::new),
                     "wl_output" => {
                         if let Some(output) = bind(registry, name, version, 2) {
                             self.outputs.push(OutputObject {

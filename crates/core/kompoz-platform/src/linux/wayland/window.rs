@@ -703,7 +703,7 @@ impl WaylandPlatform {
             return;
         }
         let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel) else { return };
-        let seat = self.globals.seat.as_ref();
+        let seat = self.globals.seat.as_deref();
         match action {
             WindowAction::Move => {
                 let Some(seat) = seat else { return };

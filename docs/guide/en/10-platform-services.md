@@ -412,6 +412,28 @@ pub fn ShareCode(code: String) {
 }
 ```
 
+### Copying in the background and with no window open
+
+`LocalClipboard` needs no window: `application { }`'s own composition has it too, so an app with only a tray icon,
+or one in the background, copies as one in front does — from a global shortcut, say, or as text arrives from
+elsewhere. Each platform serves what was copied until another copy replaces it, whether a window is open or not:
+Windows through the app's hidden helper window, macOS through the pasteboard, X11 through a hidden window of the
+clipboard's own (it owns the selection while the app lives). On Wayland the app copies through ext-data-control or
+wlr-data-control wherever the compositor has one (KDE Plasma, Sway, Hyprland and other wlroots compositors), focused
+or not: that needs no keyboard focus, no input's serial and no surface, so it is used even when a window has the
+focus (one way that doesn't depend on where the focus is or how old the last input is). Without data-control (GNOME's
+Mutter, Weston) the copy goes through wl_data_device, which the compositor takes only from the app whose window has
+the keyboard; one made without it is logged as likely refused.
+
+Files (`ClipEntry.withFiles`) are offered on Linux as a `text/uri-list` (RFC 2483: percent-encoded `file://` URIs, a
+line each, ended by CRLF), as `x-special/gnome-copied-files` (`copy`, then a URI a line: what Nautilus and GTK's apps
+paste) and, when the entry has no text of its own, as their paths in text (a terminal's or an editor's paste). An
+entry whose `ClipMetadata` is sensitive (`withSensitive(true)`: a password) is also offered as
+`x-kde-passwordManagerHint` holding `secret`, on Wayland and X11 alike, focused or not: KDE's Klipper and the clipboard
+histories that read the same hint (cliphist on wlroots, for one) leave it out; GNOME keeps no history of its own to
+honour it. Windows marks it with `ExcludeClipboardContentFromMonitorProcessing`, macOS with
+`org.nspasteboard.ConcealedType`.
+
 ### Following the clipboard
 
 `ClipboardChangedEffect` runs its block each time the clipboard changes — another app copied, or this one — while it is composed (KompozR's: Compose has none; Android's `OnPrimaryClipChangedListener` as a composable). `Clipboard`'s `addPrimaryClipChangedListener` and `removePrimaryClipChangedListener` are the same without a composable. The platform is told to follow the clipboard only while someone listens. What it can tell is `watchSupport()`, read from the platform as the content composes:

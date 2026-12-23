@@ -264,10 +264,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Weston, Xvfb, dbus, Vulkan on lavapipe with the validation layers, the platforms' libraries, a font
+      # (stage 20) Sway (wlroots' headless backend: wlr-data-control) and wl-clipboard for the clipboard's writes
+      # with no window open, read back by another app.
+      - name: Weston, Sway, wl-clipboard, Xvfb, dbus, Vulkan on lavapipe with the validation layers, the platforms' libraries, a font
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
-          sudo apt-get install -y --no-install-recommends weston xvfb xauth dbus mesa-vulkan-drivers libvulkan1 \
+          sudo apt-get install -y --no-install-recommends weston sway wl-clipboard xvfb xauth dbus mesa-vulkan-drivers libvulkan1 \
             vulkan-validationlayers libwayland-client0 libwayland-cursor0 libxkbcommon0 libxkbcommon-x11-0 xkb-data \
             libx11-6 libxi6 libxcursor1 libxrandr2 libx11-xcb1 libxext6 libxtst6 fonts-dejavu-core
       # Lavapipe for every run; a runtime directory of the job's own (Weston's socket goes there); what checks a run.
@@ -400,13 +402,14 @@ jobs:
           name: display-shots
           path: shots/
           if-no-files-found: ignore
-      - name: The display tests (Wayland on Weston; X11 and the Counter's on Xvfb)
+      - name: The display tests (Wayland on Weston, the clipboard's writes on Sway too; X11 and the Counter's on Xvfb)
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_TEST_COMPOSITOR: weston
           KOMPOZ_XKB_REQUIRED: "1"
         run: |
           cargo test -p kompoz-platform --test wayland_display
+          KOMPOZ_TEST_COMPOSITOR=sway cargo test -p kompoz-platform --test wayland_display clipwrite
           xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --lib display_tests
           xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test x11_windows
           KOMPOZ_X11_XTEST=1 xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test drag_display

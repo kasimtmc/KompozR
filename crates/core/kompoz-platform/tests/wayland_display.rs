@@ -1,7 +1,8 @@
 //! The Wayland platform on a real compositor (`KOMPOZ_DISPLAY_TESTS=1`; skipped otherwise): KDE's kwin_wayland
 //! with a virtual output and no screen locker (else it starts locked while the desktop is, and the window stays
 //! suspended), or as `KOMPOZ_TEST_COMPOSITOR` says: `kwin` (the default), `weston` (Weston's headless backend, as CI
-//! runs it: lavapipe's WSI presents through wl_shm, which needs no GPU), or a command taking `--socket NAME`; on a
+//! runs it: lavapipe's WSI presents through wl_shm, which needs no GPU), (stage 20) `sway` (wlroots' headless backend:
+//! wlr-data-control, as CI runs the clipboard's writes on it), or a command taking `--socket NAME`; on a
 //! session bus and a configuration of its own (kwin writes its outputs' settings: never into the user's), running
 //! the Counter in a
 //! process of its own (this test run again) with a script: shots before and after a click on its button and after a
@@ -150,6 +151,182 @@ fn copy_as_another_app(text: &str, seconds: u64) -> bool {
     }
     drop(kept);
     true
+}
+
+/// (stage 20) The files the windowless writer copies (they needn't exist: their URIs are what is offered).
+const CLIP_FILES: [&str; 2] = ["/tmp/kompoz pano/a b.txt", "/tmp/kompoz pano/çay.txt"];
+
+/// (stage 20) An app with no window open (`application { }` kept running as a tray icon keeps it) copying files,
+/// sensitive, through its `LocalClipboard`: what a global shortcut of an app in the tray does.
+fn clip_writer(_: &kompoz_ui::window::ApplicationScope) {
+    kompozable_block!({
+        let registry = kompoz_ui::window::LocalWindowRegistry.current().expect("the app's registry");
+        let clipboard = kompoz_ui::platform::LocalClipboard.current();
+        DisposableEffect((), move || {
+            registry.hold_keep_alive(1);
+            let items = CLIP_FILES.iter().map(|f| kompoz_ui::clipboard::ClipItem::with_file(f)).collect();
+            let metadata = kompoz_ui::clipboard::ClipMetadata::new(vec!["text/uri-list".into()]).with_sensitive(true);
+            clipboard.set_clip_entry_now(Some(kompoz_ui::clipboard::ClipEntry::with_metadata(items, metadata)));
+            eprintln!("kompoz-test: copied with no window");
+            on_dispose(move || registry.release_keep_alive(1))
+        });
+    });
+}
+
+/// (stage 20) The selection read as another app reads it (a data-control client of the test's own: no window):
+/// each type it offers and what it holds as it (`type: bytes`, escaped), printed; the first selection offering
+/// `wanted` waited for up to 10 s. False where the compositor has no data-control or no seat.
+#[cfg(target_os = "linux")]
+fn read_as_another_app(wanted: &str) -> bool {
+    use kompoz_platform::linux::wayland::ffi::{Connection, Object, ObjectId};
+    use kompoz_platform::linux::wayland::generated::{self as wl, Event as E};
+    use std::collections::HashMap;
+    use std::io::Read as _;
+    use std::os::fd::AsFd as _;
+    enum Offer {
+        Ext(wl::ExtDataControlOfferV1),
+        Wlr(wl::ZwlrDataControlOfferV1),
+    }
+    let connection = Connection::connect().expect("the compositor");
+    let registry = connection.display().get_registry().expect("the registry");
+    connection.roundtrip().unwrap();
+    let (mut ext, mut wlr, mut seat) = (None, None, None);
+    while let Some(raw) = connection.take_event() {
+        if let Some((_, E::WlRegistry(wl::WlRegistryEvent::Global { name, interface, .. }))) = wl::Event::decode(raw) {
+            match interface.as_str() {
+                "ext_data_control_manager_v1" => ext = registry.bind::<wl::ExtDataControlManagerV1>(name, 1),
+                "zwlr_data_control_manager_v1" => wlr = registry.bind::<wl::ZwlrDataControlManagerV1>(name, 1),
+                "wl_seat" if seat.is_none() => seat = registry.bind::<wl::WlSeat>(name, 1),
+                _ => {}
+            }
+        }
+    }
+    let Some(seat) = seat else { return false };
+    let mut kept: Vec<Box<dyn std::any::Any>> = Vec::new();
+    match (&ext, &wlr) {
+        (Some(m), _) => kept.push(Box::new(m.get_data_device(&seat).unwrap())),
+        (None, Some(m)) => kept.push(Box::new(m.get_data_device(&seat).unwrap())),
+        _ => return false,
+    }
+    // (What the compositor has: a run with the staging protocol ignored needs wlr's.)
+    println!("reader: ext {}, wlr {}", ext.is_some(), wlr.is_some());
+    let mut offers: HashMap<ObjectId, (Offer, Vec<String>)> = HashMap::new();
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(10) {
+        connection.roundtrip().unwrap();
+        let mut selection = None;
+        while let Some(raw) = connection.take_event() {
+            match wl::Event::decode(raw) {
+                Some((_, E::ExtDataControlDeviceV1(wl::ExtDataControlDeviceV1Event::DataOffer { id }))) => {
+                    offers.insert(id.id(), (Offer::Ext(id), Vec::new()));
+                }
+                Some((_, E::ZwlrDataControlDeviceV1(wl::ZwlrDataControlDeviceV1Event::DataOffer { id }))) => {
+                    offers.insert(id.id(), (Offer::Wlr(id), Vec::new()));
+                }
+                Some((o, E::ExtDataControlOfferV1(wl::ExtDataControlOfferV1Event::Offer { mime_type })))
+                | Some((o, E::ZwlrDataControlOfferV1(wl::ZwlrDataControlOfferV1Event::Offer { mime_type }))) => {
+                    if let Some(offer) = offers.get_mut(&o) {
+                        offer.1.push(mime_type);
+                    }
+                }
+                Some((_, E::ExtDataControlDeviceV1(wl::ExtDataControlDeviceV1Event::Selection { id })))
+                | Some((_, E::ZwlrDataControlDeviceV1(wl::ZwlrDataControlDeviceV1Event::Selection { id }))) => {
+                    selection = id;
+                }
+                _ => {}
+            }
+        }
+        let Some((offer, types)) = selection.and_then(|id| offers.get(&id)) else { continue };
+        if !types.iter().any(|t| t == wanted) {
+            continue;
+        }
+        for t in types {
+            let (mut read, write) = std::io::pipe().unwrap();
+            match offer {
+                Offer::Ext(o) => o.receive(t, write.as_fd()),
+                Offer::Wlr(o) => o.receive(t, write.as_fd()),
+            }
+            drop(write);
+            connection.flush().unwrap();
+            let mut bytes = Vec::new();
+            read.read_to_end(&mut bytes).unwrap();
+            println!("{t}: {}", bytes.escape_ascii());
+        }
+        return true;
+    }
+    println!("reader: no selection offering {wanted}");
+    true
+}
+
+/// (stage 20) The windowless writer on `compositor` with `env`, the selection read by another app (the test's own
+/// data-control client, and wl-paste where it is installed) 3 s after it starts: what the app logged and what the
+/// readers read; none for the readers where the compositor has no data-control (exit code 3).
+#[cfg(target_os = "linux")]
+fn run_with_reader(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -> (String, Option<String>) {
+    let socket = compositor.socket.clone();
+    let reader = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(3)); // (the writer up, its copy made)
+        let out = Command::new(std::env::current_exe().unwrap())
+            .env(CHILD, "clipreader")
+            .env("WAYLAND_DISPLAY", &socket)
+            .stderr(Stdio::inherit())
+            .output()
+            .unwrap();
+        assert!(out.status.success() || out.status.code() == Some(3), "the reader failed ({})", out.status);
+        let mut read = String::from_utf8_lossy(&out.stdout).into_owned();
+        // (A real clipboard tool too, where the system has one: wl-clipboard's, as CI installs it.)
+        let paste = |args: &[&str]| {
+            Command::new("wl-paste").args(args).env("WAYLAND_DISPLAY", &socket).stderr(Stdio::null()).output()
+        };
+        if out.status.success()
+            && let Ok(types) = paste(&["--list-types"])
+        {
+            read += &format!("wl-paste types: {}\n", String::from_utf8_lossy(&types.stdout).trim().replace('\n', " "));
+            if let Ok(files) = paste(&["--no-newline", "--type", "x-special/gnome-copied-files"]) {
+                read += &format!("wl-paste gnome: {}\n", files.stdout.escape_ascii());
+            }
+        }
+        out.status.success().then_some(read)
+    });
+    let out = run_app(compositor, work, "clipwrite", "sleep 9000;quit", env);
+    (out, reader.join().unwrap())
+}
+
+/// (stage 20) Copied with no window open: through data-control, the files offered as a uri-list (RFC 2483: CRLF,
+/// percent-encoded), as GNOME's copied files and as their paths, and with the password managers' hint; served while
+/// the app lives. Where the compositor has no data-control (Weston), the app says it can't (no window has the
+/// keyboard, or no seat to copy on) and goes on.
+#[cfg(target_os = "linux")]
+fn check_clip_write(out: &str, read: Option<String>, wlr_only: bool) {
+    assert!(out.contains("kompoz-test: copied with no window"), "no copy made:\n{out}");
+    if wlr_only && read.as_deref().is_some_and(|r| r.contains("reader: ext true, wlr false")) {
+        println!("  (no wlr-data-control on this compositor: skipped)");
+        return;
+    }
+    let Some(read) = read else {
+        assert!(out.contains("kompoz: Wayland: the clipboard"), "no word of the copy refused:\n{out}");
+        println!("  (no data-control on this compositor: the copy refused, as logged)");
+        return;
+    };
+    println!("{read}");
+    assert!(!out.contains("no window of the app has the keyboard"), "data-control unused:\n{out}");
+    let (a, b) = ("file:///tmp/kompoz%20pano/a%20b.txt", "file:///tmp/kompoz%20pano/%C3%A7ay.txt");
+    let want = [
+        format!("text/uri-list: {a}\\r\\n{b}\\r\\n"),
+        format!("x-special/gnome-copied-files: copy\\n{a}\\n{b}"),
+        format!("text/plain;charset=utf-8: {}\\n{}", CLIP_FILES[0], "/tmp/kompoz pano/\\xc3\\xa7ay.txt"),
+        "x-kde-passwordManagerHint: secret".to_string(),
+    ];
+    for line in want {
+        assert!(read.lines().any(|l| l == line), "{line:?} not read:\n{read}");
+    }
+    if let Some(types) = read.lines().find_map(|l| l.strip_prefix("wl-paste types: ")) {
+        for t in ["text/uri-list", "x-special/gnome-copied-files", "x-kde-passwordManagerHint"] {
+            assert!(types.split(' ').any(|x| x == t), "wl-paste didn't list {t}: {types}");
+        }
+        let gnome = format!("wl-paste gnome: copy\\n{a}\\n{b}");
+        assert!(read.lines().any(|l| l == gnome), "{gnome:?} not read by wl-paste:\n{read}");
+    }
 }
 
 /// Two windows: the main one white, a click on it opening "İkinci" (200 by 150 dp, red), whose close request takes it
@@ -530,11 +707,22 @@ impl Compositor {
         let config = work.join("config");
         std::fs::create_dir_all(&config).unwrap();
         let chosen = std::env::var("KOMPOZ_TEST_COMPOSITOR").unwrap_or_default();
+        // (stage 20) Sway names its socket itself: in a runtime directory of the run's own, the socket's path its
+        // WAYLAND_DISPLAY (libwayland takes an absolute one as it is).
+        let sway_runtime = work.join("runtime");
+        let mut socket = if chosen.trim() == "sway" { String::new() } else { socket.to_string() };
         let command: Vec<String> = match chosen.trim() {
+            "sway" => {
+                std::fs::create_dir_all(&sway_runtime).unwrap();
+                #[cfg(unix)]
+                std::fs::set_permissions(&sway_runtime, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+                std::fs::write(config.join("sway.cfg"), "").unwrap();
+                vec!["sway".into(), "--config".into(), config.join("sway.cfg").display().to_string()]
+            }
             "" | "kwin" => {
                 "kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --no-kactivities --width 800 --height 600"
                     .split(' ')
-                    .chain(["--socket", socket])
+                    .chain(["--socket", &socket])
                     .map(str::to_string)
                     .collect()
             }
@@ -552,7 +740,7 @@ impl Compositor {
             .map(str::to_string)
             .chain([format!("--socket={socket}")])
             .collect(),
-            other => other.split_whitespace().chain(["--socket", socket]).map(str::to_string).collect(),
+            other => other.split_whitespace().chain(["--socket", &socket]).map(str::to_string).collect(),
         };
         let mut c = Command::new("dbus-run-session");
         c.arg("--").args(&command);
@@ -560,18 +748,37 @@ impl Compositor {
             .env("XDG_DATA_HOME", work.join("data"))
             .env("XDG_CACHE_HOME", work.join("cache"));
         c.env_remove("WAYLAND_DISPLAY").env_remove("DISPLAY").env_remove("DBUS_SESSION_BUS_ADDRESS");
+        if chosen.trim() == "sway" {
+            c.env("XDG_RUNTIME_DIR", &sway_runtime)
+                .env("WLR_BACKENDS", "headless")
+                .env("WLR_RENDERER", "pixman")
+                .env("WLR_LIBINPUT_NO_DEVICES", "1");
+        }
         c.stdout(Stdio::null()).stderr(std::fs::File::create(work.join("compositor.log")).unwrap());
         // (its own process group: what is left of it killed with it; the display tests run on Linux)
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut c, 0);
         let child = c.spawn().expect("dbus-run-session and the compositor");
-        let compositor = Compositor { child, socket: socket.to_string() };
         let runtime = PathBuf::from(std::env::var("XDG_RUNTIME_DIR").expect("XDG_RUNTIME_DIR"));
         let start = Instant::now();
-        while !runtime.join(socket).exists() {
+        loop {
+            if chosen.trim() == "sway" {
+                // (the first wayland-N it made, its lock aside)
+                let made = std::fs::read_dir(&sway_runtime).into_iter().flatten().flatten().find(|e| {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    name.starts_with("wayland-") && !name.ends_with(".lock")
+                });
+                if let Some(made) = made {
+                    socket = made.path().display().to_string();
+                }
+            }
+            if !socket.is_empty() && runtime.join(&socket).exists() {
+                break;
+            }
             assert!(start.elapsed() < Duration::from_secs(20), "the compositor didn't start (see compositor.log)");
             std::thread::sleep(Duration::from_millis(50));
         }
+        let compositor = Compositor { child, socket: socket.clone() };
         std::thread::sleep(Duration::from_millis(300)); // (its globals and outputs set up)
         compositor
     }
@@ -618,6 +825,9 @@ enum Drive {
     /// (stage 19) The clipboard followed while another app copies.
     #[cfg(target_os = "linux")]
     Clipboard,
+    /// (stage 20) Copied with no window open, read back by another app.
+    #[cfg(target_os = "linux")]
+    ClipWrite,
     /// A transparent window with an icon and a menu bar: drawn (`false`), or the global menu's (`true`).
     #[cfg(target_os = "linux")]
     Extras(bool),
@@ -880,6 +1090,17 @@ fn main() -> ExitCode {
         if child == "clipboard" {
             return App::new("Pano").size(360.dp(), 480.dp()).run(ClipboardWatcher);
         }
+        if child == "clipwrite" {
+            return App::new("Pano yazar").application(clip_writer);
+        }
+        #[cfg(target_os = "linux")]
+        if child == "clipreader" {
+            return if read_as_another_app("x-special/gnome-copied-files") {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(3)
+            };
+        }
         #[cfg(target_os = "linux")]
         if child == "copier" {
             return if copy_as_another_app("kompoz-pano", 4) { ExitCode::SUCCESS } else { ExitCode::from(3) };
@@ -954,6 +1175,17 @@ fn main() -> ExitCode {
             ],
         ));
     }
+    // (stage 20) Copied with no window open: through data-control (the staging protocol where the compositor has
+    // it, else wlr's), and with wlr's alone.
+    #[cfg(target_os = "linux")]
+    {
+        runs.push(("clipwrite: no window, data-control", Drive::ClipWrite, vec![]));
+        runs.push((
+            "clipwrite: no window, wlr-data-control",
+            Drive::ClipWrite,
+            vec![("KOMPOZ_WAYLAND_IGNORE", "ext_data_control_manager_v1")],
+        ));
+    }
     // (stage 19) A minimized window composing; picture-in-picture on a layer surface, and without layer-shell.
     runs.push(("counter: lavapipe, minimized for real", Drive::Minimized, vec![("VK_DRIVER_FILES", lavapipe)]));
     runs.push((
@@ -1003,6 +1235,11 @@ fn main() -> ExitCode {
                 Drive::Windows => {
                     let out = run_app(&compositor, &work, "windows", &windows_script(&work), &env);
                     check_windows(&work, &out);
+                }
+                #[cfg(target_os = "linux")]
+                Drive::ClipWrite => {
+                    let (out, read) = run_with_reader(&compositor, &work, &env);
+                    check_clip_write(&out, read, env.iter().any(|(k, _)| *k == "KOMPOZ_WAYLAND_IGNORE"));
                 }
                 #[cfg(target_os = "linux")]
                 Drive::Clipboard => {

@@ -68,11 +68,18 @@ pub(crate) struct Clipboard {
     /// change from the same selection told again as a window gets the keyboard; and an own copy to tell.
     fingerprint: Option<u64>,
     pub changed: bool,
+    /// (stage 20) The seat (what a data-control device is made for as the app first copies).
+    seat: Option<Rc<WlSeat>>,
+    /// (stage 20) A window of the app's has the keyboard (what wl_data_device's selection needs); told once that
+    /// a copy without it may be refused.
+    pub focused: bool,
+    warned: bool,
 }
 
 impl Clipboard {
     /// The device made for `seat` once there are both.
-    pub fn attach(&mut self, seat: &WlSeat) {
+    pub fn attach(&mut self, seat: &Rc<WlSeat>) {
+        self.seat = Some(seat.clone());
         if self.device.is_none()
             && let Some(manager) = &self.manager
         {
@@ -95,26 +102,71 @@ impl Clipboard {
         offer_entry(shared, id, offer)
     }
 
-    /// `entry` on the clipboard (all its types): offered from a source of ours; none: the
-    /// clipboard cleared.
+    /// `entry` on the clipboard (all its types: [`Payload::for_linux_clipboard`]): offered from a source of ours;
+    /// none: the clipboard cleared. (stage 20) Through data-control wherever the compositor has it — no serial, no
+    /// window, no keyboard: an app in the background or with only a tray icon copies as one in front does — else
+    /// through wl_data_device with the last input's serial (which the compositor takes only from the client with the
+    /// keyboard).
     pub fn write(&mut self, entry: Option<ClipEntry>) {
-        let (Some(manager), Some(device)) = (&self.manager, &self.device) else { return };
         // (stage 19) Without data-control, the app's own copy is a change it tells itself.
         self.changed |= self.watching && !self.control.active();
-        let Some(entry) = entry else {
+        let payload = entry.as_ref().map(Payload::for_linux_clipboard);
+        let types = payload.as_ref().map(|p| p.offered(WAYLAND_TEXT_TYPES));
+        if self.control.set(self.seat.as_deref(), types.as_deref()) {
+            self.source = None; // (ours through wl_data_device, if there was one: destroyed)
+            self.payload = payload;
+            return;
+        }
+        let (Some(manager), Some(device)) = (&self.manager, &self.device) else {
+            if !std::mem::replace(&mut self.warned, true) {
+                crate::system::log(
+                    "kompoz: Wayland: the clipboard can't be set: no data-control and no seat's data device",
+                );
+            }
+            return;
+        };
+        if !self.focused && !std::mem::replace(&mut self.warned, true) {
+            crate::system::log(
+                "kompoz: Wayland: the clipboard set while no window of the app has the keyboard: the compositor has no data-control (ext-data-control-v1, wlr-data-control) and may refuse it",
+            );
+        }
+        let Some(payload) = payload else {
             device.set_selection(None, self.serial);
             self.source = None; // (destroyed)
             self.payload = None;
             return;
         };
         let Some(source) = manager.create_data_source() else { return };
-        let payload = Payload::of_entry(&entry);
-        for mime in payload.offered(WAYLAND_TEXT_TYPES) {
+        for mime in types.unwrap_or_default() {
             source.offer(&mime);
         }
         device.set_selection(Some(&source), self.serial);
         self.payload = Some(payload);
         self.source = Some(source); // (the one before destroyed: it is no longer the selection)
+    }
+
+    /// (stage 20) One of data-control's events: our source's asked for a type (sent from what the app copied) or
+    /// cancelled (another selection replaced it); the device's passed on. Whether the clipboard changed and the app
+    /// follows it.
+    pub fn on_control(&mut self, event: super::data_control::ControlEvent) -> bool {
+        use super::data_control::ControlEvent;
+        match event {
+            ControlEvent::Send { source, mime_type, fd } => {
+                if self.control.is_source(source) {
+                    let bytes = self.payload.as_ref().and_then(|p| p.bytes(&mime_type, WAYLAND_TEXT_TYPES));
+                    send(fd, bytes.map(|b| b.to_vec()).unwrap_or_default());
+                }
+                false
+            }
+            ControlEvent::Cancelled(id) => {
+                if self.control.is_source(id) && self.source.is_none() {
+                    self.payload = None;
+                }
+                self.control.on_event(ControlEvent::Cancelled(id));
+                false
+            }
+            event => self.control.on_event(event) && self.watching,
+        }
     }
 
     fn forget(&mut self, id: ObjectId) {
