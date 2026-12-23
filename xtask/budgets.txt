@@ -25,8 +25,8 @@ build-seconds counter x86_64-unknown-linux-gnu 177 1.5 ci-rustc-1.100.1
 # --gradle|--no-gradle`), and fails when one is over the bytes plus the tolerance where the line was measured (as
 # `size`); `--apk --update` writes the lines measured, CI's job summary prints them.
 # apk <package> <abi> <gradle|gradle-free> <APK, bytes> <tolerance, %> <where measured: ci|local-rustc-<version>>
-apk counter arm64-v8a gradle 0 3 -
-apk counter arm64-v8a gradle-free 0 3 -
+apk counter arm64-v8a gradle 16226015 3 ci-rustc-1.100.1
+apk counter arm64-v8a gradle-free 16234476 3 ci-rustc-1.100.1
 
 # record <what> <value> <how it was measured> — kept for comparison, not checked (see xtask/src/budgets.rs)
 record kompoz-full-crates 185 cargo-tree-e-normal,build-linux-2026-12-20

@@ -106,8 +106,35 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
     (add `media-exoplayer` to keep ExoPlayer); an app with `media-control` but not `media-exoplayer` keeps its media
     session and Android Auto on the MediaCodec engine.
 
+### CI's budgets (stage 20)
+
+- The release build's time (`build-seconds` in `xtask/budgets.txt`) and CI's times per kind of change
+  (`xtask/ci-times.txt`) fail on a repeated excess: over the limit is a warning, and a failure when the measurement
+  before was over too — the run's earlier attempt, or the branch's earlier run that measured the same thing (for CI's
+  times: of the same kind; the wall and the runner minutes each on their own). Each run prints its measurements as
+  notice annotations of its job (`kompoz-budget`), kept by GitHub with the run; a later run reads them back through
+  the API (`xtask/src/budget_history.rs`, `gh api`; the linux and ci-times jobs read `actions` and `checks`). One
+  loaded runner never fails CI; where the history can't be read, an excess stays a warning.
+- An APK-size budget: the counter's release APK for arm64-v8a, built by the kompoz tool with Gradle and without it,
+  each held to its `apk` line (the bytes CI measured plus 3%, a failure past it where the line was measured, as the
+  binary size is). `cargo xtask budgets --apk [--update]`; CI's android job runs it after the showcase's APKs and puts
+  the numbers in its summary. Measured on CI: 16226015 bytes with Gradle, 16234476 without
+  (15.5 MiB each).
+- CI's time targets have runs measured on runners next to them: a docs-only change, a library-only change and a core
+  change (wall and runner minutes: docs 2 and 2, against 10 and 10; library 68 and 238, against 75 and
+  220; core 141 and 915, against 240 and 900). Both runner targets are under what such a run takes now.
+
 ### Fixes
 
+- `cargo xtask android media-check`: KompozR's own decoders' steps no longer take the next step's decoder (CI run
+  51160047367, ExoPlayer: "sw-av1.mkv OFF: the device's expected, KompozR's decoders: [vp9 (ExoPlayer)]" while the
+  app said "passed"). The check read a copy of the app's log streamed by a second `adb logcat`, and that copy lacked
+  the line of the next step (`own: sw-vp9-p2.webm PREFER`), which the device's log had in its place (the dump the
+  check printed shows it, 57 ms before the VP9 decoder's line); so the VP9 decoder fell to the step before. The step
+  lines are now numbered (`own #<n>: …`, logged on the check's thread before its player is made), a missing number
+  is said as a lost line instead of giving its decoders to another step, and the log read is the streamed copy and
+  the device's dump at the end merged in the order of the lines' times (microseconds: `-v epoch -v usec`), with the
+  main log buffer made 16 MiB for the run (the device's size restored after) so that nothing of it is pruned.
 - `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,
   for every block of the frame, so a few hundred bytes made a frame as large as its headers said (the weekly fuzz
   run's first timeout: a 48 × 1045104 frame, 111 million bits read from a 470-byte packet, 9 s a frame with

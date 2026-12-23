@@ -80,6 +80,15 @@ assume windows-dist               50
 #   minutes); 180, then 220 with the msrv and api jobs (their ~35, ~38 with cargo-semver-checks).
 # - docs: the docs checks only.
 # - other: a job's own files only (the editors' extensions, a script).
+# Measured on runners (cargo xtask affected --times on each run's jobs; wall and runner minutes), next to the targets:
+# - docs: run 50698350187 (2026-12-20, a docs-only change): wall 2, runner 2 (target 10, 10).
+# - packages: run 51227153804 (2026-12-23, one line of kompoz-sonner: 9 jobs, beside the full run below): wall 68,
+#   runner 238 — over the runner target 220 (web-gpu 66 in Firefox and 43 in Chrome, linux 44, gpu 33, api 18,
+#   msrv 12; estimated 59, 198).
+# - full: run 51225919840 (2026-12-23, one line of kompoz-ui: every job): wall 141, runner 915 — over the runner target
+#   900 (macOS 139 of it, failed in its doctests on a restored cache; it passes in about the same time).
+# Both runner targets are under what a run of their kind takes now: with the repeated-excess rule, the second such run
+# on a branch fails until they are raised (or the jobs made shorter), a decision for a commit of its own.
 target full      240   900
 target platform  240   840
 target packages   75   220
