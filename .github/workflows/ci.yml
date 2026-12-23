@@ -1685,15 +1685,41 @@ jobs:
       # here): the bundled clip trimmed and exported to H.264 and AAC in MP4 by VideoToolbox and AudioToolbox through
       # an AVAssetWriter, then to HEVC, each output checked by its boxes and decoded again; the probe against the
       # encoders found.
+      # (stage 20) The keychain kompoz-secrets' test keeps its secrets in: one of the job's own (a file keychain in the
+      # runner's temp folder, its password random and masked), unlocked, set never to lock (no timeout, not on sleep),
+      # the user's default keychain (where SecItemAdd adds) and first in the search list, the login keychain after it;
+      # the test may not skip (KOMPOZ_KEYCHAIN_REQUIRED). The runner's login keychain refused writes now and then with
+      # "UNIX[Input/output error] (100005)" (runs 51219302599 and 51363188173, attempt 1 each, green on rerun): the
+      # backend now tries such an I/O error again, and the test no longer depends on the state of the login keychain
+      # the runner's image and its daemons share. Put back after the tests.
+      - name: A keychain of the job's own, unlocked, the default for the tests
+        run: |
+          keychain="$RUNNER_TEMP/kompoz-ci.keychain-db"
+          password="$(uuidgen)"
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$keychain"
+          security default-keychain -d user
+          security list-keychains -d user
       - name: The workspace's tests (Metal, validated; the affected packages and the steps' own, the whole workspace on a full run)
         if: success() || failure()
         env:
+          KOMPOZ_KEYCHAIN_REQUIRED: "1"
           KOMPOZ_EXPORT_REQUIRED: "1"
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test $CARGO_ARGS --no-fail-fast
+      - name: The login keychain the default again
+        if: always()
+        run: |
+          security default-keychain -d user -s "$HOME/Library/Keychains/login.keychain-db"
+          security list-keychains -d user -s "$HOME/Library/Keychains/login.keychain-db"
+          security delete-keychain "$RUNNER_TEMP/kompoz-ci.keychain-db" || true
       - name: The Counter, headless, clicked by a script
         if: success() || failure()
         env:

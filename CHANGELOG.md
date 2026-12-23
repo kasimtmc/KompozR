@@ -234,6 +234,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   is said as a lost line instead of giving its decoders to another step, and the log read is the streamed copy and
   the device's dump at the end merged in the order of the lines' times (microseconds: `-v epoch -v usec`), with the
   main log buffer made 16 MiB for the run (the device's size restored after) so that nothing of it is pruned.
+- macOS: the secret store tries an operation again when the keychain says its file had an I/O error (`errSecIO`, or
+  `UNIX[Input/output error]` (100005) from securityd), up to four more times over 0.75 s (50, 100, 200 and 400 ms),
+  unless the caller cancels; the error stays `SecretStoreError::Platform` after that. CI's macOS runners' login keychain
+  refused writes so now and then (runs 51219302599 and 51363188173, `the_keychain_keeps_secrets`: a new item added, and
+  one replaced by an empty value, the reads around them working; green on rerun). Locked, refused and missing keychains
+  aren't tried again. CI's macOS job gives the tests a keychain of its own (unlocked, never locking, the default) and
+  the test may no longer skip there (`KOMPOZ_KEYCHAIN_REQUIRED=1`).
 - `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,
   for every block of the frame, so a few hundred bytes made a frame as large as its headers said (the weekly fuzz
   run's first timeout: a 48 × 1045104 frame, 111 million bits read from a 470-byte packet, 9 s a frame with
