@@ -1237,13 +1237,32 @@ const STEP_APPS: &[(&str, &[&str])] = &[
 ];
 
 /// What a job's steps (a workflow's block, comments and step names left out) build or test: the packages they name
-/// (`-p`, `--package`, an xtask command's app: [`STEP_APPS`], Gradle's `-Pkompozr.crate=`, the showcase without it),
-/// and whether a step runs over the affected packages or the workspace (`$CARGO_ARGS`, `--workspace`).
+/// (`-p`, `--package`, an xtask command's app: [`STEP_APPS`], Gradle's `-Pkompozr.crate=`, the showcase without it;
+/// (stage 20) those an environment's `CARGO_ARGS:` adds to the affected ones, its value on the lines under it too,
+/// which the steps' `$CARGO_ARGS` builds), and whether a step runs over the affected packages or the workspace
+/// (`$CARGO_ARGS`, `--workspace`).
 pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<String>, bool) {
     let mut lines: Vec<String> = Vec::new();
     let mut joined = String::new();
+    // (a `CARGO_ARGS:` value being read: its key's indentation, the value so far)
+    let mut env_args: Option<(usize, String)> = None;
     for line in block.lines() {
         let t = line.trim();
+        let indent = line.len() - line.trim_start().len();
+        if let Some((key_indent, value)) = &mut env_args {
+            if !t.is_empty() && indent > *key_indent && !t.starts_with('#') {
+                value.push(' ');
+                value.push_str(t);
+                continue;
+            }
+            // (read as a cargo command's arguments)
+            lines.push(format!("cargo {}", value.trim()));
+            env_args = None;
+        }
+        if let Some(value) = t.strip_prefix("CARGO_ARGS:") {
+            env_args = Some((indent, value.trim().trim_start_matches(">-").to_string()));
+            continue;
+        }
         if t.starts_with('#') || t.starts_with("- name:") || t.starts_with("name:") {
             continue;
         }
@@ -1257,6 +1276,9 @@ pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<St
                 lines.push(std::mem::take(&mut joined));
             }
         }
+    }
+    if let Some((_, value)) = env_args {
+        lines.push(format!("cargo {}", value.trim()));
     }
     let mut found = BTreeSet::new();
     let mut wide = false;
@@ -1614,6 +1636,12 @@ mod tests {
         let (found, wide) = step_packages("run: cargo test $CARGO_ARGS\nrun: ./gradlew assembleDebug\n", &names);
         assert_eq!(found, ["showcase".to_string()].into());
         assert!(wide);
+        // (an environment's CARGO_ARGS, folded over lines: its packages the steps' `$CARGO_ARGS` builds)
+        let block = "  j:\n    env:\n      CARGO_ARGS: >-\n        ${{ x }} -p a\n        -p counter\n    steps:\n      \
+                     - run: cargo test $CARGO_ARGS\n";
+        assert_eq!(step_packages(block, &names), (["a", "counter"].map(String::from).into(), true));
+        let block = "    env:\n      CARGO_ARGS: ${{ x }} -p b\n";
+        assert_eq!(step_packages(block, &names), (["b".to_string()].into(), false));
         // The gpu job's, as ci.yml has it.
         let (root, ws) = workspace();
         let names: BTreeSet<&str> = ws.packages.iter().map(|p| p.name.as_str()).collect();
