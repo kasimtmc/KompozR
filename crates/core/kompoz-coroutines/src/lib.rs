@@ -28,7 +28,7 @@ pub use background::{
 pub use channel::{BufferOverflow, Channel, ChannelResult, ProducerScope, ReceiveFuture, SendFuture, produce};
 pub use compose::{
     LaunchedEffect, LocalDispatcher, LocalEffectCoroutineContext, ProduceStateScope, current_effect_coroutine_context,
-    produce_state, remember_coroutine_scope, snapshot_flow,
+    produce_state, produce_state_without_keys, remember_coroutine_scope, snapshot_flow,
 };
 pub use context::{CoroutineContext, DispatchGate, current_coroutine_context, with_context};
 pub use executor::{

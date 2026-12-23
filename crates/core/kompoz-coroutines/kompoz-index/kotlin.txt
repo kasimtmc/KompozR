@@ -223,6 +223,9 @@ item	produceState	produce_state	Function	compose			None	State<T>	KOMPOZABLE
 param	initial	initial	T	none		0
 param	keys	keys	K	none		0
 param	producer	producer	impl FnOnce(ProduceStateScope<T>) -> Fut	none		0	FnOnce	1	ProduceStateScope<T>	()	ProduceStateScope	1	0
+item	produceState	produce_state_without_keys	Function	compose			None	State<T>	KOMPOZABLE
+param	initial	initialValue	T	none		0
+param	producer	producer	impl FnOnce(ProduceStateScope<T>) -> Fut	none		0	FnOnce	1	ProduceStateScope<T>	()	ProduceStateScope	1	0
 item	receive	receive	Method	channel	Channel		Ref	ReceiveFuture<T>	SUSPEND
 item	receiveAsFlow	receive_as_flow	Method	channel	Channel		Ref	Flow<T>	
 item	rememberCoroutineScope	remember_coroutine_scope	Function	compose			None	CoroutineScope	
@@ -366,6 +369,7 @@ fn-bounds	context	CoroutineContext	plus_element	1	E	Clone
 fn-bounds	channel		produce	2	T		Fut	Future<Output = ()>
 fn-bounds	channel	CoroutineScope	produce	2	T		Fut	Future<Output = ()>
 fn-bounds	compose		produce_state	3	T	PartialEq + Clone + Send + Sync	K	PartialEq	Fut	Future<Output = ()>
+fn-bounds	compose		produce_state_without_keys	2	T	PartialEq + Clone + Send + Sync	Fut	Future<Output = ()>
 fn-bounds	compose		snapshot_flow	1	T	PartialEq + Clone
 fn-bounds	scope		supervisor_scope	2	T		Fut	Future<Output = T>
 fn-bounds	flow	Flow	transform	2	R		Fut	Future<Output = ()>

@@ -3984,7 +3984,9 @@ fn mentions(t: &proc_macro2::TokenTree, name: &str) -> bool {
 /// Whether a call keeps something in the composition (and so needs an identity of its own): a composable, a
 /// `remember…`, the state readers that remember (`collectAsState`, `produceState`).
 fn keeps_state(c: &Callee) -> bool {
-    c.kompozable || c.rust.starts_with("remember") || matches!(c.rust.as_str(), "collect_as_state" | "produce_state")
+    c.kompozable
+        || c.rust.starts_with("remember")
+        || matches!(c.rust.as_str(), "collect_as_state" | "produce_state" | "produce_state_without_keys")
 }
 
 /// Whether a parameter takes keys (`keys: K`): several arguments are one tuple.

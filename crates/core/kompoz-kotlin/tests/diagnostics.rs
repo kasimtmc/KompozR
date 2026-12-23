@@ -445,7 +445,7 @@ fun Watch(app: ApplicationScope) {
         val f = { scope.launch { delay(7) } }
         f()
     }
-    val p = produceState(0, Unit) {
+    val p = produceState(0) {
         listOf(1).forEach { scope.launch { delay(8) } }
         value = 1
     }

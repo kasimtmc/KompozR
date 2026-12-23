@@ -39,7 +39,7 @@ fun Children(log: (String) -> Unit) {
         log("d${d.await()}")
         log("n${nested()}")
     }
-    val produced = produceState(0, Unit) {
+    val produced = produceState(0) {
         launch { value = 7 }
     }
     Text("üretilen: ${produced.value}")

@@ -238,6 +238,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   owned where it outlives what lends it: in a `?.` chain (`entry?.clipMetadata()?.isSensitive() ?: false` was rustc's
   E0515, the safe call's closure returning a borrow of its parameter), a `?.let { it.clipMetadata() }`, a function's
   result and a property's value; used where it is otherwise (`entry.clipMetadata().isSensitive()`).
+- `produceState(initialValue) { … }`, Compose's overload without keys, resolves: `kompoz_coroutines::
+  produce_state_without_keys` (the producer launched once, as `produce_state` with keys `()`) is that overload of
+  Kotlin's `produceState` in the API index. It was "no `produceState` takes 2 argument(s) like these".
 - `cargo xtask android media-check`: KompozR's own decoders' steps no longer take the next step's decoder (CI run
   51160047367, ExoPlayer: "sw-av1.mkv OFF: the device's expected, KompozR's decoders: [vp9 (ExoPlayer)]" while the
   app said "passed"). The check read a copy of the app's log streamed by a second `adb logcat`, and that copy lacked
