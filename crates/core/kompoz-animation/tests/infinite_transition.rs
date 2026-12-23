@@ -296,6 +296,32 @@ fn the_rules_policy_cancels_them_while_its_clock_advances_on_its_own() {
     rule.wait_for_idle();
 }
 
+// ---- an_infinite_animation_takes_its_period_of_frame_time ----------------------------------------------------------
+
+fn an_infinite_animation_takes_its_period_of_frame_time() {
+    // (A loading indicator's 6 s rotation) Its value follows the frame clock's time, never frames counted: a linear
+    // 6000 ms round from 0 to 360 is at 90 a quarter of the way in, at 180 half way, back near 0 after a round, and
+    // stays so after many rounds.
+    let seen = Rc::new(Cell::new(-1.0f32));
+    let s = seen.clone();
+    let rule = running(kompozable_lambda!(move || {
+        let v = remember_infinite_transition().animate_float(0.0, 360.0, infinite_repeatable(linear(6000)));
+        s.set(v.value());
+    }));
+    // (its first frame starts the round)
+    rule.main_clock().advance_time_by_frame();
+    let start = rule.main_clock().current_time();
+    let at = |ms: i64| {
+        rule.main_clock().advance_time_by(start + ms - rule.main_clock().current_time());
+        seen.get()
+    };
+    let near = |v: f32, want: f32| (v - want).abs() < 3.0;
+    assert!(near(at(1500), 90.0), "{}", seen.get());
+    assert!(near(at(3000), 180.0), "{}", seen.get());
+    assert!(near(at(5904), 354.24), "{}", seen.get());
+    assert!(near(at(6000 * 7 + 1504), 90.24), "{}", seen.get());
+}
+
 tests!(
     infinite_transition_keeps_its_scope_animating,
     infinite_transition_takes_compose_named_arguments,
@@ -305,4 +331,5 @@ tests!(
     new_values_restart_an_infinite_animation,
     a_duration_scale_of_zero_ends_them_at_once,
     the_rules_policy_cancels_them_while_its_clock_advances_on_its_own,
+    an_infinite_animation_takes_its_period_of_frame_time,
 );
