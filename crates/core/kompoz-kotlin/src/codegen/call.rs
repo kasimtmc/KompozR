@@ -474,7 +474,10 @@ impl Gen<'_, '_> {
                         (Some(ArgRef { value: ArgValue::Expr(e), .. }), _) if params.get(k) == Some(&Ty::String) => {
                             vals.push(self.value_want(e, Want { str_ok: false, ..Want::default() }))
                         }
-                        (Some(a), _) => vals.push(self.with_label(&n.name, |me| me.loose_arg(a))),
+                        (Some(a), _) => {
+                            let to = params.get(k).cloned();
+                            vals.push(self.with_label(&n.name, |me| me.int_arg(a, to.as_ref())))
+                        }
                         (None, Some(d)) => vals.push(self.value(d)),
                         (None, None) => self.error(loc, format!("`{}` needs `{}`", n.name, p.name.name)),
                     }
@@ -964,6 +967,18 @@ impl Gen<'_, '_> {
                 }
                 _ => self.loose_arg(a),
             };
+            // ((stage 20) an integer of another integer type than the overload's parameter — `TextRange(start, end)`
+            // of `usize`s, its `Int`s —: converted as `int_convert` does)
+            let v = match a.value {
+                ArgValue::Expr(e) if !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int) => {
+                    let from = self.peek_ty(e);
+                    match self.int_convert(v.clone(), &from, &Ty::from_rust(p.ty), span) {
+                        Some(c) => c,
+                        None => v,
+                    }
+                }
+                _ => v,
+            };
             let v = if p.ty.starts_with('&') { quote_spanned!(span=> &#v) } else { v };
             vals[at] = Some(v);
         }
@@ -1164,13 +1179,9 @@ impl Gen<'_, '_> {
             }
             // ((stage 20) a member lending its value — `entry?.clipMetadata()`'s `&ClipMetadata` —: owned, as the
             // closure's value outlives its parameter)
-            let mut inner = inner.owned(span);
-            // ((stage 20) another of Rust's integer types, `itemCount()`'s `usize`: Kotlin's `Int`, which a `?:`
-            // default is)
-            if inner.ty == Ty::OtherInt {
-                let ts = super::cast_operand(inner.ts);
-                inner = Out::plain(quote_spanned!(span=> (#ts as i32)), Ty::Int);
-            }
+            // (another of Rust's integer types, `itemCount()`'s `usize`, kept as it is: a `?:` default, a declared
+            // type or a result converts it where it meets Kotlin's `Int`, checked, as `int_convert` does)
+            let inner = inner.owned(span);
             let ts = inner.ts;
             // (a suspending call: Kotlin's safe call is no function, it suspends with the coroutine)
             if self.in_async && self.awaits > awaits {
@@ -1261,7 +1272,7 @@ impl Gen<'_, '_> {
                         let v = self.value(e);
                         quote_spanned!(span=> ::core::convert::Into::<::std::string::String>::into(#v))
                     }
-                    _ => self.loose_arg(a),
+                    _ => self.int_arg(a, params.get(first + k)),
                 })
                 .collect();
             let call = quote_spanned!(span=> #f(#r #(, #vals)*));
@@ -3884,6 +3895,23 @@ impl Gen<'_, '_> {
     }
 
     /// An argument whose parameter isn't known: as it is (a lambda borrowing).
+    /// (stage 20) An argument given to a parameter of the type `to` (a local function's, a local extension's): as
+    /// `loose_arg` gives it, an integer of another integer type converted as `int_convert` does (an `Int` literal as
+    /// it is).
+    fn int_arg(&mut self, a: &ArgRef, to: Option<&Ty>) -> TokenStream {
+        let v = self.loose_arg(a);
+        match (a.value, to) {
+            (ArgValue::Expr(e), Some(to)) if !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int) => {
+                let from = self.peek_ty(e);
+                match self.int_convert(v.clone(), &from, to, self.span(a.loc)) {
+                    Some(c) => c,
+                    None => v,
+                }
+            }
+            _ => v,
+        }
+    }
+
     fn loose_arg(&mut self, a: &ArgRef) -> TokenStream {
         match a.value {
             ArgValue::Lambda(l) => {

@@ -139,6 +139,7 @@ kompoz! {
     }
     fun safeId(app: IntApp): ULong? = app.prompt()?.requestId
     fun safeCount(app: IntApp): Int = app.prompt()?.count ?: -1
+    fun safeLastId(app: IntApp?): ULong = app?.lastId() ?: 0uL
 
     // (results of the properties' types and of wider ones; a method's result)
     fun idOf(p: Prompt): ULong = p.requestId
@@ -229,7 +230,10 @@ fn lambdas_and_safe_calls() {
     assert_eq!(none.got.borrow().ids, [0]);
     assert_eq!(none.got.borrow().counts, [0]);
     assert_eq!(safe_id(none.clone()), None);
-    assert_eq!(safe_count(none), -1);
+    assert_eq!(safe_count(none.clone()), -1);
+    assert_eq!(safe_last_id(None), 0);
+    let max = IntApp { prompt: Some(Prompt { request_id: u64::MAX, ..Prompt::default() }), ..Default::default() };
+    assert_eq!(safe_last_id(Some(max)), u64::MAX);
 }
 
 fn results() {
