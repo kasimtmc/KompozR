@@ -756,7 +756,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 ## Video düzenleme ve dışa aktarma
 
 - Ortam dönüştürücü (`kompoz-media-transformer`, Media3'ün Transformer'ı) Android'de (MediaCodec'in çözücüleri ve
-  kodlayıcıları, MediaMuxer) ve Linux'ta (GStreamer) dışa aktarır. Windows, macOS ve web dinleyicinin `on_error`'ına
+  kodlayıcıları, MediaMuxer), Linux'ta (GStreamer), Windows'ta (Media Foundation: bir `IMFSourceReader`'ın kareleri,
+  Windows'un H.264, HEVC ve AAC kodlayıcıları, bir `IMFSinkWriter`'ın yazdığı MP4) ve macOS'ta (AVFoundation: bir
+  `AVAssetReader`'ın kareleri, VideoToolbox'ın H.264 ve HEVC'si, AudioToolbox'ın AAC'si, bir `AVAssetWriter`'ın
+  yazdığı MP4; yol `.mov` ile bitiyorsa QuickTime dosyası) dışa aktarır; bir pencerede de ekransız platformda da
+  (bir uygulamanın arayüz testleri de dışa aktarır). Web dinleyicinin `on_error`'ına
   (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) orada henüz desteklenmediğini söyler; bir oynatıcının
   `set_video_effects`'i her yerde çalışır. Aygıtın neler yapabildiğini `Transformer::is_supported()`,
   `supported_output_mime_types()` ve `is_hdr_output_supported()` söyler (KompozR'ındır: Media3'te böyle bir sorgu
@@ -770,6 +774,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   eksikse, hata GStreamer'da eksik olanın adını verir. Bir donanım kodlayıcısı kullanılmadan önce çıktının
   boyutunda bir deneme resmiyle sınanır (her boyut için bir kez, birkaç yüz milisaniye). Bazı VA-API sürücüleri HEVC
   Main 10 başlıklarını ffprobe'un Main olarak okuduğu biçimde yazar.
+- (aşama 20) Windows'ta HEVC için HEVC Video Uzantıları ya da bir ekran kartının kodlayıcısı gerekir (yoksa
+  dönüştürücü H.264 yazar ve bunu `on_fallback_applied` ile söyler); HDR (HEVC Main 10) için P010 alan bir kodlayıcı
+  (bir ekran kartınınki) gerekir, yoksa video SDR'a ton eşlenir. Media Foundation'ın AAC kodlayıcısı yalnızca 44,1
+  ve 48 kHz alır: başka hızdaki ses 48 kHz'e yeniden örneklenir. Windows ve macOS Opus yazmaz (Opus istenen bir
+  çıktı AAC'ye geçer). Media Foundation özelliği kurulu olmayan bir Windows Server'da kodlayıcı yoktur:
+  `Transformer::is_supported()` orada false döner.
+- (aşama 20) Windows'ta ve macOS'ta çözülen kareler bellekte gelir (dışa aktarmanın çizicisi orada çözücü
+  arabelleklerini içe almaz): her kare için bir kopya. `ExportResult`'taki kodlayıcı adları platformunkilerdir
+  (Windows'ta MFT'lerin görünen adları; macOS'ta VideoToolbox'ın o kodek için ilk kodlayıcısı, AudioToolbox'ın
+  AAC'si).
 - Öğeleri video ve ses dosyalarıdır; resim öğeleri (Media3'ün `setImageDurationMs`'i) desteklenmez,
   `set_transmux_audio` / `set_transmux_video` yok sayılır: her şey yeniden çözülür ve kodlanır.
   `set_flatten_for_slow_motion` saklanır ama bir şey yapmaz.

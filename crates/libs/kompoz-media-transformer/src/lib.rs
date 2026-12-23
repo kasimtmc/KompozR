@@ -26,7 +26,9 @@
 //! The pictures go through KompozR's GPU renderer (the effects of kompoz-media-effect, drawn as a player draws
 //! them); the platform decodes, encodes and writes the file (kompoz-media-engine's `export` contract, set by
 //! kompoz-media as the platform starts: Android's MediaCodec and MediaMuxer; Linux's GStreamer — `uridecodebin`,
-//! the encoders the system has, hardware ones first, and `mp4mux`). A platform without one fails each export with
+//! the encoders the system has, hardware ones first, and `mp4mux`; Windows' Media Foundation — a source reader,
+//! the encoders `MFTEnumEx` lists and a sink writer; macOS' AVFoundation — `AVAssetReader`, VideoToolbox's and
+//! AudioToolbox's encoders and `AVAssetWriter`). A platform without one fails each export with
 //! `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`.
 //!
 //! Whether exports work on this device, and to what (KompozR's: Media3 asks MediaCodecList):

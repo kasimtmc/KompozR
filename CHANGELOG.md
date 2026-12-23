@@ -115,6 +115,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The web page keeps the focused field as the app last told it (`web_field_state`: its text, selection and composing
   span), what the tests read.
 
+### Video export on Windows and macOS (stage 20)
+
+- The media transformer (`kompoz-media-transformer`) exports on Windows and macOS, not only on Android: kompoz-media
+  installs the platform's side of kompoz-media-engine's `export` contract as the platform starts, as it does
+  Android's — the headless platform too, unless a test set its own (an app's UI tests export on every desktop). Windows: Media Foundation — the media decoded frame by frame by an `IMFSourceReader` (Windows'
+  decoders, KompozR's own registered for AV1, VP9 and VP8 where Windows has none) into NV12 or P010 in memory, its
+  sound into float samples; the encoders `MFTEnumEx` lists (H.264; HEVC with the HEVC Video Extensions or a GPU's
+  encoder, HDR as HEVC Main 10 where an encoder takes P010; AAC, other rates resampled to 48 kHz); an
+  `IMFSinkWriter` writing the MP4 (a GPU's encoder where it takes the pictures, Windows' own otherwise). macOS:
+  AVFoundation — an `AVAssetReader` decoding into 8 or 10-bit 4:2:0 (the IOSurfaces themselves where the transformer
+  takes hardware frames), VideoToolbox's H.264 and HEVC (Main 10 for HDR, HDR10's metadata with each picture) and
+  AudioToolbox's AAC, an `AVAssetWriter` writing the MP4 (a QuickTime movie for a `.mov` path). Everything runs on
+  the transformer's thread; the transformer's HEVC → H.264 fallback follows what each platform encodes.
+- Rust: `kompoz_media::windows::export` (`WindowsExport`, `video_encoders`, `audio_encoders`, `EncoderInfo`) and
+  `kompoz_media::macos::export` (`MacExport`, `video_encoders`, `aac_encoder`, `EncoderInfo`) are new: the platforms'
+  exports and what they encode with.
+- Tested for real on CI's Windows and macOS runners (kompoz-media's `platform_export`): the bundled clip trimmed and
+  exported to H.264 and AAC, then to HEVC (H.264 where the runner has no HEVC encoder), each output checked by its
+  MP4 boxes — length, picture count, codecs, sound — and decoded again. The transformer's probe
+  (`Transformer::is_supported`, `supported_output_mime_types`, `is_hdr_output_supported`) reports these platforms'
+  encoders (no Opus on either: an Opus output falls back to AAC) and is checked against them there.
+
 ### ExoPlayer is a library of its own (stage 20, breaking)
 
 - `media` alone no longer brings Media3 on Android: since 0.4.0 the MediaCodec engine's Java side

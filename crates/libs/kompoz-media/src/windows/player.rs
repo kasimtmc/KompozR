@@ -273,7 +273,10 @@ fn acquire_device() -> Result<Arc<Device>, String> {
 // ---- PROPVARIANTs ----
 
 /// A PROPVARIANT's value read by `read`, the variant cleared after.
-fn with_variant<T>(v: ::windows_core::Result<PROPVARIANT>, read: impl FnOnce(&PROPVARIANT) -> Option<T>) -> Option<T> {
+pub(super) fn with_variant<T>(
+    v: ::windows_core::Result<PROPVARIANT>,
+    read: impl FnOnce(&PROPVARIANT) -> Option<T>,
+) -> Option<T> {
     let mut v = v.ok()?;
     let out = read(&v);
     // SAFETY: a variant the call gave us, cleared once.
@@ -281,7 +284,7 @@ fn with_variant<T>(v: ::windows_core::Result<PROPVARIANT>, read: impl FnOnce(&PR
     out
 }
 
-fn variant_u64(v: &PROPVARIANT) -> Option<u64> {
+pub(super) fn variant_u64(v: &PROPVARIANT) -> Option<u64> {
     // SAFETY: the union read as its type says.
     unsafe {
         let a = &v.Anonymous.Anonymous;
@@ -311,7 +314,7 @@ fn variant_guid(v: &PROPVARIANT) -> Option<GUID> {
     }
 }
 
-fn i8_variant(value: i64) -> PROPVARIANT {
+pub(super) fn i8_variant(value: i64) -> PROPVARIANT {
     let mut v = PROPVARIANT::default();
     // SAFETY: a zeroed variant made a VT_I8 one (nothing to free).
     unsafe {
@@ -457,7 +460,7 @@ fn classify(code: i32, hr: i32) -> SessionErrorKind {
 
 /// What `uri` is opened as: the engine's URL (a path made a `file:` URL), whether it is a local file, whether that
 /// file is missing.
-fn engine_url(uri: &str) -> (String, bool, bool) {
+pub(super) fn engine_url(uri: &str) -> (String, bool, bool) {
     let lower = uri.to_ascii_lowercase();
     if lower.starts_with("file:") {
         let path = percent_decode(uri.trim_start_matches("file:").trim_start_matches('/'));
@@ -1186,7 +1189,7 @@ fn windows_decodes_file(path: &std::path::Path) -> bool {
 /// (stage 18) What a file's video stream is as its headers and container say (no decoding): whether Windows' own
 /// decoders decode it right ([`windows_decodes_file`]), and its colours and whether it is luma alone, where its
 /// headers are read here (AV1, VP8, VP9, Theora: the video effect takes Windows' decoders' frames of it so).
-fn file_stream(path: &std::path::Path) -> (bool, Option<VideoFacts>) {
+pub(super) fn file_stream(path: &std::path::Path) -> (bool, Option<VideoFacts>) {
     use kompoz_media_engine::software_video::{
         CodedSource, SourceNext, demux::VideoDemuxer, stream_color, stream_layout,
     };
@@ -1377,7 +1380,7 @@ struct SourceFacts {
 }
 
 /// A packed ratio (MF_MT_FRAME_RATE's numerator and denominator) as a number.
-fn ratio(packed: u64) -> f32 {
+pub(super) fn ratio(packed: u64) -> f32 {
     let (num, den) = ((packed >> 32) as u32, packed as u32);
     if den == 0 { 0.0 } else { num as f32 / den as f32 }
 }

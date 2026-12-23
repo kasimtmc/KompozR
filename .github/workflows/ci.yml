@@ -1272,6 +1272,16 @@ jobs:
             # (one build: its library's tests and the headless program side by side)
             cargo test -p showcase --lib --test headless --no-fail-fast
           fi
+      # (stage 20) The media transformer's exports on Media Foundation for real: the bundled clip trimmed and exported
+      # to H.264 and AAC in MP4 by Windows' encoders through a sink writer, then to HEVC (H.264 where the runner has no
+      # HEVC encoder: the transformer's fallback), each output checked by its boxes and decoded again. Required here:
+      # Media Foundation is installed above. The encoders found are logged.
+      - name: Video export on Media Foundation
+        if: (success() || failure()) && matrix.shard == 'rest'
+        env:
+          KOMPOZ_EXPORT_REQUIRED: "1"
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test -p kompoz-media --test platform_export -- --nocapture
       - name: The showcase's headless pictures
         if: always() && matrix.shard == 'showcase'
         uses: actions/upload-artifact@v4
@@ -1670,10 +1680,15 @@ jobs:
       # bridge (played, variants, subtitles, a live window, DASH events, downloads stored and played offline); (stage
       # 17 V6d) pictures' shapes (an anamorphic clip, variants of three shapes chosen and adapted), players of other
       # servers not waiting for each other; (stage 17 V6b) the system's media controls: Now Playing told a track and
-      # its state, read back from MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
+      # its state, read back from MPNowPlayingInfoCenter, the remote commands on while listening and off after stop;
+      # (stage 20) the media transformer's exports on AVFoundation for real (kompoz-media's platform_export, required
+      # here): the bundled clip trimmed and exported to H.264 and AAC in MP4 by VideoToolbox and AudioToolbox through
+      # an AVAssetWriter, then to HEVC, each output checked by its boxes and decoded again; the probe against the
+      # encoders found.
       - name: The workspace's tests (Metal, validated; the affected packages and the steps' own, the whole workspace on a full run)
         if: success() || failure()
         env:
+          KOMPOZ_EXPORT_REQUIRED: "1"
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
