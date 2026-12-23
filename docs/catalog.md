@@ -677,7 +677,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Android:** Gradle module `:kompoz-media` (`android/`); namespace `dev.kompozr.media`; lowest SDK 29; compiled against SDK 36
 - **Web:** its JavaScript module `src/web/media.js`; served beside it `src/web/decoder-worker.js`
 - **System libraries:**
-  - GStreamer `>=1.22` (Linux; optional): playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation
+  - GStreamer `>=1.22` (Linux; optional): playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation; the media transformer's exports: an H.264 or HEVC encoder (x264 of -ugly, x265, or a hardware one) and an AAC or Opus encoder (gst-libav's avenc_aac, fdk-aac)
   - CUDA (Linux; optional): NVIDIA's driver's CUDA and gst-plugins-bad's CUDA library: NVIDIA's decoders' frames copied inside the GPU where the renderer draws on that GPU; without them they come in memory
 
 #### kompoz-media-engine

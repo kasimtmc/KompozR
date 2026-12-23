@@ -408,6 +408,7 @@ package	uri
 package	videoMimeType
 package	waitForCompletion
 outside	AUDIO_AAC	transformer
+outside	AUDIO_OPUS	transformer
 outside	AudioFormat	audio
 outside	ClippingConfigurationBuilder	composition
 outside	CompositionBuilder	composition
