@@ -19,6 +19,7 @@ kompoz-platform/wayland_display kompozable Editor - crates/core/kompoz-platform/
 kompoz-platform/macos_display kompozable Extras - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/wayland_display kompozable Extras - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/x11_windows kompozable Extras - crates/core/kompoz-platform/tests/x11_windows.rs
+kompoz-platform/app_core kompozable Field r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/macos_display kompozable Focus rr crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable Focus rr crates/core/kompoz-platform/tests/win32_windows.rs
 kompoz-platform/app_core kompozable Framer r crates/core/kompoz-platform/tests/app_core.rs

@@ -339,6 +339,18 @@ impl LegacyTextFieldState {
         }
         self.selection_preview_highlight_range.set(TextRange::Zero);
         self.deletion_preview_highlight_range.set(TextRange::Zero);
+        // The processor (and the input method) told the value now, not at the next composition: what comes after
+        // it in the same frame — after a key's selection (Ctrl+A) or a tap's cursor, the input method's commit or
+        // the next key — starts from this value, not the one the field was composed with. (Compose resets the processor
+        // only as it composes: a commit right after Ctrl+A was put at the old cursor.) The app's value still wins
+        // at the next composition.
+        let reset = {
+            let mut processor = self.processor.borrow_mut();
+            (processor.to_text_field_value() != value).then(|| processor.reset(&value))
+        };
+        if let (Some((old_value, new_value)), Some(session)) = (reset, self.input_session()) {
+            session.update_state_from(Some(&old_value), &new_value);
+        }
         let original = self.on_value_change_original.borrow().clone();
         original(value);
         self.recompose_scope.set(self.recompose_scope.peek().wrapping_add(1));
