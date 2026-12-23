@@ -38,7 +38,7 @@ mod main {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::input::NestedScrollConnection;
-    use kompoz::ui::strings::{LocalStrings, Strings};
+    use kompoz::ui::strings::LocalStrings;
     kompoz::kompoz_file!("src/main.kr");
 }
 mod material {
@@ -51,10 +51,8 @@ mod sections {
     use kompoz::foundation::indication::{Indication, IndicationNodeFactory};
     use kompoz::prelude::*;
     use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
-    use kompoz::ui::focus::FocusDirection;
     use kompoz::ui::focus::FocusRequester;
     use kompoz::ui::modifier::CompositionLocalConsumerModifierNode;
-    use kompoz::ui::platform::FrameRateCategory;
     use kompoz::ui::semantics::CustomAccessibilityAction;
     use kompoz::ui::semantics::LiveRegionMode;
     use kompoz::ui::window::PopupPositionProvider;
@@ -72,7 +70,6 @@ mod text_fields {
 mod controls {
     use super::*;
     use kompoz::prelude::*;
-    use kompoz::ui::semantics::ToggleableState;
     kompoz::kompoz_file!("src/material/controls.kr");
 }
 mod containers {
@@ -101,7 +98,6 @@ mod list {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::media_query::*;
-    use kompoz::ui::platform::HapticFeedbackType;
     kompoz::kompoz_file!("src/list/list.kr");
 }
 mod components {
@@ -176,7 +172,6 @@ mod state {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::autofill::LocalAutofillManager;
-    use kompoz::ui::platform::HapticFeedbackType;
     use kompoz::ui::semantics::ContentType;
     kompoz::kompoz_file!("src/components/state.kr");
 }
@@ -198,7 +193,6 @@ mod drawing {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::draw::{PointMode, remember_graphics_layer};
-    use kompoz::ui::platform::PointerIcon;
     use kompoz::ui::text::remember_text_measurer;
     kompoz::kompoz_file!("src/components/drawing.kr");
 }
@@ -207,9 +201,8 @@ mod graphics {
     use kompoz::animation_graphics::{animated_vector_resource, remember_animated_vector_painter};
     use kompoz::graphics::colorspace::ColorSpaces;
     use kompoz::prelude::*;
+    use kompoz::ui::draw::BlurredEdgeTreatment;
     use kompoz::ui::draw::vector::RenderVectorGroup;
-    use kompoz::ui::draw::{BlurType, BlurredEdgeTreatment};
-    use kompoz::ui::graphics_context::ClipOp;
     use kompoz::ui::layout::CompositingStrategy;
     kompoz::kompoz_file!("src/components/graphics.kr");
 }
@@ -218,7 +211,6 @@ mod scroll {
     use kompoz::foundation::gestures::BringIntoViewSpec;
     use kompoz::foundation::relocation::BringIntoViewRequester;
     use kompoz::prelude::*;
-    use kompoz::ui::back::SwipeEdge;
     use kompoz::ui::input::{PointerEvent, PointerEventPass, PointerEventType, PointerInputChange};
     use kompoz::ui::platform::no_system_insets;
     use kompoz::ui::text::remember_text_measurer;
