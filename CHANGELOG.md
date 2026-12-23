@@ -20,7 +20,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `image-data` hint (the portal's `icon`, `("bytes", <PNG>)`), Windows' `appLogoOverride` (a PNG in the app's cache
   folder), a macOS attachment (from a bundle), Android's `setLargeIcon`, the web's `icon` (a PNG `data:` URL); at most
   256 pixels each way. Breaking: a field added to a struct built with its fields (`..Notification::new(…)` keeps
-  building it); `kompoz_notifications::linux::notify_message` takes the app as a `linux::App` (its name, id and icon)
+  building it), and `Notification` (with `RecordingTray`, which records them) is no longer `UnwindSafe` (an
+  `ImageBitmap` isn't); `kompoz_notifications::linux::notify_message` takes the app as a `linux::App` (its name, id and icon)
   and the picture's pixels, `portal_notification` the picture's pixels.
 - Windows: an unpackaged app's AppUserModelID is registered with its `IconUri` (its window's icon, a PNG in its cache
   folder), so that its toasts show the app's icon; a packaged one's show its package's logo, as before. macOS: the
