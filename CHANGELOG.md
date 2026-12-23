@@ -301,6 +301,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   composition. The key mappings were right (Ctrl+A selects all on Linux and Windows, Cmd+A on macOS, where Ctrl+A
   goes to the line's start); tests now try the common shortcuts on each platform's mapping in the three overloads.
   A script names Ctrl and Alt `control` and `option` too (`key control+a`, `click option 70 70`).
+- macOS: the secret store tries an operation again when the keychain says its file had an I/O error (`errSecIO`, or
+  `UNIX[Input/output error]` (100005) from securityd), up to four more times over 0.75 s (50, 100, 200 and 400 ms),
+  unless the caller cancels; the error stays `SecretStoreError::Platform` after that. CI's macOS runners' login keychain
+  refused writes so now and then (runs 51219302599 and 51363188173, `the_keychain_keeps_secrets`: a new item added, and
+  one replaced by an empty value, the reads around them working; green on rerun). Locked, refused and missing keychains
+  aren't tried again. CI's macOS job gives the tests a keychain of its own (unlocked, never locking, the default) and
+  the test may no longer skip there (`KOMPOZ_KEYCHAIN_REQUIRED=1`).
 - `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,
   for every block of the frame, so a few hundred bytes made a frame as large as its headers said (the weekly fuzz
   run's first timeout: a 48 × 1045104 frame, 111 million bits read from a 470-byte packet, 9 s a frame with
