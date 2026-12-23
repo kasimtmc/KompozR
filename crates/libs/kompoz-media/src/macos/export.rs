@@ -42,7 +42,7 @@ use objc2_core_video::{
     kCVPixelBufferMetalCompatibilityKey, kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey,
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSString};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -456,7 +456,7 @@ struct Sample(NonNull<SampleBuffer>);
 
 impl Drop for Sample {
     fn drop(&mut self) {
-        // SAFETY: the +1 reference `copyNextSampleBuffer` gave.
+        // SAFETY: a +1 reference (`copyNextSampleBuffer`'s, or a sample buffer made for the writer).
         unsafe { CFRelease(self.0.as_ptr() as *const c_void) }
     }
 }
@@ -858,11 +858,21 @@ struct Sink {
     /// HDR10's attachments for each picture.
     hdr: Option<(CFRetained<CFData>, CFRetained<CFData>)>,
     video_done: bool,
+    audio_done: bool,
     video_frames: i64,
     last_us: i64,
     last_video_us: i64,
     video_encoder: Option<String>,
+    /// Pictures and sound made but not yet taken: AVAssetWriter interleaves the two, so one input may take nothing
+    /// until the other has been given more (the export writes them one after the other on one thread, and waiting
+    /// on one input would wait forever).
+    pending_video: VecDeque<(CFRetained<CVPixelBuffer>, i64)>,
+    pending_audio: VecDeque<(Sample, i64)>,
 }
+
+/// How much one input may hold back before the writer waits for it (more means the writer is stuck, not
+/// interleaving: the export never gives one stream a second ahead of the other).
+const PENDING_US: i64 = 1_000_000;
 
 // SAFETY: AVFoundation's writer and inputs may be used from any thread, one at a time (the export's); the format
 // description is an immutable CoreMedia object.
@@ -1038,10 +1048,13 @@ impl Sink {
                 layout,
                 hdr,
                 video_done: false,
+                audio_done: false,
                 video_frames: 0,
                 last_us: 0,
                 last_video_us: 0,
                 video_encoder,
+                pending_video: VecDeque::new(),
+                pending_audio: VecDeque::new(),
             };
             let started: bool = msg_send![&*sink.writer, startWriting];
             if !started {
@@ -1067,38 +1080,127 @@ impl Sink {
         }
     }
 
-    /// Waits until the pictures' input (else the sound's) takes more, `ahead_us` the time of what comes. Sound well
-    /// past the last picture means the pictures ended: their input is marked finished, or the writer would wait for
-    /// them to interleave with.
-    fn wait_ready(&mut self, video: bool, ahead_us: i64) -> Result<(), String> {
-        let start = Instant::now();
+    /// Whether `input` takes more now.
+    fn ready(input: &AnyObject) -> bool {
+        // SAFETY: AVAssetWriterInput's `isReadyForMoreMediaData`.
+        unsafe { msg_send![input, isReadyForMoreMediaData] }
+    }
+
+    /// What is pending given to the inputs that take it; true if anything was.
+    fn feed(&mut self) -> Result<bool, String> {
+        let mut fed = false;
+        if let Some((input, adaptor, _)) = &self.video {
+            while !self.pending_video.is_empty() && Self::ready(input) {
+                let (buffer, time_us) = self.pending_video.pop_front().expect("a pending picture");
+                // SAFETY: a pixel buffer of the adaptor's pool appended at its time.
+                let appended: bool = unsafe {
+                    msg_send![&**adaptor, appendPixelBuffer: &*buffer, withPresentationTime: Time::us(time_us)]
+                };
+                if !appended {
+                    return Err(self.failed().unwrap_or_else(|| "the writer refused a picture".into()));
+                }
+                fed = true;
+            }
+        }
+        if let Some((input, _)) = &self.audio {
+            while !self.pending_audio.is_empty() && Self::ready(input) {
+                let (sample, _) = self.pending_audio.pop_front().expect("pending sound");
+                // SAFETY: a ready sample buffer of the input's format.
+                let appended: bool = unsafe { msg_send![&**input, appendSampleBuffer: sample.0.as_ptr()] };
+                if !appended {
+                    return Err(self.failed().unwrap_or_else(|| "the writer refused sound".into()));
+                }
+                fed = true;
+            }
+        }
+        Ok(fed)
+    }
+
+    /// The span of the times one input holds back.
+    fn held_us(mut times: impl DoubleEndedIterator<Item = i64>) -> i64 {
+        match (times.next(), times.next_back()) {
+            (Some(first), Some(last)) => last - first,
+            _ => 0,
+        }
+    }
+
+    /// The pictures' input marked finished: no more pictures come, and the writer stops waiting for them to
+    /// interleave the sound with.
+    fn end_pictures(&mut self) {
+        if let Some((input, _, _)) = &self.video
+            && !self.video_done
+        {
+            // SAFETY: AVAssetWriterInput's `markAsFinished`.
+            let _: () = unsafe { msg_send![&**input, markAsFinished] };
+            self.video_done = true;
+        }
+    }
+
+    /// What is pending fed; while an input holds back more than [`PENDING_US`], fed again until it holds less. Sound
+    /// well past the last picture, no picture pending, means the pictures ended (the export writes the rest of the
+    /// sound after them).
+    fn drain(&mut self) -> Result<(), String> {
+        let mut since = Instant::now();
         loop {
-            let input =
-                if video { self.video.as_ref().map(|v| v.0.clone()) } else { self.audio.as_ref().map(|a| a.0.clone()) };
-            let Some(input) = input else { return Ok(()) };
-            // SAFETY: AVAssetWriterInput's `isReadyForMoreMediaData`.
-            let ready: bool = unsafe { msg_send![&*input, isReadyForMoreMediaData] };
-            if ready {
+            if self.feed()? {
+                since = Instant::now();
+            }
+            if self.video.is_some()
+                && !self.video_done
+                && self.pending_video.is_empty()
+                && self.pending_audio.back().is_some_and(|(_, t)| *t > self.last_video_us + 500_000)
+            {
+                self.end_pictures();
+                continue;
+            }
+            let video_held = Self::held_us(self.pending_video.iter().map(|p| p.1));
+            let audio_held = Self::held_us(self.pending_audio.iter().map(|p| p.1));
+            if video_held <= PENDING_US && audio_held <= PENDING_US {
                 return Ok(());
             }
             if let Some(e) = self.failed() {
                 return Err(e);
             }
-            // (sound well past the last picture: the pictures ended; the writer waits for them to interleave)
-            if !video
-                && !self.video_done
-                && ahead_us > self.last_video_us + 500_000
-                && start.elapsed() > Duration::from_millis(50)
-                && let Some((input, _, _)) = &self.video
+            if since.elapsed() > STUCK {
+                return Err(format!(
+                    "the writer took no {} for {} s",
+                    if video_held > PENDING_US { "picture" } else { "sound" },
+                    STUCK.as_secs()
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Everything pending given to the writer, each input marked finished once it has all of its own (the other
+    /// then takes the rest of its).
+    fn flush(&mut self) -> Result<(), String> {
+        let mut since = Instant::now();
+        loop {
+            if self.feed()? {
+                since = Instant::now();
+            }
+            if self.pending_video.is_empty() {
+                self.end_pictures();
+            }
+            if self.pending_audio.is_empty()
+                && !self.audio_done
+                && let Some((input, _)) = &self.audio
             {
                 // SAFETY: AVAssetWriterInput's `markAsFinished`.
                 let _: () = unsafe { msg_send![&**input, markAsFinished] };
-                self.video_done = true;
+                self.audio_done = true;
             }
-            if start.elapsed() > STUCK {
+            if self.pending_video.is_empty() && self.pending_audio.is_empty() {
+                return Ok(());
+            }
+            if let Some(e) = self.failed() {
+                return Err(e);
+            }
+            if since.elapsed() > STUCK {
                 return Err(format!(
                     "the writer took no {} for {} s",
-                    if video { "picture" } else { "sound" },
+                    if self.pending_video.is_empty() { "sound" } else { "picture" },
                     STUCK.as_secs()
                 ));
             }
@@ -1114,10 +1216,9 @@ impl Sink {
         if yuv.len() < layout.len() {
             return Err(format!("a picture of {} bytes where {} were expected", yuv.len(), layout.len()));
         }
-        self.wait_ready(true, time_us)?;
         let Some((_, adaptor, _)) = &self.video else { return Ok(()) };
         // SAFETY: the adaptor's pool (made as writing started) gives a +1 pixel buffer, written while locked (its
-        // two planes, row by row at their own strides), its HDR10 attachments set, appended, released.
+        // two planes, row by row at their own strides), its HDR10 attachments set, queued for the writer.
         unsafe {
             let pool: *mut PixelBufferPool = msg_send![&**adaptor, pixelBufferPool];
             if pool.is_null() {
@@ -1158,16 +1259,12 @@ impl Sink {
                 );
                 buffer.set_attachment(kCVImageBufferContentLightLevelInfoKey, light, CVAttachmentMode::ShouldPropagate);
             }
-            let appended: bool =
-                msg_send![&**adaptor, appendPixelBuffer: &*buffer, withPresentationTime: Time::us(time_us)];
-            if !appended {
-                return Err(self.failed().unwrap_or_else(|| "the writer refused a picture".into()));
-            }
+            self.pending_video.push_back((buffer, time_us));
         }
         self.video_frames += 1;
         self.last_video_us = self.last_video_us.max(time_us);
         self.last_us = self.last_us.max(time_us);
-        Ok(())
+        self.drain()
     }
 
     fn write_sound(&mut self, samples: &[f32], time_us: i64) -> Result<(), String> {
@@ -1176,11 +1273,9 @@ impl Sink {
         if frames == 0 {
             return Ok(());
         }
-        self.wait_ready(false, time_us)?;
-        let Some((input, _)) = &self.audio else { return Ok(()) };
         let bytes = frames * channels * 4;
         // SAFETY: a block buffer of CoreMedia's own memory, the samples copied in; a sample buffer of it in the
-        // format description made in `new` (+1, released after it is appended).
+        // format description made in `new` (+1, released once the writer took it).
         unsafe {
             let mut block: *mut c_void = std::ptr::null_mut();
             let made = CMBlockBufferCreateWithMemoryBlock(
@@ -1217,17 +1312,14 @@ impl Sink {
             let Some(sample) = NonNull::new(sample).filter(|_| made == 0) else {
                 return Err(format!("no sample buffer for sound ({made})"));
             };
-            let sample = Sample(sample);
-            let appended: bool = msg_send![&**input, appendSampleBuffer: sample.0.as_ptr()];
-            if !appended {
-                return Err(self.failed().unwrap_or_else(|| "the writer refused sound".into()));
-            }
+            self.pending_audio.push_back((Sample(sample), time_us));
         }
         self.last_us = self.last_us.max(time_us);
-        Ok(())
+        self.drain()
     }
 
     fn finish_writing(&mut self) -> Result<(), String> {
+        self.flush()?;
         let done: Arc<(Mutex<bool>, Condvar)> = Arc::default();
         let signal = done.clone();
         let block = RcBlock::new(move || {
@@ -1235,16 +1327,9 @@ impl Sink {
             *lock.lock().unwrap_or_else(|e| e.into_inner()) = true;
             ready.notify_all();
         });
-        // SAFETY: the inputs marked finished, the writer finished (its block called once on AVFoundation's queue).
+        // SAFETY: the inputs marked finished (`flush`), the writer finished (its block called once on AVFoundation's
+        // queue).
         unsafe {
-            if let Some((input, _, _)) = &self.video
-                && !self.video_done
-            {
-                let _: () = msg_send![&**input, markAsFinished];
-            }
-            if let Some((input, _)) = &self.audio {
-                let _: () = msg_send![&**input, markAsFinished];
-            }
             let _: () = msg_send![&*self.writer, finishWritingWithCompletionHandler: &*block];
         }
         let (lock, ready) = &*done;
