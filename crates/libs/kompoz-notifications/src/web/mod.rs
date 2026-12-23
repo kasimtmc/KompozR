@@ -6,6 +6,9 @@
 //! `WebNotifications`, this library's part of the page's glue). A click on it focuses the page and is told to the app (`deliver_notification_action`, its
 //! action empty).
 //!
+//! (stage 20) Its `icon`: the notification's own picture (`large_icon`, a PNG `data:` URL), else the page's icon
+//! (its `<link rel="icon">`: the app's on the web).
+//!
 //! What the web lacks: no buttons (a page's notifications have none: only a service worker's do — the app's buttons
 //! are left out, a click on the notification is all that comes back), no progress bar (the progress is written in its
 //! text), no channels (a quiet channel's are silent), and none at all on Chrome for Android, which shows only a service
@@ -82,7 +85,8 @@ impl PlatformNotifications for WebNotifications {
         let update = !lock(&self.shown).insert(id);
         let channel = if n.channel_id.is_empty() { DEFAULT_CHANNEL_ID } else { n.channel_id.as_str() };
         let quiet = lock(&self.quiet).contains(channel);
-        sys::notify(id, &n.title, &n.message_with_progress(), update || quiet);
+        let icon = n.large_icon.as_ref().and_then(crate::icon::Pixels::of_bitmap).map(|p| p.data_url());
+        sys::notify(id, &n.title, &n.message_with_progress(), update || quiet, icon.as_deref().unwrap_or_default());
     }
 
     fn cancel(&self, id: i32) {

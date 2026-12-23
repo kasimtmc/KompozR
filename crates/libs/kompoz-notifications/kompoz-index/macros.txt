@@ -5,7 +5,7 @@
 * super AndroidNotifications - PlatformNotifications
 * super DesktopNotifications - PlatformNotifications
 * super MacNotifications - PlatformNotifications
-* fn Notification rrddddd crates/libs/kompoz-notifications/src/data.rs
+* fn Notification rrdddddd crates/libs/kompoz-notifications/src/data.rs
 * fn NotificationAction rr crates/libs/kompoz-notifications/src/data.rs
 * kompozable NotificationActionHandler dr crates/libs/kompoz-notifications/src/lib.rs
 * lambdas NotificationActionHandler 2/1:on_action:F1 crates/libs/kompoz-notifications/src/lib.rs

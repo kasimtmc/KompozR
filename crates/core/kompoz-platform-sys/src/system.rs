@@ -64,6 +64,30 @@ pub fn set_app_name(name: &str) {
     *APP_NAME.write().unwrap_or_else(|e| e.into_inner()) = name;
 }
 
+/// (stage 20) The app's icon as its windows show it: straight RGBA pixels, the top row first.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct AppIcon {
+    pub width: i32,
+    pub height: i32,
+    pub rgba: std::sync::Arc<[u8]>,
+}
+
+/// The app's icon as [`set_app_icon`] made it.
+static APP_ICON: RwLock<Option<AppIcon>> = RwLock::new(None);
+
+/// (stage 20) The app's icon as a window of its last showed it (its `icon`, painted by the platform; none before a
+/// window had one): what a system service shows of the app where the system knows no icon of its own for it (Linux's
+/// notifications of an app run from its build folder, with no icon installed under its id).
+pub fn app_icon() -> Option<AppIcon> {
+    APP_ICON.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The app's icon from now on (a platform's, as it paints a window's icon); a picture without its pixels is none.
+pub fn set_app_icon(icon: Option<AppIcon>) {
+    let icon = icon.filter(|i| i.width > 0 && i.height > 0 && i.rgba.len() >= i.width as usize * i.height as usize * 4);
+    *APP_ICON.write().unwrap_or_else(|e| e.into_inner()) = icon;
+}
+
 fn resolved_app_id(id: Option<&str>) -> String {
     let set = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
     set("FLATPAK_ID")

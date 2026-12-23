@@ -18,7 +18,9 @@
 //! level), its buttons a category's actions (`kompoz.actions.<ids>`, the categories registered as they come), its
 //! progress written under its text (the Notification Center draws no bar), taken away from the center by its
 //! identifier; a button or the notification itself clicked told to the app (the library's handler, [`set_app_action_handler`], from the
-//! center's thread).
+//! center's thread). (stage 20) Its own picture (`large_icon`) is an attachment (a PNG written to the app's cache
+//! directory, which the center moves into its store), shown beside its text; the app's icon is the bundle's, as
+//! always.
 //!
 //! A bare program (`cargo run`, the tests, CI) has no bundle, and UNUserNotificationCenter refuses one (it raises an
 //! Objective-C exception): there the notification is shown by AppleScript's `display notification` (an `osascript` of
@@ -187,8 +189,9 @@ enum Permission {
 enum Pending {
     /// A tray icon's.
     Tray { tray: u64, notification: Notification },
-    /// The app's own, under `id`; `update`: one was shown under it.
-    App { id: i32, notification: Notification, update: bool },
+    /// The app's own, under `id`; `update`: one was shown under it; `picture`: its own picture's file (a PNG
+    /// written for this request: the center moves it into its store).
+    App { id: i32, notification: Notification, update: bool, picture: Option<std::path::PathBuf> },
 }
 
 /// The permission, and what waits for it (any thread).
@@ -471,7 +474,9 @@ fn add_request(pending: &Pending) {
         }
     });
     // SAFETY: UNMutableNotificationContent's setters (NSStrings, a UNNotificationSound, an NSDictionary of property
-    // list values, macOS 12's interruption level where it answers it), UNNotificationRequest's constructor (an
+    // list values, macOS 12's interruption level where it answers it, an NSArray of UNNotificationAttachments made by
+    // `attachmentWithIdentifier:URL:options:error:` from an NSString, a file NSURL, no options and no error out:
+    // nil where the file isn't one), UNNotificationRequest's constructor (an
     // identifier, the content, no trigger: at once) and the center's `addNotificationRequest:withCompletionHandler:`
     // (a block taking an NSError *, called once).
     unsafe {
@@ -492,6 +497,32 @@ fn add_request(pending: &Pending) {
         {
             let sound: Retained<AnyObject> = msg_send![sounds, defaultSound];
             let _: () = msg_send![&content, setSound: &*sound];
+        }
+        if let Pending::App { picture: Some(path), .. } = pending
+            && let (Some(urls), Some(attachments)) =
+                (AnyClass::get(c"NSURL"), AnyClass::get(c"UNNotificationAttachment"))
+        {
+            let path = NSString::from_str(&path.to_string_lossy());
+            let url: Option<Retained<AnyObject>> = msg_send![urls, fileURLWithPath: &*path];
+            let no_options: Option<&AnyObject> = None;
+            let no_error: *mut *mut AnyObject = std::ptr::null_mut();
+            let attachment: Option<Retained<AnyObject>> = match &url {
+                Some(url) => msg_send![
+                    attachments,
+                    attachmentWithIdentifier: &*NSString::from_str("kompoz.picture"),
+                    URL: &**url,
+                    options: no_options,
+                    error: no_error
+                ],
+                None => None,
+            };
+            match attachment {
+                Some(attachment) => {
+                    let list = NSArray::from_retained_slice(&[attachment]);
+                    let _: () = msg_send![&content, setAttachments: &*list];
+                }
+                None => log("kompoz: macOS: the notification's picture couldn't be attached"),
+            }
         }
         let none: Option<&AnyObject> = None;
         let request: Retained<AnyObject> =
@@ -550,7 +581,14 @@ pub fn notify_app(id: i32, notification: &Notification) {
             show_by_script(&shown);
         }
         Way::Script => {}
-        Way::Center => send_through_center(Pending::App { id, notification: notification.clone(), update }),
+        Way::Center => {
+            let picture = notification.large_icon.as_ref().and_then(crate::icon::Pixels::of_bitmap).and_then(|p| {
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                crate::icon::cached_file(&format!("attachment-{}-{n}", crate::icon::content_name(&p)), &p.png())
+            });
+            send_through_center(Pending::App { id, notification: notification.clone(), update, picture })
+        }
     }
 }
 

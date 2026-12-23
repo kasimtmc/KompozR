@@ -12,3 +12,10 @@ changed kompoz::prelude::Contrast not a break: seen only under the new `media-ex
 changed kompoz::prelude::MediaPlaybackState the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
 changed kompoz::prelude::Presentation the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
 semver:constructible_struct_adds_field kompoz_kotlin::index::Index::* the front end's API index gained the records of package types, functions and values the prelude does not reach (`outside`, stage 20: such names are written by their paths), of `Copy` types (`copy`), of the prelude's names' modules (`module`) and of the modules an import may name (`importable`); fields added to a struct built with its fields
+any kompoz_notifications::Notification::impl*UnwindSafe a notification's own picture (stage 20): its `large_icon: Option<ImageBitmap>` field, and an ImageBitmap (shared pixels behind a lock) is neither UnwindSafe nor RefUnwindSafe
+any kompoz_tray::RecordingTray::impl*UnwindSafe the same: what it records holds Notifications, which carry an ImageBitmap
+changed **::linux::notify_message the app's icon on Linux (stage 20): it takes the app as `linux::App` (its name, id and installed icon or pixels) and the notification's own picture's pixels, not the app's name and id alone
+changed **::linux::portal_notification the portal's `icon` (stage 20): it takes the notification's own picture's pixels
+semver:constructible_struct_adds_field kompoz_notifications::Notification::large_icon a notification's own picture (stage 20): a field added to a struct built with its fields (`..Notification::new(…)` keeps building it)
+semver:auto_trait_impl_removed kompoz_notifications::*UnwindSafe the same: Notification carries an ImageBitmap (shared pixels behind a lock), neither UnwindSafe nor RefUnwindSafe
+semver:auto_trait_impl_removed kompoz_tray::UnwindSafe the same: RecordingTray records Notifications
