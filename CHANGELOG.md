@@ -14,6 +14,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   than `TheoraDecoder::DEFAULT_FRAME_SIZE_LIMIT` (8192 × 8192 luma samples) are refused with the headers
   (`Error::BadHeader`; the header can declare up to 1048560 × 1048560); `TheoraDecoder::with_frame_size_limit` sets
   another limit, as the fuzz target does (1024 × 1024).
+- Kotlin: a name Kotlin imports into every file (`Unit`, `Map`, `List`, …) is Kotlin's even where a library the
+  crate hasn't has an item of that name: `LaunchedEffect(Unit) { … }` said "`Unit` needs the `media` library"
+  (kompoz-media-engine has a `Unit` and a `Map` of its own) in a crate without `media`.
 
 ## [0.4.0] - 2026-12-22
 

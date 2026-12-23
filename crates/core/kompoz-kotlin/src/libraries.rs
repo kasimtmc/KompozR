@@ -48,7 +48,10 @@ pub(crate) fn check(
         // variant of the core's — `KeyboardType.Text` — and Material 3's composable)
         // (an icon's name is never used bare — `Icons.Filled.List`, a member —: a bare `List` is Kotlin's)
         let icon = |library: &str| library == "icons" && name != "Icons";
-        let absent = crate::index::absent_library(&name).filter(|l| !icon(l.library));
+        // (a name Kotlin imports by default — `Unit`, `Map` — is Kotlin's as written, though a library has an item
+        // of that name: kompoz-media-engine's `Unit` and `Map` are reached through their package's import only)
+        let kotlins = KOTLIN_DEFAULT_NAMES.binary_search(&name.as_str()).is_ok();
+        let absent = crate::index::absent_library(&name).filter(|l| !icon(l.library) && !kotlins);
         if crate::names::known(&name) && absent.is_none() {
             let feature = crate::index::gated_feature(&name).filter(|f| !(f.starts_with("icons") && name != "Icons"));
             if let (Some(umbrella), Some(feature)) = (umbrella, feature) {
@@ -88,6 +91,67 @@ pub(crate) fn check(
     }
     markers
 }
+
+/// The names Kotlin imports into every file (`kotlin.*`, `kotlin.collections.*`, `kotlin.ranges.*`, …) that a
+/// text uses bare as Kotlin's own; sorted for the search.
+const KOTLIN_DEFAULT_NAMES: &[&str] = &[
+    "Annotation",
+    "Any",
+    "Array",
+    "ArrayList",
+    "Boolean",
+    "Byte",
+    "Char",
+    "CharRange",
+    "CharSequence",
+    "Collection",
+    "Comparable",
+    "Comparator",
+    "Deprecated",
+    "Double",
+    "Enum",
+    "Error",
+    "Exception",
+    "Float",
+    "Function",
+    "HashMap",
+    "HashSet",
+    "IllegalArgumentException",
+    "IllegalStateException",
+    "Int",
+    "IntRange",
+    "Iterable",
+    "Iterator",
+    "Lazy",
+    "LinkedHashMap",
+    "LinkedHashSet",
+    "List",
+    "Long",
+    "LongRange",
+    "Map",
+    "MutableCollection",
+    "MutableIterable",
+    "MutableList",
+    "MutableMap",
+    "MutableSet",
+    "Nothing",
+    "Number",
+    "Pair",
+    "Regex",
+    "Result",
+    "Sequence",
+    "Set",
+    "Short",
+    "String",
+    "Suppress",
+    "Throwable",
+    "Triple",
+    "UByte",
+    "UInt",
+    "ULong",
+    "UShort",
+    "Unit",
+];
 
 /// The Material icons the text names: `Icons.<theme>.<name>` and `Icons.AutoMirrored.<theme>.<name>` — (theme as
 /// written after `Icons.`, name, where from `Icons` to the name) —, `Icons` not a member's (`x.Icons`), not in an
@@ -222,6 +286,7 @@ mod tests {
              library\tkompoz_ui\tcore\t-\t0\nlibrary\tkompoz_media_player\tmedia\tmedia\t0\n\
              library\tkompoz_extras\textras\textras\t1\nlibrary\tkompoz_material_icons_core\ticons\ticons\t1\n\
              catalog\tModifier\tkompoz_ui\ncatalog\tVideoPlayerSurface\tkompoz_media_player\ncatalog\tSparkle\tkompoz_extras\n\
+             catalog\tUnit\tkompoz_media_player\ncatalog\tMap\tkompoz_media_player\n\
              icon-theme\tFilled\ticons-filled\t1\nicon-theme\tOutlined\ticons-outlined\t0\n\
              icon-core\tAutoMirrored.Filled\tArrowBack\nicon-core\tFilled\tAdd\n",
             true,
@@ -280,6 +345,18 @@ mod tests {
         assert!(!messages(&param).iter().any(|m| m.contains("needs")), "{:?}", messages(&param));
         let member = translate("fun d(x: Modifier) = x.VideoPlayerSurface", false);
         assert!(!messages(&member).iter().any(|m| m.contains("needs")), "{:?}", messages(&member));
+    }
+
+    /// (Konrul, 0.4.0: `LaunchedEffect(Unit)` said "`Unit` needs the `media` library": kompoz-media-engine has a
+    /// `Unit` of its own) A name Kotlin imports by default is Kotlin's.
+    #[test]
+    fn kotlins_own_names_are_never_an_absent_librarys() {
+        let t = translate(
+            "@Kompozable fun A() {\n    LaunchedEffect(Unit) {}\n    val m: Map<String, Int> = mapOf()\n}",
+            false,
+        );
+        assert!(!messages(&t).iter().any(|m| m.contains("needs")), "{:?}", messages(&t));
+        assert!(super::KOTLIN_DEFAULT_NAMES.is_sorted(), "sorted for the binary search");
     }
 
     #[test]
