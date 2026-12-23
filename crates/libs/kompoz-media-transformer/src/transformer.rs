@@ -195,8 +195,50 @@ pub const VIDEO_H264: &str = "video/avc";
 pub const VIDEO_H265: &str = "video/hevc";
 /// Media3's `MimeTypes.AUDIO_AAC`.
 pub const AUDIO_AAC: &str = "audio/mp4a-latm";
+/// Media3's `MimeTypes.AUDIO_OPUS` (Opus in MP4: where the device has no AAC encoder, or asked for).
+pub const AUDIO_OPUS: &str = "audio/opus";
+
+/// The formats an export may be written in, in the order they are reported.
+const OUTPUT_MIME_TYPES: [&str; 4] = [VIDEO_H264, VIDEO_H265, AUDIO_AAC, AUDIO_OPUS];
+
+/// The formats `platform` encodes (none without one).
+pub(crate) fn output_mime_types(platform: Option<&dyn ExportPlatform>) -> Vec<String> {
+    let Some(p) = platform else { return Vec::new() };
+    OUTPUT_MIME_TYPES.iter().filter(|m| p.can_encode(m, false)).map(|m| m.to_string()).collect()
+}
+
+/// Whether `platform` can export: a video format and a sound format it encodes.
+pub(crate) fn exports(platform: Option<&dyn ExportPlatform>) -> bool {
+    let types = output_mime_types(platform);
+    types.iter().any(|m| m.starts_with("video/")) && types.iter().any(|m| m.starts_with("audio/"))
+}
 
 impl Transformer {
+    /// Whether this device can export: its platform has an export backend (Android's MediaCodec, Linux's GStreamer,
+    /// …) and it encodes a video format (H.264 or HEVC) and a sound format (AAC or Opus) into MP4. KompozR's (Media3
+    /// asks MediaCodecList, `EncoderUtil.getSupportedEncoders`): an app shows its export where this is true. The
+    /// first call may probe the system's encoders (on Linux, GStreamer's registry and each encoder started once):
+    /// ask it off the UI thread, or once early. The pictures are drawn by KompozR's GPU renderer, which needs a GPU
+    /// device (a software one, lavapipe or llvmpipe, does).
+    pub fn is_supported() -> bool {
+        exports(export_platform().as_deref())
+    }
+
+    /// The formats this device can export to, Media3's MIME types (`video/avc`, `video/hevc`, `audio/mp4a-latm`,
+    /// `audio/opus`), video ones first; empty where the platform can't export
+    /// ([`set_video_mime_type`](TransformerBuilder::set_video_mime_type) and
+    /// [`set_audio_mime_type`](TransformerBuilder::set_audio_mime_type) take one of them; another falls back to the
+    /// other format of its kind, said by `on_fallback_applied`). KompozR's, as [`is_supported`](Self::is_supported).
+    pub fn supported_output_mime_types() -> Vec<String> {
+        output_mime_types(export_platform().as_deref())
+    }
+
+    /// Whether this device can keep HDR in an export (HEVC Main 10, PQ or HLG): where it can't, HDR is tone mapped to
+    /// SDR (`on_fallback_applied` says so). KompozR's, as [`is_supported`](Self::is_supported).
+    pub fn is_hdr_output_supported() -> bool {
+        export_platform().is_some_and(|p| p.can_encode(VIDEO_H265, true))
+    }
+
     /// Kotlin: `Transformer.Builder(context: Context)` (no context: KompozR's platform is the app's).
     #[allow(non_snake_case)]
     pub fn Builder() -> TransformerBuilder {
@@ -287,8 +329,7 @@ impl Transformer {
             None => hand((
                 Err(ExportException::new(
                     ExportException::ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED,
-                    "the media transformer isn't supported on this platform yet (Android, Windows and macOS for now, with \
-                     the kompoz-media library)",
+                    "this platform has no media export (`Transformer::is_supported()` says where there is one)",
                 )),
                 Vec::new(),
             )),

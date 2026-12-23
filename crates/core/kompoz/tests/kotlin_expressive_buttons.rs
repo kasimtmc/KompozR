@@ -16,7 +16,7 @@ mod toggle_split {
     use super::*;
     use kompoz::test::{RecordingCanvas, has_content_description, has_role, has_state_description, has_text, is_on};
     use kompoz::ui::input::PointerType;
-    use kompoz::ui::semantics::{LiveRegionMode, Role, SemanticsProperties};
+    use kompoz::ui::semantics::{Role, SemanticsProperties};
     use std::rc::Rc;
 
     // (WP1b: toggle_split) toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked and

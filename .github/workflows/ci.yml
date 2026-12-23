@@ -99,12 +99,14 @@ jobs:
       # 127.0.0.1 (KOMPOZ_CURL_REQUIRED); GStreamer, the media player's engine, with gst-launch-1.0 (its test makes
       # its fixtures with it: VP8, Vorbis, subtitles in Matroska) and the fake audio sink it plays into
       # (KOMPOZ_GSTREAMER_REQUIRED); gst-libav for the adaptive stream fixtures' H.264 (tests/media/streams/).
+      # (stage 20) The media transformer's exports on GStreamer (kompoz-media's gstreamer_export): x264enc of
+      # gst-plugins-ugly, gst-libav's avenc_aac and H.264 decoder, -bad's h264parse, -good's mp4mux.
       - name: xkbcommon and its data, dbus-daemon, libcurl, GStreamer
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libxkbcommon0 libxkbcommon-x11-0 xkb-data libx11-data dbus \
             curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-            gstreamer1.0-libav
+            gstreamer1.0-plugins-ugly gstreamer1.0-libav
       - run: cargo fmt --all --check
       # The API index (each package's kompoz-index/ fragments, the umbrella's libraries table, prelude picks and
       # feature markers) as the sources say; the prelude additive in every feature combination.
@@ -193,7 +195,8 @@ jobs:
 
   # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
   # (which the linux job's tests compile and run, both syntaxes), each in both languages' pages; the components list
-  # (docs/components.md, .tr.md) the API index's. (stage 20: its own job, the one a docs-only change runs)
+  # (docs/components.md, .tr.md) the API index's; the catalog (docs/catalog.md, .tr.md) what the manifests, the
+  # umbrella's table and sources and the API index record. (stage 20: its own job, the one a docs-only change runs)
   docs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
@@ -206,6 +209,7 @@ jobs:
           key: docs
       - run: cargo xtask docs --check
       - run: cargo xtask components-list --check
+      - run: cargo xtask catalog --check
 
   # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-webview's wpe_webview test:
   # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,

@@ -24,9 +24,28 @@
 //! ```
 //!
 //! The pictures go through KompozR's GPU renderer (the effects of kompoz-media-effect, drawn as a player draws
-//! them); the platform decodes, encodes and writes the file (kompoz-media-engine's `export` contract: Android's
-//! MediaCodec and MediaMuxer, Windows' Media Foundation, macOS' AVFoundation; other platforms fail with an error
-//! saying they can't export yet).
+//! them); the platform decodes, encodes and writes the file (kompoz-media-engine's `export` contract, set by
+//! kompoz-media as the platform starts: Android's MediaCodec and MediaMuxer; Linux's GStreamer — `uridecodebin`,
+//! the encoders the system has, hardware ones first, and `mp4mux`; Windows' Media Foundation — a source reader,
+//! the encoders `MFTEnumEx` lists and a sink writer; macOS' AVFoundation — `AVAssetReader`, VideoToolbox's and
+//! AudioToolbox's encoders and `AVAssetWriter`). A platform without one fails each export with
+//! `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`.
+//!
+//! Whether exports work on this device, and to what (KompozR's: Media3 asks MediaCodecList):
+//!
+//! ```ignore
+//! if Transformer::is_supported() {
+//!     // ["video/avc", "video/hevc", "audio/mp4a-latm", "audio/opus"]: what this device encodes
+//!     let formats = Transformer::supported_output_mime_types();
+//!     let keeps_hdr = Transformer::is_hdr_output_supported();
+//! }
+//! ```
+//!
+//! A format asked for that the device doesn't encode falls back to the other of its kind (HEVC to H.264 and back,
+//! AAC to Opus and back), said by `Listener::on_fallback_applied`; neither: `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`.
+//! A file that isn't there: `ERROR_CODE_IO_FILE_NOT_FOUND`. On Linux the decoders and encoders are GStreamer's
+//! plugins (gst-plugins-base, -good, -bad, and -ugly's x264 or a hardware encoder, gst-libav's AAC encoder): a
+//! missing one is named in the error's message.
 
 pub mod audio;
 pub mod composition;
@@ -50,8 +69,8 @@ pub use composition::{
 pub use kompoz_media_effect as effect;
 pub use speed::{ConstantSpeedProvider, SegmentSpeedProvider, SpeedProvider, TIME_UNSET, TimeMap};
 pub use transformer::{
-    AUDIO_AAC, ExportException, ExportResult, Listener, ListenerFns, ProgressHolder, ProgressState, Transformer,
-    TransformerBuilder, VIDEO_H264, VIDEO_H265,
+    AUDIO_AAC, AUDIO_OPUS, ExportException, ExportResult, Listener, ListenerFns, ProgressHolder, ProgressState,
+    Transformer, TransformerBuilder, VIDEO_H264, VIDEO_H265,
 };
 
 /// What an app names (Media3's `androidx.media3.transformer` classes), for the umbrella crate's prelude. Kotlin's

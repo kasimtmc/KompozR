@@ -227,6 +227,16 @@ fn-bounds	file_dialog	FileKitType	File	1	S	Into<String>
 fn-bounds	launcher		file_picker_launcher	2	M	PickerMode<Result = R>	R	
 fn-bounds	filekit	FileKit	pick_files	1	M	SuspendPickerMode
 alias	FileDialogDone	Box<dyn FnOnce(FileDialogResult) + Send>
+copy	FileDialogKind
+copy	FileKit
+copy	FileKitMode
+copy	FileKitModeMultiple
+copy	FileKitModeMultipleWithState
+copy	FileKitModeSingle
+copy	FileKitModeSingleWithState
+copy	FileKitPickerStateCancelled
+copy	FileKitPickerStateStarted
+copy	FileKitTypeKind
 package	ContentFileInfo
 package	ContentFiles
 package	FileDialogDone
@@ -298,8 +308,21 @@ package	titleOr
 package	total
 package	write
 package	writeString
+outside	ContentFileInfo	
+outside	ContentFiles	
 outside	FileDialogDone	file_dialog
 outside	FileDialogKind	file_dialog
 outside	FileDialogRequest	file_dialog
 outside	FileDialogResult	file_dialog
+outside	FileDialogs	
 outside	FileKitTypeKind	file_dialog
+outside	PickerMode	
+outside	PlatformFileArgs	
+outside	Source	
+outside	SuspendPickerMode	
+outside	WriteSource	
+outside	file_dialogs	
+outside	is_content_uri	
+outside	set_content_files	
+outside	set_download	
+outside	set_file_dialogs	

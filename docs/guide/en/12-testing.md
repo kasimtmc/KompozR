@@ -9,7 +9,7 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", features
 
 (The same source as the app's `[dependencies]` one: KompozR's repository at its tag, or a path to a checkout.)
 
-The UI and its test can be written in either syntax. In Kotlin's, the test is Compose's — `createKompozRule()`, `setContent { … }`, `onNodeWithText(…)` —; the Rust module reading the file brings `kompoz::test::create_kompoz_rule` into scope, as Kotlin's imports aren't translated (part 14):
+The UI and its test can be written in either syntax. In Kotlin's, the test is Compose's — `createKompozRule()`, `setContent { … }`, `onNodeWithText(…)` —; the generated Rust calls `createKompozRule()` by its path (`kompoz::test::create_kompoz_rule`, outside the prelude), so the Rust module reading the file needs no `use` of it (part 14):
 
 <!-- example: kr/testing/likes.kr -->
 ```kotlin

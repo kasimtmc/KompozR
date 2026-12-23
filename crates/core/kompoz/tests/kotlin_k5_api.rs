@@ -10,7 +10,6 @@ mod common;
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
 use std::cell::RefCell;
 use std::rc::Rc;
 

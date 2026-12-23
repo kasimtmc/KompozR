@@ -719,19 +719,28 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 ## Video editing and export
 
 - The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Android (MediaCodec's
-  decoders and encoders, MediaMuxer), Windows (Media Foundation: an `IMFSourceReader`'s frames, Windows' H.264, HEVC
-  and AAC encoders, an `IMFSinkWriter`'s MP4) and macOS (AVFoundation: an `AVAssetReader`'s frames, VideoToolbox's
-  H.264 and HEVC, AudioToolbox's AAC, an `AVAssetWriter`'s MP4 — a QuickTime movie where the path ends in `.mov`).
-  Linux and the web tell the listener's `on_error` (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't
-  supported there yet; a player's `set_video_effects` works everywhere.
-- On Windows, HEVC needs the HEVC Video Extensions or a GPU's encoder (without one the transformer writes H.264 and
-  says so in `on_fallback_applied`), and HDR (HEVC Main 10) an encoder taking P010 (a GPU's), else the video is tone
-  mapped to SDR. Media Foundation's AAC encoder takes 44.1 and 48 kHz only: sound at another rate is resampled to
-  48 kHz. A Windows Server without its Media Foundation feature has no encoders: exports fail there with
-  `ERROR_CODE_ENCODER_INIT_FAILED`.
-- On Windows and macOS the decoded pictures come in memory (the export's renderer imports no decoder's buffers
-  there): one copy a picture. The encoder names in `ExportResult` are the platform's (Windows' MFT friendly names;
-  on macOS VideoToolbox's first encoder of the codec, AudioToolbox's AAC).
+  decoders and encoders, MediaMuxer), Linux (GStreamer), Windows (Media Foundation: an `IMFSourceReader`'s frames,
+  Windows' H.264, HEVC and AAC encoders, an `IMFSinkWriter`'s MP4) and macOS (AVFoundation: an `AVAssetReader`'s
+  frames, VideoToolbox's H.264 and HEVC, AudioToolbox's AAC, an `AVAssetWriter`'s MP4 — a QuickTime movie where the
+  path ends in `.mov`). The web tells the listener's `on_error` (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it
+  isn't supported there yet; a player's `set_video_effects` works everywhere. `Transformer::is_supported()`,
+  `supported_output_mime_types()` and `is_hdr_output_supported()` say what the device can do (KompozR's: Media3 has
+  no such query); the pictures need a GPU device (a software one, lavapipe or llvmpipe, does).
+- (stage 20) On Linux the decoders and encoders are GStreamer's plugins, found as the export runs: H.264 from VA-API,
+  NVIDIA's, Quick Sync or V4L2 encoders where one works, else x264 (gst-plugins-ugly) or OpenH264; HEVC likewise, else
+  x265; AAC from fdk-aac, gst-libav's `avenc_aac`, VisualOn's or FAAC; Opus from `opusenc`; `mp4mux` (or `qtmux`)
+  writes the file. A device without the format asked for falls back to the other of its kind (HEVC and H.264, AAC
+  and Opus: `on_fallback_applied`); without either, or a media whose decoder is missing, the error names what
+  GStreamer lacks. A hardware encoder is tried on a test picture of the output's size before it is used (a few
+  hundred milliseconds, once per size). Some VA-API drivers write HEVC Main 10 headers that ffprobe reads as Main.
+- (stage 20) On Windows, HEVC needs the HEVC Video Extensions or a GPU's encoder (without one the transformer writes
+  H.264 and says so in `on_fallback_applied`), and HDR (HEVC Main 10) an encoder taking P010 (a GPU's), else the
+  video is tone mapped to SDR. Media Foundation's AAC encoder takes 44.1 and 48 kHz only: sound at another rate is
+  resampled to 48 kHz. Windows and macOS write no Opus (an Opus output falls back to AAC). A Windows Server without
+  its Media Foundation feature has no encoders: `Transformer::is_supported()` is false there.
+- (stage 20) On Windows and macOS the decoded pictures come in memory (the export's renderer imports no decoder's
+  buffers there): one copy a picture. The encoder names in `ExportResult` are the platform's (Windows' MFT friendly
+  names; on macOS VideoToolbox's first encoder of the codec, AudioToolbox's AAC).
 - Its items are video and audio files; image items (Media3's `setImageDurationMs`) aren't supported, and
   `set_transmux_audio` / `set_transmux_video` are ignored: everything is decoded and encoded again.
   `set_flatten_for_slow_motion` is kept but does nothing.
@@ -740,7 +749,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   never the overlays, wherever the overlay is in the list (Media3 colours an overlay drawn before a colour effect).
 - The output's frame rate is the first video item's (60 at most); a later item of a higher rate has frames dropped
   to it. Its size is the first item's after its effects (made even); other items are fitted into it, centred.
-- The output's sound is AAC at the first sound item's rate (8 to 48 kHz), mono or stereo (more channels mixed down).
+- The output's sound is AAC (Opus where the device has no AAC encoder, or `set_audio_mime_type` asks for it) at
+  the first sound item's rate (8 to 48 kHz), mono or stereo (more channels mixed down).
   The composition's own audio processors aren't told the end of the stream: one that holds samples back (a delay, a
   time stretch) loses its last ones.
 - HDR: HLG is made with a 1000 cd/m² display's OOTF; Dolby Vision is exported as its base layer's HDR (HDR10 or HLG),

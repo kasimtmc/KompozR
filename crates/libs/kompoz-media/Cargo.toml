@@ -39,7 +39,7 @@ files = [
     "libgstallocators-1.0.so.0",
 ]
 required = false
-note = "playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation"
+note = "playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation; the media transformer's exports: an H.264 or HEVC encoder (x264 of -ugly, x265, or a hardware one) and an AAC or Opus encoder (gst-libav's avenc_aac, fdk-aac)"
 
 # (stage 20) NVIDIA's decoders' frames copied inside the GPU (loaded only where the renderer draws on an NVIDIA GPU)
 [[package.metadata.kompoz.system]]
@@ -121,7 +121,7 @@ kompoz-graphics = { path = "../../core/kompoz-graphics" }
 kompoz-media-dash = { path = "../kompoz-media-dash" }
 kompoz-media-hls = { path = "../kompoz-media-hls" }
 kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
-# (the exports' test: the media transformer on the platform's decoders, encoders and muxer)
+# (stage 20) The media transformer over the platform's exports (tests/gstreamer_export.rs, tests/platform_export.rs)
 kompoz-media-transformer = { path = "../kompoz-media-transformer" }
 
 # (stage 17) The media player on Linux's engine, GStreamer, for real (fixtures made with gst-launch-1.0, the sound

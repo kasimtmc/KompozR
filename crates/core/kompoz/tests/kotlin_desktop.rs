@@ -19,11 +19,10 @@ mod common;
 
 use kompoz::prelude::*;
 use kompoz::test::{KompozTestRule, RecordingCanvas};
-use kompoz::ui::input::{PointerButton, PointerEventType, PointerKeyboardModifiers, PointerType};
+use kompoz::ui::input::{PointerButton, PointerType};
 use kompoz::ui::window::{
-    ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuItemKind, Notification, NotificationType, Popup,
-    PopupPositionProvider, PopupProperties, SingleWindowApplicationScope, WindowPosition, WindowProperties,
-    WindowRequest, WindowState,
+    ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuItemKind, Notification, NotificationType,
+    PopupPositionProvider, SingleWindowApplicationScope, WindowPosition, WindowProperties, WindowRequest, WindowState,
 };
 use std::cell::Cell;
 use std::rc::Rc;

@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The catalog of the core and the libraries; bringing names in (stage 20, docs)
+
+- `docs/catalog.md` and `docs/catalog.tr.md`: the core's crates and every KompozR library (each feature of the
+  umbrella `kompoz`; `full` described as the group it is): its crates, its Rust paths through the umbrella
+  (`kompoz::material3`) and Kotlin packages (`dev.kompozr.material3`), its Compose or AndroidX counterpart, the
+  description of each crate, the features it turns on and its extra features (`icons-outlined`, `media-codecs-av1`),
+  what `kompoz::prelude` takes of it, its public submodules in their Rust and Kotlin forms, its Android Gradle module
+  with its namespace, SDK levels, permissions and Maven artifacts, its JavaScript on the web, the system libraries it
+  loads, and the guide's chapter on it; then the crates under them. Written by the new `cargo xtask catalog` only from
+  what the repository records (`cargo metadata`, the Android manifests, `crates/core/kompoz/libraries.txt`, the
+  umbrella's and the crates' `src/lib.rs`, the API index, the guide's headings); `--check` in CI's docs job, beside
+  `components-list --check`. A feature that is neither a library nor an extra feature of one, or a chapter's heading
+  that isn't there, fails it.
+- The guide's part 1 has "Bringing names in" ("Adları almak"): the prelude and what it brings (each turned-on
+  library's prelude with it), a library, a submodule, one item, a core module's item and a type the prelude doesn't
+  bring, in Rust and in Kotlin side by side (examples compiled and run by guide-examples' tests), what happens when a
+  feature is off, and an app on the crates without the umbrella (`link_libraries!`). The READMEs, the guide's index
+  and part 1 link the catalog.
+- The components list's counterparts name kompoz-preview's, kompoz-material-icons-extended's and
+  kompoz-media-exoplayer's, and kompoz-secrets as KompozR's own (its output doesn't change: they list nothing).
+
 ### KompozR's Kotlin files are `.kr` (stage 20, breaking)
 
 - A Kotlin-syntax file of KompozR's is `src/app.kr`, not `src/app.kt`: `.kt` is JVM Kotlin's (an Android app's own
@@ -84,7 +105,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   exports and what they encode with.
 - Tested for real on CI's Windows and macOS runners (kompoz-media's `platform_export`): the bundled clip trimmed and
   exported to H.264 and AAC, then to HEVC (H.264 where the runner has no HEVC encoder), each output checked by its
-  MP4 boxes — length, picture count, codecs, sound — and decoded again.
+  MP4 boxes — length, picture count, codecs, sound — and decoded again. The transformer's probe
+  (`Transformer::is_supported`, `supported_output_mime_types`, `is_hdr_output_supported`) reports these platforms'
+  encoders (no Opus on either: an Opus output falls back to AAC) and is checked against them there.
 
 ### ExoPlayer is a library of its own (stage 20, breaking)
 
@@ -125,6 +148,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   - An app with `media` alone on Android plays through the MediaCodec engine where it played through ExoPlayer
     (add `media-exoplayer` to keep ExoPlayer); an app with `media-control` but not `media-exoplayer` keeps its media
     session and Android Auto on the MediaCodec engine.
+
+### Video export on Linux (stage 20)
+
+- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Linux, through GStreamer as
+  the player loads it (kompoz-media's `LinuxExport`, installed as the Wayland and X11 platforms start, as Android's
+  MediaCodec export is): each track decoded by a `uridecodebin` of its own (the decoder's dmabufs where the renderer
+  takes them, else planes in memory), the pictures encoded by the system's encoders (VA-API, NVIDIA's, Quick Sync or
+  V4L2 first where one works, else x264, x265 or OpenH264; AAC from fdk-aac, gst-libav, VisualOn or FAAC; Opus) and
+  written by `mp4mux`, the turn in the file's matrix, HDR10 and HLG kept in HEVC Main 10. A missing plugin is named in
+  the error; nothing of it blocks the UI thread.
+- An app asks whether exports work, and to what: `Transformer::is_supported()`,
+  `Transformer::supported_output_mime_types()` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) and
+  `Transformer::is_hdr_output_supported()`, on every platform (false and empty where there is no export).
+- A format the device lacks falls back to the other of its kind: HEVC and H.264 as before, now AAC and Opus too
+  (`AUDIO_OPUS`, `on_fallback_applied`); neither of a kind is `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` before any
+  file is written, and an item whose file isn't there is `ERROR_CODE_IO_FILE_NOT_FOUND`. The error of a platform
+  without exports says "this platform has no media export" (it said "Android only for now").
+- CI's linux job installs gst-plugins-ugly (x264) and runs the export for real (kompoz-media's `gstreamer_export`
+  test: a clip trimmed and transcoded to H.264 and AAC, read back; a turned picture; HDR10 kept where the system
+  encodes HEVC Main 10).
 
 ### Fixes
 
@@ -181,6 +224,49 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   or crates have a type of the name outside the prelude, the import says which one the file means. Another module
   path is an error naming the right imports ("`ClipboardManager` isn't in `dev.kompozr.ui.focus`: use
   `import dev.kompozr.ui.platform.ClipboardManager` or `import dev.kompozr.ui.ClipboardManager`").
+- Kotlin: a free function or value the prelude doesn't bring into scope is called by its name, as Compose code
+  writes it: `Dialog(onDismissRequest = { … }) { … }` was E0425 ("cannot find value `Dialog`"), even with
+  `import dev.kompozr.ui.window.Dialog`; so were `Popup`, `DialogProperties(…)`, `LocalInspectionMode.current`,
+  `isRtlLanguage(…)`, `MIMETYPE_TEXT_PLAIN`, … The `outside` records cover every public type, free function and
+  value of a library's package that `kompoz::prelude` doesn't reach (754 functions and 126 values besides 968 types,
+  most in ui, foundation, media and graphics), each by the public module a path reaches it through: `window` for
+  `Dialog`, which the private `window::dialog` defines (a record named the defining module before, and a type of a
+  private module had none). The generated Rust calls them by their paths (`::kompoz::ui::window::Dialog(…)`), with
+  trailing lambdas, named and defaulted arguments and type arguments as before; a text constant (`&'static str`)
+  is Kotlin's `String`. An import by a private module's path (`dev.kompozr.ui.window.dialog.Dialog`) is an error
+  naming the right one, and a function's or value's import by its module path takes its lowercase name
+  (`import dev.kompozr.ui.strings.isRtlLanguage`).
+- Kotlin: `!!` on a value known not to be null is the value, with Kotlin's warning ("unnecessary non-null
+  assertion"): `if (c != null) { Card(app, c!!) }` was E0308 ("expected `Option<IncomingCall>`, found
+  `IncomingCall`"). So is `?:` on one (Kotlin's warning too), and `?.` on one calls in `Some`, after `if (x != null)`,
+  `if (x == null) return …` (now Kotlin's smart cast of `x` in the statements after it: `x.length` there was E0599),
+  in a `when`'s branches (`when (x) { null -> …; else -> x.length }` too) and in `let`.
+- Kotlin: `return mutableStateOf(x)` where the function's result is a `State<T>` (or `= mutableStateOf(x)`) was a
+  type mismatch: the `MutableState` is converted to the `State`, Kotlin's subtype.
+- Kotlin: a parameter of a receiver function type `f: C.() -> R` called on a value, `c.f()` or `f(c)`, was a type
+  mismatch (`c.f()` a method call, `f(c)` the value where the closure takes `&mut C`): both call `f` with `c` lent as
+  its receiver.
+- Kotlin: a data class field of a `Copy` enum (`FocusDirection`) failed clippy's `clone_on_copy`: `Copy` was a fixed
+  list of types. The API index records the types that are `Copy` (`copy` records: `#[derive(Copy)]` or `impl Copy`,
+  not generic, no other crate's type of the name not `Copy`), and the generator copies their values where it cloned
+  them: a local's reads, a data class's getters and fields, a smart cast's narrowing.
+- Kotlin: an import by the module path of a type the prelude does bring into scope was refused
+  (`import dev.kompozr.ui.focus.FocusRequester`: "isn't in `dev.kompozr.ui.focus`"), and one of a type a private
+  module defines, reached through a public one, named an unrelated crate's method in its hint
+  (`import dev.kompozr.ui.input.PointerEventType`: "`input` isn't in `dev.kompozr.ui`: use
+  `import dev.kompozr.coil.input.PointerEventType`"), so `PointerEventType` needed a Rust `use`. The API index
+  records the public module of each name the prelude reaches (`module` records, 1171), and private modules' types
+  get their `outside` records: both imports resolve, `.onPointerEvent(PointerEventType.Scroll) { e -> … }` compiles
+  with no Rust `use`, and the hint names the crate's own module. An API trait outside the prelude is written by its
+  path where a class implements it too (`class N : Modifier.Node(), DrawModifierNode`, `: TextToolbar`; the file
+  brings it into scope, `use … as _`, for its methods the class calls, `invalidateDraw()`), and so are
+  the names in the trait's method signatures the class's impl copies from the index (`&mut ContentDrawScope`,
+  `TextToolbarStatus`, `Option<Rc<dyn Fn()>>`: a file without `use std::rc::Rc` couldn't find `Rc`) and a free function
+  Kotlin names qualified (`AnimatedImageVector.animatedVectorResource(…)`). The showcase's Rust `use`s of such
+  types and functions are gone, as is the guide's testing example's `use kompoz::test::create_kompoz_rule`. Which
+  modules an import may name is one rule now (`kompoz_api_index::importable_module`), which the front end and the
+  catalog's lists of a library's submodules both follow: the catalog gives the Kotlin form of the submodules whose
+  names the prelude reaches too (`dev.kompozr.material3.carousel`, `dev.kompozr.navigation3.scene`, …).
 
 ## [0.4.0] - 2026-12-22
 

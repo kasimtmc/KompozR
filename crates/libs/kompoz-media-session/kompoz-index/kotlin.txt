@@ -184,6 +184,10 @@ type	SessionCommand.SeekTo	SessionCommandSeekTo
 type	SessionState	SessionState
 alias	PlatformMediaLibraryFactory	Rc<dyn Fn() -> Rc<dyn PlatformMediaLibrary>>
 alias	PlatformMediaSessionFactory	Rc<dyn Fn() -> Rc<dyn PlatformMediaSession>>
+copy	LibraryContentStyle
+copy	SessionCommand
+copy	SessionCommandSeekBy
+copy	SessionCommandSeekTo
 package	ActiveMediaSession
 package	DesktopMediaSession
 package	LibraryContentStyle
@@ -243,4 +247,20 @@ package	stateOf
 package	toJson
 package	toMediaItem
 package	update
+outside	ActiveMediaSession	
 outside	PlatformMediaLibraryFactory	library
+outside	PlatformMediaSessionFactory	
+outside	Shown	web
+outside	act	web
+outside	active_media_session	
+outside	control	android
+outside	library_check	android
+outside	library_check_result	android
+outside	set_platform_media_library_factory	library
+outside	set_platform_media_session_factory	
+outside	shown	web
+outside	state_of	
+module	LibraryItem	library
+module	MediaLibraryBinding	library
+module	MediaLibraryEffect	library
+module	platform_media_library	library

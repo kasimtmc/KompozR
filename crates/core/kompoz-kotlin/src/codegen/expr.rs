@@ -167,6 +167,9 @@ impl Gen<'_, '_> {
             (None, None) if want.result => self.fun.result.clone(),
             (None, None) => None,
         };
+        // ((stage 20) a `MutableState<T>` where a `State<T>` is to be — the function's result, `return mutableStateOf(x)`
+        // —: Kotlin's subtype, converted)
+        let to_state = matches!(&target, Some(Ty::Named(t, _)) if t == "State");
         if let Some(to) = target
             && self.takes_coerced(&to)
         {
@@ -199,6 +202,11 @@ impl Gen<'_, '_> {
             return self.finish(out, want, e.loc);
         }
         let out = self.expr(e);
+        if to_state && matches!(&out.ty, Ty::Named(m, _) if m == "MutableState") {
+            let span = self.span(e.loc);
+            let v = self.finish(out, want, e.loc);
+            return quote_spanned!(span=> ::core::convert::Into::into(#v));
+        }
         self.finish(out, want, e.loc)
     }
 
@@ -247,11 +255,52 @@ impl Gen<'_, '_> {
     /// The receiver of a safe call (`a?.f()`) as a nullable: one of a type known not to be (Kotlin allows `?.` on it —
     /// a composition local KompozR holds non-null where Compose's is nullable: `LocalSoftwareKeyboardController.current?.hide()`)
     /// given in `Some`, the call's value still nullable as Kotlin types it.
-    pub(crate) fn safe_receiver(&self, recv: Out, loc: Loc) -> TokenStream {
-        let span = self.span(loc);
-        let known = !recv.ty.is_nullable() && recv.ty != Ty::Unknown && recv.kind != OutKind::Null;
-        let value = self.finish(recv, Want::default(), loc);
+    pub(crate) fn safe_receiver(&self, recv: Out, receiver: &Expr) -> TokenStream {
+        let span = self.span(receiver.loc);
+        let known = self.known_non_null(receiver, &recv);
+        let value = self.finish(recv, Want::default(), receiver.loc);
         if known { quote_spanned!(span=> ::core::option::Option::Some(#value)) } else { value }
+    }
+
+    /// (stage 20) Whether the value of `e` (written as `o`) is known not to be null: a local smart-cast to non-null
+    /// (`if (x != null)`, `if (x == null) return`: the value `Some` held, whatever its type is known to be), or a value
+    /// of a type known that isn't nullable. Kotlin's `!!`, `?:` and `?.` on it are no-ops (its warnings).
+    pub(crate) fn known_non_null(&self, e: &Expr, o: &Out) -> bool {
+        let narrowed = match &e.kind {
+            ExprKind::Name(n) => self.scopes.iter().rev().find_map(|s| s.get(&n.name)).is_some_and(|l| l.narrowed),
+            ExprKind::Paren(inner) => return self.known_non_null(inner, o),
+            // (an elvis's value is its right operand's where the left is null, whose type the value's doesn't tell:
+            // `track.label ?: track.language ?: track.id`, the right nullable)
+            ExprKind::Binary { op: BinaryOp::Elvis, .. } => return false,
+            _ => false,
+        };
+        narrowed || (!o.ty.is_nullable() && o.ty != Ty::Unknown && o.kind != OutKind::Null)
+    }
+
+    /// (stage 20) A Kotlin warning (not in a pass written again: once).
+    pub(crate) fn warning(&mut self, loc: Loc, message: impl Into<String>) {
+        if self.quiet_depth == 0 {
+            let message = message.into();
+            if !self.diags.list.iter().any(|d| d.loc == loc && d.message == message) {
+                self.diags.warning(loc, message);
+            }
+        }
+    }
+
+    /// (stage 20) Kotlin's name of a type known, for a message (`IncomingCall`), or none.
+    fn shown_ty(t: &Ty) -> String {
+        let name = match t {
+            Ty::Int => "Int",
+            Ty::Long => "Long",
+            Ty::Float => "Float",
+            Ty::Double => "Double",
+            Ty::Bool => "Boolean",
+            Ty::Char => "Char",
+            Ty::String => "String",
+            Ty::Named(n, _) => n.as_str(),
+            _ => return String::new(),
+        };
+        format!(" of type `{name}`")
     }
 
     /// A value made Kotlin's `Any` as the Rust API holds it (see [`AnyWrap`]): `LazyKey::new(v)`, in `Some` for an
@@ -916,13 +965,18 @@ impl Gen<'_, '_> {
         let value = lookup(&n.name).iter().find(|i| i.kind == Kind::Value && i.owner.is_empty());
         // ((stage 18 E) a property Rust has as a function, `vicoTheme`)
         if let Some(item) = top_level_getter(&n.name).filter(|_| value.is_none()) {
-            let i = ident(item.rust, span);
+            let i = self.item_path(item, span);
             return Out::plain(quote_spanned!(span=> #i()), Ty::from_rust(item.ret));
         }
         let i = self.name_ident(&value_name(&n.name), loc);
         match value {
-            // (the API's value objects and constants: `Modifier`, `LocalDensity`, `RectangleShape`)
-            Some(item) => Out::plain(quote!(#i), Ty::from_rust(item.ret)),
+            // (the API's value objects and constants: `Modifier`, `LocalDensity`, `RectangleShape`; (stage 20) one the
+            // prelude doesn't bring into scope by its path; a text constant, `&'static str`, Kotlin's `String` taken as
+            // a literal is — made one where a `String` goes)
+            Some(item) if item.ret == "&'static str" || item.ret == "&str" => {
+                Out { ts: self.item_path(item, span), ty: Ty::String, kind: OutKind::StrLit }
+            }
+            Some(item) => Out::plain(self.item_path(item, span), Ty::from_rust(item.ret)),
             // A value whose declaration isn't seen here: a top-level `val` of another `kompoz!` or `.kr` file (a
             // thread-local), or Rust's own; read as Kotlin reads it.
             None => Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown),
@@ -1317,7 +1371,7 @@ impl Gen<'_, '_> {
         if safe {
             let it = self.fresh("it", span);
             let inner_ty = recv.ty.non_null();
-            let value = self.safe_receiver(recv, receiver.loc);
+            let value = self.safe_receiver(recv, receiver);
             let read = self.property_read(Out::plain(quote!(#it), inner_ty), name, loc);
             let kt = self.kt(span);
             let ts = read.ts;
@@ -1489,6 +1543,11 @@ impl Gen<'_, '_> {
         let qi = quote_spanned!(qspan=> #qi);
         // A value object's member: a method (`LocalDensity.current`).
         if is_value_object(q) {
+            // ((stage 20) one the prelude doesn't bring into scope by its path: `LocalInspectionMode.current`)
+            let qi = match lookup(q).iter().find(|i| i.kind == Kind::Value && i.owner.is_empty()) {
+                Some(v) => self.item_path(v, qspan),
+                None => qi,
+            };
             let mut value_ty = Ty::Unknown;
             let m = members_of(q, &name.name).next().or_else(|| {
                 lookup(q).iter().find(|i| i.kind == Kind::Value).and_then(|v| {
@@ -1710,6 +1769,15 @@ impl Gen<'_, '_> {
         match op {
             PostfixOp::NotNull => {
                 let o = self.expr(operand);
+                // ((stage 20) on a value known not to be null — smart-cast, `if (c != null) Card(c!!)` —: the value
+                // itself, with Kotlin's warning)
+                if self.known_non_null(operand, &o) {
+                    self.warning(
+                        loc,
+                        format!("unnecessary non-null assertion (!!) on a non-null receiver{}", Self::shown_ty(&o.ty)),
+                    );
+                    return o;
+                }
                 let ty = o.ty.non_null();
                 let v = self.finish(o, Want::default(), operand.loc);
                 let kt = self.kt(span);
@@ -2367,6 +2435,17 @@ impl Gen<'_, '_> {
         let span = self.span(loc);
         let kt = self.kt(span);
         let a = self.expr(lhs);
+        // ((stage 20) a left operand known not to be null — smart-cast —: itself, with Kotlin's warning)
+        if self.known_non_null(lhs, &a) {
+            self.warning(
+                loc,
+                format!(
+                    "elvis operator (?:) always returns the left operand of a non-nullable value{}",
+                    Self::shown_ty(&a.ty)
+                ),
+            );
+            return a;
+        }
         let ty = a.ty.non_null();
         let a = self.finish(a, Want::default(), lhs.loc);
         if diverges(rhs) {

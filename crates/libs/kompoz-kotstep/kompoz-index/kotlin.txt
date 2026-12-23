@@ -81,6 +81,10 @@ param	current	current	f32	none		0
 param	index	index	i32	none		0
 param	ignore_current_state	ignoreCurrentState	bool	none		0
 item	steps	steps	Method		KotStepScope		Ref	&[Step]	NAMED|REACHABLE
+copy	IconStyle
+copy	LineType
+copy	StepLayoutStyle
+copy	StepState
 package	BorderStyle
 package	IconStyle
 package	KotStep
@@ -99,3 +103,5 @@ package	stepProgressOf
 package	stepStateOf
 package	steps
 outside	Step	
+outside	step_progress_of	
+outside	step_state_of	

@@ -98,6 +98,11 @@ item	show	show_toast	Method	state	ToasterState		Ref	()	NAMED
 param	toast	toast	Toast	none		0
 item	toasts	toasts	Method	state	ToasterState		Ref	Vec<Toast>	NAMED
 deref	InWindow	PopupPositionProvider
+copy	ToastDismissPause
+copy	ToastSwipeDirections
+copy	ToastType
+copy	ToastWidthPolicy
+copy	ToasterDefaults
 package	LocalToastBackground
 package	LocalToastBorderStroke
 package	LocalToastContentColor

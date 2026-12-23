@@ -164,6 +164,15 @@ deref	AndroidHaptics	PlatformHaptics
 deref	FeedbackdHaptics	PlatformHaptics
 deref	TrackpadHaptics	PlatformHaptics
 deref	WebHaptics	PlatformHaptics
+copy	Envelope
+copy	HapticCurvePoint
+copy	HapticEffect
+copy	HapticEvent
+copy	HapticParameter
+copy	HapticPrimitive
+copy	Piece
+copy	Played
+copy	Tap
 package	Effect
 package	Envelope
 package	FeedbackdHaptics
@@ -231,6 +240,12 @@ package	translate
 package	vibratePattern
 package	vibration
 outside	FeedbackdHaptics	linux
+outside	HAPTIC_MAX_CONTINUOUS_MILLIS	
+outside	HAPTIC_TRANSIENT_MILLIS	
 outside	HapticStretch	
 outside	PlatformHaptics	
 outside	PreparedHaptic	
+outside	haptics	linux
+outside	haptics_backend	
+outside	set_haptics_backend	
+outside	vibration	linux

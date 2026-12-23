@@ -630,6 +630,17 @@ fn hidden(attrs: &[Attribute]) -> bool {
     })
 }
 
+/// (stage 20) Whether an item derives `name` (`#[derive(Clone, Copy)]`, a `cfg_attr`'s too).
+fn derives(attrs: &[Attribute], name: &str) -> bool {
+    attrs.iter().any(|a| {
+        let syn::Meta::List(l) = &a.meta else { return false };
+        let text = l.tokens.to_string();
+        let mut words = text.split(|c: char| !c.is_alphanumeric() && c != '_');
+        (a.path().is_ident("derive") || (a.path().is_ident("cfg_attr") && text.contains("derive")))
+            && words.any(|w| w == name)
+    })
+}
+
 /// The doc line ``Kotlin: `…` `` of an item, its text between the backticks.
 fn kotlin_doc(attrs: &[Attribute]) -> Option<String> {
     for a in attrs.iter().filter(|a| a.path().is_ident("doc")) {
@@ -1289,6 +1300,9 @@ struct Scan {
     /// (stage 16 K5) The traits that are `Send` or `Sync` themselves (a supertrait: `Shape: … + Send + Sync`): a
     /// class of the Kotlin syntax implementing one (or one of its subtraits) has a thread-safe object.
     thread_safe: BTreeSet<String>,
+    /// (stage 20) The public structs and enums of each name, by crate: whether that crate's is `Copy` (derived or
+    /// implemented) and not generic. A name every crate's type of is `Copy` is the fragments' `copy` record.
+    copy_types: BTreeMap<String, BTreeMap<String, bool>>,
     /// (stage 18) The traits of supertraits only, nothing of their own (`StyleScope`): Kotlin's interfaces all the
     /// same, though the index has no method of theirs.
     supertraits_only: BTreeSet<String>,
@@ -1296,8 +1310,9 @@ struct Scan {
     /// line's first name, `Arrangement` of `Arrangement.Absolute`, else Rust's): (name, crate), what an import of the
     /// crate's package names besides its free items ([`package_names`]).
     declared: BTreeSet<(String, String)>,
-    /// (stage 20) The public types of public modules that Kotlin names as Rust does (no doc line's other name): (name,
-    /// crate, module), those the umbrella's prelude doesn't bring into scope the fragments' `outside` records.
+    /// (stage 20) The public types that Kotlin names as Rust does (no doc line's other name): (name, crate, the module
+    /// they are defined in, a private one too), those the umbrella's prelude doesn't bring into scope the fragments'
+    /// `outside` records, by the public module that reaches them.
     bare_types: BTreeSet<(String, String, String)>,
     /// (stage 20 WP-IDX) The crate whose files are being read ([`Scan::note`]).
     krate: String,
@@ -1465,8 +1480,23 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     items.dedup();
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
     let names = package_names(&items, &scan.declared, &scan.types, root)?;
-    let outside = crate::libraries::outside_prelude(root, &names, &scan.bare_types)?;
-    let fragments = render_fragments(&items, &scan, &names, &outside);
+    // ((stage 20) the free functions and values, by Rust's names: those the prelude doesn't bring into scope are
+    // `outside` records too)
+    let free: BTreeSet<(String, String, String)> = items
+        .iter()
+        .filter(|i| i.owner.is_empty() && i.via.is_empty() && matches!(i.kind, "Function" | "Value"))
+        // (not the kt shims', nor a hidden module's, nor a Kotlin object's member — `Illuminant.A`, of the module
+        // `colorspace::Illuminant`, read through its qualifier —, nor a one-letter name a type parameter may have)
+        .filter(|i| {
+            !kt_shim(&i.krate, &i.module)
+                && !i.module.split("::").any(|m| m.starts_with("__") || m.starts_with(|c: char| c.is_ascii_uppercase()))
+                && i.rust.chars().nth(1).is_some()
+        })
+        .map(|i| (i.rust.clone(), i.krate.clone(), i.module.clone()))
+        .collect();
+    let outside = crate::libraries::outside_prelude(root, &names, &scan.bare_types, &free)?;
+    let reached = crate::libraries::prelude_modules(root, &names, &scan.bare_types, &free)?;
+    let fragments = render_fragments(&items, &scan, &names, &outside, &reached);
     let mut supers: Vec<(String, String, BTreeSet<String>)> = Vec::new();
     for (ty, sup) in &scan.derefs {
         supers.push((ty.clone(), sup.clone(), deref_origin(&scan, ty, sup)));
@@ -1627,6 +1657,16 @@ fn prescan(items: &[Item], scan: &mut Scan) {
             Item::Impl(imp) => {
                 if let Some((path, _)) = &imp.trait_ {
                     let trait_name = path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
+                    // ((stage 20) `impl Copy for X`: X Copy, where neither is generic)
+                    if trait_name == "Copy"
+                        && imp.generics.params.is_empty()
+                        && let Type::Path(p) = &*imp.self_ty
+                        && let Some(seg) = p.path.segments.last()
+                        && seg.arguments.is_none()
+                    {
+                        let entry = scan.copy_types.entry(seg.ident.to_string()).or_default();
+                        entry.insert(scan.krate.clone(), true);
+                    }
                     let types = scan.implementors.entry(trait_name.clone()).or_insert_with(|| Some(BTreeSet::new()));
                     match (&*imp.self_ty, types.as_mut()) {
                         (Type::Path(p), Some(types)) if imp.generics.type_params().next().is_none() => {
@@ -1770,6 +1810,18 @@ fn prescan(items: &[Item], scan: &mut Scan) {
             | Item::Trait(syn::ItemTrait { vis, ident, generics, .. })
                 if is_pub(vis) =>
             {
+                // ((stage 20) a struct's or enum's `#[derive(Copy)]`: Copy where it isn't generic)
+                let attrs = match item {
+                    Item::Struct(s) => Some(&s.attrs),
+                    Item::Enum(e) => Some(&e.attrs),
+                    _ => None,
+                };
+                if let Some(attrs) = attrs {
+                    let copy = generics.type_params().next().is_none() && derives(attrs, "Copy");
+                    let entry = scan.copy_types.entry(ident.to_string()).or_default();
+                    let was = entry.entry(scan.krate.clone()).or_insert(false);
+                    *was |= copy;
+                }
                 let params: Vec<String> = generics
                     .params
                     .iter()
@@ -2091,7 +2143,7 @@ fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
         return;
     }
     let doc = kotlin_doc(attrs).filter(|d| !d.contains('(') && !d.contains(' '));
-    if doc.is_none() && cx.public {
+    if doc.is_none() {
         scan.bare_types.insert((unraw(ident), cx.krate.to_string(), cx.module.to_string()));
     }
     // (a nested type's name is its outer one's, `Arrangement` of `Arrangement.Absolute`; one named with its package,
@@ -2767,6 +2819,7 @@ fn render_fragments(
     scan: &Scan,
     packages: &BTreeSet<(String, String)>,
     outside: &BTreeSet<(String, String, String)>,
+    reached: &BTreeSet<(String, String, String)>,
 ) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for it in items {
@@ -2868,6 +2921,12 @@ fn render_fragments(
     for name in &scan.thread_safe {
         put(&mut scan.origin("thread-safe", name), "thread-safe", Record::new("thread-safe").f(name));
     }
+    // ((stage 20) a type every crate's type of its name is `Copy` of: in each of their fragments)
+    for (name, crates) in &scan.copy_types {
+        if crates.values().all(|c| *c) {
+            put(&mut crates.keys(), "copy", Record::new("copy").f(name));
+        }
+    }
     for name in &scan.supertraits_only {
         put(&mut scan.origin("supertraits-only", name), "supertraits-only", Record::new("supertraits-only").f(name));
     }
@@ -2876,6 +2935,9 @@ fn render_fragments(
     }
     for (name, krate, module) in outside {
         put(&mut std::iter::once(krate), "outside", Record::new("outside").f(name).f(module));
+    }
+    for (name, krate, module) in reached {
+        put(&mut std::iter::once(krate), "module", Record::new("module").f(name).f(module));
     }
     assert!(orphans.is_empty(), "facts of the Kotlin index no crate's sources say: {orphans:?}");
     out.into_iter()

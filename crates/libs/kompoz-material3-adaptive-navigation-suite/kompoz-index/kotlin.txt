@@ -132,6 +132,9 @@ deref	NavigationSuiteScaffoldState	KtClassOf
 deref	NavigationSuiteScaffoldStateImpl	NavigationSuiteScaffoldState
 deref	NavigationSuiteScaffoldValue	Saveable
 deref	ScaffoldLayoutPolicy	MeasurePolicy
+copy	NavigationSuiteColors
+copy	NavigationSuiteScaffoldValue
+copy	NavigationSuiteType
 package	NavigationSuite
 package	NavigationSuiteColors
 package	NavigationSuiteDefaults

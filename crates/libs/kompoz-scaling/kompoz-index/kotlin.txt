@@ -163,6 +163,10 @@ deref	SmoothReflowElement	ModifierNodeElement
 deref	SmoothReflowNode	ApproachLayoutModifierNode
 deref	SmoothReflowNode	LayoutModifierNode
 deref	SmoothReflowNode	ModifierNode
+copy	Overflow
+copy	OverflowPriority
+copy	TargetInput
+copy	WindowMinSize
 package	AdaptiveRow
 package	BreakpointHysteresis
 package	LocalSmoothScaling
@@ -204,3 +208,13 @@ package	smoothReflow
 package	update
 package	width
 package	wrapLines
+outside	BreakpointHysteresis	
+outside	OverflowPriority	
+outside	SmoothScalingInfo	
+outside	fluid_dp_at	
+outside	fluid_fraction	
+outside	fluid_sp_at	
+outside	fluid_value	
+outside	is_reflow_jump	
+outside	items_to_hide	
+outside	wrap_lines	

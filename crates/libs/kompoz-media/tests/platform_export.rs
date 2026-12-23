@@ -7,13 +7,14 @@
 //!
 //! The pictures go through the GPU's renderer where a device can be made, else a plain conversion on the CPU (the
 //! platform's side is what is tested). Skipped, saying why, where the platform has no H.264 or AAC encoder (a Windows
-//! without Media Foundation) unless `KOMPOZ_EXPORT_REQUIRED` is set; other platforms skip it.
+//! without Media Foundation) unless `KOMPOZ_EXPORT_REQUIRED` is set; other platforms skip it. The transformer's probe
+//! (`Transformer::is_supported` and its kin) is checked against the same encoders.
 
 use kompoz_media_engine::export::{ExportPlatform, YuvLayout};
 use kompoz_media_transformer::pipeline::{FrameRenderer, RendererFactory};
 use kompoz_media_transformer::{
-    AUDIO_AAC, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult, Listener, MediaItem,
-    Transformer, VIDEO_H264, VIDEO_H265,
+    AUDIO_AAC, AUDIO_OPUS, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult,
+    Listener, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -315,4 +316,37 @@ fn exports_a_trimmed_clip_to_h264_and_aac_then_hevc() {
         assert!(fallbacks.iter().any(|f| f.contains("video/hevc")), "no fallback told: {fallbacks:?}");
     }
     eprintln!("exported: H.264 and AAC, then {}", if hevc { "HEVC" } else { "H.264 for HEVC (no HEVC encoder)" });
+}
+
+/// The transformer's probe (`Transformer::is_supported`, `supported_output_mime_types`, `is_hdr_output_supported`)
+/// over the platform's exports, set as kompoz-media sets them when the platform starts: what it reports is what the
+/// platform encodes (H.264 and AAC on every Windows with Media Foundation and every Mac; HEVC and HEVC Main 10 where
+/// an encoder takes them; no Opus on either).
+#[test]
+fn the_probe_reports_what_the_platform_encodes() {
+    let Some((platform, encoders)) = platform() else {
+        eprintln!("skipped: the platform exports with its own encoders on Windows and macOS (this test's)");
+        return;
+    };
+    kompoz_media_engine::export::set_export_platform(Some(platform.clone()));
+    let types = Transformer::supported_output_mime_types();
+    let supported = Transformer::is_supported();
+    let hdr = Transformer::is_hdr_output_supported();
+    eprintln!("probe: supported {supported}, {types:?}, HDR {hdr} (encoders: {encoders})");
+    let h264 = platform.can_encode(VIDEO_H264, false);
+    let aac = platform.can_encode(AUDIO_AAC, false);
+    if !h264 || !aac {
+        assert!(
+            std::env::var_os("KOMPOZ_EXPORT_REQUIRED").is_none(),
+            "no H.264 or AAC encoder here ({encoders}) and KOMPOZ_EXPORT_REQUIRED is set"
+        );
+    }
+    assert_eq!(supported, h264 && aac, "is_supported against the encoders ({encoders})");
+    assert_eq!(types.iter().any(|t| t == VIDEO_H264), h264, "{types:?}");
+    assert_eq!(types.iter().any(|t| t == VIDEO_H265), platform.can_encode(VIDEO_H265, false), "{types:?}");
+    assert_eq!(types.iter().any(|t| t == AUDIO_AAC), aac, "{types:?}");
+    assert!(!types.iter().any(|t| t == AUDIO_OPUS), "no Opus encoder here: {types:?}");
+    assert_eq!(hdr, platform.can_encode(VIDEO_H265, true), "is_hdr_output_supported");
+    #[cfg(target_os = "macos")]
+    assert!(supported && types.iter().any(|t| t == VIDEO_H265), "every Mac encodes H.264, HEVC and AAC: {types:?}");
 }

@@ -14,7 +14,6 @@ use kompoz::gpu::device::{self, NATIVE_BACKEND, Surface};
 use kompoz::prelude::*;
 use kompoz::test::{InjectionScope, KompozTestRule};
 use kompoz::ui::input::{Key, KeyModifiers, PointerType};
-use kompoz::ui::strings::LocalStrings;
 use showcase::shots::{self, APP_TOP, Config};
 use showcase::*;
 use std::path::Path;

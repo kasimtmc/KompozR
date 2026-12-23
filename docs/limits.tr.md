@@ -756,20 +756,32 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 ## Video düzenleme ve dışa aktarma
 
 - Ortam dönüştürücü (`kompoz-media-transformer`, Media3'ün Transformer'ı) Android'de (MediaCodec'in çözücüleri ve
-  kodlayıcıları, MediaMuxer), Windows'ta (Media Foundation: bir `IMFSourceReader`'ın kareleri, Windows'un H.264, HEVC
-  ve AAC kodlayıcıları, bir `IMFSinkWriter`'ın yazdığı MP4) ve macOS'ta (AVFoundation: bir `AVAssetReader`'ın
-  kareleri, VideoToolbox'ın H.264 ve HEVC'si, AudioToolbox'ın AAC'si, bir `AVAssetWriter`'ın yazdığı MP4; yol `.mov`
-  ile bitiyorsa QuickTime dosyası) dışa aktarır. Linux ve web dinleyicinin `on_error`'ına
+  kodlayıcıları, MediaMuxer), Linux'ta (GStreamer), Windows'ta (Media Foundation: bir `IMFSourceReader`'ın kareleri,
+  Windows'un H.264, HEVC ve AAC kodlayıcıları, bir `IMFSinkWriter`'ın yazdığı MP4) ve macOS'ta (AVFoundation: bir
+  `AVAssetReader`'ın kareleri, VideoToolbox'ın H.264 ve HEVC'si, AudioToolbox'ın AAC'si, bir `AVAssetWriter`'ın
+  yazdığı MP4; yol `.mov` ile bitiyorsa QuickTime dosyası) dışa aktarır. Web dinleyicinin `on_error`'ına
   (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) orada henüz desteklenmediğini söyler; bir oynatıcının
-  `set_video_effects`'i her yerde çalışır.
-- Windows'ta HEVC için HEVC Video Uzantıları ya da bir ekran kartının kodlayıcısı gerekir (yoksa dönüştürücü H.264
-  yazar ve bunu `on_fallback_applied` ile söyler); HDR (HEVC Main 10) için P010 alan bir kodlayıcı (bir ekran
-  kartınınki) gerekir, yoksa video SDR'a ton eşlenir. Media Foundation'ın AAC kodlayıcısı yalnızca 44,1 ve 48 kHz
-  alır: başka hızdaki ses 48 kHz'e yeniden örneklenir. Media Foundation özelliği kurulu olmayan bir Windows
-  Server'da kodlayıcı yoktur: dışa aktarma orada `ERROR_CODE_ENCODER_INIT_FAILED` ile başarısız olur.
-- Windows'ta ve macOS'ta çözülen kareler bellekte gelir (dışa aktarmanın çizicisi orada çözücü arabelleklerini
-  içe almaz): her kare için bir kopya. `ExportResult`'taki kodlayıcı adları platformunkilerdir (Windows'ta MFT'lerin
-  görünen adları; macOS'ta VideoToolbox'ın o kodek için ilk kodlayıcısı, AudioToolbox'ın AAC'si).
+  `set_video_effects`'i her yerde çalışır. Aygıtın neler yapabildiğini `Transformer::is_supported()`,
+  `supported_output_mime_types()` ve `is_hdr_output_supported()` söyler (KompozR'ındır: Media3'te böyle bir sorgu
+  yok); resimler için bir GPU aygıtı gerekir (yazılımla çalışan biri, lavapipe ya da llvmpipe, yeter).
+- (aşama 20) Linux'ta çözücüler ve kodlayıcılar GStreamer'ın eklentileridir, dışa aktarma çalışırken bulunur: H.264
+  için çalışan bir VA-API, NVIDIA, Quick Sync ya da V4L2 kodlayıcısı, yoksa x264 (gst-plugins-ugly) ya da OpenH264;
+  HEVC için de öyle, yoksa x265; AAC için fdk-aac, gst-libav'ın `avenc_aac`'ı, VisualOn'unki ya da FAAC; Opus için
+  `opusenc`; dosyayı `mp4mux` (ya da `qtmux`) yazar. İstenen biçimin kodlayıcısı olmayan bir aygıt kendi türünün
+  ötekine geçer (HEVC ile H.264, AAC ile Opus: `on_fallback_applied`); ikisi de yoksa, ya da bir ortamın çözücüsü
+  eksikse, hata GStreamer'da eksik olanın adını verir. Bir donanım kodlayıcısı kullanılmadan önce çıktının
+  boyutunda bir deneme resmiyle sınanır (her boyut için bir kez, birkaç yüz milisaniye). Bazı VA-API sürücüleri HEVC
+  Main 10 başlıklarını ffprobe'un Main olarak okuduğu biçimde yazar.
+- (aşama 20) Windows'ta HEVC için HEVC Video Uzantıları ya da bir ekran kartının kodlayıcısı gerekir (yoksa
+  dönüştürücü H.264 yazar ve bunu `on_fallback_applied` ile söyler); HDR (HEVC Main 10) için P010 alan bir kodlayıcı
+  (bir ekran kartınınki) gerekir, yoksa video SDR'a ton eşlenir. Media Foundation'ın AAC kodlayıcısı yalnızca 44,1
+  ve 48 kHz alır: başka hızdaki ses 48 kHz'e yeniden örneklenir. Windows ve macOS Opus yazmaz (Opus istenen bir
+  çıktı AAC'ye geçer). Media Foundation özelliği kurulu olmayan bir Windows Server'da kodlayıcı yoktur:
+  `Transformer::is_supported()` orada false döner.
+- (aşama 20) Windows'ta ve macOS'ta çözülen kareler bellekte gelir (dışa aktarmanın çizicisi orada çözücü
+  arabelleklerini içe almaz): her kare için bir kopya. `ExportResult`'taki kodlayıcı adları platformunkilerdir
+  (Windows'ta MFT'lerin görünen adları; macOS'ta VideoToolbox'ın o kodek için ilk kodlayıcısı, AudioToolbox'ın
+  AAC'si).
 - Öğeleri video ve ses dosyalarıdır; resim öğeleri (Media3'ün `setImageDurationMs`'i) desteklenmez,
   `set_transmux_audio` / `set_transmux_video` yok sayılır: her şey yeniden çözülür ve kodlanır.
   `set_flatten_for_slow_motion` saklanır ama bir şey yapmaz.
@@ -779,8 +791,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Çıktının kare hızı ilk video öğesininkidir (en çok 60); sonraki, daha yüksek hızlı bir öğenin kareleri ona göre
   atılır. Boyutu ilk öğenin efektlerinden sonraki boyutudur (çift sayıya yuvarlanır); öteki öğeler ortalanarak içine
   sığdırılır.
-- Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (daha çok
-  kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
+- Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (aygıtta
+  AAC kodlayıcısı yoksa ya da `set_audio_mime_type` isterse Opus; daha çok kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
   biri (bir gecikme, bir zaman uzatma) son örneklerini yitirir.
 - HDR: HLG, 1000 cd/m²'lik bir ekranın OOTF'siyle yapılır; Dolby Vision, temel katmanının HDR'ı (HDR10 ya da HLG)
   olarak dışa aktarılır, asla Dolby Vision olarak değil. HEVC Main 10 kodlayıcısı olmayan bir aygıt SDR alır

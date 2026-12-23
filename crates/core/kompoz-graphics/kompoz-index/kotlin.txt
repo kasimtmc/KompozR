@@ -3244,6 +3244,90 @@ thread-safe	ColorSpace
 thread-safe	ComputeScaleFactor
 thread-safe	CudaFrame
 thread-safe	Shape
+copy	Adaptation
+copy	BlendMode
+copy	BlurStop
+copy	BrushGeometry
+copy	Cam16
+copy	ChromaSubsampling
+copy	Color
+copy	ColorFilter
+copy	ColorMatrix
+copy	ColorModel
+copy	ColorPrimaries
+copy	ColorStop
+copy	ColorTransfer
+copy	CompressFormat
+copy	ConicEvaluation
+copy	Constraints
+copy	ContrastCurve
+copy	CorePalette
+copy	CornerRadius
+copy	CornerRounding
+copy	Cubic
+copy	CudaTarget
+copy	DeltaConstraint
+copy	Density
+copy	DmaBufPlane
+copy	Dp
+copy	DpOffset
+copy	DpRect
+copy	DpSize
+copy	DynamicTonalPalette
+copy	ExifOrientation
+copy	ExifOrientationPolicy
+copy	ExternalImage
+copy	FilterQuality
+copy	Hct
+copy	HdrMetadata
+copy	ImageBitmapConfig
+copy	ImageColors
+copy	ImageRequestSize
+copy	IntOffset
+copy	IntRect
+copy	IntSize
+copy	LayoutDirection
+copy	LogCurve
+copy	MaterialDynamicColors
+copy	Matrix
+copy	MutableCubic
+copy	NativeHandle
+copy	Offset
+copy	PathCommand
+copy	PathDirection
+copy	PathFillType
+copy	PathNode
+copy	PathOperation
+copy	PathSegmentType
+copy	PlanarFormat
+copy	PlaneLayout
+copy	Platform
+copy	PointProviderLab
+copy	Projective
+copy	Rect
+copy	RectangleShape
+copy	RenderIntent
+copy	RoundRect
+copy	ScaleFactor
+copy	SdrCurve
+copy	ShaderKind
+copy	Size
+copy	SpecVersion
+copy	StampedPathEffectStyle
+copy	StretchEffect
+copy	StretchUniforms
+copy	StrokeCap
+copy	StrokeJoin
+copy	TextUnit
+copy	TextUnitType
+copy	TileMode
+copy	TonalPalette
+copy	TonePolarity
+copy	TransferParameters
+copy	Variant
+copy	VertexMode
+copy	ViewingConditions
+copy	WhitePoint
 package	A
 package	ABGR2101010
 package	ABGR8888
@@ -4203,12 +4287,17 @@ package	xyzInViewingConditions
 package	y
 package	yFromLstar
 package	z
+outside	ABGR2101010	external::drm
+outside	ABGR8888	external::drm
+outside	ARGB8888	external::drm
 outside	Adaptation	colorspace
 outside	Adapted	colorspace
+outside	Cam16	material_color::hct
 outside	ColorModel	colorspace
 outside	ColorSpace	colorspace
 outside	Connector	colorspace
 outside	ContrastCurve	material_color::dynamiccolor
+outside	CorePalette	material_color::palettes
 outside	CudaFrame	external
 outside	CudaTarget	external
 outside	DeltaConstraint	material_color::dynamiccolor
@@ -4216,32 +4305,349 @@ outside	DislikeAnalyzer	material_color::dislike
 outside	DmaBufPlane	external
 outside	DynamicColor	material_color::dynamiccolor
 outside	DynamicColorBuilder	material_color::dynamiccolor
+outside	DynamicScheme	material_color::dynamiccolor
+outside	DynamicTonalPalette	material_color::palettes
 outside	ExternalBuffer	external
 outside	ExternalImage	external
 outside	ExternalImports	external
+outside	GOOGLE_BLUE	material_color::wallpaper
 outside	Hct	material_color::hct
+outside	HctSolver	material_color::hct
 outside	HdrMetadata	colorimetry
 outside	Lab	colorspace
+outside	MAX_ID	colorspace
+outside	MIN_ID	colorspace
+outside	MOD_INVALID	external::drm
+outside	MOD_LINEAR	external::drm
+outside	MaterialDynamicColors	material_color::dynamiccolor
 outside	Matrix3	colorimetry
+outside	NV12	external::drm
 outside	NativeHandle	external
 outside	Oklab	colorspace
+outside	P010	external::drm
+outside	P012	external::drm
+outside	P016	external::drm
 outside	PlanarFormat	external
 outside	PlaneBytes	external
 outside	PlaneLayout	external
+outside	Platform	material_color::dynamiccolor
 outside	PointProviderLab	material_color::quantize
 outside	QuantizerCelebi	material_color::quantize
 outside	QuantizerMap	material_color::quantize
 outside	QuantizerResult	material_color::quantize
+outside	QuantizerWsmeans	material_color::quantize
+outside	QuantizerWu	material_color::quantize
 outside	RenderIntent	colorspace
 outside	Rgb	colorspace
+outside	SRGB_TO_XYZ	material_color::utils::color_utils
 outside	SchemeFn	material_color::dynamiccolor
 outside	Score	material_color::score
 outside	SdrCurve	colorimetry
+outside	SpecVersion	material_color::dynamiccolor
 outside	TemperatureCache	material_color::temperature
 outside	TonalPalette	material_color::palettes
 outside	ToneDeltaPair	material_color::dynamiccolor
 outside	TonePolarity	material_color::dynamiccolor
 outside	TransferParameters	colorspace
+outside	TypeHLGish	colorspace
+outside	TypePQish	colorspace
+outside	Variant	material_color::dynamiccolor
+outside	ViewingConditions	material_color::hct
+outside	WHITE_POINT_D65	material_color::utils::color_utils
 outside	WallpaperColors	material_color::wallpaper
 outside	WhitePoint	colorspace
+outside	XBGR8888	external::drm
+outside	XRGB8888	external::drm
+outside	XYZ_TO_SRGB	material_color::utils::color_utils
 outside	Xyz	colorspace
+outside	YUV420	external::drm
+outside	alpha_from_argb	material_color::utils::color_utils
+outside	apply	colorimetry
+outside	argb_from_lab	material_color::utils::color_utils
+outside	argb_from_linrgb	material_color::utils::color_utils
+outside	argb_from_lstar	material_color::utils::color_utils
+outside	argb_from_rgb	material_color::utils::color_utils
+outside	argb_from_xyz	material_color::utils::color_utils
+outside	blue_from_argb	material_color::utils::color_utils
+outside	cam_to_color	material_color::hct
+outside	clamp_double	material_color::utils::math_utils
+outside	clamp_int	material_color::utils::math_utils
+outside	delinearized	material_color::utils::color_utils
+outside	difference_degrees	material_color::utils::math_utils
+outside	eetf	colorimetry
+outside	external_imports	external
+outside	fits	external::drm
+outside	forget_cuda_target	external
+outside	gamut_matrix	colorimetry
+outside	green_from_argb	material_color::utils::color_utils
+outside	hdr_output_shown	colorimetry
+outside	hlg_inverse_ootf	colorimetry
+outside	hlg_ootf	colorimetry
+outside	hlg_to_scene	colorimetry
+outside	import_failed	external
+outside	invert	colorimetry
+outside	is_opaque	material_color::utils::color_utils
+outside	lab_f	material_color::utils::color_utils
+outside	lab_from_argb	material_color::utils::color_utils
+outside	lab_invf	material_color::utils::color_utils
+outside	linearized	material_color::utils::color_utils
+outside	lstar_from_argb	material_color::utils::color_utils
+outside	lstar_from_y	material_color::utils::color_utils
+outside	matrix_multiply	material_color::utils::math_utils
+outside	mul	colorimetry
+outside	next_cuda_id	external
+outside	nits_to_pq	colorimetry
+outside	of	external::drm
+outside	palette_tone	material_color::palettes
+outside	pq_to_nits	colorimetry
+outside	red_from_argb	material_color::utils::color_utils
+outside	report_hdr_output	colorimetry
+outside	report_import_failure	external
+outside	rgb_to_xyz	colorimetry
+outside	rotation_direction	material_color::utils::math_utils
+outside	round	material_color::utils::math_utils
+outside	same_space	colorspace
+outside	sanitize_degrees_double	material_color::utils::math_utils
+outside	sanitize_degrees_int	material_color::utils::math_utils
+outside	scale_to_extraction_area	material_color::wallpaper
+outside	scene_to_hlg	colorimetry
+outside	seed_colors	material_color::wallpaper
+outside	set_cuda_target_forget	external
+outside	set_external_imports	external
+outside	signum	material_color::utils::math_utils
+outside	srgb_decode	colorimetry
+outside	srgb_encode	colorimetry
+outside	to_degrees	material_color::utils::math_utils
+outside	to_radians	material_color::utils::math_utils
+outside	white_point_d65	material_color::utils::color_utils
+outside	xyz_from_argb	material_color::utils::color_utils
+outside	y_from_lstar	material_color::utils::color_utils
+module	BlendMode	brush
+module	BlurEffect	brush
+module	BlurRadiusSpec	brush
+module	BlurStop	brush
+module	BorderStroke	brush
+module	Brush	brush
+module	BrushGeometry	brush
+module	BrushKind	brush
+module	ChromaSubsampling	image
+module	CircleShape	shape
+module	Color	color
+module	ColorArgs	color
+module	ColorFilter	brush
+module	ColorMatrix	brush
+module	ColorPrimaries	colorimetry
+module	ColorProducer	color
+module	ColorStop	brush
+module	ColorTransfer	colorimetry
+module	CompositeShader	brush
+module	CompositeShaderBrush	brush
+module	CompressFormat	image
+module	ComputeScaleFactor	image
+module	ConicEvaluation	path
+module	Constraints	constraints
+module	ContentScale	image
+module	Contour	path
+module	Contrast	material_color::contrast
+module	CornerBasedShape	shape
+module	CornerRadius	geometry
+module	CornerRadiusArgs	geometry
+module	CornerRounding	material_shapes
+module	CornerSize	shape
+module	Cubic	material_shapes
+module	DEFAULT_FLATTEN_TOLERANCE	path
+module	DefaultFillType	vector
+module	DefaultFilterQuality	brush
+module	DefaultGroupName	vector
+module	DefaultPathName	vector
+module	DefaultPivotX	vector
+module	DefaultPivotY	vector
+module	DefaultRotation	vector
+module	DefaultScaleX	vector
+module	DefaultScaleY	vector
+module	DefaultShadowColor	shadow
+module	DefaultStrokeLineCap	vector
+module	DefaultStrokeLineJoin	vector
+module	DefaultStrokeLineMiter	vector
+module	DefaultStrokeLineWidth	vector
+module	DefaultTintBlendMode	vector
+module	DefaultTintColor	vector
+module	DefaultTranslationX	vector
+module	DefaultTranslationY	vector
+module	DefaultTrimPathEnd	vector
+module	DefaultTrimPathOffset	vector
+module	DefaultTrimPathStart	vector
+module	Density	unit
+module	DensityArgs	unit
+module	Dp	unit
+module	DpOffset	unit
+module	DpRect	unit
+module	DpRectArgs	unit
+module	DpSize	unit
+module	DrawStyle	draw_style
+module	EmptyPath	vector
+module	ExifOrientation	image
+module	ExifOrientationPolicy	image
+module	Feature	material_shapes
+module	FeatureSerializer	material_shapes
+module	Fill	draw_style
+module	FilterQuality	brush
+module	Gainmap	image
+module	GainmapPrimaries	image
+module	GenericShape	shape
+module	HeifThumbnail	image
+module	ImageAnimation	image
+module	ImageAnimationFrames	image
+module	ImageBitmap	image
+module	ImageBitmapConfig	image
+module	ImageRequestSize	image
+module	ImageShader	brush
+module	ImageVector	vector
+module	ImageVectorBuilder	vector
+module	IntOffset	geometry
+module	IntRect	geometry
+module	IntRectArgs	geometry
+module	IntSize	geometry
+module	Interval	path
+module	IntervalTree	path
+module	JpegOptions	image
+module	LayoutDirection	unit
+module	LinearGradient	brush
+module	LinearGradientShader	brush
+module	LogCurve	colorimetry
+module	MAX_BITMAP_DIMENSION	image
+module	MAX_BITMAP_PIXELS	image
+module	MAX_IMAGE_DIMENSION	image
+module	MaterialShapes	material_shapes
+module	Matrix	matrix
+module	Morph	material_shapes
+module	MorphShape	material_shapes
+module	MutableCubic	material_shapes
+module	MutablePoint	material_shapes
+module	Offset	geometry
+module	OffsetEffect	brush
+module	Outline	path
+module	OutlineShape	shape
+module	Path	path
+module	PathBuilder	vector
+module	PathCommand	path
+module	PathData	vector
+module	PathEffect	path
+module	PathFillType	path
+module	PathHitTester	path
+module	PathIterator	path
+module	PathMeasure	path
+module	PathNode	vector
+module	PathOperation	path
+module	PathParser	vector
+module	PathSegment	path
+module	PathSegmentType	path
+module	PathStroke	path
+module	PixelMap	image
+module	PointTransformer	material_shapes
+module	ProgressiveBlur	brush
+module	Projective	projective
+module	RadialGradient	brush
+module	RadialGradientShader	brush
+module	Rect	geometry
+module	RectArgs	geometry
+module	RectangleShape	shape
+module	RenderEffect	brush
+module	RenderEffectStep	brush
+module	RgbaImage	image
+module	RoundRect	geometry
+module	RoundedPolygon	material_shapes
+module	RoundedPolygonShape	material_shapes
+module	STRETCH_INTERPOLATION_STRENGTH	stretch
+module	ScaleFactor	image
+module	Shader	brush
+module	ShaderBrush	brush
+module	ShaderBrushSource	brush
+module	ShaderKind	brush
+module	Shadow	shadow
+module	Shape	shape
+module	ShapeEq	shape
+module	Size	geometry
+module	SolidColor	brush
+module	StampedPathEffectStyle	path
+module	StretchEffect	stretch
+module	StretchUniforms	stretch
+module	Stroke	draw_style
+module	StrokeCap	path
+module	StrokeJoin	path
+module	SvgPathParser	material_shapes
+module	SweepGradient	brush
+module	SweepGradientShader	brush
+module	TextUnit	unit
+module	TextUnitType	unit
+module	TileMode	brush
+module	TransformResult	material_shapes
+module	UnitExt	unit
+module	VectorGroup	vector
+module	VectorNode	vector
+module	VectorPath	vector
+module	VertexMode	brush
+module	Vertices	brush
+module	WeakImageBitmap	image
+module	ZeroCornerSize	shape
+module	add_path_nodes	vector
+module	animated_color	color
+module	apply_exif_orientation	image
+module	blend	brush
+module	can_morph	vector
+module	color_matrix_identity	brush
+module	compute_cubic_vertical_bounds	path
+module	compute_horizontal_bounds	path
+module	decode_bmp	image
+module	decode_exact_size	image
+module	decode_gainmap	image
+module	decode_image	image
+module	decode_image_oriented	image
+module	decode_png	image
+module	decode_to_image_bitmap	image
+module	encode_jpeg	image
+module	encode_jpeg_with	image
+module	encode_png	image
+module	evaluate_cubic	path
+module	evaluate_y	path
+module	exact_image_size	image
+module	exif_orientation	image
+module	exif_with_orientation	image
+module	find_first_cubic_root	path
+module	find_first_root	path
+module	flatten_path	path
+module	float_to_half	color
+module	half_to_float	color
+module	heif_thumbnail	image
+module	heif_transformation	image
+module	image_covers	image
+module	image_sample_size	image
+module	lerp	geometry
+module	lerp	material_color::utils::math_utils
+module	lerp_brush	brush
+module	lerp_color	color
+module	lerp_corner_radius	geometry
+module	lerp_corner_size	shape
+module	lerp_dp	unit
+module	lerp_offset	geometry
+module	lerp_path_nodes	vector
+module	lerp_rect	geometry
+module	lerp_scale_factor	image
+module	lerp_shadow	shadow
+module	lerp_shape	shape
+module	lerp_size	geometry
+module	lerp_text_unit	unit
+module	max	unit
+module	min	unit
+module	path_effected	path
+module	read_exif	image
+module	read_icc_profile	image
+module	res_scale_of	path
+module	resize_exact	image
+module	save_jpeg	image
+module	save_png	image
+module	scale_down	image
+module	stroke_outline	path
+module	tintable_with_alpha_mask	vector
+module	to_path	vector
+module	to_path_into	vector

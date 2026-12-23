@@ -295,6 +295,11 @@ deref	Recorder	GraphicsContext
 deref	ResourceReader	KtClassOf
 deref	ResourceReaderRef	dyn ResourceReader
 deref	SvgPainter	Painter
+copy	DefaultResourceReader
+copy	DensityQualifier
+copy	EmbeddedFile
+copy	PluralCategory
+copy	ThemeQualifier
 package	Attribute
 package	ByteArrayImages
 package	DefaultResourceReader
@@ -410,3 +415,65 @@ outside	StringResourceError	strings
 outside	SvgPainter	svg
 outside	SvgParseError	svg
 outside	VectorParseError	vector
+outside	default_font	font
+outside	default_remember_environment	environment
+outside	default_resource_reader	reader
+outside	drawable_of_package	reader
+outside	drawable_resource_by_id	ids
+outside	element_to_image_vector	vector
+outside	font_resource_by_id	ids
+outside	get_resource_uri	reader
+outside	parse_xml	vector::xmldom
+outside	parse_xml_bytes	vector::xmldom
+outside	plural_string_resource_by_id	ids
+outside	read_resource_bytes	reader
+outside	resource_of_id	ids
+outside	run_blocking	
+outside	set_resource_environment_provider	environment
+outside	string_array_resource_by_id	ids
+outside	string_resource_by_id	ids
+outside	system_environment	environment
+module	DensityQualifier	qualifier
+module	KompozEnvironment	environment
+module	LanguageQualifier	qualifier
+module	LocalKompozEnvironment	environment
+module	LocalResourceReader	reader
+module	MissingResourceException	reader
+module	Node	vector::xmldom
+module	RegionQualifier	qualifier
+module	ResourceEnvironment	environment
+module	ResourceReader	reader
+module	ResourceReaderRef	reader
+module	ThemeQualifier	qualifier
+module	decode_to_image_bitmap	image
+module	decode_to_image_vector	vector
+module	decode_to_svg_painter	image
+module	font_resource	font
+module	get_drawable_resource_bytes	image
+module	get_font_resource_bytes	font
+module	get_plural_string	strings
+module	get_plural_string_formatted	strings
+module	get_plural_string_formatted_in	strings
+module	get_plural_string_in	strings
+module	get_string	strings
+module	get_string_array	strings
+module	get_string_array_in	strings
+module	get_string_formatted	strings
+module	get_string_formatted_in	strings
+module	get_string_in	strings
+module	get_system_resource_environment	environment
+module	image_resource	image
+module	painter_resource	image
+module	painter_resource_of_id	ids
+module	plural_string_resource	strings
+module	plural_string_resource_formatted	strings
+module	plural_string_resource_of_id	ids
+module	plural_string_resource_of_id_formatted	ids
+module	remember_resource_environment	environment
+module	string_array_resource	strings
+module	string_array_resource_of_id	ids
+module	string_resource	strings
+module	string_resource_formatted	strings
+module	string_resource_of_id	ids
+module	string_resource_of_id_formatted	ids
+module	vector_resource	image

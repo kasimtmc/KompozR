@@ -362,6 +362,9 @@ pub fn generate(
             out.extend(ts);
         }
     }
+    // ((stage 20) the API traits outside the prelude its classes implement, in scope for their methods)
+    let traits = std::mem::take(&mut g.file.trait_uses);
+    out.extend(traits.into_values().map(|p| quote!(#[allow(unused_imports)] use #p as _;)));
     // ((stage 17 K11) the Rust names of the module table's other sources' functions, as this text calls them)
     if let Some(m) = cx.module
         && g.analysis.is_some()
@@ -609,30 +612,43 @@ impl<'a, 'd> Gen<'a, 'd> {
         if self.file.bound.contains(name) || self.user_class(name).is_some() {
             return None;
         }
-        // ((stage 20) the one the file's import names where the name alone doesn't say,
-        // `import dev.kompozr.foundation.text.undo_manager.UndoManager`)
-        let imported = self.file.outside_imports.get(name).copied().filter(|(k, _)| krate.is_none_or(|c| c == *k));
-        let (krate, module) = match (imported, krate) {
-            (Some(found), _) => Some(found),
-            (None, Some(k)) => {
-                crate::index::OUTSIDE.iter().find(|(n, c, _)| *n == name && *c == k).map(|(_, c, m)| (*c, *m))
-            }
-            (None, None) => crate::index::outside_prelude(name),
-        }?;
-        let base = match &self.cx.paths.umbrella {
-            Some(u) => {
-                let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, span);
-                let u = respan(u.clone(), span);
-                quote_spanned!(span=> #u::#module)
-            }
-            None => {
-                let k = proc_macro2::Ident::new(krate, span);
-                quote_spanned!(span=> ::#k)
-            }
-        };
-        let segs = module.split("::").filter(|s| !s.is_empty()).map(|s| proc_macro2::Ident::new(s, span));
-        let i = proc_macro2::Ident::new(name, span);
-        Some(quote_spanned!(span=> #base #(::#segs)*::#i))
+        outside_path_in(name, krate, &self.file.outside_imports, self.cx.paths.umbrella.as_ref(), span)
+    }
+
+    /// (stage 20) [`Self::outside_path`] of an API trait a class or object implements, the trait kept for the file's
+    /// `use … as _` (its methods called on the class's value).
+    pub(crate) fn outside_trait(&mut self, name: &str, span: Span) -> Option<TokenStream> {
+        let path = self.outside_path(name, None, span)?;
+        let at = respan(path.clone(), Span::call_site());
+        self.file.trait_uses.entry(at.to_string()).or_insert(at);
+        Some(path)
+    }
+
+    /// (stage 20) What [`Self::outside_path`] reads, held apart from the generator: for the API traits' method
+    /// signatures written where the generator is borrowed (`fn draw(&mut self, scope: &mut ContentDrawScope)`).
+    pub(crate) fn outside_paths(&self) -> OutsidePaths {
+        let mut own: std::collections::HashSet<String> = self.file.bound.iter().cloned().collect();
+        own.extend(self.classes.names.keys().cloned());
+        OutsidePaths {
+            own,
+            imports: self.file.outside_imports.clone(),
+            umbrella: self.cx.paths.umbrella.clone(),
+            ui: self.cx.paths.ui.clone(),
+        }
+    }
+
+    /// (stage 20) A free function's or value's name as the generated Rust calls it: by its path where the prelude
+    /// doesn't bring it into scope (`::kompoz::ui::window::Dialog`, an `outside` record of its crate), else by its
+    /// name (the prelude's, the kt shims' and the file's own).
+    pub(crate) fn item_path(&self, item: &crate::index::Item, span: Span) -> TokenStream {
+        let name = ident(item.rust, span);
+        if !item.owner.is_empty()
+            || item.krate.is_empty()
+            || (item.krate == "kompoz_runtime" && item.module.starts_with("kt"))
+        {
+            return quote!(#name);
+        }
+        self.outside_path(item.rust, Some(item.krate), span).unwrap_or_else(|| quote!(#name))
     }
 
     /// (stage 17 K8) The `use`s of the types the file imports from another crate than the prelude's of their name
@@ -755,6 +771,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             used: None,
             lent_ref: None,
             deferred: false,
+            narrowed: false,
             at: None,
         };
         self.scopes.last_mut().expect("a scope").insert(kotlin.to_string(), local);
@@ -829,6 +846,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             };
             l.ty = ty;
             l.depth = self.scopes.len() - 1;
+            l.narrowed = true;
             self.scopes.last_mut().unwrap().insert(kotlin.to_string(), l);
         }
     }
@@ -1995,5 +2013,64 @@ fn without_static(ts: TokenStream) -> TokenStream {
             proc_macro2::TokenTree::Ident(s),
         ] if plus.as_char() == '+' && q.as_char() == '\'' && s == "static" => rest.iter().cloned().collect(),
         _ => ts,
+    }
+}
+
+/// (stage 20) [`Gen::outside_path`]'s path of `name`, the file's imports `imports` and the umbrella crate `umbrella`
+/// given (the name not the file's own).
+fn outside_path_in(
+    name: &str,
+    krate: Option<&str>,
+    imports: &std::collections::HashMap<String, (&'static str, &'static str)>,
+    umbrella: Option<&TokenStream>,
+    span: Span,
+) -> Option<TokenStream> {
+    // ((stage 20) the one the file's import names where the name alone doesn't say,
+    // `import dev.kompozr.foundation.text.undo_manager.UndoManager`)
+    let imported = imports.get(name).copied().filter(|(k, _)| krate.is_none_or(|c| c == *k));
+    let (krate, module) = match (imported, krate) {
+        (Some(found), _) => Some(found),
+        (None, Some(k)) => {
+            crate::index::OUTSIDE.iter().find(|(n, c, _)| *n == name && *c == k).map(|(_, c, m)| (*c, *m))
+        }
+        (None, None) => crate::index::outside_prelude(name),
+    }?;
+    let base = match umbrella {
+        Some(u) => {
+            let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, span);
+            let u = respan(u.clone(), span);
+            quote_spanned!(span=> #u::#module)
+        }
+        None => {
+            let k = proc_macro2::Ident::new(krate, span);
+            quote_spanned!(span=> ::#k)
+        }
+    };
+    let segs = module.split("::").filter(|s| !s.is_empty()).map(|s| proc_macro2::Ident::new(s, span));
+    let i = proc_macro2::Ident::new(name, span);
+    Some(quote_spanned!(span=> #base #(::#segs)*::#i))
+}
+
+/// (stage 20) [`Gen::outside_paths`]: the names the file declares or binds, its imports, the umbrella and UI crates.
+#[derive(Clone)]
+pub(crate) struct OutsidePaths {
+    own: std::collections::HashSet<String>,
+    imports: std::collections::HashMap<String, (&'static str, &'static str)>,
+    umbrella: Option<TokenStream>,
+    ui: TokenStream,
+}
+
+impl OutsidePaths {
+    /// An API name the prelude doesn't bring into scope by its path (none: the prelude's or the file's own).
+    pub(crate) fn path(&self, name: &str, span: Span) -> Option<TokenStream> {
+        if self.own.contains(name) || crate::index::overlay::local_class(name).is_some() {
+            return None;
+        }
+        outside_path_in(name, None, &self.imports, self.umbrella.as_ref(), span)
+    }
+
+    /// A type of the API index's text, parsed: its names by their paths where the prelude doesn't have them.
+    pub(crate) fn types(&self, tokens: TokenStream, span: Span) -> TokenStream {
+        respan(lambda::std_paths(tokens, &self.ui, &|n| self.path(n, span)), span)
     }
 }

@@ -14,7 +14,6 @@ mod common;
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 // (what KitchenForms' `semantics { contentType = ContentType.Username }` names: Compose's androidx.compose.ui.autofill)
-use kompoz::ui::semantics::ContentType;
 use std::cell::RefCell;
 use std::rc::Rc;
 

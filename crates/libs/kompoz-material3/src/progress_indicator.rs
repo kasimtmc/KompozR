@@ -333,7 +333,7 @@ pub fn IndeterminateCircularProgressIndicator(
     let stroke = circular_stroke(LocalDensity.current().to_px(stroke_width), stroke_cap);
 
     let infinite_transition = remember_infinite_transition();
-    // A global rotation that does a 360 degrees rotation in 6 seconds.
+    // A global rotation that does a 1080 degrees rotation in 6 seconds.
     let global_rotation = infinite_transition.animate_float(
         0.0,
         CircularGlobalRotationDegreesTarget,

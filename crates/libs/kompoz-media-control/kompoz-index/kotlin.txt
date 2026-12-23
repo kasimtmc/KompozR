@@ -135,6 +135,9 @@ generics	UiQueue	1	T
 generics	UiSender	1	T
 alias	EventSink	Arc<dyn Fn(MediaControlEvent) + Send + Sync>
 thread-safe	MediaControlBackend
+copy	MediaControlService
+copy	MediaPlaybackStatus
+copy	PlaybackChange
 package	EventSink
 package	MediaControlBackend
 package	MediaControlEvent
@@ -177,8 +180,21 @@ package	stop
 package	trackId
 package	uri
 package	volume
+outside	EventSink	
+outside	MediaControlBackend	
 outside	Mpris	mpris
 outside	MprisState	mpris
 outside	NowPlaying	now_playing
 outside	PlaybackChange	mpris
 outside	Smtc	smtc
+outside	UiQueue	
+outside	UiSender	
+outside	answer_call	mpris
+outside	install_media_control	mpris
+outside	install_media_control	now_playing
+outside	install_media_control	smtc
+outside	is_well_known_name	mpris
+outside	local_cover_path	smtc
+outside	monotonic_us	mpris
+outside	set_app_identity	
+outside	set_media_control_backend	

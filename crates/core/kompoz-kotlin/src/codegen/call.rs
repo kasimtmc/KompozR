@@ -487,7 +487,21 @@ impl Gen<'_, '_> {
                 return Out::plain(call, ret);
             }
             let mut vals = Vec::new();
-            if let Some(r) = receiver {
+            // ((stage 20) its receiver given as its first argument, `f(c)` for `f: C.() -> R`: lent as the closure takes
+            // it, `&mut` — `&` for a style scope —, of a copy of the value, Kotlin's reference to the object)
+            let mut args = args;
+            if let Some(r) = &receiver
+                && args.len() == params.len() + 1
+                && let Some(ArgRef { value: ArgValue::Expr(first), name: None, .. }) = args.first()
+            {
+                let v = self.value(first);
+                vals.push(if self.lent_scope_name(r) {
+                    quote_spanned!(span=> &#v)
+                } else {
+                    quote_spanned!(span=> &mut #v)
+                });
+                args = &args[1..];
+            } else if let Some(r) = receiver {
                 // (its receiver: the implicit one of that type, or the innermost)
                 let label = self.receivers.iter().rev().find(|x| x.ty == r).and_then(|x| x.labels.first().cloned());
                 if let Some(x) = self.receiver(label.as_deref()) {
@@ -675,8 +689,14 @@ impl Gen<'_, '_> {
             if !items.is_empty()
                 && let Some(c) = self.choose(&items, args, loc)
             {
-                let name = ident(&c.rust, nspan);
-                return self.emit(&c, Target::Path(quote!(#name), c.rust.clone()), args, loc, &n.name);
+                let name = match c.item {
+                    Some(item) => self.item_path(item, nspan),
+                    None => {
+                        let i = ident(&c.rust, nspan);
+                        quote!(#i)
+                    }
+                };
+                return self.emit(&c, Target::Path(name, c.rust.clone()), args, loc, &n.name);
             }
         }
         // The index's functions (and overloaded constructors: `Color(…)`); a fun interface's SAM constructor before its
@@ -723,10 +743,15 @@ impl Gen<'_, '_> {
                         quote_spanned!(span=> #kt::#owner::#name)
                     }
                 } else if !item.owner.is_empty() {
-                    let owner = ident(item.owner, nspan);
+                    // ((stage 20) a type the prelude doesn't bring into scope by its path)
+                    let owner = self.crate_qualified(item.owner, item.krate, nspan).unwrap_or_else(|| {
+                        let o = ident(item.owner, nspan);
+                        quote!(#o)
+                    });
                     quote_spanned!(span=> #owner::#name)
                 } else {
-                    quote!(#name)
+                    // ((stage 20) a function the prelude doesn't bring into scope by its path)
+                    self.item_path(item, nspan)
                 };
                 return self.emit(&c, Target::Path(path, c.rust.clone()), args, loc, &n.name);
             }
@@ -942,7 +967,7 @@ impl Gen<'_, '_> {
         }
         let vals: Vec<TokenStream> =
             vals.into_iter().map(|v| v.unwrap_or_else(|| quote_spanned!(span=> ::core::unreachable!()))).collect();
-        let name = ident(f.rust, span);
+        let name = self.item_path(f, span);
         let arg = if vals.len() == 1 { vals[0].clone() } else { quote_spanned!(span=> (#(#vals),*)) };
         Out::plain(quote_spanned!(span=> #name(#arg)), ret)
     }
@@ -953,6 +978,22 @@ impl Gen<'_, '_> {
         let span = self.span(loc);
         let nspan = self.span(name.loc);
         let kt = self.kt(span);
+        // ((stage 20) a local of a receiver function type called on a value, `c.f()` for `f: C.() -> R`: Kotlin's
+        // `f(c)`, the value its receiver)
+        if !safe
+            && self.is_local(&name.name)
+            && self.qualifier(receiver).is_none()
+            && self
+                .scopes
+                .iter()
+                .rev()
+                .find_map(|s| s.get(&name.name))
+                .is_some_and(|l| matches!(&l.ty, Ty::Fun(f) if f.receiver.is_some()))
+        {
+            let recv = ArgRef { name: None, spread: false, value: ArgValue::Expr(receiver), loc: receiver.loc };
+            let all: Vec<ArgRef> = std::iter::once(recv).chain(args.iter().cloned()).collect();
+            return self.name_call(name, &all, loc);
+        }
         // (a nested class's constructor: `Catalog.Entry(…)`, the constructor of Kotlin's qualified name — an object's
         // too, before its members: `NavBackStackSerializerSamples.Home("abc")`)
         let whole = Expr {
@@ -1023,7 +1064,15 @@ impl Gen<'_, '_> {
             if (items.is_empty() || nested)
                 && let Some(c) = (!free.is_empty()).then(|| self.choose(&free, args, loc)).flatten()
             {
-                let m = ident(&c.rust, nspan);
+                // ((stage 20) by its path where the prelude doesn't bring it into scope:
+                // `AnimatedImageVector.animatedVectorResource(…)`, `::kompoz::animation_graphics::res::…`)
+                let m = match c.item {
+                    Some(i) => self.item_path(i, nspan),
+                    None => {
+                        let m = ident(&c.rust, nspan);
+                        quote!(#m)
+                    }
+                };
                 return self.emit(&c, Target::Path(quote_spanned!(span=> #m), c.rust.clone()), args, loc, &name.name);
             }
             if let Some(c) = (!items.is_empty()).then(|| self.choose(&items, args, loc)).flatten() {
@@ -1058,7 +1107,7 @@ impl Gen<'_, '_> {
         if safe {
             let it = self.fresh("it", span);
             let inner_ty = recv.ty.non_null();
-            let value = self.safe_receiver(recv, receiver.loc);
+            let value = self.safe_receiver(recv, receiver);
             // ((stage 15 closing) `a?.equals(b)`: `a?.let { it == b }`, Kotlin's `==` as `call`'s `equals` is)
             if name.name == "equals"
                 && let [arg] = args
@@ -3249,7 +3298,7 @@ impl Gen<'_, '_> {
                 i
             });
             let closure = self.lambda_for(l, info.as_ref(), label.as_deref(), transform_wraps);
-            let name = ident(f.rust, span);
+            let name = self.item_path(f, span);
             let made = quote_spanned!(span=> #name(#closure));
             return if plain_type_text(&p.ty).starts_with("Option<") {
                 quote_spanned!(span=> ::core::option::Option::Some(#made))

@@ -48,6 +48,7 @@ param	alpha	alpha	f32	none		0
 deref	PlaceholderElement	ModifierNodeElement
 deref	PlaceholderNode	DrawModifierNode
 deref	PlaceholderNode	ModifierNode
+copy	PlaceholderDefaults
 package	PlaceholderDefaults
 package	PlaceholderHighlight
 package	PlaceholderNode

@@ -18,7 +18,6 @@ use kompoz::prelude::*;
 use kompoz::test::{KompozTestRule, has_text};
 use kompoz::ui::input::KeyModifiers;
 use kompoz::ui::layout::SlotKey;
-use kompoz::ui::window::{Dialog, DialogProperties};
 use std::rc::Rc;
 
 // The samples' string resources (NavigationSamples.kt's `R.string.*`): tests/navResources.

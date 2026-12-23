@@ -1505,7 +1505,7 @@ impl Gen<'_, '_> {
             let names: Vec<proc_macro2::Ident> =
                 item.params.iter().map(|p| proc_macro2::Ident::new(p.rust, span)).collect();
             let body = quote_spanned!(span=> #path::#m(&*self.inner, #(#names),*));
-            items.push(super::hierarchy::api_method_pub(&item, body, span));
+            items.push(super::hierarchy::api_method_pub(&item, body, &self.outside_paths(), span));
         }
         let allow = super::class::class_allow(span);
         quote_spanned! {span=>

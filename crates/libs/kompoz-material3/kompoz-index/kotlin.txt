@@ -7672,6 +7672,119 @@ param-bounds	AnimatedValue	3	0	1	AnimationValue	1	AnimationVector
 param-bounds	DraggableAnchorsNode	1	1	AnchorKey
 thread-safe	AnyTypeAnimationSpec
 thread-safe	MotionSchemeSpecs
+copy	AlertDialogDefaults
+copy	AppBarWithSearchColors
+copy	AssistChipDefaults
+copy	BottomAppBarDefaults
+copy	BottomSheetDefaults
+copy	ButtonColors
+copy	ButtonDefaults
+copy	ButtonElevation
+copy	ButtonGroupDefaults
+copy	CardColors
+copy	CardDefaults
+copy	CardElevation
+copy	CarouselDefaults
+copy	CarouselParallaxScrollEffectItemInfo
+copy	CheckboxColors
+copy	ChipBorder
+copy	ChipColors
+copy	ChipElevation
+copy	ColorScheme
+copy	DatePickerColors
+copy	DatePickerDefaults
+copy	DateRangePickerDefaults
+copy	DefaultTooltipCaretShape
+copy	DisplayMode
+copy	DragHandleColors
+copy	DragHandleSizes
+copy	DrawerValue
+copy	ElevatedToggleButtonDefaults
+copy	ExposedDropdownMenuAnchorType
+copy	FabPosition
+copy	FadeThroughNavigationTransitions
+copy	FilledTonalToggleButtonDefaults
+copy	FilterChipDefaults
+copy	FloatingActionButtonDefaults
+copy	FloatingActionButtonElevation
+copy	FloatingToolbarColors
+copy	FloatingToolbarDefaults
+copy	FloatingToolbarExitDirection
+copy	FloatingToolbarHorizontalFabPosition
+copy	FloatingToolbarVerticalFabPosition
+copy	HorizontalSharedAxisNavigationTransitions
+copy	IconButtonColors
+copy	IconButtonWidthOption
+copy	IconToggleButtonColors
+copy	InputChipDefaults
+copy	ListItemColors
+copy	ListItemDefaults
+copy	ListItemElevation
+copy	Material3WindowHeightSizeClass
+copy	Material3WindowSizeClass
+copy	Material3WindowWidthSizeClass
+copy	MenuItemColors
+copy	MenuPositionScope
+copy	ModalBottomSheetProperties
+copy	ModalWideNavigationRailProperties
+copy	NavigationBarItemColors
+copy	NavigationItemColors
+copy	NavigationItemIconPosition
+copy	NavigationRailItemColors
+copy	NonInteractiveScrollbarDefaults
+copy	OutlinedToggleButtonDefaults
+copy	PullToRefreshDefaults
+copy	RadioButtonColors
+copy	RichTooltipColors
+copy	RippleConfiguration
+copy	RippleConfigurationFocus
+copy	RippleThemeConfiguration
+copy	RippleThemeConfigurationFocus
+copy	ScaffoldDefaults
+copy	ScrollFieldColors
+copy	ScrollFieldDefaults
+copy	SearchBarColors
+copy	SearchBarDefaults
+copy	SearchBarValue
+copy	SegmentedButtonColors
+copy	SegmentedButtonDefaults
+copy	SelectableChipColors
+copy	SelectableChipElevation
+copy	SelectableMenuItemColors
+copy	SheetValue
+copy	ShortNavigationBarArrangement
+copy	SliderColors
+copy	SnackbarDefaults
+copy	SnackbarDuration
+copy	SnackbarResult
+copy	SplitButtonDefaults
+copy	SuggestionChipDefaults
+copy	SwipeToDismissBoxDefaults
+copy	SwipeToDismissBoxValue
+copy	SwitchColors
+copy	TabPosition
+copy	TabRowDefaults
+copy	TextFieldColors
+copy	TimeInputColors
+copy	TimeInputDefaults
+copy	TimePickerColors
+copy	TimePickerDefaults
+copy	TimePickerDialogDefaults
+copy	TimePickerDisplayMode
+copy	TimePickerLayoutType
+copy	TimePickerSelectionMode
+copy	ToggleButtonColors
+copy	ToggleButtonDefaults
+copy	ToggleButtonElevation
+copy	ToggleButtonSize
+copy	ToggleFloatingActionButtonDefaults
+copy	TooltipAnchorPosition
+copy	TooltipDefaults
+copy	TopAppBarColors
+copy	TopAppBarDefaults
+copy	VerticalDragHandleDefaults
+copy	WideNavigationRailColors
+copy	WideNavigationRailValue
 supertraits-only	AppBarColumnScope
 supertraits-only	AppBarRowScope
 supertraits-only	AppBarScope
@@ -8547,3 +8660,20 @@ package	widthSizeClass
 package	windowInsets
 package	withDismissAction
 package	yearRange
+outside	CarouselItemContent	carousel
+outside	set_today_for_tests	testing
+module	CarouselDefaults	carousel
+module	CarouselItemDrawInfo	carousel
+module	CarouselItemScope	carousel
+module	CarouselParallaxScrollEffectItemInfo	carousel
+module	CarouselParallaxScrollEffectState	carousel
+module	CarouselState	carousel
+module	GridCarouselParallaxScrollEffectState	carousel
+module	HorizontalCenteredHeroCarousel	carousel
+module	HorizontalMultiBrowseCarousel	carousel
+module	HorizontalUncontainedCarousel	carousel
+module	PullToRefreshBox	pulltorefresh
+module	PullToRefreshDefaults	pulltorefresh
+module	PullToRefreshState	pulltorefresh
+module	remember_carousel_state	carousel
+module	remember_pull_to_refresh_state	pulltorefresh

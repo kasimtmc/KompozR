@@ -103,6 +103,157 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 
 KompozR's CI checks the core alone, each feature alone, the key combinations and `full` (`cargo xtask features`).
 
+[The catalog](../../catalog.md) lists the core's crates and every library: its feature, its crates, its Rust paths and Kotlin packages, what it follows in Compose or AndroidX, what it turns on, whether the prelude brings its names, its submodules, its Android module and permissions, the system libraries it loads, and the chapter of this guide on it.
+
+## Bringing names in
+
+Each crate is a module of `kompoz` in Rust (`kompoz-material3` is `kompoz::material3`, its words joined by `_`) and a package in Kotlin (`dev.kompozr.material3`, its words joined by `.`): a Rust file brings names in with `use`, a Kotlin file with `import`, as a Compose file does.
+
+**The prelude.** `use kompoz::prelude::*` brings what an app writes with: the core's names (the runtime, coroutines, animation, graphics, text, the UI core, foundation, lifecycles, navigation events, `App`, the Kotlin syntax's macros) and the prelude of each library your features turn on — Material 3's (`kompoz::material3::prelude`: `MaterialTheme`, `Text`, `Button`, `PullToRefreshBox`, the carousels, …) with `material3`, Navigation's with `navigation`, and so on. Where two crates have a name, the prelude means one of them, whatever else is turned on (`Surface` is Material 3's, `RepeatMode` the animations'); the other is named by its path. The catalog says, for each crate, what of it the prelude has.
+
+**Fewer names.** A file may bring in only what it uses:
+
+| | Rust | Kotlin |
+|---|---|---|
+| a library, whole | `use kompoz::material3::*;` | `import dev.kompozr.material3.*` |
+| a submodule of it | `use kompoz::material3::pulltorefresh::*;` | `import dev.kompozr.material3.pulltorefresh.*` |
+| one item | `use kompoz::material3::carousel::HorizontalMultiBrowseCarousel;` | `import dev.kompozr.material3.HorizontalMultiBrowseCarousel` |
+| an item of a core crate's module | `use kompoz::foundation::lazy::LazyColumn;` | `import dev.kompozr.foundation.LazyColumn` |
+| a type the prelude doesn't bring | `use kompoz::ui::platform::ClipboardManager;` | `import dev.kompozr.ui.platform.ClipboardManager` |
+
+A Kotlin package has every public name of its crate, whatever Rust module it is in: `dev.kompozr.material3.HorizontalMultiBrowseCarousel` is `kompoz::material3::carousel::HorizontalMultiBrowseCarousel`. A Kotlin import may also name a name's Rust module, as its Rust path does, whether the prelude brings the name or not (`dev.kompozr.ui.platform.ClipboardManager`, `dev.kompozr.ui.focus.FocusRequester`, `dev.kompozr.ui.input.PointerEventType`, `dev.kompozr.ui.window.Dialog`; for a name a private module defines, the public module that makes it public), and a submodule the catalog gives a Kotlin form for (`dev.kompozr.material3.pulltorefresh.*`). Kotlin's imports are checked, not needed: an import of a package or a name that isn't there is an error naming the right one, and the names come from the Rust module that reads the `.kr` file (its `use kompoz::prelude::*`; part 14).
+
+The same screen in both, bringing in each name it uses (the Rust file without the prelude):
+
+<!-- example: kr/getting_started/names.kr -->
+```kotlin
+// A file that imports what it uses by name, as a Compose file does.
+
+package guide.start
+
+import dev.kompozr.foundation.LazyColumn
+import dev.kompozr.foundation.height
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.material3.pulltorefresh.*
+import dev.kompozr.material3.HorizontalMultiBrowseCarousel
+import dev.kompozr.material3.rememberCarouselState
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
+
+val books = listOf("Dune", "Emma", "Ulysses")
+
+@Kompozable
+fun Shelf() {
+    PullToRefreshBox(isRefreshing = false, onRefresh = {}) {
+        LazyColumn {
+            item { Text("Shelf") }
+            item {
+                HorizontalMultiBrowseCarousel(
+                    state = rememberCarouselState { books.size },
+                    preferredItemWidth = 120.dp,
+                    modifier = Modifier.height(80.dp),
+                ) { index ->
+                    Text(books[index])
+                }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/getting_started/names.rs -->
+```rust
+// A file that brings in what it uses by name, without the prelude.
+
+use kompoz::foundation::layout::SizeModifiers; // a modifier's trait (`.height(…)`)
+use kompoz::foundation::lazy::{LazyColumn, LazyListScope}; // items of a core crate's module
+use kompoz::graphics::UnitExt; // `80.dp()`
+use kompoz::kompozable;
+use kompoz::material3::carousel::HorizontalMultiBrowseCarousel; // one item of a library's submodule
+use kompoz::material3::carousel::{CarouselItemScope, remember_carousel_state};
+use kompoz::material3::pulltorefresh::*; // a library's submodule, whole
+use kompoz::material3::*; // a library, whole: Text, MaterialTheme, Button, …
+use kompoz::ui::Modifier;
+
+const BOOKS: [&str; 3] = ["Dune", "Emma", "Ulysses"];
+
+#[kompozable]
+pub fn Shelf() {
+    PullToRefreshBox(
+        is_refreshing = false,
+        on_refresh = || {},
+        content = || {
+            LazyColumn(
+                content = |this: &mut LazyListScope| {
+                    this.item(content = || Text("Shelf"));
+                    this.item(
+                        content = || {
+                            HorizontalMultiBrowseCarousel(
+                                state = remember_carousel_state(item_count = || BOOKS.len() as i32),
+                                preferred_item_width = 120.dp(),
+                                modifier = Modifier.height(80.dp()),
+                                content = |_: &CarouselItemScope, index: i32| Text(BOOKS[index as usize]),
+                            );
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+**A type the prelude doesn't bring.** Some public types aren't in the prelude (`ClipboardManager`, `FocusManager`, `FocusDirection`, `PointerEventType`, …), nor are some functions and values (window's `Dialog` and `Popup`, `isRtlLanguage`, …). Rust names them by their path or a `use` of it. Kotlin code names them bare, with or without its import: the Kotlin front end writes their paths in the Rust it makes, wherever the type is written (a parameter's, a variable's, a return type, a class's supertype, an overridden method's signature) and wherever the function is called, so the Rust module reading the `.kr` file needs no `use` of them:
+
+<!-- example: kr/getting_started/outside.kr -->
+```kotlin
+// A type the prelude doesn't bring into scope, imported by its module path, as its Rust path is.
+
+package guide.start
+
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.AnnotatedString
+import dev.kompozr.ui.platform.ClipboardManager
+
+fun copyGreeting(clipboard: ClipboardManager, name: String) {
+    clipboard.setText(AnnotatedString("Hello, $name!"))
+}
+
+@Kompozable
+fun CopyGreeting(name: String) {
+    val clipboard: ClipboardManager = LocalClipboardManager.current
+    Button(onClick = { copyGreeting(clipboard, name) }) { Text("Copy the greeting") }
+}
+```
+
+<!-- example: rs/getting_started/outside.rs -->
+```rust
+// A type the prelude doesn't bring into scope, named by its path.
+
+use kompoz::prelude::*;
+use kompoz::ui::platform::ClipboardManager;
+
+pub fn copy_greeting(clipboard: &ClipboardManager, name: &str) {
+    clipboard.set_text(AnnotatedString::new(format!("Hello, {name}!")));
+}
+
+#[kompozable]
+pub fn CopyGreeting(name: String) {
+    let clipboard: ClipboardManager = LocalClipboardManager.current();
+    Button(on_click = { copy_greeting(&clipboard, &name) }, content = { Text("Copy the greeting") });
+}
+```
+
+**A feature that is off.** A library whose feature is off isn't in `kompoz`: `use kompoz::material3::*` fails as an unresolved import, and a name of it the prelude has is a placeholder whose deprecation note says which feature to turn on. In Kotlin's syntax a use of its names, or an import of its package, is the error "`Surface` needs the `material3` library (feature `material3` of `kompoz`)", with the line to add. Turning the feature on is the whole fix; it changes no name you already use.
+
+**The crates without the umbrella.** An app may depend on the crates themselves (`kompoz-runtime`, `kompoz-ui`, `kompoz-foundation`, `kompoz-material3`, …) instead of `kompoz`. Its names are then the crates' own paths (`use kompoz_material3::prelude::*`, `kompoz_ui::platform::ClipboardManager`): there is no `kompoz::prelude`, so it brings in each crate's own prelude or names. The macros' output names the crates either way (through `kompoz` where the app depends on it, else directly). A library with platform parts of its own (the media engines, the system services, …) is linked by naming it once in `main.rs`, which the umbrella does for its features (part 10, "KompozR libraries and their installers"):
+
+```rust
+kompoz_platform::link_libraries!(kompoz_media, kompoz_haptics, kompoz_camera);
+```
+
 ## Versions and compatibility
 
 The core and each library have their own version, by semantic versioning: a patch fixes, a minor version adds what is compatible, a major version (in 0.x, a minor one) breaks. Each library says which core versions it works with, and its dependencies on the core's crates ask for exactly those, so Cargo itself picks versions that fit.

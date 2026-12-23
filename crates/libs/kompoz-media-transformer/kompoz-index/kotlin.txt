@@ -3,6 +3,7 @@ kompoz-kotlin-index 1
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_media_transformer
 item	AUDIO_AAC	AUDIO_AAC	Value	transformer			None	&str	REACHABLE
+item	AUDIO_OPUS	AUDIO_OPUS	Value	transformer			None	&str	REACHABLE
 item	AudioFormat	new	Function	audio	AudioFormat		None	AudioFormat	REACHABLE
 param	sample_rate	sampleRate	i32	none		0
 param	channel_count	channelCount	i32	none		0
@@ -120,9 +121,11 @@ item	importsHardwareBuffers	imports_hardware_buffers	Method	gpu	GpuFrames		Ref	b
 item	importsHardwareBuffers	imports_hardware_buffers	Method	pipeline		FrameRenderer	Ref	bool	REACHABLE
 item	isActive	is_active	Method	audio		AudioProcessor	Ref	bool	REACHABLE
 item	isEnded	is_ended	Method	audio		AudioProcessor	Ref	bool	REACHABLE
+item	isHdrOutputSupported	is_hdr_output_supported	Function	transformer	Transformer		None	bool	REACHABLE
 item	isIdentity	is_identity	Method	audio	ChannelMixingMatrix		Ref	bool	REACHABLE
 item	isIdentity	is_identity	Method	speed	TimeMap		Ref	bool	REACHABLE
 item	isRunning	is_running	Method	transformer	Transformer		Ref	bool	REACHABLE
+item	isSupported	is_supported	Function	transformer	Transformer		None	bool	REACHABLE
 item	lookHdr	look_hdr	Method	composition	HdrMode		Value	LookHdr	REACHABLE
 item	mix	mix	Method	audio	ChannelMixingMatrix		Ref	()	REACHABLE
 param	samples	samples	&[f32]	none		0
@@ -247,6 +250,7 @@ item	start	start_item	Method	transformer	Transformer		Ref	()	REACHABLE
 param	edited_media_item	editedMediaItem	EditedMediaItem	none		0
 param	path	path	impl Into<String>	none		0
 item	startUs	start_us	Method	composition	ClippingConfiguration		Ref	i64	REACHABLE
+item	supportedOutputMimeTypes	supported_output_mime_types	Function	transformer	Transformer		None	Vec<String>	REACHABLE
 item	waitForCompletion	wait_for_completion	Method	transformer	Transformer		Ref	()	REACHABLE
 deref	ChannelMixingAudioProcessor	AudioProcessor
 deref	ConstantSpeedProvider	SpeedProvider
@@ -263,7 +267,16 @@ deref	SonicAudioProcessor	AudioProcessor
 alias	RendererFactory	Arc<dyn Fn(i32, i32, Option<ColorTransfer>) -> Result<Box<dyn FrameRenderer>, String> + Send + Sync>
 thread-safe	AudioProcessor
 thread-safe	SpeedProvider
+copy	AudioFormat
+copy	ClippingConfiguration
+copy	ClippingConfigurationBuilder
+copy	ConstantSpeedProvider
+copy	HdrMode
+copy	ProgressHolder
+copy	ProgressState
+copy	SpeedSegment
 package	AUDIO_AAC
+package	AUDIO_OPUS
 package	AudioFormat
 package	AudioProcessor
 package	ChannelMixingAudioProcessor
@@ -394,9 +407,12 @@ package	transmuxVideo
 package	uri
 package	videoMimeType
 package	waitForCompletion
+outside	AUDIO_AAC	transformer
+outside	AUDIO_OPUS	transformer
 outside	AudioFormat	audio
 outside	ClippingConfigurationBuilder	composition
 outside	CompositionBuilder	composition
+outside	ENCODING_PCM_FLOAT	audio
 outside	EditedMediaItemBuilder	composition
 outside	EditedMediaItemSequenceBuilder	composition
 outside	FrameRenderer	pipeline
@@ -404,12 +420,43 @@ outside	GpuFrames	gpu
 outside	HdrMode	composition
 outside	Listener	transformer
 outside	ListenerFns	transformer
+outside	MAX_SPEED	speed
+outside	MIN_SPEED	speed
 outside	MediaItemBuilder	composition
 outside	ProgressState	transformer
 outside	RendererFactory	pipeline
 outside	Resampler	audio
 outside	SegmentSpeedProvider	speed
 outside	SpeedSegment	speed
+outside	TIME_END_OF_SOURCE	composition
+outside	TIME_UNSET	speed
 outside	TimeMap	speed
 outside	TransformerBuilder	transformer
 outside	UnhandledAudioFormatException	audio
+outside	VIDEO_H264	transformer
+outside	VIDEO_H265	transformer
+outside	f32_to_half	yuv
+outside	fit	gpu
+outside	gpu_renderer	pipeline
+outside	half_floats_to_p010	yuv
+outside	half_to_f32	yuv
+outside	mix_into	audio
+outside	rgba8_to_nv12	yuv
+outside	run	pipeline
+module	AudioProcessor	audio
+module	ChannelMixingAudioProcessor	audio
+module	ChannelMixingMatrix	audio
+module	ClippingConfiguration	composition
+module	Composition	composition
+module	ConstantSpeedProvider	speed
+module	EditedMediaItem	composition
+module	EditedMediaItemSequence	composition
+module	Effects	composition
+module	ExportException	transformer
+module	ExportResult	transformer
+module	Job	pipeline
+module	MediaItem	composition
+module	ProgressHolder	transformer
+module	SonicAudioProcessor	audio
+module	SpeedProvider	speed
+module	Transformer	transformer

@@ -350,6 +350,7 @@ param	url	url	String	none		0
 item	withHistory	with_history	Function	state	RichTextState		None	RichTextState	
 param	history_limit	historyLimit	i32	none		0
 param	coalesce_window_ms	coalesceWindowMs	i64	none		0
+copy	HeadingStyle
 package	BasicRichText
 package	BasicRichTextEditor
 package	HeadingStyle

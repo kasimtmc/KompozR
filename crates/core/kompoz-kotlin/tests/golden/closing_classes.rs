@@ -4011,10 +4011,7 @@ impl PolygonRegular {
             __kz_a.downcast_ref::<PolygonRegular>().is_some_and(|__kz_a| PolygonOpen::__kz_eq(__kz_a, __kz_b))
         }));
         ::kompoz::runtime::named_args!(types(PolygonRegular(r)), {
-            let __kz_v = PolygonRegular {
-                n: ::core::clone::Clone::clone(&n),
-                __kz_super: ::std::rc::Rc::new(PolygonBase::__kz_empty()),
-            };
+            let __kz_v = PolygonRegular { n: n, __kz_super: ::std::rc::Rc::new(PolygonBase::__kz_empty()) };
             {
                 let sides: i32 = n;
                 PolygonOpen::__kz_polygon_init(

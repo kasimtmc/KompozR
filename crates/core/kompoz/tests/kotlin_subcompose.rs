@@ -10,7 +10,6 @@ mod common;
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::media_query::media_query;
 
 /// A node's bounds in the root: x, y, width, height (px; the test rule's density is 1).
 fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {

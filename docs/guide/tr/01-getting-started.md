@@ -103,6 +103,157 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 
 KompozR'ın CI'ı çekirdeği tek başına, her özelliği tek başına, önemli birleşimleri ve `full`'u denetler (`cargo xtask features`).
 
+[Katalog](../../catalog.tr.md) çekirdeğin paketlerini ve bütün kütüphaneleri sayar: her kütüphanenin özelliğini, paketlerini, Rust yollarını ve Kotlin paketlerini, Compose'da ya da AndroidX'te karşılığını, açtığı özellikleri, ön yüklemenin (`prelude`) adlarını getirip getirmediğini, alt modüllerini, Android modülünü ve izinlerini, yüklediği sistem kütüphanelerini ve bu rehberde onu anlatan bölümü.
+
+## Adları almak
+
+Her paket Rust'ta `kompoz`'un bir modülüdür (`kompoz-material3`, sözcükleri `_` ile birleşerek `kompoz::material3`'tür), Kotlin'de bir pakettir (`dev.kompozr.material3`, sözcükleri `.` ile birleşerek): Rust dosyası adları `use` ile, Kotlin dosyası `import` ile alır, bir Compose dosyasının yaptığı gibi.
+
+**Ön yükleme.** `use kompoz::prelude::*` bir uygulamanın yazarken kullandıklarını getirir: çekirdeğin adlarını (çalışma zamanı, eşyordamlar, animasyon, grafikler, metin, arayüz çekirdeği, foundation, yaşam döngüleri, gezinme olayları, `App`, Kotlin yazımının makroları) ve özelliklerinizin açtığı her kütüphanenin ön yüklemesini — `material3` ile Material 3'ünkini (`kompoz::material3::prelude`: `MaterialTheme`, `Text`, `Button`, `PullToRefreshBox`, karuseller, …), `navigation` ile gezinmeninkini, ve öteki kütüphanelerinkini. İki paketin aynı adı varsa ön yükleme, başka ne açılırsa açılsın, onlardan birini kasteder (`Surface` Material 3'ünkidir, `RepeatMode` animasyonlarınki); öteki yoluyla anılır. Katalog her paket için ön yüklemenin ondan neyi aldığını söyler.
+
+**Daha az ad.** Bir dosya yalnızca kullandıklarını alabilir:
+
+| | Rust | Kotlin |
+|---|---|---|
+| bütün bir kütüphane | `use kompoz::material3::*;` | `import dev.kompozr.material3.*` |
+| onun bir alt modülü | `use kompoz::material3::pulltorefresh::*;` | `import dev.kompozr.material3.pulltorefresh.*` |
+| tek bir öge | `use kompoz::material3::carousel::HorizontalMultiBrowseCarousel;` | `import dev.kompozr.material3.HorizontalMultiBrowseCarousel` |
+| çekirdek paketin bir modülünden bir öge | `use kompoz::foundation::lazy::LazyColumn;` | `import dev.kompozr.foundation.LazyColumn` |
+| ön yüklemenin getirmediği bir tür | `use kompoz::ui::platform::ClipboardManager;` | `import dev.kompozr.ui.platform.ClipboardManager` |
+
+Bir Kotlin paketinde, hangi Rust modülünde olursa olsun, paketin bütün herkese açık adları vardır: `dev.kompozr.material3.HorizontalMultiBrowseCarousel`, `kompoz::material3::carousel::HorizontalMultiBrowseCarousel`'dır. Bir Kotlin içe aktarması bir adın Rust modülünü de, Rust yolunun yaptığı gibi, ad ön yüklemede olsun olmasın adlandırabilir (`dev.kompozr.ui.platform.ClipboardManager`, `dev.kompozr.ui.focus.FocusRequester`, `dev.kompozr.ui.input.PointerEventType`, `dev.kompozr.ui.window.Dialog`; özel bir modülün tanımladığı bir ad için onu açık eden genel modül), kataloğun Kotlin biçimini verdiği bir alt modülü de (`dev.kompozr.material3.pulltorefresh.*`) adlandırabilir. Kotlin'in içe aktarmaları denetlenir ama gerekmez: olmayan bir paketin ya da adın içe aktarılması doğrusunu söyleyen bir hatadır; adlar ise `.kr` dosyasını okuyan Rust modülünden gelir (onun `use kompoz::prelude::*` satırından; 14. bölüm).
+
+Aynı ekran iki yazımda, kullandığı her adı alarak (Rust dosyası ön yüklemesiz):
+
+<!-- example: kr/getting_started/names.kr -->
+```kotlin
+// A file that imports what it uses by name, as a Compose file does.
+
+package guide.start
+
+import dev.kompozr.foundation.LazyColumn
+import dev.kompozr.foundation.height
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.material3.pulltorefresh.*
+import dev.kompozr.material3.HorizontalMultiBrowseCarousel
+import dev.kompozr.material3.rememberCarouselState
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
+
+val books = listOf("Dune", "Emma", "Ulysses")
+
+@Kompozable
+fun Shelf() {
+    PullToRefreshBox(isRefreshing = false, onRefresh = {}) {
+        LazyColumn {
+            item { Text("Shelf") }
+            item {
+                HorizontalMultiBrowseCarousel(
+                    state = rememberCarouselState { books.size },
+                    preferredItemWidth = 120.dp,
+                    modifier = Modifier.height(80.dp),
+                ) { index ->
+                    Text(books[index])
+                }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/getting_started/names.rs -->
+```rust
+// A file that brings in what it uses by name, without the prelude.
+
+use kompoz::foundation::layout::SizeModifiers; // a modifier's trait (`.height(…)`)
+use kompoz::foundation::lazy::{LazyColumn, LazyListScope}; // items of a core crate's module
+use kompoz::graphics::UnitExt; // `80.dp()`
+use kompoz::kompozable;
+use kompoz::material3::carousel::HorizontalMultiBrowseCarousel; // one item of a library's submodule
+use kompoz::material3::carousel::{CarouselItemScope, remember_carousel_state};
+use kompoz::material3::pulltorefresh::*; // a library's submodule, whole
+use kompoz::material3::*; // a library, whole: Text, MaterialTheme, Button, …
+use kompoz::ui::Modifier;
+
+const BOOKS: [&str; 3] = ["Dune", "Emma", "Ulysses"];
+
+#[kompozable]
+pub fn Shelf() {
+    PullToRefreshBox(
+        is_refreshing = false,
+        on_refresh = || {},
+        content = || {
+            LazyColumn(
+                content = |this: &mut LazyListScope| {
+                    this.item(content = || Text("Shelf"));
+                    this.item(
+                        content = || {
+                            HorizontalMultiBrowseCarousel(
+                                state = remember_carousel_state(item_count = || BOOKS.len() as i32),
+                                preferred_item_width = 120.dp(),
+                                modifier = Modifier.height(80.dp()),
+                                content = |_: &CarouselItemScope, index: i32| Text(BOOKS[index as usize]),
+                            );
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+**Ön yüklemenin getirmediği bir tür.** Bazı herkese açık türler ön yüklemede yoktur (`ClipboardManager`, `FocusManager`, `FocusDirection`, `PointerEventType`, …), bazı işlevlerle değerler de (pencerenin `Dialog`'u ve `Popup`'ı, `isRtlLanguage`, …). Rust onları yoluyla ya da yolunun bir `use` satırıyla anar. Kotlin kodu onları, içe aktarmasıyla da onsuz da yalın adıyla yazar: Kotlin ön ucu, türün yazıldığı her yerde (bir parametrenin, bir değişkenin, bir dönüş türünün, bir sınıfın üst türünün, geçersiz kılınan bir yöntemin imzasının) ve işlevin çağrıldığı her yerde ürettiği Rust'a yollarını yazar; bu yüzden `.kr` dosyasını okuyan Rust modülünün onları `use` etmesi gerekmez:
+
+<!-- example: kr/getting_started/outside.kr -->
+```kotlin
+// A type the prelude doesn't bring into scope, imported by its module path, as its Rust path is.
+
+package guide.start
+
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.AnnotatedString
+import dev.kompozr.ui.platform.ClipboardManager
+
+fun copyGreeting(clipboard: ClipboardManager, name: String) {
+    clipboard.setText(AnnotatedString("Hello, $name!"))
+}
+
+@Kompozable
+fun CopyGreeting(name: String) {
+    val clipboard: ClipboardManager = LocalClipboardManager.current
+    Button(onClick = { copyGreeting(clipboard, name) }) { Text("Copy the greeting") }
+}
+```
+
+<!-- example: rs/getting_started/outside.rs -->
+```rust
+// A type the prelude doesn't bring into scope, named by its path.
+
+use kompoz::prelude::*;
+use kompoz::ui::platform::ClipboardManager;
+
+pub fn copy_greeting(clipboard: &ClipboardManager, name: &str) {
+    clipboard.set_text(AnnotatedString::new(format!("Hello, {name}!")));
+}
+
+#[kompozable]
+pub fn CopyGreeting(name: String) {
+    let clipboard: ClipboardManager = LocalClipboardManager.current();
+    Button(on_click = { copy_greeting(&clipboard, &name) }, content = { Text("Copy the greeting") });
+}
+```
+
+**Kapalı bir özellik.** Özelliği kapalı bir kütüphane `kompoz`'da yoktur: `use kompoz::material3::*` çözülemeyen bir içe aktarma olarak hata verir; ön yüklemenin onun adlarından taşıdığı bir ad ise, kullanımdan kaldırma notu hangi özelliğin açılacağını söyleyen bir yer tutucudur. Kotlin yazımında onun adlarından birini kullanmak ya da paketini içe aktarmak, eklenecek satırla birlikte "`Surface` needs the `material3` library (feature `material3` of `kompoz`)" hatasıdır. Özelliği açmak işin tamamıdır; kullandığınız hiçbir adı değiştirmez.
+
+**Şemsiye olmadan paketler.** Bir uygulama `kompoz` yerine paketlerin kendilerine (`kompoz-runtime`, `kompoz-ui`, `kompoz-foundation`, `kompoz-material3`, …) bağlı olabilir. Adları o zaman paketlerin kendi yollarıdır (`use kompoz_material3::prelude::*`, `kompoz_ui::platform::ClipboardManager`): `kompoz::prelude` yoktur, uygulama her paketin kendi ön yüklemesini ya da adlarını alır. Makroların ürettiği kod paketleri iki durumda da bulur (uygulama `kompoz`'a bağlıysa onun içinden, değilse doğrudan). Kendi platform parçaları olan bir kütüphane (medya motorları, sistem hizmetleri, …) `main.rs`'de bir kez adıyla anılarak bağlanır; şemsiye bunu özellikleri için kendisi yapar (10. bölüm, "KompozR kütüphaneleri ve kurucuları"):
+
+```rust
+kompoz_platform::link_libraries!(kompoz_media, kompoz_haptics, kompoz_camera);
+```
+
 ## Sürümler ve uyumluluk
 
 Çekirdeğin ve her kütüphanenin kendi sürümü vardır, anlamlı sürümleme kuralıyla: yama düzeltir, ara sürüm uyumlu yenilik getirir, ana sürüm (0.x'te ara sürüm) uyumu kırar. Her kütüphane hangi çekirdek sürümleriyle çalıştığını bildirir ve çekirdeğin paketlerine bağımlılıkları tam olarak bunları ister; uyan sürümleri böylece Cargo'nun kendisi seçer.

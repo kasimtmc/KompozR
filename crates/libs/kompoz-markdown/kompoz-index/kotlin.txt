@@ -136,6 +136,10 @@ item	textLink	text_link	Property	model	MarkdownTypography		Ref	TextLinkStyles
 item	typography	typography	Property	model	MarkdownComponentModel		Ref	MarkdownTypography	
 item	url	url	Property	model	MarkdownComponentModel		Ref	String	
 alias	MarkdownComponent	Rc<dyn Fn(&MarkdownComponentModel)>
+copy	BlockKind
+copy	InlineKind
+copy	MarkdownColors
+copy	TableAlign
 package	Block
 package	BlockKind
 package	Inline
@@ -162,4 +166,8 @@ outside	Block	parser
 outside	BlockKind	parser
 outside	Inline	parser
 outside	InlineKind	parser
+outside	MarkdownContext	
 outside	TableAlign	parser
+outside	parse	parser
+outside	parse_inlines	parser
+outside	plain_text	parser
