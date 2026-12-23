@@ -327,8 +327,19 @@ fun f(c: ClipboardManager): FocusDirection = FocusDirection.Next
 ";
     assert_eq!(diagnose(text), Vec::<String>::new());
     // (every outside record of the index, by its module path; one at its crate's root by the package)
+    // ((stage 20) a free function or value by its Kotlin name: `isRtlLanguage` of `is_rtl_language`)
     for (name, krate, module) in kompoz_kotlin::index::OUTSIDE.iter() {
-        let path = [package_of(krate), module.replace("::", "."), name.to_string()];
+        let item =
+            kompoz_kotlin::index::ITEMS.iter().find(|i| i.rust == *name && i.krate == *krate && i.owner.is_empty());
+        // (a layout scope's extension, `RowScope.AnimatedVisibility`: imported by its own name, not this test's)
+        let kotlin = item.map_or(*name, |i| i.kotlin);
+        // (and a Kotlin keyword, `var` of `kompoz_runtime::environment`: an import writes it in backticks)
+        const KEYWORDS: [&str; 12] =
+            ["var", "val", "fun", "in", "is", "as", "object", "when", "do", "try", "typeof", "this"];
+        if kotlin.contains('.') || KEYWORDS.contains(&kotlin) {
+            continue;
+        }
+        let path = [package_of(krate), module.replace("::", "."), kotlin.to_string()];
         let text = format!(
             "import {}\nfun f() {{}}\n",
             path.iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(".")
@@ -375,4 +386,48 @@ fun f(c: ClipboardManager): FocusDirection = FocusDirection.Next
         diagnose("import dev.kompozr.ui.platform.NoSuchThing\nfun f() {}\n"),
         ["1:1: `dev.kompozr.ui` has no `platform`"]
     );
+}
+
+#[test]
+fn functions_and_values_outside_the_prelude_by_their_paths() {
+    // (stage 20) window's Dialog (defined in the private `window::dialog`, re-exported by `window`), a plain function,
+    // a value: by their names alone or imported by their module paths, written by their paths; a private module isn't
+    // one an import names
+    let rust = |text: &str| {
+        let opts = Options {
+            paths: kompoz_kotlin::Paths::umbrella(&proc_macro2::Ident::new("kompoz", proc_macro2::Span::call_site())),
+            ..Default::default()
+        };
+        let t = translate(text, Pos::start(1, 1), &OneSpan::default(), &opts);
+        let d: Vec<String> = t.diagnostics.iter().map(|d| format!("{}: {}", d.loc.start, d.message)).collect();
+        (t.tokens.to_string().replace(' ', ""), d)
+    };
+    for imports in ["", "import dev.kompozr.ui.window.Dialog\nimport dev.kompozr.ui.strings.isRtlLanguage\n"] {
+        let (r, d) = rust(&format!(
+            "{imports}@Kompozable\nfun Card(show: Boolean) {{\n    if (show) Dialog(onDismissRequest = {{}}) {{ Text(\"x\") }}\n}}\n\
+             fun rtl(): Boolean = isRtlLanguage(\"ar\")\nfun plain(): String = MIMETYPE_TEXT_PLAIN\n"
+        ));
+        assert_eq!(d, Vec::<String>::new(), "{imports}");
+        assert!(r.contains("::kompoz::ui::window::Dialog("), "{r}");
+        assert!(r.contains("::kompoz::ui::strings::is_rtl_language("), "{r}");
+        assert!(r.contains("::kompoz::ui::clipboard::MIMETYPE_TEXT_PLAIN"), "{r}");
+    }
+    let d = diagnose("import dev.kompozr.ui.window.dialog.Dialog\nfun f() {}\n");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].starts_with("1:1: `Dialog` isn't in `dev.kompozr.ui.window.dialog`: use"), "{d:?}");
+    assert!(d[0].contains("`import dev.kompozr.ui.window.Dialog`"), "{d:?}");
+}
+
+/// (stage 20) An import names a type by the public module its Rust path reaches it by, whether the prelude brings it
+/// into scope or not (`PointerEventType` is `kompoz::ui::input`'s, `FocusRequester` `kompoz::ui::focus`'s); a wrong
+/// module's hint names the defining crate's module.
+#[test]
+fn types_by_their_module_paths_whether_the_prelude_reaches_them_or_not() {
+    for import in ["dev.kompozr.ui.input.PointerEventType", "dev.kompozr.ui.focus.FocusRequester"] {
+        let d = diagnose(&format!("import {import}\nfun f() {{}}\n"));
+        assert!(d.is_empty(), "{import}: {d:?}");
+    }
+    let d = diagnose("import dev.kompozr.ui.gesture.PointerEventType\nfun f() {}\n");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].contains("`import dev.kompozr.ui.input.PointerEventType`"), "{d:?}");
 }

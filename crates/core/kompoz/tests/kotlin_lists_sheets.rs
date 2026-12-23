@@ -13,7 +13,6 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 // (shared by the sections: the window types the Kotlin sources name — Compose's androidx.compose.ui.window imports —
 // and the generated code types with, as a tooltip box's position provider)
-use kompoz::ui::window::{Dialog, DialogProperties};
 // (sheets: what the generated code types nestedScroll's connection with — BottomSheetScaffoldNestedScrollSample's)
 
 // ==== lists ==========================================================================================================

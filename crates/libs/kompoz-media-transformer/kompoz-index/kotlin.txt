@@ -263,6 +263,14 @@ deref	SonicAudioProcessor	AudioProcessor
 alias	RendererFactory	Arc<dyn Fn(i32, i32, Option<ColorTransfer>) -> Result<Box<dyn FrameRenderer>, String> + Send + Sync>
 thread-safe	AudioProcessor
 thread-safe	SpeedProvider
+copy	AudioFormat
+copy	ClippingConfiguration
+copy	ClippingConfigurationBuilder
+copy	ConstantSpeedProvider
+copy	HdrMode
+copy	ProgressHolder
+copy	ProgressState
+copy	SpeedSegment
 package	AUDIO_AAC
 package	AudioFormat
 package	AudioProcessor
@@ -394,9 +402,11 @@ package	transmuxVideo
 package	uri
 package	videoMimeType
 package	waitForCompletion
+outside	AUDIO_AAC	transformer
 outside	AudioFormat	audio
 outside	ClippingConfigurationBuilder	composition
 outside	CompositionBuilder	composition
+outside	ENCODING_PCM_FLOAT	audio
 outside	EditedMediaItemBuilder	composition
 outside	EditedMediaItemSequenceBuilder	composition
 outside	FrameRenderer	pipeline
@@ -404,12 +414,43 @@ outside	GpuFrames	gpu
 outside	HdrMode	composition
 outside	Listener	transformer
 outside	ListenerFns	transformer
+outside	MAX_SPEED	speed
+outside	MIN_SPEED	speed
 outside	MediaItemBuilder	composition
 outside	ProgressState	transformer
 outside	RendererFactory	pipeline
 outside	Resampler	audio
 outside	SegmentSpeedProvider	speed
 outside	SpeedSegment	speed
+outside	TIME_END_OF_SOURCE	composition
+outside	TIME_UNSET	speed
 outside	TimeMap	speed
 outside	TransformerBuilder	transformer
 outside	UnhandledAudioFormatException	audio
+outside	VIDEO_H264	transformer
+outside	VIDEO_H265	transformer
+outside	f32_to_half	yuv
+outside	fit	gpu
+outside	gpu_renderer	pipeline
+outside	half_floats_to_p010	yuv
+outside	half_to_f32	yuv
+outside	mix_into	audio
+outside	rgba8_to_nv12	yuv
+outside	run	pipeline
+module	AudioProcessor	audio
+module	ChannelMixingAudioProcessor	audio
+module	ChannelMixingMatrix	audio
+module	ClippingConfiguration	composition
+module	Composition	composition
+module	ConstantSpeedProvider	speed
+module	EditedMediaItem	composition
+module	EditedMediaItemSequence	composition
+module	Effects	composition
+module	ExportException	transformer
+module	ExportResult	transformer
+module	Job	pipeline
+module	MediaItem	composition
+module	ProgressHolder	transformer
+module	SonicAudioProcessor	audio
+module	SpeedProvider	speed
+module	Transformer	transformer

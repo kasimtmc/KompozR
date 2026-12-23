@@ -12,7 +12,6 @@ mod common;
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::platform::LocalInspectionMode;
 use std::cell::RefCell;
 use std::rc::Rc;
 

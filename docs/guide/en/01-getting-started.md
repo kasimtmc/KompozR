@@ -121,7 +121,7 @@ Each crate is a module of `kompoz` in Rust (`kompoz-material3` is `kompoz::mater
 | an item of a core crate's module | `use kompoz::foundation::lazy::LazyColumn;` | `import dev.kompozr.foundation.LazyColumn` |
 | a type the prelude doesn't bring | `use kompoz::ui::platform::ClipboardManager;` | `import dev.kompozr.ui.platform.ClipboardManager` |
 
-A Kotlin package has every public name of its crate, whatever Rust module it is in: `dev.kompozr.material3.HorizontalMultiBrowseCarousel` is `kompoz::material3::carousel::HorizontalMultiBrowseCarousel`. A Kotlin import may also name the Rust module of a type outside the prelude, as its Rust path does (`dev.kompozr.ui.platform.ClipboardManager`), and a submodule the catalog gives a Kotlin form for (`dev.kompozr.material3.pulltorefresh.*`). Kotlin's imports are checked, not needed: an import of a package or a name that isn't there is an error naming the right one, and the names come from the Rust module that reads the `.kr` file (its `use kompoz::prelude::*`; part 14).
+A Kotlin package has every public name of its crate, whatever Rust module it is in: `dev.kompozr.material3.HorizontalMultiBrowseCarousel` is `kompoz::material3::carousel::HorizontalMultiBrowseCarousel`. A Kotlin import may also name a name's Rust module, as its Rust path does, whether the prelude brings the name or not (`dev.kompozr.ui.platform.ClipboardManager`, `dev.kompozr.ui.focus.FocusRequester`, `dev.kompozr.ui.input.PointerEventType`, `dev.kompozr.ui.window.Dialog`; for a name a private module defines, the public module that makes it public), and a submodule the catalog gives a Kotlin form for (`dev.kompozr.material3.pulltorefresh.*`). Kotlin's imports are checked, not needed: an import of a package or a name that isn't there is an error naming the right one, and the names come from the Rust module that reads the `.kr` file (its `use kompoz::prelude::*`; part 14).
 
 The same screen in both, bringing in each name it uses (the Rust file without the prelude):
 
@@ -204,7 +204,7 @@ pub fn Shelf() {
 }
 ```
 
-**A type the prelude doesn't bring.** Some public types aren't in the prelude (`ClipboardManager`, `FocusManager`, `FocusDirection`, …). Rust names them by their path or a `use` of it. Kotlin code names them bare, with or without its import: the Kotlin front end writes their paths in the Rust it makes, wherever the type is written (a parameter's, a variable's, a return type):
+**A type the prelude doesn't bring.** Some public types aren't in the prelude (`ClipboardManager`, `FocusManager`, `FocusDirection`, `PointerEventType`, …), nor are some functions and values (window's `Dialog` and `Popup`, `isRtlLanguage`, …). Rust names them by their path or a `use` of it. Kotlin code names them bare, with or without its import: the Kotlin front end writes their paths in the Rust it makes, wherever the type is written (a parameter's, a variable's, a return type, a class's supertype, an overridden method's signature) and wherever the function is called, so the Rust module reading the `.kr` file needs no `use` of them:
 
 <!-- example: kr/getting_started/outside.kr -->
 ```kotlin

@@ -185,6 +185,9 @@ type	MpvSurfaceType	MpvSurfaceType
 fn-bounds	state	MpvPlayerState	command	1	S	AsRef<str>
 fn-bounds	state	MpvPlayerState	command_async	1	S	AsRef<str>
 fn-bounds	state	MpvPlayerState	try_command_async	1	S	AsRef<str>
+copy	MpvEndFileReason
+copy	MpvEventKind
+copy	MpvSurfaceType
 package	DEFAULT_OPTIONS
 package	Library
 package	Mpv
@@ -268,3 +271,4 @@ package	videoHeight
 package	videoOutput
 package	videoWidth
 package	volume
+outside	DEFAULT_OPTIONS	

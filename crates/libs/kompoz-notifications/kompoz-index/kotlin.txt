@@ -238,6 +238,12 @@ type	NotificationImportance	NotificationImportance
 fn-bounds		NotificationManager	launch_foreground_job	1	Fut	Future<Output = ()>
 alias	BackgroundNotificationActionHandler	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>
 thread-safe	PlatformNotifications
+copy	ForegroundJobState
+copy	ForegroundServiceType
+copy	NotificationImportance
+copy	NotificationProgress
+copy	NotificationType
+copy	Way
 package	BackgroundNotificationActionHandler
 package	DEFAULT_CHANNEL_ID
 package	DesktopNotifications
@@ -337,9 +343,29 @@ package	text
 package	title
 package	toastXml
 outside	BackgroundNotificationActionHandler	
+outside	DEFAULT_CHANNEL_ID	
 outside	DesktopNotifications	linux
+outside	FOREGROUND_JOB_CANCEL_ACTION	
 outside	NotificationPermissionAnswer	
 outside	PlatformNotifications	
 outside	RecordingNotifications	
 outside	Server	linux
 outside	Way	linux
+outside	app_notifications_enabled	macos_center
+outside	cancel_all_foreground_jobs	
+outside	cancel_app	macos_center
+outside	category_identifier	macos_center
+outside	deliver_notification_action	
+outside	in_flatpak	linux
+outside	notifications	linux
+outside	notifications_backend	
+outside	notify_app	macos_center
+outside	notify_message	linux
+outside	notify_tray	macos_center
+outside	portal_notification	linux
+outside	prepare	macos_center
+outside	request_app_permission	macos_center
+outside	set_app_action_handler	macos_center
+outside	set_background_notification_action_handler	
+outside	set_notifications_backend	
+outside	set_tray_click_handler	macos_center

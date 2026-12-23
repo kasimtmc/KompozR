@@ -176,6 +176,9 @@ item	wheelBitmap	wheel_bitmap	Method	controller	ColorPickerController		Ref	Optio
 item	wheelColor	wheel_color	Method	controller	ColorPickerController		Ref	Color	NAMED
 item	wheelPaint	wheel_paint	Method	controller	ColorPickerController		Ref	Paint	NAMED
 item	wheelRadius	wheel_radius	Method	controller	ColorPickerController		Ref	Dp	NAMED
+copy	ColorChangeSource
+copy	PaletteContentScale
+copy	SliderOrientation
 package	AlphaSlider
 package	AlphaTile
 package	BrightnessSlider
@@ -223,3 +226,5 @@ package	wheelBitmap
 package	wheelColor
 package	wheelPaint
 package	wheelRadius
+outside	hex_code	detail
+outside	to_hsv	detail

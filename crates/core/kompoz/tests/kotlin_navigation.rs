@@ -545,7 +545,6 @@ fn modal_wide_rail_opens_over_the_content() {
 
 // (the rail samples' TooltipBox types its position provider with the window's trait; 1.6's tooltip sets a live
 // region)
-use kompoz::ui::semantics::LiveRegionMode;
 use kompoz::ui::window::PopupPositionProvider;
 
 fn three_navigations_animate_composing_nothing_around_them() {

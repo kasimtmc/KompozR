@@ -247,4 +247,6 @@ pub fn names() -> ::std::string::String {
         );
     })
 }
+#[allow(unused_imports)]
+use ::kompoz::ui::draw::DrawModifierNode as _;
 // error 15:9: write `me`'s return type: its expression's type isn't one KompozR can tell (`fun me(…): Type = …`)

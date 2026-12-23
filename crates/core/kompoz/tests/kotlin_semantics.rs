@@ -383,8 +383,6 @@ fn generic_dispatch_and_expected_type_arguments() {
 
 // ---- Modifier.Node's DelegatingNode, shouldAutoInvalidate, node, invalidations ---------------------------------
 
-use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
-
 kompoz! {
     class NodeLog {
         var text = ""

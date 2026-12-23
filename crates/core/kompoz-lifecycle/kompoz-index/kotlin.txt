@@ -1045,6 +1045,16 @@ fn-bounds	repeat	Lifecycle	with_state_at_least	2	R		B	FnOnce() -> R
 base	ComponentActivity	ComponentActivity	1		1	component_activity_impl	0	0
 base	ViewModel	ViewModel	0		1	view_model_impl	0	0
 param-bounds	ViewModelLazy	1	1	ViewModel
+copy	ActivityInfo
+copy	KClass
+copy	LifecycleDestroyedException
+copy	LifecycleEvent
+copy	LifecycleState
+copy	NewInstanceFactory
+copy	PictureInPictureModeChangedInfo
+copy	Rational
+copy	SavedStateViewModelFactory
+copy	TopResumedActivityChangedInfo
 supertraits-only	ActivityOwners
 package	ActivityInfo
 package	ActivityOwners

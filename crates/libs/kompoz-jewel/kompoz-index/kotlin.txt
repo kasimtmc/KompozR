@@ -59,6 +59,7 @@ generics	TreeBuilder	1	T
 generics	TreeElement	1	T
 generics	TreeElementData	1	T
 fn-bounds	state	TreeState	open_nodes_of	1	K	Into<LazyKey>
+copy	SelectionMode
 package	LazyTree
 package	LazyTreeDefaults
 package	SelectionMode
@@ -89,3 +90,4 @@ package	roots
 package	selectOnly
 package	selectedKeys
 package	toggleNode
+outside	TreeElementData	

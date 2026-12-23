@@ -30,3 +30,12 @@ package	decode
 package	encode
 package	launchOf
 package	objectPath
+outside	FREEDESKTOP	linux
+outside	INTERFACE	linux
+outside	bus_name	linux
+outside	claim	
+outside	claim_on	linux
+outside	decode	
+outside	encode	
+outside	launch_of	linux
+outside	object_path	linux

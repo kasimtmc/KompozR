@@ -117,7 +117,13 @@ impl Gen<'_, '_> {
                 self.data_field_kind(&self.ty_of(t), &info.type_params, &mut vec![info.rust.clone()])
             });
             kinds.push(kind);
-            let given = if has_super { quote_spanned!(pspan=> ::core::clone::Clone::clone(&#i)) } else { quote!(#i) };
+            // ((stage 20) a `Copy` value given as it is: a clone of it is clippy's `clone_on_copy`)
+            let copied = cp.param.ty.as_ref().is_some_and(|t| self.copied(&self.ty_of(t)));
+            let given = if has_super && !copied {
+                quote_spanned!(pspan=> ::core::clone::Clone::clone(&#i))
+            } else {
+                quote!(#i)
+            };
             if m == Mutability::Var {
                 fields.push(quote_spanned!(pspan=> #route_default #fvis #i: #kt::KtShared<#t>));
                 field_values.push(quote_spanned!(pspan=> #i: #kt::KtShared::new(#given)));
@@ -250,9 +256,14 @@ impl Gen<'_, '_> {
                         if p.is_var() {
                             made.push(quote_spanned!(pspan=> let mut #i: #t;));
                             self.declare_at(n, snake(&n.name), LocalKind::Var, ty.clone());
+                            let v = if self.copied(&ty) {
+                                quote_spanned!(pspan=> #i)
+                            } else {
+                                quote_spanned!(pspan=> ::core::clone::Clone::clone(&#i))
+                            };
                             field_values.push(quote_spanned!(pspan=> #i: {
                                 let c = #kt::KtVar::new();
-                                c.set(::core::clone::Clone::clone(&#i));
+                                c.set(#v);
                                 ::std::rc::Rc::new(c)
                             }));
                             fields.push(quote_spanned!(pspan=> #[doc(hidden)] pub #i: ::std::rc::Rc<#kt::KtVar<#t>>));
@@ -307,14 +318,19 @@ impl Gen<'_, '_> {
                         };
                         let put = if p.is_var() { quote_spanned!(pspan=> set) } else { quote_spanned!(pspan=> init) };
                         let v = self.expecting(init, &ty, |g| g.value(init));
+                        let held = if self.copied(&ty) {
+                            quote_spanned!(pspan=> #i)
+                        } else {
+                            quote_spanned!(pspan=> ::core::clone::Clone::clone(&#i))
+                        };
                         if after_super {
-                            made.push(quote_spanned!(pspan=> let #i: #t = #v; __kz_v.#i.#put(::core::clone::Clone::clone(&#i));));
+                            made.push(quote_spanned!(pspan=> let #i: #t = #v; __kz_v.#i.#put(#held);));
                             field_values.push(quote_spanned!(pspan=> #i: ::std::rc::Rc::new(#cell::new())));
                         } else {
                             made.push(quote_spanned!(pspan=> let #i: #t = #v;));
                             field_values.push(quote_spanned!(pspan=> #i: {
                                 let c = #cell::new();
-                                c.#put(::core::clone::Clone::clone(&#i));
+                                c.#put(#held);
                                 ::std::rc::Rc::new(c)
                             }));
                         }

@@ -5883,6 +5883,118 @@ param-bounds	DelegatedNode	1	1	ModifierNode
 param-bounds	NodeCell	1	1	ModifierNode
 thread-safe	PlatformPermissions
 thread-safe	UserDirsBackend
+copy	AccessibilityServices
+copy	AlignmentLine
+copy	BackEventCompat
+copy	BeyondBoundsDirection
+copy	BiasAbsoluteAlignment
+copy	BiasAlignment
+copy	BlurType
+copy	CharacterBounds
+copy	Claim
+copy	ClipOp
+copy	ClipboardWatchSupport
+copy	CollectionInfo
+copy	CollectionItemInfo
+copy	ColorPainter
+copy	CompositingStrategy
+copy	ContentDataType
+copy	CornerRadii
+copy	DefaultAccessibilityManager
+copy	DialogProperties
+copy	DisplayMetrics
+copy	DpTouchBoundsExpansion
+copy	DragAndDropTransferAction
+copy	ElevationShadow
+copy	FixedContentRole
+copy	FocusDirection
+copy	FocusState
+copy	Focusability
+copy	FrameRate
+copy	FrameRateCategory
+copy	HapticFeedbackType
+copy	HdrType
+copy	HistoricalChange
+copy	HorizontalAlignmentLine
+copy	ImageRequestSize
+copy	ImeAction
+copy	IndirectPointerEventPrimaryDirectionalMotionAxis
+copy	IndirectPointerEventType
+copy	InputMode
+copy	InputTextSuggestionState
+copy	Insets
+copy	InsetsAnimation
+copy	InsetsKind
+copy	Key
+copy	KeyEvent
+copy	KeyEventType
+copy	KeyModifiers
+copy	KeyShortcut
+copy	KeyboardCapitalization
+copy	KeyboardKind
+copy	KeyboardType
+copy	LayerContent
+copy	LayerGeometry
+copy	LayerOutsets
+copy	LayerTransform
+copy	LayoutNeeds
+copy	LineBounds
+copy	LiveRegionMode
+copy	LoremIpsum
+copy	ManifestPermission
+copy	MenuItemKind
+copy	Move
+copy	NativeLayerHandle
+copy	NativeWindow
+copy	NestedScrollInput
+copy	NestedScrollSource
+copy	NodeKind
+copy	NodeRecording
+copy	PaintingStyle
+copy	PermissionStatus
+copy	PointMode
+copy	PointerButton
+copy	PointerButtons
+copy	PointerEventClassification
+copy	PointerEventPass
+copy	PointerEventTimeoutCancellation
+copy	PointerEventType
+copy	PointerIcon
+copy	PointerId
+copy	PointerKeyboardModifiers
+copy	PointerPrecision
+copy	PointerType
+copy	PopupProperties
+copy	ProcessResult
+copy	Role
+copy	RotaryScrollEvent
+copy	ScrollPosition
+copy	ShadowLight
+copy	SwipeEdge
+copy	SystemBarsBehavior
+copy	SystemBarsType
+copy	SystemTheme
+copy	TextGranularity
+copy	TextHighlightType
+copy	TextToolbarStatus
+copy	ToggleableState
+copy	TouchBoundsExpansion
+copy	TransformOrigin
+copy	TraversalDecision
+copy	TreeOptions
+copy	UserDirectory
+copy	VectorProperty
+copy	Velocity
+copy	VerticalAlignmentLine
+copy	ViewConfiguration
+copy	ViewingDistance
+copy	WheelScrollAmount
+copy	WindowBehavior
+copy	WindowFacts
+copy	WindowId
+copy	WindowManagerLayoutParams
+copy	WindowPlacement
+copy	WindowPopup
 supertraits-only	PlatformTextInputModifierNode
 package	AbsoluteAlignment
 package	AccessibilityAction
@@ -7792,17 +7904,32 @@ package	y
 package	zIndex
 package	zSortedChildren
 package	zoom
+outside	AccessibilityAction	semantics
 outside	AccessibilityManager	platform
+outside	AccessibilityNode	semantics
 outside	AccessibilityServices	platform
+outside	ActionFn	semantics
+outside	AlignmentOffsetPositionProvider	window
 outside	AnyElement	modifier
 outside	ApplicationControl	window::application
+outside	ApproachLayoutModifierNodeImpl	layout
+outside	ApproachMeasureBlock	layout
 outside	AutofillManager	autofill
+outside	AwaitPointerEventScope	input
+outside	BeyondBoundsDirection	focus
+outside	BeyondBoundsLayout	focus
+outside	BeyondBoundsScope	focus
+outside	BitmapRenderer	draw
 outside	BlurNode	draw::modifiers
 outside	BlurScope	draw::modifiers
 outside	BlurType	draw::modifiers
 outside	BlurredEdgeTreatment	draw::modifiers
+outside	BoundsProvider	focus
+outside	BringIntoViewFuture	focus
+outside	BringIntoViewModifierNode	focus
 outside	CacheDrawModifierNode	draw::modifiers
 outside	CacheDrawScope	draw::modifiers
+outside	CanvasState	draw
 outside	CharacterBounds	platform_text_layout
 outside	Claim	single_instance
 outside	ClipDataReader	clipboard
@@ -7810,14 +7937,31 @@ outside	ClipOp	graphics_context
 outside	ClipValue	clipboard
 outside	Clipboard	platform
 outside	ClipboardManager	platform
+outside	CollectionInfo	semantics
+outside	CollectionItemInfo	semantics
+outside	CompositingStrategy	layout
+outside	CompositionLocalConsumerModifierNode	modifier
 outside	ConfigurationValues	configuration
+outside	ContentDataType	semantics
 outside	ContentDrawScope	draw
+outside	ContentType	semantics
+outside	CoreSemanticsModifierNode	semantics
 outside	CornerRadii	graphics_context
 outside	DeepLinks	platform
 outside	DefaultAccessibilityManager	platform
+outside	DefaultBlendMode	draw
+outside	DefaultCameraDistance	layout
+outside	DelegatableNode	modifier
+outside	DelegatedNode	modifier
+outside	Dialog	window
+outside	DialogProperties	window
+outside	DpTouchBoundsExpansion	input
 outside	DragAndDropManager	draganddrop
+outside	DragAndDropModifierNode	draganddrop
 outside	DragAndDropNode	draganddrop
+outside	DragAndDropSourceModifierNode	draganddrop
 outside	DragAndDropStartTransferScope	draganddrop
+outside	DragAndDropTargetModifierNode	draganddrop
 outside	DrawBackgroundModifier	draw::modifiers
 outside	DrawContext	draw::scope
 outside	DrawDragDecoration	draganddrop
@@ -7829,12 +7973,24 @@ outside	DrawTransform	draw::scope
 outside	DrawWithContentModifier	draw::modifiers
 outside	ElevationShadow	graphics_context
 outside	FakePermissions	permissions
+outside	FillableData	semantics
+outside	FlingFuture	input
+outside	FocusChangeCallback	focus
 outside	FocusDirection	focus
+outside	FocusEnterExitBlock	focus
+outside	FocusEnterExitScope	focus
 outside	FocusEventModifierNode	focus
+outside	FocusEventNode	focus
 outside	FocusManager	focus
+outside	FocusOwner	focus
+outside	FocusProperties	focus
 outside	FocusPropertiesModifierNode	focus
+outside	FocusPropertiesNode	focus
+outside	FocusRequesterNode	focus
+outside	FocusRestorerNode	focus
 outside	FocusState	focus
 outside	FocusTargetModifierNode	focus
+outside	FocusTargetNode	focus
 outside	Focusability	focus
 outside	FrameRate	platform
 outside	FrameRateCategory	platform
@@ -7842,44 +7998,108 @@ outside	FrameRateNode	platform
 outside	GestureExclusionNode	platform
 outside	GlobalPositionAwareModifierNode	layout
 outside	GraphicsContext	graphics_context
+outside	GraphicsLayer	draw
+outside	GraphicsLayerProperties	draw
+outside	GraphicsLayerScope	layout
 outside	HapticFeedback	platform
 outside	HapticFeedbackType	platform
 outside	HdrCapabilities	platform
 outside	HdrType	platform
+outside	HistoricalChange	input
+outside	HorizontalAlignmentLine	layout
+outside	HorizontalRuler	layout
+outside	HoverIconModifierNode	input
 outside	IdleTask	idle
 outside	ImeController	platform
+outside	IndexForKey	semantics
+outside	IndirectPointerEvent	input
+outside	IndirectPointerEventPrimaryDirectionalMotionAxis	input
+outside	IndirectPointerEventType	input
+outside	IndirectPointerInputChange	input
+outside	IndirectPointerInputModifierNode	input
 outside	InfiniteOperation	infinite_animation_policy
 outside	InputMode	platform
 outside	InputModeManager	platform
 outside	InputState	input
+outside	InputTextSuggestionState	semantics
 outside	InsetsAnimation	platform
 outside	InsetsKind	platform
+outside	InterceptPlatformTextInput	platform_text_input
+outside	InterceptedKeyInputNode	input
+outside	IsRulerProvided	layout
 outside	KeepScreenOnNode	platform
+outside	KeyHandler	input
+outside	KeyInputModifierNode	input
+outside	KeyInputNode	input
+outside	KeyModifiers	input
 outside	KeyboardKind	media_query
+outside	LayerBlock	layout
 outside	LayerBlockNode	draw::modifiers
 outside	LayerContent	graphics_context
+outside	LayerOutsets	layout
 outside	LayerTransform	graphics_context
 outside	LayoutAwareModifierNode	layout
+outside	LayoutBoundsHolder	layout
+outside	LayoutIdKey	layout
+outside	LayoutIdParentData	layout
 outside	LayoutModifierNode	layout
 outside	LifecycleHook	host
 outside	LineBounds	platform_text_layout
+outside	LiveRegionMode	semantics
+outside	LocalAccessibilityManager	platform
+outside	LocalAutofillManager	autofill
+outside	LocalHdrCapabilities	platform
+outside	LocalInspectionMode	platform
+outside	LocalPinnableContainer	layout
+outside	LocalStrings	strings
+outside	LocalUiMediaScope	media_query
+outside	LocalWindowBehavior	window
+outside	LocalWindowRegistry	window::application
+outside	MIMETYPE_IMAGE_PNG	clipboard
+outside	MIMETYPE_TEXT_HTML	clipboard
+outside	MIMETYPE_TEXT_PLAIN	clipboard
+outside	MIMETYPE_TEXT_URILIST	clipboard
+outside	MeasureFn	layout
 outside	MediaInfo	media_query
 outside	MenuBarScope	window::menu
 outside	MenuItem	window::menu
 outside	MenuItemKind	window::menu
+outside	ModifierLocal	modifier
+outside	ModifierLocalMap	modifier
+outside	ModifierLocalModifierNode	modifier
 outside	Move	display_list
+outside	MultiContentLayout	layout
+outside	MultiContentMeasurePolicy	layout
 outside	NativeLayer	platform
 outside	NativeLayerHandle	platform
 outside	NativeWindow	platform
+outside	NestedScrollDispatcher	input
+outside	NestedScrollNode	input
+outside	NoIntrinsicsMessage	layout
 outside	NoPlatform	platform
+outside	NodeCoordinator	node
 outside	NodeRecording	graphics_context
+outside	ObserverModifierNode	modifier
+outside	OnGloballyPositionedNode	layout
 outside	OnOcclusionsChangedNode	spatial
+outside	OnPlacedNode	layout
+outside	OnPointerEventNode	input
+outside	OnSizeChangedNode	layout
 outside	OnStartTransfer	draganddrop
+outside	OnVisibilityChangedNode	layout
 outside	Overlays	window
+outside	PASSWORD_MANAGER_HINT	clipboard
 outside	PainterNode	draw::painter
 outside	ParentDataModifierNode	layout
+outside	PausedPrecomposition	layout
 outside	PermissionAnswer	permissions
 outside	PermissionProvider	permissions
+outside	Picture	draw
+outside	PinnableContainer	layout
+outside	PinnableContainerRef	layout
+outside	PinnedHandle	layout
+outside	PlaceTarget	layout
+outside	PlacementApproachInProgress	layout
 outside	PlatformCallbacks	platform
 outside	PlatformDragAndDrop	draganddrop
 outside	PlatformHandle	platform
@@ -7893,15 +8113,56 @@ outside	PlatformTextInputSession	platform_text_input
 outside	PlatformTextInputSessionScope	platform_text_input
 outside	PlatformTextLayout	platform_text_layout
 outside	PlatformTextToolbar	platform
+outside	PointMode	draw
+outside	PointerButton	input
+outside	PointerButtons	input
+outside	PointerEvent	input
+outside	PointerEventClassification	input
+outside	PointerEventPass	input
+outside	PointerEventTimeoutCancellation	input
+outside	PointerEventType	input
 outside	PointerIcon	platform
+outside	PointerIconService	input
+outside	PointerId	input
+outside	PointerInputChange	input
 outside	PointerInputModifierNode	input
+outside	PointerKeyboardModifiers	input
 outside	PointerPrecision	media_query
+outside	PointerType	input
+outside	Popup	window
+outside	PopupPositionProviderAtPosition	window
+outside	PopupProperties	window
+outside	ProcessResult	input
+outside	ProgressBarRangeInfo	semantics
 outside	RecordedFrame	display_list
+outside	RectRulers	layout
 outside	RegistrationHandle	spatial
 outside	RelativeLayoutBounds	spatial
+outside	RenderVectorGroup	draw::vector
+outside	RootGroupName	draw::vector
 outside	RootKeyInputNode	focus
+outside	RotaryInputModifierNode	input
+outside	RotaryInputNode	input
+outside	RotaryScrollEvent	input
+outside	Ruler	layout
+outside	RulerCalculation	layout
+outside	RulerProvider	layout
+outside	RulerScope	layout
+outside	RulersBlock	layout
+outside	ScrollAxisRange	semantics
+outside	ScrollByOffsetAction	semantics
+outside	ScrollPosition	semantics
 outside	SecondInstances	single_instance
 outside	SecureWindowNode	platform
+outside	SeenNode	semantics
+outside	SemanticsAction	semantics
+outside	SemanticsActions	semantics
+outside	SemanticsConfiguration	semantics
+outside	SemanticsListener	semantics
+outside	SemanticsModifierNode	semantics
+outside	SemanticsNode	semantics
+outside	SemanticsOwner	semantics
+outside	SemanticsPropertyKey	semantics
 outside	SensitiveContentNode	platform
 outside	SessionFuture	platform_text_input
 outside	ShadowLight	graphics_context
@@ -7910,13 +8171,22 @@ outside	ShellAnswer	shell
 outside	ShellAnswerReader	shell
 outside	ShellBackend	shell
 outside	ShouldStartDragAndDrop	draganddrop
+outside	ShownArea	layout
+outside	ShownAreaMoved	layout
+outside	ShownAreaRef	layout
 outside	SingleInstanceClaim	single_instance
+outside	SlotId	layout
+outside	SlotIdsSet	layout
+outside	SoftKeyboardInterceptionModifierNode	input
 outside	SoftwareKeyboardController	platform
 outside	Strings	strings
+outside	SubcomposeMeasureBlock	layout
+outside	SuspendingPointerInputModifierNode	input
 outside	SwipeEdge	back
 outside	SystemInsets	platform
 outside	SystemInsetsHolder	platform
 outside	SystemTheme	platform
+outside	TestTagNode	semantics
 outside	TextEditingScope	platform_text_input
 outside	TextEditorState	platform_text_input
 outside	TextHighlightType	text_input
@@ -7925,6 +8195,10 @@ outside	TextToolbarAction	platform
 outside	TextToolbarActions	platform
 outside	TextToolbarStatus	platform
 outside	ToggleableState	state
+outside	TouchBoundsExpansion	input
+outside	TraversableNode	modifier
+outside	TraversalDecision	modifier
+outside	TreeOptions	semantics
 outside	UiMediaScope	media_query
 outside	UnplacedAwareModifierNode	layout
 outside	UriHandler	platform
@@ -7932,6 +8206,10 @@ outside	UserDirsBackend	user_dirs
 outside	VectorConfig	draw::vector
 outside	VectorProperty	draw::vector
 outside	Velocity	unit
+outside	VelocityTracker	input
+outside	VelocityTracker1D	input
+outside	VerticalAlignmentLine	layout
+outside	VerticalRuler	layout
 outside	ViewConfiguration	platform
 outside	ViewingDistance	media_query
 outside	WheelScrollAmount	platform
@@ -7941,9 +8219,265 @@ outside	WindowControlNode	activity_window
 outside	WindowFacts	configuration
 outside	WindowId	window::application
 outside	WindowInfo	platform
+outside	WindowInsetsAnimation	layout
+outside	WindowInsetsRulers	layout
 outside	WindowKeyHandlers	host
 outside	WindowPositionArgs	window::application
 outside	WindowProperties	window::application
 outside	WindowRegistry	window::application
 outside	WindowRequest	window::application
 outside	XdgUserDirs	user_dirs
+outside	ZIndexNode	layout
+outside	accessibility_services	platform
+outside	add_group	draw::vector
+outside	add_path	draw::vector
+outside	app_resumed	permissions
+outside	approach_lookahead_measure	layout
+outside	attach_node_base	modifier
+outside	await_cancellation	platform_text_input
+outside	bring_into_view	focus
+outside	bring_layout_into_view	focus
+outside	caret_area	platform_text_layout
+outside	compare_mime_types	clipboard
+outside	current_system_density	platform
+outside	current_system_theme	platform
+outside	decode_text	clipboard
+outside	default_draw_elevation_shadow	graphics_context
+outside	default_draw_image_mask	graphics_context
+outside	default_draw_shadow_path	graphics_context
+outside	default_draw_shape_shadow	graphics_context
+outside	deliver	single_instance
+outside	derived_media_query	media_query
+outside	detach_node_base	modifier
+outside	drag	draganddrop
+outside	draw_into_bitmap	draw
+outside	draw_vector	draw::painter
+outside	encode_text	clipboard
+outside	establish_text_input_session	platform_text_input
+outside	fake_resolver	platform
+outside	file_path_of_uri	clipboard
+outside	file_uri	clipboard
+outside	files_in_uri_list	clipboard
+outside	focus_direction_of	focus
+outside	frame_time_on_beat	host
+outside	is_better_candidate	focus
+outside	is_plain_text_type	clipboard
+outside	is_request_drag_and_drop_transfer_required	draganddrop
+outside	is_rtl_language	strings
+outside	is_stylus_handwriting_supported	platform
+outside	item_at	window::menu
+outside	keep_in_shown_area	layout
+outside	language_tag	strings
+outside	layout_into	layout
+outside	listener_count	clipboard_watch
+outside	media_query	media_query
+outside	modifier_local_of	modifier
+outside	nested_scroll_modifier_node	input
+outside	no_system_insets	platform
+outside	on_lifecycle_changed	host
+outside	on_visibility_changed_node	layout
+outside	pack_floats	util
+outside	pack_ints	util
+outside	pending_draws	draw
+outside	permission_provider	permissions
+outside	permissions_backend	permissions
+outside	primary_clip_changed	clipboard_watch
+outside	remember_component_rect_position_provider	window
+outside	remember_cursor_position_provider	window
+outside	remember_graphics_layer	draw
+outside	remember_popup_position_provider_at_position	window
+outside	remember_text_measurer	text
+outside	render_vector_group	draw::vector
+outside	request_drag_and_drop_transfer	draganddrop
+outside	restarts_input	text_input
+outside	same_items	window::menu
+outside	set_accessibility_services	platform
+outside	set_application_control	window::application
+outside	set_bitmap_renderer	draw
+outside	set_character_palette	platform
+outside	set_permission_provider	permissions
+outside	set_permissions_backend	permissions
+outside	set_second_instance_root	single_instance
+outside	set_shell_backend	shell
+outside	set_single_instance_claim	single_instance
+outside	set_stylus_handwriting_supported	platform
+outside	set_user_dirs_backend	user_dirs
+outside	shadow_path_reach	graphics_context
+outside	shortcut_item	window::menu
+outside	shortcut_matches	window::menu
+outside	show_character_palette	platform
+outside	shown_room	layout
+outside	single_instance_claim	single_instance
+outside	system_resolver	platform
+outside	take	single_instance
+outside	unpack_abs_float1	util
+outside	unpack_abs_float2	util
+outside	unpack_float1	util
+outside	unpack_float2	util
+outside	unpack_int1	util
+outside	unpack_int2	util
+outside	uris_in_uri_list	clipboard
+outside	vector_drawn_into	draw::painter
+outside	visible_parts	platform
+outside	when_app_resumes	permissions
+outside	when_node_released	input
+outside	window_transform	platform_text_layout
+module	AbsoluteAlignment	alignment
+module	Alignment	alignment
+module	AlignmentLine	layout
+module	ApplicationScope	window::application
+module	ApproachIntrinsicMeasureScope	layout
+module	ApproachLayoutModifierNode	layout
+module	ApproachMeasureScope	layout
+module	BackEventCompat	back
+module	BackHandler	back
+module	BiasAbsoluteAlignment	alignment
+module	BiasAlignment	alignment
+module	BitmapPainter	draw::painter
+module	BrushPainter	draw::painter
+module	Canvas	draw
+module	ClipEntry	clipboard
+module	ClipItem	clipboard
+module	ClipMetadata	clipboard
+module	ClipboardChangedEffect	clipboard_watch
+module	ClipboardWatchSupport	clipboard_watch
+module	CollectionPreviewParameterProvider	tooling::preview
+module	ColorPainter	draw::painter
+module	CustomAccessibilityAction	semantics
+module	DefaultAlpha	draw
+module	DisplayFrame	display_list
+module	DisplayList	display_list
+module	DragAndDropEvent	draganddrop
+module	DragAndDropTarget	draganddrop
+module	DragAndDropTransferAction	draganddrop
+module	DragAndDropTransferData	draganddrop
+module	DragData	draganddrop
+module	FirstBaseline	layout
+module	FocusRequester	focus
+module	FrameWindowScope	window::application
+module	FullscreenEffect	window::fullscreen
+module	HorizontalAlignment	alignment
+module	HostHandle	host
+module	IdleScope	idle
+module	IdleWorkQueue	idle
+module	ImageRequestSize	platform
+module	ImeAction	platform
+module	ImeOptions	platform
+module	InfiniteAnimationPolicy	infinite_animation_policy
+module	IntrinsicMeasurable	layout
+module	IntrinsicMeasureScope	layout
+module	KeyEvent	input
+module	KeyEventType	input
+module	KeyShortcut	window::menu
+module	KeyboardCapitalization	platform
+module	KeyboardType	platform
+module	KompozHost	host
+module	KompozWindow	window::application
+module	LastBaseline	layout
+module	Layout	layout
+module	LayoutCoordinates	layout
+module	LayoutNode	node
+module	LocalClipboard	platform
+module	LocalClipboardManager	platform
+module	LocalConfiguration	configuration
+module	LocalContext	configuration
+module	LocalCursorBlinkEnabled	platform
+module	LocalDeepLinks	platform
+module	LocalDensity	platform
+module	LocalDynamicTonalPalette	platform
+module	LocalFocusManager	platform
+module	LocalFontFamilyResolver	platform
+module	LocalHapticFeedback	platform
+module	LocalIdleWorkQueue	idle
+module	LocalImeController	platform
+module	LocalInputModeManager	platform
+module	LocalLayoutDirection	platform
+module	LocalPermissions	permissions
+module	LocalPlatform	platform
+module	LocalSecondInstances	single_instance
+module	LocalSoftwareKeyboardController	platform
+module	LocalSystemInsets	platform
+module	LocalSystemTheme	platform
+module	LocalTextInputService	text_input
+module	LocalTextToolbar	platform
+module	LocalUriHandler	platform
+module	LocalViewConfiguration	platform
+module	LocalWallpaperTonalPalette	platform
+module	LocalWindowFullscreen	window::fullscreen
+module	LocalWindowInfo	platform
+module	LookaheadScope	layout
+module	LoremIpsum	tooling::preview
+module	Measurable	layout
+module	MeasurePolicy	layout
+module	MeasureResult	layout
+module	MeasureScope	layout
+module	MenuScope	window::menu
+module	Modifier	modifier
+module	ModifierNode	modifier
+module	ModifierNodeBase	modifier
+module	ModifierNodeElement	modifier
+module	ModifierNodeImpl	modifier
+module	MotionDurationScale	motion_duration_scale
+module	MultiMeasureLayout	layout
+module	MultiplePermissionsState	permissions
+module	NestedScrollConnection	input
+module	NestedScrollInput	input
+module	NestedScrollSource	input
+module	NodeCx	modifier
+module	NodeHandle	modifier
+module	NodeKind	modifier
+module	Paint	draw
+module	Painter	draw::painter
+module	PaintingStyle	draw
+module	Path	draw::vector
+module	PermissionState	permissions
+module	Permissions	permissions
+module	Placeable	layout
+module	PlacementScope	layout
+module	PointerInputScope	input
+module	PopupPositionProvider	window
+module	Posture	media_query
+module	PrecomposedSlotHandle	layout
+module	PredictiveBackHandler	back
+module	Role	semantics
+module	SecondInstance	single_instance
+module	SecondInstanceHandler	single_instance
+module	SemanticsProperties	semantics
+module	ShadowScope	draw::modifiers
+module	ShellError	shell
+module	SingleWindowApplicationScope	window::application
+module	SlotKey	layout
+module	SubcomposeLayout	layout
+module	SubcomposeLayoutState	layout
+module	SubcomposeMeasureScope	layout
+module	SubcomposeSlotReusePolicy	layout
+module	SystemBarsBehavior	activity_window
+module	SystemBarsType	activity_window
+module	TextEditState	platform
+module	TextGranularity	platform_text_layout
+module	TextInputService	text_input
+module	TextInputSession	text_input
+module	TransformOrigin	layout
+module	VectorPainter	draw::painter
+module	VerticalAlignment	alignment
+module	WindowPlacement	window::application
+module	WindowPopup	window::application
+module	WindowPosition	window::application
+module	WindowScope	window::application
+module	WindowState	window::application
+module	canvas_of_image	draw
+module	current_nested_scroll_input	input
+module	drag_and_drop_transfer_data	draganddrop
+module	exit_application	window::application
+module	is_system_in_dark_theme	platform
+module	measure_policy	layout
+module	open_uri_for_result	shell
+module	remember_multiple_permissions_state	permissions
+module	remember_permission_state	permissions
+module	remember_vector_painter	draw::painter
+module	remember_vector_painter_content	draw::vector
+module	remember_window_state	window::application
+module	show_in_folder	shell
+module	user_directory	user_dirs
+module	user_directory_path	user_dirs
+module	with_nested_scroll_input	input

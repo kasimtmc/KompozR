@@ -1155,6 +1155,8 @@ alias	NavHostSizeTransform	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStac
 alias	NavTransitionScope	AnimatedContentTransitionScope<NavBackStackEntry>
 alias	TypeMap	KtMap<KType, NavType>
 base	NavType	NavTypeImpl	0	NavType	5	is_nullable_allowed	put	get	parse_value	serialize_as_value	1	isNullableAllowed	1	Value
+copy	PopUpToBuilder
+copy	RouteClass
 supertraits-only	NavigatorExtras
 package	AnyRoute
 package	Bundle

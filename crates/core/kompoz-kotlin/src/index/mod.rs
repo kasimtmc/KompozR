@@ -90,10 +90,28 @@ pub static PACKAGES: Table<(&str, &str)> = Table(|i| &i.packages);
 /// package the umbrella crate's prelude takes from one by name: (the name, that crate). Another crate's is named by
 /// its path where the prelude is the scope.
 pub static PRELUDE_PICKS: Table<(&str, &str)> = Table(|i| &i.prelude_picks);
-/// (stage 20) The public types of the crates' Kotlin packages the umbrella's prelude doesn't bring into scope, sorted:
-/// (name, crate, its module — `ClipboardManager`, `kompoz_ui`, `platform` —). The Kotlin syntax names them bare, as
-/// Compose code does; the generated Rust names them by their paths.
+/// (stage 20) The public items of the crates' Kotlin packages the umbrella's prelude doesn't bring into scope — types,
+/// free functions, values —, sorted: (Rust's name, crate, the public module a path reaches it by — `ClipboardManager`,
+/// `kompoz_ui`, `platform`; `Dialog`, `kompoz_ui`, `window` —). The Kotlin syntax names them bare, as Compose code
+/// does; the generated Rust names them by their paths.
 pub static OUTSIDE: Table<(&str, &str, &str)> = Table(|i| &i.outside);
+
+/// (stage 20) The public items of the crates' Kotlin packages the umbrella's prelude brings into scope, by the public
+/// module a path reaches each by: (Rust's name, crate, module — `FocusRequester`, `kompoz_ui`, `focus` —). What an
+/// import may name them by (`import dev.kompozr.ui.focus.FocusRequester`); the generated Rust names them bare.
+pub static MODULES: Table<(&str, &str, &str)> = Table(|i| &i.modules);
+
+/// (stage 20) The modules of each crate a Kotlin import may name, by [`kompoz_api_index::importable_module`]'s rule
+/// (the catalog's too): (crate, module).
+pub static IMPORTABLE: Table<(&str, &str)> = Table(|i| &i.importable);
+
+/// (stage 20) The API's public types that are `Copy` (derived or implemented; not generic), sorted.
+pub static COPY: Table<&str> = Table(|i| &i.copy);
+
+/// (stage 20) Whether the API's type `name` is `Copy` ([`COPY`]).
+pub fn is_copy(name: &str) -> bool {
+    COPY.get().binary_search(&name).is_ok()
+}
 
 /// (stage 20) Where a public type the prelude doesn't bring into scope is: (crate, module) — one crate's only (a name
 /// several crates have outside the prelude is left to rustc).

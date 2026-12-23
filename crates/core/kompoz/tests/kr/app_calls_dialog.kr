@@ -1,0 +1,13 @@
+// A file showing the call coming in (Konrul's): window's Dialog imported by its module path, as its Rust path is.
+package com.example.appcalls
+
+import dev.kompozr.material3.*
+import dev.kompozr.ui.window.Dialog
+
+@Kompozable
+fun ImportedCalls(app: CallApp) {
+    val c = app.incomingCall()
+    if (c != null) {
+        Dialog(onDismissRequest = { app.dismissCall() }) { Text("dosyadan: ${c!!.caller()}") }
+    }
+}

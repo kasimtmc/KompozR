@@ -489,6 +489,14 @@ fn-bounds	json		process_params	1	T	Saveable
 fn-bounds	json		try_process_params	1	T	Saveable
 alias	JsCallback	Rc<dyn Fn(String)>
 alias	WebEngineFactory	Rc<dyn Fn(EngineEvents, &EngineContext) -> Option<Box<dyn WebEngine>>>
+copy	CookieManager
+copy	EngineContext
+copy	HTTPCookieSameSitePolicy
+copy	KLogSeverity
+copy	LoadingState
+copy	LoadingStateLoading
+copy	PointerKind
+copy	WebViewFileReadType
 package	ConsoleBridge
 package	Cookie
 package	CookieManager
@@ -642,6 +650,8 @@ package	write
 outside	EngineContext	engine
 outside	EngineEvent	engine
 outside	EngineEvents	engine
+outside	IntoJsMessageHandler	
+outside	JsCallback	
 outside	JsonError	json
 outside	JsonValue	json
 outside	PointerKind	engine
@@ -649,3 +659,19 @@ outside	WebCookieStore	engine
 outside	WebEngine	engine
 outside	WebEngineFactory	engine
 outside	WebFrame	engine
+outside	decode_from_string	json
+outside	encode_to_string	json
+outside	has_web_engine_factory	engine
+outside	http_date	
+outside	log	engine
+outside	make_web_engine	engine
+outside	pointer_icon_of_css	engine
+outside	quote	json
+outside	quoted	json
+outside	set_web_cookie_store	engine
+outside	set_web_engine_factory	engine
+outside	try_process_params	json
+outside	web_cookie_store	engine
+outside	web_state_saver	
+module	data_to_json_string	json
+module	process_params	json

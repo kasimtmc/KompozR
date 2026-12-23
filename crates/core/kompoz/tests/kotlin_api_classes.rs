@@ -7,7 +7,6 @@
 mod common;
 
 use kompoz::prelude::*;
-use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
 
 kompoz! {
     data class Tri(val inset: Float = 0f) : Shape {

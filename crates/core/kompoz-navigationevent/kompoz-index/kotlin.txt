@@ -223,6 +223,10 @@ base	NavigationEventHandler	NavigationEventHandlerCallbacks	0	NavigationEventHan
 param-bounds	ComposeNavigationEventHandler	1	1	NavigationEventInfo
 param-bounds	NavigationEventHandler	1	1	NavigationEventInfo
 param-bounds	NavigationEventState	1	1	NavigationEventInfo
+copy	NavigationEvent
+copy	NavigationEventInfoNone
+copy	NavigationEventTransitionState
+copy	NavigationEventTransitionStateInProgress
 package	DirectNavigationEventInput
 package	DynEq
 package	LocalNavigationEventDispatcherOwner

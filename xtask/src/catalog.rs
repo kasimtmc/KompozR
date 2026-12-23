@@ -694,28 +694,18 @@ fn parse_submodules(lib: &str) -> Vec<Submodule> {
     out
 }
 
-/// What a crate's Kotlin index fragment says of its package and the modules an import may name: a module the
-/// index records a type outside the prelude in (`outside`), or a free item that isn't a method (kompoz-kotlin's
-/// `names::module_known`).
+/// What a crate's Kotlin index fragment says of its package and the modules an import may name: the rule
+/// kompoz-kotlin's imports follow, shared (`kompoz_api_index::importable_module`: a module an `outside` or `module`
+/// record names, or one a free item reached by a public path is in).
 fn parse_kotlin_index(text: &str) -> KotlinIndex {
     let mut k = KotlinIndex::default();
     for line in text.lines().filter(|l| kompoz_api_index::is_record(l)) {
-        let fields: Vec<String> =
-            kompoz_api_index::fields(line).map(|f| kompoz_api_index::unescape(f).into_owned()).collect();
-        match fields.first().map(String::as_str) {
-            Some("package") => k.has_package = true,
-            Some("outside") => {
-                if let Some(m) = fields.get(2).filter(|m| !m.is_empty()) {
-                    k.modules.insert(m.clone());
-                }
-            }
-            Some("item") => {
-                let (kind, module, owner) = (&fields[3], &fields[4], &fields[5]);
-                if owner.is_empty() && kind != "Method" && !module.is_empty() {
-                    k.modules.insert(module.clone());
-                }
-            }
-            _ => {}
+        let fields: Vec<&str> = kompoz_api_index::fields(line).collect();
+        if fields.first() == Some(&"package") {
+            k.has_package = true;
+        }
+        if let Some(m) = kompoz_api_index::importable_module(&fields) {
+            k.modules.insert(m.to_string());
         }
     }
     k
@@ -1224,16 +1214,18 @@ pub mod prelude {
     fn kotlin_modules_are_those_an_import_may_name() {
         let text = "kompoz-kotlin-index 1
 crate\tkompoz_material3
-item\tPullToRefreshBox\tPullToRefreshBox\tFunction\tpulltorefresh\t\t\tNone\t()\tKOMPOZABLE
+item\tPullToRefreshBox\tPullToRefreshBox\tFunction\tpulltorefresh\t\t\tNone\t()\tKOMPOZABLE|REACHABLE
 item\tHorizontalMultiBrowseCarousel\tHorizontalMultiBrowseCarousel\tFunction\tcarousel::carousel\t\t\tNone\t()\t
-item\tshape\tshape\tMethod\tchip\tChipDefaults\t\tNone\tShape\t
+item\tshape\tshape\tMethod\tchip\tChipDefaults\t\tNone\tShape\tREACHABLE
 outside\tClipboardManager\tplatform
+module\tFocusRequester\tfocus
 package\tPullToRefreshBox
 ";
         let k = parse_kotlin_index(text);
         assert!(k.has_package);
         assert!(k.modules.contains("pulltorefresh"));
         assert!(k.modules.contains("platform"));
+        assert!(k.modules.contains("focus"));
         assert!(!k.modules.contains("carousel"));
         assert!(!k.modules.contains("chip"));
     }

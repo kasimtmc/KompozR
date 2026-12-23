@@ -121,7 +121,7 @@ Her paket Rust'ta `kompoz`'un bir modülüdür (`kompoz-material3`, sözcükleri
 | çekirdek paketin bir modülünden bir öge | `use kompoz::foundation::lazy::LazyColumn;` | `import dev.kompozr.foundation.LazyColumn` |
 | ön yüklemenin getirmediği bir tür | `use kompoz::ui::platform::ClipboardManager;` | `import dev.kompozr.ui.platform.ClipboardManager` |
 
-Bir Kotlin paketinde, hangi Rust modülünde olursa olsun, paketin bütün herkese açık adları vardır: `dev.kompozr.material3.HorizontalMultiBrowseCarousel`, `kompoz::material3::carousel::HorizontalMultiBrowseCarousel`'dır. Bir Kotlin içe aktarması ön yüklemenin dışındaki bir türün Rust modülünü de, Rust yolunun yaptığı gibi (`dev.kompozr.ui.platform.ClipboardManager`), kataloğun Kotlin biçimini verdiği bir alt modülü de (`dev.kompozr.material3.pulltorefresh.*`) adlandırabilir. Kotlin'in içe aktarmaları denetlenir ama gerekmez: olmayan bir paketin ya da adın içe aktarılması doğrusunu söyleyen bir hatadır; adlar ise `.kr` dosyasını okuyan Rust modülünden gelir (onun `use kompoz::prelude::*` satırından; 14. bölüm).
+Bir Kotlin paketinde, hangi Rust modülünde olursa olsun, paketin bütün herkese açık adları vardır: `dev.kompozr.material3.HorizontalMultiBrowseCarousel`, `kompoz::material3::carousel::HorizontalMultiBrowseCarousel`'dır. Bir Kotlin içe aktarması bir adın Rust modülünü de, Rust yolunun yaptığı gibi, ad ön yüklemede olsun olmasın adlandırabilir (`dev.kompozr.ui.platform.ClipboardManager`, `dev.kompozr.ui.focus.FocusRequester`, `dev.kompozr.ui.input.PointerEventType`, `dev.kompozr.ui.window.Dialog`; özel bir modülün tanımladığı bir ad için onu açık eden genel modül), kataloğun Kotlin biçimini verdiği bir alt modülü de (`dev.kompozr.material3.pulltorefresh.*`) adlandırabilir. Kotlin'in içe aktarmaları denetlenir ama gerekmez: olmayan bir paketin ya da adın içe aktarılması doğrusunu söyleyen bir hatadır; adlar ise `.kr` dosyasını okuyan Rust modülünden gelir (onun `use kompoz::prelude::*` satırından; 14. bölüm).
 
 Aynı ekran iki yazımda, kullandığı her adı alarak (Rust dosyası ön yüklemesiz):
 
@@ -204,7 +204,7 @@ pub fn Shelf() {
 }
 ```
 
-**Ön yüklemenin getirmediği bir tür.** Bazı herkese açık türler ön yüklemede yoktur (`ClipboardManager`, `FocusManager`, `FocusDirection`, …). Rust onları yoluyla ya da yolunun bir `use` satırıyla anar. Kotlin kodu onları, içe aktarmasıyla da onsuz da yalın adıyla yazar: Kotlin ön ucu, türün yazıldığı her yerde (bir parametrenin, bir değişkenin, bir dönüş türünün) ürettiği Rust'a yollarını yazar:
+**Ön yüklemenin getirmediği bir tür.** Bazı herkese açık türler ön yüklemede yoktur (`ClipboardManager`, `FocusManager`, `FocusDirection`, `PointerEventType`, …), bazı işlevlerle değerler de (pencerenin `Dialog`'u ve `Popup`'ı, `isRtlLanguage`, …). Rust onları yoluyla ya da yolunun bir `use` satırıyla anar. Kotlin kodu onları, içe aktarmasıyla da onsuz da yalın adıyla yazar: Kotlin ön ucu, türün yazıldığı her yerde (bir parametrenin, bir değişkenin, bir dönüş türünün, bir sınıfın üst türünün, geçersiz kılınan bir yöntemin imzasının) ve işlevin çağrıldığı her yerde ürettiği Rust'a yollarını yazar; bu yüzden `.kr` dosyasını okuyan Rust modülünün onları `use` etmesi gerekmez:
 
 <!-- example: kr/getting_started/outside.kr -->
 ```kotlin

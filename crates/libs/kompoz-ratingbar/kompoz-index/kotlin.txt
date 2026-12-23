@@ -38,6 +38,8 @@ item	inActiveColor	in_active_color	Method		RatingBarStyle		Ref	Option<Color>	NAM
 item	step	step	Method		StepSize		Ref	f32	REACHABLE
 item	strokeColor	stroke_color	Method		RatingBarStyle		Ref	Option<Color>	NAMED|REACHABLE
 item	width	width	Method		RatingBarStyle		Ref	Option<f32>	NAMED|REACHABLE
+copy	RatingBarStyle
+copy	StepSize
 package	RatingBar
 package	RatingBarStyle
 package	StepSize
@@ -47,3 +49,4 @@ package	inActiveColor
 package	step
 package	strokeColor
 package	width
+outside	calculate_stars	
