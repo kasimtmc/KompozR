@@ -530,7 +530,17 @@ async fn steps(
     // (stage 17 V6a) Adaptive streams, their variants and offline downloads, from the xtask's stream server (ExoPlayer's
     // alone on Android: the MediaCodec engine plays progressive media).
     if mediacodec {
-        say("the MediaCodec engine: adaptive streams and downloads are ExoPlayer's, not checked");
+        // (stage 20) Asked of the MediaCodec engine, an adaptive stream fails at once with a source error saying it is
+        // ExoPlayer's (nothing read: the manifest's name tells it).
+        let hls = "http://127.0.0.1:9/kompoz-media-check/master.m3u8";
+        let refused = open(p, hls, Vec::new()).await;
+        ensure!(
+            matches!(p.error(), Some(VideoPlayerError::SourceError { ref message }) if message.contains("ExoPlayer")),
+            "an HLS stream on the MediaCodec engine: {refused:?}"
+        );
+        say(
+            "the MediaCodec engine: an HLS stream refused, saying it is ExoPlayer's; streams and downloads not checked",
+        );
     } else {
         super::streams::steps(p).await?;
     }

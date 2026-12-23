@@ -1,12 +1,12 @@
-//! `cargo xtask android media-check`: the media player's engine on Android (Media3's ExoPlayer through
-//! KompozMediaPlayer) checked on a device or an emulator: the showcase's app installed and started with its media
-//! check asked for (a file `kompoz-media-check` in its files: examples/showcase/src/media_check.rs), its bundled clips
-//! played, its log followed until the check says "passed" or "FAILED". Beside them, a fixture made here with ffmpeg
-//! (3 s of VP8 with a key frame every 500 ms, two Vorbis tones in English and French, Turkish SubRip subtitles, in
-//! Matroska: nothing downloaded) pushed into its files (subtitle cues, a key-frame seek), and an HTTP server of this
-//! task's own serving it through `adb reverse` (127.0.0.1 on the device, cleartext the showcase allows for it alone),
-//! refusing any request without the header `X-Kompoz-Check: v2` (the headers on every request: the media's and each
-//! range the player reads).
+//! `cargo xtask android media-check`: the media player's engines on Android (Media3's ExoPlayer through
+//! kompoz-media-exoplayer's KompozMediaPlayer, KompozR's own MediaCodec engine) checked on a device or an emulator: the
+//! showcase's app installed and started with its media check asked for (a file `kompoz-media-check` in its files:
+//! examples/showcase/src/media_check.rs), its bundled clips played, its log followed until the check says "passed" or
+//! "FAILED". Beside them, a fixture made here with ffmpeg (3 s of VP8 with a key frame every 500 ms, two Vorbis tones
+//! in English and French, Turkish SubRip subtitles, in Matroska: nothing downloaded) pushed into its files (subtitle
+//! cues, a key-frame seek), and an HTTP server of this task's own serving it through `adb reverse` (127.0.0.1 on the
+//! device, cleartext the showcase allows for it alone), refusing any request without the header `X-Kompoz-Check: v2`
+//! (the headers on every request: the media's and each range the player reads).
 //!
 //! The media session and library (stage 17 V6b, V6c): the app's own steps drive its Media3 session through the
 //! system's media session service and browse and play its library through a browser bound to its playback service
@@ -35,8 +35,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const PACKAGE: &str = "dev.kompozr.showcase";
-/// The playback service (`:kompoz-media`'s), as the device names it.
-const SERVICE: &str = "dev.kompozr.showcase/dev.kompozr.media.KompozPlaybackService";
+/// The playback service (`:kompoz-media-session`'s), as the device names it.
+const SERVICE: &str = "dev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackService";
 /// The browsers' actions it answers.
 const BROWSER_ACTIONS: [&str; 2] =
     ["android.media.browse.MediaBrowserService", "androidx.media3.session.MediaLibraryService"];
@@ -697,10 +697,11 @@ mod tests {
 
     #[test]
     fn the_service_is_found_by_its_component() {
-        let output = "dev.kompozr.other/.Player\ndev.kompozr.showcase/dev.kompozr.media.KompozPlaybackService\n";
+        let output =
+            "dev.kompozr.other/.Player\ndev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackService\n";
         assert!(lists(output, SERVICE));
         assert!(!lists("No services found\n", SERVICE));
-        assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.KompozPlaybackServiceX\n", SERVICE));
+        assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackServiceX\n", SERVICE));
     }
 
     #[test]

@@ -118,11 +118,12 @@ val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
     outputs.upToDateWhen { false }
 }
 
-// (the app's manifest's part for the media library, where it has one and its crate the library: Android Auto's
-// listing, which names :kompoz-media's resource)
+// (the app's manifest's part for the media session, where it has one and its crate the library: Android Auto's
+// listing, which names :kompoz-media-session's resource; the kompoz tool merges `src/<library>/AndroidManifest.xml`
+// the same way without Gradle)
 @Suppress("UNCHECKED_CAST")
-val mediaManifest: File? = file("src/media/AndroidManifest.xml")
-    .takeIf { it.isFile && ":kompoz-media" in gradle.extra["kompozrModules"] as List<String> }
+val mediaManifest: File? = file("src/media-session/AndroidManifest.xml")
+    .takeIf { it.isFile && ":kompoz-media-session" in gradle.extra["kompozrModules"] as List<String> }
 
 androidComponents {
     onVariants { variant ->

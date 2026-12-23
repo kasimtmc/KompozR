@@ -202,6 +202,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-control", &[Linux, Windows, Macos]),
     ("kompoz-media-dash", &[Android]),
     ("kompoz-media-engine", &[Macos, Web]),
+    ("kompoz-media-exoplayer", &[Android]),
     ("kompoz-media-hls", &[Android]),
     // (its video_surface test through OpenGL ES: kompoz-gpu-gles, a dev-dependency on Linux and Android)
     ("kompoz-media-player", &[Linux, Android]),

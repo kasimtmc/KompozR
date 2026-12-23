@@ -25,3 +25,8 @@ workspace = true
 kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
 # (stage 20: a KompozR library, registered as it is linked)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+
+# (stage 20) Android plays HLS through Media3's module (this crate's `android/` Gradle module) in ExoPlayer: its
+# engine comes with it (kompoz-media's own MediaCodec engine plays no adaptive stream)
+[target.'cfg(target_os = "android")'.dependencies]
+kompoz-media-exoplayer = { path = "../kompoz-media-exoplayer", version = "0.4.0" }

@@ -10,7 +10,7 @@
 //! | Windows | Media Foundation's media engine in frame-server mode, KompozR's own decoders as its transforms (`windows`) |
 //! | macOS | AVFoundation's player, its frames through a video output, KompozR's own engine where it decodes nothing (`macos`) |
 //! | Web | an HTML `<video>` per session, KompozR's own player (WebCodecs, its decoders in a worker) where the browser decodes nothing, adaptive streams over Media Source Extensions (`web`; its JavaScript the page's as the library is linked) |
-//! | Android | Media3's ExoPlayer (the `:kompoz-media` Gradle module beside this crate), the NDK's MediaCodec for KompozR's own engine ([`android`]) |
+//! | Android | KompozR's own engine on the NDK's MediaCodec ([`android`]; its Java side the `:kompoz-media` Gradle module beside this crate, no AndroidX, no Media3); Media3's ExoPlayer where the app adds kompoz-media-exoplayer (the `media-exoplayer` feature), which registers itself here |
 //! | headless | KompozR's own engine for what it decodes, the clock for the other local media ([`headless`]) |
 //!
 //! The library registers itself as it is linked (kompoz-platform-sys's `library!`): its start hook sets the
@@ -97,7 +97,13 @@ fn info() -> String {
         Some(PlatformKind::Windows) => "Media Foundation's media engine, KompozR's own decoders as its transforms",
         Some(PlatformKind::MacOs) => "AVFoundation, KompozR's own engine where it decodes nothing",
         Some(PlatformKind::Web) => "the browser's <video>, KompozR's own player (WebCodecs) where it decodes nothing",
-        Some(PlatformKind::Android) => "Media3 ExoPlayer, the NDK's MediaCodec for KompozR's own engine",
+        #[cfg(target_os = "android")]
+        Some(PlatformKind::Android) if android::exoplayer_engine_registered() => {
+            "Media3 ExoPlayer (kompoz-media-exoplayer), the NDK's MediaCodec for KompozR's own engine"
+        }
+        Some(PlatformKind::Android) => {
+            "KompozR's own on the NDK's MediaCodec (no ExoPlayer: kompoz-media-exoplayer isn't in the app)"
+        }
         _ => "none (no platform started)",
     };
     format!("media engine: {engine}")

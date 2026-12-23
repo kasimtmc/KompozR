@@ -47,6 +47,7 @@ crate	kompoz-media-control	0.4.0	library	media-control	0.4.0
 crate	kompoz-media-dash	0.4.0	library	media-streaming	0.4.0
 crate	kompoz-media-effect	0.4.0	library	media	0.4.0
 crate	kompoz-media-engine	0.4.0	library	media	0.4.0
+crate	kompoz-media-exoplayer	0.4.0	library	media-exoplayer	0.4.0
 crate	kompoz-media-hls	0.4.0	library	media-streaming	0.4.0
 crate	kompoz-media-player	0.4.0	library	media	0.4.0
 crate	kompoz-media-session	0.4.0	library	media-control	0.4.0
@@ -95,9 +96,11 @@ android	kompoz-authentication	android	dev.kompozr.authentication	29	36	0
 android	kompoz-camera	android	dev.kompozr.camera	29	36	0
 android	kompoz-filekit	android	dev.kompozr.filekit	29	36	0
 android	kompoz-haptics	android	dev.kompozr.haptics	29	36	0
-android	kompoz-media	android	dev.kompozr.media	29	36	4	androidx.media3:media3-database:1.11.1	androidx.media3:media3-datasource:1.11.1	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
+android	kompoz-media	android	dev.kompozr.media	29	36	0
 android	kompoz-media-dash	android	dev.kompozr.media.dash	29	36	1	androidx.media3:media3-exoplayer-dash:1.11.1
+android	kompoz-media-exoplayer	android	dev.kompozr.media.exoplayer	29	36	3	androidx.media3:media3-database:1.11.1	androidx.media3:media3-datasource:1.11.1	androidx.media3:media3-exoplayer:1.11.1
 android	kompoz-media-hls	android	dev.kompozr.media.hls	29	36	1	androidx.media3:media3-exoplayer-hls:1.11.1
+android	kompoz-media-session	android	dev.kompozr.media.session	29	36	2	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
 android	kompoz-media-smoothstreaming	android	dev.kompozr.media.smoothstreaming	29	36	1	androidx.media3:media3-exoplayer-smoothstreaming:1.11.1
 android	kompoz-notifications	android	dev.kompozr.notifications	29	36	0
 android	kompoz-platform	android	dev.kompozr	29	36	0

@@ -1,0 +1,38 @@
+[package]
+name = "kompoz-media-exoplayer"
+description = "KompozR's ExoPlayer engine on Android (stage 20, out of kompoz-media): Media3's ExoPlayer behind kompoz-media-engine's contract — progressive media, the adaptive streams' modules beside it (HLS, DASH, Smooth Streaming), KompozR's own decoders as its renderers, a disk cache and the offline downloads —, registered with kompoz-media as it is linked; without it Android plays through KompozR's own MediaCodec engine, with no AndroidX and no Media3 in the app"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media.exoplayer"
+min-sdk = 29
+compile-sdk = 36
+maven = [
+    "androidx.media3:media3-database:1.11.1",
+    "androidx.media3:media3-datasource:1.11.1",
+    "androidx.media3:media3-exoplayer:1.11.1",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the MediaCodec engine it registers beside, and hands what Media3 doesn't read; what both engines hand Java)
+kompoz-media = { path = "../kompoz-media", version = "0.4.0" }
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
+# (stage 20: a KompozR library — its engine registered by its hooks — over JNI on Android)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+
+# (Android's: the downloads' list as a state, the renderer's hardware buffers' import)
+[target.'cfg(target_os = "android")'.dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-video = { path = "../kompoz-video", version = "0.4.0" }

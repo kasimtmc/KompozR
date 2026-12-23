@@ -5,6 +5,46 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### ExoPlayer is a library of its own (stage 20, breaking)
+
+- `media` alone no longer brings Media3 on Android: since 0.4.0 the MediaCodec engine's Java side
+  (`KompozMediaCodecSupport`: `content://` media, HTTP reads, the audio focus) was in `:kompoz-media` beside Media3's
+  ExoPlayer, datasource, database and session, so an app that left the module out to carry no Google library lost
+  `content://` media (a gallery's MediaStore videos) and the audio focus. `:kompoz-media` now holds
+  `KompozMediaCodecSupport` alone and lists no Maven artifact: an app with `media` and nothing else ships no
+  androidx.media3 class and plays through KompozR's own MediaCodec engine.
+- `kompoz-media-exoplayer`, a new KompozR library (feature `media-exoplayer` of `kompoz`; `full` has it): Media3's
+  ExoPlayer as Android's engine — the engine's Rust (`media3`, the player, KompozR's decoders as its renderers, the
+  offline downloads) and its Kotlin in `dev.kompozr.media.exoplayer` (`KompozMediaPlayer`, `KompozVideoRenderer`,
+  `KompozAudioRenderer`, `KompozMediaDownloads`, …), its Gradle module `:kompoz-media-exoplayer` with
+  media3-exoplayer, -datasource and -database. It registers its engine with kompoz-media as it is linked
+  (`kompoz_media::android::register_exoplayer_engine`, from its JNI hook once its classes are found):
+  `AndroidEngine::Auto` is ExoPlayer with it, KompozR's MediaCodec engine without it. Elsewhere it builds to its
+  plain `media3` module and registers nothing.
+- `media-streaming` enables `media-exoplayer` (Android plays HLS, DASH and Smooth Streaming through Media3's modules
+  in ExoPlayer; kompoz-media-hls, -dash and -smoothstreaming depend on kompoz-media-exoplayer on Android). Without
+  ExoPlayer, what only it does says so instead of failing quietly: `AndroidEngine::ExoPlayer` fails naming the library
+  and feature to add, an HLS, DASH or Smooth Streaming URI opened on the MediaCodec engine fails at once with a source
+  error saying it is ExoPlayer's, and `MediaDownloads.download` is refused with a log line saying the same. The media
+  check (`cargo xtask android media-check --engine mediacodec`) checks the stream's error.
+- The media session moved to `media-control`'s crate: `kompoz-media-session` has an Android module of its own,
+  `:kompoz-media-session` (media3-session, and media3-exoplayer for the playback service's own player that resumes
+  playback with the app's process gone), with `KompozMediaSession`, `KompozMediaLibrary`, `KompozMediaLibraryCheck`,
+  `KompozPlaybackService`, `KompozArtworkProvider` and Android Auto's description, in `dev.kompozr.media.session`. It
+  shows either engine's playback. The showcase's Android Auto entry moved to
+  `app/src/media-session/AndroidManifest.xml`.
+- Breaking:
+  - Kotlin: `dev.kompozr.media.KompozMediaPlayer` and the engine's other classes are in `dev.kompozr.media.exoplayer`;
+    `dev.kompozr.media.KompozPlaybackService`, `KompozMediaSession`, `KompozMediaLibrary`, `KompozMediaLibraryCheck`,
+    `LibraryNode` and `KompozArtworkProvider` in `dev.kompozr.media.session` (an app's manifest naming the service
+    names the new class; the system's media browsers find it by its intent filters as before).
+  - Rust: `kompoz_media::android::media3` is `kompoz_media_exoplayer::media3` (`kompoz::media_exoplayer::media3`);
+    what both engines hand Java — `VideoDescription`, `headers_bytes`, `texts_bytes`, `named_ogg_video` — is
+    `kompoz_media::android::wire`, re-exported by `media3`.
+  - An app with `media` alone on Android plays through the MediaCodec engine where it played through ExoPlayer
+    (add `media-exoplayer` to keep ExoPlayer); an app with `media-control` but not `media-exoplayer` keeps its media
+    session and Android Auto on the MediaCodec engine.
+
 ### Fixes
 
 - `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,

@@ -143,7 +143,7 @@ pub trait PlatformMediaSession {
     fn release(&self);
 }
 
-/// The platform's session maker (kompoz-platform's for Android and the web).
+/// The platform's session maker (this library's own for Android and the web).
 pub type PlatformMediaSessionFactory = Rc<dyn Fn() -> Rc<dyn PlatformMediaSession>>;
 
 kompoz_runtime::tls::thread_local! {

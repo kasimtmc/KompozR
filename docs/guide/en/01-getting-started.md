@@ -84,9 +84,10 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `preview` | Previews (`#[preview]`, `@Preview`) | |
 | `video` | Video frames and their drawing | |
 | `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |
-| `media` | The media engine over each platform's own, the player, the audio player, effects, the transformer | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR's own decoders, one by one (AV1 needs nasm to build); `media-codecs` all of them; enables `video`, `filekit` |
-| `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media` |
-| `media-control` | The system's media controls, a playback's media session | enables `media` |
+| `media` | The media engine over each platform's own (on Android KompozR's own on MediaCodec: no AndroidX, no Media3), the player, the audio player, effects, the transformer | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR's own decoders, one by one (AV1 needs nasm to build); `media-codecs` all of them; enables `video`, `filekit` |
+| `media-exoplayer` | Media3's ExoPlayer as Android's media engine: adaptive streams, offline downloads, a disk cache (nothing elsewhere) | enables `media` |
+| `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media`, `media-exoplayer` |
+| `media-control` | The system's media controls, a playback's media session (on Android Media3's session library) | enables `media` |
 | `secrets` | The secret store | |
 | `folder-watch` | Watching folders | |
 | `storage-volumes` | Storage volumes | |

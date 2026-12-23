@@ -368,9 +368,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
   formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
-  error saying so. Android's is Media3's ExoPlayer (1.11), from KompozR's `:kompoz-media` Gradle module (the
-  showcase's and `kompoz new --android`'s include it), or KompozR's own MediaCodec engine (in an app without
-  it, or when asked for: "Android has two engines" below). Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
+  error saying so. Android's is KompozR's own MediaCodec engine (the `media` library's: no AndroidX, no Media3), or
+  Media3's ExoPlayer (1.11) where the app adds the `media-exoplayer` library (kompoz-media-exoplayer, its
+  `:kompoz-media-exoplayer` Gradle module): "Android has two engines" below. Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
   `<video>` per session.
 - Frames go to the GPU as the decoder gave them (stage 17 V7): YCbCr (4:2:0, 8 to 16 bits) made RGB by the renderer
@@ -596,12 +596,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   media-check [--engine exoplayer|mediacodec]`) and have been tried by hand on one phone (Xiaomi 14 Ultra).
 - Android has two engines (stage 17 V8), chosen by `AndroidEngine` (`EngineConfig.android_engine`,
   `create_media_playback_state(android_engine = …)`, or app-wide `set_default_android_engine`): ExoPlayer
-  (`:kompoz-media` and its AndroidX Media3 libraries) and KompozR's own MediaCodec engine (the NDK's MediaExtractor,
-  MediaCodec and AAudio: no Google or AndroidX library in the app). `Auto` (the default) is ExoPlayer when the app's
-  Gradle project includes `:kompoz-media`, else MediaCodec; asking for ExoPlayer without that module fails with an
-  error saying so. What only ExoPlayer does: HLS, DASH and Smooth Streaming, offline downloads, the disk cache
-  (`CacheConfig`), the media session and Android Auto (`:kompoz-media`'s), gapless playlists (MediaCodec's next item is
-  opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The MediaCodec
+  (stage 20: the `media-exoplayer` library, kompoz-media-exoplayer, its `:kompoz-media-exoplayer` module and its
+  AndroidX Media3 libraries; `media-streaming` brings it) and KompozR's own MediaCodec engine (the `media` library's:
+  the NDK's MediaExtractor, MediaCodec and AAudio, its Java side `:kompoz-media` with no Google or AndroidX library).
+  `Auto` (the default) is ExoPlayer when the app has `media-exoplayer` (its engine registered as it is linked and its
+  module found), else MediaCodec; asking for ExoPlayer without it fails with an error saying what to add. What only
+  ExoPlayer does: HLS, DASH and Smooth Streaming (opened on the MediaCodec engine, a source error says they are
+  ExoPlayer's), offline downloads (refused without it, the log saying so), the disk cache (`CacheConfig`), gapless
+  playlists (MediaCodec's next item is opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The MediaCodec
   engine plays what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV, AAC,
   AMR, 3GP) and its decoders decode, from files and `file:` URIs, `fd:N` (a descriptor another app passed: an "open
   with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range
@@ -824,8 +826,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - macOS: Now Playing and the remote command center, tested on CI's macOS runner only (`tests/now_playing.rs`); the
   app's name and icon are its bundle's (a program run outside a bundle shows as its executable); no app's volume.
 - Android: Media3's session (media3-session 1.11.1, the player's version) in a `MediaLibraryService` of
-  `:kompoz-media`'s, as Nucleus's: Media3's own media notification (its small icon Media3's, its channel named by
-  Media3's strings) and foreground service, started as the session first plays; starting it from the background can
+  `:kompoz-media-session`'s (the `media-control` library's own module, stage 20; it shows either engine's playback,
+  the service's own playback resumption plays through an ExoPlayer of its own), as Nucleus's: Media3's own media
+  notification (its small icon Media3's, its channel named by Media3's strings) and foreground service, started as the session first plays; starting it from the background can
   be refused by Android (the session's controls still work, without the notification). A headset's or a car's play
   key with the app's process gone resumes playback through Media3's `MediaButtonReceiver` (declared by the module):
   the service's own player plays the library item played last, its folder from it on (nothing when no library item
@@ -845,7 +848,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   goes to the app's `onPlay` (its folder's playable items from it on, Android Auto's way), and the app's player shown
   in the session (`MediaSessionEffect`) is what the browser sees play. Searching (Android Auto's search box and voice)
   finds playable items by every word of the query in their title, artist or album. Artwork is handed to other apps as
-  `content:` URIs of `:kompoz-media`'s read-only provider (only the URIs the app made artwork; a URL's picture
+  `content:` URIs of `:kompoz-media-session`'s read-only provider (only the URIs the app made artwork; a URL's picture
   downloaded once into the app's cache). Items take no HTTP headers (an app's `onPlay` can add them; the service's own
   player plays without them). Checked with the framework's and Media3's browsers bound to the service in the
   showcase's media check on the API 34 emulator, not in a car or the Desktop Head Unit.

@@ -11,6 +11,13 @@ repository.workspace = true
 part = "library"
 core = "0.4.0"
 
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media.session"
+min-sdk = 29
+compile-sdk = 36
+maven = ["androidx.media3:media3-exoplayer:1.11.1", "androidx.media3:media3-session:1.11.1"]
+
 # (stage 20) Its JavaScript on the web: a part of the page's glue, loaded as the library is linked (`cargo xtask web`).
 [package.metadata.kompoz.web]
 module = "src/web/session.js"

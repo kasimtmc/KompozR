@@ -632,6 +632,7 @@ dependencies = [
  "kompoz-media-dash",
  "kompoz-media-effect",
  "kompoz-media-engine",
+ "kompoz-media-exoplayer",
  "kompoz-media-hls",
  "kompoz-media-player",
  "kompoz-media-session",
@@ -1204,6 +1205,7 @@ name = "kompoz-media-dash"
 version = "0.4.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-media-exoplayer",
  "kompoz-platform-sys",
  "roxmltree",
 ]
@@ -1242,10 +1244,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-exoplayer"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-media",
+ "kompoz-media-engine",
+ "kompoz-platform-sys",
+ "kompoz-video",
+]
+
+[[package]]
 name = "kompoz-media-hls"
 version = "0.4.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-media-exoplayer",
  "kompoz-platform-sys",
 ]
 
@@ -1293,6 +1307,7 @@ name = "kompoz-media-smoothstreaming"
 version = "0.4.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-media-exoplayer",
  "kompoz-platform-sys",
  "roxmltree",
 ]

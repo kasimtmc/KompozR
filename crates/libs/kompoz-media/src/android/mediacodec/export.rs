@@ -45,7 +45,7 @@ struct Video {
     reader: Arc<ImageReader>,
     reader_format: i32,
     hardware: bool,
-    desc: crate::android::media3::VideoDescription,
+    desc: crate::android::wire::VideoDescription,
     /// What the description was made of (followed as the decoder's output format changes).
     format: crate::android::ndk_media::TrackFormat,
     forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,

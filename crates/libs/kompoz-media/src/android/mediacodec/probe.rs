@@ -5,8 +5,8 @@
 //! engine.
 
 use super::source::Source;
-use crate::android::media3::headers_bytes;
 use crate::android::ndk_media::{self, TrackFormat};
+use crate::android::wire::headers_bytes;
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::MediaProber;
 use kompoz_media_engine::http::{HttpResponse, MediaHttp};

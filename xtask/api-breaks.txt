@@ -6,3 +6,8 @@
 # one, and either by `any` or a line for the lint alone, `semver:<lint> <path pattern> <why>` (the api check leaves
 # those lines to it).
 base v0.4.0
+removed kompoz_media::android::media3::** ExoPlayer's engine left kompoz-media for kompoz-media-exoplayer (stage 20, `media` without Media3 on Android): kompoz_media_exoplayer::media3; what both engines share is kompoz_media::android::wire, re-exported there
+removed kompoz::media::android::media3::** the same, through the umbrella: kompoz::media_exoplayer::media3 (feature `media-exoplayer`)
+changed kompoz::prelude::Contrast not a break: seen only under the new `media-exoplayer` feature, compared with v0.4.0's core (no such feature there); it enables `media`, whose prelude names these as v0.4.0's `media` did
+changed kompoz::prelude::MediaPlaybackState the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
+changed kompoz::prelude::Presentation the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core

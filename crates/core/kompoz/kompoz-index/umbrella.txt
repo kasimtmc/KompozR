@@ -39,6 +39,7 @@ library	kompoz_media_control	media-control	media-control	1
 library	kompoz_media_dash	media-streaming	media-streaming	1
 library	kompoz_media_effect	media	media	1
 library	kompoz_media_engine	media	media	1
+library	kompoz_media_exoplayer	media-exoplayer	media-exoplayer	1
 library	kompoz_media_hls	media-streaming	media-streaming	1
 library	kompoz_media_player	media	media	1
 library	kompoz_media_session	media-control	media-control	1

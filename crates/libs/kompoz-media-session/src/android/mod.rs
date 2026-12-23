@@ -1,5 +1,6 @@
-//! The media session and the media library on Android: Media3's `MediaLibrarySession` of the `:kompoz-media` Gradle
-//! module (`session`), the library's tree as it crosses to Kotlin (`library`: plain Rust, tested on every host).
+//! The media session and the media library on Android: Media3's `MediaLibrarySession` of this library's own Gradle
+//! module, `:kompoz-media-session` (`session`), the library's tree as it crosses to Kotlin (`library`: plain Rust,
+//! tested on every host).
 
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 

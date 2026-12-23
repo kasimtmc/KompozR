@@ -17,12 +17,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * What KompozR's own media engine (stage 17 V8: kompoz-platform's android/mediacodec, the NDK's MediaExtractor,
- * MediaCodec and AAudio — no ExoPlayer, no AndroidX) needs of the framework's Java side, in the core module so that
- * every app has it: a `content://` URI opened as a file descriptor (an "open with" from a gallery or a file manager),
- * an http(s) media read range by range with the session's headers, and the audio focus — asked for as a session
- * plays, as its interruption mode says — with the interruptions it brings (focus lost, ducking, headphones unplugged) told to the session
- * ([nativeInterruption]). Called from the sessions' threads (attached to the VM) and the UI thread.
+ * What KompozR's own media engine (stage 17 V8: kompoz-media's android/mediacodec, the NDK's MediaExtractor,
+ * MediaCodec and AAudio — no ExoPlayer, no AndroidX) needs of the framework's Java side, in kompoz-media's own module
+ * (`:kompoz-media`, which carries no AndroidX and no Media3: an app with the media library always has it): a
+ * `content://` URI opened as a file descriptor (an "open with" from a gallery or a file manager), an http(s) media
+ * read range by range with the session's headers, and the audio focus — asked for as a session plays, as its
+ * interruption mode says — with the interruptions it brings (focus lost, ducking, headphones unplugged) told to the
+ * session ([nativeInterruption]). Called from the sessions' threads (attached to the VM) and the UI thread.
  */
 internal object KompozMediaCodecSupport {
     /** What [nativeInterruption] says: the focus lost for good or for a while, ducking asked, the focus back, the

@@ -94,7 +94,7 @@ core = "0.3.0"
 
 [package.metadata.kompoz.android]
 module = "android"
-namespace = "dev.kompozr.media"
+namespace = "dev.kompozr.media.exoplayer"
 min-sdk = 29
 compile-sdk = 36
 maven = ["androidx.media3:media3-exoplayer:1.11.1"]

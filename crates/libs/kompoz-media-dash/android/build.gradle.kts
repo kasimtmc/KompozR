@@ -1,7 +1,7 @@
 // MPEG-DASH for KompozR's media engine on Android (kompoz-media-dash's Android half): Media3's DASH module, found by
 // ExoPlayer's DefaultMediaSourceFactory and DefaultDownloaderFactory on the classpath (Nucleus's media-dash; Media3's
 // own pattern). A module of its own so that an app playing no DASH carries none of it: an app's Gradle project
-// includes it as `:kompoz-media-dash` beside `:kompoz-media` (the showcase's settings.gradle.kts, what
+// includes it as `:kompoz-media-dash` beside `:kompoz-media-exoplayer` (the showcase's settings.gradle.kts, what
 // `cargo xtask new --android` writes); without it, opening an `.mpd` fails saying the app has no DASH.
 
 plugins {

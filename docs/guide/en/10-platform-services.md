@@ -105,8 +105,8 @@ and give it to the app as the getting-started programs (part 1) do: `App::new("H
 ## KompozR libraries and their installers
 
 Some KompozR libraries carry their own platform parts — mpv's player; the media engines of every platform
-(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 and MediaCodec, the web's `<video>` and KompozR's
-own player); the system's media controls (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
+(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, MediaCodec, the web's `<video>` and KompozR's own
+player; `kompoz-media-exoplayer`: Media3's ExoPlayer on Android); the system's media controls (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
 Playing); the media sessions of Android and the web (`kompoz-media-session`); HLS, DASH and Smooth Streaming (each
 registering its format); the WebView's engines (`kompoz-webview`); FileKit's file dialogs (`kompoz-filekit`); the
 previews the app's entry runs instead of the app (`kompoz-preview`); and the system services (the secret store, the
@@ -126,8 +126,8 @@ kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session,
 ```
 
 A library's other halves come with it the same way. On Android it has a Gradle module of its own beside its crate
-(`kompoz-media/android` is `:kompoz-media`, with its manifest's permissions and services; `kompoz-webview/android`
-is `:kompoz-webview`, `kompoz-filekit/android` `:kompoz-filekit`, with FileKit's dialog activity; the app's
+(`kompoz-media/android` is `:kompoz-media`, `kompoz-media-session/android` `:kompoz-media-session`, with its
+manifest's playback service and permissions; `kompoz-webview/android` is `:kompoz-webview`, `kompoz-filekit/android` `:kompoz-filekit`, with FileKit's dialog activity; the app's
 settings.gradle.kts finds each crate's folder through `cargo metadata`, as `kompoz new --android` writes it). On
 the web it has a JavaScript module of its own, named in its manifest:
 
@@ -157,7 +157,7 @@ reaches the app through the core module's public `KompozRuntime.applicationConte
 
 Each Android part has one Kotlin package: the core's (`KompozRuntime`, `KompozActivity`, `KompozService`, …) is
 `dev.kompozr`, a library's is `dev.kompozr.<library>` (`dev.kompozr.webview.KompozWebView`,
-`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.KompozMediaPlayer`), with a dot for each word of a crate's name
+`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.exoplayer.KompozMediaPlayer`), with a dot for each word of a crate's name
 (`kompoz-storage-volumes`: `dev.kompozr.storage.volumes`, `kompoz-media-dash`: `dev.kompozr.media.dash`). Its Gradle
 module's `namespace` is that package; `cargo xtask android-packages --check` checks both, and that every class the
 Rust side names (`find_class`, a JNI signature's `Ldev/kompozr/…;`, a `Java_dev_kompozr_…` symbol) is there.
@@ -1695,16 +1695,21 @@ pub fn library_player() -> MediaPlaybackState {
 
 ## Android's media engines
 
-Android has two engines behind the same player. ExoPlayer (Media3, KompozR's `:kompoz-media` Gradle module and its
-AndroidX libraries) plays adaptive streams (HLS, DASH, Smooth Streaming), downloads media for offline playback, keeps
-a disk cache and gives the system's media session and Android Auto. KompozR's own MediaCodec engine uses only the
-NDK's MediaExtractor, MediaCodec and AAudio — an app that must carry no Google or AndroidX library leaves
-`:kompoz-media` out of its Gradle project and still plays files, `content://` and `fd:` sources (what an "open with"
-passes), assets and http(s) media, with the decoder's hardware buffers on the GPU, HDR10/HLG/HDR10+, Dolby Vision
-(its decoder, or its compatible base layer), its tracks and in-stream subtitles, the speed with the pitch kept,
-loops, seeks, the native layer and thumbnails. `AndroidEngine::Auto` (the default) picks ExoPlayer when the app
-includes `:kompoz-media`, else MediaCodec; `set_default_android_engine` says it for the whole app and
-`create_media_playback_state(android_engine = …)` for one player.
+Android has two engines behind the same player. KompozR's own MediaCodec engine is the `media` library's: it uses
+only the NDK's MediaExtractor, MediaCodec and AAudio, and its Java side (`:kompoz-media`) carries no AndroidX and no
+Media3 — an app that must carry no Google or AndroidX library adds `media` alone and plays files, `content://` and
+`fd:` sources (what an "open with" passes, a gallery's MediaStore videos), assets and http(s) media, with the
+decoder's hardware buffers on the GPU, HDR10/HLG/HDR10+, Dolby Vision (its decoder, or its compatible base layer),
+its tracks and in-stream subtitles, the speed with the pitch kept, loops, seeks, the native layer and thumbnails.
+ExoPlayer (Media3) is a library of its own, `media-exoplayer` (kompoz-media-exoplayer, its Gradle module
+`:kompoz-media-exoplayer` with Media3's ExoPlayer): it plays adaptive streams (HLS, DASH, Smooth Streaming; the
+`media-streaming` feature brings it), downloads media for offline playback and keeps a disk cache. Added, it
+registers itself as it is linked and `AndroidEngine::Auto` (the default) picks it; without it `Auto` is MediaCodec,
+asking for ExoPlayer fails saying what to add, an adaptive stream opened on the MediaCodec engine fails with a source
+error saying it is ExoPlayer's, and a download is refused, saying so in the log. `set_default_android_engine` says the
+engine for the whole app and `create_media_playback_state(android_engine = …)` for one player. The system's media
+session and Android Auto are `media-control`'s (`:kompoz-media-session`, Media3's session library) and show either
+engine's playback.
 
 Neither engine holds the UI thread while a player opens or goes: a video section scrolled into view and out of it
 again keeps the scroll smooth. ExoPlayer's player is built on a thread of its own and handed over to the UI thread
@@ -1727,13 +1732,13 @@ package guide.platform
 
 import plyg.kompozr.media.engine.*
 
-// An app that carries no Google or AndroidX library leaves `:kompoz-media` out of its Gradle project: its players
-// play through KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
+// An app that carries no Google or AndroidX library has `media` without `media-exoplayer`: its players play through
+// KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
 fun useOwnEngine() {
     setDefaultAndroidEngine(AndroidEngine.MediaCodec)
 }
 
-// One player on ExoPlayer whatever the app's default: an HLS stream, which only ExoPlayer plays.
+// One player on ExoPlayer (`media-exoplayer`) whatever the app's default: an HLS stream, only ExoPlayer plays it.
 fun streamPlayer(): MediaPlaybackState = createMediaPlaybackState(androidEngine = AndroidEngine.ExoPlayer)
 ```
 
@@ -1743,13 +1748,13 @@ use kompoz::media_engine::{
     AndroidEngine, MediaPlaybackState, create_media_playback_state, set_default_android_engine,
 };
 
-// An app that carries no Google or AndroidX library leaves `:kompoz-media` out of its Gradle project: its players
-// play through KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
+// An app that carries no Google or AndroidX library has `media` without `media-exoplayer`: its players play through
+// KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
 pub fn use_own_engine() {
     set_default_android_engine(AndroidEngine::MediaCodec);
 }
 
-// One player on ExoPlayer whatever the app's default: an HLS stream, which only ExoPlayer plays.
+// One player on ExoPlayer (`media-exoplayer`) whatever the app's default: an HLS stream, only ExoPlayer plays it.
 pub fn stream_player() -> MediaPlaybackState {
     kompoz::named_args!(create_media_playback_state(android_engine = AndroidEngine::ExoPlayer))
 }

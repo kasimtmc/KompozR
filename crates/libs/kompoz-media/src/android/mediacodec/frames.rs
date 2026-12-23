@@ -8,7 +8,7 @@
 #![allow(unsafe_code)]
 
 use super::ffi::*;
-use crate::android::media3::VideoDescription;
+use crate::android::wire::VideoDescription;
 use kompoz_media_engine::{GpuVideoFrame, PlaneLayout, VideoPixelFormat};
 use std::sync::Arc;
 
