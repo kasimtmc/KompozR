@@ -139,6 +139,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - An app asks whether exports work, and to what: `Transformer::is_supported()`,
   `Transformer::supported_output_mime_types()` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) and
   `Transformer::is_hdr_output_supported()`, on every platform (false and empty where there is no export).
+- The headless platform (`KOMPOZ_HEADLESS=1`: an app's UI tests, a server) installs Linux's export too, unless a
+  test set its own platform: an export draws nothing on the screen.
 - A format the device lacks falls back to the other of its kind: HEVC and H.264 as before, now AAC and Opus too
   (`AUDIO_OPUS`, `on_fallback_applied`); neither of a kind is `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` before any
   file is written, and an item whose file isn't there is `ERROR_CODE_IO_FILE_NOT_FOUND`. The error of a platform

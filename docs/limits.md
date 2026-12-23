@@ -724,7 +724,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   everywhere. `Transformer::is_supported()`, `supported_output_mime_types()` and `is_hdr_output_supported()` say
   what the device can do (KompozR's: Media3 has no such query); the pictures need a GPU device (a software one,
   lavapipe or llvmpipe, does).
-- (stage 20) On Linux the decoders and encoders are GStreamer's plugins, found as the export runs: H.264 from VA-API,
+- (stage 20) On Linux the decoders and encoders are GStreamer's plugins, found as the export runs (in a window and on
+  the headless platform alike): H.264 from VA-API,
   NVIDIA's, Quick Sync or V4L2 encoders where one works, else x264 (gst-plugins-ugly) or OpenH264; HEVC likewise, else
   x265; AAC from fdk-aac, gst-libav's `avenc_aac`, VisualOn's or FAAC; Opus from `opusenc`; `mp4mux` (or `qtmux`)
   writes the file. A device without the format asked for falls back to the other of its kind (HEVC and H.264, AAC
