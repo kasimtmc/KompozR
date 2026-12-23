@@ -99,7 +99,9 @@ use kompoz_platform::app::{TrayImage, TrayMenuItem};
 use kompoz_platform::backend::{menu_item, paint_image};
 use kompoz_runtime::{DisposableEffect, SideEffect, kompozable, on_dispose, remember};
 use kompoz_ui::draw::Painter;
-use kompoz_ui::window::{LocalWindowRegistry, MenuItem, MenuScope, item_at, same_items};
+use kompoz_ui::window::{
+    AppIconSource, LocalWindowRegistry, MenuItem, MenuScope, item_at, same_items, set_app_icon_painter,
+};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::fmt;
@@ -580,6 +582,9 @@ pub fn Tray<M>(
     {
         let request = request.clone();
         SideEffect(move || {
+            // (stage 20) Its icon the app's where neither the app nor a window gives one (an app of no window: one
+            // started in the background), as it is composed: kompoz_ui::window::app_icon.
+            set_app_icon_painter(AppIconSource::Tray, request.id, Some(request.icon()));
             if *request.state.borrow() != state {
                 request.state.borrow().set_wake(None);
                 *request.state.borrow_mut() = state.clone();
@@ -604,6 +609,7 @@ pub fn Tray<M>(
                 request.state.borrow().set_wake(None);
                 TRAYS.with(|t| t.borrow_mut().retain(|r| r.id != id));
                 registry.release_keep_alive(id);
+                set_app_icon_painter(AppIconSource::Tray, id, None);
                 sync();
             })
         });

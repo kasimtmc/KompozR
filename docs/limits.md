@@ -1082,7 +1082,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   the app); while it runs, buttons and clicks reach it. An unpackaged app registers its AppUserModelID under the
   user's `Software\Classes\AppUserModelId` as it first notifies (as the Windows App SDK does); it is left there.
   A change of a toast's buttons shows it anew (without a popup) rather than in place. An unpackaged app's icon there
-  (its `IconUri`) is its window's icon, a PNG in its cache folder: an app with no window icon has Windows' own. Its
+  (its `IconUri`) is the app's icon (its own, else its window's, else its tray icon's), a PNG in its cache folder:
+  an app with none of them has Windows' own. Its
   notifications' own pictures (`appLogoOverride`) are PNG files in the same folder, one for each picture, left there.
 - macOS: no progress bar (the Notification Center has none): the percent is written under the text. A program run
   outside an app bundle shows notifications through `osascript` (as Script Editor's): no buttons, no click back, no

@@ -10,6 +10,7 @@ item	ACCESS_MEDIA_LOCATION	ACCESS_MEDIA_LOCATION	Constant	permissions	ManifestPe
 item	ACTIVITY_RECOGNITION	ACTIVITY_RECOGNITION	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	ALL	ALL	Constant	semantics::accessibility	TreeOptions		None	TreeOptions	
 item	ALL	ALL	Constant	user_dirs	UserDirectory		None	[UserDirectory; 9]	REACHABLE
+item	ALL	ALL	Constant	window::app_icon	AppIconSource		None	[AppIconSource; 3]	REACHABLE
 item	APPLICATION	APPLICATION	Constant	window::application	WindowId		None	WindowId	REACHABLE
 item	Above	Above	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
 item	Absolute	Absolute	Variant	alignment	Alignment		None	Alignment	REACHABLE
@@ -354,6 +355,7 @@ item	Exit	Exit	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Exit	Exit	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	Expand	Expand	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	Expand	Expand	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
+item	Explicit	Explicit	Variant	window::app_icon	AppIconSource		None	AppIconSource	REACHABLE
 item	F	F	Constant	input::key	Key		None	Key	
 item	F1	F1	Constant	input::key	Key		None	Key	
 item	F10	F10	Constant	input::key	Key		None	Key	
@@ -1110,6 +1112,7 @@ item	TranslateX	TranslateX	Variant	draw::vector	VectorProperty		None	VectorPrope
 item	TranslateY	TranslateY	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	Traversable	Traversable	Constant	modifier::node	NodeKind		None	NodeKind	
 item	TraversalIndex	TraversalIndex	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<f32>	
+item	Tray	Tray	Variant	window::app_icon	AppIconSource		None	AppIconSource	REACHABLE
 item	TrimPathEnd	TrimPathEnd	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	TrimPathOffset	TrimPathOffset	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	TrimPathStart	TrimPathStart	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
@@ -1211,6 +1214,7 @@ item	WhileFocused	WhileFocused	Variant	clipboard_watch	ClipboardWatchSupport		No
 item	Win32	Win32	Variant	platform	NativeWindow		None	NativeWindow	REACHABLE
 param	hwnd	hwnd	isize	none		0
 item	Window	Window	Constant	input::key	Key		None	Key	
+item	Window	Window	Variant	window::app_icon	AppIconSource		None	AppIconSource	REACHABLE
 item	Window	Window	Function	window::application			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	on_close_request	onCloseRequest	impl Fn() + 'static	none		0	Fn	0	()		0	0
 param	state	state	WindowState	rust	remember_window_state()	0
@@ -1362,6 +1366,8 @@ item	answerAll	answer_all	Method	permissions	FakePermissions		Ref	()	REACHABLE
 param	grant	grant	bool	none		0
 item	any	any	Method	modifier	Modifier		Ref	bool	REACHABLE
 param	predicate	predicate	impl Fn(&dyn AnyElement) -> bool	none		0	Fn	1	&dyn AnyElement	bool		0	0
+item	appIconPainter	app_icon_painter	Function	window::app_icon			None	Option<Rc<dyn Painter>>	REACHABLE
+param	source	source	AppIconSource	none		0
 item	appResumed	app_resumed	Function	permissions			None	()	REACHABLE
 item	applicationScope	application_scope	Method	window::application	SingleWindowApplicationScope		Ref	ApplicationScope	REACHABLE
 item	appliesAlpha	applies_alpha	Method	draw::painter		Painter	Ref	bool	REACHABLE
@@ -1778,6 +1784,7 @@ param	ruler	ruler	impl Into<Ruler>	none		0
 param	default	default	f32	none		0
 item	current	current	Method	layout::window_insets_rulers	WindowInsetsRulers		Ref	RectRulers	
 item	current	current	Function	window	WindowBehavior		None	WindowBehavior	REACHABLE
+item	currentAppIconPainter	current_app_icon_painter	Function	window::app_icon			None	Option<Rc<dyn Painter>>	REACHABLE
 item	currentEvent	current_event	Method	input::suspending	AwaitPointerEventScope		Ref	PointerEvent	
 item	currentHeadroom	current_headroom	Method	platform	HdrCapabilities		Ref	f32	REACHABLE
 item	currentNestedScrollInput	current_nested_scroll_input	Function	input::nested_scroll			None	NestedScrollInput	
@@ -3566,6 +3573,7 @@ param	parent_locals	parentLocals	MutableState<KompozitionLocalContext>	none		0
 param	effect_coroutine_context	effectCoroutineContext	CoroutineContext	none		0
 item	next	next	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
 item	next	next	Function	window::application	WindowId		None	WindowId	REACHABLE
+item	nextAppIconHolder	next_app_icon_holder	Function	window::app_icon			None	u64	REACHABLE
 item	nextDeadline	next_deadline	Method	host	KompozHost		Ref	Option<i64>	REACHABLE
 item	noSystemInsets	no_system_insets	Function	platform			None	SystemInsetsHolder	REACHABLE
 item	node	node	Method	modifier::node_base		ModifierNodeBase	Ref	&Self	
@@ -4615,6 +4623,12 @@ item	setAlpha	set_alpha	Method	draw::graphics_layer	GraphicsLayer		Ref	()
 param	value	value	f32	none		0
 item	setAmbientShadowColor	set_ambient_shadow_color	Method	draw::graphics_layer	GraphicsLayer		Ref	()	
 param	value	value	Color	none		0
+item	setAppIconListener	set_app_icon_listener	Function	window::app_icon			None	()	REACHABLE
+param	listener	listener	Option<Rc<dyn Fn(AppIconSource)>>	none		0	Fn	1	AppIconSource	()		0	0
+item	setAppIconPainter	set_app_icon_painter	Function	window::app_icon			None	()	REACHABLE
+param	source	source	AppIconSource	none		0
+param	holder	holder	u64	none		0
+param	icon	icon	Option<Rc<dyn Painter>>	none		0
 item	setApplicationControl	set_application_control	Function	window::application			None	()	REACHABLE
 param	control	control	Option<Rc<dyn ApplicationControl>>	none		0
 item	setBitmapRenderer	set_bitmap_renderer	Function	draw::bitmap			None	()	
@@ -5856,6 +5870,7 @@ fn-bounds	modifier::node_base		undelegate	1	T	ModifierNode + PartialEq
 fn-bounds	modifier::node	NodeCx	with	2	T	ModifierNode	R	
 fn-bounds	input::suspending	AwaitPointerEventScope	with_timeout	3	T		F	FnOnce(AwaitPointerEventScope) -> Fut	Fut	Future<Output = T>
 fn-bounds	input::suspending	AwaitPointerEventScope	with_timeout_or_null	3	T		F	FnOnce(AwaitPointerEventScope) -> Fut	Fut	Future<Output = T>
+alias	AppIconListener	Rc<dyn Fn(AppIconSource)>
 alias	ApproachIntrinsicMeasureScope	ApproachMeasureScope
 alias	ApproachMeasureBlock	Rc<dyn Fn(&ApproachMeasureScope, &dyn Measurable, Constraints) -> MeasureResult>
 alias	BoundsProvider	Rc<dyn Fn() -> Option<Rect>>
@@ -5885,6 +5900,7 @@ thread-safe	PlatformPermissions
 thread-safe	UserDirsBackend
 copy	AccessibilityServices
 copy	AlignmentLine
+copy	AppIconSource
 copy	BackEventCompat
 copy	BeyondBoundsDirection
 copy	BiasAbsoluteAlignment
@@ -6006,6 +6022,8 @@ package	Alignment
 package	AlignmentLine
 package	AlignmentOffsetPositionProvider
 package	AnyElement
+package	AppIconListener
+package	AppIconSource
 package	ApplicationControl
 package	ApplicationScope
 package	ApproachIntrinsicMeasureScope
@@ -6515,6 +6533,7 @@ package	annotatedString
 package	answer
 package	answerAll
 package	any
+package	appIconPainter
 package	appResumed
 package	applicationScope
 package	appliesAlpha
@@ -6677,6 +6696,7 @@ package	createConfigurationContext
 package	createPausedPrecomposition
 package	createPausedPrecompositionShared
 package	current
+package	currentAppIconPainter
 package	currentEvent
 package	currentHeadroom
 package	currentNestedScrollInput
@@ -7183,6 +7203,7 @@ package	navigationHidden
 package	needsDraw
 package	nestedScroll
 package	nestedScrollModifierNode
+package	nextAppIconHolder
 package	nextDeadline
 package	noSystemInsets
 package	node
@@ -7541,6 +7562,8 @@ package	setAccessibilityServices
 package	setAllowMoves
 package	setAlpha
 package	setAmbientShadowColor
+package	setAppIconListener
+package	setAppIconPainter
 package	setApplicationControl
 package	setBitmapRenderer
 package	setBlendMode
@@ -7911,6 +7934,8 @@ outside	AccessibilityServices	platform
 outside	ActionFn	semantics
 outside	AlignmentOffsetPositionProvider	window
 outside	AnyElement	modifier
+outside	AppIconListener	window::app_icon
+outside	AppIconSource	window::app_icon
 outside	ApplicationControl	window::application
 outside	ApproachLayoutModifierNodeImpl	layout
 outside	ApproachMeasureBlock	layout
@@ -8231,6 +8256,7 @@ outside	ZIndexNode	layout
 outside	accessibility_services	platform
 outside	add_group	draw::vector
 outside	add_path	draw::vector
+outside	app_icon_painter	window::app_icon
 outside	app_resumed	permissions
 outside	approach_lookahead_measure	layout
 outside	attach_node_base	modifier
@@ -8239,6 +8265,7 @@ outside	bring_into_view	focus
 outside	bring_layout_into_view	focus
 outside	caret_area	platform_text_layout
 outside	compare_mime_types	clipboard
+outside	current_app_icon_painter	window::app_icon
 outside	current_system_density	platform
 outside	current_system_theme	platform
 outside	decode_text	clipboard
@@ -8273,6 +8300,7 @@ outside	listener_count	clipboard_watch
 outside	media_query	media_query
 outside	modifier_local_of	modifier
 outside	nested_scroll_modifier_node	input
+outside	next_app_icon_holder	window::app_icon
 outside	no_system_insets	platform
 outside	on_lifecycle_changed	host
 outside	on_visibility_changed_node	layout
@@ -8292,6 +8320,8 @@ outside	request_drag_and_drop_transfer	draganddrop
 outside	restarts_input	text_input
 outside	same_items	window::menu
 outside	set_accessibility_services	platform
+outside	set_app_icon_listener	window::app_icon
+outside	set_app_icon_painter	window::app_icon
 outside	set_application_control	window::application
 outside	set_bitmap_renderer	draw
 outside	set_character_palette	platform

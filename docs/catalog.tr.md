@@ -170,7 +170,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 *KompozR's #[kompozable] and #[named]: what Compose's compiler plugin does — identity, restarting and skipping, named and defaulted arguments*
 
 - Rust `kompoz_macros` (şemsiyede modülü yok)
-- **`kompoz::prelude` içinde:** şu adlar: `app_id`
+- **`kompoz::prelude` içinde:** şu adlar: `app_icon`, `app_id`
 
 ### kompoz-kotlin-macro
 

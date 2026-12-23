@@ -44,7 +44,10 @@ fn ended(code: ExitCode, exit_process_on_exit: bool) -> ExitCode {
 /// others and the rest of its configuration. With `single_instance` (KompozR's) the app runs once: launched again,
 /// the new process hands its command line to this one and ends ([`App::single_instance`]). (stage 19) `gpu_backend`
 /// and `gpu_fallback` (KompozR's): the graphics API it draws with where the platform has several, and what happens
-/// if it can't be had ([`App::gpu_backend`]: Windows' Vulkan or Direct3D 11).
+/// if it can't be had ([`App::gpu_backend`]: Windows' Vulkan or Direct3D 11). (stage 20) `icon` (KompozR's, as
+/// `singleWindowApplication`'s): the app's own icon ([`App::icon`]), what its notifications show where the system
+/// knows none of its own for it, from its start — with no window (its tray icon only) and before any is drawn; it
+/// comes before its windows' `icon` and its tray icons', which are the app's where it gives none.
 ///
 /// ```text
 /// fn main() -> ExitCode {
@@ -60,9 +63,13 @@ pub fn application(
     #[default(false)] single_instance: bool,
     #[default(GpuBackend::Auto)] gpu_backend: GpuBackend,
     #[default(GpuFallback::Auto)] gpu_fallback: GpuFallback,
+    #[default(None)] icon: Option<Rc<dyn Painter>>,
     content: impl Fn(&ApplicationScope) + 'static,
 ) -> ExitCode {
-    let app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
+    let mut app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
+    if let Some(icon) = icon {
+        app = app.icon(icon);
+    }
     ended(app.application(content), exit_process_on_exit)
 }
 

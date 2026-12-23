@@ -305,6 +305,8 @@ catalog	AppBarScope	kompoz_material3
 catalog	AppBarWithSearch	kompoz_material3
 catalog	AppBarWithSearchColors	kompoz_material3
 catalog	AppBlocking	kompoz_material_icons_extended
+catalog	AppIconListener	kompoz_ui
+catalog	AppIconSource	kompoz_ui
 catalog	AppRegistration	kompoz_material_icons_extended
 catalog	AppSettingsAlt	kompoz_material_icons_extended
 catalog	AppShortcut	kompoz_material_icons_extended
@@ -6009,6 +6011,8 @@ catalog	antiAliased	kompoz_test
 catalog	any	kompoz_graphics
 catalog	any	kompoz_ui
 catalog	appBarWithSearchColors	kompoz_material3
+catalog	appIconPainter	kompoz_ui
+catalog	appIcons	kompoz_notifications
 catalog	appNotificationsEnabled	kompoz_notifications
 catalog	appResumed	kompoz_ui
 catalog	append	kompoz_foundation
@@ -7050,6 +7054,7 @@ catalog	current	kompoz_runtime
 catalog	current	kompoz_scaling
 catalog	current	kompoz_ui
 catalog	currentAnchor	kompoz_material3_adaptive
+catalog	currentAppIconPainter	kompoz_ui
 catalog	currentBackStack	kompoz_navigation
 catalog	currentBackStackEntry	kompoz_navigation
 catalog	currentBackStackEntryAsState	kompoz_navigation
@@ -10057,6 +10062,7 @@ catalog	next	kompoz_audio_player
 catalog	next	kompoz_media_engine
 catalog	next	kompoz_media_player
 catalog	next	kompoz_mpv
+catalog	nextAppIconHolder	kompoz_ui
 catalog	nextBoundary	kompoz_text
 catalog	nextContour	kompoz_graphics
 catalog	nextCudaId	kompoz_graphics
@@ -11900,6 +11906,8 @@ catalog	setAmbientShadowColor	kompoz_ui
 catalog	setAndroidFallbackChain	kompoz_text
 catalog	setAnnotatedString	kompoz_richtext
 catalog	setAppActionHandler	kompoz_notifications
+catalog	setAppIconListener	kompoz_ui
+catalog	setAppIconPainter	kompoz_ui
 catalog	setAppIdentity	kompoz_media_control
 catalog	setApplicationControl	kompoz_ui
 catalog	setAspectRatio	kompoz_lifecycle

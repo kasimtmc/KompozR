@@ -52,6 +52,7 @@ item	ShortService	ShortService	Variant		ForegroundServiceType		None	ForegroundSe
 item	Warning	Warning	Variant	data	NotificationType		None	NotificationType	
 item	actionId	action_id	Property		NotificationActionEvent		Ref	String	REACHABLE
 item	appIcon	app_icon	Function	icon	Pixels		None	Option<Pixels>	
+item	appIcons	app_icons	Method		RecordingNotifications		Ref	std::collections::BTreeMap<i32, Option<kompoz_platform_sys::system::AppIcon>>	REACHABLE
 item	appNotificationsEnabled	app_notifications_enabled	Function	macos_center			None	bool	REACHABLE
 item	areNotificationsEnabled	are_notifications_enabled	Method			PlatformNotifications	Ref	bool	REACHABLE
 item	areNotificationsEnabled	are_notifications_enabled	Method		NotificationManager		Ref	bool	REACHABLE
@@ -316,6 +317,7 @@ package	Server
 package	ToastShape
 package	Toasts
 package	Way
+package	appIcons
 package	appNotificationsEnabled
 package	areNotificationsEnabled
 package	argb

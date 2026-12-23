@@ -16,7 +16,7 @@
 //! where an icon theme directory of `XDG_DATA_HOME` and `XDG_DATA_DIRS` has it, else the file beside the program of a
 //! package not installed (a .tar.gz unpacked, an AppImage: `../share/icons/hicolor/*/apps/<id>.png`, as a `file://`
 //! URI); the `desktop-entry` hint is the app's id. Run from its build folder (`cargo run`), with no icon installed,
-//! the app's window icon is sent instead (the `image-data` hint), and `app_icon` is its type's icon
+//! the app's icon is sent instead (the `image-data` hint: its own, else its window's, else its tray icon's), and `app_icon` is its type's icon
 //! (`dialog-information` for Info and None, `dialog-warning`, `dialog-error`). With its icon installed, a warning or
 //! an error has its type's icon as the picture beside its text (the `image-path` hint) where it has none of its own.
 //! A notification's own picture (`large_icon`) is the `image-data` hint, at most 256 pixels each way.
@@ -70,8 +70,8 @@ pub struct App {
     /// The app's icon as the server finds it (`app_icon`): the name it is installed under in the icon theme, or a
     /// `file://` URI; none: not installed.
     pub icon_name: Option<String>,
-    /// Its pixels where it isn't installed (the `image-data` hint); none there: the app's window icon as the
-    /// platform last painted it, if any.
+    /// Its pixels where it isn't installed (the `image-data` hint); none there: the app's icon as the platform
+    /// painted it (its own, else its window's, else its tray icon's), if any.
     pub icon: Option<Pixels>,
 }
 
@@ -590,7 +590,7 @@ mod tests {
     }
 
     /// (stage 20) The app's own icon by default: its installed name as `app_icon`, its id as `desktop-entry`; not
-    /// installed, its window's icon as `image-data` (else its type's icon); a notification's own picture as
+    /// installed, the app's icon as `image-data` (else its type's icon); a notification's own picture as
     /// `image-data` everywhere; a warning's icon as `image-path` beside an installed app's.
     #[test]
     fn a_notify_has_the_apps_icon_and_its_own_picture() {

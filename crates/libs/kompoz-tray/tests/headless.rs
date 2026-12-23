@@ -7,7 +7,7 @@
 use kompoz_foundation::prelude::*;
 use kompoz_gpu::device::{self, NATIVE_BACKEND, Surface};
 use kompoz_graphics::*;
-use kompoz_notifications::{Notification, NotificationType};
+use kompoz_notifications::{Notification, NotificationManager, NotificationType, RecordingNotifications};
 use kompoz_platform::headless::{HeadlessPlatform, headless_windows};
 use kompoz_platform::{AppConfig, AppContent, Event, GpuPriority, TrayMenuItem};
 use kompoz_runtime::*;
@@ -18,6 +18,7 @@ use kompoz_ui::input::{Key, KeyModifiers};
 use kompoz_ui::window::*;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 fn config() -> AppConfig {
     AppConfig {
@@ -249,6 +250,148 @@ fn a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does() {
     }
 }
 
+/// The app's icon's first pixel as the platform painted it for the system services (none: there is none).
+fn app_icon_color() -> Option<[u8; 4]> {
+    kompoz_platform_sys::system::app_icon().map(|i| [i.rgba[0], i.rgba[1], i.rgba[2], i.rgba[3]])
+}
+
+/// The app's icon notification `id` went with, its first pixel, as `recording` saw it.
+fn sent_icon_color(recording: &RecordingNotifications, id: i32) -> Option<[u8; 4]> {
+    let icon = recording.app_icons().get(&id).cloned().flatten()?;
+    Some([icon.rgba[0], icon.rgba[1], icon.rgba[2], icon.rgba[3]])
+}
+
+/// A notification sent under `id` through `recording`.
+fn send(recording: &Arc<RecordingNotifications>, id: i32) {
+    NotificationManager::with_backend(recording.clone())
+        .notify(id, Notification::new("Hi", "", NotificationType::Info));
+}
+
+const RED: [u8; 4] = [255, 0, 0, 255];
+const GREEN: [u8; 4] = [0, 255, 0, 255];
+const BLUE: [u8; 4] = [0, 0, 255, 255];
+
+/// `content` run on the headless platform for `frames` frames (its windows opened between them), then ended.
+fn run_app(content: AppContent, frames: usize) {
+    set_tray_backend(Some(Rc::new(RecordingTray::default())));
+    let mut windows = headless_windows(HeadlessPlatform::new(), &config(), &content);
+    assert!(windows.start());
+    for _ in 0..frames {
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+    }
+    windows.quit();
+    drop(windows); // (the app's composition gone: its Tray's and Window's too)
+    set_tray_backend(None);
+}
+
+/// (stage 20) An app of no window (started in the background: its tray icon only) has its tray icon as its icon: a
+/// notification it sends as it starts (its first composition's effect) and one sent later carry it; it goes with the
+/// tray.
+fn a_windowless_apps_notification_carries_its_tray_icon() {
+    let recording = Arc::new(RecordingNotifications::new());
+    let r = recording.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let r = r.clone();
+        kompozable_block!({
+            let icon: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Red));
+            Tray(icon = icon, on_action = || {});
+            let (first, later) = (r.clone(), r.clone());
+            SideEffect(move || send(&first, 1));
+            kompoz_coroutines::LaunchedEffect((), async move { send(&later, 2) });
+        });
+    }));
+    run_app(content, 3);
+    assert_eq!(sent_icon_color(&recording, 1), Some(RED), "the tray's icon, in the first composition");
+    assert_eq!(sent_icon_color(&recording, 2), Some(RED), "and after");
+    assert_eq!(app_icon_color(), None, "the tray gone, its icon too");
+}
+
+/// (stage 20) A window's icon is the app's as the window is composed — before it is opened or drawn, hidden too —,
+/// before a tray's: a notification sent in the composition that asks for the window, before any frame of it is
+/// drawn, has it.
+fn a_notification_before_the_first_frame_has_the_windows_icon() {
+    let recording = Arc::new(RecordingNotifications::new());
+    let r = recording.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let r = r.clone();
+        kompozable_block!({
+            let tray: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Red));
+            Tray(icon = tray, on_action = || {});
+            let shown: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Blue));
+            Window(
+                on_close_request = || {},
+                title = "Shown".to_string(),
+                icon = Some(shown),
+                content = |_: &FrameWindowScope| {},
+            );
+            let hidden: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Green));
+            Window(
+                on_close_request = || {},
+                title = "Hidden".to_string(),
+                visible = false,
+                icon = Some(hidden),
+                content = |_: &FrameWindowScope| {},
+            );
+            let r = r.clone();
+            SideEffect(move || send(&r, 1));
+        });
+    }));
+    run_app(content, 2);
+    assert_eq!(sent_icon_color(&recording, 1), Some(BLUE), "the first window's, before it was opened or drawn");
+    assert_eq!(app_icon_color(), None);
+    // (a hidden window's counts too)
+    let recording = Arc::new(RecordingNotifications::new());
+    let r = recording.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let r = r.clone();
+        kompozable_block!({
+            let hidden: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Green));
+            Window(on_close_request = || {}, visible = false, icon = Some(hidden), content = |_: &FrameWindowScope| {});
+            let r = r.clone();
+            SideEffect(move || send(&r, 1));
+        });
+    }));
+    run_app(content, 1);
+    assert_eq!(sent_icon_color(&recording, 1), Some(GREEN), "a hidden window's");
+}
+
+/// (stage 20) The app's own icon (`App::icon`, `application(icon = …)`) comes before its windows' and its tray
+/// icons'; from an image file's bytes (`App::icon_bytes`, `app_icon!()`'s) it is there at once, before any renderer.
+fn the_apps_own_icon_wins() {
+    let green: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Green));
+    let _app = kompoz_platform::App::new("KompozR tray test").icon(green);
+    let recording = Arc::new(RecordingNotifications::new());
+    let r = recording.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let r = r.clone();
+        kompozable_block!({
+            let tray: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Red));
+            Tray(icon = tray, on_action = || {});
+            let icon: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Blue));
+            Window(on_close_request = || {}, icon = Some(icon), content = |_: &FrameWindowScope| {});
+            let r = r.clone();
+            SideEffect(move || send(&r, 1));
+        });
+    }));
+    run_app(content, 2);
+    assert_eq!(sent_icon_color(&recording, 1), Some(GREEN), "the app's own, before its window's and its tray's");
+    assert_eq!(app_icon_color(), Some(GREEN), "the app's own stays");
+    // (from a PNG's bytes: decoded at once, no renderer needed; the painter given before replaced)
+    let png = encode_png(2, 2, &[0, 0, 255, 255].repeat(4)).expect("a PNG");
+    let _app = kompoz_platform::App::new("KompozR tray test").icon_bytes(&png);
+    let recording = Arc::new(RecordingNotifications::new());
+    send(&recording, 2);
+    assert_eq!(sent_icon_color(&recording, 2), Some(BLUE), "the bytes' picture, with no app running");
+    assert!(kompoz_ui::window::app_icon_painter(kompoz_ui::window::AppIconSource::Explicit).is_none());
+    let _app = kompoz_platform::App::new("KompozR tray test").icon_bytes(b"not a picture");
+    assert_eq!(app_icon_color(), Some(BLUE), "bytes that aren't a picture change nothing");
+    kompoz_platform_sys::system::set_app_icon(None);
+    assert_eq!(app_icon_color(), None);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -268,6 +411,12 @@ fn main() {
             "a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does",
             a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does,
         ),
+        ("a_windowless_apps_notification_carries_its_tray_icon", a_windowless_apps_notification_carries_its_tray_icon),
+        (
+            "a_notification_before_the_first_frame_has_the_windows_icon",
+            a_notification_before_the_first_frame_has_the_windows_icon,
+        ),
+        ("the_apps_own_icon_wins", the_apps_own_icon_wins),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;

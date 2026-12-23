@@ -312,6 +312,9 @@ kompoz_platform::link_libraries!(kompoz_tray);
 kompoz_platform::link_libraries!(kompoz_gpu_gles);
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
+/// (stage 20) The crate's app icon at build time (a PNG its manifest's `[package.metadata.kompoz] icons` names, else
+/// `icons/*.png`; empty without one): `App::new(title).icon_bytes(kompoz::app_icon!())`.
+pub use kompoz_macros::app_icon;
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
 /// `App::new(title).id(kompoz::app_id!())`.
 pub use kompoz_macros::app_id;
@@ -655,6 +658,9 @@ pub mod prelude {
     include!("prelude_picks.rs");
 
     pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
+    /// (stage 20) The crate's app icon at build time (a PNG its manifest's `[package.metadata.kompoz] icons` names,
+    /// else `icons/*.png`; empty without one): `App::new(title).icon_bytes(kompoz::app_icon!())`.
+    pub use kompoz_macros::app_icon;
     /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
     /// `App::new(title).id(kompoz::app_id!())`.
     pub use kompoz_macros::app_id;

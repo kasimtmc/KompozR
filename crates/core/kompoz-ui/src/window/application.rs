@@ -850,11 +850,15 @@ pub fn Window(
     *request.on_preview_key_event.borrow_mut() = Rc::new(on_preview_key_event);
     *request.on_key_event.borrow_mut() = Rc::new(on_key_event);
     let changed = *request.properties.borrow() != properties || *request.state.borrow() != state;
+    let icon = properties.icon.clone();
     *request.properties.borrow_mut() = properties;
     *request.state.borrow_mut() = state;
     {
         let (request, registry) = (request.clone(), registry.clone());
         SideEffect(move || {
+            // (stage 20) Its icon the app's as it is composed (before it is drawn, hidden too): the system services'
+            // where the app gives none of its own (super::app_icon).
+            super::app_icon::set_app_icon_painter(super::app_icon::AppIconSource::Window, request.id.0, icon);
             request.content.set(content);
             if request.locals.peek() != locals {
                 request.locals.set(locals);
@@ -868,7 +872,10 @@ pub fn Window(
     let id = request.id;
     DisposableEffect((), move || {
         registry.add_window(request);
-        on_dispose(move || registry.remove_window(id))
+        on_dispose(move || {
+            registry.remove_window(id);
+            super::app_icon::set_app_icon_painter(super::app_icon::AppIconSource::Window, id.0, None);
+        })
     });
 }
 
