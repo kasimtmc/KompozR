@@ -108,6 +108,7 @@ catalog	ABGR8888	kompoz_graphics
 catalog	AHEAD	kompoz_media_engine
 catalog	ARGB8888	kompoz_graphics
 catalog	AUDIO_AAC	kompoz_media_transformer
+catalog	AUDIO_OPUS	kompoz_media_transformer
 catalog	Abc	kompoz_material_icons_extended
 catalog	AbsoluteAlignment	kompoz_ui
 catalog	AbsoluteCutCornerShape	kompoz_graphics

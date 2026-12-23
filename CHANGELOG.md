@@ -127,6 +127,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
     (add `media-exoplayer` to keep ExoPlayer); an app with `media-control` but not `media-exoplayer` keeps its media
     session and Android Auto on the MediaCodec engine.
 
+### Video export on Linux (stage 20)
+
+- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Linux, through GStreamer as
+  the player loads it (kompoz-media's `LinuxExport`, installed as the Wayland and X11 platforms start, as Android's
+  MediaCodec export is): each track decoded by a `uridecodebin` of its own (the decoder's dmabufs where the renderer
+  takes them, else planes in memory), the pictures encoded by the system's encoders (VA-API, NVIDIA's, Quick Sync or
+  V4L2 first where one works, else x264, x265 or OpenH264; AAC from fdk-aac, gst-libav, VisualOn or FAAC; Opus) and
+  written by `mp4mux`, the turn in the file's matrix, HDR10 and HLG kept in HEVC Main 10. A missing plugin is named in
+  the error; nothing of it blocks the UI thread.
+- An app asks whether exports work, and to what: `Transformer::is_supported()`,
+  `Transformer::supported_output_mime_types()` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) and
+  `Transformer::is_hdr_output_supported()`, on every platform (false and empty where there is no export).
+- A format the device lacks falls back to the other of its kind: HEVC and H.264 as before, now AAC and Opus too
+  (`AUDIO_OPUS`, `on_fallback_applied`); neither of a kind is `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` before any
+  file is written, and an item whose file isn't there is `ERROR_CODE_IO_FILE_NOT_FOUND`. The error of a platform
+  without exports says "this platform has no media export" (it said "Android only for now").
+- CI's linux job installs gst-plugins-ugly (x264) and runs the export for real (kompoz-media's `gstreamer_export`
+  test: a clip trimmed and transcoded to H.264 and AAC, read back; a turned picture; HDR10 kept where the system
+  encodes HEVC Main 10).
+
 ### Fixes
 
 - `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,

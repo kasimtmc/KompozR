@@ -755,10 +755,20 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Video düzenleme ve dışa aktarma
 
-- Ortam dönüştürücü (`kompoz-media-transformer`, Media3'ün Transformer'ı) yalnızca Android'de dışa aktarır
-  (MediaCodec'in çözücüleri ve kodlayıcıları, MediaMuxer). Linux, Windows, macOS ve web dinleyicinin `on_error`'ına
+- Ortam dönüştürücü (`kompoz-media-transformer`, Media3'ün Transformer'ı) Android'de (MediaCodec'in çözücüleri ve
+  kodlayıcıları, MediaMuxer) ve Linux'ta (GStreamer) dışa aktarır. Windows, macOS ve web dinleyicinin `on_error`'ına
   (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) orada henüz desteklenmediğini söyler; bir oynatıcının
-  `set_video_effects`'i her yerde çalışır.
+  `set_video_effects`'i her yerde çalışır. Aygıtın neler yapabildiğini `Transformer::is_supported()`,
+  `supported_output_mime_types()` ve `is_hdr_output_supported()` söyler (KompozR'ındır: Media3'te böyle bir sorgu
+  yok); resimler için bir GPU aygıtı gerekir (yazılımla çalışan biri, lavapipe ya da llvmpipe, yeter).
+- (aşama 20) Linux'ta çözücüler ve kodlayıcılar GStreamer'ın eklentileridir, dışa aktarma çalışırken bulunur: H.264
+  için çalışan bir VA-API, NVIDIA, Quick Sync ya da V4L2 kodlayıcısı, yoksa x264 (gst-plugins-ugly) ya da OpenH264;
+  HEVC için de öyle, yoksa x265; AAC için fdk-aac, gst-libav'ın `avenc_aac`'ı, VisualOn'unki ya da FAAC; Opus için
+  `opusenc`; dosyayı `mp4mux` (ya da `qtmux`) yazar. İstenen biçimin kodlayıcısı olmayan bir aygıt kendi türünün
+  ötekine geçer (HEVC ile H.264, AAC ile Opus: `on_fallback_applied`); ikisi de yoksa, ya da bir ortamın çözücüsü
+  eksikse, hata GStreamer'da eksik olanın adını verir. Bir donanım kodlayıcısı kullanılmadan önce çıktının
+  boyutunda bir deneme resmiyle sınanır (her boyut için bir kez, birkaç yüz milisaniye). Bazı VA-API sürücüleri HEVC
+  Main 10 başlıklarını ffprobe'un Main olarak okuduğu biçimde yazar.
 - Öğeleri video ve ses dosyalarıdır; resim öğeleri (Media3'ün `setImageDurationMs`'i) desteklenmez,
   `set_transmux_audio` / `set_transmux_video` yok sayılır: her şey yeniden çözülür ve kodlanır.
   `set_flatten_for_slow_motion` saklanır ama bir şey yapmaz.
@@ -768,8 +778,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Çıktının kare hızı ilk video öğesininkidir (en çok 60); sonraki, daha yüksek hızlı bir öğenin kareleri ona göre
   atılır. Boyutu ilk öğenin efektlerinden sonraki boyutudur (çift sayıya yuvarlanır); öteki öğeler ortalanarak içine
   sığdırılır.
-- Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (daha çok
-  kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
+- Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (aygıtta
+  AAC kodlayıcısı yoksa ya da `set_audio_mime_type` isterse Opus; daha çok kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
   biri (bir gecikme, bir zaman uzatma) son örneklerini yitirir.
 - HDR: HLG, 1000 cd/m²'lik bir ekranın OOTF'siyle yapılır; Dolby Vision, temel katmanının HDR'ı (HDR10 ya da HLG)
   olarak dışa aktarılır, asla Dolby Vision olarak değil. HEVC Main 10 kodlayıcısı olmayan bir aygıt SDR alır
