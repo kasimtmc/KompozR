@@ -769,6 +769,21 @@ macro_rules! __kompoz_feature_video {
     };
 }
 
+#[cfg(feature = "wallpaper-colors")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wallpaper_colors {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "wallpaper-colors"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wallpaper_colors {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `wallpaper-colors` library (feature `wallpaper-colors` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "webview")]
 #[doc(hidden)]
 #[macro_export]

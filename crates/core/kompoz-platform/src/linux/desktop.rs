@@ -2,10 +2,9 @@
 //! `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
 //! buttons as the desktop lays them out, and the desktop's services ([`DesktopServices`]), each on a thread of its
 //! own that wakes the platform's loop: the accent color, the light or dark preference, GNOME's window buttons and
-//! the system's text size (the settings portal: [`portal`](super::portal)), the wallpaper's colors
-//! ([`wallpaper`](super::wallpaper)), the screen readers (AT-SPI: [`atspi`](super::atspi)), the windows' menu bars
+//! the system's text size (the settings portal: [`portal`](super::portal)), the screen readers (AT-SPI: [`atspi`](super::atspi)), the windows' menu bars
 //! on a global menu ([`global_menu`](super::global_menu)); (stage 20 WP4c: the tray icons are the KompozR library
-//! kompoz-tray's)
+//! kompoz-tray's; stage 20 U2: the wallpaper's colors the library kompoz-wallpaper-colors')
 //! the screen saver held off over D-Bus,
 //! a microphone and a camera ([`media`](super::media)).
 //!
@@ -22,8 +21,7 @@
 //! m.dark_theme = self.desktop.dark_theme();
 //! m.font_scale = KOMPOZ_FONT_SCALE, else self.desktop.font_scale().unwrap_or(1.0);
 //! m.title_bar = own_decorations.then(|| self.desktop.title_bar(maximized, can_minimize, can_maximize));
-//! // Platform::metrics_updated, handled, composed, wants_frames, media:
-//! fn metrics_updated(&mut self, _: &KompozHost) { self.desktop.metrics_updated() }
+//! // Platform::handled, composed, wants_frames, media:
 //! // (each for the window the call is for: its id; every window's tree is published, a frame each under the app)
 //! fn handled(&mut self, host: &KompozHost, e: &Event) { self.desktop.handled(id, host, e) }
 //! fn composed(&mut self, host: &KompozHost, redraw: bool, t: i64) {
@@ -44,7 +42,6 @@ use super::dbus::Connection;
 use super::global_menu::GlobalMenu;
 use super::media::MediaDevices;
 use super::portal::{DesktopSettings, PortalOptions, Settings};
-use super::wallpaper::{WallpaperColors, WallpaperOptions};
 use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowButton};
 use crate::system::log;
 use kompoz_graphics::Rect;
@@ -87,7 +84,6 @@ const DEFAULT_LAYOUT: &str = "appmenu:minimize,maximize,close";
 pub struct DesktopOptions {
     pub portal: PortalOptions,
     pub atspi: AtspiOptions,
-    pub wallpaper: WallpaperOptions,
     /// The session bus the windows' menu bars go to where the desktop has a global menu (none: drawn in the
     /// windows).
     pub global_menu: Option<String>,
@@ -99,7 +95,6 @@ impl DesktopOptions {
         DesktopOptions {
             portal: PortalOptions::from_env(),
             atspi: AtspiOptions::from_env(),
-            wallpaper: WallpaperOptions::from_env(),
             global_menu: super::dbus::session_bus_address(),
         }
     }
@@ -109,7 +104,6 @@ impl DesktopOptions {
 #[derive(Default)]
 struct Told {
     settings: AtomicBool,
-    wallpaper: AtomicBool,
     accessibility: AtomicBool,
     menus: AtomicBool,
 }
@@ -135,7 +129,6 @@ pub struct DesktopServices {
     settings: Option<DesktopSettings>,
     /// The settings as the app was last told them.
     known: Settings,
-    wallpaper: Option<WallpaperColors>,
     a11y: Option<AtspiBridge>,
     /// Each window's tree as the screen readers were last given it.
     a11y_windows: HashMap<WindowId, A11yWindow>,
@@ -158,7 +151,6 @@ impl DesktopServices {
             told: Arc::new(Told::default()),
             settings: None,
             known: Settings::default(),
-            wallpaper: None,
             a11y: None,
             a11y_windows: HashMap::new(),
             global_menu: None,
@@ -183,13 +175,12 @@ impl DesktopServices {
             })
         };
         self.settings = Some(DesktopSettings::new(notify(|t| &t.settings), options.portal));
-        self.wallpaper = Some(WallpaperColors::new(self.dark_theme(), notify(|t| &t.wallpaper), options.wallpaper));
         self.a11y = Some(AtspiBridge::new(title, notify(|t| &t.accessibility), options.atspi));
         self.global_menu = Some(GlobalMenu::new(notify(|t| &t.menus), options.global_menu));
     }
 
     /// What they told since, as events for the app core: AccentChanged when the accent color changed,
-    /// MetricsChanged when the light or dark preference, the window buttons or the text size did, WallpaperChanged,
+    /// MetricsChanged when the light or dark preference, the window buttons or the text size did,
     /// AccessibilityRequest (an assistive technology's requests, or its wish for the tree), what the user did with
     /// the windows' menus on a global menu (MenuBarItem) and the global menu coming or going (MenuBarHostChanged).
     pub fn take_events(&mut self) -> Vec<Event> {
@@ -208,9 +199,6 @@ impl DesktopServices {
                 events.push(Event::MetricsChanged);
             }
             self.known = now;
-        }
-        if self.told.wallpaper.swap(false, Ordering::SeqCst) {
-            events.push(Event::WallpaperChanged);
         }
         if self.told.accessibility.swap(false, Ordering::SeqCst) {
             events.push(Event::AccessibilityRequest);
@@ -280,24 +268,12 @@ impl DesktopServices {
         title_bar_from_layout(&layout, maximized, can_minimize, can_maximize)
     }
 
-    /// `Platform::metrics_updated`: the wallpaper's picture for the theme now.
-    pub fn metrics_updated(&mut self) {
-        if let Some(w) = &self.wallpaper {
-            w.set_dark_theme(self.dark_theme());
-        }
-    }
-
-    /// `Platform::handled` for window `window`: the accent's and the wallpaper's palettes set, assistive
+    /// `Platform::handled` for window `window`: the accent's palettes set, assistive
     /// technologies' requests for this window's nodes performed, the window's focus kept for the screen readers.
     pub fn handled(&mut self, window: WindowId, host: &KompozHost, event: &Event) {
         match event {
             Event::AccentChanged if self.settings.is_some() => {
                 host.set_dynamic_tonal_palette(self.known.accent.map(DynamicTonalPalette::from_seed));
-            }
-            Event::WallpaperChanged => {
-                if let Some(w) = &self.wallpaper {
-                    host.set_wallpaper_tonal_palette(w.palette());
-                }
             }
             Event::AccessibilityRequest => {
                 if let Some(a11y) = &self.a11y {
@@ -397,13 +373,11 @@ impl DesktopServices {
         }
     }
 
-    /// Their threads ended (before the loop they wake goes), the screen saver let go; at once, a wallpaper's palette
-    /// still being worked out told to stop and not waited for (it wakes nothing).
+    /// Their threads ended (before the loop they wake goes), the screen saver let go.
     pub fn stop(&mut self) {
         self.keep_screen_on(false, "");
         self.global_menu = None;
         self.a11y = None;
-        self.wallpaper = None;
         self.settings = None;
     }
 }

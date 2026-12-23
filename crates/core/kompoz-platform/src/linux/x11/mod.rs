@@ -13,7 +13,7 @@
 //!
 //! `KOMPOZ_PLATFORM=x11` runs it on X11 (Xwayland on a Wayland desktop) instead of Wayland.
 //!
-//! The desktop's services ([`DesktopServices`]: the portal's theme, accent and text size, the wallpaper's colors, the
+//! The desktop's services ([`DesktopServices`]: the portal's theme, accent and text size, the
 //! screen readers' AT-SPI bridge with the window's place on the screen ([`X11Platform::window_bounds`]), the screen
 //! saver held off, a microphone and a camera, the tray icons and notifications) run as on Wayland, through the
 //! platform's hooks.
@@ -2003,10 +2003,6 @@ impl Platform for X11Platform {
             ime_window: self.ime_window.clone(),
             place: RefCell::new((Rect::Zero, TextEditState::default(), None)),
         })
-    }
-
-    fn metrics_updated(&mut self, _: &KompozHost) {
-        self.desktop.metrics_updated();
     }
 
     fn handled(&mut self, host: &KompozHost, event: &Event) {

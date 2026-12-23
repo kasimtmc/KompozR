@@ -19,7 +19,7 @@
 //! touch screen, input method (text-input-v3) and graphics tablets (tablet-v2: styluses, erasers, tablet mice, pads);
 //! cursors by shape (cursor-shape-v1) or from the cursor theme (libwayland-cursor); the clipboard and drops from other
 //! apps (wl_data_device; the clipboard followed and written through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
-//! theme, the accent, the text size, the title bar's buttons, the wallpaper's colors, screen readers, a microphone and
+//! theme, the accent, the text size, the title bar's buttons, screen readers, a microphone and
 //! a camera).
 //!
 //! Re-entrancy: protocol events are only queued while libwayland dispatches ([`ffi`]); the platform reads them
@@ -1670,10 +1670,6 @@ impl Platform for WaylandPlatform {
             window: self.win.id,
             scale: self.win.scale_cell.clone(),
         })
-    }
-
-    fn metrics_updated(&mut self, _host: &KompozHost) {
-        self.desktop.metrics_updated();
     }
 
     fn handled(&mut self, host: &KompozHost, event: &Event) {

@@ -2,29 +2,28 @@
 //! accent color, the system's text size, high contrast, the client area's
 //! animations and the mouse's and the caret's settings, read from the registry and the system's parameters
 //! ([`settings`](super::settings) makes them the app's) and followed as they change — a thread of its own waits on
-//! the registry's keys (`RegNotifyChangeKeyValue`: the theme's, DWM's, the accent's, the text size's, the desktop's
-//! wallpaper) and tells the platform's own window, which also hears the system's broadcasts (WM_SETTINGCHANGE,
-//! WM_DWMCOLORIZATIONCOLORCHANGED); the wallpaper's colors ([`wallpaper`](super::wallpaper)). The registry rather
+//! the registry's keys (`RegNotifyChangeKeyValue`: the theme's, DWM's, the accent's, the text size's, the desktop's)
+//! and tells the platform's own window, which also hears the system's broadcasts (WM_SETTINGCHANGE,
+//! WM_DWMCOLORIZATIONCOLORCHANGED). (Stage 20 U2: the wallpaper's colors are the library kompoz-wallpaper-colors'.)
+//! The registry rather
 //! than WinRT's UISettings (the stage's decision: no WinRT runtime to activate, the same keys Windows' own frames
 //! read, and wine has them).
 //!
 //! What a change does: the theme the windows' captions and the metrics (dark theme), the text size the metrics'
 //! font scale, high contrast the media (`UiMediaScope::high_contrast`), the animations the motion duration scale (0
 //! when off: they end at once), the mouse's and the caret's the view configuration, the accent the dynamic tonal
-//! palette (as Linux's portal accent), the wallpaper the wallpaper's palette; "intl" the language read again (the
+//! palette (as Linux's portal accent); "intl" the language read again (the
 //! metrics; Windows' `GetUserDefaultLocaleName` is asked each time), WM_TIMECHANGE the system's time zone forgotten
-//! (read again as it is next asked). `KOMPOZ_NO_DESKTOP_ACCENT`: no accent; `KOMPOZ_NO_WALLPAPER_COLORS`: no
-//! wallpaper's colors (shots the same on every machine).
+//! (read again as it is next asked). `KOMPOZ_NO_DESKTOP_ACCENT`: no accent (shots the same on every machine).
 
 #![allow(unsafe_code)]
 
 use super::settings::{Changes, PointerSettings, RawSettings, Settings};
 use super::sys::{self, Hwnd};
-use super::wallpaper::Wallpaper;
 use ::windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, WAIT_OBJECT_0};
 use ::windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, KEY_READ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME,
-    RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegCloseKey, RegGetValueW, RegNotifyChangeKeyValue, RegOpenKeyExW,
+    RRF_RT_REG_BINARY, RegCloseKey, RegGetValueW, RegNotifyChangeKeyValue, RegOpenKeyExW,
 };
 use ::windows::Win32::System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects};
 use ::windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
@@ -47,18 +46,11 @@ pub(super) const ACCENT: &str = r"Software\Microsoft\Windows\CurrentVersion\Expl
 pub(super) const ACCESSIBILITY: &str = r"Software\Microsoft\Accessibility";
 pub(super) const DESKTOP: &str = r"Control Panel\Desktop";
 const KEYS: [&str; 5] = [PERSONALIZE, DWM, ACCENT, ACCESSIBILITY, DESKTOP];
-/// Which of them says the wallpaper.
-const DESKTOP_KEY: usize = 4;
 /// WM_DESKTOP_KEY's wParam for any of them (read them all again).
 const ALL_KEYS: usize = usize::MAX;
 
-/// What the desktop's threads post to the platform's own window: a key changed (wParam: which), a wallpaper's
-/// palette came.
+/// What the desktop's threads post to the platform's own window: a key changed (wParam: which).
 pub(super) const WM_DESKTOP_KEY: u32 = wm::WM_APP + 0x60;
-pub(super) const WM_DESKTOP_WALLPAPER: u32 = wm::WM_APP + 0x61;
-
-/// WM_SETTINGCHANGE's wParam for the wallpaper (SPI_SETDESKWALLPAPER).
-const SPI_SETDESKWALLPAPER: usize = 0x0014;
 
 /// The settings as the registry and the system's parameters have them now, the accent read where `accent_wanted`.
 pub(super) fn read_settings(accent_wanted: bool) -> Settings {
@@ -117,31 +109,6 @@ fn user_binary(key: &str, value: &str) -> Option<Vec<u8>> {
     }
     data.truncate(size as usize);
     Some(data)
-}
-
-/// A REG_SZ (or REG_EXPAND_SZ, expanded) value of the user's (none: not there).
-pub(super) fn user_string(key: &str, value: &str) -> Option<String> {
-    let (key, value) = (sys::wide(key), sys::wide(value));
-    let mut text = vec![0u16; 1024];
-    let mut size = (text.len() * 2) as u32;
-    // SAFETY: the strings live through the call; `text` is `size` writable bytes, the size said; the call writes a
-    // 0-terminated string of at most that many.
-    let read = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            PCWSTR(key.as_ptr()),
-            PCWSTR(value.as_ptr()),
-            RRF_RT_REG_SZ, // (a REG_EXPAND_SZ too, expanded)
-            None,
-            Some(text.as_mut_ptr() as *mut c_void),
-            Some(&mut size),
-        )
-    };
-    if read != ERROR_SUCCESS {
-        return None;
-    }
-    let n = text.iter().position(|&c| c == 0).unwrap_or(text.len());
-    Some(String::from_utf16_lossy(&text[..n]))
 }
 
 /// A BOOL system parameter (none: not told).
@@ -373,7 +340,6 @@ pub(super) struct Desktop {
     /// The motion duration scale (0: the client area's animations off), what the windows' scales read.
     motion: Rc<Cell<f32>>,
     watcher: RefCell<Option<Watcher>>,
-    wallpaper: RefCell<Option<Wallpaper>>,
     /// Followed (started): the settings read again as they change.
     following: Cell<bool>,
 }
@@ -388,27 +354,20 @@ impl Desktop {
             settings: RefCell::new(settings),
             accent_wanted,
             watcher: RefCell::new(None),
-            wallpaper: RefCell::new(None),
             following: Cell::new(false),
         }
     }
 
-    /// Followed from now on, the threads posting to `helper` (the platform's own window); the wallpaper looked for
-    /// unless `KOMPOZ_NO_WALLPAPER_COLORS`.
+    /// Followed from now on, the threads posting to `helper` (the platform's own window).
     pub(super) fn start(&self, helper: Hwnd) {
         self.following.set(true);
         *self.watcher.borrow_mut() = Watcher::start(helper);
-        if kompoz_runtime::environment::var_os("KOMPOZ_NO_WALLPAPER_COLORS").is_none() {
-            *self.wallpaper.borrow_mut() = Wallpaper::start(helper);
-        }
     }
 
-    /// The threads ended (the registry's at once; a wallpaper's palette still being worked out told to stop, not
-    /// waited for).
+    /// The threads ended (the registry's at once).
     pub(super) fn stop(&self) {
         self.following.set(false);
         self.watcher.borrow_mut().take();
-        self.wallpaper.borrow_mut().take();
     }
 
     /// Read again (where followed): what changed.
@@ -423,44 +382,22 @@ impl Desktop {
         changes
     }
 
-    /// WM_SETTINGCHANGE (`w` its wParam, `name` its area's): all read again (Windows says which parameter or area
-    /// changed only now and then; reading is cheap); the wallpaper looked at again for SPI_SETDESKWALLPAPER; "intl"
-    /// the metrics (the language).
-    pub(super) fn setting_changed(&self, w: usize, name: Option<&str>) -> Changes {
-        if w == SPI_SETDESKWALLPAPER {
-            self.wallpaper_changed();
-        }
+    /// WM_SETTINGCHANGE (`name` its area's): all read again (Windows says which parameter or area changed only now
+    /// and then; reading is cheap); "intl" the metrics (the language).
+    pub(super) fn setting_changed(&self, name: Option<&str>) -> Changes {
         let mut changes = self.read_again();
         changes.metrics |= self.following.get() && name == Some("intl");
         changes
     }
 
-    /// A key changed (WM_DESKTOP_KEY's wParam: which): read again; the desktop's key the wallpaper's too.
-    pub(super) fn key_changed(&self, which: usize) -> Changes {
-        if which == DESKTOP_KEY || which == ALL_KEYS {
-            self.wallpaper_changed();
-        }
+    /// A key changed (WM_DESKTOP_KEY's wParam says which): read again.
+    pub(super) fn key_changed(&self) -> Changes {
         self.read_again()
     }
 
     /// DWM's colorization changed (WM_DWMCOLORIZATIONCOLORCHANGED): read again.
     pub(super) fn colorization_changed(&self) -> Changes {
         self.read_again()
-    }
-
-    /// The wallpaper may have changed: its thread looks again.
-    fn wallpaper_changed(&self) {
-        if let Some(w) = self.wallpaper.borrow().as_ref() {
-            w.look_again();
-        }
-    }
-
-    /// The monitor the app's main window is on (its rectangle on the virtual screen): the wallpaper's (Windows has
-    /// one a monitor).
-    pub(super) fn set_monitor(&self, rect: sys::Rect) {
-        if let Some(w) = self.wallpaper.borrow().as_ref() {
-            w.set_monitor(rect);
-        }
     }
 
     pub(super) fn dark(&self) -> bool {
@@ -488,11 +425,6 @@ impl Desktop {
     /// The accent's palette (none: no accent told).
     pub(super) fn accent_palette(&self) -> Option<DynamicTonalPalette> {
         self.settings.borrow().accent.map(DynamicTonalPalette::from_seed)
-    }
-
-    /// The wallpaper's palette, the latest (none: none found, or not looked for).
-    pub(super) fn wallpaper_palette(&self) -> Option<DynamicTonalPalette> {
-        self.wallpaper.borrow().as_ref().and_then(Wallpaper::palette)
     }
 
     /// The view configuration at `scale` px per dp.
@@ -531,7 +463,6 @@ mod tests {
     };
     use ::windows::core::s;
     use kompoz_graphics::Color;
-    use kompoz_graphics::material_color::hct::Hct;
     use kompoz_ui::platform::WheelScrollAmount;
     use kompoz_ui::window::WindowId;
     use std::time::{Duration, Instant};
@@ -622,18 +553,12 @@ mod tests {
         set_parameter(wm::SPI_SETHIGHCONTRAST, hc.cbSize, &mut hc as *mut HIGHCONTRASTW as *mut c_void)
     }
 
-    fn set_wallpaper(path: &str) -> bool {
-        let mut w = sys::wide(path);
-        set_parameter(wm::SPI_SETDESKWALLPAPER, 0, w.as_mut_ptr() as *mut c_void)
-    }
-
     /// What the test changed, put back however it ends.
     struct Restore {
         values: Vec<(&'static str, &'static str, Option<(REG_VALUE_TYPE, Vec<u8>)>)>,
         animation: Option<bool>,
         high_contrast: Option<bool>,
         pointer: PointerSettings,
-        wallpaper: Option<String>,
     }
 
     impl Drop for Restore {
@@ -649,9 +574,6 @@ mod tests {
             }
             set_parameter(wm::SPI_SETWHEELSCROLLLINES, self.pointer.wheel_lines, std::ptr::null_mut());
             set_parameter(wm::SPI_SETDOUBLECLICKTIME, self.pointer.double_click_ms, std::ptr::null_mut());
-            if let Some(path) = &self.wallpaper {
-                set_wallpaper(path);
-            }
         }
     }
 
@@ -676,7 +598,7 @@ mod tests {
 
     /// The desktop's settings followed as they change while the app runs: the theme, the accent and the text size
     /// written to the registry (RegSetValueEx, as Settings writes them); the animations, the wheel's lines, the
-    /// double click time and the wallpaper set as system parameters; high contrast too under wine (on a real
+    /// double click time set as system parameters; high contrast too under wine (on a real
     /// Windows it switches the user's theme); "intl" and the time changing. Everything put back after.
     #[test]
     fn the_desktop_is_followed_as_it_changes() {
@@ -689,7 +611,6 @@ mod tests {
             animation: spi_bool(wm::SPI_GETCLIENTAREAANIMATION),
             high_contrast: wine.then(high_contrast),
             pointer: pointer_settings(),
-            wallpaper: super::super::wallpaper::desk_wallpaper(),
         };
         put_dword(PERSONALIZE, "AppsUseLightTheme", 1);
         put_dword(DWM, "AccentColor", 0xff_d7_78_00); // (ABGR: #0078D7)
@@ -755,21 +676,6 @@ mod tests {
             assert!(set_high_contrast(false));
             assert!(until(&shared, &mut events, |_| !window.media(false).high_contrast));
             events.clear();
-        }
-
-        // The wallpaper: its palette (unless KOMPOZ_NO_WALLPAPER_COLORS).
-        if kompoz_runtime::environment::var_os("KOMPOZ_NO_WALLPAPER_COLORS").is_none() {
-            let path = std::env::temp_dir().join(format!("kompoz-wallpaper-{}.bmp", std::process::id()));
-            std::fs::write(&path, crate::wallpaper_palette::test_bmp(0xD32F2F, 64, 48)).unwrap();
-            assert!(set_wallpaper(&path.to_string_lossy()), "the wallpaper set");
-            let hue = Hct::from_color(DynamicTonalPalette::from_seed(Color::hex(0xD32F2F)).accent1[8]).hue();
-            let red = |d: &Desktop| {
-                d.wallpaper_palette().is_some_and(|p| (Hct::from_color(p.accent1[8]).hue() - hue).abs() < 8.0)
-            };
-            let followed = until(&shared, &mut events, |e| e.contains(&Event::WallpaperChanged) && red(d));
-            assert!(followed, "the wallpaper followed");
-            events.clear();
-            let _ = std::fs::remove_file(path);
         }
 
         // The language ("intl"): the metrics read again; the time: a wake (the zone read again as next asked).

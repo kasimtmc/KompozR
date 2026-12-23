@@ -18,7 +18,7 @@
 //! frames are stepped through the loop's stepper, which skips a step while one runs.
 
 use super::clipboard::Clipboard;
-use super::desktop::{self, Desktop, WM_DESKTOP_KEY, WM_DESKTOP_WALLPAPER};
+use super::desktop::{self, Desktop, WM_DESKTOP_KEY};
 use super::event_loop::{EventLoop, Waker};
 use super::frame::{self, Frame, HitFrame};
 use super::input_method::{self, InputMethod};
@@ -136,7 +136,7 @@ pub struct Shared {
     cursors: RefCell<[Option<Cursor>; 9]>,
     /// The root core's id.
     app_id: WindowId,
-    /// The desktop's settings (the apps' theme, the accent, the text size …) and the wallpaper's colors, followed.
+    /// The desktop's settings (the apps' theme, the accent, the text size …), followed.
     pub(super) desktop: Desktop,
     /// A microphone and a camera, once looked for.
     probed: Cell<Option<(bool, bool)>>,
@@ -438,7 +438,7 @@ impl WindowHandler for Helper {
             }
             // (The theme's "ImmersiveColorSet", the language's "intl", a system parameter's SPI_SET… among them.)
             wm::WM_SETTINGCHANGE => {
-                let changes = shared.desktop.setting_changed(w, m.setting_name().as_deref());
+                let changes = shared.desktop.setting_changed(m.setting_name().as_deref());
                 shared.desktop_changed(changes);
                 None
             }
@@ -453,11 +453,7 @@ impl WindowHandler for Helper {
                 None
             }
             WM_DESKTOP_KEY => {
-                shared.desktop_changed(shared.desktop.key_changed(w));
-                Some(0)
-            }
-            WM_DESKTOP_WALLPAPER => {
-                shared.push(Route::All, Event::WallpaperChanged);
+                shared.desktop_changed(shared.desktop.key_changed());
                 Some(0)
             }
             wm::WM_TIMECHANGE => {
@@ -1969,27 +1965,16 @@ impl Platform for Win32Window {
         }
     }
 
-    /// The desktop's palettes on the new host: the accent's and the wallpaper's (where they are known already).
+    /// The desktop's palettes on the new host: the accent's (where it is known already).
     fn started(&mut self, host: &KompozHost) {
         if let Some(palette) = self.shared.desktop.accent_palette() {
             host.set_dynamic_tonal_palette(Some(palette));
         }
-        if let Some(palette) = self.shared.desktop.wallpaper_palette() {
-            host.set_wallpaper_tonal_palette(Some(palette));
-        }
     }
 
-    /// The mouse's and the caret's settings as the view configuration at the window's scale; the main window's
-    /// monitor the wallpaper's.
+    /// The mouse's and the caret's settings as the view configuration at the window's scale.
     fn metrics_updated(&mut self, host: &KompozHost) {
         host.set_view_configuration(self.shared.desktop.view_configuration(self.scale() as f32));
-        let hwnd = self.hwnd();
-        if self.state.id == self.shared.app_id
-            && !hwnd.is_none()
-            && let Some(monitor) = hwnd.monitor()
-        {
-            self.shared.desktop.set_monitor(monitor.rect);
-        }
     }
 
     /// The client area's animations off: the app's end at once (read as each asks).
@@ -2019,9 +2004,8 @@ impl Platform for Win32Window {
                 }
             }
             Event::FocusGained | Event::FocusLost => self.state.uia_dirty.set(true),
-            // (The desktop's accent and wallpaper, as Linux's desktop services set them.)
+            // (The desktop's accent, as Linux's desktop services set it.)
             Event::AccentChanged => host.set_dynamic_tonal_palette(self.shared.desktop.accent_palette()),
-            Event::WallpaperChanged => host.set_wallpaper_tonal_palette(self.shared.desktop.wallpaper_palette()),
             _ => {}
         }
     }

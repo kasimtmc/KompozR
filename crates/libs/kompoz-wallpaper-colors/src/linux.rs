@@ -1,16 +1,16 @@
 //! The wallpaper's own colors on Linux desktops, the way Android 12 takes them from the wallpaper: the
 //! wallpaper found (KDE Plasma's, GNOME's and the desktops' that keep its
 //! settings, Cinnamon's, MATE's, Xfce's), decoded small and its palette picked
-//! ([`DynamicTonalPalette::from_image`], the core Windows shares: [`wallpaper_palette`](crate::wallpaper_palette)) on
+//! ([`DynamicTonalPalette::from_image`], what Windows' backend shares: [`palette`](crate::palette)) on
 //! a thread of its own, and again whenever it changes — told by inotify when the desktop's settings files are
 //! written, looked at again every 30 seconds (a picture replaced in place); it notifies as each palette comes. A
-//! palette is worked out on a thread of its own again, which stopping (the app quitting) never waits for. `KOMPOZ_NO_WALLPAPER_COLORS` leaves it out (screenshots the
-//! same on every machine).
+//! palette is worked out on a thread of its own again, which stopping (the app quitting) never waits for. (Stage 20
+//! U2: the core's desktop services' until then.)
 
-use super::desktop::Notify;
-use super::sys::{self, PollFd};
-use crate::wallpaper_palette::PaletteWork;
+use crate::palette::PaletteWork;
+use crate::{Notify, WallpaperSource};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+use kompoz_platform_sys::unix::sys::{self, PollFd};
 use std::fs::File;
 use std::io::Read;
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
@@ -253,8 +253,8 @@ pub fn find_wallpaper(dark: bool, options: &WallpaperOptions) -> Option<String> 
     (!found.is_empty()).then_some(found)
 }
 
-/// The wallpaper's palette (the core Windows shares: [`wallpaper_palette`](crate::wallpaper_palette)).
-pub use crate::wallpaper_palette::palette_of;
+/// The wallpaper's palette (what Windows' backend shares: [`palette`](crate::palette)).
+pub use crate::palette::palette_of;
 
 /// A palette being worked out, waking the wallpaper's thread (its eventfd) when it comes.
 struct Work(PaletteWork);
@@ -356,6 +356,24 @@ impl WallpaperColors {
             let _ = sys::eventfd_write(wake.as_fd(), 1);
         }
     }
+}
+
+impl WallpaperSource for WallpaperColors {
+    fn palette(&self) -> Option<DynamicTonalPalette> {
+        WallpaperColors::palette(self)
+    }
+
+    fn set_dark_theme(&self, dark: bool) {
+        WallpaperColors::set_dark_theme(self, dark);
+    }
+}
+
+/// The library's source on Wayland and X11: the desktop's wallpaper as the environment says where it is, for the
+/// system's theme now.
+pub(crate) fn source(notify: Notify) -> Option<Box<dyn WallpaperSource>> {
+    let dark = kompoz_ui::platform::current_system_theme() == kompoz_ui::platform::SystemTheme::Dark;
+    let colors = WallpaperColors::new(dark, notify, WallpaperOptions::from_env());
+    colors.listening().then(|| Box::new(colors) as Box<dyn WallpaperSource>)
 }
 
 impl Drop for WallpaperColors {

@@ -266,10 +266,12 @@ name = "x11_windows"
 harness = false
 required-features = ["platform"]
 
-# (win32_windows: stage 20 WP4c, the tray icons and their notifications are the KompozR libraries')
+# (win32_windows: stage 20 WP4c, the tray icons and their notifications are the KompozR libraries'; desktop_windows:
+# stage 20 U2, the wallpaper's colors are the KompozR library kompoz-wallpaper-colors')
 [target.'cfg(windows)'.dev-dependencies]
 kompoz-notifications = { path = "../../libs/kompoz-notifications" }
 kompoz-tray = { path = "../../libs/kompoz-tray" }
+kompoz-wallpaper-colors = { path = "../../libs/kompoz-wallpaper-colors" }
 
 # The app's windows on Windows (KOMPOZ_DISPLAY_TESTS=1; under wine here): one message loop, a window and a device
 # each, a script reaching one by its title, its close, a state's size, place and placement.
@@ -316,7 +318,8 @@ harness = false
 required-features = ["platform"]
 
 # The desktop's services followed by the app in a real window on Windows (KOMPOZ_DISPLAY_TESTS=1; under wine here):
-# the theme, the accent and the text size written to the registry, the wallpaper set, as the app's locals say them.
+# the theme, the accent and the text size written to the registry, the wallpaper set (the library
+# kompoz-wallpaper-colors, linked), as the app's locals say them.
 [[test]]
 name = "desktop_windows"
 harness = false
@@ -345,12 +348,6 @@ required-features = ["platform"]
 # (skipped without one unless KOMPOZ_DBUS_REQUIRED=1).
 [[test]]
 name = "dbus"
-harness = false
-required-features = ["platform"]
-
-# The wallpaper's colors: KDE's config read, changes followed by inotify, stopping while a palette is worked out.
-[[test]]
-name = "wallpaper"
 harness = false
 required-features = ["platform"]
 

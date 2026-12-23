@@ -1973,7 +1973,7 @@ impl<P: Platform> AppCore<P> {
             }
             // (stage 19) The system's clipboard changed (while the app follows it): the listeners told.
             Event::ClipboardChanged => kompoz_ui::clipboard_watch::primary_clip_changed(),
-            // (AccentChanged, WallpaperChanged, AccessibilityRequest and Wake are the platform's own:
+            // (AccentChanged, SystemColorsChanged, AccessibilityRequest and Wake are the platform's own:
             // Platform::handled; the phones' lifecycle events on desktops: the window's says it.)
             _ => {}
         }
@@ -2584,7 +2584,7 @@ impl<P: Platform> AppCore<P> {
                     self.clock_offset = (self.script.clock - self.platform.now()).max(0); // (never back)
                 }
                 Command::Sleep(ms) => {
-                    // Real milliseconds: what other threads do (an image read, the wallpaper's colors).
+                    // Real milliseconds: what other threads do (an image read).
                     self.script.sleep_until = self.platform.now() + ms.max(0) as i64 * 1_000_000;
                     return None;
                 }

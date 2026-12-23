@@ -136,6 +136,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-notifications",
     // (stage 20 WP4c: the tray icons)
     "kompoz-tray",
+    // (stage 20 U2: the wallpaper's colors)
+    "kompoz-wallpaper-colors",
     "kompoz-test",
 ];
 

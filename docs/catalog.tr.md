@@ -57,6 +57,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`single-instance`](#single-instance) | `kompoz-single-instance` | `kompoz::single_instance` | `dev.kompozr.single.instance` |  |
 | [`notifications`](#notifications) | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
 | [`tray`](#tray) | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
+| [`wallpaper-colors`](#wallpaper-colors) | `kompoz-wallpaper-colors` | `kompoz::wallpaper_colors` | `dev.kompozr.wallpaper.colors` |  |
 | [`gles`](#gles) | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
 
 ## Çekirdek
@@ -148,7 +149,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::platform` · Kotlin `dev.kompozr.platform`
 - **Karşılığı:** Compose for Desktop's application, Window
 - **`kompoz::prelude` içinde:** şu adlar: `App`, `GpuApi`, `GpuBackend`, `GpuFallback`, `active_gpu`, `active_gpu_name`, `application`, `single_window_application`
-- **Herkese açık alt modülleri:** `accessibility` (`kompoz::platform::accessibility`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `android` (`kompoz::platform::android`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `app` (`kompoz::platform::app`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `backend` (`kompoz::platform::backend`, Kotlin'de adları paketin adlarıdır); `build` (`kompoz::platform::build`, Kotlin'de adları paketin adlarıdır); `headless` (`kompoz::platform::headless`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`, `feature = "platform"`); `image_loader` (`kompoz::platform::image_loader`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `linux` (`kompoz::platform::linux`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", target_os = "linux")`); `macos` (`kompoz::platform::macos`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", target_os = "macos")`); `single_instance` (`kompoz::platform::single_instance`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `system` (`kompoz::platform::system`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `transfer` (`kompoz::platform::transfer`, Kotlin'de adları paketin adlarıdır); `unix` (`kompoz::platform::unix`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", any(target_os = "linux", target_os = "android"))`); `wallpaper_palette` (`kompoz::platform::wallpaper_palette`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", any(target_os = "linux", windows))`); `web` (`kompoz::platform::web`, Kotlin'de adları paketin adlarıdır); `windows` (`kompoz::platform::windows`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", windows)`)
+- **Herkese açık alt modülleri:** `accessibility` (`kompoz::platform::accessibility`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `android` (`kompoz::platform::android`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `app` (`kompoz::platform::app`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `backend` (`kompoz::platform::backend`, Kotlin'de adları paketin adlarıdır); `build` (`kompoz::platform::build`, Kotlin'de adları paketin adlarıdır); `headless` (`kompoz::platform::headless`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`, `feature = "platform"`); `image_loader` (`kompoz::platform::image_loader`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `linux` (`kompoz::platform::linux`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", target_os = "linux")`); `macos` (`kompoz::platform::macos`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", target_os = "macos")`); `single_instance` (`kompoz::platform::single_instance`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `system` (`kompoz::platform::system`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `feature = "platform"`); `transfer` (`kompoz::platform::transfer`, Kotlin'de adları paketin adlarıdır); `unix` (`kompoz::platform::unix`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", any(target_os = "linux", target_os = "android"))`); `web` (`kompoz::platform::web`, Kotlin'de adları paketin adlarıdır); `windows` (`kompoz::platform::windows`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `all(feature = "platform", windows)`)
 - **Android:** Gradle modülü `:kompoz` (`android/`); ad alanı `dev.kompozr`; en düşük SDK 29; derlendiği SDK 36
 - **Sistem kütüphaneleri:**
   - Wayland (Linux; isteğe bağlı): the Wayland session's window system; X11 where there is none
@@ -919,6 +920,18 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** şu adlar: `Tray`, `TrayAction`, `TrayState`, `is_tray_supported`, `remember_tray_state`
 - **Herkese açık alt modülleri:** `linux` (`kompoz::tray::linux`, `dev.kompozr.tray.linux`; yalnızca şu koşulda: `target_os = "linux"`)
+
+### `wallpaper-colors`
+
+#### kompoz-wallpaper-colors
+
+*The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change*
+
+- Rust `kompoz::wallpaper_colors` · Kotlin `dev.kompozr.wallpaper.colors`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
+- **Herkese açık alt modülleri:** `linux` (`kompoz::wallpaper_colors::linux`, `dev.kompozr.wallpaper.colors.linux`; yalnızca şu koşulda: `target_os = "linux"`); `palette` (`kompoz::wallpaper_colors::palette`, `dev.kompozr.wallpaper.colors.palette`)
+- **Android:** Gradle modülü `:kompoz-wallpaper-colors` (`android/`); ad alanı `dev.kompozr.wallpapercolors`; en düşük SDK 29; derlendiği SDK 36
 
 ### `gles`
 

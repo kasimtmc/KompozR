@@ -6,7 +6,7 @@
 //! (picture-in-picture, the screen's brightness, the orientation asked for, the system bars hidden) — given to the
 //! app by `nativeServices` and called on the UI thread; and their natives, which hand what they tell to the app
 //! (`super::app`'s Running): the insets as they change and move, back's steps, deep links, drags over the view, the
-//! wallpaper's colours and the animator scale changing, picture-in-picture entered and left and its actions
+//! system's colours and the animator scale changing, picture-in-picture entered and left and its actions
 //! pressed.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
@@ -53,7 +53,6 @@ pub(super) struct Services {
     frame_rate: MethodId,
     gesture_exclusion: MethodId,
     dynamic_colors: MethodId,
-    wallpaper_colors: MethodId,
     animator_scale: MethodId,
     clip_description: MethodId,
     clip_read: MethodId,
@@ -105,7 +104,6 @@ impl Services {
             frame_rate: m(&cs, c"setFrameRate", c"(FI)V")?,
             gesture_exclusion: m(&cs, c"setGestureExclusion", c"([I)V")?,
             dynamic_colors: m(&cs, c"dynamicColors", c"()[I")?,
-            wallpaper_colors: m(&cs, c"wallpaperColors", c"()[I")?,
             animator_scale: m(&cs, c"animatorScale", c"()F")?,
             clip_description: m(&cc, c"description", c"()[B")?,
             clip_read: m(&cc, c"read", c"([BJ)[B")?,
@@ -232,11 +230,6 @@ impl Services {
     /// Android 12's 65 system colours (none before 12).
     pub fn dynamic_colors(&self) -> Option<Vec<i32>> {
         self.ints(&self.services, self.dynamic_colors)
-    }
-
-    /// The wallpaper's three colours (none: none).
-    pub fn wallpaper_colors(&self) -> Option<Vec<i32>> {
-        self.ints(&self.services, self.wallpaper_colors)
     }
 
     /// The animator duration scale now.
@@ -496,7 +489,11 @@ pub(super) fn class_natives() -> Vec<(&'static CStr, Vec<JNINativeMethod>)> {
             c"dev/kompozr/KompozServices",
             vec![
                 native(c"nativeAnimatorScale", c"(Ldev/kompozr/KompozView;F)V", native_animator_scale as *mut c_void),
-                native(c"nativeWallpaperChanged", c"(Ldev/kompozr/KompozView;)V", native_wallpaper as *mut c_void),
+                native(
+                    c"nativeSystemColorsChanged",
+                    c"(Ldev/kompozr/KompozView;)V",
+                    native_system_colors as *mut c_void,
+                ),
             ],
         ),
         (
@@ -628,12 +625,12 @@ extern "system" fn native_animator_scale(raw: *mut JNIEnv, _this: JObject, view:
     })
 }
 
-/// `nativeWallpaperChanged(view)`: the wallpaper's colours (and so the system's) changed.
-extern "system" fn native_wallpaper(raw: *mut JNIEnv, _this: JObject, view: JObject) {
-    guard("nativeWallpaperChanged", (), || {
+/// `nativeSystemColorsChanged(view)`: the wallpaper's colours (and so the system's) changed.
+extern "system" fn native_system_colors(raw: *mut JNIEnv, _this: JObject, view: JObject) {
+    guard("nativeSystemColorsChanged", (), || {
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
-        with_view(&env, view, Running::wallpaper_changed);
+        with_view(&env, view, Running::system_colors_changed);
     })
 }
 

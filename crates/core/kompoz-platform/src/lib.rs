@@ -5,8 +5,7 @@
 //! every platform's accessibility bridge is made of (the semantics tree published and what changed in it:
 //! [`accessibility`]), what Linux and Android share of the kernel (`unix`: eventfds, timerfds, the monotonic clock,
 //! the waker), on Linux what its platforms share: the event loop, the kernel's other facilities, keyboards through
-//! xkbcommon (`linux`); what Linux and Windows share of a wallpaper (its palette: `wallpaper_palette`); what the app
-//! offers other apps through the clipboard and drags (`transfer`, Linux's, Windows', macOS's and the web's); the
+//! xkbcommon (`linux`); what the app offers other apps through the clipboard and drags (`transfer`, Linux's, Windows', macOS's and the web's); the
 //! Windows platform (`windows`: Win32); the macOS platform (`macos`: AppKit); the web platform (`web`: the page's
 //! canvas, WebGPU, our own JavaScript glue); and the Android platform ([`android`]: the app's library, its natives,
 //! the activity's surface, frames and lifecycle; its input's decoding built on every target).
@@ -61,9 +60,6 @@ pub mod system;
 pub mod transfer;
 #[cfg(all(feature = "platform", any(target_os = "linux", target_os = "android")))]
 pub mod unix;
-/// A wallpaper's palette: what Linux's and Windows' desktop services share.
-#[cfg(all(feature = "platform", any(target_os = "linux", windows)))]
-pub mod wallpaper_palette;
 // (The web's: on its target, and its parts that are plain Rust in the tests on Linux and Windows, which have the
 // clipboard's `transfer` it shares.)
 #[cfg(all(

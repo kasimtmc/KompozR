@@ -89,6 +89,7 @@ crate	kompoz-vico	0.4.0	library	vico	0.4.0
 crate	kompoz-video	0.4.0	library	video	0.4.0
 crate	kompoz-vorbis	0.4.0	library	-	0.4.0
 crate	kompoz-vpx	0.4.0	library	-	0.4.0
+crate	kompoz-wallpaper-colors	0.4.0	library	wallpaper-colors	0.4.0
 crate	kompoz-web	0.4.0	core	-	-
 crate	kompoz-webview	0.4.0	library	webview	0.4.0
 crate	kompoz-zoomable	0.4.0	library	zoomable	0.4.0
@@ -106,6 +107,7 @@ android	kompoz-notifications	android	dev.kompozr.notifications	29	36	0
 android	kompoz-platform	android	dev.kompozr	29	36	0
 android	kompoz-secrets	android	dev.kompozr.secrets	29	36	0
 android	kompoz-storage-volumes	android	dev.kompozr.storage.volumes	29	36	0
+android	kompoz-wallpaper-colors	android	dev.kompozr.wallpapercolors	29	36	0
 android	kompoz-webview	android	dev.kompozr.webview	29	36	0
 web	kompoz-filekit	src/web/filekit.js	0
 web	kompoz-gpu-gles	src/web/webgl.js	0
