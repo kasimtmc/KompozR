@@ -1,4 +1,4 @@
-//! Material's app bars in Kotlin's syntax: material3 1.6's AppBarSamples from `.kt` files (kompoz_file!) — the top app
+//! Material's app bars in Kotlin's syntax: material3 1.6's AppBarSamples from `.kr` files (kompoz_file!) — the top app
 //! bars and their scroll behaviors, the bottom app bars, AppBarRow and AppBarColumn — and the app bar tests written
 //! as a Compose user writes them, each composed and used as a user does. Density 1: dp are px.
 
@@ -20,7 +20,7 @@ use std::rc::Rc;
 // ==== top app bars ===============================================================================================
 // The top app bar tests written as a Compose user writes them, checked as
 // crates/libs/kompoz-material3/tests/top_app_bars.rs checks them (Compose's values), and material3 1.6's top-bar
-// AppBarSamples (kt/top_app_bars.kt).
+// AppBarSamples (kr/top_app_bars.kr).
 
 fn top_near(a: f32, b: f32) -> bool {
     (a - b).abs() <= 0.5
@@ -443,7 +443,7 @@ fn top_app_bar_actions_are_in_a_row_scope() {
     assert!(top_near(top_tag(&rule, "son").right, 400.0 - 4.0));
 }
 
-kompoz_file!("tests/kt/top_app_bars.kt");
+kompoz_file!("tests/kr/top_app_bars.kr");
 
 /// A small bar's sample: 64 dp in the surface's color, the navigation icon at the start, `actions` at the end, the
 /// title after the icon (or centered).
@@ -635,7 +635,7 @@ fn custom_two_rows_top_app_bar() {
 // ==== bottom app bars, AppBarRow, AppBarColumn ===================================================================
 // The bottom app bar, AppBarRow and AppBarColumn tests written as a Compose user writes them, checked as
 // crates/libs/kompoz-material3/tests/bottom_app_bars.rs checks them (Compose's values), and 1.6's bottom-bar
-// AppBarSamples (kt/bottom_app_bars.kt).
+// AppBarSamples (kr/bottom_app_bars.kr).
 
 fn bottom_near(a: f32, b: f32) -> bool {
     (a - b).abs() <= 0.5
@@ -895,7 +895,7 @@ fn bottom_app_bars_spread_out_and_leave_as_the_content_scrolls_on() {
     assert!(bottom_near(bar().height(), 0.0), "{:?}", bar());
 }
 
-kompoz_file!("tests/kt/bottom_app_bars.kt");
+kompoz_file!("tests/kr/bottom_app_bars.kr");
 
 /// The bar a sample drew: the lowest rect as wide as the window and less than half its height, and its color.
 fn bottom_bar(rule: &KompozTestRule) -> (Rect, Color) {

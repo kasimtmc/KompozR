@@ -1,6 +1,6 @@
 //! Material's navigation bars, rails and drawers in Kotlin's syntax, as a Compose user writes them: the
 //! navigation tests written in Kotlin through `kompoz!`,
-//! and material3's samples of those components from `.kt` files (kompoz_file!).
+//! and material3's samples of those components from `.kr` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -15,7 +15,7 @@ use kompoz::test::KompozTestRule;
 // short_navigation_bar_ripples_start_under_the_finger, short_navigation_bar_shares_the_width_or_centres_its_items, the
 // whole of layouts_that_measure_twice_probe_first_so_sizes_settle, its ButtonGroup half WP1b's) written in Kotlin, checked as
 // crates/libs/kompoz-material3/tests/navigation_bar.rs checks them (M15's values),
-// and material3's NavigationBarSamples + BadgeSamples' NavigationBarItemWithBadge from kt/navigation_bar.kt.
+// and material3's NavigationBarSamples + BadgeSamples' NavigationBarItemWithBadge from kr/navigation_bar.kr.
 
 kompoz! {
     // (a Scaffold's bottom bar)
@@ -249,7 +249,7 @@ fn layouts_that_measure_twice_probe_first_so_sizes_settle() {
     assert_eq!(format!("{:?}", sizes().fetch_semantics_node().config()), told); // settled: told no other size
 }
 
-kompoz_file!("tests/kt/navigation_bar.kt");
+kompoz_file!("tests/kr/navigation_bar.kr");
 
 /// A navigation bar sample: Songs picked, then Playlists once clicked, its icons swapped.
 fn kt_bar_sample(content: impl Content + 'static, viewport: IntSize) -> KompozTestRule {
@@ -295,7 +295,7 @@ fn navigation_bar_item_with_badge() {
 // navigation_rail_items_take_their_options, wide_navigation_rail_widens_and_puts_the_labels_after_the_icons,
 // modal_wide_navigation_rail_opens_over_the_content_with_a_scrim) written in Kotlin as a Compose user writes them
 // (shorter than the Rust ones in kompoz-material3's tests/navigation_rail.rs; M15's values), and material3's
-// NavigationRailSamples from kt/navigation_rail.kt.
+// NavigationRailSamples from kr/navigation_rail.kr.
 
 kompoz! {
     @Kompozable
@@ -571,7 +571,7 @@ fn three_navigations_animate_composing_nothing_around_them() {
     rule.on_node_with_text("Sekme 0").assert_is_not_selected();
 }
 
-kompoz_file!("tests/kt/navigation_rail.kt");
+kompoz_file!("tests/kr/navigation_rail.kr");
 
 /// The rail samples' items (Home, Search, Settings) and which is selected (by the selected item's icon: the filled
 /// one, the others outlined — told by their content descriptions where the sample gives them).
@@ -716,7 +716,7 @@ fn main() {
 // The drawer tests written in Kotlin
 // as a Compose user writes them, checked as the Rust tests of crates/libs/kompoz-material3/tests/navigation_drawer.rs
 // check them (shorter; M15's values), and material3's DrawerSamples from
-// kt/navigation_drawer.kt.
+// kr/navigation_drawer.kr.
 
 kompoz! {
     @Kompozable
@@ -998,7 +998,7 @@ fn rtl_drawer_and_swipe_to_dismiss_follow_the_mirror() {
 // (the type the samples construct — Compose's androidx.compose.ui.focus.FocusRequester import)
 use kompoz::ui::focus::FocusRequester;
 
-kompoz_file!("tests/kt/navigation_drawer.kt");
+kompoz_file!("tests/kr/navigation_drawer.kr");
 
 fn drawer_samples() {
     // ModalNavigationDrawerSample: opened by its button, an item clicked selects it and closes the drawer.

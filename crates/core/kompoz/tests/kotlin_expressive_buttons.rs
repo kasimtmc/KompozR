@@ -1,7 +1,7 @@
 //! Material's Expressive buttons in Kotlin's syntax, as a Compose user writes them: toggle buttons, split buttons,
 //! button groups, the FAB menu and segmented buttons — a sample app's sources (Expressive, Mixed's segments,
 //! Navigation's FAB menu) through `kompoz!`, the other tests of these components written in Kotlin,
-//! and material3's samples of them from `.kt` files (kompoz_file!).
+//! and material3's samples of them from `.kr` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -22,7 +22,7 @@ mod toggle_split {
     // (WP1b: toggle_split) toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked and
     // split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow written in Kotlin, checked as
     // crates/libs/kompoz-material3/tests/{toggle_buttons, split_buttons}.rs check them (Compose's values), and
-    // material3 1.6's ToggleButtonSamples (10) and SplitButtonSamples (12) from kt/toggle_split_buttons.kt.
+    // material3 1.6's ToggleButtonSamples (10) and SplitButtonSamples (12) from kr/toggle_split_buttons.kr.
 
     kompoz! {
         @Kompozable
@@ -245,7 +245,7 @@ mod toggle_split {
         assert!(trail.right < lead.left && kt_corners(&rule, "kaydet", LayoutDirection::Rtl) == [4.0, 20.0, 20.0, 4.0]);
     }
 
-    kompoz_file!("tests/kt/toggle_split_buttons.kt");
+    kompoz_file!("tests/kr/toggle_split_buttons.kr");
 
     /// The samples in a MaterialTheme, in a column that scrolls.
     fn toggle_split_themed(content: impl Fn() + 'static) -> KompozTestRule {
@@ -360,7 +360,7 @@ mod group {
     // (button_group_grows_the_held_button_and_squeezes_its_neighbours,
     // button_group_puts_what_does_not_fit_into_a_menu, connected_button_group_rounds_the_outer_ends_and_the_checked_one)
     // written in Kotlin, checked as crates/libs/kompoz-material3/tests/button_groups.rs checks them (Compose's values);
-    // material3 1.6's ButtonGroupSamples (5) from kt/button_groups.kt. 1.6 removed the group composing its content
+    // material3 1.6's ButtonGroupSamples (5) from kr/button_groups.kr. 1.6 removed the group composing its content
     // as written: a button of one's own is a custom item, as
     // its ButtonGroupWithCustomItemSample.
 
@@ -509,7 +509,7 @@ mod group {
         }
     }
 
-    kompoz_file!("tests/kt/button_groups.kt");
+    kompoz_file!("tests/kr/button_groups.kr");
 
     fn kt_near(a: f32, b: f32, tolerance: f32) -> bool {
         (a - b).abs() <= tolerance
@@ -735,7 +735,7 @@ mod fab_segmented {
     // multi_choice_segmented_buttons_toggle_each_and_tell_their_roles, the segments of
     // chips_radio_buttons_and_segments_select) written in Kotlin, checked as
     // crates/libs/kompoz-material3/tests/{fab_menu, segmented_buttons}.rs check them (M15's values); material3's
-    // SegmentedButtonSamples (2) and FloatingActionButtonMenuSample from kt/fab_menu_segmented.kt.
+    // SegmentedButtonSamples (2) and FloatingActionButtonMenuSample from kr/fab_menu_segmented.kr.
 
     // ---- what the sample's Kotlin calls in Rust ----
 
@@ -941,7 +941,7 @@ mod fab_segmented {
         }
     }
 
-    kompoz_file!("tests/kt/fab_menu_segmented.kt");
+    kompoz_file!("tests/kr/fab_menu_segmented.kr");
 
     fn kt_near(a: f32, b: f32, tolerance: f32) -> bool {
         (a - b).abs() <= tolerance

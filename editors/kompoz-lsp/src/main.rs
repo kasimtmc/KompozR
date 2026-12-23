@@ -18,7 +18,7 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
        kompoz-lsp --preview FILE [--line N | --line0 N]
        kompoz-lsp --check [PACKAGE_DIR | -p NAME] [-- CARGO_CHECK_ARGS...]
 
-  (no option), --lsp       the language server, on stdin/stdout: the Kotlin of kompoz! blocks and .kt files its own,
+  (no option), --lsp       the language server, on stdin/stdout: the Kotlin of kompoz! blocks and .kr files its own,
                            the Rust rust-analyzer's (the toolchain's, started when first needed)
   --rust-analyzer PATH     the rust-analyzer to run (default: rust-analyzer on PATH)
   --no-rust-analyzer       none: the Kotlin's answers only
@@ -32,7 +32,7 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
   --preview FILE           FILE's previews (#[preview], @Preview) drawn into PNGs by its package's program, the one
                            at the line (1-based; --line0: 0-based, Kate's) opened in the system's image viewer
   --check                  the package's cargo check (the working directory's, PACKAGE_DIR's, or the workspace's
-                           package NAME), rustc's errors and warnings on the lines of its Kotlin (.kt files, kompoz!
+                           package NAME), rustc's errors and warnings on the lines of its Kotlin (.kr files, kompoz!
                            blocks) as rustc prints them, the Rust's place as a note; exit code 1 with errors
   --version, --help
 ";

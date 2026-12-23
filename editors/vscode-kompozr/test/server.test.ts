@@ -170,15 +170,16 @@ test("the rust-analyzer extension's own server runs the shadow bridge only when 
 test("Rust sources with kompoz! are told from plain Rust", () => {
     assert.ok(hasKompoz("kompoz! {\n    fun A() {}\n}\n"));
     assert.ok(hasKompoz("let page = kompoz!(Text(\"a\"));"));
-    assert.ok(hasKompoz("kompoz::kompoz_file!(\"src/main.kt\");"));
+    assert.ok(hasKompoz("kompoz::kompoz_file!(\"src/main.kr\");"));
     assert.ok(!hasKompoz("fn main() { println!(\"kompoz\"); }"));
     assert.ok(!hasKompoz("my_kompoz! { }"));
 });
 
-test("a .kt file starts the server; a Rust source does with kompoz! in it, or always while proxying rust-analyzer", () => {
+test("a .kr file starts the server; a Rust source does with kompoz! in it, or always while proxying rust-analyzer", () => {
     const plain = () => "fn main() {}";
     const kompoz = () => "kompoz! { }";
-    assert.ok(startsServer("kotlin", plain, false));
+    assert.ok(startsServer("kompozr", plain, false));
+    assert.ok(!startsServer("kotlin", plain, false));
     assert.ok(startsServer("rust", kompoz, false));
     assert.ok(!startsServer("rust", plain, false));
     assert.ok(startsServer("rust", plain, true));

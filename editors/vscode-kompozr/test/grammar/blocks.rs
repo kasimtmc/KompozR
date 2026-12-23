@@ -92,7 +92,7 @@ fn after_all() {
 //                       ^^^^ meta.embedded.block.kotlin entity.name.function.call.kotlin
 //                                      ^ punctuation.brackets.curly.rust
 //                                       ^ - meta.macro.kompoz.rust
-    kompoz::kompoz_file!("src/main.kt");
+    kompoz::kompoz_file!("src/main.kr");
 //          ^^^^^^^^^^^^ entity.name.function.macro.rust
 //          ^^^^^^^^^^^^ - meta.macro.kompoz.rust
 //                       ^^^^^^^^^^^^^ string.quoted.double.rust

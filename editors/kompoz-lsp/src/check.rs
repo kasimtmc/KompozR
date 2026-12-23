@@ -1,5 +1,5 @@
 //! `kompoz-lsp --check` (and `kompoz check`, which runs it): a package's `cargo check` with rustc's errors and
-//! warnings on the Kotlin's lines — the `.kt` files' and the `kompoz! { … }` blocks' —, as the language server shows
+//! warnings on the Kotlin's lines — the `.kr` files' and the `kompoz! { … }` blocks' —, as the language server shows
 //! them ([`crate::shadow`]): the package's shadow project made (its Kotlin as the generator's Rust, each token
 //! remembering its Kotlin place), checked with cargo's JSON messages, each message's place taken back to the Kotlin
 //! and printed rustc's way, the Rust place as a note. The exit code is 1 when there were errors (or cargo failed),
@@ -273,7 +273,7 @@ mod tests {
     use super::*;
     use crate::shadow::project::shadow_source;
 
-    /// A package's `src/main.rs` reading `src/app.kt`, its shadow made: the shadow file.
+    /// A package's `src/main.rs` reading `src/app.kr`, its shadow made: the shadow file.
     fn shadowed(rs: &str, kt: &str) -> (Shadow, Arc<ShadowFile>) {
         let dir = PathBuf::from("/p/app");
         let pkg = Package::bare(&dir, Path::new("/p/app/target/kompoz-shadow/app"));
@@ -288,7 +288,7 @@ mod tests {
         (shadow, f)
     }
 
-    const RS: &str = "// the app\nkompoz_file!(\"src/app.kt\");\n\nfn main() {\n    let x = 1;\n}\n";
+    const RS: &str = "// the app\nkompoz_file!(\"src/app.kr\");\n\nfn main() {\n    let x = 1;\n}\n";
     const KT: &str = "fun answer(): Int {\n    val unused = 5\n    return 42\n}\n";
 
     /// rustc's message of a warning at the shadow's `needle`.
@@ -323,12 +323,12 @@ mod tests {
         let (shadow, f) = shadowed(RS, KT);
         let m = shadow.map_message(&message(&f, "warning", "unused"));
         let p = m.place.clone().expect("mapped");
-        assert_eq!((p.file.as_path(), p.line, p.column), (Path::new("/p/app/src/app.kt"), 2, 9));
+        assert_eq!((p.file.as_path(), p.line, p.column), (Path::new("/p/app/src/app.kr"), 2, 9));
         assert_eq!((p.text.as_str(), p.width), ("    val unused = 5", 6));
         assert!(m.rust.as_ref().is_some_and(|r| r.file.ends_with("kompoz-shadow/app/src/main.rs")));
         let text = render(&m, Path::new("/p/app"));
         assert!(
-            text.starts_with("warning[unused_variables]: unused variable: `unused`\n --> src/app.kt:2:9\n"),
+            text.starts_with("warning[unused_variables]: unused variable: `unused`\n --> src/app.kr:2:9\n"),
             "{text}"
         );
         assert!(text.contains("2 |     val unused = 5\n  |         ^^^^^^\n"), "{text}");
@@ -365,7 +365,7 @@ mod tests {
             ("tags", Json::Array(vec![1.into()])),
         ]);
         let (uri, x) = crate::shadow::kotlin_diagnostic(&f, &d).expect("mapped");
-        assert!(uri.ends_with("/p/app/src/app.kt"), "{uri}");
+        assert!(uri.ends_with("/p/app/src/app.kr"), "{uri}");
         assert_eq!(x["severity"].as_i64(), Some(2));
         assert_eq!(x["range"]["start"]["line"].as_i64(), Some(1));
         assert_eq!(x["range"]["start"]["character"].as_i64(), Some(8));

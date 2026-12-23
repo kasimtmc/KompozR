@@ -1,4 +1,4 @@
-//! The guide's examples (docs/guide/{en,tr}): each one twice, in Kotlin's syntax (`kt/<part>/<name>.kt`, read by
+//! The guide's examples (docs/guide/{en,tr}): each one twice, in Kotlin's syntax (`kr/<part>/<name>.kr`, read by
 //! `kompoz_file!`) and in Rust (`rs/<part>/<name>.rs`), the programs of the getting-started part under `examples/`.
 //! The pages quote these files between `<!-- example: … -->` markers; `cargo xtask docs` writes the quotes from the
 //! files and `cargo xtask docs --check` (CI) fails when a page's copy differs, so what a reader copies is what CI

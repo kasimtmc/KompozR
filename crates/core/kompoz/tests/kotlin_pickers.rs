@@ -1,6 +1,6 @@
 //! Material's date and time pickers in Kotlin's syntax, as a Compose user writes them: the picker tests
 //! written in Kotlin through `kompoz!`, and
-//! material3's DatePickerSamples and TimePickerSamples from `.kt` files (kompoz_file!).
+//! material3's DatePickerSamples and TimePickerSamples from `.kr` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -15,7 +15,7 @@ use kompoz::ui::window::PopupPositionProvider;
 // date_picker_takes_a_typed_date_in_input_mode, date_picker_dialog_confirms_the_date,
 // date_range_picker_takes_typed_dates_in_input_mode, date_range_picker_picks_a_range) written in Kotlin, checked as
 // crates/libs/kompoz-material3/tests/date_picker.rs checks them (in English here; Compose's behaviour), and
-// material3's DatePickerSamples from kt/date_picker.kt. "Today" is a test clock's.
+// material3's DatePickerSamples from kr/date_picker.kr. "Today" is a test clock's.
 
 use kompoz::material3::testing::set_today_for_tests;
 
@@ -172,13 +172,13 @@ fn date_range_picker_picks_a_range() {
     set_today_for_tests(None);
 }
 
-kompoz_file!("tests/kt/date_picker.kt");
+kompoz_file!("tests/kr/date_picker.kr");
 
-// DatePickerWithDateSelectableDatesSample's twin, its Android version a parameter (in a `.kt` file: its nested string
+// DatePickerWithDateSelectableDatesSample's twin, its Android version a parameter (in a `.kr` file: its nested string
 // literals aren't Rust tokens).
-kompoz_file!("tests/kt/date_picker_twins.kt");
+kompoz_file!("tests/kr/date_picker_twins.kr");
 
-/// The samples of kt/date_picker.kt, checked as their Rust twins are.
+/// The samples of kr/date_picker.kr, checked as their Rust twins are.
 fn date_picker_samples() {
     set_today_for_tests(Some(|| (2023, 4, 3)));
     let rule = KompozTestRule::with_viewport(DatePickerSample, IntSize::new(400, 900));
@@ -251,7 +251,7 @@ fn date_picker_samples() {
 // time_picker_lays_out_side_by_side_in_landscape, time_picker_twelve_hour_clock, time_input_types_hours_and_minutes,
 // time_picker_dialog_switches_modes_and_confirms) written in Kotlin, checked as crates/libs/kompoz-material3/tests/
 // time_picker.rs checks them (in English here; material3 1.6's behaviour),
-// and material3's TimePickerSamples from kt/time_picker.kt, its ScrollFieldSamples from kt/scroll_field.kt.
+// and material3's TimePickerSamples from kr/time_picker.kr, its ScrollFieldSamples from kr/scroll_field.kr.
 
 kompoz! {
     @Kompozable
@@ -416,7 +416,7 @@ fn time_picker_dialog_switches_modes_and_confirms() {
     assert_eq!(rule.host().overlay_count(), 0);
 }
 
-kompoz_file!("tests/kt/time_picker.kt");
+kompoz_file!("tests/kr/time_picker.kr");
 
 /// TimePickerSample's behaviour: the dial in the dialog, Ok shows the time picked; Cancel closes it.
 fn kt_check_time_picker_sample(rule: KompozTestRule) {
@@ -573,7 +573,7 @@ fn kt_check_uncontained_time_picker_sample(rule: KompozTestRule) {
     );
 }
 
-/// The samples of kt/time_picker.kt (TimePickerSwitchableSample's height LocalConfiguration's: the window's), their
+/// The samples of kr/time_picker.kr (TimePickerSwitchableSample's height LocalConfiguration's: the window's), their
 /// times in the default locale's (Java's `Locale.getDefault()`, the system's: English here, then Turkish's AM/PM
 /// markers).
 fn time_picker_samples() {
@@ -595,15 +595,15 @@ fn time_picker_samples() {
     JavaLocale::set_default(system);
 }
 
-/// kt/scroll_field.kt (its samples keep a selected value they never read, as Compose's do).
+/// kr/scroll_field.kr (its samples keep a selected value they never read, as Compose's do).
 mod scroll_field_kt {
     #![allow(unused_variables)]
     use kompoz::prelude::*;
-    kompoz_file!("tests/kt/scroll_field.kt");
+    kompoz_file!("tests/kr/scroll_field.kr");
 }
 use scroll_field_kt::{ScrollFieldSample, TimeScrollFieldSample, UnitScrollFieldSample};
 
-/// The samples of kt/scroll_field.kt: each wheel says its option (by the sample's description), the down arrow
+/// The samples of kr/scroll_field.kr: each wheel says its option (by the sample's description), the down arrow
 /// takes the focused one to the next.
 fn scroll_field_samples() {
     use kompoz::ui::input::Key;

@@ -5,6 +5,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### KompozR's Kotlin files are `.kr` (stage 20, breaking)
+
+- A Kotlin-syntax file of KompozR's is `src/app.kr`, not `src/app.kt`: `.kt` is JVM Kotlin's (an Android app's own
+  Kotlin, what kotlinc and Gradle read), and editors and tools now tell the two apart. There is no transition: a
+  `.kt` file given to the front end is an error naming the new name, "`src/app.kt`: KompozR's Kotlin files are `.kr`
+  now: rename it to `src/app.kr`" — `kompoz_file!("src/app.kt")` at its argument, kompoz-lsp on that string, and
+  the module scan (`cargo xtask check`, the LSP's shadow project) doesn't read it. Rename the files
+  (`git mv src/app.kt src/app.kr`) and their `kompoz_file!` arguments.
+- Everything of KompozR's moved: the examples (counter-kotlin, showcase, filekit, webview), the tests
+  (`crates/core/kompoz/tests/kr`, the goldens, the compile-fail cases), the guide's examples (`docs/guide/examples/kr`),
+  CI and xtask's globs. kompoz-lsp serves `.kr` files (language id `kompozr`); the VS Code extension's language is
+  `kompozr` (`.kr`, the grammar's scope `source.kotlin.kompozr` as before), so it no longer claims `.kt` beside a
+  Kotlin extension; the JetBrains plugin's file type and Kate's new "KompozR Kotlin" highlighting (`*.kr`, Kate's
+  Kotlin rules) follow. kompoz-tool's `new` template writes `src/app.kr`. Android's real Kotlin stays `.kt`.
+- Rust: `kompoz_kotlin::FILE_EXTENSION` (`"kr"`) and `kompoz_kotlin::check_file_name` are new.
+
 ### Kotlin imports are under `dev.kompozr` (stage 20, breaking: deprecated now, removed later)
 
 - The Kotlin syntax imports KompozR's names from `dev.kompozr.<crate>`, by the same rule as before (the crate's name
@@ -21,8 +37,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Deprecated: a `plyg.kompozr` import still translates, as the same import of `dev.kompozr`, with one warning on its
   line naming the new import: "`plyg.kompozr.material3` is now `dev.kompozr.material3` (`plyg.kompozr` imports are
   deprecated and removed in a later release): use `import dev.kompozr.material3.Text`". rustc shows it as the front
-  end's other warnings (at the `kompoz! { }` line, or the `kompoz_file!` line of a `.kt` file); kompoz-lsp on the
-  `.kt` line, with a quick fix writing the new import (and `source.fixAll` for the whole file). A later release
+  end's other warnings (at the `kompoz! { }` line, or the `kompoz_file!` line of a `.kr` file); kompoz-lsp on the
+  `.kr` line, with a quick fix writing the new import (and `source.fixAll` for the whole file). A later release
   removes the `plyg.kompozr` imports: they are errors then.
 - What prints a package says the new one: the import checks' errors, "needs the `media` library" and its import's
   form, the suggested imports for Compose's (`import androidx.compose.material3.Text` → `import
@@ -84,6 +100,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Kotlin: a name Kotlin imports into every file (`Unit`, `Map`, `List`, …) is Kotlin's even where a library the
   crate hasn't has an item of that name: `LaunchedEffect(Unit) { … }` said "`Unit` needs the `media` library"
   (kompoz-media-engine has a `Unit` and a `Map` of its own) in a crate without `media`.
+- Kotlin: a platform type the prelude doesn't bring into scope is found by its name, as Compose code writes it:
+  `clipboard: ClipboardManager` (the type of `LocalClipboardManager.current`), `FocusManager`, `HapticFeedback`,
+  `UriHandler`, `WindowInfo`, `Clipboard`, `FocusDirection.Next`, … were "cannot find type" in rustc. The API index
+  lists each public type of a library's Kotlin package that `kompoz::prelude` doesn't reach (`outside` records,
+  read from the prelude's `pub use`s and globs by `cargo xtask kotlin-index`), and the generated Rust names those by
+  their paths (`::kompoz::ui::platform::ClipboardManager`).
+- Kotlin: a name a file binds is never taken for a library's: a loop's `for (i in …)`, a lambda's typed parameter
+  `{ e: Event -> … }` (and every other binding: destructuring, `catch`, a `when`'s subject) said "`i` needs the
+  `media` library" in a crate without it. The library check reads the bindings from the syntax tree.
+- Kotlin: a `List<String>` given where the Rust takes a `&[String]` is its elements: a function's `List` parameter
+  (a view) or a mutable list was made one element of an array, rustc saying "expected `String`, found
+  `ListView<String>`"; a local of one was lent as a slice it isn't.
+- Kotlin: a `vararg` the Rust takes as `impl IntoIterator<Item = S>` (`S: Into<String>`): none given is an empty
+  list of what its elements convert to (`FileKitType.File()`, the default of `FileKit.openFilePicker(mode =
+  FileKitMode.Multiple())`, was "cannot infer type for type parameter `S`"), and a list given to it is its elements
+  (`FileKitType.File(listOf<String>())` was one element, "`From<Vec<String>>` is not implemented for `String`").
+  A function's result inferred from an overloaded call is the overload its named arguments fit
+  (`FileKit.openFilePicker(mode = FileKitMode.Multiple())` gives a list).
+- Kotlin: a crate's `#[derive(KotlinProperties)]` struct, every field visible, is a Kotlin data class:
+  `DeviceSettings(clipboard = c, batteryAlerts = b)` was E0423 ("cannot find value `DeviceSettings`") and
+  `saved.copy(clipboard = c)` E0599 ("no method named `__kz_copy`"). Its constructor takes the fields named or in
+  order, the rest from its `Default` (derived, or an `impl Default` anywhere in the crate; without one the error
+  names the fields missing); `copy` is a clone with the fields given changed.
+- Kotlin: writing a `#[kotlin(set)]` property of a `val` (`val changed = saved; changed.clipboard = c`) was E0596
+  ("cannot borrow `changed` as mutable"). The `val` is a `let mut`: the struct is a value, as a data class is, so
+  the write changes the `val`'s copy, not `saved` (the guide's Kotlin chapter says so).
 
 ## [0.4.0] - 2026-12-22
 

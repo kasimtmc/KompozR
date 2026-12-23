@@ -1,10 +1,10 @@
 //! (stage 13 WP4, stage 14 WPD) Navigation 3 in Kotlin's syntax, as a Compose app writes it: navigation3-ui's and
-//! navigation3-runtime's samples, their classes Kotlin's (kt/navigation3.kt and kt/navigation3_runtime.kt,
+//! navigation3-runtime's samples, their classes Kotlin's (kr/navigation3.kr and kr/navigation3_runtime.kr,
 //! kompoz_file!) — NavDisplay with a remembered back stack and the entry provider DSL, the dialog scene strategy, a
 //! hoisted scene state with its navigation back handler, scenes and strategies of their own giving transitions, back
 //! stacks switched and concatenated, entries with their ViewModels, back stacks saved by kotlinx's serializers (open
 //! and closed polymorphism, a serializers module, Android's reflection), deep links matched to keys and back stacks,
-//! (stage 14 LISTS) the runtime samples' CommonUiNavDisplay (kt/navigation3_common_ui.kt) popping its caller's list.
+//! (stage 14 LISTS) the runtime samples' CommonUiNavDisplay (kr/navigation3_common_ui.kr) popping its caller's list.
 //! crates/libs/kompoz-navigation3/tests/navigation3.rs and deeplink.rs check the same in Rust's syntax.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -24,31 +24,31 @@ use std::rc::Rc;
 // The samples' string resources (NavigationSamples.kt's `R.string.*`): tests/navResources.
 kompoz_resources!(dir = "tests/navResources");
 
-kompoz_file!("tests/kt/navigation3.kt");
+kompoz_file!("tests/kr/navigation3.kr");
 
-/// kt/navigation3_runtime.kt: the runtime samples (their package's own names: `HomeKey`, `Product`, … are the ui
+/// kr/navigation3_runtime.kr: the runtime samples (their package's own names: `HomeKey`, `Product`, … are the ui
 /// samples' too).
 mod runtime_samples {
     #![allow(non_snake_case, non_upper_case_globals, unused_variables)]
     use kompoz::navigation3::runtime::deeplink::*;
     use kompoz::prelude::*;
-    kompoz_file!("tests/kt/navigation3_runtime.kt");
+    kompoz_file!("tests/kr/navigation3_runtime.kr");
 }
 
-/// kt/navigation3_list_detail.kt: ListDetailNavDisplaySample.kt (its object and composable of one name), and the
+/// kr/navigation3_list_detail.kr: ListDetailNavDisplaySample.kt (its object and composable of one name), and the
 /// test's caller.
 mod list_detail {
     #![allow(non_snake_case, non_upper_case_globals)]
     use kompoz::prelude::*;
-    kompoz_file!("tests/kt/navigation3_list_detail.kt");
+    kompoz_file!("tests/kr/navigation3_list_detail.kr");
 }
 
-/// kt/navigation3_common_ui.kt: CommonUiNavDisplaySample.kt (its object and composable of one name, its
+/// kr/navigation3_common_ui.kr: CommonUiNavDisplaySample.kt (its object and composable of one name, its
 /// `TopLevelRoute`), and the test's caller.
 mod common_ui {
     #![allow(non_snake_case, non_upper_case_globals)]
     use kompoz::prelude::*;
-    kompoz_file!("tests/kt/navigation3_common_ui.kt");
+    kompoz_file!("tests/kr/navigation3_common_ui.kr");
 }
 
 // ---- runtime samples --------------------------------------------------------------------------------------------
@@ -406,7 +406,7 @@ fn scene_nav_as_compose_writes_it() {
 }
 
 /// DeepLinkNonPrimitiveArgSamples.kt: the start key a deep link's arguments make (a class of flattened arguments, a
-/// serializer's text, a list of them) shown (their failures, HomeKey's: kt/navigation3_runtime.kt's samples).
+/// serializer's text, a list of them) shown (their failures, HomeKey's: kr/navigation3_runtime.kr's samples).
 fn deep_link_ui_samples_as_compose_writes_them() {
     let rule = KompozTestRule::new(NonPrimitiveArgFlattenedSample);
     assert!(shown(&rule, "ProfileKey(name=Name(firstName=john, lastName=doe), age=25)"));

@@ -1,6 +1,6 @@
 [package]
 name = "guide-examples"
-description = "The guide's examples (docs/guide), each in Kotlin's syntax (kt/) and in Rust (rs/), compiled and run headless by its tests; `cargo xtask docs --check` keeps the pages' copies the same as these"
+description = "The guide's examples (docs/guide), each in Kotlin's syntax (kr/) and in Rust (rs/), compiled and run headless by its tests; `cargo xtask docs --check` keeps the pages' copies the same as these"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

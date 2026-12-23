@@ -12,11 +12,11 @@ use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/text_input/styled.kt");
-    kompoz_file!("kt/text_input/field.kt");
-    kompoz_file!("kt/text_input/smooth.kt");
-    kompoz_file!("kt/text_input/keys.kt");
-    kompoz_file!("kt/text_input/console.kt");
+    kompoz_file!("kr/text_input/styled.kr");
+    kompoz_file!("kr/text_input/field.kr");
+    kompoz_file!("kr/text_input/smooth.kr");
+    kompoz_file!("kr/text_input/keys.kr");
+    kompoz_file!("kr/text_input/console.kr");
 }
 
 #[path = "../rs/text_input/console.rs"]

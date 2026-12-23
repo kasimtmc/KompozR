@@ -2,7 +2,7 @@
 //! in a `when`, a color scheme with its colors by name, Typography
 //! and TextStyle copies, `MaterialTheme(typography = …)`, `MaterialTheme.colorScheme.primary`, a value-returning
 //! composable remembering on its own however often it is called) through `kompoz!`, and material3's samples for the
-//! theme, colors, type and Surface from a `.kt` file (kompoz_file!). (An app's AppTheme and Inbox are in
+//! theme, colors, type and Surface from a `.kr` file (kompoz_file!). (An app's AppTheme and Inbox are in
 //! kotlin_ported.rs, their themes Material's.)
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -65,9 +65,9 @@ fn theming_as_compose_writes_it() {
     rule.on_node_with_text("b 2").assert_exists();
 }
 
-// ---- material3's samples (kt/material_theme.kt) ------------------------------------------------------------------
+// ---- material3's samples (kr/material_theme.kr) ------------------------------------------------------------------
 
-kompoz_file!("tests/kt/material_theme.kt");
+kompoz_file!("tests/kr/material_theme.kr");
 
 fn material_theme_sample() {
     // Desktop: the baseline schemes of the sample's primaries until the host has the system's palette, then those.

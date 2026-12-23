@@ -1,5 +1,5 @@
-// KompozR's Kotlin grammar for .kt files (the IDEs this plugin is for have no Kotlin of their own: a .kt file is a
-// TextMate one). The bundle is a directory in the plugin's, textmate/kotlin (build.gradle.kts puts it there): the
+// KompozR's Kotlin grammar for .kr files (KompozR's Kotlin syntax; the IDEs this plugin is for have no Kotlin of
+// their own: a .kr file is a TextMate one). The bundle is a directory in the plugin's, textmate/kotlin (build.gradle.kts puts it there): the
 // TextMate plugin reads bundles from directories, not from inside a jar.
 package com.plyg.kompozr
 

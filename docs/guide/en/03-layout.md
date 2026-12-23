@@ -6,7 +6,7 @@ Layout is Compose's: constraints go down, sizes come up, each node is measured o
 
 `Row` and `Column` place their children one after the other, `Box` on top of each other. `Arrangement` spaces them along the main axis, `Alignment` places them across it, and `Modifier.weight` shares the space left over.
 
-<!-- example: kt/layout/profile.kt -->
+<!-- example: kr/layout/profile.kr -->
 ```kotlin
 package guide.layout
 
@@ -83,7 +83,7 @@ In Rust, `Modifier.weight(…)` and `Modifier.align(…)` are written as they ar
 
 `LazyColumn`, `LazyRow`, the lazy grids and staggered grids, and `HorizontalPager`/`VerticalPager` compose only what is on screen. Give items keys so that their state (scroll position, remembered values, animations) stays with them when the list changes.
 
-<!-- example: kt/layout/list.kt -->
+<!-- example: kr/layout/list.kr -->
 ```kotlin
 package guide.layout
 
@@ -158,7 +158,7 @@ A finger, a pen, a trackpad's pans and the keys scroll the same everywhere. A mo
 
 A mouse's drag starts past the touch slop, as a finger's: a click without a move still clicks an item, a drag cancels the click; a text's selection, a text field and a drag-and-drop source inside keep their own drags. Shift and the wheel scroll sideways. A horizontal scrollable taking the wheel also scrolls by a vertical turn where nothing under the pointer scrolls vertically (in a dialog, a screen that fits); inside a vertical page that scrolls, and over a pager's page that scrolls, the page keeps the wheel. A row inside a drawer's, a sheet's or a pager's content keeps a mouse's drag that goes its way; where it can't scroll that way (at its start), the drawer opens. Material's pull to refresh is pulled by a mouse's drag (the list inside it takes a mouse's drags), never by the wheel.
 
-<!-- example: kt/layout/mouse_scroll.kt -->
+<!-- example: kr/layout/mouse_scroll.kr -->
 ```kotlin
 package guide.layout
 
@@ -226,7 +226,7 @@ pub fn PhotoStrip(photos: Vec<String>) {
 
 `Layout` takes a measure policy: measure the children with constraints, then place them. Here each child goes one step to the right of the one above.
 
-<!-- example: kt/layout/staircase.kt -->
+<!-- example: kr/layout/staircase.kr -->
 ```kotlin
 package guide.layout
 
@@ -291,7 +291,7 @@ KompozR's own `dev.kompozr.scaling` (`kompoz::scaling` in Rust, in the prelude) 
 wide desktop window without jumps and without cutting anything off. Compose's own APIs stay as they are; these are
 added beside them.
 
-<!-- example: kt/layout/article.kt -->
+<!-- example: kr/layout/article.kr -->
 ```kotlin
 package guide.layout
 
@@ -400,7 +400,7 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
 An app's shell scales the same way: `smoothNavigationSuiteType()` gives a `NavigationSuiteScaffold` its form, and the
 change from one form to another glides.
 
-<!-- example: kt/layout/smooth_shell.kt -->
+<!-- example: kr/layout/smooth_shell.kr -->
 ```kotlin
 package guide.layout
 
@@ -552,7 +552,7 @@ What you write is in dp (density-independent pixels) and sp (dp that follow the 
 - Pointer input is in pixels: `pointerInput`'s positions (`offset`, `change.position`), its `size`. Its scope isn't a `Density` you can call `toDp()` on directly: take `LocalDensity.current` before it (as below), or the scope's `density()` in Rust.
 - Modifiers that take lengths (`size`, `padding`, `offset`, `border`) take dp; `Modifier.offset { IntOffset(x, y) }`, the lambda form, takes pixels (for values that change every frame).
 
-<!-- example: kt/layout/density.kt -->
+<!-- example: kr/layout/density.kr -->
 ```kotlin
 package guide.layout
 

@@ -1,8 +1,9 @@
 //! `kompoz-lsp --kate`: KDE's Kate has no extension store; a language comes to it as a highlighting definition
 //! (KSyntaxHighlighting's XML, in its data directory) and a language server in its LSP client's settings
-//! (`kate/lspclient/settings.json` in its configuration directory). This writes both: `kate/kompoz-rust.xml`,
-//! built into the binary, and a `"kompozr"` server, this `kompoz-lsp --lsp`, for the files Kate highlights as
-//! KompozR (`.rs` files) or Kotlin (`.kt` files); the settings' other servers and keys are kept (another
+//! (`kate/lspclient/settings.json` in its configuration directory). This writes both: `kate/kompoz-rust.xml` and
+//! `kate/kompoz-kotlin.xml`, built into the binary, and a `"kompozr"` server, this `kompoz-lsp --lsp`, for the files
+//! Kate highlights as KompozR (`.rs` files) or KompozR Kotlin (`.kr` files; a `.kt` file is JVM Kotlin, Kate's
+//! Kotlin, not this server's); the settings' other servers and keys are kept (another
 //! tool's `"kompoz"` among them). (stage 16 T1) And an external tool, *KompozR Preview* (Tools ▸ External Tools,
 //! or the command line's `kompozr-preview`): Kate's LSP client has no panels of a server's, so the previews of the
 //! document (its package's program drawing them: [`crate::preview`]) are drawn by `kompoz-lsp --preview`, the one
@@ -17,9 +18,11 @@ use std::path::{Path, PathBuf};
 /// The highlighting definition: Kate's Rust, with Kotlin inside `kompoz! { … }`.
 pub const SYNTAX: &str = include_str!("../kate/kompoz-rust.xml");
 
-/// The server's key in Kate's settings. Not `"kompoz"` (another tool's server may be installed under it), and
-/// sorting before Kate's default `"kotlin"` server, so that Kate, going through its servers by key, gives `.kt`
-/// files to this one.
+/// The highlighting definition of `.kr` files: Kate's Kotlin, under a name of its own (KompozR Kotlin), so that
+/// the server is given `.kr` files and not JVM Kotlin's `.kt` ones.
+pub const KOTLIN_SYNTAX: &str = include_str!("../kate/kompoz-kotlin.xml");
+
+/// The server's key in Kate's settings. Not `"kompoz"` (another tool's server may be installed under it).
 const SERVER: &str = "kompozr";
 
 /// Where Kate (Qt's standard paths) looks: its highlighting definitions under the data directory, its settings
@@ -73,8 +76,8 @@ pub(crate) fn merge(text: Option<&str>, exe: &str) -> Result<String, String> {
     }
     let server = Json::object([
         ("command", Json::from(vec![Json::from(exe), Json::from("--lsp")])),
-        // The .rs files Kate highlights with kate/kompoz-rust.xml, and .kt files in Kate's own Kotlin.
-        ("highlightingModeRegex", Json::from("^KompozR$|^Kotlin$")),
+        // The .rs files Kate highlights with kate/kompoz-rust.xml, the .kr files with kate/kompoz-kotlin.xml.
+        ("highlightingModeRegex", Json::from("^KompozR$|^KompozR Kotlin$")),
         ("rootIndicationFileNames", Json::from(vec![Json::from("Cargo.lock"), Json::from("Cargo.toml")])),
         // The server tells a document's language by its URI; Kate's id would be its highlighting's name.
         ("documentLanguageId", Json::from(false)),
@@ -96,7 +99,7 @@ pub(crate) fn preview_tool(exe: &str) -> String {
          executable={exe}\n\
          icon=view-preview\n\
          input=\n\
-         mimetypes=text/x-rust;text/x-kotlin\n\
+         mimetypes=text/x-rust;text/x-kompozr-kotlin\n\
          name=KompozR Preview\n\
          output=DisplayInPane\n\
          reload=false\n\
@@ -162,7 +165,9 @@ pub(crate) fn kompoz_tools(tool: &str) -> Vec<(String, String)> {
 /// written when the settings can't be read as an object).
 pub fn install(exe: &Path) -> Result<String, String> {
     let paths = kate_paths().ok_or("no home directory to find Kate's in")?;
-    let syntax = paths.data.join("org.kde.syntax-highlighting").join("syntax").join("kompoz-rust.xml");
+    let syntax_dir = paths.data.join("org.kde.syntax-highlighting").join("syntax");
+    let syntax = syntax_dir.join("kompoz-rust.xml");
+    let kotlin_syntax = syntax_dir.join("kompoz-kotlin.xml");
     let settings = paths.config.join("kate").join("lspclient").join("settings.json");
     // (a tool's file is named by its name, percent-encoded, as Kate names those it writes)
     let tool = paths.config.join("kate").join("externaltools").join("KompozR%20Preview.ini");
@@ -180,6 +185,7 @@ pub fn install(exe: &Path) -> Result<String, String> {
     let merged = merge(text.as_deref(), &exe).map_err(|e| format!("{} {e}; left as it is", settings.display()))?;
 
     write(&syntax, SYNTAX)?;
+    write(&kotlin_syntax, KOTLIN_SYNTAX)?;
     write(&settings, &merged)?;
     write(&tool, &preview_tool(&exe))?;
     let kompoz = std::env::var("KOMPOZ_TOOL").ok().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| "kompoz".into());
@@ -189,12 +195,14 @@ pub fn install(exe: &Path) -> Result<String, String> {
     }
     Ok(format!(
         "Kate's highlighting for KompozR (.rs files): {}\n\
-         KompozR's language server, {exe} --lsp, for them and .kt files: {}\n\
+         and for KompozR Kotlin (.kr files): {}\n\
+         KompozR's language server, {exe} --lsp, for them and .kr files: {}\n\
          The previews' command, Tools > External Tools > KompozR > KompozR Preview: {}\n\
          The kompoz tool's commands ({kompoz}), Tools > External Tools > KompozR: New App, Add Library, Remove \
          Library (the selected text's names), Doctor, Package\n\
          Restart Kate; it asks once whether to start the server.\n",
         syntax.display(),
+        kotlin_syntax.display(),
         settings.display(),
         tool.display()
     ))
@@ -211,7 +219,7 @@ mod tests {
             let server = &config["servers"][SERVER];
             assert_eq!(server["command"][0].str(), "/bin/kompoz-lsp");
             assert_eq!(server["command"][1].str(), "--lsp");
-            assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^Kotlin$");
+            assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^KompozR Kotlin$");
             assert_eq!(server["documentLanguageId"].as_bool(), Some(false));
             assert_eq!(server["rootIndicationFileNames"][1].str(), "Cargo.toml");
         }

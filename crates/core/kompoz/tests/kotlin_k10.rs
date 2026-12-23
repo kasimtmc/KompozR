@@ -1,5 +1,5 @@
-//! (stage 17 K10) Kotlin K7, V1, K8 and K9 left as KompozR's errors or wrote another way (kt/k10_gaps.kt,
-//! kt/k10_media.kt), run as Kotlin runs it: a data class of an open class whose properties its `init` blocks give
+//! (stage 17 K10) Kotlin K7, V1, K8 and K9 left as KompozR's errors or wrote another way (kr/k10_gaps.kr,
+//! kr/k10_media.kr), run as Kotlin runs it: a data class of an open class whose properties its `init` blocks give
 //! their values; a nullable compared with a value, the value used after (in another lambda too); the API's enums'
 //! text (their entries' names: `joinToString()`, a list's and a map's text, `toString()`), the media player's
 //! `RepeatMode` by the file's import beside the animations'; a function of the calling Rust module, not a sibling
@@ -12,7 +12,7 @@ mod common;
 
 use kompoz::prelude::*;
 
-kompoz_file!("tests/kt/k10_gaps.kt");
+kompoz_file!("tests/kr/k10_gaps.kr");
 
 // (another module's private function of the name the Kotlin calls: Rust's code here doesn't see it by its name, nor
 // does the Kotlin — the file's own `twice` is called)
@@ -26,7 +26,7 @@ mod sibling {
 // (a module of its own: the file's imports make its `RepeatMode` the player's, as Kotlin's do)
 mod media {
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("tests/kt/k10_media.kt");
+    kompoz::kompoz_file!("tests/kr/k10_media.kr");
 }
 
 fn data_class_of_an_open_class() {

@@ -336,3 +336,10 @@ package	takeLog
 package	text
 package	title
 package	toastXml
+outside	BackgroundNotificationActionHandler	
+outside	DesktopNotifications	linux
+outside	NotificationPermissionAnswer	
+outside	PlatformNotifications	
+outside	RecordingNotifications	
+outside	Server	linux
+outside	Way	linux

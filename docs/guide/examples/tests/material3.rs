@@ -9,9 +9,9 @@ use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/material3/scaffold.kt");
-    kompoz_file!("kt/material3/theme.kt");
-    kompoz_file!("kt/material3/motion.kt");
+    kompoz_file!("kr/material3/scaffold.kr");
+    kompoz_file!("kr/material3/theme.kr");
+    kompoz_file!("kr/material3/motion.kr");
 }
 
 #[path = "../rs/material3/motion.rs"]

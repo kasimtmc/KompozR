@@ -421,39 +421,39 @@ name = "kotlin_style"
 harness = false
 
 # Material's theme in Kotlin's syntax (theming_as_compose_writes_it; material3's theme, color, type and Surface
-# samples from a .kt file).
+# samples from a .kr file).
 [[test]]
 name = "kotlin_material_theme"
 harness = false
 
 # Material's buttons and containers in Kotlin's syntax (required_arguments_by_name, containers_as_compose_writes_them;
-# material3's button, icon button, FAB, card and chip samples from a .kt file).
+# material3's button, icon button, FAB, card and chip samples from a .kr file).
 [[test]]
 name = "kotlin_buttons"
 harness = false
 
 # Material's lists, tabs, dialogs, sheets, swipe to dismiss and pull to refresh in Kotlin's syntax (a sample app's
 # Settings, KotlinHelpers, AddTextDialog/DialogHost, Navigation's tabs and ScrollForms' pull to refresh; material3's
-# samples of those components from .kt files).
+# samples of those components from .kr files).
 [[test]]
 name = "kotlin_lists_sheets"
 harness = false
 
 # Material's navigation bars, rails and drawers in Kotlin's syntax (navigation tests written as a
-# Compose user would; material3's NavigationBar, NavigationRail, Drawer and badge samples from .kt files).
+# Compose user would; material3's NavigationBar, NavigationRail, Drawer and badge samples from .kr files).
 [[test]]
 name = "kotlin_navigation"
 harness = false
 
 # Material's selection controls in Kotlin's syntax (NamedHeads' checkbox; material3's Checkbox, TriStateCheckbox,
-# RadioButton and Switch samples and XDefaults.colors(…) from a .kt file; the sliders: a sample app's Expressive
+# RadioButton and Switch samples and XDefaults.colors(…) from a .kr file; the sliders: a sample app's Expressive
 # source's and material3's SliderSamples).
 [[test]]
 name = "kotlin_controls"
 harness = false
 
 # Material's progress indicators in Kotlin's syntax (the progress lines of a sample app's MaterialForms and
-# GraphicsForms; material3's ProgressIndicatorSamples from a .kt file; the deprecated forms and the defaults by name).
+# GraphicsForms; material3's ProgressIndicatorSamples from a .kr file; the deprecated forms and the defaults by name).
 [[test]]
 name = "kotlin_progress"
 harness = false
@@ -465,13 +465,13 @@ name = "kotlin_motion"
 harness = false
 
 # (WP6: pickers) Material's date and time pickers in Kotlin's syntax: picker tests written as a
-# Compose user would, material3's DatePickerSamples and TimePickerSamples from .kt files.
+# Compose user would, material3's DatePickerSamples and TimePickerSamples from .kr files.
 [[test]]
 name = "kotlin_pickers"
 harness = false
 
 # (WP7) Material's search bars, rich tooltips and carousels in Kotlin's syntax (a sample app's ScrollForms'
-# SearchBar part, SectionsForms' tooltip parts; material3's SearchBar, Tooltip and Carousel samples from .kt files,
+# SearchBar part, SectionsForms' tooltip parts; material3's SearchBar, Tooltip and Carousel samples from .kr files,
 # CarouselItemScope and TooltipScope receivers).
 [[test]]
 name = "kotlin_search_carousel"
@@ -483,60 +483,60 @@ harness = false
 name = "kotlin_expressive_buttons"
 harness = false
 
-# A sample app's whole Animations from a .kt file
+# A sample app's whole Animations from a .kr file
 [[test]]
 name = "kotlin_animations_all"
 harness = false
 
 # Material's text fields in Kotlin's syntax (a sample app's TextForms, Phone, AddTextDialog; material3's
-# TextFieldSamples from a .kt file).
+# TextFieldSamples from a .kr file).
 [[test]]
 name = "kotlin_material_fields"
 harness = false
 
-# Material's menus in Kotlin's syntax (material3's MenuSamples and ExposedDropdownMenuSamples from a .kt file).
+# Material's menus in Kotlin's syntax (material3's MenuSamples and ExposedDropdownMenuSamples from a .kr file).
 [[test]]
 name = "kotlin_menus"
 harness = false
 
 # Material's Scaffold in Kotlin's syntax (a sample app's ScaffoldExample, ScrollForms' app bars, Navigation's floating
-# toolbar; material3's ScaffoldSamples and the samples written over a Scaffold from .kt files).
+# toolbar; material3's ScaffoldSamples and the samples written over a Scaffold from .kr files).
 [[test]]
 name = "kotlin_scaffold"
 harness = false
 
-# Material's app bars in Kotlin's syntax (material3's AppBarSamples from .kt files: top and bottom app bars, AppBarRow and
+# Material's app bars in Kotlin's syntax (material3's AppBarSamples from .kr files: top and bottom app bars, AppBarRow and
 # AppBarColumn).
 [[test]]
 name = "kotlin_app_bars"
 harness = false
 
-# Material's floating toolbars in Kotlin's syntax (material3's FloatingToolbarSamples from a .kt file).
+# Material's floating toolbars in Kotlin's syntax (material3's FloatingToolbarSamples from a .kr file).
 [[test]]
 name = "kotlin_floating_toolbar"
 harness = false
 
 # (WP8: adaptive) Material's adaptive layouts (pane scaffolds, size classes) and navigation suite in Kotlin's syntax
 # (a sample app's LayoutForms pane scaffolds, MaterialForms' NavigationSuiteScaffold and its adaptive tests written
-# as a Compose user would; the adaptive-layout and navigation-suite samples from .kt files).
+# as a Compose user would; the adaptive-layout and navigation-suite samples from .kr files).
 [[test]]
 name = "kotlin_adaptive"
 harness = false
 
 # (stage 13 WP0) Lifecycles in Kotlin's syntax (a sample app's KitchenForms; lifecycle-runtime-compose's samples
-# from a .kt file; the rest of the API as an app writes it).
+# from a .kr file; the rest of the API as an app writes it).
 [[test]]
 name = "kotlin_lifecycle"
 harness = false
 
 # (stage 13 WP1) ViewModels and saved state in Kotlin's syntax (a sample app's TodoScreen and QueryViewModel;
-# lifecycle-viewmodel-compose's and savedstate's samples from a .kt file).
+# lifecycle-viewmodel-compose's and savedstate's samples from a .kr file).
 [[test]]
 name = "kotlin_viewmodel"
 harness = false
 
 # (stage 13 WP-E) Back handling in Kotlin's syntax: activity-compose's and navigationevent-compose's samples from a
-# .kt file (BackHandler, PredictiveBackHandler, rememberNavigationEventDispatcherOwner) and navigationevent's
+# .kr file (BackHandler, PredictiveBackHandler, rememberNavigationEventDispatcherOwner) and navigationevent's
 # composables as an app writes them (NavigationBackHandler, NavigationEventHandler, rememberNavigationEventState).
 [[test]]
 name = "kotlin_navigation_event"
@@ -558,7 +558,7 @@ harness = false
 name = "kotlin_nav_host"
 harness = false
 
-# (stage 13 WP4) Navigation 3 in Kotlin's syntax: navigation3-ui's and navigation3-runtime's samples from a .kt file
+# (stage 13 WP4) Navigation 3 in Kotlin's syntax: navigation3-ui's and navigation3-runtime's samples from a .kr file
 # (NavDisplay, entryProvider, rememberNavBackStack, scenes and strategies, decorators).
 [[test]]
 name = "kotlin_navigation3"
@@ -748,4 +748,9 @@ harness = false
 # or to one taking a list.
 [[test]]
 name = "kotlin_user_vararg"
+harness = false
+
+# (stage 20) What an app's Kotlin met: the platform's types by their names, lists, varargs, structs of the app.
+[[test]]
+name = "kotlin_app_types"
 harness = false

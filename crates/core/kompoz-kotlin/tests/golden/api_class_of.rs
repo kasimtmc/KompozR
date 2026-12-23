@@ -213,7 +213,7 @@ pub fn names() -> ::std::string::String {
         let c: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(Tri());
         let p: ::std::rc::Rc<dyn Painter> = ::std::rc::Rc::new(ColorPainter(Color::Red));
         let k: ::std::rc::Rc<dyn NavKey> = ::std::rc::Rc::new(Home::__kz_object());
-        let n: ::std::rc::Rc<dyn DrawModifierNode> = ::std::rc::Rc::new(Dot());
+        let n: ::std::rc::Rc<dyn ::kompoz::ui::draw::DrawModifierNode> = ::std::rc::Rc::new(Dot());
         let m: ::std::rc::Rc<dyn ModifierNodeBase> = ::std::rc::Rc::new(Dot());
         let e: ::std::sync::Arc<dyn Easing> = ::std::sync::Arc::new(LinearEasing);
         return ::kompoz::runtime::kt::template!(

@@ -10,7 +10,7 @@ Bir çizelgenin üç parçası vardır:
 - **Çizelge**: üst üste çizilen katmanları ve eksenleriyle `rememberCartesianChart`. Her katman, kendi türündeki verilerden önceki katmanların almadığı ilkini alır.
 - **Ev sahibi**: `CartesianChartHost` çizelgeyi yerleştirip çizer; `chartAreaHeight` ya da değiştirici başka bir şey söylemedikçe eksenleri arasında 192 dp yüksekliktedir. Veri yokken `placeholder` içeriğini gösterir.
 
-<!-- example: kt/charts/sales.kt -->
+<!-- example: kr/charts/sales.kr -->
 ```kotlin
 package guide.charts
 
@@ -174,7 +174,7 @@ Bir `marker` (`rememberDefaultCartesianMarker`: `label`, bir `valueFormatter`, h
 
 `legend`, ögeleri `LegendItem(icon, labelComponent, label)` olan `rememberHorizontalLegend` ya da `rememberVerticalLegend` alır. `decorations` katmanlarla birlikte çizilir: `HorizontalLine(y = { … }, line = …)` ve `HorizontalBox(y = { 10.0..20.0 }, box = …)`, bir `labelComponent`'leri varsa etiketli. `fadingEdges = rememberFadingEdges()` içeriği, ötesine kaydırıldığı kenarlarda soldurur.
 
-<!-- example: kt/charts/visits.kt -->
+<!-- example: kr/charts/visits.kr -->
 ```kotlin
 package guide.charts
 
@@ -321,7 +321,7 @@ Bir pastanın kendi ev sahibi ve verisi vardır: bir `PieChartModelProducer` ile
 
 `rememberPieRotationState(rotationEnabled = true)` kullanıcının onu döndürmesini sağlar; değerlerin değişimi, ilkleri de (`animateIn`) canlandırılır.
 
-<!-- example: kt/charts/budget.kt -->
+<!-- example: kr/charts/budget.kr -->
 ```kotlin
 package guide.charts
 

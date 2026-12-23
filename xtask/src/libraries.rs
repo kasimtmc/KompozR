@@ -515,6 +515,41 @@ fn meanings(
     out
 }
 
+/// (stage 20) The public types of the libraries' Kotlin packages that Kotlin names bare (`clipboard:
+/// ClipboardManager`, the type of `LocalClipboardManager.current`) and the umbrella's prelude doesn't bring into scope
+/// ([`crate::reachable`]): (name, crate, module), the fragments' `outside` records, by which the generated Rust names
+/// them by their paths. `bare_types`: the public types whose Kotlin name is Rust's (name, crate, module). A name the
+/// table picks or says `none` of is the table's.
+pub fn outside_prelude(
+    root: &Path,
+    packages: &BTreeSet<(String, String)>,
+    bare_types: &BTreeSet<(String, String, String)>,
+) -> Result<BTreeSet<(String, String, String)>, String> {
+    let table = Table::parse(&fs::read_to_string(root.join(TABLE)).map_err(|e| format!("{TABLE}: {e}"))?)?;
+    let lib = fs::read_to_string(root.join(UMBRELLA_LIB)).map_err(|e| format!("{UMBRELLA_LIB}: {e}"))?;
+    let in_scope = crate::reachable::prelude_names(root, &lib)?;
+    Ok(outside_of(&table, &in_scope, packages, bare_types))
+}
+
+fn outside_of(
+    table: &Table,
+    in_scope: &BTreeSet<String>,
+    packages: &BTreeSet<(String, String)>,
+    bare_types: &BTreeSet<(String, String, String)>,
+) -> BTreeSet<(String, String, String)> {
+    bare_types
+        .iter()
+        .filter(|(name, krate, _)| {
+            packages.contains(&(name.clone(), krate.clone()))
+                && table.library_of(krate).is_some()
+                && !in_scope.contains(name)
+                && !table.nones.contains(name)
+                && !table.picks.iter().any(|p| &p.name == name)
+        })
+        .cloned()
+        .collect()
+}
+
 /// The prelude's rules (see the module's docs).
 fn check_prelude(
     table: &Table,
@@ -705,6 +740,28 @@ mod tests {
         assert!(core.contains(&("Filled".to_string(), "Search".to_string())));
         assert!(core.contains(&("AutoMirrored.Filled".to_string(), "ArrowBack".to_string())));
         assert!(!core.iter().any(|(theme, _)| theme.contains("Outlined")));
+    }
+
+    #[test]
+    fn the_types_outside_the_prelude() {
+        let t = Table::parse(TABLE_TEXT).unwrap();
+        let p = packages(&[
+            ("ClipboardManager", "kompoz_ui"),
+            ("Surface", "kompoz_material3"),
+            ("Box", "kompoz_foundation"),
+        ]);
+        let bare = |l: &[(&str, &str, &str)]| -> BTreeSet<(String, String, String)> {
+            l.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect()
+        };
+        let types = bare(&[
+            ("ClipboardManager", "kompoz_ui", "platform"),
+            ("Box", "kompoz_foundation", "layout"),
+            ("Surface", "kompoz_material3", "surface"),
+            ("Hidden", "kompoz_ui", "platform"),
+        ]);
+        let in_scope = BTreeSet::from(["Box".to_string()]);
+        // (in scope: none; picked: the table's; not of the package: none)
+        assert_eq!(outside_of(&t, &in_scope, &p, &types), bare(&[("ClipboardManager", "kompoz_ui", "platform")]));
     }
 
     #[test]

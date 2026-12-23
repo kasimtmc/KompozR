@@ -6,7 +6,7 @@ Bir uygulamanın sistemden istedikleri her platformun kendi arayüzlerinden geç
 
 Çok pencereli bir uygulama Compose Desktop'takidir: `application { }` onu çalıştırır, her `Window` oluşturmada kaldıkça sistemin bir penceresidir, `Tray` sistem tepsisine bir simge koyar (Linux'ta StatusNotifierItem, Windows'ta bildirim alanı, macOS'ta menü çubuğunun ek öğeleri) ve durumu üzerinden bildirim gönderir.
 
-<!-- example: kt/platform/windows.kt -->
+<!-- example: kr/platform/windows.kr -->
 ```kotlin
 package guide.platform
 
@@ -230,7 +230,7 @@ bir bildirim).
 
 Bir kez çalışması gereken bir uygulama (bir düzenleyici, bir oynatıcı, bağlantılarla açılan bir uygulama) bunu başlarken ister: `App::new("Düzenleyici").single_instance(true)`, Kotlin sözdiziminde `application(singleInstance = true)`. Çalışırken yeniden başlatılınca yeni süreç komut satırını, başlatıldığı dizini ve etkinleştirme jetonunu çalışana verir ve pencere açmadan biter (çıkış kodu 0). Çalışan uygulama penceresini öne getirir (bunu başlatmanın jetonu izinli kılar: Wayland'in xdg-activation'ı, X11'in başlatma bildirimi, Windows'un `AllowSetForegroundWindow`'u), argümanlardaki bir adresi derin bağlantı olarak açar (8. bölüm) ve başlatmayı `SecondInstanceHandler`'larına verir: `args` (önce programın adı), `cwd`, `activationToken`.
 
-<!-- example: kt/platform/single_instance.kt -->
+<!-- example: kr/platform/single_instance.kr -->
 ```kotlin
 package guide.platform
 
@@ -303,7 +303,7 @@ KompozR'ın çizicisi Windows'ta Vulkan ya da Direct3D 11 ile çizer; iki yolda 
 
 `gpuFallback`, seçilen arka uç bulunamazsa ne olacağını söyler: `GpuFallback.Auto` (varsayılan) sırada `Auto`'nun sırasını dener; uygulama çalışır, günlüğü neyin çizdiğini yazar. `GpuFallback.Fail` uygulamayı başlatmaz (hiç GPU yokken olduğu gibi bir hata gösterilir). Öteki platformlarda tek bir arayüz vardır (Linux'ta ve Android'de Vulkan, Apple'ın sistemlerinde Metal, web'de WebGPU): orada olmayan bir seçim hiç denenmez: `Auto` olur ya da `Fail` ile uygulama başlamaz, günlük nedenini yazar. İki GPU olan yerde hangisinin çizeceği (`App::gpu_priority`, `KOMPOZ_GPU_PRIORITY=auto|integrated|discrete`: ekranınki, tümleşik olan, ayrık olan) ayrı bir seçimdir, iki arka uçta da aynıdır.
 
-<!-- example: kt/platform/gpu_backend.kt -->
+<!-- example: kr/platform/gpu_backend.kr -->
 ```kotlin
 package guide.platform
 
@@ -362,7 +362,7 @@ Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından son
 
 `LocalClipboard` sistemin panosudur; Compose'daki gibi okuması ve yazması askıya alınır (suspend), bu yüzden bir eşyordamda çalışırlar. Metin, HTML, resimler ve dosyalar her platformun biçimlerinden geçer.
 
-<!-- example: kt/platform/clipboard.kt -->
+<!-- example: kr/platform/clipboard.kr -->
 ```kotlin
 package guide.platform
 
@@ -426,7 +426,7 @@ pub fn ShareCode(code: String) {
 - `WhileFocused`: yalnız uygulama klavye odağındayken: data-control'süz Wayland (seçim yalnız odaktaki istemciye bildirilir), Android 10 ve sonrası (sistem yalnız öndeki uygulamaya ya da giriş yöntemine bildirir);
 - `Unsupported`: hiç: web (böyle bir olay yok; panoyu bir hareket olmadan okumak kullanıcıdan izin ister).
 
-<!-- example: kt/platform/clipboard_watch.kt -->
+<!-- example: kr/platform/clipboard_watch.kr -->
 ```kotlin
 package guide.platform
 
@@ -487,7 +487,7 @@ pub fn CopiedTexts() {
 
 Bir kaynak, sürükleme başlarken sürüklenenin taşıdığını verir; bir hedef, her sürükleme başlarken onu isteyip istemediğini söyler (burada: metin taşıyabilen birini) ve üzerine bırakılanı alır. `event.dragData()` onu Compose'un masaüstündeki gibi okur: aşağıdaki sepet meyveleri de başka bir uygulamadan bırakılan metni de aynı biçimde alır.
 
-<!-- example: kt/platform/dragdrop.kt -->
+<!-- example: kr/platform/dragdrop.kr -->
 ```kotlin
 package guide.platform
 
@@ -588,7 +588,7 @@ pub fn FruitBasket() {
 
 FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux'ta XDG portalının dosya seçicisi, Windows'ta `IFileOpenDialog`, macOS'ta `NSOpenPanel`/`NSSavePanel`, Android'de Storage Access Framework, webde tarayıcının seçicileri. Bir `PlatformFile` seçileni okur ve yazar.
 
-<!-- example: kt/platform/files.kt -->
+<!-- example: kr/platform/files.kr -->
 ```kotlin
 package guide.platform
 
@@ -660,7 +660,7 @@ pub fn OpenNote() {
 
 `Modifier.secureWindow()`, yerleşim ağaçta olduğu sürece (`keepScreenOn` gibi) pencereyi ekran görüntülerinin, ekran kayıtlarının ve paylaşımlarının, resmini de Android'in son uygulamalar ekranının dışında tutar: bir iletişim kutusunda ya da açılır pencerede de, güvenli bir pencerenin açtığı `Window`'lar için de. Android'de, Windows'ta ve macOS'ta vardır; Linux ve web, bir pencerenin kendini ekran yakalamalarının dışında tutmasına izin vermez.
 
-<!-- example: kt/platform/authentication.kt -->
+<!-- example: kr/platform/authentication.kr -->
 ```kotlin
 package guide.platform
 
@@ -764,7 +764,7 @@ Her çağrı bir `Result` verir: Kotlin'de `getOrThrow()`, `getOrNull()`, `isSuc
 
 Değerler verildiği gibi saklanır: üstüne kendi şifrelemesini isteyen uygulama bunu `set`'ten önce, dilediği araçla yapar.
 
-<!-- example: kt/platform/secrets.kt -->
+<!-- example: kr/platform/secrets.kr -->
 ```kotlin
 package guide.platform
 
@@ -869,7 +869,7 @@ Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökeninde
 
 `rememberHapticPlayer` (ya da motorun `prepare` işlevi) deseni önceden hazırlar; `start` yalnızca sisteme haber verir. Yineleyen bir oynatıcı desenin `durationMillis` süresi dolunca baştan başlar; `intensity` ve `sharpness` değerleri çalarken değiştirilebilir. Aynı anda tek şey hissedilir: başlayan, ötekini durdurur; uygulama gizlenince hepsi durur.
 
-<!-- example: kt/platform/haptics.kt -->
+<!-- example: kr/platform/haptics.kr -->
 ```kotlin
 package guide.platform
 
@@ -964,7 +964,7 @@ Motor, KompozR kütüphanesi `kompoz-haptics`'tir (şemsiye onu `kompoz::haptics
 
 `QrScanner(onResult, onCancel)` aygıtın kamerasından kod okur: yerini bir vizörün altında kameranın görüntüsüyle doldurur, her kareyi geldikçe UI iş parçacığının dışında okur ve okunan her kodu, görüşte kaldığı sürece bir kez `onResult`'a verir. Kamera iznini kendisi ister: kullanıcıya hiç sorulmadıysa hemen; bir "hayır"dan sonra nedenini söyler ve yeniden sormak için bir düğme gösterir; kalıcı bir "hayır"dan sonra sistem ayarlarına giden bir düğme gösterir (uygulama geri geldiğinde izne yeniden bakar); kamera yoksa bunu söyler. Kapatma düğmesi ve sistemin geri hareketi `onCancel`'ı çağırır; kamera yalnızca uygulama öndeyken çalışır. Kodlayıcı ve çözücü KompozR'ın kendisinindir, saf Rust'tır; Play hizmetleri ya da ML Kit kullanılmaz: `decodeQrCode(bitmap)` bir resmi de okur.
 
-<!-- example: kt/platform/qr.kt -->
+<!-- example: kr/platform/qr.kr -->
 ```kotlin
 package guide.platform
 
@@ -1060,7 +1060,7 @@ Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActi
 
 `launchForegroundJob(id, notification, cancelTitle = …, serviceType = …) { … }` aynı uzun işi arayüz iş parçacığının bir eşyordamı olarak çalıştırır: lambdası askıya alınır, `delay(ms)` ile bekler (`sleep` ile değil: o arayüz iş parçacığını tutar), ağır işi `withBackground`'a verir; arayüz bu arada sürer. Bildirim, İptal düğmesi, Android'in ön plan hizmeti ve `ForegroundJob` yukarıdaki gibidir. İptal edilince, iptal edilen bir eşyordam gibi bir sonraki askıya alınışında durur. Sayfanın bir işe verecek iş parçacığı olmayan webde ilerlemesi görünen bir işin yolu budur (aşağıda); başka yerlerde ikisi de olur.
 
-<!-- example: kt/platform/notifications.kt -->
+<!-- example: kr/platform/notifications.kr -->
 ```kotlin
 package guide.platform
 
@@ -1189,7 +1189,7 @@ Linux'ta onları masaüstünün bildirim sunucusu gösterir (`org.freedesktop.No
 
 Bir composable'da Accompanist'in yoluyla: `rememberPermissionState(permission) { granted -> … }` `status`'u okunan (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) ve `launchPermissionRequest()`'i bir olay işleyicisinden çağrılan bir durum verir; `rememberMultiplePermissionsState(permissions) { result -> … }` aynısını birkaçı için verir (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`; sonuç, sorulan her iznin verilip verilmediğinin bir eşlemidir). İkisi de uygulama ön plana dönünce durumlarını yeniden okur: kullanıcı bu arada onları ayarlarda değiştirmiş olabilir.
 
-<!-- example: kt/platform/permissions.kt -->
+<!-- example: kr/platform/permissions.kr -->
 ```kotlin
 package guide.platform
 
@@ -1266,7 +1266,7 @@ Google Play `MANAGE_EXTERNAL_STORAGE`'ı yalnızca asıl işi onu gerektiren uyg
 
 `LocalStorageManager` (Android'in `StorageManager`'ı gibi) sistemin depolama birimlerini listeler: `storageVolumes`, `primaryStorageVolume` ve `storageVolumeOf(path)`. Bir `StorageVolume`'un `id`'si, `uuid`'si, `description`'ı (sistemin gösterdiği gibi: "Dahili depolama", "SanDisk", bir sürücünün etiketi), `directory`'si, `isPrimary`, `isRemovable`, `isEmulated` olup olmadığı, `state`'i (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), `kind`'ı (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`'i, `totalBytes` ve `freeBytes`'ı vardır. `rememberStorageVolumes()` listeyi bir durum olarak verir, bir kart ya da sürücü takılıp çıkarıldıkça güncel tutulur; `StorageVolumeChangeHandler { change -> … }`'a her değişiklik söylenir (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
 
-<!-- example: kt/platform/storage_volumes.kt -->
+<!-- example: kr/platform/storage_volumes.kr -->
 ```kotlin
 package guide.platform
 
@@ -1349,7 +1349,7 @@ Android'de her açılır pencerenin ve iletişim kutusunun kendi `LocalWindowInf
 
 `kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur; görünen kısımlarına ve uygulamanın üstlerine çizdiği yerlere göre kırpılırlar, ama döndürülemez, ölçeklenemez, biçimlendirilemezler).
 
-<!-- example: kt/platform/webview.kt -->
+<!-- example: kr/platform/webview.kr -->
 ```kotlin
 package guide.platform
 
@@ -1411,7 +1411,7 @@ Uygulamanın kendi oynatıcısının (libmpv, MediaCodec, kendi çizicisi) çizd
 
 Resim içinde resim etkinliğindir (`LocalActivity.current`): Android'in `PictureInPictureParams.Builder()`'ıyla (en-boy oranı, kendiliğinden girme, kesintisiz boyutlanma, bir lambda çalıştıran `RemoteAction` eylemleri) `enterPictureInPictureMode` ve `setPictureInPictureParams`; penceresinin nereden büyüyeceği için `Modifier.pictureInPictureSourceRectHint()`; arayüzün orada yalnızca görüntüyü göstermesi için `rememberIsInPipMode()`. Kullanıcı uygulamadan çıkarken yalnızca bir video oynuyorsa kendiliğinden girmesi için (Android'in önerdiği yol) parametrelerde `setAutoEnterEnabled(isPlaying)` oynatma değiştikçe güncel tutulur (ona bağlı bir efektle) ve oynatıcının ekranı kompozisyondan çıkarken `false` yapılır (`DisposableEffect`'in `onDispose`'u); KompozR'ın etkinliği eski Android'lerde de girer (`onUserLeaveHint`). Uygulamanın kökü orada yalnızca videoyu gösteriyorsa oynatıcı, bu sırada kompozisyondan çıkan ekranın dışında tutulur (bir ViewModel'de): oynamayı sürdürür, ekran geri gelince onu yeniden bulur. Pencereyi X'iyle kapatmak, etkinliği resim içinde resimdeyken ya da ondan yeni çıkmışken, bir `ON_RESUME`'dan önce durdurur (`ON_STOP`): Android'in önerdiği gibi video o zaman duraklatılır, tam ekrana dönerken (sürdürülünce) duraklatılmaz. Etkinliğin, uygulamanın manifest'inde `android:supportsPictureInPicture="true"` olması gerekir. `Modifier.screenBrightness`, `Modifier.screenOrientation` ve `Modifier.hideSystemBars`, `keepScreenOn` gibi, yerleşim ağaçta durdukça geçerlidir.
 
-<!-- example: kt/platform/video.kt -->
+<!-- example: kr/platform/video.kr -->
 ```kotlin
 package guide.platform
 
@@ -1678,7 +1678,7 @@ Platformların kendi motorları KompozR'ın ses çözücülerini kendi içlerind
 AAC, AC-3, E-AC-3, DTS, TrueHD ve KompozR'ın çözücüsü olmayan öbür sesler platforma bırakılır: platformda da çözücü
 yoksa izleri `playable` değeri false olarak listelenir.
 
-<!-- example: kt/platform/software_decoders.kt -->
+<!-- example: kr/platform/software_decoders.kr -->
 ```kotlin
 package guide.platform
 
@@ -1736,7 +1736,7 @@ iki motorda da aynı biçimde açılamaz: `VideoPlayerError.CodecError`, iletisi
 supported: …" (çözücüsü olmadığında GStreamer motoru da böyle yapar).
 
 
-<!-- example: kt/platform/media_engine.kt -->
+<!-- example: kr/platform/media_engine.kr -->
 ```kotlin
 package guide.platform
 
@@ -1783,7 +1783,7 @@ ortam okunamıyorsa null:
   temel katmanının uyumluluk numarasıyla `DolbyVision`), `color` ve bir kameranın `logCurve`'ü;
 - `audioTracks` (`mimeType`, `channels`, `sampleRate`, `language`, `label`, `isDefault`) ve `subtitleTracks`.
 
-<!-- example: kt/platform/media_probe.kt -->
+<!-- example: kr/platform/media_probe.kr -->
 ```kotlin
 package guide.platform
 
@@ -1986,7 +1986,7 @@ sonucunu bekleyen `commandAsync`, `events` (mpv'nin olaylarının akışı: dosy
 atlamalar, günlük iletileri…) ve örneğin kendisi için `state.mpv`. mpv'nin reddettiği bir komut ya da oynatamadığı bir
 dosya durumun `error`'ıdır.
 
-<!-- example: kt/platform/mpv.kt -->
+<!-- example: kr/platform/mpv.kr -->
 ```kotlin
 package guide.platform
 
@@ -2118,7 +2118,7 @@ dönünce önceki yerleşimine), `FullscreenEffect()` de oluşturuldukça tam ek
 Fullscreen API'dir (tarayıcıların istediği gibi bir basıştan), Android'de sistem çubukları gizlenir (sürükleyici
 kip: kaydırınca bir anlığına görünürler).
 
-<!-- example: kt/platform/desktop_services.kt -->
+<!-- example: kr/platform/desktop_services.kr -->
 ```kotlin
 package guide.platform
 

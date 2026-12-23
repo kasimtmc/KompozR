@@ -2,7 +2,7 @@
 
 Screen readers and other assistive technologies read the *semantics tree*: what each element is, says, holds and does. KompozR gives it to each platform's own accessibility API: AT-SPI on Linux (Orca), UI Automation on Windows (Narrator, NVDA), NSAccessibility on macOS (VoiceOver), Android's accessibility nodes (TalkBack) and ARIA in the web page's DOM. Material's and foundation's components describe themselves; your own UI says what it is with `Modifier.semantics`, and with `clickable`, `toggleable` and `selectable`, which give their role and state.
 
-<!-- example: kt/accessibility/settings.kt -->
+<!-- example: kr/accessibility/settings.kr -->
 ```kotlin
 package guide.accessibility
 

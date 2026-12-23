@@ -6,7 +6,7 @@ A composable is a function that describes UI. When state it reads changes, Kompo
 
 `mutableStateOf` makes an observable value; `remember` keeps it across recompositions.
 
-<!-- example: kt/state/counter.kt -->
+<!-- example: kr/state/counter.kr -->
 ```kotlin
 package guide.state
 
@@ -81,7 +81,7 @@ Outside a `#[kompozable]` body (a plain function, a trait's method), Rust is pla
 
 A composable that holds no state of its own is easy to reuse and to test: it shows a value and says when it wants it changed. The caller holds the state, and can share it. `rememberSaveable` keeps the value when the app is restarted (after Android ends it in the background, on a hot restart, with `KOMPOZ_STATE_FILE`).
 
-<!-- example: kt/state/hoisting.kt -->
+<!-- example: kr/state/hoisting.kr -->
 ```kotlin
 package guide.state
 
@@ -143,7 +143,7 @@ A Rust composable's closure parameter is `impl Fn(…) + 'static`; the macro mak
 
 `LaunchedEffect(key)` runs a coroutine when it enters the composition and again each time its key changes, cancelling the previous one. `derivedStateOf` computes a value from other states and tells its readers only when the result changes. `delay` suspends on the frame clock, so a test can advance it (part 12).
 
-<!-- example: kt/state/effects.kt -->
+<!-- example: kr/state/effects.kr -->
 ```kotlin
 package guide.state
 

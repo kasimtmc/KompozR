@@ -6,7 +6,7 @@
 
 `Scaffold` places a screen's bars, its floating action button and its snackbars, and gives its content the space they leave as padding.
 
-<!-- example: kt/material3/scaffold.kt -->
+<!-- example: kr/material3/scaffold.kr -->
 ```kotlin
 package guide.material
 
@@ -98,7 +98,7 @@ pub fn NotesScreen() {
 
 `MaterialTheme` gives its content a color scheme, a typography and shapes; components read their colors from it. Here the app's own colors follow the system's light or dark theme (each platform's own setting: the XDG portal, Windows' and macOS's appearance, Android's night mode, the browser's `prefers-color-scheme`).
 
-<!-- example: kt/material3/theme.kt -->
+<!-- example: kr/material3/theme.kr -->
 ```kotlin
 package guide.material
 
@@ -190,7 +190,7 @@ pub fn ThemedButton() {
 - Slider thumbs for the `thumb` slot: `SunThumb` (a disc with rays: their count, length and width; `SunRayMotion` turns them, pulses them, or both), `HaloThumb` and `MorphThumb` (a Material shape that morphs while it is held). Each grows while it is pressed or dragged.
 - Marks on a track without steps: `SliderDefaults.MarkedTrack(state, SliderMarks.evenly(3))`, or marks at fractions (`SliderMarks.at(…)`) or at values (`SliderMarks.values(…)`). The value still moves freely. Compose's own `SliderDefaults.Track` is unchanged.
 
-<!-- example: kt/material3/motion.kt -->
+<!-- example: kr/material3/motion.kr -->
 ```kotlin
 package guide.material
 

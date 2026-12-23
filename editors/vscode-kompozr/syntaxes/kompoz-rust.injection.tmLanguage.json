@@ -1,5 +1,5 @@
 {
-  "$comment": "Kotlin inside kompoz! in Rust sources: kompoz! { ... }, kompoz!( ... ) and kompoz![ ... ] (the delimiter on kompoz!'s line or at the start of a later one), the Kotlin highlighted as Kotlin (source.kotlin.kompozr) up to the delimiter that closes the macro's, the braces, parentheses and brackets in between balanced (strings, characters and comments with a closing one in them read as such). The Rust after it is Rust again. kompoz_file!(\"screen.kt\") is a plain macro call, left to the Rust grammar.",
+  "$comment": "Kotlin inside kompoz! in Rust sources: kompoz! { ... }, kompoz!( ... ) and kompoz![ ... ] (the delimiter on kompoz!'s line or at the start of a later one), the Kotlin highlighted as Kotlin (source.kotlin.kompozr) up to the delimiter that closes the macro's, the braces, parentheses and brackets in between balanced (strings, characters and comments with a closing one in them read as such). The Rust after it is Rust again. kompoz_file!(\"screen.kr\") is a plain macro call, left to the Rust grammar.",
   "scopeName": "kompozr.injection.rust",
   "injectionSelector": "L:source.rust -comment -string -meta.embedded.block.kotlin",
   "patterns": [

@@ -158,3 +158,8 @@ package	markdownTypography
 package	parse
 package	parseInlines
 package	plainText
+outside	Block	parser
+outside	BlockKind	parser
+outside	Inline	parser
+outside	InlineKind	parser
+outside	TableAlign	parser

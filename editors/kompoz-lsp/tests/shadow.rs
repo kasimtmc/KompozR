@@ -1,5 +1,5 @@
 //! The shadow-project bridge end to end, over stdio: a package using KompozR (a `kompoz!` block in its `lib.rs`, a
-//! `.kt` file it reads with `kompoz_file!`), each with a type error the generator can't see (a `String` where an
+//! `.kr` file it reads with `kompoz_file!`), each with a type error the generator can't see (a `String` where an
 //! `Int` is declared); rustc's errors (the shadow's `cargo check`) land on the Kotlin's lines, and a hover inside
 //! the Kotlin is rust-analyzer's of the Rust made of it.
 //!
@@ -25,7 +25,7 @@ kompoz! {
     fun fine(n: Int): Int = n + 1
 }
 
-kompoz_file!("src/ui.kt");
+kompoz_file!("src/ui.kr");
 "#;
 
 const KT: &str = "fun half(n: Int): Int {\n    return n / 2\n}\n\nfun wrong(n: Int): Int = \"no\" + n\n";
@@ -58,7 +58,7 @@ impl Fixture {
         // (the workspace's lock: the same versions, offline)
         let _ = std::fs::copy(core.join("../../Cargo.lock"), dir.join("Cargo.lock"));
         std::fs::write(dir.join("src/lib.rs"), LIB).unwrap();
-        std::fs::write(dir.join("src/ui.kt"), KT).unwrap();
+        std::fs::write(dir.join("src/ui.kr"), KT).unwrap();
         Fixture(dir.canonicalize().unwrap())
     }
 
@@ -206,7 +206,7 @@ fn rustc_errors_on_the_kotlins_lines() {
     );
     assert!(init["capabilities"].is_object());
     client.send(kompoz_lsp::rpc::notification("initialized", Json::new_object()));
-    let (rs, kt) = (f.uri("src/lib.rs"), f.uri("src/ui.kt"));
+    let (rs, kt) = (f.uri("src/lib.rs"), f.uri("src/ui.kr"));
     for (uri, text, language) in [(&rs, LIB, "rust"), (&kt, KT, "kotlin")] {
         let doc = Json::object([
             ("uri", uri.clone().into()),
@@ -250,7 +250,7 @@ fn rustc_errors_on_the_kotlins_lines() {
     assert!(e["message"].str().contains("mismatched types"), "{}", e.dump());
     // (the error on the literal itself)
     assert_eq!(e["range"]["start"], line_col(LIB, "\"forty-two\"", 0), "{}", e.dump());
-    let in_kt = in_kt.unwrap_or_else(|d| panic!("no rustc error on the .kt file's line {wrong_line}: {}", d.dump()));
+    let in_kt = in_kt.unwrap_or_else(|d| panic!("no rustc error on the .kr file's line {wrong_line}: {}", d.dump()));
     assert!(in_kt.iter().any(|x| x["source"].str() == "rustc"));
     assert!(rs_clean && kt_clean, "rustc errors elsewhere in the Kotlin");
     assert!(int["contents"].dump().contains("i32"), "rust-analyzer's hover of `Int`: {}", int.dump());

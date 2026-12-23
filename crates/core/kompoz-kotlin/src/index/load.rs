@@ -24,6 +24,8 @@ pub struct Index {
     pub thread_safe: Vec<&'static str>,
     pub supertraits_only: Vec<&'static str>,
     pub packages: Vec<(&'static str, &'static str)>,
+    /// (stage 20) The public types the umbrella's prelude doesn't bring into scope: (name, crate, module).
+    pub outside: Vec<(&'static str, &'static str, &'static str)>,
     pub prelude_picks: Vec<(&'static str, &'static str)>,
     /// The umbrella's libraries: each crate's library and feature.
     pub libraries: Vec<Library>,
@@ -365,6 +367,7 @@ impl Index {
                     (false, "thread-safe") => this.thread_safe.push(f.next()?),
                     (false, "supertraits-only") => this.supertraits_only.push(f.next()?),
                     (false, "package") => this.packages.push((f.next()?, krate)),
+                    (false, "outside") => this.outside.push((f.next()?, krate, f.next()?)),
                     (true, "library") => {
                         let (krate, library, feature) = (f.next()?, f.next()?, f.next()?);
                         this.libraries.push(Library { krate, library, feature, gated: f.flag()? });
@@ -405,6 +408,7 @@ impl Index {
         set(&mut self.thread_safe);
         set(&mut self.supertraits_only);
         set(&mut self.packages);
+        set(&mut self.outside);
         set(&mut self.prelude_picks);
         set(&mut self.catalog);
         set(&mut self.icon_themes);

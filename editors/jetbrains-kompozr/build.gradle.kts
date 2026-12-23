@@ -65,7 +65,7 @@ intellijPlatform {
     }
 }
 
-// The TextMate bundle for .kt files, in the plugin's directory (textmate/kotlin: the TextMate plugin reads a bundle
+// The TextMate bundle for .kr files, in the plugin's directory (textmate/kotlin: the TextMate plugin reads a bundle
 // from a directory, not from inside a jar): its package.json, and the VS Code extension's Kotlin grammar and language
 // configuration, one grammar for both plugins.
 val textMateBundle = files(

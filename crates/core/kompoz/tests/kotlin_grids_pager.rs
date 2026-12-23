@@ -2,7 +2,7 @@
 //! full-line header and spans of a list's items (`item(span = { GridItemSpan(maxLineSpan) })`,
 //! `items(list, span = { … })`), a staggered grid with a full-line item and single-lane ones, a pager keyed by its
 //! pages, and `rememberPagerState { 5 }` turned by `animateScrollToPage` in
-//! a coroutine, through `kompoz!`; and in a `.kt` file (kompoz_file!) a grid's state read by its layout info, a
+//! a coroutine, through `kompoz!`; and in a `.kr` file (kompoz_file!) a grid's state read by its layout info, a
 //! horizontal grid, a vertical pager with its current, settled and target pages, a pager of a fixed page size
 //! snapping its pages to the middle. The same layouts crates/core/kompoz-foundation/tests/lazy_grid.rs and pager.rs
 //! check in Rust.
@@ -98,7 +98,7 @@ fn a_pager_turned_from_a_coroutine() {
 
 // ---- kompoz_file! -------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/grids_pager.kt");
+kompoz_file!("tests/kr/grids_pager.kr");
 
 /// A finger from `from` to `to`, a move a frame, held `hold` ms, let go.
 fn drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32, hold: i64) {

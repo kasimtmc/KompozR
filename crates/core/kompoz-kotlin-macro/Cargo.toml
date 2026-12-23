@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-kotlin-macro"
-description = "KompozR's kompoz! { … } and kompoz_file!(\"ui.kt\"): Kotlin's syntax in Rust sources, translated by kompoz-kotlin"
+description = "KompozR's kompoz! { … } and kompoz_file!(\"ui.kr\"): Kotlin's syntax in Rust sources, translated by kompoz-kotlin"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

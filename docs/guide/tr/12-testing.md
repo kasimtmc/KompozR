@@ -11,7 +11,7 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", features
 
 Arayüz de sınaması da iki yazımdan biriyle yazılabilir. Kotlin'inkiyle sınama Compose'unkidir — `createKompozRule()`, `setContent { … }`, `onNodeWithText(…)` —; dosyayı okuyan Rust modülü `kompoz::test::create_kompoz_rule`'u kapsama getirir, çünkü Kotlin'in `import`'ları çevrilmez (14. bölüm):
 
-<!-- example: kt/testing/likes.kt -->
+<!-- example: kr/testing/likes.kr -->
 ```kotlin
 package guide.testing
 

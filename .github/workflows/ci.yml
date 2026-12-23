@@ -487,7 +487,7 @@ jobs:
             if cmp -s before.png shot.png; then echo "the click changed nothing"; exit 1; fi
             if grep -q "GPU validation" counter.log; then exit 1; fi
           done
-      # The Kotlin Counter (examples/counter-kotlin: its UI a .kt file) run headless by the same script: its shots,
+      # The Kotlin Counter (examples/counter-kotlin: its UI a .kr file) run headless by the same script: its shots,
       # before the click and after, the Rust Counter's pixels.
       - name: The Kotlin Counter, headless, drawing the Rust Counter's pixels
         env:
@@ -496,7 +496,7 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p counter-kotlin --test headless
-      # The showcase (examples/showcase: KompozR's components in an app, its UI .kt files): each section composed,
+      # The showcase (examples/showcase: KompozR's components in an app, its UI .kr files): each section composed,
       # its shell, deep links and menu bar driven; run headless through its screens page by page (light and dark,
       # scales 1 and 2), its parts against its approved pictures (examples/showcase/reference) outside the listed
       # regions.
@@ -649,7 +649,7 @@ jobs:
           KOMPOZ_RUST_ANALYZER_REQUIRED: "1"
           KOMPOZ_KATE_REQUIRED: "1"
       # (stage 20) The Kotlin Counter's `cargo check` through the language server's shadow project (`kompoz-lsp
-      # --check`): rustc's errors and warnings on its .kt lines, as a user's `cargo xtask check` shows them; any
+      # --check`): rustc's errors and warnings on its .kr lines, as a user's `cargo xtask check` shows them; any
       # error fails the step. (`cargo xtask check` runs the kompoz tool: the pinned one installed first.)
       - name: The kompoz tool
         run: cargo xtask tool install

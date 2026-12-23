@@ -1,4 +1,4 @@
-//! (stage 18) Media3's effect classes where Kotlin takes their interface (kt/media_effects.kt, the golden's Kotlin):
+//! (stage 18) Media3's effect classes where Kotlin takes their interface (kr/media_effects.kr, the golden's Kotlin):
 //! `HslAdjustment`, `Presentation`, `OverlayEffect`… as `Effect`s, `TextOverlay` as a `TextureOverlay` — in a list
 //! (its type written, the result's, their common interface's, Guava's `ImmutableList.of`), a value, a result, an
 //! `if`'s branches, an argument, a variable's new value, a class's and a top-level property, a mutable list's `add`.
@@ -10,7 +10,7 @@ mod common;
 use kompoz::media_effect::OverlayKind;
 use kompoz::prelude::*;
 
-kompoz_file!("tests/kt/media_effects.kt");
+kompoz_file!("tests/kr/media_effects.kr");
 
 /// Each effect's kind, as its variant names it.
 fn kinds(effects: &[Effect]) -> Vec<&'static str> {

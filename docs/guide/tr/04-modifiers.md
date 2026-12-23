@@ -6,7 +6,7 @@ Değiştirici (modifier), verildiği öğeyi süsler ya da değiştirir: boyutun
 
 Zincir dıştan içe uygulanır. `background` ve `clickable`'dan önceki iç boşluk onların dışında kalır; sonraki iç boşluk içeridedir, boyanır ve tıklanır.
 
-<!-- example: kt/modifiers/order.kt -->
+<!-- example: kr/modifiers/order.kr -->
 ```kotlin
 package guide.modifiers
 
@@ -62,7 +62,7 @@ Kotlin'in aşırı yüklemeleri, Rust'ın gerektirdiği yerde kendi adlarını a
 
 Kendi değiştiriciniz, başkalarını zincirleyen bir işlevdir. Kotlin'de `Modifier`'ın bir uzantı işlevidir; Rust'ta sizin bir özelliğinizin (trait) `Modifier` için uygulanmış yöntemidir. `drawBehind` içeriğin altına, öğenin boyutunda çizer.
 
-<!-- example: kt/modifiers/custom.kt -->
+<!-- example: kr/modifiers/custom.kr -->
 ```kotlin
 package guide.modifiers
 

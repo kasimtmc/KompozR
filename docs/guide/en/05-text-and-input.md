@@ -6,7 +6,7 @@ Text is KompozR's own and pure Rust: fonts are read with `skrifa`, shaped with H
 
 An `AnnotatedString` gives parts of one text their own styles; `maxLines` and `overflow` cut a text that doesn't fit.
 
-<!-- example: kt/text_input/styled.kt -->
+<!-- example: kr/text_input/styled.kr -->
 ```kotlin
 package guide.text
 
@@ -70,7 +70,7 @@ Links (`withLink`, `LinkAnnotation`), inline content, `TextMeasurer` for drawing
 
 A text that keeps changing can wrap to another line and back, and then everything below it jumps. `SmoothText { … }` (KompozR's own; Compose has none) makes every text inside it glide to its new height instead, and what is below it moves with it: around the app's content for the whole app, around a screen or a single text for just those. `SmoothText(TextTransitionDefaults.crossfade())` also fades the old words out as the new ones come in; it suits a text that changes now and then (a status), not one that changes every frame (a count following a scroll), which a fade would keep half shown.
 
-<!-- example: kt/text_input/smooth.kt -->
+<!-- example: kr/text_input/smooth.kr -->
 ```kotlin
 package guide.text
 
@@ -134,7 +134,7 @@ pub fn SyncStatus(sent: i32, total: i32, slow: bool) {
 
 A text field shows a value and gives back what the user types. Kotlin's `OutlinedTextField(value, onValueChange)` is `StringOutlinedTextField` in Rust; `OutlinedTextField` and `TextField` take a `TextFieldState` (`rememberTextFieldState()`), as Compose's newer fields do.
 
-<!-- example: kt/text_input/field.kt -->
+<!-- example: kr/text_input/field.kr -->
 ```kotlin
 package guide.text
 
@@ -200,7 +200,7 @@ So a text field is what you want for text. A view without one, a game or a termi
 
 - Keys only (a game's WASD, shortcuts, a terminal's Ctrl+C and arrows, plain typing on a hardware keyboard): make it focusable, ask for the focus, read `onKeyEvent`. Key events go only to the focused element, so `focusRequester` + `focusable()` + `requestFocus()` are needed; the window's own `onPreviewKeyEvent` (desktop's `Window` and `singleWindowApplication`) sees every key before the focused element, its `onKeyEvent` every key the focused path didn't take.
 
-<!-- example: kt/text_input/keys.kt -->
+<!-- example: kr/text_input/keys.kr -->
 ```kotlin
 package guide.text
 
@@ -287,7 +287,7 @@ pub fn KeyPad() {
 
 - All typed text (an input method's, a phone's software keyboard's): open a text input session yourself, with `LocalTextInputService.current.startInput(…)`. While it is open the input method is on, the software keyboard is asked for (`ImeOptions`' keyboard type and action say which), and every edit comes to your callback; `dispose()` it when the view leaves (a `DisposableEffect`). An `EditProcessor` applies the commands as a field does; in Rust you can also match them yourself (`EditCommand::CommitText { text, .. }`, `SetComposingText`, `Backspace`…). `notifyFocusedRect` tells the input method where your caret is, for its candidate window. Only one session is open at a time: a text field focused later takes over, and yours ends.
 
-<!-- example: kt/text_input/console.kt -->
+<!-- example: kr/text_input/console.kr -->
 ```kotlin
 package guide.text
 

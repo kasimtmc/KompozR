@@ -12,13 +12,13 @@ use std::rc::Rc;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/graphics_animation/gauge.kt");
-    kompoz_file!("kt/graphics_animation/expand.kt");
-    kompoz_file!("kt/graphics_animation/framed.kt");
-    kompoz_file!("kt/graphics_animation/cropped.kt");
-    kompoz_file!("kt/graphics_animation/photo.kt");
-    kompoz_file!("kt/graphics_animation/viewed.kt");
-    kompoz_file!("kt/graphics_animation/sticker.kt");
+    kompoz_file!("kr/graphics_animation/gauge.kr");
+    kompoz_file!("kr/graphics_animation/expand.kr");
+    kompoz_file!("kr/graphics_animation/framed.kr");
+    kompoz_file!("kr/graphics_animation/cropped.kr");
+    kompoz_file!("kr/graphics_animation/photo.kr");
+    kompoz_file!("kr/graphics_animation/viewed.kr");
+    kompoz_file!("kr/graphics_animation/sticker.kr");
 }
 
 #[path = "../rs/graphics_animation/cropped.rs"]

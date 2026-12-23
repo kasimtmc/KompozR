@@ -126,3 +126,6 @@ package	reason
 package	resultOf
 package	setAuthenticationBackend
 package	systemBusAddress
+outside	AuthenticationAnswer	
+outside	AuthenticationCancel	
+outside	PlatformAuthentication	

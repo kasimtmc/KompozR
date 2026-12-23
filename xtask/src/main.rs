@@ -58,12 +58,12 @@
 //!                                the Android parts' Kotlin packages (`dev.kompozr`, `dev.kompozr.<library>`) and
 //!                                the classes the Rust side names, checked (android_packages.rs)
 //! cargo xtask new <name> [--kotlin | --rust] [--path <dir>] [--git] [--android] [--web]
-//!                                a new app's crate: its manifest, its UI (a .kt file or Rust), its icons and Windows
+//!                                a new app's crate: its manifest, its UI (a .kr file or Rust), its icons and Windows
 //!                                resources, its package metadata; its Android project and web page with the
 //!                                options (new.rs)
 //! cargo xtask check [-p <package> | <dir>]… [-- <cargo check's arguments>…]
 //!                                a package's cargo check with rustc's errors and warnings on its Kotlin's lines
-//!                                (.kt files, kompoz! blocks), rustc's way, the Rust's place a note; kompoz-lsp's
+//!                                (.kr files, kompoz! blocks), rustc's way, the Rust's place a note; kompoz-lsp's
 //!                                mapping, `kompoz-lsp --check` (check.rs)
 //! cargo xtask versions [--check | --set <core|library|crate> <version>]
 //!                                the packages' versions and what each declares of the core it works with
@@ -130,6 +130,7 @@ mod material_icons;
 mod msrv;
 mod png;
 mod publish;
+mod reachable;
 mod sha256;
 mod shaders;
 mod tool;

@@ -128,6 +128,17 @@ impl Ty {
         }
     }
 
+    /// (stage 20) Whether it is a list of Kotlin's, read-only or not: a value (`List`), kt's shared mutable list or its
+    /// view (`MutableList`, `ListView`), a state list, navigation3's back stack. Given where Rust takes a slice or an
+    /// iterable, it is the elements, not one element.
+    pub fn is_list_like(&self) -> bool {
+        match self {
+            Ty::List(_) => true,
+            Ty::Named(n, _) => matches!(n.as_str(), "SnapshotStateList" | "NavBackStack" | "MutableList" | "ListView"),
+            _ => false,
+        }
+    }
+
     /// An element of it, when it is a collection or a range.
     pub fn element(&self) -> Ty {
         match self {
@@ -772,6 +783,13 @@ pub(crate) struct Callee {
 impl Callee {
     pub fn from_item(item: &'static Item) -> Callee {
         let mut params: Vec<PInfo> = item.params.iter().map(param_of_item).collect();
+        // ((stage 20) a vararg of a type parameter converting to a type — `FileKitType.File(vararg extensions:
+        // String)`'s `impl IntoIterator<Item = S>`, `S: Into<String>` —: of what it converts from, so its elements are
+        // made as that type's are and none given is a list of that type, not of a type Rust can't infer)
+        let bounds = index::fn_bounds(item);
+        for p in params.iter_mut().filter(|p| p.vararg) {
+            p.ty = vararg_of_bound(&p.ty, bounds);
+        }
         // (Kotlin's inline function with a suspending twin: its lambdas run in place may suspend in a coroutine)
         if item.has(index::flags::ASYNC_TWIN) {
             for l in params.iter_mut().filter_map(|p| p.lambda.as_mut()).filter(|l| !l.stored) {
@@ -848,7 +866,23 @@ fn snapshot_block(item: &Item) -> bool {
         )
 }
 
-fn param_of_item(p: &'static index::Param) -> PInfo {
+/// A vararg's Rust type `impl IntoIterator<Item = S>` with its element a type parameter of one `Into<X>` bound written
+/// `impl Into<X>` (`bounds`: the function's type parameters' bounds); as it is otherwise.
+fn vararg_of_bound(ty: &str, bounds: &[(&str, &str)]) -> String {
+    for (open, close) in [("impl IntoIterator<Item = ", ">"), ("impl IntoIterator<Item=", ">")] {
+        let Some(inner) = ty.trim().strip_prefix(open).and_then(|r| r.strip_suffix(close)) else { continue };
+        let inner = inner.trim();
+        let Some((_, bound)) = bounds.iter().find(|(name, _)| *name == inner) else { return ty.to_string() };
+        let bound = bound.replace(' ', "");
+        if bound.starts_with("Into<") && bound.ends_with('>') && !bound.contains('+') {
+            return format!("{open}impl {bound}{close}");
+        }
+        return ty.to_string();
+    }
+    ty.to_string()
+}
+
+pub(crate) fn param_of_item(p: &'static index::Param) -> PInfo {
     let ty = p.ty.trim();
     let measure_policy = ty.replace(' ', "") == "implMeasurePolicy";
     let lambda = if measure_policy {
@@ -946,7 +980,24 @@ pub(crate) fn free_functions(kotlin: &str) -> impl Iterator<Item = &'static Item
 /// Whether the API changes a value of Rust type `owner` in place: it has a `&mut self` method (`Path`'s `line_to`,
 /// `PathMeasure`'s `set_path`).
 pub(crate) fn changed_in_place(owner: &str) -> bool {
-    index::ITEMS.iter().any(|i| i.owner == owner && i.kind == Kind::Method && i.receiver == index::Receiver::RefMut)
+    if index::ITEMS.iter().any(|i| i.owner == owner && i.kind == Kind::Method && i.receiver == index::Receiver::RefMut)
+    {
+        return true;
+    }
+    // ((stage 20) the app's struct of Kotlin's properties with one it sets, `#[kotlin(set)]`'s `set_x(&mut self, …)`:
+    // `val s = saved; s.x = v` writes the `val`'s own value)
+    record_of(owner).is_some()
+        && index::overlay::items()
+            .iter()
+            .any(|i| i.owner == owner && i.kind == Kind::Property && i.has(index::flags::SETTER))
+}
+
+/// (stage 20) The app's struct of Kotlin's properties of a name ([`index::flags::RECORD`]): built and copied as
+/// Kotlin's data class.
+pub(crate) fn record_of(name: &str) -> Option<&'static Item> {
+    lookup(name)
+        .iter()
+        .find(|i| i.kind == Kind::Value && i.owner == name && i.rust == name && i.has(index::flags::RECORD))
 }
 
 /// Kotlin's constructors of a type that a Rust type's associated functions are (their doc line naming them
@@ -1321,6 +1372,9 @@ pub(crate) struct FileTable {
     /// (stage 17 K8) The types the file imports from another crate's package than the one the prelude takes their
     /// name from (`import dev.kompozr.media.engine.RepeatMode`, the prelude's the animations'): name → crate.
     pub crate_imports: HashMap<String, &'static str>,
+    /// (stage 20) Every name the file binds anywhere (`libraries::bound_in_file`): a type parameter or a local of a
+    /// name the prelude doesn't have is the file's, not an API type's to be named by its path.
+    pub bound: std::collections::BTreeSet<String>,
 }
 
 impl FileTable {

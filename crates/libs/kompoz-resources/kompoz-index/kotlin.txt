@@ -389,3 +389,24 @@ package	stringResourceById
 package	systemEnvironment
 package	textContent
 package	vectorResource
+outside	Attribute	vector::xmldom
+outside	ByteArrayImages	image
+outside	DefaultResourceReader	reader
+outside	Element	vector::xmldom
+outside	FontResourceError	font
+outside	ImageResourceError	image
+outside	MalformedXMLException	vector::xmldom
+outside	PluralCategory	plural
+outside	PluralRule	plural
+outside	PluralRuleList	plural
+outside	PluralRuleParseException	plural
+outside	Qualifier	qualifier
+outside	Resource	resource
+outside	ResourceFuture	reader
+outside	ResourceItem	resource
+outside	ResourceOfId	ids
+outside	ResourceSelectionError	environment
+outside	StringResourceError	strings
+outside	SvgPainter	svg
+outside	SvgParseError	svg
+outside	VectorParseError	vector

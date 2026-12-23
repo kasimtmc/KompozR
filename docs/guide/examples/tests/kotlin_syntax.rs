@@ -9,7 +9,7 @@ use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/kotlin_syntax/tasks.kt");
+    kompoz_file!("kr/kotlin_syntax/tasks.kr");
 
     // (the test's side, in Kotlin too: three tasks, a filter by number)
     kompoz! {

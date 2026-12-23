@@ -794,7 +794,7 @@ impl Items {
     }
 }
 
-/// The imports a completion adds: in a `.kt` file, or a `kompoz!` block that imports already (a block's names need
+/// The imports a completion adds: in a `.kr` file, or a `kompoz!` block that imports already (a block's names need
 /// no import, it is the crate's Rust: one is added only where the block's author writes them).
 struct Importer<'a> {
     doc: &'a Doc,
@@ -1258,7 +1258,7 @@ mod tests {
     #[test]
     fn quick_fixes_of_the_generators_suggestions() {
         let text = "import androidx.compose.runtime.Composable\n\n@Composable\nfun A() {}\n";
-        let mut doc = Doc::new("file:///w/src/a.kt", text.to_string(), 1);
+        let mut doc = Doc::new("file:///w/src/a.kr", text.to_string(), 1);
         doc.manifest = Some(std::path::PathBuf::from("/w"));
         let at = |offset| kompoz_kotlin::Pos { offset, line: 0, column: 0 };
         let loc = |needle: &str, skip: usize| {
@@ -1285,7 +1285,7 @@ mod tests {
             ])
         };
         let texts = |a: &Json| -> Vec<String> {
-            a["edit"]["changes"]["file:///w/src/a.kt"].array().iter().map(|e| e["newText"].str().to_string()).collect()
+            a["edit"]["changes"]["file:///w/src/a.kr"].array().iter().map(|e| e["newText"].str().to_string()).collect()
         };
         let r = code_actions(&doc, &line(2), &[]);
         assert_eq!(r[0]["title"].str(), "Use `@Kompozable`");
@@ -1373,7 +1373,7 @@ mod tests {
     fn composable_contexts() {
         let text = "@Kompozable\nfun Screen() {\n    Column {\n        Button(onClick = { A }) { B }\n    }\n    C\n}\n\
                     fun plain() {\n    D\n}\n";
-        let mut doc = Doc::new("file:///w/src/a.kt", text.to_string(), 1);
+        let mut doc = Doc::new("file:///w/src/a.kr", text.to_string(), 1);
         doc.translate(None);
         let here = |needle: &str| crate::rank::composable_context(&doc, 0, text.find(needle).unwrap());
         assert!(here("C\n"), "a composable's body");

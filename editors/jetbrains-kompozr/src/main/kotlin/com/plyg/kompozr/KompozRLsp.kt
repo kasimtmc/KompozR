@@ -1,4 +1,4 @@
-// kompoz-lsp, KompozR's language server, in RustRover and CLion: started for .kt files and for Rust sources with
+// kompoz-lsp, KompozR's language server, in RustRover and CLion: started for .kr files and for Rust sources with
 // kompoz! (or kompoz_file!) in them, with --no-rust-analyzer: the IDE has its own Rust. It answers for the Kotlin:
 // the generator's errors on the Kotlin's lines (rustc's too, through its shadow-project bridge), hovers, completion,
 // going to definitions, and its colors (semantic tokens) for the Kotlin, which the IDE asks for in these files.
@@ -35,11 +35,14 @@ import java.util.concurrent.ConcurrentHashMap
 
 private val LOG = logger<KompozRLspIntegrationProvider>()
 
-/** Which files are kompoz-lsp's: .kt files, and Rust sources with kompoz! in them. */
+/**
+ * Which files are kompoz-lsp's: .kr files (KompozR's Kotlin syntax; Android's real Kotlin, .kt, isn't the server's),
+ * and Rust sources with kompoz! in them.
+ */
 object KompozRSources {
     private val known = ConcurrentHashMap<String, Pair<Long, Boolean>>()  // by path: the text's stamp, the answer
 
-    fun isKotlin(file: VirtualFile): Boolean = file.extension?.lowercase() == "kt"
+    fun isKotlin(file: VirtualFile): Boolean = file.extension?.lowercase() == "kr"
 
     fun isKompozR(file: VirtualFile): Boolean {
         if (isKotlin(file)) return true
@@ -111,8 +114,8 @@ private class KompozRLspClientDescriptor(project: Project, private val server: S
 
     override val lsp4jServerClass: Class<out LanguageServer> = KompozRLanguageServer::class.java
 
-    // (by the file's name: in these IDEs a .kt file is a TextMate one, not Kotlin's)
-    override fun getLanguageId(file: VirtualFile): String = if (KompozRSources.isKotlin(file)) "kotlin" else "rust"
+    // (by the file's name: a .kr file is KompozR's Kotlin syntax, a TextMate one in these IDEs)
+    override fun getLanguageId(file: VirtualFile): String = if (KompozRSources.isKotlin(file)) "kompozr" else "rust"
 
     // The server's colors for the Kotlin (its semantic tokens; none for the Rust, which is the IDE's), asked for in
     // the files it serves. An annotation (@Kompozable) as Kotlin colors one.

@@ -1,6 +1,6 @@
 //! Material's Scaffold in Kotlin's syntax: a sample app's ScaffoldExample (`composes_scaffold_sample`) and
 //! material3 1.5's ScaffoldSamples (its snackbar ones in kotlin_lists_sheets.rs) from a
-//! `.kt` file (kompoz_file!) (the sample app's ScrollForms, its TopAppBar and AppBarRow, is whole in
+//! `.kr` file (kompoz_file!) (the sample app's ScrollForms, its TopAppBar and AppBarRow, is whole in
 //! kotlin_material_sources.rs) and the Scaffold tests
 //! written as a Compose user writes them through
 //! `kompoz!`, each checked as crates/libs/kompoz-material3/tests/scaffold.rs and buttons_and_containers.rs check them
@@ -366,9 +366,9 @@ fn center_aligned_bar_clickable_cards_fab_sizes_and_positions() {
     assert_eq!((fab.left, fab.top), (400.0 - 56.0 - 16.0, 800.0 - 16.0 - 56.0));
 }
 
-// ---- kt/scaffold.kt ----------------------------------------------------------------------------------------------
+// ---- kr/scaffold.kr ----------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/scaffold.kt");
+kompoz_file!("tests/kr/scaffold.kr");
 
 fn composes_scaffold_sample() {
     let rule = KompozTestRule::with_viewport(ScaffoldExample, IntSize::new(400, 800));

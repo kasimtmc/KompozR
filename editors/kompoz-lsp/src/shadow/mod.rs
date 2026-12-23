@@ -230,7 +230,7 @@ impl Worker {
         for (dir, open) in &by_package {
             // (a package with Kotlin open only)
             let any_kotlin = open.iter().any(|(p, t)| {
-                p.extension().is_some_and(|e| e == "kt") || {
+                p.extension().is_some_and(|e| e == kompoz_kotlin::FILE_EXTENSION) || {
                     let k = kompoz_kotlin::module::kotlin_in(&crate::text::Normalized::new(t).text);
                     !k.blocks.is_empty() || !k.kt_files.is_empty()
                 }

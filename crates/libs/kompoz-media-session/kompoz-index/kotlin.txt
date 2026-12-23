@@ -243,3 +243,4 @@ package	stateOf
 package	toJson
 package	toMediaItem
 package	update
+outside	PlatformMediaLibraryFactory	library

@@ -7,8 +7,8 @@
 //! animation, painter and graphics lines are the lower stages' — its `object : Painter()` an object expression, stage
 //! 14's). AppShellForms is whole in kotlin_nav_host.rs (`app_shell_as_compose_writes_it`, but its desktop MenuBar:
 //! stage 15/16's, decision D7). The other Material sources are whole where their package put them: NamedHeads, Containers (kotlin_buttons.rs), Settings, AddTextDialog/DialogHost (kotlin_lists_sheets.rs),
-//! ScaffoldExample (kt/scaffold.kt), Inbox, StateForms, AppTheme (kotlin_ported.rs), Themed
-//! (kotlin_material_theme.rs), TextForms and Phone (kt/material_fields.kt), Expressive and Navigation
+//! ScaffoldExample (kr/scaffold.kr), Inbox, StateForms, AppTheme (kotlin_ported.rs), Themed
+//! (kotlin_material_theme.rs), TextForms and Phone (kr/material_fields.kr), Expressive and Navigation
 //! (kotlin_expressive_buttons.rs), LayoutForms (kotlin_adaptive.rs, kotlin_lookahead.rs, kotlin_grids_pager.rs,
 //! named_forms.rs), Mixed (kotlin_expressive_buttons.rs, whole: its view model and SideLine
 //! since stage 13).
