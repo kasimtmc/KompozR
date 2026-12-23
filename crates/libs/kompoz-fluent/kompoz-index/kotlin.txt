@@ -111,6 +111,9 @@ param	state	state	VisualState	none		0
 item	setIsFlyoutVisible	set_is_flyout_visible	Method	breadcrumb	FlyoutContainerScope		Ref	()	
 param	visible	visible	bool	none		0
 generics	VisualStateScheme	1	T
+copy	OverflowPosition
+copy	OverflowRowItemScope
+copy	VisualState
 package	BreadcrumbBar
 package	BreadcrumbBarDefaults
 package	BreadcrumbBarItem
@@ -144,3 +147,4 @@ package	overflowItemKey
 package	overflowTagColors
 package	schemeFor
 package	setIsFlyoutVisible
+outside	default_overflow_action	

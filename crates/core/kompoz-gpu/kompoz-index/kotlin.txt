@@ -33,6 +33,10 @@ item	platformAutoOrder	platform_auto_order	Function	device::choice			None	Vec<Ba
 item	setSoftware	set_software	Function	device::choice			None	()	REACHABLE
 param	on	on	bool	none		0
 item	software	software	Function	device::choice			None	bool	REACHABLE
+copy	DriverBlock
+copy	GpuAttempt
+copy	GpuBackend
+copy	GpuFallback
 package	DriverBlock
 package	GpuAttempt
 package	GpuBackend
@@ -48,3 +52,11 @@ package	setSoftware
 package	software
 outside	DriverBlock	device::choice
 outside	GpuAttempt	device::choice
+outside	blocked	device::choice
+outside	gpu_plan	device::choice
+outside	not_here	device::choice
+outside	platform_auto_order	device::choice
+outside	set_software	device::choice
+outside	software	device::choice
+module	GpuBackend	device::choice
+module	GpuFallback	device::choice

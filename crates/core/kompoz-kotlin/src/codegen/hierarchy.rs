@@ -430,7 +430,17 @@ impl Gen<'_, '_> {
             SuperKind::Base(b) => b.rust.to_string(),
             SuperKind::Api(n) => n.clone(),
         };
-        let i = ident(&name, span);
+        // ((stage 20) an API trait the prelude doesn't bring into scope by its path: `DrawModifierNode`)
+        let i = match &a.kind {
+            SuperKind::Base(_) | SuperKind::Api(_) => self.outside_trait(&name, span).unwrap_or_else(|| {
+                let i = ident(&name, span);
+                quote!(#i)
+            }),
+            _ => {
+                let i = ident(&name, span);
+                quote!(#i)
+            }
+        };
         let args: Vec<TokenStream> = a.args.iter().map(|t| self.type_arg(t)).collect();
         // ((WPA-rest) a base of the second kind's trait of no type parameters, `NavTypeImpl`: Kotlin's `T` its
         // associated type's)
@@ -646,10 +656,17 @@ pub(crate) fn type_snake(name: &str) -> String {
 }
 
 /// An API trait's method's parameter types and result, by its Kotlin name.
-fn api_sig(t: &str, name: &str, arity: usize, _kind: SuperKind) -> Option<(Vec<TokenStream>, Option<TokenStream>)> {
+fn api_sig(
+    t: &str,
+    name: &str,
+    arity: usize,
+    _kind: SuperKind,
+    paths: &super::OutsidePaths,
+) -> Option<(Vec<TokenStream>, Option<TokenStream>)> {
     let item =
         index::lookup(name).iter().find(|i| i.via == t && i.kind == index::Kind::Method && i.params.len() == arity)?;
-    let parse = |s: &str| -> TokenStream { s.parse().unwrap_or_else(|_| quote!(_)) };
+    let span = Span::call_site();
+    let parse = |s: &str| -> TokenStream { paths.types(s.parse().unwrap_or_else(|_| quote!(_)), span) };
     let params = item.params.iter().map(|p| parse(p.ty)).collect();
     let ret = (item.ret.trim() != "()").then(|| parse(item.ret));
     Some((params, ret))
@@ -898,12 +915,17 @@ fn sig_with_body(s: &Sig, body: TokenStream, span: Span, kt: &TokenStream) -> To
 
 /// An API trait's method written with its index signature, its body given.
 /// (stage 16 K5) [`api_method`], for an adapter's forwarding of an API trait (`variance`).
-pub(crate) fn api_method_pub(item: &index::Item, body: TokenStream, span: Span) -> TokenStream {
-    api_method(item, body, span)
+pub(crate) fn api_method_pub(
+    item: &index::Item,
+    body: TokenStream,
+    paths: &super::OutsidePaths,
+    span: Span,
+) -> TokenStream {
+    api_method(item, body, paths, span)
 }
 
-fn api_method(item: &index::Item, body: TokenStream, span: Span) -> TokenStream {
-    api_method_bound(item, body, &HashMap::new(), span)
+fn api_method(item: &index::Item, body: TokenStream, paths: &super::OutsidePaths, span: Span) -> TokenStream {
+    api_method_bound(item, body, &HashMap::new(), paths, span)
 }
 
 /// [`api_method`] of a generic trait's method, its type parameters `binds` (the trait's arguments).
@@ -911,13 +933,15 @@ fn api_method_bound(
     item: &index::Item,
     body: TokenStream,
     binds: &HashMap<String, TokenStream>,
+    paths: &super::OutsidePaths,
     span: Span,
 ) -> TokenStream {
+    // ((stage 20) the API's names the prelude doesn't have by their paths: `&mut ContentDrawScope`)
     let parse = |t: &str| -> TokenStream {
         if binds.is_empty() {
-            respan(t.parse().unwrap_or_else(|_| quote!(_)), span)
+            paths.types(t.parse().unwrap_or_else(|_| quote!(_)), span)
         } else {
-            super::callbacks::substituted(t, binds, span)
+            paths.types(super::callbacks::substituted(t, binds, span), span)
         }
     };
     let m = ident(item.rust, span);

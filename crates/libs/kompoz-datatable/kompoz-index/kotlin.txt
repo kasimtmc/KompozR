@@ -55,6 +55,7 @@ param	index	index	i32	none		0
 param	width	width	Dp	none		0
 deref	DataTableState	Saveable
 deref	LazyListScope	DataTableRows
+copy	TableColumnWidth
 package	DataColumn
 package	DataTable
 package	DataTableDefaults

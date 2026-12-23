@@ -376,6 +376,15 @@ param	width	width	f32	rust	1.0	0
 deref	QrCodePainter	Painter
 alias	ShapeFunction	Rc<dyn Fn(f32, Neighbors) -> Path>
 param-bounds	BitReader	1	1	BufRead
+copy	Neighbors
+copy	PixelType
+copy	QrBrushMode
+copy	QrEncodeError
+copy	QrErrorCorrection
+copy	QrErrorCorrectionLevel
+copy	QrLogoPadding
+copy	QrMaskPattern
+copy	QrMode
 package	Accurate
 package	BitImage
 package	Natural
@@ -492,3 +501,14 @@ package	square
 package	transform
 package	version
 package	verticalLines
+outside	PixelType	
+outside	QrCode	
+outside	QrCodeMatrix	
+outside	QrEncodeError	
+outside	QrErrorCorrection	
+outside	QrMaskPattern	
+outside	QrMode	
+outside	QrSegment	
+outside	ShapeFunction	
+outside	decode_qr_codes_luminance	
+outside	luminance_of_rgba	

@@ -13,7 +13,6 @@ use kompoz::test::KompozTestRule;
 // (top app bars: the drags' pointers, the samples' imports of what the generated code names — TooltipBox's position
 // provider, nestedScroll's connection —, a counter of compositions)
 use kompoz::ui::input::PointerType;
-use kompoz::ui::semantics::LiveRegionMode;
 use std::cell::Cell;
 use std::rc::Rc;
 

@@ -24,9 +24,19 @@ fn crate_src(root: &Path, krate: &str) -> Option<PathBuf> {
     ["crates/core", "crates/libs"].iter().map(|base| root.join(base).join(&dir).join("src")).find(|p| p.is_dir())
 }
 
+thread_local! {
+    /// The files already parsed (each crate's modules are read again for every module under them).
+    static PARSED: std::cell::RefCell<std::collections::HashMap<PathBuf, Vec<syn::Item>>> = Default::default();
+}
+
 fn parse(path: &Path) -> Result<Vec<syn::Item>, String> {
+    if let Some(items) = PARSED.with(|p| p.borrow().get(path).cloned()) {
+        return Ok(items);
+    }
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(syn::parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?.items)
+    let items = syn::parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?.items;
+    PARSED.with(|p| p.borrow_mut().insert(path.to_path_buf(), items.clone()));
+    Ok(items)
 }
 
 /// The module `path` of a crate whose root file is `src/lib.rs` (none: no such module, a private one too).
@@ -133,6 +143,58 @@ fn use_tree(tree: &syn::UseTree, prefix: &mut Vec<String>, out: &mut Vec<(Vec<St
     }
 }
 
+/// (stage 20) Every public module of a workspace crate (`::`-separated; the root is empty) whose every module on
+/// the way is public, with the names it makes public (its own items, its `pub use`s, its globs followed): where a
+/// path from outside the crate reaches each of the crate's public items (`kompoz_ui::window::Dialog`, defined in the
+/// private `window::dialog`).
+pub(crate) fn public_modules(root: &Path, krate: &str) -> Result<Vec<(String, BTreeSet<String>)>, String> {
+    let mut out = Vec::new();
+    if crate_src(root, krate).is_some() {
+        walk_public(root, krate, &mut Vec::new(), &mut out)?;
+    }
+    Ok(out)
+}
+
+fn walk_public(
+    root: &Path,
+    krate: &str,
+    path: &mut Vec<String>,
+    out: &mut Vec<(String, BTreeSet<String>)>,
+) -> Result<(), String> {
+    let Some(src) = crate_src(root, krate) else { return Ok(()) };
+    let Some(m) = module(&src, path)? else { return Ok(()) };
+    let mut names = BTreeSet::new();
+    module_names(root, krate, path, &mut BTreeSet::new(), &mut names)?;
+    out.push((path.join("::"), names));
+    for item in &m.items {
+        if let syn::Item::Mod(md) = item
+            && matches!(md.vis, syn::Visibility::Public(_))
+        {
+            path.push(md.ident.to_string());
+            walk_public(root, krate, path, out)?;
+            path.pop();
+        }
+    }
+    Ok(())
+}
+
+/// (stage 20) The public module a path from outside the crate names an item `name` defined in module `defined` by
+/// (`window` for `Dialog` of the private `window::dialog`), of `modules` ([`public_modules`]): its own module where
+/// that is public, else the nearest module above it that makes the name public, else the shortest of any; none
+/// where no public module has it.
+pub(crate) fn public_module_of<'m>(
+    name: &str,
+    defined: &str,
+    modules: &'m [(String, BTreeSet<String>)],
+) -> Option<&'m str> {
+    let within = |m: &str| m.is_empty() || defined == m || defined.starts_with(&format!("{m}::"));
+    let having = || modules.iter().filter(|(_, names)| names.contains(name)).map(|(m, _)| m.as_str());
+    having()
+        .filter(|m| within(m))
+        .max_by_key(|m| if m.is_empty() { 0 } else { m.split("::").count() })
+        .or_else(|| having().min_by_key(|m| (if m.is_empty() { 0 } else { m.split("::").count() }, *m)))
+}
+
 /// Every name the umbrella's prelude (`pub mod prelude` of `lib`, the umbrella's `lib.rs`) brings into scope.
 pub(crate) fn prelude_names(root: &Path, lib: &str) -> Result<BTreeSet<String>, String> {
     let file = syn::parse_file(lib).map_err(|e| format!("the umbrella's lib.rs: {e}"))?;
@@ -178,5 +240,23 @@ mod tests {
         }
         // (kompoz_ui::platform's type no glob reaches: the Kotlin syntax names it by its path)
         assert!(!names.contains("ClipboardManager"));
+        // (stage 20: neither are window's Dialog and Popup, defined in its private modules)
+        for n in ["Dialog", "DialogProperties", "Popup", "PopupProperties"] {
+            assert!(!names.contains(n), "{n}");
+        }
+    }
+
+    #[test]
+    fn public_items_are_reached_through_public_modules() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let modules = public_modules(root, "kompoz_ui").unwrap();
+        // (no private module: `window::dialog` isn't one)
+        assert!(modules.iter().any(|(m, _)| m == "window"));
+        assert!(!modules.iter().any(|(m, _)| m == "window::dialog"));
+        // (an item of a private module by the public one re-exporting it; of a public module, that one)
+        assert_eq!(public_module_of("Dialog", "window::dialog", &modules), Some("window"));
+        assert_eq!(public_module_of("PopupProperties", "window::popup", &modules), Some("window"));
+        assert_eq!(public_module_of("ClipboardManager", "platform", &modules), Some("platform"));
+        assert_eq!(public_module_of("NoSuchItem", "window", &modules), None);
     }
 }

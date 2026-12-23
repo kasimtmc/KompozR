@@ -202,7 +202,8 @@ jobs:
 
   # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
   # (which the linux job's tests compile and run, both syntaxes), each in both languages' pages; the components list
-  # (docs/components.md, .tr.md) the API index's. (stage 20: its own job, the one a docs-only change runs)
+  # (docs/components.md, .tr.md) the API index's; the catalog (docs/catalog.md, .tr.md) what the manifests, the
+  # umbrella's table and sources and the API index record. (stage 20: its own job, the one a docs-only change runs)
   docs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
@@ -215,6 +216,7 @@ jobs:
           key: docs
       - run: cargo xtask docs --check
       - run: cargo xtask components-list --check
+      - run: cargo xtask catalog --check
 
   # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-webview's wpe_webview test:
   # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,

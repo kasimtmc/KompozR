@@ -754,3 +754,10 @@ harness = false
 [[test]]
 name = "kotlin_app_types"
 harness = false
+
+# (stage 20) More of what an app's Kotlin met (Konrul's): functions and values outside the prelude (window's Dialog
+# and Popup), `!!`, `?.` and `?:` on smart-cast values, a MutableState returned as a State, receiver functions called
+# on a value, a data class of a Copy enum.
+[[test]]
+name = "kotlin_app_calls"
+harness = false

@@ -1659,6 +1659,47 @@ thread-safe	PresentationClock
 thread-safe	SoundDevice
 thread-safe	StreamingFormat
 thread-safe	VideoDecoder
+copy	AndroidEngine
+copy	AudioMode
+copy	Budget
+copy	ByteRange
+copy	CacheConfig
+copy	Codes
+copy	Coding
+copy	Container
+copy	DownloadState
+copy	DynamicRange
+copy	DynamicRangeDolbyVision
+copy	EngineConfig
+copy	EqualizerBand
+copy	ExtensionRendererMode
+copy	Header
+copy	InitialPlayerState
+copy	InterruptionMode
+copy	Kind
+copy	Layout
+copy	Map
+copy	MediaDownloads
+copy	MediaPlayerLoggingLevel
+copy	MediaPlaylistInfo
+copy	Mp4Box
+copy	NativeVideoSurface
+copy	PcmFormat
+copy	PicturePart
+copy	PlaybackStats
+copy	RepeatMode
+copy	SeekMode
+copy	SessionErrorKind
+copy	SoftwareVideoStats
+copy	SoundCodec
+copy	SoundContainer
+copy	SoundFormat
+copy	SoundNext
+copy	SoundTiming
+copy	StreamLayout
+copy	TrackType
+copy	VideoCodec
+copy	YuvLayout
 package	AAC_FREQUENCIES
 package	AHEAD
 package	AndroidEngine
@@ -2302,37 +2343,51 @@ package	xiphLace
 package	xiphUnlace
 package	zeroBySample
 package	zeros
+outside	AAC_FREQUENCIES	mp4
 outside	AudioDecoder	export
 outside	AudioEffects	audio
 outside	AudioEncoding	export
 outside	BoxWriter	mp4
+outside	Budget	probe
 outside	ByteRange	streaming
+outside	CHUNK	offline
 outside	ClockedEngine	clocked
 outside	ClockedMedia	clocked
 outside	Codec	mp4
 outside	CodedFrame	software_video
+outside	CodedSource	software_video
+outside	Coding	sound
 outside	Container	software_video::demux
 outside	Container	streaming
 outside	ContainerSound	sound
+outside	DTS_EXPRESS	sound
+outside	DecodedFrame	software_video
 outside	Demuxed	software_video::demux
 outside	DemuxedTrack	software_video::demux
 outside	DownloadsBackend	downloads
+outside	EQUALIZER_Q	audio
 outside	EffectsProcessor	audio
 outside	Emsg	mp4
 outside	EngineConfig	engine
 outside	ExportPlatform	export
 outside	FailedSession	engine
+outside	Fetched	probe
 outside	Fetcher	engine
 outside	FileDownloads	offline
 outside	FrameDecoder	engine
 outside	FrameLoader	engine
 outside	HttpGet	engine
 outside	HttpResponse	http
+outside	ID3_EMSG_SCHEME	mp4
+outside	ID3_SCHEME	
 outside	LoopbackBody	loopback
 outside	LoopbackListener	loopback
 outside	LoopbackRequest	loopback
 outside	LoopbackResponse	loopback
 outside	LoopbackRoute	loopback
+outside	MAX_EQUALIZER_GAIN_DB	
+outside	MAX_LOUDNESS_GAIN_DB	
+outside	MAX_SEGMENTS	streaming
 outside	MediaClock	software_video::sound::output
 outside	MediaHttp	http
 outside	MediaInfo	engine
@@ -2344,12 +2399,25 @@ outside	Mp4Box	mp4
 outside	NativeVideoSurface	engine
 outside	NullDevice	software_video::sound::output
 outside	OutputChange	engine
+outside	POSITION_TICK_MS	
+outside	PRELOAD_MS	
+outside	PREVIOUS_RESTARTS_AFTER_MS	
 outside	PcmFormat	export
+outside	PcmFormat	software_video::sound
 outside	PicturePart	engine
 outside	PlaybackEngine	engine
 outside	PlaybackEngineFactory	engine
 outside	PlaybackSession	engine
+outside	PresentationClock	software_video
+outside	PresenterEvent	software_video
 outside	ProbeOutcome	probe
+outside	SILENCE_DB	audio
+outside	SILENCE_THRESHOLD	audio
+outside	SKIP_FAST_AFTER_MS	audio
+outside	SKIP_FAST_RATE	audio
+outside	SKIP_KEPT_MS	audio
+outside	SKIP_MIN_JUMP_MS	audio
+outside	SKIP_MIN_SILENCE_MS	audio
 outside	Sample	mp4
 outside	SegmentKey	streaming
 outside	SessionErrorKind	engine
@@ -2358,26 +2426,43 @@ outside	SessionListener	engine
 outside	SilenceSkipper	audio
 outside	SinkResult	export
 outside	SinkSettings	export
+outside	SoftwareEngine	software_video
+outside	SoftwareSound	software_video::sound
+outside	SoftwareVideo	software_video
+outside	SoftwareVideoDecoder	software_video
+outside	SoftwareVideoStats	software_video
+outside	SoundCodec	software_video::sound
 outside	SoundContainer	sound
+outside	SoundDecoder	software_video::sound
 outside	SoundDevice	software_video::sound::output
 outside	SoundDeviceOpener	software_video::sound::output
+outside	SoundError	software_video::sound
+outside	SoundEvent	software_video::sound
 outside	SoundFeed	software_video::sound::output
 outside	SoundFormat	software_video::sound::output
 outside	SoundNext	sound
+outside	SoundOutput	software_video::sound
 outside	SoundReader	sound
 outside	SoundSample	sound
 outside	SoundStream	software_video::demux
+outside	SoundTiming	software_video::sound
 outside	SoundTrack	sound
+outside	SourceNext	software_video
+outside	SourceOpener	software_video
 outside	StorePlan	streaming
 outside	StoreResource	streaming
 outside	StreamLayout	software_video
 outside	StreamTrack	streaming
 outside	StreamingFormat	streaming
+outside	TONE_WAV_LEVEL_DB	test_engine
+outside	TONE_WAV_RATE	test_engine
+outside	TaggedLogger	
 outside	TestEngine	test_engine
 outside	TestSession	test_engine
 outside	TimeStretch	time_stretch
 outside	TrackConfig	mp4
 outside	TrackRun	mp4
+outside	UNKNOWN_US	software_video::demux
 outside	UnavailableEngine	engine
 outside	VideoCodec	software_video
 outside	VideoDecoder	export
@@ -2388,4 +2473,101 @@ outside	VideoOutput	engine
 outside	VideoSink	engine
 outside	VideoStream	software_video::demux
 outside	VideoTrackInfo	export
+outside	WallClock	software_video
 outside	YuvLayout	export
+outside	aac_config	mp4
+outside	allow_media_player_logging	
+outside	apply_segment_index	streaming
+outside	ass_plain_text	
+outside	ass_time	
+outside	attribute_list	streaming
+outside	avc_codec_string	mp4
+outside	avc_config	mp4
+outside	boxes	mp4
+outside	bridge_events	bridge
+outside	bridge_url	bridge
+outside	bridges_uri	bridge
+outside	close_bridge	bridge
+outside	close_loopback	loopback
+outside	codecs_of_init	mp4
+outside	container_sound	sound
+outside	content_type_of	loopback
+outside	decode_frame	software_video
+outside	decode_times	mp4
+outside	decoded_packet	software_video::sound
+outside	decoder_config	software_video::sound
+outside	decodes_mime	software_video
+outside	decodes_sound_mime	software_video::sound
+outside	default_downloads_dir	offline
+outside	display_width	engine
+outside	dts_core	sound
+outside	dynamic_of_t35	software_video
+outside	emsg	mp4
+outside	emsgs	mp4
+outside	escape_segment	loopback
+outside	export_platform	export
+outside	extension_of	streaming
+outside	fetch	http
+outside	fetch_text	http
+outside	find	mp4
+outside	flac_config	software_video::sound
+outside	fragment	mp4
+outside	has_playback_engine	engine
+outside	has_playback_engine_factory	engine
+outside	id3_text_frames	mp4
+outside	id_of	downloads
+outside	init_segment	mp4
+outside	init_tracks	mp4
+outside	local_path	http
+outside	loopback_url	loopback
+outside	make_playback_engine	engine
+outside	master_playlist	bridge
+outside	measured_rate	probe
+outside	media_http	http
+outside	media_http_client	engine
+outside	media_player_logging_level	
+outside	media_playlist	bridge
+outside	mix_to_stereo	software_video::sound::output
+outside	of_codec	codec_mime
+outside	of_codecs	codec_mime
+outside	of_gstreamer_caps	codec_mime
+outside	of_media_foundation	codec_mime
+outside	open_sound_device	software_video::sound::output
+outside	parse_range	loopback
+outside	path_of	streaming
+outside	percent_decode	http
+outside	playable_uri	downloads
+outside	probe_http	probe
+outside	probe_source	probe
+outside	probe_uri	probe
+outside	pump	software_video
+outside	register_loopback_route	loopback
+outside	register_streaming_format	streaming
+outside	resolve_url	streaming
+outside	set_allow_media_player_logging	
+outside	set_downloads_backend	downloads
+outside	set_export_platform	export
+outside	set_media_http	http
+outside	set_media_http_client	engine
+outside	set_media_player_logging_level	
+outside	set_playback_engine_factory	engine
+outside	set_sound_device_opener	software_video::sound::output
+outside	solid_frame_decoder	test_engine
+outside	sound_device_opener	software_video::sound::output
+outside	stored_uri	downloads
+outside	stream_color	software_video
+outside	stream_layout	software_video
+outside	streaming_format	streaming
+outside	streaming_format_for	streaming
+outside	tone_and_silence_wav	test_engine
+outside	track_kind	codec_mime
+outside	tracks_of	software_video
+outside	unplayable_sound	engine
+outside	uses_ours	software_video
+outside	uses_ours_for_sound	software_video::sound
+outside	xiph_lace	software_video
+outside	xiph_unlace	software_video
+module	MediaDownload	downloads
+module	Presentation	streaming
+module	Segment	streaming
+module	probe_media	probe

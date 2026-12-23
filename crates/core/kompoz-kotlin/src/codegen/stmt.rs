@@ -59,6 +59,10 @@ impl Gen<'_, '_> {
                 out.extend(ts);
                 continue;
             }
+            if !last && let Some(ts) = self.exit_null(s, &stmts[k + 1..]) {
+                out.extend(ts);
+                continue;
+            }
             if !last && let Some(narrowed) = self.assigned_non_null(s, &stmts[k + 1..]) {
                 out.extend(self.stmt(&narrowed));
                 continue;
@@ -173,6 +177,58 @@ impl Gen<'_, '_> {
         Some(quote_spanned! {span=>
             let #i = match #cast {
                 ::core::option::Option::Some(__kz_cast) => __kz_cast,
+                ::core::option::Option::None => #exit,
+            };
+        })
+    }
+
+    /// (stage 20) A local's value where it is narrowed: a clone of it, a `Copy` one itself (a clone of it is clippy's
+    /// `clone_on_copy`).
+    fn narrowed_value(i: &proc_macro2::Ident, ty: &Ty, span: proc_macro2::Span) -> TokenStream {
+        if ty.is_copy() { quote_spanned!(span=> #i) } else { quote_spanned!(span=> #i.clone()) }
+    }
+
+    /// (stage 20) `if (x == null) return …` (a jump out, no `else`; `x` a `val` or a parameter): Kotlin's smart cast of
+    /// `x` to non-null in the statements after it (`rest`) — `x` bound again to the value `Some` holds, the jump taken
+    /// when there is none. None where the statements after it don't read `x`.
+    fn exit_null(&mut self, s: &Stmt, rest: &[Stmt]) -> Option<TokenStream> {
+        let StmtKind::Expr(e) = &s.kind else { return None };
+        let ExprKind::If { condition, then, otherwise: None } = &e.kind else { return None };
+        let ExprKind::Binary { op: BinaryOp::Eq, lhs, rhs } = &condition.kind else { return None };
+        let n = match (&lhs.kind, &rhs.kind) {
+            (ExprKind::Name(n), ExprKind::Null) | (ExprKind::Null, ExprKind::Name(n)) => n,
+            _ => return None,
+        };
+        let jumps = matches!(then.stmts.last().map(|x| &x.kind), Some(StmtKind::Expr(j))
+            if matches!(j.kind, ExprKind::Return { .. } | ExprKind::Throw(_) | ExprKind::Break { .. } | ExprKind::Continue { .. }));
+        let val = self
+            .scopes
+            .iter()
+            .rev()
+            .find_map(|sc| sc.get(&n.name))
+            .is_some_and(|l| matches!(l.kind, LocalKind::Val | LocalKind::Param | LocalKind::LambdaParam));
+        if !jumps || !val || !self.narrowable(&n.name) {
+            return None;
+        }
+        let mut read = false;
+        let rest_block = Block { stmts: rest.to_vec(), braced: false, loc: s.loc };
+        super::generics::walk_block(&rest_block, &mut |x| {
+            if matches!(&x.kind, ExprKind::Name(m) if m.name == n.name) {
+                read = true;
+            }
+        });
+        if !read {
+            return None;
+        }
+        let span = self.span(s.loc);
+        let l = self.local(&n.name)?;
+        let i = ident(&l.rust, self.span(n.loc));
+        let exit = self.braced(then, Tail::Unit);
+        self.narrow(&n.name, l.ty.non_null());
+        let held = Self::narrowed_value(&i, &l.ty, span);
+        Some(quote_spanned! {span=>
+            let #i = match #held {
+                ::core::option::Option::Some(__kz_value) => __kz_value,
                 ::core::option::Option::None => #exit,
             };
         })
@@ -1465,7 +1521,8 @@ impl Gen<'_, '_> {
             self.narrow(&n.name, l.ty.non_null());
             let b = self.braced(o, tail);
             self.pop_scope();
-            let narrowed = quote_spanned!(span=> let ::core::option::Option::Some(#i) = #i.clone());
+            let held = Self::narrowed_value(&i, &l.ty, span);
+            let narrowed = quote_spanned!(span=> let ::core::option::Option::Some(#i) = #held);
             let c = unused_narrowings(narrowed, &b);
             let ts = quote_spanned!(span=> if #c #b else #a);
             return Out::plain(self.held_shared(ts, shared, span), ty);
@@ -1628,7 +1685,8 @@ impl Gen<'_, '_> {
                 let l = self.local(&n.name).expect("a local");
                 let i = ident(&l.rust, self.span(n.loc));
                 self.narrow(&n.name, l.ty.non_null());
-                quote_spanned!(span=> let ::core::option::Option::Some(#i) = #i.clone())
+                let held = Self::narrowed_value(&i, &l.ty, span);
+                quote_spanned!(span=> let ::core::option::Option::Some(#i) = #held)
             }
             // (`x is T` on a local: Kotlin's smart cast, `x` a `T` in the then branch)
             ExprKind::Is { expr, negated: false, ty } if matches!(&expr.kind, ExprKind::Name(n) if self.is_local(&n.name)) =>
@@ -1783,6 +1841,42 @@ impl Gen<'_, '_> {
                     #kw #c #body
                 });
                 continue;
+            }
+            // ((stage 20) `else` after a `null ->` branch of the subject's local: Kotlin's smart cast of it to non-null)
+            let null_before = w.branches[..k].iter().any(|p| {
+                p.guard.is_none()
+                    && p.conditions
+                        .iter()
+                        .any(|c| matches!(c, WhenCondition::Expr(e) if matches!(e.kind, ExprKind::Null)))
+            });
+            if b.is_else()
+                && k > 0
+                && null_before
+                && let Some(name) = subject_local.as_ref().filter(|n| self.narrowable(n))
+                && let Some(l) = self.local(name)
+            {
+                self.push_scope();
+                self.narrow(name, l.ty.non_null());
+                let body = self.braced(&b.body, tail);
+                self.pop_scope();
+                let i = ident(&l.rust, span);
+                let reads = body.to_string().split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| i == w);
+                has_else = true;
+                let held = Self::narrowed_value(&i, &l.ty, span);
+                chain.extend(if reads {
+                    quote_spanned! {span=>
+                        else {
+                            let #i = match #held {
+                                ::core::option::Option::Some(__kz_value) => __kz_value,
+                                ::core::option::Option::None => ::core::unreachable!(),
+                            };
+                            #body
+                        }
+                    }
+                } else {
+                    quote_spanned!(span=> else #body)
+                });
+                break;
             }
             let body = self.braced(&b.body, tail);
             if b.is_else() {
@@ -2051,9 +2145,10 @@ pub(crate) fn unused_narrowings(condition: TokenStream, branch: &TokenStream) ->
     let mut out = Vec::new();
     let mut k = 0;
     while k < tokens.len() {
-        // `let :: core :: option :: Option :: Some (x) = x . clone ()`: 19 tokens (each `::` two puncts)
+        // `let :: core :: option :: Option :: Some (x) = x . clone ()`: 19 tokens (each `::` two puncts); ((stage 20) of
+        // a `Copy` value, `= x`: 16)
         let narrowing = matches!(&tokens[k], TokenTree::Ident(i) if i == "let")
-            && tokens.len() >= k + 19
+            && tokens.len() >= k + 16
             && matches!(&tokens[k + 12], TokenTree::Ident(i) if i == "Some")
             && matches!(&tokens[k + 13], TokenTree::Group(_))
             && matches!(&tokens[k + 14], TokenTree::Punct(p) if p.as_char() == '=');
@@ -2070,13 +2165,17 @@ pub(crate) fn unused_narrowings(condition: TokenStream, branch: &TokenStream) ->
             && let TokenTree::Group(g) = &tokens[k + 13]
             && let [TokenTree::Ident(x)] = g.stream().into_iter().collect::<Vec<_>>().as_slice()
             && matches!(&tokens[k + 15], TokenTree::Ident(v) if v == x)
-            && matches!(&tokens[k + 17], TokenTree::Ident(c) if c == "clone")
             && !read(x)
         {
-            let span = x.span();
-            out.extend(quote_spanned!(span=> #x.is_some()));
-            k += 19;
-            continue;
+            let cloned = matches!(tokens.get(k + 17), Some(TokenTree::Ident(c)) if c == "clone");
+            let copied =
+                !cloned && tokens.get(k + 16).is_none_or(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == '&'));
+            if cloned || copied {
+                let span = x.span();
+                out.extend(quote_spanned!(span=> #x.is_some()));
+                k += if cloned { 19 } else { 16 };
+                continue;
+            }
         }
         // ((stage 14 WPD) a smart cast whose value the branch doesn't read, `if (i is Press) open = true`: its `_`)
         if narrowing

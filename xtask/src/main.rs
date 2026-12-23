@@ -55,6 +55,11 @@
 //! cargo xtask components-list [--check]
 //!                                docs/components.md (and .tr.md): every composable, modifier and state function,
 //!                                from the API index (components_list.rs)
+//! cargo xtask catalog [--check]  docs/catalog.md (and .tr.md): the core and every library (its feature, crates,
+//!                                Rust paths and Kotlin packages, counterparts, what it turns on, the prelude, its
+//!                                submodules, Android modules and permissions, system libraries, the guide's
+//!                                chapter), from the manifests, the umbrella's table and sources, the API index
+//!                                (catalog.rs)
 //! cargo xtask android-packages [--check]
 //!                                the Android parts' Kotlin packages (`dev.kompozr`, `dev.kompozr.<library>`) and
 //!                                the classes the Rust side names, checked (android_packages.rs)
@@ -112,6 +117,7 @@ mod api_index;
 mod bidi;
 mod budget_history;
 mod budgets;
+mod catalog;
 mod ci_times;
 mod compat;
 mod components_list;
@@ -159,7 +165,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
                      [--note <text>] | cargo xtask docs [--check] | cargo xtask features [--check] [--list] [--chunk K/N] | cargo xtask \
-                     budgets [--check | --size [--update] | --apk [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
+                     budgets [--check | --size [--update] | --apk [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask catalog [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…] \
                      | cargo xtask tzdata [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \
@@ -205,6 +211,8 @@ fn main() -> ExitCode {
         ["budgets", rest @ ..] => budgets::run(&workspace(), rest),
         ["components-list"] => components_list::run(&workspace(), false),
         ["components-list", "--check"] => components_list::run(&workspace(), true),
+        ["catalog"] => catalog::run(&workspace(), false),
+        ["catalog", "--check"] => catalog::run(&workspace(), true),
         ["android-packages"] | ["android-packages", "--check"] => android_packages::run(&workspace()),
         ["dev", rest @ ..] => tool::run(&workspace(), "dev", rest),
         ["preview", rest @ ..] => tool::run(&workspace(), "preview", rest),

@@ -5093,9 +5093,9 @@ pub fn Densities(out: MutableState<::std::string::String>) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let density = LocalDensity.current();
-    let inset = ::kompoz::runtime::kt::with(density.clone(), |this: &mut _| this.to_px(4.dp()));
-    let window = ::kompoz::runtime::kt::with(density.clone(), |this: &mut _| this.to_dp(((300 as i32) as f32)));
-    let sides = ::kompoz::runtime::kt::with(density.clone(), |this: &mut _| this.to_dp((inset * 2.0)));
+    let inset = ::kompoz::runtime::kt::with(density, |this: &mut _| this.to_px(4.dp()));
+    let window = ::kompoz::runtime::kt::with(density, |this: &mut _| this.to_dp(((300 as i32) as f32)));
+    let sides = ::kompoz::runtime::kt::with(density, |this: &mut _| this.to_dp((inset * 2.0)));
     ::kompoz::runtime::key(&(348u32, 5u32), || Box(modifier = Modifier.width(window.clone()).padding(sides)));
     let size = IntSize(300, 200);
     out.set_value(::kompoz::runtime::kt::template!(

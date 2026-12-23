@@ -304,6 +304,23 @@ deref	ImageBitmap	VideoBitmap
 deref	Seekable	ByteSource
 generics	Seekable	1	R
 alias	SharedVideoFrame	Arc<GpuVideoFrame>
+copy	BitstreamColor
+copy	ChromaSiting
+copy	ColorRange
+copy	ContainerColor
+copy	DolbyVisionConfig
+copy	DolbyVisionPlayback
+copy	DynamicHdr
+copy	LogView
+copy	LookHdr
+copy	LutStage
+copy	MatrixStep
+copy	SampleCodec
+copy	SdrTarget
+copy	StepCurve
+copy	StreamHints
+copy	VideoColor
+copy	YCbCrMatrix
 package	BitstreamColor
 package	ByteSource
 package	Bytes
@@ -417,9 +434,13 @@ outside	DolbyVisionConfig	dynamic
 outside	DolbyVisionPlayback	dynamic
 outside	DynamicHdr	dynamic
 outside	GpuVideoFrame	
+outside	HDR_LOOK_EXPORT_SIZE	grading
+outside	HLG_PEAK	grading
 outside	Hdr10Plus	dynamic
 outside	Hdr10PlusIndex	container
 outside	HeadAndTail	container
+outside	LOOK_SDR_WHITE	grading
+outside	LUT_SIZE	grading
 outside	LayerDraw	layer
 outside	LayerDrawer	layer
 outside	LayerScratch	layer
@@ -437,3 +458,36 @@ outside	VideoBitmap	draw
 outside	VideoLayerRenderer	layer
 outside	VideoLook	grading
 outside	VideoLut	grading
+outside	apply_colors	container
+outside	convert_uniforms	draw
+outside	dolby_vision_obu	dynamic::craft
+outside	dolby_vision_rpu	dynamic
+outside	dolby_vision_rpu_bytes	dynamic::craft
+outside	dolby_vision_t35	dynamic
+outside	dynamic_in_sample	dynamic
+outside	fitted	layer
+outside	hdr10plus_in_sample	dynamic
+outside	hdr10plus_payload	dynamic::craft
+outside	hdr_code_to_relative	grading
+outside	local_path	container
+outside	log_curve_in_mp4	container
+outside	log_to_display	grading
+outside	look_on_light	grading
+outside	matrix_step	cpu
+outside	probe	container
+outside	probe_file	container
+outside	register	draw
+outside	relative_to_hlg	grading
+outside	relative_to_pq	grading
+outside	resolve_with_look	grading
+outside	shown_as_it_is	cpu
+outside	to_bt709	cpu
+outside	to_half	cpu
+outside	to_rgba	cpu
+outside	to_scrgb	cpu
+outside	tone_map_light	grading
+outside	ycbcr_to_rgb	cpu
+module	ColorTransform	grading
+module	LogView	grading
+module	Lut3d	grading
+module	LutStage	grading

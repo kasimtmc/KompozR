@@ -36,6 +36,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_graphics", "androidx.compose.ui.graphics, ui.geometry, ui.unit"),
             ("kompoz_text", "androidx.compose.ui.text"),
             ("kompoz_platform", "Compose for Desktop's application, Window"),
+            ("kompoz_preview", "androidx.compose.ui.tooling.preview (@Preview)"),
         ],
     ),
     ("foundation", &[("kompoz_foundation", "androidx.compose.foundation")]),
@@ -53,6 +54,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_material3_ripple", "androidx.compose.material3 (ripple)"),
             ("kompoz_material_ripple", "androidx.compose.material.ripple"),
             ("kompoz_material_icons_core", "androidx.compose.material.icons"),
+            ("kompoz_material_icons_extended", "androidx.compose.material.icons (material-icons-extended)"),
         ],
     ),
     (
@@ -85,6 +87,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_media_transformer", "Media3's transformer"),
             ("kompoz_media_effect", "Media3's effect"),
             ("kompoz_media_session", "Nucleus's media-session"),
+            ("kompoz_media_exoplayer", "Media3's ExoPlayer"),
             ("kompoz_media_control", "Nucleus's media-control"),
             ("kompoz_audio_player", "Nucleus's audio-player"),
             ("kompoz_media_hls", "Nucleus's media-hls"),
@@ -117,6 +120,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
     (
         "services",
         &[
+            ("kompoz_secrets", ""),
             ("kompoz_folder_watch", ""),
             ("kompoz_storage_volumes", ""),
             ("kompoz_authentication", ""),
@@ -128,6 +132,12 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
 ];
+
+/// What a crate follows (its Compose, AndroidX or other library's counterpart, `GROUPS`' second field): `None` for a
+/// crate `GROUPS` doesn't have, `Some("")` for one that is KompozR's own (the catalog's counterparts too).
+pub fn follows(krate: &str) -> Option<&'static str> {
+    GROUPS.iter().flat_map(|(_, cs)| cs.iter()).find(|(c, _)| *c == krate).map(|(_, f)| *f)
+}
 
 /// An item of the index, the fields the list needs.
 #[derive(Debug, PartialEq)]

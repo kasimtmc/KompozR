@@ -2649,6 +2649,36 @@ alias	TimeZoneDatabase	Box<dyn Fn(&str) -> Option<Cow<'static, [u8]>> + Send + S
 alias	WriteObserver	Arc<dyn Fn(StateKey) + Send + Sync>
 base	KSerializer	KSerializerImpl	0	KSerializer	3	descriptor	serialize	deserialize	0	1	Value
 param-bounds	KtProgression	1	2	KtRangeBound	KtStep
+copy	AccessError
+copy	Build
+copy	BuildVersion
+copy	BuildVersionCodes
+copy	CalendarField
+copy	ClockSource
+copy	Date
+copy	DayOfWeek
+copy	Duration
+copy	DurationUnit
+copy	FormatArg
+copy	Instant
+copy	JavaSystem
+copy	KType
+copy	KtAnyClass
+copy	KtClassNames
+copy	KtNothing
+copy	KtRuntimeClass
+copy	LocalDate
+copy	Marker
+copy	Part
+copy	RecompositionStats
+copy	RegexOption
+copy	SerialKind
+copy	SnapshotApplyConflict
+copy	SnapshotApplyResult
+copy	StateKey
+copy	UUID
+copy	UnixTime
+copy	YearMonth
 supertraits-only	Capture
 package	AccessError
 package	ApplyObserver
@@ -3005,8 +3035,71 @@ package	withNoObservations
 package	withValue
 package	withoutReadObservation
 package	written
+outside	AccessError	tls
+outside	ArgOr	__private
+outside	ByInstance	__private
+outside	ByValue	__private
+outside	CallWith	__private
+outside	Capture	__private
 outside	ClockSource	clock
+outside	DEFAULT_CLOSURE_ID	__private
+outside	EqFallback	__private
+outside	EqProbe	__private
+outside	EqViaInstance	__private
+outside	EqViaPartialEq	__private
+outside	IdKey	__private
+outside	ImplArg	__private
+outside	Infer	__private
+outside	Instance	__private
+outside	KeyFallback	__private
+outside	KeyProbe	__private
+outside	KeyViaInstance	__private
+outside	KeyViaPartialEq	__private
+outside	Keys	__private
+outside	Kompozable	__private
+outside	LocalKey	tls
+outside	Marker	__private
+outside	Named	__private
+outside	NamedCall	__private
 outside	Part	timing
+outside	Positional	__private
+outside	Probe	__private
+outside	Push	__private
+outside	Required	__private
+outside	Set	__private
 outside	TimeZoneDatabase	environment
 outside	Timer	timing
+outside	Unequal	__private
 outside	UnixTime	clock
+outside	Unset	__private
+outside	ViaBuilder	__private
+outside	ViaFn	__private
+outside	add	timing
+outside	capture	__private
+outside	current_marker	__private
+outside	current_time_millis	clock
+outside	describe	timing
+outside	enabled	timing
+outside	end_to_marker	__private
+outside	eq_by	__private
+outside	flag	environment
+outside	memo_id	__private
+outside	memoized	__private
+outside	monotonic_nanos	clock
+outside	same_id	__private
+outside	set_enabled	timing
+outside	set_source	clock
+outside	set_system_languages	environment
+outside	set_system_time_zone	environment
+outside	set_temp_dir	environment
+outside	set_time_zone_database	environment
+outside	set_vars	environment
+outside	start	timing
+outside	system_languages	environment
+outside	take	timing
+outside	temp_dir	environment
+outside	time	timing
+outside	unix_time	clock
+outside	var	environment
+outside	var_os	environment
+module	Instant	clock

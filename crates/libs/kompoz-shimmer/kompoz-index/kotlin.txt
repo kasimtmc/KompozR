@@ -22,6 +22,7 @@ deref	ShimmerElement	ModifierNodeElement
 deref	ShimmerNode	DrawModifierNode
 deref	ShimmerNode	GlobalPositionAwareModifierNode
 deref	ShimmerNode	ModifierNode
+copy	ShimmerBounds
 package	LocalShimmerTheme
 package	Shimmer
 package	ShimmerBounds

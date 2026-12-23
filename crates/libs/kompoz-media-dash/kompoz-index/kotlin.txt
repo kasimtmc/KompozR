@@ -28,6 +28,7 @@ param	value	value	&str	none		0
 item	writeMpd	write_mpd	Function				None	String	REACHABLE
 param	p	p	&Presentation	none		0
 deref	DashFormat	StreamingFormat
+copy	DashFormat
 package	DASH_MIME_TYPE
 package	DashFormat
 package	expandTemplate
@@ -38,4 +39,13 @@ package	parseDuration
 package	parseMpd
 package	removeElement
 package	writeMpd
+outside	DASH_MIME_TYPE	
 outside	DashFormat	
+outside	expand_template	mpd
+outside	format	
+outside	is_dash_uri	
+outside	parse_date_time	mpd
+outside	parse_duration	mpd
+outside	parse_mpd	mpd
+outside	remove_element	
+outside	write_mpd	

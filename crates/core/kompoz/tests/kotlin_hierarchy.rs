@@ -1549,7 +1549,7 @@ fn closing_pass_classes_and_types() {
 // ---- Modifier.Node classes (stage 14 M3NODE) ----------------------------------------------------------------------
 
 // (Kotlin's imports of them)
-use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
+use kompoz::ui::draw::DrawModifierNode;
 use kompoz::ui::modifier::CompositionLocalConsumerModifierNode;
 
 kompoz! {

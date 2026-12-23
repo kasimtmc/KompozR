@@ -83,6 +83,9 @@ deref	LinuxCamera	PlatformCamera
 deref	MacCamera	PlatformCamera
 deref	WindowsCamera	PlatformCamera
 alias	CameraSink	Arc<dyn Fn(CameraEvent) + Send + Sync>
+copy	CameraFacing
+copy	CameraPermission
+copy	CameraRequest
 package	Camera
 package	CameraError
 package	CameraEvent
@@ -124,3 +127,10 @@ outside	CameraRequest
 outside	CameraSession	
 outside	CameraSink	
 outside	PlatformCamera	
+outside	bgra_to_rgba	
+outside	camera_backend	
+outside	camera_permission	
+outside	camera_status	
+outside	set_camera_backend	
+outside	yuv420_to_rgba	
+outside	yuyv_to_rgba	

@@ -68,6 +68,7 @@ deref	NoTrayAction	TrayAction
 deref	RecordingTray	TrayBackend
 deref	StatusNotifier	TrayBackend
 generics	TrayAction	1	M
+copy	NoTrayAction
 package	NoTrayAction
 package	RecordingTray
 package	StatusNotifier
@@ -106,7 +107,12 @@ package	version
 outside	NoTrayAction	
 outside	RecordingTray	
 outside	StatusNotifier	linux
+outside	TRAY_SIZES	
 outside	TrayBackend	
 outside	TrayEvent	
 outside	TrayIcon	
 outside	TrayRequest	
+outside	deliver	
+outside	set_tray_backend	
+outside	tray_backend	
+outside	trays	

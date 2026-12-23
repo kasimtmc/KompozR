@@ -378,3 +378,36 @@ fun f(): String {
         "{d:#?}"
     );
 }
+
+#[test]
+fn redundant_null_operators_on_smart_cast_values_warn_as_kotlin_does() {
+    // (stage 20) `!!` and `?:` on a value known not to be null — smart-cast after `x != null` or `x == null` with a
+    // jump, a lambda's non-null parameter —: Kotlin's warnings, the value itself in the Rust
+    let text = "\
+fun f(x: String?, y: String?): Int {
+    if (x != null) {
+        return x!!.length + (x ?: \"\").length
+    }
+    if (y == null) return 0
+    return y!!.length
+}
+fun g(x: String?): Int = x?.let { it!!.length } ?: 0
+fun h(x: String?): Int = x!!.length
+fun k(a: String?, b: String?): String = a ?: b ?: \"-\"
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert_eq!(
+        d,
+        [
+            "3:16: unnecessary non-null assertion (!!) on a non-null receiver of type `String`",
+            "3:30: elvis operator (?:) always returns the left operand of a non-nullable value of type `String`",
+            "6:12: unnecessary non-null assertion (!!) on a non-null receiver of type `String`",
+            "8:35: unnecessary non-null assertion (!!) on a non-null receiver of type `String`",
+        ],
+        "{d:#?}"
+    );
+    // (only `h`'s, on a nullable value, asserts)
+    assert_eq!(rust.matches("not_null").count(), 1, "{rust}");
+    // (a chain of elvis operators, the middle operand nullable: each its own, the last value the default)
+    assert!(rust.contains("\"-\""), "{rust}");
+}

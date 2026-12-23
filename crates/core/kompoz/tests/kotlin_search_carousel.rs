@@ -24,7 +24,7 @@ use kompoz::test::KompozTestRule;
 
 // (what Kotlin's imports name, for the Rust the Kotlin becomes: the module's own `use`s)
 use kompoz::ui::input::NestedScrollConnection;
-use kompoz::ui::window::{DialogProperties, PopupPositionProvider, PopupProperties};
+use kompoz::ui::window::PopupPositionProvider;
 
 kompoz! {
     val Cities = listOf("Ankara", "Antalya", "Bursa", "İstanbul", "İzmir")

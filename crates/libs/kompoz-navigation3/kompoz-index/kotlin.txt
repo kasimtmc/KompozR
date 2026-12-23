@@ -576,6 +576,15 @@ param-bounds	NavEntryDecorator	1	1	NavEntryKey
 param-bounds	Scene	1	1	NavEntryKey
 param-bounds	SceneInfo	1	1	NavEntryKey
 param-bounds	SceneState	1	1	NavEntryKey
+copy	DialogKey
+copy	DialogSceneStrategy
+copy	MimeTypeExtrasKey
+copy	NavDisplayPopTransitionKey
+copy	NavDisplayPredictivePopTransitionKey
+copy	NavDisplayTransitionKey
+copy	NoMetadata
+copy	RemoveLastOrNull
+copy	SinglePaneSceneStrategy
 supertraits-only	NavKey
 package	AnyScene
 package	BackStackList
@@ -754,3 +763,93 @@ package	then
 package	toList
 package	uri
 package	withBackStack
+outside	BackStackMatchResult	runtime::deeplink
+outside	BackStackMatcher	runtime::deeplink
+outside	DeepLinkMatcher	runtime::deeplink
+outside	DeepLinkRequest	runtime::deeplink
+outside	DeepLinkSerializer	runtime::deeplink
+outside	DeepLinkSerializerImpl	runtime::deeplink
+outside	DeepLinkUri	runtime::deeplink
+outside	MatchResultOf	runtime::deeplink
+outside	RequestExtras	runtime::deeplink
+outside	RequestExtrasKey	runtime::deeplink
+outside	RequestExtrasScope	runtime::deeplink
+outside	StaticKeyDeepLinkMatcher	runtime::deeplink
+outside	UriDeepLinkMatcher	runtime::deeplink
+outside	UriMatchResult	runtime::deeplink
+outside	WrappedMatchResult	runtime::deeplink
+outside	compare_wrapped	runtime::deeplink
+outside	empty_request_extras	runtime::deeplink
+outside	mime_type_filter	runtime::deeplink
+outside	request_extras	runtime::deeplink
+module	AnyScene	ui
+module	BackStackList	runtime
+module	CovariantBackStack	runtime
+module	DialogSceneStrategy	scene
+module	EntryKeyOf	runtime
+module	EntryMetadata	runtime
+module	EntryProviderScope	runtime
+module	IntoMetadataValue	runtime
+module	LocalNavAnimatedContentScope	ui
+module	LocalResultEventBus	runtime
+module	LocalResultEventBusLocal	runtime
+module	Metadata	runtime
+module	MetadataScope	runtime
+module	NavBackStack	runtime
+module	NavBackStackSerializer	runtime
+module	NavDisplay	ui
+module	NavDisplayOfEntries	ui
+module	NavDisplayOfSceneState	ui
+module	NavDisplayOnBack	ui
+module	NavEntry	runtime
+module	NavEntryDecorator	runtime
+module	NavEntryKey	runtime
+module	NavKey	runtime
+module	NavKeySerializer	runtime
+module	NavMetadataKey	runtime
+module	NoMetadata	runtime
+module	OverlayScene	scene
+module	RemoveLastOrNull	ui
+module	ResultEffect	runtime
+module	ResultEffectOfKey	runtime
+module	ResultEventBus	runtime
+module	ResultEventBusNavEntryDecorator	runtime
+module	ResultHandler	runtime
+module	SaveableStateHolderNavEntryDecorator	runtime
+module	Scene	scene
+module	SceneDecoratorStrategy	scene
+module	SceneDecoratorStrategyScope	scene
+module	SceneInfo	scene
+module	SceneNavigationBackHandler	scene
+module	ScenePredictivePopTransitionSpec	ui
+module	SceneState	scene
+module	SceneStrategy	scene
+module	SceneStrategyScope	scene
+module	SceneTransitionSpec	ui
+module	SinglePaneSceneStrategy	scene
+module	ViewModelStoreNavEntryDecorator	viewmodel
+module	ViewModelStoreNavEntryDecoratorDefaults	viewmodel
+module	ViewModelStoreNavEntryDecorator_of_store	viewmodel
+module	default_content_key	runtime
+module	default_pop_transition_spec	ui
+module	default_predictive_pop_transition_spec	ui
+module	default_transition_spec	ui
+module	entry_provider	runtime
+module	metadata	runtime
+module	nav_back_stack_serializer	runtime
+module	nav_key_as_any	runtime
+module	nav_keys_as_any	runtime
+module	register_nav_key	runtime
+module	remember_decorated_nav_entries	runtime
+module	remember_decorated_nav_entries_of	runtime
+module	remember_nav_back_stack	runtime
+module	remember_nav_back_stack_configured	runtime
+module	remember_navigation_event_state_of_scene_state	scene
+module	remember_result_event_bus	runtime
+module	remember_result_event_bus_nav_entry_decorator	runtime
+module	remember_saveable_state_holder_nav_entry_decorator	runtime
+module	remember_scene_state	scene
+module	remember_view_model_store_nav_entry_decorator	viewmodel
+module	remember_view_model_store_nav_entry_decorator_of	viewmodel
+module	remember_view_model_store_nav_entry_decorator_removing	viewmodel
+module	then	scene

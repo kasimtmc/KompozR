@@ -100,6 +100,9 @@ type	AuthenticationResult.Failed	AuthenticationResultFailed
 generics	AuthenticationAnswer	1	T
 alias	AuthenticationCancel	Box<dyn FnOnce()>
 thread-safe	PlatformAuthentication
+copy	AllowedAuthenticators
+copy	AuthenticationAvailability
+copy	AuthenticationFailure
 package	AllowedAuthenticators
 package	AuthenticationAnswer
 package	AuthenticationAvailability
@@ -129,3 +132,11 @@ package	systemBusAddress
 outside	AuthenticationAnswer	
 outside	AuthenticationCancel	
 outside	PlatformAuthentication	
+outside	action_id	linux
+outside	authenticate	linux
+outside	authenticate_at	linux
+outside	authentication_backend	
+outside	availability	linux
+outside	availability_at	linux
+outside	set_authentication_backend	
+outside	system_bus_address	linux

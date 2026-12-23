@@ -150,7 +150,7 @@ pub fn ten_long() -> f32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        let mut path = Path::new();
+        let mut path = ::kompoz::graphics::Path::new();
         path.line_to(10_f32, 0_f32);
         let mut measure = PathMeasure::new();
         measure.set_path(&path.clone(), false);

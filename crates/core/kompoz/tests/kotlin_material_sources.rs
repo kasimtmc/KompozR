@@ -23,7 +23,6 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 // (what the generated code names that the prelude doesn't: Compose's imports of them)
 use kompoz::ui::semantics::ProgressBarRangeInfo;
-use kompoz::ui::text::remember_text_measurer;
 use kompoz::ui::window::PopupPositionProvider;
 use std::cell::Cell;
 use std::rc::Rc;
