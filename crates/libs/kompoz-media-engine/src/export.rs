@@ -6,7 +6,7 @@
 //! same on every platform.
 //!
 //! kompoz-platform sets it where the platform has one ([`set_export_platform`]: Android's MediaCodec and
-//! MediaMuxer); elsewhere the transformer fails with an error saying the platform can't export yet.
+//! MediaMuxer, Linux's GStreamer); elsewhere the transformer fails with an error saying the platform can't export.
 
 use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata, VideoColor};
 use std::sync::{Arc, RwLock};
@@ -92,7 +92,7 @@ pub struct VideoEncoding {
     pub hdr: Option<(ColorTransfer, Option<HdrMetadata>)>,
 }
 
-/// What the output's sound is encoded as (AAC LC).
+/// What the output's sound is encoded as (AAC LC, `audio/mp4a-latm`; or Opus, `audio/opus`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AudioEncoding {
     pub mime: String,
@@ -143,7 +143,8 @@ pub trait ExportPlatform: Send + Sync {
     fn open_video(&self, uri: &str, hardware_frames: bool) -> Result<Option<Box<dyn VideoDecoder>>, String>;
     /// The sound track of `uri`; none if it has none.
     fn open_audio(&self, uri: &str) -> Result<Option<Box<dyn AudioDecoder>>, String>;
-    /// Whether it encodes `mime` (`video/avc`, `video/hevc`, `audio/mp4a-latm`), at 10 bits with `hdr`.
+    /// Whether it encodes `mime` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) into an MP4 file, at
+    /// 10 bits with `hdr`.
     fn can_encode(&self, mime: &str, hdr: bool) -> bool;
     /// A sink writing `settings.path`.
     fn create_sink(&self, settings: &SinkSettings) -> Result<Box<dyn MediaSink>, String>;

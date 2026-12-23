@@ -60,6 +60,7 @@ use std::time::{Duration, Instant};
 
 mod callbacks;
 mod cuda;
+mod export;
 mod gpu_frames;
 mod pipeline;
 mod session;
@@ -67,6 +68,7 @@ mod software_decoder;
 mod software_sound;
 
 use callbacks::*;
+pub use export::LinuxExport;
 use gpu_frames::*;
 use session::*;
 
@@ -397,6 +399,17 @@ functions! {
     gst_mini_object_ref: fn(Ptr) -> Ptr = c"gst_mini_object_ref";
     gst_structure_get_string: fn(Ptr, *const c_char) -> *const c_char = c"gst_structure_get_string";
     gst_buffer_unmap: fn(*mut Buffer, *mut MapInfo) = c"gst_buffer_unmap";
+    // (stage 20) The exports' pipelines (export.rs)
+    gst_pipeline_new: fn(*const c_char) -> Ptr = c"gst_pipeline_new";
+    gst_parse_launch: fn(*const c_char, *mut *mut GError) -> Ptr = c"gst_parse_launch";
+    gst_bus_timed_pop_filtered: fn(Ptr, ClockTime, c_uint) -> Ptr = c"gst_bus_timed_pop_filtered";
+    gst_pad_link: fn(Ptr, Ptr) -> c_int = c"gst_pad_link";
+    gst_element_factory_get_metadata: fn(Ptr, *const c_char) -> *const c_char = c"gst_element_factory_get_metadata";
+    gst_missing_plugin_message_get_description: fn(Ptr) -> *mut c_char = c"gst_missing_plugin_message_get_description";
+    gst_app_src_push_buffer: fn(Ptr, *mut Buffer) -> c_int = c"gst_app_src_push_buffer";
+    gst_app_src_end_of_stream: fn(Ptr) -> c_int = c"gst_app_src_end_of_stream";
+    gst_app_sink_try_pull_sample: fn(Ptr, ClockTime) -> Ptr = c"gst_app_sink_try_pull_sample";
+    gst_app_sink_is_eos: fn(Ptr) -> Gboolean = c"gst_app_sink_is_eos";
     // The app library
     gst_app_sink_set_callbacks: fn(Ptr, *mut AppSinkCallbacks, Ptr, Ptr) = c"gst_app_sink_set_callbacks";
     gst_app_sink_pull_sample: fn(Ptr) -> Ptr = c"gst_app_sink_pull_sample";
@@ -1378,9 +1391,11 @@ pub fn gstreamer_available() -> bool {
 /// Linux's media engine, set as the platform starts (on the UI thread): GStreamer where it is installed (loaded when
 /// the first media opens), else every open failing with an error saying it isn't; `KOMPOZ_MEDIA_AUDIO_SINK` names
 /// the sink the sound goes to instead of the desktop's (`fakeaudiosink` where there is no sound device). The media
-/// modules fetch their side files (subtitles) with the images' HTTP client.
+/// modules fetch their side files (subtitles) with the images' HTTP client. (stage 20) The media transformer's
+/// exports go through GStreamer too ([`LinuxExport`]).
 pub fn install_media_engine() {
     set_media_http_client(Some(kompoz_platform_sys::http::http_get));
+    kompoz_media_engine::export::set_export_platform(Some(Arc::new(LinuxExport)));
     // (stage 17 V6a) The downloads, fetched with libcurl (the adaptive streams' formats — variants, events — are their
     // libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(std::sync::Arc::new(crate::downloads::CurlHttp));

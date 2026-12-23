@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::pipeline::{FrameRenderer, RendererFactory};
+use crate::transformer::{exports, output_mime_types};
 use kompoz_media_effect::{Presentation, VideoEffects};
 use kompoz_media_engine::export::*;
 use kompoz_video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoLook, VideoPixelFormat};
@@ -176,6 +177,8 @@ struct FakePlatform {
     slow: bool,
     /// Whether it has an HEVC Main 10 encoder.
     hdr_encoder: bool,
+    /// The formats it has no encoder of.
+    missing: &'static [&'static str],
 }
 
 impl ExportPlatform for FakePlatform {
@@ -214,7 +217,7 @@ impl ExportPlatform for FakePlatform {
         }))
     }
     fn can_encode(&self, mime: &str, hdr: bool) -> bool {
-        !hdr || (self.hdr_encoder && mime == "video/hevc")
+        !self.missing.contains(&mime) && (!hdr || (self.hdr_encoder && mime == "video/hevc"))
     }
     fn create_sink(&self, settings: &SinkSettings) -> Result<Box<dyn MediaSink>, String> {
         self.recorded.lock().unwrap().settings = Some(settings.clone());
@@ -280,10 +283,22 @@ fn export_on(
     hdr_encoder: bool,
     renderer: RendererFactory,
 ) -> (Arc<Mutex<Recorded>>, Rc<RefCell<Heard>>) {
+    export_with(composition, slow, hdr_encoder, &[], renderer, |b| b)
+}
+
+/// An export on a platform without encoders of `missing`, the builder set up by `setup`.
+fn export_with(
+    composition: Composition,
+    slow: bool,
+    hdr_encoder: bool,
+    missing: &'static [&'static str],
+    renderer: RendererFactory,
+    setup: impl FnOnce(TransformerBuilder) -> TransformerBuilder,
+) -> (Arc<Mutex<Recorded>>, Rc<RefCell<Heard>>) {
     let recorded = Arc::new(Mutex::new(Recorded::default()));
     let heard = Rc::new(RefCell::new(Heard::default()));
-    let t = Transformer::Builder()
-        .set_export_platform(Arc::new(FakePlatform { recorded: recorded.clone(), slow, hdr_encoder }))
+    let t = setup(Transformer::Builder())
+        .set_export_platform(Arc::new(FakePlatform { recorded: recorded.clone(), slow, hdr_encoder, missing }))
         .set_frame_renderer(renderer)
         .add_listener(Rc::new(Recording(heard.clone())))
         .build();
@@ -365,12 +380,21 @@ fn errors_and_cancels_are_told_or_not_as_media3_does() {
     let t = Transformer::Builder().set_frame_renderer(no_gpu()).add_listener(Rc::new(Recording(heard.clone()))).build();
     t.start(Composition::of_item(item("a.mp4").build()), "/tmp/x.mp4");
     t.wait_for_completion();
-    assert!(heard.borrow().error.as_ref().unwrap().message.contains("isn't supported on this platform"));
+    let e = heard.borrow().error.clone().unwrap();
+    assert_eq!(e.error_code, ExportException::ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED);
+    assert!(e.message.contains("no media export"), "{e}");
+    assert!(!Transformer::is_supported() && Transformer::supported_output_mime_types().is_empty());
+    assert!(!Transformer::is_hdr_output_supported());
     // A cancel: the file abandoned, no listener told.
     let recorded = Arc::new(Mutex::new(Recorded::default()));
     let heard = Rc::new(RefCell::new(Heard::default()));
     let t = Transformer::Builder()
-        .set_export_platform(Arc::new(FakePlatform { recorded: recorded.clone(), slow: true, hdr_encoder: false }))
+        .set_export_platform(Arc::new(FakePlatform {
+            recorded: recorded.clone(),
+            slow: true,
+            hdr_encoder: false,
+            missing: &[],
+        }))
         .set_frame_renderer(no_gpu())
         .add_listener(Rc::new(Recording(heard.clone())))
         .build();
@@ -464,4 +488,65 @@ fn sound_follows_on_where_a_decoders_times_are_off_and_jumps_where_its_stream_do
         let want = tone(24_000 + k as i64 - late, 48_000);
         assert!((got - want).abs() < 1e-4, "frame {k}: {got} where the source has {want}");
     }
+}
+
+#[test]
+fn a_format_the_device_lacks_falls_back_to_the_other_of_its_kind() {
+    // HEVC asked for, no HEVC encoder: H.264; no AAC encoder: Opus — each said before the end.
+    let (rec, heard) = export_with(
+        Composition::of_item(item("a.mp4").build()),
+        false,
+        false,
+        &[VIDEO_H265, AUDIO_AAC],
+        no_gpu(),
+        |b| b.set_video_mime_type(VIDEO_H265),
+    );
+    let heard = heard.borrow();
+    let result = heard.completed.as_ref().unwrap_or_else(|| panic!("{:?}", heard.error));
+    assert_eq!(result.video_mime_type.as_deref(), Some(VIDEO_H264));
+    assert_eq!(result.audio_mime_type.as_deref(), Some(AUDIO_OPUS));
+    assert_eq!(heard.fallbacks, vec!["no video/hevc encoder: video/avc", "no audio/mp4a-latm encoder: audio/opus"]);
+    let r = rec.lock().unwrap();
+    let s = r.settings.as_ref().unwrap();
+    assert_eq!(s.video.as_ref().map(|v| v.mime.as_str()), Some(VIDEO_H264));
+    assert_eq!(s.audio.as_ref().map(|a| a.mime.as_str()), Some(AUDIO_OPUS));
+}
+
+#[test]
+fn no_encoder_of_a_kind_is_an_unsupported_format_and_a_missing_file_is_not_found() {
+    let cases: [&'static [&'static str]; 2] = [&[VIDEO_H264, VIDEO_H265], &[AUDIO_AAC, AUDIO_OPUS]];
+    for missing in cases {
+        let (rec, heard) =
+            export_with(Composition::of_item(item("a.mp4").build()), false, false, missing, no_gpu(), |b| b);
+        let heard = heard.borrow();
+        let e = heard.error.as_ref().expect("an error");
+        assert_eq!(e.error_code, ExportException::ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED, "{e}");
+        assert!(e.message.contains("encoder"), "{e}");
+        // (nothing written: no sink made)
+        assert!(rec.lock().unwrap().settings.is_none());
+    }
+    let (_, heard) = export(Composition::of_item(item("/nonexistent-kompoz-media/a.mp4").build()), false);
+    let e = heard.borrow().error.clone().expect("an error");
+    assert_eq!(e.error_code, ExportException::ERROR_CODE_IO_FILE_NOT_FOUND, "{e}");
+}
+
+#[test]
+fn the_probe_says_what_the_platform_encodes() {
+    let platform = |missing: &'static [&'static str]| FakePlatform {
+        recorded: Arc::default(),
+        slow: false,
+        hdr_encoder: false,
+        missing,
+    };
+    let all = platform(&[]);
+    assert_eq!(output_mime_types(Some(&all)), vec![VIDEO_H264, VIDEO_H265, AUDIO_AAC, AUDIO_OPUS]);
+    assert!(exports(Some(&all)));
+    let no_hevc_no_opus = platform(&[VIDEO_H265, AUDIO_OPUS]);
+    assert_eq!(output_mime_types(Some(&no_hevc_no_opus)), vec![VIDEO_H264, AUDIO_AAC]);
+    assert!(exports(Some(&no_hevc_no_opus)));
+    // (sound it can't encode, or no video: no exports)
+    assert!(!exports(Some(&platform(&[AUDIO_AAC, AUDIO_OPUS]))));
+    assert!(!exports(Some(&platform(&[VIDEO_H264, VIDEO_H265]))));
+    assert!(output_mime_types(None).is_empty());
+    assert!(!exports(None));
 }
