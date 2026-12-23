@@ -1372,6 +1372,10 @@ pub(crate) struct FileTable {
     /// (stage 17 K8) The types the file imports from another crate's package than the one the prelude takes their
     /// name from (`import dev.kompozr.media.engine.RepeatMode`, the prelude's the animations'): name → crate.
     pub crate_imports: HashMap<String, &'static str>,
+    /// (stage 20) The types outside the prelude the file imports by package or module path
+    /// (`import dev.kompozr.ui.platform.ClipboardManager`) where the name alone doesn't say which (several crates or
+    /// modules have it): name → (crate, module), the path the file's name is written by.
+    pub outside_imports: HashMap<String, (&'static str, &'static str)>,
     /// (stage 20) Every name the file binds anywhere (`libraries::bound_in_file`): a type parameter or a local of a
     /// name the prelude doesn't have is the file's, not an API type's to be named by its path.
     pub bound: std::collections::BTreeSet<String>,

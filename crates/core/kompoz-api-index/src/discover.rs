@@ -20,8 +20,10 @@
 //!
 //! The resolve is kept between the processes of a build (each rustc asks once) in the system's temporary directory,
 //! one file per workspace (by its root: the nearest directory, the package's own first, whose manifest has a
-//! `[workspace]`), used while `Cargo.lock` and the manifests of the workspace's path packages are as they were
-//! (their times and sizes), and, for a resolve read from `Cargo.lock`, while nothing more is downloaded (the times of
+//! `[workspace]`), used while `Cargo.lock`, the manifests of the workspace's path packages and cargo's configuration
+//! files (`.cargo/config.toml` above the package and in cargo's home, whose `[patch]` can name another checkout of the
+//! same version: stage 20) are as they were (their times and sizes; a file not there still not there), and, for a
+//! resolve read from `Cargo.lock`, while nothing more is downloaded (the times of
 //! cargo's `registry/src` and `git/checkouts` directories); and only for a package of it (another workspace's
 //! package below this one, a test's, has its own resolve).
 //!
@@ -380,12 +382,33 @@ impl Stamp {
         Some(Stamp { path: path.to_path_buf(), nanos, len: m.len() })
     }
 
+    /// (stage 20) A file's stamp, or that it isn't there ([`ABSENT`]): current while it still isn't.
+    fn of_maybe(path: &Path) -> Stamp {
+        Stamp::of(path).unwrap_or(Stamp { path: path.to_path_buf(), nanos: 0, len: ABSENT })
+    }
+
     fn current(&self) -> bool {
-        Stamp::of(&self.path).is_some_and(|s| s.nanos == self.nanos && s.len == self.len)
+        match Stamp::of(&self.path) {
+            Some(s) => s.nanos == self.nanos && s.len == self.len,
+            None => self.len == ABSENT,
+        }
     }
 }
 
-const CACHE_HEADER: &str = "kompoz-api-index-graph 2";
+/// The length of a [`Stamp`] of a file that isn't there (no file is that long).
+const ABSENT: u64 = u64::MAX;
+
+/// (stage 20) The stamps of cargo's configuration files the package in `dir` is built with (`.cargo/config.toml` and
+/// `.cargo/config` in `dir` and every directory above it, and in cargo's `home`), there or not: a `[patch]` there
+/// changes the packages built (a path to another checkout of the same version) without changing `Cargo.lock` or a
+/// manifest, and a resolve kept from before it would name the old checkout's fragments.
+fn config_stamps(dir: &Path, home: Option<&Path>) -> Vec<Stamp> {
+    let dirs = dir.ancestors().map(|d| d.join(".cargo")).chain(home.map(Path::to_path_buf));
+    dirs.flat_map(|d| [d.join("config.toml"), d.join("config")]).map(|p| Stamp::of_maybe(&p)).collect()
+}
+
+/// (stage 20: 3, cargo's configuration files stamped, those not there too)
+const CACHE_HEADER: &str = "kompoz-api-index-graph 3";
 
 impl Graph {
     fn load(dir: &Path) -> Result<Graph, String> {
@@ -399,8 +422,10 @@ impl Graph {
         {
             return Ok(graph);
         }
-        let (graph, stamps) = Graph::resolve(dir, cargo_home().as_deref())?;
+        let home = cargo_home();
+        let (graph, mut stamps) = Graph::resolve(dir, home.as_deref())?;
         if !graph.all {
+            stamps.extend(config_stamps(&canonical, home.as_deref()));
             graph.write(&stamps, &cache);
         }
         Ok(graph)
@@ -1020,6 +1045,38 @@ mod tests {
         fs::write(&lock, "# lock, changed\n").unwrap();
         assert!(!read_stamps.iter().all(Stamp::current));
         assert!(Graph::read("something else\n").is_none());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// (stage 20, Konrul's) A `[patch]` of `.cargo/config.toml` moved to another checkout of the same version changes
+    /// neither `Cargo.lock` nor a manifest: the kept resolve goes stale by the configuration's stamp, one made before
+    /// the file was there too.
+    #[test]
+    fn the_cache_goes_stale_with_cargos_configuration() {
+        let d = tree("config");
+        let app = package(&d, "app", true);
+        let home = d.join("home");
+        fs::create_dir_all(&home).unwrap();
+        let before = config_stamps(&app, Some(&home));
+        assert!(before.iter().any(|s| s.path == app.join(".cargo/config.toml") && s.len == ABSENT));
+        assert!(before.iter().any(|s| s.path == home.join("config.toml")));
+        assert!(before.iter().all(Stamp::current));
+        // (written after: stale)
+        fs::create_dir_all(d.join(".cargo")).unwrap();
+        let config = d.join(".cargo/config.toml");
+        fs::write(&config, "[patch.\"https://example.org/x\"]\nx = { path = \"/one\" }\n").unwrap();
+        assert!(!before.iter().all(Stamp::current));
+        // (changed: stale)
+        let with = config_stamps(&app, Some(&home));
+        assert!(with.iter().all(Stamp::current));
+        fs::write(&config, "[patch.\"https://example.org/x\"]\nx = { path = \"/another\" }\n").unwrap();
+        assert!(!with.iter().all(Stamp::current));
+        // (kept and read back as they were)
+        let graph = Graph { packages: Vec::new(), all: false, root: d.clone() };
+        let path = d.join("cache.txt");
+        graph.write(&before, &path);
+        let (read, _) = Graph::read(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(read, before);
         let _ = fs::remove_dir_all(&d);
     }
 
