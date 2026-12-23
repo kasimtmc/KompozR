@@ -22,13 +22,13 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.serializer
-import plyg.kompozr.foundation.LazyColumn
-import plyg.kompozr.foundation.clickable
-import plyg.kompozr.foundation.items
-import plyg.kompozr.lifecycle.*
-import plyg.kompozr.material3.Text
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.LazyColumn
+import dev.kompozr.foundation.clickable
+import dev.kompozr.foundation.items
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.Text
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // ---- the sample app's classes ----
 

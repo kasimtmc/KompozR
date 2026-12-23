@@ -1,8 +1,8 @@
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.media.engine.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.engine.*
+import dev.kompozr.runtime.*
 
 // What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
 suspend fun describeVideo(uri: String): String {

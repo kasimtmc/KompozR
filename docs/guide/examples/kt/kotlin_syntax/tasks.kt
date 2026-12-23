@@ -1,8 +1,8 @@
 package guide.kotlin
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 data class Task(val title: String, val done: Boolean = false)
 

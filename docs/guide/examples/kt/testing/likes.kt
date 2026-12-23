@@ -1,8 +1,8 @@
 package guide.testing
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.test.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.test.*
 
 @Kompozable
 fun Likes() {

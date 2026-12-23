@@ -133,6 +133,7 @@ pub struct Translation {
 pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> Translation {
     let mut diags = Diagnostics::default();
     let mut tokens = lexer::lex(text, base, &mut diags);
+    names::legacy_imports(&mut tokens, &mut diags);
     names::check_tokens(&tokens, &mut diags);
     imports::rename_imported_jvm_classes(&mut tokens, &mut diags);
     imports::guava_lists(&mut tokens);

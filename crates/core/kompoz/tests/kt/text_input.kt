@@ -4,10 +4,10 @@
 // in code (append, replace) — as Compose writes them.
 package com.example.textinput
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 @Kompozable
 fun Phone() {

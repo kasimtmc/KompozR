@@ -1,10 +1,10 @@
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.EditProcessor
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.EditProcessor
+import dev.kompozr.ui.*
 
 // Typed text with the input method (accents, Chinese, Japanese, the phone's keyboard) and no text field: a text
 // input session of its own. The input method sends edit commands (text committed, text still being composed,

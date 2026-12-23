@@ -59,7 +59,7 @@ kompoz = { version = "0.4", features = ["material3", "test"] }
 
 Uygulamalar KompozR'ı Kotlin sözdizimiyle de yazar (`kompoz_file!`, `kompoz! { … }`). Kotlin ön ucunun bir kütüphane hakkında bildiği, paketin içinde manifestin yanında gönderilen **dizin parçalarıdır**: `kompoz-index/kotlin.txt` (ögeleri, Kotlin adları, parametreleri ve varsayılanları) ve `kompoz-index/macros.txt` (makroların yeniden yazdıkları). Ön uç bunları derlerken uygulamanın bağımlılıklarında bulur.
 
-- Kotlin paketi kendi ters alan adınızdır (`com.example.calendar`); asla `androidx.*`, `dev.kompozr.*` ya da `plyg.kompozr.*` değil.
+- Kotlin paketi kendi ters alan adınızdır (`com.example.calendar`); asla `androidx.*` ya da `dev.kompozr.*` değil (KompozR'ın eski kökü `plyg.kompozr.*` de değil: onun içe aktarımları, sonraki bir sürüm kaldırana dek `dev.kompozr`'unkiler gibi çevrilir).
 - `kompoz-index/` klasörünü crate ile gönderin (`[package]` içindeki daraltılmış bir `include` onu da saymalı).
 - KompozR kendi crate'lerinin parçalarını `cargo xtask kotlin-index` ile yazar. `kompoz` aracı henüz üçüncü bir tarafınkini yazmıyor (Kotlin paketi manifestten alınarak `kompoz index` olarak planlandı): o zamana dek üçüncü bir tarafın kütüphanesi Rust sözdiziminden çağrılır, bir Kotlin dosyası onu bir Rust bloğuyla anar. [Bilinen sınırlar](../../limits.tr.md) durumun nerede olduğunu söyler.
 

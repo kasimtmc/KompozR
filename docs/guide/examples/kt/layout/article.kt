@@ -1,12 +1,12 @@
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.graphics.sp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.scaling.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.graphics.sp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.scaling.*
+import dev.kompozr.ui.Modifier
 
 // A page that scales with its window: padding and title between a floor and a ceiling, actions hidden by
 // priority as the window narrows, lines no wider than reads well.

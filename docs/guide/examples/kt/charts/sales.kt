@@ -1,11 +1,11 @@
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 // What the bottom axis calls the x-values, kept beside the data.
 val MonthNames = ExtraStore.Key<List<String>>()

@@ -1,10 +1,10 @@
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.mpv.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mpv.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
 // position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be

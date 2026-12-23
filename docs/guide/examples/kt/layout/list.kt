@@ -1,10 +1,10 @@
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 data class Contact(val id: Int, val name: String)
 

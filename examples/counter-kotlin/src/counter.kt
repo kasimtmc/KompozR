@@ -3,16 +3,16 @@
 
 package com.example.counter
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.RoundedCornerShape
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.graphics.sp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.TextStyle
-import plyg.kompozr.ui.Alignment
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.Role
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.RoundedCornerShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.graphics.sp
+import dev.kompozr.runtime.*
+import dev.kompozr.text.TextStyle
+import dev.kompozr.ui.Alignment
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.Role
 
 /** The button's color, and the text's. */
 val Accent = Color(0xff3f51b5)

@@ -11,7 +11,7 @@
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import plyg.kompozr.material3.TimePickerDialogDefaults.MinHeightForTimePicker
+import dev.kompozr.material3.TimePickerDialogDefaults.MinHeightForTimePicker
 
 @Sampled
 @Kompozable

@@ -10,16 +10,16 @@ package com.example.activity.compose.samples
 
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.Text
-import plyg.kompozr.material3.TextField
-import plyg.kompozr.navigationevent.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.BackEventCompat
-import plyg.kompozr.ui.BackHandler
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.PredictiveBackHandler
-import plyg.kompozr.ui.testTag
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.Text
+import dev.kompozr.material3.TextField
+import dev.kompozr.navigationevent.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.BackEventCompat
+import dev.kompozr.ui.BackHandler
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.PredictiveBackHandler
+import dev.kompozr.ui.testTag
 
 // ---- BackHandlerSample.kt (its `BackHandler()` sample as `BackHandlerSample()`: in Rust one name is one function) ----
 

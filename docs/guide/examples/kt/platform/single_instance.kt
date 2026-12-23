@@ -1,8 +1,8 @@
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An editor that runs once: started again with files, it opens them in the window already there.
 fun editorMain() = application(singleInstance = true) { Editor() }

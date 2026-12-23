@@ -84,7 +84,7 @@ pub static THREAD_SAFE: Table<&str> = Table(|i| &i.thread_safe);
 /// (stage 18) The API's traits of supertraits only, nothing of their own (`StyleScope`).
 pub static SUPERTRAITS_ONLY: Table<&str> = Table(|i| &i.supertraits_only);
 /// (stage 16 KN) The names an import of KompozR's packages names, sorted: (Kotlin's name, the crate whose package
-/// has it; `kompoz_material3` is `plyg.kompozr.material3`, `kompoz_motion` `dev.kompozr.motion`).
+/// has it; `kompoz_material3` is `dev.kompozr.material3`, `kompoz_motion` `dev.kompozr.motion`).
 pub static PACKAGES: Table<(&str, &str)> = Table(|i| &i.packages);
 /// (stage 17 K8; stage 20: the umbrella's table, crates/core/kompoz/libraries.txt) The names of more than one crate's
 /// package the umbrella crate's prelude takes from one by name: (the name, that crate). Another crate's is named by
@@ -113,7 +113,7 @@ pub fn absent_library(name: &str) -> Option<&'static Library> {
     crates.iter().find_map(|k| library_of(k))
 }
 
-/// (stage 20 WP-IDX) The library a crate's package is (`plyg.kompozr.media.player` → `media`) where the crate isn't a
+/// (stage 20 WP-IDX) The library a crate's package is (`dev.kompozr.media.player` → `media`) where the crate isn't a
 /// dependency.
 pub fn absent_crate(krate: &str) -> Option<&'static Library> {
     (!has_crate(krate)).then(|| library_of(krate)).flatten()

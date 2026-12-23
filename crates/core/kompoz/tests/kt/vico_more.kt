@@ -1,13 +1,13 @@
 // (stage 18) Vico's scrolling, zooming, markers, legends, decorations, animation, candlesticks and pies, written as
 // its samples are.
 
-import plyg.kompozr.graphics.CircleShape
-import plyg.kompozr.foundation.fillMaxSize
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.vico.*
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.foundation.fillMaxSize
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.vico.*
 
 val columnValues: List<Int> = List(20) { 1 + it % 3 }
 

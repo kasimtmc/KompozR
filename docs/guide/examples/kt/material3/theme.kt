@@ -1,12 +1,12 @@
 package guide.material
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.sp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.FontFamily
-import plyg.kompozr.ui.isSystemInDarkTheme
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.sp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.FontFamily
+import dev.kompozr.ui.isSystemInDarkTheme
 
 private val Light = lightColorScheme(primary = Color(0xFF00629D), secondary = Color(0xFF50606F))
 private val Dark = darkColorScheme(primary = Color(0xFF9BCBFF), secondary = Color(0xFFB8C8DA))

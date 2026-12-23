@@ -2,7 +2,7 @@
 // locals, Kotlin's evaluation order, backticked names (which kompoz! can't take).
 package com.example.ui
 
-import plyg.kompozr.runtime.*
+import dev.kompozr.runtime.*
 
 val Accent: Color = Color.Red
 const val Greeting: String = "Merhaba"

@@ -5,6 +5,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Kotlin imports are under `dev.kompozr` (stage 20, breaking: deprecated now, removed later)
+
+- The Kotlin syntax imports KompozR's names from `dev.kompozr.<crate>`, by the same rule as before (the crate's name
+  without `kompoz-`, each `-` a `.`): one root for the imports and for the Android parts' Kotlin classes, which have
+  been under `dev.kompozr` since 0.4.0. `kompoz-motion`'s `dev.kompozr.motion` was the one package there already.
+
+  | Crate | Until 0.4.0 | Now |
+  | --- | --- | --- |
+  | kompoz-material3 | `import plyg.kompozr.material3.Text` | `import dev.kompozr.material3.Text` |
+  | kompoz-foundation | `import plyg.kompozr.foundation.*` | `import dev.kompozr.foundation.*` |
+  | kompoz-media-player | `import plyg.kompozr.media.player.VideoPlayerSurface` | `import dev.kompozr.media.player.VideoPlayerSurface` |
+  | kompoz-motion | `import dev.kompozr.motion.SunThumb` | unchanged |
+
+- Deprecated: a `plyg.kompozr` import still translates, as the same import of `dev.kompozr`, with one warning on its
+  line naming the new import: "`plyg.kompozr.material3` is now `dev.kompozr.material3` (`plyg.kompozr` imports are
+  deprecated and removed in a later release): use `import dev.kompozr.material3.Text`". rustc shows it as the front
+  end's other warnings (at the `kompoz! { }` line, or the `kompoz_file!` line of a `.kt` file); kompoz-lsp on the
+  `.kt` line, with a quick fix writing the new import (and `source.fixAll` for the whole file). A later release
+  removes the `plyg.kompozr` imports: they are errors then.
+- What prints a package says the new one: the import checks' errors, "needs the `media` library" and its import's
+  form, the suggested imports for Compose's (`import androidx.compose.material3.Text` → `import
+  dev.kompozr.material3.Text`), kompoz-lsp's completion, auto-import and hovers, the editors' grammars. The guide,
+  the examples and the tests import from `dev.kompozr`. A third party's library still takes its own reverse domain
+  as its Kotlin package, never `androidx.*` or `dev.kompozr.*` (nor `plyg.kompozr.*`).
+- Rust: `kompoz_kotlin::names::ROOT` is `"dev.kompozr"`; `LEGACY_ROOT` (`"plyg.kompozr"`) and `legacy_imports` are
+  new; `OWN_ROOT` is `ROOT`, and `OWN_PACKAGES` says what the rule gives.
+
 ### ExoPlayer is a library of its own (stage 20, breaking)
 
 - `media` alone no longer brings Media3 on Android: since 0.4.0 the MediaCodec engine's Java side

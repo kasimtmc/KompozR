@@ -1,9 +1,9 @@
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
 @Kompozable

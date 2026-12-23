@@ -1,6 +1,6 @@
 package tests
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
 sealed interface Shape2
 data class Round(val radius: Int) : Shape2

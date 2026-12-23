@@ -1,16 +1,16 @@
 package guide.graphics
 
-import plyg.kompozr.animation.AnimatedVisibility
-import plyg.kompozr.animation.animateColorAsState
-import plyg.kompozr.animation.animateDpAsState
-import plyg.kompozr.animation.tween
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.testTag
+import dev.kompozr.animation.AnimatedVisibility
+import dev.kompozr.animation.animateColorAsState
+import dev.kompozr.animation.animateDpAsState
+import dev.kompozr.animation.tween
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.testTag
 
 @Kompozable
 fun ExpandingCard() {

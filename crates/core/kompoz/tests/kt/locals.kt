@@ -3,10 +3,10 @@
 // the computation, where the local is read — and a computed default reading the density there.
 package com.example.locals
 
-import plyg.kompozr.animation.*
-import plyg.kompozr.graphics.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.animation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 val LocalTint = compositionLocalOf { Color.Black }
 

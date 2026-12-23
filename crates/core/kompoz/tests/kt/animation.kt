@@ -2,8 +2,8 @@
 // the suspend `animate` of any type, a MutatorMutex, as Compose writes them.
 package com.example.animation
 
-import plyg.kompozr.animation.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.animation.*
+import dev.kompozr.runtime.*
 
 val Fade: AnimationSpec<Color> = tween(durationMillis = 100, easing = LinearEasing)
 

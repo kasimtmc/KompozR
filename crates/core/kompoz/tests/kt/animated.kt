@@ -5,11 +5,11 @@
 // MutableTransform and a MutableContentTransform, the content's transition of EnterExitStates.
 package com.example.animated
 
-import plyg.kompozr.animation.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 @Kompozable
 fun EveryTransition(shown: Boolean) {

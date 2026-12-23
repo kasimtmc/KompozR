@@ -5,10 +5,10 @@
 // crates/core/kompoz/tests/named_forms.rs runs them beside the Rust form.
 
 import java.util.Locale
-import plyg.kompozr.animation.SizeTransform
-import plyg.kompozr.foundation.BasicTooltipState
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.animation.SizeTransform
+import dev.kompozr.foundation.BasicTooltipState
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 interface Greeter {
     fun greet(): String

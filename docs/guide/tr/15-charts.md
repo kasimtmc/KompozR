@@ -1,6 +1,6 @@
 # 15. Çizelgeler
 
-`kompoz-vico`, [Vico](https://github.com/patrykandpatrick/vico) 3.x'in Compose Multiplatform modülünün API'siyle çizgi, sütun ve mum çizelgeleri ile pastalar çizer. Adları prelude'dadır; Kotlin'de `plyg.kompozr.vico` paketindedir.
+`kompoz-vico`, [Vico](https://github.com/patrykandpatrick/vico) 3.x'in Compose Multiplatform modülünün API'siyle çizgi, sütun ve mum çizelgeleri ile pastalar çizer. Adları prelude'dadır; Kotlin'de `dev.kompozr.vico` paketindedir.
 
 ## Bir çizelge ve verisi
 
@@ -14,12 +14,12 @@ Bir çizelgenin üç parçası vardır:
 ```kotlin
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 // What the bottom axis calls the x-values, kept beside the data.
 val MonthNames = ExtraStore.Key<List<String>>()
@@ -160,7 +160,7 @@ Baş ve son, yerleşim yönünü izler: sağdan solayken bütün çizelge aynala
 
 `ProvideVicoTheme` başkalarını vermedikçe bir çizelgenin renkleri Vico'nun açık ya da koyu renkleridir. `ProvideVicoTheme(rememberM3VicoTheme()) { … }` renkleri Material temasından alır.
 
-Vico'nun `Fill` ve `Insets` adları, Compose'un `Fill`'i (çizim biçemi) ve pencere boşluklarının `Insets`'iyle aynıdır. Kotlin'de dosyanın içe aktarması belirler: `import plyg.kompozr.vico.Fill` ya da `import plyg.kompozr.vico.*`, `Fill`'i Vico'nunki yapar. Bu ada sahip başka bir paket de bütünüyle içe aktarılmışsa derleyici adıyla içe aktarmanızı ister. Rust'ta prelude'daki adları `VicoFill` ve `VicoInsets`'tir.
+Vico'nun `Fill` ve `Insets` adları, Compose'un `Fill`'i (çizim biçemi) ve pencere boşluklarının `Insets`'iyle aynıdır. Kotlin'de dosyanın içe aktarması belirler: `import dev.kompozr.vico.Fill` ya da `import dev.kompozr.vico.*`, `Fill`'i Vico'nunki yapar. Bu ada sahip başka bir paket de bütünüyle içe aktarılmışsa derleyici adıyla içe aktarmanızı ister. Rust'ta prelude'daki adları `VicoFill` ve `VicoInsets`'tir.
 
 ## Kaydırma ve yakınlaştırma
 
@@ -178,13 +178,13 @@ Bir `marker` (`rememberDefaultCartesianMarker`: `label`, bir `valueFormatter`, h
 ```kotlin
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.CircleShape
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 // A month of visits: wider than the screen, so the chart scrolls and zooms.
 val DailyVisits = listOf(
@@ -325,12 +325,12 @@ Bir pastanın kendi ev sahibi ve verisi vardır: bir `PieChartModelProducer` ile
 ```kotlin
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 val BudgetColors = listOf(Color(0xFF3949AB), Color(0xFF00897B), Color(0xFFF4511E))
 

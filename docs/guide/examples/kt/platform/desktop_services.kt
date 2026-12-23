@@ -1,11 +1,11 @@
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.folder.watch.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.folder.watch.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An inbox folder followed as files come and go (the system's own notifications, a burst told at once), its newest
 // file shown selected in the file manager, the user's Downloads folder named, and the window taken full screen.

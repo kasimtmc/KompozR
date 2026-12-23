@@ -2,8 +2,8 @@
 // a coroutine, a child transition of a parent's state, a DeferredTransitionState's pending state, as Compose writes them.
 package com.example.transitions
 
-import plyg.kompozr.animation.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.animation.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Seeking(state: SeekableTransitionState<Boolean>, go: Int, seen: (Float) -> Unit) {

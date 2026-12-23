@@ -10734,8 +10734,6 @@ catalog	plus	kompoz_coroutines
 catalog	plus	kompoz_foundation
 catalog	plus	kompoz_navigation3
 catalog	plusElement	kompoz_coroutines
-catalog	plyg	kompoz_material3
-catalog	plyg	kompoz_vico
 catalog	point	kompoz_vico
 catalog	pointOnCurve	kompoz_graphics
 catalog	pointer	kompoz_webview

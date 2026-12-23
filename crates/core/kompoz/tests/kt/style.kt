@@ -2,10 +2,10 @@
 // shape, padding, shadow and border, a hover block animated; the styleable box composed with them.
 package com.example.style
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 val CardBase: Style = Style {
     size(64.dp, 32.dp)

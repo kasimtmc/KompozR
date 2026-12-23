@@ -6,16 +6,16 @@ Ekran okuyucular ve öbür yardımcı teknolojiler *anlam ağacını* okur: her 
 ```kotlin
 package guide.accessibility
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material.icons.core.Refresh
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.Role
-import plyg.kompozr.ui.heading
-import plyg.kompozr.ui.semantics
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material.icons.core.Refresh
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.Role
+import dev.kompozr.ui.heading
+import dev.kompozr.ui.semantics
 
 @Kompozable
 fun WifiSettings() {

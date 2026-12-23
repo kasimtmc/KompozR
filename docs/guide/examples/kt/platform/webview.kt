@@ -1,12 +1,12 @@
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.webview.WebView
-import plyg.kompozr.webview.rememberWebViewNavigator
-import plyg.kompozr.webview.rememberWebViewState
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.webview.WebView
+import dev.kompozr.webview.rememberWebViewNavigator
+import dev.kompozr.webview.rememberWebViewState
 
 // A web page in the UI, by the platform's own engine; its state says what it shows.
 @Kompozable

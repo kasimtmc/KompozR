@@ -3,8 +3,8 @@
 // line at its average and faded edges; candles whose change is animated; a donut turned by a drag, with a legend.
 // Their colors are the theme's (rememberM3VicoTheme).
 
-import plyg.kompozr.vico.Fill
-import plyg.kompozr.vico.Insets
+import dev.kompozr.vico.Fill
+import dev.kompozr.vico.Insets
 
 val Days = ExtraStore.Key<List<String>>()
 

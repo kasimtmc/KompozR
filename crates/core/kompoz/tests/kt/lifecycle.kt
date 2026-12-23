@@ -12,13 +12,13 @@ import kotlinx.coroutines.channels.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.lifecycle.*
-import plyg.kompozr.material3.Button
-import plyg.kompozr.material3.Text
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.Button
+import dev.kompozr.material3.Text
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // ---- KitchenForms ----
 

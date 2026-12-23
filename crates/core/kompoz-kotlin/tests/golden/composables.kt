@@ -2,8 +2,8 @@
 // one, `@Kompozable`, imports of KompozR's packages (checked, then left: the names come from the Rust module) and the package.
 package com.example.ui
 
-import plyg.kompozr.foundation.Column
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.Column
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter(start: Int = 0) {

@@ -1,7 +1,7 @@
 // (stage 17 K8) The player's RepeatMode imported by its package: the file's `RepeatMode` is the player's.
 
-import plyg.kompozr.media.engine.RepeatMode
-import plyg.kompozr.media.player.VideoPlayerState
+import dev.kompozr.media.engine.RepeatMode
+import dev.kompozr.media.player.VideoPlayerState
 
 fun nextMode(mode: RepeatMode): RepeatMode = when (mode) {
     RepeatMode.OFF -> RepeatMode.ALL

@@ -6,7 +6,7 @@
 // a ColumnScope and AppBarWithSearch's `actions` a RowScope (`AnimatedVisibility` in them the scope's); a
 // `const val` of literals joined by `+`; RichTooltip in a tooltip box's TooltipScope.
 
-import plyg.kompozr.material3.MaterialTheme.motionScheme
+import dev.kompozr.material3.MaterialTheme.motionScheme
 
 const val tipText =
     "Configure permissions. " +

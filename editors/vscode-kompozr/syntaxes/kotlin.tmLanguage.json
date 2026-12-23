@@ -188,7 +188,7 @@
       }
     },
     "headers": {
-      "$comment": "package a.b, import plyg.kompozr.material3.Text, import plyg.kompozr.foundation.*, import a.B as C: the path a namespace (KompozR's packages, plyg.kompozr.<crate>)",
+      "$comment": "package a.b, import dev.kompozr.material3.Text, import dev.kompozr.foundation.*, import a.B as C: the path a namespace (KompozR's packages, dev.kompozr.<crate>)",
       "match": "\\b(package|import)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)(?:(\\.)(\\*))?(?:\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*))?",
       "captures": {
         "1": {

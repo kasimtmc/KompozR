@@ -1,6 +1,6 @@
 # 15. Charts
 
-`kompoz-vico` draws line, column and candlestick charts, and pies, with the API of [Vico](https://github.com/patrykandpatrick/vico) 3.x's Compose Multiplatform module. Its names are in the prelude; in Kotlin they are in `plyg.kompozr.vico`.
+`kompoz-vico` draws line, column and candlestick charts, and pies, with the API of [Vico](https://github.com/patrykandpatrick/vico) 3.x's Compose Multiplatform module. Its names are in the prelude; in Kotlin they are in `dev.kompozr.vico`.
 
 ## A chart and its data
 
@@ -14,12 +14,12 @@ A chart has three parts:
 ```kotlin
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 // What the bottom axis calls the x-values, kept beside the data.
 val MonthNames = ExtraStore.Key<List<String>>()
@@ -160,7 +160,7 @@ Start and end follow the layout direction: from right to left the whole chart is
 
 A chart's colors are Vico's light or dark ones unless `ProvideVicoTheme` gives others. `ProvideVicoTheme(rememberM3VicoTheme()) { … }` takes them from the Material theme.
 
-Vico's `Fill` and `Insets` share their names with Compose's `Fill` (the draw style) and the window insets' `Insets`. In Kotlin the file's import decides: `import plyg.kompozr.vico.Fill` or `import plyg.kompozr.vico.*` makes `Fill` Vico's. With another package that has the name imported whole too, the compiler asks for an import by name. In Rust they are `VicoFill` and `VicoInsets` in the prelude.
+Vico's `Fill` and `Insets` share their names with Compose's `Fill` (the draw style) and the window insets' `Insets`. In Kotlin the file's import decides: `import dev.kompozr.vico.Fill` or `import dev.kompozr.vico.*` makes `Fill` Vico's. With another package that has the name imported whole too, the compiler asks for an import by name. In Rust they are `VicoFill` and `VicoInsets` in the prelude.
 
 ## Scrolling and zooming
 
@@ -178,13 +178,13 @@ A `marker` (`rememberDefaultCartesianMarker`: its `label`, a `valueFormatter`, a
 ```kotlin
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.CircleShape
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 // A month of visits: wider than the screen, so the chart scrolls and zooms.
 val DailyVisits = listOf(
@@ -325,12 +325,12 @@ A pie has its own host and data: `PieChartHost(rememberPieChart(…), modelProdu
 ```kotlin
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 val BudgetColors = listOf(Color(0xFF3949AB), Color(0xFF00897B), Color(0xFFF4511E))
 

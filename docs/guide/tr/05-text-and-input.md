@@ -10,16 +10,16 @@ Metin KompozR'ın kendisinindir ve saf Rust'tır: yazı tipleri `skrifa` ile oku
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.FontWeight
-import plyg.kompozr.text.SpanStyle
-import plyg.kompozr.text.TextOverflow
-import plyg.kompozr.text.buildAnnotatedString
-import plyg.kompozr.text.withStyle
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.FontWeight
+import dev.kompozr.text.SpanStyle
+import dev.kompozr.text.TextOverflow
+import dev.kompozr.text.buildAnnotatedString
+import dev.kompozr.text.withStyle
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun Headline(author: String, title: String) {
@@ -74,11 +74,11 @@ Sürekli değişen bir metin bir satırdan ikiye geçip geri dönebilir; o zaman
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun SyncStatus(sent: Int, total: Int, slow: Boolean) {
@@ -138,9 +138,9 @@ Metin alanı bir değeri gösterir ve kullanıcının yazdığını geri verir. 
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun NameField() {
@@ -204,11 +204,11 @@ Yani metin için istediğiniz bir metin alanıdır. Alanı olmayan bir görünü
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A game's or a terminal's keys, no text field: the focused element gets each key event, with the character the
 // key types (0 for none: arrows, Shift, a dead key).
@@ -291,11 +291,11 @@ pub fn KeyPad() {
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.EditProcessor
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.EditProcessor
+import dev.kompozr.ui.*
 
 // Typed text with the input method (accents, Chinese, Japanese, the phone's keyboard) and no text field: a text
 // input session of its own. The input method sends edit commands (text committed, text still being composed,

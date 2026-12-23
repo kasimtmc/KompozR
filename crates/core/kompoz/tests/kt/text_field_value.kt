@@ -4,10 +4,10 @@
 // of, as Compose writes them.
 package com.example.textfieldvalue
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
 
 @Kompozable
 fun SignIn(signIn: (String, String) -> Unit) {

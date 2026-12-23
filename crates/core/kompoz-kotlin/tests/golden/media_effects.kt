@@ -1,14 +1,14 @@
 // (stage 18) Media3's effect classes where Kotlin takes their interface: `Effect` (HslAdjustment, Presentation,
 // OverlayEffect…), `TextureOverlay` (TextOverlay, BitmapOverlay) — Rust's conversions, the index's `SUBTYPES`.
 import com.google.common.collect.ImmutableList
-import plyg.kompozr.media.effect.Effect
-import plyg.kompozr.media.effect.HslAdjustment
-import plyg.kompozr.media.effect.OverlayEffect
-import plyg.kompozr.media.effect.Presentation
-import plyg.kompozr.media.effect.ScaleAndRotateTransformation
-import plyg.kompozr.media.effect.StaticOverlaySettings
-import plyg.kompozr.media.effect.TextOverlay
-import plyg.kompozr.media.effect.TextureOverlay
+import dev.kompozr.media.effect.Effect
+import dev.kompozr.media.effect.HslAdjustment
+import dev.kompozr.media.effect.OverlayEffect
+import dev.kompozr.media.effect.Presentation
+import dev.kompozr.media.effect.ScaleAndRotateTransformation
+import dev.kompozr.media.effect.StaticOverlaySettings
+import dev.kompozr.media.effect.TextOverlay
+import dev.kompozr.media.effect.TextureOverlay
 
 // (a list of them, its type written)
 fun grey(): List<Effect> = listOf<Effect>(HslAdjustment.Builder().adjustSaturation(-100f).build())

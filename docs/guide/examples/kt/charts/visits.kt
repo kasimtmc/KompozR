@@ -1,12 +1,12 @@
 package guide.charts
 
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.graphics.CircleShape
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.vico.*
 
 // A month of visits: wider than the screen, so the chart scrolls and zooms.
 val DailyVisits = listOf(

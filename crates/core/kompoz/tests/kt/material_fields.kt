@@ -4,13 +4,13 @@
 // label above, the indicator line, the field's shape and colors).
 package com.example.materialfields
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.*
-import plyg.kompozr.material.icons.core.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
 
 // ---- material3's TextFieldSamples.kt ------------------------------------------------------------------------------
 

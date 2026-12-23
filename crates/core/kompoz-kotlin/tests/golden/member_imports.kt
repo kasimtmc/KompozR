@@ -4,14 +4,14 @@
 // imported is the qualified one (`Absolute.Left` → `Arrangement.Absolute.Left`); a member function called bare is
 // its object's; a local of the name is nearer; imports of classes, top-level functions and packages (`.*`) are left
 // to the Rust module's own `use`s.
-import plyg.kompozr.foundation.Arrangement.Absolute
-import plyg.kompozr.foundation.Row
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.material3.FloatingToolbarDefaults.ScreenOffset
-import plyg.kompozr.material3.FloatingToolbarDefaults.exitAlwaysScrollBehavior
-import plyg.kompozr.material3.FloatingToolbarExitDirection.Companion.Bottom
-import plyg.kompozr.material3.FloatingToolbarExitDirection.Companion.End as Away
+import dev.kompozr.foundation.Arrangement.Absolute
+import dev.kompozr.foundation.Row
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.material3.FloatingToolbarDefaults.ScreenOffset
+import dev.kompozr.material3.FloatingToolbarDefaults.exitAlwaysScrollBehavior
+import dev.kompozr.material3.FloatingToolbarExitDirection.Companion.Bottom
+import dev.kompozr.material3.FloatingToolbarExitDirection.Companion.End as Away
 
 @Kompozable
 fun Imported(expanded: Boolean) {

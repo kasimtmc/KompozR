@@ -1,9 +1,9 @@
 package guide.layout
 
-import plyg.kompozr.graphics.Dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Layout
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.graphics.Dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Layout
+import dev.kompozr.ui.Modifier
 
 // A layout of its own: each child one step to the right of the one above it.
 @Kompozable

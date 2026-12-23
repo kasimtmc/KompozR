@@ -656,10 +656,10 @@ crate::tls::thread_local! {
 /// `std::any::type_name`'s): Kotlin's `KClass.simpleName` and `qualifiedName`.
 ///
 /// - Kotlin's own types are theirs: `i32` is `kotlin.Int`, a `String` `kotlin.String`.
-/// - A KompozR crate's type is in that crate's package (`plyg.kompozr.<crate>`, every public name of the crate in it,
+/// - A KompozR crate's type is in that crate's package (`dev.kompozr.<crate>`, every public name of the crate in it,
 ///   as the Kotlin syntax imports them): `kompoz_graphics::shape::RoundedCornerShape` is
-///   `plyg.kompozr.graphics.RoundedCornerShape`; one Kotlin names otherwise (a doc line ``Kotlin:
-///   `Arrangement.Absolute` ``) by that name, nested in its package (`plyg.kompozr.foundation.Arrangement.Absolute`,
+///   `dev.kompozr.graphics.RoundedCornerShape`; one Kotlin names otherwise (a doc line ``Kotlin:
+///   `Arrangement.Absolute` ``) by that name, nested in its package (`dev.kompozr.foundation.Arrangement.Absolute`,
 ///   simple name `Absolute`), or whole where it is the JVM's (`java.util.Locale`); the kt shims, Kotlin's standard
 ///   library, in `kotlin`.
 /// - Any other type keeps Rust's names: its path's last segment, and its path.
@@ -700,7 +700,7 @@ fn api_class_names(rust_name: &'static str) -> KtClassNames {
     } else if shim {
         format!("kotlin.{kotlin}")
     } else {
-        format!("plyg.kompozr.{}.{kotlin}", rest.replace('_', "."))
+        format!("dev.kompozr.{}.{kotlin}", rest.replace('_', "."))
     };
     KtClassNames { simple: Some(simple), qualified: Some(leak(qualified)) }
 }

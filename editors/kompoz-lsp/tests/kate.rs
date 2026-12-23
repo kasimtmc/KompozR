@@ -23,7 +23,7 @@ fn is_kotlin(line: usize) -> bool {
 /// starting with the text, its first one.
 const EXPECTED: &[(usize, &str, &str)] = &[
     (15, "import", "Keyword"),
-    (15, "plyg.kompozr.material3.*", "Import"),
+    (15, "dev.kompozr.material3.*", "Import"),
     (16, "data", "Keyword"),
     (16, "class", "Keyword"),
     (16, "Item", "DataType"),

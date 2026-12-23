@@ -1,10 +1,10 @@
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.haptics.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.haptics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Two taps, the second weaker and duller, every 0.9 seconds.
 val heartbeat = HapticPattern(

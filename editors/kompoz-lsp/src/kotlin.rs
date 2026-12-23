@@ -105,7 +105,7 @@ pub fn item_signature(i: &Item) -> String {
     crate::signature::item_signature(i)
 }
 
-/// An API item's import as a hover's line (`import plyg.kompozr.material3.Text`), or nothing (a member, Kotlin's
+/// An API item's import as a hover's line (`import dev.kompozr.material3.Text`), or nothing (a member, Kotlin's
 /// own name).
 fn import_line(i: &Item) -> String {
     names::import_of(i).or_else(|| names::member_import_of(i)).map(|p| format!("\n\n`import {p}`")).unwrap_or_default()
@@ -807,7 +807,7 @@ impl Importer<'_> {
         Importer { doc, region, header: Imports::read(doc.kotlin(region)) }
     }
 
-    /// The edits importing `paths` (`plyg.kompozr.material3.Text`), those not in scope already: LSP `TextEdit`s.
+    /// The edits importing `paths` (`dev.kompozr.material3.Text`), those not in scope already: LSP `TextEdit`s.
     fn edits(&self, paths: &[String]) -> Vec<Json> {
         let text = self.doc.kotlin(self.region);
         let at_start = self.doc.lang == crate::doc::Lang::Kotlin;
@@ -1002,23 +1002,23 @@ const SNIPPETS: &[(&str, &str, &str, &[&str])] = &[
         "kompozable",
         "@Kompozable fun …",
         "@Kompozable\nfun ${1:Name}(${2}) {\n\t$0\n}",
-        &["plyg.kompozr.runtime.Kompozable"],
+        &["dev.kompozr.runtime.Kompozable"],
     ),
     (
         "preview",
         "@Preview @Kompozable fun …Preview()",
         "@Preview\n@Kompozable\nfun ${1:Name}Preview() {\n\t$0\n}",
-        &["plyg.kompozr.preview.Preview", "plyg.kompozr.runtime.Kompozable"],
+        &["dev.kompozr.preview.Preview", "dev.kompozr.runtime.Kompozable"],
     ),
     (
         "state",
         "var … by remember { mutableStateOf(…) }",
         "var ${1:name} by remember { mutableStateOf(${2:0}) }",
         &[
-            "plyg.kompozr.runtime.getValue",
-            "plyg.kompozr.runtime.mutableStateOf",
-            "plyg.kompozr.runtime.remember",
-            "plyg.kompozr.runtime.setValue",
+            "dev.kompozr.runtime.getValue",
+            "dev.kompozr.runtime.mutableStateOf",
+            "dev.kompozr.runtime.remember",
+            "dev.kompozr.runtime.setValue",
         ],
     ),
 ];
@@ -1271,7 +1271,7 @@ mod tests {
                 error(
                     loc("import androidx.compose.runtime.Composable", 0),
                     "`import androidx.compose.runtime.Composable` is Compose's package: use \
-                     `import plyg.kompozr.runtime.Kompozable`",
+                     `import dev.kompozr.runtime.Kompozable`",
                 ),
                 error(loc("@Composable", 1), "`@Composable` is Compose's name: use `@Kompozable`"),
                 error(loc("fun A", 0), "something else"),
@@ -1291,9 +1291,9 @@ mod tests {
         assert_eq!(r[0]["title"].str(), "Use `@Kompozable`");
         assert_eq!(texts(&r[0]), ["Kompozable"]);
         assert_eq!(r[1]["title"].str(), "Use KompozR's names throughout the file");
-        assert_eq!(texts(&r[1]), ["import plyg.kompozr.runtime.Kompozable", "Kompozable"]);
+        assert_eq!(texts(&r[1]), ["import dev.kompozr.runtime.Kompozable", "Kompozable"]);
         let r = code_actions(&doc, &line(0), &["quickfix".to_string()]);
-        assert_eq!(texts(&r[0]), ["import plyg.kompozr.runtime.Kompozable"]);
+        assert_eq!(texts(&r[0]), ["import dev.kompozr.runtime.Kompozable"]);
         let r = code_actions(&doc, &line(3), &[]);
         assert!(r.array().is_empty(), "no suggestion: no fix");
         let r = code_actions(&doc, &line(3), &["source.fixAll".to_string()]);
