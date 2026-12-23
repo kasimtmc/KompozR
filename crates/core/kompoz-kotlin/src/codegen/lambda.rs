@@ -666,7 +666,8 @@ impl Gen<'_, '_> {
     /// A Rust type of the API index's (its text) as written in generated code, when it names no generic parameter
     /// (`Self::Item`, `T`) or `impl` type: the standard library's names by their paths (`Rc` → `::std::rc::Rc`), the
     /// UI's drawing scopes by theirs (`DrawScope` → `::kompoz::ui::draw::DrawScope`: the prelude has the module, not
-    /// its names), the API's others as they are (the prelude has them).
+    /// its names), the API's types the prelude doesn't have by theirs too ((stage 20) `ClipboardManager`), the others
+    /// as they are (the prelude has them).
     pub(crate) fn written_type(&self, text: &str, span: Span) -> Option<TokenStream> {
         let words = || text.split(|c: char| !(c.is_alphanumeric() || c == '_'));
         if words().any(|w| w == "Self" || w == "impl") {
@@ -677,7 +678,13 @@ impl Gen<'_, '_> {
         // the closure what its parameter is; a class of the crate of a one-letter name, `entry<A>`'s, is its own)
         let own: Vec<String> =
             words().filter(|w| w.len() == 1 && self.user_class(w).is_some()).map(str::to_string).collect();
-        Some(respan(std_paths(type_params_inferred(tokens, &own), &self.cx.paths.ui), span))
+        Some(respan(self.api_paths(type_params_inferred(tokens, &own), span), span))
+    }
+
+    /// (stage 20) A type of the API index's text, parsed, its names by their paths where the prelude doesn't have them:
+    /// the standard library's, the UI's drawing scopes, the API's types outside the prelude (`ClipboardManager`).
+    pub(crate) fn api_paths(&self, tokens: TokenStream, span: Span) -> TokenStream {
+        std_paths(tokens, &self.cx.paths.ui, &|n| self.outside_path(n, None, span))
     }
 }
 
@@ -750,9 +757,9 @@ fn type_params_inferred(tokens: TokenStream, own: &[String]) -> TokenStream {
     out.into_iter().collect()
 }
 
-/// `tokens` with the standard library's types they name unqualified written by their paths, and the UI's drawing
-/// scopes (under `ui`).
-fn std_paths(tokens: TokenStream, ui: &TokenStream) -> TokenStream {
+/// `tokens` with the standard library's types they name unqualified written by their paths, the UI's drawing scopes
+/// (under `ui`), and the API's types the prelude doesn't bring into scope (`outside`'s paths).
+fn std_paths(tokens: TokenStream, ui: &TokenStream, outside: &dyn Fn(&str) -> Option<TokenStream>) -> TokenStream {
     use proc_macro2::{Group, TokenTree};
     let mut out = Vec::new();
     let mut after_path = false;
@@ -770,7 +777,8 @@ fn std_paths(tokens: TokenStream, ui: &TokenStream) -> TokenStream {
                     "Vec" => Some(quote!(::std::vec::Vec)),
                     "String" => Some(quote!(::std::string::String)),
                     "DrawScope" | "ContentDrawScope" => Some(quote!(#ui::draw::#i)),
-                    _ => None,
+                    // ((stage 20) a type the prelude doesn't bring into scope: by its path)
+                    n => outside(n),
                 };
                 match path {
                     Some(p) => out.extend(p),
@@ -779,7 +787,7 @@ fn std_paths(tokens: TokenStream, ui: &TokenStream) -> TokenStream {
                 after_path = false;
             }
             TokenTree::Group(g) => {
-                let mut ng = Group::new(g.delimiter(), std_paths(g.stream(), ui));
+                let mut ng = Group::new(g.delimiter(), std_paths(g.stream(), ui, outside));
                 ng.set_span(g.span());
                 out.push(TokenTree::Group(ng));
                 after_path = false;

@@ -7,6 +7,9 @@
 //!   `import dev.kompozr.graphics.Color`, `import dev.kompozr.material3.*`). What each package has is the API
 //!   index's [`PACKAGES`](crate::index::PACKAGES). Kotlin's own packages stay as they are (`kotlin.*`, `kotlinx.*`,
 //!   and the JVM's and Android's classes the kt shims are: `java.*`, `javax.*`, `android.*`), as do the crate's own.
+//!   (stage 20) A name may also be imported by its Rust module under the package, as its Rust path is, where the
+//!   index records the module ([`modules_of`]: the types outside the prelude, the free functions and values):
+//!   `import dev.kompozr.ui.platform.ClipboardManager`; another module is an error naming the right imports.
 //! - (stage 20) The old root package, [`LEGACY_ROOT`] (KompozR's root until 0.4.0), is deprecated: an import of it is
 //!   read as the same import of `dev.kompozr`, with a warning naming the new import ([`legacy_imports`]). A later
 //!   release removes it.
@@ -485,6 +488,10 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
     if crates_of(name).any(|k| k == krate) {
         return None;
     }
+    // ((stage 20) a name by its Rust module in the crate: `dev.kompozr.ui.platform.ClipboardManager`)
+    if let Some(d) = check_module_path(import, segs, at, krate, loc) {
+        return d;
+    }
     let rest = renamed(&segs[at..].join("."));
     let star = if import.star { ".*" } else { "" };
     if let Some(ks) = choose(name, None) {
@@ -498,6 +505,106 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
         ));
     }
     Some(Diagnostic::error(loc, format!("`{package}` has no `{name}`")))
+}
+
+/// (stage 20) The Rust modules of `krate` the index records `name` in, `::`-separated (`platform`), sorted: an
+/// `outside` record's — a type the prelude doesn't bring into scope, `ClipboardManager` — and a free function's or
+/// value's (`LocalClipboardManager`). An import may name it by one of them, as its Rust path does
+/// (`dev.kompozr.ui.platform.ClipboardManager`, `kompoz_ui::platform::ClipboardManager`).
+pub fn modules_of(name: &str, krate: &str) -> Vec<&'static str> {
+    use crate::index::Kind;
+    let mut out: Vec<&'static str> =
+        crate::index::OUTSIDE.iter().filter(|(n, k, _)| *n == name && *k == krate).map(|(_, _, m)| *m).collect();
+    out.extend(
+        crate::index::lookup(name)
+            .iter()
+            .filter(|i| {
+                i.krate == krate
+                    && i.owner.is_empty()
+                    && matches!(i.kind, Kind::Function | Kind::Value | Kind::Overload | Kind::FunInterface)
+            })
+            .map(|i| i.module),
+    );
+    out.retain(|m| !m.is_empty());
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// (stage 20) Whether `module` (`::`-separated) of `krate` has a name [`modules_of`] knows: a wildcard import of it
+/// (`dev.kompozr.ui.platform.*`) is one of KompozR's.
+fn module_known(krate: &str, module: &str) -> bool {
+    crate::index::OUTSIDE.iter().any(|(_, k, m)| *k == krate && *m == module)
+        || crate::index::ITEMS.iter().any(|i| {
+            i.krate == krate && i.module == module && i.owner.is_empty() && i.kind != crate::index::Kind::Method
+        })
+}
+
+/// (stage 20) What an import of KompozR's names: the crate, the module path written (`::`-separated, empty for none)
+/// and the index of the name in `segs` — by the package (`dev.kompozr.ui.ClipboardManager`) or by a Rust module of
+/// the crate [`modules_of`] knows (`dev.kompozr.ui.platform.ClipboardManager`). None: not one of KompozR's names (a
+/// wildcard too).
+pub fn import_target(segs: &[&str]) -> Option<(&'static str, String, usize)> {
+    let at = (3..=segs.len()).rev().find(|&n| crate_of(&segs[..n].join(".")).is_some())?;
+    let krate = crate_of(&segs[..at].join("."))?;
+    let name = *segs.get(at)?;
+    let ni = segs[at..].iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase())).map(|i| at + i);
+    if let Some(ni) = ni.filter(|&ni| ni > at) {
+        let module = segs[at..ni].join("::");
+        if modules_of(segs[ni], krate).contains(&module.as_str()) {
+            return Some((krate, module, ni));
+        }
+    }
+    crates_of(name).any(|k| k == krate).then(|| (krate, String::new(), at))
+}
+
+/// (stage 20) An import naming a name of the package by its Rust module (`segs[at..]` past the package `krate`'s, the
+/// first not one of its names): `Some(None)` where the module is the one the index records
+/// (`dev.kompozr.ui.platform.ClipboardManager`, a wildcard of such a module), `Some(error)` naming the right imports
+/// where it isn't (`dev.kompozr.ui.focus.ClipboardManager`), none where the path isn't a name after a module.
+fn check_module_path(
+    import: &Import,
+    segs: &[&str],
+    at: usize,
+    krate: &'static str,
+    loc: Loc,
+) -> Option<Option<Diagnostic>> {
+    let capital = segs[at..].iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase())).map(|i| at + i);
+    let ni = match capital {
+        Some(i) => i,
+        None if import.star => segs.len(),
+        None => segs.len() - 1,
+    };
+    if ni == at {
+        return None;
+    }
+    let module = segs[at..ni].join("::");
+    if ni == segs.len() {
+        return module_known(krate, &module).then_some(None);
+    }
+    let name = segs[ni];
+    let known = modules_of(name, krate);
+    if known.contains(&module.as_str()) {
+        return Some(None);
+    }
+    let ks: Vec<&'static str> =
+        if !known.is_empty() || crates_of(name).any(|k| k == krate) { vec![krate] } else { choose(name, None)? };
+    let rest = format!("{}{}", renamed(&segs[ni..].join(".")), if import.star { ".*" } else { "" });
+    let mut uses = Vec::new();
+    for k in ks {
+        let package = package_of(k);
+        for m in modules_of(name, k) {
+            uses.push(format!("`import {package}.{}.{rest}`", m.replace("::", ".")));
+        }
+        if crates_of(name).any(|c| c == k) {
+            uses.push(format!("`import {package}.{rest}`"));
+        }
+    }
+    if uses.is_empty() {
+        return None;
+    }
+    let written = segs[..ni].join(".");
+    Some(Some(Diagnostic::error(loc, format!("`{name}` isn't in `{written}`: use {}", uses.join(" or ")))))
 }
 
 /// A dotted name with its first name in KompozR's form (`Composable` → `Kompozable`).
