@@ -292,6 +292,7 @@ catalog	AnyTypeSpec	kompoz_material3
 catalog	Aod	kompoz_material_icons_extended
 catalog	Apartment	kompoz_material_icons_extended
 catalog	Api	kompoz_material_icons_extended
+catalog	App	kompoz_notifications
 catalog	AppBarColumn	kompoz_material3
 catalog	AppBarColumnScope	kompoz_material3
 catalog	AppBarItem	kompoz_material3
@@ -2914,6 +2915,7 @@ catalog	MAX_IMAGE_DIMENSION	kompoz_graphics
 catalog	MAX_LOUDNESS_GAIN_DB	kompoz_media_engine
 catalog	MAX_PLAYBACK_SPEED	kompoz_media_engine
 catalog	MAX_SEGMENTS	kompoz_media_engine
+catalog	MAX_SIZE	kompoz_notifications
 catalog	MAX_SIZE	kompoz_secrets
 catalog	MAX_SPEED	kompoz_media_transformer
 catalog	MIME	kompoz_media_engine
@@ -3735,6 +3737,7 @@ catalog	Pix	kompoz_material_icons_extended
 catalog	PixelMap	kompoz_graphics
 catalog	PixelType	kompoz_qr
 catalog	PixelWriter	kompoz_graphics
+catalog	Pixels	kompoz_notifications
 catalog	Place	kompoz_material_icons_core
 catalog	PlaceTarget	kompoz_ui
 catalog	Placeable	kompoz_ui
@@ -6064,6 +6067,7 @@ catalog	areNotificationsEnabled	kompoz_notifications
 catalog	area	kompoz_foundation
 catalog	areaWith	kompoz_foundation
 catalog	areas	kompoz_ui
+catalog	argb	kompoz_notifications
 catalog	argbFromLab	kompoz_graphics
 catalog	argbFromLinrgb	kompoz_graphics
 catalog	argbFromLstar	kompoz_graphics
@@ -6431,6 +6435,7 @@ catalog	c	kompoz_graphics
 catalog	cacheBitmapConfig	kompoz_graphics
 catalog	cacheCleared	kompoz_media_engine
 catalog	cacheStats	kompoz_text
+catalog	cachedFile	kompoz_notifications
 catalog	calculateAheadWindow	kompoz_foundation
 catalog	calculateApproachOffset	kompoz_foundation
 catalog	calculateBehindWindow	kompoz_foundation
@@ -6908,6 +6913,7 @@ catalog	contentEquals	kompoz_foundation
 catalog	contentKey	kompoz_navigation3
 catalog	contentLocation	kompoz_zoomable
 catalog	contentMinSize	kompoz_ui
+catalog	contentName	kompoz_notifications
 catalog	contentOf	kompoz_coil
 catalog	contentOffset	kompoz_material3
 catalog	contentPadding	kompoz_foundation
@@ -7141,6 +7147,7 @@ catalog	data	kompoz_coil
 catalog	data	kompoz_jewel
 catalog	data	kompoz_qr
 catalog	dataToJsonString	kompoz_webview
+catalog	dataUrl	kompoz_notifications
 catalog	dateFormatter	kompoz_material3
 catalog	dateValue	kompoz_ui
 catalog	deactivate	kompoz_runtime
@@ -7781,6 +7788,7 @@ catalog	fetcher	kompoz_media_engine
 catalog	fileDialogs	kompoz_filekit
 catalog	filePathOfUri	kompoz_ui
 catalog	filePickerLauncher	kompoz_filekit
+catalog	fileUri	kompoz_notifications
 catalog	fileUri	kompoz_ui
 catalog	files	kompoz_ui
 catalog	filesInUriList	kompoz_ui
@@ -7837,6 +7845,7 @@ catalog	findFirstCubicRoot	kompoz_graphics
 catalog	findFirstOverlap	kompoz_graphics
 catalog	findFirstRoot	kompoz_graphics
 catalog	findFollowingBreak	kompoz_text
+catalog	findIcon	kompoz_notifications
 catalog	findNearestAncestor	kompoz_ui
 catalog	findNode	kompoz_navigation
 catalog	findNodeClass	kompoz_navigation
@@ -7872,6 +7881,7 @@ catalog	firstUriOrNull	kompoz_ui
 catalog	firstVisibleItemIndex	kompoz_foundation
 catalog	firstVisibleItemScrollOffset	kompoz_foundation
 catalog	fit	kompoz_media_transformer
+catalog	fit	kompoz_notifications
 catalog	fit	kompoz_qr
 catalog	fitInside	kompoz_foundation
 catalog	fitOutside	kompoz_foundation
@@ -8792,6 +8802,7 @@ catalog	install	kompoz_media_session
 catalog	install	kompoz_secrets
 catalog	install	kompoz_storage_volumes
 catalog	installMediaControl	kompoz_media_control
+catalog	installedIcon	kompoz_notifications
 catalog	instantiate	kompoz_navigation
 catalog	intRect	kompoz_graphics
 catalog	intensity	kompoz_haptics
@@ -9420,6 +9431,7 @@ catalog	languageTag	kompoz_ui
 catalog	largeBreadcrumbItemColors	kompoz_fluent
 catalog	largeBreadcrumbItemInactiveColors	kompoz_fluent
 catalog	largeContainerSize	kompoz_material3
+catalog	largeIcon	kompoz_notifications
 catalog	largeTopAppBarColors	kompoz_material3
 catalog	last	kompoz_media_engine
 catalog	lastBaseline	kompoz_text
@@ -10734,6 +10746,7 @@ catalog	plus	kompoz_coroutines
 catalog	plus	kompoz_foundation
 catalog	plus	kompoz_navigation3
 catalog	plusElement	kompoz_coroutines
+catalog	png	kompoz_notifications
 catalog	point	kompoz_vico
 catalog	pointOnCurve	kompoz_graphics
 catalog	pointer	kompoz_webview

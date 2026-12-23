@@ -4,8 +4,12 @@
 //! ([`cancel`](NotificationManager::cancel)), makes the app's channels ([`NotificationChannel`]), tells whether the
 //! user lets the app notify and asks them ([`request_permission`](NotificationManager::request_permission),
 //! suspending). A notification is Compose Desktop's (its title, its text, its type) with what Android's has besides:
-//! buttons ([`NotificationAction`]), a progress bar ([`NotificationProgress`]), a channel, and whether the user can
-//! swipe it away (`ongoing`).
+//! buttons ([`NotificationAction`]), a progress bar ([`NotificationProgress`]), a channel, whether the user can
+//! swipe it away (`ongoing`), and (stage 20) its own picture (`large_icon`, Android's `setLargeIcon`). Each shows the
+//! app's own icon, with nothing to set: on Linux the one it is installed under (its id: the desktop entry and the
+//! hicolor icons `kompoz package linux` installs; run from its build folder, its window's icon), on Windows its
+//! package's or its AppUserModelID's, on macOS its bundle's, on Android its `dev.kompozr.notification_icon`, on the
+//! web the page's.
 //!
 //! What the user does with a notification of the app's (a button, or the notification itself clicked) comes to the
 //! [`NotificationActionHandler`] composed last, as a [`NotificationActionEvent`] (waiting there until one is composed).
@@ -69,6 +73,8 @@ mod toast_xml;
 
 // (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
 mod kotlin_names;
+// (a notification's pictures as the platforms take them: pixels, PNG, a data URL)
+mod icon;
 // (what a notification carries: the app's own and a tray icon's)
 mod data;
 pub use data::{

@@ -28,6 +28,8 @@ workspace = true
 [dependencies]
 # (a long job launched on the UI thread's coroutines; a handler's suspension)
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+# (a notification's own picture: an ImageBitmap)
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 # (its installer; the app's name and id, the log; Linux's D-Bus client and eventfds; Android's JNI)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }

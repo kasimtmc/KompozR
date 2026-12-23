@@ -1100,19 +1100,28 @@ Android telefon).
 - Linux: `value` ipucunu ilerleme çubuğu olarak çizdiği bilinen yalnızca dunst ve SwayNC'dir; başka yerlerde (KDE
   Plasma, GNOME, mako) yüzde metnin altına yazılır. KDE'nin iş ilerlemesi (JobView) kullanılmaz. Eylemleri olmayan
   bir sunucu (`notify-osd`, kimi küçük sunucular) düğme göstermez. Flatpak'te portalın bildirimleri her masaüstünde
-  yeniden uyarmadan güncellenemez ve ilerlemeleri yoktur.
+  yeniden uyarmadan güncellenemez ve ilerlemeleri yoktur. Uygulamanın simgesi, bildirimler başlarken `XDG_DATA_HOME` ve
+  `XDG_DATA_DIRS`'in bir simge teması klasöründe kimliğiyle aranır (yoksa kurulmamış bir paketin programının yanında);
+  uygulama çalışırken kurulursa bir sonraki açılışta görülür. `desktop-entry`'yi ve `image-data`'yı yok sayan bir
+  sunucu (kimi küçük sunucular) yalnızca uygulamanın adını ve türünün simgesini gösterir. Bir bildirimin kendi resmi
+  (`largeIcon`) veri yolundan sıkıştırılmadan, her yönde en çok 256 piksel olarak geçer.
 - Windows: uygulama kapandıktan sonra tıklanan bir toast onu yeniden başlatmaz (bunun için uygulamaya kayıtlı bir COM
   etkinleştiricisi gerekir); uygulama çalışırken düğmeler ve tıklamalar ona ulaşır. Paketlenmemiş bir uygulama
   AppUserModelID'sini ilk bildirimde kullanıcının `Software\Classes\AppUserModelId` anahtarına kaydeder (Windows App
   SDK'nın yaptığı gibi); orada kalır. Bir toast'un düğmeleri değişince yerinde değil, yeniden (açılır pencere
-  olmadan) gösterilir.
+  olmadan) gösterilir. Paketlenmemiş bir uygulamanın oradaki simgesi (`IconUri`'si) penceresinin simgesidir, önbellek
+  klasöründe bir PNG: pencere simgesi olmayan bir uygulamanınki Windows'un kendisininkidir. Bildirimlerinin kendi
+  resimleri (`appLogoOverride`) aynı klasörde, her resim için bir PNG dosyasıdır ve orada kalır.
 - macOS: ilerleme çubuğu yok (Bildirim Merkezi'nde yoktur): yüzde metnin altına yazılır. Bir uygulama paketi dışında
   çalışan bir program bildirimleri `osascript` ile gösterir (Script Editor'ünkü olarak): düğme yok, tıklama geri
-  gelmez, güncelleme ve kaldırma yok. Bir düğmenin tıklanması uygulamayı öne getirmez.
+  gelmez, güncelleme, kaldırma ve kendi resmi (`largeIcon`) yok, simgesi Script Editor'ünküdür. Bir düğmenin tıklanması
+  uygulamayı öne getirmez.
 - Android: çerçevenin `Notification.Builder`'ı (AndroidX yok); gruplama, büyük resimler, satır içi yanıtlar, kişiler
   ve mesajlaşma biçemleri sunulmaz. Bir `DataSync` işinin Android 15'te günde altı saati vardır; `ShortService`'in üç
   dakika kadar; sonra işler iptal edilir. Uygulamanın süreci öldürülürse işleri biter (süreçteki iş parçacıklarıdır,
-  WorkManager'ın işi değil: hiçbiri sürdürülmez).
+  WorkManager'ın işi değil: hiçbiri sürdürülmez). Küçük simge uygulamanın `dev.kompozr.notification_icon`
+  meta-data'sıdır, yoksa bir zil: başlatıcı simgesi alınmaz (durum çubuğu yalnızca saydamlığını çizer, tam renkli bir
+  simge beyaz bir kare olurdu).
 - Web: düğme yok (bir sayfanın bildirimlerinin yoktur; yalnızca bir service worker'ınkilerin vardır), ilerleme çubuğu
   yok (yüzde metinde; her güncelleme, bildirimin etiketiyle sessizce yeniden gösterilmesidir, en çok saniyede bir),
   kanal yok; Android için Chrome'da hiç yok (yalnızca bir service worker'ınkileri gösterir). Windows'taki Chrome ve Edge bir
@@ -1124,7 +1133,8 @@ Android telefon).
   Gizli bir sayfa kare çizmez; eşyordamlarını bir worker'ın zamanlayıcısı zamanında uyandırır. Sayfanın Notification
   API'ye verdiği ve gizli bir sayfanın turları başsız denetlenir (`cargo xtask web notifications-check`); Windows'taki
   Edge'in sonra gösterdiği (bildirim merkezinde ilerleyen yüzde, ekrana çıkan bildirimin ilk hâli) elle denetlendi,
-  burada değil.
+  burada değil. Uygulamanın simgesi sayfanın `<link rel="icon">`'udur; yalnızca sitenin kendi simgesini gösteren bir
+  tarayıcı (Safari) onu da bir bildirimin kendi resmini de yok sayar.
 - Headless ve testlerde: bildirimler gösterilmez, yazılır (her headless platform başlarken izinli bir
   `RecordingNotifications`); okumak isteyen test kendininkini verir (`set_notifications_backend`).
 

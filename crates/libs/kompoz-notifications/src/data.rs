@@ -4,6 +4,7 @@
 //! where it names none). Plain data: the app's own notifications ([`NotificationManager`](crate::NotificationManager))
 //! and a tray icon's (the KompozR library kompoz-tray's `TrayState.sendNotification`) both carry it.
 
+use kompoz_graphics::ImageBitmap;
 use kompoz_runtime::{KotlinProperties, kompozable, named, remember};
 
 /// The channel of a notification that names none (on Android: the app's name, the default importance).
@@ -90,6 +91,11 @@ pub struct Notification {
     pub channel_id: String,
     /// The user can't swipe it away (Android's `setOngoing`; the desktops keep it until it is cancelled).
     pub ongoing: bool,
+    /// (stage 20) Its own picture beside its text (Android's `setLargeIcon`: a contact's photo, an album's cover);
+    /// none: the app's icon alone, as each platform shows it. Linux: the `image-data` hint (the portal's `icon`);
+    /// Windows: the toast's `appLogoOverride`; macOS: an attachment (from the app's bundle); the web: the
+    /// Notification API's `icon`.
+    pub large_icon: Option<ImageBitmap>,
 }
 
 impl Notification {
@@ -102,6 +108,7 @@ impl Notification {
             progress: None,
             channel_id: String::new(),
             ongoing: false,
+            large_icon: None,
         }
     }
 
@@ -131,7 +138,7 @@ impl Notification {
 }
 
 /// Compose Desktop's `Notification(title, message, type = Notification.Type.None)`, with Android's (stage 19):
-/// `actions = listOf()`, `progress = null`, `channelId = ""`, `ongoing = false`.
+/// `actions = listOf()`, `progress = null`, `channelId = ""`, `ongoing = false`; (stage 20) `largeIcon = null`.
 #[named(type)]
 pub fn Notification(
     title: impl Into<String>,
@@ -141,8 +148,9 @@ pub fn Notification(
     #[default(None)] progress: Option<NotificationProgress>,
     #[default(String::new())] channel_id: String,
     #[default(false)] ongoing: bool,
+    #[default(None)] large_icon: Option<ImageBitmap>,
 ) -> Notification {
-    Notification { actions, progress, channel_id, ongoing, ..Notification::new(title, message, r#type) }
+    Notification { actions, progress, channel_id, ongoing, large_icon, ..Notification::new(title, message, r#type) }
 }
 
 /// A notification made once where it is called (Compose Desktop's `rememberNotification`).

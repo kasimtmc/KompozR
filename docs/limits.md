@@ -1051,18 +1051,27 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Linux: only dunst and SwayNC are known to draw the `value` hint as a progress bar; elsewhere (KDE Plasma, GNOME,
   mako) the percent is written under the text. KDE's job progress (its JobView) isn't used. A server without actions
   (`notify-osd`, some minimal ones) shows no buttons. In Flatpak the portal's notifications can't be updated without
-  alerting on every desktop, and have no progress.
+  alerting on every desktop, and have no progress. The app's icon is found under its id in an icon theme directory of
+  `XDG_DATA_HOME` and `XDG_DATA_DIRS` (else beside the program of a package not installed) as the notifications start;
+  installed while the app runs, it is seen from its next start. A server that ignores `desktop-entry` and
+  `image-data` (some minimal ones) shows the app's name and its type's icon only. A notification's own picture
+  (`largeIcon`) crosses the bus uncompressed, at most 256 pixels each way.
 - Windows: a toast clicked after the app has quit doesn't start it again (that needs a COM activator registered for
   the app); while it runs, buttons and clicks reach it. An unpackaged app registers its AppUserModelID under the
   user's `Software\Classes\AppUserModelId` as it first notifies (as the Windows App SDK does); it is left there.
-  A change of a toast's buttons shows it anew (without a popup) rather than in place.
+  A change of a toast's buttons shows it anew (without a popup) rather than in place. An unpackaged app's icon there
+  (its `IconUri`) is its window's icon, a PNG in its cache folder: an app with no window icon has Windows' own. Its
+  notifications' own pictures (`appLogoOverride`) are PNG files in the same folder, one for each picture, left there.
 - macOS: no progress bar (the Notification Center has none): the percent is written under the text. A program run
   outside an app bundle shows notifications through `osascript` (as Script Editor's): no buttons, no click back, no
-  update, no removal. A button's click doesn't bring the app to the front.
+  update, no removal, no picture of its own (`largeIcon`), and Script Editor's icon. A button's click doesn't bring the
+  app to the front.
 - Android: the framework's `Notification.Builder` (no AndroidX); grouping, big pictures, inline replies, people and
   messaging styles aren't offered. A `DataSync` job has Android 15's six hours a day; `ShortService` about three
   minutes; then the jobs are cancelled. The app's process killed ends its jobs (they are threads of the process,
-  not WorkManager's work: nothing is resumed).
+  not WorkManager's work: nothing is resumed). The small icon is the app's `dev.kompozr.notification_icon` meta-data,
+  else a bell: the launcher icon isn't taken (the status bar draws only its alpha, so a full-color icon would be a
+  white square).
 - Web: no buttons (a page's notifications have none; only a service worker's), no progress bar (the percent in the
   text, each update the notification shown again silently under its tag, at most once a second), no channels; none on
   Chrome for Android (it shows only a service worker's). Chrome and Edge on Windows put an update in the notification
@@ -1073,7 +1082,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   coroutine: its delays are real timers). A hidden page draws no frames; a worker's timer wakes its coroutines on
   time. What the page hands the Notification API and a hidden page's turns are checked headlessly (`cargo xtask web
   notifications-check`); what Edge on Windows then shows (the notification center's progress going on,
-  the toast's first state) was checked by hand, not here.
+  the toast's first state) was checked by hand, not here. The app's icon is the page's `<link rel="icon">`; a browser
+  that shows only the site's own icon (Safari) ignores it and a notification's own picture.
 - Headless and in tests: notifications written down, not shown (a `RecordingNotifications` each time a headless
   platform starts, allowed); a test gives its own to read them (`set_notifications_backend`).
 

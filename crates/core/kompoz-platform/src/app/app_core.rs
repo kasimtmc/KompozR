@@ -2975,6 +2975,14 @@ impl<P: Platform> AppCore<P> {
             self.icon_told = true;
             let image = p.icon.as_ref().and_then(|icon| self.painted(&**icon, 64));
             self.platform.set_icon(image.as_ref());
+            // (the app's icon for the system services that show it, its notifications: at a notification's size)
+            if let Some(large) = p.icon.as_ref().and_then(|icon| self.painted(&**icon, 128)) {
+                crate::system::set_app_icon(Some(crate::system::AppIcon {
+                    width: large.width,
+                    height: large.height,
+                    rgba: large.rgba.into(),
+                }));
+            }
         }
     }
 

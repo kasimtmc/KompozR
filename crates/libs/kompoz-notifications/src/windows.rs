@@ -2,8 +2,10 @@
 //! `windows` crate's WinRT bindings (Windows.UI.Notifications), with the app's AppUserModelID — its id, which the
 //! platform gives the process as it starts (`SetCurrentProcessExplicitAppUserModelID`). An app that isn't packaged has
 //! its id registered for toasts under the user's `Software\Classes\AppUserModelId\<id>` (its `DisplayName`: the app's
-//! name, what the toast is signed with), as the Windows App SDK does for such apps; a packaged one (MSIX) toasts as its
-//! package.
+//! name, what the toast is signed with; (stage 20) its `IconUri`: the app's icon, a PNG of its window's icon in the
+//! app's cache directory, as a window first has one), as the Windows App SDK does for such apps; a packaged one (MSIX)
+//! toasts as its package, with its package's logo. A notification's own picture (`large_icon`) is the toast's
+//! `appLogoOverride`, a PNG in the app's cache directory.
 //!
 //! Each toast is tagged with the app's id of it (in the group `kompoz`): shown again under the same tag, it replaces
 //! the one there; its title, text and progress are bound to its data ([`toast_xml`](super::toast_xml)), so that an
@@ -17,7 +19,8 @@
 
 #![allow(unsafe_code)]
 
-use crate::toast_xml::{GROUP, ToastShape, bound_values, parse_arguments, toast_xml};
+use crate::icon::{Pixels, cached_file, content_name};
+use crate::toast_xml::{GROUP, ToastShape, bound_values, file_uri, parse_arguments, toast_xml};
 use crate::{
     Notification, NotificationActionEvent, NotificationChannel, NotificationImportance, PlatformNotifications,
 };
@@ -39,6 +42,8 @@ struct State {
     shown: HashMap<i32, (ToastShape, u32)>,
     /// The quiet channels (Min, Low).
     quiet: Vec<String>,
+    /// The app's icon registered as the AppUserModelID's `IconUri` (its file's name), unpackaged.
+    icon: Option<String>,
 }
 
 /// The app's toasts.
@@ -81,9 +86,14 @@ fn is_packaged() -> bool {
 
 /// The app's id registered for toasts under the user's classes, its display name the app's.
 fn register(aumid: &str, name: &str) {
+    register_value(aumid, "DisplayName", name);
+}
+
+/// A value of the app's id's registration (`DisplayName`, `IconUri`).
+fn register_value(aumid: &str, value: &str, data: &str) {
     let key: Vec<u16> = format!("Software\\Classes\\AppUserModelId\\{aumid}").encode_utf16().chain([0]).collect();
-    let value: Vec<u16> = "DisplayName".encode_utf16().chain([0]).collect();
-    let data: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    let value: Vec<u16> = value.encode_utf16().chain([0]).collect();
+    let data: Vec<u16> = data.encode_utf16().chain([0]).collect();
     // SAFETY: NUL-terminated wide strings; the data's size in bytes, its NUL included, as REG_SZ wants.
     let error = unsafe {
         RegSetKeyValueW(
@@ -112,7 +122,25 @@ impl Toasts {
             register(&aumid, &kompoz_platform_sys::system::app_name());
             ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(aumid.as_str()))?
         };
-        Ok(Toasts { notifier, aumid, packaged, state: Mutex::new(State { shown: HashMap::new(), quiet: Vec::new() }) })
+        let state = State { shown: HashMap::new(), quiet: Vec::new(), icon: None };
+        Ok(Toasts { notifier, aumid, packaged, state: Mutex::new(state) })
+    }
+
+    /// An unpackaged app's icon registered as its AppUserModelID's `IconUri` (the PNG of its window's icon, as a
+    /// window has one; again where it changed), so that its toasts show it.
+    fn register_icon(&self) {
+        if self.packaged {
+            return;
+        }
+        let Some(icon) = Pixels::app_icon() else { return };
+        let name = format!("app-icon-{}", content_name(&icon));
+        if lock(&self.state).icon.as_deref() == Some(name.as_str()) {
+            return;
+        }
+        if let Some(path) = cached_file(&name, &icon.png()) {
+            register_value(&self.aumid, "IconUri", &path.to_string_lossy());
+            lock(&self.state).icon = Some(name);
+        }
     }
 
     fn data(n: &Notification, sequence: u32) -> ::windows::core::Result<NotificationData> {
@@ -133,7 +161,13 @@ impl Toasts {
             let channel = if n.channel_id.is_empty() { crate::DEFAULT_CHANNEL_ID } else { &n.channel_id };
             state.quiet.iter().any(|c| c == channel)
         };
-        let shape = ToastShape::of(n, quiet);
+        self.register_icon();
+        let logo = n
+            .large_icon
+            .as_ref()
+            .and_then(Pixels::of_bitmap)
+            .and_then(|p| cached_file(&content_name(&p), &p.png()).map(|path| file_uri(&path.to_string_lossy())));
+        let shape = ToastShape::of(n, quiet, logo);
         let before = lock(&self.state).shown.get(&id).cloned();
         if let Some((old, sequence)) = &before
             && *old == shape

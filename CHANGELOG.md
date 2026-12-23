@@ -5,6 +5,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A notification shows the app's own icon; a notification's own picture (stage 20, breaking)
+
+- Linux: a notification's `app_icon` is the name the app's icon is installed under (its id from
+  `[package.metadata.kompoz]`, which `kompoz package linux` gives the desktop entry `<id>.desktop` and the hicolor
+  icons), found in the icon theme directories of `XDG_DATA_HOME` and `XDG_DATA_DIRS`, else the icon beside the program
+  of a package not installed (a .tar.gz unpacked, an AppImage) as a `file://` URI; the `desktop-entry` hint stays the
+  app's id. Before, it was the type's icon (`dialog-information` for Info), so an app's notifications didn't show its
+  mark. Run from its build folder, with no icon installed, the app's window icon goes as the `image-data` hint (the
+  platform keeps it: `kompoz_platform_sys::system::app_icon`, set as a window's icon is painted), and `app_icon` is
+  the type's (`dialog-information` for None too). An installed app's warning or error has its type's icon beside its
+  text (`image-path`).
+- `Notification` has `large_icon: Option<ImageBitmap>` (`largeIcon = …`, Android's `setLargeIcon`): Linux's
+  `image-data` hint (the portal's `icon`, `("bytes", <PNG>)`), Windows' `appLogoOverride` (a PNG in the app's cache
+  folder), a macOS attachment (from a bundle), Android's `setLargeIcon`, the web's `icon` (a PNG `data:` URL); at most
+  256 pixels each way. Breaking: a field added to a struct built with its fields (`..Notification::new(…)` keeps
+  building it); `kompoz_notifications::linux::notify_message` takes the app as a `linux::App` (its name, id and icon)
+  and the picture's pixels, `portal_notification` the picture's pixels.
+- Windows: an unpackaged app's AppUserModelID is registered with its `IconUri` (its window's icon, a PNG in its cache
+  folder), so that its toasts show the app's icon; a packaged one's show its package's logo, as before. macOS: the
+  bundle's icon, as before. Android: the small icon stays the `dev.kompozr.notification_icon` meta-data (else the
+  bell), the launcher icon not being a silhouette. Web: the page's `<link rel="icon">` is the notification's `icon`.
+- Tests: the Linux `Notify` built (its `app_icon`, `desktop-entry`, `image-data` and `image-path` for an installed
+  app, one run from its build folder and one with neither), the icon found where it is installed, the portal's
+  `icon`; the toast's `appLogoOverride` and its file URI; the ARGB a large icon crosses JNI as; the PNG written (its
+  chunks, CRC and Adler-32), a picture made smaller; the web's `icon` handed to the Notification API
+  (`cargo xtask web notifications-check`).
+
 ### The catalog of the core and the libraries; bringing names in (stage 20, docs)
 
 - `docs/catalog.md` and `docs/catalog.tr.md`: the core's crates and every KompozR library (each feature of the

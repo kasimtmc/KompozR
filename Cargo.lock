@@ -1411,6 +1411,7 @@ version = "0.4.0"
 dependencies = [
  "block2",
  "kompoz-coroutines",
+ "kompoz-graphics",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",

@@ -12,3 +12,6 @@ changed kompoz::prelude::Contrast not a break: seen only under the new `media-ex
 changed kompoz::prelude::MediaPlaybackState the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
 changed kompoz::prelude::Presentation the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
 changed kompoz_kotlin::index::Index::* the front end's API index gained the records of package types the prelude does not reach (`outside`, stage 20: such types are written by their paths); a field added to a struct built with its fields
+changed **::Notification a notification's own picture (stage 20): `large_icon: Option<ImageBitmap>`, a field added to a struct built with its fields (`..Notification::new(…)` keeps building it), and `largeIcon = null` a parameter of its named constructor
+changed **::linux::notify_message the app's icon on Linux (stage 20): it takes the app as `linux::App` (its name, id and installed icon or pixels) and the notification's own picture's pixels, not the app's name and id alone
+changed **::linux::portal_notification the portal's `icon` (stage 20): it takes the notification's own picture's pixels

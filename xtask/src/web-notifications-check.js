@@ -143,6 +143,16 @@ made[0].onclick();
 expect("a click", clicks, [9]);
 web.close(9);
 
+// (stage 20) Its icon (its own picture, else the page's icon) handed to the Notification API; none without one.
+made.length = 0;
+web.show(10, "Ali", "Merhaba", true, "data:image/png;base64,iVBORw0KGgo=");
+advance(0);
+web.show(11, "Bitti", "", true, "");
+advance(0);
+expect("an icon", made.map((n) => n.icon), ["data:image/png;base64,iVBORw0KGgo=", undefined]);
+web.close(10);
+web.close(11);
+
 // The page hidden (its tab in the background): the app's turns go on, each as its next timer is due. The module is
 // the check's: at each turn without a frame it asks to be woken in 100 ms, as the app does while a coroutine's
 // delay of 100 ms waits (ten of them: a second); the page's own timers fire on whole seconds, a worker's when due.
