@@ -55,6 +55,8 @@ kompoz-coroutines/coroutines kompozable Text r crates/core/kompoz-runtime/tests/
 * method-lambdas produce 2/1:block:s1 crates/core/kompoz-coroutines/src/channel.rs CoroutineScope
 * kompozable produce_state rrr crates/core/kompoz-coroutines/src/compose.rs
 * lambdas produce_state 3/2:producer:s1 crates/core/kompoz-coroutines/src/compose.rs
+* kompozable produce_state_without_keys rr crates/core/kompoz-coroutines/src/compose.rs
+* lambdas produce_state_without_keys 2/1:producer:s1 crates/core/kompoz-coroutines/src/compose.rs
 * lambdas run_catching 1/0:future:a crates/core/kompoz-coroutines/src/executor.rs
 * lambdas run_in_background 1/0:work:F0 crates/core/kompoz-coroutines/src/background.rs
 * method-lambdas run_woken_by 1/0:f:v0 crates/core/kompoz-coroutines/src/executor.rs Dispatcher

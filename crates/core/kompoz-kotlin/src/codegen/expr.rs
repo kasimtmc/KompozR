@@ -28,6 +28,11 @@ pub(crate) enum OutKind {
     IntLit,
     /// A local holding a `&mut` (see `Local::mut_ref`).
     RefMut,
+    /// (stage 20) A member's value it lends, `&T` (`entry.clipMetadata()`'s `&ClipMetadata`): used where it is, owned
+    /// where it outlives what lends it (see [`Out::owned`]).
+    Lent,
+    /// (stage 20) A member's value it lends if it has one, `Option<&T>` (`entry.getItemAt(0)`).
+    LentOption,
 }
 
 pub(crate) struct Out {
@@ -39,6 +44,46 @@ pub(crate) struct Out {
 impl Out {
     pub fn plain(ts: TokenStream, ty: Ty) -> Out {
         Out { ts, ty, kind: OutKind::Plain }
+    }
+
+    /// (stage 20) A member's value of the Rust type `ret` (its index text): [`OutKind::Lent`] where the member lends
+    /// a value (`&T`, not a `&mut`, a trait object's or a type parameter's), [`OutKind::LentOption`] where it lends
+    /// one if it has one (`Option<&T>`), else as it is.
+    pub fn of_member(self, ret: &str) -> Out {
+        let t = super::resolve::plain_type_text(ret);
+        let lent = |t: &str| {
+            let to = t.trim_start_matches('&').trim_start_matches("'static").trim_start_matches('[');
+            t.starts_with('&')
+                && !t.starts_with("&mut")
+                && !t.contains("dyn")
+                && !t.contains("impl")
+                && !super::call::is_type_parameter(to.trim_end_matches(']'))
+        };
+        let kind = if self.kind != OutKind::Plain {
+            self.kind
+        } else if lent(&t) {
+            OutKind::Lent
+        } else if t.strip_prefix("Option<").and_then(|o| o.strip_suffix('>')).is_some_and(lent) {
+            OutKind::LentOption
+        } else {
+            OutKind::Plain
+        };
+        Out { kind, ..self }
+    }
+
+    /// (stage 20) The value owned where it is lent ([`OutKind::Lent`], [`OutKind::LentOption`]): what outlives the
+    /// value lending it — a `?.`'s closure's result, a function's or a lambda's, a property's — (Kotlin's values are
+    /// shared: a copy is the same value to Kotlin); any other as it is.
+    pub fn owned(self, span: Span) -> Out {
+        let ts = self.ts;
+        let ts = match self.kind {
+            OutKind::Lent => quote_spanned!(span=> ::std::borrow::ToOwned::to_owned(#ts)),
+            OutKind::LentOption => {
+                quote_spanned!(span=> ::core::option::Option::map(#ts, ::std::borrow::ToOwned::to_owned))
+            }
+            _ => return Out { ts, ..self },
+        };
+        Out { ts, ty: self.ty, kind: OutKind::Plain }
     }
 }
 
@@ -187,7 +232,7 @@ impl Gen<'_, '_> {
             }
             // ((stage 17 K12) a list or set literal: its elements of the result's element type, `covariance`)
             let literal = self.takes_coerced_elements(&to) && self.expect_elements(e, &to);
-            let mut out = self.expr(e);
+            let mut out = self.expr(e).owned(self.span(e.loc));
             if literal {
                 self.expected_elem = None;
                 out.ty = super::covariance::with_element_of(&out.ty, &to);
@@ -201,7 +246,9 @@ impl Gen<'_, '_> {
             }
             return self.finish(out, want, e.loc);
         }
-        let out = self.expr(e);
+        // ((stage 20) a value a member lends, `entry.clipMetadata()`: owned, as the place keeps it — a function's or a
+        // lambda's result, a property's value —, past what lends it)
+        let out = self.expr(e).owned(self.span(e.loc));
         if to_state && matches!(&out.ty, Ty::Named(m, _) if m == "MutableState") {
             let span = self.span(e.loc);
             let v = self.finish(out, want, e.loc);
@@ -1374,15 +1421,16 @@ impl Gen<'_, '_> {
             let value = self.safe_receiver(recv, receiver);
             let read = self.property_read(Out::plain(quote!(#it), inner_ty), name, loc);
             let kt = self.kt(span);
-            let ts = read.ts;
             // (a text the value lends, `clipboard.getText()?.text` — an `&str` of it —: Kotlin's `String`, owned, as
-            // the closure's value outlives its parameter)
+            // the closure's value outlives its parameter; (stage 20) another value it lends owned too)
+            let ty = read.ty.clone().nullable();
             let ts = if read.ty == Ty::String {
+                let ts = read.ts;
                 quote_spanned!(span=> ::std::borrow::ToOwned::to_owned(::core::convert::AsRef::<str>::as_ref(&#ts)))
             } else {
-                ts
+                read.owned(span).ts
             };
-            return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), read.ty.nullable());
+            return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), ty);
         }
         self.property_read(recv, name, loc)
     }
@@ -1500,9 +1548,9 @@ impl Gen<'_, '_> {
         {
             let t = ident(&t, span);
             let a = self.ufcs_receiver(r, &recv.ty, recv.kind == OutKind::RefMut, span);
-            return Out::plain(quote_spanned!(span=> #t::#m(#a)), ty);
+            return Out::plain(quote_spanned!(span=> #t::#m(#a)), ty).of_member(found.map_or("", |i| i.ret));
         }
-        Out::plain(quote_spanned!(span=> #r.#m()), ty)
+        Out::plain(quote_spanned!(span=> #r.#m()), ty).of_member(found.map_or("", |i| i.ret))
     }
 
     /// A member extension property `item` of the implicit receiver `r` read of `recv`: `r.item(&recv)`.
