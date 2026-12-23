@@ -309,8 +309,12 @@ pub(crate) enum Message {
 
 /// Serves `dist`'s files and takes what the page sends (its log, its files into `out`, its end).
 fn serve(listener: TcpListener, dist: PathBuf, out: PathBuf, messages: mpsc::Sender<Message>) {
+    TEST_SERVER.store(true, std::sync::atomic::Ordering::Relaxed);
     serve_with(listener, dist, out, messages, None)
 }
+
+/// (stage 20) The server is a test's (`web test`'s, its `/drive`): a request each on its own thread.
+static TEST_SERVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// (stage 16 T1) `cargo xtask dev web`'s server: the page's files, and the builds it reloads at
 /// (`/kompoz-dev/build`, which the page served with [`DEV_RELOAD`] asks for).
@@ -336,9 +340,11 @@ pub(crate) fn serve_isolated(
 ) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
-        // (with `dev`, a request each on its own thread: the page's ask waits for the next build)
+        // (with `dev`, a request each on its own thread: the page's ask waits for the next build; (stage 20) a
+        // test's page's too — what it asks of its browser (`/drive`) may wait for the page's own requests: a new
+        // tab's page loaded from here. Its own posts come one after another: their order kept.)
         let (dist, out, messages, dev) = (dist.clone(), out.clone(), messages.clone(), dev.clone());
-        let threaded = dev.is_some() || isolated;
+        let threaded = dev.is_some() || isolated || TEST_SERVER.load(std::sync::atomic::Ordering::Relaxed);
         let run = move || {
             let end = stream.try_clone().ok();
             if let Err(why) = answer(stream, &dist, &out, &messages, dev.as_deref(), isolated)
@@ -573,6 +579,20 @@ fn answer(
                         }
                     };
                 }
+                "/drive" => {
+                    // (stage 20) What the page asks done as a user does it, through the browser's own input
+                    // (drive.rs: Chrome's DevTools, Firefox's WebDriver BiDi); told it can't where the browser has
+                    // neither (WebKit).
+                    let what = String::from_utf8_lossy(&body);
+                    return match crate::drive::drive(out, &what) {
+                        Ok(true) => respond(&mut stream, "204 No Content", "text/plain", b""),
+                        Ok(false) => respond(&mut stream, "501 Not Implemented", "text/plain", b"no driver"),
+                        Err(why) => {
+                            let _ = messages.send(Message::Line(format!("web: {what:?} failed: {why}")));
+                            respond(&mut stream, "500 Internal Server Error", "text/plain", why.as_bytes())
+                        }
+                    };
+                }
                 "/done" => {
                     let text = String::from_utf8_lossy(&body);
                     let code = text
@@ -640,13 +660,16 @@ struct Run {
     /// showcase's own comparison fonts, which it registers there).
     fonts: PathBuf,
     shots: Vec<&'static str>,
-    /// The screen readers' mirror as the page dumped it (`aria:<file>` among the page's actions): each file's lines
-    /// that must be there (a line holding each: its pieces between ` … `, in that order).
+    /// The screen readers' mirror as the page dumped it (`aria:<file>` among the page's actions; the other files it
+    /// writes too: the text toolbar's, the field's, the clipboard's…): each file's lines that must be there (a line
+    /// holding each: its pieces between ` … `, in that order).
     aria: Vec<(&'static str, Vec<&'static str>)>,
+    /// (stage 20) More of the page's query: the actions after a reload, in a new tab (app.js's `reload`, `newtab`).
+    extra: Vec<(&'static str, String)>,
 }
 
 fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
-    let names = if names.is_empty() { vec!["counter", "showcase"] } else { names.to_vec() };
+    let names = if names.is_empty() { vec!["counter", "showcase", "session"] } else { names.to_vec() };
     names
         .into_iter()
         .map(|name| match name {
@@ -672,6 +695,7 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                     ("c.aria.txt", vec!["button \"+1\" @24,24 120x80", "\"Sayaç: 1\""]),
                     ("d.aria.txt", vec!["button \"+1\" @24,24 120x80", "\"Sayaç: 2\""]),
                 ],
+                extra: vec![],
             }),
             // The Windows test's: the Material tab's first page, the next as the page is dragged up, then the
             // theme switched (the app bar's moon) and the page again; the app below the window's menu bar (28 dp:
@@ -696,7 +720,15 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                 // closed and opened again). In Chrome the fingers are a touch screen's (devtools.rs), the browser's
                 // gestures with them. (Headless Chrome on Linux makes no context menu of a long press: the focus
                 // Chrome on Android took at its end is checked on a phone.)
-                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 300; quit");
+                // (stage 20) Then, in the e-mail field (its text "ali@ali.tr", the caret at its end), the browser's
+                // own input (drive.rs: Chrome's DevTools protocol, Firefox's WebDriver BiDi): an input method's
+                // composition as a Japanese one's — its composing text grown, its caret moved inside it, committed as
+                // its conversion; another called off —, the field as the app told the platform checked at each step
+                // (its text, its caret, the span composed, which the field underlines); then the clipboard, the
+                // browser's own: Ctrl+A and Ctrl+C (the app's copy in the browser's copy event: the clipboard holds
+                // it), another part of the page's copy, Ctrl+V (the browser's paste event bringing it), and the text
+                // toolbar's Copy and Paste clicked (a user's gesture: the clipboard written, and read, within it).
+                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 800; quit");
                 let drive = "72:aria:00.aria.txt;166:aria:01.aria.txt;228:aria:02.aria.txt;\
                              262:ariaclick:textbox:E-posta E-posta;268:watch;270:type:ali@ornek.com;278:watched:03.watch.txt;\
                              280:aria:03.aria.txt;\
@@ -707,7 +739,23 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                              410:touchdown:textbox:E-posta:130;450:touchup:textbox:E-posta:130;\
                              462:toolbar:07.toolbar.txt;464:toolbarclick:Yapıştır;\
                              470:type:.tr;480:aria:08.aria.txt;\
-                             482:watched:08.watch.txt"
+                             482:watched:08.watch.txt;\
+                             500:ime:compose か;520:field:09.field.txt;\
+                             526:ime:compose かな;546:field:10.field.txt;\
+                             552:ime:compose 1 1 かんな;572:field:11.field.txt;\
+                             578:ime:commit 仮名;598:field:12.field.txt;\
+                             604:ime:compose あ;624:field:13.field.txt;\
+                             630:ime:cancel;650:field:14.field.txt;652:aria:14.aria.txt;\
+                             660:permitclipboard;\
+                             664:realkey:ctrl+a;684:field:15.field.txt;\
+                             690:realkey:ctrl+c;710:clipboard:16.clipboard.txt;\
+                             716:outsidecopy:dış@pano.tr;736:clipboard:17.clipboard.txt;\
+                             742:realkey:ctrl+v;762:field:18.field.txt;\
+                             770:touchdown:textbox:E-posta:40;810:touchup:textbox:E-posta:40;\
+                             822:toolbar:19.toolbar.txt;826:realtoolbarclick:Kopyala;846:clipboard:20.clipboard.txt;\
+                             852:outsidecopy:pano;872:clipboard:21.clipboard.txt;\
+                             880:touchdown:textbox:E-posta:40;920:touchup:textbox:E-posta:40;\
+                             932:toolbar:22.toolbar.txt;936:realtoolbarclick:Yapıştır;960:field:23.field.txt"
                     .to_string();
                 Ok(Run {
                     app: app_of("showcase"),
@@ -772,10 +820,52 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                         ("07.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
                         ("08.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali.tr\" (text area) focused"]),
                         ("08.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
+                        // (the composition: UTF-16 offsets)
+                        ("09.field.txt", vec!["text=\"ali@ali.trか\" selection=11,11 composition=10,11"]),
+                        ("10.field.txt", vec!["text=\"ali@ali.trかな\" selection=12,12 composition=10,12"]),
+                        ("11.field.txt", vec!["text=\"ali@ali.trかんな\" selection=11,11 composition=10,13"]),
+                        ("12.field.txt", vec!["text=\"ali@ali.tr仮名\" selection=12,12 composition=none"]),
+                        ("13.field.txt", vec!["text=\"ali@ali.tr仮名あ\" selection=13,13 composition=12,13"]),
+                        ("14.field.txt", vec!["text=\"ali@ali.tr仮名\" selection=12,12 composition=none"]),
+                        ("14.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali.tr仮名\" (text area) focused"]),
+                        // (the clipboard)
+                        ("15.field.txt", vec!["text=\"ali@ali.tr仮名\" selection=0,12 composition=none"]),
+                        ("16.clipboard.txt", vec!["clipboard: \"ali@ali.tr仮名\""]),
+                        ("17.clipboard.txt", vec!["clipboard: \"dış@pano.tr\""]),
+                        ("18.field.txt", vec!["text=\"dış@pano.tr\" selection=11,11 composition=none"]),
+                        ("19.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
+                        ("20.clipboard.txt", vec!["clipboard: \"dış\""]),
+                        ("21.clipboard.txt", vec!["clipboard: \"pano\""]),
+                        ("22.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
+                        ("23.field.txt", vec!["text=\"pano@pano.tr\" selection=4,4 composition=none"]),
+                    ],
+                    extra: vec![],
+                })
+            }
+            // (stage 20) The tab's session: the Counter's count (`remember_saveable`) kept in sessionStorage as the
+            // page goes, back after a reload; not in a new tab (its sessionStorage its own). Clicked twice, the page
+            // reloaded (the drive's actions after it `KOMPOZ_WEB_DRIVE_RELOADED`'s), the count read; then a new tab
+            // opened by the browser (drive.rs), the count read there. No native run: nothing to compare.
+            "session" => {
+                let script = "resize 360 480;wait 400";
+                Ok(Run {
+                    app: WebApp { name: "counter-session".into(), ..app_of("counter") },
+                    script: script.into(),
+                    web: Some((script.into(), "30:click:70,70;40:click:70,70;60:aria:s1.aria.txt;70:reload".into())),
+                    fonts: workspace.join("crates/core/kompoz-platform/src/web/fonts"),
+                    shots: vec![],
+                    aria: vec![
+                        ("s1.aria.txt", vec!["\"Sayaç: 2\""]),
+                        ("s2.aria.txt", vec!["\"Sayaç: 2\""]),
+                        ("s3.aria.txt", vec!["\"Sayaç: 0\""]),
+                    ],
+                    extra: vec![
+                        ("KOMPOZ_WEB_DRIVE_RELOADED", "40:aria:s2.aria.txt;50:newtab".into()),
+                        ("KOMPOZ_WEB_DRIVE_NEWTAB", "40:aria:s3.aria.txt;50:end".into()),
                     ],
                 })
             }
-            other => Err(format!("web test: no script for {other} (counter, showcase)")),
+            other => Err(format!("web test: no script for {other} (counter, showcase, session)")),
         })
         .collect()
 }
@@ -879,6 +969,7 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, engine: Browser, gpu: bool) -> Re
     if !drive.is_empty() {
         query.push(format!("KOMPOZ_WEB_DRIVE={}", percent_encoded(&drive)));
     }
+    query.extend(run.extra.iter().map(|(name, value)| format!("{name}={}", percent_encoded(value))));
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
     watch_page(&run.app.name, &url, messages, dir, engine, gpu, languages)
 }
@@ -953,6 +1044,14 @@ fn watch_page(
             Err(mpsc::RecvTimeoutError::Disconnected) => break Err("web test: the server stopped".into()),
         }
     };
+    // (Firefox closed through its protocol first, where it has it: a Flatpak's isn't the process started)
+    if engine == Browser::Firefox && crate::bidi::close(dir) {
+        let until = Instant::now() + Duration::from_secs(30);
+        while Instant::now() < until && matches!(browser.try_wait(), Ok(None)) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+    crate::devtools::forget();
     let _ = browser.kill();
     let _ = browser.wait();
     result?;
@@ -1697,10 +1796,13 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
     }
     for run in runs(workspace, names)? {
         let dist = build_dist(workspace, &run.app, release)?;
-        let native_binary = build_native(workspace, &run.app, release)?;
         let out = workspace.join("target").join("web-test").join(&run.app.name);
         let (native, web) = (out.join("native"), out.join("web"));
-        run_native(&native_binary, &run, &native)?;
+        // (a run without shots has nothing to compare: no native run — the session's)
+        if !run.shots.is_empty() {
+            let native_binary = build_native(workspace, &run.app, release)?;
+            run_native(&native_binary, &run, &native)?;
+        }
         if let Err(why) = run_web(&dist, &run, &web, engine, gpu) {
             failures.push(why);
             continue;

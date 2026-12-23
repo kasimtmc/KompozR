@@ -19,6 +19,22 @@
 // items' texts, written to the file), `toolbarclick:<text>` (its item of that text tapped), `watch` and
 // `watched:<file>` (from `watch` on, how often the text area's keyboard attributes and `aria-multiline` were written and it lost the
 // focus, written to the file).
+//
+// (stage 20) What a user does through the browser's own input, asked of the server (`POST /drive`: xtask's drive.rs,
+// Chrome's DevTools protocol or Firefox's WebDriver BiDi; one after another, in order, with the files below):
+// `ime:compose <text>`, `ime:compose <start> <end> <text>`, `ime:commit <text>`, `ime:cancel` (an input method's
+// composition in the focused text area: its composing text with its caret at its end, or at `start`..`end`, UTF-16
+// in it; committed as a text; called off), `realkey:<key>` (`ctrl+a`, `ctrl+c`, `ctrl+v`…: a key the browser takes
+// as the user's, its shortcuts with it), `realclick:x,y` (a mouse's click on the canvas, CSS pixels),
+// `realtoolbarclick:<text>` (the text toolbar's item of that text clicked: a user's gesture, the clipboard read
+// within it), `permitclipboard` (the clipboard read and written without asking, as a user allowed it),
+// `outsidecopy:<text>` (the text copied by another part of the page, outside the app: a button's click writes it to
+// the clipboard, the text area keeping the focus), `field:<file>` (the focused field as the app told the platform
+// — its text, selection and the span an input method composes, the underline it draws — written to the file),
+// `clipboard:<file>` (the clipboard's text, read, written to the file); and the tab's session: `reload` (the page
+// reloaded, `KOMPOZ_WEB_DRIVE_RELOADED`'s actions run after it), `newtab` (the page opened in a new tab, a
+// top-level one, `KOMPOZ_WEB_DRIVE_NEWTAB`'s actions run there), `end` (the run ended well, the app left running).
+// The files are written once what was asked before them is done and the app had three frames to take it.
 
 import { instantiate } from "./kompoz.js";
 import { gpuImports, requestGpu } from "./webgpu.js";
@@ -48,7 +64,7 @@ async function start() {
         before: [requestGpu],
     });
     if (report) {
-        glue.onFrame = drive(glue, new URLSearchParams(location.search).get("KOMPOZ_WEB_DRIVE") || "");
+        glue.onFrame = drive(glue, driveSpec());
         glue.onLog = (level, text) => send("/log", text);
         glue.onFile = (path, bytes) => send(`/file?path=${encodeURIComponent(path)}`, bytes);
         glue.onAlert = (message) => send("/log", `alert: ${message}`);
@@ -73,6 +89,38 @@ function stopped(glue, code) {
     const why = glue.page.get("gpu.unavailable");
     if (why) return `This browser can't show this app: it has no WebGPU, which the app draws with (${why}).`;
     return `The app stopped (${code}): see the console.`;
+}
+
+// The actions this load of the page runs: `KOMPOZ_WEB_DRIVE`'s, `KOMPOZ_WEB_DRIVE_RELOADED`'s once `reload` reloaded
+// it (the tab's sessionStorage says so), `KOMPOZ_WEB_DRIVE_NEWTAB`'s in the tab `newtab` opened.
+function driveSpec() {
+    const query = new URLSearchParams(location.search);
+    let reloaded = false;
+    try {
+        reloaded = sessionStorage.getItem(RELOADED) === "1";
+    } catch {}
+    const which = query.get("KOMPOZ_WEB_TAB") === "new" ? "_NEWTAB" : reloaded ? "_RELOADED" : "";
+    return query.get(`KOMPOZ_WEB_DRIVE${which}`) || "";
+}
+
+const RELOADED = "kompoz-web-test:reloaded";
+
+// Done after what was asked before it, once the app had three frames to take it (its turns are frames').
+function after(what) {
+    const frames = (n) => new Promise((resolve) => (n ? requestAnimationFrame(() => frames(n - 1).then(resolve)) : resolve()));
+    sending = sending.then(() => frames(3)).then(what).catch((e) => fetch("/log", { method: "POST", body: `drive: ${e}` }));
+    return sending;
+}
+
+// Asked of the server: done through the browser's own input (xtask's drive.rs), in order.
+function driveBrowser(line) {
+    sending = sending.then(() =>
+        fetch("/drive", { method: "POST", body: line })
+            .then(async (r) => {
+                if (r.status !== 204) await fetch("/log", { method: "POST", body: `drive: ${line}: ${r.status} ${await r.text()}` });
+            })
+            .catch((e) => fetch("/log", { method: "POST", body: `drive: ${line}: ${e}` })),
+    );
 }
 
 // The driver of `KOMPOZ_WEB_DRIVE`'s actions: a function of the frame's number.
@@ -165,6 +213,65 @@ function drive(glue, spec) {
                 } finally {
                     delete navigator.clipboard;
                 }
+            } else if (a.kind === "ime") {
+                driveBrowser(a.args);
+            } else if (a.kind === "realkey") {
+                driveBrowser(`key ${a.args}`);
+            } else if (a.kind === "realclick") {
+                const [x, y] = a.args.split(",").map(Number);
+                const r = canvas.getBoundingClientRect();
+                driveBrowser(`click ${r.left + x} ${r.top + y}`);
+            } else if (a.kind === "realtoolbarclick") {
+                // (where the item is once what was asked before is done: the toolbar shown by then)
+                sending = sending.then(() => {
+                    const bar = document.getElementById("kompoz-toolbar");
+                    const b = bar && bar.style.display !== "none" && [...bar.querySelectorAll("button")].find((b) => b.textContent === a.args);
+                    if (!b) return fetch("/log", { method: "POST", body: `realtoolbarclick: no "${a.args}" in the toolbar` });
+                    const r = b.getBoundingClientRect();
+                    driveBrowser(`click ${r.left + r.width / 2} ${r.top + r.height / 2}`);
+                });
+            } else if (a.kind === "permitclipboard") {
+                driveBrowser(`permit-clipboard ${location.origin}`);
+            } else if (a.kind === "outsidecopy") {
+                // (another part of the page's: a button beside the canvas, which keeps the focus where it is — its
+                // press called off — and copies on its click, a user's gesture)
+                const b = document.createElement("button");
+                b.textContent = "copy";
+                b.style.cssText = "position:fixed;left:900px;top:20px;width:60px;height:30px;z-index:10";
+                b.addEventListener("mousedown", (e) => e.preventDefault());
+                b.addEventListener("pointerdown", (e) => e.preventDefault());
+                b.addEventListener("click", () => {
+                    b.copied = navigator.clipboard.writeText(a.args).catch((e) => fetch("/log", { method: "POST", body: `outsidecopy: ${e}` }));
+                });
+                document.body.appendChild(b);
+                driveBrowser("click 930 35");
+                sending = sending.then(() => b.copied).then(() => b.remove());
+            } else if (a.kind === "field") {
+                after(() => {
+                    const f = glue.platform.fieldState;
+                    const text = f
+                        ? `text="${f.text}" selection=${f.selection.join(",")} composition=${f.composition ? f.composition.join(",") : "none"}\n`
+                        : "(no field)\n";
+                    return fetch(`/file?path=${encodeURIComponent(a.args)}`, { method: "POST", body: text });
+                });
+            } else if (a.kind === "clipboard") {
+                after(() =>
+                    navigator.clipboard
+                        .readText()
+                        .then((t) => `clipboard: "${t}"\n`, (e) => `clipboard not read: ${e}\n`)
+                        .then((text) => fetch(`/file?path=${encodeURIComponent(a.args)}`, { method: "POST", body: text })),
+                );
+            } else if (a.kind === "reload") {
+                after(() => {
+                    sessionStorage.setItem(RELOADED, "1");
+                    location.reload();
+                });
+            } else if (a.kind === "newtab") {
+                const url = new URL(location.href);
+                url.searchParams.set("KOMPOZ_WEB_TAB", "new");
+                driveBrowser(`newtab ${url.href}`);
+            } else if (a.kind === "end") {
+                after(() => fetch("/done", { method: "POST", body: JSON.stringify({ code: 0 }) }));
             } else if (a.kind === "watch") {
                 // (what the text area is put through from now on: its keyboard's attributes written, the focus lost)
                 const watched = (glue.watched = { writes: 0, blurs: 0 });

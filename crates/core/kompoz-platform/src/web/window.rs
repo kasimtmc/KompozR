@@ -317,6 +317,7 @@ impl PlatformCallbacks for WebCallbacks {
         if let Some(c) = contents {
             sys::text_set(&c.text, c.start, c.end);
         }
+        tell_field(active.then_some(state));
         // (A field that doesn't show the on-screen keyboard still takes the typing: its text area focused with
         // `inputmode=none`.)
         let kind = keyboard_kind(options);
@@ -338,6 +339,7 @@ impl PlatformCallbacks for WebCallbacks {
         if let Some(c) = self.shared.text_area.borrow_mut().field(state) {
             sys::text_set(&c.text, c.start, c.end);
         }
+        tell_field(Some(state));
         self.shared.field_place.borrow_mut().1 = state.clone();
         self.shared.place_text_area();
     }
@@ -733,5 +735,19 @@ impl Platform for WebWindow {
     fn write_file(&mut self, path: &str, bytes: &[u8]) -> bool {
         sys::file_save(path, bytes);
         true
+    }
+}
+
+/// (stage 20) The focused field as the app told it (none: no field) told to the page, its offsets UTF-16 (sys.rs's
+/// `field_state`: what `web test` checks an input method's composition by). A long field's isn't (its copy at each
+/// change would cost): the page is told none.
+fn tell_field(state: Option<&TextEditState>) {
+    match state.filter(|s| s.text.len() <= super::ime::WINDOW) {
+        Some(state) => {
+            let at = |byte: usize| super::ime::utf16_offset(&state.text, byte);
+            let composition = state.composition.map(|(a, b)| (at(a), at(b)));
+            sys::field_state(&state.text, (at(state.selection_start), at(state.selection_end)), composition);
+        }
+        None => sys::field_state("", (0, 0), None),
     }
 }

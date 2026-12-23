@@ -8,8 +8,12 @@
 //!   around the selection that differs) is the field's: the text deleted before and after the selection
 //!   ([`Event::DeleteSurroundingText`]), then what replaces the selection ([`Event::Text`]);
 //! - a composition (`compositionstart` … `compositionupdate` … `compositionend`) is the field's composing text
-//!   ([`Event::Preedit`], its caret where the text area's is), committed at its end — the text area's own `input`
-//!   events meanwhile only followed;
+//!   ([`Event::Preedit`]), committed at its end. Its caret: after the composing text as each `compositionupdate`
+//!   comes (the browsers send it before the text area holds the new text: what it holds then is the text and
+//!   selection before the update — Chrome's the old composing text selected —, so its caret says nothing yet), then
+//!   where the text area's is once its `input` event follows with the new text (an input method's caret inside its
+//!   composition: Chrome's `imeSetComposition`'s selection, a CJK one's moved by its arrows); those `input` events
+//!   otherwise only followed (stage 20: found by `web test`'s real compositions);
 //! - the field changed by the app (`text_input_changed`) is set on the text area, unless a composition is under way
 //!   (setting the text would end it in the browser): then once it has ended.
 //!
@@ -40,8 +44,13 @@ pub struct TextArea {
     composing: bool,
     /// Where the composition began (the selection's start then), bytes of `text`.
     composition_start: usize,
+    /// The composing text the field was last given, and its caret there (bytes of it).
+    preedit: Option<(String, (usize, usize))>,
     /// The field as the app said it while a composition was under way: set once it ends.
     deferred: Option<TextEditState>,
+    /// What the text area held as the last composition ended: the `input` event Firefox sends after the end holds it
+    /// again — nothing new (the text area may hold the app's field by then, set at the end: not an edit of it).
+    ended: Option<String>,
     /// Where `text` begins in the field (bytes: a long field's window around its caret).
     from: usize,
 }
@@ -98,6 +107,7 @@ impl TextArea {
     /// The text area emptied (no field).
     pub fn clear(&mut self) -> Option<Contents> {
         self.composing = false;
+        self.preedit = None;
         self.deferred = None;
         self.field(&TextEditState::default())
     }
@@ -111,10 +121,13 @@ impl TextArea {
     /// An `input` event: the text area now holds `value`, its selection `start`..`end` (UTF-16). The field's edits.
     pub fn input(&mut self, value: &str, start: u32, end: u32) -> Vec<Event> {
         let selection = TextArea::read(value, start, end);
+        if !self.composing && self.ended.take().is_some_and(|ended| ended == value) {
+            return Vec::new();
+        }
         if self.composing {
             self.text = value.to_string();
             self.selection = selection;
-            return Vec::new();
+            return self.composing_caret();
         }
         let events = edits(&self.text, self.selection, value);
         self.text = value.to_string();
@@ -139,28 +152,49 @@ impl TextArea {
 
     /// `compositionstart`: the composition replaces the selection.
     pub fn composition_start(&mut self) {
+        self.ended = None;
         self.composing = true;
         self.composition_start = self.selection.0;
     }
 
-    /// `compositionupdate`: the composing text is `data`, the text area holding `value` with its caret at `start`
-    /// (UTF-16): the field's composing text, its caret there.
+    /// `compositionupdate`: the composing text is `data`, the text area holding `value` with its selection
+    /// `start`..`end` (UTF-16) — as they were before the update (the browsers send it first): the field's composing
+    /// text, its caret after it (where the `input` event that follows puts it: [`input`](Self::input)).
     pub fn composition_update(&mut self, data: &str, value: &str, start: u32, end: u32) -> Vec<Event> {
         if !self.composing {
             self.composition_start();
         }
-        let selection = TextArea::read(value, start, end);
-        let in_data = |at: usize| floor_boundary(data, at.saturating_sub(self.composition_start));
-        let cursor = (in_data(selection.0), in_data(selection.1));
         self.text = value.to_string();
-        self.selection = selection;
+        self.selection = TextArea::read(value, start, end);
+        let cursor = (data.len(), data.len());
+        self.preedit = Some((data.to_string(), cursor));
         vec![Event::Preedit { text: data.to_string(), cursor: (!data.is_empty()).then_some(cursor) }]
+    }
+
+    /// The composing text's caret where the text area's is, once it holds the text (an `input` event during the
+    /// composition): the field's composing text again where its caret moved.
+    fn composing_caret(&mut self) -> Vec<Event> {
+        let Some((data, last)) = self.preedit.as_mut() else { return Vec::new() };
+        let holds = self.text.get(self.composition_start..).is_some_and(|after| after.starts_with(data.as_str()));
+        if data.is_empty() || !holds {
+            return Vec::new();
+        }
+        let start = self.composition_start;
+        let in_data = |at: usize| floor_boundary(data, at.saturating_sub(start));
+        let cursor = (in_data(self.selection.0), in_data(self.selection.1));
+        if cursor == *last {
+            return Vec::new();
+        }
+        *last = cursor;
+        vec![Event::Preedit { text: data.clone(), cursor: Some(cursor) }]
     }
 
     /// `compositionend`: `data` committed (none: the composition called off), the text area holding `value`. The
     /// field's edits, and what the text area is to be set to if the app changed the field meanwhile.
     pub fn composition_end(&mut self, data: &str, value: &str, start: u32, end: u32) -> (Vec<Event>, Option<Contents>) {
         self.composing = false;
+        self.preedit = None;
+        self.ended = Some(value.to_string());
         self.text = value.to_string();
         self.selection = TextArea::read(value, start, end);
         let mut events = vec![Event::Preedit { text: String::new(), cursor: None }];
@@ -275,15 +309,21 @@ mod tests {
 
     #[test]
     fn a_composition_is_the_fields_composing_text_then_committed() {
+        // (As the browsers send them: each update before the text area holds its text — Chrome's old composing
+        // text selected then —, its input event after.)
         let mut a = area("x", 1, 1);
         a.composition_start();
-        assert_eq!(a.composition_update("k", "xk", 2, 2), [Event::Preedit { text: "k".into(), cursor: Some((1, 1)) }]);
-        // The text area's own input events meanwhile: followed only.
-        assert_eq!(a.input("xか", 2, 2), []);
+        assert_eq!(a.composition_update("k", "x", 1, 1), [Event::Preedit { text: "k".into(), cursor: Some((1, 1)) }]);
+        // The text area's own input events meanwhile: followed only, the caret where it was.
+        assert_eq!(a.input("xk", 2, 2), []);
         assert_eq!(
-            a.composition_update("かな", "xかな", 2, 2),
-            [Event::Preedit { text: "かな".into(), cursor: Some((3, 3)) }]
+            a.composition_update("かな", "xk", 1, 2),
+            [Event::Preedit { text: "かな".into(), cursor: Some((6, 6)) }]
         );
+        assert_eq!(a.input("xかな", 3, 3), []);
+        // The input method's caret inside its composition (after its first character): the field's caret there.
+        assert_eq!(a.input("xかな", 2, 2), [Event::Preedit { text: "かな".into(), cursor: Some((3, 3)) }]);
+        assert_eq!(a.input("xかな", 2, 2), []);
         // The app's own change meanwhile waits for the end.
         assert_eq!(a.field(&field("xかな", 7, 7)), None);
         let (events, set) = a.composition_end("仮名", "x仮名", 3, 3);
@@ -300,6 +340,20 @@ mod tests {
         a.composition_start();
         a.composition_end("é", "é", 1, 1);
         assert_eq!(a.input("é", 1, 1), []);
+        // Nor when the app's field, changed during the composition, was set at the end (Firefox's commit after an
+        // input method's caret inside its composition: its input event isn't an edit of what was set).
+        let mut a = area("x", 1, 1);
+        a.composition_start();
+        a.composition_update("かんな", "x", 1, 1);
+        a.input("xかんな", 2, 2);
+        assert_eq!(a.field(&field("xかんな", 4, 4)), None);
+        let (events, set) = a.composition_end("仮名", "x仮名", 3, 3);
+        assert_eq!(events, [Event::Preedit { text: String::new(), cursor: None }, text("仮名")]);
+        assert_eq!(set, Some(Contents { text: "xかんな".into(), start: 2, end: 2 }));
+        assert_eq!(a.input("x仮名", 3, 3), []);
+        // (then typing as usual)
+        assert_eq!(a.field(&field("x仮名", 7, 7)).map(|c| c.text), Some("x仮名".into()));
+        assert_eq!(a.input("x仮名a", 4, 4), [text("a")]);
     }
 
     #[test]

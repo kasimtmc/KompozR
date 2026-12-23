@@ -127,8 +127,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uygulama `gles` kütüphanesini (kompoz-gpu-gles) eklediyse WebGL 2 ile çizer; eklemediyse desteklenmez.
 - Yalnızca başsız Chrome'da (SwiftShader'ın WebGPU'su) ve Firefox'ta sınandı; sürekli tümleştirmede gerçek GPU
   yok. Gerçek bir NVIDIA GPU'lu başsız Chrome yerel denemelerde aygıtını yitirdi.
-- Giriş yöntemi (gizli metin alanı), pano, bırakmalar ve `sessionStorage`'daki kayıtlı durum yalnızca birim
-  testleriyle doğrulandı, bir tarayıcıda sürülerek denenmedi.
+- (aşama 20) Giriş yöntemi (gizli metin alanı), pano ve `sessionStorage`'daki kayıtlı durum başsız Chrome'da ve
+  Firefox'ta `cargo xtask web test` ile uçtan uca sürülür: bir giriş yönteminin birleştirmesi tarayıcının kendi
+  yolundan (Chrome'da DevTools'un `Input.imeSetComposition`'ı, Firefox'ta WebDriver BiDi üstünden TextInputProcessor)
+  — birleştirilen metin büyür, imleci içinde kayar, onaylanır, iptal edilir —, her adımda alanın metni, imleci ve
+  birleştirilen aralığı denetlenir; Ctrl+A, Ctrl+C ve Ctrl+V ile metin araç çubuğunun Kopyala ve Yapıştır'ı
+  tarayıcının panosuyla (sayfanın başka bir parçasının kopyaladığı yapıştırılarak); durum yeniden yüklemeden sonra
+  geri gelir, yeni bir sekmede gelmez. Sürülmeyenler: gerçek bir giriş yönteminin kendi arayüzü (CJK giriş yönteminin
+  aday penceresi, telefon klavyesinin önerileri: bir telefonun Chrome'unda elle denendi), başka bir uygulamanın
+  kopyaladığı (başsız tarayıcıların panosu kendilerinindir) ve bırakmalar (yalnızca birim testleri).
 - Uygulamanın bir sürüklemesi sayfadan yalnızca tarayıcının `dragstart`'ıyla başladıysa (basılı tutulup
   kaydırılınca) çıkabilir; tuvalden sonradan çıkan bir sürükleme çıkamaz.
 - Dosya seçiciler gerçek bir tarayıcıda açılmadı (başsız tarayıcılar onları gösteremez).

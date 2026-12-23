@@ -207,9 +207,34 @@ impl Parser<'_> {
     }
 }
 
+/// `s` as a JSON string, quoted and escaped (what the browsers' protocols are sent: devtools.rs, bidi.rs).
+pub(crate) fn quoted(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_string_quoted_reads_back() {
+        let s = "a\"b\\c\nç😀\u{1}";
+        assert_eq!(parse(&quoted(s)).unwrap().as_str(), Some(s));
+    }
 
     #[test]
     fn values_are_read() {

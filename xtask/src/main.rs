@@ -108,6 +108,7 @@ mod android_packages;
 mod api;
 #[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
+mod bidi;
 mod budgets;
 mod ci_times;
 mod compat;
@@ -116,6 +117,7 @@ mod compose_l10n;
 mod compose_ui_strings;
 mod devtools;
 mod docs;
+mod drive;
 mod features;
 mod fuzz;
 mod jar;

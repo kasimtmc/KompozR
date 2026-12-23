@@ -36,6 +36,7 @@ mod imports {
             length: usize,
         );
         pub(super) fn web_text_set(text: *const u8, length: usize, start: u32, end: u32);
+        pub(super) fn web_field_state(text: *const u8, length: usize, start: u32, end: u32, from: i32, to: i32);
         pub(super) fn web_toolbar_show(
             x: f64,
             y: f64,
@@ -253,6 +254,14 @@ pub fn text_input(active: bool, area: (f64, f64, f64, f64), kind: &str) {
 pub fn text_set(text: &str, start: u32, end: u32) {
     // SAFETY: the import reads `text.len()` bytes at its pointer, which are the string's.
     unsafe { imports::web_text_set(text.as_ptr(), text.len(), start, end) }
+}
+
+/// (stage 20) The focused field as the app last told it (its text, its selection, the span an input method composes,
+/// UTF-16 offsets; none: -1), kept by the page for what reads it (`web test`'s checks, a developer's console).
+pub fn field_state(text: &str, selection: (u32, u32), composition: Option<(u32, u32)>) {
+    let (from, to) = composition.map_or((-1, -1), |(a, b)| (a as i32, b as i32));
+    // SAFETY: the import reads `text.len()` bytes at its pointer, which are the string's; the rest are numbers.
+    unsafe { imports::web_field_state(text.as_ptr(), text.len(), selection.0, selection.1, from, to) }
 }
 
 /// (stage 20) The text toolbar shown over `x, y, width, height` (CSS pixels in the canvas: the selection) with

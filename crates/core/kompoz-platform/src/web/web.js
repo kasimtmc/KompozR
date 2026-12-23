@@ -68,6 +68,8 @@ class WebPlatform {
         this.canvas = null;
         this.textArea = null;
         this.fieldActive = false;
+        // (stage 20) The focused field as the app last told it: its text, selection and composing span (UTF-16).
+        this.fieldState = null;
         // (stage 20) The text toolbar's element, once shown.
         this.toolbar = null;
         this.devicePixels = [0, 0];
@@ -1789,6 +1791,11 @@ class WebPlatform {
             },
             web_text_input: (active, x, y, w, h, p, l) => this.textInput(active, x, y, w, h, s(p, l)),
             web_text_set: (p, l, start, end) => this.textSet(s(p, l), start, end),
+            // (stage 20) the field as the app last told it (its composing span `from`..`to`, -1 none): read by what
+            // checks it (`cargo xtask web test`), as a developer's console may
+            web_field_state: (p, l, start, end, from, to) => {
+                this.fieldState = { text: s(p, l), selection: [start, end], composition: from < 0 ? null : [from, to] };
+            },
             web_toolbar_show: (x, y, w, h, items, p, l) => this.toolbarShow(x, y, w, h, items, s(p, l)),
             web_toolbar_hide: () => this.toolbarHide(),
             web_clip_begin: () => {
