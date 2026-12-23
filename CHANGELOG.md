@@ -48,6 +48,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Rust: `kompoz_kotlin::names::ROOT` is `"dev.kompozr"`; `LEGACY_ROOT` (`"plyg.kompozr"`) and `legacy_imports` are
   new; `OWN_ROOT` is `ROOT`, and `OWN_PACKAGES` says what the rule gives.
 
+### The web's IME, clipboard and session storage tested end to end (stage 20)
+
+- `cargo xtask web test` drives the browser's own input in headless Chrome and Firefox (CI's web-gpu job, both
+  browsers): the page asks its server (`POST /drive`, xtask's drive.rs), which acts through Chrome's DevTools protocol
+  (devtools.rs) or Firefox's WebDriver BiDi (bidi.rs, new; Firefox opened with `--remote-debugging-port=0` and
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` for its TextInputProcessor, and the asynchronous clipboard's testing prefs).
+  - The showcase's e-mail field: a Japanese input method's composition (composing text grown, its caret moved inside
+    it, committed as its conversion, another called off), the field's text, caret and composing span checked at each
+    step; then Ctrl+A, Ctrl+C (the clipboard holds the app's copy), another part of the page's copy, Ctrl+V, and the
+    text toolbar's Copy and Paste clicked as a user's gesture.
+  - A new run, `session`: the Counter's count back after a reload (sessionStorage), not in a new tab.
+- Fixed: a composition's caret on the web. The browsers send `compositionupdate` before the text area holds the new
+  text, so the caret was read from the old one (Chrome's old composing text selected: a selection inside the composing
+  text, or the caret at its start). The caret is now after the composing text, then where the text area's is once its
+  `input` event follows (an input method's caret inside its composition).
+- The web page keeps the focused field as the app last told it (`web_field_state`: its text, selection and composing
+  span), what the tests read.
+
 ### ExoPlayer is a library of its own (stage 20, breaking)
 
 - `media` alone no longer brings Media3 on Android: since 0.4.0 the MediaCodec engine's Java side

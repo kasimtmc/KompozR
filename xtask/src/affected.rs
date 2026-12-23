@@ -1518,6 +1518,23 @@ mod tests {
     }
 
     #[test]
+    fn the_web_platform_and_its_tests_harness_run_the_browsers() {
+        // (stage 20) The web platform's page and its Rust (what `web test` drives: the IME, the clipboard, the
+        // session's storage) run the browsers' job; the harness, xtask (drive.rs, devtools.rs, bidi.rs), every job.
+        for file in [
+            "crates/core/kompoz-platform/src/web/page/app.js",
+            "crates/core/kompoz-platform/src/web/web.js",
+            "crates/core/kompoz-platform/src/web/ime.rs",
+        ] {
+            let s = select(&[file]);
+            assert!(jobs(&s).contains(&"web-gpu"), "{file}: {:?}", jobs(&s));
+        }
+        for file in ["xtask/src/drive.rs", "xtask/src/devtools.rs", "xtask/src/bidi.rs", "xtask/src/web.rs"] {
+            assert!(select(&[file]).full.is_some(), "{file}");
+        }
+    }
+
+    #[test]
     fn an_os_job_runs_for_its_code() {
         // kompoz-lsp carries Linux's, Windows' (its paths), macOS' and Android's code, nothing the GPU's.
         let lsp = jobs(&select(&["editors/kompoz-lsp/src/lib.rs"]));
