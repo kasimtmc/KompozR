@@ -327,52 +327,19 @@ impl GpuData for StretchPassUniforms {
     }
 }
 
-// ---- video.slang -------------------------------------------------------------------------------------------------
+// ---- present.slang ----------------------------------------------------------------------------------------------
 
-/// A video pass's uniforms (video.slang's Uniforms: eight float4s, 128 bytes), for its `fs` (a frame made RGB) and
-/// its `present` (an HDR frame encoded for the display). Its instance is an effect pass's ([`EffectInstance`]).
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
-pub struct VideoPassUniforms {
-    /// clip = position * to_clip.xy + to_clip.zw.
-    pub to_clip: [f32; 4],
-    /// The visible part in plane 0's texture coordinates: x, y, width, height.
-    pub map: [f32; 4],
-    /// R', G', B' from the samples (Y, Cb, Cr; RGB's channels): `dot(row.xyz, sample) + row.w`.
-    pub rows: [[f32; 4]; 3],
-    /// The chroma samples' offset from luma's (plane 0's texture coordinates), the planes (1, 2, 3), the quarter
-    /// turns + 4 if mirrored.
-    pub chroma: [f32; 4],
-    /// The transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear, 5 and on the other SDR curves), the primaries (0
-    /// BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625, 5 BT.470 M, 6 film, 7 XYZ, 8 DCI-P3, 9 EBU 3213), the content's
-    /// peak and the target's (cd/m²). `present`: x the encoding (0 scRGB, 1 linear, 2
-    /// HDR10).
-    pub tone: [f32; 4],
-    /// SDR white (cd/m²), the target is HDR (1) or not (0), HLG's nominal peak (cd/m²), a linear frame's scale.
-    pub extra: [f32; 4],
-}
-
-impl VideoPassUniforms {
-    /// Its members' names in the shader, in order.
-    pub const FIELDS: [&'static str; 8] = ["toClip", "map", "rowR", "rowG", "rowB", "chroma", "tone", "extra"];
-
-    /// Its floats, in the shader's order.
-    pub fn floats(&self) -> [f32; 32] {
-        let mut out = [0.0; 32];
-        let all =
-            [self.to_clip, self.map, self.rows[0], self.rows[1], self.rows[2], self.chroma, self.tone, self.extra];
-        for (i, v) in all.into_iter().enumerate() {
-            out[i * 4..i * 4 + 4].copy_from_slice(&v);
-        }
-        out
-    }
-}
-
-impl GpuData for VideoPassUniforms {
-    const SIZE: usize = 128;
-    fn write_to(&self, out: &mut Vec<u8>) {
-        for v in self.floats() {
-            out.extend_from_slice(&v.to_ne_bytes());
-        }
+float4s! {
+    /// The present pass's uniforms (present.slang's Uniforms): the window's frame encoded for its swapchain
+    /// ([`Renderer::present_hdr`](crate::Renderer::present_hdr)). Its instance is an effect pass's ([`EffectInstance`]).
+    PresentUniforms {
+        /// clip = position * to_clip.xy + to_clip.zw.
+        to_clip,
+        /// The part of the frame shown: x, y, width, height (0..1).
+        map,
+        /// The encoding (0 scRGB, 1 linear with 1.0 SDR white, 2 HDR10's PQ, 3 as it is, 4 Display P3), SDR white
+        /// (cd/m²), the quarter turns (clockwise), 0.
+        encode,
     }
 }
 
@@ -386,98 +353,17 @@ pub fn to_clip(width: f32, height: f32, clip_y_down: bool) -> [f32; 4] {
 mod tests {
     use super::*;
     use crate::shaders::{
-        EFFECTS_FS, EFFECTS_FS_NAMES, EFFECTS_VS, EFFECTS_VS_NAMES, InterfaceNames, PATH_VS, PATH_VS_NAMES,
-        PRIMITIVES_FS, PRIMITIVES_FS_NAMES, PRIMITIVES_VS, PRIMITIVES_VS_NAMES, STRETCH_FS, STRETCH_FS_NAMES,
-        STRETCH_VS, STRETCH_VS_NAMES, ShaderSource, VIDEO_FS, VIDEO_FS_NAMES, VIDEO_PRESENT, VIDEO_PRESENT_NAMES,
-        VIDEO_VS, VIDEO_VS_NAMES,
+        EFFECTS_FS, EFFECTS_FS_NAMES, EFFECTS_VS, EFFECTS_VS_NAMES, Interface, InterfaceNames, PATH_VS, PATH_VS_NAMES,
+        PRESENT_FS, PRESENT_FS_NAMES, PRESENT_VS, PRESENT_VS_NAMES, PRIMITIVES_FS, PRIMITIVES_FS_NAMES, PRIMITIVES_VS,
+        PRIMITIVES_VS_NAMES, STRETCH_FS, STRETCH_FS_NAMES, STRETCH_VS, STRETCH_VS_NAMES, ShaderSource, laid_out,
     };
-    use std::collections::HashMap;
 
-    /// What a SPIR-V module says of its interface: names, member names (its stripped debug names, kept beside it),
-    /// locations, member offsets, spec ids.
-    #[derive(Default)]
-    struct Interface {
-        names: HashMap<u32, String>,
-        member_names: HashMap<(u32, u32), String>,
-        locations: HashMap<u32, u32>,
-        offsets: HashMap<(u32, u32), u32>,
-        spec_ids: HashMap<u32, u32>,
+    fn instance_fields((shader, names): (&ShaderSource, InterfaceNames)) -> Vec<String> {
+        Interface::of(shader, names).instance_fields()
     }
 
-    fn interface((shader, names): (&ShaderSource, InterfaceNames)) -> Interface {
-        let words = shader.spirv_words();
-        assert_eq!(words[0], 0x0723_0203);
-        let mut out = Interface {
-            names: names.names.iter().map(|&(id, name)| (id, name.to_string())).collect(),
-            member_names: names.members.iter().map(|&(id, member, name)| ((id, member), name.to_string())).collect(),
-            ..Interface::default()
-        };
-        let mut at = 5;
-        while at < words.len() {
-            let (count, op) = ((words[at] >> 16) as usize, words[at] & 0xffff);
-            let w = &words[at + 1..at + count];
-            // OpDecorate (Location, SpecId), OpMemberDecorate (Offset).
-            match op {
-                71 if w[1] == 30 => {
-                    out.locations.insert(w[0], w[2]);
-                }
-                71 if w[1] == 1 => {
-                    out.spec_ids.insert(w[0], w[2]);
-                }
-                72 if w[2] == 35 => {
-                    out.offsets.insert((w[0], w[1]), w[3]);
-                }
-                _ => {}
-            }
-            at += count.max(1);
-        }
-        out
-    }
-
-    /// The instance attributes' names by location (the vertex shader's `instance.<field>` inputs).
-    fn instance_fields(shader: (&ShaderSource, InterfaceNames)) -> Vec<String> {
-        let i = interface(shader);
-        let mut fields: Vec<(u32, String)> = i
-            .locations
-            .iter()
-            .filter_map(|(id, &location)| Some((location, i.names.get(id)?.strip_prefix("instance.")?.to_string())))
-            .collect();
-        fields.sort();
-        assert!(fields.iter().enumerate().all(|(n, (location, _))| *location == n as u32));
-        fields.into_iter().map(|(_, name)| name).collect()
-    }
-
-    /// The uniform block's members by offset, in the shader's names.
-    fn uniform_members(shader: (&ShaderSource, InterfaceNames)) -> Vec<(u32, String)> {
-        let i = interface(shader);
-        let block = i.names.iter().find(|(_, n)| n.as_str() == "Uniforms_std430").map(|(&id, _)| id).expect("uniforms");
-        let mut members: Vec<(u32, String)> = i
-            .offsets
-            .iter()
-            .filter(|((ty, _), _)| *ty == block)
-            .map(|(&(_, member), &offset)| (offset, i.member_names[&(block, member)].clone()))
-            .collect();
-        members.sort();
-        members
-    }
-
-    /// `to_clip` as the shaders spell it.
-    fn shader_name(field: &str) -> String {
-        let mut out = String::new();
-        let mut upper = false;
-        for c in field.chars() {
-            if c == '_' {
-                upper = true;
-            } else {
-                out.push(if upper { c.to_ascii_uppercase() } else { c });
-                upper = false;
-            }
-        }
-        out
-    }
-
-    fn laid_out(fields: &[&str]) -> Vec<(u32, String)> {
-        fields.iter().enumerate().map(|(i, f)| (i as u32 * 16, shader_name(f))).collect()
+    fn uniform_members((shader, names): (&ShaderSource, InterfaceNames)) -> Vec<(u32, String)> {
+        Interface::of(shader, names).uniform_members()
     }
 
     #[test]
@@ -496,14 +382,13 @@ mod tests {
             .map(|(offset, name)| (offset, name.to_string()))
             .collect();
         assert_eq!(uniform_members((&STRETCH_FS, STRETCH_FS_NAMES)), stretch);
-        assert_eq!(instance_fields((&VIDEO_VS, VIDEO_VS_NAMES)), EffectInstance::FIELDS);
-        assert_eq!(uniform_members((&VIDEO_FS, VIDEO_FS_NAMES)), laid_out(&VideoPassUniforms::FIELDS));
-        assert_eq!(uniform_members((&VIDEO_PRESENT, VIDEO_PRESENT_NAMES)), laid_out(&VideoPassUniforms::FIELDS));
+        assert_eq!(instance_fields((&PRESENT_VS, PRESENT_VS_NAMES)), EffectInstance::FIELDS);
+        assert_eq!(uniform_members((&PRESENT_FS, PRESENT_FS_NAMES)), laid_out(PresentUniforms::FIELDS));
         // The specialization constants by id.
-        let i = interface((&PRIMITIVES_FS, PRIMITIVES_FS_NAMES));
-        let mut ids: Vec<(u32, &str)> = i.spec_ids.iter().map(|(id, &spec)| (spec, i.names[id].as_str())).collect();
-        ids.sort();
-        assert_eq!(ids, PrimitiveConstants::NAMES.iter().enumerate().map(|(n, &s)| (n as u32, s)).collect::<Vec<_>>());
+        let ids = Interface::of(&PRIMITIVES_FS, PRIMITIVES_FS_NAMES).spec_ids();
+        let names: Vec<(u32, String)> =
+            PrimitiveConstants::NAMES.iter().enumerate().map(|(n, &s)| (n as u32, s.to_string())).collect();
+        assert_eq!(ids, names);
     }
 
     #[test]
@@ -515,6 +400,7 @@ mod tests {
         assert_eq!(PathUniforms::SIZE, 16);
         assert_eq!(EffectUniforms::SIZE, 128); // (all that push constants hold)
         assert_eq!(StretchPassUniforms::SIZE, 128);
+        assert_eq!(PresentUniforms::SIZE, 48);
         let stretched = StretchPassUniforms { local: [1.0, 2.0, 3.0, 4.0], ..StretchPassUniforms::default() };
         assert_eq!(bytes_of(&[stretched]).len(), 128);
         assert_eq!(stretched.floats()[4..8], [1.0, 2.0, 3.0, 4.0]);

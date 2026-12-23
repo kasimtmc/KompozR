@@ -1,15 +1,20 @@
-//! `cargo xtask shaders [--check]`: the GPU renderer's shaders (crates/core/kompoz-gpu/shaders/*.slang) compiled for
-//! every backend, into files that are committed
-//! (crates/core/kompoz-gpu/src/shaders/generated/): building KompozR needs none of the tools, only changing a shader
-//! does.
+//! `cargo xtask shaders [--check] [crate…]`: the shaders of KompozR's GPU renderer and of the libraries that draw
+//! through its plug-in path (each crate's `shaders/*.slang`: kompoz-gpu's, kompoz-video's) compiled for every backend,
+//! into files that are committed beside them (`<crate>/src/shaders/generated/`): building KompozR, or an app with any
+//! of its libraries, needs none of the tools, only changing a shader does.
+//!
+//! The crates are those of the workspace (crates/core/*, crates/libs/*) with a `shaders/` directory of `.slang`
+//! files, or those named: a package of them, or a crate's directory (a library of one's own outside this repository,
+//! whose generated module names `kompoz_gpu::shaders` as every library's does).
 //!
 //! Each entry point of each shader is compiled by Slang to SPIR-V 1.3 (Vulkan 1.1), checked by spirv-val, to MSL
 //! (Metal), to WGSL (WebGPU, rebound as the WebGPU backend binds it), to HLSL (Direct3D 11, rewritten as its
 //! backend compiles it: [`rewrite_hlsl`]) and (stage 20) to GLSL ES 3.00 (OpenGL ES 3 and WebGL 2: from a SPIR-V of
 //! its own through SPIRV-Cross, bound as kompoz-gpu-gles binds it: [`glsl_es`]; checked by glslang), as
-//! `{stem}-{entry}.{spv,metal,wgsl,hlsl,glsl}`; a generated `mod.rs` includes them (each form only on the targets that
-//! read it: [`FORMS`]), with each shader's version (what all its entry points compiled to, in eight bytes). `--check`
-//! compiles them elsewhere and fails if what is committed differs (CI).
+//! `{stem}-{entry}.{spv,metal,wgsl,hlsl,glsl}`; a generated `mod.rs` includes them as kompoz-gpu's `ShaderSource`s
+//! (each form only on the targets whose backends read it, and in the crate's tests: [`FORMS`]), with each shader's
+//! version (what all its entry points compiled to, in eight bytes) and the crate's. `--check` compiles them elsewhere and fails if what
+//! is committed differs (CI).
 //!
 //! Nothing is downloaded: Slang 2026.20's slangc is `KOMPOZ_SLANGC`, or
 //! ~/Projects/kompoz/third_party/.tools/slang-2026.20/bin/slangc where there is one; spirv-val is `KOMPOZ_SPIRV_VAL`,
@@ -28,8 +33,13 @@ const SLANG_VERSION: &str = "2026.20";
 /// SPIRV-Cross' tag the GLSL ES is written with (CI builds it from this tag's source, its checksum checked).
 const SPIRV_CROSS_TAG: &str = "vulkan-sdk-1.4.363.0";
 
-const SOURCES: &str = "crates/core/kompoz-gpu/shaders";
-const GENERATED: &str = "crates/core/kompoz-gpu/src/shaders/generated";
+/// Where a crate's shaders are (beside its Cargo.toml), and where what they compile to goes.
+const SOURCES: &str = "shaders";
+const GENERATED: &str = "src/shaders/generated";
+/// The workspace's directories of crates.
+const CRATE_DIRS: [&str; 2] = ["crates/core", "crates/libs"];
+/// The crate whose `shaders` module has `ShaderSource` (its own generated module names it `crate::shaders`).
+const GPU_CRATE: &str = "kompoz-gpu";
 
 /// What one entry point compiled to.
 struct Compiled {
@@ -53,20 +63,94 @@ struct Tools {
     glslang: PathBuf,
 }
 
-pub fn run(root: &Path, check: bool) -> Result<(), String> {
-    let tools = Tools { slangc: slangc()?, spirv_val: spirv_val()?, spirv_cross: spirv_cross()?, glslang: glslang()? };
-    let work = std::env::temp_dir().join(format!("kompoz-xtask-shaders-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&work);
-    fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    let result = generate(root, &tools, &work, check);
-    let _ = fs::remove_dir_all(&work);
-    result
+/// A crate with shaders: its package's name, its directory, and how it is shown (relative to the workspace when in
+/// it).
+struct ShaderCrate {
+    name: String,
+    dir: PathBuf,
+    shown: String,
 }
 
-/// Compiles every shader into `work`, then writes what changed into the generated directory (or, checking, lists
-/// what differs there).
-fn generate(root: &Path, tools: &Tools, work: &Path, check: bool) -> Result<(), String> {
-    let sources_dir = root.join(SOURCES);
+pub fn run(root: &Path, check: bool, named: &[&str]) -> Result<(), String> {
+    let crates = shader_crates(root, named)?;
+    let tools = Tools { slangc: slangc()?, spirv_val: spirv_val()?, spirv_cross: spirv_cross()?, glslang: glslang()? };
+    let work = std::env::temp_dir().join(format!("kompoz-xtask-shaders-{}", std::process::id()));
+    let mut stale = false;
+    for krate in &crates {
+        let _ = fs::remove_dir_all(&work);
+        fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+        let result = generate(krate, &tools, &work, check);
+        let _ = fs::remove_dir_all(&work);
+        stale |= !result?;
+    }
+    if stale {
+        return Err("run `cargo xtask shaders` and commit what it writes".to_string());
+    }
+    Ok(())
+}
+
+/// The crates whose shaders are compiled: those `named` (a package of the workspace's with shaders, or a crate's
+/// directory), else every crate of the workspace with a `shaders/` directory of `.slang` files.
+fn shader_crates(root: &Path, named: &[&str]) -> Result<Vec<ShaderCrate>, String> {
+    let has_shaders = |dir: &Path| {
+        fs::read_dir(dir.join(SOURCES))
+            .map(|d| d.flatten().any(|e| e.path().extension().is_some_and(|x| x == "slang")))
+            .unwrap_or(false)
+    };
+    let mut workspace = Vec::new();
+    for parent in CRATE_DIRS {
+        let Ok(entries) = fs::read_dir(root.join(parent)) else { continue };
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            if dir.join("Cargo.toml").is_file() && has_shaders(&dir) {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                workspace.push(ShaderCrate { shown: format!("{parent}/{name}"), name, dir });
+            }
+        }
+    }
+    workspace.sort_by(|a, b| a.shown.cmp(&b.shown));
+    if named.is_empty() {
+        return Ok(workspace);
+    }
+    let mut out = Vec::new();
+    for &n in named {
+        if let Some(i) = workspace.iter().position(|c| c.name == n) {
+            out.push(workspace.remove(i));
+            continue;
+        }
+        let dir = PathBuf::from(n);
+        if !dir.join("Cargo.toml").is_file() || !has_shaders(&dir) {
+            return Err(format!(
+                "{n}: neither a package of the workspace with shaders nor a crate's directory with a {SOURCES}/ \
+                 directory of .slang files"
+            ));
+        }
+        let name = package_name(&dir.join("Cargo.toml"))?;
+        out.push(ShaderCrate { name, shown: dir.display().to_string(), dir });
+    }
+    Ok(out)
+}
+
+/// The `name` of a manifest's `[package]`.
+fn package_name(manifest: &Path) -> Result<String, String> {
+    let text = fs::read_to_string(manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let mut in_package = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_package = line == "[package]";
+        } else if in_package
+            && let Some(value) = line.strip_prefix("name").and_then(|v| v.trim_start().strip_prefix('='))
+        {
+            return Ok(value.trim().trim_matches('"').to_string());
+        }
+    }
+    Err(format!("{}: no [package] name", manifest.display()))
+}
+
+/// Compiles a crate's shaders into `work`, then writes what changed into its generated directory (or, checking,
+/// lists what differs there): whether it was up to date.
+fn generate(krate: &ShaderCrate, tools: &Tools, work: &Path, check: bool) -> Result<bool, String> {
+    let sources_dir = krate.dir.join(SOURCES);
     let mut sources: Vec<PathBuf> = fs::read_dir(&sources_dir)
         .map_err(|e| format!("{}: {e}", sources_dir.display()))?
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -109,16 +193,17 @@ fn generate(root: &Path, tools: &Tools, work: &Path, check: bool) -> Result<(), 
         first.copy_from_slice(&digest[..8]);
         shaders.push((stem, compiled, u64::from_le_bytes(first)));
     }
-    files.push(("mod.rs".to_string(), module(&shaders).into_bytes()));
+    let source_path = if krate.name == GPU_CRATE { "crate::shaders" } else { "kompoz_gpu::shaders" };
+    files.push(("mod.rs".to_string(), module(&krate.shown, source_path, &shaders).into_bytes()));
 
-    let generated = root.join(GENERATED);
+    let generated = krate.dir.join(GENERATED);
     let expected: BTreeSet<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
     let present: Vec<String> = match fs::read_dir(&generated) {
         Ok(dir) => dir.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect(),
         Err(_) => Vec::new(),
     };
     let orphans: Vec<&String> = present.iter().filter(|name| !expected.contains(name.as_str())).collect();
-    let shown = |name: &str| format!("{GENERATED}/{name}");
+    let shown = |name: &str| format!("{}/{GENERATED}/{name}", krate.shown);
     if check {
         let mut stale: Vec<String> = files
             .iter()
@@ -126,14 +211,13 @@ fn generate(root: &Path, tools: &Tools, work: &Path, check: bool) -> Result<(), 
             .map(|(name, _)| shown(name))
             .collect();
         stale.extend(orphans.iter().map(|name| shown(name)));
-        if !stale.is_empty() {
-            for s in &stale {
-                eprintln!("out of date: {s}");
-            }
-            return Err("run `cargo xtask shaders` and commit what it writes".to_string());
+        for s in &stale {
+            eprintln!("out of date: {s}");
         }
-        println!("shaders: up to date");
-        return Ok(());
+        if stale.is_empty() {
+            println!("shaders: {} up to date", krate.name);
+        }
+        return Ok(stale.is_empty());
     }
     fs::create_dir_all(&generated).map_err(|e| format!("{}: {e}", generated.display()))?;
     for (name, data) in &files {
@@ -148,7 +232,7 @@ fn generate(root: &Path, tools: &Tools, work: &Path, check: bool) -> Result<(), 
         fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         println!("removed {}", shown(name));
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Slang's compiler: `KOMPOZ_SLANGC`, else the one under ~/Projects/kompoz/third_party/.tools; the pinned release.
@@ -849,35 +933,55 @@ fn rewrite_hlsl(
     Ok(format!("// Rewritten for Direct3D 11 by `cargo xtask shaders` (see its rewrite_hlsl).\n{head}{s}"))
 }
 
-/// Each form of an entry point's code in the generated `mod.rs`: its [`ShaderSource`] field, how it's included, its
-/// file's extension, and the targets whose backends read it (a binary includes only those: Vulkan's SPIR-V wherever
-/// there is Vulkan, Metal's MSL on Apple's systems, WebGPU's WGSL on the web, Direct3D 11's HLSL on Windows, (stage
-/// 20) OpenGL ES 3's GLSL ES on Linux, Android and the web where kompoz-gpu's `gles` feature is on (kompoz-gpu-gles
-/// enables it); the crate's tests, which check them, include all five). device::ShaderCode's fields are under the
-/// same cfgs (its `glsl` on those targets whatever the feature: empty without it).
-const FORMS: [(&str, &str, &str, &str); 5] = [
-    ("spirv", "include_bytes", "spv", "not(any(target_family = \"wasm\", target_vendor = \"apple\"))"),
-    ("msl", "include_str", "metal", "target_vendor = \"apple\""),
-    ("wgsl", "include_str", "wgsl", "target_family = \"wasm\""),
-    ("hlsl", "include_str", "hlsl", "windows"),
+/// Each form of an entry point's code in the generated `mod.rs`: its `ShaderSource` field, how it's included, its
+/// file's extension, what it is where it isn't included, and the targets whose backends read it: Vulkan's SPIR-V
+/// wherever there is Vulkan, Metal's MSL on Apple's systems, WebGPU's WGSL on the web, Direct3D 11's HLSL on Windows,
+/// (stage 20) OpenGL ES 3's GLSL ES on Linux, Android and the web. A form is included only there (and in the crate's
+/// own tests, which check them all): elsewhere it is empty, so a crate's build reads and keeps no other form. The
+/// fields themselves are under no cfg, so a library's generated module builds a `ShaderSource` as kompoz-gpu's does;
+/// `ShaderSource::code()` makes a device's code of the target's forms (GLSL ES only with kompoz-gpu's `gles` feature:
+/// kompoz-gpu's own module includes it only then, [`GLES_FEATURE`]).
+const FORMS: [(&str, &str, &str, &str, &str); 5] = [
+    ("spirv", "include_bytes", "spv", "&[]", "not(any(target_family = \"wasm\", target_vendor = \"apple\"))"),
+    ("msl", "include_str", "metal", "\"\"", "target_vendor = \"apple\""),
+    ("wgsl", "include_str", "wgsl", "\"\"", "target_family = \"wasm\""),
+    ("hlsl", "include_str", "hlsl", "\"\"", "windows"),
     (
         "glsl",
         "include_str",
         "glsl",
-        "all(feature = \"gles\", any(target_os = \"linux\", target_os = \"android\", target_family = \"wasm\"))",
+        "\"\"",
+        "any(target_os = \"linux\", target_os = \"android\", target_family = \"wasm\")",
     ),
 ];
 
-/// The generated `mod.rs`: each entry point's code (a [`ShaderSource`] of the files, each form under the cfg of the
-/// targets that read it: [`FORMS`]), and each shader's version.
-fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
-    let mut s = String::from(
-        "// Generated by `cargo xtask shaders` from crates/core/kompoz-gpu/shaders/*.slang: don't edit, run it.\n\
+/// kompoz-gpu's `gles` feature, which its own module's GLSL ES is under too (a library's can't name another crate's
+/// feature: its GLSL ES is in its build on those targets, and `code()` leaves it out of a binary without `gles`).
+const GLES_FEATURE: &str = "feature = \"gles\"";
+
+/// What a crate's shaders all compiled to in eight bytes: their versions folded (FNV-1a's step, in the shaders'
+/// order).
+fn crate_version(versions: impl IntoIterator<Item = u64>) -> u64 {
+    let mut out = 0xcbf2_9ce4_8422_2325_u64;
+    for v in versions {
+        out = (out ^ v).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    out
+}
+
+/// A crate's generated `mod.rs` (`shown`: its directory; `source_path`: the module that has `ShaderSource` and
+/// `InterfaceNames`): each entry point's code (a `ShaderSource` of the files: [`FORMS`]) and what its SPIR-V's
+/// stripped debug names called its interface (for the crate's tests), each shader's version, every entry point, and
+/// the crate's version.
+fn module(shown: &str, source_path: &str, shaders: &[(String, Vec<Compiled>, u64)]) -> String {
+    let mut s = format!(
+        "// Generated by `cargo xtask shaders` from {shown}/shaders/*.slang: don't edit, run it.\n\
          \n\
-         use super::ShaderSource;\n\
+         use {source_path}::ShaderSource;\n\
          #[cfg(test)]\n\
-         use super::InterfaceNames;\n",
+         use {source_path}::InterfaceNames;\n",
     );
+    let mut all = Vec::new();
     for (stem, compiled, version) in shaders {
         for c in compiled {
             let name = format!("{}_{}", stem.to_uppercase(), screaming(&c.entry));
@@ -888,9 +992,17 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
                 stage = c.stage,
                 entry = c.entry,
             ));
-            for (field, include, extension, targets) in FORMS {
+            for (field, include, extension, empty, targets) in FORMS {
+                let targets = if field == "glsl" && source_path.starts_with("crate::") {
+                    format!("all({GLES_FEATURE}, {targets})")
+                } else {
+                    targets.to_string()
+                };
+                let ty = if field == "spirv" { "&[u8]" } else { "&str" };
                 s.push_str(&format!(
-                    "    #[cfg(any(test, {targets}))]\n    {field}: {include}!(\"{file}.{extension}\"),\n"
+                    "    {field}: {{\n        #[cfg(any(test, {targets}))]\n        let code: {ty} = \
+                     {include}!(\"{file}.{extension}\");\n        #[cfg(not(any(test, {targets})))]\n        let code: \
+                     {ty} = {empty};\n        code\n    }},\n"
                 ));
             }
             s.push_str(&format!("    entry: \"{}\",\n}};\n", c.entry));
@@ -908,6 +1020,7 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
                 s.push_str(&format!("        ({id}, {member}, {n:?}),\n"));
             }
             s.push_str("    ],\n};\n");
+            all.push(name);
         }
         s.push_str(&format!(
             "\n/// What {stem}.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their \
@@ -917,6 +1030,17 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
             stem.to_uppercase()
         ));
     }
+    s.push_str(&format!(
+        "\n/// Every entry point above (what the crate's tests check each form of).\n\
+         pub const ENTRY_POINTS: [ShaderSource; {}] = [{}];\n",
+        all.len(),
+        all.join(", ")
+    ));
+    s.push_str(&format!(
+        "\n/// All the shaders above in eight bytes (their versions folded): pipelines made from other code aren't these.\n\
+         pub const VERSION: u64 = 0x{:016x};\n",
+        crate_version(shaders.iter().map(|(_, _, v)| *v))
+    ));
     s
 }
 
@@ -1063,6 +1187,23 @@ mod tests {
         // A module that isn't one, or is cut in an instruction: an error.
         assert!(spirv_words(&bytes[..bytes.len() - 8]).is_err() && spirv_words(&bytes[..bytes.len() - 2]).is_err());
         assert!(spirv_words(&[0; 20]).is_err());
+    }
+
+    #[test]
+    fn every_crate_with_shaders_is_the_shaders_jobs() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let crates = super::shader_crates(root, &[]).unwrap();
+        let names: Vec<&str> = crates.iter().map(|c| c.name.as_str()).collect();
+        // (CI's shaders job runs when one of them changes: affected.rs' table)
+        assert_eq!(names, crate::affected::SHADER_CRATES);
+        assert_eq!(crates[1].shown, "crates/libs/kompoz-video");
+        // One named, by its package or its directory.
+        let named = super::shader_crates(root, &["kompoz-video"]).unwrap();
+        assert_eq!(named.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["kompoz-video"]);
+        let dir = root.join("crates/libs/kompoz-video");
+        let by_dir = super::shader_crates(root, &[dir.to_str().unwrap()]).unwrap();
+        assert_eq!(by_dir[0].name, "kompoz-video");
+        assert!(super::shader_crates(root, &["kompoz-ui"]).is_err());
     }
 
     #[test]

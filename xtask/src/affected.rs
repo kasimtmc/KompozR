@@ -284,6 +284,9 @@ const MIRI: &[&str] = &[
 const FEATURES: &[&str] = &["kompoz", "counter", "counter-kotlin", "filekit", "videowindow", "webview", "showcase"];
 const NATIVE_LAYER_SCRIPT: &str = "scripts/check-native-layer.py";
 const WINDOWS_CLEAR_DESKTOP: &str = "scripts/windows-clear-desktop.ps1";
+/// The crates with shaders of their own (`shaders/*.slang`, compiled by `cargo xtask shaders`): the renderer's and
+/// the video plug-in's.
+pub(crate) const SHADER_CRATES: &[&str] = &["kompoz-gpu", "kompoz-video"];
 /// The gpu job's: the renderer's and the video plug-in's goldens, the app core and the video surface, the Counters'
 /// and the showcase's headless runs (the showcase shows every library: its pages against their approved pictures).
 const GPU: &[&str] = &[
@@ -379,8 +382,8 @@ pub(crate) const JOBS: &[Job] = &[
         ],
     },
     Job { name: "gpu", covers: &[Covers::Packages(Linux, GPU)] },
-    // (the .slang sources are kompoz-gpu's)
-    Job { name: "shaders", covers: &[Covers::Packages(Linux, &["kompoz-gpu"])] },
+    // (the crates with .slang sources: xtask/src/shaders.rs compiles each crate's shaders/)
+    Job { name: "shaders", covers: &[Covers::Packages(Linux, SHADER_CRATES)] },
     Job { name: "miri", covers: &[Covers::Packages(Linux, MIRI)] },
     // (the language server's tests; the Kotlin Counter's `cargo xtask check`, through its shadow project)
     Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp", "counter-kotlin"])] },
@@ -1231,7 +1234,7 @@ const STEP_APPS: &[(&str, &[&str])] = &[
     ("cargo xtask windows-dist showcase", &["showcase"]),
     ("cargo xtask package ", &["showcase"]),
     ("cargo xtask features --chunk", FEATURES),
-    ("cargo xtask shaders", &["kompoz-gpu"]),
+    ("cargo xtask shaders", SHADER_CRATES),
     ("cargo xtask budgets --size", &["counter"]),
     ("cargo xtask budgets --apk", &["counter"]),
     ("cargo xtask android ci-emulator", &["showcase"]),

@@ -5,6 +5,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Video's shaders in the video library; a library's own shaders (stage 20, breaking)
+
+- The video conversion's shaders (`video.slang`: a decoder's YCbCr, NV12, P010… frame made RGB, HDR tone mapped,
+  the colour transform's LUT) moved from kompoz-gpu into kompoz-video (`crates/libs/kompoz-video/shaders`, compiled
+  into its own `src/shaders/generated/`) for every backend — Vulkan's SPIR-V, Metal's MSL, Direct3D 11's HLSL,
+  WebGPU's WGSL, OpenGL ES 3 / WebGL 2's GLSL ES —, compiled to the same code as before: an app without video builds
+  none of them and carries none (the counter's stripped release binary on Linux 16,039,360 → 16,012,144 bytes; the
+  conversion's code was already left out of it by the linker, the present pass is smaller). The window's present pass (HDR10, scRGB,
+  extended linear, Display P3), which video's shader held as well, is the core's own `present.slang` (`PRESENT_VS`,
+  `PRESENT_FS`, `PresentUniforms`: three float4s, not video's eight).
+- A library that draws through the renderer's plug-in path brings its shaders itself (documented in
+  `kompoz_gpu::shaders`): `shaders/*.slang` beside its `Cargo.toml`, compiled by `cargo xtask shaders` (every crate
+  of the workspace with a `shaders/` directory, or `cargo xtask shaders <package or directory>`; `--check` for each)
+  into committed files, so building it needs no shader compiler; the generated `ShaderSource` consts made a device's
+  code by `code()`, which keeps only the target's forms (GLSL ES only with kompoz-gpu's `gles`); its pipelines made
+  on its own `ContentState`. `ShaderSource`'s fields are no longer under the targets' cfgs (a generated module
+  includes each form only on the targets that read it and in its crate's tests, empty elsewhere: a library's builds
+  it as kompoz-gpu's does); `ShaderSource::check_forms`, `Interface` (an entry point's
+  SPIR-V interface: `instance_fields`, `uniform_members`, `spec_ids`), `InterfaceNames`, `laid_out` and
+  `shader_name` are public for a library's tests; each generated module has `ENTRY_POINTS` and `VERSION`.
+- Breaking: `kompoz_gpu::shaders::{VIDEO_VS, VIDEO_FS, VIDEO_PRESENT, VIDEO_VERSION, VIDEO_*_NAMES}` are gone (the
+  video library's own now), `VideoPassUniforms` is `kompoz_video::draw::VideoPassUniforms`.
+
 ### The app's icon, independent of its windows: its own, a window's, a tray icon's (stage 20)
 
 - The app's icon — what its notifications show where the system knows none of its own for it (Linux's `image-data`

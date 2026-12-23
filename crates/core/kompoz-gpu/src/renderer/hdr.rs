@@ -4,7 +4,8 @@
 //! the window in an HDR color space: [`Renderer::hdr_content`], marked by the plug-ins that draw such content,
 //! [`ContentContext::set_hdr`](super::ContentContext::set_hdr)), and what the platform shows encoded by
 //! [`Renderer::present_hdr`] (scRGB, extended linear, HDR10's PQ). SDR content is the same in both: the UI's colors
-//! are blended as they are stored either way. (Decoded video frames are drawn by the kompoz-video library's plug-in.)
+//! are blended as they are stored either way. (Decoded video frames are drawn by the kompoz-video library's plug-in, with shaders of its own; the present
+//! pass is present.slang's.)
 
 use super::{Pass, Renderer};
 pub use crate::device::HdrEncoding;
@@ -12,13 +13,13 @@ use crate::device::{
     BlendState, ClearColor, Filter, Format, IRect, Pipeline, PipelineDesc, PipelineId, Sampler, ShaderCode, TextureId,
     VertexAttribute, VertexFormat,
 };
-use crate::shaders::{QUAD_VERTICES, VIDEO_PRESENT, VIDEO_VS, VideoPassUniforms, to_clip};
+use crate::shaders::{PRESENT_FS, PRESENT_VS, PresentUniforms, QUAD_VERTICES, bytes_of, to_clip};
 use kompoz_graphics::colorimetry::HdrMetadata;
 use kompoz_runtime::timing::{self, Part};
 use std::collections::HashMap;
 
-static PRESENT_VERTEX: ShaderCode = VIDEO_VS.code();
-static PRESENT_FRAGMENT: ShaderCode = VIDEO_PRESENT.code();
+static PRESENT_VERTEX: ShaderCode = PRESENT_VS.code();
+static PRESENT_FRAGMENT: ShaderCode = PRESENT_FS.code();
 
 /// What the renderer draws video for (the platform's, each frame: [`Renderer::set_video_target`]).
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -50,7 +51,7 @@ impl Default for VideoTarget {
 #[derive(Debug)]
 pub(super) struct PresentDraw {
     pub(super) frame: TextureId,
-    pub(super) uniforms: VideoPassUniforms,
+    pub(super) uniforms: PresentUniforms,
 }
 
 /// The renderer's HDR state.
@@ -89,23 +90,17 @@ impl Renderer {
     /// `target` (the swapchain's image in an HDR color space) as `encoding` says, turned by `quarter_turns`
     /// (clockwise, as [`blit`](Renderer::blit) turns), all of it. A pass of its own, outside targets.
     pub fn present_hdr(&mut self, frame: TextureId, target: TextureId, quarter_turns: i32, encoding: HdrEncoding) {
-        let uniforms = VideoPassUniforms {
+        let encoding = match encoding {
+            HdrEncoding::ScRgb => 0.0,
+            HdrEncoding::ExtendedLinear => 1.0,
+            HdrEncoding::Pq => 2.0,
+            HdrEncoding::ExtendedSrgb => 3.0,
+            HdrEncoding::DisplayP3 => 4.0,
+        };
+        let uniforms = PresentUniforms {
+            to_clip: [0.0; 4], // (the target's, as the pass runs)
             map: [0.0, 0.0, 1.0, 1.0],
-            chroma: [0.0, 0.0, 1.0, (quarter_turns & 3) as f32],
-            tone: [
-                match encoding {
-                    HdrEncoding::ScRgb => 0.0,
-                    HdrEncoding::ExtendedLinear => 1.0,
-                    HdrEncoding::Pq => 2.0,
-                    HdrEncoding::ExtendedSrgb => 3.0,
-                    HdrEncoding::DisplayP3 => 4.0,
-                },
-                0.0,
-                0.0,
-                0.0,
-            ],
-            extra: [self.hdr.target.sdr_white_nits, 1.0, 0.0, 0.0],
-            ..VideoPassUniforms::default()
+            encode: [encoding, self.hdr.target.sdr_white_nits, (quarter_turns & 3) as f32, 0.0],
         };
         let mut pass = Pass::new(target, None);
         pass.present = Some(PresentDraw { frame, uniforms });
@@ -138,7 +133,7 @@ impl Renderer {
         let buffer = self.device.write_frame_data(&instance, 16);
         let mut uniforms = draw.uniforms;
         uniforms.to_clip = to_clip(w as f32, h as f32, self.device.clip_y_down());
-        let bytes: Vec<u8> = uniforms.floats().iter().flat_map(|v| v.to_ne_bytes()).collect();
+        let bytes = bytes_of(&[uniforms]);
         // (texel for pixel)
         let sampler = Sampler { filter: Filter::Nearest, ..Sampler::default() };
         self.device.begin_pass(target, Some(ClearColor::TRANSPARENT), &[draw.frame], None);
