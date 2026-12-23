@@ -1,0 +1,953 @@
+# KompozR's core and libraries
+
+<!-- Written by `cargo xtask catalog` from the crates' manifests and sources: don't edit by hand. -->
+
+`kompoz`, the umbrella crate, is KompozR's core alone; each KompozR library is one of its features, which an app turns on in its manifest (`kompoz = { …, features = ["material3", "navigation"] }`) or with `kompoz add material3 navigation`. Nothing an app hasn't turned on is built, linked or packaged. Each library below says its feature, its crates, where its names are in Rust (through the umbrella: `kompoz::material3`) and in Kotlin (its package: `dev.kompozr.material3`), what it follows in Compose or AndroidX, what else it turns on, whether `use kompoz::prelude::*` brings its names, its public submodules, its Android module and permissions, the system libraries it loads, and the guide's chapter on it. How to bring a library's names, a submodule's or one item into a file: the guide's [Bringing names in](guide/en/01-getting-started.md#bringing-names-in). Each composable, modifier and state function of every crate: [the components list](components.md).
+
+This file is written by `cargo xtask catalog` from the crates' manifests, the umbrella's table of libraries and its prelude, the crates' sources and the API index (CI checks it), so it is what the crates have; what a crate doesn't record isn't here. Türkçesi: [catalog.tr.md](catalog.tr.md).
+
+## The libraries at a glance
+
+| Feature | Crates | Rust | Kotlin | Turns on |
+|---|---|---|---|---|
+| [`test`](#test) | `kompoz-test` | `kompoz::test` | `dev.kompozr.test` |  |
+| [`material3`](#material3) | `kompoz-material3`, `kompoz-material3-ripple` | `kompoz::material3`, `kompoz::material3_ripple` | `dev.kompozr.material3`, `dev.kompozr.material3.ripple` | `material-ripple` |
+| [`material-ripple`](#material-ripple) | `kompoz-material-ripple` | `kompoz::material_ripple` | `dev.kompozr.material.ripple` |  |
+| [`icons`](#icons) | `kompoz-material-icons-core`, `kompoz-material-icons-extended` | `kompoz::material_icons_core`, `kompoz::material_icons_extended` | `dev.kompozr.material.icons.core`, `dev.kompozr.material.icons.extended` |  |
+| [`material3-adaptive`](#material3-adaptive) | `kompoz-material3-adaptive`, `kompoz-material3-adaptive-navigation-suite` | `kompoz::material3_adaptive`, `kompoz::material3_adaptive_navigation_suite` | `dev.kompozr.material3.adaptive`, `dev.kompozr.material3.adaptive.navigation.suite` | `material3` |
+| [`navigation`](#navigation) | `kompoz-navigation` | `kompoz::navigation` | `dev.kompozr.navigation` |  |
+| [`navigation3`](#navigation3) | `kompoz-navigation3` | `kompoz::navigation3` | `dev.kompozr.navigation3` |  |
+| [`resources`](#resources) | `kompoz-resources`, `kompoz-animation-graphics` | `kompoz::resources`, `kompoz::animation_graphics` | `dev.kompozr.resources`, `dev.kompozr.animation.graphics` |  |
+| [`coil`](#coil) | `kompoz-coil` | `kompoz::coil` | `dev.kompozr.coil` |  |
+| [`vico`](#vico) | `kompoz-vico` | `kompoz::vico` | `dev.kompozr.vico` | `material3` |
+| [`markdown`](#markdown) | `kompoz-markdown` | `kompoz::markdown` | `dev.kompozr.markdown` | `coil`, `material3` |
+| [`richtext`](#richtext) | `kompoz-richtext` | `kompoz::richtext` | `dev.kompozr.richtext` | `markdown`, `material3` |
+| [`chiptextfield`](#chiptextfield) | `kompoz-chiptextfield` | `kompoz::chiptextfield` | `dev.kompozr.chiptextfield` | `material3`, `icons` |
+| [`placeholder`](#placeholder) | `kompoz-placeholder` | `kompoz::placeholder` | `dev.kompozr.placeholder` | `material3` |
+| [`shimmer`](#shimmer) | `kompoz-shimmer` | `kompoz::shimmer` | `dev.kompozr.shimmer` |  |
+| [`sonner`](#sonner) | `kompoz-sonner` | `kompoz::sonner` | `dev.kompozr.sonner` | `material3`, `icons` |
+| [`unstyled`](#unstyled) | `kompoz-unstyled` | `kompoz::unstyled` | `dev.kompozr.unstyled` |  |
+| [`reorderable`](#reorderable) | `kompoz-reorderable` | `kompoz::reorderable` | `dev.kompozr.reorderable` |  |
+| [`splitpane`](#splitpane) | `kompoz-splitpane` | `kompoz::splitpane` | `dev.kompozr.splitpane` | `material3` |
+| [`jewel`](#jewel) | `kompoz-jewel` | `kompoz::jewel` | `dev.kompozr.jewel` | `material3`, `icons` |
+| [`datatable`](#datatable) | `kompoz-datatable` | `kompoz::datatable` | `dev.kompozr.datatable` | `material3`, `icons` |
+| [`zoomable`](#zoomable) | `kompoz-zoomable` | `kompoz::zoomable` | `dev.kompozr.zoomable` |  |
+| [`ratingbar`](#ratingbar) | `kompoz-ratingbar` | `kompoz::ratingbar` | `dev.kompozr.ratingbar` |  |
+| [`kotstep`](#kotstep) | `kompoz-kotstep` | `kompoz::kotstep` | `dev.kompozr.kotstep` | `material3`, `icons` |
+| [`fluent`](#fluent) | `kompoz-fluent` | `kompoz::fluent` | `dev.kompozr.fluent` | `material3`, `icons` |
+| [`colorpicker`](#colorpicker) | `kompoz-colorpicker` | `kompoz::colorpicker` | `dev.kompozr.colorpicker` |  |
+| [`qr`](#qr) | `kompoz-qr` | `kompoz::qr` | `dev.kompozr.qr` | `camera`, `material3`, `icons` |
+| [`scaling`](#scaling) | `kompoz-scaling` | `kompoz::scaling` | `dev.kompozr.scaling` | `material3`, `material3-adaptive`, `icons` |
+| [`motion`](#motion) | `kompoz-motion` | `kompoz::motion` | `dev.kompozr.motion` | `material3` |
+| [`webview`](#webview) | `kompoz-webview` | `kompoz::webview` | `dev.kompozr.webview` |  |
+| [`filekit`](#filekit) | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` |  |
+| [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
+| [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
+| [`video`](#video) | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
+| [`media`](#media) | `kompoz-media`, `kompoz-media-engine`, `kompoz-media-player`, `kompoz-audio-player`, `kompoz-media-effect`, `kompoz-media-transformer` | `kompoz::media`, `kompoz::media_engine`, `kompoz::media_player`, `kompoz::audio_player`, `kompoz::media_effect`, `kompoz::media_transformer` | `dev.kompozr.media.engine`, `dev.kompozr.media.player`, `dev.kompozr.audio.player`, `dev.kompozr.media.effect`, `dev.kompozr.media.transformer` | `video`, `filekit` |
+| [`media-exoplayer`](#media-exoplayer) | `kompoz-media-exoplayer` | `kompoz::media_exoplayer` |  | `media` |
+| [`media-streaming`](#media-streaming) | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
+| [`media-control`](#media-control) | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
+| [`secrets`](#secrets) | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
+| [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
+| [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
+| [`authentication`](#authentication) | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
+| [`haptics`](#haptics) | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
+| [`camera`](#camera) | `kompoz-camera` | `kompoz::camera` | `dev.kompozr.camera` |  |
+| [`single-instance`](#single-instance) | `kompoz-single-instance` | `kompoz::single_instance` | `dev.kompozr.single.instance` |  |
+| [`notifications`](#notifications) | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
+| [`tray`](#tray) | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
+| [`gles`](#gles) | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
+
+## The core
+
+`kompoz` with no feature: these crates, always there (in KompozR's repository under `crates/core/`). The macros' crates have no module of the umbrella: an app uses their attributes and macros (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) from `kompoz` and its prelude.
+
+### kompoz-runtime
+
+*KompozR's composition runtime: snapshots, the group tree, scopes and smart recomposition, remember, effects, composition locals; Kotlin's standard library for the Kotlin syntax, the environment, clocks and thread-locals every crate shares*
+
+- Rust `kompoz::runtime` · Kotlin `dev.kompozr.runtime`
+- **Counterpart:** androidx.compose.runtime (+ runtime-saveable)
+- **In `kompoz::prelude`:** every name of its root
+- **Public submodules:** `clock` (`kompoz::runtime::clock`, `dev.kompozr.runtime.clock`); `environment` (`kompoz::runtime::environment`, `dev.kompozr.runtime.environment`); `kt` (`kompoz::runtime::kt`, `dev.kompozr.runtime.kt`); `timing` (`kompoz::runtime::timing`, `dev.kompozr.runtime.timing`); `tls` (`kompoz::runtime::tls`, in Kotlin its names are the package's)
+
+### kompoz-coroutines
+
+*KompozR's coroutines on the UI thread: a frame-clock dispatcher, jobs and structured concurrency, LaunchedEffect, flows, channels*
+
+- Rust `kompoz::coroutines` · Kotlin `dev.kompozr.coroutines`
+- **Counterpart:** kotlinx.coroutines (Flow, Job, delay)
+- **In `kompoz::prelude`:** every name of its root
+- **Public submodules:** `sync` (`kompoz::coroutines::sync`, `dev.kompozr.coroutines.sync`)
+
+### kompoz-graphics
+
+*KompozR's graphics foundations: units and geometry, colors and color spaces, HCT and dynamic color, paths and their effects, brushes, shapes, vector images, bitmaps, image files decoded and written (ICC profiles, Ultra HDR gain maps, animated GIF and WebP), the colorimetry shared with video, other APIs' buffers a GPU device imports*
+
+- Rust `kompoz::graphics` · Kotlin `dev.kompozr.graphics`
+- **Counterpart:** androidx.compose.ui.graphics, ui.geometry, ui.unit
+- **In `kompoz::prelude`:** every name of its root
+- **Public submodules:** `brush` (`kompoz::graphics::brush`, `dev.kompozr.graphics.brush`); `color` (`kompoz::graphics::color`, `dev.kompozr.graphics.color`); `colorimetry` (`kompoz::graphics::colorimetry`, `dev.kompozr.graphics.colorimetry`); `colorspace` (`kompoz::graphics::colorspace`, `dev.kompozr.graphics.colorspace`); `constraints` (`kompoz::graphics::constraints`, `dev.kompozr.graphics.constraints`); `draw_style` (`kompoz::graphics::draw_style`, `dev.kompozr.graphics.draw_style`); `external` (`kompoz::graphics::external`, `dev.kompozr.graphics.external`); `geometry` (`kompoz::graphics::geometry`, `dev.kompozr.graphics.geometry`); `image` (`kompoz::graphics::image`, in Kotlin its names are the package's); `material_color` (`kompoz::graphics::material_color`, in Kotlin its names are the package's); `material_shapes` (`kompoz::graphics::material_shapes`, in Kotlin its names are the package's); `matrix` (`kompoz::graphics::matrix`, `dev.kompozr.graphics.matrix`); `path` (`kompoz::graphics::path`, in Kotlin its names are the package's); `projective` (`kompoz::graphics::projective`, in Kotlin its names are the package's); `shadow` (`kompoz::graphics::shadow`, `dev.kompozr.graphics.shadow`); `shape` (`kompoz::graphics::shape`, `dev.kompozr.graphics.shape`); `stretch` (`kompoz::graphics::stretch`, `dev.kompozr.graphics.stretch`); `unit` (`kompoz::graphics::unit`, `dev.kompozr.graphics.unit`); `vector` (`kompoz::graphics::vector`, in Kotlin its names are the package's)
+
+### kompoz-text
+
+*KompozR's text (androidx.compose.ui.text): fonts, shaping, bidirectional text, line breaking, paragraphs, AnnotatedString, TextMeasurer*
+
+- Rust `kompoz::text` · Kotlin `dev.kompozr.text`
+- **Counterpart:** androidx.compose.ui.text
+- **In `kompoz::prelude`:** every name of its root
+- **Public submodules:** `annotated_string` (`kompoz::text::annotated_string`, `dev.kompozr.text.annotated_string`); `bidi` (`kompoz::text::bidi`, `dev.kompozr.text.bidi`); `draw` (`kompoz::text::draw`, in Kotlin its names are the package's); `font` (`kompoz::text::font`, in Kotlin its names are the package's); `input` (`kompoz::text::input`, `dev.kompozr.text.input`); `intl` (`kompoz::text::intl`, `dev.kompozr.text.intl`); `line_break` (`kompoz::text::line_break`, `dev.kompozr.text.line_break`); `link` (`kompoz::text::link`, `dev.kompozr.text.link`); `multi_paragraph` (`kompoz::text::multi_paragraph`, in Kotlin its names are the package's); `normalize` (`kompoz::text::normalize`, `dev.kompozr.text.normalize`); `paragraph` (`kompoz::text::paragraph`, `dev.kompozr.text.paragraph`); `paragraph_style` (`kompoz::text::paragraph_style`, `dev.kompozr.text.paragraph_style`); `placeholder` (`kompoz::text::placeholder`, in Kotlin its names are the package's); `platform_style` (`kompoz::text::platform_style`, `dev.kompozr.text.platform_style`); `range` (`kompoz::text::range`, `dev.kompozr.text.range`); `segment` (`kompoz::text::segment`, `dev.kompozr.text.segment`); `shape` (`kompoz::text::shape`, `dev.kompozr.text.shape`); `span_style` (`kompoz::text::span_style`, `dev.kompozr.text.span_style`); `style` (`kompoz::text::style`, `dev.kompozr.text.style`); `text_granularity` (`kompoz::text::text_granularity`, in Kotlin its names are the package's); `text_layout_result` (`kompoz::text::text_layout_result`, in Kotlin its names are the package's); `text_measurer` (`kompoz::text::text_measurer`, `dev.kompozr.text.text_measurer`); `text_style` (`kompoz::text::text_style`, `dev.kompozr.text.text_style`); `word_boundary` (`kompoz::text::word_boundary`, `dev.kompozr.text.word_boundary`)
+
+### kompoz-ui
+
+*KompozR's UI core (androidx.compose.ui): layout nodes, modifier node chains, measure and layout, intrinsics, alignment lines, drawing, semantics, the host, and what an app asks of its platform (focus and input, clipboard, drag and drop, autofill, back, windows, haptics, the authentication prompt)*
+
+- Rust `kompoz::ui` · Kotlin `dev.kompozr.ui`
+- **Counterpart:** androidx.compose.ui
+- **In `kompoz::prelude`:** every name of its root
+- **Public submodules:** `activity_window` (`kompoz::ui::activity_window`, `dev.kompozr.ui.activity_window`); `alignment` (`kompoz::ui::alignment`, in Kotlin its names are the package's); `autofill` (`kompoz::ui::autofill`, `dev.kompozr.ui.autofill`); `back` (`kompoz::ui::back`, `dev.kompozr.ui.back`); `clipboard` (`kompoz::ui::clipboard`, `dev.kompozr.ui.clipboard`); `clipboard_watch` (`kompoz::ui::clipboard_watch`, `dev.kompozr.ui.clipboard_watch`); `configuration` (`kompoz::ui::configuration`, `dev.kompozr.ui.configuration`); `display_list` (`kompoz::ui::display_list`, `dev.kompozr.ui.display_list`); `draganddrop` (`kompoz::ui::draganddrop`, `dev.kompozr.ui.draganddrop`); `draw` (`kompoz::ui::draw`, `dev.kompozr.ui.draw`); `focus` (`kompoz::ui::focus`, `dev.kompozr.ui.focus`); `graphics_context` (`kompoz::ui::graphics_context`, `dev.kompozr.ui.graphics_context`); `host` (`kompoz::ui::host`, `dev.kompozr.ui.host`); `idle` (`kompoz::ui::idle`, `dev.kompozr.ui.idle`); `infinite_animation_policy` (`kompoz::ui::infinite_animation_policy`, `dev.kompozr.ui.infinite_animation_policy`); `input` (`kompoz::ui::input`, `dev.kompozr.ui.input`); `layout` (`kompoz::ui::layout`, `dev.kompozr.ui.layout`); `media_query` (`kompoz::ui::media_query`, `dev.kompozr.ui.media_query`); `modifier` (`kompoz::ui::modifier`, `dev.kompozr.ui.modifier`); `motion_duration_scale` (`kompoz::ui::motion_duration_scale`, in Kotlin its names are the package's); `node` (`kompoz::ui::node`, in Kotlin its names are the package's); `permissions` (`kompoz::ui::permissions`, `dev.kompozr.ui.permissions`); `platform` (`kompoz::ui::platform`, `dev.kompozr.ui.platform`); `platform_text_input` (`kompoz::ui::platform_text_input`, `dev.kompozr.ui.platform_text_input`); `platform_text_layout` (`kompoz::ui::platform_text_layout`, `dev.kompozr.ui.platform_text_layout`); `semantics` (`kompoz::ui::semantics`, in Kotlin its names are the package's); `shell` (`kompoz::ui::shell`, `dev.kompozr.ui.shell`); `single_instance` (`kompoz::ui::single_instance`, `dev.kompozr.ui.single_instance`); `spatial` (`kompoz::ui::spatial`, `dev.kompozr.ui.spatial`); `state` (`kompoz::ui::state`, `dev.kompozr.ui.state`); `strings` (`kompoz::ui::strings`, `dev.kompozr.ui.strings`); `text` (`kompoz::ui::text`, `dev.kompozr.ui.text`); `text_input` (`kompoz::ui::text_input`, `dev.kompozr.ui.text_input`); `tooling` (`kompoz::ui::tooling`, in Kotlin its names are the package's); `unit` (`kompoz::ui::unit`, `dev.kompozr.ui.unit`); `user_dirs` (`kompoz::ui::user_dirs`, `dev.kompozr.ui.user_dirs`); `util` (`kompoz::ui::util`, `dev.kompozr.ui.util`); `window` (`kompoz::ui::window`, `dev.kompozr.ui.window`)
+
+### kompoz-foundation
+
+*KompozR's foundation (androidx.compose.foundation and foundation.layout): Box, Row, Column, Spacer, arrangements, padding and size modifiers, clickables, focusables, interactions and indications, BasicText with its links, inline content and auto size*
+
+- Rust `kompoz::foundation` · Kotlin `dev.kompozr.foundation`
+- **Counterpart:** androidx.compose.foundation
+- **In `kompoz::prelude`:** its prelude, `kompoz_foundation::prelude`
+- **Public submodules:** `basic_marquee` (`kompoz::foundation::basic_marquee`, `dev.kompozr.foundation.basic_marquee`); `basic_tooltip` (`kompoz::foundation::basic_tooltip`, `dev.kompozr.foundation.basic_tooltip`); `clickable` (`kompoz::foundation::clickable`, `dev.kompozr.foundation.clickable`); `clip_scrollable_container` (`kompoz::foundation::clip_scrollable_container`, `dev.kompozr.foundation.clip_scrollable_container`); `content` (`kompoz::foundation::content`, `dev.kompozr.foundation.content`); `context_menu` (`kompoz::foundation::context_menu`, `dev.kompozr.foundation.context_menu`); `draganddrop` (`kompoz::foundation::draganddrop`, `dev.kompozr.foundation.draganddrop`); `external_surface` (`kompoz::foundation::external_surface`, `dev.kompozr.foundation.external_surface`); `focusable` (`kompoz::foundation::focusable`, `dev.kompozr.foundation.focusable`); `focused_bounds` (`kompoz::foundation::focused_bounds`, `dev.kompozr.foundation.focused_bounds`); `gesture_node` (`kompoz::foundation::gesture_node`, `dev.kompozr.foundation.gesture_node`); `gestures` (`kompoz::foundation::gestures`, in Kotlin its names are the package's); `hoverable` (`kompoz::foundation::hoverable`, `dev.kompozr.foundation.hoverable`); `indication` (`kompoz::foundation::indication`, `dev.kompozr.foundation.indication`); `interaction` (`kompoz::foundation::interaction`, `dev.kompozr.foundation.interaction`); `layout` (`kompoz::foundation::layout`, in Kotlin its names are the package's); `lazy` (`kompoz::foundation::lazy`, in Kotlin its names are the package's); `magnifier` (`kompoz::foundation::magnifier`, `dev.kompozr.foundation.magnifier`); `on_click` (`kompoz::foundation::on_click`, `dev.kompozr.foundation.on_click`); `overscroll` (`kompoz::foundation::overscroll`, `dev.kompozr.foundation.overscroll`); `overscroll_android` (`kompoz::foundation::overscroll_android`, `dev.kompozr.foundation.overscroll_android`); `pager` (`kompoz::foundation::pager`, in Kotlin its names are the package's); `pointer_matcher` (`kompoz::foundation::pointer_matcher`, in Kotlin its names are the package's); `progress_semantics` (`kompoz::foundation::progress_semantics`, in Kotlin its names are the package's); `relocation` (`kompoz::foundation::relocation`, `dev.kompozr.foundation.relocation`); `scroll` (`kompoz::foundation::scroll`, `dev.kompozr.foundation.scroll`); `scrollable_area` (`kompoz::foundation::scrollable_area`, `dev.kompozr.foundation.scrollable_area`); `scrollbar` (`kompoz::foundation::scrollbar`, `dev.kompozr.foundation.scrollbar`); `selection` (`kompoz::foundation::selection`, in Kotlin its names are the package's); `style` (`kompoz::foundation::style`, in Kotlin its names are the package's); `text` (`kompoz::foundation::text`, in Kotlin its names are the package's); `tooltip_area` (`kompoz::foundation::tooltip_area`, `dev.kompozr.foundation.tooltip_area`); `v2` (`kompoz::foundation::v2`, in Kotlin its names are the package's); `window` (`kompoz::foundation::window`, in Kotlin its names are the package's)
+
+### kompoz-animation
+
+*KompozR's animation value layer (androidx.compose.animation.core and animation's decay): Animatable, AnimationState, animate, specs (spring, tween, snap, keyframes, repeatable), easings, vector converters, decays and Android's fling spline*
+
+- Rust `kompoz::animation` · Kotlin `dev.kompozr.animation`
+- **Counterpart:** androidx.compose.animation, animation-core
+- **In `kompoz::prelude`:** every name of its root
+
+### kompoz-lifecycle
+
+*KompozR's lifecycles, saved state and ViewModels (androidx.lifecycle 2.11: lifecycle-common, lifecycle-runtime, lifecycle-runtime-compose, lifecycle-viewmodel, lifecycle-viewmodel-savedstate, lifecycle-viewmodel-compose; androidx.savedstate 1.4): Lifecycle and its states and events, observers, LifecycleRegistry, repeatOnLifecycle, LocalLifecycleOwner and the lifecycle effects; SavedState, SavedStateRegistry and its owner; ViewModel, ViewModelStore, ViewModelProvider, SavedStateHandle, viewModel()*
+
+- Rust `kompoz::lifecycle` · Kotlin `dev.kompozr.lifecycle`
+- **Counterpart:** androidx.lifecycle (+ viewmodel, savedstate)
+- **In `kompoz::prelude`:** every name of its root
+
+### kompoz-navigationevent
+
+*KompozR's navigation events (androidx.navigationevent 1.1: navigationevent and navigationevent-compose): NavigationEvent, NavigationEventDispatcher and its owner, NavigationEventHandler, NavigationEventInput, the transition state and history, the NavigationEventHandler / NavigationBackHandler composables*
+
+- Rust `kompoz::navigationevent` · Kotlin `dev.kompozr.navigationevent`
+- **Counterpart:** androidx.navigationevent, activity-compose's BackHandler
+- **In `kompoz::prelude`:** every name of its root
+
+### kompoz-platform
+
+*KompozR's platforms: the app core (frames, events, the kept frame drawn by the GPU renderer, scripts, its own title bar), the app entry, the headless platform, on Linux the event loop, keyboards, desktop services and the Wayland (with its own decorations) and X11 platforms, the Windows, macOS and Android platforms, and the web platform (the page's canvas through our own JavaScript glue)*
+
+- Rust `kompoz::platform` · Kotlin `dev.kompozr.platform`
+- **Counterpart:** Compose for Desktop's application, Window
+- **In `kompoz::prelude`:** these names: `App`, `GpuApi`, `GpuBackend`, `GpuFallback`, `active_gpu`, `active_gpu_name`, `application`, `single_window_application`
+- **Public submodules:** `accessibility` (`kompoz::platform::accessibility`, in Kotlin its names are the package's; only where `feature = "platform"`); `android` (`kompoz::platform::android`, in Kotlin its names are the package's; only where `feature = "platform"`); `app` (`kompoz::platform::app`, in Kotlin its names are the package's; only where `feature = "platform"`); `backend` (`kompoz::platform::backend`, in Kotlin its names are the package's); `build` (`kompoz::platform::build`, in Kotlin its names are the package's); `headless` (`kompoz::platform::headless`, in Kotlin its names are the package's; only where `feature = "platform"`, `feature = "platform"`); `image_loader` (`kompoz::platform::image_loader`, in Kotlin its names are the package's; only where `feature = "platform"`); `linux` (`kompoz::platform::linux`, in Kotlin its names are the package's; only where `all(feature = "platform", target_os = "linux")`); `macos` (`kompoz::platform::macos`, in Kotlin its names are the package's; only where `all(feature = "platform", target_os = "macos")`); `single_instance` (`kompoz::platform::single_instance`, in Kotlin its names are the package's; only where `feature = "platform"`); `system` (`kompoz::platform::system`, in Kotlin its names are the package's; only where `feature = "platform"`); `transfer` (`kompoz::platform::transfer`, in Kotlin its names are the package's); `unix` (`kompoz::platform::unix`, in Kotlin its names are the package's; only where `all(feature = "platform", any(target_os = "linux", target_os = "android"))`); `wallpaper_palette` (`kompoz::platform::wallpaper_palette`, in Kotlin its names are the package's; only where `all(feature = "platform", any(target_os = "linux", windows))`); `web` (`kompoz::platform::web`, in Kotlin its names are the package's); `windows` (`kompoz::platform::windows`, in Kotlin its names are the package's; only where `all(feature = "platform", windows)`)
+- **Android:** Gradle module `:kompoz` (`android/`); namespace `dev.kompozr`; lowest SDK 29; compiled against SDK 36
+- **System libraries:**
+  - Wayland (Linux; optional): the Wayland session's window system; X11 where there is none
+  - X11 (Linux; optional): the X11 session's window system (Xlib, XInput 2, RandR); one of Wayland and X11 is needed
+
+### kompoz-gpu
+
+*KompozR's GPU renderer: the device layer (Vulkan, Metal, WebGPU) and the renderer core that draws a frame's display list*
+
+- Rust `kompoz::gpu` · Kotlin `dev.kompozr.gpu`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `device` (`kompoz::gpu::device`, in Kotlin its names are the package's); `glyph` (`kompoz::gpu::glyph`, in Kotlin its names are the package's); `golden` (`kompoz::gpu::golden`, in Kotlin its names are the package's); `path` (`kompoz::gpu::path`, in Kotlin its names are the package's); `renderer` (`kompoz::gpu::renderer`, in Kotlin its names are the package's); `shaders` (`kompoz::gpu::shaders`, in Kotlin its names are the package's)
+- **System libraries:**
+  - Vulkan loader (Linux, Android; required): Vulkan 1.1; on Linux without a GPU driver Mesa's lavapipe
+  - Vulkan loader (Windows; optional): Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe
+
+### kompoz-macros
+
+*KompozR's #[kompozable] and #[named]: what Compose's compiler plugin does — identity, restarting and skipping, named and defaulted arguments*
+
+- Rust `kompoz_macros` (no module of the umbrella)
+- **In `kompoz::prelude`:** these names: `app_id`
+
+### kompoz-kotlin-macro
+
+*KompozR's kompoz! { … } and kompoz_file!("ui.kr"): Kotlin's syntax in Rust sources, translated by kompoz-kotlin*
+
+- Rust `kompoz_kotlin_macro` (no module of the umbrella)
+- **In `kompoz::prelude`:** these names: `kompoz`, `kompoz_file`
+
+## `full`
+
+`full` is a group, not a library: it turns on every library but `test`, and these extra features: `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `media-codecs`.
+
+## The libraries
+
+In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each under its feature (in KompozR's repository under `crates/libs/`).
+
+### `test`
+
+- **Guide:** [12. Testing](guide/en/12-testing.md)
+
+#### kompoz-test
+
+*KompozR's headless UI testing (androidx.compose.ui.test): KompozTestRule, finders and assertions over the semantics tree, a virtual clock, a recording canvas, a test Text*
+
+- Rust `kompoz::test` · Kotlin `dev.kompozr.test`
+- **Counterpart:** androidx.compose.ui.test
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `material3`
+
+- **Turns on:** `material-ripple`
+- **Guide:** [7. Material 3](guide/en/07-material3.md)
+
+#### kompoz-material3
+
+*KompozR's Material 3 (androidx.compose.material3 1.6): the theme — color schemes (dynamic and from the wallpaper too), typography, shapes, motion —, Text, Surface, Icon, the ripple, dividers, scrims, the design tokens and texts in some 80 languages, and the components*
+
+- Rust `kompoz::material3` · Kotlin `dev.kompozr.material3`
+- **Counterpart:** androidx.compose.material3
+- **In `kompoz::prelude`:** its prelude, `kompoz_material3::prelude`
+- **Public submodules:** `pulltorefresh` (`kompoz::material3::pulltorefresh`, `dev.kompozr.material3.pulltorefresh`); `carousel` (`kompoz::material3::carousel`, in Kotlin its names are the package's)
+
+#### kompoz-material3-ripple
+
+*KompozR's Material 3 ripple node (androidx.compose.material3:material3-ripple 1.6.0-alpha01): ripples spreading from presses, opacity state layers for hovers, focuses and drags, or an inset focus ring, each as a configuration says*
+
+- Rust `kompoz::material3_ripple` · Kotlin `dev.kompozr.material3.ripple`
+- **Counterpart:** androidx.compose.material3 (ripple)
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `material-ripple`
+
+- **Guide:** [4. Modifiers: Order](guide/en/04-modifiers.md#order)
+
+#### kompoz-material-ripple
+
+*KompozR's ripple (androidx.compose.material.ripple): the ripple node design systems make their ripple indications of, spreading from a press and fading, with its hover, focus and drag state layer*
+
+- Rust `kompoz::material_ripple` · Kotlin `dev.kompozr.material.ripple`
+- **Counterpart:** androidx.compose.material.ripple
+- **In `kompoz::prelude`:** its prelude, `kompoz_material_ripple::prelude`
+
+### `icons`
+
+- **Its extra features:**
+  - `icons-filled`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `filled`, `auto-mirrored`; turns on `icons`
+  - `icons-outlined`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `outlined`, `auto-mirrored`; turns on `icons`
+  - `icons-rounded`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `rounded`, `auto-mirrored`; turns on `icons`
+  - `icons-sharp`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `sharp`, `auto-mirrored`; turns on `icons`
+  - `icons-twotone`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `two-tone`, `auto-mirrored`; turns on `icons`
+- **Guide:** [7. Material 3: A screen](guide/en/07-material3.md#a-screen)
+- **Modules of the umbrella:** `kompoz::Icons`
+- **In `kompoz::prelude`:** the umbrella's `Icons`
+
+#### kompoz-material-icons-core
+
+*KompozR's core Material icons (androidx.compose.material:material-icons-core 1.7.8): Icons.Filled, Outlined, Rounded, Sharp, TwoTone and AutoMirrored, each built once when first asked for*
+
+- Rust `kompoz::material_icons_core` · Kotlin `dev.kompozr.material.icons.core`
+- **Counterpart:** androidx.compose.material.icons
+- **In `kompoz::prelude`:** these names: `MaterialPathBuilder`, `material_icon`
+- **Public submodules:** `Icons` (`kompoz::material_icons_core::Icons`, in Kotlin its names are the package's)
+
+#### kompoz-material-icons-extended
+
+*KompozR's extended Material icons (androidx.compose.material:material-icons-extended 1.7.8): the rest of Material's icons, in Icons.Filled, Outlined, Rounded, Sharp, TwoTone and AutoMirrored, each built once when first asked for*
+
+- Rust `kompoz::material_icons_extended` · Kotlin `dev.kompozr.material.icons.extended`
+- **Counterpart:** androidx.compose.material.icons (material-icons-extended)
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `Icons` (`kompoz::material_icons_extended::Icons`, in Kotlin its names are the package's)
+
+### `material3-adaptive`
+
+- **Turns on:** `material3`
+- **Guide:** [7. Material 3](guide/en/07-material3.md)
+
+#### kompoz-material3-adaptive
+
+*KompozR's Material 3 adaptive layouts (androidx.compose.material3.adaptive 1.4.0-alpha03 and androidx.window's window-core 1.5.0 size classes): the window's size class and posture, the three-pane scaffolds (list-detail, supporting pane) with their directives, values, motion and draggable pane expansion, and their navigators*
+
+- Rust `kompoz::material3_adaptive` · Kotlin `dev.kompozr.material3.adaptive`
+- **Counterpart:** androidx.compose.material3.adaptive
+- **In `kompoz::prelude`:** its prelude, `kompoz_material3_adaptive::prelude`
+- **Public submodules:** `layout` (`kompoz::material3_adaptive::layout`, in Kotlin its names are the package's); `navigation` (`kompoz::material3_adaptive::navigation`, in Kotlin its names are the package's); `window_core` (`kompoz::material3_adaptive::window_core`, `dev.kompozr.material3.adaptive.window_core`)
+
+#### kompoz-material3-adaptive-navigation-suite
+
+*KompozR's Material 3 navigation suite (androidx.compose.material3:material3-adaptive-navigation-suite 1.6.0-alpha01): a scaffold whose navigation is a bar, a rail or a drawer to suit the window*
+
+- Rust `kompoz::material3_adaptive_navigation_suite` · Kotlin `dev.kompozr.material3.adaptive.navigation.suite`
+- **Counterpart:** androidx.compose.material3.adaptive.navigationsuite
+- **In `kompoz::prelude`:** its prelude, `kompoz_material3_adaptive_navigation_suite::prelude`
+
+### `navigation`
+
+- **Guide:** [8. Navigation, lifecycle and ViewModel: Navigation](guide/en/08-navigation-lifecycle-viewmodel.md#navigation)
+
+#### kompoz-navigation
+
+*KompozR's navigation (androidx.navigation 2.10: navigation-common, navigation-runtime, navigation-compose): NavHost, NavController, the navigation graph and its builders, typed routes (#[derive(Route)]), NavType, deep links, NavOptions, back stack entries with their lifecycles, ViewModels and saved state (Navigation 3 is kompoz-navigation3)*
+
+- Rust `kompoz::navigation` · Kotlin `dev.kompozr.navigation`
+- **Counterpart:** androidx.navigation (navigation-compose)
+- **In `kompoz::prelude`:** every name of its root
+
+### `navigation3`
+
+- **Guide:** [8. Navigation, lifecycle and ViewModel: Navigation](guide/en/08-navigation-lifecycle-viewmodel.md#navigation)
+
+#### kompoz-navigation3
+
+*KompozR's Navigation 3 (navigation3-runtime 1.2 and navigation3-ui 1.2, lifecycle-viewmodel-navigation3 2.11): NavKey, NavEntry, the entryProvider DSL, NavBackStack and rememberNavBackStack, entry decorators, deep links, results; scenes, scene strategies, overlays and dialogs, NavDisplay with its transitions and predictive back*
+
+- Rust `kompoz::navigation3` · Kotlin `dev.kompozr.navigation3`
+- **Counterpart:** androidx.navigation3
+- **In `kompoz::prelude`:** every name of its root
+- **Public submodules:** `runtime` (`kompoz::navigation3::runtime`, in Kotlin its names are the package's); `scene` (`kompoz::navigation3::scene`, in Kotlin its names are the package's); `ui` (`kompoz::navigation3::ui`, in Kotlin its names are the package's); `viewmodel` (`kompoz::navigation3::viewmodel`, `dev.kompozr.navigation3.viewmodel`)
+
+### `resources`
+
+- **Guide:** [9. Resources](guide/en/09-resources.md)
+
+#### kompoz-resources
+
+*KompozR's resources (Compose Multiplatform's components-resources): a kompozResources/ directory's drawables (bitmaps, vector drawables, SVGs), fonts, strings, quantity strings and string arrays, picked by language, region, theme and density, read through the Res the kompoz_resources! macro generates*
+
+- Rust `kompoz::resources` · Kotlin `dev.kompozr.resources`
+- **Counterpart:** Compose Multiplatform's resources
+- **In `kompoz::prelude`:** its prelude, `kompoz_resources::prelude`
+- **Public submodules:** `environment` (`kompoz::resources::environment`, `dev.kompozr.resources.environment`); `font` (`kompoz::resources::font`, `dev.kompozr.resources.font`); `ids` (`kompoz::resources::ids`, `dev.kompozr.resources.ids`); `image` (`kompoz::resources::image`, `dev.kompozr.resources.image`); `plural` (`kompoz::resources::plural`, `dev.kompozr.resources.plural`); `qualifier` (`kompoz::resources::qualifier`, `dev.kompozr.resources.qualifier`); `reader` (`kompoz::resources::reader`, `dev.kompozr.resources.reader`); `resource` (`kompoz::resources::resource`, `dev.kompozr.resources.resource`); `strings` (`kompoz::resources::strings`, `dev.kompozr.resources.strings`); `svg` (`kompoz::resources::svg`, `dev.kompozr.resources.svg`); `vector` (`kompoz::resources::vector`, `dev.kompozr.resources.vector`)
+
+#### kompoz-animation-graphics
+
+*KompozR's animated vector graphics (androidx.compose.animation.graphics): AnimatedImageVector, its animators (object animators, sets, property values holders, keyframes) played by a Transition in rememberAnimatedVectorPainter, and Android's animated-vector, animator and interpolator XML read*
+
+- Rust `kompoz::animation_graphics` · Kotlin `dev.kompozr.animation.graphics`
+- **Counterpart:** androidx.compose.animation.graphics
+- **In `kompoz::prelude`:** these names: `AnimatedImageVector`, `NoXmlResources`, `ResourceReference`, `XmlResourceError`, `XmlResources`, `remember_animated_vector_painter`
+- **Public submodules:** `res` (`kompoz::animation_graphics::res`, in Kotlin its names are the package's); `vector` (`kompoz::animation_graphics::vector`, in Kotlin its names are the package's)
+
+### `coil`
+
+- **Guide:** [6. Graphics and animation: Images: decoding, drawing offscreen, saving](guide/en/06-graphics-and-animation.md#images-decoding-drawing-offscreen-saving)
+
+#### kompoz-coil
+
+*KompozR's AsyncImage (Coil 3's compose layer: AsyncImage, rememberAsyncImagePainter, SubcomposeAsyncImage, the painter's states, cross-fades) on the platform's image loader, with a memory cache of what it loaded*
+
+- Rust `kompoz::coil` · Kotlin `dev.kompozr.coil`
+- **Counterpart:** Coil 3 (coil-compose)
+- **In `kompoz::prelude`:** its prelude, `kompoz_coil::prelude`
+- **Public submodules:** `animated` (`kompoz::coil::animated`, `dev.kompozr.coil.animated`); `compose` (`kompoz::coil::compose`, `dev.kompozr.coil.compose`); `loader` (`kompoz::coil::loader`, `dev.kompozr.coil.loader`); `request` (`kompoz::coil::request`, `dev.kompozr.coil.request`)
+
+### `vico`
+
+- **Turns on:** `material3`
+- **Guide:** [15. Charts](guide/en/15-charts.md)
+
+#### kompoz-vico
+
+*Charts with Vico's API (patrykandpatrick/vico 3.4, com.patrykandpatrick.vico.compose): CartesianChartHost, line and column layers, axes, components, VicoTheme*
+
+- Rust `kompoz::vico` · Kotlin `dev.kompozr.vico`
+- **Counterpart:** Vico
+- **In `kompoz::prelude`:** its prelude, `kompoz_vico::prelude`
+
+### `markdown`
+
+- **Turns on:** `coil`, `material3`
+
+#### kompoz-markdown
+
+*KompozR's Markdown renderer (mikepenz's multiplatform-markdown-renderer, Material 3: Markdown, markdownColor, markdownTypography, markdownPadding, markdownComponents) and its CommonMark + GitHub Markdown parser*
+
+- Rust `kompoz::markdown` · Kotlin `dev.kompozr.markdown`
+- **Counterpart:** multiplatform-markdown-renderer
+- **In `kompoz::prelude`:** its prelude, `kompoz_markdown::prelude`
+- **Public submodules:** `parser` (`kompoz::markdown::parser`, `dev.kompozr.markdown.parser`)
+
+### `richtext`
+
+- **Turns on:** `markdown`, `material3`
+
+#### kompoz-richtext
+
+*KompozR's rich text editor (Compose Rich Editor, com.mohamedrejeb.richeditor: RichTextState, RichTextEditor, OutlinedRichTextEditor, BasicRichTextEditor, RichText): styles, links, code spans, headings, lists, history, HTML and Markdown in and out*
+
+- Rust `kompoz::richtext` · Kotlin `dev.kompozr.richtext`
+- **Counterpart:** Compose Rich Editor
+- **In `kompoz::prelude`:** its prelude, `kompoz_richtext::prelude`
+
+### `chiptextfield`
+
+- **Turns on:** `material3`, `icons`
+
+#### kompoz-chiptextfield
+
+*KompozR's port of dokar3's ChipTextField (Material 3): ChipTextField, OutlinedChipTextField, BasicChipTextField, Chip, ChipTextFieldState*
+
+- Rust `kompoz::chiptextfield` · Kotlin `dev.kompozr.chiptextfield`
+- **Counterpart:** ChipTextField
+- **In `kompoz::prelude`:** its prelude, `kompoz_chiptextfield::prelude`
+
+### `placeholder`
+
+- **Turns on:** `material3`
+
+#### kompoz-placeholder
+
+*KompozR's port of eygraber's compose-placeholder (Accompanist's placeholder, Material 3's defaults): Modifier.placeholder, PlaceholderHighlight.fade and .shimmer*
+
+- Rust `kompoz::placeholder` · Kotlin `dev.kompozr.placeholder`
+- **Counterpart:** compose-placeholder
+- **In `kompoz::prelude`:** its prelude, `kompoz_placeholder::prelude`
+
+### `shimmer`
+
+#### kompoz-shimmer
+
+*KompozR's port of valentinilk's compose-shimmer: Modifier.shimmer, rememberShimmer, ShimmerTheme, ShimmerBounds*
+
+- Rust `kompoz::shimmer` · Kotlin `dev.kompozr.shimmer`
+- **Counterpart:** compose-shimmer
+- **In `kompoz::prelude`:** its prelude, `kompoz_shimmer::prelude`
+
+### `sonner`
+
+- **Turns on:** `material3`, `icons`
+
+#### kompoz-sonner
+
+*KompozR's port of dokar3's compose-sonner (Sonner's toasts in Compose): Toaster, ToasterState, Toast, TextToastAction*
+
+- Rust `kompoz::sonner` · Kotlin `dev.kompozr.sonner`
+- **Counterpart:** compose-sonner
+- **In `kompoz::prelude`:** its prelude, `kompoz_sonner::prelude`
+
+### `unstyled`
+
+#### kompoz-unstyled
+
+*KompozR's port of Compose Unstyled (com.composables.core): components that leave the look to the app — Disclosure*
+
+- Rust `kompoz::unstyled` · Kotlin `dev.kompozr.unstyled`
+- **Counterpart:** Compose Unstyled
+- **In `kompoz::prelude`:** its prelude, `kompoz_unstyled::prelude`
+
+### `reorderable`
+
+#### kompoz-reorderable
+
+*KompozR's port of Calvin-LL's Reorderable (sh.calvin.reorderable): lazy lists and grids, and ReorderableColumn/Row, whose items the user reorders by dragging*
+
+- Rust `kompoz::reorderable` · Kotlin `dev.kompozr.reorderable`
+- **Counterpart:** Reorderable
+- **In `kompoz::prelude`:** its prelude, `kompoz_reorderable::prelude`
+
+### `splitpane`
+
+- **Turns on:** `material3`
+
+#### kompoz-splitpane
+
+*KompozR's port of Compose Multiplatform's SplitPane (org.jetbrains.compose.splitpane): HorizontalSplitPane, VerticalSplitPane, SplitPaneState*
+
+- Rust `kompoz::splitpane` · Kotlin `dev.kompozr.splitpane`
+- **Counterpart:** Compose Multiplatform's SplitPane
+- **In `kompoz::prelude`:** its prelude, `kompoz_splitpane::prelude`
+
+### `jewel`
+
+- **Turns on:** `material3`, `icons`
+
+#### kompoz-jewel
+
+*KompozR's port of JetBrains Jewel's lazy tree (org.jetbrains.jewel.foundation.lazy.tree): LazyTree, buildTree, TreeState*
+
+- Rust `kompoz::jewel` · Kotlin `dev.kompozr.jewel`
+- **Counterpart:** Jewel's LazyTree
+- **In `kompoz::prelude`:** its prelude, `kompoz_jewel::prelude`
+
+### `datatable`
+
+- **Turns on:** `material3`, `icons`
+
+#### kompoz-datatable
+
+*KompozR's port of compose-data-table (com.seanproctor.datatable): DataTable, DataColumn, TableColumnWidth, with what big tables need (lazy rows, a sticky header, frozen and resizable columns)*
+
+- Rust `kompoz::datatable` · Kotlin `dev.kompozr.datatable`
+- **Counterpart:** compose-data-table
+- **In `kompoz::prelude`:** its prelude, `kompoz_datatable::prelude`
+
+### `zoomable`
+
+#### kompoz-zoomable
+
+*KompozR's port of saket's telephoto (its zoomable module): Modifier.zoomable, rememberZoomableState, ZoomableState, ZoomSpec, ZoomableContentLocation, DoubleClickToZoomListener*
+
+- Rust `kompoz::zoomable` · Kotlin `dev.kompozr.zoomable`
+- **Counterpart:** telephoto (zoomable)
+- **In `kompoz::prelude`:** its prelude, `kompoz_zoomable::prelude`
+
+### `ratingbar`
+
+#### kompoz-ratingbar
+
+*KompozR's port of a914-gowtham's compose-ratingbar: RatingBar, RatingBarStyle, StepSize*
+
+- Rust `kompoz::ratingbar` · Kotlin `dev.kompozr.ratingbar`
+- **Counterpart:** compose-ratingbar
+- **In `kompoz::prelude`:** its prelude, `kompoz_ratingbar::prelude`
+
+### `kotstep`
+
+- **Turns on:** `material3`, `icons`
+
+#### kompoz-kotstep
+
+*KompozR's port of binayshaw7777's KotStep 3 (steppers): KotStep, KotStepScope.step, KotStepStyle, StepStyle(s), LineStyle(s), LineType*
+
+- Rust `kompoz::kotstep` · Kotlin `dev.kompozr.kotstep`
+- **Counterpart:** KotStep
+- **In `kompoz::prelude`:** its prelude, `kompoz_kotstep::prelude`
+
+### `fluent`
+
+- **Turns on:** `material3`, `icons`
+
+#### kompoz-fluent
+
+*KompozR's port of compose-fluent-ui's BreadcrumbBar (in Material's look): BreadcrumbBar, BreadcrumbBarItem, OverflowRow scopes, BreadcrumbBarDefaults, VisualState*
+
+- Rust `kompoz::fluent` · Kotlin `dev.kompozr.fluent`
+- **Counterpart:** compose-fluent-ui's BreadcrumbBar
+- **In `kompoz::prelude`:** its prelude, `kompoz_fluent::prelude`
+
+### `colorpicker`
+
+#### kompoz-colorpicker
+
+*KompozR's port of skydoves' colorpicker-compose: HsvColorPicker, ImageColorPicker, AlphaSlider, BrightnessSlider, SaturationSlider, HueSlider, AlphaTile, ColorPickerController*
+
+- Rust `kompoz::colorpicker` · Kotlin `dev.kompozr.colorpicker`
+- **Counterpart:** colorpicker-compose
+- **In `kompoz::prelude`:** its prelude, `kompoz_colorpicker::prelude`
+- **Public submodules:** `detail` (`kompoz::colorpicker::detail`, `dev.kompozr.colorpicker.detail`)
+
+### `qr`
+
+- **Turns on:** `camera`, `material3`, `icons`
+- **Guide:** [10. Platform services: QR codes and the camera](guide/en/10-platform-services.md#qr-codes-and-the-camera)
+
+#### kompoz-qr
+
+*KompozR's QR codes: qrose's rememberQrCodePainter (shapes, brushes, logo, background), a QR encoder and decoder of its own in pure Rust (versions 1–40, every level and mode, Reed–Solomon), and QrScanner — the camera's preview read continuously, the camera's permission asked inside*
+
+- Rust `kompoz::qr` · Kotlin `dev.kompozr.qr`
+- **Counterpart:** qrose
+- **In `kompoz::prelude`:** its prelude, `kompoz_qr::prelude`
+
+### `scaling`
+
+- **Turns on:** `material3`, `material3-adaptive`, `icons`
+- **Guide:** [3. Layout: Smooth scaling](guide/en/03-layout.md#smooth-scaling)
+
+#### kompoz-scaling
+
+*KompozR's smooth scaling (its own; Compose has none): values that follow the window's width between floors and ceilings (fluid sizes, spacing and type, the system's font scale on top), size classes with hysteresis, layouts that glide to their new places when they reflow, the window's least size from what its content needs, rows that wrap, scroll, fold into a menu or hide by priority, and readable line lengths and target sizes*
+
+- Rust `kompoz::scaling` · Kotlin `dev.kompozr.scaling`
+- **Counterpart:** KompozR's own smooth scaling
+- **In `kompoz::prelude`:** its prelude, `kompoz_scaling::prelude`
+
+### `motion`
+
+- **Turns on:** `material3`
+- **Guide:** [7. Material 3: KompozR's own motion components](guide/en/07-material3.md#kompozrs-own-motion-components)
+
+#### kompoz-motion
+
+*KompozR's own animated progress indicators (striped, segmented, pulsing, gradient ring, dots), animated slider thumbs (a sun with rays, a halo, a morphing shape) and marks on a slider's track without steps*
+
+- Rust `kompoz::motion` · Kotlin `dev.kompozr.motion`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** its prelude, `kompoz_motion::prelude`
+- **Public submodules:** `indicators` (`kompoz::motion::indicators`, `dev.kompozr.motion.indicators`); `marks` (`kompoz::motion::marks`, `dev.kompozr.motion.marks`); `thumbs` (`kompoz::motion::thumbs`, `dev.kompozr.motion.thumbs`)
+
+### `webview`
+
+- **Guide:** [10. Platform services: WebView](guide/en/10-platform-services.md#webview)
+
+#### kompoz-webview
+
+*KompozR's WebView library (KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, the console, cookies, request interception) and each platform's own engine it carries: WPE WebKit on Linux, android.webkit.WebView, WebView2, WKWebView, an <iframe> on the web, installed as the platform starts*
+
+- Rust `kompoz::webview` · Kotlin `dev.kompozr.webview`
+- **Counterpart:** compose-webview-multiplatform
+- **In `kompoz::prelude`:** its prelude, `kompoz_webview::prelude`
+- **Public submodules:** `linux` (`kompoz::webview::linux`, in Kotlin its names are the package's; only where `target_os = "linux"`); `engine` (`kompoz::webview::engine`, `dev.kompozr.webview.engine`); `json` (`kompoz::webview::json`, `dev.kompozr.webview.json`)
+- **Android:** Gradle module `:kompoz-webview` (`android/`); namespace `dev.kompozr.webview`; lowest SDK 29; compiled against SDK 36
+- **Web:** its JavaScript module `src/web/webview.js`
+- **System libraries:**
+  - WPE WebKit `>=2.50, <3` (Linux; optional): its platform API (2.5x's class sizes, checked as it loads)
+  - WebView2 runtime (Windows; optional): Edge's WebView2 runtime, installed or the app's fixed version; WebView2Loader.dll beside the app optional
+
+### `filekit`
+
+- **Guide:** [10. Platform services: File dialogs](guide/en/10-platform-services.md#file-dialogs)
+
+#### kompoz-filekit
+
+*KompozR's file dialogs and files library (vinceglb's FileKit: rememberFilePickerLauncher, rememberFileSaverLauncher, rememberDirectoryPickerLauncher, FileKit's coroutine API, PlatformFile) and each platform's own dialogs it carries: the desktop portal, zenity or kdialog on Linux, the common item dialogs on Windows, NSOpenPanel/NSSavePanel, Android's document and photo pickers, the browser's; installed as the platform starts*
+
+- Rust `kompoz::filekit` · Kotlin `dev.kompozr.filekit`
+- **Counterpart:** FileKit
+- **In `kompoz::prelude`:** its prelude, `kompoz_filekit::prelude`
+- **Public submodules:** `file_dialog` (`kompoz::filekit::file_dialog`, `dev.kompozr.filekit.file_dialog`); `linux` (`kompoz::filekit::linux`, in Kotlin its names are the package's; only where `target_os = "linux"`); `macos` (`kompoz::filekit::macos`, in Kotlin its names are the package's; only where `target_os = "macos"`); `windows` (`kompoz::filekit::windows`, in Kotlin its names are the package's; only where `windows`)
+- **Android:** Gradle module `:kompoz-filekit` (`android/`); namespace `dev.kompozr.filekit`; lowest SDK 29; compiled against SDK 36
+- **Web:** its JavaScript module `src/web/filekit.js`
+
+### `preview`
+
+- **Guide:** [13. Tools: Previews](guide/en/13-tools.md#previews)
+
+#### kompoz-preview
+
+*KompozR's previews (Compose's @Preview): #[preview] composables gathered by the linker into a section of their own (ELF, Mach-O, PE; exports on the web), shown with their configuration (size, background, dark theme, font scale, locale, device), run by the app's entry instead of the app (KOMPOZ_PREVIEW, KOMPOZ_PREVIEW_LIST, KOMPOZ_PREVIEW_RENDER's PNGs)*
+
+- Rust `kompoz::preview` · Kotlin `dev.kompozr.preview`
+- **Counterpart:** androidx.compose.ui.tooling.preview (@Preview)
+- **In `kompoz::prelude`:** these names: `preview`, `preview_dynamic_colors`, `preview_font_scale`, `preview_light_dark`, `preview_screen_sizes`
+- **Public submodules:** `registry` (`kompoz::preview::registry`, in Kotlin its names are the package's); `Wallpapers` (`kompoz::preview::Wallpapers`, in Kotlin its names are the package's)
+
+### `mpv`
+
+- **Turns on:** `video`
+- **Guide:** [10. Platform services: mpv in the window](guide/en/10-platform-services.md#mpv-in-the-window)
+
+#### kompoz-mpv
+
+*KompozR's mpv player: libmpv (loaded at run time, never linked) in a composable — MpvPlayer and MpvPlayerState (load, play, pause, seek, volume, observed properties, mpv's own commands and properties) — its video drawn by mpv's render API into frames KompozR composites (Linux: OpenGL into dmabufs, no copy), or in a native layer (X11: mpv's own window, `wid`; Wayland: mpv's render API into an EGL surface of a subsurface)*
+
+- Rust `kompoz::mpv` · Kotlin `dev.kompozr.mpv`
+- **Counterpart:** libmpv (mpv's client and render API)
+- **In `kompoz::prelude`:** its prelude, `kompoz_mpv::prelude`
+- **System libraries:**
+  - libmpv `>=0.35` (Linux, Windows, macOS; optional): mpv's client API 2.x; without it MpvPlayerState says why it is unavailable
+
+### `video`
+
+- **Guide:** [10. Platform services: Video and HDR](guide/en/10-platform-services.md#video-and-hdr)
+
+#### kompoz-video
+
+*KompozR's video library: decoded video frames (a decoder's own buffer or a software decoder's planes, their colours, HDR metadata, colour transforms and LUTs, containers' colour tags, HDR10+ and Dolby Vision metadata) drawn by KompozR's GPU renderer through its plug-in (YCbCr made RGB, HDR tone mapped), into native video layers' buffers, or made RGBA on the CPU; KompozR's own decoders' frames behind their features*
+
+- Rust `kompoz::video` · Kotlin `dev.kompozr.video`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `container` (`kompoz::video::container`, `dev.kompozr.video.container`); `cpu` (`kompoz::video::cpu`, `dev.kompozr.video.cpu`); `draw` (`kompoz::video::draw`, `dev.kompozr.video.draw`); `dynamic` (`kompoz::video::dynamic`, `dev.kompozr.video.dynamic`); `grading` (`kompoz::video::grading`, `dev.kompozr.video.grading`); `layer` (`kompoz::video::layer`, `dev.kompozr.video.layer`); `software` (`kompoz::video::software`, `dev.kompozr.video.software`)
+
+### `media`
+
+- **Turns on:** `video`, `filekit`
+- **Its extra features:**
+  - `media-codecs`: turns on `media-codecs-av1`, `media-codecs-vpx`, `media-codecs-theora`, `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`
+  - `media-codecs-av1`: turns on `kompoz-media-engine`'s feature `av1`; turns on `media`
+  - `media-codecs-flac`: turns on `kompoz-media-engine`'s feature `flac`; turns on `media`
+  - `media-codecs-mp3`: turns on `kompoz-media-engine`'s feature `mp3`; turns on `media`
+  - `media-codecs-opus`: turns on `kompoz-media-engine`'s feature `opus`; turns on `media`
+  - `media-codecs-theora`: turns on `kompoz-media-engine`'s feature `theora`; turns on `media`
+  - `media-codecs-vorbis`: turns on `kompoz-media-engine`'s feature `vorbis`; turns on `media`
+  - `media-codecs-vpx`: turns on `kompoz-media-engine`'s feature `vpx`; turns on `media`
+- **Guide:** [10. Platform services: Video and HDR](guide/en/10-platform-services.md#video-and-hdr), [10. Platform services: Editing and exporting video](guide/en/10-platform-services.md#editing-and-exporting-video)
+
+#### kompoz-media
+
+*KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, KompozR's own engine on the NDK's MediaCodec on Android (Media3's ExoPlayer is kompoz-media-exoplayer's), the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts*
+
+- Rust `kompoz::media`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `android` (`kompoz::media::android`); `color` (`kompoz::media::color`); `downloads` (`kompoz::media::downloads`); `headless` (`kompoz::media::headless`); `linux` (`kompoz::media::linux`; only where `target_os = "linux"`); `macos` (`kompoz::media::macos`; only where `target_os = "macos"`); `windows` (`kompoz::media::windows`; only where `windows`); `text` (`kompoz::media::text`; only where `any(windows, target_os = "android", test)`); `web` (`kompoz::media::web`; only where `any(all(target_family = "wasm", target_os = "unknown"), all(test, any(target_os = "linux", windows)))`)
+- **Android:** Gradle module `:kompoz-media` (`android/`); namespace `dev.kompozr.media`; lowest SDK 29; compiled against SDK 36
+- **Web:** its JavaScript module `src/web/media.js`; served beside it `src/web/decoder-worker.js`
+- **System libraries:**
+  - GStreamer `>=1.22` (Linux; optional): playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation
+  - CUDA (Linux; optional): NVIDIA's driver's CUDA and gst-plugins-bad's CUDA library: NVIDIA's decoders' frames copied inside the GPU where the renderer draws on that GPU; without them they come in memory
+
+#### kompoz-media-engine
+
+*KompozR's media playback without UI (Nucleus's media-engine: MediaPlaybackState, playlists, tracks, seeks, live windows, errors, metadata) over each platform's own engine (kompoz-platform's: GStreamer, Media Foundation, AVFoundation, ExoPlayer or MediaCodec, the web's <video>), and the engine contract a platform implements*
+
+- Rust `kompoz::media_engine` · Kotlin `dev.kompozr.media.engine`
+- **Counterpart:** Nucleus's media-engine
+- **In `kompoz::prelude`:** these names: `MediaPlaybackState`
+- **Public submodules:** `audio` (`kompoz::media_engine::audio`, `dev.kompozr.media.engine.audio`); `bridge` (`kompoz::media_engine::bridge`, `dev.kompozr.media.engine.bridge`; only where `not(target_family = "wasm")`); `clocked` (`kompoz::media_engine::clocked`, `dev.kompozr.media.engine.clocked`); `codec_mime` (`kompoz::media_engine::codec_mime`, `dev.kompozr.media.engine.codec_mime`); `downloads` (`kompoz::media_engine::downloads`, `dev.kompozr.media.engine.downloads`); `engine` (`kompoz::media_engine::engine`, `dev.kompozr.media.engine.engine`); `export` (`kompoz::media_engine::export`, `dev.kompozr.media.engine.export`); `http` (`kompoz::media_engine::http`, `dev.kompozr.media.engine.http`); `loopback` (`kompoz::media_engine::loopback`, `dev.kompozr.media.engine.loopback`; only where `not(target_family = "wasm")`); `mp4` (`kompoz::media_engine::mp4`, `dev.kompozr.media.engine.mp4`); `offline` (`kompoz::media_engine::offline`, `dev.kompozr.media.engine.offline`; only where `not(target_family = "wasm")`); `probe` (`kompoz::media_engine::probe`, `dev.kompozr.media.engine.probe`); `software_video` (`kompoz::media_engine::software_video`, `dev.kompozr.media.engine.software_video`); `streaming` (`kompoz::media_engine::streaming`, `dev.kompozr.media.engine.streaming`); `test_engine` (`kompoz::media_engine::test_engine`, `dev.kompozr.media.engine.test_engine`); `time_stretch` (`kompoz::media_engine::time_stretch`, `dev.kompozr.media.engine.time_stretch`)
+
+#### kompoz-media-player
+
+*KompozR's video player (Nucleus's media-player, ComposeMediaPlayer's successor: VideoPlayerState, VideoPlayerSurface, playlists, tracks, SRT and WebVTT subtitles drawn over the picture, fullscreen, thumbnails) over kompoz-media-engine's playback*
+
+- Rust `kompoz::media_player` · Kotlin `dev.kompozr.media.player`
+- **Counterpart:** Nucleus's media-player
+- **In `kompoz::prelude`:** its prelude, `kompoz_media_player::prelude`
+
+#### kompoz-audio-player
+
+*KompozR's audio player (Nucleus's audio-player: AudioPlayer, its state, playlists, an error listener, rememberAudioPlayerLiveState) over kompoz-media-engine's playback with the sound only*
+
+- Rust `kompoz::audio_player` · Kotlin `dev.kompozr.audio.player`
+- **Counterpart:** Nucleus's audio-player
+- **In `kompoz::prelude`:** its prelude, `kompoz_audio_player::prelude`
+
+#### kompoz-media-effect
+
+*KompozR's video effects with Media3's API (androidx.media3.effect 1.11): ScaleAndRotateTransformation, Presentation, Crop, matrix transformations, RgbMatrix, HslAdjustment, SingleColorLut (.cube files), OverlayEffect with text and bitmap overlays; drawn by KompozR's renderer, the same for a player's preview and the media transformer's export, HDR kept*
+
+- Rust `kompoz::media_effect` · Kotlin `dev.kompozr.media.effect`
+- **Counterpart:** Media3's effect
+- **In `kompoz::prelude`:** its prelude, `kompoz_media_effect::prelude`
+- **Public submodules:** `color` (`kompoz::media_effect::color`, `dev.kompozr.media.effect.color`); `geometry` (`kompoz::media_effect::geometry`, `dev.kompozr.media.effect.geometry`); `overlay` (`kompoz::media_effect::overlay`, `dev.kompozr.media.effect.overlay`)
+
+#### kompoz-media-transformer
+
+*KompozR's media transformer with Media3's API (androidx.media3.transformer 1.11): Transformer, Composition, EditedMediaItemSequence, EditedMediaItem, clipping, speed, effects, audio processors and mixing; exported to MP4 (H.264/HEVC, AAC) off the UI thread, its video drawn by KompozR's GPU renderer, HDR kept or tone mapped*
+
+- Rust `kompoz::media_transformer` · Kotlin `dev.kompozr.media.transformer`
+- **Counterpart:** Media3's transformer
+- **In `kompoz::prelude`:** its prelude, `kompoz_media_transformer::prelude`
+- **Public submodules:** `audio` (`kompoz::media_transformer::audio`, `dev.kompozr.media.transformer.audio`); `composition` (`kompoz::media_transformer::composition`, `dev.kompozr.media.transformer.composition`); `gpu` (`kompoz::media_transformer::gpu`, `dev.kompozr.media.transformer.gpu`); `pipeline` (`kompoz::media_transformer::pipeline`, `dev.kompozr.media.transformer.pipeline`); `speed` (`kompoz::media_transformer::speed`, `dev.kompozr.media.transformer.speed`); `transformer` (`kompoz::media_transformer::transformer`, `dev.kompozr.media.transformer.transformer`); `yuv` (`kompoz::media_transformer::yuv`, `dev.kompozr.media.transformer.yuv`)
+
+### `media-exoplayer`
+
+- **Turns on:** `media`
+- **Guide:** [10. Platform services: Android's media engines](guide/en/10-platform-services.md#androids-media-engines)
+
+#### kompoz-media-exoplayer
+
+*KompozR's ExoPlayer engine on Android (stage 20, out of kompoz-media): Media3's ExoPlayer behind kompoz-media-engine's contract — progressive media, the adaptive streams' modules beside it (HLS, DASH, Smooth Streaming), KompozR's own decoders as its renderers, a disk cache and the offline downloads —, registered with kompoz-media as it is linked; without it Android plays through KompozR's own MediaCodec engine, with no AndroidX and no Media3 in the app*
+
+- Rust `kompoz::media_exoplayer`
+- **Counterpart:** Media3's ExoPlayer
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `media3` (`kompoz::media_exoplayer::media3`)
+- **Android:** Gradle module `:kompoz-media-exoplayer` (`android/`); namespace `dev.kompozr.media.exoplayer`; lowest SDK 29; compiled against SDK 36; Maven artifacts `androidx.media3:media3-database:1.11.1`, `androidx.media3:media3-datasource:1.11.1`, `androidx.media3:media3-exoplayer:1.11.1`
+
+### `media-streaming`
+
+- **Turns on:** `media`, `media-exoplayer`
+- **Guide:** [10. Platform services: Android's media engines](guide/en/10-platform-services.md#androids-media-engines)
+
+#### kompoz-media-hls
+
+*KompozR's HLS (Nucleus's media-hls): m3u8 master and media playlists read into kompoz-media-engine's adaptive stream description, transport streams remuxed and AES-128 segments decrypted for Media Source Extensions, playlists stored for offline playback; Android's half is Media3's HLS module (the :kompoz-media-hls Gradle module)*
+
+- Rust `kompoz::media_hls` · Kotlin `dev.kompozr.media.hls`
+- **Counterpart:** Nucleus's media-hls
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `aes` (`kompoz::media_hls::aes`, `dev.kompozr.media.hls.aes`); `playlist` (`kompoz::media_hls::playlist`, `dev.kompozr.media.hls.playlist`); `ts` (`kompoz::media_hls::ts`, `dev.kompozr.media.hls.ts`)
+- **Android:** Gradle module `:kompoz-media-hls` (`android/`); namespace `dev.kompozr.media.hls`; lowest SDK 29; compiled against SDK 36; Maven artifacts `androidx.media3:media3-exoplayer-hls:1.11.1`
+
+#### kompoz-media-dash
+
+*KompozR's MPEG-DASH (Nucleus's media-dash): MPD manifests (SegmentTemplate with $Number$, $Time$ and SegmentTimeline, SegmentList, SegmentBase, static and dynamic, several periods, EventStreams) read into kompoz-media-engine's adaptive stream description, stored for offline playback; Android's half is Media3's DASH module (the :kompoz-media-dash Gradle module)*
+
+- Rust `kompoz::media_dash` · Kotlin `dev.kompozr.media.dash`
+- **Counterpart:** Nucleus's media-dash
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `mpd` (`kompoz::media_dash::mpd`, `dev.kompozr.media.dash.mpd`)
+- **Android:** Gradle module `:kompoz-media-dash` (`android/`); namespace `dev.kompozr.media.dash`; lowest SDK 29; compiled against SDK 36; Maven artifacts `androidx.media3:media3-exoplayer-dash:1.11.1`
+
+#### kompoz-media-smoothstreaming
+
+*KompozR's Microsoft Smooth Streaming (Nucleus's media-smoothstreaming): the client manifest read into kompoz-media-engine's adaptive stream description, its tracks' initialization segments made from their codec data and its fragments given their decode times (what Media Source Extensions and HLS need), stored for offline playback; Android's half is Media3's Smooth Streaming module (the :kompoz-media-smoothstreaming Gradle module)*
+
+- Rust `kompoz::media_smoothstreaming` · Kotlin `dev.kompozr.media.smoothstreaming`
+- **Counterpart:** Nucleus's media-smoothstreaming
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Android:** Gradle module `:kompoz-media-smoothstreaming` (`android/`); namespace `dev.kompozr.media.smoothstreaming`; lowest SDK 29; compiled against SDK 36; Maven artifacts `androidx.media3:media3-exoplayer-smoothstreaming:1.11.1`
+
+### `media-control`
+
+- **Turns on:** `media`
+- **Guide:** [10. Platform services: Android's media engines](guide/en/10-platform-services.md#androids-media-engines)
+
+#### kompoz-media-control
+
+*KompozR's desktop media controls (Nucleus's media-control: the system's media center told what plays — MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS — and its commands heard), a KompozR library installing its own backends*
+
+- Rust `kompoz::media_control` · Kotlin `dev.kompozr.media.control`
+- **Counterpart:** Nucleus's media-control
+- **In `kompoz::prelude`:** these names: `MediaControlEvent`, `MediaControlService`, `MediaMetadata`, `MediaPlaybackStatus`
+- **Public submodules:** `mpris` (`kompoz::media_control::mpris`, `dev.kompozr.media.control.mpris`; only where `target_os = "linux"`); `now_playing` (`kompoz::media_control::now_playing`, `dev.kompozr.media.control.now_playing`; only where `target_os = "macos"`); `smtc` (`kompoz::media_control::smtc`, `dev.kompozr.media.control.smtc`; only where `windows`)
+
+#### kompoz-media-session
+
+*KompozR's media session of a player (Nucleus's media-session: a MediaPlaybackState shown in the system's media controls — MPRIS, SMTC and Now Playing through kompoz-media-control on the desktop, Android's MediaSession, the web's navigator.mediaSession — and their commands sent back to it)*
+
+- Rust `kompoz::media_session` · Kotlin `dev.kompozr.media.session`
+- **Counterpart:** Nucleus's media-session
+- **In `kompoz::prelude`:** its prelude, `kompoz_media_session::prelude`
+- **Public submodules:** `android` (`kompoz::media_session::android`, in Kotlin its names are the package's); `library` (`kompoz::media_session::library`, `dev.kompozr.media.session.library`); `web` (`kompoz::media_session::web`, in Kotlin its names are the package's; only where `all(target_family = "wasm", target_os = "unknown")`)
+- **Android:** Gradle module `:kompoz-media-session` (`android/`); namespace `dev.kompozr.media.session`; lowest SDK 29; compiled against SDK 36; permissions `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; Maven artifacts `androidx.media3:media3-exoplayer:1.11.1`, `androidx.media3:media3-session:1.11.1`
+- **Web:** its JavaScript module `src/web/session.js`
+
+### `secrets`
+
+- **Guide:** [10. Platform services: The secret store](guide/en/10-platform-services.md#the-secret-store)
+
+#### kompoz-secrets
+
+*KompozR's secret store (SecretStore: small secrets kept by the system for the app), a KompozR library installing its own backends: the Secret Service on Linux, the keychain on macOS, the Credential Manager on Windows, the Android Keystore's key on Android*
+
+- Rust `kompoz::secrets` (also `kompoz::ui::secret_store`) · Kotlin `dev.kompozr.secrets`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `SecretStore`, `SecretStoreError`
+- **Public submodules:** `linux` (`kompoz::secrets::linux`, `dev.kompozr.secrets.linux`; only where `target_os = "linux"`)
+- **Android:** Gradle module `:kompoz-secrets` (`android/`); namespace `dev.kompozr.secrets`; lowest SDK 29; compiled against SDK 36
+
+### `folder-watch`
+
+- **Guide:** [10. Platform services: Folders watched, the user's folders, files shown, full screen](guide/en/10-platform-services.md#folders-watched-the-users-folders-files-shown-full-screen)
+
+#### kompoz-folder-watch
+
+*KompozR's folder watching (FolderWatchEffect, FolderWatcher: a folder's files created, removed, renamed and changed told to the app), a KompozR library installing its own backends: inotify on Linux and Android, ReadDirectoryChangesW on Windows, FSEvents on macOS*
+
+- Rust `kompoz::folder_watch` (also `kompoz::ui::folder_watch`) · Kotlin `dev.kompozr.folder.watch`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `FolderEvent`, `FolderWatchEffect`, `FolderWatchError`, `FolderWatchOptions`, `FolderWatcher`
+
+### `storage-volumes`
+
+- **Guide:** [10. Platform services: Storage volumes](guide/en/10-platform-services.md#storage-volumes)
+
+#### kompoz-storage-volumes
+
+*KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, and their changes), a KompozR library installing its own backends: the mount table on Linux, the logical drives on Windows, the mounted volumes on macOS, StorageManager's volumes on Android*
+
+- Rust `kompoz::storage_volumes` (also `kompoz::ui::storage_volumes`) · Kotlin `dev.kompozr.storage.volumes`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
+- **Android:** Gradle module `:kompoz-storage-volumes` (`android/`); namespace `dev.kompozr.storage.volumes`; lowest SDK 29; compiled against SDK 36
+
+### `authentication`
+
+- **Guide:** [10. Platform services: The authentication prompt and secure windows](guide/en/10-platform-services.md#the-authentication-prompt-and-secure-windows)
+
+#### kompoz-authentication
+
+*KompozR's authentication prompt (Authenticator, LocalAuthenticator: the user asked to prove it is them by the system's own dialog), a KompozR library installing its own backends: polkit on Linux, Windows Hello on Windows, LocalAuthentication on macOS, BiometricPrompt on Android*
+
+- Rust `kompoz::authentication` (also `kompoz::ui::authentication`) · Kotlin `dev.kompozr.authentication`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `AllowedAuthenticators`, `AuthenticationAvailability`, `AuthenticationFailure`, `AuthenticationRequest`, `AuthenticationResult`, `AuthenticationResultFailed`, `Authenticator`, `LocalAuthenticator`
+- **Public submodules:** `linux` (`kompoz::authentication::linux`, `dev.kompozr.authentication.linux`; only where `target_os = "linux"`)
+- **Android:** Gradle module `:kompoz-authentication` (`android/`); namespace `dev.kompozr.authentication`; lowest SDK 29; compiled against SDK 36; permissions `USE_BIOMETRIC`
+
+### `haptics`
+
+- **Guide:** [10. Platform services: Haptics](guide/en/10-platform-services.md#haptics)
+
+#### kompoz-haptics
+
+*KompozR's haptics engine (HapticEngine, LocalHapticEngine: ready-made effects and patterns of taps and vibrations, as Core Haptics has them), a KompozR library installing its own backends: Android's vibrator, the web's Vibration API, feedbackd on Linux, a Force Touch trackpad on macOS*
+
+- Rust `kompoz::haptics` (also `kompoz::ui::haptics`) · Kotlin `dev.kompozr.haptics`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `HapticCapabilities`, `HapticContinuous`, `HapticCurvePoint`, `HapticEffect`, `HapticEngine`, `HapticEvent`, `HapticParameter`, `HapticParameterCurve`, `HapticPattern`, `HapticPatternError`, `HapticPlayer`, `HapticPrimitive`, `HapticTransient`, `LocalHapticEngine`, `remember_haptic_player`
+- **Public submodules:** `linux` (`kompoz::haptics::linux`, `dev.kompozr.haptics.linux`; only where `target_os = "linux"`)
+- **Android:** Gradle module `:kompoz-haptics` (`android/`); namespace `dev.kompozr.haptics`; lowest SDK 29; compiled against SDK 36; permissions `VIBRATE`
+- **Web:** its JavaScript module `src/web/haptics.js`
+
+### `camera`
+
+- **Guide:** [10. Platform services: QR codes and the camera](guide/en/10-platform-services.md#qr-codes-and-the-camera)
+
+#### kompoz-camera
+
+*KompozR's cameras (Camera, LocalCamera: frames for the app's own use, the permission to use them), a KompozR library installing its own backends: Camera2 on Android, V4L2 on Linux, Media Foundation on Windows, AVFoundation on macOS*
+
+- Rust `kompoz::camera` (also `kompoz::ui::camera`) · Kotlin `dev.kompozr.camera`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Android:** Gradle module `:kompoz-camera` (`android/`); namespace `dev.kompozr.camera`; lowest SDK 29; compiled against SDK 36; permissions `CAMERA`
+
+### `single-instance`
+
+- **Guide:** [10. Platform services: A single instance](guide/en/10-platform-services.md#a-single-instance)
+
+#### kompoz-single-instance
+
+*How a KompozR app's launches find each other (App::single_instance's claim), a KompozR library: the session bus or an abstract socket on Linux, a Unix socket on macOS, a named mutex and pipe on Windows*
+
+- Rust `kompoz::single_instance` · Kotlin `dev.kompozr.single.instance`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `linux` (`kompoz::single_instance::linux`, `dev.kompozr.single.instance.linux`; only where `target_os = "linux"`)
+
+### `notifications`
+
+- **Guide:** [10. Platform services: The app's notifications and long jobs](guide/en/10-platform-services.md#the-apps-notifications-and-long-jobs)
+
+#### kompoz-notifications
+
+*KompozR's notifications (NotificationManager, LocalNotificationManager: the app's own notifications, their channels, buttons and progress, and long jobs with Android's foreground service), a KompozR library installing its own backends: the desktop's notification server or the portal on Linux, toasts on Windows, the Notification Center on macOS, NotificationManager on Android, the Notification API on the web*
+
+- Rust `kompoz::notifications` (also `kompoz::ui::notifications`) · Kotlin `dev.kompozr.notifications`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `ForegroundJob`, `ForegroundJobScope`, `ForegroundJobState`, `ForegroundServiceType`, `LocalNotificationManager`, `Notification`, `NotificationAction`, `NotificationActionEvent`, `NotificationActionHandler`, `NotificationChannel`, `NotificationImportance`, `NotificationManager`, `NotificationProgress`, `NotificationType`, `remember_notification`
+- **Public submodules:** `linux` (`kompoz::notifications::linux`, `dev.kompozr.notifications.linux`; only where `target_os = "linux"`); `macos_center` (`kompoz::notifications::macos_center`, `dev.kompozr.notifications.macos_center`; only where `target_os = "macos"`)
+- **Android:** Gradle module `:kompoz-notifications` (`android/`); namespace `dev.kompozr.notifications`; lowest SDK 29; compiled against SDK 36; permissions `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`
+- **Web:** its JavaScript module `src/web/notifications.js`
+
+### `tray`
+
+- **Turns on:** `notifications`
+- **Guide:** [10. Platform services: Windows, the tray and notifications](guide/en/10-platform-services.md#windows-the-tray-and-notifications)
+
+#### kompoz-tray
+
+*KompozR's tray icons (Compose Desktop's Tray, TrayState, rememberTrayState, isTraySupported: an icon in the system tray, its menu, its notifications), a KompozR library installing its own backends: a StatusNotifierItem on Linux, the notification area on Windows, an NSStatusItem on macOS*
+
+- Rust `kompoz::tray` (also `kompoz::ui::window::tray`) · Kotlin `dev.kompozr.tray`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `Tray`, `TrayAction`, `TrayState`, `is_tray_supported`, `remember_tray_state`
+- **Public submodules:** `linux` (`kompoz::tray::linux`, `dev.kompozr.tray.linux`; only where `target_os = "linux"`)
+
+### `gles`
+
+- **Guide:** [10. Platform services: OpenGL ES 3 and WebGL 2 for old hardware](guide/en/10-platform-services.md#opengl-es-3-and-webgl-2-for-old-hardware)
+
+#### kompoz-gpu-gles
+
+*KompozR's OpenGL ES 3 / WebGL 2 GPU backend, a KompozR library for old and limited hardware: OpenGL ES 3.0 through EGL on Linux and Android, WebGL 2 on the web, drawing what the core's Vulkan, Metal and WebGPU backends draw with the same shaders (their GLSL ES), chosen by the app or after the platform's own backends*
+
+- Rust `kompoz::gles`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Web:** its JavaScript module `src/web/webgl.js`
+- **System libraries:**
+  - OpenGL ES (Linux, Android; required): OpenGL ES 3.0 through EGL
+
+## The crates under them
+
+KompozR's crates the core and the libraries build on, which an app doesn't name itself:
+
+- `kompoz-api-index`: KompozR's per-library API index: the format of the index fragment each library ships (kompoz-index/), how the macros and the Kotlin front end find the fragments of the crates a crate depends on; and the versions each package declares (the core it works with), the tested version set and the compatibility matrix (`compat`)
+- `kompoz-av1`: KompozR's AV1 software decoder: a port of rav1d (itself a Rust port of dav1d) kept and maintained in KompozR, with a Rust API whose frames are planar YUV for the GPU
+- `kompoz-cpus`: KompozR's count of the cores a process may run on: all of them, and the fast ones of a big.LITTLE / hybrid CPU (Linux and Android sysfs, Apple's performance levels, Windows' efficiency classes), for the threads of work that waits on itself, such as a video decoder's
+- `kompoz-flac`: KompozR's own pure-Rust FLAC decoder (RFC 9639): every subframe type, channel assignment, block size, sample rate and 4 to 32 bits per sample, bit-exact with libFLAC, plus the metadata of native, Ogg, Matroska and MP4 FLAC
+- `kompoz-kotlin`: KompozR's Kotlin front end: Kotlin's syntax read into a syntax tree and turned into the Rust that #[kompozable] takes (what kompoz! and kompoz_file! expand to)
+- `kompoz-mp3`: KompozR's own pure-Rust MPEG audio decoder: MPEG-1, MPEG-2 and MPEG-2.5 Layer I, II and III (MP3), with the Xing/LAME and VBRI headers' duration, seek table and gapless delays
+- `kompoz-opus`: KompozR's own pure-Rust Opus decoder (RFC 6716 with RFC 8251): SILK, CELT and hybrid frames, mode transitions, in-band FEC, packet-loss concealment and the multistream layer of Ogg/Matroska/MP4 Opus streams, at 48 kHz
+- `kompoz-platform-sys`: KompozR's platform internals shared by the core platform and the KompozR libraries that carry their own platform backends: the libraries' link-time registry (what a library's installers are, gathered by the linker), the log and the app's identity, files and directories, the HTTP client, and per system the kernel's and C library's facilities and dlopen (Linux, Android), KompozR's own D-Bus client and libcurl (Linux), Win32 helpers and WinHTTP (Windows), the catch of Objective-C exceptions (macOS), JNI, the NDK's log and the process's VM (Android)
+- `kompoz-theora`: KompozR's own Theora video decoder in safe Rust (written from the Theora I specification): the three headers, intra and inter frames, 4:2:0 / 4:2:2 / 4:4:4, the loop filter, picture regions; planar YUV frames for the video renderer's planes path, and a minimal Ogg reader
+- `kompoz-thread`: KompozR's decoders' threads: std's, and on the web's threaded module (wasm32 with shared memory) threads of workers the page started, behind the same API
+- `kompoz-vorbis`: KompozR's own Vorbis I audio decoder in safe Rust (written from the Vorbis I specification): the three headers, every codebook lookup type, floors 0 and 1, residues 0, 1 and 2, coupling, both block sizes and a fast inverse MDCT; interleaved f32 samples in WAVE channel order
+- `kompoz-vpx`: KompozR's own pure-Rust software decoders for VP8 (RFC 6386) and VP9 (profiles 0-3): planar YUV frames a GPU video frame takes as they are
+- `kompoz-web`: KompozR's JavaScript glue on the web: the page's objects as handles, strings and bytes through the wasm memory, the loader every web part's imports join (the WebGPU device's, the web platform's)

@@ -60,7 +60,8 @@ pub(crate) const EVERYTHING: &[&str] = &[
     ".gitattributes",
 ];
 /// Files outside the packages that only the docs checks read (`cargo xtask docs --check`: the guide's pages and the
-/// READMEs against the guide's examples; `components-list --check`), or no check at all but the docs': the root's
+/// READMEs against the guide's examples; `components-list --check`; `catalog --check`, whose chapter links read the
+/// guide's pages), or no check at all but the docs': the root's
 /// Markdown (README, CHANGELOG, CONTRIBUTING, PLAN), docs/ (its examples are a package: guide-examples).
 pub(crate) const DOCS: &[&str] = &["docs/**", "*.md", "LICENSE", "NOTICE"];
 /// Files outside the packages that no job reads: the other workflows (miri-weekly.yml and fuzz-weekly.yml run on their
@@ -363,7 +364,9 @@ pub(crate) const JOBS: &[Job] = &[
     // counter's size: its step runs if the counter is affected).
     Job { name: "linux", covers: &[Covers::AnyPackage] },
     // `docs --check` (the guide's and READMEs' quoted examples against docs/guide/examples), `components-list
-    // --check` (docs/components.md against the API index, which every package's index fragments make).
+    // --check` (docs/components.md against the API index, which every package's index fragments make), `catalog
+    // --check` (docs/catalog.md against every package's manifest, sources and fragment, the umbrella's table and the
+    // guide's headings).
     Job { name: "docs", covers: &[Covers::AnyPackage, Covers::Docs] },
     Job { name: "linux-wpe", covers: &[Covers::Packages(Linux, &["kompoz-webview"])] },
     // (the Counter on Weston and Xvfb, the showcase's native video layer, the platform's display tests)

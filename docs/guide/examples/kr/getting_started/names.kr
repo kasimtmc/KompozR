@@ -1,0 +1,33 @@
+// A file that imports what it uses by name, as a Compose file does.
+
+package guide.start
+
+import dev.kompozr.foundation.LazyColumn
+import dev.kompozr.foundation.height
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.material3.pulltorefresh.*
+import dev.kompozr.material3.HorizontalMultiBrowseCarousel
+import dev.kompozr.material3.rememberCarouselState
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
+
+val books = listOf("Dune", "Emma", "Ulysses")
+
+@Kompozable
+fun Shelf() {
+    PullToRefreshBox(isRefreshing = false, onRefresh = {}) {
+        LazyColumn {
+            item { Text("Shelf") }
+            item {
+                HorizontalMultiBrowseCarousel(
+                    state = rememberCarouselState { books.size },
+                    preferredItemWidth = 120.dp,
+                    modifier = Modifier.height(80.dp),
+                ) { index ->
+                    Text(books[index])
+                }
+            }
+        }
+    }
+}

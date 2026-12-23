@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The catalog of the core and the libraries; bringing names in (stage 20, docs)
+
+- `docs/catalog.md` and `docs/catalog.tr.md`: the core's crates and every KompozR library (each feature of the
+  umbrella `kompoz`; `full` described as the group it is): its crates, its Rust paths through the umbrella
+  (`kompoz::material3`) and Kotlin packages (`dev.kompozr.material3`), its Compose or AndroidX counterpart, the
+  description of each crate, the features it turns on and its extra features (`icons-outlined`, `media-codecs-av1`),
+  what `kompoz::prelude` takes of it, its public submodules in their Rust and Kotlin forms, its Android Gradle module
+  with its namespace, SDK levels, permissions and Maven artifacts, its JavaScript on the web, the system libraries it
+  loads, and the guide's chapter on it; then the crates under them. Written by the new `cargo xtask catalog` only from
+  what the repository records (`cargo metadata`, the Android manifests, `crates/core/kompoz/libraries.txt`, the
+  umbrella's and the crates' `src/lib.rs`, the API index, the guide's headings); `--check` in CI's docs job, beside
+  `components-list --check`. A feature that is neither a library nor an extra feature of one, or a chapter's heading
+  that isn't there, fails it.
+- The guide's part 1 has "Bringing names in" ("Adları almak"): the prelude and what it brings (each turned-on
+  library's prelude with it), a library, a submodule, one item, a core module's item and a type the prelude doesn't
+  bring, in Rust and in Kotlin side by side (examples compiled and run by guide-examples' tests), what happens when a
+  feature is off, and an app on the crates without the umbrella (`link_libraries!`). The READMEs, the guide's index
+  and part 1 link the catalog.
+- The components list's counterparts name kompoz-preview's, kompoz-material-icons-extended's and
+  kompoz-media-exoplayer's, and kompoz-secrets as KompozR's own (its output doesn't change: they list nothing).
+
 ### KompozR's Kotlin files are `.kr` (stage 20, breaking)
 
 - A Kotlin-syntax file of KompozR's is `src/app.kr`, not `src/app.kt`: `.kt` is JVM Kotlin's (an Android app's own
