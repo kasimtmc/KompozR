@@ -399,17 +399,18 @@ fn an_application_ends_with_exit_or_its_last_window() {
 fn an_application_copies_with_no_window_open() {
     let read: Rc<RefCell<Option<kompoz_ui::clipboard::ClipEntry>>> = Rc::default();
     let r = read.clone();
+    // (an absolute path on any system: the temporary directory's)
+    let file = std::env::temp_dir().join("kompoz pano").join("a.txt").to_string_lossy().into_owned();
+    let f = file.clone();
     let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
-        let r = r.clone();
+        let (r, f) = (r.clone(), f.clone());
         kompozable_block!({
             let registry = LocalWindowRegistry.current().expect("the app's registry");
             let clipboard = kompoz_ui::platform::LocalClipboard.current();
-            let r = r.clone();
+            let (r, f) = (r.clone(), f.clone());
             DisposableEffect((), move || {
                 registry.hold_keep_alive(7);
-                clipboard.set_clip_entry_now(Some(kompoz_ui::clipboard::ClipEntry::with_files(vec![
-                    "/tmp/kompoz pano/a.txt".into(),
-                ])));
+                clipboard.set_clip_entry_now(Some(kompoz_ui::clipboard::ClipEntry::with_files(vec![f])));
                 *r.borrow_mut() = clipboard.get_clip_entry_now();
                 on_dispose(move || registry.release_keep_alive(7))
             });
@@ -418,8 +419,9 @@ fn an_application_copies_with_no_window_open() {
     let shared = run(content, "wait 3; quit", &[]);
     assert!(shared.windows().is_empty(), "no window opened");
     let entry = read.borrow().clone().expect("the platform's clipboard holds it");
-    assert_eq!(entry.files(), ["/tmp/kompoz pano/a.txt"]);
-    assert_eq!(entry.uris(), ["file:///tmp/kompoz%20pano/a.txt"]);
+    assert_eq!(entry.files(), std::slice::from_ref(&file));
+    assert_eq!(entry.uris(), [kompoz_ui::clipboard::file_uri(&file)]);
+    assert!(entry.uris()[0].contains("kompoz%20pano"));
 }
 
 /// A `Window` composed in a window opens too; the window's own locals are its own (its registry), the caller's

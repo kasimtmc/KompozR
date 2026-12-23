@@ -295,7 +295,7 @@ fn run_with_reader(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -
 /// (stage 20) Copied with no window open: through data-control, the files offered as a uri-list (RFC 2483: CRLF,
 /// percent-encoded), as GNOME's copied files and as their paths, and with the password managers' hint; served while
 /// the app lives. Where the compositor has no data-control (Weston), the app says it can't (no window has the
-/// keyboard) and goes on.
+/// keyboard, or no seat to copy on) and goes on.
 #[cfg(target_os = "linux")]
 fn check_clip_write(out: &str, read: Option<String>, wlr_only: bool) {
     assert!(out.contains("kompoz-test: copied with no window"), "no copy made:\n{out}");
@@ -304,7 +304,7 @@ fn check_clip_write(out: &str, read: Option<String>, wlr_only: bool) {
         return;
     }
     let Some(read) = read else {
-        assert!(out.contains("no window of the app has the keyboard"), "no word of the copy refused:\n{out}");
+        assert!(out.contains("kompoz: Wayland: the clipboard"), "no word of the copy refused:\n{out}");
         println!("  (no data-control on this compositor: the copy refused, as logged)");
         return;
     };

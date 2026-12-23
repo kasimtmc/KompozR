@@ -117,7 +117,14 @@ impl Clipboard {
             self.payload = payload;
             return;
         }
-        let (Some(manager), Some(device)) = (&self.manager, &self.device) else { return };
+        let (Some(manager), Some(device)) = (&self.manager, &self.device) else {
+            if !std::mem::replace(&mut self.warned, true) {
+                crate::system::log(
+                    "kompoz: Wayland: the clipboard can't be set: no data-control and no seat's data device",
+                );
+            }
+            return;
+        };
         if !self.focused && !std::mem::replace(&mut self.warned, true) {
             crate::system::log(
                 "kompoz: Wayland: the clipboard set while no window of the app has the keyboard: the compositor has no data-control (ext-data-control-v1, wlr-data-control) and may refuse it",
