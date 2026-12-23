@@ -1,12 +1,12 @@
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.authentication.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.authentication.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.rememberIsTopResumedActivity
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
 // don't have the window; as the swipe to the recents screen starts, the note is covered.

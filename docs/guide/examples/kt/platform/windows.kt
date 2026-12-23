@@ -1,11 +1,11 @@
 package guide.platform
 
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.DpSize
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
 @Kompozable

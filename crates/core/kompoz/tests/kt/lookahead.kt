@@ -2,9 +2,9 @@
 // and an approach layout placed on its way by its placement approach, as Compose writes them.
 package com.example.lookahead
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 @Kompozable
 fun Scroller(scrolled: MutableState<Int>, seen: (Offset, Offset, Boolean) -> Unit) {

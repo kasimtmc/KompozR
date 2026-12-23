@@ -1,6 +1,6 @@
 package guide.platform
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
 // An app that carries no Google or AndroidX library has `media` without `media-exoplayer`: its players play through
 // KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.

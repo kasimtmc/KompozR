@@ -1,8 +1,8 @@
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
 @Kompozable

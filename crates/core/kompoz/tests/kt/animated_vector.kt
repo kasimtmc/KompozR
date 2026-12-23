@@ -4,15 +4,15 @@
 // Result.
 package com.example.animatedvector
 
-import plyg.kompozr.animation.graphics.AnimatedImageVector
-import plyg.kompozr.animation.graphics.rememberAnimatedVectorPainter
-import plyg.kompozr.foundation.Image
-import plyg.kompozr.foundation.clickable
-import plyg.kompozr.foundation.size
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.VectorPainter
+import dev.kompozr.animation.graphics.AnimatedImageVector
+import dev.kompozr.animation.graphics.rememberAnimatedVectorPainter
+import dev.kompozr.foundation.Image
+import dev.kompozr.foundation.clickable
+import dev.kompozr.foundation.size
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.VectorPainter
 
 @Kompozable
 fun AnimatedVectorSample(xml: String, seen: (Boolean, VectorPainter) -> Unit) {

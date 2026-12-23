@@ -1,9 +1,9 @@
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
 // after a no for good. As the user comes back from the settings, the status is read again.

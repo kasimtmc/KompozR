@@ -2088,7 +2088,7 @@ fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
     }
     let doc = kotlin_doc(attrs).filter(|d| !d.contains('(') && !d.contains(' '));
     // (a nested type's name is its outer one's, `Arrangement` of `Arrangement.Absolute`; one named with its package,
-    // `plyg.kompozr.material3.WindowSizeClass` — another crate has a `WindowSizeClass` —, is its last name)
+    // `dev.kompozr.material3.WindowSizeClass` — another crate has a `WindowSizeClass` —, is its last name)
     let name = doc.as_deref().map_or_else(
         || unraw(ident),
         |d| {
@@ -2931,7 +2931,7 @@ const KOTLIN_ONLY: &[(&str, &str)] = &[
 ];
 
 /// (stage 16 KN) The importable names of the API by crate, Kotlin's packages (`kompoz-material3` →
-/// `plyg.kompozr.material3`): the free items (functions, values, fun interfaces, extension traits' methods: Kotlin's
+/// `dev.kompozr.material3`): the free items (functions, values, fun interfaces, extension traits' methods: Kotlin's
 /// top-level functions and extensions), the types ([`Scan::declared`]), the Material icons (each crate's, by name:
 /// Compose imports each, `androidx.compose.material.icons.filled.Add`) and [`KOTLIN_ONLY`]. The kt shims are Kotlin's
 /// own names, but Compose's state-delegate operators (`getValue`, `setValue`: `import …runtime.getValue`).
@@ -2973,6 +2973,9 @@ fn package_names(
         // isn't read, is named by its members)
         if !it.owner.is_empty() && it.via.is_empty() && it.owner.chars().all(|c| c.is_alphanumeric() || c == '_') {
             let kotlin = types.iter().find(|(_, r)| *r == it.owner).map_or(it.owner.as_str(), |(k, _)| k.as_str());
+            // (a name with KompozR's package, `dev.kompozr.vico.Fill`, is its class's: `Fill`, not `dev`)
+            let kotlin =
+                kotlin.strip_prefix("dev.kompozr.").map_or(kotlin, |r| r.split_once('.').map_or(r, |(_, n)| n));
             let top = kotlin.split(['.', '<']).next().unwrap_or(kotlin);
             names.insert((top.to_string(), it.krate.clone()));
         }

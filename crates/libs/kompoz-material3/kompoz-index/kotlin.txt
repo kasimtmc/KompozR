@@ -7652,9 +7652,9 @@ type	IconButtonDefaults.IconButtonWidthOption	IconButtonWidthOption
 type	MaterialTheme.Values	MaterialThemeValues
 type	RippleConfiguration.Focus	RippleConfigurationFocus
 type	RippleThemeConfiguration.Focus	RippleThemeConfigurationFocus
-type	plyg.kompozr.material3.WindowHeightSizeClass	Material3WindowHeightSizeClass
-type	plyg.kompozr.material3.WindowSizeClass	Material3WindowSizeClass
-type	plyg.kompozr.material3.WindowWidthSizeClass	Material3WindowWidthSizeClass
+type	dev.kompozr.material3.WindowHeightSizeClass	Material3WindowHeightSizeClass
+type	dev.kompozr.material3.WindowSizeClass	Material3WindowSizeClass
+type	dev.kompozr.material3.WindowWidthSizeClass	Material3WindowWidthSizeClass
 generics	AnyTypeSpec	1	T
 fn-bounds	number_field		NumberField	1	T	NumberFieldValue
 fn-bounds	number_field		OutlinedNumberField	1	T	NumberFieldValue
@@ -8377,7 +8377,6 @@ package	partialExpand
 package	performAction
 package	pinnedScrollBehavior
 package	placeholderColor
-package	plyg
 package	predictiveBackTransform
 package	prefixColor
 package	primaryContainerColor

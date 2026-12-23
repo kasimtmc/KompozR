@@ -8,9 +8,9 @@ import android.os.Build
 import android.os.LocaleList
 import android.os.Parcel
 import android.os.Parcelable
-import plyg.kompozr.lifecycle.ComponentActivity
-import plyg.kompozr.material3.WindowWidthSizeClass
-import plyg.kompozr.material3.calculateWindowSizeClass
+import dev.kompozr.lifecycle.ComponentActivity
+import dev.kompozr.material3.WindowWidthSizeClass
+import dev.kompozr.material3.calculateWindowSizeClass
 
 @Kompozable
 fun Tall(): Boolean {

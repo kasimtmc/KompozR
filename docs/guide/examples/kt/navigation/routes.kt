@@ -1,13 +1,13 @@
 package guide.navigation
 
 import kotlinx.serialization.Serializable
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.navigation.NavHost
-import plyg.kompozr.navigation.kompozable
-import plyg.kompozr.navigation.rememberNavController
-import plyg.kompozr.navigation.toRoute
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.navigation.NavHost
+import dev.kompozr.navigation.kompozable
+import dev.kompozr.navigation.rememberNavController
+import dev.kompozr.navigation.toRoute
+import dev.kompozr.runtime.*
 
 // Typed routes: a destination is a class, its arguments its properties.
 @Serializable

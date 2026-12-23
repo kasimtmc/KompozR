@@ -1602,9 +1602,9 @@ type	TextComponent.MinWidth	MinWidth
 type	VerticalAxis.HorizontalLabelPosition	HorizontalLabelPosition
 type	VerticalAxis.ItemPlacer	VerticalAxisItemPlacer
 type	VicoTheme.CandlestickCartesianLayerColors	CandlestickCartesianLayerColors
-type	plyg.kompozr.vico.Fill	VicoFill
-type	plyg.kompozr.vico.Insets	VicoInsets
-type	plyg.kompozr.vico.Interaction	CartesianMarkerInteraction
+type	dev.kompozr.vico.Fill	VicoFill
+type	dev.kompozr.vico.Insets	VicoInsets
+type	dev.kompozr.vico.Interaction	CartesianMarkerInteraction
 generics	AdditionScope	1	E
 generics	CartesianLayerDrawingModelInterpolator	1	R
 generics	DrawingEntries	1	E
@@ -1856,7 +1856,6 @@ package	onUpdated
 package	outerSize
 package	pieModel
 package	pieSeries
-package	plyg
 package	point
 package	position
 package	prepareForTransformation

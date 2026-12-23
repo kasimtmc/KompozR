@@ -77,7 +77,7 @@ pub fn twice(n: i32) -> i32 {
 }
 "##;
 
-const KT: &str = "import plyg.kompozr.material3.Text\n\nval Shout = \"!\"\n\nfun doubled(n: Int) = secret(n)\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n\nclass Stamp(val mark: String) {\n    fun mark(): String = \"fn \" + mark\n}\n\nfun level(n: Int): Int = n\n\nfun level(s: String): Int = s.length\n";
+const KT: &str = "import dev.kompozr.material3.Text\n\nval Shout = \"!\"\n\nfun doubled(n: Int) = secret(n)\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n\nclass Stamp(val mark: String) {\n    fun mark(): String = \"fn \" + mark\n}\n\nfun level(n: Int): Int = n\n\nfun level(s: String): Int = s.length\n";
 
 /// The fixture crate, removed after.
 struct Fixture(PathBuf);
@@ -538,7 +538,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     );
     rs.replace(client, "Colu {", "Column {");
 
-    // KompozR's own names in the .kt file: an API name's import added (`plyg.kompozr.<crate>`), the import line
+    // KompozR's own names in the .kt file: an API name's import added (`dev.kompozr.<crate>`), the import line
     // completed package by package, `@` completed with the annotations and their imports.
     let mut kt = kt;
     kt.replace(client, "    Text(shown)", "    Colu");
@@ -548,7 +548,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     client.check(
         &format!("completion of an API name in a .kt file: its import added, among the imports ({})", column.dump()),
         edits.len() == 1
-            && edits[0]["newText"].str() == "import plyg.kompozr.foundation.Column\n"
+            && edits[0]["newText"].str() == "import dev.kompozr.foundation.Column\n"
             && edits[0]["range"]["start"]["line"].int() == 0
             && edits[0]["range"]["start"]["character"].int() == 0,
     );
@@ -559,37 +559,37 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         &format!("completion of a name imported already: no import ({})", text.dump()),
         !text.is_null() && text["additionalTextEdits"].is_null(),
     );
-    kt.replace(client, "import plyg.kompozr.material3.Text", "import plyg.kompozr.mat");
-    let r = client.request("textDocument/completion", kt.params(kt.at("import plyg.kompozr.mat", 23)));
+    kt.replace(client, "import dev.kompozr.material3.Text", "import dev.kompozr.mat");
+    let r = client.request("textDocument/completion", kt.params(kt.at("import dev.kompozr.mat", 22)));
     let got = labels(&r);
     client.check(
         &format!("completion of an import line: KompozR's packages ({got:?})"),
         got.contains(&"material3".to_string()) && !got.contains(&"foundation".to_string()),
     );
-    kt.replace(client, "import plyg.kompozr.mat", "import plyg.kompozr.material3.Tex");
-    let r = client.request("textDocument/completion", kt.params(kt.at("import plyg.kompozr.material3.Tex", 33)));
+    kt.replace(client, "import dev.kompozr.mat", "import dev.kompozr.material3.Tex");
+    let r = client.request("textDocument/completion", kt.params(kt.at("import dev.kompozr.material3.Tex", 32)));
     let got = labels(&r);
     client.check(
         &format!("completion of an import line: the package's names ({got:?})"),
         got.contains(&"Text".to_string()) && got.contains(&"TextButton".to_string()),
     );
-    kt.replace(client, "import plyg.kompozr.material3.Tex", "import plyg.kompozr.material3.Text");
+    kt.replace(client, "import dev.kompozr.material3.Tex", "import dev.kompozr.material3.Text");
     kt.replace(client, "@Kompozable", "@Kom");
     let r = client.request("textDocument/completion", kt.params(kt.at("@Kom", 4)));
     let kompozable = r["items"].array().iter().find(|i| i["label"].str() == "Kompozable").cloned().unwrap_or_default();
     let edits = kompozable["additionalTextEdits"].array();
     client.check(
-        &format!("completion after `@`: @Kompozable, imported from plyg.kompozr.runtime ({})", r.dump()),
+        &format!("completion after `@`: @Kompozable, imported from dev.kompozr.runtime ({})", r.dump()),
         labels(&r) == ["Kompozable"]
             && edits.len() == 1
-            && edits[0]["newText"].str() == "\nimport plyg.kompozr.runtime.Kompozable"
+            && edits[0]["newText"].str() == "\nimport dev.kompozr.runtime.Kompozable"
             && edits[0]["range"]["start"]["line"].int() == 0,
     );
     kt.replace(client, "@Kom", "@Kompozable");
     let h = client.request("textDocument/hover", rs.params(rs.at("Column {", 2)));
     client.check(
         &format!("hover on an API name: its import ({})", h.dump()),
-        h["contents"]["value"].str().contains("`import plyg.kompozr.foundation.Column`"),
+        h["contents"]["value"].str().contains("`import dev.kompozr.foundation.Column`"),
     );
 
     // Definition: a local, the block's declaration, the .kt file's.
@@ -814,7 +814,7 @@ fn the_workspaces_kotlin_has_no_errors() {
 }
 
 /// Compose's names in the Kotlin are the generator's errors naming KompozR's (`@Composable` → `@Kompozable`,
-/// `import androidx.…` → `import plyg.kompozr.…`), and their quick fixes write KompozR's: one each, one for the
+/// `import androidx.…` → `import dev.kompozr.…`), and their quick fixes write KompozR's: one each, one for the
 /// whole file, and the file's as `source.fixAll` (an editor's fixes on save).
 #[test]
 fn compose_names_are_quick_fixes() {
@@ -856,14 +856,14 @@ fn compose_names_are_quick_fixes() {
     let r = actions(&mut client, line(0), None);
     let fix = r.array().iter().find(|a| a["kind"].str() == "quickfix" && a["isPreferred"].as_bool() == Some(true));
     client.check(
-        &format!("import androidx…Composable: the quick fix imports plyg.kompozr.runtime.Kompozable ({})", r.dump()),
-        fix.is_some_and(|a| new_texts(a) == ["import plyg.kompozr.runtime.Kompozable"]),
+        &format!("import androidx…Composable: the quick fix imports dev.kompozr.runtime.Kompozable ({})", r.dump()),
+        fix.is_some_and(|a| new_texts(a) == ["import dev.kompozr.runtime.Kompozable"]),
     );
     let r = actions(&mut client, line(1), None);
     let fix = r.array().iter().find(|a| a["isPreferred"].as_bool() == Some(true));
     client.check(
         &format!("an aliased import: KompozR's, the alias kept ({})", r.dump()),
-        fix.is_some_and(|a| new_texts(a) == ["import plyg.kompozr.material3.Text as T"]),
+        fix.is_some_and(|a| new_texts(a) == ["import dev.kompozr.material3.Text as T"]),
     );
     let all = r.array().iter().find(|a| a["title"].str() == "Use KompozR's names throughout the file");
     client.check("and one for the whole file", all.is_some_and(|a| new_texts(a).len() == 3));
@@ -874,5 +874,52 @@ fn compose_names_are_quick_fixes() {
     );
     let r = actions(&mut client, line(5), None);
     client.check(&format!("nothing to fix on a line without errors ({})", r.dump()), r.array().is_empty());
+    finish(client.stop());
+}
+
+/// (stage 20) An import of KompozR's old root (`plyg.kompozr`) is a warning on its line naming the new import
+/// (`dev.kompozr`), one per import line, and its quick fix writes it, an alias kept.
+#[test]
+fn old_root_imports_are_warnings_with_quick_fixes() {
+    let f = Fixture::new();
+    let mut client = Client::start(&["--no-rust-analyzer", "--no-shadow"], &f.0);
+    initialize(&mut client, &f.0, Json::Null);
+    let text = "import plyg.kompozr.material3.Text as T\nimport plyg.kompozr.runtime.*\nimport dev.kompozr.ui.Modifier\n\n\
+                @Kompozable\nfun Old() {\n    T(\"old\")\n}\n";
+    let kt = open(&mut client, &f.uri("src/old.kt"), text, "kotlin");
+    let uri = kt.uri.clone();
+    let old = |x: &Json| x["source"].str() == "kompoz" && x["message"].str().contains("imports are deprecated");
+    client.wait_for("the old root's imports: warnings", &uri, 60, |d| d.iter().filter(|x| old(x)).count() >= 2);
+    let diags: Vec<Json> = client.diagnostics.get(&uri).map(|d| d.array().to_vec()).unwrap_or_default();
+    let warnings: Vec<&Json> = diags.iter().filter(|x| old(x)).collect();
+    client.check(
+        &format!("one warning per old import line, on its line ({})", Json::Array(diags.clone()).dump()),
+        warnings.len() == 2
+            && warnings.iter().all(|w| w["severity"].as_i64() == Some(2))
+            && warnings[0]["range"]["start"]["line"].as_i64() == Some(0)
+            && warnings[1]["range"]["start"]["line"].as_i64() == Some(1)
+            && warnings[0]["message"].str().starts_with("`plyg.kompozr.material3` is now `dev.kompozr.material3`"),
+    );
+    client.check(
+        &format!("no error: the old imports translate ({})", Json::Array(diags.clone()).dump()),
+        !diags.iter().any(|x| x["severity"].as_i64() == Some(1)),
+    );
+    let range = Json::object([
+        ("start", Json::object([("line", 0.into()), ("character", 0.into())])),
+        ("end", Json::object([("line", 0.into()), ("character", 1.into())])),
+    ]);
+    let context = Json::object([("diagnostics", Json::Array(Vec::new()))]);
+    let r = client.request(
+        "textDocument/codeAction",
+        Json::object([("textDocument", kt.doc()), ("range", range), ("context", context)]),
+    );
+    let new_texts = |a: &Json| -> Vec<String> {
+        a["edit"]["changes"][uri.as_str()].array().iter().map(|e| e["newText"].str().to_string()).collect()
+    };
+    let fix = r.array().iter().find(|a| a["kind"].str() == "quickfix" && a["isPreferred"].as_bool() == Some(true));
+    client.check(
+        &format!("the quick fix writes the new import, its alias left as it is ({})", r.dump()),
+        fix.is_some_and(|a| new_texts(a) == ["import dev.kompozr.material3.Text"]),
+    );
     finish(client.stop());
 }

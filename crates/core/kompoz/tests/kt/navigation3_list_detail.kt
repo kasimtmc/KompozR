@@ -9,19 +9,19 @@
 package com.example.navigation3.runtime.samples
 
 import com.example.navigation3.runtime.samples.ListDetailNavDisplay.IS_SUPPORTING_PANE
-import plyg.kompozr.foundation.Box
-import plyg.kompozr.foundation.Row
-import plyg.kompozr.foundation.fillMaxWidth
-import plyg.kompozr.lifecycle.LocalActivity
-import plyg.kompozr.material3.Text
-import plyg.kompozr.material3.WindowWidthSizeClass
-import plyg.kompozr.material3.calculateWindowSizeClass
-import plyg.kompozr.navigation3.NavEntry
-import plyg.kompozr.navigation3.NavEntryDecorator
-import plyg.kompozr.navigation3.rememberDecoratedNavEntries
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.BackHandler
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.Box
+import dev.kompozr.foundation.Row
+import dev.kompozr.foundation.fillMaxWidth
+import dev.kompozr.lifecycle.LocalActivity
+import dev.kompozr.material3.Text
+import dev.kompozr.material3.WindowWidthSizeClass
+import dev.kompozr.material3.calculateWindowSizeClass
+import dev.kompozr.navigation3.NavEntry
+import dev.kompozr.navigation3.NavEntryDecorator
+import dev.kompozr.navigation3.rememberDecoratedNavEntries
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.BackHandler
+import dev.kompozr.ui.Modifier
 
 object ListDetailNavDisplay {
     internal const val IS_SUPPORTING_PANE = "isSupportingPane"

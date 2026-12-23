@@ -5,16 +5,16 @@
 
 package com.example.menus
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.ImageVector
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.*
-import plyg.kompozr.ui.Alignment
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.ImageVector
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.Alignment
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun MenuSample() {

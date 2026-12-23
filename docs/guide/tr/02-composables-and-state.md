@@ -10,9 +10,9 @@ Oluşturulabilir (composable) işlev, arayüzü tarif eden bir işlevdir. Okudu�
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter() {
@@ -85,9 +85,9 @@ Kendi durumunu tutmayan bir oluşturulabilir kolay yeniden kullanılır ve kolay
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // Stateless: shows a value and says when the user wants it changed.
 @Kompozable
@@ -148,9 +148,9 @@ Bir Rust oluşturulabilirinin kapanış parametresi `impl Fn(…) + 'static`'tir
 package guide.state
 
 import kotlinx.coroutines.delay
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Stopwatch() {

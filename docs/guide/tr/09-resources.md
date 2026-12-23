@@ -40,12 +40,12 @@ Böylece `Res.string.welcome`, `Res.plurals.messages`, `Res.drawable.logo` (Rust
 ```kotlin
 package guide.resources
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.resources.painterResource
-import plyg.kompozr.resources.pluralStringResource
-import plyg.kompozr.resources.stringResource
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.resources.painterResource
+import dev.kompozr.resources.pluralStringResource
+import dev.kompozr.resources.stringResource
+import dev.kompozr.runtime.*
 
 // Res is made from kompozResources/ by kompoz_resources! in the crate's root.
 @Kompozable

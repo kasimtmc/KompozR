@@ -45,7 +45,7 @@
 //! call (`Modifier.framed()`, or `framed()` inside another extension of `Modifier`) is a method call: the trait is
 //! in scope where the function is (Rust code elsewhere imports it, as Kotlin imports an extension).
 //!
-//! Kotlin's imports are checked (stage 16 KN, [`crate::names`]: KompozR's packages, `plyg.kompozr.material3.Text`, not
+//! Kotlin's imports are checked (stage 16 KN, [`crate::names`]: KompozR's packages, `dev.kompozr.material3.Text`, not
 //! Compose's) but not translated, nor is the package: the names come from the Rust module's own `use`s (the
 //! prelude: `use kompoz::prelude::*;`), the kt shims' traits from a `use` the generated bodies have.
 //!
@@ -293,7 +293,8 @@ pub fn generate(
                 .iter()
                 .map(|s| {
                     let mut d = Diagnostics::default();
-                    let tokens = crate::lexer::lex(&s.text, s.base, &mut d);
+                    let mut tokens = crate::lexer::lex(&s.text, s.base, &mut d);
+                    crate::names::legacy_imports(&mut tokens, &mut d);
                     // ((stage 16 K3) its declared types settled as the text's are: one function's the same in both)
                     let mut f = crate::parser::parse(&tokens, &mut d);
                     crate::refine::state_collections(&mut f);

@@ -1,10 +1,10 @@
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.storage.volumes.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
 // come and go; a line says what changed last.

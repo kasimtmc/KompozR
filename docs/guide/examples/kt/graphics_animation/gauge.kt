@@ -1,14 +1,14 @@
 package guide.graphics
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.Size
-import plyg.kompozr.graphics.Stroke
-import plyg.kompozr.graphics.StrokeCap
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.Stroke
+import dev.kompozr.graphics.StrokeCap
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // A Canvas draws with DrawScope's functions, in pixels of its size.
 @Kompozable

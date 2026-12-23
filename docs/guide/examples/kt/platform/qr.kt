@@ -1,10 +1,10 @@
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.qr.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.qr.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A pairing screen: this device's link as a QR code (qrose's rounded pixels and round eyes, in green), and a button
 // that scans the other device's code instead; the scanner asks for the camera itself.

@@ -10,12 +10,12 @@ Bir uygulamanın sistemden istedikleri her platformun kendi arayüzlerinden geç
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.DpSize
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
 @Kompozable
@@ -179,7 +179,7 @@ denetler.
 | `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (eski yerinden de dışa aktarılır) |
 
 Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama artık `set_file_dialogs(Some(…))`'a bir
-`FileDialogs` verir; Kotlin'de `FileKitType`, `plyg.kompozr.filekit.FileKitType`'tır.
+`FileDialogs` verir; Kotlin'de `FileKitType`, `dev.kompozr.filekit.FileKitType`'tır.
 
 ### KompozR kütüphaneleri olarak sistem hizmetleri
 
@@ -234,9 +234,9 @@ Bir kez çalışması gereken bir uygulama (bir düzenleyici, bir oynatıcı, ba
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An editor that runs once: started again with files, it opens them in the window already there.
 fun editorMain() = application(singleInstance = true) { Editor() }
@@ -307,9 +307,9 @@ KompozR'ın çizicisi Windows'ta Vulkan ya da Direct3D 11 ile çizer; iki yolda 
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A tool that draws with Direct3D 11 on Windows (elsewhere, and where it can't be had, the platform's own order).
 fun toolMain() = application(gpuBackend = GpuBackend.Direct3D11, gpuFallback = GpuFallback.Auto) { Tool() }
@@ -367,11 +367,11 @@ Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından son
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.ClipEntry
-import plyg.kompozr.ui.LocalClipboard
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.ClipEntry
+import dev.kompozr.ui.LocalClipboard
 
 // The system's clipboard: its reads and writes suspend, so they run in a coroutine.
 @Kompozable
@@ -430,10 +430,10 @@ pub fn ShareCode(code: String) {
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // The texts copied while the app runs, newest first: in this app or another, as the platform tells.
 @Kompozable
@@ -491,11 +491,11 @@ Bir kaynak, sürükleme başlarken sürüklenenin taşıdığını verir; bir he
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Fruits dragged into a basket: each fruit a source carrying its name as text, the basket a target taking text —
 // from the fruits, or dropped from another app.
@@ -593,13 +593,13 @@ FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux't
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.filekit.FileKitType
-import plyg.kompozr.filekit.name
-import plyg.kompozr.filekit.readString
-import plyg.kompozr.filekit.rememberFilePickerLauncher
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.filekit.FileKitType
+import dev.kompozr.filekit.name
+import dev.kompozr.filekit.readString
+import dev.kompozr.filekit.rememberFilePickerLauncher
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable
@@ -665,12 +665,12 @@ pub fn OpenNote() {
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.authentication.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.authentication.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.rememberIsTopResumedActivity
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
 // don't have the window; as the swipe to the recents screen starts, the note is covered.
@@ -769,11 +769,11 @@ Değerler verildiği gibi saklanır: üstüne kendi şifrelemesini isteyen uygul
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.secrets.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.secrets.*
+import dev.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
 // nothing kept reads as null.
@@ -873,11 +873,11 @@ Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökeninde
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.haptics.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.haptics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Two taps, the second weaker and duller, every 0.9 seconds.
 val heartbeat = HapticPattern(
@@ -968,11 +968,11 @@ Motor, KompozR kütüphanesi `kompoz-haptics`'tir (şemsiye onu `kompoz::haptics
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.qr.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.qr.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A pairing screen: this device's link as a QR code (qrose's rounded pixels and round eyes, in green), and a button
 // that scans the other device's code instead; the scanner asks for the camera itself.
@@ -1064,10 +1064,10 @@ Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActi
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Copies files as a long job: its progress in an ongoing notification (on Android a foreground service), with a
 // Cancel button there. When it is done, a notification with two buttons; what the user presses comes back here.
@@ -1193,10 +1193,10 @@ Bir composable'da Accompanist'in yoluyla: `rememberPermissionState(permission) {
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
 // after a no for good. As the user comes back from the settings, the status is read again.
@@ -1270,11 +1270,11 @@ Google Play `MANAGE_EXTERNAL_STORAGE`'ı yalnızca asıl işi onu gerektiren uyg
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.storage.volumes.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
 // come and go; a line says what changed last.
@@ -1353,13 +1353,13 @@ Android'de her açılır pencerenin ve iletişim kutusunun kendi `LocalWindowInf
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.webview.WebView
-import plyg.kompozr.webview.rememberWebViewNavigator
-import plyg.kompozr.webview.rememberWebViewState
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.webview.WebView
+import dev.kompozr.webview.rememberWebViewNavigator
+import dev.kompozr.webview.rememberWebViewState
 
 // A web page in the UI, by the platform's own engine; its state says what it shows.
 @Kompozable
@@ -1417,11 +1417,11 @@ package guide.platform
 
 import android.util.Rational
 import android.view.Surface
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // What draws the video: a player of the app's own (libmpv, MediaCodec, a renderer), given the surface itself.
 interface VideoRenderer {
@@ -1682,7 +1682,7 @@ yoksa izleri `playable` değeri false olarak listelenir.
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
 // A player of a video library made of AV1 and VP9 files: KompozR's own decoders decode them on every device, the
 // same pictures everywhere, rather than the platform's where it has one (Media3's EXTENSION_RENDERER_MODE_PREFER).
@@ -1740,7 +1740,7 @@ supported: …" (çözücüsü olmadığında GStreamer motoru da böyle yapar).
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
 // An app that carries no Google or AndroidX library has `media` without `media-exoplayer`: its players play through
 // KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
@@ -1787,9 +1787,9 @@ ortam okunamıyorsa null:
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.media.engine.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.engine.*
+import dev.kompozr.runtime.*
 
 // What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
 suspend fun describeVideo(uri: String): String {
@@ -1990,11 +1990,11 @@ dosya durumun `error`'ıdır.
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.mpv.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mpv.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
 // position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be
@@ -2123,11 +2123,11 @@ kip: kaydırınca bir anlığına görünürler).
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.folder.watch.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.folder.watch.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An inbox folder followed as files come and go (the system's own notifications, a burst told at once), its newest
 // file shown selected in the file manager, the user's Downloads folder named, and the window taken full screen.

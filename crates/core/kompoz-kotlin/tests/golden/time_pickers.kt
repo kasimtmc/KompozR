@@ -1,8 +1,8 @@
 // Time pickers as Compose writes them (WP6): an object's member imported by name and read by it
 // (`import …TimePickerDialogDefaults.MinHeightForTimePicker`, as TimePickerSamples does; a companion's member under
 // another name), a state's properties and extension properties (`state.hour`, `state.isPm`), its properties set.
-import plyg.kompozr.material3.TimePickerDialogDefaults.MinHeightForTimePicker
-import plyg.kompozr.material3.TimePickerSelectionMode.Companion.Minute as MinuteMode
+import dev.kompozr.material3.TimePickerDialogDefaults.MinHeightForTimePicker
+import dev.kompozr.material3.TimePickerSelectionMode.Companion.Minute as MinuteMode
 
 @Kompozable
 fun TimePickers(height: Dp) {

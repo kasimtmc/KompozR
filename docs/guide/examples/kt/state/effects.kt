@@ -1,9 +1,9 @@
 package guide.state
 
 import kotlinx.coroutines.delay
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Stopwatch() {

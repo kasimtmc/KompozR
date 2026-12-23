@@ -1,11 +1,11 @@
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.ClipEntry
-import plyg.kompozr.ui.LocalClipboard
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.ClipEntry
+import dev.kompozr.ui.LocalClipboard
 
 // The system's clipboard: its reads and writes suspend, so they run in a coroutine.
 @Kompozable

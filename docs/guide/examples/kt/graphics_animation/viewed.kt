@@ -1,10 +1,10 @@
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.lifecycle.ActivityInfo
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.*
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.lifecycle.ActivityInfo
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.*
 
 // One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
 @Kompozable

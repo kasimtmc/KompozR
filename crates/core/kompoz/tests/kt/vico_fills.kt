@@ -1,19 +1,19 @@
 // (stage 18 E) Compose's Fill, and Vico's by another name.
 
-import plyg.kompozr.foundation.Canvas
-import plyg.kompozr.foundation.fillMaxSize
-import plyg.kompozr.foundation.size
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Fill
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.vico.CartesianChartHost
-import plyg.kompozr.vico.CartesianChartModel
-import plyg.kompozr.vico.ColumnCartesianLayer
-import plyg.kompozr.vico.ColumnCartesianLayerModel
-import plyg.kompozr.vico.Fill as ChartFill
-import plyg.kompozr.vico.rememberCartesianChart
-import plyg.kompozr.vico.rememberColumnCartesianLayer
-import plyg.kompozr.vico.rememberLineComponent
+import dev.kompozr.foundation.Canvas
+import dev.kompozr.foundation.fillMaxSize
+import dev.kompozr.foundation.size
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Fill
+import dev.kompozr.graphics.dp
+import dev.kompozr.vico.CartesianChartHost
+import dev.kompozr.vico.CartesianChartModel
+import dev.kompozr.vico.ColumnCartesianLayer
+import dev.kompozr.vico.ColumnCartesianLayerModel
+import dev.kompozr.vico.Fill as ChartFill
+import dev.kompozr.vico.rememberCartesianChart
+import dev.kompozr.vico.rememberColumnCartesianLayer
+import dev.kompozr.vico.rememberLineComponent
 
 fun paint(color: Color): ChartFill = ChartFill(color)
 

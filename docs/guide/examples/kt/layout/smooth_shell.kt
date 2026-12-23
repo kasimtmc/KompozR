@@ -1,17 +1,17 @@
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Add
-import plyg.kompozr.material.icons.core.Email
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material.icons.core.Settings
-import plyg.kompozr.material.icons.core.Star
-import plyg.kompozr.material3.*
-import plyg.kompozr.material3.adaptive.navigation.suite.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.scaling.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Add
+import dev.kompozr.material.icons.core.Email
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material.icons.core.Settings
+import dev.kompozr.material.icons.core.Star
+import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.navigation.suite.*
+import dev.kompozr.runtime.*
+import dev.kompozr.scaling.*
+import dev.kompozr.ui.Modifier
 
 // An app's shell that scales smoothly: a bar on a narrow window, a rail on a wider one where the screen fits beside
 // it, the change gliding; the window can't be made smaller than the screen needs (its labels on one line, its cards

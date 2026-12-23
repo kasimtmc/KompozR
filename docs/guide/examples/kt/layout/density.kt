@@ -1,16 +1,16 @@
 package guide.layout
 
 import kotlin.math.roundToInt
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Dp
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.LocalDensity
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.pointerInput
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Dp
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.LocalDensity
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.pointerInput
 
 // Sizes are written in dp; pointer positions, drawing and layout are in pixels. The density converts.
 @Kompozable

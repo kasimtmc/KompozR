@@ -8,15 +8,15 @@
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.Size
-import plyg.kompozr.graphics.Stroke
-import plyg.kompozr.graphics.StrokeCap
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.Stroke
+import dev.kompozr.graphics.StrokeCap
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // A Canvas draws with DrawScope's functions, in pixels of its size.
 @Kompozable
@@ -85,10 +85,10 @@ Where a JPEG is decoded smaller, it is decoded whole and its pixels averaged; wi
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
 @Kompozable
@@ -131,11 +131,11 @@ An Ultra HDR photo (a JPEG with a gain map, as Android's cameras write) is shown
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.lifecycle.ActivityInfo
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.*
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.lifecycle.ActivityInfo
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.*
 
 // One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
 @Kompozable
@@ -174,9 +174,9 @@ Animated GIFs and WebPs are played by `AsyncImage` and the painters, from a URI 
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
 @Kompozable
@@ -227,9 +227,9 @@ What a canvas over a bitmap draws reaches the bitmap as the canvas goes — at t
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A photo at its full size with a frame round it, written as a JPEG with the photo's EXIF metadata (marked
 // upright: its pixels were turned as it said). A bitmap bigger than the GPU's textures is drawn in tiles.
@@ -278,9 +278,9 @@ A JPEG also takes the ICC profile its colors are in and a gain map: `JpegOptions
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
 // stretched over the photo) cropped the same, and a photo in colors of its own (a phone's, Display P3) is written in
@@ -340,17 +340,17 @@ pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) 
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.animation.AnimatedVisibility
-import plyg.kompozr.animation.animateColorAsState
-import plyg.kompozr.animation.animateDpAsState
-import plyg.kompozr.animation.tween
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.testTag
+import dev.kompozr.animation.AnimatedVisibility
+import dev.kompozr.animation.animateColorAsState
+import dev.kompozr.animation.animateDpAsState
+import dev.kompozr.animation.tween
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.testTag
 
 @Kompozable
 fun ExpandingCard() {

@@ -1,14 +1,15 @@
 //! (stage 16 KN) KompozR's own names in the Kotlin syntax: its packages and its names for what Compose calls
 //! Compose or Composable.
 //!
-//! - Imports are of KompozR's packages, one per crate under the root package `plyg.kompozr`: the crate's name without
-//!   `kompoz-`, `-` becoming `.` (`kompoz-graphics` → `plyg.kompozr.graphics`, `kompoz-material3-adaptive` →
-//!   `plyg.kompozr.material3.adaptive`), every public name of the crate in it whatever Rust module it is in (Kotlin's
-//!   `import plyg.kompozr.graphics.Color`, `import plyg.kompozr.material3.*`). What each package has is the API
+//! - Imports are of KompozR's packages, one per crate under the root package `dev.kompozr`: the crate's name without
+//!   `kompoz-`, `-` becoming `.` (`kompoz-graphics` → `dev.kompozr.graphics`, `kompoz-material3-adaptive` →
+//!   `dev.kompozr.material3.adaptive`), every public name of the crate in it whatever Rust module it is in (Kotlin's
+//!   `import dev.kompozr.graphics.Color`, `import dev.kompozr.material3.*`). What each package has is the API
 //!   index's [`PACKAGES`](crate::index::PACKAGES). Kotlin's own packages stay as they are (`kotlin.*`, `kotlinx.*`,
 //!   and the JVM's and Android's classes the kt shims are: `java.*`, `javax.*`, `android.*`), as do the crate's own.
-//!   KompozR's own APIs, no port's, are under `dev.kompozr` instead ([`OWN_PACKAGES`]: `kompoz-motion` →
-//!   `dev.kompozr.motion`), their names imported from there only.
+//! - (stage 20) The old root package, [`LEGACY_ROOT`] (KompozR's root until 0.4.0), is deprecated: an import of it is
+//!   read as the same import of `dev.kompozr`, with a warning naming the new import ([`legacy_imports`]). A later
+//!   release removes it.
 //! - Only KompozR's names: an import of Compose's packages (`androidx.*`), or of the original library a KompozR crate
 //!   ports (`org.jetbrains.compose.resources.stringResource`, `io.github.vinceglb.filekit.*`), is an error naming
 //!   KompozR's import; so is a name imported from the wrong KompozR package. The annotations and API names that say
@@ -25,15 +26,20 @@ use crate::diag::{Diagnostic, Diagnostics};
 use crate::lexer::{StringPiece, Token, TokenKind};
 use crate::pos::Loc;
 
-/// KompozR's root package.
-pub const ROOT: &str = "plyg.kompozr";
+/// KompozR's root package (stage 20; until then [`LEGACY_ROOT`]).
+pub const ROOT: &str = "dev.kompozr";
 
-/// The root package of KompozR's own APIs, those that are no port's (Compose's or a library's): their crates'
-/// packages are [`OWN_PACKAGES`]'.
-pub const OWN_ROOT: &str = "dev.kompozr";
+/// (stage 20) KompozR's old root package, deprecated: its imports are read as [`ROOT`]'s, each with a warning
+/// ([`legacy_imports`]). A later release removes it.
+pub const LEGACY_ROOT: &str = "plyg.kompozr";
 
-/// KompozR's own APIs' crates and their packages, under [`OWN_ROOT`] rather than [`ROOT`] (`kompoz_motion` →
-/// `dev.kompozr.motion`).
+/// The root package of KompozR's own APIs, those that are no port's (Compose's or a library's). Since stage 20 every
+/// crate's package is under it: the same as [`ROOT`].
+pub const OWN_ROOT: &str = ROOT;
+
+/// KompozR's own APIs' crates and their packages, under [`OWN_ROOT`] when the others' were under [`LEGACY_ROOT`]
+/// (`kompoz_motion` → `dev.kompozr.motion`). Since stage 20 every crate's package is under [`ROOT`]: what these say
+/// is what [`package_of`]'s rule gives.
 pub const OWN_PACKAGES: &[(&str, &str)] = &[("kompoz_motion", "dev.kompozr.motion")];
 
 /// The packages that are Kotlin's, the JVM's and Android's own (the kt shims'): what the Kotlin syntax leaves as
@@ -111,18 +117,14 @@ const COMPOSE_PACKAGES: &[(&str, &str)] = &[
     ("androidx.compose.ui.test", "kompoz_test"),
 ];
 
-/// Kotlin's package of a crate's names: `kompoz_material3_adaptive` → `plyg.kompozr.material3.adaptive`.
-/// KompozR's own APIs' crates are under [`OWN_ROOT`]: `kompoz_motion` → `dev.kompozr.motion`.
+/// Kotlin's package of a crate's names: `kompoz_material3_adaptive` → `dev.kompozr.material3.adaptive`,
+/// `kompoz_motion` → `dev.kompozr.motion`.
 pub fn package_of(krate: &str) -> String {
-    let krate_ = krate.replace('-', "_");
-    if let Some((_, package)) = OWN_PACKAGES.iter().find(|(k, _)| *k == krate_) {
-        return package.to_string();
-    }
     let rest = krate.strip_prefix("kompoz_").or_else(|| krate.strip_prefix("kompoz-")).unwrap_or(krate);
     format!("{ROOT}.{}", rest.replace(['_', '-'], "."))
 }
 
-/// The crate whose package `package` is (`plyg.kompozr.material3` → `kompoz_material3`, `dev.kompozr.motion` →
+/// The crate whose package `package` is (`dev.kompozr.material3` → `kompoz_material3`, `dev.kompozr.motion` →
 /// `kompoz_motion`), one with names.
 pub fn crate_of(package: &str) -> Option<&'static str> {
     let krate = crate_named(package)?;
@@ -131,15 +133,8 @@ pub fn crate_of(package: &str) -> Option<&'static str> {
 
 /// The crate a package's name is of, whether the index has it or not.
 fn crate_named(package: &str) -> Option<String> {
-    match OWN_PACKAGES.iter().find(|(_, p)| *p == package) {
-        Some((k, _)) => Some(k.to_string()),
-        None => {
-            let rest = package.strip_prefix(ROOT)?.strip_prefix('.')?;
-            let krate = format!("kompoz_{}", rest.replace('.', "_"));
-            // (an own API's crate is under its own root only)
-            (!OWN_PACKAGES.iter().any(|(k, _)| *k == krate)).then_some(krate)
-        }
-    }
+    let rest = package.strip_prefix(ROOT)?.strip_prefix('.')?;
+    Some(format!("kompoz_{}", rest.replace('.', "_")))
 }
 
 /// Every crate with a package, once, in name order.
@@ -314,6 +309,66 @@ fn opt_in_argument(tokens: &[Token], k: usize) -> bool {
     enclosing_annotation(tokens, k).is_some_and(|a| tokens[a].text == "OptIn")
 }
 
+/// (stage 20) The imports of KompozR's old root package, [`LEGACY_ROOT`] (`import plyg.kompozr.material3.Text`),
+/// read as the same imports of [`ROOT`] (`import dev.kompozr.material3.Text`): their tokens renamed before the
+/// file is parsed, everything after sees the new names. Each such import line has one warning naming its new
+/// import (`` … : use `import dev.kompozr.material3.Text` ``, a quick fix in an editor); a later release removes
+/// the old root. Only imports: a `package` line or a name elsewhere is the text's own.
+pub fn legacy_imports(tokens: &mut [Token], diags: &mut Diagnostics) {
+    let (old_first, old_second) = LEGACY_ROOT.split_once('.').expect("two names");
+    let new_first = ROOT.split_once('.').expect("two names").0;
+    let ident = |tokens: &[Token], i: usize, text: &str| tokens.get(i).is_some_and(|t| t.is_ident() && t.text == text);
+    let dot = |tokens: &[Token], i: usize| tokens.get(i).is_some_and(|t| t.is_op("."));
+    for k in 0..tokens.len() {
+        let line_start = k == 0 || tokens[k - 1].kind == TokenKind::Newline;
+        if !line_start
+            || !tokens[k].is_word("import")
+            || !ident(tokens, k + 1, old_first)
+            || !dot(tokens, k + 2)
+            || !ident(tokens, k + 3, old_second)
+        {
+            continue;
+        }
+        // (the path's names, and a wildcard's `.*`)
+        let mut segs: Vec<String> = Vec::new();
+        let mut j = k + 1;
+        while let Some(t) = tokens.get(j).filter(|t| t.is_ident()) {
+            segs.push(t.text.clone());
+            if dot(tokens, j + 1) && tokens.get(j + 2).is_some_and(|t| t.is_ident()) {
+                j += 2;
+            } else {
+                break;
+            }
+        }
+        let star = dot(tokens, j + 1) && tokens.get(j + 2).is_some_and(|t| t.is_op("*"));
+        let end = if star { tokens[j + 2].loc.end } else { tokens[j].loc.end };
+        tokens[k + 1].text = new_first.to_string();
+        segs[0] = new_first.to_string();
+        // (the package named: the longest prefix that is one, else the old root itself)
+        let at = (3..=segs.len()).rev().find(|&n| crate_named(&segs[..n].join(".")).is_some_and(|k| has_package(&k)));
+        let (old, new) = match at {
+            Some(n) => {
+                let new = segs[..n].join(".");
+                (format!("{LEGACY_ROOT}{}", &new[ROOT.len()..]), new)
+            }
+            None => (LEGACY_ROOT.to_string(), ROOT.to_string()),
+        };
+        let import = format!("{}{}", segs.join("."), if star { ".*" } else { "" });
+        diags.push(Diagnostic::warning(
+            Loc::new(tokens[k].loc.start, end),
+            format!(
+                "`{old}` is now `{new}` (`{LEGACY_ROOT}` imports are deprecated and removed in a later release): use \
+                 `import {import}`"
+            ),
+        ));
+    }
+}
+
+/// Whether a crate has a package: one with names, or a library's the crate hasn't (`kompoz_media_player`).
+fn has_package(krate: &str) -> bool {
+    crate::index::PACKAGES.iter().any(|(_, k)| *k == krate) || crate::index::absent_crate(krate).is_some()
+}
+
 /// What a file's imports must be: each checked against KompozR's packages. `declared`: whether the file or its
 /// crate's other Kotlin sources declare a name (theirs, not the API's); `packages`: their packages (imports of them
 /// are the crate's own).
@@ -338,7 +393,7 @@ fn check_import(import: &Import, declared: &dyn Fn(&str) -> bool, packages: &[St
         return None;
     }
     let loc = import.loc;
-    if own(ROOT) || own(OWN_ROOT) {
+    if own(ROOT) {
         return check_kompozr(import, &segs, loc);
     }
     let compose = segs[0] == "androidx";
@@ -421,7 +476,7 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
     let package = segs[..at].join(".");
     let krate = crate_of(&package).expect("a package");
     if at == segs.len() {
-        // (`import plyg.kompozr.material3.*`; the package itself isn't a name)
+        // (`import dev.kompozr.material3.*`; the package itself isn't a name)
         return (!import.star).then(|| {
             Diagnostic::error(loc, format!("`import {written}` names a package: import its names (`{package}.*`)"))
         });
@@ -508,7 +563,7 @@ pub fn is_foreign(path: &str) -> bool {
     own("androidx") || ORIGINAL_ROOTS.iter().any(|(r, _)| own(r))
 }
 
-/// The suggested import for a Compose import (`androidx.compose.material3.Text` → `plyg.kompozr.material3.Text`):
+/// The suggested import for a Compose import (`androidx.compose.material3.Text` → `dev.kompozr.material3.Text`):
 /// what the error names, for a tool to apply. None where KompozR has no such name.
 pub fn suggested_import(path: &str, star: bool) -> Option<String> {
     let segs: Vec<&str> = path.split('.').collect();
@@ -551,26 +606,26 @@ mod tests {
 
     #[test]
     fn packages() {
-        assert_eq!(package_of("kompoz_material3_adaptive"), "plyg.kompozr.material3.adaptive");
-        assert_eq!(crate_of("plyg.kompozr.graphics"), Some("kompoz_graphics"));
-        assert_eq!(crate_of("plyg.kompozr.nothing"), None);
+        assert_eq!(package_of("kompoz_material3_adaptive"), "dev.kompozr.material3.adaptive");
+        assert_eq!(crate_of("dev.kompozr.graphics"), Some("kompoz_graphics"));
+        assert_eq!(crate_of("dev.kompozr.nothing"), None);
         assert!(crates_of("Color").any(|k| k == "kompoz_graphics"));
         assert!(crates_of("Kompozable").any(|k| k == "kompoz_runtime"));
         assert_eq!(
             suggested_import("androidx.compose.material3.Text", false).as_deref(),
-            Some("plyg.kompozr.material3.Text")
+            Some("dev.kompozr.material3.Text")
         );
         assert_eq!(
             suggested_import("androidx.compose.ui.graphics.Color", false).as_deref(),
-            Some("plyg.kompozr.graphics.Color")
+            Some("dev.kompozr.graphics.Color")
         );
         assert_eq!(
             suggested_import("androidx.compose.foundation.layout.*", true).as_deref(),
-            Some("plyg.kompozr.foundation.*")
+            Some("dev.kompozr.foundation.*")
         );
         assert_eq!(
             suggested_import("androidx.compose.runtime.Composable", false).as_deref(),
-            Some("plyg.kompozr.runtime.Kompozable")
+            Some("dev.kompozr.runtime.Kompozable")
         );
         assert_eq!(suggested_import("androidx.compose.runtime.NoSuchThing", false), None);
     }

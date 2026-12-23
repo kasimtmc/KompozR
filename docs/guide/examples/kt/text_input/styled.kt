@@ -1,15 +1,15 @@
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.FontWeight
-import plyg.kompozr.text.SpanStyle
-import plyg.kompozr.text.TextOverflow
-import plyg.kompozr.text.buildAnnotatedString
-import plyg.kompozr.text.withStyle
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.FontWeight
+import dev.kompozr.text.SpanStyle
+import dev.kompozr.text.TextOverflow
+import dev.kompozr.text.buildAnnotatedString
+import dev.kompozr.text.withStyle
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun Headline(author: String, title: String) {

@@ -19,12 +19,12 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 import kotlinx.serialization.serializer
-import plyg.kompozr.lifecycle.SavedStateConfiguration
-import plyg.kompozr.lifecycle.decodeFromSavedState
-import plyg.kompozr.lifecycle.encodeToSavedState
-import plyg.kompozr.lifecycle.rememberSerializable
-import plyg.kompozr.navigation3.*
-import plyg.kompozr.runtime.Kompozable
+import dev.kompozr.lifecycle.SavedStateConfiguration
+import dev.kompozr.lifecycle.decodeFromSavedState
+import dev.kompozr.lifecycle.encodeToSavedState
+import dev.kompozr.lifecycle.rememberSerializable
+import dev.kompozr.navigation3.*
+import dev.kompozr.runtime.Kompozable
 
 // ---- NavBackStackSamples.kt ----
 

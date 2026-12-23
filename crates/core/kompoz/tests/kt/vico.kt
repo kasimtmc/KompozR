@@ -1,12 +1,12 @@
 // (stage 18 E) Charts written as Vico's samples are.
 
-import plyg.kompozr.foundation.fillMaxSize
-import plyg.kompozr.graphics.Brush
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.StrokeCap
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.vico.*
+import dev.kompozr.foundation.fillMaxSize
+import dev.kompozr.graphics.Brush
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.StrokeCap
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.vico.*
 
 val LabelsKey = ExtraStore.Key<List<String>>()
 val LimitKey = ExtraStore.Key<Double>()

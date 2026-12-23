@@ -10,13 +10,13 @@ Yerleşim Compose'unkidir: kısıtlar aşağı iner, ölçüler yukarı çıkar,
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.CircleShape
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Alignment
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Alignment
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun ProfileRow(name: String, role: String) {
@@ -87,11 +87,11 @@ Rust'ta `Modifier.weight(…)` ve `Modifier.align(…)` Kotlin'deki gibi, kapsam
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 data class Contact(val id: Int, val name: String)
 
@@ -162,11 +162,11 @@ Farenin sürüklemesi parmağınki gibi dokunma eşiğinden sonra başlar: kım�
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // The whole app: vertical lists scroll by a mouse's drag too (a kiosk's touch-like feel); horizontal ones keep
 // the default, the wheel and a drag.
@@ -230,10 +230,10 @@ pub fn PhotoStrip(photos: Vec<String>) {
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.graphics.Dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Layout
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.graphics.Dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Layout
+import dev.kompozr.ui.Modifier
 
 // A layout of its own: each child one step to the right of the one above it.
 @Kompozable
@@ -287,7 +287,7 @@ pub fn Staircase(step: Dp, #[default(Modifier)] modifier: Modifier, content: imp
 
 ## Akıcı ölçekleme
 
-KompozR'ın kendi `plyg.kompozr.scaling` paketi (Rust'ta `kompoz::scaling`, prelude'da) tek bir yerleşimin hem telefona
+KompozR'ın kendi `dev.kompozr.scaling` paketi (Rust'ta `kompoz::scaling`, prelude'da) tek bir yerleşimin hem telefona
 hem geniş masaüstü penceresine sıçramadan ve hiçbir şeyi kesmeden uymasını sağlar. Compose'un kendi API'leri olduğu
 gibi kalır; bunlar yanlarına eklenir.
 
@@ -295,13 +295,13 @@ gibi kalır; bunlar yanlarına eklenir.
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.graphics.sp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.scaling.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.graphics.sp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.scaling.*
+import dev.kompozr.ui.Modifier
 
 // A page that scales with its window: padding and title between a floor and a ceiling, actions hidden by
 // priority as the window narrows, lines no wider than reads well.
@@ -404,18 +404,18 @@ biçimini verir, bir biçimden ötekine geçiş süzülür.
 ```kotlin
 package guide.layout
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Add
-import plyg.kompozr.material.icons.core.Email
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material.icons.core.Settings
-import plyg.kompozr.material.icons.core.Star
-import plyg.kompozr.material3.*
-import plyg.kompozr.material3.adaptive.navigation.suite.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.scaling.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Add
+import dev.kompozr.material.icons.core.Email
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material.icons.core.Settings
+import dev.kompozr.material.icons.core.Star
+import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.navigation.suite.*
+import dev.kompozr.runtime.*
+import dev.kompozr.scaling.*
+import dev.kompozr.ui.Modifier
 
 // An app's shell that scales smoothly: a bar on a narrow window, a rail on a wider one where the screen fits beside
 // it, the change gliding; the window can't be made smaller than the screen needs (its labels on one line, its cards
@@ -557,16 +557,16 @@ Yazdığınız ölçüler dp (yoğunluktan bağımsız piksel) ve sp (kullanıc�
 package guide.layout
 
 import kotlin.math.roundToInt
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Dp
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.LocalDensity
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.pointerInput
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Dp
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.LocalDensity
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.pointerInput
 
 // Sizes are written in dp; pointer positions, drawing and layout are in pixels. The density converts.
 @Kompozable

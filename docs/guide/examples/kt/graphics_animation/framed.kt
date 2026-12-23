@@ -1,8 +1,8 @@
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A photo at its full size with a frame round it, written as a JPEG with the photo's EXIF metadata (marked
 // upright: its pixels were turned as it said). A bitmap bigger than the GPU's textures is drawn in tiles.

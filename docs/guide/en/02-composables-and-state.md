@@ -10,9 +10,9 @@ A composable is a function that describes UI. When state it reads changes, Kompo
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter() {
@@ -85,9 +85,9 @@ A composable that holds no state of its own is easy to reuse and to test: it sho
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // Stateless: shows a value and says when the user wants it changed.
 @Kompozable
@@ -148,9 +148,9 @@ A Rust composable's closure parameter is `impl Fn(…) + 'static`; the macro mak
 package guide.state
 
 import kotlinx.coroutines.delay
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Stopwatch() {

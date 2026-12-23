@@ -4,9 +4,9 @@
 package com.example.gestures
 
 import kotlin.math.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 @Kompozable
 fun Pulled() {

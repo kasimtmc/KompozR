@@ -12,7 +12,7 @@ fn label(n: usize) -> String {
 }
 
 kompoz! {
-    import plyg.kompozr.material3.*
+    import dev.kompozr.material3.*
     data class Item(val id: Int, val title: String, val done: Boolean = false)
     @Kompozable
     fun ItemRow(item: Item, onToggle: (Boolean) -> Unit) {

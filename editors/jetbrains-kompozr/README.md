@@ -13,8 +13,8 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
   own. The VS Code extension's injection for `kompoz!` has no counterpart here: a `.rs` file is the Rust plugin's,
   highlighted by its own lexer, not TextMate, so the Kotlin in a `kompoz!` block takes its colors from the server's
   semantic tokens.
-- **KompozR's own names**: the Kotlin imports KompozR's names from `plyg.kompozr.<crate>` (`kompoz-material3`'s
-  from `plyg.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
+- **KompozR's own names**: the Kotlin imports KompozR's names from `dev.kompozr.<crate>` (`kompoz-material3`'s
+  from `dev.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
   after `@`) adds its import to a `.kt` file; an `import` line is completed package by package; snippets write a
   `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
   quick fixes (Alt+Enter) write KompozR's, one by one or the whole file at once.

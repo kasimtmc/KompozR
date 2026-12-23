@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- KompozR's imports are under `dev.kompozr.<crate>` (`kompoz-material3`'s names from `dev.kompozr.material3`):
+  completion, auto-import and hovers say so. An import of the old root, `plyg.kompozr`, still translates with a
+  warning on its line and a quick fix (Alt+Enter) writing the new import; a later release of KompozR removes it.
 - Tools, KompozR: the kompoz tool's actions (KompozR's command line, its own repository: kompoz-tool): **New App**
   (`kompoz new`), **Add Library** and **Remove Library** (`kompoz add|remove` in the selected file's app; adding
   downloads prebuilt parts only when the user says so), **Doctor** (`kompoz doctor`) and **Package App** (`kompoz

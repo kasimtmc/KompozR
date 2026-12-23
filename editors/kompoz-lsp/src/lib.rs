@@ -13,7 +13,7 @@
 //!   shadow-project bridge (rustc's errors on the Kotlin's lines, rust-analyzer's hover of the Rust it becomes).
 //! - [`json`], [`rpc`]: JSON and LSP's framing, the server's own.
 //! - [`kate`]: `kompoz-lsp --kate`, Kate's highlighting definition, its LSP client's settings and its preview command.
-//! - [`names`]: KompozR's own names (`plyg.kompozr.*` packages, `@Kompozable`): imports added by completion, import
+//! - [`names`]: KompozR's own names (`dev.kompozr.*` packages, `@Kompozable`): imports added by completion, import
 //!   lines completed, the generator's suggestions for Compose's names as quick fixes.
 //! - [`preview`]: the editor's preview pane: a saved source's previews drawn into PNGs (`kompoz/previews`).
 //! - [`rank`]: the Kotlin's completion ranked: prefix and hump matches, composables where they can be called, the

@@ -361,11 +361,22 @@ mod tests {
 
     #[test]
     fn an_import_of_a_library_the_crate_hasnt() {
+        let t = translate("import dev.kompozr.media.player.VideoPlayerSurface\nfun a() {}", false);
+        assert_eq!(
+            messages(&t),
+            [
+                "1:1: `import dev.kompozr.media.player.VideoPlayerSurface`: `dev.kompozr.media.player` needs the `media` \
+              library (feature `media` of `kompoz`)"
+            ]
+        );
+        // ((stage 20) the old root's import: its warning names the library's package, then the same error)
         let t = translate("import plyg.kompozr.media.player.VideoPlayerSurface\nfun a() {}", false);
         assert_eq!(
             messages(&t),
             [
-                "1:1: `import plyg.kompozr.media.player.VideoPlayerSurface`: `plyg.kompozr.media.player` needs the `media` \
+                "1:1: `plyg.kompozr.media.player` is now `dev.kompozr.media.player` (`plyg.kompozr` imports are \
+                 deprecated and removed in a later release): use `import dev.kompozr.media.player.VideoPlayerSurface`",
+                "1:1: `import dev.kompozr.media.player.VideoPlayerSurface`: `dev.kompozr.media.player` needs the `media` \
               library (feature `media` of `kompoz`)"
             ]
         );

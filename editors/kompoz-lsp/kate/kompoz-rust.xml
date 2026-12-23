@@ -75,7 +75,7 @@
         <DetectChar attribute="String" context="String" char="&quot;"/>
         <RegExpr attribute="Char" String="'(?:\\(?:u[0-9A-Fa-f]{4}|[tbnr'&quot;\\$])|[^'\\])'"/>
         <RegExpr attribute="Annotation" String="@[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?::[A-Za-z_][A-Za-z0-9_]*)?"/>
-        <!-- import plyg.kompozr.material3.Text, package a.b: the path (KompozR's packages, plyg.kompozr.<crate>) -->
+        <!-- import dev.kompozr.material3.Text, package a.b: the path (KompozR's packages, dev.kompozr.<crate>) -->
         <WordDetect attribute="Keyword" context="ImportPath" String="import"/>
         <WordDetect attribute="Keyword" context="ImportPath" String="package"/>
         <!-- fun <T> Receiver.name, class Name, val name -->

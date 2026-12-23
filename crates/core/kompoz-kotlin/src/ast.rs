@@ -1116,7 +1116,7 @@ mod tests {
             loc: Loc::default(),
         };
         assert!(has_kompozable(&[a(&["Preview"]), a(&["Kompozable"])]));
-        assert!(has_kompozable(&[a(&["plyg", "kompozr", "runtime", "Kompozable"])]));
+        assert!(has_kompozable(&[a(&["dev", "kompozr", "runtime", "Kompozable"])]));
         assert!(!has_kompozable(&[a(&["Preview"])]));
         assert_eq!(path(&["a", "b", "C"]).dotted(), "a.b.C");
 

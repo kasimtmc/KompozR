@@ -4,12 +4,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.ViewModel
-import plyg.kompozr.lifecycle.collectAsStateWithLifecycle
-import plyg.kompozr.lifecycle.viewModel
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.ViewModel
+import dev.kompozr.lifecycle.collectAsStateWithLifecycle
+import dev.kompozr.lifecycle.viewModel
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // The screen's state lives in a ViewModel: it outlives recompositions and the screen's configuration changes.
 class CartViewModel : ViewModel() {

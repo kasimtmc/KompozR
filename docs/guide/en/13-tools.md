@@ -14,11 +14,11 @@ A preview shows one composable on its own, with the size, theme, font scale and 
 ```kotlin
 package guide.tools
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.preview.Preview
-import plyg.kompozr.preview.PreviewParameter
-import plyg.kompozr.preview.PreviewParameterProvider
-import plyg.kompozr.runtime.*
+import dev.kompozr.material3.*
+import dev.kompozr.preview.Preview
+import dev.kompozr.preview.PreviewParameter
+import dev.kompozr.preview.PreviewParameterProvider
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Badge(count: Int) {

@@ -5,7 +5,7 @@ use kompoz::prelude::*;
 
 kompoz! {
     import androidx.compose.material3.Text
-    import plyg.kompozr.foundation.Button
+    import dev.kompozr.foundation.Button
 
     @Composable
     fun Greeting(name: String) {

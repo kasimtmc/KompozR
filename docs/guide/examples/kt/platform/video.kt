@@ -2,11 +2,11 @@ package guide.platform
 
 import android.util.Rational
 import android.view.Surface
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // What draws the video: a player of the app's own (libmpv, MediaCodec, a renderer), given the surface itself.
 interface VideoRenderer {

@@ -3,16 +3,16 @@ package com.example.counter
 // <------- storage.type.kotlin
 //      ^^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
 
-import plyg.kompozr.runtime.*
+import dev.kompozr.runtime.*
 // <------ storage.type.kotlin
-//     ^^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
-//                         ^ punctuation.separator.dot.kotlin
-//                          ^ keyword.operator.wildcard.kotlin
-import plyg.kompozr.material3.Text
-//     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
-import plyg.kompozr.graphics.Color as KColor
-//                                 ^^ keyword.operator.type.kotlin
-//                                    ^^^^^^ entity.name.type.alias.kotlin
+//     ^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
+//                        ^ punctuation.separator.dot.kotlin
+//                         ^ keyword.operator.wildcard.kotlin
+import dev.kompozr.material3.Text
+//     ^^^^^^^^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
+import dev.kompozr.graphics.Color as KColor
+//                                ^^ keyword.operator.type.kotlin
+//                                   ^^^^^^ entity.name.type.alias.kotlin
 
 /** The button's color. */
 // <--- comment.block.kotlin
