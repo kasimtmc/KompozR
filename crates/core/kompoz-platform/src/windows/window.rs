@@ -2584,9 +2584,16 @@ mod tests {
         }
     }
 
+    /// The window's events, without focus changes: Windows gives the focus when its foreground rules allow (a CI
+    /// runner's desktop moves it at any time), and no test here is about it.
     fn events(shared: &Shared, id: WindowId) -> Vec<Event> {
         pump();
-        shared.take_events().into_iter().filter(|(w, _)| *w == id).map(|(_, e)| e).collect()
+        shared
+            .take_events()
+            .into_iter()
+            .filter(|(w, e)| *w == id && !matches!(e, Event::FocusGained | Event::FocusLost))
+            .map(|(_, e)| e)
+            .collect()
     }
 
     /// A key message's lParam: its scan code, extended or not, going up or not.
