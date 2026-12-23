@@ -25,9 +25,9 @@ full = [
     "markdown", "richtext", "chiptextfield", "placeholder", "shimmer", "sonner", "unstyled", "reorderable",
     "splitpane", "jewel", "datatable", "zoomable", "ratingbar", "kotstep", "fluent", "colorpicker", "qr", "scaling",
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
-    "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-streaming", "media-control", "secrets",
-    "folder-watch", "storage-volumes", "authentication", "haptics", "camera", "single-instance", "notifications", "tray",
-    "gles",
+    "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-exoplayer", "media-streaming",
+    "media-control", "secrets", "folder-watch", "storage-volumes", "authentication", "haptics", "camera",
+    "single-instance", "notifications", "tray", "gles",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -96,7 +96,8 @@ preview = ["dep:kompoz-preview"]
 video = ["dep:kompoz-video"]
 # mpv in the window (libmpv loaded at run time)
 mpv = ["dep:kompoz-mpv", "video"]
-# Media: the engine over each platform's own, the player, audio, effects and the transformer
+# Media: the engine over each platform's own, the player, audio, effects and the transformer (on Android KompozR's
+# own engine on the NDK's MediaCodec: no AndroidX, no Media3)
 media = [
     "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-player", "dep:kompoz-audio-player",
     "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "filekit",
@@ -113,8 +114,13 @@ media-codecs-opus = ["media", "kompoz-media-engine/opus"]
 media-codecs-vorbis = ["media", "kompoz-media-engine/vorbis"]
 media-codecs-flac = ["media", "kompoz-media-engine/flac"]
 media-codecs-mp3 = ["media", "kompoz-media-engine/mp3"]
-# Streaming: HLS, MPEG-DASH, Smooth Streaming
-media-streaming = ["dep:kompoz-media-hls", "dep:kompoz-media-dash", "dep:kompoz-media-smoothstreaming", "media"]
+# Media3's ExoPlayer as Android's media engine (stage 20: out of `media`; its adaptive streams, downloads and disk
+# cache), registered over KompozR's own MediaCodec engine; nothing elsewhere
+media-exoplayer = ["dep:kompoz-media-exoplayer", "media"]
+# Streaming: HLS, MPEG-DASH, Smooth Streaming (Android plays them through Media3's modules: ExoPlayer's)
+media-streaming = [
+    "dep:kompoz-media-hls", "dep:kompoz-media-dash", "dep:kompoz-media-smoothstreaming", "media", "media-exoplayer",
+]
 # The system's media controls: the media center, a playback's session
 media-control = ["dep:kompoz-media-control", "dep:kompoz-media-session", "media"]
 # The system services
@@ -206,6 +212,8 @@ kompoz-video = { path = "../../libs/kompoz-video", version = "0.4.0", optional =
 kompoz-media = { path = "../../libs/kompoz-media", version = "0.4.0", optional = true }
 kompoz-media-engine = { path = "../../libs/kompoz-media-engine", version = "0.4.0", optional = true }
 kompoz-media-player = { path = "../../libs/kompoz-media-player", version = "0.4.0", optional = true }
+# (stage 20: Media3's ExoPlayer, Android's engine where the app adds it, out of kompoz-media)
+kompoz-media-exoplayer = { path = "../../libs/kompoz-media-exoplayer", version = "0.4.0", optional = true }
 # (stage 17 V6b: Nucleus's media-control — the desktop's media center —, media-session — a playback in the system's
 # media controls — and audio-player)
 kompoz-audio-player = { path = "../../libs/kompoz-audio-player", version = "0.4.0", optional = true }

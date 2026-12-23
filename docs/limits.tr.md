@@ -396,9 +396,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 - Linux'un motoru GStreamer'dır (`playbin3` ile 1.22 ya da sonrası; yaygın biçimler için gst-plugins-base ve -good,
   H.264 ve ötekiler için gst-libav ya da -bad), çalışırken yüklenir: yoksa bir ortam açmak bunu söyleyen bir hatayla
-  biter. Android'inki Media3'ün ExoPlayer'ıdır (1.11), KompozR'ın `:kompoz-media` Gradle modülünden (vitrininki ve
-  `kompoz new --android`'inki içerir), ya da KompozR'ın kendi MediaCodec motoru (onu içermeyen bir uygulamada,
-  ya da istendiğinde: aşağıda "Android'in iki motoru"). Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
+  biter. Android'inki KompozR'ın kendi MediaCodec motorudur (`media` kitaplığınınki: AndroidX yok, Media3 yok),
+  ya da uygulama `media-exoplayer` kitaplığını eklediğinde (kompoz-media-exoplayer, `:kompoz-media-exoplayer` Gradle
+  modülü) Media3'ün ExoPlayer'ı (1.11): aşağıda "Android'in iki motoru". Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
   Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
   oturum için bir HTML `<video>`.
 - Kareler GPU'ya çözücünün verdiği gibi gider (aşama 17 V7): YCbCr (4:2:0, 8-16 bit) çizici tarafından akışın
@@ -629,13 +629,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   android media-check [--engine exoplayer|mediacodec]`) ve bir telefonda (Xiaomi 14 Ultra) elle denendi.
 - Android'in iki motoru vardır (aşama 17 V8), `AndroidEngine` ile seçilir (`EngineConfig.android_engine`,
   `create_media_playback_state(android_engine = …)` ya da uygulama genelinde `set_default_android_engine`): ExoPlayer
-  (`:kompoz-media` ve onun AndroidX Media3 kitaplıkları) ve KompozR'ın kendi MediaCodec motoru (NDK'nin
-  MediaExtractor'ı, MediaCodec'i ve AAudio'su: uygulamada Google ya da AndroidX kitaplığı yok). `Auto` (varsayılan),
-  uygulamanın Gradle projesi `:kompoz-media`'yı içeriyorsa ExoPlayer, yoksa MediaCodec'tir; o modül olmadan ExoPlayer
-  istemek bunu söyleyen bir hatayla biter. Yalnızca ExoPlayer'ın yaptıkları: HLS, DASH ve Smooth Streaming, çevrimdışı
-  indirmeler, disk önbelleği (`CacheConfig`), medya oturumu ve Android Auto (`:kompoz-media`'nın), boşluksuz oynatma
-  listeleri (MediaCodec'te sonraki öğe önceden açılır ve sonda yerine geçer, Windows'taki gibi), TTML altyazıları,
-  zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının okuduğunu (MP4/MOV, Matroska/WebM,
+  (aşama 20: `media-exoplayer` kitaplığı, kompoz-media-exoplayer, `:kompoz-media-exoplayer` modülü ve onun AndroidX
+  Media3 kitaplıkları; `media-streaming` onu getirir) ve KompozR'ın kendi MediaCodec motoru (`media` kitaplığınınki:
+  NDK'nin MediaExtractor'ı, MediaCodec'i ve AAudio'su, Java yanı Google ya da AndroidX kitaplığı taşımayan
+  `:kompoz-media`). `Auto` (varsayılan), uygulamada `media-exoplayer` varsa (motoru bağlanırken kaydolur ve modülü
+  bulunur) ExoPlayer, yoksa MediaCodec'tir; o olmadan ExoPlayer istemek neyin ekleneceğini söyleyen bir hatayla biter.
+  Yalnızca ExoPlayer'ın yaptıkları: HLS, DASH ve Smooth Streaming (MediaCodec motorunda açılınca bir kaynak hatası
+  ExoPlayer'ın olduklarını söyler), çevrimdışı indirmeler (o olmadan reddedilir, günlük bunu söyler), disk önbelleği
+  (`CacheConfig`), boşluksuz oynatma listeleri (MediaCodec'te sonraki öğe önceden açılır ve sonda yerine geçer,
+  Windows'taki gibi), TTML altyazıları, zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının okuduğunu (MP4/MOV, Matroska/WebM,
   MPEG-TS, Ogg, MP3, FLAC, WAV, AAC, AMR, 3GP) ve çözücülerinin çözdüğünü oynatır: dosyalardan ve `file:` URI'lerinden,
   `fd:N`'den (başka bir uygulamanın verdiği bir tanımlayıcı: "birlikte aç"), `content://` URI'lerinden (sağlayıcıları
   açar), APK'nın varlıklarından ve http(s) URL'lerinden (Java'nın `HttpURLConnection`'ıyla aralık aralık, her istekte
@@ -867,9 +869,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - macOS: Now Playing ve uzak komut merkezi; yalnızca sürekli tümleştirmenin macOS çalıştırıcısında denendi
   (`tests/now_playing.rs`); uygulamanın adı ve simgesi paketininkidir (paket dışında çalışan bir program kendi
   çalıştırılabilir dosyası olarak görünür); uygulamaya ait ses düzeyi yoktur.
-- Android: Nucleus'taki gibi `:kompoz-media`'nın bir `MediaLibraryService`'inde Media3'ün oturumu (media3-session
-  1.11.1, oynatıcının sürümü): Media3'ün kendi ortam bildirimi (küçük simgesi Media3'ünkü, kanalının adı Media3'ün
-  metinlerinden) ve oturum ilk çaldığında başlatılan ön plan hizmeti; hizmetin arka plandan başlatılmasını Android
+- Android: Nucleus'taki gibi `:kompoz-media-session`'ın (aşama 20: `media-control` kitaplığının kendi modülü; iki
+  motorun oynatmasını da gösterir, hizmetin kendi oynatmayı sürdürmesi kendine ait bir ExoPlayer ile çalar) bir
+  `MediaLibraryService`'inde Media3'ün oturumu (media3-session 1.11.1, oynatıcının sürümü): Media3'ün kendi ortam
+  bildirimi (küçük simgesi Media3'ünkü, kanalının adı Media3'ün metinlerinden) ve oturum ilk çaldığında başlatılan ön plan hizmeti; hizmetin arka plandan başlatılmasını Android
   reddedebilir (oturumun denetimleri bildirimsiz de çalışır). Uygulamanın süreci yokken bir kulaklığın ya da
   arabanın çalma tuşu, Media3'ün `MediaButtonReceiver`'ı (modülün bildirgesinde) üzerinden çalmayı sürdürür:
   hizmetin kendi oynatıcısı en son çalınan kitaplık ögesini, klasörüyle ondan başlayarak çalar (hiçbir kitaplık
@@ -891,7 +894,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   gider (klasörünün çalınabilir ögeleri, ondan başlayarak: Android Auto'nun yolu) ve tarayıcının çalarken gördüğü,
   oturumda gösterilen (`MediaSessionEffect`) uygulamanın oynatıcısıdır. Arama (Android Auto'nun arama kutusu ve
   sesli komutu) çalınabilir ögeleri, sorgunun her sözcüğü başlıklarında, sanatçılarında ya da albümlerinde geçenler
-  olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media`'nın salt okunur sağlayıcısının `content:`
+  olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media-session`'ın salt okunur sağlayıcısının `content:`
   adresleri olarak verilir (yalnızca uygulamanın kapak yaptığı adresler; bir URL'nin resmi uygulamanın önbelleğine bir
   kez indirilir). Ögeler HTTP üst bilgisi almaz (uygulamanın `onPlay`'i ekleyebilir; hizmetin kendi oynatıcısı
   onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve Media3'ün tarayıcılarıyla API 34

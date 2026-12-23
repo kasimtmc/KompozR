@@ -96,6 +96,7 @@ tested	kompoz-media-effect	0.4.0	0.4.0
 tested	kompoz-media-engine	0.3.0	0.3.0
 tested	kompoz-media-engine	0.3.0	0.4.0
 tested	kompoz-media-engine	0.4.0	0.4.0
+tested	kompoz-media-exoplayer	0.4.0	0.4.0
 tested	kompoz-media-hls	0.3.0	0.3.0
 tested	kompoz-media-hls	0.3.0	0.4.0
 tested	kompoz-media-hls	0.4.0	0.4.0

@@ -14,9 +14,9 @@
 //! ```
 //!
 //! The platform's library ([`platform_media_library`]): on Android a Media3 `MediaLibrarySession` in
-//! `:kompoz-media`'s `MediaLibraryService` (kompoz-platform's), the tree kept on disk so that a browser finds it
-//! (and plays from it with a player of the service's own) while the app isn't running. Elsewhere no system browses
-//! an app's media: [`NoMediaLibrary`].
+//! `:kompoz-media-session`'s `MediaLibraryService` (this library's Gradle module), the tree kept on disk so that a
+//! browser finds it (and plays from it with a player of the service's own) while the app isn't running. Elsewhere no
+//! system browses an app's media: [`NoMediaLibrary`].
 
 #![allow(non_snake_case)]
 
@@ -67,8 +67,8 @@ impl LibraryContentStyle {
 /// starting with `@kompoz/` are KompozR's own.
 ///
 /// `artwork_uri` is a URL, a file path, a `file:`, `content:` or `android.resource:` URI: browsers in other apps
-/// can't read the app's files or the network for it, so Android hands them a `content:` URI of `:kompoz-media`'s own
-/// that reads it for them.
+/// can't read the app's files or the network for it, so Android hands them a `content:` URI of
+/// `:kompoz-media-session`'s own that reads it for them.
 ///
 /// Kotlin: `LibraryItem(id: String, title: String, artist: String? = null, album: String? = null, artworkUri: String? = null, uri: String? = null, durationMs: Long = 0, children: List<LibraryItem> = emptyList(), browsableStyle: LibraryContentStyle? = null, playableStyle: LibraryContentStyle? = null, groupTitle: String? = null)`
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, kompoz_runtime::KotlinProperties)]
@@ -264,7 +264,7 @@ impl PlatformMediaLibrary for NoMediaLibrary {
     fn release(&self) {}
 }
 
-/// The platform's library maker (kompoz-platform's for Android).
+/// The platform's library maker (this library's own for Android).
 pub type PlatformMediaLibraryFactory = Rc<dyn Fn() -> Rc<dyn PlatformMediaLibrary>>;
 
 kompoz_runtime::tls::thread_local! {

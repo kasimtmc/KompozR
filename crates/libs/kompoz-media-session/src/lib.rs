@@ -16,9 +16,10 @@
 //!
 //! Each platform's own session ([`platform_media_session`]): on the desktop kompoz-media-control's service (MPRIS on
 //! Linux, System Media Transport Controls on Windows, Now Playing on macOS: one per app, the latest binding's); on
-//! Android Media3's `MediaSession` with its media notification (this library's own, through the `:kompoz-media`
-//! Gradle module); on the web the browser's `navigator.mediaSession`. This library sets Android's and the web's as
-//! the platform starts (its hooks: it registers itself as it is linked); elsewhere the desktop's is used.
+//! Android Media3's `MediaSession` with its media notification (this library's own, through its `:kompoz-media-session`
+//! Gradle module, stage 20; it shows any engine's playback); on the web the browser's `navigator.mediaSession`. This
+//! library sets Android's and the web's as the platform starts (its hooks: it registers itself as it is linked);
+//! elsewhere the desktop's is used.
 //!
 //! The latest open binding is the app's active session ([`active_media_session`]): what KompozR's own controls follow
 //! and drive where it draws them itself (the desktop's picture-in-picture window, as Android's system does from the

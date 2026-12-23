@@ -379,6 +379,21 @@ macro_rules! __kompoz_feature_media_control {
     };
 }
 
+#[cfg(feature = "media-exoplayer")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_exoplayer {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-exoplayer"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_exoplayer {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-exoplayer` library (feature `media-exoplayer` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "media-streaming")]
 #[doc(hidden)]
 #[macro_export]

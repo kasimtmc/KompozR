@@ -178,14 +178,15 @@ pub fn MediaTrack(
 
 /// Which engine plays media on Android (KompozR's; Nucleus has one, ExoPlayer): ignored on the other platforms.
 ///
-/// - `ExoPlayer`: Media3's ExoPlayer (the `:kompoz-media` Gradle module and its AndroidX libraries): adaptive
-///   streams (HLS, DASH, Smooth Streaming), offline downloads, the media session with Android Auto, every format
-///   Media3 extracts.
-/// - `MediaCodec`: KompozR's own engine on the NDK's MediaExtractor, MediaCodec and AAudio — no Google or AndroidX
-///   library in the app: progressive media (MP4/MOV, Matroska/WebM, …) from files, `content://` and `fd:` sources,
-///   assets and HTTP(S); see the guide's media chapter for what each supports.
-/// - `Auto` (the default): the one [`set_default_android_engine`] set, else ExoPlayer when the app's Gradle project
-///   includes `:kompoz-media`, else MediaCodec.
+/// - `ExoPlayer`: Media3's ExoPlayer (stage 20: the `media-exoplayer` library, kompoz-media-exoplayer, its
+///   `:kompoz-media-exoplayer` Gradle module and its AndroidX libraries): adaptive streams (HLS, DASH, Smooth
+///   Streaming), offline downloads, a disk cache, every format Media3 extracts. Asked for without that library, a
+///   player fails saying what to add.
+/// - `MediaCodec`: KompozR's own engine on the NDK's MediaExtractor, MediaCodec and AAudio (the `media` library's) —
+///   no Google or AndroidX library in the app: progressive media (MP4/MOV, Matroska/WebM, …) from files,
+///   `content://` and `fd:` sources, assets and HTTP(S); see the guide's media chapter for what each supports.
+/// - `Auto` (the default): the one [`set_default_android_engine`] set, else ExoPlayer when the app has
+///   kompoz-media-exoplayer (its engine registered as it is linked), else MediaCodec.
 ///
 /// Kotlin: `AndroidEngine`
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

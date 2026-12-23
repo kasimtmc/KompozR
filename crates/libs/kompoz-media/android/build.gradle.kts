@@ -1,8 +1,9 @@
-// KompozR's media engine on Android (kompoz-media's android/player.rs's Kotlin half): Media3's ExoPlayer,
-// one player per opened source, its frames drawn into RGBA for KompozR to draw. A module of its own beside `:kompoz`,
-// so that an app without media carries no ExoPlayer: an app's Gradle project includes it as `:kompoz-media`
-// (examples/showcase/android's settings.gradle.kts, what `cargo xtask new --android` writes); without it opening a
-// media says the engine isn't in the app.
+// KompozR's own media engine on Android (kompoz-media's android/mediacodec's Java side): KompozMediaCodecSupport —
+// a `content://` URI's descriptor, HTTP reads, the audio focus, the device's decoders asked about. No AndroidX and no
+// Media3: an app with the media library and nothing else ships only this (stage 20: ExoPlayer is the
+// kompoz-media-exoplayer library's, `:kompoz-media-exoplayer`). An app's Gradle project includes it as
+// `:kompoz-media` (examples/showcase/android's settings.gradle.kts, what `cargo xtask new --android` writes); without
+// it `content://` media and the audio focus are off, as the log says.
 
 plugins {
     id("com.android.library")
@@ -27,16 +28,7 @@ android {
 }
 
 dependencies {
-    // (stage 20) KompozR's core module, the app's always: KompozMediaCodecSupport (the NDK MediaCodec engine's Java
-    // side, here since media left the core) reads `content://` media through its KompozContent.
+    // (stage 20) KompozR's core module, the app's always: KompozMediaCodecSupport reads the application's context
+    // through its KompozRuntime.
     compileOnly(project(":kompoz"))
-    // ExoPlayer, its HTTP and file sources and its disk cache (the media's database): progressive media (MP4,
-    // Matroska/WebM, Ogg, MP3, FLAC, WAV, …) as Android's decoders play them.
-    implementation("androidx.media3:media3-exoplayer:1.11.1")
-    implementation("androidx.media3:media3-datasource:1.11.1")
-    implementation("androidx.media3:media3-database:1.11.1")
-    implementation("androidx.media3:media3-session:1.11.1")
-
-    // (stage 18) The players' lifecycle (KompozPlayerHandover: plain Kotlin) tested on the host: `testDebugUnitTest`.
-    testImplementation("junit:junit:4.13.2")
 }

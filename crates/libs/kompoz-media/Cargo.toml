@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media"
-description = "KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, Media3's ExoPlayer and the NDK's MediaCodec on Android, the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts"
+description = "KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, KompozR's own engine on the NDK's MediaCodec on Android (Media3's ExoPlayer is kompoz-media-exoplayer's), the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts"
 version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -16,12 +16,7 @@ module = "android"
 namespace = "dev.kompozr.media"
 min-sdk = 29
 compile-sdk = 36
-maven = [
-    "androidx.media3:media3-database:1.11.1",
-    "androidx.media3:media3-datasource:1.11.1",
-    "androidx.media3:media3-exoplayer:1.11.1",
-    "androidx.media3:media3-session:1.11.1",
-]
+maven = []
 
 # (stage 20) Its JavaScript on the web: a part of the page's glue (`module`, its `imports` the page's), loaded as the
 # library is linked, and the files served beside it (`cargo xtask web`).

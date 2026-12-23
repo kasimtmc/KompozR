@@ -230,6 +230,9 @@ pub use kompoz_video as video;
 // (stage 20 WP2: the platforms' media engines, out of the core)
 #[cfg(feature = "media")]
 pub use kompoz_media as media;
+// (stage 20: Media3's ExoPlayer, Android's engine where the app adds it, out of kompoz-media)
+#[cfg(feature = "media-exoplayer")]
+pub use kompoz_media_exoplayer as media_exoplayer;
 // (stage 20 WP4: the system services, each a KompozR library carrying its platforms' backends: the secret store)
 #[cfg(feature = "secrets")]
 pub use kompoz_secrets as secrets;
@@ -269,6 +272,8 @@ pub use kompoz_single_instance as single_instance;
 kompoz_platform::link_libraries!(kompoz_mpv);
 #[cfg(feature = "media")]
 kompoz_platform::link_libraries!(kompoz_media);
+#[cfg(feature = "media-exoplayer")]
+kompoz_platform::link_libraries!(kompoz_media_exoplayer);
 #[cfg(feature = "media-control")]
 kompoz_platform::link_libraries!(kompoz_media_control);
 #[cfg(feature = "media-control")]
