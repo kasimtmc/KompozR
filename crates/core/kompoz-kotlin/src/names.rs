@@ -545,16 +545,10 @@ pub fn modules_of(name: &str, krate: &str) -> Vec<&'static str> {
 }
 
 /// (stage 20) Whether `module` (`::`-separated) of `krate` has a name [`modules_of`] knows: a wildcard import of it
-/// (`dev.kompozr.ui.platform.*`) is one of KompozR's.
+/// (`dev.kompozr.ui.platform.*`) is one of KompozR's. The rule is `kompoz_api_index::importable_module`'s, which
+/// the catalog's lists of a library's importable submodules follow too.
 fn module_known(krate: &str, module: &str) -> bool {
-    crate::index::OUTSIDE.iter().chain(crate::index::MODULES.iter()).any(|(_, k, m)| *k == krate && *m == module)
-        || crate::index::ITEMS.iter().any(|i| {
-            i.krate == krate
-                && i.module == module
-                && i.owner.is_empty()
-                && i.kind != crate::index::Kind::Method
-                && i.has(crate::index::flags::REACHABLE)
-        })
+    crate::index::IMPORTABLE.get().iter().any(|(k, m)| *k == krate && *m == module)
 }
 
 /// (stage 20) What an import of KompozR's names: the crate, the module path written (`::`-separated, empty for none)

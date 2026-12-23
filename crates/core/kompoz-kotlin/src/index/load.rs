@@ -31,6 +31,9 @@ pub struct Index {
     /// (stage 20) The public items the umbrella's prelude brings into scope, by the public module a path reaches
     /// them by: (name, crate, module).
     pub modules: Vec<(&'static str, &'static str, &'static str)>,
+    /// (stage 20) The modules of each crate a Kotlin import may name ([`kompoz_api_index::importable_module`]):
+    /// (crate, module).
+    pub importable: Vec<(&'static str, &'static str)>,
     pub prelude_picks: Vec<(&'static str, &'static str)>,
     /// The umbrella's libraries: each crate's library and feature.
     pub libraries: Vec<Library>,
@@ -306,6 +309,10 @@ impl Index {
             }
         };
         for (n, line) in lines {
+            // ((stage 20) the module an import may name by the record, the catalog's rule too)
+            if !umbrella && let Some(m) = kompoz_api_index::importable_module(&line.split('\t').collect::<Vec<_>>()) {
+                self.importable.push((krate, m));
+            }
             let mut f = Fields(line.split('\t'));
             let record = f.next()?;
             let read = |f: &mut Fields, this: &mut Index, pending: &mut Option<Pending>| -> Result<(), String> {
@@ -418,6 +425,7 @@ impl Index {
         set(&mut self.outside);
         set(&mut self.copy);
         set(&mut self.modules);
+        set(&mut self.importable);
         set(&mut self.prelude_picks);
         set(&mut self.catalog);
         set(&mut self.icon_themes);

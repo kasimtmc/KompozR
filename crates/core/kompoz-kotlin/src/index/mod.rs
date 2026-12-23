@@ -101,6 +101,10 @@ pub static OUTSIDE: Table<(&str, &str, &str)> = Table(|i| &i.outside);
 /// import may name them by (`import dev.kompozr.ui.focus.FocusRequester`); the generated Rust names them bare.
 pub static MODULES: Table<(&str, &str, &str)> = Table(|i| &i.modules);
 
+/// (stage 20) The modules of each crate a Kotlin import may name, by [`kompoz_api_index::importable_module`]'s rule
+/// (the catalog's too): (crate, module).
+pub static IMPORTABLE: Table<(&str, &str)> = Table(|i| &i.importable);
+
 /// (stage 20) The API's public types that are `Copy` (derived or implemented; not generic), sorted.
 pub static COPY: Table<&str> = Table(|i| &i.copy);
 

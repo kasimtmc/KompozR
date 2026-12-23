@@ -173,9 +173,46 @@ pub fn is_record(line: &str) -> bool {
     !line.trim().is_empty() && !line.starts_with('#')
 }
 
+/// (stage 20) The module of its crate a Kotlin import may name by one record of a Kotlin fragment (its fields, split
+/// at the tabs: [`fields`]), the one rule kompoz-kotlin's imports and the catalog's lists of importable submodules
+/// follow: an `outside` record's (a name the prelude doesn't reach, by the public module a path reaches it through),
+/// a `module` record's (one it does reach, the same), an `item` of no owner, not a method, that a public path reaches
+/// (`REACHABLE`): its module. None for the crate's root (no module) and every other record.
+pub fn importable_module<'a>(fields: &[&'a str]) -> Option<&'a str> {
+    let module = match *fields.first()? {
+        "outside" | "module" => *fields.get(2)?,
+        "item" => {
+            let (kind, module, owner, flags) = (*fields.get(3)?, *fields.get(4)?, *fields.get(5)?, *fields.get(9)?);
+            if !owner.is_empty() || kind == "Method" || !flags.split('|').any(|f| f == "REACHABLE") {
+                return None;
+            }
+            module
+        }
+        _ => return None,
+    };
+    (!module.is_empty()).then_some(module)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn importable_modules_are_the_records_paths() {
+        let m = |l: &'static str| importable_module(&fields(l).collect::<Vec<_>>());
+        assert_eq!(m("outside\tClipboardManager\tplatform"), Some("platform"));
+        assert_eq!(m("module\tFocusRequester\tfocus"), Some("focus"));
+        assert_eq!(
+            m("item\tPullToRefreshBox\tPullToRefreshBox\tFunction\tpulltorefresh\t\t\tNone\t()\tKOMPOZABLE|REACHABLE"),
+            Some("pulltorefresh")
+        );
+        // (no public path to it, a method, a member, the root, another record)
+        assert_eq!(m("item\tCarousel\tCarousel\tFunction\tcarousel::carousel\t\t\tNone\t()\t"), None);
+        assert_eq!(m("item\tshape\tshape\tMethod\tchip\t\tChipDefaults\tRef\tShape\tREACHABLE"), None);
+        assert_eq!(m("item\tshape\tshape\tProperty\tchip\tChipDefaults\t\tRef\tShape\tREACHABLE"), None);
+        assert_eq!(m("outside\tDialog\t"), None);
+        assert_eq!(m("package\tDialog"), None);
+    }
 
     #[test]
     fn escapes_round_trip() {

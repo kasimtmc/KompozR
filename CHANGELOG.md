@@ -221,7 +221,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the names in the trait's method signatures the class's impl copies from the index (`&mut ContentDrawScope`,
   `TextToolbarStatus`, `Option<Rc<dyn Fn()>>`: a file without `use std::rc::Rc` couldn't find `Rc`) and a free function
   Kotlin names qualified (`AnimatedImageVector.animatedVectorResource(…)`). The showcase's Rust `use`s of such
-  types and functions are gone, as is the guide's testing example's `use kompoz::test::create_kompoz_rule`.
+  types and functions are gone, as is the guide's testing example's `use kompoz::test::create_kompoz_rule`. Which
+  modules an import may name is one rule now (`kompoz_api_index::importable_module`), which the front end and the
+  catalog's lists of a library's submodules both follow: the catalog gives the Kotlin form of the submodules whose
+  names the prelude reaches too (`dev.kompozr.material3.carousel`, `dev.kompozr.navigation3.scene`, …).
 
 ## [0.4.0] - 2026-12-22
 
