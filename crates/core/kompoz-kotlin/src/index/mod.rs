@@ -90,6 +90,21 @@ pub static PACKAGES: Table<(&str, &str)> = Table(|i| &i.packages);
 /// package the umbrella crate's prelude takes from one by name: (the name, that crate). Another crate's is named by
 /// its path where the prelude is the scope.
 pub static PRELUDE_PICKS: Table<(&str, &str)> = Table(|i| &i.prelude_picks);
+/// (stage 20) The public types of the crates' Kotlin packages the umbrella's prelude doesn't bring into scope, sorted:
+/// (name, crate, its module — `ClipboardManager`, `kompoz_ui`, `platform` —). The Kotlin syntax names them bare, as
+/// Compose code does; the generated Rust names them by their paths.
+pub static OUTSIDE: Table<(&str, &str, &str)> = Table(|i| &i.outside);
+
+/// (stage 20) Where a public type the prelude doesn't bring into scope is: (crate, module) — one crate's only (a name
+/// several crates have outside the prelude is left to rustc).
+pub fn outside_prelude(name: &str) -> Option<(&'static str, &'static str)> {
+    let mut found = OUTSIDE.iter().filter(|(n, _, _)| *n == name);
+    let (_, krate, module) = found.next()?;
+    if found.next().is_some() {
+        return None;
+    }
+    Some((krate, module))
+}
 
 /// (stage 20 WP-IDX) The umbrella's library of a crate (`kompoz_media_player` → `media`).
 pub fn library_of(krate: &str) -> Option<&'static Library> {
@@ -394,6 +409,7 @@ pub mod flags {
         ("MEMOIZED", MEMOIZED),
         ("ASYNC_TWIN", ASYNC_TWIN),
         ("TURBOFISH", TURBOFISH),
+        ("RECORD", RECORD),
     ];
 
     /// `#[kompozable]`.
@@ -422,6 +438,10 @@ pub mod flags {
     /// It has a type parameter none of its parameters' types names (`to_route<T: Route>(&self)`, Kotlin's reified
     /// `toRoute<T>()`): Kotlin's type arguments of a call of it are its turbofish.
     pub const TURBOFISH: u16 = 1 << 10;
+    /// (stage 20) A type's item ([`super::Kind::Value`]): a struct of the app's whose fields are Kotlin's properties
+    /// (`#[derive(KotlinProperties)]`, every field visible), its parameters the fields in order — what Kotlin's data
+    /// class constructor and `copy` name; each defaulted (`Default::default()`) when the struct has a `Default`.
+    pub const RECORD: u16 = 1 << 11;
 }
 
 impl Item {

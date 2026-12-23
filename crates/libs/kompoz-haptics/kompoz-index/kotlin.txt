@@ -230,3 +230,7 @@ package	trackpadFeedback
 package	translate
 package	vibratePattern
 package	vibration
+outside	FeedbackdHaptics	linux
+outside	HapticStretch	
+outside	PlatformHaptics	
+outside	PreparedHaptic	

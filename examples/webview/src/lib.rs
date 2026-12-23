@@ -1,4 +1,4 @@
-//! KompozR's WebView as compose-webview-multiplatform's sample writes a browser (`src/browser.kt`, Kotlin's syntax
+//! KompozR's WebView as compose-webview-multiplatform's sample writes a browser (`src/browser.kr`, Kotlin's syntax
 //! through `kompoz_file!`), on the platform's engine; and a check of that engine (`KOMPOZ_WEBVIEW_CHECK=1`, or a
 //! file `kompoz-webview-check` in the app's files on Android): pages given as HTML loaded, their titles, a script's
 //! result, the JS bridge both ways, back and forward, cookies, the interceptor rejecting a page and loading another
@@ -13,7 +13,7 @@ use kompoz::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-kompoz_file!("src/browser.kt");
+kompoz_file!("src/browser.kr");
 
 /// The app: the browser, or the engine's check.
 #[kompozable]

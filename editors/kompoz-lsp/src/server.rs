@@ -1,8 +1,8 @@
 //! The server: the editor on stdin/stdout, rust-analyzer (the toolchain's) as a child behind it.
 //!
 //! A `.rs` file goes to rust-analyzer as it is — it reads the Rust around the Kotlin itself, and expands `kompoz!`
-//! with the macro as rustc does —, a `.kt` file never does (it isn't Rust). Inside the Kotlin (a `kompoz!` block, a
-//! `.kt` file) the server answers from the generator's translation of it ([`crate::kotlin`]): its diagnostics,
+//! with the macro as rustc does —, a `.kr` file never does (it isn't Rust). Inside the Kotlin (a `kompoz!` block, a
+//! `.kr` file) the server answers from the generator's translation of it ([`crate::kotlin`]): its diagnostics,
 //! semantic tokens, completion, hover, definition, highlights, document symbols; formatting there is refused (there
 //! is no Kotlin formatter: rustfmt's edits touching the Kotlin are dropped, a range or a keystroke in it gets none).
 //! Everywhere else rust-analyzer answers, and what it answers about a document with Kotlin is kept off the Kotlin
@@ -759,7 +759,7 @@ impl Server {
             let r = &m["params"]["range"];
             !r.is_null() && (doc.position_in_kotlin(&r["start"]) || doc.position_in_kotlin(&r["end"]))
         };
-        // (a `.kt` file: the server's throughout)
+        // (a `.kr` file: the server's throughout)
         let ours = lang == Lang::Kotlin || inside;
         match method {
             "textDocument/formatting"

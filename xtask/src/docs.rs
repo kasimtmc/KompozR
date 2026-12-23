@@ -1,11 +1,11 @@
 //! `cargo xtask docs [--check]`: the documentation's code kept the same as the code CI compiles.
 //!
 //! The guide's pages (`docs/guide/{en,tr}/*.md`) and the READMEs quote the guide's examples
-//! (`docs/guide/examples`: `kt/<part>/<name>.kt`, `rs/<part>/<name>.rs`, the programs under `examples/`) by a marker
+//! (`docs/guide/examples`: `kr/<part>/<name>.kr`, `rs/<part>/<name>.rs`, the programs under `examples/`) by a marker
 //! line right before a fenced block:
 //!
 //! ````text
-//! <!-- example: kt/state/counter.kt -->
+//! <!-- example: kr/state/counter.kr -->
 //! ```kotlin
 //! …the file, whole…
 //! ```
@@ -15,7 +15,7 @@
 //! `--check` (CI) fails when one differs, naming the page and the file. Besides the copies, `--check` (and the
 //! writing run) hold the guide to what its design asks (Q6): every example is quoted by an English page and a Turkish
 //! one, every Kotlin example has its Rust twin (the same part and name) and the other way round, and every example
-//! file is read by one of the crate's tests or programs (`kompoz_file!("kt/…")`, `#[path = "../rs/…"]`), so none
+//! file is read by one of the crate's tests or programs (`kompoz_file!("kr/…")`, `#[path = "../rs/…"]`), so none
 //! is quoted without being compiled.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -147,11 +147,11 @@ fn marker(line: &str) -> Option<String> {
 /// The fence's language of an example's file.
 fn language_of(file: &str) -> Result<&'static str, String> {
     match Path::new(file).extension().and_then(|x| x.to_str()) {
-        Some("kt") => Ok("kotlin"),
+        Some("kr") => Ok("kotlin"),
         Some("rs") => Ok("rust"),
         // (a resource an example reads: kompozResources/…)
         Some("xml") => Ok("xml"),
-        _ => Err(format!("{file}: an example is a .kt, .rs or .xml file")),
+        _ => Err(format!("{file}: an example is a .kr, .rs or .xml file")),
     }
 }
 
@@ -160,7 +160,7 @@ fn language_of(file: &str) -> Result<&'static str, String> {
 fn coverage(examples_dir: &Path, quoted: &BTreeMap<String, BTreeSet<&'static str>>) -> Result<Vec<String>, String> {
     let mut problems = Vec::new();
     let mut files = Vec::new();
-    for top in ["kt", "rs", "examples"] {
+    for top in ["kr", "rs", "examples"] {
         collect(&examples_dir.join(top), top, &mut files)?;
     }
     let all: BTreeSet<&str> = files.iter().map(String::as_str).collect();
@@ -180,17 +180,17 @@ fn coverage(examples_dir: &Path, quoted: &BTreeMap<String, BTreeSet<&'static str
                 problems.push(format!("{file}: no page of docs/guide/{language} quotes it"));
             }
         }
-        let twin = if let Some(rest) = file.strip_prefix("kt/") {
-            Some(format!("rs/{}", rest.trim_end_matches(".kt").to_string() + ".rs"))
+        let twin = if let Some(rest) = file.strip_prefix("kr/") {
+            Some(format!("rs/{}", rest.trim_end_matches(".kr").to_string() + ".rs"))
         } else {
-            file.strip_prefix("rs/").map(|rest| format!("kt/{}", rest.trim_end_matches(".rs").to_string() + ".kt"))
+            file.strip_prefix("rs/").map(|rest| format!("kr/{}", rest.trim_end_matches(".rs").to_string() + ".kr"))
         };
         if let Some(twin) = twin
             && !all.contains(twin.as_str())
         {
             problems.push(format!("{file}: its twin {twin} is missing (every example is in Kotlin's syntax and Rust)"));
         }
-        // (a test reads `kt/…` by kompoz_file!, `rs/…` by a #[path] from tests/ or examples/: "../rs/…" or
+        // (a test reads `kr/…` by kompoz_file!, `rs/…` by a #[path] from tests/ or examples/: "../rs/…" or
         // "../../rs/…"; a program under examples/ is built by `cargo test` itself)
         if !file.starts_with("examples/") && !readers.contains(&format!("{file}\"")) {
             problems.push(format!("{file}: no test or program of {EXAMPLES} reads it, so it isn't compiled"));
@@ -217,7 +217,7 @@ fn collect(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<(), String
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
         if path.is_dir() {
             collect(&path, &format!("{prefix}/{name}"), out)?;
-        } else if name.ends_with(".kt") || name.ends_with(".rs") {
+        } else if name.ends_with(".kr") || name.ends_with(".rs") {
             out.push(format!("{prefix}/{name}"));
         }
     }
@@ -230,18 +230,18 @@ mod tests {
 
     fn dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("xtask-docs-{name}-{}", std::process::id()));
-        fs::create_dir_all(dir.join("kt/a")).unwrap();
-        fs::write(dir.join("kt/a/b.kt"), "fun B() {}\n").unwrap();
+        fs::create_dir_all(dir.join("kr/a")).unwrap();
+        fs::write(dir.join("kr/a/b.kr"), "fun B() {}\n").unwrap();
         dir
     }
 
     #[test]
     fn a_marked_block_is_written_from_its_file() {
         let dir = dir("written");
-        let page = "# A\n<!-- example: kt/a/b.kt -->\n```kotlin\nold\n```\ntext\n";
+        let page = "# A\n<!-- example: kr/a/b.kr -->\n```kotlin\nold\n```\ntext\n";
         let (out, quotes) = fill(page, &dir).unwrap();
-        assert_eq!(out, "# A\n<!-- example: kt/a/b.kt -->\n```kotlin\nfun B() {}\n```\ntext\n");
-        assert_eq!(quotes, vec![Quote { file: "kt/a/b.kt".into(), line: 2, stale: true }]);
+        assert_eq!(out, "# A\n<!-- example: kr/a/b.kr -->\n```kotlin\nfun B() {}\n```\ntext\n");
+        assert_eq!(quotes, vec![Quote { file: "kr/a/b.kr".into(), line: 2, stale: true }]);
         // (written once, the same again)
         let (again, quotes) = fill(&out, &dir).unwrap();
         assert_eq!(again, out);
@@ -252,9 +252,9 @@ mod tests {
     #[test]
     fn a_marker_needs_its_block() {
         let dir = dir("block");
-        assert!(fill("<!-- example: kt/a/b.kt -->\ntext\n", &dir).unwrap_err().contains("```kotlin"));
-        assert!(fill("<!-- example: kt/a/b.kt -->\n```kotlin\nx\n", &dir).unwrap_err().contains("no end"));
-        assert!(fill("<!-- example: kt/a/b.txt -->\n```\n```\n", &dir).is_err());
+        assert!(fill("<!-- example: kr/a/b.kr -->\ntext\n", &dir).unwrap_err().contains("```kotlin"));
+        assert!(fill("<!-- example: kr/a/b.kr -->\n```kotlin\nx\n", &dir).unwrap_err().contains("no end"));
+        assert!(fill("<!-- example: kr/a/b.txt -->\n```\n```\n", &dir).is_err());
         let _ = fs::remove_dir_all(dir);
     }
 }

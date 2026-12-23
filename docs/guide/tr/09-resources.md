@@ -36,7 +36,7 @@ Böylece `Res.string.welcome`, `Res.plurals.messages`, `Res.drawable.logo` (Rust
 </resources>
 ```
 
-<!-- example: kt/resources/greeting.kt -->
+<!-- example: kr/resources/greeting.kr -->
 ```kotlin
 package guide.resources
 

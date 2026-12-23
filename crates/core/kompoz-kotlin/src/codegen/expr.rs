@@ -923,7 +923,7 @@ impl Gen<'_, '_> {
         match value {
             // (the API's value objects and constants: `Modifier`, `LocalDensity`, `RectangleShape`)
             Some(item) => Out::plain(quote!(#i), Ty::from_rust(item.ret)),
-            // A value whose declaration isn't seen here: a top-level `val` of another `kompoz!` or `.kt` file (a
+            // A value whose declaration isn't seen here: a top-level `val` of another `kompoz!` or `.kr` file (a
             // thread-local), or Rust's own; read as Kotlin reads it.
             None => Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown),
         }
@@ -3361,12 +3361,32 @@ impl Gen<'_, '_> {
                     let items = if own.is_empty() { associated_functions(&q, &name.name).0 } else { own };
                     // ((stage 18 E) a nested type's function, its constructor: `ExtraStore.Key<Double>()`)
                     let (free, nested) = qualified_functions(&q, &name.name);
-                    let free = free.first().copied().filter(|_| nested || items.is_empty());
+                    // ((stage 20) of overloads, the one its named arguments' types fit — `FileKit.openFilePicker(mode =
+                    // FileKitMode.Multiple())` the one taking a `FileKitModeMultiple`, giving a list —, else the first)
+                    let fits = |i: &&'static crate::index::Item| {
+                        args.iter().all(|a| {
+                            let Some(an) = &a.name else { return true };
+                            let Some(p) = i.params.iter().find(|p| p.kotlin == an.name) else { return false };
+                            match self.peek_ty(&a.value).non_null() {
+                                Ty::Named(t, _) if p.ty.trim().chars().all(|c| c.is_alphanumeric() || c == '_') => {
+                                    p.ty.trim() == t
+                                }
+                                _ => true,
+                            }
+                        })
+                    };
+                    let free = free
+                        .iter()
+                        .copied()
+                        .find(fits)
+                        .or(free.first().copied())
+                        .filter(|_| nested || items.is_empty());
                     let made = || nested_constructors(&q, &name.name).first().copied();
                     if let Some(i) = free.or_else(|| items.is_empty().then(made).flatten()) {
                         return self.generic_ret(i, type_args, args, trailing);
                     }
-                    return items.first().map(|i| Ty::from_rust(i.ret)).unwrap_or(Ty::Unknown);
+                    let item = items.iter().copied().find(fits).or(items.first().copied());
+                    return item.map(|i| Ty::from_rust(i.ret)).unwrap_or(Ty::Unknown);
                 }
                 let r = self.peek_ty(receiver).non_null();
                 let t = self.peek_method_call(r, &name.name, type_args, args, trailing);

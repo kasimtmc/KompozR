@@ -114,3 +114,13 @@ package	setCameraBackend
 package	start
 package	yuv420ToRgba
 package	yuyvToRgba
+outside	Camera	
+outside	CameraError	
+outside	CameraEvent	
+outside	CameraFeed	
+outside	CameraFrame	
+outside	CameraPermission	
+outside	CameraRequest	
+outside	CameraSession	
+outside	CameraSink	
+outside	PlatformCamera	

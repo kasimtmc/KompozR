@@ -1,4 +1,4 @@
-//! KompozR's Kotlin front end: Kotlin's syntax (what `kompoz! { … }` holds, or a `.kt` file read by
+//! KompozR's Kotlin front end: Kotlin's syntax (what `kompoz! { … }` holds, or a `.kr` file read by
 //! `kompoz_file!`) read and turned into the Rust that `#[kompozable]` then processes.
 //!
 //! The pipeline, [`translate`]: the text is lexed ([`lexer::lex`]), parsed into the syntax tree ([`ast`],
@@ -34,6 +34,20 @@ pub use pos::{Loc, OneSpan, Pos, SpanMap};
 
 use proc_macro2::TokenStream;
 use quote::quote;
+
+/// The extension of KompozR's Kotlin-syntax files, the ones `kompoz_file!` and the tools read: `kr` (KompozR's
+/// first and last letters). `.kt` is JVM Kotlin's (an Android app's own Kotlin, which kotlinc compiles).
+pub const FILE_EXTENSION: &str = "kr";
+
+/// Whether `path`, given as a Kotlin-syntax file (`kompoz_file!`'s argument, a tool's), is one: a `.kt` file is an
+/// error saying to rename it to `.kr` (`.kt` files aren't read, there is no transition).
+pub fn check_file_name(path: &str) -> Result<(), String> {
+    if std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("kt")) {
+        let renamed = format!("{}{FILE_EXTENSION}", &path[..path.len() - 2]);
+        return Err(format!("`{path}`: KompozR's Kotlin files are `.kr` now: rename it to `{renamed}`"));
+    }
+    Ok(())
+}
 
 /// The paths the generated Rust names KompozR's crates by: through the umbrella crate (`::kompoz::runtime`) or
 /// the crates themselves (`::kompoz_runtime`), as the calling crate depends on them (the macro finds out).
@@ -88,7 +102,7 @@ impl Default for Paths {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextSource {
     /// The source as written (`kompoz!` under rustc: tokens' source text, the gaps between them rebuilt from their
-    /// lines and columns; a `.kt` file): positions are the file's, newlines are the author's.
+    /// lines and columns; a `.kr` file): positions are the file's, newlines are the author's.
     #[default]
     Exact,
     /// Rebuilt from the tokens without their source text (rust-analyzer's proc-macro server has none): newlines
@@ -101,7 +115,7 @@ pub enum TextSource {
 pub struct Options {
     pub paths: Paths,
     pub text: TextSource,
-    /// The spans can't tell calls apart (a `.kt` file's tokens all have the span of `kompoz_file!`'s argument): each
+    /// The spans can't tell calls apart (a `.kr` file's tokens all have the span of `kompoz_file!`'s argument): each
     /// call that keeps something in the composition (a composable, `remember…`) gets a group keyed by its Kotlin
     /// line and column (`key(&(line, column), || …)`), the identity `#[track_caller]` gives it in `kompoz!`.
     pub keyed_calls: bool,
@@ -217,5 +231,19 @@ mod tests {
         let allow = allow();
         let expected = quote! { #allow #[::kompoz_runtime::kompozable] pub fn A() {} };
         assert_eq!(t.tokens.to_string(), expected.to_string());
+    }
+
+    #[test]
+    fn kotlin_files_are_kr() {
+        assert_eq!(check_file_name("src/app.kr"), Ok(()));
+        assert_eq!(check_file_name("ui.rs"), Ok(()));
+        assert_eq!(
+            check_file_name("src/app.kt"),
+            Err("`src/app.kt`: KompozR's Kotlin files are `.kr` now: rename it to `src/app.kr`".to_string())
+        );
+        assert_eq!(
+            check_file_name("Screen.KT"),
+            Err("`Screen.KT`: KompozR's Kotlin files are `.kr` now: rename it to `Screen.kr`".to_string())
+        );
     }
 }

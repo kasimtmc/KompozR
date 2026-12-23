@@ -57,3 +57,4 @@ package	brush
 package	fadeHighlightColorWith
 package	placeholder
 package	shimmerHighlightColorWith
+outside	PlaceholderNode	

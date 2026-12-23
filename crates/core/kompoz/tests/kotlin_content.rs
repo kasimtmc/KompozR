@@ -2,7 +2,7 @@
 //! BasicTextField taking pasted images through `Modifier.contentReceiver { transferableContent -> … }` (its
 //! `hasMediaType(MediaType.Image)`, `consume { item -> … }`, `return@contentReceiver`), the text still the field's; a
 //! box taking dropped files only from a drag and drop (`TransferableContent.Source.DragAndDrop`) — through `kompoz!`;
-//! and in a `.kt` file (kompoz_file!) receivers inside receivers and the clipboard through LocalClipboard's suspending
+//! and in a `.kr` file (kompoz_file!) receivers inside receivers and the clipboard through LocalClipboard's suspending
 //! `setClipEntry`/`getClipEntry`; and `content_receivers_as_compose_writes_them`
 //! (whole): a listener object hearing of drags too — `object :
 //! ReceiveContentListener { override fun onDragEnter() … }` — around a receiver lambda that takes pasted HTML. The
@@ -228,7 +228,7 @@ fn a_box_takes_dropped_files() {
 
 // ---- kompoz_file! -------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/content.kt");
+kompoz_file!("tests/kr/content.kr");
 
 fn nested_receivers_in_a_file() {
     let log: Rc<RefCell<Vec<String>>> = Rc::default();

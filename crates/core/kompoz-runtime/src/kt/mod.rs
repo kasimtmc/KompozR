@@ -365,7 +365,7 @@ macro_rules! __kt_flatten {
     }};
 }
 
-/// A name the Kotlin syntax reads without seeing its declaration (a top-level `val` of another `kompoz!` or `.kt`
+/// A name the Kotlin syntax reads without seeing its declaration (a top-level `val` of another `kompoz!` or `.kr`
 /// file, a Rust `thread_local!`, constant or static): its value as Kotlin reads it — a thread-local's (a translated
 /// top-level `val` is one) cloned out of it, any other value cloned (Kotlin's values are shared).
 #[macro_export]

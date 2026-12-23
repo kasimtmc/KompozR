@@ -1,5 +1,5 @@
 //! (stage 19) KompozR's own motion components (kompoz-motion, Kotlin's `dev.kompozr.motion`) in Kotlin's syntax
-//! (kt/motion.kt through `kompoz_file!`, imported from their package): the animated indicators tell accessibility
+//! (kr/motion.kr through `kompoz_file!`, imported from their package): the animated indicators tell accessibility
 //! their progress and draw in the theme's colors; the sun thumb's rays reach further while it is pressed and rest
 //! where the system's animations are off; the marks of a track without steps stand at their fractions, none in the
 //! thumb's gap, and Compose's own `SliderDefaults.Track` draws none.
@@ -14,7 +14,7 @@ use kompoz::test::{KompozTestRule, RecordingCanvas};
 use kompoz::ui::MotionDurationScale;
 use kompoz::ui::semantics::ProgressBarRangeInfo;
 
-kompoz_file!("tests/kt/motion.kt");
+kompoz_file!("tests/kr/motion.kr");
 
 kompoz! {
     @Kompozable

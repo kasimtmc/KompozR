@@ -383,6 +383,14 @@ impl Gen<'_, '_> {
                 .find_map(|s| s.get(&n.name))
                 .is_some_and(|l| !matches!(l.ty, Ty::Fun(_) | Ty::Unknown) && !l.kept_closure)
         };
+        // ((stage 20) the app's struct of Kotlin's properties: Kotlin's data class constructor, a struct literal)
+        if !self.is_local(&n.name)
+            && self.user_class(&n.name).is_none()
+            && self.file.function(&n.name).is_none()
+            && let Some(rec) = super::resolve::record_of(&n.name)
+        {
+            return self.record_value(rec, None, args, loc);
+        }
         if self.is_local(&n.name) && !(not_invocable(self) && member_named(self)) {
             let l = self.local(&n.name).expect("a local");
             let i = ident(&l.rust, nspan);
@@ -1149,6 +1157,14 @@ impl Gen<'_, '_> {
         if name.name == "toString" && args.is_empty() {
             let r = recv.ts;
             return Out::plain(quote_spanned!(span=> #kt::to_string(&#r)), Ty::String);
+        }
+        // ((stage 20) the app's struct of Kotlin's properties: Kotlin's data class `copy`, a clone of it changed)
+        if name.name == "copy"
+            && !recv.ty.is_nullable()
+            && let Some(rec) = recv.ty.owner().and_then(super::resolve::record_of)
+            && members_of(rec.rust, "copy").next().is_none()
+        {
+            return self.record_value(rec, Some(recv), args, loc);
         }
         // ((stage 14 WPB) a local extension function, `fun Int.twice()` in a block: its closure, the receiver first)
         let owner_text = match recv.ty.non_null() {
@@ -2684,6 +2700,74 @@ impl Gen<'_, '_> {
         Some(self.coerce(v, &from, &to, span))
     }
 
+    /// (stage 20) The app's struct of Kotlin's properties `rec` as Kotlin's data class: built (`base` none) — a struct
+    /// literal of the fields given, named or in order, the rest the struct's `Default`'s (none: an error naming what is
+    /// missing) — or `base` copied with the fields given changed (`copy`).
+    fn record_value(&mut self, rec: &'static crate::index::Item, base: Option<Out>, args: &[ArgRef], loc: Loc) -> Out {
+        let span = self.span(loc);
+        let ps: Vec<PInfo> = rec.params.iter().map(super::resolve::param_of_item).collect();
+        let mut given: Vec<Option<TokenStream>> = vec![None; ps.len()];
+        let mut next = 0;
+        for a in args {
+            let at = match a.name {
+                Some(an) => match ps.iter().position(|p| p.kotlin == an.name) {
+                    Some(k) => k,
+                    None => {
+                        self.error(a.loc, format!("`{}` has no property `{}`", rec.kotlin, an.name));
+                        continue;
+                    }
+                },
+                None => {
+                    next += 1;
+                    if next > ps.len() {
+                        self.error(a.loc, format!("`{}` has {} properties", rec.kotlin, ps.len()));
+                        continue;
+                    }
+                    next - 1
+                }
+            };
+            if given[at].is_some() {
+                self.error(a.loc, format!("`{}` is given twice", ps[at].kotlin));
+                continue;
+            }
+            given[at] = Some(self.arg_value(a, Some(&ps[at]), false));
+        }
+        let ty = Ty::named(rec.rust);
+        let fields: Vec<(proc_macro2::Ident, TokenStream)> =
+            given.iter().zip(&ps).filter_map(|(v, p)| v.as_ref().map(|v| (ident(&p.rust, span), v.clone()))).collect();
+        if let Some(b) = base {
+            let r = self.finish(b, Want::default(), loc);
+            let c = self.fresh("copy", span);
+            let sets = fields.iter().map(|(f, v)| quote_spanned!(span=> #c.#f = #v;));
+            return Out::plain(
+                quote_spanned!(span=> { let mut #c = ::core::clone::Clone::clone(&#r); #(#sets)* #c }),
+                ty,
+            );
+        }
+        let missing: Vec<String> = ps
+            .iter()
+            .zip(&given)
+            .filter(|(p, v)| v.is_none() && p.default == PDefault::None)
+            .map(|(p, _)| format!("`{}`", p.kotlin))
+            .collect();
+        if !missing.is_empty() {
+            self.error(
+                loc,
+                format!(
+                    "`{}` needs {} (its struct has no `Default` to take the properties left out from)",
+                    rec.kotlin,
+                    missing.join(", ")
+                ),
+            );
+        }
+        let t = ident(rec.rust, span);
+        let mut parts: Vec<TokenStream> = fields.iter().map(|(f, v)| quote_spanned!(span=> #f: #v)).collect();
+        if given.iter().any(Option::is_none) && missing.is_empty() {
+            parts.push(quote_spanned!(span=> ..::core::default::Default::default()));
+        }
+        Out::plain(quote_spanned!(span=> #t { #(#parts),* }), ty)
+    }
+
     /// Several arguments to one parameter: a vararg's array (`[a, b]`, `&[a, b]` for a slice), keys' tuple.
     fn many_value(&mut self, all: &[&ArgRef], p: &PInfo, span: Span) -> TokenStream {
         if is_keys(p) {
@@ -2691,12 +2775,40 @@ impl Gen<'_, '_> {
         }
         let p = &PInfo { ty: without_lifetimes(&p.ty), ..p.clone() };
         let el = PInfo { ty: element_ty(&p.ty), vararg: false, ..p.clone() };
+        // ((stage 20) none given to a vararg of an iterable of a known type: an empty list of that type —
+        // `FileKitType.File()`, its `impl IntoIterator<Item = impl Into<String>>` an empty `Vec<String>` —, not `[]`
+        // of an element type Rust can't infer)
+        if all.is_empty() && p.vararg && p.ty.trim_start().starts_with("impl IntoIterator") {
+            let el = el.ty.replace(' ', "");
+            let known = el.strip_prefix("implInto<").and_then(|r| r.strip_suffix('>')).unwrap_or(&el);
+            // (not of a type parameter, `(K, V)`'s: what the call's context infers)
+            let generic = known.split(|c: char| !c.is_alphanumeric()).any(|w| {
+                !w.is_empty() && w.len() <= 2 && w.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            });
+            if !generic
+                && !known.starts_with("impl")
+                && let Some(t) = self.written_type(known, span)
+            {
+                return quote_spanned!(span=> ::std::vec::Vec::<#t>::new());
+            }
+        }
         // ((stage 19) an array given a vararg by name, `parts = arrayOf("p", "q")`: Kotlin spreads it, as `*` would)
+        // ((stage 20) a list given to a vararg Rust takes as any iterable, `FileKitType.File(listOf<String>())`, by
+        // name or not: its elements, the list as it is — Rust's iterable is what Kotlin's spread makes)
+        let iterable = p.ty.trim_start().starts_with("impl IntoIterator");
+        if let [a] = all
+            && p.vararg
+            && iterable
+            && !a.spread
+            && matches!(a.value, ArgValue::Expr(e) if self.peek_ty(e).is_list_like())
+        {
+            return self.many_value(&[&ArgRef { spread: true, ..**a }], p, span);
+        }
         if let [a] = all
             && p.vararg
             && a.name.is_some()
             && !a.spread
-            && matches!(a.value, ArgValue::Expr(e) if matches!(self.peek_ty(e), Ty::List(_)))
+            && matches!(a.value, ArgValue::Expr(e) if self.peek_ty(e).is_list_like())
         {
             return self.many_value(&[&ArgRef { spread: true, ..**a }], p, span);
         }
@@ -3109,7 +3221,8 @@ impl Gen<'_, '_> {
             };
         }
         // (one value to a slice: an array of it, unless it is a list already — `floatArrayOf(8f, 6f)`)
-        let a_list = matches!(a.value, ArgValue::Expr(e) if matches!(self.peek_ty(e), Ty::List(_)));
+        // ((stage 20) a shared list or its view too, `List<String>` a parameter of the file's function: a `ListView`)
+        let a_list = matches!(a.value, ArgValue::Expr(e) if self.peek_ty(e).is_list_like());
         if p.vararg || (without_lifetimes(&p.ty).trim_start().starts_with("&[") && !a.value.is_lambda() && !a_list) {
             return self.many_value(&[a], p, span);
         }
@@ -3616,6 +3729,8 @@ impl Gen<'_, '_> {
                 && matches!(l.kind, LocalKind::Val | LocalKind::Var | LocalKind::LambdaParam)
                 && !l.mut_ref
                 && l.lent_ref.is_none()
+                // ((stage 20) not a shared list or its view: its elements as they are, `v`'s `to_vec()`)
+                && !matches!(&l.ty, Ty::Named(n, _) if matches!(n.as_str(), "MutableList" | "ListView" | "SnapshotStateList"))
             {
                 let i = ident(&l.rust, span);
                 return quote_spanned!(span=> &(#i)[..]);

@@ -1,9 +1,9 @@
 //! (stage 17 K12) Kotlin-syntax gaps closed: types named as Rust's prelude names (`interface Sized`, `class Ok`,
-//! `typealias Result`: `Kt` and the name in Rust, the module's own Rust keeping the prelude's — kt/k12_names.kt); an
+//! `typealias Result`: `Kt` and the name in Rust, the module's own Rust keeping the prelude's — kr/k12_names.kr); an
 //! extension's body reaching its receiver's members without `this.` (a `String`'s `length`, a list's `size`, a nullable
 //! one's `isNullOrEmpty()`, the file's other extensions), extensions of a supertype on a subtype's values; Kotlin's
 //! covariance of its own types (`List<Dog>` as `List<Animal>`, sets, maps' values, pairs, nullable ones, flows,
-//! function types — kt/k12_variance.kt); a collection literal's type from where it goes (kt/k12_expected.kt).
+//! function types — kr/k12_variance.kr); a collection literal's type from where it goes (kr/k12_expected.kr).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -12,16 +12,16 @@ mod common;
 use kompoz::prelude::*;
 use std::rc::Rc;
 
-kompoz_file!("tests/kt/k12_names.kt");
+kompoz_file!("tests/kr/k12_names.kr");
 
 mod variance {
     use kompoz::prelude::*;
-    kompoz_file!("tests/kt/k12_variance.kt");
+    kompoz_file!("tests/kr/k12_variance.kr");
 }
 
 mod expected {
     use kompoz::prelude::*;
-    kompoz_file!("tests/kt/k12_expected.kt");
+    kompoz_file!("tests/kr/k12_expected.kr");
 }
 
 /// Rust's own code in the module of `interface Sized`, `class Ok`, `typealias Result = …`: the prelude's as ever.

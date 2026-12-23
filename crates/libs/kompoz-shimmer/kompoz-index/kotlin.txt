@@ -32,3 +32,4 @@ package	rememberShimmer
 package	shimmer
 package	shimmerSpec
 package	updateBounds
+outside	ShimmerNode	

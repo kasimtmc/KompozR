@@ -98,3 +98,4 @@ package	step
 package	stepProgressOf
 package	stepStateOf
 package	steps
+outside	Step	

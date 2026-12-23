@@ -1,4 +1,4 @@
-//! KompozR's Counter with its UI in Kotlin's syntax (`src/counter.kt`, read by `kompoz_file!` in lib.rs): the Rust
+//! KompozR's Counter with its UI in Kotlin's syntax (`src/counter.kr`, read by `kompoz_file!` in lib.rs): the Rust
 //! Counter's count and button (examples/counter), drawn the same, run on the platform's window (KOMPOZ_HEADLESS=1:
 //! without one), the count kept across runs with `KOMPOZ_STATE_FILE`. The library is also the Android app's.
 //!

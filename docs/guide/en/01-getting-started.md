@@ -25,7 +25,7 @@ kompoz doctor                   # what each platform needs: what is there and wh
 ## A new app
 
 ```bash
-kompoz new my-app                    # its UI in Kotlin's syntax (src/app.kt)
+kompoz new my-app                    # its UI in Kotlin's syntax (src/app.kr)
 kompoz new my-app --rust             # its UI in Rust (src/lib.rs)
 kompoz new my-app --android --web    # with its Android project and its web page
 ```
@@ -116,9 +116,9 @@ The core and each library have their own version, by semantic versioning: a patc
 
 The app's UI, as `kompoz new` writes it, in Kotlin's syntax: it is the Kotlin a Compose app writes, imports included.
 
-<!-- example: kt/getting_started/app.kt -->
+<!-- example: kr/getting_started/app.kr -->
 ```kotlin
-// src/app.kt: the app's UI, as a Compose app writes it.
+// src/app.kr: the app's UI, as a Compose app writes it.
 
 package guide.start
 
@@ -150,16 +150,16 @@ fun App() {
 }
 ```
 
-The program reads the `.kt` file with `kompoz_file!`, which translates it to Rust where it stands, at compile time:
+The program reads the `.kr` file with `kompoz_file!`, which translates it to Rust where it stands, at compile time:
 
 <!-- example: examples/hello_kotlin.rs -->
 ```rust
-// src/main.rs of an app whose UI is in Kotlin's syntax: the .kt file is translated where it is read.
+// src/main.rs of an app whose UI is in Kotlin's syntax: the .kr file is translated where it is read.
 
 use kompoz::prelude::*;
 use std::process::ExitCode;
 
-kompoz_file!("kt/getting_started/app.kt");
+kompoz_file!("kr/getting_started/app.kr");
 
 fn main() -> ExitCode {
     // (its id is Cargo.toml's [package.metadata.kompoz] one: the one its packages have)

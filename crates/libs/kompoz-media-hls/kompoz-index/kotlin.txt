@@ -58,3 +58,5 @@ package	references
 package	remux
 package	remuxPackedAudio
 package	rewrite
+outside	HlsFormat	
+outside	Reference	playlist

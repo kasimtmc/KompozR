@@ -4,7 +4,7 @@
 
 `Canvas` (ve `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) bir `DrawScope` verir: çizgiler, dikdörtgenler, daireler, yaylar, yollar, resimler, metin, renk geçişleri; öğenin boyutunda, piksel cinsinden. KompozR'ın GPU çizicisi bunları Vulkan, Metal, WebGPU ya da (Windows'ta) Direct3D 11 ile; kenarları yumuşatılmış yollar, bulanık gölgeler, katmanlar ve karıştırma kiplerine kadar çizer.
 
-<!-- example: kt/graphics_animation/gauge.kt -->
+<!-- example: kr/graphics_animation/gauge.kr -->
 ```kotlin
 package guide.graphics
 
@@ -81,7 +81,7 @@ Bir resim, dosyasının söylediği renklerde gösterilir: JPEG'in, PNG'nin ya d
 
 Daha küçük çözülen bir JPEG bütünüyle çözülür, sonra piksellerinin ortalaması alınır; bir Coil isteğinde ya da yükleyicisinde `allowJpegDctScaling(true)` ile (isteğin seçimi yükleyicisininkinden önce gelir; Rust: `allow_jpeg_dct_scaling`, `decode_image` için `ImageRequestSize::with_jpeg_dct_scaling`), libjpeg'in `scale_denom`'u ve BitmapFactory'nin `inSampleSize`'ı gibi, çözülürken 1/2, 1/4 ya da 1/8'ine küçültülür. 37 MB'lik 8064 x 4536 bir fotoğraf o zaman 1/2'de yaklaşık yarı sürede, 1/4'te üçte birinde çözülür (tek masaüstü çekirdeğinde 340, 184 ve 130 ms), yolda da 146 MB yerine gösterilen bitmap kadar yer tutar. Resim iki yolda da aynı boyuttadır ve EXIF yönüne göre aynı biçimde çevrilir; pikselleri biraz farklıdır, bu yüzden her yolun resmi bellek önbelleğinde ayrıdır. Yalnız JPEG'ler içindir; web'de tarayıcının çözdüğü http(s) adreslerine etkisi yoktur.
 
-<!-- example: kt/graphics_animation/photo.kt -->
+<!-- example: kr/graphics_animation/photo.kr -->
 ```kotlin
 package guide.graphics
 
@@ -127,7 +127,7 @@ Boyutun ne kadar tam tutturulacağı Coil'in `precision`'ıdır. Bir isteğin va
 
 Bir Ultra HDR fotoğraf (Android kameralarının yazdığı gibi kazanç haritalı bir JPEG), istek fazlasına izin vermedikçe SDR resmiyle gösterilir: bir Coil isteğinde ya da yükleyicisinde `allowHdr(true)` ile (Rust: `allow_hdr`, `decode_image` için `ImageRequestSize::with_allow_hdr`) ekranın o an gösterebildiği kadar parlaktır; fotoğraf oradayken penceresi, HDR videoda olduğu gibi HDR çıkışındadır. Tek fotoğraf gösteren bir görüntüleyici bunu ister, bir fotoğraf ızgarası istemez. Kırpma, yakınlaştırma ve EXIF yönü iki yolda da aynıdır; ekranda ya da platformda HDR yoksa SDR resmi gösterilir. Bir `ImageBitmap`'in kazanç haritası, Android'in `Bitmap.getGainmap`'i gibi `gainmap()`'tir (`set_gainmap` ona bir tane verir); `decode_gainmap` bir dosyanınkini bütünüyle okur.
 
-<!-- example: kt/graphics_animation/viewed.kt -->
+<!-- example: kr/graphics_animation/viewed.kr -->
 ```kotlin
 package guide.graphics
 
@@ -170,7 +170,7 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 
 Animasyonlu GIF'leri ve WebP'leri `AsyncImage` ve boyacılar, bir URI'den ya da baytlardan, her platformda KompozR'ın kendi çözücüleriyle oynatır: her kareyi dosyanın dediği kadar (10 ms ve daha kısasını, tarayıcılar gibi, 100 ms), dosyanın dediği kez. Yeni bir kare yalnızca çizilir (yeniden birleştirme de yerleşim de olmaz), hemen öncesinde bir işçi iş parçacığında çözülür; kaç kare olursa olsun bellekte iki kadarı durur. Çizilmediği yerde — kaydırılıp gittiğinde, pencere simge durumundayken, uygulama arka plandayken — durur, sonra kaldığı yerden sürer. İstekte coil-gif'teki gibi `repeatCount` (`ImageRequest.REPEAT_INFINITE`, varsayılan olarak `ENCODED_LOOP_COUNT`), `onAnimationStart`, `onAnimationEnd` vardır; bir istekte ya da yükleyicide `allowAnimation(false)` yalnız ilk kareyi gösterir. `decode_image` ilk kareyi verir; `ImageRequestSize::with_allow_animation(true)` ile ötekileri bitmap'in `animation()`'ı verir.
 
-<!-- example: kt/graphics_animation/sticker.kt -->
+<!-- example: kr/graphics_animation/sticker.kr -->
 ```kotlin
 package guide.graphics
 
@@ -223,7 +223,7 @@ Bitmap'ler PNG ya da JPEG olarak yazılır: Android'in `Bitmap.compress`'i gibi 
 
 Bir bitmap üzerindeki tuvalin çizdiği, tuval giderken — deyiminin ya da bloğunun sonunda — bitmap'e ulaşır; pikselleri ondan sonra okuyun.
 
-<!-- example: kt/graphics_animation/framed.kt -->
+<!-- example: kr/graphics_animation/framed.kr -->
 ```kotlin
 package guide.graphics
 
@@ -274,7 +274,7 @@ pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
 
 Bir JPEG, renklerinin ICC profilini ve bir kazanç haritasını da alır: `JpegOptions.withIccProfile(readIccProfile(photoFile))` bir bitmap'in piksellerini fotoğrafın kendi renklerinde yazar (örneğin Display P3; o olmadan sRGB; `encodeJpegWith` zaten o renklerde olan ham pikselleri alır), `withGainmap(gainmap)` onu bir Ultra HDR fotoğraf yapar; kazanç haritası bilmeyen, SDR resmi gösterir. `decodeGainmap(photoFile)` bir dosyanın kazanç haritasını saklandığı gibi, `withAllowHdr(true)` ile çözülen bir fotoğrafın `gainmap()`'i onunla birlikte çevrilmiş ve küçültülmüş olanı verir: `gainmapContents`'i, fotoğraf gibi kırpılacak, çevrilecek, bükülecek bir bitmap'tir.
 
-<!-- example: kt/graphics_animation/cropped.kt -->
+<!-- example: kr/graphics_animation/cropped.kr -->
 ```kotlin
 package guide.graphics
 
@@ -336,7 +336,7 @@ pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) 
 
 `animate*AsState`, hedefi her değiştiğinde bir değeri hedefine doğru canlandırır; `AnimatedVisibility` içeriği canlandırarak gösterip gizler.
 
-<!-- example: kt/graphics_animation/expand.kt -->
+<!-- example: kr/graphics_animation/expand.kr -->
 ```kotlin
 package guide.graphics
 

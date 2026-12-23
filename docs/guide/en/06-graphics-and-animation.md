@@ -4,7 +4,7 @@
 
 `Canvas` (and `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) gives a `DrawScope`: lines, rectangles, circles, arcs, paths, images, text, gradients, in pixels of the element's size. KompozR's GPU renderer draws them with Vulkan, Metal, WebGPU or (on Windows) Direct3D 11, with anti-aliased paths, blurred shadows, layers and blend modes.
 
-<!-- example: kt/graphics_animation/gauge.kt -->
+<!-- example: kr/graphics_animation/gauge.kr -->
 ```kotlin
 package guide.graphics
 
@@ -81,7 +81,7 @@ A picture is shown in the colors its file says: the ICC profile of a JPEG, PNG o
 
 Where a JPEG is decoded smaller, it is decoded whole and its pixels averaged; with `allowJpegDctScaling(true)` on a Coil request or loader (the request's choice over its loader's; Rust: `allow_jpeg_dct_scaling`, `ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`) it is scaled down to 1/2, 1/4 or 1/8 as it is decoded, as libjpeg's `scale_denom` and BitmapFactory's `inSampleSize` do. An 8064 x 4536 photo of 37 MB then takes about half the time at 1/2 and a third at 1/4 (340, 184 and 130 ms on one desktop core), and the bitmap shown rather than 146 MB on the way. The image is as big either way and turned by its EXIF orientation the same; its pixels differ a little, so each way has its own in the memory cache. It is for JPEGs only; on the web it does nothing to http(s) URLs, which the browser decodes.
 
-<!-- example: kt/graphics_animation/photo.kt -->
+<!-- example: kr/graphics_animation/photo.kr -->
 ```kotlin
 package guide.graphics
 
@@ -127,7 +127,7 @@ How exactly the size is met is Coil's `precision`. `Precision.EXACT`, a request'
 
 An Ultra HDR photo (a JPEG with a gain map, as Android's cameras write) is shown as its SDR picture unless the request allows more: with `allowHdr(true)` on a Coil request or loader (Rust: `allow_hdr`, `ImageRequestSize::with_allow_hdr` for `decode_image`) it is as bright as the display shows now, its window in HDR output while the photo is there, as for an HDR video. A viewer of one photo wants that, a grid of them doesn't. Crop, zoom and the EXIF orientation are the same either way, and where the display or the platform has no HDR it is the SDR picture. An `ImageBitmap`'s gain map is `gainmap()` (`set_gainmap` gives it one), as Android's `Bitmap.getGainmap`; `decode_gainmap` reads a file's whole.
 
-<!-- example: kt/graphics_animation/viewed.kt -->
+<!-- example: kr/graphics_animation/viewed.kr -->
 ```kotlin
 package guide.graphics
 
@@ -170,7 +170,7 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 
 Animated GIFs and WebPs are played by `AsyncImage` and the painters, from a URI or bytes, on every platform by KompozR's own decoders: each frame for as long as the file says (one of 10 ms or less for 100, as browsers do), as many times as it says. A new frame is only drawn (no recomposition, no layout), decoded on a worker thread just before; two or so are in memory however many there are. It stops where it isn't drawn — scrolled away, the window minimized, the app in the background — and goes on from there. As coil-gif has them on a request: `repeatCount` (`ImageRequest.REPEAT_INFINITE`, `ENCODED_LOOP_COUNT` by default), `onAnimationStart`, `onAnimationEnd`; `allowAnimation(false)` on a request or loader shows the first frame alone. `decode_image` gives the first frame; with `ImageRequestSize::with_allow_animation(true)` the bitmap's `animation()` gives the others.
 
-<!-- example: kt/graphics_animation/sticker.kt -->
+<!-- example: kr/graphics_animation/sticker.kr -->
 ```kotlin
 package guide.graphics
 
@@ -223,7 +223,7 @@ Bitmaps are written as PNG or JPEG: `ImageBitmap.compress(CompressFormat.JPEG, q
 
 What a canvas over a bitmap draws reaches the bitmap as the canvas goes — at the end of its statement or block —, so read the pixels after it.
 
-<!-- example: kt/graphics_animation/framed.kt -->
+<!-- example: kr/graphics_animation/framed.kr -->
 ```kotlin
 package guide.graphics
 
@@ -274,7 +274,7 @@ pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
 
 A JPEG also takes the ICC profile its colors are in and a gain map: `JpegOptions.withIccProfile(readIccProfile(photoFile))` writes a bitmap's pixels in the photo's own colors (Display P3, say; without it, sRGB; `encodeJpegWith` takes raw pixels that are in them already), and `withGainmap(gainmap)` makes it an Ultra HDR photo, which what knows nothing of gain maps shows as the SDR picture. `decodeGainmap(photoFile)` gives a file's gain map as it is stored, `gainmap()` on a photo decoded with `withAllowHdr(true)` the one turned and scaled with it: its `gainmapContents` is a bitmap to crop, turn and warp as the photo.
 
-<!-- example: kt/graphics_animation/cropped.kt -->
+<!-- example: kr/graphics_animation/cropped.kr -->
 ```kotlin
 package guide.graphics
 
@@ -336,7 +336,7 @@ pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) 
 
 `animate*AsState` animates a value to its target each time the target changes; `AnimatedVisibility` animates content in and out.
 
-<!-- example: kt/graphics_animation/expand.kt -->
+<!-- example: kr/graphics_animation/expand.kr -->
 ```kotlin
 package guide.graphics
 

@@ -595,7 +595,13 @@ impl Gen<'_, '_> {
             // (an interface the API has as a trait: its object shared, as Kotlin's references are — `shape: Shape` is
             // an `Arc<dyn Shape>`, as the API's own shapes are; `AnimationSpec<Float>` an `Arc<dyn AnimationSpec<f32>>`)
             _ if super::resolve::trait_object(name).is_some() => {
-                let i = self.name_ident(name, last.name.loc);
+                let i = match self.outside_path(name, None, span) {
+                    Some(p) => p,
+                    None => {
+                        let i = self.name_ident(name, last.name.loc);
+                        quote!(#i)
+                    }
+                };
                 let g = if args.is_empty() { quote!() } else { quote_spanned!(span=> <#(#args),*>) };
                 match super::resolve::trait_object(name) {
                     Some("Arc") => quote_spanned!(span=> ::std::sync::Arc<dyn #i #g>),
@@ -612,7 +618,14 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> #i)
             }
             _ => {
-                let i = self.name_ident(name, last.name.loc);
+                // ((stage 20) an API type the prelude doesn't bring into scope, `ClipboardManager`: by its path)
+                let i = match self.outside_path(name, None, span) {
+                    Some(p) => p,
+                    None => {
+                        let i = self.name_ident(name, last.name.loc);
+                        quote!(#i)
+                    }
+                };
                 if args.is_empty() { quote_spanned!(span=> #i) } else { quote_spanned!(span=> #i<#(#args),*>) }
             }
         }

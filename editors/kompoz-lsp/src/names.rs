@@ -3,7 +3,7 @@
 //! `dev.kompozr.material3`; stage 20: before, `plyg.kompozr`, whose imports still translate with a warning), the
 //! annotations, and what the server does with them:
 //!
-//! - completion inserts the import of what it completes ([`Imports::edit`]) in a `.kt` file, or in a `kompoz!` block
+//! - completion inserts the import of what it completes ([`Imports::edit`]) in a `.kr` file, or in a `kompoz!` block
 //!   that imports already (a block's names need none: it is the crate's Rust);
 //! - an `import` line is completed package by package, then the package's names ([`import_completion`]);
 //! - the generator's errors about Compose's names (`@Composable`, `import androidx.…`), whose messages name
@@ -197,7 +197,7 @@ impl Imports {
     }
 
     /// Where `import {path}` goes in the text, and the text to insert there: among the imports in order, after the
-    /// package line, else at the start (`at_start`: a `.kt` file's; a `kompoz!` block without imports gets none).
+    /// package line, else at the start (`at_start`: a `.kr` file's; a `kompoz!` block without imports gets none).
     pub fn insertion(&self, text: &str, path: &str, at_start: bool) -> Option<(usize, String)> {
         let line = format!("import {path}");
         if let Some(first) = self.list.first() {

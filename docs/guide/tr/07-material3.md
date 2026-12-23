@@ -6,7 +6,7 @@
 
 `Scaffold` bir ekranın çubuklarını, yüzen eylem düğmesini ve bildirim şeritlerini yerleştirir; içeriğe onların bıraktığı yeri iç boşluk olarak verir.
 
-<!-- example: kt/material3/scaffold.kt -->
+<!-- example: kr/material3/scaffold.kr -->
 ```kotlin
 package guide.material
 
@@ -98,7 +98,7 @@ pub fn NotesScreen() {
 
 `MaterialTheme` içeriğine bir renk şeması, bir tipografi ve şekiller verir; bileşenler renklerini ondan okur. Burada uygulamanın kendi renkleri sistemin açık ya da koyu temasını izler (her platformun kendi ayarı: XDG portalı, Windows'un ve macOS'un görünümü, Android'in gece kipi, tarayıcının `prefers-color-scheme`'i).
 
-<!-- example: kt/material3/theme.kt -->
+<!-- example: kr/material3/theme.kr -->
 ```kotlin
 package guide.material
 
@@ -190,7 +190,7 @@ pub fn ThemedButton() {
 - `thumb` yuvası için slider imleçleri: `SunThumb` (ışınlı bir daire: ışınların sayısı, uzunluğu ve kalınlığı; `SunRayMotion` onları döndürür, nabız gibi uzatıp kısaltır ya da ikisini birden yapar), `HaloThumb` ve `MorphThumb` (basılı tutulunca biçim değiştiren bir Material şekli). Her biri basılıyken ya da sürüklenirken büyür.
 - Adımsız bir izde işaretler: `SliderDefaults.MarkedTrack(state, SliderMarks.evenly(3))`, ya da kesirlerde (`SliderMarks.at(…)`) veya değerlerde (`SliderMarks.values(…)`) işaretler. Değer yine serbestçe kayar. Compose'un kendi `SliderDefaults.Track`'i değişmez.
 
-<!-- example: kt/material3/motion.kt -->
+<!-- example: kr/material3/motion.kr -->
 ```kotlin
 package guide.material
 

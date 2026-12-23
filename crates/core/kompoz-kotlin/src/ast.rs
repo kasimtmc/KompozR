@@ -53,7 +53,7 @@ impl Path {
 
 // ---- Files, annotations, modifiers -----------------------------------------------------------------------------
 
-/// What `kompoz! { … }` holds, or a `.kt` file: an optional package, imports, declarations in order.
+/// What `kompoz! { … }` holds, or a `.kr` file: an optional package, imports, declarations in order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct File {
     /// File annotations: `@file:Suppress("…")`.

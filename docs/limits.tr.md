@@ -333,9 +333,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 - `kompoz! { }` içindeki metni önce Rust'ın sözcük çözümleyicisi okur; onun kabul etmediği şeyler orada
   yazılamaz: ters tırnaklı adlar, `\$`, `\b` ve dört basamaklı `\u` kaçışları, ters eğik çizgili ham dizgiler,
-  tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kt` dosyası kullanın (orada bu sınırlar yok) ya da
+  tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kr` dosyası kullanın (orada bu sınırlar yok) ya da
   `${'$'}`, `\u{8}`, `\u{41}` yazın.
-- Bir `.kt` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
+- Bir `.kr` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
   gösterir; kompoz-lsp onları Kotlin satırında gösterir.
 - Kotlin'in `import` ve `package` bildirimleri çevrilmez: içe aktarımlar KompozR'ın paketlerine göre denetlenir
   (`dev.kompozr.…`; Compose'un `androidx.*` paketleri hatadır), ama adlar Rust modülünün `use`'larından (prelude'dan) gelir.
@@ -1251,7 +1251,7 @@ Android telefon).
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
   çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi.
 - VS Code: eklenti birim testleriyle sınanır; bildirimleri çalışan bir düzenleyicide görülmedi.
-- Kate: `.kt` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
+- Kate: `.kr` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
 - kompoz-lsp: tamamlama 400 öğeyle sınırlıdır; arayüz imzaları Rust türleriyle gösterilir; Kotlin satırlarına
   yalnızca rustc'nin hataları (uyarıları değil) eşlenir; birkaç paketli bir çalışma alanında ilk paketin hedef
   dizini kullanılır.

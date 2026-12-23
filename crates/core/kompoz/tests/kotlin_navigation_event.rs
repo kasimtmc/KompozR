@@ -1,5 +1,5 @@
 //! Back handling in Kotlin's syntax, as a Compose user writes it: activity-compose 1.13's samples (BackHandler,
-//! PredictiveBack) and navigationevent-compose 1.1's (rememberNavigationEventDispatcherOwner) from kt/navigation_event.kt
+//! PredictiveBack) and navigationevent-compose 1.1's (rememberNavigationEventDispatcherOwner) from kr/navigation_event.kr
 //! (kompoz_file!), and navigationevent's composables as an app uses them (NavigationBackHandler with a hoisted
 //! `rememberNavigationEventState` whose transition state is read, NavigationEventHandler with forward, a scope of its
 //! own), and a handler of the app's own as activity-compose's BackHandlerCompat writes one (an object expression of
@@ -18,7 +18,7 @@ use kompoz::ui::input::KeyModifiers;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-kompoz_file!("tests/kt/navigation_event.kt");
+kompoz_file!("tests/kr/navigation_event.kr");
 
 // ---- the rest of the API as an app writes it ------------------------------------------------------------------------
 
@@ -193,7 +193,7 @@ fn navigation_event_inputs_as_an_app_writes_them() {
     assert_eq!(*log.borrow(), ["ilerleme 0", "geri"]);
 }
 
-/// A handler of the app's own (kt/navigation_event.kt's loggingHandler, as activity-compose's BackHandlerCompat writes
+/// A handler of the app's own (kr/navigation_event.kr's loggingHandler, as activity-compose's BackHandlerCompat writes
 /// its one): infos of any type, back disabled until enabled, its overrides told the gesture; its info in the history.
 fn navigation_event_handler_objects_as_activity_compose_writes_them() {
     use kompoz::navigationevent::{NavigationEvent, NavigationEventDispatcher};

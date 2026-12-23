@@ -10,7 +10,7 @@ A chart has three parts:
 - **The chart**: `rememberCartesianChart` with its layers, drawn over one another, and its axes. Each layer takes the first data of its kind that no layer before it took.
 - **The host**: `CartesianChartHost` lays the chart out and draws it, 192 dp high between its axes unless `chartAreaHeight` or the modifier says otherwise. Without data it shows its `placeholder`.
 
-<!-- example: kt/charts/sales.kt -->
+<!-- example: kr/charts/sales.kr -->
 ```kotlin
 package guide.charts
 
@@ -174,7 +174,7 @@ A `marker` (`rememberDefaultCartesianMarker`: its `label`, a `valueFormatter`, a
 
 `legend` takes `rememberHorizontalLegend` or `rememberVerticalLegend`, their items `LegendItem(icon, labelComponent, label)`. `decorations` are drawn with the layers: `HorizontalLine(y = { … }, line = …)` and `HorizontalBox(y = { 10.0..20.0 }, box = …)`, labeled where they have a `labelComponent`. `fadingEdges = rememberFadingEdges()` fades the content out at the edges it is scrolled past.
 
-<!-- example: kt/charts/visits.kt -->
+<!-- example: kr/charts/visits.kr -->
 ```kotlin
 package guide.charts
 
@@ -321,7 +321,7 @@ A pie has its own host and data: `PieChartHost(rememberPieChart(…), modelProdu
 
 `rememberPieRotationState(rotationEnabled = true)` lets the user turn it; a change of the values is animated, the first ones too (`animateIn`).
 
-<!-- example: kt/charts/budget.kt -->
+<!-- example: kr/charts/budget.kr -->
 ```kotlin
 package guide.charts
 

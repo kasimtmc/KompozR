@@ -1,19 +1,19 @@
 # KompozR for VS Code
 
 For [KompozR](https://github.com/kasimtmc/kompozr)'s UI code, written in Kotlin's syntax: inside `kompoz! { … }`
-blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.kt")`.
+blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.kr")`.
 
-- **Highlighting**: `.kt` files are Kotlin, with a grammar of their own (`source.kotlin.kompozr`). In Rust sources
-  the Kotlin inside `kompoz! { … }`, `kompoz!( … )` and `kompoz![ … ]` is highlighted as Kotlin (a grammar injected
-  into VS Code's Rust one), up to the delimiter that closes the macro's; the Rust after it is Rust again.
-  `kompoz_file!` is an ordinary macro call.
+- **Highlighting**: `.kr` files (language `kompozr`) are Kotlin, with a grammar of their own
+  (`source.kotlin.kompozr`). In Rust sources the Kotlin inside `kompoz! { … }`, `kompoz!( … )` and `kompoz![ … ]`
+  is highlighted as Kotlin (a grammar injected into VS Code's Rust one), up to the delimiter that closes the
+  macro's; the Rust after it is Rust again. `kompoz_file!` is an ordinary macro call.
 - **kompoz-lsp**, KompozR's language server: the generator's errors on the Kotlin's own lines, and rustc's through
   its shadow-project bridge (a second rust-analyzer over the Rust the Kotlin translates to, for type errors and
   type-accurate hovers); hovers, completion and going to definitions in the Kotlin. It stands in front of the
   toolchain's rust-analyzer, which answers for the Rust around the Kotlin: no rust-analyzer extension is needed.
 - **KompozR's own names**: the Kotlin imports KompozR's names from `dev.kompozr.<crate>` (`kompoz-material3`'s
   from `dev.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
-  after `@`) adds its import to a `.kt` file; an `import` line is completed package by package; snippets write a
+  after `@`) adds its import to a `.kr` file; an `import` line is completed package by package; snippets write a
   `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
   quick fixes write KompozR's, one by one or the whole file at once (`source.fixAll`, also on save).
 - **Previews**: the previews of a source (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a
@@ -42,13 +42,13 @@ else is started in its place. Where there is no `kompoz-lsp`, a notification say
 to install it, and a **Settings** button to `kompozr.server.path`; nothing is started, and the next file opened
 (after `kompoz-lsp` is installed), a change of the setting or **KompozR: Restart kompoz-lsp** looks again.
 
-The server starts when a `.kt` file or a Rust source with `kompoz!` (or `kompoz_file!`) in it is opened, or any Rust
+The server starts when a `.kr` file or a Rust source with `kompoz!` (or `kompoz_file!`) in it is opened, or any Rust
 source while it is the one in front of rust-analyzer. **KompozR: Restart kompoz-lsp** starts it again (after a
 rebuild of `kompoz-lsp`, say).
 
 ## Previews
 
-**KompozR: Show Previews** (the button in the editor's title bar of a Rust or Kotlin file) opens the preview pane
+**KompozR: Show Previews** (the button in the editor's title bar of a Rust or `.kr` file) opens the preview pane
 beside the editor. It shows the source's previews (a `@PreviewParameter`'s values each one), each under its name:
 the PNGs `kompoz-lsp` draws each time the source is saved (with `kompozr.previews.onSave`), building the source's
 package's program (`cargo build -p <package> --bins`, in the project's own target directory: a package needs a
@@ -92,9 +92,8 @@ extension's own server.
 
 ## With other extensions
 
-- **A Kotlin extension** also claims `.kt` files as `kotlin`; VS Code then uses one of the two grammars, and both
-  language servers answer. KompozR's `.kt` files aren't JVM Kotlin: turn the other extension off in KompozR's
-  workspaces.
+- **A Kotlin extension** keeps `.kt` files, JVM Kotlin (an Android app's own Kotlin among them): KompozR's files are
+  `.kr`, a language of their own (`kompozr`), so the two don't meet.
 - **rust-analyzer's extension**: in the `auto` mode it keeps the Rust, `kompoz-lsp` the Kotlin. Its semantic
   highlighting may cover the Kotlin's in `kompoz!` blocks; `"editor.semanticHighlighting.enabled": false` for Rust
   (`"[rust]"`) leaves them to the grammar.

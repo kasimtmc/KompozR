@@ -26,27 +26,27 @@ use std::rc::Rc;
 #[allow(dead_code)]
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/platform/windows.kt");
-    kompoz_file!("kt/platform/clipboard.kt");
-    kompoz_file!("kt/platform/clipboard_watch.kt");
-    kompoz_file!("kt/platform/single_instance.kt");
-    kompoz_file!("kt/platform/gpu_backend.kt");
-    kompoz_file!("kt/platform/dragdrop.kt");
-    kompoz_file!("kt/platform/files.kt");
-    kompoz_file!("kt/platform/authentication.kt");
-    kompoz_file!("kt/platform/secrets.kt");
-    kompoz_file!("kt/platform/haptics.kt");
-    kompoz_file!("kt/platform/qr.kt");
-    kompoz_file!("kt/platform/notifications.kt");
-    kompoz_file!("kt/platform/permissions.kt");
-    kompoz_file!("kt/platform/storage_volumes.kt");
-    kompoz_file!("kt/platform/webview.kt");
-    kompoz_file!("kt/platform/video.kt");
-    kompoz_file!("kt/platform/media_engine.kt");
-    kompoz_file!("kt/platform/media_probe.kt");
-    kompoz_file!("kt/platform/software_decoders.kt");
-    kompoz_file!("kt/platform/mpv.kt");
-    kompoz_file!("kt/platform/desktop_services.kt");
+    kompoz_file!("kr/platform/windows.kr");
+    kompoz_file!("kr/platform/clipboard.kr");
+    kompoz_file!("kr/platform/clipboard_watch.kr");
+    kompoz_file!("kr/platform/single_instance.kr");
+    kompoz_file!("kr/platform/gpu_backend.kr");
+    kompoz_file!("kr/platform/dragdrop.kr");
+    kompoz_file!("kr/platform/files.kr");
+    kompoz_file!("kr/platform/authentication.kr");
+    kompoz_file!("kr/platform/secrets.kr");
+    kompoz_file!("kr/platform/haptics.kr");
+    kompoz_file!("kr/platform/qr.kr");
+    kompoz_file!("kr/platform/notifications.kr");
+    kompoz_file!("kr/platform/permissions.kr");
+    kompoz_file!("kr/platform/storage_volumes.kr");
+    kompoz_file!("kr/platform/webview.kr");
+    kompoz_file!("kr/platform/video.kr");
+    kompoz_file!("kr/platform/media_engine.kr");
+    kompoz_file!("kr/platform/media_probe.kr");
+    kompoz_file!("kr/platform/software_decoders.kr");
+    kompoz_file!("kr/platform/mpv.kr");
+    kompoz_file!("kr/platform/desktop_services.kr");
 }
 
 #[path = "../rs/platform/authentication.rs"]

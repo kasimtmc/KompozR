@@ -4,7 +4,7 @@
 
 `kompoz-navigation` is Navigation 2.10's Compose side: `NavHost`, `NavController`, typed routes, arguments, deep links, nested graphs, transitions with the predictive back gesture. A route is a class (Kotlin's `@Serializable`; in Rust, a type deriving `Route`), its arguments its properties.
 
-<!-- example: kt/navigation/routes.kt -->
+<!-- example: kr/navigation/routes.kr -->
 ```kotlin
 package guide.navigation
 
@@ -98,7 +98,7 @@ Navigation 3 (`kompoz-navigation3`) is there as well: a back stack you own (`rem
 
 A `ViewModel` holds a screen's state outside the composition: it outlives recompositions and configuration changes, and its `SavedStateHandle` survives the process being ended. `viewModel()` gives the one of the current owner (a navigation entry, or the app), made the first time.
 
-<!-- example: kt/navigation/viewmodel.kt -->
+<!-- example: kr/navigation/viewmodel.kr -->
 ```kotlin
 package guide.navigation
 

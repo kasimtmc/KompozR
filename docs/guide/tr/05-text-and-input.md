@@ -6,7 +6,7 @@ Metin KompozR'ın kendisinindir ve saf Rust'tır: yazı tipleri `skrifa` ile oku
 
 `AnnotatedString`, bir metnin parçalarına kendi biçemlerini verir; `maxLines` ve `overflow` sığmayan metni keser.
 
-<!-- example: kt/text_input/styled.kt -->
+<!-- example: kr/text_input/styled.kr -->
 ```kotlin
 package guide.text
 
@@ -70,7 +70,7 @@ Bağlantılar (`withLink`, `LinkAnnotation`), satır içi içerik, metni kendini
 
 Sürekli değişen bir metin bir satırdan ikiye geçip geri dönebilir; o zaman altındaki her şey sıçrar. `SmoothText { … }` (KompozR'ın kendisinin; Compose'da yoktur) içindeki her metnin yeni yüksekliğine kayarak geçmesini sağlar, altındakiler de onunla birlikte yumuşakça kayar: bütün uygulama için uygulamanın içeriğinin, yalnızca bir ekran ya da tek bir metin için onların çevresine konur. `SmoothText(TextTransitionDefaults.crossfade())` ayrıca eski sözcükleri yenileri gelirken soldurur; ara sıra değişen bir metne (bir durum yazısına) uyar, her karede değişen bir metne (kaydırmayı izleyen bir sayıya) uymaz, solma onu hep yarı görünür bırakırdı.
 
-<!-- example: kt/text_input/smooth.kt -->
+<!-- example: kr/text_input/smooth.kr -->
 ```kotlin
 package guide.text
 
@@ -134,7 +134,7 @@ pub fn SyncStatus(sent: i32, total: i32, slow: bool) {
 
 Metin alanı bir değeri gösterir ve kullanıcının yazdığını geri verir. Kotlin'in `OutlinedTextField(value, onValueChange)`'i Rust'ta `StringOutlinedTextField`'dır; `OutlinedTextField` ve `TextField`, Compose'un yeni alanları gibi bir `TextFieldState` (`rememberTextFieldState()`) alır.
 
-<!-- example: kt/text_input/field.kt -->
+<!-- example: kr/text_input/field.kr -->
 ```kotlin
 package guide.text
 
@@ -200,7 +200,7 @@ Yani metin için istediğiniz bir metin alanıdır. Alanı olmayan bir görünü
 
 - Yalnızca tuşlar (bir oyunun WASD'si, kısayollar, bir terminalin Ctrl+C'si ve okları, donanım klavyesiyle düz yazı): odaklanabilir yapın, odağı isteyin, `onKeyEvent`'i okuyun. Tuş olayları yalnızca odaklı öğeye gider, bu yüzden `focusRequester` + `focusable()` + `requestFocus()` gerekir; pencerenin kendi `onPreviewKeyEvent`'i (masaüstünün `Window`'u ve `singleWindowApplication`) her tuşu odaklı öğeden önce görür, `onKeyEvent`'i ise odaklı yolun almadığı her tuşu.
 
-<!-- example: kt/text_input/keys.kt -->
+<!-- example: kr/text_input/keys.kr -->
 ```kotlin
 package guide.text
 
@@ -287,7 +287,7 @@ pub fn KeyPad() {
 
 - Yazılan her metin (bir giriş yönteminin, bir telefonun yazılım klavyesinin): kendiniz bir metin girişi oturumu açın, `LocalTextInputService.current.startInput(…)` ile. Açıkken giriş yöntemi etkindir, yazılım klavyesi istenir (`ImeOptions`'ın klavye türü ve eylemi hangisi olduğunu söyler) ve her düzenleme geri çağırmanıza gelir; görünüm ayrılınca onu `dispose()` edin (bir `DisposableEffect`). Bir `EditProcessor` komutları bir alanın uyguladığı gibi uygular; Rust'ta onları kendiniz de eşleyebilirsiniz (`EditCommand::CommitText { text, .. }`, `SetComposingText`, `Backspace`…). `notifyFocusedRect`, aday penceresi için giriş yöntemine imlecinizin nerede olduğunu söyler. Bir anda yalnızca bir oturum açıktır: sonradan odaklanan bir metin alanı onu devralır ve sizinki biter.
 
-<!-- example: kt/text_input/console.kt -->
+<!-- example: kr/text_input/console.kr -->
 ```kotlin
 package guide.text
 

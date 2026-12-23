@@ -1,9 +1,9 @@
-//! KompozR's showcase: every component KompozR has, in an app as Compose apps are written — its shell (main.kt: the
+//! KompozR's showcase: every component KompozR has, in an app as Compose apps are written — its shell (main.kr: the
 //! window's menu bar, the drawer, the navigation suite, the app bar that scrolls away, the snackbars, the NavHost of
 //! its screens), the home screen (home/), the list with its item screen and their ViewModel (list/), the components
 //! screen in groups (components/: state, layout, scrolling, graphics, drawing, input, text, platform, the libraries
 //! KompozR brings with their Compose originals' APIs, charts), the Material screen (material/) and the places screen
-//! (places/) — in Kotlin's syntax: `.kt` files read by `kompoz_file!`, a module each.
+//! (places/) — in Kotlin's syntax: `.kr` files read by `kompoz_file!`, a module each.
 //!
 //! Rust here: `onAndroid`, `clipExtension()` (the bundled clips' container on this platform), the program's title and window size, the window's and the phone's entries
 //! ([`ShowcaseWindow`], [`ShowcaseOnPhone`]), the media engine's check ([`media_check`]), and what Kotlin's syntax
@@ -27,24 +27,24 @@ kompoz::prelude::kompoz_resources!();
 use kompoz::graphics::Color;
 use kompoz::graphics::vector::ImageVector;
 
-// Each `.kt` file in a module of its own, as Kotlin scopes a file's private declarations to it; what they declare
+// Each `.kr` file in a module of its own, as Kotlin scopes a file's private declarations to it; what they declare
 // otherwise is the crate's, seen from every file (Kotlin's package).
 mod common {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/common.kt");
+    kompoz::kompoz_file!("src/common.kr");
 }
 mod main {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::input::NestedScrollConnection;
     use kompoz::ui::strings::{LocalStrings, Strings};
-    kompoz::kompoz_file!("src/main.kt");
+    kompoz::kompoz_file!("src/main.kr");
 }
 mod material {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/material/material.kt");
+    kompoz::kompoz_file!("src/material/material.kr");
 }
 mod sections {
     use super::*;
@@ -59,7 +59,7 @@ mod sections {
     use kompoz::ui::semantics::LiveRegionMode;
     use kompoz::ui::window::PopupPositionProvider;
     use kompoz::ui::{ModifierNode, ModifierNodeBase, ModifierNodeImpl};
-    kompoz::kompoz_file!("src/material/sections.kt");
+    kompoz::kompoz_file!("src/material/sections.kr");
 }
 mod text_fields {
     use super::*;
@@ -67,110 +67,110 @@ mod text_fields {
     use kompoz::prelude::*;
     use kompoz::text::intl::Locale;
     use kompoz::ui::focus::FocusRequester;
-    kompoz::kompoz_file!("src/material/text_fields.kt");
+    kompoz::kompoz_file!("src/material/text_fields.kr");
 }
 mod controls {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::semantics::ToggleableState;
-    kompoz::kompoz_file!("src/material/controls.kt");
+    kompoz::kompoz_file!("src/material/controls.kr");
 }
 mod containers {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/material/containers.kt");
+    kompoz::kompoz_file!("src/material/containers.kr");
 }
 mod navigation {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::back::BackHandler;
     use kompoz::ui::input::NestedScrollConnection;
-    kompoz::kompoz_file!("src/material/navigation.kt");
+    kompoz::kompoz_file!("src/material/navigation.kr");
 }
 mod places {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/places/places.kt");
+    kompoz::kompoz_file!("src/places/places.kr");
 }
 mod home {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/home/home.kt");
+    kompoz::kompoz_file!("src/home/home.kr");
 }
 mod list {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::media_query::*;
     use kompoz::ui::platform::HapticFeedbackType;
-    kompoz::kompoz_file!("src/list/list.kt");
+    kompoz::kompoz_file!("src/list/list.kr");
 }
 mod components {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/components.kt");
+    kompoz::kompoz_file!("src/components/components.kr");
 }
 mod charts {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/charts.kt");
+    kompoz::kompoz_file!("src/components/charts.kr");
 }
 // (stage 19: the app's notifications and long jobs)
 mod notifications {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/notifications.kt");
+    kompoz::kompoz_file!("src/components/notifications.kr");
 }
 // (stage 19: how a mouse scrolls, by the wheel or by a drag)
 mod mouse_scroll {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::window::Dialog;
-    kompoz::kompoz_file!("src/components/mouse_scroll.kt");
+    kompoz::kompoz_file!("src/components/mouse_scroll.kr");
 }
 // (stage 19: the run-time permissions, all files access and the storage volumes)
 mod storage {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/storage.kt");
+    kompoz::kompoz_file!("src/components/storage.kr");
 }
 // (stage 19 WP-N: smooth scaling)
 mod scaling {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/scaling.kt");
+    kompoz::kompoz_file!("src/components/scaling.kr");
 }
 // (stage 19: the desktop's services from content: a folder watched, the user's folders, a file shown in its folder,
 // a link opened with its answer, the window full screen)
 mod desktop_services {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/desktop_services.kt");
+    kompoz::kompoz_file!("src/components/desktop_services.kr");
 }
 mod libraries {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::focus::FocusRequester;
     use kompoz::ui::window::{Dialog, DialogProperties};
-    kompoz::kompoz_file!("src/components/libraries.kt");
+    kompoz::kompoz_file!("src/components/libraries.kr");
 }
 mod media {
     use super::*;
     // (stage 17 V6a: the adaptive streams' row shows where the platform has an engine to play them)
     use kompoz::media_engine::has_playback_engine;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/media.kt");
+    kompoz::kompoz_file!("src/components/media.kr");
 }
 // (stage 19: mpv in the window)
 mod mpv {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/mpv.kt");
+    kompoz::kompoz_file!("src/components/mpv.kr");
 }
 // (stage 19: KompozR's own motion components, dev.kompozr.motion)
 mod motion {
     use super::*;
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("src/components/motion.kt");
+    kompoz::kompoz_file!("src/components/motion.kr");
 }
 mod state {
     use super::*;
@@ -178,13 +178,13 @@ mod state {
     use kompoz::ui::autofill::LocalAutofillManager;
     use kompoz::ui::platform::HapticFeedbackType;
     use kompoz::ui::semantics::ContentType;
-    kompoz::kompoz_file!("src/components/state.kt");
+    kompoz::kompoz_file!("src/components/state.kr");
 }
 mod layout {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::text::remember_text_measurer;
-    kompoz::kompoz_file!("src/components/layout.kt");
+    kompoz::kompoz_file!("src/components/layout.kr");
 }
 mod text {
     use super::*;
@@ -192,7 +192,7 @@ mod text {
     use kompoz::prelude::*;
     use kompoz::text::{Placeholder, PlaceholderVerticalAlign};
     use kompoz::ui::text::remember_text_measurer;
-    kompoz::kompoz_file!("src/components/text.kt");
+    kompoz::kompoz_file!("src/components/text.kr");
 }
 mod drawing {
     use super::*;
@@ -200,7 +200,7 @@ mod drawing {
     use kompoz::ui::draw::{PointMode, remember_graphics_layer};
     use kompoz::ui::platform::PointerIcon;
     use kompoz::ui::text::remember_text_measurer;
-    kompoz::kompoz_file!("src/components/drawing.kt");
+    kompoz::kompoz_file!("src/components/drawing.kr");
 }
 mod graphics {
     use super::*;
@@ -211,7 +211,7 @@ mod graphics {
     use kompoz::ui::draw::{BlurType, BlurredEdgeTreatment};
     use kompoz::ui::graphics_context::ClipOp;
     use kompoz::ui::layout::CompositingStrategy;
-    kompoz::kompoz_file!("src/components/graphics.kt");
+    kompoz::kompoz_file!("src/components/graphics.kr");
 }
 mod scroll {
     use super::*;
@@ -222,7 +222,7 @@ mod scroll {
     use kompoz::ui::input::{PointerEvent, PointerEventPass, PointerEventType, PointerInputChange};
     use kompoz::ui::platform::no_system_insets;
     use kompoz::ui::text::remember_text_measurer;
-    kompoz::kompoz_file!("src/components/scroll.kt");
+    kompoz::kompoz_file!("src/components/scroll.kr");
 }
 mod input {
     use super::*;
@@ -234,7 +234,7 @@ mod input {
     use kompoz::ui::window::{Popup, PopupPositionProvider, PopupProperties};
     use std::any::Any;
     use std::rc::Rc;
-    kompoz::kompoz_file!("src/components/input.kt");
+    kompoz::kompoz_file!("src/components/input.kr");
 }
 pub use charts::*;
 pub use common::*;

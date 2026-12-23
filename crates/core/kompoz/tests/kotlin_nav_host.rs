@@ -1,7 +1,7 @@
 //! (stage 13 WP3) The NavHost in Kotlin's syntax, as a Compose user writes it: a sample app's Navigator
 //! (`navigation_as_compose_writes_it`) and AppShellForms (`app_shell_as_compose_writes_it`,
 //! whole but its desktop MenuBar — stage 15/16's, D7), and navigation-compose 2.10.2's NavigationSamples.kt,
-//! SizeTransformSample.kt and SharedElementSample.kt, from kt/nav_host.kt (kompoz_file!). The same behaviour
+//! SizeTransformSample.kt and SharedElementSample.kt, from kr/nav_host.kr (kompoz_file!). The same behaviour
 //! crates/libs/kompoz-navigation/tests/nav_host.rs checks in Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -19,7 +19,7 @@ use std::rc::Rc;
 // The samples' string resources (NavigationSamples' `R.string.*`): tests/navResources.
 kompoz_resources!(dir = "tests/navResources");
 
-kompoz_file!("tests/kt/nav_host.kt");
+kompoz_file!("tests/kr/nav_host.kr");
 
 // ---- the tests ----------------------------------------------------------------------------------------------------
 

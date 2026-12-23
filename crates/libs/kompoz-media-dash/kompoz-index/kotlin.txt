@@ -38,3 +38,4 @@ package	parseDuration
 package	parseMpd
 package	removeElement
 package	writeMpd
+outside	DashFormat	

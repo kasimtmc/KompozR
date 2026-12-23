@@ -36,7 +36,7 @@ The strings of the example:
 </resources>
 ```
 
-<!-- example: kt/resources/greeting.kt -->
+<!-- example: kr/resources/greeting.kr -->
 ```kotlin
 package guide.resources
 

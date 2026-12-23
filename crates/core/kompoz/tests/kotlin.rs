@@ -363,9 +363,9 @@ macro_rules! empty_named {
 }
 empty_named!(EmptyToo);
 
-kompoz_file!("tests/kt/empty.kt");
+kompoz_file!("tests/kr/empty.kr");
 
-kompoz_file!("tests/kt/ui.kt");
+kompoz_file!("tests/kr/ui.kr");
 
 thread_local! {
     static LOG: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -381,7 +381,7 @@ fn taken_log() -> Vec<String> {
     LOG.with(|l| std::mem::take(&mut *l.borrow_mut()))
 }
 
-/// A `.kt` file's composables, vals, extension, effects and locals.
+/// A `.kr` file's composables, vals, extension, effects and locals.
 fn a_kt_file_composes() {
     taken_log();
     let done = std::rc::Rc::new(std::cell::Cell::new(0));
@@ -422,7 +422,7 @@ fn empty_composes() {
     assert_eq!(rule.all_nodes(true).len(), 1, "the root alone");
 }
 
-/// A `.kt` file's declarations: a composable, and a plain function named by a Rust keyword (`r#in`).
+/// A `.kr` file's declarations: a composable, and a plain function named by a Rust keyword (`r#in`).
 fn a_file_composes() {
     let rule = KompozTestRule::new(FromFile);
     rule.wait_for_idle();

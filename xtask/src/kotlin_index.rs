@@ -1296,6 +1296,9 @@ struct Scan {
     /// line's first name, `Arrangement` of `Arrangement.Absolute`, else Rust's): (name, crate), what an import of the
     /// crate's package names besides its free items ([`package_names`]).
     declared: BTreeSet<(String, String)>,
+    /// (stage 20) The public types of public modules that Kotlin names as Rust does (no doc line's other name): (name,
+    /// crate, module), those the umbrella's prelude doesn't bring into scope the fragments' `outside` records.
+    bare_types: BTreeSet<(String, String, String)>,
     /// (stage 20 WP-IDX) The crate whose files are being read ([`Scan::note`]).
     krate: String,
     /// (stage 20 WP-IDX) The crates whose sources say each fact of the index's tables (by table and key): the
@@ -1462,7 +1465,8 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     items.dedup();
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
     let names = package_names(&items, &scan.declared, &scan.types, root)?;
-    let fragments = render_fragments(&items, &scan, &names);
+    let outside = crate::libraries::outside_prelude(root, &names, &scan.bare_types)?;
+    let fragments = render_fragments(&items, &scan, &names, &outside);
     let mut supers: Vec<(String, String, BTreeSet<String>)> = Vec::new();
     for (ty, sup) in &scan.derefs {
         supers.push((ty.clone(), sup.clone(), deref_origin(&scan, ty, sup)));
@@ -2087,6 +2091,9 @@ fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
         return;
     }
     let doc = kotlin_doc(attrs).filter(|d| !d.contains('(') && !d.contains(' '));
+    if doc.is_none() && cx.public {
+        scan.bare_types.insert((unraw(ident), cx.krate.to_string(), cx.module.to_string()));
+    }
     // (a nested type's name is its outer one's, `Arrangement` of `Arrangement.Absolute`; one named with its package,
     // `dev.kompozr.material3.WindowSizeClass` — another crate has a `WindowSizeClass` —, is its last name)
     let name = doc.as_deref().map_or_else(
@@ -2755,7 +2762,12 @@ impl Record {
 
 /// (stage 20 WP-IDX) Each crate's fragment of the Kotlin index: its items (in the index's order), and the facts of
 /// the other tables its sources say (a fact two crates say is in both: the front end merges the fragments).
-fn render_fragments(items: &[KItem], scan: &Scan, packages: &BTreeSet<(String, String)>) -> BTreeMap<String, String> {
+fn render_fragments(
+    items: &[KItem],
+    scan: &Scan,
+    packages: &BTreeSet<(String, String)>,
+    outside: &BTreeSet<(String, String, String)>,
+) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for it in items {
         let mut lines = vec![
@@ -2861,6 +2873,9 @@ fn render_fragments(items: &[KItem], scan: &Scan, packages: &BTreeSet<(String, S
     }
     for (name, krate) in packages {
         put(&mut std::iter::once(krate), "package", Record::new("package").f(name));
+    }
+    for (name, krate, module) in outside {
+        put(&mut std::iter::once(krate), "outside", Record::new("outside").f(name).f(module));
     }
     assert!(orphans.is_empty(), "facts of the Kotlin index no crate's sources say: {orphans:?}");
     out.into_iter()

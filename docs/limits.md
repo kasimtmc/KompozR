@@ -311,8 +311,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - Inside `kompoz! { }` Rust's lexer reads the text first, so what it rejects can't be written there: backticked
   names, the escapes `\$`, `\b` and four-digit `\u`, raw strings with backslashes, a name right before a quote.
-  Use a `.kt` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
-- rustc's own errors (a type mismatch) in a `.kt` file point at the `kompoz_file!` call, not at the Kotlin line;
+  Use a `.kr` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
+- rustc's own errors (a type mismatch) in a `.kr` file point at the `kompoz_file!` call, not at the Kotlin line;
   kompoz-lsp shows them on the Kotlin line.
 - Kotlin's `import` and `package` are not translated: imports are checked against KompozR's packages (`dev.kompozr.…`;
   Compose's `androidx.*` ones are errors), but names come from the Rust module's `use`s (the prelude).
@@ -1193,7 +1193,7 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
   its notifications and preview pane have not been seen in a running IDE.
 - VS Code: the extension is tested with its unit tests; its notifications have not been seen in a running editor.
-- Kate: the routing of `.kt` files to the KompozR highlighting has not been verified in a running Kate.
+- Kate: the routing of `.kr` files to the KompozR highlighting has not been verified in a running Kate.
 - kompoz-lsp: completion is capped at 400 items; API signatures are shown in Rust types; only rustc's errors (not
   warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
   directory.

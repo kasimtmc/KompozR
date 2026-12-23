@@ -18,6 +18,10 @@
 //! What is read: the names of the text as written (not a member's after `.`, not an import's: those are the
 //! imports' check), each once, that the text and its crate don't declare.
 
+use crate::ast::{
+    Arg, Binding, Block, ClassBody, Decl, Expr, ExprKind, File, Function, FunctionBody, LambdaParam, Member, Param,
+    PropertyInit, StmtKind, StringPart, SuperType, TypeParam, WhenCondition,
+};
 use crate::diag::{Diagnostic, Diagnostics};
 use crate::lexer::{StringPiece, Token, TokenKind};
 use crate::pos::{Loc, SpanMap};
@@ -28,6 +32,7 @@ use std::collections::BTreeSet;
 /// The errors of the names of libraries the crate hasn't; the markers of the names of gated libraries (through the
 /// umbrella `umbrella`: none without it, rustc's error then).
 pub(crate) fn check(
+    file: &File,
     tokens: &[Token],
     declared: &dyn Fn(&str) -> bool,
     umbrella: Option<&TokenStream>,
@@ -35,6 +40,7 @@ pub(crate) fn check(
     diags: &mut Diagnostics,
 ) -> TokenStream {
     let mut own = BTreeSet::new();
+    bound_in_file(file, &mut own);
     declared_in(tokens, &mut own);
     let mut seen = BTreeSet::new();
     let mut markers = TokenStream::new();
@@ -195,7 +201,272 @@ fn icons_in(tokens: &[Token], out: &mut Vec<(String, String, Loc)>) {
     }
 }
 
-/// The names the text declares: functions, values, classes, parameters (`x: T`), lambdas' parameters (`x ->`).
+/// Every name the file binds, wherever it binds it (its syntax tree): declarations at any depth (functions, properties
+/// and locals, classes, objects, type aliases, enum entries), type parameters, parameters (functions', constructors',
+/// setters', anonymous functions'), lambdas' parameters (typed or not, destructured), loop variables (destructured
+/// too), `catch` parameters, a `when`'s subject `val`, imports' aliases.
+pub(crate) fn bound_in_file(file: &File, out: &mut BTreeSet<String>) {
+    for i in &file.imports {
+        if let Some(a) = &i.alias {
+            out.insert(a.name.clone());
+        }
+    }
+    for d in &file.decls {
+        bound_in_decl(d, out);
+    }
+}
+
+fn bound_in_decl(d: &Decl, out: &mut BTreeSet<String>) {
+    match d {
+        Decl::Function(g) => bound_in_function(g, out),
+        Decl::Property(p) => {
+            bound_in_binding(&p.binding, out);
+            type_params(&p.type_params, out);
+            if let PropertyInit::Value(e) | PropertyInit::Delegate(e) = &p.init {
+                bound_in_expr(e, out);
+            }
+            for a in [&p.getter, &p.setter].into_iter().flatten() {
+                if let Some(param) = &a.param {
+                    bound_in_param(param, out);
+                }
+                bound_in_body(a.body.as_ref(), out);
+            }
+        }
+        Decl::Class(c) => {
+            out.insert(c.name.name.clone());
+            type_params(&c.type_params, out);
+            if let Some(pc) = &c.primary_constructor {
+                for cp in &pc.params {
+                    bound_in_param(&cp.param, out);
+                }
+            }
+            bound_in_supers(&c.supers, out);
+            for e in &c.enum_entries {
+                out.insert(e.name.name.clone());
+                bound_in_args(&e.args, out);
+                if let Some(b) = &e.body {
+                    bound_in_class_body(b, out);
+                }
+            }
+            bound_in_class_body(&c.body, out);
+        }
+        Decl::Object(o) => {
+            if let Some(n) = &o.name {
+                out.insert(n.name.clone());
+            }
+            bound_in_supers(&o.supers, out);
+            bound_in_class_body(&o.body, out);
+        }
+        Decl::TypeAlias(t) => {
+            out.insert(t.name.name.clone());
+            type_params(&t.type_params, out);
+        }
+        Decl::Failed { name, .. } => {
+            if let Some(n) = name {
+                out.insert(n.name.clone());
+            }
+        }
+    }
+}
+
+fn bound_in_function(g: &Function, out: &mut BTreeSet<String>) {
+    if !g.name.name.is_empty() {
+        out.insert(g.name.name.clone());
+    }
+    type_params(&g.type_params, out);
+    for p in &g.params {
+        bound_in_param(p, out);
+    }
+    bound_in_body(g.body.as_ref(), out);
+}
+
+fn type_params(params: &[TypeParam], out: &mut BTreeSet<String>) {
+    out.extend(params.iter().map(|t| t.name.name.clone()));
+}
+
+fn bound_in_param(p: &Param, out: &mut BTreeSet<String>) {
+    out.insert(p.name.name.clone());
+    if let Some(e) = &p.default {
+        bound_in_expr(e, out);
+    }
+}
+
+fn bound_in_binding(b: &Binding, out: &mut BTreeSet<String>) {
+    match b {
+        Binding::Name(n) => {
+            out.insert(n.name.clone());
+        }
+        Binding::Destructure(entries) => out.extend(entries.iter().map(|e| e.name.name.clone())),
+    }
+}
+
+fn bound_in_supers(supers: &[SuperType], out: &mut BTreeSet<String>) {
+    for s in supers {
+        if let Some(args) = &s.constructor_args {
+            bound_in_args(args, out);
+        }
+        if let Some(e) = &s.delegate {
+            bound_in_expr(e, out);
+        }
+    }
+}
+
+fn bound_in_args(args: &[Arg], out: &mut BTreeSet<String>) {
+    for a in args {
+        bound_in_expr(&a.value, out);
+    }
+}
+
+fn bound_in_class_body(b: &ClassBody, out: &mut BTreeSet<String>) {
+    for m in &b.members {
+        match m {
+            Member::Decl(d) => bound_in_decl(d, out),
+            Member::Init(b) => bound_in_block(b, out),
+            Member::Constructor(c) => {
+                for p in &c.params {
+                    bound_in_param(p, out);
+                }
+                if let Some(d) = &c.delegation {
+                    bound_in_args(&d.args, out);
+                }
+                if let Some(b) = &c.body {
+                    bound_in_block(b, out);
+                }
+            }
+        }
+    }
+}
+
+fn bound_in_body(b: Option<&FunctionBody>, out: &mut BTreeSet<String>) {
+    match b {
+        Some(FunctionBody::Block(b)) => bound_in_block(b, out),
+        Some(FunctionBody::Expr(e)) => bound_in_expr(e, out),
+        None => {}
+    }
+}
+
+fn bound_in_block(b: &Block, out: &mut BTreeSet<String>) {
+    for s in &b.stmts {
+        match &s.kind {
+            StmtKind::Decl(d) => bound_in_decl(d, out),
+            StmtKind::Assign { target, value, .. } => {
+                bound_in_expr(target, out);
+                bound_in_expr(value, out);
+            }
+            StmtKind::For { binding, iterable, body, .. } => {
+                bound_in_binding(binding, out);
+                bound_in_expr(iterable, out);
+                bound_in_block(body, out);
+            }
+            StmtKind::While { condition, body, .. } | StmtKind::DoWhile { body, condition, .. } => {
+                bound_in_expr(condition, out);
+                bound_in_block(body, out);
+            }
+            StmtKind::Expr(e) => bound_in_expr(e, out),
+        }
+    }
+}
+
+fn bound_in_lambda(params: Option<&Vec<LambdaParam>>, body: &Block, out: &mut BTreeSet<String>) {
+    for p in params.into_iter().flatten() {
+        bound_in_binding(&p.binding, out);
+    }
+    bound_in_block(body, out);
+}
+
+fn bound_in_expr(e: &Expr, out: &mut BTreeSet<String>) {
+    match &e.kind {
+        ExprKind::String(s) => {
+            for p in &s.parts {
+                if let StringPart::Expr { expr, .. } = p {
+                    bound_in_expr(expr, out);
+                }
+            }
+        }
+        ExprKind::Call { callee, args, trailing_lambda, .. } => {
+            bound_in_expr(callee, out);
+            bound_in_args(args, out);
+            if let Some(l) = trailing_lambda {
+                bound_in_lambda(l.params.as_ref(), &l.body, out);
+            }
+        }
+        ExprKind::Member { receiver, .. } => bound_in_expr(receiver, out),
+        ExprKind::CallableRef { receiver: Some(r), .. } => bound_in_expr(r, out),
+        ExprKind::Index { receiver, indices } => {
+            bound_in_expr(receiver, out);
+            for i in indices {
+                bound_in_expr(i, out);
+            }
+        }
+        ExprKind::Lambda(l) => bound_in_lambda(l.params.as_ref(), &l.body, out),
+        ExprKind::AnonymousFunction(g) => bound_in_function(g, out),
+        ExprKind::Object { supers, body } => {
+            bound_in_supers(supers, out);
+            bound_in_class_body(body, out);
+        }
+        ExprKind::Prefix { operand, .. } | ExprKind::Postfix { operand, .. } => bound_in_expr(operand, out),
+        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Infix { lhs, rhs, .. } => {
+            bound_in_expr(lhs, out);
+            bound_in_expr(rhs, out);
+        }
+        ExprKind::Is { expr, .. } | ExprKind::As { expr, .. } | ExprKind::Paren(expr) => bound_in_expr(expr, out),
+        ExprKind::Annotated { expr, .. } => bound_in_expr(expr, out),
+        ExprKind::If { condition, then, otherwise } => {
+            bound_in_expr(condition, out);
+            bound_in_block(then, out);
+            if let Some(o) = otherwise {
+                bound_in_block(o, out);
+            }
+        }
+        ExprKind::When(w) => {
+            if let Some(s) = &w.subject {
+                if let Some((n, _)) = &s.binding {
+                    out.insert(n.name.clone());
+                }
+                bound_in_expr(&s.expr, out);
+            }
+            for b in &w.branches {
+                for c in &b.conditions {
+                    match c {
+                        WhenCondition::Expr(x) | WhenCondition::In { range: x, .. } => bound_in_expr(x, out),
+                        WhenCondition::Is { .. } => {}
+                    }
+                }
+                if let Some(g) = &b.guard {
+                    bound_in_expr(g, out);
+                }
+                bound_in_block(&b.body, out);
+            }
+        }
+        ExprKind::Try(t) => {
+            bound_in_block(&t.body, out);
+            for c in &t.catches {
+                out.insert(c.name.name.clone());
+                bound_in_block(&c.body, out);
+            }
+            if let Some(b) = &t.finally {
+                bound_in_block(b, out);
+            }
+        }
+        ExprKind::Return { value: Some(v), .. } | ExprKind::Throw(v) => bound_in_expr(v, out),
+        ExprKind::Name(_)
+        | ExprKind::Number(_)
+        | ExprKind::Char(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Null
+        | ExprKind::This { .. }
+        | ExprKind::Super { .. }
+        | ExprKind::CallableRef { receiver: None, .. }
+        | ExprKind::Return { value: None, .. }
+        | ExprKind::Break { .. }
+        | ExprKind::Continue { .. }
+        | ExprKind::Error => {}
+    }
+}
+
+/// The names the text declares, read from its tokens (where the syntax tree has none: a declaration the parser gave
+/// up on): functions, values, classes, parameters (`x: T`), lambdas' parameters (`x ->`, `{ x: T ->`), loop
+/// variables (`for (x in …)`), destructurings' names.
 fn declared_in(tokens: &[Token], out: &mut BTreeSet<String>) {
     const DECLARING: &[&str] = &["fun", "val", "var", "class", "object", "interface", "typealias"];
     for k in 0..tokens.len() {
@@ -204,16 +475,25 @@ fn declared_in(tokens: &[Token], out: &mut BTreeSet<String>) {
             continue;
         }
         let after_keyword = k > 0 && DECLARING.iter().any(|w| tokens[k - 1].is_word(w));
+        // (`(x: T`, `, x: T`, a lambda's first `{ x: T`)
         let param = tokens.get(k + 1).is_some_and(|n| n.is_op(":"))
             && k > 0
-            && (tokens[k - 1].is_op("(") || tokens[k - 1].is_op(",") || tokens[k - 1].kind == TokenKind::Newline);
+            && (tokens[k - 1].is_op("(")
+                || tokens[k - 1].is_op(",")
+                || tokens[k - 1].is_op("{")
+                || tokens[k - 1].kind == TokenKind::Newline);
+        // (a loop's variable: `for (x in …)`)
+        let looped = tokens.get(k + 1).is_some_and(|n| n.is_word("in"))
+            && k > 1
+            && tokens[k - 1].is_op("(")
+            && tokens[k - 2].is_word("for");
         let lambda_param = tokens.get(k + 1).is_some_and(|n| n.is_op("->") || n.is_op(","));
         // (a destructuring's last name: `val (first, second) = …`, `{ (key, value) -> … }`)
         let destructured = tokens.get(k + 1).is_some_and(|n| n.is_op(")"))
             && k > 0
             && tokens[k - 1].is_op(",")
-            && tokens.get(k + 2).is_some_and(|n| n.is_op("=") || n.is_op("->") || n.is_op(":"));
-        if after_keyword || param || lambda_param || destructured {
+            && tokens.get(k + 2).is_some_and(|n| n.is_op("=") || n.is_op("->") || n.is_op(":") || n.is_word("in"));
+        if after_keyword || param || looped || lambda_param || destructured {
             out.insert(t.text.clone());
         }
     }
@@ -287,6 +567,8 @@ mod tests {
              library\tkompoz_extras\textras\textras\t1\nlibrary\tkompoz_material_icons_core\ticons\ticons\t1\n\
              catalog\tModifier\tkompoz_ui\ncatalog\tVideoPlayerSurface\tkompoz_media_player\ncatalog\tSparkle\tkompoz_extras\n\
              catalog\tUnit\tkompoz_media_player\ncatalog\tMap\tkompoz_media_player\n\
+             catalog\ti\tkompoz_media_player\ncatalog\te\tkompoz_media_player\ncatalog\tk\tkompoz_media_player\n\
+             catalog\tv\tkompoz_media_player\ncatalog\tvalue\tkompoz_media_player\ncatalog\tT\tkompoz_media_player\n\
              icon-theme\tFilled\ticons-filled\t1\nicon-theme\tOutlined\ticons-outlined\t0\n\
              icon-core\tAutoMirrored.Filled\tArrowBack\nicon-core\tFilled\tAdd\n",
             true,
@@ -357,6 +639,40 @@ mod tests {
         );
         assert!(!messages(&t).iter().any(|m| m.contains("needs")), "{:?}", messages(&t));
         assert!(super::KOTLIN_DEFAULT_NAMES.is_sorted(), "sorted for the binary search");
+    }
+
+    /// (Konrul, stage 20: `for (i in 0 until 6) { … }` said "`i` needs the `media` library", and so did a typed
+    /// lambda's parameter, `{ e: DragAndDropEvent -> … }`: the media libraries have functions `i` and `e`) Every name
+    /// the text binds is its own, wherever it binds it.
+    #[test]
+    fn every_bound_name_is_the_texts() {
+        for text in [
+            "@Kompozable fun A() {\n    var flash = false\n    for (i in 0 until 6) { flash = !flash }\n}",
+            "fun a() { for (i: Int in 0..2) { println(i) } }",
+            "fun a(m: Map<String, Int>) { for ((k, v) in m) { println(k + v) } }",
+            "val f = { e: String -> e.isNotEmpty() }",
+            "val f = { e: String, i: Int -> e.length + i }",
+            "val f: (String) -> Boolean = { e -> e.isEmpty() }",
+            "val f = { (k, v): Pair<Int, Int> -> k + v }",
+            "fun a(xs: List<Pair<Int, Int>>) = xs.map { (k, v) -> k + v }",
+            "fun a() = try { 1 } catch (e: Exception) { e.hashCode() }",
+            "fun a(x: Any) = when (val v = x) { is Int -> v; else -> 0 }",
+            "fun a() { val (k, v) = Pair(1, 2); println(k + v) }",
+            "fun <T> a(x: T): T = x\nfun b() = a(1)",
+            "var n: Int = 0\n    set(value) { field = value + 1 }",
+            "enum class E { k, v }\nfun f() = listOf(E.k, E.v)",
+            "fun a() { fun i() = 1; println(i()) }",
+            "fun a() = object { fun e() = 2 }.e()",
+            "val f = fun(e: Int): Int { return e }",
+            "fun a(i: Int = listOf(1).map { e -> e }.size) = i",
+            "class C(val e: Int) {\n    constructor(v: String) : this(v.length) { println(v) }\n}",
+        ] {
+            let t = translate(text, false);
+            assert!(!messages(&t).iter().any(|m| m.contains("needs")), "{text}: {:?}", messages(&t));
+        }
+        // (a name the text doesn't bind still is the library's)
+        let t = translate("fun a() { for (j in 0..2) { println(i) } }", false);
+        assert_eq!(messages(&t), ["1:37: `i` needs the `media` library (feature `media` of `kompoz`)"]);
     }
 
     #[test]

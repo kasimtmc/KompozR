@@ -332,3 +332,16 @@ package	toMatrix
 package	transform
 package	withStyle
 package	withTimeRange
+outside	Affine	geometry
+outside	BitmapSource	overlay
+outside	ColorStep	color
+outside	FramePlan	geometry
+outside	GeometryStep	geometry
+outside	HslAdjustmentBuilder	color
+outside	OverlayKind	overlay
+outside	OverlayText	
+outside	PresentationLayout	geometry
+outside	RgbAdjustmentBuilder	color
+outside	ScaleAndRotateTransformationBuilder	geometry
+outside	StaticOverlaySettingsBuilder	overlay
+outside	TextSource	overlay

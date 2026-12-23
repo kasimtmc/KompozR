@@ -27,3 +27,4 @@ package	format
 package	initSegment
 package	isSmoothUri
 package	parseManifest
+outside	SmoothFormat	

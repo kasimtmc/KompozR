@@ -4,7 +4,7 @@
 
 `kompoz-navigation`, Navigation 2.10'un Compose yüzüdür: `NavHost`, `NavController`, türlü rotalar, bağımsız değişkenler, derin bağlantılar, iç içe grafikler, öngörülü geri hareketiyle geçişler. Rota bir sınıftır (Kotlin'de `@Serializable`; Rust'ta `Route` türeten bir tür), bağımsız değişkenleri de özellikleridir.
 
-<!-- example: kt/navigation/routes.kt -->
+<!-- example: kr/navigation/routes.kr -->
 ```kotlin
 package guide.navigation
 
@@ -98,7 +98,7 @@ Navigation 3 (`kompoz-navigation3`) da vardır: sizin tuttuğunuz bir geri yığ
 
 `ViewModel` bir ekranın durumunu oluşturmanın dışında tutar: yeniden oluşturmalardan ve yapılandırma değişikliklerinden sağ çıkar, `SavedStateHandle`'ı da sürecin kapatılmasından. `viewModel()`, geçerli sahibin (bir gezinme girdisi ya da uygulama) ViewModel'ini verir, ilk seferde yapar.
 
-<!-- example: kt/navigation/viewmodel.kt -->
+<!-- example: kr/navigation/viewmodel.kr -->
 ```kotlin
 package guide.navigation
 

@@ -2,7 +2,7 @@
 
 Ekran okuyucular ve öbür yardımcı teknolojiler *anlam ağacını* okur: her öğenin ne olduğunu, ne söylediğini, ne tuttuğunu ve ne yaptığını. KompozR bu ağacı her platformun kendi erişilebilirlik arayüzüne verir: Linux'ta AT-SPI (Orca), Windows'ta UI Automation (Ekran Okuyucu, NVDA), macOS'ta NSAccessibility (VoiceOver), Android'in erişilebilirlik düğümleri (TalkBack) ve web sayfasının DOM'unda ARIA. Material'ın ve foundation'ın bileşenleri kendilerini tanıtır; kendi arayüzünüz ne olduğunu `Modifier.semantics` ile, rolünü ve durumunu veren `clickable`, `toggleable` ve `selectable` ile söyler.
 
-<!-- example: kt/accessibility/settings.kt -->
+<!-- example: kr/accessibility/settings.kr -->
 ```kotlin
 package guide.accessibility
 

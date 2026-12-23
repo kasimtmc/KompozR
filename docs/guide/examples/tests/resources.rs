@@ -13,7 +13,7 @@ kompoz_resources!();
 mod kotlin {
     use super::Res;
     use kompoz::prelude::*;
-    kompoz_file!("kt/resources/greeting.kt");
+    kompoz_file!("kr/resources/greeting.kr");
 }
 
 #[path = "../rs/resources/greeting.rs"]

@@ -78,7 +78,7 @@ pub fn floor_char(text: &str, mut i: usize) -> usize {
 }
 
 /// A text as rustc reads it (no byte order mark, `\r\n` as `\n`) and the way back to the text's own offsets: what
-/// a `kompoz!` block's or a `.kt` file's Kotlin offsets are into.
+/// a `kompoz!` block's or a `.kr` file's Kotlin offsets are into.
 #[derive(Clone, Debug, Default)]
 pub struct Normalized {
     pub text: String,

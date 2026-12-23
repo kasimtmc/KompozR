@@ -166,3 +166,8 @@ package	volumes
 package	volumesOf
 package	watch
 package	watching
+outside	FakeStorageVolumes	
+outside	PlatformStorageVolumes	
+outside	StorageVolumesListener	
+outside	VolumeWatch	
+outside	VolumesChanged	

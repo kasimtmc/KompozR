@@ -1,7 +1,7 @@
 //! KompozR — a cross-platform application framework for Rust with Jetpack Compose's runtime, Material 3, navigation,
 //! lifecycle and tooling — under one name: its crates as modules (`kompoz::runtime`, `kompoz::ui`, …), a [`prelude`]
 //! for what an app writes with, and Kotlin's syntax: [`kompoz!`] (Kotlin declarations in a Rust source) and
-//! [`kompoz_file!`] (a `.kt` file's).
+//! [`kompoz_file!`] (a `.kr` file's).
 //!
 //! ```ignore
 //! use kompoz::prelude::*;
@@ -23,7 +23,7 @@
 //! The Kotlin syntax translates Kotlin as Compose apps write it: composables, classes (data, enum, sealed, open and
 //! abstract, inner, generic), interfaces and objects, companions, extension functions and properties, delegates,
 //! overloads, operators, exceptions, suspending functions, jumps out of lambdas (what differs from Kotlin, and why:
-//! kompoz-kotlin's `codegen` docs). The declarations of a crate's other `kompoz!` blocks and `.kt` files are seen as
+//! kompoz-kotlin's `codegen` docs). The declarations of a crate's other `kompoz!` blocks and `.kr` files are seen as
 //! a package's are. Exceptions and jumps out of lambdas unwind: keep `panic = "unwind"` (Rust's default). For the
 //! editor: `kompoz-lsp`, the language server (VS Code and CLion/RustRover plugins under `editors/`, Kate through
 //! `kompoz-lsp --kate`).

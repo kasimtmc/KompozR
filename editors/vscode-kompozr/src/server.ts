@@ -173,7 +173,7 @@ export function installDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.Plat
 
 /** What the notification says when kompoz-lsp isn't found: where it was looked for, how to install it or set it. */
 export function notFoundMessage(found: Found): string {
-    const what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kt files.";
+    const what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kr files.";
     const install =
         "Install it with `cargo install --path editors/kompoz-lsp` in KompozR's repository (or build it there with " +
         "`cargo build -p kompoz-lsp`), then open the file again; or set its path in the kompozr.server.path setting.";
@@ -229,11 +229,11 @@ export function hasKompoz(text: string): boolean {
 }
 
 /**
- * Whether an opened document starts the server: a .kt file; a Rust source with kompoz! in it; any Rust source when
+ * Whether an opened document starts the server: a .kr file; a Rust source with kompoz! in it; any Rust source when
  * kompoz-lsp is the one in front of rust-analyzer (there is no other server for the Rust then).
  */
 export function startsServer(languageId: string, text: () => string, proxying: boolean): boolean {
-    if (languageId === "kotlin") return true;
+    if (languageId === "kompozr") return true;
     if (languageId !== "rust") return false;
     return proxying || hasKompoz(text());
 }

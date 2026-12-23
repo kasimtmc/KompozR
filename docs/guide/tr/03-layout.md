@@ -6,7 +6,7 @@ Yerleşim Compose'unkidir: kısıtlar aşağı iner, ölçüler yukarı çıkar,
 
 `Row` ve `Column` çocuklarını art arda, `Box` üst üste dizer. `Arrangement` onları ana eksen boyunca aralar, `Alignment` öbür eksende yerleştirir, `Modifier.weight` artan yeri paylaştırır.
 
-<!-- example: kt/layout/profile.kt -->
+<!-- example: kr/layout/profile.kr -->
 ```kotlin
 package guide.layout
 
@@ -83,7 +83,7 @@ Rust'ta `Modifier.weight(…)` ve `Modifier.align(…)` Kotlin'deki gibi, kapsam
 
 `LazyColumn`, `LazyRow`, tembel ızgaralar, kademeli ızgaralar ve `HorizontalPager`/`VerticalPager` yalnızca ekranda olanı oluşturur. Öğelere anahtar verin: liste değişince durumları (kaydırma yeri, hatırlanan değerler, animasyonlar) kendileriyle kalsın.
 
-<!-- example: kt/layout/list.kt -->
+<!-- example: kr/layout/list.kr -->
 ```kotlin
 package guide.layout
 
@@ -158,7 +158,7 @@ Parmak, kalem, dokunmatik yüzeyin kaydırması ve tuşlar her yerde aynı kayd�
 
 Farenin sürüklemesi parmağınki gibi dokunma eşiğinden sonra başlar: kımıldamadan tıklamak bir öğeye yine tıklar, sürüklemek tıklamayı iptal eder; içerideki metin seçimi, metin alanı ve sürükle-bırak kaynağı kendi sürüklemelerini korur. Shift ile tekerlek yana kaydırır. Tekerleği alan yatay bir kaydırılan, imlecin altında dikey kayan bir şey yoksa (bir iletişim kutusu, sığan bir ekran) tekerleğin dikey dönüşüyle de kayar; kayan dikey bir sayfanın içinde de, bir pager'ın kayan sayfasının üstünde de tekerlek sayfanındır. Bir çekmecenin, alt sayfanın ya da pager'ın içeriğindeki satır, kendi yönüne giden fare sürüklemesini korur; o yöne kayamıyorsa (başındayken) çekmece açılır. Material'ın çekip yenilemesi farenin sürüklemesiyle çekilir (içindeki liste farenin sürüklemesini alır), tekerlekle asla.
 
-<!-- example: kt/layout/mouse_scroll.kt -->
+<!-- example: kr/layout/mouse_scroll.kr -->
 ```kotlin
 package guide.layout
 
@@ -226,7 +226,7 @@ pub fn PhotoStrip(photos: Vec<String>) {
 
 `Layout` bir ölçme politikası alır: çocukları kısıtlarla ölçün, sonra yerleştirin. Burada her çocuk bir üsttekinin bir basamak sağına gelir.
 
-<!-- example: kt/layout/staircase.kt -->
+<!-- example: kr/layout/staircase.kr -->
 ```kotlin
 package guide.layout
 
@@ -291,7 +291,7 @@ KompozR'ın kendi `dev.kompozr.scaling` paketi (Rust'ta `kompoz::scaling`, prelu
 hem geniş masaüstü penceresine sıçramadan ve hiçbir şeyi kesmeden uymasını sağlar. Compose'un kendi API'leri olduğu
 gibi kalır; bunlar yanlarına eklenir.
 
-<!-- example: kt/layout/article.kt -->
+<!-- example: kr/layout/article.kr -->
 ```kotlin
 package guide.layout
 
@@ -400,7 +400,7 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
 Bir uygulamanın kabuğu da aynı biçimde ölçeklenir: `smoothNavigationSuiteType()` bir `NavigationSuiteScaffold`'a
 biçimini verir, bir biçimden ötekine geçiş süzülür.
 
-<!-- example: kt/layout/smooth_shell.kt -->
+<!-- example: kr/layout/smooth_shell.kr -->
 ```kotlin
 package guide.layout
 
@@ -552,7 +552,7 @@ Yazdığınız ölçüler dp (yoğunluktan bağımsız piksel) ve sp (kullanıc�
 - İşaretçi girişi pikseldir: `pointerInput`'un konumları (`offset`, `change.position`), `size`'ı. Kapsamı üzerinde doğrudan `toDp()` çağırabileceğiniz bir `Density` değildir: `LocalDensity.current`'ı ondan önce alın (aşağıdaki gibi), ya da Rust'ta kapsamın `density()`'sini.
 - Uzunluk alan değiştiriciler (`size`, `padding`, `offset`, `border`) dp alır; `Modifier.offset { IntOffset(x, y) }`, lambda biçimi, piksel alır (her karede değişen değerler için).
 
-<!-- example: kt/layout/density.kt -->
+<!-- example: kr/layout/density.kr -->
 ```kotlin
 package guide.layout
 

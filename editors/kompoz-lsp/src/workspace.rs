@@ -43,11 +43,11 @@ pub fn key(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// The module table the Kotlin of `file` (a `.rs` source or a `.kt` file) is translated with, as the macros' scan
-/// finds it. A `.kt` file is in the table of the crate whose sources read it (`kompoz_file!`): the library's or main
+/// The module table the Kotlin of `file` (a `.rs` source or a `.kr` file) is translated with, as the macros' scan
+/// finds it. A `.kr` file is in the table of the crate whose sources read it (`kompoz_file!`): the library's or main
 /// binary's, else one of the package's other targets.
 pub fn table_for(manifest_dir: &Path, file: &Path) -> Arc<ModuleTable> {
-    let is_kt = file.extension().is_some_and(|e| e == "kt");
+    let is_kt = file.extension().is_some_and(|e| e == kompoz_kotlin::FILE_EXTENSION);
     if !is_kt {
         let name = crate_name(manifest_dir, file);
         return module::cached(manifest_dir, name.as_deref(), Some(file));
@@ -84,7 +84,7 @@ pub fn table_for(manifest_dir: &Path, file: &Path) -> Arc<ModuleTable> {
     first
 }
 
-/// What an open document holds for the table: a `.rs` file's `kompoz!` blocks (text and base), a `.kt` file's text.
+/// What an open document holds for the table: a `.rs` file's `kompoz!` blocks (text and base), a `.kr` file's text.
 pub struct OpenSource {
     pub kt_file: bool,
     pub blocks: Vec<(String, kompoz_kotlin::Pos)>,

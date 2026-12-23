@@ -3005,3 +3005,8 @@ package	withNoObservations
 package	withValue
 package	withoutReadObservation
 package	written
+outside	ClockSource	clock
+outside	Part	timing
+outside	TimeZoneDatabase	environment
+outside	Timer	timing
+outside	UnixTime	clock

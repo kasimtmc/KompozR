@@ -1,4 +1,4 @@
-//! (stage 17 K11) A property and a function of one name (kt/k11_twins.kt), as Kotlin allows them: `x.label` reads the
+//! (stage 17 K11) A property and a function of one name (kr/k11_twins.kr), as Kotlin allows them: `x.label` reads the
 //! property, `x.label()` calls the function — a class's constructor property, body property and `var` beside its
 //! functions; an interface's, implemented and used through it; an open class's overridden below it (`super.kind()`),
 //! an abstract class's; a data class's (its text, `copy`, `==`); extension properties and functions; an object's and a
@@ -13,7 +13,7 @@ mod common;
 
 use kompoz::prelude::*;
 
-kompoz_file!("tests/kt/k11_twins.kt");
+kompoz_file!("tests/kr/k11_twins.kr");
 
 fn a_class_s_twins() {
     assert_eq!(badges(), "ab fn ab 33 330 2 4 ab|fn ab|ab|fn ab|33|330|2|3 [ab:fn ab]");

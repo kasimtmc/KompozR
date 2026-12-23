@@ -639,3 +639,13 @@ package	webCookieStore
 package	webSettings
 package	webStateSaver
 package	write
+outside	EngineContext	engine
+outside	EngineEvent	engine
+outside	EngineEvents	engine
+outside	JsonError	json
+outside	JsonValue	json
+outside	PointerKind	engine
+outside	WebCookieStore	engine
+outside	WebEngine	engine
+outside	WebEngineFactory	engine
+outside	WebFrame	engine

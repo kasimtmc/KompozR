@@ -1,7 +1,7 @@
 {
   "name": "kompozr",
   "displayName": "KompozR",
-  "description": "KompozR's UI code in Kotlin's syntax, in kompoz! blocks of Rust sources and in .kt files: kompoz-lsp's language server (in front of rust-analyzer) and highlighting for the Kotlin",
+  "description": "KompozR's UI code in Kotlin's syntax, in kompoz! blocks of Rust sources and in .kr files: kompoz-lsp's language server (in front of rust-analyzer) and highlighting for the Kotlin",
   "version": "0.2.0",
   "publisher": "plyground",
   "icon": "images/icon.png",
@@ -33,25 +33,25 @@
   "main": "./dist/extension.js",
   "activationEvents": [
     "onLanguage:rust",
-    "onLanguage:kotlin"
+    "onLanguage:kompozr"
   ],
   "contributes": {
     "languages": [
       {
-        "id": "kotlin",
+        "id": "kompozr",
         "aliases": [
-          "Kotlin",
-          "kotlin"
+          "KompozR (Kotlin syntax)",
+          "kompozr"
         ],
         "extensions": [
-          ".kt"
+          ".kr"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "kotlin",
+        "language": "kompozr",
         "scopeName": "source.kotlin.kompozr",
         "path": "./syntaxes/kotlin.tmLanguage.json"
       },
@@ -62,7 +62,7 @@
           "source.rust"
         ],
         "embeddedLanguages": {
-          "meta.embedded.block.kotlin": "kotlin"
+          "meta.embedded.block.kotlin": "kompozr"
         }
       }
     ],
@@ -187,7 +187,7 @@
       "editor/title": [
         {
           "command": "kompozr.showPreview",
-          "when": "resourceLangId == rust || resourceLangId == kotlin",
+          "when": "resourceLangId == rust || resourceLangId == kompozr",
           "group": "navigation"
         }
       ]
@@ -198,7 +198,7 @@
     "check": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:grammar",
     "test:unit": "tsc -p tsconfig.test.json && node --test out/test/*.test.js",
-    "test:grammar": "vscode-tmgrammar-test -g test/grammar/rust.tmLanguage.json 'test/grammar/*.kt' 'test/grammar/*.rs'",
+    "test:grammar": "vscode-tmgrammar-test -g test/grammar/rust.tmLanguage.json 'test/grammar/*.kr' 'test/grammar/*.rs'",
     "package": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify && vsce package --no-dependencies"
   },
   "dependencies": {

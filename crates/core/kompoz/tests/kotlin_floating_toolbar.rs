@@ -1,4 +1,4 @@
-//! Material's floating toolbars in Kotlin's syntax: material3 1.5's FloatingToolbarSamples from a `.kt` file
+//! Material's floating toolbars in Kotlin's syntax: material3 1.5's FloatingToolbarSamples from a `.kr` file
 //! (kompoz_file!) and the floating toolbar test written as a Compose user writes it, with the floating toolbar of a
 //! sample app's Navigation source, each composed and used as a user does. Checked as
 //! crates/libs/kompoz-material3/tests/floating_toolbar.rs checks them (M15's values). Density 1: dp are px; the
@@ -14,7 +14,7 @@ use kompoz::test::KompozTestRule;
 use kompoz::ui::input::PointerType;
 use kompoz::ui::semantics::LiveRegionMode;
 
-kompoz_file!("tests/kt/floating_toolbar.kt");
+kompoz_file!("tests/kr/floating_toolbar.kr");
 
 fn near(a: f32, b: f32) -> bool {
     (a - b).abs() <= 0.5
@@ -209,7 +209,7 @@ fn toolbar_content_is_in_its_layout_scope() {
     assert!(near(bounds(&rule, "yatay").width(), 16.0) && near(bounds(&rule, "dikey").height(), 16.0));
 }
 
-// ==== M15's samples (kt/floating_toolbar.kt) =========================================================================
+// ==== M15's samples (kr/floating_toolbar.kr) =========================================================================
 
 /// The descriptions of the icons shown (every icon of the samples has the same one).
 fn shown_icons(rule: &KompozTestRule) -> usize {

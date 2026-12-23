@@ -1,6 +1,6 @@
 //! Material's lists, tabs, dialogs, sheets, swipe to dismiss and pull to refresh in Kotlin's syntax, as a Compose
 //! user writes them: a sample app's Kotlin sources of those components through `kompoz!`, and
-//! material3's samples of them from `.kt` files (kompoz_file!).
+//! material3's samples of them from `.kr` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 // (material3 1.5.0-alpha20 deprecates rememberModalBottomSheetState / rememberStandardBottomSheetState, which the
@@ -19,7 +19,7 @@ use kompoz::ui::window::{Dialog, DialogProperties};
 // ==== lists ==========================================================================================================
 // `list_items_by_name` (a sample app's Settings; its KotlinHelpers' ListItem is in
 // kotlin_material_sources.rs, KotlinHelpers whole), and material3's ListSamples with the rest of the list API from
-// kt/lists.kt.
+// kr/lists.kr.
 
 kompoz! {
     // ListItem as Compose writes it: its slots by name; an interactive one's headline is its block.
@@ -48,7 +48,7 @@ fn list_items_by_name() {
     rule.on_node_with_text("Wi-Fi'yi aç").assert_is_on();
 }
 
-kompoz_file!("tests/kt/lists.kt");
+kompoz_file!("tests/kr/lists.kr");
 
 /// The samples in a MaterialTheme, in a column that scrolls, in a tall window.
 fn themed_tall(content: impl Fn() + 'static) -> KompozTestRule {
@@ -317,7 +317,7 @@ fn list_item_forms() {
 // `tabs_and_fab_menu_as_compose_writes_them` (a sample app's Navigation: its tabs;
 // the whole source, with its FAB menu and floating toolbar, is in kotlin_expressive_buttons.rs) and
 // `the_users_add_text_dialog` (AddTextDialog/DialogHost) through `kompoz!`, and material3's TabSamples and
-// AlertDialogSamples from kt/tabs_dialogs.kt.
+// AlertDialogSamples from kr/tabs_dialogs.kr.
 
 kompoz! {
     // Tabs as Compose writes them (Navigation's tabs: the text and icon tab, the leading icon tab, a scrolling row
@@ -533,7 +533,7 @@ fn the_users_add_text_dialog() {
     assert_eq!(*saved.borrow(), "not");
 }
 
-kompoz_file!("tests/kt/tabs_dialogs.kt");
+kompoz_file!("tests/kr/tabs_dialogs.kr");
 
 /// Composes a tab sample, clicks the tab `click`, and checks `expect` is then shown.
 fn tab_sample(content: impl Content + 'static, click: &str, before: &str, expect: &str) {
@@ -617,7 +617,7 @@ fn alert_dialog_samples() {
 // No sample app source composes a sheet: the sheets' API as Compose writes it (a modal sheet of a state that
 // skips half way, its properties, drag handle and scrim color, hidden from code; a scaffold of a standard state that may
 // hide, without a drag handle, a top bar, its state's sheet and snackbar host), and material3's BottomSheetSamples and
-// DragHandleSamples from kt/sheets.kt.
+// DragHandleSamples from kr/sheets.kr.
 
 kompoz! {
     @Kompozable
@@ -704,7 +704,7 @@ fn sheets_as_compose_writes_them() {
     rule.on_node_with_text("Merhaba").assert_exists();
 }
 
-kompoz_file!("tests/kt/sheets.kt");
+kompoz_file!("tests/kr/sheets.kr");
 
 fn bottom_sheet_samples() {
     let rule = KompozTestRule::new(ManualModalBottomSheetSample);
@@ -810,7 +810,7 @@ fn sections_forms_tooltip() {
     rule.on_node_with_text("açık").assert_exists();
 }
 
-kompoz_file!("tests/kt/snackbars_tooltips.kt");
+kompoz_file!("tests/kr/snackbars_tooltips.kr");
 
 fn snackbar_samples() {
     // (ScaffoldWithSimpleSnackbar, …Indefinite…, …Multiline…, each shown by its button; a snapshot flow's collector)
@@ -903,7 +903,7 @@ fn plain_tooltip_samples() {
 // ==== swipe to dismiss and pull to refresh ===========================================================================
 // (A sample app's `SectionsForms`' swipe to dismiss boxes are in kotlin_material_sources.rs, SectionsForms
 // whole.) Material3's SwipeToDismissSamples and the rest of the swipe-to-dismiss and pull-to-refresh API from
-// kt/swipe_pull.kt. (The sample app's
+// kr/swipe_pull.kr. (The sample app's
 // ScrollForms' pull to refresh is in named_forms.rs.)
 
 /// A move each frame from `from` to `to` over `frames` frames, then up (a fling at the speed of the moves).
@@ -918,7 +918,7 @@ fn swipe_pull_swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32
     rule.wait_for_idle();
 }
 
-kompoz_file!("tests/kt/swipe_pull.kt");
+kompoz_file!("tests/kr/swipe_pull.kr");
 
 fn swipe_to_dismiss_samples() {
     let rule = KompozTestRule::with_viewport(SwipeToDismissListItems, IntSize::new(400, 800));

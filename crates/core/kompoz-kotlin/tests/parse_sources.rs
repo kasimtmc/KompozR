@@ -1,4 +1,4 @@
-//! Whole sources: the Kotlin of a large set of kompozable tests (`tests/kotlin/*.kt`, the Kotlin regions of a
+//! Whole sources: the Kotlin of a large set of kompozable tests (`tests/kotlin/*.kr`, the Kotlin regions of a
 //! reference implementation's test sources, the rest blanked out so lines are the originals') parsed without a
 //! diagnostic, every position in the tree right; the text `kompoz!` rebuilds from tokens when it has no source text
 //! (rust-analyzer) parsed as the exact text is.
@@ -66,7 +66,7 @@ fn check_positions(text: &str, tree: &str) -> usize {
 
 #[test]
 fn the_cpp_kompozable_tests_parse() {
-    for name in ["kompozable_tests.kt", "kompozable_tests_other.kt"] {
+    for name in ["kompozable_tests.kr", "kompozable_tests_other.kr"] {
         let text = source(name);
         let (file, d) = parse_text(&text);
         assert!(d.is_empty(), "{name}:\n{}", render(&d));
@@ -82,7 +82,7 @@ fn the_cpp_kompozable_tests_parse() {
 
 #[test]
 fn the_cpp_tests_declarations_in_their_kinds() {
-    let text = source("kompozable_tests.kt");
+    let text = source("kompozable_tests.kr");
     let file = parse_ok(&text);
     let find = |name: &str| {
         file.decls.iter().find(|d| d.name().is_some_and(|n| n.is(name))).unwrap_or_else(|| panic!("{name}"))
@@ -263,10 +263,10 @@ fn rebuilt_text_parses_as_the_exact_text() {
 }
 
 /// What the umbrella crate's Kotlin test (`crates/core/kompoz/tests/kotlin.rs`) gives `kompoz!` and `kompoz_file!`
-/// translates without a diagnostic: its `.kt` file, its `kompoz!` block, the text rebuilt for a `macro_rules!`'s.
+/// translates without a diagnostic: its `.kr` file, its `kompoz!` block, the text rebuilt for a `macro_rules!`'s.
 #[test]
 fn the_umbrella_tests_kotlin_translates() {
-    let path = format!("{}/../kompoz/tests/kt/empty.kt", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/../kompoz/tests/kr/empty.kr", env!("CARGO_MANIFEST_DIR"));
     let file = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let block = "    /** A composable that emits nothing. */\n    @Kompozable\n    fun Empty() {}\n\n    \
                  // (a private one)\n    @Kompozable private fun AlsoEmpty() {\n    }";

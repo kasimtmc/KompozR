@@ -1,6 +1,6 @@
 [package]
 name = "counter-kotlin"
-description = "KompozR's Counter with its UI in Kotlin's syntax (a .kt file through kompoz_file!), drawn as the Rust Counter is, run on the platform's window (KOMPOZ_HEADLESS=1: without one)"
+description = "KompozR's Counter with its UI in Kotlin's syntax (a .kr file through kompoz_file!), drawn as the Rust Counter is, run on the platform's window (KOMPOZ_HEADLESS=1: without one)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

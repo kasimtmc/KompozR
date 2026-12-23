@@ -1,6 +1,6 @@
 //! The seam for a second source of facts about the Kotlin: the shadow-project bridge (stage 14's WPE, the design's
 //! U1 second half) — a rust-analyzer workspace of its own over the generated Rust, rustc's type errors mapped back
-//! onto `.kt` and `kompoz!` lines, type-accurate hovers. The server works without one; with one installed
+//! onto `.kr` and `kompoz!` lines, type-accurate hovers. The server works without one; with one installed
 //! ([`crate::server::Server::set_bridge`]) it is told of every translation and asked where the server's own
 //! knowledge ends:
 //!

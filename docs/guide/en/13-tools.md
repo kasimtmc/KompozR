@@ -10,7 +10,7 @@ This part's tools are the `kompoz` tool's, KompozR's command line, from its own 
 
 A preview shows one composable on its own, with the size, theme, font scale and locale you give it: Compose's `@Preview`, `#[preview]` in Rust.
 
-<!-- example: kt/tools/preview.kt -->
+<!-- example: kr/tools/preview.kr -->
 ```kotlin
 package guide.tools
 
@@ -109,10 +109,10 @@ kompoz remove camera
 
 ## The editors
 
-The Kotlin syntax has its language server, `kompoz-lsp`: errors on the Kotlin's own lines (the translation's and rustc's), hovers, completion, going to definitions, in `.kt` files and in `kompoz! { }` blocks. It stands in front of rust-analyzer, which answers for the Rust around the Kotlin.
+The Kotlin syntax has its language server, `kompoz-lsp`: errors on the Kotlin's own lines (the translation's and rustc's), hovers, completion, going to definitions, in `.kr` files and in `kompoz! { }` blocks. It stands in front of rust-analyzer, which answers for the Rust around the Kotlin.
 
 - **VS Code**: the extension in [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md): highlighting (the Kotlin inside `kompoz!` too), the language server, the previews beside the source, and the `kompoz` tool's commands (KompozR: New App, Add Library, Remove Library, Doctor, Package App).
-- **RustRover and CLion**: the plugin in [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md): the language server for the Kotlin, `.kt` highlighting, the KompozR Previews tool window, and the `kompoz` tool's actions (Tools, KompozR: New App, Add Library, Remove Library, Doctor, Package App).
+- **RustRover and CLion**: the plugin in [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md): the language server for the Kotlin, `.kr` highlighting, the KompozR Previews tool window, and the `kompoz` tool's actions (Tools, KompozR: New App, Add Library, Remove Library, Doctor, Package App).
 - **Kate**: `kompoz-lsp --kate` installs its language server settings, a command that opens a source's previews, and the `kompoz` tool's commands as external tools (Tools, External Tools, KompozR: New App, Add Library and Remove Library take the selected text's names; Doctor; Package for the platform Kate runs on).
 
 Build the server with `cargo install --path editors/kompoz-lsp` in KompozR's checkout. `kompoz check` runs `cargo check` with its errors on the Kotlin syntax's own lines, as the editors show them (through `kompoz-lsp`).

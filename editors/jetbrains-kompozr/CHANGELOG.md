@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- KompozR's Kotlin files are `.kr` (they were `.kt`): the TextMate grammar and kompoz-lsp take `.kr` files; a `.kt`
+  file is JVM Kotlin (an Android app's own), no longer given to the server.
 - KompozR's imports are under `dev.kompozr.<crate>` (`kompoz-material3`'s names from `dev.kompozr.material3`):
   completion, auto-import and hovers say so. An import of the old root, `plyg.kompozr`, still translates with a
   warning on its line and a quick fix (Alt+Enter) writing the new import; a later release of KompozR removes it.

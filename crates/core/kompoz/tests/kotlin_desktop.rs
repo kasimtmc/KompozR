@@ -3,7 +3,7 @@
 //! delayMillis =, tooltipPlacement = TooltipPlacement.ComponentRect(…))`, `Modifier.onClick(matcher =,
 //! keyboardModifiers = { })`, `onPointerEvent`, `transformable(state, canPan = { })`, `clickable(interactionSource =
 //! null, indication = null)`, `Popup(popupPositionProvider = object : PopupPositionProvider { … }, properties =
-//! PopupProperties(focusable = false))`) through `kompoz!`; and from a `.kt` file
+//! PopupProperties(focusable = false))`) through `kompoz!`; and from a `.kr` file
 //! (kompoz_file!) scrollbars of a scroll state and a lazy list (`rememberScrollbarAdapter`), `Modifier.onDrag`, a
 //! `ContextMenuDataProvider`, a text field's own menu and a value-based field's scroll state. The same components the
 //! Rust syntax's tests check (crates/core/kompoz-foundation/tests/desktop.rs). And Compose Desktop's windows and tray
@@ -118,9 +118,9 @@ fn input_forms_as_compose_writes_them() {
     assert!(rule.on_node_with_text("tık: 101 · 50").exists());
 }
 
-// ---- From a .kt file: scrollbars, onDrag, a context menu's data provider, the text fields' menus ----------------
+// ---- From a .kr file: scrollbars, onDrag, a context menu's data provider, the text fields' menus ----------------
 
-kompoz_file!("tests/kt/desktop.kt");
+kompoz_file!("tests/kr/desktop.kr");
 
 /// The thumb drawn in the bar `tag`: a filled rect there of black.
 fn thumb_in(rule: &KompozTestRule, tag: &str) -> Option<Rect> {
