@@ -10,7 +10,8 @@
 //! `drag x1 y1 x2 y2`, `mdrag x1 y1 x2 y2` (with the mouse), `swipe x1 y1 x2 y2 frames`, `wheel x y notches`,
 //! `zoom x y factor`, `dropfile x y path`, `droptext x y text`,
 //! `window focuslost|focusgained|minimized|restored|close` (as the platform's events), `window minimize` (the
-//! platform's window minimized: stage 19), `type text`, `key [ctrl+][shift+][alt+][meta+]name` (enter,
+//! platform's window minimized: stage 19), `type text`, `key [ctrl+][shift+][alt+][meta+]name` (`control+`,
+//! `option+` and `cmd+` too; enter,
 //! backspace, escape, tab, space, up, down, left, right, home, end, delete, pageup, pagedown, a letter, a digit,
 //! f1–f24, and (stage 19) `=`, `+`, `-`, `,`, `.`, `/`, `` ` ``, `[`, `]`, `'`, `\`: `key ctrl+=`, `key ctrl+-`),
 //! `resize w h` (window points), `shot path.png`, `quit`. (stage 19) The mouse's commands — `click`, `rclick`, `mclick`,
@@ -160,15 +161,16 @@ impl<'a> Words<'a> {
     }
 }
 
-/// Modifier keys as a mouse's command names them: `ctrl`, `shift`, `alt`, `meta` (`cmd`), `+` between.
+/// Modifier keys as a mouse's command names them: `ctrl` (`control`), `shift`, `alt` (`option`), `meta` (`cmd`),
+/// `+` between.
 fn modifiers_named(word: &str) -> Option<KeyModifiers> {
     let mut held = KeyModifiers::None;
     for name in word.split('+') {
         held = held
             | match name {
-                "ctrl" => KeyModifiers::Ctrl,
+                "ctrl" | "control" => KeyModifiers::Ctrl,
                 "shift" => KeyModifiers::Shift,
-                "alt" => KeyModifiers::Alt,
+                "alt" | "option" => KeyModifiers::Alt,
                 "meta" | "cmd" => KeyModifiers::Meta,
                 _ => return None,
             };
@@ -253,7 +255,8 @@ pub(crate) fn parse_command(line: &str) -> Option<Command> {
     })
 }
 
-/// A key as a script names it: `ctrl+`, `shift+`, `alt+` and `meta+` in front (any order), then a name, a letter, a
+/// A key as a script names it: `ctrl+` (`control+`), `shift+`, `alt+` (`option+`) and `meta+` (`cmd+`) in front (any
+/// order, each held across the key), then a name, a letter, a
 /// digit, f1–f24 or (stage 19) a punctuation key's character (`=`, `+`, `-`: `ctrl++` is Ctrl and the plus key).
 pub(crate) fn key_named(name: &str) -> Option<(Key, KeyModifiers)> {
     let mut modifiers = KeyModifiers::None;
@@ -261,8 +264,10 @@ pub(crate) fn key_named(name: &str) -> Option<(Key, KeyModifiers)> {
     'prefixes: loop {
         for (prefix, flag) in [
             ("ctrl+", KeyModifiers::Ctrl),
+            ("control+", KeyModifiers::Ctrl),
             ("shift+", KeyModifiers::Shift),
             ("alt+", KeyModifiers::Alt),
+            ("option+", KeyModifiers::Alt),
             ("meta+", KeyModifiers::Meta),
             ("cmd+", KeyModifiers::Meta),
         ] {
@@ -364,6 +369,14 @@ mod tests {
         assert_eq!(key_named("ctrl+shift+="), Some((Key::Equals, KeyModifiers::Ctrl | KeyModifiers::Shift)));
         assert_eq!(key_named("meta+,"), Some((Key::Comma, KeyModifiers::Meta)));
         assert_eq!(key_named("cmd+q"), Some((Key::Q, KeyModifiers::Meta)));
+        // (stage 20) Ctrl and Alt by their macOS names too; the modifiers in any order
+        assert_eq!(key_named("ctrl+a"), Some((Key::A, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("control+a"), Some((Key::A, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("meta+a"), Some((Key::A, KeyModifiers::Meta)));
+        assert_eq!(key_named("cmd+a"), Some((Key::A, KeyModifiers::Meta)));
+        assert_eq!(key_named("option+left"), Some((Key::DirectionLeft, KeyModifiers::Alt)));
+        assert_eq!(key_named("shift+ctrl+left"), Some((Key::DirectionLeft, KeyModifiers::Ctrl | KeyModifiers::Shift)));
+        assert_eq!(parse_command("key control+a"), Some(Command::Key(Some((Key::A, KeyModifiers::Ctrl)))));
     }
 
     #[test]

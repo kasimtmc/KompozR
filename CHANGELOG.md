@@ -151,6 +151,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ### Fixes
 
+- A value-based text field (`BasicTextField`/`TextField`/`OutlinedTextField` with a `String` or a `TextFieldValue`)
+  takes keys, taps and typing that come in one frame, before it is composed again, each from what the one before
+  did: a headless script's `click …; key ctrl+a; type yeni.txt` gave "yeni.txtdeneme.txt", the typing put at the
+  cursor the field was composed with (its edit processor and its keys read the composed value until the next
+  composition, as in Compose). The field's processor and input method are told each change at once, and its keys
+  (moves, selections, the clipboard, undo) start from the value as it is now; the app's value still wins at the next
+  composition. The key mappings were right (Ctrl+A selects all on Linux and Windows, Cmd+A on macOS, where Ctrl+A
+  goes to the line's start); tests now try the common shortcuts on each platform's mapping in the three overloads.
+  A script names Ctrl and Alt `control` and `option` too (`key control+a`, `click option 70 70`).
 - `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,
   for every block of the frame, so a few hundred bytes made a frame as large as its headers said (the weekly fuzz
   run's first timeout: a 48 × 1045104 frame, 111 million bits read from a 470-byte packet, 9 s a frame with

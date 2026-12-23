@@ -1340,6 +1340,33 @@ fn a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread() {
     assert!(!taken(&log).iter().any(|l| l.contains("GPU validation")));
 }
 
+/// (stage 20) A script's click, select-all key and typing in one frame (`click …; key ctrl+a; type yeni.txt`): the
+/// typing replaces the whole text of a value-based field, each starting from what the one before it did (it went in
+/// front of the text, at the cursor the field was composed with).
+fn a_scripts_select_all_then_typing_replaces_a_fields_text() {
+    #[kompozable]
+    fn Field(name: MutableState<String>) {
+        let n = name.clone();
+        Box(
+            modifier = Modifier.fill_max_size().background(Color::White),
+            content = move || {
+                let n = n.clone();
+                BasicTextFieldString(n.get(), move |it: String| n.set(it), modifier = Modifier.width(180.dp()));
+            },
+        );
+    }
+    let name = mutable_state_of("deneme.txt".to_string());
+    let n = name.clone();
+    let content = kompozable_lambda!(move || Field(n.clone()));
+    // (the platform's select-all: Cmd+A on macOS, where Ctrl+A goes to the line's start)
+    let select_all = if cfg!(target_os = "macos") { "cmd+a" } else { "ctrl+a" };
+    let script = format!("wait 3;click 170 8;key {select_all};type yeni.txt;wait 2;quit");
+    let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", &script)]), 200.0, 100.0, content);
+    run(&mut core);
+    drop(core);
+    assert_eq!(name.peek(), "yeni.txt");
+}
+
 /// (stage 19) A script's mouse commands with modifier keys: held for each alone, a click the mouse's; a key's own let
 /// go after it.
 fn a_scripts_mouse_holds_its_modifiers() {
@@ -1448,6 +1475,10 @@ fn main() {
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
+        (
+            "a_scripts_select_all_then_typing_replaces_a_fields_text",
+            a_scripts_select_all_then_typing_replaces_a_fields_text,
+        ),
         ("the_content_takes_its_main_window_full_screen", the_content_takes_its_main_window_full_screen),
         (
             "a_platform_presenting_pixels_is_handed_each_changed_frame",

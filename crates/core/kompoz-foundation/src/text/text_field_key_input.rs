@@ -111,9 +111,18 @@ impl TextFieldKeyInput {
         let mut commit: Option<EditCommand> = None;
         let mut value_change: Option<TextFieldValue> = None;
         self.command_execution_context(|s| match command {
-            KeyCommand::COPY => self.selection_manager.copy(false),
-            KeyCommand::PASTE => self.selection_manager.paste(),
-            KeyCommand::CUT => self.selection_manager.cut(),
+            KeyCommand::COPY => {
+                self.sync_selection_manager();
+                self.selection_manager.copy(false)
+            }
+            KeyCommand::PASTE => {
+                self.sync_selection_manager();
+                self.selection_manager.paste()
+            }
+            KeyCommand::CUT => {
+                self.sync_selection_manager();
+                self.selection_manager.cut()
+            }
             KeyCommand::LEFT_CHAR => {
                 s.collapse_left_or(|s| {
                     s.move_cursor_left();
@@ -275,7 +284,7 @@ impl TextFieldKeyInput {
             }
             KeyCommand::UNDO => {
                 if let Some(undo_manager) = &self.undo_manager {
-                    undo_manager.make_snapshot(&self.value);
+                    undo_manager.make_snapshot(&self.current_value());
                     value_change = undo_manager.undo();
                 }
             }
@@ -305,20 +314,40 @@ impl TextFieldKeyInput {
         consumed
     }
 
+    /// The value as it is now (the processor's): the one the field was composed with, and what its keys, taps and
+    /// input method did to it since (several in one frame, before the field is composed again: a script's
+    /// `key ctrl+a; type yeni.txt`, keys coming faster than frames).
+    fn current_value(&self) -> TextFieldValue {
+        self.state.processor.borrow().to_text_field_value()
+    }
+
+    /// The selection manager given the value as it is now, if it changed since the field was composed (Ctrl+A,
+    /// then Ctrl+C before a frame: the whole text copied).
+    fn sync_selection_manager(&self) {
+        let current = self.current_value();
+        if self.selection_manager.value_peek() != current {
+            self.selection_manager.set_value(current);
+        }
+    }
+
     /// Runs `block` on the selection prepared from the value, telling the value it leaves if it moved the selection
     /// (Compose's `commandExecutionContext`).
     fn command_execution_context(&self, block: impl FnOnce(&mut TextFieldPreparedSelection)) {
         let new_value = {
+            let current = self.current_value();
+            // (a text changed since the field was laid out — typed in this very frame — has no layout nor offset
+            // mapping yet: the moves by characters and over the whole text go on, those by words and lines don't)
+            let (offset_mapping, layout) = if current.text() == self.value.text() {
+                (self.offset_mapping.clone(), self.state.peek_layout_result())
+            } else {
+                (OffsetMapping::Identity, None)
+            };
             let mut prepared_state = self.prepared_selection_state.borrow_mut();
-            let mut prepared = TextFieldPreparedSelection::new(
-                self.value.clone(),
-                self.offset_mapping.clone(),
-                self.state.peek_layout_result(),
-                &mut prepared_state,
-            );
+            let mut prepared =
+                TextFieldPreparedSelection::new(current.clone(), offset_mapping, layout, &mut prepared_state);
             block(&mut prepared);
-            let changed = prepared.selection != self.value.selection()
-                || prepared.annotated_string != *self.value.annotated_string();
+            let changed =
+                prepared.selection != current.selection() || prepared.annotated_string != *current.annotated_string();
             changed.then(|| prepared.value())
         };
         if let Some(value) = new_value {
