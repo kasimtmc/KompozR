@@ -1,0 +1,64 @@
+// Konrul's clipboard watch: a coroutine launched in the effect's callback reads the clipboard (a suspending call),
+// and a `?.` chain goes through a member lending its value (`clipMetadata()`); coroutine builders nested in other
+// lambdas, and `launch { }`/`async { }` with no receiver in a builder's block (a child of its coroutine).
+package com.example.appcalls
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Kompozable
+fun ClipboardWatch(log: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val systemClipboard = LocalClipboard.current
+    ClipboardChangedEffect {
+        scope.launch {
+            val entry = systemClipboard.getClipEntry()
+            log("read ${entry?.readPlainText() ?: "-"}")
+        }
+        val now = systemClipboard.getClipEntryNow()
+        log("sensitive ${now?.clipMetadata()?.isSensitive() ?: false}")
+    }
+}
+
+@Kompozable
+fun Children(log: (String) -> Unit) {
+    LaunchedEffect(Unit) {
+        launch {
+            delay(200)
+            log("a")
+        }
+        listOf(1, 2).forEach {
+            launch {
+                delay(400)
+                log("b$it")
+            }
+        }
+        val d = async { 5 }
+        log("d${d.await()}")
+        log("n${nested()}")
+    }
+    val produced = produceState(0) {
+        launch { value = 7 }
+    }
+    Text("üretilen: ${produced.value}")
+    val scope = rememberCoroutineScope()
+    Button(onClick = {
+        scope.launch {
+            val n = coroutineScope {
+                launch { delay(1) }
+                async { 3 }.await()
+            }
+            listOf(1).forEach { launch { log("click $n") } }
+        }
+    }) { Text("tıkla") }
+}
+
+suspend fun twice(block: suspend () -> Int): Int = block() + block()
+
+suspend fun nested(): Int = coroutineScope {
+    val a = async { twice { delay(1); 2 } }
+    launch { delay(1) }
+    a.await()
+}

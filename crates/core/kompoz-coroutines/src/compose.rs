@@ -136,6 +136,19 @@ where
     State::from(state)
 }
 
+/// Compose's `produceState(initialValue) { … }`, the overload without keys: [`produce_state`] whose producer is
+/// launched once, when this enters the composition, and cancelled when it leaves (its keys `()`).
+///
+/// Kotlin: `produceState(initialValue: T, producer: suspend ProduceStateScope<T>.() -> Unit): State<T>`
+#[kompozable]
+pub fn produce_state_without_keys<T, Fut>(initial: T, producer: impl FnOnce(ProduceStateScope<T>) -> Fut) -> State<T>
+where
+    T: PartialEq + Clone + Send + Sync + 'static,
+    Fut: Future<Output = ()> + 'static,
+{
+    produce_state(initial, (), producer)
+}
+
 impl<T: PartialEq + Clone + Send + Sync + 'static> Flow<T> {
     /// Its latest value as state (`initial` until the first; Compose's `collectAsState(initial)`): what reads it
     /// recomposes as it changes.
