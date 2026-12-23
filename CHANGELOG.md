@@ -91,7 +91,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 - The media transformer (`kompoz-media-transformer`) exports on Windows and macOS, not only on Android: kompoz-media
   installs the platform's side of kompoz-media-engine's `export` contract as the platform starts, as it does
-  Android's. Windows: Media Foundation — the media decoded frame by frame by an `IMFSourceReader` (Windows'
+  Android's — the headless platform too, unless a test set its own (an app's UI tests export on every desktop). Windows: Media Foundation — the media decoded frame by frame by an `IMFSourceReader` (Windows'
   decoders, KompozR's own registered for AV1, VP9 and VP8 where Windows has none) into NV12 or P010 in memory, its
   sound into float samples; the encoders `MFTEnumEx` lists (H.264; HEVC with the HEVC Video Extensions or a GPU's
   encoder, HDR as HEVC Main 10 where an encoder takes P010; AAC, other rates resampled to 48 kHz); an
@@ -161,6 +161,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - An app asks whether exports work, and to what: `Transformer::is_supported()`,
   `Transformer::supported_output_mime_types()` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) and
   `Transformer::is_hdr_output_supported()`, on every platform (false and empty where there is no export).
+- The headless platform (`KOMPOZ_HEADLESS=1`: an app's UI tests, a server) installs Linux's export too, unless a
+  test set its own platform: an export draws nothing on the screen.
 - A format the device lacks falls back to the other of its kind: HEVC and H.264 as before, now AAC and Opus too
   (`AUDIO_OPUS`, `on_fallback_applied`); neither of a kind is `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` before any
   file is written, and an item whose file isn't there is `ERROR_CODE_IO_FILE_NOT_FOUND`. The error of a platform

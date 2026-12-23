@@ -722,11 +722,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   decoders and encoders, MediaMuxer), Linux (GStreamer), Windows (Media Foundation: an `IMFSourceReader`'s frames,
   Windows' H.264, HEVC and AAC encoders, an `IMFSinkWriter`'s MP4) and macOS (AVFoundation: an `AVAssetReader`'s
   frames, VideoToolbox's H.264 and HEVC, AudioToolbox's AAC, an `AVAssetWriter`'s MP4 — a QuickTime movie where the
-  path ends in `.mov`). The web tells the listener's `on_error` (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it
-  isn't supported there yet; a player's `set_video_effects` works everywhere. `Transformer::is_supported()`,
-  `supported_output_mime_types()` and `is_hdr_output_supported()` say what the device can do (KompozR's: Media3 has
-  no such query); the pictures need a GPU device (a software one, lavapipe or llvmpipe, does).
-- (stage 20) On Linux the decoders and encoders are GStreamer's plugins, found as the export runs: H.264 from VA-API,
+  path ends in `.mov`), in a window and on the headless platform alike (an app's UI tests export too). The web tells
+  the listener's `on_error` (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't supported there yet; a player's
+  `set_video_effects` works everywhere. `Transformer::is_supported()`, `supported_output_mime_types()` and
+  `is_hdr_output_supported()` say what the device can do (KompozR's: Media3 has no such query); the pictures need a
+  GPU device (a software one, lavapipe or llvmpipe, does).
+- (stage 20) On Linux the decoders and encoders are GStreamer's plugins, found as the export runs (in a window and on
+  the headless platform alike): H.264 from VA-API,
   NVIDIA's, Quick Sync or V4L2 encoders where one works, else x264 (gst-plugins-ugly) or OpenH264; HEVC likewise, else
   x265; AAC from fdk-aac, gst-libav's `avenc_aac`, VisualOn's or FAAC; Opus from `opusenc`; `mp4mux` (or `qtmux`)
   writes the file. A device without the format asked for falls back to the other of its kind (HEVC and H.264, AAC

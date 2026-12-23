@@ -67,6 +67,20 @@ fn start(start: &Start) {
             if !kompoz_media_engine::engine::has_playback_engine_factory() {
                 headless::install();
             }
+            // (stage 20) An export draws nothing on the screen: a headless run (an app's UI tests, a server) exports
+            // with the machine's own encoders as a windowed one does, unless a test set its own platform.
+            #[cfg(target_os = "linux")]
+            if kompoz_media_engine::export::export_platform().is_none() {
+                kompoz_media_engine::export::set_export_platform(Some(std::sync::Arc::new(linux::LinuxExport)));
+            }
+            #[cfg(windows)]
+            if kompoz_media_engine::export::export_platform().is_none() {
+                windows::export::install();
+            }
+            #[cfg(target_os = "macos")]
+            if kompoz_media_engine::export::export_platform().is_none() {
+                macos::export::install();
+            }
         }
         #[cfg(target_os = "linux")]
         PlatformKind::Wayland | PlatformKind::X11 => linux::player::install_media_engine(),

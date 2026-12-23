@@ -759,12 +759,14 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   kodlayıcıları, MediaMuxer), Linux'ta (GStreamer), Windows'ta (Media Foundation: bir `IMFSourceReader`'ın kareleri,
   Windows'un H.264, HEVC ve AAC kodlayıcıları, bir `IMFSinkWriter`'ın yazdığı MP4) ve macOS'ta (AVFoundation: bir
   `AVAssetReader`'ın kareleri, VideoToolbox'ın H.264 ve HEVC'si, AudioToolbox'ın AAC'si, bir `AVAssetWriter`'ın
-  yazdığı MP4; yol `.mov` ile bitiyorsa QuickTime dosyası) dışa aktarır. Web dinleyicinin `on_error`'ına
+  yazdığı MP4; yol `.mov` ile bitiyorsa QuickTime dosyası) dışa aktarır; bir pencerede de ekransız platformda da
+  (bir uygulamanın arayüz testleri de dışa aktarır). Web dinleyicinin `on_error`'ına
   (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) orada henüz desteklenmediğini söyler; bir oynatıcının
   `set_video_effects`'i her yerde çalışır. Aygıtın neler yapabildiğini `Transformer::is_supported()`,
   `supported_output_mime_types()` ve `is_hdr_output_supported()` söyler (KompozR'ındır: Media3'te böyle bir sorgu
   yok); resimler için bir GPU aygıtı gerekir (yazılımla çalışan biri, lavapipe ya da llvmpipe, yeter).
-- (aşama 20) Linux'ta çözücüler ve kodlayıcılar GStreamer'ın eklentileridir, dışa aktarma çalışırken bulunur: H.264
+- (aşama 20) Linux'ta çözücüler ve kodlayıcılar GStreamer'ın eklentileridir, dışa aktarma çalışırken bulunur (bir
+  pencerede de ekransız platformda da): H.264
   için çalışan bir VA-API, NVIDIA, Quick Sync ya da V4L2 kodlayıcısı, yoksa x264 (gst-plugins-ugly) ya da OpenH264;
   HEVC için de öyle, yoksa x265; AAC için fdk-aac, gst-libav'ın `avenc_aac`'ı, VisualOn'unki ya da FAAC; Opus için
   `opusenc`; dosyayı `mp4mux` (ya da `qtmux`) yazar. İstenen biçimin kodlayıcısı olmayan bir aygıt kendi türünün
