@@ -30,3 +30,11 @@ arc_with_non_send_sync = "allow"
 [profile.android]
 inherits = "release"
 debug = "line-tables-only"
+
+# (stage 20) The renderer optimized in every build of the workspace, tests too (its debug assertions and overflow
+# checks kept, as the dev profile's): its GPU tests' models of what is drawn (blurs, elevation shadows: per pixel, in
+# double) ran 8 of every 9 minutes of the renderer's GPU tests unoptimized, on every GPU job and in both browsers;
+# optimized they take a quarter of that, for about 7 seconds more of the renderer's own build. A dependent's build
+# keeps its own profile (a workspace's profiles are its own).
+[profile.dev.package.kompoz-gpu]
+opt-level = 2

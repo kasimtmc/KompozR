@@ -87,6 +87,11 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
+    # (the budgets' build time reads its earlier measurements back: the runs' jobs and their annotations)
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -189,9 +194,13 @@ jobs:
           cargo xtask compat
       # (stage 20) The budgets' sizes: the counter's release binary (this job's target directory and cache), a
       # stripped copy measured against xtask/budgets.txt — the bytes CI measured plus the line's tolerance, over it
-      # fails —; its build time a warning only. The numbers, and the lines to record, in the job's summary.
+      # fails —; its build time over its line a warning, a failure when the measurement before was over too (each
+      # run's number a notice of this job, read back through the API: xtask/src/budget_history.rs). The numbers, and
+      # the lines to record, in the job's summary.
       - run: cargo xtask budgets --size
         if: contains(fromJSON(needs.changes.outputs.packages), 'counter')
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
   # (which the linux job's tests compile and run, both syntaxes), each in both languages' pages; the components list
@@ -878,6 +887,12 @@ jobs:
           name: kompozr-android-bridges
           path: target/android-bridges/
           if-no-files-found: error
+      # (stage 20) The budgets' APK sizes: the counter's release APK for arm64-v8a built by the kompoz tool with Gradle
+      # and without it (the bridges above), each measured against its `apk` line of xtask/budgets.txt — the bytes CI
+      # measured plus the line's tolerance, over it fails. The numbers, and the lines to record, in the job's summary.
+      - name: cargo xtask budgets --apk
+        if: contains(fromJSON(needs.changes.outputs.packages), 'counter')
+        run: gradle-retry-on-429 cargo xtask budgets --apk
       # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
       # library; x86_64 only, the emulator's)
       - name: The WebView check's APK (x86_64)
@@ -1254,8 +1269,8 @@ jobs:
           echo "shard $SHARD: ${CARGO_ARGS:-no workspace packages}"
           if [ -n "$CARGO_ARGS" ]; then cargo test $CARGO_ARGS --no-fail-fast; fi
           if [ "$SHARD" = showcase ] && [ "$SHOWCASE" = true ]; then
-            cargo test -p showcase --lib
-            cargo test -p showcase --test headless
+            # (one build: its library's tests and the headless program side by side)
+            cargo test -p showcase --lib --test headless --no-fail-fast
           fi
       - name: The showcase's headless pictures
         if: always() && matrix.shard == 'showcase'
@@ -1395,12 +1410,14 @@ jobs:
       # under the UI's — the renderer's frames read back on lavapipe into a premultiplied composition swapchain) shot
       # from the screen as DWM composites it, its colours checked: the bars, the green controls, the translucent band
       # blended with the bars; (stage 18) each bar where the check's logged layout puts it (FillBounds stretched,
-      # Crop cut).
+      # Crop cut). (stage 20) The showcase its windows test built, and the Counter below the Counter's: built alone
+      # (`cargo build -p showcase`), without the tests' dev-dependencies, the workspace's crates were built again with
+      # other features, 6 and twice 2 minutes.
       - name: The video's native layer (a DirectComposition visual under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
           pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
-          cargo build -p showcase
+          cargo test -p showcase --test windows --no-run
           mkdir -p target/tmp/native-layer
           KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
             target/debug/showcase.exe > target/tmp/native-layer/showcase.log 2>&1 &
@@ -1454,7 +1471,7 @@ jobs:
           KOMPOZ_SCALE: "1"
         run: |
           pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
-          cargo build -p counter
+          cargo test -p counter --test windows --no-run
           mkdir -p shots
           KOMPOZ_SCRIPT="wait 30;shot shots/before.png;click 70 70;wait 30;shot shots/after.png;resize 500 400;sleep 1500;wait 10;shot shots/resized.png;quit" \
             target/debug/counter.exe 2>&1 | tee shots/counter.log
@@ -1481,7 +1498,7 @@ jobs:
           KOMPOZ_INFO: "1"
           KOMPOZ_SCRIPT: "wait 12;quit"
         run: |
-          cargo build -p counter
+          cargo test -p counter --test windows --no-run
           mkdir -p shots/d3d11-start
           {
             echo "### Direct3D 11 cold start (WARP, the Counter headless, debug build)"
@@ -1614,51 +1631,54 @@ jobs:
           path: shots/
           if-no-files-found: ignore
 
-  # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal: kompoz-gpu's tests against the same goldens
-  # as lavapipe's, strictly (the renderer's y-up clip space runs here), Metal's API validation on (MTL_DEBUG_LAYER=1:
-  # an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the device), then the app
-  # core and the Counters and the showcase on the headless platform (Metal drawing only into the kept frame; the
-  # showcase's sections and its pictures against its approved ones, its text in the showcase's
-  # fonts alone through KOMPOZ_FONTS, as CoreText's aren't narrowed), then the macOS platform in real windows on
-  # the runner's display (its own tests, the Counter's and the showcase's window shots against their headless runs',
-  # the Counter by CI's script), then the workspace's tests. Each step runs
+  # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal, its API validation on everything drawn
+  # (MTL_DEBUG_LAYER=1: an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the
+  # device): first the workspace's tests (the affected packages and those the steps below test, the whole workspace
+  # on a full run) — kompoz-gpu's against the same goldens as lavapipe's, strictly (the renderer's y-up clip space
+  # runs here), the app core and the Counters and the showcase on the headless platform (Metal drawing only into the
+  # kept frame; the showcase's sections and its pictures against its approved ones, its text in the showcase's fonts
+  # alone through KOMPOZ_FONTS, as CoreText's aren't narrowed), the media player on AVFoundation, the media controls
+  # on Now Playing —, then the macOS platform in real windows on the runner's display (its own tests, the Counter's
+  # and the showcase's window shots against their headless runs', the Counter by CI's script). Each step runs
   # whether those before failed or not (each tells something of its own); the pictures that differ are kept.
+  # (stage 20) Every step builds one selection, the job's CARGO_ARGS: cargo builds the workspace's crates once, with
+  # one set of features. Each step naming its own package (`-p kompoz-gpu`, `-p showcase --test headless`) built them
+  # again with that package's features (about 60 minutes of the job), and with a restored cache a later step's
+  # doctests found a crate of another step's build (E0463).
   macos:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'macos')
     runs-on: macos-latest
+    env:
+      # (the affected packages and those the steps below test; `--workspace` with them on a full run)
+      CARGO_ARGS: >-
+        ${{ needs.changes.outputs.cargo-args }} -p kompoz-gpu -p kompoz-video -p kompoz-platform -p kompoz-media-player
+        -p counter -p counter-kotlin -p showcase -p kompoz-media -p kompoz-media-control -p kompoz-webview -p kompoz-filekit
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --workspace --all-targets
-      - name: kompoz-gpu's tests (Metal, validated, against tests/golden)
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-gpu
-      - name: kompoz-video's tests (Metal, validated)
+      - run: cargo build $CARGO_ARGS --all-targets
+      # The workspace's tests, Metal validated: kompoz-gpu's against tests/golden, kompoz-video's, kompoz-platform's
+      # app core and its macOS unit tests (its keys, its input methods' replacement ranges, what NSAccessibility says
+      # of the semantics tree — roles, values, actions, notifications — and that its names are AppKit's constants',
+      # what a tray icon's click does, a notification's AppleScript), the video surface's pictures, the Kotlin
+      # Counter drawing the Rust Counter's pixels, the showcase headless; (stage 17) the media player on AVFoundation
+      # for real, the bundled fixtures (tests/media/): playback, exact and key-frame seeks, a turned picture, tracks
+      # and subtitle cues, the end, loops, speed, a playlist going on gaplessly in the queue player, errors in their
+      # kinds, HTTP headers, thumbnails, release; (stage 17 V6a) HLS natively, DASH and Smooth Streaming through the
+      # bridge (played, variants, subtitles, a live window, DASH events, downloads stored and played offline); (stage
+      # 17 V6d) pictures' shapes (an anamorphic clip, variants of three shapes chosen and adapted), players of other
+      # servers not waiting for each other; (stage 17 V6b) the system's media controls: Now Playing told a track and
+      # its state, read back from MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
+      - name: The workspace's tests (Metal, validated; the affected packages and the steps' own, the whole workspace on a full run)
         if: success() || failure()
         env:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-video
-      - name: kompoz-platform's app core tests (Metal, validated)
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-platform --test app_core
-      - name: The video surface's pictures (Metal, validated)
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-media-player --test video_surface
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test $CARGO_ARGS --no-fail-fast
       - name: The Counter, headless, clicked by a script
         if: success() || failure()
         env:
@@ -1672,45 +1692,15 @@ jobs:
           test -s before.png && test -s shot.png
           if cmp -s before.png shot.png; then echo "the click changed nothing"; exit 1; fi
           if grep -qE "GPU validation|Metal: " counter.log; then exit 1; fi
-      - name: The Kotlin Counter, headless, drawing the Rust Counter's pixels
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p counter-kotlin --test headless
-      - name: The showcase, headless
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p showcase --test headless
-      # The macOS platform's own unit tests: its keys, its input methods' replacement ranges, what NSAccessibility
-      # says of the semantics tree (roles, values, actions, notifications) and that its names are AppKit's constants',
-      # what a tray icon's click does, a notification's AppleScript.
-      - name: The macOS platform's unit tests (NSAccessibility's names against AppKit's)
-        if: success() || failure()
-        run: cargo test -p kompoz-platform --lib macos
-      # (stage 17) The media player on AVFoundation for real, the bundled fixtures (tests/media/): playback, exact and
-      # key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a playlist going on
-      # gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release; (stage 17 V6a) HLS
-      # natively, DASH and Smooth Streaming through the bridge (played, variants, subtitles, a live window, DASH
-      # events, downloads stored and played offline); (stage 17 V6d) pictures' shapes (an anamorphic clip, variants of
-      # three shapes chosen and adapted), players of other servers not waiting for each other.
-      - name: The media player on AVFoundation
-        if: success() || failure()
-        env:
-          KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test -p kompoz-media --test avfoundation_player
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer under
       # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
       # its colours checked: the bars, the green controls, the translucent band blended with the bars;
-      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut).
+      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut). (The showcase
+      # the first step built, as the Counter's above.)
       - name: The video's native layer (AVPlayerLayer under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
-          cargo build -p showcase
+          cargo build $CARGO_ARGS --all-targets
           mkdir -p target/tmp/native-layer
           KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
             target/debug/showcase > target/tmp/native-layer/showcase.log 2>&1 &
@@ -1724,18 +1714,14 @@ jobs:
           sips -s format png -s formatOptions default target/tmp/native-layer/screen.png --out target/tmp/native-layer/screen8.png > /dev/null || true
           python3 scripts/check-native-layer.py --blended --layout target/tmp/native-layer/showcase.log \
             target/tmp/native-layer/screen.png
-      # (stage 17 V6b) The system's media controls on macOS: Now Playing told a track and its state, read back from
-      # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
-      - name: The system's media controls on Now Playing
-        if: success() || failure()
-        run: cargo test -p kompoz-media-control --test now_playing
       # The macOS platform (AppKit) in real windows on the runner's display: the Counter by CI's script, the app's
       # windows, a transparent borderless one with a native menu bar, the Counter read and pressed through
       # NSAccessibility from inside the app (its elements, roles, values, a text field's selection); the windows'
       # states followed both ways (moved, resized, zoomed, minimized, full screen, focused, closed by AppKit and by
       # their states), tray icons in the status bar (their buttons and menus, a menu item chosen, an action), a
       # notification from the bare program (osascript) and from an app bundle made of it (UNUserNotificationCenter);
-      # the Counter's and the showcase's window shots their headless runs', pixel for pixel.
+      # the Counter's and the showcase's window shots their headless runs', pixel for pixel. (kompoz-platform's
+      # macos_display, the Counter's and the showcase's macos tests: the only test targets of those names.)
       - name: The macOS platform in real windows (Metal, validated)
         if: success() || failure()
         env:
@@ -1743,10 +1729,7 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: |
-          cargo test -p kompoz-platform --test macos_display
-          cargo test -p counter --test macos
-          cargo test -p showcase --test macos
+        run: cargo test $CARGO_ARGS --test macos_display --test macos
       # (stage 20) The app as VoiceOver reads it: from another process through the macOS Accessibility API
       # (AXUIElement; the runner image grants it to the runner's agent) — its window's elements, their roles, labels,
       # values, frames and parents, the element at a point, presses, a slider stepped and set, a field focused and
@@ -1762,7 +1745,7 @@ jobs:
           KOMPOZ_VOICEOVER_REQUIRED: "1"
         run: |
           scripts/macos-voiceover-setup.sh
-          cargo test -p kompoz-platform --test macos_assistive
+          cargo test $CARGO_ARGS --test macos_assistive
       - name: VoiceOver off
         if: always()
         run: pkill -x VoiceOver || true
@@ -1776,14 +1759,14 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-webview --test webview_display
+        run: cargo test $CARGO_ARGS --test webview_display
       # (macOS's file panels, free-standing: a save panel with its suggested name and folder ok-ed, an open panel for
       # images — UTType's public.image — cancelled.)
       - name: The file panels
         if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
-        run: cargo test -p kompoz-filekit --test file_dialog_display
+        run: cargo test $CARGO_ARGS --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized
         if: success() || failure()
         env:
@@ -1800,11 +1783,6 @@ jobs:
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(sips -g pixelWidth -g pixelHeight shots/before.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 360x480
           test "$(sips -g pixelWidth -g pixelHeight shots/resized.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 500x400
-      - name: The workspace's tests (the affected packages, the whole workspace on a full run)
-        if: success() || failure()
-        env:
-          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
-        run: cargo test $CARGO_ARGS --no-fail-fast
       - name: The Counter's shots, and the pictures that differ from their goldens
         if: always()
         uses: actions/upload-artifact@v4
@@ -2072,14 +2050,16 @@ jobs:
           done
 
   # (stage 20) The run's times against its kind's target (xtask/ci-times.txt: wall clock and runner minutes, from the
-  # run's own jobs as GitHub has them): over a target is a warning in the summary, never a failure (a queue's and a
-  # runner's noise). After every other job; not a required check.
+  # run's own jobs as GitHub has them): over a target is a warning in the summary, and a failure when the branch's run
+  # of the same kind before was over too (one queue's and runner's noise never fails; each run's numbers are notices
+  # of this job, read back through the API: xtask/src/budget_history.rs). After every other job; not a required check.
   ci-times:
     needs: [changes, ci-ok]
     if: always() && needs.changes.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      checks: read
       contents: read
     steps:
       - uses: actions/checkout@v7
@@ -2094,5 +2074,8 @@ jobs:
           KIND: ${{ needs.changes.outputs.kind }}
         run: |
           gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$RUNNER_TEMP/jobs.json"
-          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" | tee "$RUNNER_TEMP/times.txt"
-          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" > "$RUNNER_TEMP/times.txt" || status=$?
+          cat "$RUNNER_TEMP/times.txt"
+          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"

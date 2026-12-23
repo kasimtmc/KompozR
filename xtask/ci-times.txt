@@ -65,8 +65,10 @@ assume windows-tests (rest)       42
 assume windows-display            54
 assume windows-dist               50
 
-# target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary (the queue and a runner's
-# load are noise; a target only goes down by a commit, or up with its reason in the commit message).
+# target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary, and a failure when the run
+# of the same kind before it on the branch (or its earlier attempt) was over too — the wall and the runner minutes each
+# on their own (one run's queue and runners' load are noise; xtask/src/budget_history.rs). A target only goes down by a
+# commit, or up with its reason in the commit message.
 # - full: everything (main, a tag, by hand; a change to the core, the build, the workflow): the time before.
 # - platform: an OS job runs (Windows', macOS', Android's, cross, the Linux display's, the packages'): a changed
 #   package carries that OS's code (kompoz-webview: 20 jobs, estimated 184 and 800 with msrv and api, 840 the
@@ -78,6 +80,19 @@ assume windows-dist               50
 #   minutes); 180, then 220 with the msrv and api jobs (their ~35, ~38 with cargo-semver-checks).
 # - docs: the docs checks only.
 # - other: a job's own files only (the editors' extensions, a script).
+# Measured on runners (cargo xtask affected --times on each run's jobs; wall and runner minutes), next to the targets:
+# - docs: run 50698350187 (2026-12-20, a docs-only change): wall 2, runner 2 (target 10, 10).
+# - packages: run 51227153804 (2026-12-23, one line of kompoz-sonner: 9 jobs, beside the full run below): wall 68,
+#   runner 238 — over the runner target 220 (web-gpu 66 in Firefox and 43 in Chrome, linux 44, gpu 33, api 18,
+#   msrv 12; estimated 59, 198).
+# - full: run 51225919840 (2026-12-23, one line of kompoz-ui: every job): wall 141, runner 915 — over the runner target
+#   900 (macOS 139 of it, failed in its doctests on a restored cache; it passes in about the same time).
+# Made shorter (s20-budgets): the renderer built optimized in tests (kompoz-gpu at opt-level 2 in the dev profile, its
+# blur and shadow tests 147 s and 132 s down to 41 s and 30 s), the showcase without doctests, macOS' steps on one
+# package selection (no rebuild between them, no test run twice), windows-display's apps from the tests' builds:
+# - packages: run 51356017629 (2026-12-23, the same kind of change): wall 53, runner 167 (target 75, 220).
+# - full: run 51355923810 (2026-12-23, every job): wall 109, runner 822 (target 240, 900; its android-emulator job's
+#   first attempt failed on the emulator's snapshot, its rerun passed).
 target full      240   900
 target platform  240   840
 target packages   75   220

@@ -11,6 +11,11 @@ publish = false
 [lints]
 workspace = true
 
+# (stage 20) No doctests: the app has none, and rustdoc looking through its library for them took 4 minutes on Linux
+# and 7 on macOS on every run that tests it.
+[lib]
+doctest = false
+
 [dependencies]
 # (the showcase shows every library)
 kompoz = { path = "../../crates/core/kompoz", features = ["full"] }

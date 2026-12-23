@@ -226,12 +226,72 @@ fn args(parts: &[&[&str]]) -> Vec<String> {
     parts.iter().flat_map(|p| p.iter().map(|a| a.to_string())).collect()
 }
 
-/// (stage 18) The own decoders' steps held to what each expected (`own: <file> <mode>: expect …` in the app's log,
-/// then the engines' "KompozR's <mime> decoder (…)" lines until the next step): what each step's decoders were.
+/// The format the app's log is read in: each line's time in microseconds since 1970, its process and thread.
+const LOG_FORMAT: [&str; 6] = ["-v", "threadtime", "-v", "epoch", "-v", "usec"];
+
+/// The main log buffer's size as `logcat -G` takes it (`256K`, `16M`), from `logcat -g`; None where it isn't said.
+fn log_buffer(o: &Options) -> Option<String> {
+    let out = adb_output(o, &["logcat", "-b", "main", "-g"], None).ok()?;
+    buffer_size(&String::from_utf8_lossy(&out))
+}
+
+/// `main: ring buffer is 256 KiB (…)` (or `256Kb`, `2 MiB`) as `256K`, `2M`.
+fn buffer_size(said: &str) -> Option<String> {
+    let rest = said.split_once("ring buffer is ")?.1;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    let unit = rest[digits.len()..].trim_start().chars().next()?;
+    let n: u64 = digits.parse().ok()?;
+    match unit.to_ascii_uppercase() {
+        'K' => Some(format!("{n}K")),
+        'M' => Some(format!("{n}M")),
+        'B' if n >= 1024 => Some(format!("{}K", n / 1024)),
+        _ => None,
+    }
+}
+
+/// A line of [`LOG_FORMAT`]'s time: microseconds since 1970.
+fn micros(line: &str) -> Option<u64> {
+    let (seconds, fraction) = line.split_whitespace().next()?.split_once('.')?;
+    let fraction = format!("{fraction:0<6}");
+    Some(seconds.parse::<u64>().ok()? * 1_000_000 + fraction.get(..6)?.parse::<u64>().ok()?)
+}
+
+/// The streamed copy of the app's log and the device's dump of it at the end, as one log in the order of the lines'
+/// times: either copy may lack lines the other has (a streaming reader's lines skipped, the buffer's oldest pruned),
+/// and a line written after another — the step's line before its player is made, its decoder's after — has a later
+/// time whichever copy it came from.
+fn merged(streamed: &str, dumped: &str) -> String {
+    let mut seen = std::collections::HashSet::new();
+    let mut lines: Vec<(u64, usize, &str)> = Vec::new();
+    for line in streamed.lines().chain(dumped.lines()) {
+        let line = line.trim_end();
+        if let Some(t) = micros(line)
+            && seen.insert(line)
+        {
+            lines.push((t, lines.len(), line));
+        }
+    }
+    lines.sort_unstable();
+    lines.iter().map(|(_, _, l)| format!("{l}\n")).collect()
+}
+
+/// (stage 18) The own decoders' steps held to what each expected (`own #<n>: <file> <mode>: expect …` in the app's
+/// log, numbered from 1, then the engines' "KompozR's <mime> decoder (…)" lines until the next step): what each
+/// step's decoders were. A step's number missing is a line the log lost, said as such: its decoders would be the step
+/// before's.
 fn own_decoders_as_expected(log: &str) -> Result<Vec<String>, String> {
     let mut steps: Vec<(String, String, Vec<String>)> = Vec::new();
     for line in log.lines() {
-        if let Some((_, step)) = line.split_once("media check: own: ") {
+        if let Some((_, step)) = line.split_once("media check: own #") {
+            let (n, step) = step.split_once(": ").unwrap_or((step, ""));
+            let n: usize = n.trim().parse().map_err(|_| format!("a step's number unread: {line}"))?;
+            if n != steps.len() + 1 {
+                return Err(format!(
+                    "the log lost the line of KompozR's own decoders' step {} (the next read is step {n}: {step}); \
+                     its decoders can't be told from the step before's",
+                    steps.len() + 1
+                ));
+            }
             let (what, expect) = step.split_once(": expect ").unwrap_or((step, ""));
             steps.push((what.trim().to_string(), expect.trim().to_string(), Vec::new()));
         } else if let Some((_, decoder)) = line.split_once("media player: KompozR's ")
@@ -435,6 +495,11 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     }
     let (stream_seen, stream_stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
     let stream_port = server(Files::Folder(streams), stream_seen.clone(), stream_stop.clone())?;
+    // (the main log buffer large enough for the whole run, nothing of it pruned; the device's own size back after)
+    let buffer = log_buffer(o);
+    if buffer.is_some() {
+        let _ = adb(o, &["logcat", "-b", "main", "-G", "16M"]);
+    }
     let result = (|| {
         adb(o, &["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")])?;
         adb(o, &["reverse", &format!("tcp:{stream_port}"), &format!("tcp:{stream_port}")])?;
@@ -470,11 +535,14 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         let import = if o.engine.as_deref() == Some("exoplayer") { "1" } else { "''" };
         adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", import])?;
         adb(o, &["logcat", "-c"])?;
-        // (the app's log kept from its start: a long run's first lines may leave the device's buffer)
+        // (the app's log kept from its start: a long run's first lines may leave the device's buffer — so the main
+        // buffer is made large for the run, and a copy streamed beside it)
         let kept = std::env::temp_dir().join(format!("kompoz-media-log-{}.txt", std::process::id()));
         let file = std::fs::File::create(&kept).map_err(|e| format!("{}: {e}", kept.display()))?;
         let mut logcat = super::adb_command(o)
-            .args(["logcat", "-v", "brief", "-s", "kompoz:*"])
+            .args(["logcat"])
+            .args(LOG_FORMAT)
+            .args(["-s", "kompoz:*"])
             .stdout(file)
             .spawn()
             .map_err(|e| format!("adb logcat: {e}"))?;
@@ -482,15 +550,23 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         let followed = follow(o);
         let _ = logcat.kill();
         let _ = logcat.wait();
-        let log = std::fs::read_to_string(&kept).unwrap_or_default();
+        let streamed = std::fs::read_to_string(&kept).unwrap_or_default();
         let _ = std::fs::remove_file(&kept);
         followed?;
+        let mut dump = vec!["logcat", "-d"];
+        dump.extend(LOG_FORMAT);
+        dump.extend(["-s", "kompoz:*"]);
+        let dumped = String::from_utf8_lossy(&adb_output(o, &dump, None).unwrap_or_default()).into_owned();
+        let log = merged(&streamed, &dumped);
         for step in own_decoders_as_expected(&log)? {
             println!("media check: {step}");
         }
         resumed_by_play_key(o)
     })();
     let _ = adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", "''"]);
+    if let Some(size) = &buffer {
+        let _ = adb(o, &["logcat", "-b", "main", "-G", size]);
+    }
     stop.store(true, Ordering::Relaxed);
     stream_stop.store(true, Ordering::Relaxed);
     println!(
@@ -706,11 +782,11 @@ mod tests {
 
     #[test]
     fn the_own_decoders_steps_are_held_to_what_they_expect() {
-        let log = "I/kompoz: media check: own: a.webm PREFER: expect KompozR's\n\
+        let log = "I/kompoz: media check: own #1: a.webm PREFER: expect KompozR's\n\
                    I/kompoz: media player: KompozR's video/x-vnd.on2.vp9 decoder (ExoPlayer)\n\
                    I/kompoz: media check: frame 0\n\
-                   I/kompoz: media check: own: a.webm ON: expect the device's\n\
-                   I/kompoz: media check: own: b.mkv ON: expect either\n\
+                   I/kompoz: media check: own #2: a.webm ON: expect the device's\n\
+                   I/kompoz: media check: own #3: b.mkv ON: expect either\n\
                    I/kompoz: media player: KompozR's video/av01 decoder (MediaCodec engine)\n\
                    I/kompoz: media check: own: done\n\
                    I/kompoz: media player: KompozR's audio/opus decoder (ExoPlayer)\n";
@@ -722,6 +798,40 @@ mod tests {
         let wrong = log.replace("b.mkv ON: expect either", "b.mkv ON: expect the device's");
         assert!(own_decoders_as_expected(&wrong).is_err());
         assert!(own_decoders_as_expected("I/kompoz: media check: passed\n").is_err());
+        // (a step's line lost: said as such, not its decoders given to the step before — run 51160047367's flake)
+        let lost = log.replace("I/kompoz: media check: own #2: a.webm ON: expect the device's\n", "");
+        assert!(
+            own_decoders_as_expected(&lost).unwrap_err().contains("lost the line of KompozR's own decoders' step 2")
+        );
+    }
+
+    #[test]
+    fn the_two_copies_of_the_log_make_one_in_time_order() {
+        // (run 51160047367: the streamed copy without the step's line, which the dump has)
+        let step = "1766439470.724000  3567  3567 I kompoz  : kompoz: media check: own #23: sw-vp9-p2.webm PREFER: \
+                    expect KompozR's";
+        let decoder = "1766439470.781000  3567  4371 I kompoz  : kompoz: media player: KompozR's video/x-vnd.on2.vp9 \
+                       decoder (ExoPlayer)";
+        let before = "1766439470.187000  3567  3567 I kompoz  : kompoz: media check: own #22: sw-av1.mkv OFF: expect \
+                      the device's";
+        let streamed = format!("--------- beginning of main\n{before}\n{decoder}\n");
+        let dumped = format!("{before}\n{step}\n{decoder}\n");
+        assert_eq!(merged(&streamed, &dumped), format!("{before}\n{step}\n{decoder}\n"));
+        // (and the other way round: the dump's oldest lines pruned, the stream has them)
+        assert_eq!(merged(&dumped, &format!("{decoder}\n")), format!("{before}\n{step}\n{decoder}\n"));
+        assert_eq!(micros("  1766439470.5  1  2 I kompoz: x"), Some(1_766_439_470_500_000));
+        assert_eq!(micros("--------- beginning of main"), None);
+    }
+
+    #[test]
+    fn the_log_buffers_size_is_read() {
+        assert_eq!(
+            buffer_size("main: ring buffer is 256 KiB (85 KiB consumed, 85 KiB readable), max entry is 5120 B"),
+            Some("256K".into())
+        );
+        assert_eq!(buffer_size("main: ring buffer is 2Mb (1Mb consumed), max entry is 5120b"), Some("2M".into()));
+        assert_eq!(buffer_size("main: ring buffer is 262144 B (…)"), Some("256K".into()));
+        assert_eq!(buffer_size("logcat: unknown"), None);
     }
 
     #[test]

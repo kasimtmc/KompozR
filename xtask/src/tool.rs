@@ -145,7 +145,18 @@ pub(crate) fn arguments(root: &Path, command: &str, args: &[&str]) -> Vec<String
 
 /// xtask's `command` run by the tool, in the workspace (this checkout its KompozR: `KOMPOZR_SOURCE`).
 pub(crate) fn run(root: &Path, command: &str, args: &[&str]) -> Result<(), String> {
+    run_with(root, command, args, &[])
+}
+
+/// [`run`] with these environment variables set for the tool.
+pub(crate) fn run_with(
+    root: &Path,
+    command: &str,
+    args: &[&str],
+    vars: &[(&str, &std::ffi::OsStr)],
+) -> Result<(), String> {
     let mut c = self::command(root)?;
+    c.envs(vars.iter().copied());
     // (`new` is run in the caller's folder: its `--path` is relative to it, as `cargo xtask new` took it)
     let cwd = if command == "new" { std::env::current_dir().map_err(|e| e.to_string())? } else { root.to_path_buf() };
     let status = c

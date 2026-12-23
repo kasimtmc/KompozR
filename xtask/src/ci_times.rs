@@ -13,10 +13,13 @@
 //! `cargo xtask affected` estimates a selection's time from the `before` medians (the wall: the longest chain of jobs,
 //! the changes job first; the runner: the sum), against its kind's target. `cargo xtask affected --times <jobs.json>
 //! --kind <kind>` measures a run (`gh run view <id> --json jobs`: the first job's start to the last one's end; the jobs'
-//! minutes summed) against the target: over it is a warning (`::warning::`), never a failure — a runner's queue and
-//! load are noise —, as the budgets' build time is (budgets.rs). CI's ci-times job runs it last and puts the numbers
-//! in the run's summary.
+//! minutes summed) against the target. A runner's queue and load are noise, so an excess fails only when it is repeated,
+//! as the budgets' build time does (budget_history.rs): over the target is a warning (`::warning::`), and a failure
+//! when the run of the same kind before it on the branch (or this run's earlier attempt) was over too — the wall and
+//! the runner minutes each on their own (`ci-times <kind> wall`, `ci-times <kind> runner`). CI's ci-times job runs it
+//! last, prints each measurement as the notice the next run reads, and puts the numbers in the run's summary.
 
+use crate::budget_history::{Measure, Verdict};
 use crate::package::json::Json;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -147,29 +150,39 @@ pub(crate) fn measure(run: &Json) -> Option<(f64, f64)> {
     (first <= last).then(|| ((last - first) as f64 / 60.0, runner as f64 / 60.0))
 }
 
-/// A run's times against its kind's target: the report (for the summary), with `::warning::` lines where over.
-pub(crate) fn check_run(times: &Times, run: &Json, kind: &str) -> Result<String, String> {
+/// A run's times against its kind's target, each decided by `judge` (on CI [`crate::budget_history::judge`]): the
+/// report (for the summary, with `::warning::` lines where over once), and the repeated excesses (failures).
+pub(crate) fn check_run(
+    times: &Times,
+    run: &Json,
+    kind: &str,
+    judge: impl Fn(&Measure) -> Verdict,
+) -> Result<(String, Vec<String>), String> {
     let (wall, runner) = measure(run).ok_or("ci-times: no job of the run has its times")?;
     let (target_wall, target_runner) =
         *times.targets.get(kind).ok_or_else(|| format!("{FILE}: no target for the kind {kind:?}"))?;
     let mut out = String::new();
+    let mut failures = Vec::new();
     let _ = writeln!(
         out,
         "CI's time ({kind}): wall {wall:.0} min (target {target_wall:.0}), runner {runner:.0} min (target {target_runner:.0})"
     );
-    if wall > target_wall {
-        let _ = writeln!(
-            out,
-            "::warning::CI's wall time {wall:.0} min is over the {kind} target {target_wall:.0} ({FILE})"
-        );
+    for (what, minutes, target) in [("wall", wall, target_wall), ("runner", runner, target_runner)] {
+        // (whole minutes, as the summary says them)
+        let m = Measure { key: format!("ci-times {kind} {what}"), value: minutes.round(), limit: target };
+        let over = format!("CI's {what} time {minutes:.0} min is over the {kind} target {target:.0} ({FILE})");
+        match judge(&m) {
+            Verdict::Within => {}
+            Verdict::Warning(why) => {
+                let _ = writeln!(out, "::warning::{over}: {why}");
+            }
+            Verdict::Failure(why) => {
+                let _ = writeln!(out, "{over}, {why}: a repeated excess");
+                failures.push(format!("{over}, {why}: a repeated excess"));
+            }
+        }
     }
-    if runner > target_runner {
-        let _ = writeln!(
-            out,
-            "::warning::CI's runner time {runner:.0} min is over the {kind} target {target_runner:.0} ({FILE})"
-        );
-    }
-    Ok(out)
+    Ok((out, failures))
 }
 
 #[cfg(test)]
@@ -206,11 +219,25 @@ mod tests {
         )
         .unwrap();
         assert_eq!(measure(&run), Some((35.0, 40.0)));
+        // (the history as each case has it: none before, within before, over before)
+        let none: fn(&Measure) -> Verdict = |m| crate::budget_history::decide(m, Ok(None));
+        let within: fn(&Measure) -> Verdict = |m| crate::budget_history::decide(m, Ok(Some((false, "run 1".into()))));
+        let over: fn(&Measure) -> Verdict = |m| crate::budget_history::decide(m, Ok(Some((true, "run 1".into()))));
         let times = Times::parse("target docs 40 50\n").unwrap();
-        assert!(!check_run(&times, &run, "docs").unwrap().contains("::warning::"));
-        assert!(check_run(&times, &run, "docs").is_ok());
+        let (report, failures) = check_run(&times, &run, "docs", over).unwrap();
+        assert!(!report.contains("::warning::") && failures.is_empty());
         let times = Times::parse("target docs 10 10\n").unwrap();
-        assert_eq!(check_run(&times, &run, "docs").unwrap().matches("::warning::").count(), 2);
+        for once in [none, within] {
+            let (report, failures) = check_run(&times, &run, "docs", once).unwrap();
+            assert_eq!(report.matches("::warning::").count(), 2);
+            assert!(failures.is_empty());
+        }
+        let (_, failures) = check_run(&times, &run, "docs", over).unwrap();
+        assert_eq!(failures.len(), 2);
+        assert!(failures[0].contains("wall") && failures[1].contains("runner"));
+        // (only the runner minutes over)
+        let times = Times::parse("target docs 40 10\n").unwrap();
+        assert_eq!(check_run(&times, &run, "docs", over).unwrap().1.len(), 1);
     }
 
     #[test]

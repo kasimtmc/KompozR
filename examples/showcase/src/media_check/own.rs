@@ -14,8 +14,9 @@
 //!   decoder's (`OFF`), 10 dB of loudness, an exact seek; an Opus with a silence in it skipped.
 //!
 //! Which decoder ran is told by the engines' log ("KompozR's … decoder (ExoPlayer)" or "(MediaCodec engine)"); each
-//! step logs first what it expects ("own: <file> <mode>: expect KompozR's" / "the device's" / "either"), and the
-//! xtask holds each step's decoders to it.
+//! step logs first, numbered, what it expects ("own #<n>: <file> <mode>: expect KompozR's" / "the device's" /
+//! "either"), on this thread before its player is made, and the xtask holds each step's decoders to it (the number
+//! tells it a step whose line its log lost, whose decoders would otherwise be the step before's).
 
 use super::engine::{open, picture, seek, until};
 use super::say;
@@ -28,6 +29,7 @@ use kompoz::media_engine::{
 use kompoz::runtime::clock::Instant;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 macro_rules! ensure {
     ($cond:expr, $($why:tt)+) => {
@@ -88,8 +90,12 @@ fn expect(name: &str, mode: ExtensionRendererMode, ours: Option<bool>) {
         Some(false) => "the device's",
         None => "either",
     };
-    say(&format!("own: {name} {}: expect {what}", mode_name(mode)));
+    let n = STEP.fetch_add(1, Ordering::Relaxed) + 1;
+    say(&format!("own #{n}: {name} {}: expect {what}", mode_name(mode)));
 }
+
+/// The steps logged so far (numbered from 1 on each run of [`steps`]).
+static STEP: AtomicUsize = AtomicUsize::new(0);
 
 fn player(mode: ExtensionRendererMode) -> MediaPlaybackState {
     kompoz::named_args!(create_media_playback_state(extension_renderer_mode = mode))
@@ -98,6 +104,7 @@ fn player(mode: ExtensionRendererMode) -> MediaPlaybackState {
 /// The steps, on the fixtures in `base` (a folder, ending in `/`).
 pub async fn steps(base: &str, platform: &Platform, mediacodec: bool) -> Result<(), String> {
     say(&format!("KompozR's own decoders in the {} engine", if mediacodec { "MediaCodec" } else { "ExoPlayer" }));
+    STEP.store(0, Ordering::Relaxed);
     pictures(base, platform, mediacodec).await?;
     playing(base, platform).await?;
     sounds(base).await?;
