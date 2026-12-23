@@ -1949,8 +1949,9 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   layer where KompozR draws into it (Windows; on Android the frames of KompozR's decoders), not where the platform's
   decoder shows its frames itself.
 
-The export runs on Android (MediaCodec and MediaMuxer); other platforms tell the listener's `on_error` it isn't
-supported there yet (see the limits).
+The export runs on Android (MediaCodec and MediaMuxer), Linux (GStreamer), Windows (Media Foundation's source reader,
+encoders and sink writer) and macOS (AVFoundation's AVAssetReader and AVAssetWriter, VideoToolbox's and AudioToolbox's
+encoders); other platforms tell the listener's `on_error` it isn't supported there yet (see the limits).
 
 ## mpv in the window
 

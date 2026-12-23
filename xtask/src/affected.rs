@@ -424,11 +424,16 @@ pub(crate) const JOBS: &[Job] = &[
         ],
     },
     // Windows in four jobs side by side: clippy; the workspace's tests in three shards (the showcase's headless
-    // pictures in one); the app in real windows and Direct3D 11's WARP; the showcase packaged by windows-dist.
+    // pictures in one; the exports on Media Foundation in another); the app in real windows and Direct3D 11's WARP;
+    // the showcase packaged by windows-dist.
     Job { name: "windows-clippy", covers: &[Covers::Carries(Windows), Covers::Workspace(Windows)] },
     Job {
         name: "windows-tests",
-        covers: &[Covers::Carries(Windows), Covers::Workspace(Windows), Covers::Packages(Windows, &["showcase"])],
+        covers: &[
+            Covers::Carries(Windows),
+            Covers::Workspace(Windows),
+            Covers::Packages(Windows, &["showcase", "kompoz-media"]),
+        ],
     },
     Job {
         name: "windows-display",

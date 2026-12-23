@@ -5,8 +5,9 @@
 //! composition's timeline, speed, effects drawn on the GPU, sound mixed and stretched — is the transformer's, the
 //! same on every platform.
 //!
-//! kompoz-platform sets it where the platform has one ([`set_export_platform`]: Android's MediaCodec and
-//! MediaMuxer, Linux's GStreamer); elsewhere the transformer fails with an error saying the platform can't export.
+//! kompoz-media sets it as the platform starts where the platform has one ([`set_export_platform`]: Android's
+//! MediaCodec and MediaMuxer, Linux's GStreamer, Windows' Media Foundation, macOS' AVFoundation); elsewhere the
+//! transformer fails with an error saying the platform can't export.
 
 use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata, VideoColor};
 use std::sync::{Arc, RwLock};

@@ -121,7 +121,7 @@ kompoz-graphics = { path = "../../core/kompoz-graphics" }
 kompoz-media-dash = { path = "../kompoz-media-dash" }
 kompoz-media-hls = { path = "../kompoz-media-hls" }
 kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
-# (stage 20) The media transformer over the platform's exports (tests/gstreamer_export.rs)
+# (stage 20) The media transformer over the platform's exports (tests/gstreamer_export.rs, tests/platform_export.rs)
 kompoz-media-transformer = { path = "../kompoz-media-transformer" }
 
 # (stage 17) The media player on Linux's engine, GStreamer, for real (fixtures made with gst-launch-1.0, the sound
@@ -153,6 +153,14 @@ harness = false
 [[test]]
 name = "media_foundation_player"
 harness = false
+
+# (stage 20) The media transformer's exports on the desktop platforms' own decoders and encoders, for real: Media
+# Foundation's on Windows, AVFoundation's (VideoToolbox, AudioToolbox) on macOS — the bundled clip trimmed and
+# exported to H.264 and AAC in MP4, then to HEVC (H.264 where the platform has no HEVC encoder: the transformer's
+# fallback), each output checked by its boxes and decoded again (skipped without an H.264 or AAC encoder unless
+# KOMPOZ_EXPORT_REQUIRED=1; other platforms skip it).
+[[test]]
+name = "platform_export"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2 = "0.6.5"
