@@ -1160,6 +1160,15 @@ impl Gen<'_, '_> {
             if cast.is_some() {
                 self.pop_scope();
             }
+            // ((stage 20) a member lending its value — `entry?.clipMetadata()`'s `&ClipMetadata` —: owned, as the
+            // closure's value outlives its parameter)
+            let mut inner = inner.owned(span);
+            // ((stage 20) another of Rust's integer types, `itemCount()`'s `usize`: Kotlin's `Int`, which a `?:`
+            // default is)
+            if inner.ty == Ty::OtherInt {
+                let ts = super::cast_operand(inner.ts);
+                inner = Out::plain(quote_spanned!(span=> (#ts as i32)), Ty::Int);
+            }
             let ts = inner.ts;
             // (a suspending call: Kotlin's safe call is no function, it suspends with the coroutine)
             if self.in_async && self.awaits > awaits {
@@ -1489,7 +1498,11 @@ impl Gen<'_, '_> {
                 let out = self.emit(&c, target, args, loc, &name.name);
                 self.elem_hint = saved;
                 self.owner_arg = saved_owner;
-                return out;
+                // ((stage 20) a value the member lends, `&ClipMetadata`: owned where it outlives the receiver)
+                return match c.item {
+                    Some(i) if !c.suspend => out.of_member(i.ret),
+                    _ => out,
+                };
             }
         }
         // A value of a known type: a kt shim's member through its trait, or a member extension of an implicit
@@ -1515,6 +1528,23 @@ impl Gen<'_, '_> {
             }
             if let Some((r, items)) = self.scoped_member(&recv.ty, &name.name) {
                 return self.scoped_call(recv, &r, &items, args, loc, name);
+            }
+            // ((stage 20) `launch { }`/`async { }` on a value of a type without it — an `ApplicationScope` —: that error,
+            // its lambda still the coroutine Kotlin's builder runs, so its suspending calls aren't errors of their own)
+            if matches!(name.name.as_str(), "launch" | "async")
+                && let Some(l) = args.last().and_then(|a| a.value.lambda())
+            {
+                let t = super::record::kotlin_ty(&recv.ty);
+                self.error(
+                    loc,
+                    format!(
+                        "`{}` isn't `{t}`'s: launch a coroutine on a `CoroutineScope` (`rememberCoroutineScope()`, \
+                         `LaunchedEffect`'s)",
+                        name.name
+                    ),
+                );
+                let _ = self.lambda_coroutine(l, Some(&name.name));
+                return Out::plain(quote_spanned!(span=> ::core::unreachable!()), Ty::Unknown);
             }
             return self.as_written(recv, name, args, loc);
         }

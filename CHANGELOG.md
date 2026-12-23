@@ -203,6 +203,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ### Fixes
 
+- Kotlin (Konrul's reports): `scope.launch { }` on a value that has no `launch` (an `ApplicationScope` parameter
+  named `scope`) is that error, "`launch` isn't `ApplicationScope`'s: launch a coroutine on a `CoroutineScope`", where
+  it was "`getClipEntry` suspends: call it from a coroutine" for each suspending call in its lambda (the lambda was
+  taken as a plain one run in place); its lambda is a coroutine still. A `launch { }`/`async { }` with no receiver in
+  a builder's block (`LaunchedEffect`, `launch`, `async`, `produceState`, `withContext`, `withTimeout`), in a lambda
+  inside it too (`xs.forEach { launch { … } }`), is a child of that block's coroutine, as Kotlin's
+  `suspend CoroutineScope.() -> …` makes it: the block's body runs in a `coroutineScope` whose scope those calls are
+  on (they were a bare `launch(…)` rustc didn't find, or "`delay` suspends, in a lambda `launch` doesn't run in the
+  coroutine").
+- Kotlin: a value a member lends (`entry.clipMetadata()`'s `&ClipMetadata`, `getItemAt`'s `Option<&ClipItem>`) is
+  owned where it outlives what lends it: in a `?.` chain (`entry?.clipMetadata()?.isSensitive() ?: false` was rustc's
+  E0515, the safe call's closure returning a borrow of its parameter), a `?.let { it.clipMetadata() }`, a function's
+  result and a property's value; used where it is otherwise (`entry.clipMetadata().isSensitive()`).
 - `cargo xtask android media-check`: KompozR's own decoders' steps no longer take the next step's decoder (CI run
   51160047367, ExoPlayer: "sw-av1.mkv OFF: the device's expected, KompozR's decoders: [vp9 (ExoPlayer)]" while the
   app said "passed"). The check read a copy of the app's log streamed by a second `adb logcat`, and that copy lacked

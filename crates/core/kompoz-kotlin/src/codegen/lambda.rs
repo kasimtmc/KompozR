@@ -37,6 +37,7 @@ use super::stmt::Tail;
 use super::{CaptureFrame, Gen, LambdaCx, respan};
 use crate::ast::*;
 use crate::index::LambdaKind;
+use crate::pos::Loc;
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 
@@ -107,6 +108,28 @@ impl Gen<'_, '_> {
             crossinline: None,
         };
         self.lambda_with(l, &unknown, None, call_label, transform_wraps, true)
+    }
+
+    /// A lambda Kotlin runs as a coroutine of its own whatever its callee is told to be (`launch { }`'s, `async { }`'s
+    /// on a value KompozR finds no such method of): an `async` block, its body suspending.
+    pub(crate) fn lambda_coroutine(&mut self, l: &Lambda, call_label: Option<&str>) -> TokenStream {
+        let coroutine = LInfo {
+            kind: LambdaKind::Future,
+            inputs: Vec::new(),
+            output: String::new(),
+            receiver: None,
+            receiver_value: None,
+            suspend: true,
+            boxed: false,
+            stored: true,
+            measure_policy: false,
+            typed: false,
+            twin: false,
+            file_inline: false,
+            snapshot_block: false,
+            crossinline: None,
+        };
+        self.lambda_with(l, &coroutine, None, call_label, false, true)
     }
 
     fn lambda_with(
@@ -365,9 +388,44 @@ impl Gen<'_, '_> {
         // (one run in place in a coroutine — Kotlin's inline function's — suspends with it when its body does)
         let in_place = was_async && !suspend && !info.stored;
         let awaits_before = self.awaits;
+        // ((stage 20) a coroutine builder's block — `LaunchedEffect`'s, `launch`'s, `produceState`'s… — is Kotlin's
+        // `suspend CoroutineScope.() -> …`: a `launch { }`/`async { }` in it with no receiver launches a child of its
+        // coroutine. KompozR's builders take a future: the block's body runs in a `coroutineScope` of its own then,
+        // whose scope is the receiver those calls take, the coroutine ending when its children do, as Kotlin's)
+        let builder_scope = (suspend
+            && call_label.is_some_and(|c| SCOPED_BUILDERS.contains(&c))
+            && launches_without_receiver(&l.body))
+        .then(|| {
+            let name =
+                if self.receivers.is_empty() { "this".to_string() } else { format!("this{}", self.receivers.len()) };
+            self.receivers.push(ImplicitReceiver {
+                rust: name.clone(),
+                ty: "CoroutineScope".to_string(),
+                value: Ty::named("CoroutineScope"),
+                labels: labels.clone(),
+                depth: boundary,
+                by_ref: false,
+                by_mut: false,
+                owned_used: Default::default(),
+            });
+            proc_macro2::Ident::new(&name, span)
+        });
         // (a suspend lambda's value too: `async { 7 }` gives 7, `launch { }` nothing)
         let tail = if known.is_some_and(|k| k.unit_output()) { Tail::Unit } else { Tail::Value(result) };
         let body = self.stmts(&l.body.stmts, tail);
+        let body = match &builder_scope {
+            Some(scope) => {
+                let f = crate::index::lookup("coroutineScope")
+                    .iter()
+                    .find(|i| i.kind == crate::index::Kind::Function && i.owner.is_empty())
+                    .map_or_else(
+                        || quote_spanned!(span=> coroutine_scope),
+                        |i| super::respan(self.item_path(i, span), span),
+                    );
+                quote_spanned!(span=> #f(move |#scope| async move { let _ = &#scope; #body }).await)
+            }
+            None => body,
+        };
         if let Some((used, one)) = implicit_it {
             let t = typed(first_input);
             if used.get() {
@@ -855,4 +913,56 @@ fn mentions(tokens: &TokenStream, ident: &proc_macro2::Ident) -> bool {
         proc_macro2::TokenTree::Group(g) => mentions(&g.stream(), ident),
         _ => false,
     })
+}
+
+/// (stage 20) Kotlin's coroutine builders whose block is a `suspend CoroutineScope.() -> …` (`ProduceStateScope`'s,
+/// a `CoroutineScope`) while KompozR's take a future: see `builder_scope` in [`Gen::lambda_with`].
+const SCOPED_BUILDERS: &[&str] =
+    &["LaunchedEffect", "launch", "async", "produceState", "withContext", "withTimeout", "withTimeoutOrNull"];
+
+/// Whether `body` calls `launch { }` or `async { }` with no receiver written, in it or in a lambda inside it that
+/// gives no `CoroutineScope` of its own (one of a builder above, of `coroutineScope { }`, of `with(scope) { }`, of
+/// `scope.run { }` and `scope.apply { }`: its `launch` is that scope's).
+fn launches_without_receiver(body: &Block) -> bool {
+    let lambdas = |args: &[Arg], trailing: &Option<Box<Lambda>>| -> Vec<Loc> {
+        args.iter()
+            .filter_map(|a| match &a.value.kind {
+                ExprKind::Lambda(l) => Some(l.loc),
+                _ => None,
+            })
+            .chain(trailing.as_ref().map(|l| l.loc))
+            .collect()
+    };
+    // (the lambdas whose receiver may be a scope)
+    let mut scoped: Vec<Loc> = Vec::new();
+    super::generics::walk_block(body, &mut |e| {
+        if let ExprKind::Call { callee, args, trailing_lambda, .. } = &e.kind {
+            let gives_scope = match &callee.kind {
+                ExprKind::Name(n) => {
+                    SCOPED_BUILDERS.contains(&n.name.as_str())
+                        || matches!(n.name.as_str(), "with" | "coroutineScope" | "supervisorScope")
+                }
+                ExprKind::Member { name, .. } => {
+                    SCOPED_BUILDERS.contains(&name.name.as_str()) || matches!(name.name.as_str(), "run" | "apply")
+                }
+                _ => false,
+            };
+            if gives_scope {
+                scoped.extend(lambdas(args, trailing_lambda));
+            }
+        }
+    });
+    let inside = |at: Loc| scoped.iter().any(|l| l.start <= at.start && at.end <= l.end);
+    let mut found = false;
+    super::generics::walk_block(body, &mut |e| {
+        if let ExprKind::Call { callee, args, trailing_lambda, .. } = &e.kind
+            && let ExprKind::Name(n) = &callee.kind
+            && matches!(n.name.as_str(), "launch" | "async")
+            && !lambdas(args, trailing_lambda).is_empty()
+            && !inside(e.loc)
+        {
+            found = true;
+        }
+    });
+    found
 }

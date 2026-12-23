@@ -411,3 +411,84 @@ fun k(a: String?, b: String?): String = a ?: b ?: \"-\"
     // (a chain of elvis operators, the middle operand nullable: each its own, the last value the default)
     assert!(rust.contains("\"-\""), "{rust}");
 }
+
+#[test]
+fn coroutine_builders_suspend_in_any_lambda() {
+    // (stage 20, Konrul's) a `launch { }`/`async { }` inside another lambda — an effect's callback, a click — is a
+    // coroutine: its calls to suspending functions are no error; nested either way with the other builders
+    // (`withContext`, `coroutineScope`, `LaunchedEffect`, `produceState`, a flow's `collect`, a `suspend` lambda
+    // parameter); a lambda kept in a coroutine is none
+    let text = "\
+@Kompozable
+fun Watch(app: ApplicationScope) {
+    val scope = rememberCoroutineScope()
+    val clip = LocalClipboard.current
+    ClipboardChangedEffect {
+        scope.launch {
+            val entry = clip.getClipEntry()
+        }
+        scope.async { clip.getClipEntry() }
+    }
+    Button(onClick = {
+        scope.launch {
+            withContext(Dispatchers.Default) { delay(1) }
+            coroutineScope {
+                launch { delay(2) }
+                async { delay(3) }
+            }
+            listOf(1, 2).forEach { delay(4) }
+            snapshotFlow { 1 }.collect { delay(5) }
+        }
+    }) { Text(\"a\") }
+    LaunchedEffect(Unit) {
+        listOf(1).forEach { launch { delay(6) } }
+        val f = { scope.launch { delay(7) } }
+        f()
+    }
+    val p = produceState(0, Unit) {
+        listOf(1).forEach { scope.launch { delay(8) } }
+        value = 1
+    }
+    Text(\"${p.value}\")
+}
+fun runIt(block: suspend () -> Unit) {}
+fun useIt(scope: CoroutineScope) {
+    runIt { delay(9) }
+    val g = { runIt { delay(10) } }
+    g()
+    scope.launch {
+        val h = { delay(11) }
+    }
+}
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert_eq!(
+        d,
+        ["39:19: `delay` suspends: call it from a coroutine (`LaunchedEffect`, `launch`, a `suspend fun`)"],
+        "{d:#?}\n{rust}"
+    );
+}
+
+#[test]
+fn launch_on_a_value_that_is_no_coroutine_scope() {
+    // (stage 20, Konrul's) `launch` on a value of a type that has none (an `ApplicationScope`): that error, its lambda
+    // still a coroutine (no error of each suspending call in it)
+    let text = "\
+@Kompozable
+fun Watch(scope: ApplicationScope) {
+    val clip = LocalClipboard.current
+    ClipboardChangedEffect {
+        scope.launch {
+            val entry = clip.getClipEntry()
+        }
+    }
+}
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert_eq!(
+        d,
+        ["5:9: `launch` isn't `ApplicationScope`'s: launch a coroutine on a `CoroutineScope` \
+             (`rememberCoroutineScope()`, `LaunchedEffect`'s)"],
+        "{d:#?}\n{rust}"
+    );
+}

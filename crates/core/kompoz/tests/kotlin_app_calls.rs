@@ -2,7 +2,9 @@
 //! prelude doesn't bring into scope (window's `Dialog` and `Popup`, …) called by their names alone or imported by
 //! their module paths, composables with trailing lambdas, defaulted parameters named or left out, generic ones;
 //! `!!`, `?.` and `?:` on smart-cast values; a `MutableState` returned as a `State`; a receiver function called on a
-//! value; a data class holding a `Copy` enum.
+//! value; a data class holding a `Copy` enum; a coroutine launched in a callback's lambda (the clipboard watch's),
+//! coroutine builders nested in other lambdas and `launch { }` with no receiver in a builder's block; `?.` chains
+//! through a member lending its value (`clipMetadata()`).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 // (Kotlin's warnings — a redundant `!!`, a `?:` on a non-null value — are deprecation notes rustc shows: these tests
@@ -13,6 +15,8 @@ mod common;
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 /// The app's call (Konrul's `IncomingCall`), a Rust type the Kotlin files take.
 #[derive(Clone, Debug, PartialEq)]
@@ -135,7 +139,27 @@ kompoz! {
         null -> FocusDirection.Down
         else -> d
     }
+
+    // (a `?.` chain through a member lending its value — `clipMetadata()`'s `&ClipMetadata`, `getItemAt`'s
+    // `Option<&ClipItem>` —: owned where it outlives what lends it; a `?:` default, `?.let`, an owned and a `Copy`
+    // value, a function's result)
+    fun sensitive(entry: ClipEntry?): Boolean = entry?.clipMetadata()?.isSensitive() ?: false
+    fun metadata(entry: ClipEntry?): ClipMetadata? = entry?.clipMetadata()
+    fun sensitiveLet(entry: ClipEntry?): Boolean = entry?.clipMetadata()?.let { it.isSensitive() } ?: false
+    fun metadataLet(entry: ClipEntry?): ClipMetadata? = entry?.let { it.clipMetadata() }
+    fun ownMetadata(entry: ClipEntry): ClipMetadata = entry.clipMetadata()
+    fun returnedMetadata(entry: ClipEntry): ClipMetadata {
+        val m = entry.clipMetadata()
+        return m
+    }
+    fun firstText(entry: ClipEntry?): String = entry?.getItemAt(0)?.text() ?: "-"
+    fun count(entry: ClipEntry?): Int = entry?.itemCount() ?: 0
+    fun plain(entry: ClipEntry?): String = entry?.readPlainText() ?: ""
+    fun sensitiveIf(entry: ClipEntry?): Boolean = if (entry != null) entry.clipMetadata().isSensitive() else false
 }
+
+// (Konrul's clipboard watch, coroutine builders nested either way)
+kompoz_file!("tests/kr/app_calls_coroutines.kr");
 
 // (a file importing window's Dialog by its module path, as its Rust path is)
 kompoz_file!("tests/kr/app_calls_dialog.kr");
@@ -201,10 +225,67 @@ fn copy_enum_fields() {
     assert_eq!(or_down(Some(FocusDirection::Left)), FocusDirection::Left);
 }
 
+fn safe_calls_through_lent_values() {
+    use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
+    let text = ClipEntry::with_plain_text("parola");
+    let meta = ClipMetadata::new(vec!["text/plain".into()]).with_sensitive(true);
+    let secret = ClipEntry::with_metadata(text.items().to_vec(), meta.clone());
+    assert!(sensitive(Some(secret.clone())));
+    assert!(!sensitive(Some(text.clone())));
+    assert!(!sensitive(None));
+    assert_eq!(metadata(Some(secret.clone())), Some(meta.clone()));
+    assert_eq!(metadata(None), None);
+    assert!(sensitive_let(Some(secret.clone())));
+    assert!(!sensitive_let(None));
+    assert_eq!(metadata_let(Some(secret.clone())), Some(meta.clone()));
+    assert_eq!(own_metadata(secret.clone()), meta);
+    assert_eq!(returned_metadata(secret.clone()), meta);
+    assert_eq!(first_text(Some(text.clone())), "parola");
+    assert_eq!(first_text(None), "-");
+    assert_eq!(count(Some(text.clone())), 1);
+    assert_eq!(plain(Some(text.clone())), "parola");
+    assert!(sensitive_if(Some(secret)));
+    assert!(!sensitive_if(None));
+}
+
+fn coroutines_in_any_lambda() {
+    let log: Rc<RefCell<Vec<String>>> = Rc::default();
+    let l = log.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let l = l.clone();
+        ClipboardWatch(move |s: String| l.borrow_mut().push(s));
+    }));
+    rule.wait_for_idle();
+    assert!(log.borrow().is_empty());
+    // (a change of the clipboard: the callback logs at once, the coroutine it launched after the clipboard is read)
+    kompoz_ui::clipboard_watch::primary_clip_changed();
+    named_args!(rule.main_clock().advance_time_until(timeout_millis = 2_000, condition = || log.borrow().len() == 2));
+    assert_eq!(log.borrow()[0], "sensitive false");
+    assert!(log.borrow()[1].starts_with("read "), "{:?}", log.borrow());
+
+    // (`launch { }`/`async { }` with no receiver in `LaunchedEffect`'s and `produceState`'s blocks: children of their
+    // coroutines)
+    let log: Rc<RefCell<Vec<String>>> = Rc::default();
+    let l = log.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let l = l.clone();
+        Children(move |s: String| l.borrow_mut().push(s));
+    }));
+    named_args!(rule.main_clock().advance_time_until(timeout_millis = 2_000, condition = || log.borrow().len() == 5));
+    assert_eq!(*log.borrow(), ["d5", "n4", "a", "b1", "b2"]);
+    rule.on_node_with_text("üretilen: 7").assert_exists();
+    // (a click's coroutine: `coroutineScope` and a `launch` in a `forEach` in it)
+    rule.on_node_with_text("tıkla").perform_click();
+    named_args!(rule.main_clock().advance_time_until(timeout_millis = 2_000, condition = || log.borrow().len() == 6));
+    assert_eq!(log.borrow()[5], "click 3");
+}
+
 tests!(
     functions_outside_the_prelude,
     smart_cast_values,
     state_as_its_supertype,
     receiver_functions_on_values,
-    copy_enum_fields
+    copy_enum_fields,
+    safe_calls_through_lent_values,
+    coroutines_in_any_lambda
 );
