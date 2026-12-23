@@ -154,7 +154,8 @@ pub(crate) fn kotlin_ty(t: &Ty) -> String {
     match t {
         Ty::Unknown => String::new(),
         Ty::Unit => "Unit".into(),
-        Ty::Int | Ty::OtherInt => "Int".into(),
+        Ty::Int => "Int".into(),
+        Ty::OtherInt(i) => i.kotlin().into(),
         Ty::Long => "Long".into(),
         Ty::Float => "Float".into(),
         Ty::Double => "Double".into(),

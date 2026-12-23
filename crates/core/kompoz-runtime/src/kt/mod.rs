@@ -113,8 +113,8 @@ pub use java_text::SimpleDateFormat;
 pub use java_time::{DayOfWeek, Instant, LocalDate, YearMonth, ZoneId, ZonedDateTime};
 pub use java_util::{Calendar, CalendarField, Date, JavaLocale, JavaSystem, TimeZone, UUID};
 pub use math::{
-    E, KtAbs, KtFloat, KtNumber, KtSum, PI, abs, acos, asin, atan, atan2, cbrt, ceil, cos, cosh, exp, floor, hypot, ln,
-    log2, log10, max, max_of, min, min_of, pow, round, sign, sin, sinh, sqrt, tan, tanh, to_char, truncate,
+    E, KtAbs, KtFloat, KtNumber, KtSum, PI, abs, acos, asin, atan, atan2, cbrt, ceil, cos, cosh, exact, exp, floor,
+    hypot, ln, log2, log10, max, max_of, min, min_of, pow, round, sign, sin, sinh, sqrt, tan, tanh, to_char, truncate,
 };
 pub use mutable::{ListView, MapView, MutableEntry, MutableList, MutableMap, MutableSet, SetView, kt_is_collection};
 pub use null::{KtElvis, KtScope, elvis, not_null, run, safe, with};

@@ -4950,7 +4950,7 @@ impl Tables {
             self.__kz_this.names.init(::core::convert::identity::<
                 ::kompoz::runtime::kt::MutableMap<::std::string::String, i32>,
             >(::kompoz::runtime::kt::mutable_map_of([])));
-            self.__kz_this.events.init(MutableSharedFlow::new((0 as usize)));
+            self.__kz_this.events.init(MutableSharedFlow::new(0));
             self.__kz_this.likes.init(MutableStateFlow::new(::core::convert::identity::<
                 ::kompoz::runtime::kt::KtMap<i32, i32>,
             >(::kompoz::runtime::kt::map_of([]))));
@@ -5082,7 +5082,7 @@ pub fn Lines(expanded: bool) {
     ::kompoz::runtime::key(&(339u32, 5u32), || {
         Text(
             "one two three",
-            max_lines = (if expanded { i32::MAX } else { 2 } as usize),
+            max_lines = ::kompoz::runtime::kt::exact::<usize, _>(if expanded { i32::MAX } else { 2 }),
             modifier = Modifier.test_tag("lines"),
         )
     });

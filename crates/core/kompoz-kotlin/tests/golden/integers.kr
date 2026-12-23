@@ -1,0 +1,13 @@
+// Rust's integers in Kotlin: each kept as its type (ULong, UInt, the API's usize Ints), converted where it meets
+// another only through `as` when every value or bit is kept, else checked (kt::exact), never cut silently.
+
+fun take(id: ULong): ULong = id
+fun passed(id: ULong): ULong = take(id)
+fun widened(color: UInt): Long = color
+fun explicit(id: ULong): Int = id.toInt()
+fun next(id: ULong): ULong = id + 1
+fun compared(n: UInt, m: Int): Boolean = n > m
+fun unsignedShift(x: Long): Long = x ushr 60
+fun lines(layout: TextLayoutResult): Int = layout.lineCount
+fun lastLine(layout: TextLayoutResult): Int = layout.lineCount - 1
+fun orNone(layout: TextLayoutResult?): Int = layout?.lineCount ?: -1

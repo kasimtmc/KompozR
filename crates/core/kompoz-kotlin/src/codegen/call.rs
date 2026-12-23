@@ -532,8 +532,10 @@ impl Gen<'_, '_> {
                     ),
                     (ArgValue::Expr(e), Some(to)) if to.is_number() && !a.value.is_lambda() => {
                         let from = self.peek_ty(e);
-                        let v = self.value(e);
-                        self.kotlin_number(v, &from, to, span)
+                        let o = self.expr(e);
+                        let literal = o.kind == OutKind::IntLit;
+                        let v = self.finish(o, Want::default(), e.loc);
+                        self.kotlin_number(v, &from, to, literal, span)
                     }
                     // (an interface's value — `navigateTo: (NavKey) -> Unit` given `Dashboard()` —: the shared trait
                     // object Rust holds it as)
@@ -3523,7 +3525,10 @@ impl Gen<'_, '_> {
             Want { str_ok: p.takes_str(), any: None, some: false, shared: None, result: false, to: None, to_ty: None },
             e.loc,
         );
-        let v = self.kotlin_number(v, &arg_ty, &pty, span);
+        // ((stage 20) a number of another type than the parameter's: converted, the parameter's nullable type's value
+        // where a value that isn't null is given)
+        let number_to = if arg_ty.is_nullable() { pty.clone() } else { pty.non_null() };
+        let v = self.kotlin_number(v, &arg_ty, &number_to, o_kind == OutKind::IntLit, span);
         // ((stage 14 LISTS) a mutable collection where its read-only kind is taken, a state list where a `MutableList`
         // is, a list where a `List` that may be mutable is: `collections`)
         let to = if p.option == OptionForm::Option && !arg_ty.is_nullable() { pty.non_null() } else { pty.clone() };
@@ -3532,14 +3537,6 @@ impl Gen<'_, '_> {
         };
         let t = plain_type_text(&p.ty);
         let t = t.as_str();
-        // (Kotlin's `Int` to another of Rust's integer types — a buffer's `usize` index —: converted)
-        let v = if pty == Ty::OtherInt && matches!(arg_ty, Ty::Int | Ty::Long) && plain_path(t) {
-            let ty: TokenStream = respan(t.parse().expect("a type's path"), span);
-            let v = super::cast_operand(v);
-            quote_spanned!(span=> (#v as #ty))
-        } else {
-            v
-        };
         // (a value of another type than the parameter's, which converts from it: Kotlin's subtype, a Rust `From` —
         // a `Stroke` given as a `DrawStyle`; a type converts to itself, so a wrong guess of the argument's type costs
         // nothing)
@@ -3802,15 +3799,23 @@ impl Gen<'_, '_> {
         v
     }
 
-    /// A value of another of Rust's integer types (`usize`: a layout's `lineCount`) as the Kotlin number `to` is.
-    fn kotlin_number(&self, v: TokenStream, from: &Ty, to: &Ty, span: Span) -> TokenStream {
-        if *from == Ty::OtherInt && to.is_number() && *to != Ty::OtherInt {
+    /// A number `v` of the type `from` given where one of the type `to` is taken: an integer of another integer type
+    /// converted as `int_convert` does (a `usize` to an `Int` parameter checked, an `Int` to a `u64` one or a `u32`
+    /// to a `Long` one through `as`; an `Int` literal, `literal`, as it is: Rust types it the parameter's, and
+    /// says so when it doesn't fit); another of Rust's integers where a `Float` or a `Double` is, made one.
+    fn kotlin_number(&self, v: TokenStream, from: &Ty, to: &Ty, literal: bool, span: Span) -> TokenStream {
+        if int_conversion(from, to).is_some() {
+            if literal && *from == Ty::Int {
+                return v;
+            }
+            return self.int_convert(v, from, to, span).expect("integers");
+        }
+        if matches!(from, Ty::OtherInt(_)) && to.is_float() {
             let t = self.rust_of_ty(to, span);
             let v = super::cast_operand(v);
-            quote_spanned!(span=> (#v as #t))
-        } else {
-            v
+            return quote_spanned!(span=> (#v as #t));
         }
+        v
     }
 
     /// A branch of an `if` given to a lambda parameter `p`: its statements, then its last expression as the argument
@@ -4022,7 +4027,7 @@ fn compatible(a: &Ty, p: &Ty) -> bool {
         (a, Ty::Nullable(p)) => compatible(a, p),
         // ((stage 14 LISTS) a collection where another kind of Kotlin's it is is taken: `collections`)
         (a, p) if super::collections::converts(a, p) => true,
-        (Ty::Int | Ty::Long | Ty::OtherInt, p) => p.is_number(),
+        (Ty::Int | Ty::Long | Ty::OtherInt(_), p) => p.is_number(),
         (Ty::Float | Ty::Double, p) => p.is_float(),
         (Ty::Named(x, _), Ty::Named(y, _)) => x == y,
         (Ty::Named(_, _), p) => matches!(p, Ty::Named(_, _) | Ty::Fun(_)),

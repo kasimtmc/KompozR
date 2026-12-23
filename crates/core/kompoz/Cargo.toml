@@ -761,3 +761,8 @@ harness = false
 [[test]]
 name = "kotlin_app_calls"
 harness = false
+
+# (stage 20) Rust's integers through Kotlin: u64, i64, u32, usize read from Rust and given back with every bit.
+[[test]]
+name = "kotlin_app_ints"
+harness = false

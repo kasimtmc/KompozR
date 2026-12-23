@@ -2212,6 +2212,10 @@ item	toStringIn	to_string_in	Method	kt::duration	Duration		Ref	String	REACHABLE
 param	unit	unit	DurationUnit	none		0
 param	decimals	decimals	i32	none		0
 item	toThrowable	to_throwable	Method	kt::throwable		KtThrowable	Ref	Throwable	REACHABLE
+item	toUByte	to_u_byte	Method	kt::math		KtNumber	Value	u8	REACHABLE
+item	toUInt	to_u_int	Method	kt::math		KtNumber	Value	u32	REACHABLE
+item	toULong	to_u_long	Method	kt::math		KtNumber	Value	u64	REACHABLE
+item	toUShort	to_u_short	Method	kt::math		KtNumber	Value	u16	REACHABLE
 item	toVec	to_vec	Method	collections	SnapshotStateList		Ref	Vec<T>	
 item	toVec	to_vec	Method	kt::mutable	ListView		Ref	Vec<T>	REACHABLE
 item	toVec	to_vec	Method	kt::mutable	MutableList		Ref	Vec<T>	REACHABLE

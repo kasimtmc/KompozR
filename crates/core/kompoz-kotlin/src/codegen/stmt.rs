@@ -375,6 +375,11 @@ impl Gen<'_, '_> {
                 let ty = self.peek_ty(receiver);
                 let r = self.expr(receiver).ts;
                 let index = self.value(&indices[0]);
+                let index = if matches!(&ty, Ty::Named(n, _) if n == "SnapshotStateList") {
+                    index
+                } else {
+                    self.int_index(index, &indices[0], span)
+                };
                 let i = self.fresh("i", span);
                 let v = self.fresh("v", span);
                 let set = match ty {
@@ -783,6 +788,15 @@ impl Gen<'_, '_> {
                         lent_mut = o.kind == OutKind::RefMut
                             && matches!(&value_ty, Ty::Named(n, _) if super::types::lent_mut_type(n));
                         let v = self.finish(o, Want::default(), e.loc);
+                        // ((stage 20) an integer of another integer type than the declared one — `val n: Int =
+                        // text.length` of a `usize`, `val id: Long = prompt.requestId` of a `u64` —: converted as
+                        // `int_convert` does, never cut silently; an `Int` literal is of the declared type as it is)
+                        let v = match &declared {
+                            Some((d, _)) if !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int) => {
+                                self.int_convert(v.clone(), &value_ty, &d.non_null(), span).unwrap_or(v)
+                            }
+                            _ => v,
+                        };
                         // ((stage 14 WPA) a case of a sealed class, a class's value of an interface or of `Any`: the
                         // declared type's — `val r: Outcome<Int> = Outcome.Failure("x")`)
                         // (an interface's or open class's shared object: `as_declared`'s `Rc::new`)
@@ -927,6 +941,14 @@ impl Gen<'_, '_> {
         }
         let v = self.value(value);
         let from = self.peek_ty(value);
+        // ((stage 20) an integer of another integer type, `total += part.size` of a `usize`: converted as
+        // `int_convert` does, checked where not every value fits)
+        if int_lit(value).is_none()
+            && from != *place
+            && let Some(ts) = self.int_convert(v.clone(), &from, place, self.span(value.loc))
+        {
+            return ts;
+        }
         if int_lit(value).is_none() && super::expr::wider_number(place, &from).as_ref() == Some(place) {
             let span = self.span(value.loc);
             let t = self.rust_of_ty(place, span);
@@ -1163,6 +1185,14 @@ impl Gen<'_, '_> {
                 // ((stage 17 K10) a map's key of a class where it holds its open class's shared objects: that object)
                 let key = self.map_key_ty(&ty);
                 let idx: Vec<TokenStream> = indices.iter().map(|i| self.held_value(i, key.clone())).collect();
+                // ((stage 20) a list's index of another of Rust's integer types: Kotlin's `Int`, `int_index`)
+                let idx: Vec<TokenStream> = if key.is_none()
+                    && !matches!(&ty, Ty::Named(n, _) if n == "SnapshotStateList" || n == "SnapshotStateMap")
+                {
+                    idx.into_iter().zip(indices).map(|(a, i)| self.int_index(a, i, span)).collect()
+                } else {
+                    idx
+                };
                 let read_ty = ty.element();
                 let read = if op == AssignOp::Assign { quote!() } else { self.expr(target).ts };
                 let v = combined(self, read, &read_ty);

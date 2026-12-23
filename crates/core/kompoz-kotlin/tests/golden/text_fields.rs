@@ -44,7 +44,7 @@ pub fn Fields(error: bool) {
                 let __kz_f4: ::std::sync::Arc<dyn Shape> = TextFieldDefaults::shape();
                 __kz_f4
             },
-            input_transformation = ::core::option::Option::Some(InputTransformation.max_length((4 as usize)).then(
+            input_transformation = ::core::option::Option::Some(InputTransformation.max_length(4).then(
                 input_transformation(move |this: &mut TextFieldBuffer| {
                     if !::kompoz::runtime::kt::KtStr::is_digits_only(&this.as_char_sequence()) {
                         this.revert_all_changes();
@@ -145,10 +145,12 @@ impl TextFieldState {
         let text: ::std::string::String = ::core::convert::Into::into(text);
         ::kompoz::runtime::named_args!({
             self.edit(|this1| {
-                if at == (this1.length() as i32) || this1.char_at((at as usize)) != ',' {
-                    this1.insert((at as usize), ", ");
+                if (at as i128) == (this1.length() as i128)
+                    || this1.char_at(::kompoz::runtime::kt::exact::<usize, _>(at)) != ','
+                {
+                    this1.insert(::kompoz::runtime::kt::exact::<usize, _>(at), ", ");
                 }
-                this1.replace((0 as usize), (0 as usize), text.clone());
+                this1.replace(0, 0, text.clone());
             });
         })
     }
@@ -188,5 +190,5 @@ impl ::std::vec::Vec<::std::string::String> {
 fn cursor_of(state: TextFieldState) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::named_args!({ (state.selection().start() as i32) - 1 })
+    ::kompoz::runtime::named_args!({ ::kompoz::runtime::kt::exact::<i32, _>(state.selection().start()) - 1 })
 }

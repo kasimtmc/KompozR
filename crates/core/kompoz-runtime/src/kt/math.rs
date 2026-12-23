@@ -48,6 +48,22 @@ impl KtSum for f64 {
     }
 }
 
+/// (stage 20) An integer of one of Rust's types given where another is (a `usize` read as Kotlin's `Int`, an `Int`
+/// given to a `u8` or a `usize` parameter), when not every value of the one fits in the other: the same value, or
+/// Kotlin's `ArithmeticException` (Java's `Math.toIntExact`'s) for one that doesn't fit — never a value cut to fewer
+/// bits. The generator writes it; Kotlin's own conversions (`toInt()`, `toUByte()`) cut, as Kotlin's do.
+#[doc(hidden)]
+#[track_caller]
+pub fn exact<T: TryFrom<F>, F: Copy + std::fmt::Display>(value: F) -> T {
+    match T::try_from(value) {
+        Ok(v) => v,
+        Err(_) => panic_kt(
+            "ArithmeticException",
+            &format!("integer overflow: {value} doesn't fit in {}", std::any::type_name::<T>()),
+        ),
+    }
+}
+
 /// Kotlin's `maxOf(a, b)`: the greater (a NaN wins, as Java's `Math.max`; on a tie the first).
 /// Kotlin: `maxOf(a: T, b: T): T`
 pub fn max_of<T: PartialOrd>(a: T, b: T) -> T {
@@ -85,6 +101,22 @@ pub trait KtNumber: Copy + PartialOrd {
     /// Kotlin: `toByte(): Byte`
     fn to_byte(self) -> i8 {
         self.to_long() as i8
+    }
+    /// Kotlin: `toUByte(): UByte` (its low 8 bits, as Kotlin's)
+    fn to_u_byte(self) -> u8 {
+        self.to_long() as u8
+    }
+    /// Kotlin: `toUShort(): UShort` (its low 16 bits, as Kotlin's)
+    fn to_u_short(self) -> u16 {
+        self.to_long() as u16
+    }
+    /// Kotlin: `toUInt(): UInt` (its low 32 bits, as Kotlin's)
+    fn to_u_int(self) -> u32 {
+        self.to_long() as u32
+    }
+    /// Kotlin: `toULong(): ULong` (its 64 bits, as Kotlin's: a negative `Long`'s too)
+    fn to_u_long(self) -> u64 {
+        self.to_long() as u64
     }
     /// Kotlin: `toChar(): Char` (the UTF-16 unit of its `Int`, as [`to_char`] has it)
     fn to_char(self) -> char {
@@ -175,7 +207,41 @@ macro_rules! numbers {
         }
     )*};
 }
-numbers!(i8, i16, i32, i64, u8, u16, u32, u64, isize, usize, f32, f64);
+numbers!(i8, i16, i32, i64, u8, u16, u32, u64, isize, usize);
+
+// (a float's: the same, and its unsigned conversions within the type's range — a negative one 0, a NaN 0 —, as
+// Kotlin's `Float.toUInt()` and `Double.toULong()` are, not through a `Long`)
+macro_rules! float_numbers {
+    ($($t:ty),*) => {$(
+        impl KtNumber for $t {
+            fn to_int(self) -> i32 {
+                self as i32
+            }
+            fn to_long(self) -> i64 {
+                self as i64
+            }
+            fn to_float(self) -> f32 {
+                self as f32
+            }
+            fn to_double(self) -> f64 {
+                self as f64
+            }
+            fn to_u_byte(self) -> u8 {
+                self as u8
+            }
+            fn to_u_short(self) -> u16 {
+                self as u16
+            }
+            fn to_u_int(self) -> u32 {
+                self as u32
+            }
+            fn to_u_long(self) -> u64 {
+                self as u64
+            }
+        }
+    )*};
+}
+float_numbers!(f32, f64);
 
 /// Kotlin's `Int.toChar()`: the UTF-16 unit of that value (a surrogate's is U+FFFD).
 /// Kotlin: `toChar(): Char`
