@@ -82,7 +82,7 @@ cargo xtask android install             # on an Android device or emulator
 ## Documentation
 
 - [The guide](docs/guide/en/README.md) (English) · [Rehber](docs/guide/tr/README.md) (Türkçe)
-- [Components list](docs/components.md) · [Known limits](docs/limits.md) · [Changelog](CHANGELOG.md)
+- [The catalog](docs/catalog.md) (the core and every library: features, crates, paths, packages) · [Components list](docs/components.md) · [Known limits](docs/limits.md) · [Changelog](CHANGELOG.md)
 - Tools: [hot restart](docs/reference/en/hot-restart.md), [previews](docs/reference/en/previews.md), the [`kompoz` tool](https://github.com/kasimtmc/kompoz-tool) (new apps, libraries, packaging, `kompoz doctor`), the editors ([VS Code](editors/vscode-kompozr/README.md), [RustRover and CLion](editors/jetbrains-kompozr/README.md), Kate through `kompoz-lsp --kate`)
 - Video: [the AV1 decoder](docs/reference/en/av1-decoder.md), its license and patents; sound: [the software sound decoders](docs/reference/en/software-sound-decoders.md) (Opus, Vorbis, FLAC, MPEG audio)
 - Building on KompozR: [the manifest standard](docs/reference/en/manifest.md) (what an app's and a library's `Cargo.toml` say), [libraries on top of KompozR](docs/reference/en/libraries.md) (the rules a third party's library keeps; `kompoz new --library`)
