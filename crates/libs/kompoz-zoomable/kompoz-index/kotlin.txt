@@ -139,6 +139,15 @@ param	clip_to_bounds	clipToBounds	bool	rust	true	0
 param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
 fn-bounds	spec	DoubleClickToZoomListener	new	1	F	Future<Output = ()>
 alias	OnDoubleClick	Rc<dyn Fn(ZoomableState, Offset) -> Pin<Box<dyn Future<Output = ()>>>>
+copy	DynamicZoomSpecInputs
+copy	EnabledZoomGestures
+copy	OverzoomEffect
+copy	PanDirection
+copy	ShortcutEvent
+copy	ZoomDirection
+copy	ZoomLimit
+copy	ZoomSpec
+copy	ZoomableContentTransformation
 package	DoubleClickToZoomListener
 package	DynamicZoomSpec
 package	DynamicZoomSpecInputs
@@ -191,3 +200,6 @@ package	zoomSpec
 package	zoomTo
 package	zoomToWith
 package	zoomable
+outside	PanDirection	
+outside	ShortcutEvent	
+outside	ZoomDirection	

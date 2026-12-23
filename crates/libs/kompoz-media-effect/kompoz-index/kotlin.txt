@@ -248,6 +248,19 @@ subtype	RgbMatrix	Effect
 subtype	ScaleAndRotateTransformation	Effect
 subtype	SingleColorLut	Effect
 subtype	TextOverlay	TextureOverlay
+copy	Affine
+copy	ColorStep
+copy	Crop
+copy	GeometryStep
+copy	HslAdjustment
+copy	HslAdjustmentBuilder
+copy	PresentationLayout
+copy	RgbAdjustmentBuilder
+copy	RgbMatrix
+copy	ScaleAndRotateTransformation
+copy	ScaleAndRotateTransformationBuilder
+copy	StaticOverlaySettings
+copy	StaticOverlaySettingsBuilder
 package	Affine
 package	BitmapOverlay
 package	BitmapSource
@@ -344,4 +357,26 @@ outside	PresentationLayout	geometry
 outside	RgbAdjustmentBuilder	color
 outside	ScaleAndRotateTransformationBuilder	geometry
 outside	StaticOverlaySettingsBuilder	overlay
+outside	TEXT_SIZE_PIXELS	overlay
 outside	TextSource	overlay
+outside	bake_look	color
+outside	hsl_to_rgb	color
+outside	look_size	color
+outside	pixels_to_ndc	geometry
+outside	rgb_to_hsl	color
+module	BitmapOverlay	overlay
+module	Brightness	color
+module	Contrast	color
+module	Crop	geometry
+module	HslAdjustment	color
+module	MatrixTransformation	geometry
+module	OverlayEffect	overlay
+module	Presentation	geometry
+module	RgbAdjustment	color
+module	RgbFilter	color
+module	RgbMatrix	color
+module	ScaleAndRotateTransformation	geometry
+module	SingleColorLut	color
+module	StaticOverlaySettings	overlay
+module	TextOverlay	overlay
+module	TextureOverlay	overlay

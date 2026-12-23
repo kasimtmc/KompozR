@@ -364,7 +364,7 @@ impl Indication for NoIndication {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl IndicationNodeFactory for NoIndication {
-    fn create(&self, interaction_source: InteractionSource) -> Box<dyn ModifierNode> {
+    fn create(&self, interaction_source: InteractionSource) -> ::std::boxed::Box<dyn ModifierNode> {
         NoIndication::create(self, interaction_source)
     }
 }

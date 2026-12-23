@@ -75,11 +75,12 @@ impl Ty {
         match self {
             Ty::Unit | Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::Bool | Ty::Char | Ty::OtherInt => true,
             Ty::Nullable(t) => t.is_copy(),
-            Ty::Named(n, _) => {
+            // ((stage 20) the API's types the index says are `Copy`: `FocusDirection`, …)
+            Ty::Named(n, a) => {
                 matches!(
                     n.as_str(),
                     "Dp" | "TextUnit" | "Offset" | "Size" | "IntSize" | "IntOffset" | "Constraints" | "Color" | "UUID"
-                )
+                ) || (a.is_empty() && index::is_copy(n))
             }
             _ => false,
         }
@@ -1250,6 +1251,9 @@ pub(crate) struct Local {
     /// Kotlin's definite assignment, Rust's deferred initialization (`let title: String;`), which rustc checks the
     /// same way.
     pub deferred: bool,
+    /// (stage 20) Smart-cast to non-null (`if (x != null)`, `if (x == null) return`): its value is the one `Some`
+    /// held, whatever its type is known to be — `x!!` is `x`, `x ?: y` is `x`, `x?.f()` a call in `Some`.
+    pub narrowed: bool,
     /// Its name's place where it is declared (for the analysis).
     pub at: Option<crate::pos::Loc>,
 }
@@ -1379,6 +1383,9 @@ pub(crate) struct FileTable {
     /// (stage 20) Every name the file binds anywhere (`libraries::bound_in_file`): a type parameter or a local of a
     /// name the prelude doesn't have is the file's, not an API type's to be named by its path.
     pub bound: std::collections::BTreeSet<String>,
+    /// (stage 20) The API traits outside the prelude the file's classes and objects implement, by their paths: in
+    /// scope (`use … as _`) for their methods the class's code calls (`invalidateDraw()` of `DrawModifierNode`).
+    pub trait_uses: std::collections::BTreeMap<String, proc_macro2::TokenStream>,
 }
 
 impl FileTable {

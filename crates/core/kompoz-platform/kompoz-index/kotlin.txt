@@ -30,3 +30,6 @@ param	content	content	impl Fn(&SingleWindowApplicationScope) + 'static	none		0	F
 package	activeGpuName
 package	application
 package	singleWindowApplication
+module	active_gpu_name	app::entry
+module	application	app::entry
+module	single_window_application	app::entry

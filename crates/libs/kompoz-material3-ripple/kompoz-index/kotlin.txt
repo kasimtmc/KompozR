@@ -46,6 +46,11 @@ type	RippleNodeConfiguration.FocusConfiguration	FocusConfiguration
 type	RippleNodeConfiguration.FocusConfiguration.InsetRing	InsetRing
 type	RippleNodeConfiguration.HoverConfiguration	HoverConfiguration
 type	RippleNodeConfiguration.PressConfiguration	PressConfiguration
+copy	DragConfiguration
+copy	HoverConfiguration
+copy	PressConfiguration
 package	InsetRing
 package	RippleNodeConfiguration
 package	createRippleModifierNode
+outside	InsetRing	
+outside	RippleNodeConfiguration	

@@ -178,7 +178,7 @@ impl Gen<'_, '_> {
             let Some(item) = trait_items.iter().find(|i| i.rust == snake(n) && i.params.is_empty()) else { continue };
             let k = fields.len();
             let field = format_ident!("c{k}", span = span);
-            let t = substituted(item.ret, &binds, span);
+            let t = self.api_substituted(item.ret, &binds, span);
             let v = self.value(e);
             let m = ident(item.rust, span);
             fields.push(quote_spanned!(span=> #field: #t));
@@ -209,10 +209,10 @@ impl Gen<'_, '_> {
                         .zip(&rust_params)
                         .map(|(p, rp)| match &p.ty {
                             Some(t) => self.rust_type(t, TypePos::Value),
-                            None => substituted(rp.ty, &binds, fspan),
+                            None => self.api_substituted(rp.ty, &binds, fspan),
                         })
                         .collect();
-                    let rust_ret = (item.ret.trim() != "()").then(|| substituted(item.ret, &binds, fspan));
+                    let rust_ret = (item.ret.trim() != "()").then(|| self.api_substituted(item.ret, &binds, fspan));
                     let kret: Option<TokenStream> = match (&f.result, &rust_ret) {
                         (Some(t), _) if self.ty_of(t) != Ty::Unit => Some(self.rust_type(t, TypePos::Value)),
                         (Some(_), _) => None,
@@ -242,12 +242,12 @@ impl Gen<'_, '_> {
                     let mut call = Vec::new();
                     if handler {
                         let h = ident(item.params[0].rust, fspan);
-                        let t = substituted(item.params[0].ty, &binds, fspan);
+                        let t = self.api_substituted(item.params[0].ty, &binds, fspan);
                         sig.push(quote_spanned!(fspan=> #h: #t));
                         call.push(quote_spanned!(fspan=> #h));
                     }
                     for ((p, rp), n) in f.params.iter().zip(&rust_params).zip(&names) {
-                        let t = substituted(rp.ty, &binds, fspan);
+                        let t = self.api_substituted(rp.ty, &binds, fspan);
                         sig.push(quote_spanned!(fspan=> #n: #t));
                         let nullable = p.ty.as_ref().is_some_and(|t| t.nullable);
                         call.push(as_kotlin_arg(&kt, rp.ty, nullable, quote!(#n), fspan));
@@ -270,7 +270,7 @@ impl Gen<'_, '_> {
                     };
                     let k = fields.len();
                     let field = format_ident!("p{k}", span = pspan);
-                    let t = substituted(item.ret, &binds, pspan);
+                    let t = self.api_substituted(item.ret, &binds, pspan);
                     let val = self.value_want(v, super::expr::Want { str_ok: false, ..Default::default() });
                     let m = ident(item.rust, pspan);
                     fields.push(quote_spanned!(pspan=> #field: #t));
@@ -292,7 +292,7 @@ impl Gen<'_, '_> {
                     };
                     let k = fields.len();
                     let field = format_ident!("p{k}", span = pspan);
-                    let t = substituted(item.ret, &binds, pspan);
+                    let t = self.api_substituted(item.ret, &binds, pspan);
                     let Some((f, _)) = super::object_expr::accessor_functions(p, n).into_iter().next() else {
                         continue;
                     };
@@ -464,7 +464,7 @@ impl Gen<'_, '_> {
                 continue;
             }
             let Some(item) = trait_items.iter().find(|i| i.rust == snake(n) && i.params.is_empty()) else { continue };
-            let t = substituted(item.ret, &binds, span);
+            let t = self.api_substituted(item.ret, &binds, span);
             let v = self.value(e);
             let m = ident(item.rust, span);
             items.push(quote_spanned!(span=> fn #m(&self) -> #t { #v }));
@@ -496,10 +496,10 @@ impl Gen<'_, '_> {
                             .zip(&rust_params)
                             .map(|(p, rp)| match &p.ty {
                                 Some(t) => self.rust_type(t, TypePos::Value),
-                                None => substituted(rp.ty, &binds, fspan),
+                                None => self.api_substituted(rp.ty, &binds, fspan),
                             })
                             .collect();
-                        let rust_ret = (item.ret.trim() != "()").then(|| substituted(item.ret, &binds, fspan));
+                        let rust_ret = (item.ret.trim() != "()").then(|| self.api_substituted(item.ret, &binds, fspan));
                         let kret: Option<TokenStream> = match (&f.result, &rust_ret) {
                             (Some(t), _) if self.ty_of(t) != Ty::Unit => Some(self.rust_type(t, TypePos::Value)),
                             (Some(_), _) => None,
@@ -526,11 +526,11 @@ impl Gen<'_, '_> {
                             self.object_fn_closure_with(f, &kparams, kret.as_ref(), &names, Some((&value_ts, b.value)));
                         (self.scopes, self.receivers, self.frames, self.loops, self.lambdas) = saved;
                         let h = ident(item.params[0].rust, fspan);
-                        let ht = substituted(item.params[0].ty, &binds, fspan);
+                        let ht = self.api_substituted(item.params[0].ty, &binds, fspan);
                         let mut sig = vec![quote_spanned!(fspan=> #h: #ht)];
                         let mut call = vec![quote_spanned!(fspan=> #h)];
                         for ((p, rp), n) in f.params.iter().zip(&rust_params).zip(&names) {
-                            let t = substituted(rp.ty, &binds, fspan);
+                            let t = self.api_substituted(rp.ty, &binds, fspan);
                             sig.push(quote_spanned!(fspan=> #n: #t));
                             let nullable = p.ty.as_ref().is_some_and(|t| t.nullable);
                             call.push(as_kotlin_arg(&kt, rp.ty, nullable, quote!(#n), fspan));
@@ -552,7 +552,7 @@ impl Gen<'_, '_> {
                     let mut call = Vec::new();
                     for (p, rp) in f.params.iter().zip(item.params) {
                         let n = ident(rp.rust, fspan);
-                        let t = substituted(rp.ty, &binds, fspan);
+                        let t = self.api_substituted(rp.ty, &binds, fspan);
                         sig.push(quote_spanned!(fspan=> #n: #t));
                         let nullable = p.ty.as_ref().is_some_and(|t| t.nullable);
                         call.push(as_kotlin_arg(&kt, rp.ty, nullable, quote!(#n), fspan));
@@ -563,7 +563,7 @@ impl Gen<'_, '_> {
                     let (ret, v) = if item.ret.trim() == "()" {
                         (quote!(), v)
                     } else {
-                        let r = substituted(item.ret, &binds, fspan);
+                        let r = self.api_substituted(item.ret, &binds, fspan);
                         let knullable = f.result.as_ref().is_some_and(|t| t.nullable);
                         (quote_spanned!(fspan=> -> #r), as_rust_result(item.ret, knullable, v, fspan))
                     };
@@ -577,7 +577,7 @@ impl Gen<'_, '_> {
                     let pspan = self.span(p.loc);
                     let mi = ident(item.rust, pspan);
                     let own = self.name_ident(&snake(&n.name), n.loc);
-                    let t = substituted(item.ret, &binds, pspan);
+                    let t = self.api_substituted(item.ret, &binds, pspan);
                     items.push(quote_spanned!(pspan=> fn #mi(&self) -> #t { #name::#own(#recv) }));
                 }
                 _ => {}

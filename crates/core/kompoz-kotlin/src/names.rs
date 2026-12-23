@@ -486,6 +486,14 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
     }
     let name = segs[at];
     if crates_of(name).any(|k| k == krate) {
+        // ((stage 20) a lowercase name with more after it — `window` of `dev.kompozr.ui.window.Dialog`, a method's
+        // name too —: the module path it is, where it is one, checked)
+        if segs.len() > at + 1
+            && !name.starts_with(|c: char| c.is_ascii_uppercase())
+            && let Some(d) = check_module_path(import, segs, at, krate, loc)
+        {
+            return d;
+        }
         return None;
     }
     // ((stage 20) a name by its Rust module in the crate: `dev.kompozr.ui.platform.ClipboardManager`)
@@ -513,18 +521,23 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
 /// (`dev.kompozr.ui.platform.ClipboardManager`, `kompoz_ui::platform::ClipboardManager`).
 pub fn modules_of(name: &str, krate: &str) -> Vec<&'static str> {
     use crate::index::Kind;
+    // ((stage 20) the outside records', and the `module` records' of names the prelude does bring into scope:
+    // `dev.kompozr.ui.focus.FocusRequester`, `dev.kompozr.ui.input.PointerEventType`)
+    let records = || crate::index::OUTSIDE.iter().chain(crate::index::MODULES.iter());
     let mut out: Vec<&'static str> =
-        crate::index::OUTSIDE.iter().filter(|(n, k, _)| *n == name && *k == krate).map(|(_, _, m)| *m).collect();
-    out.extend(
-        crate::index::lookup(name)
-            .iter()
-            .filter(|i| {
-                i.krate == krate
-                    && i.owner.is_empty()
-                    && matches!(i.kind, Kind::Function | Kind::Value | Kind::Overload | Kind::FunInterface)
-            })
-            .map(|i| i.module),
-    );
+        records().filter(|(n, k, _)| *n == name && *k == krate).map(|(_, _, m)| *m).collect();
+    // ((stage 20) a free function's or value's module where a path reaches it — every module on the way public —, else
+    // the public module its `outside` record names, `window` of `Dialog` defined in the private `window::dialog`)
+    for i in crate::index::lookup(name).iter().filter(|i| {
+        i.krate == krate
+            && i.owner.is_empty()
+            && matches!(i.kind, Kind::Function | Kind::Value | Kind::Overload | Kind::FunInterface)
+    }) {
+        if i.has(crate::index::flags::REACHABLE) {
+            out.push(i.module);
+        }
+        out.extend(records().filter(|(n, k, _)| *n == i.rust && *k == krate).map(|(_, _, m)| *m));
+    }
     out.retain(|m| !m.is_empty());
     out.sort_unstable();
     out.dedup();
@@ -534,9 +547,13 @@ pub fn modules_of(name: &str, krate: &str) -> Vec<&'static str> {
 /// (stage 20) Whether `module` (`::`-separated) of `krate` has a name [`modules_of`] knows: a wildcard import of it
 /// (`dev.kompozr.ui.platform.*`) is one of KompozR's.
 fn module_known(krate: &str, module: &str) -> bool {
-    crate::index::OUTSIDE.iter().any(|(_, k, m)| *k == krate && *m == module)
+    crate::index::OUTSIDE.iter().chain(crate::index::MODULES.iter()).any(|(_, k, m)| *k == krate && *m == module)
         || crate::index::ITEMS.iter().any(|i| {
-            i.krate == krate && i.module == module && i.owner.is_empty() && i.kind != crate::index::Kind::Method
+            i.krate == krate
+                && i.module == module
+                && i.owner.is_empty()
+                && i.kind != crate::index::Kind::Method
+                && i.has(crate::index::flags::REACHABLE)
         })
 }
 
@@ -548,7 +565,13 @@ pub fn import_target(segs: &[&str]) -> Option<(&'static str, String, usize)> {
     let at = (3..=segs.len()).rev().find(|&n| crate_of(&segs[..n].join(".")).is_some())?;
     let krate = crate_of(&segs[..at].join("."))?;
     let name = *segs.get(at)?;
-    let ni = segs[at..].iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase())).map(|i| at + i);
+    // (the name: the first capitalized one — a type's, a composable's, a member's after it —, else the last, a
+    // function's or value's, `dev.kompozr.ui.strings.isRtlLanguage`)
+    let ni = segs[at..]
+        .iter()
+        .position(|s| s.starts_with(|c: char| c.is_ascii_uppercase()))
+        .map(|i| at + i)
+        .or_else(|| (segs.len() > at + 1).then(|| segs.len() - 1));
     if let Some(ni) = ni.filter(|&ni| ni > at) {
         let module = segs[at..ni].join("::");
         if modules_of(segs[ni], krate).contains(&module.as_str()) {

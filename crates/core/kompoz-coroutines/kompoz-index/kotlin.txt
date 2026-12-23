@@ -375,6 +375,14 @@ fn-bounds	sync	Mutex	with_lock	3	T		Fut	Future<Output = T>	F	FnOnce() -> Fut
 fn-bounds	scope		with_timeout	2	T		Fut	Future<Output = T>
 fn-bounds	scope		with_timeout_or_null	2	T		Fut	Future<Output = T>
 alias	MutexOwner	Rc<dyn Any>
+copy	BackgroundDispatcher
+copy	BufferOverflow
+copy	Cancelled
+copy	CoroutineStart
+copy	Dispatchers
+copy	MainDispatcher
+copy	SharingStarted
+copy	TimeoutCancellation
 package	AsFlow
 package	AwaitFrame
 package	AwaitFrameEnd

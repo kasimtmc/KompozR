@@ -1888,6 +1888,58 @@ alias	AssetLoader	Rc<dyn Fn(&str) -> Option<FontBytes>>
 alias	AsyncFontLoader	Rc<dyn Fn(&Font, Box<dyn FnOnce(Option<FontBytes>) + Send>)>
 alias	FontBytes	Arc<dyn AsRef<[u8]> + Send + Sync>
 thread-safe	PlatformGlyphs
+copy	BaselineShift
+copy	BreakOpportunity
+copy	EmojiSupportMatch
+copy	EndHyphenEdit
+copy	FakeBackend
+copy	FontCollectionOptions
+copy	FontFamilyId
+copy	FontFeature
+copy	FontId
+copy	FontLoadingStrategy
+copy	FontMatcher
+copy	FontMetrics
+copy	FontStyle
+copy	FontSynthesis
+copy	FontVariationSetting
+copy	FontWeight
+copy	GenericFontFamily
+copy	Glyph
+copy	GlyphColorKind
+copy	GlyphSynthesis
+copy	HyphenationType
+copy	Hyphens
+copy	LineBreak
+copy	LineHeightStyle
+copy	LineHeightStyleAlignment
+copy	LineHeightStyleMode
+copy	LineHeightStyleTrim
+copy	Linearity
+copy	Placeholder
+copy	PlaceholderVerticalAlign
+copy	PlatformGlyphMetrics
+copy	PlatformParagraphStyle
+copy	PlatformSpanStyle
+copy	PlatformStyle
+copy	PlatformTextStyle
+copy	ResolvedTextDirection
+copy	ShapeCacheStats
+copy	ShapedGlyph
+copy	StartHyphenEdit
+copy	Strategy
+copy	Strictness
+copy	TextAlign
+copy	TextDecoration
+copy	TextDirection
+copy	TextGeometricTransform
+copy	TextGranularity
+copy	TextIndent
+copy	TextMotion
+copy	TextOverflow
+copy	TextRange
+copy	WordBreak
+copy	WordKind
 supertraits-only	SuspendingBuilderStyle
 package	Alignment
 package	AnnotatedString
@@ -2413,22 +2465,234 @@ package	wordBreaks
 package	wordEnd
 package	wordStart
 package	words
+outside	AssetLoader	font
+outside	AsyncFontLoader	font
+outside	COMBINING_ENCLOSING_KEYCAP	segment
+outside	CollectionFace	font
+outside	DefaultBackgroundColor	span_style
+outside	DefaultColor	span_style
+outside	DefaultFontSize	span_style
+outside	DefaultLetterSpacing	span_style
+outside	EMOJI_PRESENTATION_SELECTOR	segment
+outside	EndHyphenEdit	line_break
+outside	FilterText	input
+outside	FixedState	font
+outside	FontBytes	font
+outside	FontCollectionOptions	font
+outside	FontData	font
+outside	FontFamilyId	font
 outside	FontInstance	shape
+outside	FontLoadError	font
+outside	FontMatcher	font
 outside	FontRun	shape
 outside	FontRunRequest	shape
+outside	HyphenationType	line_break
+outside	Hyphenator	line_break
 outside	Linearity	style
+outside	MapOffsets	input
 outside	Mode	style::line_height_style
 outside	PlatformGlyphImage	font::platform
 outside	PlatformGlyphMetrics	font::platform
 outside	PlatformGlyphs	font::platform
 outside	PlatformStyle	font::platform
+outside	ShapeCacheStats	shape
 outside	ShapeRequest	shape
 outside	ShapedGlyph	shape
 outside	ShapedRun	shape
+outside	StartHyphenEdit	line_break
 outside	Strategy	style::line_break
 outside	Strictness	style::line_break
+outside	TEXT_PRESENTATION_SELECTOR	segment
 outside	TextStyleMerge	text_style
 outside	Trim	style::line_height_style
 outside	WordBreak	style::line_break
 outside	WordKind	segment
 outside	WordSegment	segment
+outside	ZERO_WIDTH_JOINER	segment
+outside	capitalize	intl
+outside	code_point_at	segment
+outside	code_point_before	segment
+outside	code_point_count	segment
+outside	contains	annotated_string
+outside	decapitalize	intl
+outside	direction_level	bidi
+outside	fake_bold_strength	shape
+outside	find_code_point_or_emoji_start_before	segment
+outside	find_following_break	segment
+outside	find_paragraph_end	segment
+outside	find_paragraph_start	segment
+outside	find_preceding_break	segment
+outside	first_strong_direction	bidi
+outside	fixed_state	font
+outside	font_metrics	font::platform
+outside	glyph_id	font::platform
+outside	glyph_text	font::platform
+outside	grapheme_breaks	segment
+outside	graphemes	segment
+outside	hyphenator	line_break
+outside	intersect	annotated_string
+outside	is_common_or_inherited	segment
+outside	is_direction_neutral	segment
+outside	is_emoji	segment
+outside	is_emoji_cluster	segment
+outside	is_emoji_component	segment
+outside	is_emoji_modifier	segment
+outside	is_emoji_modifier_base	segment
+outside	is_emoji_presentation	segment
+outside	is_emoji_sequence	segment
+outside	is_extended_pictographic	segment
+outside	is_grapheme_boundary	segment
+outside	is_line_end_space	line_break
+outside	is_mirrored	bidi
+outside	is_punctuation	word_boundary
+outside	is_regional_indicator	segment
+outside	is_stretchable_space	line_break
+outside	is_variation_selector	segment
+outside	lerp_baseline_shift	style
+outside	lerp_platform_paragraph_style	platform_style
+outside	lerp_text_foreground_style	span_style
+outside	lerp_text_geometric_transform	style
+outside	lerp_text_indent	style
+outside	letter_spacing_sides	shape
+outside	level_direction	bidi
+outside	load_font_file	font
+outside	locale_is_rtl	bidi
+outside	measure	font::platform
+outside	min_intrinsic_width	line_break
+outside	mirrored_char	bidi
+outside	next_grapheme	segment
+outside	paragraph_boundary	segment
+outside	parse_feature	font::feature
+outside	parse_font_feature_settings	font::feature
+outside	platform_font	font::platform
+outside	platform_glyphs	font::platform
+outside	platform_style	font::platform
+outside	presentation	segment
+outside	previous_grapheme	segment
+outside	reorder_visual	bidi
+outside	resolve_paragraph_direction	bidi
+outside	scan_system_fonts_ahead	font
+outside	script_of	segment
+outside	script_tag	segment
+outside	sentence_breaks	segment
+outside	set_hyphenator	line_break
+outside	set_platform_glyphs	font::platform
+outside	stretchable_spaces	line_break
+outside	to_lower_case	intl
+outside	to_nfc	normalize
+outside	to_upper_case	intl
+outside	update_range_after_delete	input
+outside	visible_end	line_break
+outside	word_breaks	segment
+outside	words	segment
+module	Alignment	style::line_height_style
+module	AnnotatedString	annotated_string
+module	AnnotatedStringBuilder	annotated_string
+module	Annotation	annotated_string
+module	BaselineShift	style
+module	BidiLine	bidi
+module	BidiParagraph	bidi
+module	BidiRun	bidi
+module	BreakOpportunity	line_break
+module	BrokenLine	line_break
+module	BuilderAppend	annotated_string
+module	BuilderStyle	annotated_string
+module	DefaultCacheSize	text_measurer
+module	DefaultMaxLines	paragraph
+module	DeviceFontFamilyName	font
+module	EmojiSupportMatch	platform_style
+module	FakeBackend	shape
+module	FakeFontFamilyResolver	shape
+module	Font	font
+module	FontBackend	shape
+module	FontCollection	font
+module	FontFamily	font
+module	FontFamilyResolver	font
+module	FontFamilyResolverImpl	font
+module	FontFeature	font::feature
+module	FontId	font
+module	FontListFontFamily	font
+module	FontLoadingStrategy	font
+module	FontMetrics	shape
+module	FontRegistry	font
+module	FontSource	font
+module	FontStyle	font
+module	FontSynthesis	font
+module	FontVariation	font
+module	FontVariationSetting	font
+module	FontVariationSettings	font
+module	FontWeight	font
+module	GenericFontFamily	font
+module	Glyph	draw
+module	GlyphColorKind	draw
+module	GlyphRun	draw
+module	GlyphSynthesis	draw
+module	HarfrustBackend	shape
+module	Hyphens	style
+module	INLINE_CONTENT_TAG	annotated_string
+module	LineBreak	style::line_break
+module	LineBreakParams	line_break
+module	LineHeightStyle	style::line_height_style
+module	LineMeasure	line_break
+module	LineWidths	line_break
+module	LinkAnnotation	link
+module	LinkInteractionListener	link
+module	Locale	intl
+module	LocaleList	intl
+module	MultiParagraph	multi_paragraph
+module	MultiParagraphIntrinsics	multi_paragraph
+module	Paragraph	paragraph
+module	ParagraphInfo	multi_paragraph
+module	ParagraphIntrinsicInfo	multi_paragraph
+module	ParagraphIntrinsics	paragraph
+module	ParagraphStyle	paragraph_style
+module	Placeholder	placeholder
+module	PlaceholderVerticalAlign	placeholder
+module	PlatformParagraphStyle	platform_style
+module	PlatformSpanStyle	platform_style
+module	PlatformTextStyle	platform_style
+module	Presentation	segment
+module	Range	annotated_string
+module	ResolvedTextDirection	style
+module	SpanStyle	span_style
+module	StringTextRangeExt	range
+module	TabStops	line_break
+module	TextAlign	style
+module	TextDecoration	style
+module	TextDirection	style
+module	TextDraw	draw
+module	TextFieldValue	input
+module	TextForegroundStyle	span_style
+module	TextGeometricTransform	style
+module	TextGranularity	text_granularity
+module	TextInclusionStrategy	text_granularity
+module	TextIndent	style
+module	TextLayoutCache	text_measurer
+module	TextLayoutInput	text_layout_result
+module	TextLayoutResult	text_layout_result
+module	TextLinkStyles	link
+module	TextMeasurer	text_measurer
+module	TextMotion	style
+module	TextOverflow	style
+module	TextPaint	paragraph
+module	TextPaintOp	paragraph
+module	TextPaintStyle	paragraph
+module	TextRange	range
+module	TextRangeArgs	range
+module	TextRunStyle	draw
+module	TextStyle	text_style
+module	TtsAnnotation	link
+module	Typeface	font
+module	UrlAnnotation	link
+module	WordIterator	word_boundary
+module	WordSegmentFinder	word_boundary
+module	break_lines	line_break
+module	break_opportunities	line_break
+module	build_annotated_string	annotated_string
+module	font_file	font
+module	lerp_font_weight	font
+module	lerp_paragraph_style	paragraph_style
+module	lerp_span_style	span_style
+module	lerp_text_style	text_style
+module	resolve_text_direction	style
+module	word_boundary	word_boundary

@@ -1540,10 +1540,7 @@ impl ScreenDetail {
             __kz_a.downcast_ref::<ScreenDetail>().is_some_and(|__kz_a| ScreenOpen::__kz_eq(__kz_a, __kz_b))
         }));
         ::kompoz::runtime::named_args!(types(ScreenDetail(r)), {
-            let __kz_v = ScreenDetail {
-                id: ::core::clone::Clone::clone(&id),
-                __kz_super: ::std::rc::Rc::new(ScreenBase::__kz_empty()),
-            };
+            let __kz_v = ScreenDetail { id: id, __kz_super: ::std::rc::Rc::new(ScreenBase::__kz_empty()) };
             ScreenOpen::__kz_screen_init(
                 &__kz_v,
                 ::std::string::String::from(::kompoz::runtime::kt::template!("detail/", id)),

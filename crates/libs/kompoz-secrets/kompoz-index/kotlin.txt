@@ -132,6 +132,11 @@ package	withDefaultService
 package	withMaxSize
 package	withoutPrompts
 outside	MemorySecretBackend	
+outside	SCHEMA	linux
 outside	SecretBackend	
 outside	SecretCancel	
 outside	SecretService	linux
+outside	attributes	linux
+outside	install	linux
+outside	secret_backend	
+outside	set_secret_backend	

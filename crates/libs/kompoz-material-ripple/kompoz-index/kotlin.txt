@@ -34,6 +34,7 @@ param	bounded	bounded	bool	none		0
 deref	RippleNode	DrawModifierNode
 deref	RippleNode	LayoutAwareModifierNode
 deref	RippleNode	ModifierNode
+copy	RippleAlpha
 package	RippleAlpha
 package	RippleAnimation
 package	animate
@@ -41,3 +42,5 @@ package	createRippleModifierNode
 package	draw
 package	finish
 package	getRippleEndRadius
+outside	RippleAnimation	__material3_ripple
+outside	get_ripple_end_radius	__material3_ripple

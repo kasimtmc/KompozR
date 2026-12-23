@@ -49,6 +49,8 @@
 //! supertraits-only <trait>
 //! package <name>
 //! outside <name> <module>
+//! copy <type>
+//! module <name> <module>
 //! ```
 //!
 //! - `item`: an item of the API: `kind` one of `Function`, `Method`, `Property`, `Value`, `Constant`, `Variant`,
@@ -67,8 +69,13 @@
 //! - `alias`: a `pub type`; `base`: an abstract or open class (a trait whose doc line says so); `subtype`: Kotlin's
 //!   subtyping Rust has as a conversion; `thread-safe`, `supertraits-only`: traits.
 //! - `package`: a name the crate's Kotlin package has (what `import <package>.<name>` imports).
-//! - `outside`: a public type of the crate's Kotlin package that the umbrella's prelude doesn't bring into scope,
-//!   and its module (`ClipboardManager`, `platform`): the Kotlin syntax names it bare, the generated Rust by its path.
+//! - `outside`: a public item of the crate's Kotlin package that the umbrella's prelude doesn't bring into scope — a
+//!   type, a free function, a value, by Rust's name —, and the public module a path reaches it by (`ClipboardManager`,
+//!   `platform`; `Dialog`, `window`): the Kotlin syntax names it bare, the generated Rust by its path.
+//! - `module`: a public item of the crate's Kotlin package the prelude does bring into scope, and the public module a
+//!   path reaches it by (`FocusRequester`, `focus`): what an import may name it by (the generated Rust names it bare).
+//! - `copy`: a public type that is `Copy` (`#[derive(Copy)]`, `impl Copy`), not generic, and no other crate's type of
+//!   its name isn't: the generated Rust copies its values, no `.clone()`.
 //!
 //! `umbrella.txt` starts with `kompoz-umbrella-index 1` ([`UMBRELLA_HEADER`]), then `crate <name>`, then:
 //!

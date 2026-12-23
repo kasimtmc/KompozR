@@ -276,6 +276,12 @@ alias	StateListener	Rc<dyn Fn(&AsyncImagePainterState)>
 alias	StateTransform	Rc<dyn Fn(AsyncImagePainterState) -> AsyncImagePainterState>
 alias	SubcomposeContent	Rc<dyn Fn(&SubcomposeAsyncImageScope)>
 alias	SubcomposeSlot	Rc<dyn Fn(&SubcomposeAsyncImageScope, &AsyncImagePainterState)>
+copy	CoilSize
+copy	DataSource
+copy	Dimension
+copy	ExifOrientationStrategy
+copy	Precision
+copy	Scale
 package	AnimatedImagePainter
 package	AnimationListener
 package	AsyncImage
@@ -391,3 +397,25 @@ outside	StateTransform	compose
 outside	SubcomposeContent	compose
 outside	SubcomposeSlot	compose
 outside	SuccessResult	request
+outside	clear_image_cache	loader
+outside	content_of	compose
+outside	content_scale_to_scale	compose
+outside	default_transform	compose
+outside	image_cache_size	loader
+outside	on_state_of	compose
+outside	remember_constraints_size_resolver	compose
+outside	transform_of	compose
+module	AsyncImage	compose
+module	AsyncImagePainter	compose
+module	AsyncImageWith	compose
+module	Image	request
+module	ImageLoader	loader
+module	ImageRequest	request
+module	LocalPlatformContext	compose
+module	SingletonImageLoader	loader
+module	SubcomposeAsyncImage	compose
+module	SubcomposeAsyncImageContent	compose
+module	SubcomposeAsyncImageScope	compose
+module	SubcomposeAsyncImageWith	compose
+module	remember_async_image_painter	compose
+module	remember_async_image_painter_with	compose

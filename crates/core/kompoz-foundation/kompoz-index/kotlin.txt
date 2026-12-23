@@ -5872,6 +5872,87 @@ param-bounds	LazyLayoutItemAnimator	1	1	LazyLayoutMeasuredItem
 param-bounds	LazyLineContentAdapter	1	1	LazyLines
 param-bounds	Observed	1	1	Same
 thread-safe	Interaction
+copy	AnchorInfo
+copy	AndroidExternalSurfaceZOrder
+copy	AutoSizeStepBased
+copy	BasicTextContextMenu
+copy	BoxWithConstraintsScope
+copy	Cancel
+copy	ContextMenuStatus
+copy	ContextualFlowColumnScope
+copy	ContextualFlowRowScope
+copy	CrossStatus
+copy	CursorAndWedgeAffinity
+copy	DefaultBringIntoViewSpec
+copy	DefaultContextMenuRepresentation
+copy	DefaultDebugIndication
+copy	DefaultFlexBoxConfig
+copy	DefaultFlexConfig
+copy	DefaultLazyKey
+copy	DefaultScrollConfig
+copy	DesktopPlatform
+copy	DesktopScrollConfig
+copy	DesktopScrollType
+copy	Direction
+copy	EmptyStyle
+copy	Enter
+copy	Exit
+copy	ExpandPolicy
+copy	ExternalSurfaceKind
+copy	FlexAlignContent
+copy	FlexAlignItems
+copy	FlexAlignSelf
+copy	FlexBasis
+copy	FlexDirection
+copy	FlexJustifyContent
+copy	FlexWrap
+copy	Focus
+copy	Fr
+copy	GestureCancellation
+copy	GestureState
+copy	GridFlow
+copy	GridItemSpan
+copy	GridTrackSize
+copy	Handle
+copy	HandleState
+copy	IndexTransformationType
+copy	InputType
+copy	InteractionId
+copy	IntrinsicSize
+copy	KeyCommand
+copy	LazyGridItemSpanScope
+copy	MarqueeAnimationMode
+copy	MaskCodepointTransformation
+copy	Orientation
+copy	PagerDefaults
+copy	Press
+copy	Release
+copy	Selection
+copy	SelectionAdjustment
+copy	SelectionHandleAnchor
+copy	SelectionHandleInfo
+copy	SelectionMode
+copy	SelectionWedgeAffinity
+copy	SingleLineCodepointTransformation
+copy	StaggeredGridItemSpan
+copy	Start
+copy	Stop
+copy	StyleScopeRef
+copy	TextContextMenuItems
+copy	TextDeleteType
+copy	TextEditType
+copy	TextFieldEditUndoBehavior
+copy	TextFieldHandleState
+copy	TextFieldLineLimits
+copy	TextFieldPreparedSelectionState
+copy	TextObfuscationMode
+copy	TextPreparedSelectionState
+copy	TextSelectionColors
+copy	TextToolbarState
+copy	TransferableContentSource
+copy	Unfocus
+copy	WedgeAffinity
+copy	WindowInsetsSides
 supertraits-only	AnchorKey
 supertraits-only	ArrangementAxis
 supertraits-only	DrawStyleScope
@@ -7675,20 +7756,47 @@ package	wrapContentWidth
 package	wrapContentWidthWith
 package	zIndex
 package	zoomBy
+outside	AnchorInfo	text::selection
 outside	AndroidEdgeEffectOverscrollEffect	overscroll_android
 outside	AnyScrollbarAdapter	scrollbar
+outside	AutoSizeStepBased	text
 outside	BasicTextContextMenu	text::context_menu_area
+outside	BasicTextFieldDefaults	text
+outside	BorderModifierNode	
+outside	BorderRenderer	
 outside	BringIntoViewRequesterNode	relocation
 outside	BringIntoViewResponderNode	relocation
+outside	COMBINING_ACCENT	text
+outside	COMBINING_ACCENT_MASK	text
+outside	ChangeTracker	text::input
 outside	ClickableNode	clickable
+outside	ClicksCounter	text::selection
 outside	ClipboardKeyCommandsHandler	text::input::internal::text_field_key_event_handler
 outside	CodepointTransformation	text::input::internal::codepoint_transformation
 outside	ContextMenuItems	context_menu
 outside	CoreTextFieldArgs	text::core_text_field
 outside	CoreTextFieldSemanticsModifier	text::input::internal::core_text_field_semantics_modifier
 outside	CoreTextFieldSemanticsModifierNode	text::input::internal::core_text_field_semantics_modifier
+outside	CrossStatus	text::selection
 outside	CursorAndWedgeAffinity	text::input::internal::text_prepared_selection
 outside	CursorAnimationState	text::input::internal::cursor_animation_state
+outside	CursorHandle	text
+outside	CursorHandleHeight	text
+outside	CursorHandleWidth	text
+outside	DeadKeyCombiner	text
+outside	DefaultCursorThickness	text::input::internal::selection
+outside	DefaultLazyKey	lazy::layout
+outside	DefaultLongPressDragObserver	text::modifiers
+outside	DefaultMagnifierCornerRadius	magnifier
+outside	DefaultMagnifierElevation	magnifier
+outside	DefaultMagnifierSize	magnifier
+outside	DefaultMagnifierVerticalOffset	magnifier
+outside	DefaultMagnifierZoom	magnifier
+outside	DefaultMaxStoredCharacters	text::undo_manager
+outside	DefaultMouseSelectionObserver	text::modifiers
+outside	DefaultObfuscationCharacter	text
+outside	DesktopPlatform	text
+outside	Direction	text::selection
 outside	DragAndDropSourceNode	draganddrop
 outside	DragAndDropTargetNode	draganddrop
 outside	DragSourceNodeWithDefaultPainter	draganddrop
@@ -7698,46 +7806,129 @@ outside	ExternalSurfaceEngine	external_surface
 outside	ExternalSurfaceEvents	external_surface
 outside	ExternalSurfaceFactory	external_surface
 outside	ExternalSurfaceKind	external_surface
+outside	FirstLongPressSelectionAdjustment	text::selection
 outside	FocusableNode	focusable
 outside	FocusedBoundsObserverNode	focused_bounds
 outside	GestureConnection	gesture_node
 outside	GestureNode	gesture_node
 outside	GestureState	gesture_node
+outside	GridCellsCalculator	lazy::grid
 outside	Handle	text::long_press_text_drag_observer
+outside	HandleHeight	text::selection
+outside	HandlePopup	text::selection
+outside	HandlePositionProvider	text::selection
 outside	HandleState	text::core_text_field
+outside	HandleWidth	text::selection
+outside	HandwritingPointerIcon	text::handwriting
 outside	HoverableNode	hoverable
 outside	IndexTransformationType	text::input::internal::transformed_text_field_state
 outside	IndicationEq	indication
 outside	IndicationModifierNode	indication
 outside	IndicationNode	indication
+outside	InputType	text::input::internal::selection
 outside	InteractionId	interaction
+outside	IntervalList	lazy::layout
 outside	IntoInteraction	interaction
+outside	InvalidSelectableId	text::selection
+outside	ItemProviderLambda	lazy::layout
+outside	KeyCommand	text
+outside	KeyMapping	text
+outside	KeyboardAction	text
+outside	KeyboardActionRunner	text
+outside	LayoutCoordinatesProvider	text::modifiers
+outside	LazyGridPrefetchResultScope	lazy::grid
+outside	LazyGridPrefetchScope	lazy::grid
+outside	LazyGridPrefetchStrategy	lazy::grid
+outside	LazyKeyValue	lazy::layout
+outside	LazyLayout	lazy::layout
+outside	LazyLayoutCacheWindow	lazy::layout
+outside	LazyLayoutInterval	lazy::layout
+outside	LazyLayoutIntervalContent	lazy::layout
+outside	LazyLayoutItemProvider	lazy::layout
+outside	LazyLayoutKeyIndexMap	lazy::layout
+outside	LazyLayoutMeasurePolicy	lazy::layout
+outside	LazyLayoutMeasureScope	lazy::layout
+outside	LazyLayoutPinnableItem	lazy::layout
+outside	LazyLayoutPinnedItemList	lazy::layout
+outside	LazyLayoutPrefetchState	lazy::layout
+outside	LazyLayoutScrollScope	lazy::layout
+outside	LazyLayoutScrollScopeState	lazy::layout
+outside	LazyListItems	lazy
+outside	LazyListPrefetchResultScope	lazy
+outside	LazyListPrefetchScope	lazy
+outside	LazyListPrefetchStrategy	lazy
 outside	LeadingIcon	text::context_menu
 outside	LegacyAdaptingPlatformTextInputModifierNode	text::input::internal::legacy_platform_text_input_service_adapter
 outside	LegacyPlatformTextInputNode	text::input::internal::legacy_platform_text_input_service_adapter
 outside	LegacyPlatformTextInputServiceAdapter	text::input::internal::legacy_platform_text_input_service_adapter
 outside	LegacyTextFieldState	text::core_text_field
+outside	LocalAutofillHighlightBrush	text
+outside	LocalAutofillHighlightColor	text
+outside	LocalSelectionRegistrar	text::selection
 outside	MagnifierNode	magnifier
 outside	MagnifierPosition	magnifier
+outside	MagnifierPositionInRoot	magnifier
 outside	MaskCodepointTransformation	text::input::internal::codepoint_transformation
+outside	MouseSelectionObserver	text::selection
+outside	MultiWidgetSelectionDelegate	text::selection
+outside	MutableIntervalList	lazy::layout
+outside	NearestRangeKeyIndexMap	lazy::layout
+outside	NestedPrefetchScope	lazy::layout
+outside	NoCharacterFound	text::selection::text_prepared_selection
+outside	NotifyImeListener	text::input
 outside	OffsetMappingCalculator	text::input::internal::offset_mapping_calculator
+outside	OffsetProvider	text::selection
 outside	OldScrollbarAdapter	scrollbar
 outside	OnClickModifierNode	on_click
 outside	OnTextFieldLayout	text::input::internal::text_layout_state
 outside	OnValueChange	text::text_field_delegate
 outside	OverscrollModifierNode	overscroll
+outside	PageSizeCalculator	pager
+outside	PagerSnapDistanceCalculator	pager
+outside	PinnedItem	lazy::layout
+outside	PinnedItemRef	lazy::layout
+outside	PlacedAnnotation	text::input
+outside	PrefetchHandle	lazy::layout
+outside	PrefetchRequestScope	lazy::layout
+outside	PrefetchResultScope	lazy::layout
 outside	ReceiveContentConfiguration	content::internal
 outside	ReceiveContentConfigurationImpl	content::internal
+outside	ReceiveContentConfigurationProvider	text::input::internal::selection
 outside	ReceiveContentNode	content
+outside	SNAPSHOTS_INTERVAL_MILLIS	text::input::internal::undo
 outside	ScrollNode	scroll
 outside	ScrollableAreaNode	scrollable_area
 outside	ScrollbarAdapterSource	scrollbar
+outside	Selectable	text::selection
+outside	SelectableInfo	text::selection
+outside	Selection	text::selection
+outside	SelectionAdjustment	text::selection
+outside	SelectionController	text::modifiers
+outside	SelectionHandle	text::selection
+outside	SelectionHandleAnchor	text::selection
+outside	SelectionHandleIcon	text::selection
+outside	SelectionHandleInfo	text::selection
+outside	SelectionHandleInfoKey	text::selection
+outside	SelectionLayout	text::selection
+outside	SelectionLayoutBuilder	text::selection
+outside	SelectionManager	text::selection
+outside	SelectionModifierNode	text::modifiers
 outside	SelectionMovementDeletionContext	text::input::internal::text_prepared_selection
+outside	SelectionRegistrar	text::selection
+outside	SelectionRegistrarImpl	text::selection
+outside	SelectionRegistrarRef	text::selection
 outside	SelectionWedgeAffinity	text::input::internal::transformed_text_field_state
+outside	SimpleLayout	text::selection
 outside	SingleLineCodepointTransformation	text::input::internal::codepoint_transformation
+outside	SnapFlingBehavior	gestures::snapping
 outside	SnapPositionCalculator	gestures::snapping
+outside	StaticTextSelectionParams	text::modifiers
 outside	StylusHandwritingModifiers	text::handwriting
 outside	StylusHandwritingNode	text::handwriting
+outside	Subselections	text::selection
+outside	TapIndicationDelay	clickable
+outside	TextAutoSizeEq	text
+outside	TextAutoSizeLayoutScope	text
 outside	TextContextMenuAction	text::context_menu_area
 outside	TextContextMenuComponent	text::context_menu
 outside	TextContextMenuData	text::context_menu
@@ -7749,29 +7940,524 @@ outside	TextDelegate	text::text_delegate
 outside	TextDeleteType	text::input::internal::undo
 outside	TextDragObserver	text::long_press_text_drag_observer
 outside	TextEditType	text::input::internal::undo
+outside	TextFieldCharSequence	text::input
 outside	TextFieldCoreModifier	text::input::internal::text_field_core_modifier
 outside	TextFieldCoreModifierNode	text::input::internal::text_field_core_modifier
 outside	TextFieldDecoratorModifier	text::input::internal::text_field_decorator_modifier
 outside	TextFieldDecoratorModifierNode	text::input::internal::text_field_decorator_modifier
 outside	TextFieldEditUndoBehavior	text::input::internal::undo
+outside	TextFieldHandleState	text::input::internal::selection
 outside	TextFieldKeyEventHandler	text::input::internal::text_field_key_event_handler
 outside	TextFieldKeyInput	text::text_field_key_input
 outside	TextFieldLayoutStateCache	text::input::internal::text_field_layout_state_cache
+outside	TextFieldMagnifierNode	text::input::internal::selection
 outside	TextFieldPreparedSelection	text::selection::text_prepared_selection
 outside	TextFieldPreparedSelectionState	text::input::internal::text_prepared_selection
 outside	TextFieldScrollerPosition	text::text_field_scroll
+outside	TextFieldSelectionHandle	text::selection::text_field_selection_manager
 outside	TextFieldSelectionManager	text::selection::text_field_selection_manager
+outside	TextFieldSelectionState	text::input::internal::selection
+outside	TextFieldStyle	text::input
 outside	TextFieldTextLayoutModifier	text::input::internal::text_field_text_layout_modifier
 outside	TextFieldTextLayoutModifierNode	text::input::internal::text_field_text_layout_modifier
+outside	TextFieldTextStylesImpl	text::input
 outside	TextLayoutResultProvider	text::text_field_scroll
 outside	TextLayoutResultProxy	text::text_layout_result_proxy
 outside	TextLayoutState	text::input::internal::text_layout_state
 outside	TextManager	text::context_menu_area
+outside	TextPointerIcon	text
 outside	TextPreparedSelectionState	text::selection::text_prepared_selection
 outside	TextStyleBuffer	text::input::internal::text_style_buffer
+outside	TextToolbarHandler	text::input::internal::selection
+outside	TextToolbarState	text::input::internal::selection
+outside	TextUndoManager	text::input
 outside	TextUndoOperation	text::input::internal::undo
 outside	TransferData	draganddrop
 outside	TransformedTextFieldState	text::input::internal::transformed_text_field_state
+outside	UNASSIGNED_SLOT	text::selection
 outside	UndoManager	text::input::internal::undo
 outside	UndoManager	text::undo_manager
 outside	WedgeAffinity	text::input::internal::transformed_text_field_state
+outside	adjust_text_range	text::input
+outside	append_selectable_info	text::selection
+outside	apply_composition_decoration	text::text_field_delegate
+outside	apply_ime_edit_command	text::input::internal::text_input_session
+outside	await_selection_gestures	text::selection
+outside	bring_selection_end_into_view	text::core_text_field
+outside	calculate_next_cursor_position_and_wedge_affinity	text::input::internal::text_prepared_selection
+outside	calculate_selection_magnifier_center	text::selection
+outside	calculate_selection_magnifier_center_android	text::input::internal::selection
+outside	calculate_selection_magnifier_center_android	text::selection::text_field_selection_manager
+outside	cancels_text_selection	text
+outside	check_scrollable_container_constraints	clip_scrollable_container
+outside	coerce_in	text::input::internal::text_layout_state
+outside	common_key_mapping	text
+outside	core_text_field	text::core_text_field
+outside	create_platform_default_key_mapping	text
+outside	create_sub_selections	text::selection
+outside	cursor	text::text_field_cursor
+outside	default_key_mapping	text
+outside	default_skiko_key_mapping	text
+outside	detect_down_and_drag_gestures_with_observer	text::long_press_text_drag_observer
+outside	draw_selection_handle	text::selection
+outside	ensure_at_least_one_char	text::selection
+outside	filter_with_validation	text::validating_offset_mapping
+outside	find_common_prefix_and_suffix	text::input
+outside	focused_rect_in_root	text::text_field_delegate
+outside	get_adjusted_coordinates	text::selection
+outside	get_dead_char	text
+outside	get_default_lazy_layout_key	lazy::layout
+outside	get_line_height	text::selection
+outside	get_receive_content_configuration	content::internal
+outside	get_selected_region_rect	text::selection
+outside	get_selection_handle_coordinates	text::selection
+outside	get_text_direction_for_offset	text::selection
+outside	get_text_field_selection_layout	text::selection
+outside	handwriting_bounds_expansion	text::handwriting
+outside	has_external_surface_factory	external_surface
+outside	has_selection	text::selection
+outside	has_waiting_parent	gesture_node
+outside	ime_delete	text::input::internal::text_input_session
+outside	ime_replace	text::input::internal::text_input_session
+outside	in_a_row	text::selection
+outside	index_key	lazy
+outside	indexed_key	lazy
+outside	is_collapsed	text::selection
+outside	is_copy_key_event	text::selection
+outside	is_from_hardware_source	text
+outside	is_from_soft_keyboard	text
+outside	is_handle_ltr_direction	text::selection
+outside	is_kompoz_root_in_scrollable_container	clickable
+outside	is_left_selection_handle	text::selection
+outside	is_mouse_or_touch_pad	text::selection
+outside	is_position_inside_selection	text::selection
+outside	is_typed_event	text
+outside	item_key	lazy
+outside	layout	text::text_field_delegate
+outside	lazy_grid_prefetch_strategy	lazy::grid
+outside	lazy_layout_cache_window	lazy::layout
+outside	lazy_layout_cache_window_of_fractions	lazy::layout
+outside	lazy_list_prefetch_strategy	lazy
+outside	legacy_text_input_adapter	text::input::internal::legacy_platform_text_input_service_adapter
+outside	mac_os_key_mapping	text
+outside	mask	text::input::internal::codepoint_transformation
+outside	merge	text::selection
+outside	mouse_selection	text::selection
+outside	notify_focused_rect	text::text_field_delegate
+outside	old_scrollbar_adapter	scrollbar
+outside	on_blur	text::text_field_delegate
+outside	on_edit_command	text::text_field_delegate
+outside	on_focus	text::text_field_delegate
+outside	platform_default_key_mapping	text
+outside	platform_specific_text_input_session	text::input::internal::text_input_session
+outside	remember_lazy_grid_state_with_cache_window	lazy::grid
+outside	remember_lazy_grid_state_with_prefetch_strategy	lazy::grid
+outside	remember_lazy_list_state_with_cache_window	lazy
+outside	remember_lazy_list_state_with_prefetch_strategy	lazy
+outside	remember_old_scrollbar_adapter	scrollbar
+outside	request_focus_and_show_keyboard_if_needed	text::core_text_field
+outside	resolve_2d_direction	text::selection
+outside	restart_input	text::text_field_delegate
+outside	same_codepoint_transformation	text::input::internal::codepoint_transformation
+outside	selection_modifier	text::modifiers
+outside	set_cursor_offset	text::text_field_delegate
+outside	set_external_surface_factory	external_surface
+outside	set_key_mapping_override	text
+outside	show_character_palette	text
+outside	tap_press_text_field_modifier	text::text_field_pointer
+outside	text_field_key_input	text::text_field_key_input
+outside	text_field_magnifier	text::selection::text_field_selection_manager
+outside	text_field_pointer	text::text_field_pointer
+outside	text_field_scroll	text::text_field_scroll
+outside	text_field_scrollable	text::text_field_scroll
+outside	throw_if_not_valid_transform	text::validating_offset_mapping
+outside	time_now_millis	text::input::internal::undo
+outside	to_visual_text	text::input::internal::codepoint_transformation
+outside	touch_selection_first_press	text::selection
+outside	traverse_ancestor_gestures	gesture_node
+outside	traverse_children_gestures	gesture_node
+outside	traverse_parent_draggable_gestures	gesture_node
+outside	update_selection_touch_mode	text::selection
+outside	update_text_delegate	text::text_delegate
+outside	update_text_layout_result	text::text_field_delegate
+outside	validating_empty_offset_mapping_identity	text::validating_offset_mapping
+outside	visible_bounds	text::selection
+outside	windows_key_mapping	text
+module	AlignBy	layout
+module	AlphaScope	style
+module	AnchorKey	gestures
+module	AnchoredDragBlock	gestures
+module	AnchoredDragScope	gestures
+module	AnchoredDragToTargetBlock	gestures
+module	AnchoredDraggableDefaults	gestures
+module	AnchoredDraggableNode	gestures
+module	AnchoredDraggableState	gestures
+module	AndroidEmbeddedExternalSurface	external_surface
+module	AndroidExternalSurface	external_surface
+module	AndroidExternalSurfaceScope	external_surface
+module	AnimateStyleScope	style
+module	AnimateStyleScopeExt	style
+module	Arrangement	layout
+module	ArrangementAlignment	layout
+module	ArrangementAxis	layout
+module	AwaitPointerEventScopeGestures	gestures
+module	BackgroundScope	style
+module	BaselineShiftScope	style
+module	BasicSecureTextField	text
+module	BasicText	text
+module	BasicTextField	text
+module	BasicTextFieldString	text
+module	BasicTextFieldValue	text
+module	BasicTextValue	text
+module	BasicTooltipBox	basic_tooltip
+module	BasicTooltipDefaults	basic_tooltip
+module	BasicTooltipState	basic_tooltip
+module	BorderScope	style
+module	BorderScopeExt	style
+module	Box	layout
+module	BoxWithConstraints	layout
+module	BoxWithConstraintsScope	layout
+module	BoxWithTooltip	tooltip_area
+module	BringIntoViewRequester	relocation
+module	BringIntoViewResponder	relocation
+module	BringIntoViewSpec	gestures
+module	Callback	clickable
+module	ChangeList	text::input
+module	ClipScope	style
+module	ColorFilterScope	style
+module	Column	layout
+module	ConfirmValueChange	gestures
+module	ContentColorScope	style
+module	ContentPaddingScope	style
+module	ContentPaddingScopeExt	style
+module	ContextMenuArea	context_menu
+module	ContextMenuData	context_menu
+module	ContextMenuDataProvider	context_menu
+module	ContextMenuItem	context_menu
+module	ContextMenuRepresentation	context_menu
+module	ContextMenuState	context_menu
+module	ContextualFlowColumn	layout
+module	ContextualFlowColumnOverflow	layout
+module	ContextualFlowColumnOverflowScope	layout
+module	ContextualFlowColumnScope	layout
+module	ContextualFlowRow	layout
+module	ContextualFlowRowOverflow	layout
+module	ContextualFlowRowOverflowScope	layout
+module	ContextualFlowRowScope	layout
+module	CustomPaddingValues	layout
+module	CustomStyle	style
+module	CustomStyleScope	style
+module	CustomStyleScopeExt	style
+module	CustomWindowInsets	layout
+module	DarkDefaultContextMenuRepresentation	context_menu
+module	DecorationBox	text::core_text_field
+module	DefaultBringIntoViewSpec	gestures
+module	DefaultContextMenuRepresentation	context_menu
+module	DefaultDebugIndication	indication
+module	DefaultDraggable2DState	gestures
+module	DefaultDraggableAnchors	gestures
+module	DefaultDraggableState	gestures
+module	DefaultFlexBoxConfig	layout
+module	DefaultFlexConfig	layout
+module	DefaultFlingBehavior	gestures
+module	DefaultScrollConfig	gestures
+module	DefaultScrollable2DState	gestures
+module	DefaultScrollableState	gestures
+module	DefaultTransformableState	gestures
+module	DesktopScrollConfig	gestures
+module	DesktopScrollType	gestures
+module	DesktopScrollTypeNode	gestures
+module	DetectAxisDragGestures	gestures
+module	DetectDragGestures	gestures
+module	DetectDragGesturesAfterLongPress	gestures
+module	DetectMatchedDragGestures	gestures
+module	DetectTapGestures	gestures
+module	DetectTransformGestures	gestures
+module	DisableSelection	text::selection
+module	Drag2DBlock	gestures
+module	Drag2DScope	gestures
+module	DragBlock	gestures
+module	DragScope	gestures
+module	Draggable2DNode	gestures
+module	Draggable2DState	gestures
+module	DraggableAnchors	gestures
+module	DraggableAnchorsConfig	gestures
+module	DraggableNode	gestures
+module	DraggableState	gestures
+module	DrawStyleScope	style
+module	EmptyStyle	style
+module	ExpandPolicy	text::input
+module	ExternalPaddingScope	style
+module	ExternalPaddingScopeExt	style
+module	FlexAlignContent	layout
+module	FlexAlignItems	layout
+module	FlexAlignSelf	layout
+module	FlexBasis	layout
+module	FlexBox	layout
+module	FlexBoxConfig	layout
+module	FlexBoxConfigArgs	layout
+module	FlexBoxConfigScope	layout
+module	FlexConfig	layout
+module	FlexConfigArgs	layout
+module	FlexConfigScope	layout
+module	FlexDirection	layout
+module	FlexJustifyContent	layout
+module	FlexWrap	layout
+module	FlingBehavior	gestures
+module	FlowColumn	layout
+module	FlowColumnOverflow	layout
+module	FlowColumnOverflowScope	layout
+module	FlowLayoutOverflow	layout
+module	FlowRow	layout
+module	FlowRowOverflow	layout
+module	FlowRowOverflowScope	layout
+module	FontFamilyScope	style
+module	FontSizeScope	style
+module	FontStyleScope	style
+module	FontSynthesisScope	style
+module	FontWeightScope	style
+module	ForegroundScope	style
+module	Fr	layout
+module	FrExt	layout
+module	GestureCancellation	gestures
+module	Grid	layout
+module	GridCells	lazy::grid
+module	GridConfigurationScope	layout
+module	GridFlow	layout
+module	GridItemSpan	lazy::grid
+module	GridScope	layout
+module	GridTrackSize	layout
+module	GridTrackSizeArgs	layout
+module	GridTrackSpec	layout
+module	Horizontal	layout
+module	HorizontalPager	pager
+module	HorizontalScrollbar	scrollbar
+module	HyphensScope	style
+module	ImeNestedScrollModifiers	layout
+module	Indication	indication
+module	IndicationNodeFactory	indication
+module	InlineContentMap	text
+module	InlineTextContent	text
+module	InputTransformation	text::input
+module	Interaction	interaction
+module	InteractionSource	interaction
+module	Interval	lazy::layout
+module	IntrinsicSize	layout
+module	KeyboardActionHandler	text::input
+module	KeyboardActionScope	text
+module	KeyboardActions	text
+module	KeyboardModifiersTest	gestures
+module	KeyboardOptions	text
+module	LayerStyleScope	style
+module	LayoutStyleScope	style
+module	LazyColumn	lazy
+module	LazyGridItemInfo	lazy::grid
+module	LazyGridItemSpanScope	lazy::grid
+module	LazyGridLayoutInfo	lazy::grid
+module	LazyGridScope	lazy::grid
+module	LazyGridState	lazy::grid
+module	LazyHorizontalGrid	lazy::grid
+module	LazyHorizontalStaggeredGrid	lazy::staggeredgrid
+module	LazyKey	lazy::layout
+module	LazyListItemInfo	lazy
+module	LazyListLayoutInfo	lazy
+module	LazyListScope	lazy
+module	LazyListState	lazy
+module	LazyRow	lazy
+module	LazyStaggeredGridItemInfo	lazy::staggeredgrid
+module	LazyStaggeredGridLayoutInfo	lazy::staggeredgrid
+module	LazyStaggeredGridScope	lazy::staggeredgrid
+module	LazyStaggeredGridState	lazy::staggeredgrid
+module	LazyVerticalGrid	lazy::grid
+module	LazyVerticalStaggeredGrid	lazy::staggeredgrid
+module	LetterSpacingScope	style
+module	LightDefaultContextMenuRepresentation	context_menu
+module	LineBreakScope	style
+module	LineHeightScope	style
+module	LocalBringIntoViewSpec	gestures
+module	LocalContextMenuData	context_menu
+module	LocalContextMenuRepresentation	context_menu
+module	LocalDesktopScrollConfig	gestures
+module	LocalFuture	gestures
+module	LocalIndication	indication
+module	LocalOverscrollConfiguration	overscroll_android
+module	LocalOverscrollFactory	overscroll
+module	LocalScrollConfig	gestures
+module	LocalScrollbarStyle	scrollbar
+module	LocalTextContextMenu	text::context_menu_area
+module	LocalTextSelectionColors	text::selection
+module	LocalTextTransition	text
+module	MarqueeAnimationMode	basic_marquee
+module	MarqueeDefaults	basic_marquee
+module	MarqueeSpacing	basic_marquee
+module	MaskOutputTransformation	text::input
+module	MaxSizeScope	style
+module	MaxSizeScopeExt	style
+module	MaxSupportedElevation	clip_scrollable_container
+module	MediaType	content
+module	MinSizeScope	style
+module	MinSizeScopeExt	style
+module	MutableInteractionSource	interaction
+module	MutableStyleState	style
+module	MutableWindowInsets	layout
+module	NestedScrollScope	gestures
+module	OffsetFn	layout
+module	OnDragNode	gestures
+module	OnDragStarted	gestures
+module	OnDragStopped	gestures
+module	OnTextLayout	text
+module	OnTransformation	gestures
+module	Orientation	gestures
+module	OutputTransformation	text::input
+module	OverscrollConfiguration	overscroll_android
+module	OverscrollEffect	overscroll
+module	OverscrollFactory	overscroll
+module	PaddingValues	layout
+module	PageInfo	pager
+module	PageSize	pager
+module	PagerDefaults	pager
+module	PagerLayoutInfo	pager
+module	PagerSnapDistance	pager
+module	PagerState	pager
+module	PerformFling	overscroll
+module	PlatformTransferableContent	content
+module	PointerEventTransforms	gestures
+module	PointerInputScopeGestures	gestures
+module	PointerInputScopeMatchedDrags	gestures
+module	PointerMatcher	pointer_matcher
+module	PositionScope	style
+module	PressGestureScope	gestures
+module	ReceiveContentListener	content
+module	RotationScope	style
+module	RotationScopeExt	style
+module	Row	layout
+module	RulerAlignmentModifiers	layout
+module	ScaleScope	style
+module	ScaleScopeExt	style
+module	ScopeAlignment	layout
+module	Scroll2DBlock	gestures
+module	Scroll2DScope	gestures
+module	ScrollBlock	gestures
+module	ScrollConfig	gestures
+module	ScrollIndicatorState	gestures
+module	ScrollScope	gestures
+module	ScrollState	scroll
+module	Scrollable2DNode	gestures
+module	Scrollable2DState	gestures
+module	ScrollableDefaults	gestures
+module	ScrollableNode	gestures
+module	ScrollableState	gestures
+module	ScrollbarAdapter	scrollbar
+module	ScrollbarAdapter	v2
+module	ScrollbarStyle	scrollbar
+module	SelectionContainer	text::selection
+module	SelectionContainerWithSelection	text::selection
+module	SelectionContainerWithState	text::selection
+module	SelectionMode	text::selection
+module	SelectionState	text::selection
+module	ShadowScope	style
+module	ShapeScope	style
+module	SizeScope	style
+module	SizeScopeExt	style
+module	SmoothText	text
+module	SnapLayoutInfoProvider	gestures::snapping
+module	SnapPosition	gestures::snapping
+module	Spacer	layout
+module	SpacingAlignment	layout
+module	StaggeredGridCells	lazy::staggeredgrid
+module	StaggeredGridItemSpan	lazy::staggeredgrid
+module	StepBased	text
+module	Style	style
+module	StyleLocals	style
+module	StyleScope	style
+module	StyleScopeRef	style
+module	StyleState	style
+module	StyleStateInteractionProcessor	style
+module	StyleStateKey	style
+module	StyleStateKeyCallbacks	style
+module	StyleStateScope	style
+module	StyleStateScopeExt	style
+module	SurfaceCoroutineScope	external_surface
+module	TargetedFlingBehavior	gestures
+module	TextAlignScope	style
+module	TextAutoSize	text
+module	TextAutoSizeDefaults	text
+module	TextContextMenu	text::context_menu_area
+module	TextContextMenuArea	text::context_menu_area
+module	TextDecorationScope	style
+module	TextDirectionScope	style
+module	TextFieldBuffer	text::input
+module	TextFieldDecorator	text
+module	TextFieldLineLimits	text::input
+module	TextFieldScrollState	text::text_field_scroll_state
+module	TextFieldState	text::input
+module	TextFieldTextStyles	text::input
+module	TextIndentScope	style
+module	TextMotionScope	style
+module	TextObfuscationMode	text::input
+module	TextSelectionColors	text::selection
+module	TextStyleScope	style
+module	TextStyleStyleScope	style
+module	TextTransition	text
+module	TextTransitionDefaults	text
+module	TooltipArea	tooltip_area
+module	TooltipPlacement	tooltip_area
+module	TrackedRange	text::input
+module	TransferableContent	content
+module	TransformBlock	gestures
+module	TransformInput	text::input
+module	TransformOriginScope	style
+module	TransformOriginScopeExt	style
+module	TransformScope	gestures
+module	TransformableNode	gestures
+module	TransformableState	gestures
+module	TranslationScope	style
+module	TranslationScopeExt	style
+module	UndoState	text::input
+module	Vertical	layout
+module	VerticalPager	pager
+module	VerticalScrollbar	scrollbar
+module	WindowInsets	layout
+module	WindowInsetsSides	layout
+module	ZIndexScope	style
+module	anchored_draggable_state_configured	gestures
+module	anchored_draggable_state_configured_with_anchors	gestures
+module	anchored_draggable_state_confirming	gestures
+module	anchored_draggable_state_with_anchors	gestures
+module	anchored_draggable_state_with_anchors_confirming	gestures
+module	combined_style	style
+module	combined_style3	style
+module	combined_styles	style
+module	default_calculate_scroll_distance	gestures
+module	default_scrollbar_style	scrollbar
+module	draw	text::text_field_delegate
+module	input_transformation	text::input
+module	lazy_grid_snap_layout_info_provider	gestures::snapping
+module	lazy_list_snap_layout_info_provider	gestures::snapping
+module	output_transformation	text::input
+module	remember_basic_tooltip_state	basic_tooltip
+module	remember_draggable2d_state	gestures
+module	remember_draggable_state	gestures
+module	remember_lazy_grid_state	lazy::grid
+module	remember_lazy_list_state	lazy
+module	remember_lazy_staggered_grid_state	lazy::staggeredgrid
+module	remember_overscroll_effect	overscroll
+module	remember_pager_state	pager
+module	remember_platform_overscroll_factory	overscroll_android
+module	remember_scroll_state	scroll
+module	remember_scrollable2d_state	gestures
+module	remember_scrollable_state	gestures
+module	remember_scrollbar_adapter	scrollbar
+module	remember_selection_state	text::selection
+module	remember_snap_fling_behavior	gestures::snapping
+module	remember_snap_fling_behavior_for_grid	gestures::snapping
+module	remember_snap_fling_behavior_for_list	gestures::snapping
+module	remember_text_field_horizontal_scroll_state	text::text_field_scroll_state
+module	remember_text_field_scroll_state	text::text_field_scroll_state
+module	remember_text_field_state	text::input
+module	remember_text_field_vertical_scroll_state	text::text_field_scroll_state
+module	remember_transformable_state	gestures
+module	remember_updated_style_state	style
+module	snap_fling_behavior	gestures::snapping
+module	without_event_handling	overscroll
+module	without_visual_effect	overscroll

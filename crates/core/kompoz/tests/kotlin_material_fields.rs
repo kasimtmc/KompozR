@@ -18,7 +18,6 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::input::PointerType;
 use kompoz::ui::semantics::SemanticsProperties;
-use kompoz::ui::text::remember_text_measurer;
 use std::rc::Rc;
 
 // (the samples' TooltipBox types its position provider with the window's trait)

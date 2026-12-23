@@ -38,7 +38,6 @@ mod main {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::input::NestedScrollConnection;
-    use kompoz::ui::strings::LocalStrings;
     kompoz::kompoz_file!("src/main.kr");
 }
 mod material {
@@ -50,11 +49,8 @@ mod sections {
     use super::*;
     use kompoz::foundation::indication::{Indication, IndicationNodeFactory};
     use kompoz::prelude::*;
-    use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
     use kompoz::ui::focus::FocusRequester;
-    use kompoz::ui::modifier::CompositionLocalConsumerModifierNode;
     use kompoz::ui::semantics::CustomAccessibilityAction;
-    use kompoz::ui::semantics::LiveRegionMode;
     use kompoz::ui::window::PopupPositionProvider;
     use kompoz::ui::{ModifierNode, ModifierNodeBase, ModifierNodeImpl};
     kompoz::kompoz_file!("src/material/sections.kr");
@@ -97,7 +93,6 @@ mod home {
 mod list {
     use super::*;
     use kompoz::prelude::*;
-    use kompoz::ui::media_query::*;
     kompoz::kompoz_file!("src/list/list.kr");
 }
 mod components {
@@ -120,7 +115,6 @@ mod notifications {
 mod mouse_scroll {
     use super::*;
     use kompoz::prelude::*;
-    use kompoz::ui::window::Dialog;
     kompoz::kompoz_file!("src/components/mouse_scroll.kr");
 }
 // (stage 19: the run-time permissions, all files access and the storage volumes)
@@ -146,13 +140,11 @@ mod libraries {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::focus::FocusRequester;
-    use kompoz::ui::window::{Dialog, DialogProperties};
     kompoz::kompoz_file!("src/components/libraries.kr");
 }
 mod media {
     use super::*;
     // (stage 17 V6a: the adaptive streams' row shows where the platform has an engine to play them)
-    use kompoz::media_engine::has_playback_engine;
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/media.kr");
 }
@@ -171,14 +163,11 @@ mod motion {
 mod state {
     use super::*;
     use kompoz::prelude::*;
-    use kompoz::ui::autofill::LocalAutofillManager;
-    use kompoz::ui::semantics::ContentType;
     kompoz::kompoz_file!("src/components/state.kr");
 }
 mod layout {
     use super::*;
     use kompoz::prelude::*;
-    use kompoz::ui::text::remember_text_measurer;
     kompoz::kompoz_file!("src/components/layout.kr");
 }
 mod text {
@@ -186,24 +175,18 @@ mod text {
     use kompoz::foundation::text::InlineTextContent;
     use kompoz::prelude::*;
     use kompoz::text::{Placeholder, PlaceholderVerticalAlign};
-    use kompoz::ui::text::remember_text_measurer;
     kompoz::kompoz_file!("src/components/text.kr");
 }
 mod drawing {
     use super::*;
     use kompoz::prelude::*;
-    use kompoz::ui::draw::{PointMode, remember_graphics_layer};
-    use kompoz::ui::text::remember_text_measurer;
     kompoz::kompoz_file!("src/components/drawing.kr");
 }
 mod graphics {
     use super::*;
-    use kompoz::animation_graphics::{animated_vector_resource, remember_animated_vector_painter};
+    use kompoz::animation_graphics::remember_animated_vector_painter;
     use kompoz::graphics::colorspace::ColorSpaces;
     use kompoz::prelude::*;
-    use kompoz::ui::draw::BlurredEdgeTreatment;
-    use kompoz::ui::draw::vector::RenderVectorGroup;
-    use kompoz::ui::layout::CompositingStrategy;
     kompoz::kompoz_file!("src/components/graphics.kr");
 }
 mod scroll {
@@ -211,21 +194,14 @@ mod scroll {
     use kompoz::foundation::gestures::BringIntoViewSpec;
     use kompoz::foundation::relocation::BringIntoViewRequester;
     use kompoz::prelude::*;
-    use kompoz::ui::input::{PointerEvent, PointerEventPass, PointerEventType, PointerInputChange};
-    use kompoz::ui::platform::no_system_insets;
-    use kompoz::ui::text::remember_text_measurer;
     kompoz::kompoz_file!("src/components/scroll.kr");
 }
 mod input {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::draganddrop::{DragAndDropEvent, DragAndDropTarget};
-    use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
-    use kompoz::ui::input::{PointerButton, PointerEventType, PointerKeyboardModifiers};
-    use kompoz::ui::platform::{TextToolbar, TextToolbarStatus};
-    use kompoz::ui::window::{Popup, PopupPositionProvider, PopupProperties};
+    use kompoz::ui::window::PopupPositionProvider;
     use std::any::Any;
-    use std::rc::Rc;
     kompoz::kompoz_file!("src/components/input.kr");
 }
 pub use charts::*;

@@ -5,8 +5,6 @@
 
 mod kotlin {
     use kompoz::prelude::*;
-    // (Kotlin's imports aren't translated: the module brings in what the file calls of `kompoz::test`)
-    use kompoz::test::create_kompoz_rule;
     kompoz_file!("kr/testing/likes.kr");
 }
 

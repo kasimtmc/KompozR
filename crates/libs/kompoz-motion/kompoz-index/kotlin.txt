@@ -181,6 +181,7 @@ item	trackColor	track_color	Method	indicators	MotionIndicatorDefaults		Ref	Color
 item	values	values	Method	marks	SliderMarks		Ref	SliderMarks	REACHABLE
 param	values	values	impl IntoIterator<Item = f32>	none		0
 param	value_range	valueRange	std::ops::RangeInclusive<f32>	none		0
+copy	SunRayMotion
 package	DotsProgressIndicator
 package	GradientCircularProgressIndicator
 package	HaloThumb
@@ -201,3 +202,20 @@ package	fractions
 package	stripeColor
 package	trackColor
 package	values
+module	DotsProgressIndicator	indicators
+module	GradientCircularProgressIndicator	indicators
+module	HaloThumb	thumbs
+module	IndeterminateDotsProgressIndicator	indicators
+module	IndeterminateGradientCircularProgressIndicator	indicators
+module	IndeterminatePulsingLinearProgressIndicator	indicators
+module	IndeterminateSegmentedLinearProgressIndicator	indicators
+module	IndeterminateStripedLinearProgressIndicator	indicators
+module	MorphThumb	thumbs
+module	MotionIndicatorDefaults	indicators
+module	MotionThumbDefaults	thumbs
+module	PulsingLinearProgressIndicator	indicators
+module	SegmentedLinearProgressIndicator	indicators
+module	SliderMarks	marks
+module	StripedLinearProgressIndicator	indicators
+module	SunRayMotion	thumbs
+module	SunThumb	thumbs

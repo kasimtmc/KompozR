@@ -67,6 +67,7 @@ fn-bounds	collection		remember_reorderable_lazy_staggered_grid_state	1	Fut	Futur
 alias	ReorderableLazyGridState	ReorderableLazyCollectionState
 alias	ReorderableLazyListState	ReorderableLazyCollectionState
 alias	ReorderableLazyStaggeredGridState	ReorderableLazyCollectionState
+copy	DragGestureDetector
 package	DragGestureDetector
 package	ReorderableColumn
 package	ReorderableItem

@@ -66,6 +66,7 @@ deref	FsEvents	FolderWatchBackend
 deref	InotifyBackend	FolderWatchBackend
 thread-safe	FolderWatchBackend
 thread-safe	FolderWatchHandle
+copy	FolderWatchOptions
 supertraits-only	FolderWatchHandle
 package	DirectoryChanges
 package	FolderEvent
@@ -94,3 +95,6 @@ package	watch
 outside	FolderEventSink	
 outside	FolderWatchBackend	
 outside	FolderWatchHandle	
+outside	coalesce	
+outside	folder_watch_backend	
+outside	set_folder_watch_backend	

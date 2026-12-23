@@ -114,6 +114,8 @@ type	StorageVolumeState	StorageVolumeState
 alias	VolumesChanged	Arc<dyn Fn() + Send + Sync>
 thread-safe	PlatformStorageVolumes
 thread-safe	VolumeWatch
+copy	StorageVolumeKind
+copy	StorageVolumeState
 supertraits-only	VolumeWatch
 package	BUS_MMC
 package	BUS_SD
@@ -171,3 +173,7 @@ outside	PlatformStorageVolumes
 outside	StorageVolumesListener	
 outside	VolumeWatch	
 outside	VolumesChanged	
+outside	listen_storage_volumes	
+outside	set_storage_volumes_backend	
+outside	storage_volumes_backend	
+outside	volume_changes	

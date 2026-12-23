@@ -81,6 +81,7 @@ param	playback	playback	MediaPlaybackState	none		0
 type	AudioPlayer	AudioPlayer
 type	AudioPlayerState	AudioPlayerState
 type	ErrorListener	ErrorListener
+copy	AudioPlayerState
 package	AudioPlayer
 package	AudioPlayerState
 package	ComposeAudioPlayerLiveState

@@ -515,20 +515,62 @@ fn meanings(
     out
 }
 
-/// (stage 20) The public types of the libraries' Kotlin packages that Kotlin names bare (`clipboard:
-/// ClipboardManager`, the type of `LocalClipboardManager.current`) and the umbrella's prelude doesn't bring into scope
-/// ([`crate::reachable`]): (name, crate, module), the fragments' `outside` records, by which the generated Rust names
-/// them by their paths. `bare_types`: the public types whose Kotlin name is Rust's (name, crate, module). A name the
-/// table picks or says `none` of is the table's.
+/// (stage 20) The public items of the libraries' Kotlin packages that Kotlin names bare and the umbrella's prelude
+/// doesn't bring into scope ([`crate::reachable`]): types (`clipboard: ClipboardManager`, the type of
+/// `LocalClipboardManager.current`), free functions (`Dialog(onDismissRequest = …) { … }`) and values: (Rust's name,
+/// crate, the public module a path reaches it by — `window` for `Dialog`, defined in the private `window::dialog`),
+/// the fragments' `outside` records, by which the generated Rust names them by their paths. `bare_types`: the public
+/// types whose Kotlin name is Rust's; `free`: the free functions and values (each Rust's name, crate, the module it
+/// is defined in). A name the table picks or says `none` of is the table's; an item no public module has isn't
+/// reachable at all, and left out.
 pub fn outside_prelude(
     root: &Path,
     packages: &BTreeSet<(String, String)>,
     bare_types: &BTreeSet<(String, String, String)>,
+    free: &BTreeSet<(String, String, String)>,
 ) -> Result<BTreeSet<(String, String, String)>, String> {
     let table = Table::parse(&fs::read_to_string(root.join(TABLE)).map_err(|e| format!("{TABLE}: {e}"))?)?;
     let lib = fs::read_to_string(root.join(UMBRELLA_LIB)).map_err(|e| format!("{UMBRELLA_LIB}: {e}"))?;
     let in_scope = crate::reachable::prelude_names(root, &lib)?;
-    Ok(outside_of(&table, &in_scope, packages, bare_types))
+    let mut modules: BTreeMap<String, Vec<(String, BTreeSet<String>)>> = BTreeMap::new();
+    let crates: BTreeSet<&String> = bare_types.iter().chain(free).map(|(_, k, _)| k).collect();
+    for krate in crates {
+        if table.library_of(krate).is_some() {
+            modules.insert(krate.clone(), crate::reachable::public_modules(root, krate)?);
+        }
+    }
+    Ok(outside_of(&table, &in_scope, packages, bare_types, free, &modules))
+}
+
+/// (stage 20) The modules of the items [`outside_prelude`] takes that the prelude does bring into scope: (Rust's name,
+/// crate, the public module a path reaches it by — `FocusRequester`, `kompoz_ui`, `focus` —), the fragments' `module`
+/// records, by which an import names such a name by its module path (`import dev.kompozr.ui.focus.FocusRequester`).
+/// The generated Rust names them as the prelude does.
+pub fn prelude_modules(
+    root: &Path,
+    packages: &BTreeSet<(String, String)>,
+    bare_types: &BTreeSet<(String, String, String)>,
+    free: &BTreeSet<(String, String, String)>,
+) -> Result<BTreeSet<(String, String, String)>, String> {
+    let table = Table::parse(&fs::read_to_string(root.join(TABLE)).map_err(|e| format!("{TABLE}: {e}"))?)?;
+    let lib = fs::read_to_string(root.join(UMBRELLA_LIB)).map_err(|e| format!("{UMBRELLA_LIB}: {e}"))?;
+    let in_scope = crate::reachable::prelude_names(root, &lib)?;
+    let mut modules: BTreeMap<String, Vec<(String, BTreeSet<String>)>> = BTreeMap::new();
+    let crates: BTreeSet<&String> = bare_types.iter().chain(free).map(|(_, k, _)| k).collect();
+    for krate in crates {
+        if table.library_of(krate).is_some() {
+            modules.insert(krate.clone(), crate::reachable::public_modules(root, krate)?);
+        }
+    }
+    let types = bare_types.iter().filter(|(name, krate, _)| packages.contains(&(name.clone(), krate.clone())));
+    Ok(types
+        .chain(free)
+        .filter(|(name, krate, _)| table.library_of(krate).is_some() && in_scope.contains(name))
+        .filter_map(|(name, krate, defined)| {
+            let module = crate::reachable::public_module_of(name, defined, modules.get(krate)?)?;
+            (!module.is_empty()).then(|| (name.clone(), krate.clone(), module.to_string()))
+        })
+        .collect())
 }
 
 fn outside_of(
@@ -536,17 +578,22 @@ fn outside_of(
     in_scope: &BTreeSet<String>,
     packages: &BTreeSet<(String, String)>,
     bare_types: &BTreeSet<(String, String, String)>,
+    free: &BTreeSet<(String, String, String)>,
+    modules: &BTreeMap<String, Vec<(String, BTreeSet<String>)>>,
 ) -> BTreeSet<(String, String, String)> {
-    bare_types
-        .iter()
+    let types = bare_types.iter().filter(|(name, krate, _)| packages.contains(&(name.clone(), krate.clone())));
+    types
+        .chain(free)
         .filter(|(name, krate, _)| {
-            packages.contains(&(name.clone(), krate.clone()))
-                && table.library_of(krate).is_some()
+            table.library_of(krate).is_some()
                 && !in_scope.contains(name)
                 && !table.nones.contains(name)
                 && !table.picks.iter().any(|p| &p.name == name)
         })
-        .cloned()
+        .filter_map(|(name, krate, defined)| {
+            let module = crate::reachable::public_module_of(name, defined, modules.get(krate)?)?;
+            Some((name.clone(), krate.clone(), module.to_string()))
+        })
         .collect()
 }
 
@@ -759,9 +806,35 @@ mod tests {
             ("Surface", "kompoz_material3", "surface"),
             ("Hidden", "kompoz_ui", "platform"),
         ]);
-        let in_scope = BTreeSet::from(["Box".to_string()]);
-        // (in scope: none; picked: the table's; not of the package: none)
-        assert_eq!(outside_of(&t, &in_scope, &p, &types), bare(&[("ClipboardManager", "kompoz_ui", "platform")]));
+        let free = bare(&[
+            ("Dialog", "kompoz_ui", "window::dialog"),
+            ("remember_x", "kompoz_ui", "window::dialog"),
+            ("Row", "kompoz_foundation", "layout"),
+            ("unreached", "kompoz_ui", "private"),
+        ]);
+        let names = |l: &[&str]| -> BTreeSet<String> { l.iter().map(|n| n.to_string()).collect() };
+        let modules = BTreeMap::from([
+            (
+                "kompoz_ui".to_string(),
+                vec![
+                    (String::new(), names(&["platform", "window"])),
+                    ("platform".to_string(), names(&["ClipboardManager", "Hidden"])),
+                    ("window".to_string(), names(&["Dialog", "remember_x"])),
+                ],
+            ),
+            ("kompoz_foundation".to_string(), vec![("layout".to_string(), names(&["Box", "Row"]))]),
+        ]);
+        let in_scope = names(&["Box", "Row"]);
+        // (in scope: none; picked: the table's; not of the package: none; a free function or value of a private module
+        // by the public module re-exporting it; one no public module has: none)
+        assert_eq!(
+            outside_of(&t, &in_scope, &p, &types, &free, &modules),
+            bare(&[
+                ("ClipboardManager", "kompoz_ui", "platform"),
+                ("Dialog", "kompoz_ui", "window"),
+                ("remember_x", "kompoz_ui", "window"),
+            ])
+        );
     }
 
     #[test]

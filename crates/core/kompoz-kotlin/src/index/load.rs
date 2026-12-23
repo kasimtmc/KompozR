@@ -26,6 +26,11 @@ pub struct Index {
     pub packages: Vec<(&'static str, &'static str)>,
     /// (stage 20) The public types the umbrella's prelude doesn't bring into scope: (name, crate, module).
     pub outside: Vec<(&'static str, &'static str, &'static str)>,
+    /// (stage 20) The public types that are `Copy`.
+    pub copy: Vec<&'static str>,
+    /// (stage 20) The public items the umbrella's prelude brings into scope, by the public module a path reaches
+    /// them by: (name, crate, module).
+    pub modules: Vec<(&'static str, &'static str, &'static str)>,
     pub prelude_picks: Vec<(&'static str, &'static str)>,
     /// The umbrella's libraries: each crate's library and feature.
     pub libraries: Vec<Library>,
@@ -368,6 +373,8 @@ impl Index {
                     (false, "supertraits-only") => this.supertraits_only.push(f.next()?),
                     (false, "package") => this.packages.push((f.next()?, krate)),
                     (false, "outside") => this.outside.push((f.next()?, krate, f.next()?)),
+                    (false, "copy") => this.copy.push(f.next()?),
+                    (false, "module") => this.modules.push((f.next()?, krate, f.next()?)),
                     (true, "library") => {
                         let (krate, library, feature) = (f.next()?, f.next()?, f.next()?);
                         this.libraries.push(Library { krate, library, feature, gated: f.flag()? });
@@ -409,6 +416,8 @@ impl Index {
         set(&mut self.supertraits_only);
         set(&mut self.packages);
         set(&mut self.outside);
+        set(&mut self.copy);
+        set(&mut self.modules);
         set(&mut self.prelude_picks);
         set(&mut self.catalog);
         set(&mut self.icon_themes);

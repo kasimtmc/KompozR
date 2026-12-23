@@ -135,6 +135,7 @@ fn-bounds	field		OutlinedChipTextField	1	T	Chip + Clone
 fn-bounds			remember_chip_text_field_state	1	T	Chip + Clone
 base	Chip	Chip	1		1	chip_impl	0	0
 param-bounds	ChipTextFieldState	1	1	Chip
+copy	ChipTextFieldDefaults
 package	BasicChipTextField
 package	Chip
 package	ChipImpl

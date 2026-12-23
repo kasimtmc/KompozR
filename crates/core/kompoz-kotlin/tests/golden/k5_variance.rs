@@ -1861,7 +1861,7 @@ impl<__KzA0: ::core::clone::Clone + 'static, __KzB0: ::core::clone::Clone + 'sta
 impl<__KzA0: ::core::clone::Clone + 'static, __KzB0: ::core::clone::Clone + 'static> Indication
     for __KzGlowAs<__KzA0, __KzB0>
 {
-    fn as_node_factory(&self) -> Option<&dyn IndicationNodeFactory> {
+    fn as_node_factory(&self) -> ::core::option::Option<&dyn IndicationNodeFactory> {
         Indication::as_node_factory(&*self.inner)
     }
 }

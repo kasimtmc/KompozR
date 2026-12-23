@@ -686,6 +686,17 @@ impl Gen<'_, '_> {
     pub(crate) fn api_paths(&self, tokens: TokenStream, span: Span) -> TokenStream {
         std_paths(tokens, &self.cx.paths.ui, &|n| self.outside_path(n, None, span))
     }
+
+    /// (stage 20) [`super::callbacks::substituted`]'s type, its names by their paths where the prelude doesn't have
+    /// them (an override's `&mut ContentDrawScope`, a property's `TextToolbarStatus`).
+    pub(crate) fn api_substituted(
+        &self,
+        text: &str,
+        binds: &std::collections::HashMap<String, TokenStream>,
+        span: Span,
+    ) -> TokenStream {
+        self.api_paths(super::callbacks::substituted(text, binds, span), span)
+    }
 }
 
 /// `tokens` with a type parameter (a single capital letter) written `_`, a named lifetime `'_` and a `for<…>`
@@ -759,7 +770,11 @@ fn type_params_inferred(tokens: TokenStream, own: &[String]) -> TokenStream {
 
 /// `tokens` with the standard library's types they name unqualified written by their paths, the UI's drawing scopes
 /// (under `ui`), and the API's types the prelude doesn't bring into scope (`outside`'s paths).
-fn std_paths(tokens: TokenStream, ui: &TokenStream, outside: &dyn Fn(&str) -> Option<TokenStream>) -> TokenStream {
+pub(crate) fn std_paths(
+    tokens: TokenStream,
+    ui: &TokenStream,
+    outside: &dyn Fn(&str) -> Option<TokenStream>,
+) -> TokenStream {
     use proc_macro2::{Group, TokenTree};
     let mut out = Vec::new();
     let mut after_path = false;

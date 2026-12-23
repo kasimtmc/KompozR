@@ -19,6 +19,7 @@ item	parseManifest	parse_manifest	Function				None	Result<Presentation, String>	
 param	text	text	&str	none		0
 param	url	url	&str	none		0
 deref	SmoothFormat	StreamingFormat
+copy	SmoothFormat
 package	SMOOTH_MIME_TYPE
 package	SmoothFormat
 package	expandUrl
@@ -27,4 +28,11 @@ package	format
 package	initSegment
 package	isSmoothUri
 package	parseManifest
+outside	SMOOTH_MIME_TYPE	
 outside	SmoothFormat	
+outside	expand_url	
+outside	finish_fragment	
+outside	format	
+outside	init_segment	
+outside	is_smooth_uri	
+outside	parse_manifest	

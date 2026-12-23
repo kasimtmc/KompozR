@@ -31,6 +31,7 @@ deref	StateVectorConfig	VectorConfig
 deref	VectorizedCombinedSpec	VectorizedAnimationSpec
 deref	VectorizedReversedSpec	VectorizedAnimationSpec
 param-bounds	VectorizedCombinedSpec	1	1	AnimationVector
+copy	NoXmlResources
 package	AnimatedImageVector
 package	NoXmlResources
 package	ResourceReference
@@ -42,3 +43,11 @@ package	rememberAnimatedVectorPainter
 package	resolve
 package	totalDuration
 package	vectorAt
+outside	animated_vector_resource	res
+outside	load_animated_vector_resource	res
+module	AnimatedImageVector	vector
+module	NoXmlResources	vector
+module	ResourceReference	vector
+module	XmlResourceError	vector
+module	XmlResources	vector
+module	remember_animated_vector_painter	res

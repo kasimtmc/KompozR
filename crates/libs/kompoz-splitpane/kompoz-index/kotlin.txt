@@ -44,6 +44,7 @@ param	block	block	impl FnOnce(&mut SplitterScope)	none		0	FnOnce	1	&mut Splitter
 item	visiblePart	visible_part	Method		SplitterScope		RefMut	()	NAMED|REACHABLE
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 deref	SplitPaneState	Saveable
+copy	SplitterHandleAlignment
 package	HorizontalSplitPane
 package	SplitPaneScope
 package	SplitPaneState
