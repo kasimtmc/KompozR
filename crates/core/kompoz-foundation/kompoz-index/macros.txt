@@ -664,6 +664,7 @@ kompoz-foundation/lazy kompozable Row20 rr crates/core/kompoz-foundation/tests/l
 * super StaggeredGridScrollScope - ScrollScope
 * super StaggeredScrollIndicatorState - ScrollIndicatorState
 * super StateDragScope - AnchoredDragScope
+kompoz-foundation/text_field_shortcuts kompozable StateField r crates/core/kompoz-foundation/tests/text_field_shortcuts.rs
 * super StateSession - TextContextMenuSession
 kompoz-foundation/text_field_selection kompozable Steady rr crates/core/kompoz-foundation/tests/text_field_selection.rs
 kompoz-foundation/text_field_selection lambdas Steady 2/1:content:f0 crates/core/kompoz-foundation/tests/text_field_selection.rs
@@ -671,6 +672,7 @@ kompoz-foundation/text_field_selection lambdas Steady 2/1:content:f0 crates/core
 * super StickyHeaderBringIntoViewSpec - BringIntoViewSpec
 * super StretchOverscrollNode - DrawModifierNode
 * super StretchOverscrollNode - ModifierNode
+kompoz-foundation/text_field_shortcuts kompozable StringField r crates/core/kompoz-foundation/tests/text_field_shortcuts.rs
 kompoz-foundation/text_field_value kompozable StringField rr crates/core/kompoz-foundation/tests/text_field_value.rs
 * super Style - KtClassOf
 * kompozable StyleAnnotation rrr crates/core/kompoz-foundation/src/text/link_scope.rs
@@ -801,6 +803,7 @@ kompoz-foundation/text_input kompozable UndoStatus r crates/core/kompoz-foundati
 * super UnspecifiedConstraintsNode - LayoutModifierNode
 * super UnspecifiedConstraintsNode - ModifierNode
 * super ValidatingOffsetMapping - MapOffsets
+kompoz-foundation/text_field_shortcuts kompozable ValueField r crates/core/kompoz-foundation/tests/text_field_shortcuts.rs
 kompoz-foundation/text_field_value kompozable ValueField rr crates/core/kompoz-foundation/tests/text_field_value.rs
 * super Vec - LazyListItems
 * kompozable VectorImage rrddddd crates/core/kompoz-foundation/src/image.rs
