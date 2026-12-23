@@ -609,9 +609,15 @@ impl<'a, 'd> Gen<'a, 'd> {
         if self.file.bound.contains(name) || self.user_class(name).is_some() {
             return None;
         }
-        let (krate, module) = match krate {
-            Some(k) => crate::index::OUTSIDE.iter().find(|(n, c, _)| *n == name && *c == k).map(|(_, c, m)| (*c, *m)),
-            None => crate::index::outside_prelude(name),
+        // ((stage 20) the one the file's import names where the name alone doesn't say,
+        // `import dev.kompozr.foundation.text.undo_manager.UndoManager`)
+        let imported = self.file.outside_imports.get(name).copied().filter(|(k, _)| krate.is_none_or(|c| c == *k));
+        let (krate, module) = match (imported, krate) {
+            (Some(found), _) => Some(found),
+            (None, Some(k)) => {
+                crate::index::OUTSIDE.iter().find(|(n, c, _)| *n == name && *c == k).map(|(_, c, m)| (*c, *m))
+            }
+            (None, None) => crate::index::outside_prelude(name),
         }?;
         let base = match &self.cx.paths.umbrella {
             Some(u) => {
@@ -933,6 +939,19 @@ impl<'a, 'd> Gen<'a, 'd> {
                 && krate != pick
             {
                 self.file.crate_imports.insert(last.name.clone(), krate);
+            }
+            // ((stage 20) a type outside the prelude that several crates or modules have, imported by its package or
+            // its module (`dev.kompozr.foundation.text.undo_manager.UndoManager`): the file's name for it is that one)
+            let names: Vec<&str> = segs.iter().map(|s| s.name.as_str()).collect();
+            if import.alias.is_none()
+                && let Some((krate, module, at)) = crate::names::import_target(&names)
+                && at + 1 == names.len()
+                && crate::index::outside_prelude(names[at]).is_none()
+                && let Some((_, k, m)) = crate::index::OUTSIDE
+                    .iter()
+                    .find(|(n, k, m)| *n == names[at] && *k == krate && (module.is_empty() || *m == module))
+            {
+                self.file.outside_imports.insert(names[at].to_string(), (k, m));
             }
             let Some(class) = segs.iter().position(|s| s.name.starts_with(|c: char| c.is_ascii_uppercase())) else {
                 continue;

@@ -699,7 +699,10 @@ impl Gen<'_, '_> {
             {
                 let inner = match &args[0] {
                     Ty::Named(t, a) => {
-                        let i = proc_macro2::Ident::new(t, span);
+                        let i = self.outside_path(t, None, span).unwrap_or_else(|| {
+                            let i = proc_macro2::Ident::new(t, span);
+                            quote_spanned!(span=> #i)
+                        });
                         // ((stage 14 FINAL-T) a generic trait's arguments not known: Rust's inference, `Scene<_>`)
                         let n = crate::index::generics(t).map_or(0, |g| g.len());
                         if n > 0 && (a.is_empty() || a.contains(&Ty::Unknown)) {
@@ -730,7 +733,11 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> #i<#(#a),*>)
             }
             Ty::Named(n, args) => {
-                let i = proc_macro2::Ident::new(n, span);
+                // ((stage 20) an API type the prelude doesn't bring into scope, `Kept<ClipboardManager>`: by its path)
+                let i = self.outside_path(n, None, span).unwrap_or_else(|| {
+                    let i = proc_macro2::Ident::new(n, span);
+                    quote_spanned!(span=> #i)
+                });
                 let t = if args.is_empty() || args.contains(&Ty::Unknown) {
                     quote_spanned!(span=> #i)
                 } else {

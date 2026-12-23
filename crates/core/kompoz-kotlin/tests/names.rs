@@ -311,3 +311,68 @@ fun f() { val plyg = 1 }
         ]
     );
 }
+
+/// (stage 20, Konrul's) A name of a package by its Rust module in the crate, as its Rust path is: every type the
+/// prelude doesn't bring into scope (the index's `outside` records), the free functions and values; a module path
+/// that isn't the name's is an error naming the right imports.
+#[test]
+fn a_name_by_its_module_path() {
+    let text = "\
+import dev.kompozr.ui.platform.ClipboardManager
+import dev.kompozr.ui.focus.FocusDirection
+import dev.kompozr.ui.platform.LocalClipboardManager
+import dev.kompozr.ui.platform.*
+import dev.kompozr.ui.ClipboardManager
+fun f(c: ClipboardManager): FocusDirection = FocusDirection.Next
+";
+    assert_eq!(diagnose(text), Vec::<String>::new());
+    // (every outside record of the index, by its module path; one at its crate's root by the package)
+    for (name, krate, module) in kompoz_kotlin::index::OUTSIDE.iter() {
+        let path = [package_of(krate), module.replace("::", "."), name.to_string()];
+        let text = format!(
+            "import {}\nfun f() {{}}\n",
+            path.iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(".")
+        );
+        assert_eq!(diagnose(&text), Vec::<String>::new(), "{text}");
+    }
+    // (another module: the name's, and its package)
+    assert_eq!(
+        diagnose("import dev.kompozr.ui.focus.ClipboardManager\nfun f() {}\n"),
+        [
+            "1:1: `ClipboardManager` isn't in `dev.kompozr.ui.focus`: use `import dev.kompozr.ui.platform.ClipboardManager` \
+          or `import dev.kompozr.ui.ClipboardManager`"
+        ]
+    );
+    // (another crate's package: the name's crate)
+    assert_eq!(
+        diagnose("import dev.kompozr.foundation.platform.ClipboardManager\nfun f() {}\n"),
+        ["1:1: `ClipboardManager` isn't in `dev.kompozr.foundation.platform`: use \
+          `import dev.kompozr.ui.platform.ClipboardManager` or `import dev.kompozr.ui.ClipboardManager`"]
+    );
+    // (a name two modules have outside the prelude: the one the import's path names is the one written; its package
+    // alone, the crate's first)
+    let rust = |text: &str| {
+        let opts = Options {
+            paths: kompoz_kotlin::Paths::umbrella(&proc_macro2::Ident::new("kompoz", proc_macro2::Span::call_site())),
+            ..Default::default()
+        };
+        translate(text, Pos::start(1, 1), &OneSpan::default(), &opts).tokens.to_string().replace(' ', "")
+    };
+    let undo = ["text::input::internal::undo", "text::undo_manager"];
+    for module in undo {
+        let r = rust(&format!(
+            "import dev.kompozr.foundation.{}.UndoManager\nfun f(u: UndoManager?): UndoManager? = u\n",
+            module.replace("::", ".")
+        ));
+        assert!(r.contains(&format!("u:::core::option::Option<::kompoz::foundation::{module}::UndoManager>")), "{r}");
+    }
+    // (and a type inferred, an API type outside the prelude its argument: by its path too)
+    let r = rust("class Kept<T>(val value: T)\nfun kept(c: ClipboardManager) = Kept(c)\n");
+    assert!(r.contains("->Kept<::kompoz::ui::platform::ClipboardManager>"), "{r}");
+    // (a module the crate hasn't, and a name no package has: as before)
+    assert_eq!(diagnose("import dev.kompozr.ui.nowhere.*\nfun f() {}\n"), ["1:1: `dev.kompozr.ui` has no `nowhere`"]);
+    assert_eq!(
+        diagnose("import dev.kompozr.ui.platform.NoSuchThing\nfun f() {}\n"),
+        ["1:1: `dev.kompozr.ui` has no `platform`"]
+    );
+}

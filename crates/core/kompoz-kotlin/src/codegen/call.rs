@@ -345,7 +345,7 @@ impl Gen<'_, '_> {
                 Some(ret) => {
                     let typed = substitute_type_param(&ret, &a0.to_string());
                     match typed.parse::<TokenStream>() {
-                        Ok(t) => quote_spanned!(span=> #t),
+                        Ok(t) => self.api_paths(t, span),
                         Err(_) => return out,
                     }
                 }

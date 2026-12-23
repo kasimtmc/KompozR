@@ -171,6 +171,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Kotlin: writing a `#[kotlin(set)]` property of a `val` (`val changed = saved; changed.clipboard = c`) was E0596
   ("cannot borrow `changed` as mutable"). The `val` is a `let mut`: the struct is a value, as a data class is, so
   the write changes the `val`'s copy, not `saved` (the guide's Kotlin chapter says so).
+- Kotlin: the API index of a crate whose KompozR comes from a `[patch]` in `.cargo/config.toml` is the patched
+  checkout's: moving the patch to another checkout of the same version changes neither `Cargo.lock` nor a manifest,
+  and the resolve kept in the temporary directory went on naming the old checkout's fragments (Konrul's
+  `fun DeviceList(app: App, clipboard: ClipboardManager)` was "cannot find type `ClipboardManager`": the old
+  fragments had no `outside` records). The kept resolve is stamped with cargo's configuration files above the
+  package and in cargo's home, those not there too; a resolve kept before this is made again.
+- Kotlin: a type outside the prelude is named by its path where the generator writes a type it inferred too: a
+  function's result (`fun kept(c: ClipboardManager) = Kept(c)`), a captured local's field in an object expression,
+  a closure's type from the API index's signatures. Every place a type is written is tested with such types
+  (parameters of functions, composables, lambdas and constructors, results, properties and locals, generic
+  arguments, nullable and function types, receivers, casts and `is`).
+- Kotlin: `import dev.kompozr.ui.platform.ClipboardManager`, a name by its Rust module under its package, was
+  "`dev.kompozr.ui` has no `platform`". A type outside the prelude, a free function or a value can be imported by
+  the module its crate defines it in, as its Rust path is (a wildcard of such a module too); where several modules
+  or crates have a type of the name outside the prelude, the import says which one the file means. Another module
+  path is an error naming the right imports ("`ClipboardManager` isn't in `dev.kompozr.ui.focus`: use
+  `import dev.kompozr.ui.platform.ClipboardManager` or `import dev.kompozr.ui.ClipboardManager`").
 
 ## [0.4.0] - 2026-12-22
 

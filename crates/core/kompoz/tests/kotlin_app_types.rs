@@ -30,6 +30,18 @@ impl Default for DeviceSettings {
     }
 }
 
+/// The app's model (Konrul's `App`), a Rust type the Kotlin files take.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppModel {
+    pub name: String,
+}
+
+impl AppModel {
+    pub fn name(&self) -> String {
+        self.name.clone()
+    }
+}
+
 /// A struct without `Default`: every field given.
 #[derive(Clone, Debug, PartialEq, KotlinProperties)]
 pub struct Pair2 {
@@ -105,9 +117,36 @@ kompoz! {
     }
 }
 
+// (every place a Kotlin file writes a type, a type the prelude doesn't have in each; a file importing them by their
+// module paths)
+kompoz_file!("tests/kr/app_types_devices.kr");
+kompoz_file!("tests/kr/app_types_home.kr");
+
 fn platform_types_by_their_names() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| Platform()));
     rule.on_node_with_text("pano: false").assert_exists();
+}
+
+fn platform_types_everywhere() {
+    use kompoz::ui::focus::FocusDirection;
+    let app = AppModel { name: "telefon".into() };
+    let rule = KompozTestRule::new(kompozable_lambda!(move || Home(app.clone())));
+    rule.on_node_with_text("telefon: false").assert_exists();
+    rule.on_node_with_text("yön: true").assert_exists();
+    assert_eq!(next_of(FocusDirection::Next), FocusDirection::Previous);
+    assert_eq!(first_direction.with(|d| *d), FocusDirection::Next);
+    assert_eq!(directions(), vec![FocusDirection::Next, FocusDirection::Up]);
+    assert_eq!(state_of(FocusDirection::Left).value(), FocusDirection::Left);
+    assert_eq!(read(state_of(FocusDirection::Up).into()), FocusDirection::Up);
+    assert_eq!(no_directions(), Vec::<FocusDirection>::new());
+    assert_eq!(applied(FocusDirection::Next, |d| d), FocusDirection::Next);
+    assert_eq!(lambdas(), FocusDirection::Next);
+    assert_eq!(as_direction(::std::rc::Rc::new(FocusDirection::Up)), Some(FocusDirection::Up));
+    assert!(!is_direction(::std::rc::Rc::new(1)));
+    assert_eq!(cast_direction(::std::rc::Rc::new(FocusDirection::Down)), FocusDirection::Down);
+    assert_eq!(Turner(FocusDirection::Next).turned(FocusDirection::Next), FocusDirection::Previous);
+    assert_eq!(DirectionPath(vec![FocusDirection::Up]).more(), vec![FocusDirection::Down]);
+    assert_eq!(kept_direction().value(), FocusDirection::Left);
 }
 
 fn lists_where_rust_lends_a_slice() {
@@ -144,6 +183,7 @@ fn the_apps_struct_from_kotlin() {
 
 tests!(
     platform_types_by_their_names,
+    platform_types_everywhere,
     lists_where_rust_lends_a_slice,
     varargs_of_iterables,
     the_apps_struct_from_kotlin
