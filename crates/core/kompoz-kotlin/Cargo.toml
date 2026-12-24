@@ -24,6 +24,8 @@ kompoz-api-index = { path = "../kompoz-api-index", version = "0.4.0" }
 proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true
+# (the names Rust's lexer takes: a `.kr` file's mirror, `mirror`; proc-macro2 builds it already)
+unicode-ident.workspace = true
 
 [dev-dependencies]
 kompoz-kotlin = { path = ".", features = ["workspace-index"] }

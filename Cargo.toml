@@ -14,6 +14,7 @@ repository = "https://github.com/kasimtmc/KompozR"
 [workspace.dependencies]
 parking_lot = "0.13"
 proc-macro2 = "1"
+unicode-ident = "1"
 quote = "1"
 syn = { version = "3", features = ["full", "visit", "visit-mut", "extra-traits"] }
 

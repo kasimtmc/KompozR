@@ -128,7 +128,10 @@ impl ColorArgs for i64 {
         Color::from_argb(self as u32)
     }
 }
-/// 0xAARRGGBB (Rust's, as [`Color::from_argb`]).
+/// Kotlin: `Color(color: UInt)`
+///
+/// 0xAARRGGBB (Rust's, as [`Color::from_argb`]; Compose has no such overload: a `u32` of the app's Rust is Kotlin's
+/// `UInt`, and its ARGB is taken as it is).
 impl ColorArgs for u32 {
     fn color(self) -> Color {
         Color::from_argb(self)

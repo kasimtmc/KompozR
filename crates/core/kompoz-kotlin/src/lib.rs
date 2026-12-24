@@ -24,6 +24,7 @@ mod imports;
 pub mod index;
 pub mod lexer;
 mod libraries;
+pub mod mirror;
 pub mod module;
 pub mod names;
 pub mod parser;

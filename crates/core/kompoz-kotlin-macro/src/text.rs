@@ -71,6 +71,20 @@ impl TokenSpans {
         entries.sort_by_key(|e| (e.start, e.end));
         TokenSpans { entries }
     }
+
+    /// The spans of a `.kr` file's `text` from the tokens of its mirror (see `file`): each token is at its Kotlin
+    /// token's line and column, but for the first line, whose columns are `head_columns` further (the call's head).
+    pub(crate) fn of_mirror(tokens: &[TokenTree], text: &str, head_columns: u32) -> TokenSpans {
+        let lines = LineStarts::of(text, 1);
+        let place = |(line, column): LineColumn| {
+            lines.offset(text, (line, if line == 1 { column.saturating_sub(head_columns) } else { column }))
+        };
+        let mut entries = Vec::new();
+        for t in tokens {
+            leaves_by_position(t, &place, &mut entries);
+        }
+        TokenSpans::new(entries)
+    }
 }
 
 impl SpanMap for TokenSpans {
@@ -160,9 +174,10 @@ fn exact(tokens: &[TokenTree]) -> Option<Acquired> {
         }
     }
     let lines = LineStarts::of(&text, base.line);
+    let place = |at: LineColumn| lines.offset(&text, at);
     let mut entries = Vec::new();
     for t in tokens {
-        leaves_by_position(t, &lines, &text, &mut entries);
+        leaves_by_position(t, &place, &mut entries);
     }
     Some(Acquired { text, base, source: TextSource::Exact, spans: TokenSpans::new(entries), rejected: Vec::new() })
 }
@@ -232,17 +247,18 @@ impl LineStarts {
     }
 }
 
-fn leaves_by_position(t: &TokenTree, lines: &LineStarts, text: &str, out: &mut Vec<Entry>) {
+/// Every leaf of `t` with its offsets in the text, as `place` tells them from a line and column.
+fn leaves_by_position(t: &TokenTree, place: &dyn Fn(LineColumn) -> usize, out: &mut Vec<Entry>) {
     let add = |out: &mut Vec<Entry>, span: Span, leaf: Leaf| {
-        let start = lines.offset(text, start_of(span));
-        let end = lines.offset(text, end_of(span)).max(start);
+        let start = place(start_of(span));
+        let end = place(end_of(span)).max(start);
         out.push(Entry { start, end, span: span.into(), leaf });
     };
     match t {
         TokenTree::Group(g) => {
             add(out, g.span_open(), Leaf::Delimiter);
             for c in g.stream() {
-                leaves_by_position(&c, lines, text, out);
+                leaves_by_position(&c, place, out);
             }
             add(out, g.span_close(), Leaf::Delimiter);
         }

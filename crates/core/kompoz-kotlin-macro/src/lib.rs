@@ -15,16 +15,19 @@
 //! write `${'$'}`, `\u{8}`, `\u{41}`; raw strings with backslashes; a name right before a quote, `else"y"`) — rustc
 //! reports it, and so does the macro (`rejected`), saying what to write instead; `kompoz_file!` has no such limits.
 //! `kompoz_file!` reads the file relative to the crate's directory (`CARGO_MANIFEST_DIR`), rebuilds when it changes
-//! (an `include_bytes!` of it: stable proc macros have no tracked paths), reports at the macro's call with the
-//! file's `file:line:column` in the message. Its tokens all have that call's span, so the calls that keep something
-//! in the composition get their identity from a key of their Kotlin line and column instead (`Options::keyed_calls`),
-//! and rustc's errors in the Rust it becomes (a type mismatch) are at the call, without the file's line.
+//! (an `include_bytes!` of it: stable proc macros have no tracked paths) and has rustc read the file's mirror (see
+//! `file`), so that its tokens have spans of their own too: rustc's errors in the Rust it becomes (a type mismatch)
+//! are at the file's line and column, in the mirror under the target directory, and the front end's own name the
+//! file's `file:line:column` in their message besides. The calls that keep something in the composition get their
+//! identity from a key of their Kotlin line and column (`Options::keyed_calls`). Without a mirror (rust-analyzer's
+//! proc-macro server, a file the front end's lexer refuses) every token has the call's span.
 
-use kompoz_kotlin::{Diagnostic, OneSpan, Options, Pos, Severity, SpanMap, TextSource};
+use kompoz_kotlin::{Diagnostic, Options, Severity, SpanMap, TextSource};
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as Ts;
 use quote::{format_ident, quote, quote_spanned};
 
+mod file;
 mod paths;
 mod rejected;
 mod text;
@@ -52,47 +55,14 @@ pub fn kompoz(input: TokenStream) -> TokenStream {
 /// A `.kr` file's declarations (a path relative to the crate's directory), translated in place.
 #[proc_macro]
 pub fn kompoz_file(input: TokenStream) -> TokenStream {
-    let lit = match syn::parse::<syn::LitStr>(input) {
-        Ok(lit) => lit,
-        Err(e) => {
-            return syn::Error::new(e.span(), "kompoz: kompoz_file! takes a file's path: kompoz_file!(\"ui.kr\")")
-                .to_compile_error()
-                .into();
-        }
-    };
-    let span = lit.span();
-    let name = lit.value();
-    if let Err(e) = kompoz_kotlin::check_file_name(&name) {
-        let message = format!("kompoz: {e}");
-        return quote_spanned!(span=> ::core::compile_error! { #message }).into();
-    }
-    let dir = std::env::var_os("CARGO_MANIFEST_DIR").map(std::path::PathBuf::from).unwrap_or_default();
-    let path = dir.join(&name);
-    let content = match std::fs::read_to_string(&path) {
-        Ok(c) => c,
-        Err(e) => {
-            let message = format!("kompoz: can't read {}: {e}", path.display());
-            return quote_spanned!(span=> ::core::compile_error! { #message }).into();
-        }
-    };
-    // (rustc's view of a source: no byte order mark, LF line ends)
-    let text = content.strip_prefix('\u{feff}').unwrap_or(&content).replace("\r\n", "\n");
-    let spans = OneSpan(span);
-    let opts = Options {
-        paths: paths::resolve(),
-        text: TextSource::Exact,
-        keyed_calls: true,
-        module: module_table(),
-        call_file: call_file(),
-        call_line: Some(proc_macro::Span::call_site().line() as u32),
-        analyze: false,
-    };
-    let t = kompoz_kotlin::translate(&text, Pos::start(1, 1), &spans, &opts);
-    let tracked = path.to_string_lossy().into_owned();
-    let mut out = quote_spanned!(span=> const _: &[u8] = ::core::include_bytes!(#tracked););
-    out.extend(t.tokens);
-    out.extend(report(&t.diagnostics, &spans, Some(&name)));
-    out.into()
+    file::file(input)
+}
+
+/// What `kompoz_file!` has rustc read a `.kr` file as (its mirror: see `file`); not to be called.
+#[doc(hidden)]
+#[proc_macro]
+pub fn __kompoz_kr(input: TokenStream) -> TokenStream {
+    file::mirrored(input)
 }
 
 /// What `kompoz!` reads its input as, for tests of the text acquisition: `(text, base line, rebuilt)`, the text's

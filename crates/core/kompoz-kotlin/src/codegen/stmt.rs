@@ -836,7 +836,9 @@ impl Gen<'_, '_> {
                 // (a shared closure an API gave, an `Rc`: cloned when used as a value; (WP4a: scaffold) so is a lambda
                 // kept in a `val`, a closure moving its captures in — Kotlin's function value, given to several
                 // parameters: `val onRefresh: () -> Unit = { … }` an action's `onClick` and the box's `onRefresh`)
-                let lambda_value = matches!(init, PropertyInit::Value(e) if matches!(e.kind, ExprKind::Lambda(_)));
+                // ((stage 20) an annotated one too, `val bar = @Kompozable { … }`: its type is told now, a function's)
+                let lambda_value =
+                    matches!(init, PropertyInit::Value(e) if matches!(unwrapped(e).kind, ExprKind::Lambda(_)));
                 let shared_closure = matches!(&ty, Ty::Fun(f) if f.shared) || lambda_value;
                 let deferred = !mutable && matches!(init, PropertyInit::None);
                 // ((stage 14 WPB) a `var` a kept lambda or a local function assigns: a shared cell, `capture`; (stage
@@ -2314,5 +2316,13 @@ fn stmt_local_decls(b: &Block, out: &mut Vec<Decl>) {
             }
             _ => {}
         }
+    }
+}
+
+/// `e` without the parentheses and annotations around it.
+fn unwrapped(e: &Expr) -> &Expr {
+    match &e.kind {
+        ExprKind::Paren(x) | ExprKind::Annotated { expr: x, .. } => unwrapped(x),
+        _ => e,
     }
 }

@@ -444,6 +444,14 @@ pub trait Platform {
     fn set_placement(&mut self, placement: WindowPlacement) {
         let _ = placement;
     }
+    /// (stage 20) A script's clipboard commands (`clipfiles`, `cliptext`, `cliphtml`, `clipclear`): `entry` on the
+    /// clipboard as another app would put it (none: cleared), the app told if it follows the clipboard. Only a
+    /// platform whose clipboard is its own does it (the headless one); one with the system's refuses (false), so a
+    /// script never writes over what the user copied.
+    fn set_clip_entry_from_another_app(&mut self, entry: Option<ClipEntry>) -> bool {
+        let _ = entry;
+        false
+    }
     /// Minimized or restored. (Wayland can't restore a window from the app: only bring it forward, `to_front`.)
     fn set_minimized(&mut self, minimized: bool) {
         let _ = minimized;

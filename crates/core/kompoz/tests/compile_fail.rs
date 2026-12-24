@@ -1,6 +1,7 @@
 //! What the compiler says when the Kotlin is wrong, in `kompoz! { … }` and in a `.kr` file (`kompoz_file!`): our
 //! errors (a parse error, what Kotlin itself refuses) at the Kotlin token, a `.kr` file's with its `file:line:column`
-//! in the message; rustc's errors in the Rust the Kotlin becomes on the Kotlin token (a `.kr` file's: at the call);
+//! in the message; rustc's errors in the Rust the Kotlin becomes on the Kotlin token (a `.kr` file's too, (stage 20) in
+//! the copy of it `kompoz_file!` keeps under the target directory: the same lines and columns);
 //! what Rust's lexer rejects in `kompoz!`, rustc's error and ours saying what to write (or to use a `.kr` file);
 //! what `#[preview]` refuses, and previews that compile, link and are found.
 

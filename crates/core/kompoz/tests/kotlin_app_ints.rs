@@ -75,6 +75,10 @@ impl IntApp {
             self.got.borrow_mut().ids.push(id);
         }
     }
+    /// A colour as the app keeps it: ARGB in a `Long` (Konrul's `file_kind_argb`), beyond an `Int`.
+    pub fn argb(&self) -> i64 {
+        0xFF75_7575
+    }
     /// A method's result, not a property.
     pub fn last_id(&self) -> u64 {
         self.prompt.as_ref().map_or(0, |p| p.request_id)
@@ -175,6 +179,24 @@ kompoz! {
         return sum
     }
 
+    // (an overload of the argument's own integer type: `Color(Long)`, `Color(Int)`, `Color(ULong)`, a `UInt`'s)
+    fun colorOfResult(app: IntApp): Color = Color(app.argb())
+    fun colorOfLocal(app: IntApp): Color {
+        val argb = app.argb()
+        val typed: Long = argb
+        return if (argb == typed) Color(typed) else Color(argb)
+    }
+    fun colorOfLiteral(): Color = Color(0xFF757575)
+    fun colorOfLongLiteral(): Color = Color(0x757575L)
+    fun colorOfInt(argb: Int): Color = Color(argb)
+    fun colorOfIntLiteral(): Color = Color(0x757575)
+    fun colorOfPacked(value: ULong): Color = Color(value)
+    fun colorOfUnsigned(p: Prompt): Color = Color(p.color)
+    fun colorInLambda(app: IntApp): Color {
+        val tone = { Color(app.argb()) }
+        return tone()
+    }
+
     // (written back: a setter, `copy`, a constructor, of every bit)
     fun withId(p: Prompt, id: ULong): Prompt {
         val c = p
@@ -247,6 +269,21 @@ fn results() {
     assert_eq!(last_id(app), u64::MAX);
 }
 
+fn an_overload_of_the_arguments_own_integer_type() {
+    let app = IntApp::default();
+    let grey = Color::from_argb(0xFF75_7575);
+    assert_eq!(color_of_result(app.clone()), grey);
+    assert_eq!(color_of_local(app.clone()), grey);
+    assert_eq!(color_of_literal(), grey);
+    assert_eq!(color_in_lambda(app), grey);
+    assert_eq!(color_of_long_literal(), Color::from_argb(0x0075_7575));
+    assert_eq!(color_of_int_literal(), Color::from_argb(0x0075_7575));
+    assert_eq!(color_of_int(0xFF75_7575_u32 as i32), grey);
+    assert_eq!(color_of_int(-1), Color::White);
+    assert_eq!(color_of_packed(Color::Red.value()), Color::Red);
+    assert_eq!(color_of_unsigned(Prompt::default()), Color::from_argb(0xFF00_00FF));
+}
+
 fn narrowing_is_checked() {
     let p = Prompt::default();
     assert_eq!(count_as_int(p.clone()), 7);
@@ -302,6 +339,7 @@ tests!(
     properties_given_back,
     lambdas_and_safe_calls,
     results,
+    an_overload_of_the_arguments_own_integer_type,
     narrowing_is_checked,
     arithmetic_and_comparisons,
     written_back

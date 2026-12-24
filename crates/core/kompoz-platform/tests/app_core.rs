@@ -29,10 +29,12 @@ use kompoz_platform::{
 };
 use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
+use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::clipboard_watch::ClipboardChangedEffect;
 use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget};
 use kompoz_ui::input::*;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, TextEditState};
+use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowPlacement};
@@ -82,6 +84,8 @@ struct TestPlatform {
     /// window (picture-in-picture, minimized, to the front, opened) is logged in `window_actions`.
     pip: PipChange,
     screen: Option<(i32, i32, i32, i32)>,
+    /// (stage 20) Its clipboard is the system's, as a window's platform's: a script's clipboard commands refused.
+    system_clipboard: bool,
 }
 
 /// A picture-in-picture window as the test's log has it.
@@ -110,6 +114,7 @@ impl TestPlatform {
             presented: None,
             pip: PipChange::Unsupported,
             screen: None,
+            system_clipboard: false,
         }
     }
 }
@@ -146,6 +151,10 @@ impl Platform for TestPlatform {
     }
     fn set_minimized(&mut self, minimized: bool) {
         push(&self.window_actions, format!("minimized {minimized}"));
+    }
+    fn set_clip_entry_from_another_app(&mut self, entry: Option<ClipEntry>) -> bool {
+        // (a platform with the system's clipboard — a window's — leaves the trait's refusal as it is)
+        !self.system_clipboard && self.inner.set_clip_entry_from_another_app(entry)
     }
     fn set_placement(&mut self, placement: WindowPlacement) {
         push(&self.window_actions, format!("placement {placement:?}"));
@@ -1423,6 +1432,86 @@ fn a_scripts_mouse_holds_its_modifiers() {
     );
 }
 
+/// (stage 20) A script fills the clipboard as another app would (`clipfiles`, `cliptext`, `cliphtml`, `clipclear`):
+/// the content reads what a file manager's copy, a text's, a page's would leave, and is told each change while it
+/// follows the clipboard; on a platform whose clipboard is the system's each is an error in the log and nothing is
+/// written.
+fn a_script_fills_the_clipboard_as_another_app_would() {
+    #[kompozable]
+    fn Reader(log: Log) {
+        let clipboard = LocalClipboard.current();
+        let read = {
+            let (clipboard, log) = (clipboard.clone(), log.clone());
+            move |what: &str| {
+                let line = match clipboard.get_clip_entry_now() {
+                    Some(e) => format!(
+                        "{what}: types {:?} files {:?} text {:?} html {:?}",
+                        e.clip_metadata().mime_types(),
+                        e.files(),
+                        e.read_plain_text(),
+                        e.get_item_at(0).and_then(|i| i.html_text())
+                    ),
+                    None => format!("{what}: nothing"),
+                };
+                push(&log, line);
+            }
+        };
+        let changed = read.clone();
+        ClipboardChangedEffect(move || changed("changed"));
+        Box(modifier = Modifier.fill_max_size().clickable(on_click = move || read("read")), content = || {});
+    }
+    let script = "wait 3;click 70 70;wait 1;clipfiles \"/tmp/kompoz test/a b.png\" /tmp/c.txt;wait 2;click 70 70;wait 1;\
+                  cliptext merhaba  dünya;wait 2;cliphtml <b>kalın</b> yazı;wait 2;clipclear;wait 2;clipfiles;wait 1;quit";
+    let run_with = |system_clipboard: bool| {
+        let log = new_log();
+        let l = log.clone();
+        let mut platform = TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]);
+        platform.system_clipboard = system_clipboard;
+        let platform_log = platform.log.clone();
+        let mut core = started(platform, 200.0, 200.0, kompozable_lambda!(move || Reader(l.clone())));
+        run(&mut core);
+        drop(core);
+        let said: Vec<String> = taken(&platform_log).into_iter().filter(|l| l.contains("script")).collect();
+        (taken(&log), said)
+    };
+    let (seen, said) = run_with(false);
+    // (the paths as the system writes them: on Windows a drive's, with backslashes)
+    let paths = ClipEntry::with_files(vec!["/tmp/kompoz test/a b.png".into(), "/tmp/c.txt".into()]).files();
+    let files = format!(r#"types ["text/uri-list"] files {paths:?} text None html None"#);
+    assert_eq!(
+        seen,
+        [
+            "read: nothing".to_string(),
+            format!("changed: {files}"),
+            format!("read: {files}"),
+            r#"changed: types ["text/plain"] files [] text Some("merhaba  dünya") html None"#.to_string(),
+            r#"changed: types ["text/html", "text/plain"] files [] text Some("kalın yazı") html Some("<b>kalın</b> yazı")"#
+                .to_string(),
+            "changed: nothing".to_string(),
+        ]
+    );
+    assert_eq!(said, ["kompoz: script: 'clipfiles' names no file (clipfiles path path…)"]);
+    // A window's platform: each command said to be the headless platform's, the clipboard as it was.
+    let (seen, said) = run_with(true);
+    assert_eq!(seen, ["read: nothing", "read: nothing"]);
+    let refused = |name: &str| {
+        format!(
+            "kompoz: script: '{name}' is the headless platform's only (KOMPOZ_HEADLESS=1): the system's clipboard is \
+             left as it is"
+        )
+    };
+    assert_eq!(
+        said,
+        [
+            refused("clipfiles"),
+            refused("cliptext"),
+            refused("cliphtml"),
+            refused("clipclear"),
+            "kompoz: script: 'clipfiles' names no file (clipfiles path path…)".to_string()
+        ]
+    );
+}
+
 /// (stage 19) The content takes its own window full screen and back (`LocalWindowFullscreen`), and holds it there
 /// while a `FullscreenEffect` is composed: the main window's placement given to the platform between frames, the
 /// state the content reads following it.
@@ -1493,6 +1582,7 @@ fn main() {
             a_scripts_select_all_then_typing_replaces_a_fields_text,
         ),
         ("the_content_takes_its_main_window_full_screen", the_content_takes_its_main_window_full_screen),
+        ("a_script_fills_the_clipboard_as_another_app_would", a_script_fills_the_clipboard_as_another_app_would),
         (
             "a_platform_presenting_pixels_is_handed_each_changed_frame",
             a_platform_presenting_pixels_is_handed_each_changed_frame,
