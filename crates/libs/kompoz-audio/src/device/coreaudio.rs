@@ -1,16 +1,16 @@
-//! (stage 18) Where KompozR's own engine plays its sound on macOS: Core Audio's default output unit (the system's
-//! output device, followed as the user changes it), its render callback pulling from the engine's
-//! [`SoundFeed`] on Core Audio's thread (which never waits: the feed hands out silence when it can't). The unit
-//! converts the stream's rate to the device's; streams of more than two channels are mixed into two by the
-//! engine.
+//! macOS's output: Core Audio's default output unit (the system's output device, followed as the user changes it),
+//! its render callback pulling from the render on Core Audio's thread (which never waits: it gives silence when it
+//! has nothing). The unit converts the stream's rate to the device's; it is opened for two channels (one is played
+//! on both: the render's user mixes it). Core Audio's unit has no stream name or role.
+//!
+//! (stage 18: kompoz-media's own engine's; stage 20: this library's, the media engine's sound playing through it.)
 //!
 //! An FFI module: what Core Audio passes is raw; each `unsafe` block says why it holds.
 
 #![allow(unsafe_code)]
 
-use kompoz_media_engine::software_video::sound::{SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat};
+use super::{OutputConfig, OutputDevice, OutputFormat, Render};
 use std::ffi::c_void;
-use std::sync::Arc;
 
 #[repr(C)]
 struct AudioComponentDescription {
@@ -100,7 +100,13 @@ const SCOPE_INPUT: u32 = 1;
 const LINEAR_PCM: u32 = four(b"lpcm");
 const FLOAT_PACKED: u32 = 1 | 8;
 
-/// Core Audio's render callback: the feed's next frames into the unit's buffer.
+/// What the render callback reaches: the render and the device's latency.
+struct Callback {
+    render: Render,
+    latency_us: i64,
+}
+
+/// Core Audio's render callback: the render's next frames into the unit's buffer.
 unsafe extern "C" fn render(
     refcon: *mut c_void,
     _flags: *mut u32,
@@ -109,10 +115,11 @@ unsafe extern "C" fn render(
     _frames: u32,
     data: *mut AudioBufferList,
 ) -> i32 {
-    // SAFETY: `refcon` is the `SoundFeed` the device keeps alive until the unit is disposed of; `data` is the unit's
-    // buffer list (one interleaved buffer: the format set says so), its `size` bytes writable for this call.
+    // SAFETY: `refcon` is the output's `Callback`, alive until the unit is disposed of and reached only from Core
+    // Audio's render thread (one render at a time); `data` is the unit's buffer list (one interleaved buffer: the
+    // format set says so), its `size` bytes writable for this call.
     unsafe {
-        let feed = &*(refcon as *const SoundFeed);
+        let callback = &mut *(refcon as *mut Callback);
         if data.is_null() || (*data).count == 0 {
             return 0;
         }
@@ -121,7 +128,7 @@ unsafe extern "C" fn render(
             return 0;
         }
         let out = std::slice::from_raw_parts_mut(buffer.data as *mut f32, buffer.size as usize / 4);
-        feed.pull(out);
+        let _ = (callback.render)(out, callback.latency_us);
     }
     0
 }
@@ -157,93 +164,92 @@ fn device_latency_us() -> i64 {
     (f64::from(frames) * 1_000_000.0 / rate.max(1.0)) as i64
 }
 
-/// Core Audio's default output unit pulling from a feed.
+/// Core Audio's default output unit pulling from a render.
 struct CoreAudioDevice {
     unit: AudioUnit,
-    feed: *const SoundFeed,
-    format: SoundFormat,
+    callback: *mut Callback,
+    format: OutputFormat,
     latency_us: i64,
     running: bool,
 }
 
-// SAFETY: the unit is Core Audio's, its calls safe from any thread; the feed is `Send + Sync` behind its pointer.
+// SAFETY: the unit is Core Audio's, its calls safe from any thread; the callback is reached by Core Audio's thread
+// alone (and freed only after the unit is disposed of).
 unsafe impl Send for CoreAudioDevice {}
 
-impl CoreAudioDevice {
-    fn open(format: SoundFormat, feed: Arc<SoundFeed>) -> Result<CoreAudioDevice, String> {
-        let channels = format.channels.clamp(1, 2) as u32;
-        let desc = AudioComponentDescription {
-            kind: four(b"auou"),
-            sub_kind: four(b"def "),
-            manufacturer: four(b"appl"),
-            flags: 0,
-            flags_mask: 0,
-        };
-        // SAFETY: plain Core Audio calls on a unit made here; every pointer passed lives through the call (the
-        // feed's until `Drop` disposes of the unit).
-        unsafe {
-            let component = AudioComponentFindNext(std::ptr::null_mut(), &desc);
-            if component.is_null() {
-                return Err("no default output unit".into());
-            }
-            let mut unit: AudioUnit = std::ptr::null_mut();
-            let status = AudioComponentInstanceNew(component, &mut unit);
-            if status != 0 || unit.is_null() {
-                return Err(format!("AudioComponentInstanceNew: {status}"));
-            }
-            let feed = Arc::into_raw(feed);
-            let mut device = CoreAudioDevice {
-                unit,
-                feed,
-                format: SoundFormat { rate: format.rate, channels: channels as usize },
-                latency_us: 0,
-                running: false,
-            };
-            let asbd = AudioStreamBasicDescription {
-                sample_rate: f64::from(format.rate),
-                format_id: LINEAR_PCM,
-                format_flags: FLOAT_PACKED,
-                bytes_per_packet: 4 * channels,
-                frames_per_packet: 1,
-                bytes_per_frame: 4 * channels,
-                channels_per_frame: channels,
-                bits_per_channel: 32,
-                reserved: 0,
-            };
-            let status = AudioUnitSetProperty(
-                unit,
-                STREAM_FORMAT,
-                SCOPE_INPUT,
-                0,
-                (&asbd as *const AudioStreamBasicDescription).cast(),
-                size_of::<AudioStreamBasicDescription>() as u32,
-            );
-            if status != 0 {
-                return Err(format!("the stream format: {status}"));
-            }
-            let callback = RenderCallback { proc: render, refcon: feed as *mut c_void };
-            let status = AudioUnitSetProperty(
-                unit,
-                SET_RENDER_CALLBACK,
-                SCOPE_INPUT,
-                0,
-                (&callback as *const RenderCallback).cast(),
-                size_of::<RenderCallback>() as u32,
-            );
-            if status != 0 {
-                return Err(format!("the render callback: {status}"));
-            }
-            let status = AudioUnitInitialize(unit);
-            if status != 0 {
-                return Err(format!("AudioUnitInitialize: {status}"));
-            }
-            device.latency_us = device_latency_us();
-            Ok(device)
+pub(super) fn open(config: &OutputConfig, pull: Render) -> Result<Box<dyn OutputDevice>, String> {
+    let channels = 2u32;
+    let desc = AudioComponentDescription {
+        kind: four(b"auou"),
+        sub_kind: four(b"def "),
+        manufacturer: four(b"appl"),
+        flags: 0,
+        flags_mask: 0,
+    };
+    let latency_us = device_latency_us();
+    // SAFETY: plain Core Audio calls on a unit made here; every pointer passed lives through the call (the callback's
+    // until `Drop` disposes of the unit).
+    unsafe {
+        let component = AudioComponentFindNext(std::ptr::null_mut(), &desc);
+        if component.is_null() {
+            return Err("no default output unit".into());
         }
+        let mut unit: AudioUnit = std::ptr::null_mut();
+        let status = AudioComponentInstanceNew(component, &mut unit);
+        if status != 0 || unit.is_null() {
+            return Err(format!("AudioComponentInstanceNew: {status}"));
+        }
+        let callback = Box::into_raw(Box::new(Callback { render: pull, latency_us }));
+        let device = CoreAudioDevice {
+            unit,
+            callback,
+            format: OutputFormat { sample_rate: config.sample_rate, channels: channels as usize },
+            latency_us,
+            running: false,
+        };
+        let asbd = AudioStreamBasicDescription {
+            sample_rate: f64::from(config.sample_rate),
+            format_id: LINEAR_PCM,
+            format_flags: FLOAT_PACKED,
+            bytes_per_packet: 4 * channels,
+            frames_per_packet: 1,
+            bytes_per_frame: 4 * channels,
+            channels_per_frame: channels,
+            bits_per_channel: 32,
+            reserved: 0,
+        };
+        let status = AudioUnitSetProperty(
+            unit,
+            STREAM_FORMAT,
+            SCOPE_INPUT,
+            0,
+            (&asbd as *const AudioStreamBasicDescription).cast(),
+            size_of::<AudioStreamBasicDescription>() as u32,
+        );
+        if status != 0 {
+            return Err(format!("the stream format: {status}"));
+        }
+        let rc = RenderCallback { proc: render, refcon: callback.cast() };
+        let status = AudioUnitSetProperty(
+            unit,
+            SET_RENDER_CALLBACK,
+            SCOPE_INPUT,
+            0,
+            (&rc as *const RenderCallback).cast(),
+            size_of::<RenderCallback>() as u32,
+        );
+        if status != 0 {
+            return Err(format!("the render callback: {status}"));
+        }
+        let status = AudioUnitInitialize(unit);
+        if status != 0 {
+            return Err(format!("AudioUnitInitialize: {status}"));
+        }
+        Ok(Box::new(device))
     }
 }
 
-impl SoundDevice for CoreAudioDevice {
+impl OutputDevice for CoreAudioDevice {
     fn set_running(&mut self, running: bool) {
         if running == self.running {
             return;
@@ -257,33 +263,26 @@ impl SoundDevice for CoreAudioDevice {
                 AudioOutputUnitStop(self.unit);
             }
         }
-        // SAFETY: the feed lives until `Drop`.
-        unsafe { &*self.feed }.set_running(running);
     }
 
     fn latency_us(&self) -> i64 {
         self.latency_us
     }
 
-    fn format(&self) -> SoundFormat {
+    fn format(&self) -> OutputFormat {
         self.format
     }
 }
 
 impl Drop for CoreAudioDevice {
     fn drop(&mut self) {
-        // SAFETY: the unit stops and is disposed of before the feed it calls back with is let go (stopping waits
-        // for a render in progress).
+        // SAFETY: the unit stops and is disposed of before the callback it calls is let go of (stopping waits for a
+        // render in progress).
         unsafe {
             AudioOutputUnitStop(self.unit);
             AudioUnitUninitialize(self.unit);
             AudioComponentInstanceDispose(self.unit);
-            drop(Arc::from_raw(self.feed));
+            drop(Box::from_raw(self.callback));
         }
     }
-}
-
-/// The sound output of KompozR's own engine on macOS.
-pub(super) fn opener() -> SoundDeviceOpener {
-    Arc::new(|format, feed| CoreAudioDevice::open(format, feed).map(|d| Box::new(d) as Box<dyn SoundDevice>))
 }

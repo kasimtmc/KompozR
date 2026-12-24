@@ -84,7 +84,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `preview` | Önizlemeler (`#[preview]`, `@Preview`) | |
 | `video` | Video kareleri ve çizimleri | |
 | `mpv` | Pencerede mpv (libmpv çalışma zamanında yüklenir) | `video`'yu açar |
-| `media` | Her platformun kendi motoru üzerindeki ortam motoru (Android'de KompozR'ın MediaCodec üzerindeki kendi motoru: AndroidX yok, Media3 yok), oynatıcı, ses oynatıcısı, efektler, dönüştürücü | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR'ın kendi çözücüleri, tek tek (AV1'in derlenmesi nasm ister); `media-codecs` hepsi; `video`'yu, `filekit`'i açar |
+| `media` | Her platformun kendi motoru üzerindeki ortam motoru (Android'de KompozR'ın MediaCodec üzerindeki kendi motoru: AndroidX yok, Media3 yok), oynatıcı, ses oynatıcısı, efektler, dönüştürücü | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR'ın kendi çözücüleri, tek tek (AV1'in derlenmesi nasm ister); `media-codecs` hepsi; `video`'yu, `filekit`'i, `audio`'yu açar |
 | `media-exoplayer` | Android'in ortam motoru olarak Media3'ün ExoPlayer'ı: uyarlamalı akışlar, çevrimdışı indirmeler, disk önbelleği (başka yerde bir şey yapmaz) | `media`'yı açar |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | `media`'yı, `media-exoplayer`'ı açar |
 | `media-control` | Sistemin ortam denetimleri, bir oynatmanın ortam oturumu (Android'de Media3'ün oturum kitaplığı) | `media`'yı açar |
@@ -97,6 +97,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `single-instance` | Tek kopya | |
 | `notifications` | Uygulamanın bildirimleri ve uzun işleri | |
 | `tray` | Masaüstünün tepsi simgeleri, menüleri ve bildirimleri (Linux, Windows, macOS) | `notifications`'ı açar |
+| `audio` | Yazıldıkça çalan ses: Android'in `AudioTrack`'i, `AudioFormat`'ı, `AudioAttributes`'ı | |
 | `gles` | Eski donanım ve WebGPU'su olmayan tarayıcılar için OpenGL ES 3 / WebGL 2 GPU arka ucu (Linux, Android, web) | |
 | `test` | Test kuralı, `kompoz::test` (bir geliştirme bağımlılığının özelliği) | |
 | `full` | Yukarıdaki bütün kütüphaneler (`test` değil) | |

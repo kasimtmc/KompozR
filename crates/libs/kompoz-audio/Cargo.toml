@@ -1,0 +1,63 @@
+[package]
+name = "kompoz-audio"
+description = "KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread), a KompozR library with each platform's output: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+# (its JavaScript on the web: the AudioContexts the samples are scheduled on, a part of the page's glue loaded as the
+# library is linked)
+[package.metadata.kompoz.web]
+module = "src/device/web/audio.js"
+
+# (the system's library it loads at run time on Linux: without it no track can be made there, and it says so)
+[[package.metadata.kompoz.system]]
+name = "libpulse"
+platforms = ["linux"]
+files = ["libpulse.so.0"]
+required = false
+note = "PulseAudio's client library, the sound server's (PulseAudio, or PipeWire's pulse server): without it, or without a server, no AudioTrack can be made there"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; the app's name, the log; libpulse loaded at run time)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+# (the monotonic clock, the web's too; thread-locals)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+
+# Windows' output: WASAPI's shared-mode stream (COM), its session's name and the stream's category.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading", "Win32_System_Variant",
+]
+
+# (the web's: the page through the web glue, as the core's)
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
+
+# (the tests' runner: each test under a deadline)
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
+# The headless recorder: a track's writes, its underruns' silence, pause, flush, stop and release, blocking and
+# non-blocking writes from other threads, each encoding and channel count, a lost output opened again.
+[[test]]
+name = "audio_track"
+harness = false
+
+# The platform's real output: a track of 48 kHz mono 16-bit (Konrul's) playing silence, then a quiet tone at a very
+# low volume, its head moving, an underrun's silence, pause, flush, stop and release (skipped without an output
+# unless KOMPOZ_AUDIO_REQUIRED=1; KOMPOZ_AUDIO_SINK names the PulseAudio sink played to: CI's null sink).
+[[test]]
+name = "audio_device"
+harness = false

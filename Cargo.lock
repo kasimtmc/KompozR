@@ -600,6 +600,7 @@ dependencies = [
  "kompoz",
  "kompoz-animation",
  "kompoz-animation-graphics",
+ "kompoz-audio",
  "kompoz-audio-player",
  "kompoz-authentication",
  "kompoz-camera",
@@ -708,6 +709,17 @@ dependencies = [
 [[package]]
 name = "kompoz-api-index"
 version = "0.4.0"
+
+[[package]]
+name = "kompoz-audio"
+version = "0.4.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+ "kompoz-web",
+ "windows",
+]
 
 [[package]]
 name = "kompoz-audio-player"
@@ -1190,6 +1202,7 @@ version = "0.4.0"
 dependencies = [
  "block2",
  "dispatch2",
+ "kompoz-audio",
  "kompoz-coroutines",
  "kompoz-gpu",
  "kompoz-graphics",

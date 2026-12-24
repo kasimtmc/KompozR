@@ -4,6 +4,12 @@
 // a feature is off.
 #[allow(deprecated)]
 pub use kompoz_ui::Alignment;
+#[cfg(feature = "audio")]
+#[allow(deprecated)]
+pub use kompoz_audio::AudioFormat;
+#[cfg(not(feature = "audio"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::AudioFormat;
 #[allow(deprecated)]
 pub use kompoz_ui::draw::Canvas;
 #[allow(deprecated)]

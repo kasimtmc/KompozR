@@ -1022,6 +1022,24 @@ patterns' translation to each platform's form is tested, how they feel is not.
 - Linux: through feedbackd (phones with Phosh or Plasma Mobile), never run against a real one; nothing on a desktop.
 - Windows: not available. Its `VibrationDevice` is for phones; PCs' haptic touchpads are not reached through it.
 
+## The sound output (AudioTrack)
+
+Heard through PulseAudio's null sink and each CI runner's output (the Windows and macOS runners may have none: the test
+says so and skips); never on a real phone or on an Android emulator's sound.
+
+- Only `MODE_STREAM`: `MODE_STATIC` (a whole sound loaded once), `ByteBuffer` writes, markers, periodic positions,
+  loop points and `setPlaybackRate` are not there. Encodings other than linear PCM (AC-3, Opus, …) are refused.
+- More than two channels are mixed into two; macOS always opens two (mono plays on both).
+- Linux needs PulseAudio's library (`libpulse.so.0`; PipeWire's pulse server is enough): without it `build()` fails
+  with `NoOutput`. `KOMPOZ_AUDIO_SINK` names a sink other than the default.
+- The stream's name and role reach PulseAudio, PipeWire and Windows' session; macOS shows neither, Android and the web
+  have no name. AAudio gets the usage and content type; Windows maps them to its few stream categories.
+- `getPlaybackHeadPosition` counts the frames handed to the output, `getTimestamp` subtracts the output's latency as
+  the platform reports it: how near that is to what is heard depends on the device.
+- On the web `WRITE_BLOCKING` can't wait (the page has one thread): it takes what fits, as `WRITE_NON_BLOCKING`. The
+  browser may start an `AudioContext` only after the user touched the page.
+- A volume (`setVolume`) is applied to the samples; the system's stream volume is the user's.
+
 ## QR codes and the camera
 
 The encoder and the decoder are tested against ISO 18004's example, every version and level, and pictures drawn

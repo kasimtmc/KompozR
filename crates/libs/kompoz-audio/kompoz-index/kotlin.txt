@@ -1,0 +1,230 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_audio's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_audio
+item	AudioAttributes.Builder	AudioAttributesBuilder	Function	attributes			None	AudioAttributesBuilder	
+item	AudioFormat.Builder	AudioFormatBuilder	Function	format			None	AudioFormatBuilder	
+item	AudioTrack.Builder	AudioTrackBuilder	Function	track			None	AudioTrackBuilder	
+item	CHANNEL_INVALID	CHANNEL_INVALID	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_5POINT1	CHANNEL_OUT_5POINT1	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_7POINT1_SURROUND	CHANNEL_OUT_7POINT1_SURROUND	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_BACK_CENTER	CHANNEL_OUT_BACK_CENTER	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_BACK_LEFT	CHANNEL_OUT_BACK_LEFT	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_BACK_RIGHT	CHANNEL_OUT_BACK_RIGHT	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_DEFAULT	CHANNEL_OUT_DEFAULT	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_FRONT_CENTER	CHANNEL_OUT_FRONT_CENTER	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_FRONT_LEFT	CHANNEL_OUT_FRONT_LEFT	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_FRONT_LEFT_OF_CENTER	CHANNEL_OUT_FRONT_LEFT_OF_CENTER	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_FRONT_RIGHT	CHANNEL_OUT_FRONT_RIGHT	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_FRONT_RIGHT_OF_CENTER	CHANNEL_OUT_FRONT_RIGHT_OF_CENTER	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_LOW_FREQUENCY	CHANNEL_OUT_LOW_FREQUENCY	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_MONO	CHANNEL_OUT_MONO	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_QUAD	CHANNEL_OUT_QUAD	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_SIDE_LEFT	CHANNEL_OUT_SIDE_LEFT	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_SIDE_RIGHT	CHANNEL_OUT_SIDE_RIGHT	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_STEREO	CHANNEL_OUT_STEREO	Constant	format	AudioFormat		None	i32	
+item	CHANNEL_OUT_SURROUND	CHANNEL_OUT_SURROUND	Constant	format	AudioFormat		None	i32	
+item	CONTENT_TYPE_MOVIE	CONTENT_TYPE_MOVIE	Constant	attributes	AudioAttributes		None	i32	
+item	CONTENT_TYPE_MUSIC	CONTENT_TYPE_MUSIC	Constant	attributes	AudioAttributes		None	i32	
+item	CONTENT_TYPE_SONIFICATION	CONTENT_TYPE_SONIFICATION	Constant	attributes	AudioAttributes		None	i32	
+item	CONTENT_TYPE_SPEECH	CONTENT_TYPE_SPEECH	Constant	attributes	AudioAttributes		None	i32	
+item	CONTENT_TYPE_UNKNOWN	CONTENT_TYPE_UNKNOWN	Constant	attributes	AudioAttributes		None	i32	
+item	ENCODING_DEFAULT	ENCODING_DEFAULT	Constant	format	AudioFormat		None	i32	
+item	ENCODING_INVALID	ENCODING_INVALID	Constant	format	AudioFormat		None	i32	
+item	ENCODING_PCM_16BIT	ENCODING_PCM_16BIT	Constant	format	AudioFormat		None	i32	
+item	ENCODING_PCM_24BIT_PACKED	ENCODING_PCM_24BIT_PACKED	Constant	format	AudioFormat		None	i32	
+item	ENCODING_PCM_32BIT	ENCODING_PCM_32BIT	Constant	format	AudioFormat		None	i32	
+item	ENCODING_PCM_8BIT	ENCODING_PCM_8BIT	Constant	format	AudioFormat		None	i32	
+item	ENCODING_PCM_FLOAT	ENCODING_PCM_FLOAT	Constant	format	AudioFormat		None	i32	
+item	ERROR	ERROR	Constant	track	AudioTrack		None	i32	
+item	ERROR_BAD_VALUE	ERROR_BAD_VALUE	Constant	track	AudioTrack		None	i32	
+item	ERROR_DEAD_OBJECT	ERROR_DEAD_OBJECT	Constant	track	AudioTrack		None	i32	
+item	ERROR_INVALID_OPERATION	ERROR_INVALID_OPERATION	Constant	track	AudioTrack		None	i32	
+item	FLAG_AUDIBILITY_ENFORCED	FLAG_AUDIBILITY_ENFORCED	Constant	attributes	AudioAttributes		None	i32	
+item	FLAG_HW_AV_SYNC	FLAG_HW_AV_SYNC	Constant	attributes	AudioAttributes		None	i32	
+item	FLAG_LOW_LATENCY	FLAG_LOW_LATENCY	Constant	attributes	AudioAttributes		None	i32	
+item	MODE_STATIC	MODE_STATIC	Constant	track	AudioTrack		None	i32	
+item	MODE_STREAM	MODE_STREAM	Constant	track	AudioTrack		None	i32	
+item	NoOutput	NoOutput	Variant	track	AudioTrackError		None	AudioTrackError	
+param	0	0	String	none		0
+item	PERFORMANCE_MODE_LOW_LATENCY	PERFORMANCE_MODE_LOW_LATENCY	Constant	track	AudioTrack		None	i32	
+item	PERFORMANCE_MODE_NONE	PERFORMANCE_MODE_NONE	Constant	track	AudioTrack		None	i32	
+item	PERFORMANCE_MODE_POWER_SAVING	PERFORMANCE_MODE_POWER_SAVING	Constant	track	AudioTrack		None	i32	
+item	PLAYSTATE_PAUSED	PLAYSTATE_PAUSED	Constant	track	AudioTrack		None	i32	
+item	PLAYSTATE_PLAYING	PLAYSTATE_PLAYING	Constant	track	AudioTrack		None	i32	
+item	PLAYSTATE_STOPPED	PLAYSTATE_STOPPED	Constant	track	AudioTrack		None	i32	
+item	SAMPLE_RATE_HZ_MAX	SAMPLE_RATE_HZ_MAX	Constant	format	AudioFormat		None	i32	
+item	SAMPLE_RATE_HZ_MIN	SAMPLE_RATE_HZ_MIN	Constant	format	AudioFormat		None	i32	
+item	SAMPLE_RATE_UNSPECIFIED	SAMPLE_RATE_UNSPECIFIED	Constant	format	AudioFormat		None	i32	
+item	STATE_INITIALIZED	STATE_INITIALIZED	Constant	track	AudioTrack		None	i32	
+item	STATE_NO_STATIC_DATA	STATE_NO_STATIC_DATA	Constant	track	AudioTrack		None	i32	
+item	STATE_UNINITIALIZED	STATE_UNINITIALIZED	Constant	track	AudioTrack		None	i32	
+item	SUCCESS	SUCCESS	Constant	track	AudioTrack		None	i32	
+item	USAGE_ALARM	USAGE_ALARM	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_ASSISTANCE_ACCESSIBILITY	USAGE_ASSISTANCE_ACCESSIBILITY	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_ASSISTANCE_NAVIGATION_GUIDANCE	USAGE_ASSISTANCE_NAVIGATION_GUIDANCE	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_ASSISTANCE_SONIFICATION	USAGE_ASSISTANCE_SONIFICATION	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_ASSISTANT	USAGE_ASSISTANT	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_GAME	USAGE_GAME	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_MEDIA	USAGE_MEDIA	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_NOTIFICATION	USAGE_NOTIFICATION	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_NOTIFICATION_EVENT	USAGE_NOTIFICATION_EVENT	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_NOTIFICATION_RINGTONE	USAGE_NOTIFICATION_RINGTONE	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_UNKNOWN	USAGE_UNKNOWN	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_VOICE_COMMUNICATION	USAGE_VOICE_COMMUNICATION	Constant	attributes	AudioAttributes		None	i32	
+item	USAGE_VOICE_COMMUNICATION_SIGNALLING	USAGE_VOICE_COMMUNICATION_SIGNALLING	Constant	attributes	AudioAttributes		None	i32	
+item	UnsupportedOperation	UnsupportedOperation	Variant	track	AudioTrackError		None	AudioTrackError	
+param	0	0	String	none		0
+item	WRITE_BLOCKING	WRITE_BLOCKING	Constant	track	AudioTrack		None	i32	
+item	WRITE_NON_BLOCKING	WRITE_NON_BLOCKING	Constant	track	AudioTrack		None	i32	
+item	audioAttributes	audio_attributes	Method	track	AudioTrack		Ref	AudioAttributes	
+item	audioFormat	audio_format	Method	track	AudioTrack		Ref	i32	
+item	bufferCapacityInFrames	buffer_capacity_in_frames	Method	track	AudioTrack		Ref	i32	
+item	bufferSizeInFrames	buffer_size_in_frames	Method	track	AudioTrack		Ref	i32	
+item	build	build	Method	attributes	AudioAttributesBuilder		Value	AudioAttributes	
+item	build	build	Method	format	AudioFormatBuilder		Value	AudioFormat	
+item	build	build	Method	track	AudioTrackBuilder		Value	AudioTrack	
+item	bytesPerSample	bytes_per_sample	Function	format	AudioFormat		None	Option<i32>	
+param	encoding	encoding	i32	none		0
+item	channelConfiguration	channel_configuration	Method	track	AudioTrack		Ref	i32	
+item	channelCount	channel_count	Method	format	AudioFormat		Ref	i32	
+item	channelCount	channel_count	Method	track	AudioTrack		Ref	i32	
+item	channelCountOfMask	channel_count_of_mask	Function	format	AudioFormat		None	i32	
+param	mask	mask	i32	none		0
+item	channelIndexMask	channel_index_mask	Method	format	AudioFormat		Ref	i32	
+item	channelMask	channel_mask	Method	format	AudioFormat		Ref	i32	
+item	contentType	content_type	Method	attributes	AudioAttributes		Ref	i32	
+item	encoding	encoding	Method	format	AudioFormat		Ref	i32	
+item	flags	flags	Method	attributes	AudioAttributes		Ref	i32	
+item	flush	flush	Method	track	AudioTrack		Ref	()	
+item	format	format	Method	track	AudioTrack		Ref	AudioFormat	
+item	frameSizeInBytes	frame_size_in_bytes	Method	format	AudioFormat		Ref	i32	
+item	getMinBufferSize	get_min_buffer_size	Function	track	AudioTrack		None	i32	
+param	sample_rate_in_hz	sampleRateInHz	i32	none		0
+param	channel_config	channelConfig	i32	none		0
+param	audio_format	audioFormat	i32	none		0
+item	getTimestamp	get_timestamp	Method	track	AudioTrack		Ref	bool	
+param	timestamp	timestamp	&mut AudioTimestamp	none		0
+item	isEncodingLinearPcm	is_encoding_linear_pcm	Function	format	AudioFormat		None	bool	
+param	encoding	encoding	i32	none		0
+item	new	new	Function	attributes	AudioAttributesBuilder		None	AudioAttributesBuilder	
+item	new	new	Function	format	AudioFormatBuilder		None	AudioFormatBuilder	
+item	new	new	Function	track	AudioTrackBuilder		None	AudioTrackBuilder	
+item	pause	pause	Method	track	AudioTrack		Ref	()	
+item	performanceMode	performance_mode	Method	track	AudioTrack		Ref	i32	
+item	play	play	Method	track	AudioTrack		Ref	()	
+item	playState	play_state	Method	track	AudioTrack		Ref	i32	
+item	playbackHeadPosition	playback_head_position	Method	track	AudioTrack		Ref	i32	
+item	release	release	Method	track	AudioTrack		Ref	()	
+item	sampleRate	sample_rate	Method	format	AudioFormat		Ref	i32	
+item	sampleRate	sample_rate	Method	track	AudioTrack		Ref	i32	
+item	setAudioAttributes	set_audio_attributes	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
+param	attributes	attributes	AudioAttributes	none		0
+item	setAudioFormat	set_audio_format	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
+param	format	format	AudioFormat	none		0
+item	setBufferSizeInBytes	set_buffer_size_in_bytes	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
+param	buffer_size_in_bytes	bufferSizeInBytes	i32	none		0
+item	setBufferSizeInFrames	set_buffer_size_in_frames	Method	track	AudioTrack		Ref	i32	
+param	buffer_size_in_frames	bufferSizeInFrames	i32	none		0
+item	setChannelIndexMask	set_channel_index_mask	Method	format	AudioFormatBuilder		Value	AudioFormatBuilder	
+param	channel_index_mask	channelIndexMask	i32	none		0
+item	setChannelMask	set_channel_mask	Method	format	AudioFormatBuilder		Value	AudioFormatBuilder	
+param	channel_mask	channelMask	i32	none		0
+item	setContentType	set_content_type	Method	attributes	AudioAttributesBuilder		Value	AudioAttributesBuilder	
+param	content_type	contentType	i32	none		0
+item	setEncoding	set_encoding	Method	format	AudioFormatBuilder		Value	AudioFormatBuilder	
+param	encoding	encoding	i32	none		0
+item	setFlags	set_flags	Method	attributes	AudioAttributesBuilder		Value	AudioAttributesBuilder	
+param	flags	flags	i32	none		0
+item	setPerformanceMode	set_performance_mode	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
+param	performance_mode	performanceMode	i32	none		0
+item	setSampleRate	set_sample_rate	Method	format	AudioFormatBuilder		Value	AudioFormatBuilder	
+param	sample_rate	sampleRate	i32	none		0
+item	setStreamName	set_stream_name	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
+param	name	name	&str	none		0
+item	setTransferMode	set_transfer_mode	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
+param	mode	mode	i32	none		0
+item	setUsage	set_usage	Method	attributes	AudioAttributesBuilder		Value	AudioAttributesBuilder	
+param	usage	usage	i32	none		0
+item	setVolume	set_volume	Method	track	AudioTrack		Ref	i32	
+param	gain	gain	f32	none		0
+item	state	state	Method	track	AudioTrack		Ref	i32	
+item	stop	stop	Method	track	AudioTrack		Ref	()	
+item	streamName	stream_name	Method	track	AudioTrack		Ref	String	
+item	tryBuild	try_build	Method	track	AudioTrackBuilder		Value	Result<AudioTrack, AudioTrackError>	
+item	underrunCount	underrun_count	Method	track	AudioTrack		Ref	i32	
+item	usage	usage	Method	attributes	AudioAttributes		Ref	i32	
+item	write	write	Method	track	AudioTrack		Ref	i32	
+param	audio_data	audioData	&[T]	none		0
+param	offset	offsetInBytes	i32	none		0
+param	size	sizeInBytes	i32	none		0
+item	write	write_with_mode	Method	track	AudioTrack		Ref	i32	
+param	audio_data	audioData	&[T]	none		0
+param	offset	offsetInBytes	i32	none		0
+param	size	sizeInBytes	i32	none		0
+param	write_mode	writeMode	i32	none		0
+type	AudioAttributes.Builder	AudioAttributesBuilder
+type	AudioFormat.Builder	AudioFormatBuilder
+type	AudioTrack.Builder	AudioTrackBuilder
+fn-bounds	track	AudioTrack	write	1	T	AudioData
+fn-bounds	track	AudioTrack	write_with_mode	1	T	AudioData
+copy	AudioAttributes
+copy	AudioAttributesBuilder
+copy	AudioFormat
+copy	AudioFormatBuilder
+copy	AudioTimestamp
+package	AudioAttributes
+package	AudioData
+package	AudioFormat
+package	AudioTimestamp
+package	AudioTrack
+package	AudioTrackError
+package	Sealed
+package	audioAttributes
+package	audioFormat
+package	bufferCapacityInFrames
+package	bufferSizeInBytes
+package	bufferSizeInFrames
+package	build
+package	channelConfiguration
+package	channelCount
+package	channelIndexMask
+package	channelMask
+package	contentType
+package	encoding
+package	flags
+package	flush
+package	format
+package	frameSizeInBytes
+package	getTimestamp
+package	pause
+package	performanceMode
+package	play
+package	playState
+package	playbackHeadPosition
+package	release
+package	sampleRate
+package	setAudioAttributes
+package	setAudioFormat
+package	setBufferSizeInBytes
+package	setBufferSizeInFrames
+package	setChannelIndexMask
+package	setChannelMask
+package	setContentType
+package	setEncoding
+package	setFlags
+package	setPerformanceMode
+package	setSampleRate
+package	setStreamName
+package	setTransferMode
+package	setUsage
+package	setVolume
+package	state
+package	stop
+package	streamName
+package	transferMode
+package	tryBuild
+package	underrunCount
+package	usage
+package	volume
+package	write

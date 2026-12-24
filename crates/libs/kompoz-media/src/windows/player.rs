@@ -954,7 +954,7 @@ impl MfEngine {
         let uri = kompoz_media_engine::downloads::playable_uri(uri);
         own_container_of(&uri, headers, true, self.config.extension_renderer_mode).map(|()| {
             OWN_ENGINES.fetch_add(1, Ordering::Relaxed);
-            SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener())
+            SoftwareEngine::new(&self.config).with_sound_output(crate::sound_output::opener())
         })
     }
 }

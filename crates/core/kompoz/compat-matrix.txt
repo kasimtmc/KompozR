@@ -6,6 +6,7 @@ kompoz-compat-matrix 1
 tested	kompoz-animation-graphics	0.3.0	0.3.0
 tested	kompoz-animation-graphics	0.3.0	0.4.0
 tested	kompoz-animation-graphics	0.4.0	0.4.0
+tested	kompoz-audio	0.4.0	0.4.0
 tested	kompoz-audio-player	0.3.0	0.3.0
 tested	kompoz-audio-player	0.3.0	0.4.0
 tested	kompoz-audio-player	0.4.0	0.4.0

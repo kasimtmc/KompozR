@@ -27,7 +27,7 @@ full = [
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
     "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-exoplayer", "media-streaming",
     "media-control", "secrets", "folder-watch", "storage-volumes", "authentication", "haptics", "camera",
-    "single-instance", "notifications", "tray", "wallpaper-colors", "pip", "gles",
+    "single-instance", "notifications", "tray", "wallpaper-colors", "pip", "gles", "audio",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -100,7 +100,7 @@ mpv = ["dep:kompoz-mpv", "video"]
 # own engine on the NDK's MediaCodec: no AndroidX, no Media3)
 media = [
     "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-player", "dep:kompoz-audio-player",
-    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "filekit",
+    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "filekit", "audio",
 ]
 # The media engine's software decoders, one by one (AV1 needs nasm to build its assembly); `media-codecs` all of them
 media-codecs = [
@@ -129,6 +129,8 @@ folder-watch = ["dep:kompoz-folder-watch"]
 storage-volumes = ["dep:kompoz-storage-volumes"]
 authentication = ["dep:kompoz-authentication"]
 haptics = ["dep:kompoz-haptics"]
+# (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
+audio = ["dep:kompoz-audio"]
 camera = ["dep:kompoz-camera"]
 single-instance = ["dep:kompoz-single-instance"]
 notifications = ["dep:kompoz-notifications"]
@@ -239,6 +241,9 @@ kompoz-folder-watch = { path = "../../libs/kompoz-folder-watch", version = "0.4.
 kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version = "0.4.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.4.0", optional = true }
 kompoz-haptics = { path = "../../libs/kompoz-haptics", version = "0.4.0", optional = true }
+# (stage 20: the sound output — Android's AudioTrack — and the platforms' outputs the media engine's sound plays
+# through)
+kompoz-audio = { path = "../../libs/kompoz-audio", version = "0.4.0", optional = true }
 kompoz-camera = { path = "../../libs/kompoz-camera", version = "0.4.0", optional = true }
 kompoz-single-instance = { path = "../../libs/kompoz-single-instance", version = "0.4.0", optional = true }
 kompoz-notifications = { path = "../../libs/kompoz-notifications", version = "0.4.0", optional = true }

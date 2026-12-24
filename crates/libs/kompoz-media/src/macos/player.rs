@@ -1746,7 +1746,7 @@ impl PlaybackEngine for AvEngine {
         {
             media_log(|| format!("open {uri}: KompozR's own engine"));
             return SoftwareEngine::new(&self.config)
-                .with_sound_output(super::sound_output::opener())
+                .with_sound_output(crate::sound_output::opener())
                 .open(uri, listener, headers);
         }
         let shared = Arc::new(Shared {

@@ -189,8 +189,9 @@ birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics`
 `kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
 açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda),
 `kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte),
-`kompoz-wallpaper-colors` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri) ve
-`kompoz-pip` (etkinliğin resim içinde resmi, aşağıda). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
+`kompoz-wallpaper-colors` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
+`kompoz-pip` (etkinliğin resim içinde resmi, aşağıda) ve `kompoz-audio` (yazıldıkça çalan ses, Android'in
+`AudioTrack`'i). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
 `kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
 
 ```rust
@@ -995,6 +996,102 @@ Motor, KompozR kütüphanesi `kompoz-haptics`'tir (şemsiye onu `kompoz::haptics
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />
 ```
+
+## Yazıldıkça çalan ses
+
+`AudioTrack`, Android'in akışla çalışan ses çıkışıdır: sesini kendisi üreten ya da alan bir uygulama (bir
+sentezleyici, bir görüşme, ağdan gelen bir telefonun medya sesi) ona ham PCM örnekleri yazar; o da kendisine verileni
+sırasıyla çalar. `AudioFormat.Builder` örnekleri tanımlar (`setSampleRate`; `CHANNEL_OUT_MONO`, `CHANNEL_OUT_STEREO`
+ve ötekileriyle `setChannelMask`; `setEncoding`: 8, 16, 24 ve 32 bitlik tamsayılar ya da kayan noktalı sayılar),
+`AudioAttributes.Builder` sesin ne olduğunu söyler (`setUsage`, `setContentType`, `FLAG_LOW_LATENCY`),
+`AudioTrack.Builder` da parçayı bir arabellekle (`setBufferSizeInBytes`, en az `AudioTrack.getMinBufferSize(…)`)
+`MODE_STREAM` kipinde kurar.
+
+`play` çalmayı başlatır; `write` (bir `ByteArray`, `ShortArray` ya da `FloatArray`, bir başlangıç ve bir boyutla)
+örnekleri arabelleğe koyar: `WRITE_BLOCKING` yer açılmasını bekler, `WRITE_NON_BLOCKING` sığanı alır ve ne kadarını
+aldığını söyler. `pause` yazılanı bekletir, `flush` atar, `stop` önce sonuna kadar çalar, `release` çıkışı kapatır.
+Arabellek boşalınca çıkış sessizlik çalar ve sürer (`getUnderrunCount` kaç kez olduğunu sayar);
+`getPlaybackHeadPosition` ve `getTimestamp` hangi karenin duyulduğunu söyler. Bir parça her iş parçacığından
+kullanılabilir.
+
+<!-- example: kr/platform/audio_track.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.*
+
+// A phone's media sound as it arrives over the network: 48 kHz mono 16-bit, played as it is written.
+fun phoneSound(): AudioTrack {
+    val format = AudioFormat.Builder()
+        .setSampleRate(48000)
+        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+        .build()
+    val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+    val least = AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+    return AudioTrack.Builder()
+        .setAudioAttributes(attributes)
+        .setAudioFormat(format)
+        .setBufferSizeInBytes(least * 10)
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .build()
+}
+
+// A tenth of a second of a quiet square wave (about 436 Hz), written as a chunk would arrive.
+fun beep(track: AudioTrack): Int {
+    val chunk = ShortArray(4800) { i -> if ((i / 55) % 2 == 0) 1000.toShort() else (-1000).toShort() }
+    track.play()
+    return track.write(chunk, 0, chunk.size)
+}
+```
+
+<!-- example: rs/platform/audio_track.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A phone's media sound as it arrives over the network: 48 kHz mono 16-bit, played as it is written.
+pub fn phone_sound() -> AudioTrack {
+    let format = AudioFormatBuilder()
+        .set_sample_rate(48_000)
+        .set_channel_mask(AudioFormat::CHANNEL_OUT_MONO)
+        .set_encoding(AudioFormat::ENCODING_PCM_16BIT)
+        .build();
+    let attributes = AudioAttributesBuilder()
+        .set_usage(AudioAttributes::USAGE_MEDIA)
+        .set_content_type(AudioAttributes::CONTENT_TYPE_MUSIC)
+        .build();
+    let least = AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, AudioFormat::ENCODING_PCM_16BIT);
+    AudioTrackBuilder()
+        .set_audio_attributes(attributes)
+        .set_audio_format(format)
+        .set_buffer_size_in_bytes(least * 10)
+        .set_transfer_mode(AudioTrack::MODE_STREAM)
+        .build()
+}
+
+// A tenth of a second of a quiet square wave (about 436 Hz), written as a chunk would arrive.
+pub fn beep(track: &AudioTrack) -> i32 {
+    let chunk: Vec<i16> = (0..4800).map(|i| if (i / 55) % 2 == 0 { 1000 } else { -1000 }).collect();
+    track.play();
+    track.write(&chunk, 0, chunk.len() as i32)
+}
+```
+
+Her platform onu kendi çıkışında çalar: Linux'ta uygulama çalışırken yüklenen PulseAudio'nunkinde (PipeWire'ınkinde
+de); akışın adı uygulamanınkidir ya da `setStreamName` ile verilir, rolü niteliklerden gelir (`media.role`: video,
+müzik, oyun, telefon). Windows'ta WASAPI'nin paylaşılan kipinde, akışın türü niteliklerden gelir ve oturuma ad
+verilir; macOS'ta Core Audio'nun varsayılan çıkışında; Android'de AAudio ile, niteliklerin kullanım ve içerik türü ve
+başarım kipiyle (aygıtta varsa MMAP üzerinden düşük gecikme); web'de bir `AudioContext` üzerinde; başsız platformda
+örnekleri gerçek zamanda çeken bir kaydedicide (`kompoz::audio::device::RecordingOutput`; bir sınama ona
+`set_output_backend` ile kendi zamanını verir). Linux'ta PulseAudio yoksa `build()` `AudioTrackError.NoOutput` ile
+başarısız olur. Medya motorunun kendi sesi de aynı çıkışlardan çalar. `MODE_STATIC`, `ByteBuffer` ile yazma,
+işaretler ve döngü noktaları yoktur (sınırlara bakın).
+
+Çıkış, KompozR kütüphanesi `kompoz-audio`'dur (şemsiyenin `audio` özelliği, `kompoz::audio`; `media` onun üstüne
+kurulur). Android'de izin istemez.
 
 ## QR kodları ve kamera
 

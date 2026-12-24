@@ -105,6 +105,16 @@ pub fn LongArray(size: i32) -> Vec<i64> {
 pub fn LongArray_init(size: i32, init: impl FnMut(i32) -> i64) -> Vec<i64> {
     List(size, init)
 }
+/// Kotlin: `ShortArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn ShortArray(size: i32) -> Vec<i16> {
+    vec![0; size.max(0) as usize]
+}
+/// Kotlin: `ShortArray(size: Int, init: (Int) -> Short)`
+#[allow(non_snake_case)]
+pub fn ShortArray_init(size: i32, init: impl FnMut(i32) -> i16) -> Vec<i16> {
+    List(size, init)
+}
 /// Kotlin: `FloatArray(size: Int)`
 #[allow(non_snake_case)]
 pub fn FloatArray(size: i32) -> Vec<f32> {

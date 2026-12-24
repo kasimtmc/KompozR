@@ -33,6 +33,9 @@ pub mod linux;
 pub mod macos;
 #[cfg(windows)]
 pub mod windows;
+// (stage 20) The own engine's sound on Windows and macOS: kompoz-audio's outputs
+#[cfg(any(windows, target_os = "macos"))]
+mod sound_output;
 // A media's own subtitle tracks read from its container: Windows' engine's (Media Foundation's sources list none) and
 // Android's MediaCodec engine's (stage 17 V8: MediaExtractor lists no Matroska subtitles); plain Rust, tested on
 // every host.

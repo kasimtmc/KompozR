@@ -331,6 +331,11 @@ param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
 item	Segmenting	Segmenting	Variant	timing	Part		None	Part	REACHABLE
 item	Shaping	Shaping	Variant	timing	Part		None	Part	REACHABLE
 item	Short	Short	Variant	saved_value	SerialKind		None	SerialKind	
+item	ShortArray	ShortArray	Function	kt::collections			None	Vec<i16>	REACHABLE
+param	size	size	i32	none		0
+item	ShortArray	ShortArray_init	Function	kt::collections			None	Vec<i16>	REACHABLE
+param	size	size	i32	none		0
+param	init	init	impl FnMut(i32) -> i16	none		0	FnMut	1	i32	i16		0	0
 item	ShouldPauseCallback	ShouldPauseCallback	FunInterface	context			None	ShouldPauseCallback	
 param	block	block	impl ShouldPauseCallback	none		0	Fn	0	bool		0	0
 item	SideEffect	SideEffect	Function	remember			None	()	INLINE|KOMPOZABLE

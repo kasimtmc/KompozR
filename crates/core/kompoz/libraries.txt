@@ -70,6 +70,7 @@ library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics
+library audio audio kompoz_audio
 library camera camera kompoz_camera
 library single-instance single-instance kompoz_single_instance
 library notifications notifications kompoz_notifications
@@ -88,6 +89,9 @@ library gles gles kompoz_gpu_gles
 # line. `cargo xtask kotlin-index --check` fails on a name left undecided)
 # (Compose's `androidx.compose.ui.Alignment`; text's is `LineHeightStyle.Alignment`, Kotlin's nested name)
 pick Alignment kompoz_ui Alignment
+# (Android's `android.media.AudioFormat`, kompoz-audio's; media-transformer's is Media3's
+# `AudioProcessor.AudioFormat`, Kotlin's nested name)
+pick AudioFormat kompoz_audio AudioFormat
 pick Canvas kompoz_ui draw::Canvas
 pick Composition kompoz_runtime Composition
 pick Content kompoz_runtime Content
