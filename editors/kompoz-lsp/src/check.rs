@@ -380,4 +380,32 @@ mod tests {
         own.set("code", "inactive-code");
         assert!(crate::shadow::kotlin_diagnostic(&f, &own).is_none());
     }
+
+    #[test]
+    fn an_error_the_analyzer_and_rustc_both_tell_is_rustcs() {
+        let at = |line: i64, message: &str| {
+            let p = |c: i64| Json::object([("line", line.into()), ("character", c.into())]);
+            Json::object([
+                ("range", Json::object([("start", p(4)), ("end", p(9))])),
+                ("severity", 1.into()),
+                ("source", "rustc".into()),
+                ("message", message.into()),
+                ("code", "E0308".into()),
+            ])
+        };
+        let (analyzers, rustcs) = (at(3, "expected i32, found String"), at(3, "mismatched types"));
+        // (the analyzer's first, as it comes: rustc's takes its place; then the analyzer's again: not added)
+        let (mut list, mut own) = (Vec::new(), Vec::new());
+        crate::shadow::add_diagnostic(&mut list, &mut own, analyzers.clone(), true);
+        assert_eq!(list, std::slice::from_ref(&analyzers));
+        crate::shadow::add_diagnostic(&mut list, &mut own, rustcs.clone(), false);
+        crate::shadow::add_diagnostic(&mut list, &mut own, analyzers.clone(), true);
+        assert_eq!(list, std::slice::from_ref(&rustcs));
+        // (the same error of a second shadow file: once; another line's: its own; two of rustc's at a place: both)
+        crate::shadow::add_diagnostic(&mut list, &mut own, rustcs.clone(), false);
+        crate::shadow::add_diagnostic(&mut list, &mut own, at(5, "expected i32, found String"), true);
+        crate::shadow::add_diagnostic(&mut list, &mut own, at(3, "another of the same code"), false);
+        assert_eq!(list.len(), 3);
+        assert_eq!(own, [false, true, false]);
+    }
 }

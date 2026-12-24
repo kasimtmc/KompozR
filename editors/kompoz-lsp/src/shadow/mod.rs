@@ -431,14 +431,19 @@ impl Worker {
                 by_origin.entry(o.uri.clone()).or_default();
             }
         }
+        // (which of a document's are the analyzer's own tellings of a rustc error: see `add_diagnostic`)
+        let mut own: HashMap<String, Vec<bool>> = HashMap::new();
         for (uri, diags) in &self.raw {
             let Some((f, _)) = self.files.get(uri) else { continue };
             for d in diags {
                 let Some((origin, x)) = kotlin_diagnostic(f, d) else { continue };
-                let list = by_origin.entry(origin).or_default();
-                if !list.iter().any(|y| y["range"] == x["range"] && y["message"] == x["message"]) {
-                    list.push(x);
-                }
+                let analyzers = d["source"].str() != "rustc";
+                add_diagnostic(
+                    by_origin.entry(origin.clone()).or_default(),
+                    own.entry(origin).or_default(),
+                    x,
+                    analyzers,
+                );
             }
         }
         let changed: Vec<String> = {
@@ -495,6 +500,29 @@ impl Worker {
         ));
         self.pending.insert(id, Pending::Hover { file, origin, reply, rest });
     }
+}
+
+/// Adds `x` to a document's diagnostics, once: the same one of two shadow files isn't repeated, and an error rustc
+/// and the analyzer both tell at the same place (the analyzer finds a mismatched type by itself, before the check
+/// ends, under rustc's code) is told as rustc does. `analyzers`: `x` is the analyzer's own telling; `own`: which of
+/// `list` are.
+pub fn add_diagnostic(list: &mut Vec<Json>, own: &mut Vec<bool>, x: Json, analyzers: bool) {
+    if list.iter().any(|y| y["range"] == x["range"] && y["message"] == x["message"]) {
+        return;
+    }
+    let same = |y: &Json| !x["code"].is_null() && y["range"] == x["range"] && y["code"] == x["code"];
+    if analyzers {
+        // (rustc's is there already)
+        if list.iter().zip(own.iter()).any(|(y, o)| !o && same(y)) {
+            return;
+        }
+    } else if let Some(i) = list.iter().zip(own.iter()).position(|(y, o)| *o && same(y)) {
+        list[i] = x;
+        own[i] = false;
+        return;
+    }
+    list.push(x);
+    own.push(analyzers);
 }
 
 /// The analyzer's diagnostic `d` of the shadow file `f` as the Kotlin's (its origin's URI, the diagnostic there):
