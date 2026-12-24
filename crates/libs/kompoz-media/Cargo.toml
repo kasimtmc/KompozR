@@ -116,6 +116,7 @@ libc = "0.2"
 # (the engines' tests decode with KompozR's own decoders too)
 kompoz-media-engine = { path = "../kompoz-media-engine", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 kompoz-graphics = { path = "../../core/kompoz-graphics" }
 # (the adaptive streams' fixtures, tests/media/streams, read by their formats)
 kompoz-media-dash = { path = "../kompoz-media-dash" }

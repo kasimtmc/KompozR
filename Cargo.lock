@@ -1175,6 +1175,7 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
  "kompoz-video",
  "kompoz-web",
@@ -1735,6 +1736,10 @@ dependencies = [
  "kompoz-text",
  "kompoz-ui",
 ]
+
+[[package]]
+name = "kompoz-test-runner"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-text"
