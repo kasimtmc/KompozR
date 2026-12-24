@@ -2,9 +2,9 @@
 #include <metal_math>
 #include <metal_texture>
 using namespace metal;
-float2 unturn_0(float2 q_0, int turns_0, bool mirrored_0)
+float2 unturn_0(float2 q_0, int turns_0)
 {
-    thread float2 s_0 = q_0;
+    float2 s_0;
     if(turns_0 == int(1))
     {
         s_0 = float2(q_0.y, 1.0f - q_0.x);
@@ -21,11 +21,11 @@ float2 unturn_0(float2 q_0, int turns_0, bool mirrored_0)
             {
                 s_0 = float2(1.0f - q_0.y, q_0.x);
             }
+            else
+            {
+                s_0 = q_0;
+            }
         }
-    }
-    if(mirrored_0)
-    {
-        s_0.x = 1.0f - s_0.x;
     }
     return s_0;
 }
@@ -88,29 +88,24 @@ struct Uniforms_0
 {
     float4 toClip_0;
     float4 map_0;
-    float4 rowR_0;
-    float4 rowG_0;
-    float4 rowB_0;
-    float4 chroma_0;
-    float4 tone_0;
-    float4 extra_0;
+    float4 encode_0;
 };
 
 struct KernelContext_0
 {
     Uniforms_0 constant* uniforms_0;
-    texture2d<float, access::sample> plane0_texture_0;
-    sampler plane0_sampler_0;
+    texture2d<float, access::sample> frame_texture_0;
+    sampler frame_sampler_0;
 };
 
-[[fragment]] pixelOutput_0 present(pixelInput_0 _S1 [[stage_in]], float4 position_0 [[position]], Uniforms_0 constant* uniforms_1 [[buffer(0)]], texture2d<float, access::sample> plane0_texture_1 [[texture(0)]], sampler plane0_sampler_1 [[sampler(0)]])
+[[fragment]] pixelOutput_0 fs(pixelInput_0 _S1 [[stage_in]], float4 position_0 [[position]], Uniforms_0 constant* uniforms_1 [[buffer(0)]], texture2d<float, access::sample> frame_texture_1 [[texture(0)]], sampler frame_sampler_1 [[sampler(0)]])
 {
     thread KernelContext_0 kernelContext_0;
     (&kernelContext_0)->uniforms_0 = uniforms_1;
-    (&kernelContext_0)->plane0_texture_0 = plane0_texture_1;
-    (&kernelContext_0)->plane0_sampler_0 = plane0_sampler_1;
-    float4 _S2 = ((plane0_texture_1).sample((plane0_sampler_1), (uniforms_1->map_0.xy + unturn_0(_S1.q_1, int(uniforms_1->chroma_0.w) & int(3), false) * uniforms_1->map_0.zw), level((0.0f))));
-    int encoding_0 = int(uniforms_1->tone_0.x);
+    (&kernelContext_0)->frame_texture_0 = frame_texture_1;
+    (&kernelContext_0)->frame_sampler_0 = frame_sampler_1;
+    float4 _S2 = ((frame_texture_1).sample((frame_sampler_1), (uniforms_1->map_0.xy + unturn_0(_S1.q_1, int(uniforms_1->encode_0.z) & int(3)) * uniforms_1->map_0.zw), level((0.0f))));
+    int encoding_0 = int(uniforms_1->encode_0.x);
     if(encoding_0 == int(3))
     {
         pixelOutput_0 _S3 = { _S2 };
@@ -135,7 +130,7 @@ struct KernelContext_0
         return _S5;
     }
     float3 light_0 = float3(srgbDecode_0(_S2.x), srgbDecode_0(_S2.y), srgbDecode_0(_S2.z));
-    float white_0 = (&kernelContext_0)->uniforms_0->extra_0.x;
+    float white_0 = uniforms_1->encode_0.y;
     if(encoding_0 == int(0))
     {
         pixelOutput_0 _S6 = { float4(light_0 * float3((white_0 / 80.0f)) , _S2.w) };

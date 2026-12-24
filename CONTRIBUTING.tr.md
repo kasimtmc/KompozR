@@ -73,7 +73,7 @@ Bir değişikliğin neleri çalıştıracağını görmek için `cargo xtask aff
 | `cargo xtask docs` | rehberin ve README'lerin alıntıladığı örnekler | `docs/guide/examples` |
 | `cargo xtask components-list` | `docs/components.md`, `docs/components.tr.md` | API dizini |
 | `cargo xtask catalog` | `docs/catalog.md`, `docs/catalog.tr.md` | paketlerin bildirim dosyaları (`cargo metadata`, Android bildirim dosyaları), `crates/core/kompoz/libraries.txt`, şemsiye paketin ve paketlerin `src/lib.rs` dosyaları, API dizini, rehberin başlıkları: bir kütüphane, bir özellik, herkese açık bir alt modül ya da bir kütüphanenin bağlantı verdiği bir rehber bölümü ekledikten sonra çalıştırın |
-| `cargo xtask shaders` | derlenmiş gölgelendiriciler (SPIR-V, MSL, WGSL) | `crates/core/kompoz-gpu/shaders/*.slang` (Slang ister) |
+| `cargo xtask shaders [paket…]` | her paketin `src/shaders/generated/` dizinindeki derlenmiş gölgelendiriciler (SPIR-V, MSL, WGSL, HLSL, GLSL ES) | her paketin `shaders/*.slang` dosyaları (kompoz-gpu'nunkiler, kompoz-video'nunkiler: çizicinin eklenti yolundan çizen bir kütüphane kendininkileri getirir) ya da adı verilen paketlerinkiler (Slang, SPIRV-Cross, spirv-val ve glslang ister) |
 | `cargo xtask wayland` | Wayland protokollerinin Rust'ı | XML'leri |
 | `cargo xtask material3-tokens`, `material3-strings`, `adaptive-strings`, `compose-ui-strings`, `material-icons` | Material'ın belirteçleri, metinleri ve simgeleri | kitaplıkların kaynak jar'ları ve aar'ları |
 | `cargo xtask tzdata` | webin saat dilimi veritabanı | `/usr/share/zoneinfo` |

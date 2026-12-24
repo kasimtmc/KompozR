@@ -3,7 +3,7 @@
 //! D3D11 texture, an `IOSurface`, a page's `<video>`) or, from a software decoder, its planes in memory, in the
 //! decoder's pixel format (YCbCr 4:2:0 at 8, 10, 12 or 16 bits, or RGB) with what says how its values are colors
 //! ([`VideoColor`]: matrix, range, transfer, primaries, chroma siting, HDR metadata). The GPU renderer converts it to
-//! RGB through this library's plug-in ([`draw`]: kompoz-gpu's content drawers, shaders/video.slang's conversion): no
+//! RGB through this library's plug-in ([`draw`]: kompoz-gpu's content drawers, this crate's shaders/video.slang): no
 //! frame is turned into RGBA in the app's memory, and HDR frames keep their range (shown as HDR where the display
 //! can, tone mapped where it can't). [`layer`] draws frames into native video layers' buffers; [`cpu`] makes them
 //! RGBA on the CPU as the GPU does; [`software`] takes KompozR's own decoders' frames (each behind the feature of
@@ -25,6 +25,7 @@ pub mod dynamic;
 pub mod grading;
 mod kotlin_names;
 pub mod layer;
+mod shaders;
 pub mod software;
 
 pub use container::{ContainerColor, Hdr10PlusIndex};

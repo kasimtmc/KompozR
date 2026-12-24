@@ -13,25 +13,20 @@ struct Uniforms_0
 {
     float4 toClip_0;
     float4 map_0;
-    float4 rowR_0;
-    float4 rowG_0;
-    float4 rowB_0;
-    float4 chroma_0;
-    float4 tone_0;
-    float4 extra_0;
+    float4 encode_0;
 };
 
 cbuffer uniforms_0 : register(b0)
 {
     Uniforms_0 uniforms_0;
 }
-Texture2D<float4 > plane0_texture_0 : register(t0);
+Texture2D<float4 > frame_texture_0 : register(t0);
 
-SamplerState plane0_sampler_0 : register(s0);
+SamplerState frame_sampler_0 : register(s0);
 
-float2 unturn_0(float2 q_0, int turns_0, bool mirrored_0)
+float2 unturn_0(float2 q_0, int turns_0)
 {
-    float2 s_0 = q_0;
+    float2 s_0;
     if(turns_0 == int(1))
     {
         s_0 = float2(q_0.y, 1.0f - q_0.x);
@@ -48,11 +43,11 @@ float2 unturn_0(float2 q_0, int turns_0, bool mirrored_0)
             {
                 s_0 = float2(1.0f - q_0.y, q_0.x);
             }
+            else
+            {
+                s_0 = q_0;
+            }
         }
-    }
-    if(mirrored_0)
-    {
-        s_0[0] = 1.0f - s_0.x;
     }
     return s_0;
 }
@@ -113,10 +108,10 @@ struct Varyings_0
     float2 q_1 : TEXEL;
 };
 
-float4 present(Varyings_0 v_2) : SV_TARGET
+float4 fs(Varyings_0 v_2) : SV_TARGET
 {
-    float4 _S1 = plane0_texture_0.SampleLevel(plane0_sampler_0, uniforms_0.map_0.xy + unturn_0(v_2.q_1, int(uniforms_0.chroma_0.w) & int(3), false) * uniforms_0.map_0.zw, 0.0f);
-    int encoding_0 = int(uniforms_0.tone_0.x);
+    float4 _S1 = frame_texture_0.SampleLevel(frame_sampler_0, uniforms_0.map_0.xy + unturn_0(v_2.q_1, int(uniforms_0.encode_0.z) & int(3)) * uniforms_0.map_0.zw, 0.0f);
+    int encoding_0 = int(uniforms_0.encode_0.x);
     if(encoding_0 == int(3))
     {
         return _S1;
@@ -139,7 +134,7 @@ float4 present(Varyings_0 v_2) : SV_TARGET
         return float4(float3(srgbEncode_0(p3_0.x), srgbEncode_0(p3_0.y), srgbEncode_0(p3_0.z)) * a_2, _S2);
     }
     float3 light_0 = float3(srgbDecode_0(_S1.x), srgbDecode_0(_S1.y), srgbDecode_0(_S1.z));
-    float white_0 = uniforms_0.extra_0.x;
+    float white_0 = uniforms_0.encode_0.y;
     if(encoding_0 == int(0))
     {
         return float4(light_0 * (white_0 / 80.0f), _S1.w);

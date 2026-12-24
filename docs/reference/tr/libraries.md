@@ -72,6 +72,7 @@ Bir platform için kodu olan bir kütüphane (bir hizmet, yerel bir görünüm) 
 - **Web.** Kendine ait bir JavaScript modülü (`[package.metadata.kompoz.web] module`), platformun payından sonra yüklenir.
 - **Sistem kütüphaneleri** çalışırken yüklenir (dlopen), çalışan sürümleriyle bildirilir ve yoklukları çökme değil bir bildirimdir (`required = true` değilse).
 - **İzinler** yalnızca modülünüzün manifestinde ve yalnızca kullandıklarınız; her birinin neden gerektiğini README'de söyleyin.
+- **GPU'da çizim.** Bir bitmap'in tuttuğu ve kütüphanenizin GPU'da çizdiği içerik, çizicinin eklenti yolundan geçer: türü için kaydedilmiş bir `kompoz_gpu::renderer::ContentDrawer` (`register_content_drawer`), bitmap'in dokusunu kendi geçişleriyle yapar. Gölgelendiricileri sizindir: `Cargo.toml` dosyanızın yanındaki `shaders/*.slang` Slang kaynakları, KompozR'ın `cargo xtask shaders <crate'inizin dizini>` komutuyla her arka uç için (SPIR-V, MSL, WGSL, HLSL, GLSL ES) `src/shaders/generated/` içine derlenir ve bunları commit'lersiniz: kütüphanenizi derlemek gölgelendirici derleyicisi istemez. Üretilen `kompoz_gpu::shaders::ShaderSource` sabitleri, yalnızca hedefin biçimlerini tutan `code()` ile bir aygıtın koduna dönüşür; böylece bir uygulama gölgelendiricilerinizi yalnızca kütüphaneniz varsa taşır. Boru hatlarınız çizicinizin durumunda yaşar. Kurallar ve testlerinizin koştuğu denetimler `kompoz_gpu::shaders` belgelerindedir (örnek kompoz-video'dur).
 
 ## Lisanslar
 

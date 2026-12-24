@@ -22,6 +22,8 @@ item	ConstantLuminance	ConstantLuminance	Variant		MatrixStep		None	MatrixStep	RE
 param	0	0	StepCurve	none		0
 item	Display	Display	Variant	grading	LutStage		None	LutStage	REACHABLE
 item	DolbyVisionDecoder	DolbyVisionDecoder	Variant	dynamic	DolbyVisionPlayback		None	DolbyVisionPlayback	REACHABLE
+item	ENTRY_POINTS	ENTRY_POINTS	Value	shaders::generated			None	[ShaderSource; 2]	
+item	FIELDS	FIELDS	Constant	draw	VideoPassUniforms		None	[&'static str; 8]	REACHABLE
 item	Fcc	Fcc	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
 item	Full	Full	Variant		ColorRange		None	ColorRange	REACHABLE
 item	H264	H264	Variant	dynamic	SampleCodec		None	SampleCodec	REACHABLE
@@ -61,6 +63,12 @@ param	lut	lut	Arc<Lut3d>	none		0
 item	ToneMapToSdr	ToneMapToSdr	Variant	grading	LookHdr		None	LookHdr	REACHABLE
 item	Unsupported	Unsupported	Variant	dynamic	DolbyVisionPlayback		None	DolbyVisionPlayback	REACHABLE
 param	0	0	&'static str	none		0
+item	VERSION	VERSION	Value	shaders::generated			None	u64	
+item	VIDEO_FS	VIDEO_FS	Value	shaders::generated			None	ShaderSource	
+item	VIDEO_FS_NAMES	VIDEO_FS_NAMES	Value	shaders::generated			None	InterfaceNames	
+item	VIDEO_VERSION	VIDEO_VERSION	Value	shaders::generated			None	u64	
+item	VIDEO_VS	VIDEO_VS	Value	shaders::generated			None	ShaderSource	
+item	VIDEO_VS_NAMES	VIDEO_VS_NAMES	Value	shaders::generated			None	InterfaceNames	
 item	YCgCo	YCgCo	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
 item	YCgCoR	YCgCoR	Variant		MatrixStep		None	MatrixStep	REACHABLE
 item	YCgCoRe	YCgCoRe	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
@@ -131,6 +139,7 @@ param	pts_us	ptsUs	i64	none		0
 item	fitted	fitted	Function	layer			None	[f32; 4]	REACHABLE
 param	frame	frame	(i32, i32)	none		0
 param	target	target	(i32, i32)	none		0
+item	floats	floats	Method	draw	VideoPassUniforms		Ref	[f32; 32]	REACHABLE
 item	forget	forget	Method	layer	LayerDrawer		RefMut	()	REACHABLE
 param	target	target	ExternalTarget	none		0
 item	forget	forget	Method	layer	VideoLayerRenderer		Ref	()	REACHABLE
@@ -320,6 +329,7 @@ copy	SdrTarget
 copy	StepCurve
 copy	StreamHints
 copy	VideoColor
+copy	VideoPassUniforms
 copy	YCbCrMatrix
 package	BitstreamColor
 package	ByteSource
@@ -331,6 +341,7 @@ package	ContainerColor
 package	DolbyVisionConfig
 package	DolbyVisionPlayback
 package	DynamicHdr
+package	ENTRY_POINTS
 package	GpuVideoFrame
 package	HDR_LOOK_EXPORT_SIZE
 package	HLG_PEAK
@@ -355,11 +366,18 @@ package	SharedVideoFrame
 package	SoftwareFrame
 package	StepCurve
 package	StreamHints
+package	VERSION
+package	VIDEO_FS
+package	VIDEO_FS_NAMES
+package	VIDEO_VERSION
+package	VIDEO_VS
+package	VIDEO_VS_NAMES
 package	VideoBitmap
 package	VideoColor
 package	VideoLayerRenderer
 package	VideoLook
 package	VideoLut
+package	VideoPassUniforms
 package	YCbCrMatrix
 package	apply
 package	applyColors
@@ -380,6 +398,7 @@ package	dynamic
 package	dynamicInSample
 package	exact
 package	fitted
+package	floats
 package	forget
 package	format
 package	fromLinear
@@ -458,6 +477,7 @@ outside	VideoBitmap	draw
 outside	VideoLayerRenderer	layer
 outside	VideoLook	grading
 outside	VideoLut	grading
+outside	VideoPassUniforms	draw
 outside	apply_colors	container
 outside	convert_uniforms	draw
 outside	dolby_vision_obu	dynamic::craft

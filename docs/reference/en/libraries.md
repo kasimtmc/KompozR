@@ -72,6 +72,7 @@ A library with code for a platform (a service, a native view) carries it itself,
 - **The web.** A JavaScript module of its own (`[package.metadata.kompoz.web] module`), loaded after the platform's part.
 - **System libraries** are loaded at run time (dlopen), declared with the versions that work, and their absence is said, not a crash (unless `required = true`).
 - **Permissions** only in your module's manifest and only those you use; say in the README why each is needed.
+- **GPU drawing.** Content a bitmap holds that your library draws on the GPU goes through the renderer's plug-in path: a `kompoz_gpu::renderer::ContentDrawer` registered for its type (`register_content_drawer`), which makes the bitmap's texture with passes of its own. Its shaders are yours: Slang sources in `shaders/*.slang` beside your `Cargo.toml`, compiled for every backend (SPIR-V, MSL, WGSL, HLSL, GLSL ES) by KompozR's `cargo xtask shaders <your crate's directory>` into `src/shaders/generated/`, which you commit — building your library needs no shader compiler. The generated `kompoz_gpu::shaders::ShaderSource` consts become a device's code through `code()`, which keeps only the target's forms, so an app carries your shaders only when it has your library; your pipelines live on your drawer's state. `kompoz_gpu::shaders`' documentation has the conventions and the checks your tests run (kompoz-video is the example).
 
 ## Licences
 

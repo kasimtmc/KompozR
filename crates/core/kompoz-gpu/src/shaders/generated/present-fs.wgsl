@@ -3,22 +3,17 @@ struct Uniforms_std430_0
 {
     @align(16) toClip_0 : vec4<f32>,
     @align(16) map_0 : vec4<f32>,
-    @align(16) rowR_0 : vec4<f32>,
-    @align(16) rowG_0 : vec4<f32>,
-    @align(16) rowB_0 : vec4<f32>,
-    @align(16) chroma_0 : vec4<f32>,
-    @align(16) tone_0 : vec4<f32>,
-    @align(16) extra_0 : vec4<f32>,
+    @align(16) encode_0 : vec4<f32>,
 };
 
 @binding(0) @group(0) var<uniform> uniforms_0 : Uniforms_std430_0;
-@binding(1) @group(0) var plane0_texture_0 : texture_2d<f32>;
+@binding(1) @group(0) var frame_texture_0 : texture_2d<f32>;
 
-@binding(2) @group(0) var plane0_sampler_0 : sampler;
+@binding(2) @group(0) var frame_sampler_0 : sampler;
 
-fn unturn_0( q_0 : vec2<f32>,  turns_0 : i32,  mirrored_0 : bool) -> vec2<f32>
+fn unturn_0( q_0 : vec2<f32>,  turns_0 : i32) -> vec2<f32>
 {
-    var s_0 : vec2<f32> = q_0;
+    var s_0 : vec2<f32>;
     if(turns_0 == i32(1))
     {
         s_0 = vec2<f32>(q_0.y, 1.0f - q_0.x);
@@ -35,11 +30,11 @@ fn unturn_0( q_0 : vec2<f32>,  turns_0 : i32,  mirrored_0 : bool) -> vec2<f32>
             {
                 s_0 = vec2<f32>(1.0f - q_0.y, q_0.x);
             }
+            else
+            {
+                s_0 = q_0;
+            }
         }
-    }
-    if(mirrored_0)
-    {
-        s_0[i32(0)] = 1.0f - s_0.x;
     }
     return s_0;
 }
@@ -105,10 +100,10 @@ struct pixelInput_0
 };
 
 @fragment
-fn present( _S1 : pixelInput_0, @builtin(position) position_0 : vec4<f32>) -> pixelOutput_0
+fn fs( _S1 : pixelInput_0, @builtin(position) position_0 : vec4<f32>) -> pixelOutput_0
 {
-    var _S2 : vec4<f32> = (textureSampleLevel((plane0_texture_0), (plane0_sampler_0), (uniforms_0.map_0.xy + unturn_0(_S1.q_1, (i32(uniforms_0.chroma_0.w) & (i32(3))), false) * uniforms_0.map_0.zw), (0.0f)));
-    var encoding_0 : i32 = i32(uniforms_0.tone_0.x);
+    var _S2 : vec4<f32> = (textureSampleLevel((frame_texture_0), (frame_sampler_0), (uniforms_0.map_0.xy + unturn_0(_S1.q_1, (i32(uniforms_0.encode_0.z) & (i32(3)))) * uniforms_0.map_0.zw), (0.0f)));
+    var encoding_0 : i32 = i32(uniforms_0.encode_0.x);
     if(encoding_0 == i32(3))
     {
         var _S3 : pixelOutput_0 = pixelOutput_0( _S2 );
@@ -133,7 +128,7 @@ fn present( _S1 : pixelInput_0, @builtin(position) position_0 : vec4<f32>) -> pi
         return _S5;
     }
     var light_0 : vec3<f32> = vec3<f32>(srgbDecode_0(_S2.x), srgbDecode_0(_S2.y), srgbDecode_0(_S2.z));
-    var white_0 : f32 = uniforms_0.extra_0.x;
+    var white_0 : f32 = uniforms_0.encode_0.y;
     if(encoding_0 == i32(0))
     {
         var _S6 : pixelOutput_0 = pixelOutput_0( vec4<f32>(light_0 * vec3<f32>((white_0 / 80.0f)), _S2.w) );
