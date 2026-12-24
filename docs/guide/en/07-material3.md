@@ -180,7 +180,7 @@ pub fn ThemedButton() {
 }
 ```
 
-`dynamicLightColorScheme`/`dynamicDarkColorScheme` take the system's accent color where the platform has one (Android 12's wallpaper colors, the desktop's accent); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` are made the same way of the wallpaper's own colors where the platform reads them (Android, Linux, Windows). Where the platform gives no such colors, each is Material's baseline scheme. `expressiveLightColorScheme` and `MaterialExpressiveTheme` give the Expressive look. Material's icons are all there: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), the extended set included.
+`dynamicLightColorScheme`/`dynamicDarkColorScheme` take the system's accent color where the platform has one (Android 12's wallpaper colors, the desktop's accent); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` are made the same way of the wallpaper's own colors where the platform reads them (Android, Linux, Windows) and the app has the `kompoz-wallpaper-colors` library (the `wallpaper-colors` feature). Where the platform gives no such colors, each is Material's baseline scheme. `expressiveLightColorScheme` and `MaterialExpressiveTheme` give the Expressive look. Material's icons are all there: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), the extended set included.
 
 ## KompozR's own motion components
 

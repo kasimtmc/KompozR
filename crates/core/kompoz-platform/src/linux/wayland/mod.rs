@@ -19,7 +19,7 @@
 //! touch screen, input method (text-input-v3) and graphics tablets (tablet-v2: styluses, erasers, tablet mice, pads);
 //! cursors by shape (cursor-shape-v1) or from the cursor theme (libwayland-cursor); the clipboard and drops from other
 //! apps (wl_data_device; the clipboard followed and written through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
-//! theme, the accent, the text size, the title bar's buttons, the wallpaper's colors, screen readers, a microphone and
+//! theme, the accent, the text size, the title bar's buttons, screen readers, a microphone and
 //! a camera).
 //!
 //! Re-entrancy: protocol events are only queued while libwayland dispatches ([`ffi`]); the platform reads them
@@ -1672,10 +1672,6 @@ impl Platform for WaylandPlatform {
         })
     }
 
-    fn metrics_updated(&mut self, _host: &KompozHost) {
-        self.desktop.metrics_updated();
-    }
-
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         self.desktop.handled(self.win.id, host, event);
         self.start_outgoing_drag(); // (one the host asked for as it handled the event)
@@ -1972,11 +1968,13 @@ impl Platform for WaylandWindow {
         let r = o.place.logical(o.info.scale);
         (r.width() > 0 && r.height() > 0).then(|| (r.left, r.top, r.width(), r.height()))
     }
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window opened anew as picture-in-picture: a toplevel can't become a layer surface, nor be
     /// restored from minimized by the app.
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::Reopen
     }
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.on().resize_pip(pip);
     }

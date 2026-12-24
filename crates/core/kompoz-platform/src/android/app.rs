@@ -5,7 +5,7 @@
 //! view's surface has followed (another after the background: the GPU device's surface made again, before the old
 //! window is let go), its state saved into the activity's Bundle and given back after a process death; what the
 //! system's services tell (`services`) handed over: the insets, back's steps, deep links, drags, the animator scale
-//! and the wallpaper's colours.
+//! and the system's colours.
 //!
 //! Everything runs on the UI thread: the natives (`natives`) and the looper's and choreographer's callbacks find the
 //! app in a thread-local. A call that comes while the app is busy (Java calling back into native code from inside a
@@ -469,9 +469,9 @@ impl Running {
         self.request_frame();
     }
 
-    /// The wallpaper's colours changed: the system's palettes read again.
-    pub fn wallpaper_changed(&mut self) {
-        self.deliver(Event::WallpaperChanged);
+    /// The system's colours (Android 12's, made from the wallpaper) may have changed: its palettes read again.
+    pub fn system_colors_changed(&mut self) {
+        self.deliver(Event::SystemColorsChanged);
     }
 
     /// A drag over the view (`drag`'s events), handed to the core; for a drop, whether a target took it.

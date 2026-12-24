@@ -18,9 +18,7 @@ use super::configuration::{Configuration, option_file, option_value, turned_off}
 use super::delegate::{Pending, queue_autofill};
 use super::performance::{Hints, set_frame_rate};
 use super::services::Services;
-use super::system::{
-    AdjustedResolver, FrameRateVoter, animator_scale, category_index, dynamic_palette, surface_rate, wallpaper_palette,
-};
+use super::system::{AdjustedResolver, FrameRateVoter, animator_scale, category_index, dynamic_palette, surface_rate};
 use super::text_input::TextInput;
 use super::vulkan;
 use crate::app::{Event, Metrics, Platform, WindowSpec};
@@ -142,6 +140,7 @@ struct Told {
     brightness: Option<Option<f32>>,
     orientation: Option<i32>,
     system_bars: Option<(i32, i32)>,
+    #[cfg(feature = "picture-in-picture")]
     pip_params: Option<Option<kompoz_lifecycle::PictureInPictureParams>>,
     wants_back: Option<bool>,
     voter: FrameRateVoter,
@@ -324,16 +323,18 @@ impl PlatformCallbacks for AndroidCallbacks {
     fn start_drag_and_drop(&self, drag: &PlatformDragAndDrop) -> bool {
         self.shared.services().is_some_and(|s| s.start_drag(drag))
     }
-    // The activity's window (KompozWindow's).
+    // The activity's window (KompozWindow's; stage 20 U2: its picture-in-picture kompoz-pip's, KompozPip).
+    #[cfg(feature = "picture-in-picture")]
     fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
-        let Some(s) = self.shared.services() else {
-            super::log_line("kompoz: picture-in-picture: KompozWindow isn't there");
+        let Some(activity) = activity_pip() else {
+            super::log_line("kompoz: picture-in-picture: kompoz-pip isn't in the app");
             return false;
         };
-        s.enter_picture_in_picture(params)
+        (activity.enter)(params)
     }
+    #[cfg(feature = "picture-in-picture")]
     fn max_picture_in_picture_actions(&self) -> i32 {
-        self.shared.services().map_or(0, |s| s.max_picture_in_picture_actions())
+        activity_pip().map_or(0, |a| (a.max_actions)())
     }
     fn set_recents_screenshot_enabled(&self, enabled: bool) {
         if let Some(s) = self.shared.services() {
@@ -526,13 +527,13 @@ impl Platform for AndroidPlatform {
     }
 
     /// The fingers on the screen counted (the app is busy while there are); the palettes read again as the
-    /// wallpaper's colours change; the performance hints' session closed in the background.
+    /// system's colours change (the wallpaper's: stage 20 U2, the library kompoz-wallpaper-colors'); the performance hints' session closed in the background.
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         match event {
             Event::TouchDown { .. } => self.told.fingers += 1,
             Event::TouchUp { .. } => self.told.fingers = (self.told.fingers - 1).max(0),
             Event::TouchCancel | Event::WillEnterBackground => self.told.fingers = 0,
-            Event::WallpaperChanged => self.palettes(host),
+            Event::SystemColorsChanged => self.palettes(host),
             Event::DidEnterBackground => self.told.hints = None,
             _ => {}
         }
@@ -592,7 +593,7 @@ impl Platform for AndroidPlatform {
 }
 
 impl AndroidPlatform {
-    /// Android 12's system palette (and the wallpaper's colours' palettes) as the host's, read now (none with
+    /// Android 12's system palette as the host's, read now (none with
     /// `KOMPOZ_SYSTEM_PALETTE=0`: a run compared with the headless platform's).
     fn palettes(&self, host: &KompozHost) {
         let Some(s) = self.shared.services() else { return };
@@ -600,7 +601,6 @@ impl AndroidPlatform {
             return;
         }
         host.set_dynamic_tonal_palette(s.dynamic_colors().and_then(|c| dynamic_palette(&c)));
-        host.set_wallpaper_tonal_palette(s.wallpaper_colors().and_then(|c| wallpaper_palette(&c)));
     }
 
     /// Bold text: the host's fonts resolved heavier by the system's adjustment (Compose's
@@ -676,12 +676,15 @@ impl AndroidPlatform {
             }
             told.system_bars = Some(bars);
         }
-        let params = host.picture_in_picture_params();
-        if told.pip_params.as_ref() != Some(&params) {
-            if let Some(p) = &params {
-                s.set_picture_in_picture_params(p);
+        #[cfg(feature = "picture-in-picture")]
+        {
+            let params = host.picture_in_picture_params();
+            if told.pip_params.as_ref() != Some(&params) {
+                if let (Some(p), Some(activity)) = (&params, activity_pip()) {
+                    (activity.set_params)(p);
+                }
+                told.pip_params = Some(params);
             }
-            told.pip_params = Some(params);
         }
         let window = self.shared.window.load(Ordering::Acquire);
         if window != told.voted_window {
@@ -696,4 +699,10 @@ impl AndroidPlatform {
             s.frame_rate(vote.rate, category_index(vote.category));
         }
     }
+}
+
+/// (stage 20 U2) The activity's picture-in-picture, as kompoz-pip gave it (none without the library).
+#[cfg(feature = "picture-in-picture")]
+fn activity_pip() -> Option<crate::app::ActivityPip> {
+    crate::app::pip_backend().and_then(|b| b.activity)
 }

@@ -23,3 +23,19 @@ removed **::shaders::VIDEO_* the video conversion's shaders moved into the video
 removed **::shaders::VideoPassUniforms the same: video.slang's uniforms are kompoz_video::draw::VideoPassUniforms; the present pass has its own PresentUniforms
 removed **::shaders::layout::VideoPassUniforms the same, by the layout module's path
 semver:constructible_struct_adds_field kompoz_gpu::shaders::ShaderSource::* a library's own shaders (stage 20): ShaderSource's forms are under no cfg (a generated module includes each only on the targets that read it, empty elsewhere), so a library's generated module builds one as kompoz-gpu's does; fields seen added on the host where they were cfg'd out
+removed **::wallpaper_palette::** the wallpaper's colors left the core for kompoz-wallpaper-colors (stage 20 U2): its `palette` module (feature `wallpaper-colors`, kompoz::wallpaper_colors::palette)
+removed **::linux::wallpaper::** the same: the Linux watch is kompoz_wallpaper_colors::linux
+removed **::linux::desktop::DesktopOptions::wallpaper the same: the desktop's services no longer watch the wallpaper
+removed **::linux::desktop::DesktopServices::metrics_updated the same: it told the wallpaper watch the window's monitor
+removed **::Event::WallpaperChanged renamed Event::SystemColorsChanged (stage 20 U2): what it tells now is Android's system colors changed (the wallpaper's own colors are kompoz-wallpaper-colors')
+removed **::KompozHost::set_wallpaper_tonal_palette the wallpaper's palette is set by kompoz-wallpaper-colors through the free kompoz_ui::platform::set_wallpaper_tonal_palette (stage 20 U2): no host needed
+removed **::PipControlsView picture-in-picture left the core for kompoz-pip (stage 20 U2): kompoz_pip::PipControlsView (feature `pip`), given the core through set_pip_backend
+removed **::PipMediaControl the same: kompoz_pip::PipMediaControl
+removed **::pip_media_controls the same: kompoz_pip::pip_media_controls
+removed **::app::named_icon the same: kompoz_pip::named_icon (the controls' icons)
+removed **::android::window::encode_params the same: the parameters' encoding is kompoz_pip::encoding (its Kotlin half, KompozPip, reads it)
+removed **::android::window::*_* the same: the encoding's flags, kompoz_pip::encoding's
+removed **::android::window::SEAMLESS the same: an encoding flag, kompoz_pip::encoding's
+gated **::app::pip_window the desktop's picture-in-picture machinery is built with kompoz-platform's `picture-in-picture` feature only (stage 20 U2), which kompoz-pip enables
+gated **::app::pip_window_resized the same
+semver:enum_variant_added **::Event*SystemColorsChanged Event::WallpaperChanged renamed (stage 20 U2): a variant of an exhaustive enum added

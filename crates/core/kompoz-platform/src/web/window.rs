@@ -691,36 +691,35 @@ impl Platform for WebWindow {
     }
 
     /// (stage 19) Document Picture-in-Picture where the browser has it (Chromium's): the canvas moved into the
-    /// browser's picture-in-picture window.
+    /// browser's picture-in-picture window. (stage 20 U2: kompoz-pip's part of the page's glue.)
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
-        if self.owns_canvas() && sys::pip_supported() {
+        if self.owns_canvas() && document_pip().is_some_and(|d| (d.supported)()) {
             crate::app::PipChange::InPlace
         } else {
             crate::app::PipChange::Unsupported
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
-        if !self.owns_canvas() {
-            return;
-        }
+        let Some(document) = document_pip().filter(|_| self.owns_canvas()) else { return };
         match pip {
             Some(p) => {
-                if sys::pip_enter(p.width as f64, p.height as f64) {
+                if (document.enter)(p.width as f64, p.height as f64) {
                     // (asked: a refusal — no user activation — is told back as it comes, the core out of it again)
                     self.shared.page.borrow_mut().pip = true;
                 }
             }
-            None => {
-                sys::pip_leave();
-            }
+            None => (document.leave)(),
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture_auto(&mut self, pip: Option<&crate::app::PipWindow>) {
-        if self.owns_canvas() {
+        if let Some(document) = document_pip().filter(|_| self.owns_canvas()) {
             let (w, h) = pip.map_or((0.0, 0.0), |p| (p.width as f64, p.height as f64));
-            sys::pip_auto(w, h);
+            (document.auto)(w, h);
         }
     }
 
@@ -750,4 +749,10 @@ fn tell_field(state: Option<&TextEditState>) {
         }
         None => sys::field_state("", (0, 0), None),
     }
+}
+
+/// (stage 20 U2) The browser's own picture-in-picture, as kompoz-pip gave it (none without the library).
+#[cfg(feature = "picture-in-picture")]
+fn document_pip() -> Option<crate::app::DocumentPip> {
+    crate::app::pip_backend().and_then(|b| b.document)
 }

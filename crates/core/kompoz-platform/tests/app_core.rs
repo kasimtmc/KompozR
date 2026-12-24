@@ -949,6 +949,8 @@ fn an_unseen_window_is_not_drawn() {
 /// stopped —, the expand button brings it back to the front), entered by itself as the window is minimized while its
 /// parameters say so; on a platform that changes the window in place and on one that opens it anew (Wayland's).
 fn picture_in_picture_on_a_desktop() {
+    // (stage 20 U2: kompoz-pip's backend, as the library gives it as an app starts)
+    kompoz_platform::set_pip_backend(Some(kompoz_pip::backend()));
     for support in [PipChange::InPlace, PipChange::Reopen] {
         let mut platform = TestPlatform::new(&[]);
         platform.pip = support;

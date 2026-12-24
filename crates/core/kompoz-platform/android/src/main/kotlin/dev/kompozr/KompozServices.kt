@@ -23,11 +23,12 @@ import java.io.File
  * AndroidComposeView and its platform pieces): haptic feedback, opening a URI, keeping the screen on, keeping
  * sensitive content out of screen shares (Android 15), the refresh rate the app votes for (Android 15's frame rate
  * categories on the view; the surface's own vote is the native side's), where the system's edge swipes are kept off,
- * the system's palettes (Android 12's colours, the wallpaper's) and the animator duration scale, both followed as
- * they change.
+ * the system's palettes (Android 12's colours, made from the wallpaper: followed as its colours change) and the
+ * animator duration scale, both followed as they change. (Stage 20 U2: the wallpaper's own colours are the library
+ * kompoz-wallpaper-colors'.)
  *
  * Its methods `haptic`, `openUri`, `setKeepScreenOn`, `setContentSensitive`, `setFrameRate`, `setGestureExclusion`,
- * `dynamicColors`, `wallpaperColors`, `animatorScale` and `userDirectories` are the app's to call (by name, from the native side, on
+ * `dynamicColors`, `animatorScale` and `userDirectories` are the app's to call (by name, from the native side, on
  * this thread).
  */
 internal class KompozServices(private val activity: KompozActivity, private val view: KompozView) {
@@ -44,7 +45,7 @@ internal class KompozServices(private val activity: KompozActivity, private val 
                 Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, it,
             )
         }
-        colorsListener = WallpaperManager.OnColorsChangedListener { _, _ -> nativeWallpaperChanged(view) }.also {
+        colorsListener = WallpaperManager.OnColorsChangedListener { _, _ -> nativeSystemColorsChanged(view) }.also {
             WallpaperManager.getInstance(activity).addOnColorsChangedListener(it, handler)
         }
     }
@@ -168,16 +169,6 @@ internal class KompozServices(private val activity: KompozActivity, private val 
     @Suppress("unused") // (the app's)
     fun dynamicColors(): IntArray? = if (Build.VERSION.SDK_INT >= 31) Api31.colors(activity) else null
 
-    /** The wallpaper's colours as the system picked them (primary, secondary, tertiary; 0: none); null: none. */
-    @Suppress("unused") // (the app's)
-    fun wallpaperColors(): IntArray? = try {
-        WallpaperManager.getInstance(activity).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.let {
-            intArrayOf(it.primaryColor.toArgb(), it.secondaryColor?.toArgb() ?: 0, it.tertiaryColor?.toArgb() ?: 0)
-        }
-    } catch (e: RuntimeException) {
-        null
-    }
-
     /** The animator duration scale (Settings' "Animator duration scale"; 0: animations off). */
     @Suppress("unused") // (the app's)
     fun animatorScale(): Float =
@@ -231,7 +222,7 @@ internal class KompozServices(private val activity: KompozActivity, private val 
 
     private external fun nativeAnimatorScale(view: KompozView, scale: Float)
 
-    private external fun nativeWallpaperChanged(view: KompozView)
+    private external fun nativeSystemColorsChanged(view: KompozView)
 
     companion object {
         /** The system's constant for the app's haptic type, the nearest this Android has (minSdk 29). */
