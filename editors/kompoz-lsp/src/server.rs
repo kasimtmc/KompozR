@@ -804,13 +804,10 @@ impl Server {
             }
             "textDocument/completion" if ours => {
                 let table = self.table_for(&uri);
-                let snippets =
-                    self.init["capabilities"]["textDocument"]["completion"]["completionItem"]["snippetSupport"]
-                        .as_bool()
-                        == Some(true);
+                let support = kotlin::ItemSupport::of(&self.init);
                 let deps = self.deps_of(&uri);
                 let Some(doc) = self.docs.get(&uri) else { return };
-                let list = kotlin::completion(doc, at.unwrap_or(0), table, snippets, deps);
+                let list = kotlin::completion(doc, at.unwrap_or(0), table, support, deps);
                 self.respond(&id, list);
             }
             "textDocument/codeAction" if lang == Lang::Kotlin || touches_kotlin(doc, &m["params"]["range"]) => {
@@ -818,7 +815,9 @@ impl Server {
                 let range = &m["params"]["range"];
                 let only: Vec<String> =
                     m["params"]["context"]["only"].array().iter().map(|k| k.str().to_string()).collect();
-                let ours = kotlin::code_actions(doc, range, &only);
+                // (and the imports that say which item a name is: of rustc's errors too, the shadow project's)
+                let rustc = self.bridge.as_ref().map(|b| b.diagnostics(&uri)).unwrap_or_default();
+                let ours = kotlin::code_actions(doc, range, &only, &rustc);
                 let inside = doc.position_in_kotlin(&range["start"]) && doc.position_in_kotlin(&range["end"]);
                 if lang == Lang::Kotlin || inside {
                     self.respond(&id, ours);
@@ -1084,6 +1083,10 @@ pub fn capabilities(init: &Json) -> Json {
     let mut caps = Json::parse(include_str!("capabilities.json")).unwrap_or_default();
     caps.entry("completionProvider")
         .set("resolveProvider", !td["completion"]["completionItem"]["resolveSupport"].is_null());
+    // (a completion item's label details, where the editor shows them: a candidate's package, rust-analyzer's own)
+    caps.entry("completionProvider")
+        .entry("completionItem")
+        .set("labelDetailsSupport", kotlin::ItemSupport::of(init).label_details);
     // (the Kotlin's annotations, completed after `@`)
     caps.entry("completionProvider").entry("triggerCharacters").push("@");
     if resolve("codeAction") || !td["codeAction"]["codeActionLiteralSupport"].is_null() {

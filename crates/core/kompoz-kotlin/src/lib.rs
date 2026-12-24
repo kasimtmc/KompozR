@@ -17,6 +17,7 @@
 
 pub mod analysis;
 pub mod ast;
+pub mod candidates;
 pub mod codegen;
 pub mod diag;
 mod imports;

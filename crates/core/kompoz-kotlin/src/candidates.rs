@@ -1,0 +1,329 @@
+//! (stage 20) What a bare name can mean: every item of KompozR's packages a Kotlin text may mean by `name` written
+//! alone, each with its crate, its package, whether the name means it without an import, and whether its library
+//! is among the crate's ([`of`]). The one answer to "which `Image`?": the generator's error of a name several items
+//! have ([`Candidates::several`], "`MediaInfo` is more than one item's name in KompozR: import the one meant, …")
+//! lists them, and the language server's completion and its import quick fixes offer them, the same ones in the same
+//! order.
+//!
+//! Where the candidates come from — the index's records, each what `cargo xtask kotlin-index` wrote from the sources
+//! and from the umbrella's table (crates/core/kompoz/libraries.txt: `pick`, `only`, `none`, `by-import`):
+//!
+//! - a name the table picks ([`PRELUDE_PICKS`](crate::index::PRELUDE_PICKS): `Image`, foundation's): every crate
+//!   whose package has it ([`PACKAGES`](crate::index::PACKAGES)), the pick the default — the others by their imports
+//!   (`import dev.kompozr.coil.Image`), as Kotlin's explicit import wins;
+//! - else a name the prelude doesn't bring into scope ([`OUTSIDE`](crate::index::OUTSIDE): the table's `by-import`
+//!   names, `MediaInfo`): each record's item, by its crate's package, or by its module under it where the crate has
+//!   more than one (`dev.kompozr.media.engine.streaming.Container`); one alone is the default (Kotlin names it bare,
+//!   the generated Rust by its path), several have none: the bare name is the generator's error;
+//! - else the crates whose package has it as a name written alone — a free function, a value, a type
+//!   ([`bare_item`], [`MODULES`](crate::index::MODULES)) —, one alone the default;
+//! - a class a crate's package has under a name another's means (the index's `type` records of a whole name,
+//!   `dev.kompozr.material3.WindowSizeClass`: the table's `only` names, Vico's `Fill`): by its import, never the
+//!   default;
+//! - the same name in the packages of the umbrella's libraries the crate doesn't depend on (its catalog): each
+//!   saying the library it needs ([`Candidate::absent`]), last.
+//!
+//! A Material icon's name is never one (`Icons.Filled.Image`, a member: [`icon_only`]), nor a method's or a
+//! variant's (`MenuScope::Item`: the table's `none` names have no candidate).
+
+use crate::index::{self, Item, Kind, Library};
+use crate::names::package_of;
+
+/// One item a bare name can mean.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Candidate {
+    /// The crate whose package has it (`kompoz_media_engine`).
+    pub krate: &'static str,
+    /// The module of the crate its import names it by, `::`-separated (`streaming`), where the crate's package alone
+    /// doesn't say which of its items is meant; else empty.
+    pub module: &'static str,
+    /// The name written alone means this one: no import needed.
+    pub default: bool,
+    /// The umbrella's library it needs, where its crate isn't one the crate being compiled depends on.
+    pub absent: Option<&'static Library>,
+}
+
+impl Candidate {
+    /// Its Kotlin package: `dev.kompozr.material3`, `dev.kompozr.media.engine.streaming`.
+    pub fn package(&self) -> String {
+        let package = package_of(self.krate);
+        if self.module.is_empty() { package } else { format!("{package}.{}", self.module.replace("::", ".")) }
+    }
+
+    /// What imports it as `name`: `dev.kompozr.material3.Icon`.
+    pub fn import(&self, name: &str) -> String {
+        format!("{}.{name}", self.package())
+    }
+
+    /// Whether the index's `item` is this candidate's (one of the items of its name: a function's overloads).
+    pub fn has(&self, item: &Item) -> bool {
+        item.krate == self.krate
+            && (self.module.is_empty()
+                || item.module == self.module
+                || item.module.strip_prefix(self.module).is_some_and(|rest| rest.starts_with("::")))
+    }
+}
+
+/// The candidates of a name ([`of`]): those of the crate's libraries first — the default, then by their imports —,
+/// then the absent libraries'.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Candidates {
+    pub name: String,
+    pub list: Vec<Candidate>,
+    /// The name written alone is an error: several items outside the prelude have it and the table picks none
+    /// (`by-import`), an import must say which.
+    pub ambiguous: bool,
+}
+
+impl Candidates {
+    /// Those of the libraries the crate has.
+    pub fn present(&self) -> impl Iterator<Item = &Candidate> {
+        self.list.iter().filter(|c| c.absent.is_none())
+    }
+
+    /// The one the name written alone means.
+    pub fn default(&self) -> Option<&Candidate> {
+        self.list.iter().find(|c| c.default)
+    }
+
+    /// The candidate the index's `item` is of.
+    pub fn of_item(&self, item: &Item) -> Option<&Candidate> {
+        self.present().find(|c| c.has(item))
+    }
+
+    /// The generator's error of the name written alone where it is [`ambiguous`](Candidates::ambiguous): "`MediaInfo`
+    /// is more than one item's name in KompozR: import the one meant, `import dev.kompozr.media.engine.MediaInfo` or
+    /// `import dev.kompozr.ui.MediaInfo`". (The language server knows the error by this text, and offers each import
+    /// as its quick fix.)
+    pub fn several(&self) -> Option<String> {
+        if !self.ambiguous {
+            return None;
+        }
+        let imports: Vec<String> = self.present().map(|c| format!("`import {}`", c.import(&self.name))).collect();
+        let (last, first) = imports.split_last()?;
+        Some(format!(
+            "`{}` is more than one item's name in KompozR: import the one meant, {} or {last}",
+            self.name,
+            first.join(", ")
+        ))
+    }
+}
+
+/// Whether a name of `krate`'s package is only a Material icon's (`Icons.Filled.Image`, a member of its theme: never
+/// written alone; `Icons` itself is the icons' object).
+pub fn icon_only(krate: &str, name: &str) -> bool {
+    krate.starts_with("kompoz_material_icons") && name != "Icons"
+}
+
+/// Whether an item of the index is one of Kotlin's own names (a kt shim's: `listOf`, `String.trim`): no package's —
+/// but the state delegates' `getValue`/`setValue`, which Kotlin imports as Compose's runtime's.
+pub fn kotlin_own(i: &Item) -> bool {
+    let delegate = matches!(i.kotlin, "getValue" | "setValue");
+    i.krate == "kompoz_runtime" && i.module.starts_with("kt") && !delegate
+}
+
+/// Whether an item of the index is of the form a name written alone means: a free function, a value, a fun
+/// interface, or a type (its value or constructor) — not a member. (Kotlin's own too, `listOf`: [`kotlin_own`].)
+pub fn bare_form(i: &Item) -> bool {
+    let free = i.owner.is_empty() && matches!(i.kind, Kind::Function | Kind::Value | Kind::FunInterface);
+    let ty = i.kind == Kind::Value && !i.owner.is_empty() && i.owner == i.rust;
+    (free || ty) && !i.kotlin.contains('.')
+}
+
+/// Whether an item of the index is what its Kotlin name written alone means in a crate's package ([`bare_form`],
+/// not Kotlin's own).
+pub fn bare_item(i: &Item) -> bool {
+    bare_form(i) && !kotlin_own(i)
+}
+
+/// The records of a table sorted by name that are `name`'s.
+fn named<'a, T>(all: &'a [T], name: &str, key: impl Fn(&T) -> &str) -> &'a [T] {
+    let start = all.partition_point(|x| key(x) < name);
+    let len = all[start..].iter().take_while(|x| key(x) == name).count();
+    &all[start..start + len]
+}
+
+/// What the bare `name` can mean (see the module's doc).
+pub fn of(name: &str) -> Candidates {
+    let mut list: Vec<Candidate> = Vec::new();
+    let mut ambiguous = false;
+    let candidate = |krate, module, default| Candidate { krate, module, default, absent: None };
+    let packages = || crate::names::crates_of(name).filter(|k| !icon_only(k, name));
+    let outside = named(index::OUTSIDE.get(), name, |x| x.0);
+    if let Some(pick) = index::prelude_pick(name) {
+        list.extend(packages().map(|k| candidate(k, "", k == pick)));
+        // (the pick's library not the crate's: the name is the one other's, where one is)
+        if let [only] = list.as_mut_slice() {
+            only.default = true;
+        }
+    } else if !outside.is_empty() {
+        let alone = outside.len() == 1;
+        ambiguous = !alone && name.starts_with(|c: char| c.is_ascii_uppercase());
+        for &(_, krate, module) in outside {
+            // (by the package where the crate has one such item, by its module where it has more)
+            let by_module = outside.iter().filter(|(_, k, _)| *k == krate).count() > 1;
+            list.push(candidate(krate, if by_module { module } else { "" }, alone));
+        }
+    } else {
+        let items = index::lookup(name);
+        let modules = named(index::MODULES.get(), name, |x| x.0);
+        let bare = |k: &&'static str| {
+            items.iter().any(|i| i.krate == *k && bare_item(i)) || modules.iter().any(|(_, c, _)| c == k)
+        };
+        list.extend(packages().filter(bare).map(|k| candidate(k, "", false)));
+        if let [only] = list.as_mut_slice() {
+            only.default = true;
+        }
+    }
+    // (a class of a package by its whole name, `dev.kompozr.material3.WindowSizeClass`: by its import)
+    let suffix = format!(".{name}");
+    for (kotlin, _) in index::TYPES.iter() {
+        if let Some(package) = kotlin.strip_suffix(&suffix)
+            && let Some(krate) = crate::names::crate_of(package)
+            && !list.iter().any(|c| c.krate == krate)
+        {
+            list.push(candidate(krate, "", false));
+        }
+    }
+    // (the libraries the crate hasn't: the umbrella's catalog)
+    for &(_, krate) in named(&index::index().catalog, name, |x| x.0) {
+        if !icon_only(krate, name)
+            && let Some(lib) = index::absent_crate(krate)
+        {
+            list.push(Candidate { krate, module: "", default: false, absent: Some(lib) });
+        }
+    }
+    list.sort_by_cached_key(|c| (c.absent.is_some(), !c.default, c.import(name)));
+    list.dedup();
+    Candidates { name: name.to_string(), list, ambiguous }
+}
+
+/// Every name a candidate may be of, once, in order: the packages' names and the catalog's.
+pub fn names() -> Vec<&'static str> {
+    let mut all: Vec<&'static str> =
+        index::PACKAGES.iter().map(|(n, _)| *n).chain(index::index().catalog.iter().map(|(n, _)| *n)).collect();
+    all.sort_unstable();
+    all.dedup();
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::index::Index;
+
+    fn index() -> &'static Index {
+        let mut ix = Index::default();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_foundation\n\
+             item\tImage\tImage\tFunction\timage\t\t\tNone\t()\tKOMPOZABLE|NAMED\npackage\tImage\n\
+             item\tColumn\tColumn\tFunction\tlayout\t\t\tNone\t()\tKOMPOZABLE|NAMED\npackage\tColumn\n\
+             item\tItem\tItem\tVariant\ttext\tMenuComponent\t\tNone\tMenuComponent\t\npackage\tItem\n\
+             package\tInsets\n",
+            false,
+        )
+        .unwrap();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_ui\n\
+             package\tMediaInfo\noutside\tMediaInfo\tmedia_query\npackage\tClipboardManager\n\
+             outside\tClipboardManager\tplatform\npackage\tItem\npackage\tInsets\n",
+            false,
+        )
+        .unwrap();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_media_engine\n\
+             package\tMediaInfo\noutside\tMediaInfo\tengine\npackage\tContainer\noutside\tContainer\tstreaming\n\
+             outside\tContainer\tsoftware_video::demux\n",
+            false,
+        )
+        .unwrap();
+        ix.add("kompoz-kotlin-index 1\ncrate\tkompoz_material_icons_extended\npackage\tImage\npackage\tIcons\n", false)
+            .unwrap();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_material3_adaptive\n\
+             item\tWindowSizeClass\tWindowSizeClass\tFunction\twindow_core\t\t\tNone\tWindowSizeClass\t\n\
+             package\tWindowSizeClass\nmodule\tWindowSizeClass\twindow_core\n",
+            false,
+        )
+        .unwrap();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_material3\n\
+             type\tdev.kompozr.material3.WindowSizeClass\tMaterial3WindowSizeClass\npackage\tWindowSizeClass\n",
+            false,
+        )
+        .unwrap();
+        ix.add(
+            "kompoz-umbrella-index 1\ncrate\tkompoz\n\
+             library\tkompoz_foundation\tcore\t-\t0\nlibrary\tkompoz_ui\tcore\t-\t0\n\
+             library\tkompoz_media_engine\tmedia\tmedia\t1\nlibrary\tkompoz_coil\tcoil\tcoil\t1\n\
+             library\tkompoz_material3\tmaterial3\tmaterial3\t1\n\
+             library\tkompoz_material3_adaptive\tmaterial3-adaptive\tmaterial3-adaptive\t1\n\
+             library\tkompoz_material_icons_extended\ticons\ticons\t1\n\
+             pick\tImage\tkompoz_foundation\n\
+             catalog\tImage\tkompoz_coil\ncatalog\tImage\tkompoz_foundation\n\
+             catalog\tImage\tkompoz_material_icons_extended\ncatalog\tAsyncImage\tkompoz_coil\n",
+            true,
+        )
+        .unwrap();
+        ix.settle();
+        Box::leak(Box::new(ix))
+    }
+
+    /// (a candidate as text: its import, `default` or the library it needs after it)
+    fn said(name: &str) -> Vec<String> {
+        of(name)
+            .list
+            .iter()
+            .map(|c| {
+                let mark = match (c.default, c.absent) {
+                    (true, _) => " default".to_string(),
+                    (_, Some(l)) => format!(" needs {}", l.library),
+                    _ => String::new(),
+                };
+                format!("{}{mark}", c.import(name))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_candidates_of_a_name() {
+        crate::index::with_index(index(), || {
+            // (the table's pick first; an icon's name is no candidate; the library the crate hasn't last)
+            assert_eq!(said("Image"), ["dev.kompozr.foundation.Image default", "dev.kompozr.coil.Image needs coil"]);
+            assert!(!of("Image").ambiguous);
+            // (outside the prelude, several: none the default, the bare name an error listing them in this order)
+            assert_eq!(said("MediaInfo"), ["dev.kompozr.media.engine.MediaInfo", "dev.kompozr.ui.MediaInfo"]);
+            assert_eq!(
+                of("MediaInfo").several().as_deref(),
+                Some(
+                    "`MediaInfo` is more than one item's name in KompozR: import the one meant, \
+                     `import dev.kompozr.media.engine.MediaInfo` or `import dev.kompozr.ui.MediaInfo`"
+                )
+            );
+            // (two of one crate's modules: by the module)
+            assert_eq!(
+                said("Container"),
+                [
+                    "dev.kompozr.media.engine.software_video.demux.Container",
+                    "dev.kompozr.media.engine.streaming.Container"
+                ]
+            );
+            // (one item's name: the default, in the prelude or outside it)
+            assert_eq!(said("Column"), ["dev.kompozr.foundation.Column default"]);
+            assert_eq!(said("ClipboardManager"), ["dev.kompozr.ui.ClipboardManager default"]);
+            assert_eq!(of("Column").several(), None);
+            // (a class by its whole name: by its import, the other the default)
+            assert_eq!(
+                said("WindowSizeClass"),
+                ["dev.kompozr.material3.adaptive.WindowSizeClass default", "dev.kompozr.material3.WindowSizeClass"]
+            );
+            // (a name only a library the crate hasn't has)
+            assert_eq!(said("AsyncImage"), ["dev.kompozr.coil.AsyncImage needs coil"]);
+            // (a variant's name, a name no item is reachable by, an icon's: none)
+            assert_eq!(said("Item"), [] as [&str; 0]);
+            assert_eq!(said("Insets"), [] as [&str; 0]);
+            assert_eq!(said("Nothing"), [] as [&str; 0]);
+            assert!(names().contains(&"AsyncImage") && names().contains(&"Column"));
+        });
+    }
+}
