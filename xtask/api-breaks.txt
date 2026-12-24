@@ -19,3 +19,7 @@ changed **::linux::portal_notification the portal's `icon` (stage 20): it takes 
 semver:constructible_struct_adds_field kompoz_notifications::Notification::large_icon a notification's own picture (stage 20): a field added to a struct built with its fields (`..Notification::new(…)` keeps building it)
 semver:auto_trait_impl_removed kompoz_notifications::*UnwindSafe the same: Notification carries an ImageBitmap (shared pixels behind a lock), neither UnwindSafe nor RefUnwindSafe
 semver:auto_trait_impl_removed kompoz_tray::UnwindSafe the same: RecordingTray records Notifications
+removed **::shaders::VIDEO_* the video conversion's shaders moved into the video library (stage 20: an app without video builds and carries none): kompoz-video's own generated shaders; the window's present pass, which video.slang held too, is the core's present.slang (PRESENT_VS, PRESENT_FS)
+removed **::shaders::VideoPassUniforms the same: video.slang's uniforms are kompoz_video::draw::VideoPassUniforms; the present pass has its own PresentUniforms
+removed **::shaders::layout::VideoPassUniforms the same, by the layout module's path
+semver:constructible_struct_adds_field kompoz_gpu::shaders::ShaderSource::* a library's own shaders (stage 20): ShaderSource's forms are under no cfg (a generated module includes each only on the targets that read it, empty elsewhere), so a library's generated module builds one as kompoz-gpu's does; fields seen added on the host where they were cfg'd out
