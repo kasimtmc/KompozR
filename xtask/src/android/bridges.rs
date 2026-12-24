@@ -1,5 +1,6 @@
 //! `cargo xtask android bridges [--out <dir>] [--online]`: KompozR's prebuilt Android bridges, what the `kompoz`
-//! tool builds an app's APK and bundle with when Gradle isn't used (its android/bridges.rs says the format and how
+//! tool builds an app's APK and bundle with when Gradle isn't used (kompoz-api-index's `bridges` module is the
+//! index's format, its writer and the tool's parser, and the sources' hash; the tool's android/bridges.rs says how
 //! it finds them). Each Android module of KompozR's (kompoz-platform's, each library's) and each library they use
 //! (AndroidX, Media3, Kotlin's standard library, Guava, …) is a bridge of its own:
 //!
@@ -11,8 +12,8 @@
 //!    and none is put in: the app's build writes them once aapt2 gave the ids —, its manifest, R.txt, res/,
 //!    assets/ and jni/ kept, a JAR's other files (META-INF/services, …) as resources/.
 //! 3. No class may be in two bridges (an app ships any set of them side by side): checked on the dex files.
-//! 4. The index written (`kompozr-android-bridges.txt`, format 1), each module with its sources' hash: the tool
-//!    refuses bridges older than the module's sources it builds against.
+//! 4. The index written (`kompozr-android-bridges.txt`: kompoz-api-index's `bridges::Index`), each module with its
+//!    sources' hash: the tool refuses bridges older than the module's sources it builds against.
 //!
 //! Default folder: `target/android-bridges`. Gradle runs offline unless --online, as the other Android tasks.
 //! The folder is what `kompoz packages archive <dir> --name kompozr-android-bridges --version <KompozR's>
@@ -24,7 +25,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const INDEX: &str = "kompozr-android-bridges.txt";
+pub use kompoz_api_index::bridges::INDEX;
+use kompoz_api_index::bridges::{Artifact, Index, Module, sources_hash};
 
 struct Listed {
     /// Gradle path → AAR.
@@ -57,39 +59,6 @@ fn parse_list(text: &str) -> Result<Listed, String> {
 fn crate_of(aar: &Path) -> Option<String> {
     let android = aar.ancestors().find(|a| a.file_name().is_some_and(|n| n == "android"))?;
     Some(android.parent()?.file_name()?.to_str()?.to_string())
-}
-
-/// A module's sources' hash, as the tool computes it (its android/bridges.rs `sources_hash`).
-pub fn sources_hash(dir: &Path) -> Result<String, String> {
-    fn walk(dir: &Path, base: &Path, out: &mut BTreeMap<String, PathBuf>) -> Result<(), String> {
-        for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
-            let path = entry.map_err(|e| format!("{}: {e}", dir.display()))?.path();
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-            if path.is_dir() {
-                if dir == base && matches!(name, "build" | ".gradle" | ".cxx") {
-                    continue;
-                }
-                walk(&path, base, out)?;
-            } else {
-                let relative = path.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/");
-                out.insert(relative, path);
-            }
-        }
-        Ok(())
-    }
-    let mut files = BTreeMap::new();
-    walk(dir, dir, &mut files)?;
-    let mut h = crate::sha256::Sha256::new();
-    for (relative, path) in files {
-        let mut bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        // (without carriage returns: a Git checkout on Windows may have CRLF where the bridges' had LF)
-        bytes.retain(|&b| b != b'\r');
-        h.update(relative.as_bytes());
-        h.update(b"\n");
-        h.update(&(bytes.len() as u64).to_le_bytes());
-        h.update(&bytes);
-    }
-    Ok(h.digest().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// What a JAR has besides classes that an app ships (Android's packaging's default exclusions left out).
@@ -301,30 +270,36 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let version_of = |krate: &str| -> Result<String, String> {
         pkgs.iter().find(|p| p.name == krate).map(|p| p.version.clone()).ok_or(format!("no package {krate}"))
     };
-    let version = version_of("kompoz-runtime")?;
-    let mut index = format!(
-        "# KompozR's prebuilt Android bridges (`cargo xtask android bridges`; the kompoz tool's android/bridges.rs)\n\
-         format\t1\nkompozr\t{version}\nmin-sdk\t{MIN_SDK}\n"
-    );
-    for (krate, package, hash, folder, path) in &modules {
-        index += &format!("module\t{krate}\t{}\t{package}\t{hash}\t{folder}\n", version_of(krate)?);
-        for id in listed.uses.get(path).into_iter().flatten() {
-            if !listed.artifacts.contains_key(id) {
-                return Err(format!("{path} uses {id}, which the app's build doesn't have"));
-            }
-            index += &format!("uses\t{krate}\t{id}\n");
+    let mut index = Index {
+        format: kompoz_api_index::bridges::FORMAT,
+        kompozr: version_of("kompoz-runtime")?,
+        min_sdk: MIN_SDK.parse().map_err(|_| format!("the min SDK {MIN_SDK} isn't a number"))?,
+        modules: Vec::new(),
+        artifacts: Vec::new(),
+        skipped: Vec::new(),
+    };
+    for (krate, package, hash, folder, path) in modules {
+        let uses: Vec<String> = listed.uses.get(&path).into_iter().flatten().cloned().collect();
+        if let Some(id) = uses.iter().find(|id| !listed.artifacts.contains_key(*id)) {
+            return Err(format!("{path} uses {id}, which the app's build doesn't have"));
         }
+        index.modules.push(Module { version: version_of(&krate)?, krate, package, hash, folder, uses });
     }
     for (id, (version, _)) in &listed.artifacts {
         let u = &unpacked[id];
-        index += &format!("artifact\t{id}\t{version}\t{}\t{}\n", u.package.as_deref().unwrap_or("-"), u.folder);
+        index.artifacts.push(Artifact {
+            id: id.clone(),
+            version: version.clone(),
+            package: u.package.clone(),
+            folder: u.folder.clone(),
+        });
     }
-    write(&out.join(INDEX), index.as_bytes())?;
+    write(&out.join(INDEX), index.write().as_bytes())?;
     let _ = std::fs::remove_dir_all(&work);
     println!(
         "bridges: {} modules and {} libraries in {} ({} classes)",
-        modules.len(),
-        listed.artifacts.len(),
+        index.modules.len(),
+        index.artifacts.len(),
         out.display(),
         owner.len()
     );

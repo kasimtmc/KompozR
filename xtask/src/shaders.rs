@@ -17,7 +17,7 @@
 //! `KOMPOZ_SPIRV_CROSS`, or ~/Projects/kompoz/third_party/.tools/SPIRV-Cross-vulkan-sdk-1.4.363.0/build/spirv-cross;
 //! glslang's validator is `KOMPOZ_GLSLANG`, or glslangValidator on the PATH.
 
-use crate::sha256::Sha256;
+use kompoz_api_index::sha256::Sha256;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -21,6 +21,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `import dev.kompozr.media.engine.MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc said only that it
   wasn't found.
 
+### One parser for the files other programs read; the table of libraries says its format (stage 20)
+
+- The umbrella's table of libraries (`crates/core/kompoz/libraries.txt`) has one model and one parser,
+  `kompoz_api_index::libraries` (`Table::parse(text, file, mode)`, `Table::read`, `Table::of_umbrella`): KompozR's
+  tasks and the `kompoz` tool both read the table through it. Before, the tool had a copy of the parser, and a new
+  kind of record in the table (`by-import`) made the tool refuse the whole table.
+- The table says its format's version as its first record, `format 1.1` (1.0 is KompozR 0.4.0's table, which had no
+  such record; 1.1 added the record and `by-import`). `kompoz_api_index::format` is the rule (`Format`, `Mode`): a
+  new kind of record a parser can leave out is a new minor, anything else a new major. KompozR's own checks read
+  strictly (the parser's format exactly, an unknown kind of record an error at `file:line`); the tool reads as a
+  reader — a newer minor's unknown kinds are left out (`Table::skipped`), a newer major is refused: "this KompozR's
+  table of libraries (format 2.0) is newer than this kompoz tool understands (format 1.1): update the tool".
+- `kompoz_api_index::linked` (`Graph::of`, `Graph::linked`, `linked_of`, `Linked`, `LinkedCrate`): the crates of an
+  app's build for a target, each with its library and its JavaScript on the web — one reading for the tool's
+  packaging and KompozR's web tests (xtask's copy of the tool's `linked.rs` is gone).
+- `kompoz_api_index::bridges` (`Index`, `Index::parse`/`read`/`write`, `sources_hash`): the prebuilt Android
+  bridges' index and a module's sources' hash, written by `cargo xtask android bridges` and read by the tool through
+  the same code (before: a writer and a hash in xtask, a parser and a second hash in the tool, a third reading in
+  xtask's resources check). The index's format is under the same rule (1.0, still written `format 1`); a reader
+  takes a newer minor.
+- `kompoz_api_index::sha256` (`Sha256`): the one SHA-256 of the tools (xtask's own copy moved there).
+
 ### The app's icon, independent of its windows: its own, a window's, a tray icon's (stage 20)
 
 - The app's icon — what its notifications show where the system knows none of its own for it (Linux's `image-data`

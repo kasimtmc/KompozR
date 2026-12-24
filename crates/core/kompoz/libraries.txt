@@ -11,6 +11,20 @@
 # optional, the features of the libraries it builds on), its `pub use`s `#[cfg(feature = "…")]`, a line here; the
 # rest follows from here (`cargo xtask features --check` checks the manifest's side).
 #
+# THE FORMAT. One record a line, its fields separated by spaces; `#` starts a comment line. The table's one model and
+# parser is kompoz-api-index's `libraries` module (crates/core/kompoz-api-index/src/libraries.rs: the kinds of record,
+# what each means); KompozR's tasks and the `kompoz` tool both read the table through it, and nothing else parses it.
+# The first record is the format's version, `format <major>.<minor>`:
+# - a new kind of record that a parser not knowing it can leave out is a new MINOR: added to the module's parser and
+#   list, the module's `FORMAT` and the record below moved together (KompozR's own checks read strictly: this table
+#   is of the parser's format exactly and has no record the parser doesn't know, else an error at its line);
+# - anything else — a kind's fields or meaning changed, a kind removed, a new kind that changes how the others are
+#   read — is a new MAJOR, done only with a release that says so: a `kompoz` tool reads the table of the KompozR an app
+#   has, takes a newer minor (leaving out the kinds it doesn't know) and refuses a newer major ("update the tool").
+# 1.0: KompozR 0.4.0's table (`library`, `pick`, `none`, `only`, `icon-theme`; no `format` record).
+# 1.1: the `format` record; `by-import`.
+format 1.1
+
 # library <library> <feature> <crate>…      (feature `-`: the core, always there)
 library core - kompoz_runtime kompoz_coroutines kompoz_graphics kompoz_text kompoz_ui kompoz_foundation kompoz_animation kompoz_lifecycle kompoz_navigationevent kompoz_platform kompoz_gpu kompoz_macros kompoz_kotlin_macro
 library test test kompoz_test

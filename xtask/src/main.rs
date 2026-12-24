@@ -132,7 +132,6 @@ mod jar;
 mod json;
 mod kotlin_index;
 mod libraries;
-mod linked;
 mod manifests;
 mod material3_strings;
 mod material3_tokens;
@@ -141,7 +140,6 @@ mod msrv;
 mod png;
 mod publish;
 mod reachable;
-mod sha256;
 mod shaders;
 mod tool;
 mod tzdata;
@@ -281,13 +279,6 @@ fn crate_dirs(root: &std::path::Path) -> Result<Vec<PathBuf>, String> {
     }
     dirs.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
     Ok(dirs)
-}
-
-/// A crate's folder relative to the workspace's root (`crates/core/kompoz-ui`), by its folder name; `None` when no
-/// group has it.
-#[cfg(test)]
-fn crate_dir(root: &std::path::Path, name: &str) -> Option<String> {
-    CRATE_GROUPS.iter().map(|g| format!("{g}/{name}")).find(|d| root.join(d).is_dir())
 }
 
 /// Writes a generator's files (name → text) into `dir` (relative to `root`), deleting the files there it no longer

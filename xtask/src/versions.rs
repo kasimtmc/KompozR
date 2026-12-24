@@ -248,10 +248,7 @@ fn rel(root: &Path, p: &Path) -> String {
 fn rules(root: &Path, pkgs: &[Pkg], core: &str) -> Vec<String> {
     let mut out = Vec::new();
     let core_v = Version::parse(core);
-    let table = fs::read_to_string(root.join(crate::libraries::TABLE))
-        .map_err(|e| e.to_string())
-        .and_then(|t| crate::libraries::Table::parse(&t));
-    let table = match table {
+    let table = match crate::libraries::table(root) {
         Ok(t) => t,
         Err(e) => return vec![e],
     };
@@ -398,10 +395,7 @@ fn system_rules(p: &Pkg) -> Vec<String> {
 
 /// The set of the workspace's packages.
 pub fn set_of(root: &Path, pkgs: &[Pkg], core: &str) -> Result<Set, String> {
-    let table = crate::libraries::Table::parse(
-        &fs::read_to_string(root.join(crate::libraries::TABLE))
-            .map_err(|e| format!("{}: {e}", crate::libraries::TABLE))?,
-    )?;
+    let table = crate::libraries::table(root)?;
     let umbrella = pkgs.iter().find(|p| p.name == "kompoz").ok_or("no kompoz in the workspace")?;
     let mut set =
         Set { version: Some(Version::parse(&umbrella.version)?), core: Some(Version::parse(core)?), ..Set::default() };
@@ -877,9 +871,7 @@ fn set_version(root: &Path, what: &str, version: &str) -> Result<(), String> {
         println!("versions: the core is {version}");
         return Ok(());
     }
-    let table = crate::libraries::Table::parse(
-        &fs::read_to_string(root.join(crate::libraries::TABLE)).map_err(|e| e.to_string())?,
-    )?;
+    let table = crate::libraries::table(root)?;
     let crates: Vec<String> = match table.libraries.iter().find(|l| l.name == what) {
         Some(l) => l.crates.iter().map(|c| c.replace('_', "-")).collect(),
         None => vec![what.to_string()],

@@ -28,7 +28,12 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
-pub const TABLE: &str = "crates/core/kompoz/libraries.txt";
+use kompoz_api_index::libraries::Mode;
+pub use kompoz_api_index::libraries::{IconTheme, Library, Pick, Table};
+
+/// The table's place in the checkout (kompoz-api-index's `libraries` module is its model, its parser and where its
+/// format is written down).
+pub const TABLE: &str = kompoz_api_index::libraries::PATH;
 const UMBRELLA_INDEX: &str = "crates/core/kompoz/kompoz-index/umbrella.txt";
 const PRELUDE_PICKS: &str = "crates/core/kompoz/src/prelude_picks.rs";
 const MARKERS: &str = "crates/core/kompoz/src/libraries.rs";
@@ -37,118 +42,23 @@ const UMBRELLA_MANIFEST: &str = "crates/core/kompoz/Cargo.toml";
 /// kompoz-material-icons-core's data: a theme's icons, a file a theme.
 const ICONS_CORE_DATA: &str = "crates/libs/kompoz-material-icons-core/data";
 
-/// A library of the table.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Library {
-    pub name: String,
-    /// The umbrella's feature enabling it; `None` for the core.
-    pub feature: Option<String>,
-    pub crates: Vec<String>,
+/// The checkout's table, read strictly: KompozR's own table is of its parser's format exactly, with no record the
+/// parser doesn't know (an error is `crates/core/kompoz/libraries.txt:<line>: …`).
+pub fn table(root: &Path) -> Result<Table, String> {
+    let text = fs::read_to_string(root.join(TABLE)).map_err(|e| format!("{TABLE}: {e}"))?;
+    Table::parse(&text, TABLE, Mode::Strict)
 }
 
-/// A pick of the prelude.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pick {
-    pub name: String,
-    pub krate: String,
-    /// Its path in the crate (`draw::Canvas`).
-    pub path: String,
-}
-
-/// An icon theme of the table: its Kotlin name (`Outlined`), the umbrella's feature having every icon of it, and
-/// whether the `icons` library has the core set's icons of it (`Filled`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IconTheme {
-    pub theme: String,
-    pub feature: String,
-    pub core: bool,
-}
-
-impl IconTheme {
-    /// Its data files' name (`TwoTone` → `two_tone`).
-    fn snake(&self) -> String {
-        let mut out = String::new();
-        for (i, c) in self.theme.chars().enumerate() {
-            if c.is_ascii_uppercase() && i > 0 {
-                out.push('_');
-            }
-            out.push(c.to_ascii_lowercase());
+/// An icon theme's data files' name (`TwoTone` → `two_tone`).
+fn snake(theme: &IconTheme) -> String {
+    let mut out = String::new();
+    for (i, c) in theme.theme.chars().enumerate() {
+        if c.is_ascii_uppercase() && i > 0 {
+            out.push('_');
         }
-        out
+        out.push(c.to_ascii_lowercase());
     }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Table {
-    pub libraries: Vec<Library>,
-    /// Material's icon themes (`icon-theme` lines).
-    pub icon_themes: Vec<IconTheme>,
-    pub picks: Vec<Pick>,
-    /// The names the packages' catalogs have that no crate's prelude has as an item (a method's, a variant's, a
-    /// private module's): never the prelude's.
-    pub nones: Vec<String>,
-    /// The names several crates' packages have that only one crate's prelude has as a Rust item of that name (the
-    /// others' Kotlin name is another Rust one's: Material 3's `WindowSizeClass` is `Material3WindowSizeClass`):
-    /// (name, crate). Not a pick: Kotlin's files go on naming theirs by their imports.
-    pub onlys: Vec<(String, String)>,
-    /// (stage 20) The names several crates' packages have that the prelude has none of and that have no Compose
-    /// default (`MediaInfo`: the media engine's, Nucleus's, and the UI's host's): a Kotlin file says which by its
-    /// import, the front end's error naming the imports where a bare name could be more than one item.
-    pub by_imports: Vec<String>,
-}
-
-impl Table {
-    pub fn parse(text: &str) -> Result<Table, String> {
-        let mut t = Table::default();
-        for (n, line) in text.lines().enumerate() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let words: Vec<&str> = line.split_whitespace().collect();
-            match words[..] {
-                ["library", name, feature, ref crates @ ..] if !crates.is_empty() => t.libraries.push(Library {
-                    name: name.to_string(),
-                    feature: (feature != "-").then(|| feature.to_string()),
-                    crates: crates.iter().map(|c| c.to_string()).collect(),
-                }),
-                ["pick", name, krate, path] => {
-                    t.picks.push(Pick { name: name.to_string(), krate: krate.to_string(), path: path.to_string() })
-                }
-                ["none", name] => t.nones.push(name.to_string()),
-                ["only", name, krate] => t.onlys.push((name.to_string(), krate.to_string())),
-                ["by-import", name] => t.by_imports.push(name.to_string()),
-                ["icon-theme", theme, feature, ref rest @ ..] if matches!(rest, [] | ["core"]) => t
-                    .icon_themes
-                    .push(IconTheme { theme: theme.to_string(), feature: feature.to_string(), core: !rest.is_empty() }),
-                _ => {
-                    return Err(format!(
-                        "{TABLE}:{}: neither `library …`, `pick …`, `none …`, `only …`, `by-import …` nor \
-                         `icon-theme …`: {line}",
-                        n + 1
-                    ));
-                }
-            }
-        }
-        let mut seen = BTreeSet::new();
-        for k in t.libraries.iter().flat_map(|l| &l.crates) {
-            if !seen.insert(k) {
-                return Err(format!("{TABLE}: the crate {k} is in two libraries"));
-            }
-        }
-        let mut names = BTreeSet::new();
-        let all = t.picks.iter().map(|p| &p.name).chain(&t.nones).chain(t.onlys.iter().map(|(n, _)| n));
-        for n in all.chain(&t.by_imports) {
-            if !names.insert(n) {
-                return Err(format!("{TABLE}: `{n}` is picked twice"));
-            }
-        }
-        Ok(t)
-    }
-
-    pub fn library_of(&self, krate: &str) -> Option<&Library> {
-        self.libraries.iter().find(|l| l.crates.iter().any(|c| c == krate))
-    }
+    out
 }
 
 /// The key combinations of the umbrella's features besides each one alone, the core alone and all of them: those
@@ -230,7 +140,7 @@ fn section<'a>(text: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
 /// the umbrella's manifest and prelude. `packages`: every crate's Kotlin package names (name, crate).
 pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Vec<(String, String)>, String> {
     let read = |p: &str| fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
-    let table = Table::parse(&read(TABLE)?)?;
+    let table = table(root)?;
     let manifest = read(UMBRELLA_MANIFEST)?;
     let feature_map = manifest_feature_map(&manifest);
     let features = manifest_features(&manifest);
@@ -267,8 +177,8 @@ fn icon_core(root: &Path, table: &Table) -> Result<BTreeSet<(String, String)>, S
     let mut out = BTreeSet::new();
     for t in table.icon_themes.iter().filter(|t| t.core) {
         for (theme, file) in [
-            (t.theme.clone(), format!("{ICONS_CORE_DATA}/{}.txt", t.snake())),
-            (format!("AutoMirrored.{}", t.theme), format!("{ICONS_CORE_DATA}/auto_mirrored_{}.txt", t.snake())),
+            (t.theme.clone(), format!("{ICONS_CORE_DATA}/{}.txt", snake(t))),
+            (format!("AutoMirrored.{}", t.theme), format!("{ICONS_CORE_DATA}/auto_mirrored_{}.txt", snake(t))),
         ] {
             let text = fs::read_to_string(root.join(&file)).map_err(|e| format!("{file}: {e}"))?;
             for line in text.lines().filter(|l| !l.is_empty()) {
@@ -492,7 +402,8 @@ fn meanings(
             continue;
         }
         for n in packages.get(krate.as_str()).into_iter().flatten() {
-            if !n.starts_with(|c: char| c.is_ascii_uppercase()) || table.onlys.iter().any(|(o, k)| o == n && k != krate)
+            if !n.starts_with(|c: char| c.is_ascii_uppercase())
+                || table.onlys.iter().any(|o| o.name == *n && o.krate != *krate)
             {
                 continue;
             }
@@ -542,7 +453,7 @@ pub fn outside_prelude(
     bare_types: &BTreeSet<(String, String, String)>,
     free: &BTreeSet<(String, String, String)>,
 ) -> Result<BTreeSet<(String, String, String)>, String> {
-    let table = Table::parse(&fs::read_to_string(root.join(TABLE)).map_err(|e| format!("{TABLE}: {e}"))?)?;
+    let table = table(root)?;
     let lib = fs::read_to_string(root.join(UMBRELLA_LIB)).map_err(|e| format!("{UMBRELLA_LIB}: {e}"))?;
     let in_scope = crate::reachable::prelude_names(root, &lib)?;
     let mut modules: BTreeMap<String, Vec<(String, BTreeSet<String>)>> = BTreeMap::new();
@@ -565,7 +476,7 @@ pub fn prelude_modules(
     bare_types: &BTreeSet<(String, String, String)>,
     free: &BTreeSet<(String, String, String)>,
 ) -> Result<BTreeSet<(String, String, String)>, String> {
-    let table = Table::parse(&fs::read_to_string(root.join(TABLE)).map_err(|e| format!("{TABLE}: {e}"))?)?;
+    let table = table(root)?;
     let lib = fs::read_to_string(root.join(UMBRELLA_LIB)).map_err(|e| format!("{UMBRELLA_LIB}: {e}"))?;
     let in_scope = crate::reachable::prelude_names(root, &lib)?;
     let mut modules: BTreeMap<String, Vec<(String, BTreeSet<String>)>> = BTreeMap::new();
@@ -639,7 +550,7 @@ fn check_prelude(
             errors.push(format!("{UMBRELLA_LIB}: `{}` is the table's pick: no `use` of it by hand", p.name));
         }
     }
-    for (n, k) in &table.onlys {
+    for kompoz_api_index::libraries::Only { name: n, krate: k } in &table.onlys {
         if !by_name.get(n.as_str()).is_some_and(|c| c.len() > 1 && c.contains(k.as_str())) {
             errors.push(format!("{TABLE}: `only {n} {k}`: not a name of {k}'s package and another's"));
         }
@@ -659,7 +570,7 @@ fn check_prelude(
     let decided = |n: &str| {
         table.picks.iter().any(|p| p.name == n)
             || table.nones.iter().any(|x| x == n)
-            || table.onlys.iter().any(|(x, _)| x == n)
+            || table.onlys.iter().any(|o| o.name == *n)
             || table.by_imports.iter().any(|x| x == n)
     };
     for (name, crates) in &by_name {
@@ -730,13 +641,19 @@ mod tests {
                               # a comment\n\
                               pick Surface kompoz_material3 Surface\n";
 
+    /// A table of the parser's format, read as the checkout's is.
+    fn parse(text: &str) -> Result<Table, String> {
+        let format = kompoz_api_index::libraries::FORMAT;
+        Table::parse(&format!("format {format}\n{text}"), TABLE, Mode::Strict)
+    }
+
     fn packages(rows: &[(&str, &str)]) -> BTreeSet<(String, String)> {
         rows.iter().map(|(n, k)| (n.to_string(), k.to_string())).collect()
     }
 
     #[test]
     fn the_table_reads() {
-        let t = Table::parse(TABLE_TEXT).unwrap();
+        let t = parse(TABLE_TEXT).unwrap();
         assert_eq!(t.libraries.len(), 3);
         assert_eq!(t.libraries[0].feature, None);
         assert_eq!(t.library_of("kompoz_media_engine").unwrap().name, "media");
@@ -744,8 +661,8 @@ mod tests {
             t.picks[0],
             Pick { name: "Surface".into(), krate: "kompoz_material3".into(), path: "Surface".into() }
         );
-        assert!(Table::parse("library a a x\nlibrary b b x\n").unwrap_err().contains("two libraries"));
-        assert!(Table::parse("nonsense\n").is_err());
+        assert!(parse("library a a x\nlibrary b b x\n").unwrap_err().contains("two libraries"));
+        assert!(parse("nonsense\n").is_err());
     }
 
     #[test]
@@ -764,7 +681,7 @@ mod tests {
 
     #[test]
     fn picks_and_markers_follow_the_gates() {
-        let t = Table::parse(TABLE_TEXT).unwrap();
+        let t = parse(TABLE_TEXT).unwrap();
         let none = |_: &Library| false;
         assert_eq!(render_picks(&t, &none).lines().last(), Some("pub use kompoz_material3::Surface;"));
         assert!(!render_markers(&t, &none).contains("macro_rules!"));
@@ -795,14 +712,14 @@ mod tests {
 
     #[test]
     fn icon_themes_have_markers_and_a_table() {
-        let t = Table::parse(&format!(
+        let t = parse(&format!(
             "{TABLE_TEXT}library icons icons kompoz_material_icons_core\n\
              icon-theme Filled icons-filled core\nicon-theme TwoTone icons-twotone\n"
         ))
         .unwrap();
         assert_eq!(t.icon_themes[0], IconTheme { theme: "Filled".into(), feature: "icons-filled".into(), core: true });
-        assert_eq!(t.icon_themes[1].snake(), "two_tone");
-        assert!(Table::parse("icon-theme Filled icons-filled extra\n").is_err());
+        assert_eq!(snake(&t.icon_themes[1]), "two_tone");
+        assert!(parse("icon-theme Filled icons-filled extra\n").is_err());
         let markers = render_markers(&t, &|_| true);
         assert!(markers.contains("macro_rules! __kompoz_feature_icons_twotone"));
         assert!(markers.contains("needs the `icons-twotone` library (feature `icons-twotone` of `kompoz`)"));
@@ -815,7 +732,7 @@ mod tests {
         assert!(umbrella.contains("icon-core\tAutoMirrored.Filled\tArrowBack\nicon-core\tFilled\tAdd\n"));
         // (the real table's core set: kompoz-material-icons-core's data)
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let real = Table::parse(&fs::read_to_string(root.join(TABLE)).unwrap()).unwrap();
+        let real = table(root).unwrap();
         let core = icon_core(root, &real).unwrap();
         assert!(core.contains(&("Filled".to_string(), "Search".to_string())));
         assert!(core.contains(&("AutoMirrored.Filled".to_string(), "ArrowBack".to_string())));
@@ -824,7 +741,7 @@ mod tests {
 
     #[test]
     fn the_types_outside_the_prelude() {
-        let t = Table::parse(TABLE_TEXT).unwrap();
+        let t = parse(TABLE_TEXT).unwrap();
         let p = packages(&[
             ("ClipboardManager", "kompoz_ui"),
             ("Surface", "kompoz_material3"),
@@ -874,7 +791,7 @@ mod tests {
     fn the_prelude_check() {
         // (`Canvas` the prelude's foundation's glob's, the UI's by its import)
         let decided = format!("{TABLE_TEXT}by-import Canvas\n");
-        let t = Table::parse(&decided).unwrap();
+        let t = parse(&decided).unwrap();
         let p = packages(&[
             ("Surface", "kompoz_material3"),
             ("Surface", "kompoz_foundation"),
@@ -899,7 +816,7 @@ mod tests {
         let bad = good.replace("#[cfg(feature = \"media\")] ", "");
         assert!(check_prelude(&t, &bad, &p, &features).unwrap_err().contains("must be `#[cfg(feature = \"media\")]`"));
         // (without the pick, `Surface` would be foundation's without material3, ambiguous with it)
-        let unpicked = Table::parse(&decided.replace("pick Surface kompoz_material3 Surface\n", "")).unwrap();
+        let unpicked = parse(&decided.replace("pick Surface kompoz_material3 Surface\n", "")).unwrap();
         let e = check_prelude(&unpicked, &good, &p, &features).unwrap_err();
         assert!(e.contains("the prelude's `Surface` is One(\"kompoz_foundation\")"), "{e}");
         // (with nothing gated, every combination is the full one; the name is still undecided)
@@ -910,12 +827,12 @@ mod tests {
              `pick` the item a Compose app's import means by it, or `by-import` where Compose has no default"
         );
         // (a `none`: no prelude's item)
-        let none = Table::parse(&format!("{TABLE_TEXT}none Canvas\n")).unwrap();
+        let none = parse(&format!("{TABLE_TEXT}none Canvas\n")).unwrap();
         check_prelude(&none, &good, &p, &features).unwrap();
-        let none = Table::parse(&format!("{decided}none Box\n")).unwrap();
+        let none = parse(&format!("{decided}none Box\n")).unwrap();
         assert!(check_prelude(&none, &good, &p, &features).unwrap_err().contains("no `none` needed"));
-        let lone = Table::parse(&format!("{decided}by-import Box\n")).unwrap();
+        let lone = parse(&format!("{decided}by-import Box\n")).unwrap();
         assert!(check_prelude(&lone, &good, &p, &features).unwrap_err().contains("no `by-import` needed"));
-        assert!(Table::parse(&format!("{decided}pick Canvas kompoz_ui draw::Canvas\n")).unwrap_err().contains("twice"));
+        assert!(parse(&format!("{decided}pick Canvas kompoz_ui draw::Canvas\n")).unwrap_err().contains("twice"));
     }
 }
