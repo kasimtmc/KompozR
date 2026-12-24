@@ -19,6 +19,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   types, the interface two API types share; `b` is written as `a`'s type (`?: listOf()`, `?: emptyList()`,
   `?: mapOf()`, `?: setOf()`, `?: ""`, `?: 0`), in a lambda's body and a block's last expression as in a function's
   result. A nullable value given where `Any?` goes is its object or null (was a compile error).
+- An overloaded constructor takes the overload of its argument's own integer type: `Color(argb)` of a `Long` (a
+  Rust `i64`, a `Long` local) is `Color(color: Long)` and of a `ULong` `Color(value: ULong)`. The first overload
+  that took an integer, `Color(color: Int)`, was chosen whatever the integer's type, and the value was checked
+  into an `Int`: `ArithmeticException: integer overflow: 4285887861 doesn't fit in i32` for an opaque colour
+  (a literal, `Color(0xFF757575)`, was never converted). The same holds for an API function's overloads (a number
+  to a parameter of its own type fits best). `Color` of a Rust `u32` (Kotlin's `UInt`) is its ARGB, as in Rust.
 - A `.kr` file's tokens have positions of their own: rustc's errors and warnings in the Rust it becomes (a type
   mismatch, a deprecated name) are at the Kotlin line and column, with the Kotlin line shown, where they were all
   at the `kompoz_file!` call. `kompoz_file!` keeps a copy of the file under the target directory

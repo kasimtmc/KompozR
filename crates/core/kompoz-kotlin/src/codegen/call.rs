@@ -2098,6 +2098,10 @@ impl Gen<'_, '_> {
                         // ((stage 14 LISTS) a text to a text's parameter, beside a trait's — `metadata[name]`, the
                         // name's `get(key: String)` beside a typed key's)
                         || ty == Ty::String && p.ty() == Ty::String
+                        // ((stage 20, Konrul's) a number to a parameter of its own type, beside one of another
+                        // number type: `Color(argb)` of a `Long` is `Color(color: Long)`, not `Color(color: Int)`
+                        // with the value checked into an `Int` it doesn't fit)
+                        || ty.is_number() && ty == p.ty()
                     {
                         score += 1;
                     }

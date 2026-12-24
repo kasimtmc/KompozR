@@ -102,6 +102,8 @@ param	0	color	i32	none		0
 item	Color	Color	Overload	color		ColorArgs	None	Color	REACHABLE
 param	0	color	i64	none		0
 item	Color	Color	Overload	color		ColorArgs	None	Color	REACHABLE
+param	0	color	u32	none		0
+item	Color	Color	Overload	color		ColorArgs	None	Color	REACHABLE
 param	0	red	f32	none		0
 param	1	green	f32	none		0
 param	2	blue	f32	none		0

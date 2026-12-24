@@ -3904,7 +3904,6 @@ pub(crate) fn choose_overload(
         overloads
     };
     let any_float = args.iter().any(|a| a.1.is_float());
-    let long = args.len() == 1 && args[0].1 == Ty::Long;
     // (`exact`: an argument of a type known is one of the parameter's — a `Float` isn't a `Color`)
     let takes = |o: &&'static index::Item, exact: bool| {
         o.params.len() == args.len()
@@ -3912,16 +3911,32 @@ pub(crate) fn choose_overload(
                 name.is_none_or(|n| p.answers_to(n))
                     && match Ty::from_rust(p.ty) {
                         Ty::Float => any_float,
-                        Ty::Int => !any_float,
-                        Ty::Long => long,
-                        // (an offset's `usize`: Kotlin's Int there — `TextRange(0, 3)`)
-                        Ty::OtherInt(_) => !any_float && !long,
+                        // (an integer of any type: converted where it isn't the parameter's — an offset's `usize`
+                        // is Kotlin's Int there, `TextRange(0, 3)`)
+                        Ty::Int | Ty::Long | Ty::OtherInt(_) => !any_float,
                         Ty::Named(n, _) if exact => *given == Ty::Unknown || given.owner() == Some(n.as_str()),
                         _ => true,
                     }
             })
     };
-    overloads.iter().find(|o| takes(o, true)).or_else(|| overloads.iter().find(|o| takes(o, false))).copied()
+    // ((stage 20, Konrul's) of those that take them, the one whose parameters are the most arguments' own number
+    // types, as Kotlin chooses — `Color(argb)` of a `Long` is `Color(color: Long)`, of a `ULong` `Color(value:
+    // ULong)`: the first one, `Color(color: Int)`, had the value checked into an `Int` it doesn't fit —, the first
+    // declared of equals)
+    let own = |o: &&'static index::Item| {
+        args.iter().zip(o.params).filter(|((_, given), p)| given.is_number() && *given == Ty::from_rust(p.ty)).count()
+    };
+    let best = |exact: bool| {
+        let mut best: Option<(usize, &'static index::Item)> = None;
+        for o in overloads.iter().filter(|o| takes(o, exact)) {
+            let n = own(o);
+            if best.is_none_or(|(most, _)| n > most) {
+                best = Some((n, o));
+            }
+        }
+        best.map(|(_, o)| o)
+    };
+    best(true).or_else(|| best(false))
 }
 
 /// What an overloaded constructor `f` gives through `chosen`: that overload's impl's associated type, its type
