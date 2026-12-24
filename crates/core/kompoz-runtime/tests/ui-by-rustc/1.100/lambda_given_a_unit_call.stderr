@@ -1,5 +1,5 @@
 error[E0277]: kompoz: this call's value, `()`, is given where a lambda goes: in braces it is the lambda's body
-  --> tests/ui-before-1.100/lambda_given_a_unit_call.rs:12:23
+  --> tests/ui-by-rustc/1.100/lambda_given_a_unit_call.rs:12:23
    |
  6 | #[kompozable]
    | ------------- required by a bound introduced by this call
@@ -16,7 +16,7 @@ note: required by a bound in `kompoz_runtime::__private::lambda_arg_check`
    |                            ^^^^^^^^^^^^^^^^ required by this bound in `lambda_arg_check`
 
 error[E0277]: expected an `Fn()` closure, found `()`
-  --> tests/ui-before-1.100/lambda_given_a_unit_call.rs:12:23
+  --> tests/ui-by-rustc/1.100/lambda_given_a_unit_call.rs:12:23
    |
 12 |     Button(on_click = save());
    |            --------   ^^^^ expected an `Fn()` closure, found `()`
@@ -26,13 +26,14 @@ error[E0277]: expected an `Fn()` closure, found `()`
    = help: the trait `Fn()` is not implemented for `()`
    = note: wrap the `()` in a closure with no arguments: `|| { /* code */ }`
 note: required by a bound in `__kz_Button_Builder::<P0>::on_click`
-  --> tests/ui-before-1.100/lambda_given_a_unit_call.rs:9:30
+  --> tests/ui-by-rustc/1.100/lambda_given_a_unit_call.rs:9:30
    |
+ 8 |     #[kompozable]
  9 |     fn Button(on_click: impl Fn() + 'static) {
    |                              ^^^^ required by this bound in `__kz_Button_Builder::<P0>::on_click`
 
 error[E0599]: the method `__call` exists for struct `__kz_Button_Builder<kompoz_runtime::__private::Set<()>>`, but its trait bounds were not satisfied
-  --> tests/ui-before-1.100/lambda_given_a_unit_call.rs:12:5
+  --> tests/ui-by-rustc/1.100/lambda_given_a_unit_call.rs:12:5
    |
  8 |     #[kompozable]
    |     ------------- method `__call` not found for this struct
@@ -43,7 +44,7 @@ error[E0599]: the method `__call` exists for struct `__kz_Button_Builder<kompoz_
 note: the following trait bounds were not satisfied:
       `(): Fn<()>`
       `(): FnOnce<()>`
-  --> tests/ui-before-1.100/lambda_given_a_unit_call.rs:9:30
+  --> tests/ui-by-rustc/1.100/lambda_given_a_unit_call.rs:9:30
    |
  8 |     #[kompozable]
    |     -------------

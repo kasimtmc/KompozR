@@ -256,9 +256,16 @@ impl Gen<'_, '_> {
                 out
             }
             _ => {
-                let f = self.expr(callee).ts;
+                // ((stage 20) a function value called where it is written — `{ files().size }()` —: what it gives
+                // is its result's type, as a call of a local holding it is)
+                let f = self.expr(callee);
+                let ret = match f.ty.non_null() {
+                    Ty::Fun(ft) if !ft.suspend => ft.ret,
+                    _ => Ty::Unknown,
+                };
+                let f = f.ts;
                 let vals: Vec<TokenStream> = list.iter().map(|a| self.loose_arg(a)).collect();
-                Out::plain(quote_spanned!(span=> (#f)(#(#vals),*)), Ty::Unknown)
+                Out::plain(quote_spanned!(span=> (#f)(#(#vals),*)), ret)
             }
         };
         self.call_type_args.pop();
@@ -2091,6 +2098,10 @@ impl Gen<'_, '_> {
                         // ((stage 14 LISTS) a text to a text's parameter, beside a trait's — `metadata[name]`, the
                         // name's `get(key: String)` beside a typed key's)
                         || ty == Ty::String && p.ty() == Ty::String
+                        // ((stage 20, Konrul's) a number to a parameter of its own type, beside one of another
+                        // number type: `Color(argb)` of a `Long` is `Color(color: Long)`, not `Color(color: Int)`
+                        // with the value checked into an `Int` it doesn't fit)
+                        || ty.is_number() && ty == p.ty()
                     {
                         score += 1;
                     }

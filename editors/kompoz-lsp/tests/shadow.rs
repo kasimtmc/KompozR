@@ -246,8 +246,12 @@ fn rustc_errors_on_the_kotlins_lines() {
     client.stop();
     let in_rs =
         in_rs.unwrap_or_else(|d| panic!("no rustc error on the kompoz! block's line {answer_line}: {}", d.dump()));
-    let e = in_rs.iter().find(|x| x["source"].str() == "rustc").unwrap();
-    assert!(e["message"].str().contains("mismatched types"), "{}", e.dump());
+    // (rustc's telling, "mismatched types", or — before the check ends — the analyzer's own of the same error:
+    // a newer rust-analyzer finds it by itself; one of them at the place, never both)
+    let errors: Vec<&Json> = in_rs.iter().filter(|x| x["source"].str() == "rustc").collect();
+    assert_eq!(errors.len(), 1, "{}", Json::Array(in_rs.clone()).dump());
+    let e = errors[0];
+    assert_eq!(e["code"].str(), "E0308", "{}", e.dump());
     // (the error on the literal itself)
     assert_eq!(e["range"]["start"], line_col(LIB, "\"forty-two\"", 0), "{}", e.dump());
     let in_kt = in_kt.unwrap_or_else(|d| panic!("no rustc error on the .kr file's line {wrong_line}: {}", d.dump()));

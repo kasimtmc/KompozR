@@ -87,6 +87,23 @@ impl Out {
     }
 }
 
+/// (stage 20) How the two sides of `a ?: b` become one type, Kotlin's (their nearest common supertype, as far as the
+/// front end models it; nullable where `b` is): see [`Gen::elvis_join`].
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ElvisJoin {
+    /// `a`'s type (`b`'s where `a`'s isn't told): `b` is taken as one already, or Rust's inference makes it one (an
+    /// empty collection, a text).
+    Same,
+    /// Integers of two types: both made the wider (`b`'s type, the wider).
+    Wider(Ty, Ty),
+    /// `b` is a collection (of the type told) taken as `a`'s kind: `files ?: mutableListOf()`.
+    RightAsLeft(Ty),
+    /// `a` is a collection taken as `b`'s kind, the type told: `edited ?: listOf()`.
+    LeftAsRight(Ty),
+    /// Values of two of the user's classes sharing an API interface (its name): each made its shared object.
+    Shared(String),
+}
+
 /// What the place an expression's value goes to takes.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Want {
@@ -552,26 +569,7 @@ impl Gen<'_, '_> {
             ExprKind::CallableRef { receiver, name } => self.callable_ref(receiver.as_deref(), name, e.loc),
             ExprKind::Lambda(l) => {
                 let ts = self.lambda(l, None, None);
-                // (WP7: search/tooltips) A lambda whose parameters are all typed is a function of them (`val field =
-                // @Composable { tag: String -> … }`): a call of the local holding it gives its `String` a `String`.
-                let typed: Option<Vec<Ty>> =
-                    l.params.as_ref().and_then(|ps| ps.iter().map(|p| p.ty.as_ref().map(|t| self.ty_of(t))).collect());
-                // ((stage 17 K7) what it gives as far as its body tells: `make(5).map { … }` of `val make = { k: Int
-                // -> object : Mapper { … } }` a `Mapper`'s method)
-                let ret = match self.peek_lambda(l, None, None) {
-                    Ty::Unit => Ty::Unknown,
-                    t => t,
-                };
-                let ty = match typed {
-                    Some(params) if !params.is_empty() => Ty::Fun(Box::new(super::resolve::FunTy {
-                        params,
-                        ret,
-                        receiver: None,
-                        suspend: false,
-                        shared: false,
-                    })),
-                    _ => Ty::Unknown,
-                };
+                let ty = self.lambda_value_ty(l, Some(self.lambda_took_it));
                 Out::plain(ts, ty)
             }
             ExprKind::AnonymousFunction(f) => self.anonymous_function(f),
@@ -2545,7 +2543,8 @@ impl Gen<'_, '_> {
             );
             return a;
         }
-        let ty = a.ty.non_null();
+        let (ty, join) = self.elvis_join(&a.ty, rhs);
+        let left = a.ty.non_null();
         let a = self.finish(a, Want::default(), lhs.loc);
         if diverges(rhs) {
             let b = self.stmt_expr(rhs);
@@ -2557,18 +2556,14 @@ impl Gen<'_, '_> {
         }
         // ((stage 14 WPD) values of two of the user's classes sharing an API interface — `matcher.match(request)?.key
         // ?: HomeKey`, Kotlin's type their common supertype `NavKey` —: each made its shared trait object)
-        if let (Ty::Named(x, _), Ty::Named(y, _)) = (&ty, self.peek_ty(rhs))
-            && let Some(t) = self.common_api_interface(&[ty.clone(), Ty::named(&y)])
-        {
-            let (xi, ti) = (ident(x, span), ident(&t, span));
-            let ptr = match trait_object(&t) {
+        if let (ElvisJoin::Shared(t), Ty::Named(x, _)) = (&join, &left) {
+            let (xi, ti) = (ident(x, span), ident(t, span));
+            let ptr = match trait_object(t) {
                 Some("Arc") => quote_spanned!(span=> ::std::sync::Arc),
                 _ => quote_spanned!(span=> ::std::rc::Rc),
             };
             let b = self.value(rhs);
             let v = self.fresh("v", span);
-            let shared =
-                Ty::Named(if trait_object(&t) == Some("Arc") { "Arc" } else { "Rc" }.into(), vec![Ty::named(&t)]);
             return Out::plain(
                 quote_spanned! {span=>
                     match #a {
@@ -2578,26 +2573,43 @@ impl Gen<'_, '_> {
                         ::core::option::Option::None => #ptr::new(#b) as #ptr<dyn #ti>,
                     }
                 },
-                shared,
+                ty,
             );
         }
         let awaits = self.awaits;
-        let b = self.value(rhs);
-        // ((stage 20) integers of two types — `prompt?.count ?: -1` of a `usize` and an `Int` —: both of the type
-        // their arithmetic is, as `int_convert` makes them (a literal not negative is of the other's type as it is))
-        let rt = self.peek_ty(rhs);
-        let (a, b, ty) = match wider_number(&ty, &rt) {
-            Some(w)
-                if !matches!(&rhs.kind, ExprKind::Number(n) if n.kind == NumberKind::Int)
-                    && int_conversion(&ty, &w).is_some()
-                    && int_conversion(&rt, &w).is_some() =>
-            {
+        // ((stage 20) the other side written where a value of the left side's type is taken, as Kotlin infers it: a
+        // collection literal's elements told that type's, a generic call's result bound by it — `files ?: listOf()`,
+        // `?: emptyList()`)
+        let b = if left == Ty::Unknown || left.is_vague() {
+            self.value(rhs)
+        } else {
+            self.expect_elements(rhs, &left);
+            let b = self.expecting(rhs, &left.clone(), |g| g.value(rhs));
+            self.expected_elem = None;
+            b
+        };
+        let (a, b) = match &join {
+            // ((stage 20) integers of two types — `prompt?.count ?: -1` of a `usize` and an `Int` —: both of the type
+            // their arithmetic is, as `int_convert` makes them (a literal not negative is of the other's type as it is))
+            ElvisJoin::Wider(right, w) => {
                 let v = self.fresh("v", span);
-                let to_w = self.int_convert(quote!(#v), &ty, &w, span).expect("integers");
-                let b = self.int_convert(b, &rt, &w, span).expect("integers");
-                (quote_spanned!(span=> ::core::option::Option::map(#a, |#v| #to_w)), b, w)
+                let to_w = self.int_convert(quote!(#v), &left, w, span).expect("integers");
+                let b = self.int_convert(b, right, w, span).expect("integers");
+                (quote_spanned!(span=> ::core::option::Option::map(#a, |#v| #to_w)), b)
             }
-            _ => (a, b, ty),
+            // ((stage 20) collections of two kinds, one a kind the other is taken as — `files ?: mutableListOf()` a
+            // `List`, `edited ?: listOf()` of a `MutableList` a `List` too —: the mutable one's snapshot (or view), as
+            // where a value of the read-only type is declared)
+            ElvisJoin::RightAsLeft(right) => {
+                let b = self.collection_coerce(b, right, &left, span).unwrap_or_else(|b| b);
+                (a, b)
+            }
+            ElvisJoin::LeftAsRight(to) => {
+                let v = self.fresh("v", span);
+                let made = self.collection_coerce(quote!(#v), &left, to, span).unwrap_or_else(|v| v);
+                (quote_spanned!(span=> ::core::option::Option::map(#a, |#v| #made)), b)
+            }
+            ElvisJoin::Same | ElvisJoin::Shared(_) => (a, b),
         };
         // (`b` suspends: Kotlin's `?:` is no function, it suspends with the coroutine)
         if self.in_async && self.awaits > awaits {
@@ -2819,10 +2831,7 @@ impl Gen<'_, '_> {
                 | BinaryOp::Ge
                 | BinaryOp::In
                 | BinaryOp::NotIn => Ty::Bool,
-                BinaryOp::Elvis => {
-                    let a = self.peek_ty(lhs).non_null();
-                    if a == Ty::Unknown { self.peek_ty(rhs) } else { a }
-                }
+                BinaryOp::Elvis => self.elvis_join(&self.peek_ty(lhs), rhs).0,
                 BinaryOp::RangeTo if self.peek_ty(lhs).is_float() || self.peek_ty(rhs).is_float() => {
                     let a = self.peek_ty(lhs);
                     Ty::ClosedRange(Box::new(if a.is_float() { a } else { self.peek_ty(rhs) }))
@@ -2970,6 +2979,62 @@ impl Gen<'_, '_> {
             ExprKind::Object { supers, .. } => self.object_expr_ty(supers, e.loc),
             _ => Ty::Unknown,
         }
+    }
+
+    /// The type of a lambda written as a value (not given to a parameter, whose type tells it more): a function of
+    /// its parameters where each is typed — (WP7: search/tooltips) `val field = @Composable { tag: String -> … }`, a
+    /// call of the local holding it gives its `String` a `String` — or where it takes none ((stage 20) `val copied = {
+    /// clip.entry()?.files() ?: listOf() }`), giving what its body does as far as that tells ((stage 17 K7)
+    /// `make(5).map { … }` of `val make = { k: Int -> object : Mapper { … } }` a `Mapper`'s method): what a call of
+    /// it is, as Kotlin types `copied()`. Unknown for one whose parameters aren't typed (`{ a, b -> … }`, one taking
+    /// `it`: `took_it` where it has been written, else as its body tells).
+    pub(crate) fn lambda_value_ty(&self, l: &Lambda, took_it: Option<bool>) -> Ty {
+        let params: Option<Vec<Ty>> = match &l.params {
+            Some(ps) => ps.iter().map(|p| p.ty.as_ref().map(|t| self.ty_of(t))).collect(),
+            None => (!took_it.unwrap_or_else(|| names_it(&l.body))).then(Vec::new),
+        };
+        let Some(params) = params else { return Ty::Unknown };
+        let ret = match self.peek_lambda(l, None, None) {
+            Ty::Unit => Ty::Unknown,
+            t => t,
+        };
+        Ty::Fun(Box::new(super::resolve::FunTy { params, ret, receiver: None, suspend: false, shared: false }))
+    }
+
+    /// (stage 20) What `a ?: b` is, `lhs` the type of `a`: see [`ElvisJoin`]. The one place Kotlin's rule for it is
+    /// written: what is written ([`elvis`](Self::elvis)) and what inference sees ([`peek_ty`](Self::peek_ty)) agree.
+    pub(crate) fn elvis_join(&self, lhs: &Ty, rhs: &Expr) -> (Ty, ElvisJoin) {
+        let a = lhs.non_null();
+        if diverges(rhs) {
+            return (a, ElvisJoin::Same);
+        }
+        let b = self.peek_ty(rhs);
+        let nullable = b.is_nullable();
+        let b = b.non_null();
+        let (value, join) = if a == Ty::Unknown {
+            // (the left side's type not told: the other's, as far as that tells)
+            (b, ElvisJoin::Same)
+        } else if let (Ty::Named(_, _), Ty::Named(y, _)) = (&a, &b)
+            && let Some(t) = self.common_api_interface(&[a.clone(), Ty::named(y)])
+        {
+            let ptr = if trait_object(&t) == Some("Arc") { "Arc" } else { "Rc" };
+            (Ty::Named(ptr.into(), vec![Ty::named(&t)]), ElvisJoin::Shared(t))
+        } else if !nullable
+            && !matches!(&rhs.kind, ExprKind::Number(n) if n.kind == NumberKind::Int)
+            && let Some(w) = wider_number(&a, &b)
+            && int_conversion(&a, &w).is_some()
+            && int_conversion(&b, &w).is_some()
+        {
+            (w.clone(), ElvisJoin::Wider(b, w))
+        } else if !nullable && self.collection_coerces(&b, &a) {
+            (a.clone(), ElvisJoin::RightAsLeft(b))
+        } else if !nullable && self.collection_coerces(&a, &b) {
+            let to = fill_unknown(b, &a.element());
+            (to.clone(), ElvisJoin::LeftAsRight(to))
+        } else {
+            (a, ElvisJoin::Same)
+        };
+        (if nullable { value.nullable() } else { value }, join)
     }
 
     /// The type of a block's value (its last expression), the locals it declares before it known as far as their
@@ -3595,7 +3660,21 @@ impl Gen<'_, '_> {
                 let t = self.peek_method_call(r, &name.name, type_args, args, trailing);
                 if *safe { t.nullable() } else { t }
             }
-            _ => Ty::Unknown,
+            // ((stage 20) a function value called where it is written — `{ files().size }()`, `(pick)(x)` —: its result)
+            _ => {
+                let mut value = callee;
+                while let ExprKind::Paren(x) | ExprKind::Annotated { expr: x, .. } = &value.kind {
+                    value = x;
+                }
+                let f = match &value.kind {
+                    ExprKind::Lambda(l) => self.lambda_value_ty(l, None),
+                    _ => self.peek_ty(value).non_null(),
+                };
+                match f {
+                    Ty::Fun(f) => f.ret,
+                    _ => Ty::Unknown,
+                }
+            }
         }
     }
 
@@ -3825,7 +3904,6 @@ pub(crate) fn choose_overload(
         overloads
     };
     let any_float = args.iter().any(|a| a.1.is_float());
-    let long = args.len() == 1 && args[0].1 == Ty::Long;
     // (`exact`: an argument of a type known is one of the parameter's — a `Float` isn't a `Color`)
     let takes = |o: &&'static index::Item, exact: bool| {
         o.params.len() == args.len()
@@ -3833,16 +3911,32 @@ pub(crate) fn choose_overload(
                 name.is_none_or(|n| p.answers_to(n))
                     && match Ty::from_rust(p.ty) {
                         Ty::Float => any_float,
-                        Ty::Int => !any_float,
-                        Ty::Long => long,
-                        // (an offset's `usize`: Kotlin's Int there — `TextRange(0, 3)`)
-                        Ty::OtherInt(_) => !any_float && !long,
+                        // (an integer of any type: converted where it isn't the parameter's — an offset's `usize`
+                        // is Kotlin's Int there, `TextRange(0, 3)`)
+                        Ty::Int | Ty::Long | Ty::OtherInt(_) => !any_float,
                         Ty::Named(n, _) if exact => *given == Ty::Unknown || given.owner() == Some(n.as_str()),
                         _ => true,
                     }
             })
     };
-    overloads.iter().find(|o| takes(o, true)).or_else(|| overloads.iter().find(|o| takes(o, false))).copied()
+    // ((stage 20, Konrul's) of those that take them, the one whose parameters are the most arguments' own number
+    // types, as Kotlin chooses — `Color(argb)` of a `Long` is `Color(color: Long)`, of a `ULong` `Color(value:
+    // ULong)`: the first one, `Color(color: Int)`, had the value checked into an `Int` it doesn't fit —, the first
+    // declared of equals)
+    let own = |o: &&'static index::Item| {
+        args.iter().zip(o.params).filter(|((_, given), p)| given.is_number() && *given == Ty::from_rust(p.ty)).count()
+    };
+    let best = |exact: bool| {
+        let mut best: Option<(usize, &'static index::Item)> = None;
+        for o in overloads.iter().filter(|o| takes(o, exact)) {
+            let n = own(o);
+            if best.is_none_or(|(most, _)| n > most) {
+                best = Some((n, o));
+            }
+        }
+        best.map(|(_, o)| o)
+    };
+    best(true).or_else(|| best(false))
 }
 
 /// What an overloaded constructor `f` gives through `chosen`: that overload's impl's associated type, its type
@@ -3903,6 +3997,20 @@ fn lent_binds(ty: &Ty) -> TypeBinds {
         binds.insert("Self::V".to_string(), (*v).clone());
     }
     binds
+}
+
+/// Whether a lambda's body names `it` itself, not in a lambda inside it (whose own `it` that is, as far as the text
+/// tells).
+fn names_it(body: &Block) -> bool {
+    let mut inner: Vec<Loc> = Vec::new();
+    let mut its: Vec<Loc> = Vec::new();
+    super::generics::walk_block(body, &mut |e| match &e.kind {
+        ExprKind::Lambda(l) => inner.push(l.loc),
+        ExprKind::Call { trailing_lambda: Some(l), .. } => inner.push(l.loc),
+        ExprKind::Name(n) if n.name == "it" => its.push(e.loc),
+        _ => {}
+    });
+    its.iter().any(|at| !inner.iter().any(|l| l.start <= at.start && at.end <= l.end))
 }
 
 /// `t` with what it leaves unknown made `with`.

@@ -438,6 +438,11 @@ impl Platform for HeadlessPlatform {
         self.with_window(|w| w.title = title.to_string());
     }
 
+    fn set_clip_entry_from_another_app(&mut self, entry: Option<ClipEntry>) -> bool {
+        self.shared.set_clip_entry_from_another_app(entry);
+        true
+    }
+
     /// As a window manager would: told back (minimized, restored).
     fn set_minimized(&mut self, minimized: bool) {
         let mut was = false;

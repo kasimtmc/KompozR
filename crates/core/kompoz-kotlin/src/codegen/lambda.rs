@@ -426,6 +426,7 @@ impl Gen<'_, '_> {
             }
             None => body,
         };
+        self.lambda_took_it = implicit_it.as_ref().is_some_and(|(used, _)| used.get());
         if let Some((used, one)) = implicit_it {
             let t = typed(first_input);
             if used.get() {

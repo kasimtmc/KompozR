@@ -1,32 +1,34 @@
 error: kompoz: tests/compile-fail/parse_error.kr:6:20: expected a type, found `)`
- --> tests/compile-fail/file_errors.rs:7:14
+ --> $DIR/parse_error.kr:6:20
   |
-7 | kompoz_file!("tests/compile-fail/parse_error.kr");
-  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+6 | fun Greeting(name: ) {
+  |                    ^
 
 error: kompoz: tests/compile-fail/parse_error.kr:12:9: a type alias can't be local (Kotlin's rule): declare it at the top level
- --> tests/compile-fail/file_errors.rs:7:14
-  |
-7 | kompoz_file!("tests/compile-fail/parse_error.kr");
-  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  --> $DIR/parse_error.kr:12:9
+   |
+12 |         typealias Name = String
+   |         ^^^^^^^^^
 
 error: kompoz: `tests/compile-fail/old_name.kt`: KompozR's Kotlin files are `.kr` now: rename it to `tests/compile-fail/old_name.kr`
-  --> tests/compile-fail/file_errors.rs:11:14
+  --> $DIR/file_errors.rs:14:14
    |
-11 | kompoz_file!("tests/compile-fail/old_name.kt");
+14 | kompoz_file!("tests/compile-fail/old_name.kt");
    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0308]: mismatched types
- --> tests/compile-fail/file_errors.rs:9:14
-  |
-9 | kompoz_file!("tests/compile-fail/type_error.kr");
-  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  |              |
-  |              expected `i32`, found `String`
-  |              arguments to this method are incorrect
-  |
+  --> $DIR/type_error.kr:12:11
+   |
+12 |     Count("üç")
+   |           ^^^^
+   |           |
+   |           expected `i32`, found `String`
+   |           arguments to this method are incorrect
+   |
 note: method defined here
- --> tests/compile-fail/file_errors.rs:9:14
-  |
-9 | kompoz_file!("tests/compile-fail/type_error.kr");
-  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  --> $DIR/type_error.kr:6:11
+   |
+ 5 | @Kompozable
+   | -
+ 6 | fun Count(n: Int) {
+   |           ^

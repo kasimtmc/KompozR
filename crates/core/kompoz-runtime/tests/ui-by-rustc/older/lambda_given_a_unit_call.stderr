@@ -1,0 +1,51 @@
+error[E0277]: kompoz: this call's value, `()`, is given where a lambda goes: in braces it is the lambda's body
+  --> tests/ui-by-rustc/older/lambda_given_a_unit_call.rs:12:23
+   |
+ 6 | #[kompozable]
+   | ------------- required by a bound introduced by this call
+...
+12 |     Button(on_click = save());
+   |                       ^^^^ the call runs here, once, and its `()` is given as the lambda
+   |
+   = help: the trait `kompoz_runtime::__private::NotUnitForLambda` is not implemented for `kompoz_runtime::__private::UnitGiven`
+   = note: a call given to a lambda parameter is its value (a function making the lambda); write `on_click = { vm.save() }` (Kotlin's `onClick = { vm.save() }`) for a lambda calling it
+note: required by a bound in `kompoz_runtime::__private::lambda_arg_check`
+  --> src/private.rs
+   |
+   | pub fn lambda_arg_check<K: NotUnitForLambda>(_: K) {}
+   |                            ^^^^^^^^^^^^^^^^ required by this bound in `lambda_arg_check`
+
+error[E0277]: expected an `Fn()` closure, found `()`
+  --> tests/ui-by-rustc/older/lambda_given_a_unit_call.rs:12:23
+   |
+12 |     Button(on_click = save());
+   |            --------   ^^^^ expected an `Fn()` closure, found `()`
+   |            |
+   |            required by a bound introduced by this call
+   |
+   = help: the trait `Fn()` is not implemented for `()`
+   = note: wrap the `()` in a closure with no arguments: `|| { /* code */ }`
+note: required by a bound in `__kz_Button_Builder::<P0>::on_click`
+  --> tests/ui-by-rustc/older/lambda_given_a_unit_call.rs:9:30
+   |
+ 9 |     fn Button(on_click: impl Fn() + 'static) {
+   |                              ^^^^ required by this bound in `__kz_Button_Builder::<P0>::on_click`
+
+error[E0599]: the method `__call` exists for struct `__kz_Button_Builder<kompoz_runtime::__private::Set<()>>`, but its trait bounds were not satisfied
+  --> tests/ui-by-rustc/older/lambda_given_a_unit_call.rs:12:5
+   |
+ 8 |     #[kompozable]
+   |     ------------- method `__call` not found for this struct
+...
+12 |     Button(on_click = save());
+   |     ^^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+note: the following trait bounds were not satisfied:
+      `(): Fn<()>`
+      `(): FnOnce<()>`
+  --> tests/ui-by-rustc/older/lambda_given_a_unit_call.rs:9:30
+   |
+ 8 |     #[kompozable]
+   |     -------------
+ 9 |     fn Button(on_click: impl Fn() + 'static) {
+   |                              ^^^^ unsatisfied trait bound introduced here

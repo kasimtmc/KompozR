@@ -1,0 +1,110 @@
+// (Konrul's tray panel) what is copied, read through a lambda local whose body ends in `?: listOf()`: called
+// as a state's first value, from an effect and from a key handler.
+@Kompozable
+fun ClipPanel(app: ClipApp) {
+    val system = app.clipboard()
+    val copiedFiles = { system.getClipEntryNow()?.files() ?: listOf() }
+    var copied by remember { mutableStateOf(copiedFiles()) }
+    LaunchedEffect(app.round()) {
+        copied = copiedFiles()
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Column(modifier = Modifier.focusRequester(focus).focusable().onKeyEvent { e ->
+        if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || e.key != Key.V) false
+        else {
+            val files = copiedFiles()
+            if (files.isNotEmpty()) {
+                app.sendFiles("phone", files)
+                app.say(if (files.size == 1) filled("1 file to {}", "phone") else filled("{} files to {}", files.size, "phone"))
+            }
+            true
+        }
+    }) {
+        Text("copied ${copied.size}")
+        ClipDevice(app, copied)
+    }
+}
+
+@Kompozable
+fun ClipDevice(app: ClipApp, copied: List<String>) {
+    if (copied.isNotEmpty()) {
+        TextButton(onClick = { app.sendFiles("device", copied) }) { Text("send") }
+    }
+}
+
+// ---- `?:` as a function's result: the other side an empty collection, a text, a number ----
+fun filesOr(c: FakeClipboard): List<String> = c.getClipEntryNow()?.files() ?: listOf()
+fun filesOrEmpty(c: FakeClipboard): List<String> = c.getClipEntryNow()?.files() ?: emptyList()
+fun filesOrMutable(c: FakeClipboard): List<String> = c.getClipEntryNow()?.files() ?: mutableListOf()
+fun filesInferred(c: FakeClipboard) = c.getClipEntryNow()?.files() ?: listOf()
+fun namesOr(c: FakeClipboard): List<String> = c.getClipEntryNow()?.names() ?: listOf()
+fun namesInferred(c: FakeClipboard) = c.getClipEntryNow()?.names() ?: emptyList()
+fun editableOr(c: FakeClipboard): MutableList<String> = c.getClipEntryNow()?.editable() ?: mutableListOf()
+fun sizesOr(c: FakeClipboard): Map<String, Int> = c.getClipEntryNow()?.sizes() ?: mapOf()
+fun sizesOrEmpty(c: FakeClipboard) = c.getClipEntryNow()?.sizes() ?: emptyMap()
+fun kindsOr(c: FakeClipboard): Set<String> = c.getClipEntryNow()?.kinds() ?: setOf()
+fun kindsOrEmpty(c: FakeClipboard) = c.getClipEntryNow()?.kinds() ?: emptySet()
+fun labelOr(c: FakeClipboard): String = c.getClipEntryNow()?.label() ?: ""
+fun labelInferred(c: FakeClipboard) = c.getClipEntryNow()?.label() ?: ""
+fun textOr(c: FakeClipboard): String = c.getClipEntryNow()?.text() ?: ""
+fun firstOr(c: FakeClipboard): String = c.getClipEntryNow()?.firstFile() ?: ""
+fun countOr(c: FakeClipboard): Int = c.getClipEntryNow()?.count() ?: 0
+fun countInferred(c: FakeClipboard) = c.getClipEntryNow()?.count() ?: 0
+fun totalOr(c: FakeClipboard): ULong = c.getClipEntryNow()?.total() ?: 0uL
+// (the other side nullable too: the value nullable still)
+fun textOrOther(c: FakeClipboard, other: String?) = c.getClipEntryNow()?.text() ?: other
+
+// ---- the same in lambdas kept in locals: expression bodies ----
+fun expressionLambdas(c: FakeClipboard, app: ClipApp) {
+    val files = { c.getClipEntryNow()?.files() ?: listOf() }
+    val empty = { c.getClipEntryNow()?.files() ?: emptyList() }
+    val names = { c.getClipEntryNow()?.names() ?: listOf() }
+    val editable = { c.getClipEntryNow()?.editable() ?: mutableListOf() }
+    val sizes = { c.getClipEntryNow()?.sizes() ?: mapOf() }
+    val kinds = { c.getClipEntryNow()?.kinds() ?: setOf() }
+    val label = { c.getClipEntryNow()?.label() ?: "" }
+    val text = { c.getClipEntryNow()?.text() ?: "" }
+    val first = { c.getClipEntryNow()?.firstFile() ?: "" }
+    val count = { c.getClipEntryNow()?.count() ?: 0 }
+    val total = { c.getClipEntryNow()?.total() ?: 0uL }
+    val other = { c.getClipEntryNow()?.text() ?: c.getClipEntryNow()?.firstFile() }
+    app.say(filled("{} {} {} {}", files().size, empty().size, names().size, editable().size))
+    app.say(filled("{} {}", sizes().size, kinds().size))
+    app.say(filled("{}|{}|{}|{}", label(), text(), first(), other()))
+    app.say(filled("{} {}", count() + 1, total()))
+    app.sendFiles("files", files())
+    app.sendFiles("names", names())
+    // (called from lambdas in it)
+    val sum = { listOf(1, 2).map { it + files().size + count() }.sum() }
+    app.say(filled("{}", sum()))
+    listOf("each").forEach { to -> app.sendFiles(to, empty()) }
+}
+
+// ---- block bodies ----
+fun blockLambdas(c: FakeClipboard, app: ClipApp) {
+    val files = {
+        val entry = c.getClipEntryNow()
+        entry?.files() ?: listOf()
+    }
+    val picked = {
+        val now = c.getClipEntryNow()?.files() ?: listOf()
+        if (now.isNotEmpty()) now else listOf("nothing")
+    }
+    val label = {
+        val entry = c.getClipEntryNow()
+        entry?.label() ?: ""
+    }
+    val count = {
+        val entry = c.getClipEntryNow()
+        entry?.count() ?: 0
+    }
+    val sizes = {
+        val entry = c.getClipEntryNow()
+        entry?.sizes() ?: mapOf()
+    }
+    app.say(filled("{} {} {} {} {}", files().size, picked().size, label().length, count() - 1, sizes().size))
+    app.sendFiles("picked", picked())
+    val inner = { { files().size + picked().size }() }
+    app.say(filled("{}", inner()))
+}

@@ -326,6 +326,9 @@ kompoz_platform::link_libraries!(kompoz_pip);
 #[cfg(feature = "gles")]
 kompoz_platform::link_libraries!(kompoz_gpu_gles);
 
+/// What `kompoz_file!` has rustc read a `.kr` file as (its mirror, written under the target directory).
+#[doc(hidden)]
+pub use kompoz_kotlin_macro::__kompoz_kr;
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 /// (stage 20) The crate's app icon at build time (a PNG its manifest's `[package.metadata.kompoz] icons` names, else
 /// `icons/*.png`; empty without one): `App::new(title).icon_bytes(kompoz::app_icon!())`.

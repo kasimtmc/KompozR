@@ -787,3 +787,8 @@ harness = false
 [[test]]
 name = "kotlin_app_ints"
 harness = false
+
+# (stage 20) `?:` with an empty collection or a literal as its other side, in lambda locals and results (Konrul's).
+[[test]]
+name = "kotlin_elvis_lambdas"
+harness = false

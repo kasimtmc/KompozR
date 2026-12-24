@@ -14,7 +14,12 @@
 //! `option+` and `cmd+` too; enter,
 //! backspace, escape, tab, space, up, down, left, right, home, end, delete, pageup, pagedown, a letter, a digit,
 //! f1–f24, and (stage 19) `=`, `+`, `-`, `,`, `.`, `/`, `` ` ``, `[`, `]`, `'`, `\`: `key ctrl+=`, `key ctrl+-`),
-//! `resize w h` (window points), `shot path.png`, `quit`. (stage 19) The mouse's commands — `click`, `rclick`, `mclick`,
+//! `resize w h` (window points), `shot path.png`, `quit`; (stage 20) the clipboard as another app would fill it, on
+//! the headless platform only (elsewhere the command is an error in the log and the system's clipboard is left as it
+//! is): `clipfiles path path…` (files copied in a file manager: a `text/uri-list` of their `file://` URIs; a path
+//! with blanks in double quotes, `clipfiles "/tmp/a b.png" /tmp/c.txt`), `cliptext text` (the rest of the line, as
+//! `type`'s), `cliphtml html` (`text/html`, and its text as `text/plain`), `clipclear` (nothing on it).
+//! (stage 19) The mouse's commands — `click`, `rclick`, `mclick`,
 //! `down`, `up`, `move`, `drag`, `mdrag`, `wheel` — take the modifier keys held as their first word
 //! (`click ctrl 70 70`, `click ctrl+shift 70 70`, `wheel ctrl 70 70 1`): they are held for that command alone, a click
 //! with them is the mouse's (the button's press and release, as a Ctrl+click is), not a touch's; `@Title: command` runs `command` in the app's
@@ -118,6 +123,11 @@ pub(crate) enum Command {
     Held(KeyModifiers, Box<Command>),
     Resize(i32, i32),
     Shot(String),
+    /// (stage 20) The clipboard filled as another app would (the headless platform's): files, a text, HTML, nothing.
+    ClipFiles(Vec<String>),
+    ClipText(String),
+    ClipHtml(String),
+    ClipClear,
     Quit,
     Unknown(String),
 }
@@ -151,6 +161,20 @@ impl<'a> Words<'a> {
         let x = self.number();
         let y = self.number();
         Offset::new(x, y)
+    }
+
+    /// (stage 20) A word, or what double quotes hold (`"/tmp/a b.png"`: a path with blanks in it). There are no
+    /// escapes: the next quote ends it (one never closed: the rest of the line), and a `;` ends the command as
+    /// everywhere.
+    fn quoted(&mut self) -> Option<String> {
+        let rest = &self.line[self.at..];
+        let start = rest.len() - rest.trim_start().len();
+        let Some(held) = rest[start..].strip_prefix('"') else {
+            return self.next().map(str::to_string);
+        };
+        let end = held.find('"');
+        self.at += start + 1 + end.map_or(held.len(), |e| e + 1);
+        Some(held[..end.unwrap_or(held.len())].to_string())
     }
 
     /// The rest of the line from its next word on.
@@ -250,6 +274,10 @@ pub(crate) fn parse_command(line: &str) -> Option<Command> {
             Command::Resize(width, w.number())
         }
         "shot" => Command::Shot(w.next().unwrap_or("").to_string()),
+        "clipfiles" => Command::ClipFiles(std::iter::from_fn(|| w.quoted()).collect()),
+        "cliptext" => Command::ClipText(w.rest()),
+        "cliphtml" => Command::ClipHtml(w.rest()),
+        "clipclear" => Command::ClipClear,
         "quit" => Command::Quit,
         other => Command::Unknown(other.to_string()),
     })
@@ -348,6 +376,22 @@ mod tests {
         let script = Script::parse("wait 30;click 70 70; ;shot shot.png;quit");
         assert_eq!(script.commands.len(), 4);
         assert!(script.enabled() && script.running());
+    }
+
+    #[test]
+    fn the_clipboards_commands() {
+        let files = |paths: &[&str]| Some(Command::ClipFiles(paths.iter().map(|p| p.to_string()).collect()));
+        assert_eq!(parse_command("clipfiles /tmp/a.png /tmp/b.txt"), files(&["/tmp/a.png", "/tmp/b.txt"]));
+        assert_eq!(
+            parse_command(r#" clipfiles "/tmp/a b.png"  C:\Users\x\c.txt "rel/d e" "#),
+            files(&["/tmp/a b.png", r"C:\Users\x\c.txt", "rel/d e"])
+        );
+        assert_eq!(parse_command(r#"clipfiles "/tmp/never closed"#), files(&["/tmp/never closed"]));
+        assert_eq!(parse_command("clipfiles \"\""), files(&[""]));
+        assert_eq!(parse_command("clipfiles"), files(&[]));
+        assert_eq!(parse_command("cliptext  merhaba \"dünya\" "), Some(Command::ClipText("merhaba \"dünya\" ".into())));
+        assert_eq!(parse_command("cliphtml <b>kalın</b> yazı"), Some(Command::ClipHtml("<b>kalın</b> yazı".into())));
+        assert_eq!(parse_command("clipclear"), Some(Command::ClipClear));
     }
 
     #[test]
