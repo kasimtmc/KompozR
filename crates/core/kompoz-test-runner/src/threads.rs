@@ -13,7 +13,8 @@
 pub(crate) type ThreadId = i32;
 #[cfg(target_os = "macos")]
 pub(crate) type ThreadId = usize;
-#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+// (the web has no watchdog: no thread is named there)
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_family = "wasm")))]
 pub(crate) type ThreadId = ();
 
 /// Ends the program at once: no `atexit` handler nor a library's static destructor runs (one of them may wait for
