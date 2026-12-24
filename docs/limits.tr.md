@@ -1133,7 +1133,8 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 ## Ses çıkışı (AudioTrack)
 
 PulseAudio'nun boş çıkışında ve sürekli tümleştirme makinelerinin çıkışlarında duyuldu (Windows ve macOS makinelerinde
-çıkış olmayabilir: sınama bunu söyler ve geçer); gerçek bir telefonda ya da Android öykünücüsünün sesinde hiç denenmedi.
+çıkış olmayabilir: sınama bunu söyler ve geçer); gerçek bir telefonda da denendi (2026-12-25: aygıt sınaması ve
+AAudio'dan temiz duyulan bir ton); Android öykünücüsünün sesinde hiç denenmedi.
 
 - Yalnızca `MODE_STREAM` vardır: `MODE_STATIC` (bir kez yüklenen bütün bir ses), `ByteBuffer` ile yazma, işaretler,
   dönemsel konumlar, döngü noktaları ve `setPlaybackRate` yoktur. Doğrusal PCM dışındaki kodlamalar (AC-3, Opus, …)
@@ -1383,7 +1384,8 @@ Android telefon).
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
   çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi.
-- VS Code: eklenti birim testleriyle sınanır; bildirimleri çalışan bir düzenleyicide görülmedi.
+- VS Code: eklenti birim testleriyle sınanır; renklendirmesi ve tamamlaması çalışan bir VS Code'da kullanıldı
+  (2026-12-25), bildirimleri orada görülmedi.
 - Kate: `.kr` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
 - kompoz-lsp: (aşama 20) tamamlama, yazılana en iyi uyan 150 öğeyi verir ve daha çok yazıldıkça düzenleyicinin
   yeniden sormasını ister (`isIncomplete`). Ön yüklemenin, kendi adında bir işlevi ya da kurucusu olmayan türlerini

@@ -1077,7 +1077,8 @@ patterns' translation to each platform's form is tested, how they feel is not.
 ## The sound output (AudioTrack)
 
 Heard through PulseAudio's null sink and each CI runner's output (the Windows and macOS runners may have none: the test
-says so and skips); never on a real phone or on an Android emulator's sound.
+says so and skips), and on a real phone (2026-12-25: the device test and a tone heard clean through AAudio); never
+on an Android emulator's sound.
 
 - Only `MODE_STREAM`: `MODE_STATIC` (a whole sound loaded once), `ByteBuffer` writes, markers, periodic positions,
   loop points and `setPlaybackRate` are not there. Encodings other than linear PCM (AC-3, Opus, …) are refused.
@@ -1313,7 +1314,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
   its notifications and preview pane have not been seen in a running IDE.
-- VS Code: the extension is tested with its unit tests; its notifications have not been seen in a running editor.
+- VS Code: the extension is tested with its unit tests; its highlighting and completion were used in a running
+  VS Code (2026-12-25), its notifications have not been seen there.
 - Kate: the routing of `.kr` files to the KompozR highlighting has not been verified in a running Kate.
 - kompoz-lsp: (stage 20) completion gives the 150 best matches of what is typed and has the editor ask again as
   more is typed (`isIncomplete`). It doesn't offer the prelude's types that have no function or constructor of
