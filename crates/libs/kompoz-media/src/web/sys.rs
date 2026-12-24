@@ -41,15 +41,6 @@ mod imports {
         pub(super) fn web_media_drop(media: u32);
         pub(super) fn web_media_effects(media: u32, gain_db: f64, bands: *const u8, length: usize);
         pub(super) fn web_media_level(media: u32) -> f64;
-        pub(super) fn web_sound_open(rate: u32, channels: u32) -> u32;
-        pub(super) fn web_sound_queue(sound: u32, samples: *const f32, frames: u32);
-        pub(super) fn web_sound_ahead(sound: u32) -> f64;
-        pub(super) fn web_sound_time(sound: u32) -> f64;
-        pub(super) fn web_sound_run(sound: u32, running: u32);
-        pub(super) fn web_sound_flush(sound: u32);
-        pub(super) fn web_sound_latency(sound: u32) -> f64;
-        pub(super) fn web_sound_close(sound: u32);
-        pub(super) fn web_sound_target() -> f64;
         pub(super) fn web_media_thumbnail(
             id: u32,
             uri: *const u8,
@@ -217,65 +208,6 @@ pub fn media_level(media: u32) -> Option<f32> {
     // SAFETY: a number.
     let level = unsafe { imports::web_media_level(media) };
     (!level.is_nan()).then_some(level as f32)
-}
-
-// ---- (stage 18) KompozR's own sound ---------------------------------------------------------------------------------
-
-/// An `AudioContext` of `rate` Hz for `channels` channels' frames: its handle (0: none could be made).
-pub fn sound_open(rate: u32, channels: u32) -> u32 {
-    // SAFETY: numbers.
-    unsafe { imports::web_sound_open(rate, channels) }
-}
-
-/// `samples` (interleaved, the context's channels) played after what is scheduled.
-pub fn sound_queue(sound: u32, samples: &[f32], channels: usize) {
-    let frames = (samples.len() / channels.max(1)) as u32;
-    // SAFETY: the import reads `frames × channels` floats at the pointer, before it returns.
-    unsafe { imports::web_sound_queue(sound, samples.as_ptr(), frames) }
-}
-
-/// The seconds scheduled and not yet played; none while the context doesn't run.
-pub fn sound_ahead(sound: u32) -> Option<f64> {
-    // SAFETY: a number.
-    let ahead = unsafe { imports::web_sound_ahead(sound) };
-    (ahead >= 0.0).then_some(ahead)
-}
-
-/// The context's time (seconds); none while it doesn't run.
-pub fn sound_time(sound: u32) -> Option<f64> {
-    // SAFETY: a number.
-    let time = unsafe { imports::web_sound_time(sound) };
-    (time >= 0.0).then_some(time)
-}
-
-/// Resumes or suspends the context.
-pub fn sound_run(sound: u32, running: bool) {
-    // SAFETY: numbers.
-    unsafe { imports::web_sound_run(sound, running as u32) }
-}
-
-/// Stops what is scheduled.
-pub fn sound_flush(sound: u32) {
-    // SAFETY: a number.
-    unsafe { imports::web_sound_flush(sound) }
-}
-
-/// The context's latency and its output's, in seconds.
-pub fn sound_latency(sound: u32) -> f64 {
-    // SAFETY: a number.
-    unsafe { imports::web_sound_latency(sound) }
-}
-
-/// Closes the context.
-pub fn sound_close(sound: u32) {
-    // SAFETY: a number.
-    unsafe { imports::web_sound_close(sound) }
-}
-
-/// (stage 18) How far ahead KompozR's sound is to be scheduled (seconds): further while the page is hidden.
-pub fn sound_target() -> f64 {
-    // SAFETY: an import of no arguments.
-    unsafe { imports::web_sound_target() }
 }
 
 /// One of the element's settings: 0 the volume, 1 the rate, 2 the loop (0 or 1), 3 the pitch kept (0 or 1), 4 the
