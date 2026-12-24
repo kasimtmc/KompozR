@@ -1,16 +1,14 @@
-//! The wallpaper's colors: KDE Plasma's config read, and the wallpaper followed as it
-//! changes, from a KDE config of the tests' own in a scratch config directory, changed as KConfig does; the desktop's
-//! services stopped at once while a big wallpaper's palette is still being worked out. One thread, in sequence.
+//! The wallpaper's colors on Linux: KDE Plasma's config read, and the wallpaper followed as it changes, from a KDE
+//! config of the tests' own in a scratch config directory, changed as KConfig does; the watch stopped at once while a
+//! big wallpaper's palette is still being worked out. One thread, in sequence. (Stage 20 U2: kompoz-platform's
+//! until then.)
 
 #[cfg(target_os = "linux")]
 mod linux {
     use kompoz_graphics::Color;
     use kompoz_graphics::material_color::hct::Hct;
     use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
-    use kompoz_platform::linux::atspi::AtspiOptions;
-    use kompoz_platform::linux::desktop::{DesktopOptions, DesktopServices};
-    use kompoz_platform::linux::portal::PortalOptions;
-    use kompoz_platform::linux::wallpaper::{WallpaperColors, WallpaperOptions, kde_wallpaper_from_config, palette_of};
+    use kompoz_wallpaper_colors::linux::{WallpaperColors, WallpaperOptions, kde_wallpaper_from_config, palette_of};
     use std::path::Path;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -146,7 +144,7 @@ PreviewImage=/ignored.png
 
     /// The wallpaper changed while the app runs: told by inotify, once the change settled.
     pub fn wallpaper_changes_are_followed() {
-        let home = std::env::temp_dir().join(format!("kompoz-platform-tests-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("kompoz-wallpaper-tests-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
         let (red, blue, blue2) = (home.join("red.bmp"), home.join("blue.bmp"), home.join("blue2.bmp"));
@@ -207,7 +205,7 @@ PreviewImage=/ignored.png
     /// most of it in one call): the desktop's services stop at once all the same, the palette never told. And the
     /// wallpaper changed meanwhile: the new one's palette comes without waiting for the big one's.
     pub fn stopping_never_waits_for_a_palette() {
-        let home = std::env::temp_dir().join(format!("kompoz-platform-stop-tests-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("kompoz-wallpaper-stop-tests-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
         let big = home.join("big.bmp");
@@ -226,20 +224,17 @@ PreviewImage=/ignored.png
 
         let notified = Arc::new(AtomicUsize::new(0));
         let n = notified.clone();
-        let mut desktop = DesktopServices::new();
-        let options = DesktopOptions {
-            portal: PortalOptions { address: None, accent: false },
-            atspi: AtspiOptions { forced: Some(false), ..AtspiOptions::default() },
-            wallpaper: WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: true },
-            global_menu: None,
-        };
-        let wake = Arc::new(move || {
-            n.fetch_add(1, Ordering::SeqCst);
-        });
-        desktop.start_with("Test app", wake, options);
+        let options = WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: true };
+        let watch = WallpaperColors::new(
+            false,
+            Arc::new(move || {
+                n.fetch_add(1, Ordering::SeqCst);
+            }),
+            options,
+        );
         std::thread::sleep(Duration::from_millis(100)); // (its palette being worked out)
         let t0 = Instant::now();
-        desktop.stop();
+        drop(watch);
         let stopping = t0.elapsed();
         println!("  stopped in {stopping:?}");
         assert!(stopping < Duration::from_millis(100), "stopping took {stopping:?}");

@@ -41,8 +41,8 @@ pub trait ComponentActivity: ActivityOwners + 'static {
     fn component_activity_impl(&self) -> &ComponentActivityImpl;
 
     /// Enters picture-in-picture with `params` (Android's `enterPictureInPictureMode`): whether the system did
-    /// (false where there is none: an activity of no window, the platforms other than Android, a manifest without
-    /// `supportsPictureInPicture`). The activity's own parameters are these from now on.
+    /// (false where there is none: an activity of no window, an app without the kompoz-pip library, a platform
+    /// without it, a manifest without `supportsPictureInPicture`). The activity's own parameters are these from now on.
     fn enter_picture_in_picture_mode(&self, params: &PictureInPictureParams) -> bool {
         let base = self.component_activity_impl();
         base.params.borrow_mut().copy_only_set(params);

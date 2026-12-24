@@ -80,7 +80,6 @@ struct Environment {
     view_configuration: ViewConfiguration,
     strings: Strings,
     dynamic_palette: Option<DynamicTonalPalette>,
-    wallpaper_palette: Option<DynamicTonalPalette>,
     /// (stage 17 V7) LocalHdrCapabilities': the window's display's.
     hdr: HdrCapabilities,
     /// (stage 15 closing) LocalConfiguration's and LocalContext's: the platform's own (Android's), else the
@@ -426,7 +425,6 @@ impl KompozHost {
             view_configuration: ViewConfiguration::default(),
             strings: Strings::english(),
             dynamic_palette: None,
-            wallpaper_palette: None,
             hdr: HdrCapabilities::default(),
             configuration: ConfigurationValues::defaults(),
         });
@@ -585,7 +583,7 @@ impl KompozHost {
                 LocalUiMediaScope.provides(media.clone()),
                 LocalStrings.provides(env.strings.clone()),
                 LocalDynamicTonalPalette.provides(env.dynamic_palette),
-                LocalWallpaperTonalPalette.provides(env.wallpaper_palette),
+                LocalWallpaperTonalPalette.provides(crate::platform::wallpaper_tonal_palette()),
                 LocalHdrCapabilities.provides(env.hdr.clone()),
                 LocalTextToolbar.provides_unequal(text_toolbar.clone()),
                 LocalAccessibilityManager.provides_unequal(Some(accessibility_manager.clone())),
@@ -1751,11 +1749,6 @@ impl KompozHost {
     /// What HDR the window's display shows, as the platform said.
     pub fn hdr_capabilities(&self) -> HdrCapabilities {
         self.environment.peek().hdr
-    }
-
-    /// Palettes made from the wallpaper's colors (LocalWallpaperTonalPalette).
-    pub fn set_wallpaper_tonal_palette(&self, palette: Option<DynamicTonalPalette>) {
-        self.update_environment(|e| e.wallpaper_palette = palette);
     }
 
     /// The device as the media scope tells it: the pointer, the keyboard, a microphone and a

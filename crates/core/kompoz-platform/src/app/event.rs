@@ -313,10 +313,10 @@ pub enum Event {
     OwnDragEnded {
         action: Option<DragAndDropTransferAction>,
     },
-    // Things learned on other threads: the desktop's accent color, the wallpaper's colors, an assistive
-    // technology's requests (the platform's own: Platform::handled acts on them).
+    // Things learned on other threads: the desktop's accent color, the system's colors (Android 12's, as the
+    // wallpaper changes), an assistive technology's requests (the platform's own: Platform::handled acts on them).
     AccentChanged,
-    WallpaperChanged,
+    SystemColorsChanged,
     AccessibilityRequest,
     /// The activity entered or left picture-in-picture (Android's): the host's activity told.
     PictureInPictureModeChanged {

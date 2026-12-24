@@ -574,7 +574,7 @@ fn palettes_reach_their_locals() {
     let palette = DynamicTonalPalette::from_seed(Color::from_argb(0xff3366cc));
     rule.host().set_dynamic_tonal_palette(Some(palette));
     rule.wait_for_idle();
-    rule.host().set_wallpaper_tonal_palette(Some(palette));
+    kompoz_ui::platform::set_wallpaper_tonal_palette(Some(palette));
     rule.wait_for_idle();
     rule.host().set_dynamic_tonal_palette(Some(palette)); // (the same: nothing composed)
     rule.wait_for_idle();

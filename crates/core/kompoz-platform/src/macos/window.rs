@@ -55,6 +55,7 @@ const TICK_STALL_NS: i64 = 50_000_000;
 /// A pen's pointer ids: its device's id above the mouse's and the fingers'.
 const STYLUS_POINTER: i64 = 1 << 32;
 
+#[cfg(feature = "picture-in-picture")]
 /// (stage 19) A window in picture-in-picture: its style, frame, level, collection behaviour and zoom before.
 #[derive(Clone, Debug)]
 pub(super) struct MacPip {
@@ -140,7 +141,9 @@ pub struct WindowState {
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to); where it is to go once
     /// out of full screen (AppKit leaves it by an animation); a resize by the mouse from an edge under way (the edge,
     /// the frame and the pointer on the screen at its press).
+    #[cfg(feature = "picture-in-picture")]
     pip: RefCell<Option<MacPip>>,
+    #[cfg(feature = "picture-in-picture")]
     pip_pending: Cell<Option<crate::app::PipWindow>>,
     /// (stage 19) The least size its content needs (points; none: none of the app's): AppKit's `contentMinSize`.
     min_size: Cell<Option<(i32, i32)>>,
@@ -191,7 +194,9 @@ impl WindowState {
             rotating: Cell::new(false),
             last_mouse: RefCell::new(None),
             last_press: RefCell::new(None),
+            #[cfg(feature = "picture-in-picture")]
             pip: RefCell::new(None),
+            #[cfg(feature = "picture-in-picture")]
             pip_pending: Cell::new(None),
             min_size: Cell::new(None),
             resize_drag: Cell::new(None),
@@ -806,11 +811,13 @@ impl WindowState {
         self.push(Event::MetricsChanged);
         self.placement_changed();
         // (stage 19) Picture-in-picture asked while full screen: now, out of it.
+        #[cfg(feature = "picture-in-picture")]
         if !full && let Some(pip) = self.pip_pending.take() {
             self.picture_in_picture(Some(&pip));
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window as the activity's picture-in-picture: borderless and resizable (its edges AppKit's,
     /// KompozR's controls' edge bands too), above the other windows (the floating level), on every space and over
     /// full screen apps, out of the window cycling; its content's aspect ratio kept as the user resizes it; at
@@ -891,6 +898,14 @@ impl WindowState {
         self.resize_drag.set(Some((edge, window.frame(), NSEvent::mouseLocation())));
     }
 
+    /// Whether the window is the activity's picture-in-picture (never without kompoz-pip).
+    fn in_pip(&self) -> bool {
+        #[cfg(feature = "picture-in-picture")]
+        return self.pip.borrow().is_some();
+        #[cfg(not(feature = "picture-in-picture"))]
+        false
+    }
+
     /// The window's frame as the mouse has moved since the resize's press (its aspect ratio kept, the edge across
     /// from the one dragged held).
     fn follow_resize(&self) {
@@ -899,7 +914,7 @@ impl WindowState {
         // (the screen's y goes up; `resized`'s down)
         let delta = ((at.x - from.x).round() as i32, (from.y - at.y).round() as i32);
         let size = (start.size.width.round() as i32, start.size.height.round() as i32);
-        let aspect = self.pip.borrow().as_ref().map(|_| window.contentAspectRatio());
+        let aspect = self.in_pip().then(|| window.contentAspectRatio());
         let aspect = aspect
             .filter(|a| a.width > 0.0 && a.height > 0.0)
             .map(|a| (a.width.round() as i32, a.height.round() as i32));
@@ -1605,7 +1620,7 @@ impl Platform for MacWindow {
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         self.state.min_size.set(size);
         if let Some(window) = self.window()
-            && self.state.pip.borrow().is_none()
+            && !self.state.in_pip()
         {
             let (w, h) = size.unwrap_or((0, 0));
             window.setContentMinSize(NSSize::new(w as f64, h as f64));
@@ -1622,10 +1637,12 @@ impl Platform for MacWindow {
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.state.picture_in_picture(pip);
     }

@@ -28,6 +28,9 @@
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_platform::App;
+
+// (stage 20 U2: the activity's picture-in-picture is the kompoz-pip library's, started with the app)
+kompoz_platform::link_libraries!(kompoz_pip);
 use kompoz_runtime::*;
 use kompoz_text::input::{OffsetMapping, TextFieldValue};
 use kompoz_text::{TextRange, TextStyle};

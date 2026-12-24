@@ -180,7 +180,7 @@ pub fn ThemedButton() {
 }
 ```
 
-`dynamicLightColorScheme`/`dynamicDarkColorScheme`, platformun bir vurgu rengi varsa onu alır (Android 12'nin duvar kâğıdı renkleri, masaüstünün vurgu rengi); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` aynı yolla duvar kâğıdının kendi renklerinden yapılır, platform onları okuyorsa (Android, Linux, Windows). Platform bu renkleri vermiyorsa her biri Material'ın temel şemasıdır. `expressiveLightColorScheme` ve `MaterialExpressiveTheme` Expressive görünümü verir. Material'ın simgelerinin hepsi vardır: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), geniş takım da dahil.
+`dynamicLightColorScheme`/`dynamicDarkColorScheme`, platformun bir vurgu rengi varsa onu alır (Android 12'nin duvar kâğıdı renkleri, masaüstünün vurgu rengi); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` aynı yolla duvar kâğıdının kendi renklerinden yapılır, platform onları okuyorsa (Android, Linux, Windows) ve uygulamada `kompoz-wallpaper-colors` kütüphanesi varsa (`wallpaper-colors` özelliği). Platform bu renkleri vermiyorsa her biri Material'ın temel şemasıdır. `expressiveLightColorScheme` ve `MaterialExpressiveTheme` Expressive görünümü verir. Material'ın simgelerinin hepsi vardır: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), geniş takım da dahil.
 
 ## KompozR'ın kendi hareketli bileşenleri
 

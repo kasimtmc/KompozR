@@ -1,7 +1,7 @@
 //! A wallpaper's palette, the way Android 12 takes its colors from the wallpaper:
 //! the picture read, decoded as big as a screen (decoders scale down as they go) and its palette picked
-//! ([`DynamicTonalPalette::from_image`]) — what Linux's and Windows' desktop services share, each finding the
-//! wallpaper and following its changes its own way (`linux::wallpaper`, `windows::wallpaper`).
+//! ([`DynamicTonalPalette::from_image`]) — what Linux's and Windows' backends share, each finding the wallpaper and
+//! following its changes its own way (`linux`, `windows`).
 //!
 //! A palette is worked out on a thread of its own ([`PaletteWork`]), which stopping (the app quitting) never waits
 //! for: decoding a big picture is one long call (seconds in a debug build), so it is told to stop at its next step

@@ -1,0 +1,81 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_pip's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_pip
+item	ACTION_ENABLED	ACTION_ENABLED	Value	encoding			None	i32	REACHABLE
+item	ACTION_SHOWS_ICON	ACTION_SHOWS_ICON	Value	encoding			None	i32	REACHABLE
+item	AUTO_ENTER	AUTO_ENTER	Value	encoding			None	i32	REACHABLE
+item	AUTO_ENTER_SET	AUTO_ENTER_SET	Value	encoding			None	i32	REACHABLE
+item	HAS_ACTIONS	HAS_ACTIONS	Value	encoding			None	i32	REACHABLE
+item	HAS_ASPECT	HAS_ASPECT	Value	encoding			None	i32	REACHABLE
+item	HAS_CLOSE	HAS_CLOSE	Value	encoding			None	i32	REACHABLE
+item	HAS_EXPANDED	HAS_EXPANDED	Value	encoding			None	i32	REACHABLE
+item	HAS_HINT	HAS_HINT	Value	encoding			None	i32	REACHABLE
+item	HAS_SUBTITLE	HAS_SUBTITLE	Value	encoding			None	i32	REACHABLE
+item	HAS_TITLE	HAS_TITLE	Value	encoding			None	i32	REACHABLE
+item	ICON_DATA	ICON_DATA	Value	encoding			None	i32	REACHABLE
+item	ICON_RESOURCE	ICON_RESOURCE	Value	encoding			None	i32	REACHABLE
+item	Next	Next	Variant	controls	PipMediaControl		None	PipMediaControl	
+item	PipControlsView	PipControlsView	Function	controls			None	()	KOMPOZABLE
+param	overlay	overlay	PipOverlay	none		0
+param	act	act	Rc<dyn Fn(PipRequest)>	none		0	Fn	1	PipRequest	()		0	0
+item	PlayPause	PlayPause	Variant	controls	PipMediaControl		None	PipMediaControl	
+param	playing	playing	bool	none		0
+item	Previous	Previous	Variant	controls	PipMediaControl		None	PipMediaControl	
+item	SEAMLESS	SEAMLESS	Value	encoding			None	i32	REACHABLE
+item	SEAMLESS_SET	SEAMLESS_SET	Value	encoding			None	i32	REACHABLE
+item	backend	backend	Function				None	kompoz_platform::PipBackend	REACHABLE
+item	command	command	Method	controls	PipMediaControl		Value	MediaCommand	
+item	encodeParams	encode_params	Function	encoding			None	Vec<u8>	REACHABLE
+param	p	p	&PictureInPictureParams	none		0
+item	icon	icon	Method	controls	PipMediaControl		Value	&'static str	
+item	namedIcon	named_icon	Function	controls			None	Option<ImageVector>	
+param	name	name	&str	none		0
+item	pipMediaControls	pip_media_controls	Function	controls			None	Vec<PipMediaControl>	
+param	overlay	overlay	&PipOverlay	none		0
+param	session	session	Option<&ActiveMediaState>	none		0
+copy	PipMediaControl
+package	ACTION_ENABLED
+package	ACTION_SHOWS_ICON
+package	AUTO_ENTER
+package	AUTO_ENTER_SET
+package	HAS_ACTIONS
+package	HAS_ASPECT
+package	HAS_CLOSE
+package	HAS_EXPANDED
+package	HAS_HINT
+package	HAS_SUBTITLE
+package	HAS_TITLE
+package	ICON_DATA
+package	ICON_RESOURCE
+package	PipControlsView
+package	PipMediaControl
+package	SEAMLESS
+package	SEAMLESS_SET
+package	backend
+package	command
+package	encodeParams
+package	icon
+package	namedIcon
+package	pipMediaControls
+outside	ACTION_ENABLED	encoding
+outside	ACTION_SHOWS_ICON	encoding
+outside	AUTO_ENTER	encoding
+outside	AUTO_ENTER_SET	encoding
+outside	HAS_ACTIONS	encoding
+outside	HAS_ASPECT	encoding
+outside	HAS_CLOSE	encoding
+outside	HAS_EXPANDED	encoding
+outside	HAS_HINT	encoding
+outside	HAS_SUBTITLE	encoding
+outside	HAS_TITLE	encoding
+outside	ICON_DATA	encoding
+outside	ICON_RESOURCE	encoding
+outside	PipControlsView	
+outside	PipMediaControl	
+outside	SEAMLESS	encoding
+outside	SEAMLESS_SET	encoding
+outside	backend	
+outside	encode_params	encoding
+outside	named_icon	
+outside	pip_media_controls	

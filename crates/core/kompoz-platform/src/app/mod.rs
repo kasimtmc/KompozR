@@ -36,9 +36,11 @@ pub use event::{Event, MouseButton};
 pub use kompoz_gpu::device::{Backend as GpuApi, GpuBackend, GpuFallback, GpuPriority};
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};
 pub use pip::{
-    PIP_MAX_ACTIONS, PipControlsView, PipMediaControl, PipOverlay, PipOverlayAction, PipRequest, named_icon,
-    pip_media_controls, pip_window, pip_window_resized, resized,
+    ActivityPip, DocumentPip, PIP_MAX_ACTIONS, PipBackend, PipControls, PipOverlay, PipOverlayAction, PipRequest,
+    pip_backend, resized, set_pip_backend,
 };
+#[cfg(feature = "picture-in-picture")]
+pub use pip::{pip_window, pip_window_resized};
 pub use platform::{
     MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayImage,
     TrayMenuItem, WindowAction, WindowButton, WindowSpec, popup_position,

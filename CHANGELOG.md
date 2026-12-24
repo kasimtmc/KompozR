@@ -12,7 +12,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `Interval` and `ImageRequestSize` (graphics'), `ShadowScope` and `LocalFuture` (foundation's), `Effect` (the media
   effects') and `MediaItem` (the media engine's) — each the item the prelude already meant, so nothing changes in
   Rust; in Kotlin a file's import of the other crate's (`import dev.kompozr.media.transformer.MediaItem`) now means
-  that one. `MAX_SIZE` is neither's (both private modules'); `Container`, `Element`, `Input` and `MediaInfo`, which
+  that one. `MAX_SIZE` is neither's (both private modules'); `Container`, `Element`, `Input`, `MediaInfo` and `WallpaperColors`, which
   Compose has no default for, are named by their imports. The reasons are in the umbrella's table,
   `crates/core/kompoz/libraries.txt` (its new `by-import` lines); `cargo xtask kotlin-index --check` fails on a name
   of a type's form two crates' packages have that the table leaves undecided.
@@ -42,6 +42,50 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   xtask's resources check). The index's format is under the same rule (1.0, still written `format 1`); a reader
   takes a newer minor.
 - `kompoz_api_index::sha256` (`Sha256`): the one SHA-256 of the tools (xtask's own copy moved there).
+
+### The wallpaper's colors and picture-in-picture leave the core (stage 20 U2, breaking)
+
+- The wallpaper's own colors are the KompozR library `kompoz-wallpaper-colors` (umbrella feature `wallpaper-colors`,
+  `kompoz::wallpaper_colors`; `full` has it): Android's WallpaperManager (its Kotlin in the Gradle module
+  `:kompoz-wallpaper-colors`, `dev.kompozr.wallpaper.colors.KompozWallpaperColors`), the Linux desktops' wallpaper
+  (KDE Plasma's config, the GNOME family's settings, followed by inotify) and Windows' (each monitor's, through
+  IDesktopWallpaper; its change heard by the platform's helper window). The core keeps `LocalWallpaperTonalPalette`,
+  now set through `kompoz_ui::platform::set_wallpaper_tonal_palette` (the library starts its watch on a host's
+  dispatcher, `on_lifecycle_changed`, and follows the system's theme, `kompoz_ui::platform::on_system_theme_changed`).
+  Without the library `LocalWallpaperTonalPalette` is `None` and Material 3's `wallpaper_light_color_scheme()` /
+  `wallpaper_dark_color_scheme()` are its baseline. The system's own colors (Android 12's, the accent:
+  `dynamic_*_color_scheme`) stay the core's.
+- Picture-in-picture is the KompozR library `kompoz-pip` (umbrella feature `pip`, `kompoz::pip`; `full` has it):
+  Android's system window (its Kotlin in the Gradle module `:kompoz-pip`, `dev.kompozr.pip.KompozPip`, which also
+  enters it by itself before Android 12), the desktops' window made small in a corner of the screen with KompozR's
+  controls over the content (`kompoz_pip::PipControlsView`, the media session's controls through
+  `backend::active_media`), the browser's Document Picture-in-Picture (its JavaScript `pip.js`). It enables
+  kompoz-platform's new `picture-in-picture` feature, which builds the core's machinery (the app core's state, the
+  windows' topmost/tool-window, EWMH, layer-surface and AppKit changes, the web's and Android's calls): an app without
+  it builds none of it. The activity's API (kompoz-lifecycle's `enter_picture_in_picture_mode`, the parameters, their
+  actions, `remember_is_in_pip_mode`) stays the core's; without the library `enter_picture_in_picture_mode` returns
+  false and `max_num_picture_in_picture_actions` is 0. The library gives the core its backend as it starts
+  (`kompoz_platform::set_pip_backend`: `PipBackend` — its controls, `ActivityPip`, `DocumentPip`).
+- Migration: an app that shows the wallpaper's colors or uses picture-in-picture adds the feature
+  (`kompoz = { …, features = ["wallpaper-colors", "pip"] }`; `full` has both), or on the crates adds
+  `kompoz-wallpaper-colors` / `kompoz-pip` and links them once
+  (`kompoz_platform::link_libraries!(kompoz_wallpaper_colors, kompoz_pip);`); an Android app's Gradle project
+  includes `:kompoz-wallpaper-colors` / `:kompoz-pip`. A test that set the palette on its host calls
+  `kompoz_ui::platform::set_wallpaper_tonal_palette`; one that drives the desktop's picture-in-picture without an app
+  start gives the core the library's backend (`kompoz_platform::set_pip_backend(Some(kompoz_pip::backend()))`).
+- Breaking, besides: `KompozHost::set_wallpaper_tonal_palette` is gone (the free setter above);
+  `kompoz_platform::Event::WallpaperChanged` is `Event::SystemColorsChanged` (Android's colors changed: the system's
+  own read again); `kompoz_platform::wallpaper_palette`, `kompoz_platform::linux::wallpaper`,
+  `DesktopOptions::wallpaper` and the desktops' `metrics_updated` are gone (the library's `palette`, `linux`
+  modules); `PipControlsView`, `PipMediaControl`, `pip_media_controls` and `named_icon` moved to `kompoz_pip`;
+  `pip_window` and `pip_window_resized` are built with the `picture-in-picture` feature only; Android's
+  `KompozWindow` lost `enterPictureInPicture`, `setPictureInPictureParams` and `maxPictureInPictureActions`
+  (KompozPip's now), and `KompozActivity` gained `userLeaveHintListener` and `pictureInPictureAction` (for the
+  library).
+- Tests moved with the code: the wallpaper's (Linux's KDE config and inotify watch, Windows' wallpaper set and read,
+  Android's seed) into kompoz-wallpaper-colors, the picture-in-picture controls with the media session
+  (`pip_controls`) and the parameters' encoding into kompoz-pip; CI's clippy builds kompoz-platform without the
+  libraries (`picture-in-picture` off) as well.
 
 ### The app's icon, independent of its windows: its own, a window's, a tray icon's (stage 20)
 

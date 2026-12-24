@@ -3776,6 +3776,8 @@ item	onSizeChanged	on_size_changed	Method	layout::modifiers	Modifier		Value	Modi
 param	on_size_changed	onSizeChanged	impl Fn(IntSize) + 'static	none		0	Fn	1	IntSize	()		0	0
 item	onStarted	on_started	Method	draganddrop		DragAndDropTarget	Ref	()	REACHABLE
 param	event	event	&DragAndDropEvent	none		0
+item	onSystemThemeChanged	on_system_theme_changed	Function	platform			None	()	REACHABLE
+param	hook	hook	fn(SystemTheme)	none		0	Fn	1	SystemTheme	()		0	0
 item	onUnplaced	on_unplaced	Method	layout		UnplacedAwareModifierNode	RefMut	()	REACHABLE
 item	onViewConfigurationChange	on_view_configuration_change	Method	input		PointerInputModifierNode	RefMut	()	REACHABLE
 item	onVisibilityChanged	on_visibility_changed	Method	layout::visibility	Modifier		Value	Modifier	NAMED
@@ -4954,7 +4956,7 @@ item	setViewportSize	set_viewport_size	Method	host	KompozHost		Ref	()	REACHABLE
 param	size	size	IntSize	none		0
 item	setWake	set_wake	Method	window::application	WindowRegistry		Ref	()	REACHABLE
 param	wake	wake	Option<Arc<dyn Fn() + Send + Sync>>	none		0	Fn	0	()		0	0
-item	setWallpaperTonalPalette	set_wallpaper_tonal_palette	Method	host	KompozHost		Ref	()	REACHABLE
+item	setWallpaperTonalPalette	set_wallpaper_tonal_palette	Function	platform			None	()	REACHABLE
 param	palette	palette	Option<DynamicTonalPalette>	none		0
 item	setWindowFocused	set_window_focused	Method	host	KompozHost		Ref	()	REACHABLE
 param	focused	focused	bool	none		0
@@ -5413,6 +5415,7 @@ param	visit	visit	&mut dyn FnMut(&NodeCx) -> bool	none		0	FnMut	1	&NodeCx	bool		
 item	wake	wake	Method	host	HostHandle		Ref	()	REACHABLE
 item	wake	wake	Method	host	KompozHost		Ref	()	REACHABLE
 item	waker	waker	Method	platform		PlatformCallbacks	Ref	Option<Arc<dyn Fn() + Send + Sync>>	REACHABLE
+item	wallpaperTonalPalette	wallpaper_tonal_palette	Function	platform			None	Option<DynamicTonalPalette>	REACHABLE
 item	wantsBack	wants_back	Method	host	KompozHost		Ref	bool	REACHABLE
 item	wantsFrame	wants_frame	Method	host	KompozHost		Ref	bool	REACHABLE
 item	watchClipboard	watch_clipboard	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -7272,6 +7275,7 @@ package	onSemanticsChanged
 package	onSizeChanged
 package	onStartTransfer
 package	onStarted
+package	onSystemThemeChanged
 package	onUnplaced
 package	onViewConfigurationChange
 package	onVisibilityChanged
@@ -8303,6 +8307,7 @@ outside	nested_scroll_modifier_node	input
 outside	next_app_icon_holder	window::app_icon
 outside	no_system_insets	platform
 outside	on_lifecycle_changed	host
+outside	on_system_theme_changed	platform
 outside	on_visibility_changed_node	layout
 outside	pack_floats	util
 outside	pack_ints	util
@@ -8332,6 +8337,7 @@ outside	set_shell_backend	shell
 outside	set_single_instance_claim	single_instance
 outside	set_stylus_handwriting_supported	platform
 outside	set_user_dirs_backend	user_dirs
+outside	set_wallpaper_tonal_palette	platform
 outside	shadow_path_reach	graphics_context
 outside	shortcut_item	window::menu
 outside	shortcut_matches	window::menu
@@ -8349,6 +8355,7 @@ outside	unpack_int2	util
 outside	uris_in_uri_list	clipboard
 outside	vector_drawn_into	draw::painter
 outside	visible_parts	platform
+outside	wallpaper_tonal_palette	platform
 outside	when_app_resumes	permissions
 outside	when_node_released	input
 outside	window_transform	platform_text_layout

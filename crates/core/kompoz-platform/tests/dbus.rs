@@ -22,7 +22,6 @@ mod linux {
     use kompoz_platform::linux::desktop::{DesktopOptions, DesktopServices, Notify};
     use kompoz_platform::linux::global_menu::GlobalMenu;
     use kompoz_platform::linux::portal::{DesktopSettings, PortalOptions};
-    use kompoz_platform::linux::wallpaper::WallpaperOptions;
     use kompoz_runtime::*;
     use kompoz_ui::input::{Key as UiKey, KeyModifiers};
     use kompoz_ui::platform_text_layout::{CharacterBounds, LineBounds, PlatformTextLayout};
@@ -631,7 +630,6 @@ mod linux {
         let options = DesktopOptions {
             portal: PortalOptions { address: Some(bus.address.clone()), accent: true },
             atspi: AtspiOptions { forced: Some(false), ..AtspiOptions::default() },
-            wallpaper: WallpaperOptions { config_home: PathBuf::new(), desktop: String::new(), enabled: false },
             global_menu: None,
         };
         desktop.start_with("Test app", wake, options);
@@ -1366,7 +1364,6 @@ mod linux {
         let options = DesktopOptions {
             portal: PortalOptions { address: None, accent: true },
             atspi: AtspiOptions { forced: Some(true), ..options_for(&bus) },
-            wallpaper: WallpaperOptions { config_home: PathBuf::new(), desktop: String::new(), enabled: false },
             global_menu: None,
         };
         desktop.start_with("Test app", wake, options);

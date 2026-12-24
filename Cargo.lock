@@ -644,6 +644,7 @@ dependencies = [
  "kompoz-navigation3",
  "kompoz-navigationevent",
  "kompoz-notifications",
+ "kompoz-pip",
  "kompoz-placeholder",
  "kompoz-platform",
  "kompoz-preview",
@@ -667,6 +668,7 @@ dependencies = [
  "kompoz-unstyled",
  "kompoz-vico",
  "kompoz-video",
+ "kompoz-wallpaper-colors",
  "kompoz-webview",
  "kompoz-zoomable",
  "trybuild",
@@ -1428,6 +1430,23 @@ name = "kompoz-opus"
 version = "0.4.0"
 
 [[package]]
+name = "kompoz-pip"
+version = "0.4.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-lifecycle",
+ "kompoz-media-engine",
+ "kompoz-media-session",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-placeholder"
 version = "0.4.0"
 dependencies = [
@@ -1454,12 +1473,14 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-notifications",
+ "kompoz-pip",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
  "kompoz-tray",
  "kompoz-ui",
+ "kompoz-wallpaper-colors",
  "kompoz-web",
  "libc",
  "objc2",
@@ -1827,6 +1848,20 @@ version = "0.4.0"
 dependencies = [
  "kompoz-cpus",
  "kompoz-thread",
+]
+
+[[package]]
+name = "kompoz-wallpaper-colors"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-graphics",
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "libc",
+ "windows",
 ]
 
 [[package]]
