@@ -601,7 +601,8 @@ mod tests {
         assert!(ITEMS.iter().any(|i| i.params.iter().any(|p| p.lambda.is_some_and(|l| l.boxed))));
         assert_eq!(library_of("kompoz_media_player").map(|l| (l.library, l.feature)), Some(("media", "media")));
         assert_eq!(prelude_pick("Surface"), Some("kompoz_material3"));
-        assert_eq!(PRELUDE_PICKS.len(), 25);
+        // (the picks are the table's, whatever their number: each sorted for the lookup, none twice)
+        assert!(PRELUDE_PICKS.windows(2).all(|w| w[0].0 < w[1].0), "the picks are sorted by name, each once");
         // (every crate is a dependency here: no name needs a library)
         assert!(absent_library("VideoPlayerSurface").is_none());
         assert_eq!(gated_feature("createKompozRule"), Some("test"));
