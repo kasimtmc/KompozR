@@ -43,6 +43,7 @@
 
 use crate::png::{self, Picture};
 use crate::web_gpu_test::{Browser, BrowserLanguages, json_string, percent_decoded, percent_encoded, web_toolchain};
+use kompoz_api_index::linked::{Graph, Linked, WEB_TARGET};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -269,15 +270,21 @@ impl WebLibrary {
 }
 
 /// The KompozR libraries with JavaScript of their own among what `app` links on the web: its crates for
-/// wasm32-unknown-unknown (linked.rs: its own graph, its features as its manifest enables them), each whose manifest
-/// names a web module, in the order the graph meets them (a library before those it links).
+/// wasm32-unknown-unknown (kompoz-api-index's `linked`, the kompoz tool's reading too: its own graph, its features as
+/// its manifest enables them), each whose manifest names a web module, in the order the graph meets them (a library
+/// before those it links).
 pub(crate) fn web_libraries(workspace: &Path, app: &WebApp) -> Result<Vec<WebLibrary>, String> {
-    let linked = crate::linked::linked(workspace, app.manifest.as_deref(), &app.package, crate::linked::WEB_TARGET)?;
-    Ok(web_libraries_of(&linked))
+    Ok(web_libraries_of(&linked(workspace, app)?))
+}
+
+/// The crates `app` links on the web, their libraries by the checkout's table.
+fn linked(workspace: &Path, app: &WebApp) -> Result<Linked, String> {
+    Graph::of(workspace, app.manifest.as_deref(), &app.package, WEB_TARGET)?
+        .linked(&crate::libraries::table(workspace)?)
 }
 
 /// [`web_libraries`] of the app's crates.
-pub(crate) fn web_libraries_of(linked: &crate::linked::Linked) -> Vec<WebLibrary> {
+pub(crate) fn web_libraries_of(linked: &Linked) -> Vec<WebLibrary> {
     linked
         .crates
         .iter()
@@ -1823,7 +1830,7 @@ mod tests {
     #[test]
     fn the_page_loads_the_linked_libraries_javascript() {
         // (the app's graph as `cargo tree` lists it: a dev-dependency's crate, kompoz-test, isn't there)
-        let metadata = crate::json::parse(
+        let metadata = kompoz_api_index::parse_json(
             r#"{"packages":[
                 {"id":"app 0.1","name":"app","version":"0.1.0","manifest_path":"/w/app/Cargo.toml","metadata":null},
                 {"id":"media 0.1","name":"kompoz-media","version":"0.1.0","manifest_path":"/w/media/Cargo.toml",
@@ -1838,7 +1845,7 @@ mod tests {
         .unwrap();
         let tree = "app v0.1.0 (/w/app)\nkompoz-media v0.1.0 (/w/media)\nkompoz-media-session v0.1.0 (/w/session)\n\
                     kompoz-platform v0.1.0 (/w/core)\nkompoz-platform v0.1.0 (/w/core) (*)\n";
-        let linked = crate::linked::linked_of(&metadata, tree, &crate::libraries::Table::default());
+        let linked = kompoz_api_index::linked::linked_of(&metadata, tree, &crate::libraries::Table::default());
         let found = super::web_libraries_of(&linked);
         // (linked through another library too; a dev-dependency's not)
         assert_eq!(
@@ -1864,7 +1871,29 @@ mod tests {
                 "export const libraries = [library0, library1];",
             ]
         );
-        assert!(super::web_libraries_of(&crate::linked::Linked::default()).is_empty());
+        assert!(super::web_libraries_of(&Linked::default()).is_empty());
+    }
+
+    /// The real examples' graphs for the web (`cargo tree`, `cargo metadata`: offline where cargo is), their
+    /// libraries by the checkout's table: the counter (the core's crates alone: no library's JavaScript) and the
+    /// showcase (`full`: the JavaScript of every crate that declares one).
+    #[test]
+    fn the_examples_get_the_javascript_of_what_they_added() {
+        let root = crate::workspace();
+        let counter = linked(&root, &app_of("counter")).unwrap();
+        assert_eq!(counter.libraries(), std::collections::BTreeSet::from(["core"]), "{:?}", counter.crates);
+        assert!(web_libraries_of(&counter).is_empty(), "{:?}", counter.crates);
+        let showcase = web_libraries(&root, &app_of("showcase")).unwrap();
+        let modules: std::collections::BTreeSet<&str> = showcase.iter().map(|l| l.crate_name.as_str()).collect();
+        let declared: std::collections::BTreeSet<String> = crate::crate_dirs(&root)
+            .unwrap()
+            .into_iter()
+            .filter(|d| {
+                std::fs::read_to_string(d.join("Cargo.toml")).is_ok_and(|m| m.contains("[package.metadata.kompoz.web]"))
+            })
+            .map(|d| d.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(modules, declared.iter().map(String::as_str).collect());
     }
     use super::*;
 

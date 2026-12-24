@@ -775,9 +775,8 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let ok = std::panic::catch_unwind(on_windows::ole_drags_both_ways).is_ok();
-    println!("{} ole_drags_both_ways", if ok { "ok    " } else { "FAILED" });
-    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new().run(&[("ole_drags_both_ways", on_windows::ole_drags_both_ways)]);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(windows))]

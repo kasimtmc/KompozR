@@ -332,7 +332,7 @@ mod linux {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    kompoz_platform_sys::linux::dbus::testing::run_tests(&[
+    kompoz_test_runner::run(&[
         ("secret_service_keeps_secrets", linux::secret_service_keeps_secrets),
         ("the_desktops_secret_service", linux::the_desktops_secret_service),
     ]);

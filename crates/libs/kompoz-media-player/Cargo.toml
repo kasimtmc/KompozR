@@ -32,6 +32,7 @@ kompoz-test = { path = "../../core/kompoz-test" }
 # (video_surface: the player's surface drawn by the app core on the headless platform)
 kompoz-gpu = { path = "../../core/kompoz-gpu" }
 kompoz-platform = { path = "../../core/kompoz-platform" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # (stage 20) video_surface through OpenGL ES too (`KOMPOZ_GPU=gles`): the backend kompoz-gpu-gles registers.
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dev-dependencies]

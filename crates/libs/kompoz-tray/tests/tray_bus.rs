@@ -264,7 +264,7 @@ mod linux {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    kompoz_platform_sys::linux::dbus::testing::run_tests(&[(
+    kompoz_test_runner::run(&[(
         "tray_icons_and_notifications_on_the_bus",
         linux::tray_icons_and_notifications_on_the_bus,
     )]);

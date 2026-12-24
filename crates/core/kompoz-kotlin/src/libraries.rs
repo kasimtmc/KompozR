@@ -15,6 +15,11 @@
 //! (`::kompoz::__kompoz_feature_icons_outlined!("Icons.Outlined.Search");`), from the umbrella's `icon-theme` and
 //! `icon-core` records.
 //!
+//! (stage 20 gap 13) A bare name of a type's form more than one of KompozR's items outside the prelude has, none
+//! picked by the umbrella's table and none imported, is an error listing the imports that say which ([`several`]):
+//! "`MediaInfo` is more than one item's name in KompozR: import the one meant, `import dev.kompozr.media.engine.
+//! MediaInfo` or `import dev.kompozr.ui.MediaInfo`".
+//!
 //! What is read: the names of the text as written (not a member's after `.`, not an import's: those are the
 //! imports' check), each once, that the text and its crate don't declare.
 
@@ -58,6 +63,13 @@ pub(crate) fn check(
         // of that name: kompoz-media-engine's `Unit` and `Map` are reached through their package's import only)
         let kotlins = KOTLIN_DEFAULT_NAMES.binary_search(&name.as_str()).is_ok();
         let absent = crate::index::absent_library(&name).filter(|l| !icon(l.library) && !kotlins);
+        if absent.is_none()
+            && !kotlins
+            && let Some(message) = several(&name, file)
+        {
+            diags.push(Diagnostic::error(loc, message));
+            continue;
+        }
         if crate::names::known(&name) && absent.is_none() {
             let feature = crate::index::gated_feature(&name).filter(|f| !(f.starts_with("icons") && name != "Icons"));
             if let (Some(umbrella), Some(feature)) = (umbrella, feature) {
@@ -96,6 +108,25 @@ pub(crate) fn check(
         }
     }
     markers
+}
+
+/// (stage 20 gap 13) The error of a bare name of a type's form that more than one of KompozR's items outside the
+/// prelude has, none the prelude's pick and none the file's import: Compose has no default for it (the umbrella's
+/// table, crates/core/kompoz/libraries.txt, says `by-import`), the imports that say which are the error's —
+/// "`MediaInfo` is more than one item's name in KompozR: import the one meant, `import dev.kompozr.media.engine.
+/// MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc would say only that it isn't found. A member's name
+/// is never one (`with(TextFieldDefaults) { Container(…) }`: the receiver's), nor a name one item has.
+fn several(name: &str, file: &File) -> Option<String> {
+    if !name.starts_with(|c: char| c.is_ascii_uppercase()) {
+        return None;
+    }
+    let imported =
+        |i: &crate::ast::Import| !i.star && i.alias.as_ref().or(i.path.segments.last()).is_some_and(|n| n.name == name);
+    if file.imports.iter().any(imported) || crate::index::lookup(name).iter().any(|i| !i.owner.is_empty()) {
+        return None;
+    }
+    // (the candidates and their order: [`crate::candidates`], the language server's too)
+    crate::candidates::of(name).several()
 }
 
 /// The names Kotlin imports into every file (`kotlin.*`, `kotlin.collections.*`, `kotlin.ranges.*`, …) that a
@@ -627,6 +658,79 @@ mod tests {
         assert!(!messages(&param).iter().any(|m| m.contains("needs")), "{:?}", messages(&param));
         let member = translate("fun d(x: Modifier) = x.VideoPlayerSurface", false);
         assert!(!messages(&member).iter().any(|m| m.contains("needs")), "{:?}", messages(&member));
+    }
+
+    /// (stage 20 gap 13) A bare name more than one item outside the prelude has, with no Compose default (the
+    /// umbrella's `by-import` names): the error lists the imports that say which; an import, a member's name, a
+    /// name one item has or the prelude's pick is no error.
+    #[test]
+    fn a_name_of_several_items_says_which_imports() {
+        let mut ix = Index::default();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_ui\n\
+             package\tMediaInfo\noutside\tMediaInfo\tmedia_query\npackage\tLonely\noutside\tLonely\tplatform\n\
+             package\tAlignment\nmodule\tAlignment\talignment\n",
+            false,
+        )
+        .unwrap();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_media_engine\n\
+             package\tMediaInfo\noutside\tMediaInfo\tengine\npackage\tPcmFormat\noutside\tPcmFormat\texport\n\
+             outside\tPcmFormat\tsoftware_video::sound\npackage\tContainer\noutside\tContainer\tstreaming\n\
+             outside\tContainer\tsoftware_video::demux\npackage\tAlignment\noutside\tAlignment\tlayout\n",
+            false,
+        )
+        .unwrap();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_material3\n\
+             item\tContainer\tContainer\tMethod\ttext_field_defaults\tTextFieldDefaults\t\tRef\t()\tNAMED\n",
+            false,
+        )
+        .unwrap();
+        ix.add(
+            "kompoz-umbrella-index 1\ncrate\tkompoz\n\
+             library\tkompoz_ui\tcore\t-\t0\nlibrary\tkompoz_media_engine\tmedia\tmedia\t0\n\
+             library\tkompoz_material3\tmaterial3\tmaterial3\t0\npick\tAlignment\tkompoz_ui\n",
+            true,
+        )
+        .unwrap();
+        ix.settle();
+        let ix: &'static Index = Box::leak(Box::new(ix));
+        let several = |text: &str| {
+            let t = crate::index::with_index(ix, || {
+                crate::translate(text, crate::Pos::start(1, 1), &crate::OneSpan::default(), &crate::Options::default())
+            });
+            messages(&t).into_iter().filter(|m| m.contains("more than one item")).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            several("fun a(info: MediaInfo) = 1\nfun b(info: MediaInfo) = 2"),
+            ["1:13: `MediaInfo` is more than one item's name in KompozR: import the one meant, \
+                 `import dev.kompozr.media.engine.MediaInfo` or `import dev.kompozr.ui.MediaInfo`"],
+            "once, at its first use"
+        );
+        // (two of one crate's modules: by the module)
+        assert_eq!(
+            several("fun a(f: PcmFormat) = 1"),
+            ["1:10: `PcmFormat` is more than one item's name in KompozR: import the one meant, \
+                 `import dev.kompozr.media.engine.export.PcmFormat` or \
+                 `import dev.kompozr.media.engine.software_video.sound.PcmFormat`"]
+        );
+        for text in [
+            "import dev.kompozr.ui.MediaInfo\nfun a(info: MediaInfo) = 1",
+            "import dev.kompozr.media.engine.MediaInfo as Info\nfun a(info: MediaInfo) = 1",
+            "fun a(f: Lonely) = 1",
+            "fun a(a: Alignment) = 1",
+            "fun a() = with(TextFieldDefaults) { Container() }",
+            "class MediaInfo\nfun a(info: MediaInfo) = 1",
+        ] {
+            let found = several(text);
+            if text.contains(" as Info") {
+                // (the alias is the file's name for it: `MediaInfo` itself stays undecided)
+                assert_eq!(found.len(), 1, "{text}: {found:?}");
+            } else {
+                assert!(found.is_empty(), "{text}: {found:?}");
+            }
+        }
     }
 
     /// (Konrul, 0.4.0: `LaunchedEffect(Unit)` said "`Unit` needs the `media` library": kompoz-media-engine has a

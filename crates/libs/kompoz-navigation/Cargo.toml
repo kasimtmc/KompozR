@@ -32,6 +32,7 @@ kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 kompoz-foundation = { path = "../../core/kompoz-foundation" }
 kompoz-graphics = { path = "../../core/kompoz-graphics" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 [[test]]
 name = "nav_host"

@@ -18,7 +18,7 @@
 //! themes' features. `--list` prints the matrix's steps; `--chunk K/N`
 //! runs the steps whose index is K-1 modulo N.
 
-use crate::libraries::{self, KEY_COMBINATIONS, Table};
+use crate::libraries::{self, KEY_COMBINATIONS};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -305,7 +305,7 @@ fn tail(text: &str) -> String {
 
 /// The manifests' rules (see the module's docs).
 pub fn check(root: &Path) -> Result<(), String> {
-    let table = Table::parse(&read(root, libraries::TABLE)?)?;
+    let table = libraries::table(root)?;
     let manifest = read(root, UMBRELLA)?;
     let map = libraries::manifest_feature_map(&manifest);
     let crates = workspace_crates(root)?;

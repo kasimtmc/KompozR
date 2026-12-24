@@ -45,6 +45,10 @@ features = [
 [target.'cfg(target_family = "wasm")'.dependencies]
 kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
 
+# (the tests' runner: each test under a deadline)
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
 # The headless recorder: a track's writes, its underruns' silence, pause, flush, stop and release, blocking and
 # non-blocking writes from other threads, each encoding and channel count, a lost output opened again.
 [[test]]

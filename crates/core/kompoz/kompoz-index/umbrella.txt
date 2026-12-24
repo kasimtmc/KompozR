@@ -79,20 +79,27 @@ library	kompoz_video	video	video	1
 library	kompoz_wallpaper_colors	wallpaper-colors	wallpaper-colors	1
 library	kompoz_webview	webview	webview	1
 library	kompoz_zoomable	zoomable	zoomable	1
+pick	Alignment	kompoz_ui
 pick	AudioFormat	kompoz_audio
 pick	Canvas	kompoz_ui
 pick	Composition	kompoz_runtime
 pick	Content	kompoz_runtime
 pick	Contrast	kompoz_media_effect
 pick	DecorationBox	kompoz_foundation
+pick	Effect	kompoz_media_effect
 pick	Fill	kompoz_graphics
 pick	Font	kompoz_text
 pick	Group	kompoz_ui
 pick	Icon	kompoz_material3
 pick	Image	kompoz_foundation
+pick	ImageRequestSize	kompoz_graphics
 pick	Interaction	kompoz_foundation
+pick	Interval	kompoz_graphics
 pick	Job	kompoz_coroutines
 pick	Key	kompoz_ui
+pick	Layout	kompoz_ui
+pick	LocalFuture	kompoz_foundation
+pick	MediaItem	kompoz_media_engine
 pick	MediaPlaybackState	kompoz_media_engine
 pick	NavigationBackHandler	kompoz_navigationevent
 pick	Node	kompoz_runtime
@@ -103,7 +110,10 @@ pick	PreviewParameterProvider	kompoz_ui
 pick	RepeatMode	kompoz_animation
 pick	SelectionMode	kompoz_jewel
 pick	SemanticsProperties	kompoz_material3_adaptive
+pick	ShadowScope	kompoz_foundation
 pick	Surface	kompoz_material3
+pick	TextGranularity	kompoz_text
+pick	Transition	kompoz_animation
 pick	Window	kompoz_ui
 catalog	A	kompoz_graphics
 catalog	AAC_FREQUENCIES	kompoz_media_engine
@@ -11662,6 +11672,7 @@ catalog	runPauseOrOnDisposeEffect	kompoz_lifecycle
 catalog	runQueuedBackgroundWork	kompoz_coroutines
 catalog	runReady	kompoz_coroutines
 catalog	runStopOrDisposeEffect	kompoz_lifecycle
+catalog	runTests	kompoz_test
 catalog	runTimers	kompoz_coroutines
 catalog	runTransaction	kompoz_vico
 catalog	runWithoutImplicitWait	kompoz_test

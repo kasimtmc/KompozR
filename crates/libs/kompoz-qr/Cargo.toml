@@ -35,3 +35,4 @@ harness = false
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }

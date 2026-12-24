@@ -18,9 +18,15 @@ fn required() -> bool {
     std::env::var_os("KOMPOZ_AUDIO_REQUIRED").is_some_and(|v| v == "1")
 }
 
+/// The test's name (the runner's).
+const NAME: &str = "a_track_plays_on_the_real_output";
+
+/// Why the test can't run here, as the runner says it (a failure where an output is required).
 fn skip(why: &str) {
     assert!(!required(), "KOMPOZ_AUDIO_REQUIRED=1: {why}");
-    println!("skipped: {why}");
+    let mut run = kompoz_test_runner::Runner::new().start();
+    run.skip(NAME, why);
+    run.finish().exit_if_failed();
 }
 
 /// A chunk of 16-bit mono: silence, or a 440 Hz tone at `level` of full scale.
@@ -57,6 +63,13 @@ fn main() {
         Ok(t) => t,
         Err(e) => return skip(&format!("no output: {e}")),
     };
+    let mut run = kompoz_test_runner::Runner::new().start();
+    run.test(NAME, move || plays(track));
+    run.finish().exit_if_failed();
+}
+
+/// Silence, then a quiet tone, on the output `track` opened.
+fn plays(track: AudioTrack) {
     println!("output opened: {:?}", track);
     track.set_volume(0.01);
     // (silence written ahead, then played: the head moves at the device's pace)
@@ -114,7 +127,7 @@ fn main() {
     track.release();
     assert_eq!(track.state(), AudioTrack::STATE_UNINITIALIZED);
     assert_eq!(track.write(&silence, 0, 2), AudioTrack::ERROR_INVALID_OPERATION);
-    println!("test result: ok. the real output played 1 s of sound in {:?}", start.elapsed());
+    println!("the real output played 1 s of sound in {:?}", start.elapsed());
 }
 
 /// The track Konrul makes (its stream name, a film's sound), at the least latency.

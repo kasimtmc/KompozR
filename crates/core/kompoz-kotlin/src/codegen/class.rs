@@ -1007,7 +1007,7 @@ impl Gen<'_, '_> {
             return FieldKind::Any;
         }
         match ty {
-            Ty::Int | Ty::Long | Ty::Bool | Ty::Char | Ty::String | Ty::OtherInt | Ty::Unit => FieldKind::Plain,
+            Ty::Int | Ty::Long | Ty::Bool | Ty::Char | Ty::String | Ty::OtherInt(_) | Ty::Unit => FieldKind::Plain,
             Ty::Float | Ty::Double => FieldKind::Bits,
             Ty::Nullable(t) if matches!(**t, Ty::Float | Ty::Double) => FieldKind::Bits,
             Ty::Nullable(t) | Ty::List(t) => plain_if(self.data_field_kind(t, tparams, seen) == FieldKind::Plain),

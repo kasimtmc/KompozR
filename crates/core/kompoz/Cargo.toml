@@ -260,6 +260,7 @@ kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles", version = "0.4.0", opti
 # (its own tests use `kompoz::test`, and every library: the Kotlin goldens use them all)
 kompoz = { path = ".", features = ["test", "full"] }
 trybuild = "1"
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 # Kotlin's syntax end to end: kompoz! { … } compiled and composed, one thread, in sequence.
 [[test]]
@@ -714,6 +715,12 @@ harness = false
 name = "kotlin_k8"
 harness = false
 
+# (stage 20 gap 13) The names two crates have, decided by the umbrella's table: bare in Kotlin and in the prelude,
+# the item a Compose app's import means; the other crate's by the file's import.
+[[test]]
+name = "kotlin_picks"
+harness = false
+
 # (stage 17 K9) An open class's `toString()`, `equals()` and `hashCode()` overrides its subclasses' wherever their
 # objects are seen (a generic `T`, a template, the base's type, a set); `Any.toString()` of a class's `hashCode()`.
 [[test]]
@@ -774,4 +781,9 @@ harness = false
 # on a value, a data class of a Copy enum.
 [[test]]
 name = "kotlin_app_calls"
+harness = false
+
+# (stage 20) Rust's integers through Kotlin: u64, i64, u32, usize read from Rust and given back with every bit.
+[[test]]
+name = "kotlin_app_ints"
 harness = false

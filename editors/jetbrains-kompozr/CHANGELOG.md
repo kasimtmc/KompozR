@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A name several of KompozR's packages have is completed as Android Studio completes classes of one name: each
+  candidate an entry of its own with its package beside it (`Image`: `dev.kompozr.foundation · default`,
+  `dev.kompozr.coil`), the one the name alone means first, choosing another adding its import; one of a library the
+  app doesn't have is last and says what it needs. The error of a name with no default (`MediaInfo`) has a quick fix
+  for each candidate, "Import dev.kompozr.ui.MediaInfo". (kompoz-lsp's; the IDE shows the
+  package where it shows a completion's type, and the fixes under Alt+Enter: the plugin itself is unchanged.)
+
 - KompozR's Kotlin files are `.kr` (they were `.kt`): the TextMate grammar and kompoz-lsp take `.kr` files; a `.kt`
   file is JVM Kotlin (an Android app's own), no longer given to the server.
 - KompozR's imports are under `dev.kompozr.<crate>` (`kompoz-material3`'s names from `dev.kompozr.material3`):

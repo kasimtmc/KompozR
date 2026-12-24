@@ -62,7 +62,7 @@ mod linux {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    kompoz_platform_sys::linux::dbus::testing::run_tests(&[(
+    kompoz_test_runner::run(&[(
         "a_single_instance_hears_later_launches",
         linux::a_single_instance_hears_later_launches,
     )]);

@@ -24,8 +24,10 @@ pub(crate) enum Ty {
     Bool,
     Char,
     String,
-    /// Another of Rust's numbers (`usize`, `u8`, `i16`, …): copied, an integer.
-    OtherInt,
+    /// Another of Rust's integers (`usize`, `u8`, `u64`, …), which one told: copied, an integer, kept as that type
+    /// (Kotlin's `Byte`, `Short`, `UByte`, `UShort`, `UInt`, `ULong`; `usize` and `isize` the API's `Int`s), converted
+    /// where it meets another integer type only as [`int_conversion`] says: never cut silently.
+    OtherInt(IntTy),
     Nullable(Box<Ty>),
     List(Box<Ty>),
     Set(Box<Ty>),
@@ -38,6 +40,128 @@ pub(crate) enum Ty {
     Fun(Box<FunTy>),
     /// Any other type, by its Rust name (`Dp`, `Modifier`, `MutableState`) and arguments.
     Named(String, Vec<Ty>),
+}
+
+/// One of Rust's integer types other than `i32` (Kotlin's `Int`) and `i64` (`Long`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IntTy {
+    I8,
+    I16,
+    U8,
+    U16,
+    U32,
+    U64,
+    Usize,
+    Isize,
+    I128,
+    U128,
+}
+
+impl IntTy {
+    /// The type Rust names `name` (`u64`), if it is one of these.
+    pub fn of_rust(name: &str) -> Option<IntTy> {
+        Some(match name {
+            "i8" => IntTy::I8,
+            "i16" => IntTy::I16,
+            "u8" => IntTy::U8,
+            "u16" => IntTy::U16,
+            "u32" => IntTy::U32,
+            "u64" => IntTy::U64,
+            "usize" => IntTy::Usize,
+            "isize" => IntTy::Isize,
+            "i128" => IntTy::I128,
+            "u128" => IntTy::U128,
+            _ => return None,
+        })
+    }
+
+    /// Rust's name of it.
+    pub fn rust(self) -> &'static str {
+        match self {
+            IntTy::I8 => "i8",
+            IntTy::I16 => "i16",
+            IntTy::U8 => "u8",
+            IntTy::U16 => "u16",
+            IntTy::U32 => "u32",
+            IntTy::U64 => "u64",
+            IntTy::Usize => "usize",
+            IntTy::Isize => "isize",
+            IntTy::I128 => "i128",
+            IntTy::U128 => "u128",
+        }
+    }
+
+    /// Kotlin's name of it: `UInt` for `u32`, `ULong` for `u64`, …; `Int` for `usize` and `isize` (the API's indices
+    /// and counts, Kotlin's `Int`s); Rust's own name for `i128` and `u128`, which Kotlin has none of.
+    pub fn kotlin(self) -> &'static str {
+        match self {
+            IntTy::I8 => "Byte",
+            IntTy::I16 => "Short",
+            IntTy::U8 => "UByte",
+            IntTy::U16 => "UShort",
+            IntTy::U32 => "UInt",
+            IntTy::U64 => "ULong",
+            IntTy::Usize | IntTy::Isize => "Int",
+            IntTy::I128 => "i128",
+            IntTy::U128 => "u128",
+        }
+    }
+}
+
+/// An integer type's bits and whether it is signed, for [`int_conversion`] (`usize` and `isize`, as wide as a pointer
+/// — 32 or 64 bits —, have `0`).
+fn int_shape(t: &Ty) -> Option<(u32, bool)> {
+    Some(match t {
+        Ty::Int => (32, true),
+        Ty::Long => (64, true),
+        Ty::OtherInt(i) => match i {
+            IntTy::I8 => (8, true),
+            IntTy::I16 => (16, true),
+            IntTy::U8 => (8, false),
+            IntTy::U16 => (16, false),
+            IntTy::U32 => (32, false),
+            IntTy::U64 => (64, false),
+            IntTy::Usize => (0, false),
+            IntTy::Isize => (0, true),
+            IntTy::I128 => (128, true),
+            IntTy::U128 => (128, false),
+        },
+        _ => return None,
+    })
+}
+
+/// How a value of one integer type becomes one of another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IntConversion {
+    /// The same type: as it is.
+    Same,
+    /// Every value fits (`UInt` to `Long`, `UByte` to `Int`), or the two are as wide and every bit is kept (`ULong` to
+    /// `Long` and back, `UInt` to `Int` and back: Kotlin's `toLong()` and `toULong()`, an ARGB color's `Int`): Rust's
+    /// `as`, which gives the value back unchanged when converted back.
+    Exact,
+    /// Not every value fits (`ULong` or `usize` to `Int`, `Int` to `UByte` or to `usize`): checked, a value that
+    /// doesn't fit throwing Kotlin's `ArithmeticException` (`kt::exact`), never cut silently.
+    Checked,
+}
+
+/// How a value of the integer type `from` becomes one of the integer type `to` (none if either isn't one).
+pub(crate) fn int_conversion(from: &Ty, to: &Ty) -> Option<IntConversion> {
+    let (fb, fs) = int_shape(from)?;
+    let (tb, ts) = int_shape(to)?;
+    if from == to {
+        return Some(IntConversion::Same);
+    }
+    // (a narrower type's values fit in a wider one of the same signedness, an unsigned one's in a wider signed one;
+    // `usize` and `isize` are wider than 16 bits, at least 32 and at most 64)
+    let widens = |fs: bool, ts: bool| fs == ts || !fs;
+    let exact = match (fb, tb) {
+        (0, 0) => true,
+        (0, t) => t == 64 || (t == 128 && widens(fs, ts)),
+        (f, 0) => (f < 32 && widens(fs, ts)) || (f == 32 && !(fs && !ts)),
+        (f, t) if f == t => true,
+        (f, t) => t > f && widens(fs, ts),
+    };
+    Some(if exact { IntConversion::Exact } else { IntConversion::Checked })
 }
 
 /// A function type: `(A, B) -> R`, `Scope.() -> R`, `suspend () -> R`.
@@ -73,7 +197,7 @@ impl Ty {
     /// Whether a value of it is copied by Rust as it is (no `.clone()` needed to use it again).
     pub fn is_copy(&self) -> bool {
         match self {
-            Ty::Unit | Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::Bool | Ty::Char | Ty::OtherInt => true,
+            Ty::Unit | Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::Bool | Ty::Char | Ty::OtherInt(_) => true,
             Ty::Nullable(t) => t.is_copy(),
             // ((stage 20) the API's types the index says are `Copy`: `FocusDirection`, …)
             Ty::Named(n, a) => {
@@ -87,7 +211,7 @@ impl Ty {
     }
 
     pub fn is_number(&self) -> bool {
-        matches!(self, Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::OtherInt)
+        matches!(self, Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::OtherInt(_))
     }
 
     pub fn is_float(&self) -> bool {
@@ -255,7 +379,7 @@ impl Ty {
             Ty::Named(n, _) if n == "SnapshotStateMap" => &["KtMapExt", "KtScope"],
             Ty::Char => &["KtChar", "KtScope"],
             Ty::Float | Ty::Double => &["KtFloat", "KtNumber", "KtScope"],
-            Ty::Int | Ty::Long | Ty::OtherInt => &["KtNumber", "KtScope"],
+            Ty::Int | Ty::Long | Ty::OtherInt(_) => &["KtNumber", "KtScope"],
             // ((stage 16 K3) a map's entry is a pair: `entry.key`, `entry.value` Kotlin's `Map.Entry`'s)
             Ty::Pair(_, _) => &["KtPair", "KtMapEntry", "KtComponents", "KtComponent3", "KtTriple", "KtScope"],
             // ((stage 16 K4) a mutable map's entry: `setValue` its own)
@@ -551,7 +675,7 @@ impl TypeText<'_, '_> {
             "f64" => Ty::Double,
             "bool" => Ty::Bool,
             "char" => Ty::Char,
-            "u8" | "u16" | "u32" | "u64" | "usize" | "i8" | "i16" | "isize" | "i128" | "u128" => Ty::OtherInt,
+            n if IntTy::of_rust(n).is_some() => IntTy::of_rust(n).map_or(Ty::Unknown, Ty::OtherInt),
             "String" | "str" => Ty::String,
             "Arc" | "Rc" | "Box" if matches!(args.first(), Some(Ty::String)) => Ty::String,
             // (a shared closure is a Kotlin function value, one marked shared: `val threshold =
@@ -1457,5 +1581,53 @@ mod tests {
         assert_eq!(state.through_shared(), &Ty::Named("State".into(), vec![Ty::Float]));
         // (a shared closure is no type's)
         assert_eq!(Ty::from_rust("Rc<dyn Fn()>").owner(), None);
+    }
+
+    #[test]
+    fn rusts_integers_keep_their_types() {
+        assert_eq!(Ty::from_rust("u64"), Ty::OtherInt(IntTy::U64));
+        assert_eq!(Ty::from_rust("Option<usize>"), Ty::Nullable(Box::new(Ty::OtherInt(IntTy::Usize))));
+        assert_eq!(Ty::from_rust("i64"), Ty::Long);
+        for (rust, kotlin) in [("u8", "UByte"), ("i16", "Short"), ("u32", "UInt"), ("u64", "ULong"), ("usize", "Int")] {
+            assert_eq!(IntTy::of_rust(rust).map(IntTy::kotlin), Some(kotlin));
+            assert_eq!(IntTy::of_rust(rust).map(IntTy::rust), Some(rust));
+        }
+        assert_eq!(IntTy::of_rust("i32"), None);
+    }
+
+    #[test]
+    fn integer_conversions_never_cut_silently() {
+        use IntConversion::{Checked, Exact, Same};
+        let t = |r: &str| Ty::from_rust(r);
+        let cases = [
+            // (the same type; every value fits; as wide, every bit kept and given back)
+            ("u64", "u64", Same),
+            ("u32", "i64", Exact),
+            ("u8", "i32", Exact),
+            ("i16", "i32", Exact),
+            ("u64", "i64", Exact),
+            ("i64", "u64", Exact),
+            ("u32", "i32", Exact),
+            ("i32", "u32", Exact),
+            ("usize", "u64", Exact),
+            ("usize", "i64", Exact),
+            ("u32", "usize", Exact),
+            ("usize", "isize", Exact),
+            ("u64", "u128", Exact),
+            // (not every value fits: checked)
+            ("u64", "i32", Checked),
+            ("usize", "i32", Checked),
+            ("i64", "i32", Checked),
+            ("i32", "usize", Checked),
+            ("i32", "u64", Checked),
+            ("i32", "u8", Checked),
+            ("i64", "usize", Checked),
+            ("u128", "u64", Checked),
+            ("isize", "u128", Checked),
+        ];
+        for (from, to, want) in cases {
+            assert_eq!(int_conversion(&t(from), &t(to)), Some(want), "{from} to {to}");
+        }
+        assert_eq!(int_conversion(&Ty::Float, &Ty::Int), None);
     }
 }

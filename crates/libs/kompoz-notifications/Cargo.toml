@@ -63,6 +63,9 @@ features = [
     "Win32_System_Registry",
 ]
 
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
 # The app's notifications on a D-Bus of the test's own: the desktop's server and the portal (Linux; skipped without
 # dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
 [[test]]

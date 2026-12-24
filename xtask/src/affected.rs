@@ -218,6 +218,9 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-single-instance", &[Linux, Windows, Macos]),
     ("kompoz-storage-volumes", &[Linux, Windows, Macos, Android]),
     ("kompoz-test", &[Web]),
+    // (a hung test's threads read: the tasks and their signals on Linux and Android, Mach's on macOS; no watchdog
+    // on the web)
+    ("kompoz-test-runner", &[Linux, Macos, Android, Web]),
     ("kompoz-thread", &[Web]),
     ("kompoz-tray", &[Linux, Windows, Macos]),
     ("kompoz-wallpaper-colors", &[Linux, Windows, Android]),
@@ -1229,6 +1232,51 @@ pub(crate) fn workflow_jobs(yaml: &str) -> BTreeMap<String, String> {
     blocks
 }
 
+/// The least a job's `timeout-minutes` may be (a slow runner or a cold cache is no hang), and the most: under the
+/// six hours after which GitHub cancels a job by itself.
+const TIMEOUT_MINUTES: std::ops::RangeInclusive<u32> = 15..=300;
+
+/// What is wrong with the jobs' time limits in a workflow's text: each job that runs steps (`runs-on`) has a
+/// `timeout-minutes` within [`TIMEOUT_MINUTES`], so one that stops answering ends in its own time and not after
+/// GitHub's six hours. (A job that calls a workflow can't have one: the called workflow's jobs have theirs.)
+pub(crate) fn timeout_errors(workflow: &str, yaml: &str) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (name, block) in workflow_jobs(yaml) {
+        if !block.lines().any(|l| l.starts_with("    runs-on:")) {
+            continue;
+        }
+        match block.lines().find_map(|l| l.strip_prefix("    timeout-minutes:")) {
+            None => errors.push(format!(
+                "{workflow}: {name} has no `timeout-minutes` (a job that hangs would run for GitHub's six hours)"
+            )),
+            Some(minutes) => match minutes.trim().parse::<u32>() {
+                Ok(m) if TIMEOUT_MINUTES.contains(&m) => {}
+                _ => errors.push(format!(
+                    "{workflow}: {name}'s `timeout-minutes:{minutes}` isn't a number of minutes from {} to {}",
+                    TIMEOUT_MINUTES.start(),
+                    TIMEOUT_MINUTES.end()
+                )),
+            },
+        }
+    }
+    errors
+}
+
+/// The workflows' files (`.github/workflows/*.yml`), by name.
+fn workflows(root: &Path) -> Result<Vec<(String, String)>, String> {
+    const DIR: &str = ".github/workflows";
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(root.join(DIR)).map_err(|e| format!("{DIR}: {e}"))? {
+        let path = entry.map_err(|e| format!("{DIR}: {e}"))?.path();
+        if path.extension().is_some_and(|e| e == "yml" || e == "yaml") {
+            let name = format!("{DIR}/{}", path.file_name().unwrap_or_default().to_string_lossy());
+            found.push((name, std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?));
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// The apps xtask's commands build, as ci.yml's steps run them: a command's default app (a step naming none with
 /// `-p`).
 const STEP_APPS: &[(&str, &[&str])] = &[
@@ -1325,12 +1373,16 @@ pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<St
 /// tables' packages are the workspace's; each job's packages ([`Covers::Packages`], [`Covers::Core`]) are what its
 /// steps build or test ([`step_packages`]: every package a step names is declared, every one declared a step names),
 /// and a job with a step over the affected packages says so ([`Covers::Workspace`], [`Covers::AnyPackage`]), and
-/// back; [`PLATFORMS`] declares at least what the code shows ([`sniff_platforms`]).
+/// back; [`PLATFORMS`] declares at least what the code shows ([`sniff_platforms`]); every job of every workflow
+/// has its time limit ([`timeout_errors`]).
 pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
     const WORKFLOW: &str = ".github/workflows/ci.yml";
     let mut errors = Vec::new();
     let yaml = std::fs::read_to_string(root.join(WORKFLOW)).map_err(|e| format!("{WORKFLOW}: {e}"))?;
     let blocks = workflow_jobs(&yaml);
+    for (workflow, text) in workflows(root)? {
+        errors.extend(timeout_errors(&workflow, &text));
+    }
     for name in blocks.keys().filter(|n| !JOBS.iter().any(|j| j.name == n.as_str())) {
         errors.push(format!("{WORKFLOW}'s job {name} isn't in xtask/src/affected.rs's JOBS"));
     }
@@ -1491,6 +1543,27 @@ mod tests {
     fn the_tables_check() {
         let (root, ws) = workspace();
         check(&root, &ws).unwrap();
+    }
+
+    #[test]
+    fn a_job_without_a_time_limit_is_refused() {
+        let yaml = "on: push\njobs:\n  limited:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps: []\n  \
+                    endless:\n    runs-on: ubuntu-latest\n    steps: []\n  short:\n    runs-on: ubuntu-latest\n    \
+                    timeout-minutes: 5\n  worded:\n    runs-on: ubuntu-latest\n    timeout-minutes: ${{ inputs.t }}\n  \
+                    calls:\n    uses: ./.github/workflows/other.yml\n";
+        let errors = timeout_errors("w.yml", yaml);
+        assert_eq!(errors.len(), 3, "{errors:?}");
+        assert!(errors[0].contains("endless has no `timeout-minutes`"), "{errors:?}");
+        assert!(errors[1].contains("short's `timeout-minutes: 5`"), "{errors:?}");
+        assert!(errors[2].contains("worded's"), "{errors:?}");
+        // (the workflows here: every one read, each with jobs)
+        let (root, _) = workspace();
+        let all = workflows(&root).unwrap();
+        assert!(all.iter().any(|(name, _)| name == ".github/workflows/release.yml"), "the workflows are read");
+        for (name, text) in &all {
+            assert!(!workflow_jobs(text).is_empty(), "{name}'s jobs are read");
+            assert_eq!(timeout_errors(name, text), Vec::<String>::new());
+        }
     }
 
     #[test]

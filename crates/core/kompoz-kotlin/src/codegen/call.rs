@@ -474,7 +474,10 @@ impl Gen<'_, '_> {
                         (Some(ArgRef { value: ArgValue::Expr(e), .. }), _) if params.get(k) == Some(&Ty::String) => {
                             vals.push(self.value_want(e, Want { str_ok: false, ..Want::default() }))
                         }
-                        (Some(a), _) => vals.push(self.with_label(&n.name, |me| me.loose_arg(a))),
+                        (Some(a), _) => {
+                            let to = params.get(k).cloned();
+                            vals.push(self.with_label(&n.name, |me| me.int_arg(a, to.as_ref())))
+                        }
                         (None, Some(d)) => vals.push(self.value(d)),
                         (None, None) => self.error(loc, format!("`{}` needs `{}`", n.name, p.name.name)),
                     }
@@ -532,8 +535,10 @@ impl Gen<'_, '_> {
                     ),
                     (ArgValue::Expr(e), Some(to)) if to.is_number() && !a.value.is_lambda() => {
                         let from = self.peek_ty(e);
-                        let v = self.value(e);
-                        self.kotlin_number(v, &from, to, span)
+                        let o = self.expr(e);
+                        let literal = o.kind == OutKind::IntLit;
+                        let v = self.finish(o, Want::default(), e.loc);
+                        self.kotlin_number(v, &from, to, literal, span)
                     }
                     // (an interface's value — `navigateTo: (NavKey) -> Unit` given `Dashboard()` —: the shared trait
                     // object Rust holds it as)
@@ -962,6 +967,18 @@ impl Gen<'_, '_> {
                 }
                 _ => self.loose_arg(a),
             };
+            // ((stage 20) an integer of another integer type than the overload's parameter — `TextRange(start, end)`
+            // of `usize`s, its `Int`s —: converted as `int_convert` does)
+            let v = match a.value {
+                ArgValue::Expr(e) if !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int) => {
+                    let from = self.peek_ty(e);
+                    match self.int_convert(v.clone(), &from, &Ty::from_rust(p.ty), span) {
+                        Some(c) => c,
+                        None => v,
+                    }
+                }
+                _ => v,
+            };
             let v = if p.ty.starts_with('&') { quote_spanned!(span=> &#v) } else { v };
             vals[at] = Some(v);
         }
@@ -1162,13 +1179,9 @@ impl Gen<'_, '_> {
             }
             // ((stage 20) a member lending its value — `entry?.clipMetadata()`'s `&ClipMetadata` —: owned, as the
             // closure's value outlives its parameter)
-            let mut inner = inner.owned(span);
-            // ((stage 20) another of Rust's integer types, `itemCount()`'s `usize`: Kotlin's `Int`, which a `?:`
-            // default is)
-            if inner.ty == Ty::OtherInt {
-                let ts = super::cast_operand(inner.ts);
-                inner = Out::plain(quote_spanned!(span=> (#ts as i32)), Ty::Int);
-            }
+            // (another of Rust's integer types, `itemCount()`'s `usize`, kept as it is: a `?:` default, a declared
+            // type or a result converts it where it meets Kotlin's `Int`, checked, as `int_convert` does)
+            let inner = inner.owned(span);
             let ts = inner.ts;
             // (a suspending call: Kotlin's safe call is no function, it suspends with the coroutine)
             if self.in_async && self.awaits > awaits {
@@ -1259,7 +1272,7 @@ impl Gen<'_, '_> {
                         let v = self.value(e);
                         quote_spanned!(span=> ::core::convert::Into::<::std::string::String>::into(#v))
                     }
-                    _ => self.loose_arg(a),
+                    _ => self.int_arg(a, params.get(first + k)),
                 })
                 .collect();
             let call = quote_spanned!(span=> #f(#r #(, #vals)*));
@@ -3553,7 +3566,10 @@ impl Gen<'_, '_> {
             Want { str_ok: p.takes_str(), any: None, some: false, shared: None, result: false, to: None, to_ty: None },
             e.loc,
         );
-        let v = self.kotlin_number(v, &arg_ty, &pty, span);
+        // ((stage 20) a number of another type than the parameter's: converted, the parameter's nullable type's value
+        // where a value that isn't null is given)
+        let number_to = if arg_ty.is_nullable() { pty.clone() } else { pty.non_null() };
+        let v = self.kotlin_number(v, &arg_ty, &number_to, o_kind == OutKind::IntLit, span);
         // ((stage 14 LISTS) a mutable collection where its read-only kind is taken, a state list where a `MutableList`
         // is, a list where a `List` that may be mutable is: `collections`)
         let to = if p.option == OptionForm::Option && !arg_ty.is_nullable() { pty.non_null() } else { pty.clone() };
@@ -3562,14 +3578,6 @@ impl Gen<'_, '_> {
         };
         let t = plain_type_text(&p.ty);
         let t = t.as_str();
-        // (Kotlin's `Int` to another of Rust's integer types — a buffer's `usize` index —: converted)
-        let v = if pty == Ty::OtherInt && matches!(arg_ty, Ty::Int | Ty::Long) && plain_path(t) {
-            let ty: TokenStream = respan(t.parse().expect("a type's path"), span);
-            let v = super::cast_operand(v);
-            quote_spanned!(span=> (#v as #ty))
-        } else {
-            v
-        };
         // (a value of another type than the parameter's, which converts from it: Kotlin's subtype, a Rust `From` —
         // a `Stroke` given as a `DrawStyle`; a type converts to itself, so a wrong guess of the argument's type costs
         // nothing)
@@ -3832,15 +3840,23 @@ impl Gen<'_, '_> {
         v
     }
 
-    /// A value of another of Rust's integer types (`usize`: a layout's `lineCount`) as the Kotlin number `to` is.
-    fn kotlin_number(&self, v: TokenStream, from: &Ty, to: &Ty, span: Span) -> TokenStream {
-        if *from == Ty::OtherInt && to.is_number() && *to != Ty::OtherInt {
+    /// A number `v` of the type `from` given where one of the type `to` is taken: an integer of another integer type
+    /// converted as `int_convert` does (a `usize` to an `Int` parameter checked, an `Int` to a `u64` one or a `u32`
+    /// to a `Long` one through `as`; an `Int` literal, `literal`, as it is: Rust types it the parameter's, and
+    /// says so when it doesn't fit); another of Rust's integers where a `Float` or a `Double` is, made one.
+    fn kotlin_number(&self, v: TokenStream, from: &Ty, to: &Ty, literal: bool, span: Span) -> TokenStream {
+        if int_conversion(from, to).is_some() {
+            if literal && *from == Ty::Int {
+                return v;
+            }
+            return self.int_convert(v, from, to, span).expect("integers");
+        }
+        if matches!(from, Ty::OtherInt(_)) && to.is_float() {
             let t = self.rust_of_ty(to, span);
             let v = super::cast_operand(v);
-            quote_spanned!(span=> (#v as #t))
-        } else {
-            v
+            return quote_spanned!(span=> (#v as #t));
         }
+        v
     }
 
     /// A branch of an `if` given to a lambda parameter `p`: its statements, then its last expression as the argument
@@ -3879,6 +3895,23 @@ impl Gen<'_, '_> {
     }
 
     /// An argument whose parameter isn't known: as it is (a lambda borrowing).
+    /// (stage 20) An argument given to a parameter of the type `to` (a local function's, a local extension's): as
+    /// `loose_arg` gives it, an integer of another integer type converted as `int_convert` does (an `Int` literal as
+    /// it is).
+    fn int_arg(&mut self, a: &ArgRef, to: Option<&Ty>) -> TokenStream {
+        let v = self.loose_arg(a);
+        match (a.value, to) {
+            (ArgValue::Expr(e), Some(to)) if !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int) => {
+                let from = self.peek_ty(e);
+                match self.int_convert(v.clone(), &from, to, self.span(a.loc)) {
+                    Some(c) => c,
+                    None => v,
+                }
+            }
+            _ => v,
+        }
+    }
+
     fn loose_arg(&mut self, a: &ArgRef) -> TokenStream {
         match a.value {
             ArgValue::Lambda(l) => {
@@ -4054,7 +4087,7 @@ fn compatible(a: &Ty, p: &Ty) -> bool {
         (a, Ty::Nullable(p)) => compatible(a, p),
         // ((stage 14 LISTS) a collection where another kind of Kotlin's it is is taken: `collections`)
         (a, p) if super::collections::converts(a, p) => true,
-        (Ty::Int | Ty::Long | Ty::OtherInt, p) => p.is_number(),
+        (Ty::Int | Ty::Long | Ty::OtherInt(_), p) => p.is_number(),
         (Ty::Float | Ty::Double, p) => p.is_float(),
         (Ty::Named(x, _), Ty::Named(y, _)) => x == y,
         (Ty::Named(_, _), p) => matches!(p, Ty::Named(_, _) | Ty::Fun(_)),

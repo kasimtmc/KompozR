@@ -7,32 +7,11 @@
 //! The tests (`tests/<part>.rs`, one per part) compose each example's two forms headless and check that both do
 //! what its page says: the same texts, the same answers to clicks, something drawn. This library is their harness.
 
-use kompoz::runtime::set_ui_thread;
-
 /// Runs the examples' checks given one after the other on this thread, made the UI thread (composition is
-/// single-threaded: the tests are `harness = false`); the program's arguments name the ones to run (all if none).
-/// Exits with 1 if one fails.
+/// single-threaded: the tests are `harness = false`); the program's arguments name the ones to run (all if none),
+/// each under a deadline. Exits with 1 if one fails (`kompoz::test::run_tests`).
 pub fn run(checks: &[(&str, fn())]) {
-    set_ui_thread();
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    let mut ran = 0;
-    for (name, check) in checks {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        ran += 1;
-        if std::panic::catch_unwind(check).is_err() {
-            failed.push(*name);
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
-    }
-    println!("\n{ran} run, {} failed", failed.len());
-    if !failed.is_empty() {
-        std::process::exit(1);
-    }
+    kompoz::test::run_tests(checks);
 }
 
 /// `fn main` running the checks named (functions of the test file).

@@ -35,8 +35,15 @@ jobs:
   # own change to this file would run everything). Every other job needs this one and runs if its `jobs` output
   # names it; ci-ok, last, is the check branch protection requires; ci-times, after it, the run's times against its
   # kind's target (xtask/ci-times.txt).
+  #
+  # Every job has a `timeout-minutes` (`affected --check` fails one without): about twice its longest measured time
+  # (xtask/ci-times.txt and the full runs since), never under 15. A job that stops answering is cancelled then, not
+  # after GitHub's six hours (run 51449036640's linux job, a test hung); a job whose honest time nears its limit
+  # gets a new limit here with its new measure. A test program's own tests end sooner still, each under
+  # kompoz-test-runner's deadline, which says which test it was and where every thread stood.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       full: ${{ steps.affected.outputs.full }}
       kind: ${{ steps.affected.outputs.kind }}
@@ -87,6 +94,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
+    timeout-minutes: 140
     # (the budgets' build time reads its earlier measurements back: the runs' jobs and their annotations)
     permissions:
       contents: read
@@ -226,6 +234,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -245,6 +254,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux-wpe')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: archlinux:latest
     steps:
       - name: WPE WebKit, a toolchain, git
@@ -268,6 +278,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux-display')
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -447,6 +458,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'gpu')
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -568,6 +580,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'shaders')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       SLANG_VERSION: "2026.20"
       SLANG_SHA256: e863e568c204810d6e8bc31852f056aef6763c55ea9925db2db7affa060347c9
@@ -626,6 +639,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'miri')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -662,6 +676,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'lsp')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -703,6 +718,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'msrv')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       MSRV: "1.95"
       RUSTFLAGS: ""
@@ -723,6 +739,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'api')
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       KOMPOZ_API_TOOLCHAIN: nightly-2026-11-13
       # (one that reads that nightly's rustdoc JSON: xtask/src/api/semver.rs's VERSION, held to it by its test)
@@ -760,6 +777,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'features')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -777,6 +795,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'cross')
     runs-on: ubuntu-latest
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -831,6 +850,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'android')
     runs-on: ubuntu-latest
+    timeout-minutes: 135
     env:
       NDK_VERSION: "29.0.14206865"
       CARGO_NDK_VERSION: "4.1.2"
@@ -970,7 +990,7 @@ jobs:
     needs: [changes, android]
     if: github.event_name != 'pull_request' && contains(fromJSON(needs.changes.outputs.jobs), 'android-emulator')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       NDK_VERSION: "29.0.14206865"
       CARGO_NDK_VERSION: "4.1.2"
@@ -1213,6 +1233,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-clippy')
     runs-on: windows-latest
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash
@@ -1239,6 +1260,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-tests')
     runs-on: windows-latest
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -1321,6 +1343,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-display')
     runs-on: windows-latest
+    timeout-minutes: 110
     defaults:
       run:
         shell: bash
@@ -1573,6 +1596,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-dist')
     runs-on: windows-latest
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
@@ -1679,6 +1703,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'macos')
     runs-on: macos-latest
+    timeout-minutes: 240
     env:
       # (the affected packages and those the steps below test; `--workspace` with them on a full run)
       CARGO_ARGS: >-
@@ -1872,6 +1897,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'web-check')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       WEB_NIGHTLY: nightly-2026-11-13
       RUSTFLAGS: -D warnings -Cpanic=unwind -Cllvm-args=-wasm-use-legacy-eh=false
@@ -1898,6 +1924,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'web-gpu')
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -1995,6 +2022,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'package')
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -2053,6 +2081,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vscode')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: editors/vscode-kompozr
@@ -2078,6 +2107,7 @@ jobs:
     needs: changes
     if: github.event_name == 'workflow_dispatch' && contains(fromJSON(needs.changes.outputs.jobs), 'jetbrains')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: editors/jetbrains-kompozr
@@ -2100,6 +2130,7 @@ jobs:
     needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows-clippy, windows-tests, windows-display, windows-dist, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Every job passed or was skipped
         env:
@@ -2118,6 +2149,7 @@ jobs:
     needs: [changes, ci-ok]
     if: always() && needs.changes.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       actions: read
       checks: read

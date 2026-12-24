@@ -144,8 +144,5 @@ mod linux {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    kompoz_platform_sys::linux::dbus::testing::run_tests(&[(
-        "app_notifications_on_the_bus",
-        linux::app_notifications_on_the_bus,
-    )]);
+    kompoz_test_runner::run(&[("app_notifications_on_the_bus", linux::app_notifications_on_the_bus)]);
 }

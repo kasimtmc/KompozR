@@ -43,6 +43,7 @@ libc = "0.2"
 kompoz-test = { path = "../../core/kompoz-test" }
 # (the display test's app: a real window)
 kompoz-platform = { path = "../../core/kompoz-platform" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # mpv in a real window (KOMPOZ_DISPLAY_TESTS=1), each run in a process of its own: harness=false.
 [[test]]

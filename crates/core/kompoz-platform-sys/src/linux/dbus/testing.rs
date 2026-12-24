@@ -94,21 +94,3 @@ pub fn wait_for(timeout: Duration, mut done: impl FnMut() -> bool) -> bool {
     }
     done()
 }
-
-/// Runs the tests of a `harness = false` test program in sequence, those whose names contain one of the command
-/// line's filters (all without one), and exits with 1 if one failed.
-pub fn run_tests(tests: &[(&str, fn())]) {
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 {
-        std::process::exit(1);
-    }
-}

@@ -30,6 +30,61 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   blocking write from another thread, a lost output opened again, on the recorder; a real stream on each CI runner's
   output (Linux: PulseAudio's null sink) playing silence and a quiet tone; the guide's example in Kotlin and Rust.
 
+### No test waits forever; every CI job has a time limit (stage 20)
+
+- **kompoz-test-runner** (new, core): the one runner of the `harness = false` test programs. A UI test program runs
+  its tests one after the other on one thread; each of KompozR's own had a copy of that loop (six shared modules,
+  the D-Bus tests' `run_tests`, some forty loops written out in the test files) and none had a time limit: a test
+  that hung held its CI job until GitHub cancelled it six hours later, with nothing in the log about where. Now
+  every such program runs through `kompoz_test_runner::run` (or a `Run` driven test by test: closures, skipped
+  tests, a verdict of the program's own): the tests the arguments name, `ok`/`FAILED` per test, the counts, and a
+  **deadline per test** — five minutes by default, `KOMPOZ_TEST_DEADLINE=<seconds>` for another,
+  `Runner::deadline_of` for one slow test (the showcase's pictures: twenty minutes). A test still running past its
+  deadline ends the program with the exit code 124 after saying which test it was, the last step it named
+  (`kompoz_test_runner::step`), and what every thread of the program was doing: each thread's stack, the test's
+  own first (Linux, Android, macOS; on Windows and the web the threads aren't read).
+- **kompoz-test**: `kompoz_test::run_tests(&[("name", test), …])` and `kompoz_test::tests!(name, …)` are that
+  runner on the UI thread for an app's own test programs (`kompoz::test::run_tests`), `kompoz_test::runner` the
+  runner itself. The guide's testing chapter says so, in place of "a `main` that calls them".
+- kompoz-platform-sys: `linux::dbus::testing::run_tests` is removed (breaking, for a test helper): its callers call
+  `kompoz_test_runner::run`.
+- kompoz-platform: the last core's drop joins the render thread (its devices gone, its function returned), and its
+  documentation says so. The test of it (`ending_with_a_frame_in_flight_lets_it_finish`) failed now and then: it
+  looked for the thread in `/proc/self/task`, where Linux still lists a joined thread for a moment (the joiner is
+  woken before the thread is taken off the list). It now reads the thread's end from the thread itself.
+- CI: every job of every workflow has a `timeout-minutes`, about twice its longest measured time and never under
+  fifteen minutes (linux 140, macOS 240, Android 135, the Windows jobs 35 to 110, the release's packages 30 to 90…),
+  and `cargo xtask affected --check` fails a job without one, in any workflow.
+
+### Completion lists every item of a name with its package; import quick fixes (stage 20)
+
+- kompoz-lsp completes a name several of KompozR's items have as Android Studio completes classes of one name: each
+  candidate is an entry of its own with its Kotlin package beside it (LSP's `labelDetails.description`:
+  `dev.kompozr.foundation`, `dev.kompozr.coil`; `detail` stays the signature), and choosing one adds the import that
+  makes the name its own in that file. The one the name alone means — the table's pick (`Image`, the foundation's),
+  or the only item outside the prelude — is first and says `default`: no import. A name the table leaves to the
+  import (`by-import`: `MediaInfo`, `Container`) lists its candidates with none the default, by the module under the
+  package where a crate has several (`dev.kompozr.media.engine.streaming.Container`). A candidate the file imports
+  already says `imported` and nothing is imported twice; one of a library the package doesn't depend on is last,
+  says what it needs (`dev.kompozr.coil · needs coil`) and adds no import (it would be an error until the library is
+  added). An import a name needs is written in a `kompoz!` block without imports too, on a line of its own before
+  the block's first. Types of the packages the index has no item of (`ClipboardManager`, a trait) are completed now.
+  A name only one item has is imported in a `.kr` file as before.
+- Quick fixes: the generator's error of a name several items have ("`MediaInfo` is more than one item's name in
+  KompozR: import the one meant, …") and rustc's of a name it doesn't find that a package has (E0412, E0425, E0433,
+  E0405, E0422, through the shadow project) offer one fix for each candidate, "Import dev.kompozr.ui.MediaInfo",
+  written where completion writes its imports (one implementation: among the imports in order, each once).
+- One answer to "which items can this name mean": `kompoz_kotlin::candidates::of(name)` — each candidate's crate,
+  package (and module), whether the name alone means it, the library it needs where the crate isn't a dependency —
+  from the API index and the umbrella's table (`pick`, `by-import`, the catalog). The generator's error, the
+  server's completion and its quick fixes all ask it, so they list the same candidates in the same order; the
+  server keeps no list of names or packages of its own.
+- The server honours the editor's `completionItem.labelDetailsSupport` (and says so in its capabilities): an editor
+  without it (Kate) gets the package at the start of the item's `detail`. VS Code and RustRover/CLion (the platform's
+  LSP client, 2026.3) show label details themselves: the plugins are unchanged.
+- In Rust files nothing changed: rust-analyzer's completion (same-named items with their paths, the `use` added) and
+  its import quick fix pass through kompoz-lsp as before; the guide says so (Tools, The editors).
+
 ### Video's shaders in the video library; a library's own shaders (stage 20, breaking)
 
 - The video conversion's shaders (`video.slang`: a decoder's YCbCr, NV12, P010… frame made RGB, HDR tone mapped,
@@ -52,6 +107,44 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `shader_name` are public for a library's tests; each generated module has `ENTRY_POINTS` and `VERSION`.
 - Breaking: `kompoz_gpu::shaders::{VIDEO_VS, VIDEO_FS, VIDEO_PRESENT, VIDEO_VERSION, VIDEO_*_NAMES}` are gone (the
   video library's own now), `VideoPassUniforms` is `kompoz_video::draw::VideoPassUniforms`.
+
+### Every name two crates have is decided: the prelude's and the Kotlin syntax's (stage 20)
+
+- The prelude picks the item a Compose app's import means for the names two crates had and nothing decided:
+  `Alignment` (the UI core's), `TextGranularity` (text's), `Layout` (the UI core's), `Transition` (the animations'),
+  `Interval` and `ImageRequestSize` (graphics'), `ShadowScope` and `LocalFuture` (foundation's), `Effect` (the media
+  effects') and `MediaItem` (the media engine's) — each the item the prelude already meant, so nothing changes in
+  Rust; in Kotlin a file's import of the other crate's (`import dev.kompozr.media.transformer.MediaItem`) now means
+  that one. `MAX_SIZE` is neither's (both private modules'); `Container`, `Element`, `Input`, `MediaInfo` and `WallpaperColors`, which
+  Compose has no default for, are named by their imports. The reasons are in the umbrella's table,
+  `crates/core/kompoz/libraries.txt` (its new `by-import` lines); `cargo xtask kotlin-index --check` fails on a name
+  of a type's form two crates' packages have that the table leaves undecided.
+- The Kotlin syntax: a bare name more than one item outside the prelude has, none imported, is an error naming the
+  imports that say which — "`MediaInfo` is more than one item's name in KompozR: import the one meant,
+  `import dev.kompozr.media.engine.MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc said only that it
+  wasn't found.
+
+### One parser for the files other programs read; the table of libraries says its format (stage 20)
+
+- The umbrella's table of libraries (`crates/core/kompoz/libraries.txt`) has one model and one parser,
+  `kompoz_api_index::libraries` (`Table::parse(text, file, mode)`, `Table::read`, `Table::of_umbrella`): KompozR's
+  tasks and the `kompoz` tool both read the table through it. Before, the tool had a copy of the parser, and a new
+  kind of record in the table (`by-import`) made the tool refuse the whole table.
+- The table says its format's version as its first record, `format 1.1` (1.0 is KompozR 0.4.0's table, which had no
+  such record; 1.1 added the record and `by-import`). `kompoz_api_index::format` is the rule (`Format`, `Mode`): a
+  new kind of record a parser can leave out is a new minor, anything else a new major. KompozR's own checks read
+  strictly (the parser's format exactly, an unknown kind of record an error at `file:line`); the tool reads as a
+  reader — a newer minor's unknown kinds are left out (`Table::skipped`), a newer major is refused: "this KompozR's
+  table of libraries (format 2.0) is newer than this kompoz tool understands (format 1.1): update the tool".
+- `kompoz_api_index::linked` (`Graph::of`, `Graph::linked`, `linked_of`, `Linked`, `LinkedCrate`): the crates of an
+  app's build for a target, each with its library and its JavaScript on the web — one reading for the tool's
+  packaging and KompozR's web tests (xtask's copy of the tool's `linked.rs` is gone).
+- `kompoz_api_index::bridges` (`Index`, `Index::parse`/`read`/`write`, `sources_hash`): the prebuilt Android
+  bridges' index and a module's sources' hash, written by `cargo xtask android bridges` and read by the tool through
+  the same code (before: a writer and a hash in xtask, a parser and a second hash in the tool, a third reading in
+  xtask's resources check). The index's format is under the same rule (1.0, still written `format 1`); a reader
+  takes a newer minor.
+- `kompoz_api_index::sha256` (`Sha256`): the one SHA-256 of the tools (xtask's own copy moved there).
 
 ### The wallpaper's colors and picture-in-picture leave the core (stage 20 U2, breaking)
 
@@ -496,6 +589,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   modules an import may name is one rule now (`kompoz_api_index::importable_module`), which the front end and the
   catalog's lists of a library's submodules both follow: the catalog gives the Kotlin form of the submodules whose
   names the prelude reaches too (`dev.kompozr.material3.carousel`, `dev.kompozr.navigation3.scene`, …).
+- Kotlin: a `u64` read from Rust and given back to a Rust method lost its high bits (Konrul's
+  `TextButton(onClick = { app.respond(prompt.requestId, true) })` gave `respond` `0x1` for `(1 << 62) | 1`). Every
+  property of another of Rust's integer types was read as Kotlin's `Int` through `as i32`, and an `Int` given to an
+  integer parameter of another type through `as`: a `u64`, `u32`, `usize` or `i128` was cut to 32 bits on the way.
+  Each of Rust's integer types is now kept as its own (`u64` Kotlin's `ULong`, `u32` `UInt`, `u8` `UByte`, `i16`
+  `Short`, …; `usize` and `isize` the API's `Int`s; `i64` stays `Long`), from a property, a method's result, a
+  lambda's parameter, a `?.` chain; where it meets another integer type — an argument, a declared local, a function's
+  result, arithmetic, `?:`, `+=` — it is converted through `as` only where every value fits or both are as wide (the
+  bits kept, as `toLong()`/`toULong()` keep them: an ARGB color's `Int`), and checked elsewhere (`kt::exact`: a value
+  that doesn't fit throws Kotlin's `ArithmeticException`, a `usize` beyond `Int`'s range read as an `Int`, a negative
+  `Int` given to a `usize`); two integers of different types compare by their values (through `i128`). A `u`
+  literal too wide for `UInt` is a `ULong`, as Kotlin's; `ushr` of a `Long` shifts its 64 bits (it shifted 32);
+  Kotlin's `toUByte()`, `toUShort()`, `toUInt()` and `toULong()` are there; a function's inferred result of such a
+  type is that type (it was `_`). The guide's Kotlin chapter says how the types map.
 
 ## [0.4.0] - 2026-12-22
 

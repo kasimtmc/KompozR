@@ -21,6 +21,7 @@ kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }
 kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # Nucleus's AudioPlayer over the scripted test engine: its states (idle, buffering, playing, paused), a URL played
 # with and without loop, a playlist, the controls passed to the playback, volume and rate clamped, the error

@@ -486,6 +486,8 @@ param	position	position	Offset	rust	self.center()	0
 item	runCurrent	run_current	Method		MainClock		Ref	()	REACHABLE
 item	runOnIdle	run_on_idle	Method		KompozTestRule		Ref	R	REACHABLE
 param	action	action	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	runTests	run_tests	Function				None	()	REACHABLE
+param	tests	tests	&[(&str, fn())]	none		0
 item	runWithoutImplicitWait	run_without_implicit_wait	Method		KompozTestRule		Ref	R	REACHABLE
 param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
 item	scroll	scroll	Method	input	MouseInjectionScope		RefMut	()	NAMED
@@ -889,6 +891,7 @@ package	right
 package	rightClick
 package	runCurrent
 package	runOnIdle
+package	runTests
 package	runWithoutImplicitWait
 package	scroll
 package	scrollOffset
@@ -1004,4 +1007,5 @@ outside	is_toggleable
 outside	on_the_ui_thread	
 outside	print_node	
 outside	print_nodes	
+outside	run_tests	
 outside	shortcut_modifier	

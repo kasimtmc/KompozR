@@ -31,6 +31,7 @@ kompoz-platform = { path = "../../crates/core/kompoz-platform", default-features
 
 [dev-dependencies]
 kompoz-gpu = { path = "../../crates/core/kompoz-gpu" }
+kompoz-test-runner = { path = "../../crates/core/kompoz-test-runner" }
 
 # The Counter in a real window on Windows (KOMPOZ_DISPLAY_TESTS=1), its shots the headless Counter's drawn in the
 # test's process: one thread.

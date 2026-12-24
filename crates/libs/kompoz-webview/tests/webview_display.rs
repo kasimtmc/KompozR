@@ -1685,9 +1685,9 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let ok = std::panic::catch_unwind(on_platform::webview_on_the_platform).is_ok();
-    println!("{} webview_on_the_platform", if ok { "ok    " } else { "FAILED" });
-    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome =
+        kompoz_test_runner::Runner::new().run(&[("webview_on_the_platform", on_platform::webview_on_the_platform)]);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]

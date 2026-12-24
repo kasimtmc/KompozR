@@ -363,9 +363,5 @@ fn main() {
             assert_eq!(AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, 2), 1920)
         }),
     ];
-    for (name, test) in tests {
-        test();
-        println!("test {name} ... ok");
-    }
-    println!("test result: ok. {} passed", tests.len());
+    kompoz_test_runner::run(&tests);
 }

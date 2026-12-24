@@ -81,6 +81,7 @@ crate	kompoz-sonner	0.4.0	library	sonner	0.4.0
 crate	kompoz-splitpane	0.4.0	library	splitpane	0.4.0
 crate	kompoz-storage-volumes	0.4.0	library	storage-volumes	0.4.0
 crate	kompoz-test	0.4.0	core	test	-
+crate	kompoz-test-runner	0.4.0	core	-	-
 crate	kompoz-text	0.4.0	core	-	-
 crate	kompoz-theora	0.4.0	library	-	0.4.0
 crate	kompoz-thread	0.4.0	library	-	0.4.0

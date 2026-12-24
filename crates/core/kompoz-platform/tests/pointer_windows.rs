@@ -503,9 +503,9 @@ fn main() -> std::process::ExitCode {
     if !on_windows::injects() {
         println!("(this system's user32 injects no pointers (wine's): the mouse's part only)");
     }
-    let ok = std::panic::catch_unwind(on_windows::fingers_a_pen_and_the_mouse_reach_the_app).is_ok();
-    println!("{} fingers_a_pen_and_the_mouse_reach_the_app", if ok { "ok    " } else { "FAILED" });
-    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new()
+        .run(&[("fingers_a_pen_and_the_mouse_reach_the_app", on_windows::fingers_a_pen_and_the_mouse_reach_the_app)]);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(windows))]

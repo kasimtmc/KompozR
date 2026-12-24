@@ -2,6 +2,8 @@
 // picks of the names several crates have — the Kotlin front end's PRELUDE_PICKS are the same table's. A pick
 // of a gated library is under its feature, a placeholder without it: no name means another crate's item when
 // a feature is off.
+#[allow(deprecated)]
+pub use kompoz_ui::Alignment;
 #[cfg(feature = "audio")]
 #[allow(deprecated)]
 pub use kompoz_audio::AudioFormat;
@@ -22,6 +24,12 @@ pub use kompoz_media_effect::Contrast;
 pub use crate::__unavailable::Contrast;
 #[allow(deprecated)]
 pub use kompoz_foundation::prelude::DecorationBox;
+#[cfg(feature = "media")]
+#[allow(deprecated)]
+pub use kompoz_media_effect::Effect;
+#[cfg(not(feature = "media"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::Effect;
 #[allow(deprecated)]
 pub use kompoz_graphics::Fill;
 #[allow(deprecated)]
@@ -37,11 +45,25 @@ pub use crate::__unavailable::Icon;
 #[allow(deprecated)]
 pub use kompoz_foundation::prelude::Image;
 #[allow(deprecated)]
+pub use kompoz_graphics::ImageRequestSize;
+#[allow(deprecated)]
 pub use kompoz_foundation::prelude::Interaction;
+#[allow(deprecated)]
+pub use kompoz_graphics::Interval;
 #[allow(deprecated)]
 pub use kompoz_coroutines::Job;
 #[allow(deprecated)]
 pub use kompoz_ui::input::Key;
+#[allow(deprecated)]
+pub use kompoz_ui::Layout;
+#[allow(deprecated)]
+pub use kompoz_foundation::prelude::LocalFuture;
+#[cfg(feature = "media")]
+#[allow(deprecated)]
+pub use kompoz_media_engine::MediaItem;
+#[cfg(not(feature = "media"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::MediaItem;
 #[cfg(feature = "media")]
 #[allow(deprecated)]
 pub use kompoz_media_engine::MediaPlaybackState;
@@ -82,11 +104,17 @@ pub use kompoz_material3_adaptive::prelude::SemanticsProperties;
 #[cfg(not(feature = "material3-adaptive"))]
 #[allow(deprecated)]
 pub use crate::__unavailable::SemanticsProperties;
+#[allow(deprecated)]
+pub use kompoz_foundation::prelude::ShadowScope;
 #[cfg(feature = "material3")]
 #[allow(deprecated)]
 pub use kompoz_material3::Surface;
 #[cfg(not(feature = "material3"))]
 #[allow(deprecated)]
 pub use crate::__unavailable::Surface;
+#[allow(deprecated)]
+pub use kompoz_text::TextGranularity;
+#[allow(deprecated)]
+pub use kompoz_animation::Transition;
 #[allow(deprecated)]
 pub use kompoz_ui::window::Window;

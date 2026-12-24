@@ -11,6 +11,20 @@
 # optional, the features of the libraries it builds on), its `pub use`s `#[cfg(feature = "…")]`, a line here; the
 # rest follows from here (`cargo xtask features --check` checks the manifest's side).
 #
+# THE FORMAT. One record a line, its fields separated by spaces; `#` starts a comment line. The table's one model and
+# parser is kompoz-api-index's `libraries` module (crates/core/kompoz-api-index/src/libraries.rs: the kinds of record,
+# what each means); KompozR's tasks and the `kompoz` tool both read the table through it, and nothing else parses it.
+# The first record is the format's version, `format <major>.<minor>`:
+# - a new kind of record that a parser not knowing it can leave out is a new MINOR: added to the module's parser and
+#   list, the module's `FORMAT` and the record below moved together (KompozR's own checks read strictly: this table
+#   is of the parser's format exactly and has no record the parser doesn't know, else an error at its line);
+# - anything else — a kind's fields or meaning changed, a kind removed, a new kind that changes how the others are
+#   read — is a new MAJOR, done only with a release that says so: a `kompoz` tool reads the table of the KompozR an app
+#   has, takes a newer minor (leaving out the kinds it doesn't know) and refuses a newer major ("update the tool").
+# 1.0: KompozR 0.4.0's table (`library`, `pick`, `none`, `only`, `icon-theme`; no `format` record).
+# 1.1: the `format` record; `by-import`.
+format 1.1
+
 # library <library> <feature> <crate>…      (feature `-`: the core, always there)
 library core - kompoz_runtime kompoz_coroutines kompoz_graphics kompoz_text kompoz_ui kompoz_foundation kompoz_animation kompoz_lifecycle kompoz_navigationevent kompoz_platform kompoz_gpu kompoz_macros kompoz_kotlin_macro
 library test test kompoz_test
@@ -69,21 +83,44 @@ library gles gles kompoz_gpu_gles
 # (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a
 # Kotlin file's import of their package. Stage 20 U15: each the item Rust's prelude meant with every library — the
 # core's where the core has one, else the library's, nothing without its feature —, so that enabling a feature only
-# adds names)
+# adds names. Stage 20 gap 13: every name of a type's form two crates' packages have is decided here, each the item a
+# Compose app's import means in the same place — material3 over material, foundation over ui where Compose has both,
+# the AndroidX/Media3 package a Compose app gets —, Kotlin's own names staying Kotlin's; the reason above each such
+# line. `cargo xtask kotlin-index --check` fails on a name left undecided)
+# (Compose's `androidx.compose.ui.Alignment`; text's is `LineHeightStyle.Alignment`, Kotlin's nested name)
+pick Alignment kompoz_ui Alignment
+# (Android's `android.media.AudioFormat`, kompoz-audio's; media-transformer's is Media3's
+# `AudioProcessor.AudioFormat`, Kotlin's nested name)
 pick AudioFormat kompoz_audio AudioFormat
 pick Canvas kompoz_ui draw::Canvas
 pick Composition kompoz_runtime Composition
 pick Content kompoz_runtime Content
 pick Contrast kompoz_media_effect Contrast
 pick DecorationBox kompoz_foundation prelude::DecorationBox
+# (Media3's `androidx.media3.common.Effect`; haptics' is its Android vibration effect's, a private module's)
+pick Effect kompoz_media_effect Effect
 pick Fill kompoz_graphics Fill
 pick Font kompoz_text Font
 pick Group kompoz_ui draw::vector::Group
 pick Icon kompoz_material3 Icon
 pick Image kompoz_foundation prelude::Image
+# (KompozR's, no Compose name: graphics' decoding size, the prelude's as before; the UI's platform
+# request by `import dev.kompozr.ui.platform.ImageRequestSize`)
+pick ImageRequestSize kompoz_graphics ImageRequestSize
 pick Interaction kompoz_foundation prelude::Interaction
+# (ui-graphics' top-level `Interval`, IntervalTree's; foundation's is Compose's nested `IntervalList.Interval`,
+# never bare in Compose code)
+pick Interval kompoz_graphics Interval
 pick Job kompoz_coroutines Job
 pick Key kompoz_ui input::Key
+# (Compose's `androidx.compose.ui.layout.Layout`; the media engine's is its MPEG-TS reader's, a private module's)
+pick Layout kompoz_ui Layout
+# (no Kotlin name, Rust's boxed future: foundation's, generic over its lifetime, as the prelude had it;
+# lifecycle's is foundation's `LocalFuture<'static, T>`)
+pick LocalFuture kompoz_foundation prelude::LocalFuture
+# (Media3's `androidx.media3.common.MediaItem` as Nucleus's player takes it, the player's prelude's; the
+# transformer's by `import dev.kompozr.media.transformer.MediaItem`)
+pick MediaItem kompoz_media_engine MediaItem
 pick MediaPlaybackState kompoz_media_engine MediaPlaybackState
 pick NavigationBackHandler kompoz_navigationevent NavigationBackHandler
 pick Node kompoz_runtime Node
@@ -94,7 +131,15 @@ pick PreviewParameterProvider kompoz_ui tooling::preview::PreviewParameterProvid
 pick RepeatMode kompoz_animation RepeatMode
 pick SelectionMode kompoz_jewel SelectionMode
 pick SemanticsProperties kompoz_material3_adaptive prelude::SemanticsProperties
+# (Compose's foundation.style `ShadowScope`, foundation over ui; ui's is the drop shadow block's receiver,
+# which Compose code doesn't name: the block's lambda gives it)
+pick ShadowScope kompoz_foundation prelude::ShadowScope
 pick Surface kompoz_material3 Surface
+# (Compose's `androidx.compose.ui.text.TextGranularity`; the UI's is its platform text layout's)
+pick TextGranularity kompoz_text TextGranularity
+# (Compose's `androidx.compose.animation.core.Transition`; the media engine's package has the name
+# only as a Kotlin name, no item)
+pick Transition kompoz_animation Transition
 pick Window kompoz_ui window::Window
 
 # none <name>
@@ -102,6 +147,9 @@ pick Window kompoz_ui window::Window
 # `MenuScope::Item`, `MenuItemKind::Item` —, a private module's sealed trait)
 none Insets
 none Item
+# (the notifications' icon size limit and the secrets' Windows credential limit, both private modules': no
+# Compose name, neither reachable)
+none MAX_SIZE
 none Sealed
 
 # only <name> <crate>
@@ -111,6 +159,29 @@ none Sealed
 only WindowHeightSizeClass kompoz_material3_adaptive
 only WindowSizeClass kompoz_material3_adaptive
 only WindowWidthSizeClass kompoz_material3_adaptive
+
+# by-import <name>
+# (stage 20 gap 13: a name several crates' packages have that the prelude has none of and Compose has no default for:
+# a Kotlin file names the one it means by its import. A bare name only one crate makes reachable is that one's; where
+# more than one item could be meant, the Kotlin front end's error lists the imports that say which — "`MediaInfo` is
+# more than one item's name in KompozR: import the one meant, `import dev.kompozr.media.engine.MediaInfo` or
+# `import dev.kompozr.ui.MediaInfo`")
+# (Compose's is Material 3's `TextFieldDefaults.Container`, a member; the media engine's two, its streaming and its
+# demuxer's containers, by `import dev.kompozr.media.engine.streaming.Container` and
+# `import dev.kompozr.media.engine.software_video.demux.Container`)
+by-import Container
+# (Compose Multiplatform resources' XML element, internal there; the media engine's Matroska element is a private
+# module's: bare, the resources')
+by-import Element
+# (Coil's `AsyncImagePainter.Input`, a nested name; the media engine's probe input is a private module's: bare,
+# Coil's)
+by-import Input
+# (Nucleus's `MediaInfo`, the media engine's, and the UI's media query's: KompozR's host info; Compose has neither)
+by-import MediaInfo
+# (Android's `android.app.WallpaperColors` is graphics' `material_color::wallpaper::WallpaperColors`, the value Material's
+# wallpaper color schemes read; the wallpaper-colors library's is its Linux watcher, `linux::WallpaperColors`. The prelude
+# has neither: by `import dev.kompozr.graphics.material_color.wallpaper.WallpaperColors` or the library's)
+by-import WallpaperColors
 
 # icon-theme <Kotlin theme> <feature> [core]
 # (stage 20: Material's icon themes, `Icons.Outlined` and `Icons.AutoMirrored.Outlined`, and the umbrella's feature
