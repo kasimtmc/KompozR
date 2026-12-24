@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- An app's `Cargo.toml` says on a dependency's line when a KompozR library doesn't go with the app's core (an error:
+  cargo refuses the two cores), when two cores or two versions of a library are in the graph, and when a pair was
+  never built together (an information), in `kompoz doctor`'s words; the quick fixes (Ctrl+.) write the version
+  `kompoz add` would choose (the preferred one) or raise the core with the libraries that follow it, the file's
+  comments and layout kept. A manifest naming a KompozR package starts kompoz-lsp (`Cargo.toml` is among the
+  documents it is given, whatever language an extension gives TOML); nothing is fetched: it is read from the lock
+  file and the packages cargo already has, so nothing is said before the app's first build.
+
 - A name several of KompozR's packages have is completed as Android Studio completes classes of one name: each
   candidate an entry of its own with its package beside it (`Image`: `dev.kompozr.foundation · default`,
   `dev.kompozr.coil`), the one the name alone means first, choosing another adding its import; one of a library the
