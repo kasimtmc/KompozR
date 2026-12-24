@@ -2516,6 +2516,29 @@ impl<P: Platform> AppCore<P> {
                         return Some(path);
                     }
                 }
+                // (stage 20) As another app's copy would come: on a clipboard that is the platform's own only.
+                Command::ClipFiles(_) | Command::ClipText(_) | Command::ClipHtml(_) | Command::ClipClear => {
+                    let name = line.split_whitespace().next().unwrap_or_default();
+                    let entry = match command {
+                        Command::ClipFiles(paths) if paths.iter().all(|p| p.is_empty()) => {
+                            self.logf(&format!("kompoz: script: '{name}' names no file (clipfiles path path…)"));
+                            continue;
+                        }
+                        Command::ClipFiles(paths) => Some(ClipEntry::with_files(paths)),
+                        Command::ClipText(text) => Some(ClipEntry::with_plain_text(text)),
+                        Command::ClipHtml(html) => {
+                            let text = kompoz_text::AnnotatedString::from_html(&html).text().to_string();
+                            Some(ClipEntry::with_html_text(text, html))
+                        }
+                        _ => None,
+                    };
+                    if !self.platform.set_clip_entry_from_another_app(entry) {
+                        self.logf(&format!(
+                            "kompoz: script: '{name}' is the headless platform's only (KOMPOZ_HEADLESS=1): the \
+                             system's clipboard is left as it is"
+                        ));
+                    }
+                }
                 Command::Quit => {
                     // (The app ends once its windows have run what its script handed them: a shot handed on in this
                     // very step — "shot x.png; quit" — is taken at the window's next frame, which a quit now would

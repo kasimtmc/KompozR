@@ -5,6 +5,34 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Kotlin: a lambda kept in a local has its type; a `.kr` file's errors on its own lines; a script fills the clipboard (stage 20)
+
+- A lambda taking nothing, kept in a local and called later, is a function of nothing giving what its body gives
+  (`val copiedFiles = { system.getClipEntryNow()?.files() ?: listOf() }`: `copiedFiles()` is a `List<String>`, its
+  `size` an `Int`). It had no type, so nothing made from its result had one either, and such a value given where
+  an `Any?` goes (a `vararg values: Any?` of the app's own Rust function) was passed as it was: rustc's "expected
+  `Option<Rc<dyn KtObject>>`, found `i32`". A lambda called where it is written (`{ … }()`) has its result's type
+  too; `val bar = @Kompozable { … }` is a function's type as well.
+- `a ?: b` has one rule for its type, where it is written and where it is only looked at: nullable where `b` is
+  (`text ?: other` with a `String?` other was told non-null), the read-only kind of a mutable collection and a
+  read-only one (`names ?: mutableListOf()`, `edited ?: listOf()`: neither compiled), the wider of two integer
+  types, the interface two API types share; `b` is written as `a`'s type (`?: listOf()`, `?: emptyList()`,
+  `?: mapOf()`, `?: setOf()`, `?: ""`, `?: 0`), in a lambda's body and a block's last expression as in a function's
+  result. A nullable value given where `Any?` goes is its object or null (was a compile error).
+- A `.kr` file's tokens have positions of their own: rustc's errors and warnings in the Rust it becomes (a type
+  mismatch, a deprecated name) are at the Kotlin line and column, with the Kotlin line shown, where they were all
+  at the `kompoz_file!` call. `kompoz_file!` keeps a copy of the file under the target directory
+  (`target/<profile>/kompoz-kr/<crate>/<path>`: the same text at the same lines and columns, written as Rust's
+  lexer takes it — `kompoz_kotlin::mirror`) and has rustc read it; that copy's path is what rustc prints. Where
+  there is no target directory to keep it in (rust-analyzer's macro server) the positions are the call's, as
+  before. kompoz-kotlin depends on unicode-ident (already built for every proc macro).
+- The script language (`KOMPOZ_SCRIPT`) fills the clipboard as another app would, on the headless platform:
+  `clipfiles path path…` (a `text/uri-list` of the files' `file://` URIs; a path with blanks in double quotes),
+  `cliptext text`, `cliphtml html` (and its text as `text/plain`), `clipclear`; the app is told if it follows the
+  clipboard. `Platform::set_clip_entry_from_another_app` is what a platform with a clipboard of its own
+  implements; the others refuse, so with a window each command is an error in the log and the system's clipboard
+  is never written.
+
 ### Video's shaders in the video library; a library's own shaders (stage 20, breaking)
 
 - The video conversion's shaders (`video.slang`: a decoder's YCbCr, NV12, P010… frame made RGB, HDR tone mapped,
