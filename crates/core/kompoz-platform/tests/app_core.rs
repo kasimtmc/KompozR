@@ -1475,7 +1475,9 @@ fn a_script_fills_the_clipboard_as_another_app_would() {
         (taken(&log), said)
     };
     let (seen, said) = run_with(false);
-    let files = r#"types ["text/uri-list"] files ["/tmp/kompoz test/a b.png", "/tmp/c.txt"] text None html None"#;
+    // (the paths as the system writes them: on Windows a drive's, with backslashes)
+    let paths = ClipEntry::with_files(vec!["/tmp/kompoz test/a b.png".into(), "/tmp/c.txt".into()]).files();
+    let files = format!(r#"types ["text/uri-list"] files {paths:?} text None html None"#);
     assert_eq!(
         seen,
         [

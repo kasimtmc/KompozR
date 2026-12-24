@@ -113,7 +113,7 @@ fn gap(source: &str, out: &mut String) {
             if line.starts_with("///") || line.starts_with("//!") || line.contains('\r') {
                 blank(line, out);
             } else {
-                out.push_str(line);
+                out.extend(line.chars().map(seen));
             }
             rest = &rest[line.len()..];
         } else if rest.starts_with("/*") {
@@ -140,6 +140,13 @@ fn gap(source: &str, out: &mut String) {
             rest = &rest[c.len_utf8()..];
         }
     }
+}
+
+/// A character of a literal or a comment as the mirror shows it: one that turns the direction of the text around it
+/// (U+202A–U+202E, U+2066–U+2069; rustc refuses them in a source, where they can hide what the code is: a Kotlin
+/// text may well hold them, an Arabic name isolated in a Turkish sentence) a middle dot in its place.
+fn seen(c: char) -> char {
+    if matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') { '\u{b7}' } else { c }
 }
 
 /// The escapes of Kotlin's that are Rust's too (after the backslash).
@@ -170,7 +177,7 @@ fn text(inner: &str, raw: bool, out: &mut String) {
             '\\' => out.push('/'),
             '"' => out.push('\''),
             '\r' => out.push(' '),
-            c => out.push(c),
+            c => out.push(seen(c)),
         }
     }
 }
@@ -181,7 +188,7 @@ fn char_literal(source: &str, out: &mut String) {
     let inner = &source[1..source.len() - 1];
     let mut chars = inner.chars();
     let same = match (chars.next(), chars.next(), chars.next()) {
-        (Some(c), None, None) => !matches!(c, '\\' | '\'' | '\n' | '\r' | '\t'),
+        (Some(c), None, None) => !matches!(c, '\\' | '\'' | '\n' | '\r' | '\t') && seen(c) == c,
         (Some('\\'), Some(e), None) => SHARED_ESCAPES.contains(e),
         _ => false,
     };
@@ -197,6 +204,14 @@ fn char_literal(source: &str, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn direction_marks_are_shown_as_dots() {
+        let kotlin = "val a = \"x \u{2067}y\u{2069}\" // \u{202e}z\nval c = '\u{2066}'\n";
+        let rust = rust_readable(kotlin).expect("a mirror");
+        assert_eq!(rust, "val a = \"x \u{b7}y\u{b7}\" // \u{b7}z\nval c = \"\u{b7}\"\n");
+        assert_eq!(rust.chars().count(), kotlin.chars().count());
+    }
 
     /// The mirror keeps every line's length (in characters) and every line.
     fn same_shape(text: &str, mirror: &str) {

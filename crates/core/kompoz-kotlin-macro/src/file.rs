@@ -138,7 +138,16 @@ fn mirror(source: &Source, call: &Call) -> Option<PathBuf> {
 /// rustc's own run (rust-analyzer's proc-macro server): nothing would read an `include!`'s file as rustc does.
 fn mirror_dir() -> Option<PathBuf> {
     let mut out = None;
-    let mut args = std::env::args_os();
+    // (a command line too long for the system — Windows', with a crate of many dependencies — is in a file cargo
+    // names with an `@`: an argument a line)
+    let mut all = Vec::new();
+    for a in std::env::args_os() {
+        match a.to_str().and_then(|a| a.strip_prefix('@')).and_then(|file| std::fs::read_to_string(file).ok()) {
+            Some(listed) => all.extend(listed.lines().map(std::ffi::OsString::from)),
+            None => all.push(a),
+        }
+    }
+    let mut args = all.into_iter();
     while let Some(a) = args.next() {
         if a == "--out-dir" {
             out = args.next().map(PathBuf::from);
