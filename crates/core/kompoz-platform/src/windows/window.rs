@@ -18,7 +18,7 @@
 //! frames are stepped through the loop's stepper, which skips a step while one runs.
 
 use super::clipboard::Clipboard;
-use super::desktop::{self, Desktop, WM_DESKTOP_KEY, WM_DESKTOP_WALLPAPER};
+use super::desktop::{self, Desktop, WM_DESKTOP_KEY};
 use super::event_loop::{EventLoop, Waker};
 use super::frame::{self, Frame, HitFrame};
 use super::input_method::{self, InputMethod};
@@ -78,6 +78,7 @@ const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
 /// starts).
 const SC_DRAGMOVE: usize = 0xF012;
 
+#[cfg(feature = "picture-in-picture")]
 /// (stage 19) A window in picture-in-picture: its styles, rectangle, frame and placement before, its aspect ratio.
 #[derive(Clone, Copy, Debug)]
 struct WinPip {
@@ -136,7 +137,7 @@ pub struct Shared {
     cursors: RefCell<[Option<Cursor>; 9]>,
     /// The root core's id.
     app_id: WindowId,
-    /// The desktop's settings (the apps' theme, the accent, the text size …) and the wallpaper's colors, followed.
+    /// The desktop's settings (the apps' theme, the accent, the text size …), followed.
     pub(super) desktop: Desktop,
     /// A microphone and a camera, once looked for.
     probed: Cell<Option<(bool, bool)>>,
@@ -438,7 +439,7 @@ impl WindowHandler for Helper {
             }
             // (The theme's "ImmersiveColorSet", the language's "intl", a system parameter's SPI_SET… among them.)
             wm::WM_SETTINGCHANGE => {
-                let changes = shared.desktop.setting_changed(w, m.setting_name().as_deref());
+                let changes = shared.desktop.setting_changed(m.setting_name().as_deref());
                 shared.desktop_changed(changes);
                 None
             }
@@ -453,11 +454,7 @@ impl WindowHandler for Helper {
                 None
             }
             WM_DESKTOP_KEY => {
-                shared.desktop_changed(shared.desktop.key_changed(w));
-                Some(0)
-            }
-            WM_DESKTOP_WALLPAPER => {
-                shared.push(Route::All, Event::WallpaperChanged);
+                shared.desktop_changed(shared.desktop.key_changed());
                 Some(0)
             }
             wm::WM_TIMECHANGE => {
@@ -541,6 +538,7 @@ pub struct WindowState {
     min_size: Cell<Option<(i32, i32)>>,
     /// What full screen left: its styles and its rectangle, to go back to.
     windowed: Cell<Option<(u32, u32, sys::Rect)>>,
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to), its aspect ratio (kept as
     /// the user resizes it).
     pip: Cell<Option<WinPip>>,
@@ -603,6 +601,7 @@ impl WindowState {
             resizable: Cell::new(true),
             min_size: Cell::new(None),
             windowed: Cell::new(None),
+            #[cfg(feature = "picture-in-picture")]
             pip: Cell::new(None),
             icon: RefCell::new(None),
             icons: RefCell::new(None),
@@ -971,6 +970,7 @@ impl WindowState {
         *self.icons.borrow_mut() = made; // (those before destroyed once the window shows these)
     }
 
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window as the activity's picture-in-picture: no frame (resized by its inner edges), above the
     /// other windows, out of the taskbar and Alt+Tab (a tool window), at `pip`'s place and size (its client area),
     /// its aspect ratio kept as the user resizes it (WM_SIZING); `None`: back as it was (its styles, rectangle,
@@ -1024,6 +1024,14 @@ impl WindowState {
         hwnd.set_pos(None, x, y, pip.width.max(1), pip.height.max(1), flags);
         hwnd.show(wm::SW_SHOWNOACTIVATE);
         self.push(Event::MetricsChanged);
+    }
+
+    /// Whether the window is the activity's picture-in-picture (never without kompoz-pip).
+    fn in_pip(&self) -> bool {
+        #[cfg(feature = "picture-in-picture")]
+        return self.pip.get().is_some();
+        #[cfg(not(feature = "picture-in-picture"))]
+        false
     }
 
     /// Full screen (the monitor's whole rectangle, no frame) or back to how it was.
@@ -1233,6 +1241,7 @@ impl WindowHandler for WindowState {
                 Some(0)
             }
             wm::WM_ERASEBKGND => Some(1),
+            #[cfg(feature = "picture-in-picture")]
             // (stage 19) Picture-in-picture resized by the user: its aspect ratio kept.
             wm::WM_SIZING if self.pip.get().is_some_and(|p| p.aspect.is_some()) => {
                 let (n, d) = self.pip.get().and_then(|p| p.aspect)?;
@@ -1249,7 +1258,7 @@ impl WindowHandler for WindowState {
                 // picture-in-picture: their sizes are their own).
                 if let Some((w, h)) = self.min_size.get()
                     && self.windowed.get().is_none()
-                    && self.pip.get().is_none()
+                    && !self.in_pip()
                 {
                     let (fw, fh) = self.outer_size(hwnd, w, h);
                     m.set_min_track_size(fw, fh);
@@ -1969,27 +1978,16 @@ impl Platform for Win32Window {
         }
     }
 
-    /// The desktop's palettes on the new host: the accent's and the wallpaper's (where they are known already).
+    /// The desktop's palettes on the new host: the accent's (where it is known already).
     fn started(&mut self, host: &KompozHost) {
         if let Some(palette) = self.shared.desktop.accent_palette() {
             host.set_dynamic_tonal_palette(Some(palette));
         }
-        if let Some(palette) = self.shared.desktop.wallpaper_palette() {
-            host.set_wallpaper_tonal_palette(Some(palette));
-        }
     }
 
-    /// The mouse's and the caret's settings as the view configuration at the window's scale; the main window's
-    /// monitor the wallpaper's.
+    /// The mouse's and the caret's settings as the view configuration at the window's scale.
     fn metrics_updated(&mut self, host: &KompozHost) {
         host.set_view_configuration(self.shared.desktop.view_configuration(self.scale() as f32));
-        let hwnd = self.hwnd();
-        if self.state.id == self.shared.app_id
-            && !hwnd.is_none()
-            && let Some(monitor) = hwnd.monitor()
-        {
-            self.shared.desktop.set_monitor(monitor.rect);
-        }
     }
 
     /// The client area's animations off: the app's end at once (read as each asks).
@@ -2019,9 +2017,8 @@ impl Platform for Win32Window {
                 }
             }
             Event::FocusGained | Event::FocusLost => self.state.uia_dirty.set(true),
-            // (The desktop's accent and wallpaper, as Linux's desktop services set them.)
+            // (The desktop's accent, as Linux's desktop services set it.)
             Event::AccentChanged => host.set_dynamic_tonal_palette(self.shared.desktop.accent_palette()),
-            Event::WallpaperChanged => host.set_wallpaper_tonal_palette(self.shared.desktop.wallpaper_palette()),
             _ => {}
         }
     }
@@ -2195,10 +2192,12 @@ impl Platform for Win32Window {
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
@@ -2454,6 +2453,7 @@ mod tests {
     /// (stage 19) Picture-in-picture: the window a frameless tool window kept on top (out of the taskbar), at its
     /// place and size, no title bar; resized by the user at its aspect ratio (WM_SIZING), from an edge by Windows'
     /// own sizing (`WindowAction::Resize`); back as it was.
+    #[cfg(feature = "picture-in-picture")]
     #[test]
     fn picture_in_picture_is_a_topmost_tool_window_keeping_its_aspect() {
         use crate::app::{PipChange, PipWindow, ResizeEdge};

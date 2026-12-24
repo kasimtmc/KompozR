@@ -771,6 +771,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   show nothing (`onSurface` is never called) and `screenBrightness`, `screenOrientation` and `hideSystemBars` do
   nothing. A desktop's full screen is `WindowState.placement` (`WindowPlacement.Fullscreen`), the web's the browser's
   own; desktops have no window brightness or orientation.
+- (stage 20 U2) Picture-in-picture, on every platform, needs the `pip` library (kompoz-pip); without it
+  `enterPictureInPictureMode` returns false and `maxNumPictureInPictureActions` is 0. The wallpaper's own colors
+  (`wallpaperLightColorScheme` …) need the `wallpaper-colors` library (kompoz-wallpaper-colors); without it they are
+  Material's baseline. (The system's own colors, Android 12's and the accent, are the core's.)
 - (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
   - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
     window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized

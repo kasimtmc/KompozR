@@ -1,8 +1,8 @@
-//! (stage 19; stage 20: here since the media session left the core) The picture-in-picture window's frame
-//! (kompoz-platform's PipWindowFrame) in a test rule: without actions of the app's, the app's media session's
-//! play/pause, previous and next (as it has them) — the core's controls over kompoz_platform::backend's active media,
-//! which this library provides as it is linked —, following and driving the playback, by the mouse and by a finger;
-//! the app's actions winning over them.
+//! (stage 19; stage 20 U2: here, the controls kompoz-pip's) The picture-in-picture window's frame
+//! (kompoz-platform's PipWindowFrame, the library's controls in it) in a test rule: without actions of the app's, the
+//! app's media session's play/pause, previous and next (as it has them) — the controls over
+//! kompoz_platform::backend's active media, which kompoz-media-session provides as it is linked —, following and
+//! driving the playback, by the mouse and by a finger; the app's actions winning over them.
 
 #![allow(non_snake_case)]
 
@@ -42,6 +42,8 @@ fn pip_framed(
     requests: &Rc<RefCell<Vec<PipRequest>>>,
 ) -> (KompozTestRule, Rc<kompoz_media_engine::test_engine::TestEngine>, MediaPlaybackState) {
     use kompoz_media_engine::{InitialPlayerState, MediaItem, create_media_playback_state};
+    // (the library's backend, as it gives it as an app starts)
+    kompoz_platform::set_pip_backend(Some(kompoz_pip::backend()));
     let engine = kompoz_media_engine::test_engine::TestEngine::new();
     engine.install();
     kompoz_media_session::set_platform_media_session_factory(Some(Rc::new(|| {

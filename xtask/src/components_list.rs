@@ -129,6 +129,8 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_single_instance", ""),
             ("kompoz_notifications", ""),
             ("kompoz_tray", ""),
+            ("kompoz_wallpaper_colors", ""),
+            ("kompoz_pip", ""),
             ("kompoz_audio", ""),
         ],
     ),

@@ -134,6 +134,7 @@ tested	kompoz-notifications	0.4.0	0.4.0
 tested	kompoz-opus	0.3.0	0.3.0
 tested	kompoz-opus	0.3.0	0.4.0
 tested	kompoz-opus	0.4.0	0.4.0
+tested	kompoz-pip	0.4.0	0.4.0
 tested	kompoz-placeholder	0.3.0	0.3.0
 tested	kompoz-placeholder	0.3.0	0.4.0
 tested	kompoz-placeholder	0.4.0	0.4.0
@@ -200,6 +201,7 @@ tested	kompoz-vorbis	0.4.0	0.4.0
 tested	kompoz-vpx	0.3.0	0.3.0
 tested	kompoz-vpx	0.3.0	0.4.0
 tested	kompoz-vpx	0.4.0	0.4.0
+tested	kompoz-wallpaper-colors	0.4.0	0.4.0
 tested	kompoz-webview	0.3.0	0.3.0
 tested	kompoz-webview	0.3.0	0.4.0
 tested	kompoz-webview	0.4.0	0.4.0

@@ -150,7 +150,7 @@ yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir 
 `on_info`, medya kütüphanesinin motorunu adlandırdığı gibi); `KOMPOZ_LOG_LIBRARIES=1` platformun başlattığı
 kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten kompoz-platform-sys'in FFI yardımcılarının
 (paylaşılan `dl` yükleyicisi, JNI, HTTP istemcisi …) ötesinde istedikleri belgelenmiş `kompoz_platform::backend`
-modülündedir: ekranın tepe parlaklığı ve HDR payı, çekirdeğin resim içinde resim denetimlerinin gösterdiği etkin medya,
+modülündedir: ekranın tepe parlaklığı ve HDR payı, kompoz-pip'in resim içinde resim denetimlerinin gösterdiği etkin medya,
 web sayfasının kayıtları ve turları, seçilen dosyaları ve indirmeleri, bir de uygulama girişinin kancası
 (`set_entry_hook`: kompoz-preview'un uygulama yerine çalıştırdığı). Ana makinenin kendi penceresi
 `PlatformCallbacks::native_window`'dur (masaüstü portalı için de `portal_parent_window`); bir kütüphanenin Android kodu
@@ -188,9 +188,10 @@ Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama
 birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
 `kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
 açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda),
-`kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte) ve
-`kompoz-audio` (yazıldıkça çalan ses, Android'in `AudioTrack`'i). Şemsiye
-hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
+`kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte),
+`kompoz-wallpaper-colors` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
+`kompoz-pip` (etkinliğin resim içinde resmi, aşağıda) ve `kompoz-audio` (yazıldıkça çalan ses, Android'in
+`AudioTrack`'i). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
 `kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
 
 ```rust
@@ -215,9 +216,23 @@ ekranın yüksekliği; bir tepsi simgesi uygulamayı penceresizken kompoz-ui'nin
 Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
 ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
 aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve çalışan uygulamanın duyduğu açılışlar
-(Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu duvar kâğıdı paleti
-(koyu tema ve vurgu rengi gibi sistemin görünüşünün bir parçası) ve resim içinde resim (uygulamanın bir penceresi ya da
-Android'de etkinliğin kipi). Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
+(Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu sistemin kendi renkleri
+(Android 12'ninkiler, vurgu rengi: koyu tema gibi sistemin görünüşünün bir parçası) ve etkinliğin resim içinde resim
+API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` yapar).
+
+20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
+kâğıdının kendi renkleri `kompoz-wallpaper-colors`'tır (`wallpaper-colors` özelliği): Android'in WallpaperManager'ı
+(Gradle modülü `:kompoz-wallpaper-colors`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
+ailesinin ayarları) ve Windows'unki (her ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
+`LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
+kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı temel şemasıdır. Resim içinde
+resim `kompoz-pip`'tir (`pip` özelliği): Android'in sistem penceresi (Gradle modülü `:kompoz-pip`), masaüstlerinin
+KompozR denetimli küçük penceresi ve tarayıcının Document Picture-in-Picture'ı; kompoz-platform'un `picture-in-picture`
+özelliğini açar, bu yüzden onsuz bir uygulama masaüstlerinin resim içinde resminden hiçbir şey derlemez, orada da
+`enterPictureInPictureMode` `false` döndürür ve `maxNumPictureInPictureActions` 0'dır. Kütüphane, başlarken
+çekirdeğe arka ucunu verir (`kompoz_platform::set_pip_backend`: denetimlerini, Android'in ve tarayıcının çağrılarını).
+
+Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
 modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
 masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki, bildirimlerinki),
 Windows'ta platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi (ve açılır menüsü: bir tepsi
@@ -1663,7 +1678,8 @@ Yüzeyler ve pencere denetimleri Android'indir: başka yerlerde yüzeyler yerle�
 
 ## Masaüstünde ve web'de resim içinde resim
 
-Aynı API bir masaüstünün ya da web'in penceresini resim içinde resme alır: etkinliğin `enterPictureInPictureMode(params)` ve `setPictureInPictureParams(params)`'ı, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (platformda varsa 0'dan büyük: bir düğme göstermeden önce sorulacak yer), içindeyken yaşam döngüsü `STARTED` (duraklatılmış), penceresi kapatılınca `ON_STOP`, `framesPaused` ve `lifecycleState` Android'deki gibi. Uygulamanın kendi penceresi küçük pencere olur: ötekilerin üstünde, görev çubuğunun dışında, parametrelerin en-boy oranında, ekranın genişliğinin dörtte biri (240 ile 560 dp arası), sağ alt köşesinde; uygulamanın orada oluşturduğu Android'dekiyle aynıdır (`rememberIsInPipMode()`: yalnızca video). İşaretçi üstüne gelince KompozR denetimlerini üstüne çizer: kapat (pencere geri döner ve simge durumuna küçülür, etkinlik durur), uygulamaya dön (pencere eskisi gibi, önde) ve parametrelerin `RemoteAction`'ları (ilk üçü, simgeleriyle: bir kaynağın kodlanmış resmi ya da KompozR'ın çizdiği sistemin `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous`'ı); sürüklenerek taşınır, kenarlarından ve köşelerinden en-boy oranı korunarak boyutlanır. `setAutoEnterEnabled(true)` ile pencere simge durumuna küçültülünce kendiliğinden girer (Android'inki kullanıcı uygulamadan çıkınca girdiği gibi); kapatıldıktan sonra pencere geri getirilene dek yeniden girilmez.
+Resim içinde resim, Android'de de, `kompoz-pip` kütüphanesinindir (şemsiyenin `pip` özelliği, `full`'da vardır;
+doğrudan crate'lerle: `kompoz_platform::link_libraries!(kompoz_pip);`). Aynı API bir masaüstünün ya da web'in penceresini resim içinde resme alır: etkinliğin `enterPictureInPictureMode(params)` ve `setPictureInPictureParams(params)`'ı, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (platformda varsa 0'dan büyük: bir düğme göstermeden önce sorulacak yer), içindeyken yaşam döngüsü `STARTED` (duraklatılmış), penceresi kapatılınca `ON_STOP`, `framesPaused` ve `lifecycleState` Android'deki gibi. Uygulamanın kendi penceresi küçük pencere olur: ötekilerin üstünde, görev çubuğunun dışında, parametrelerin en-boy oranında, ekranın genişliğinin dörtte biri (240 ile 560 dp arası), sağ alt köşesinde; uygulamanın orada oluşturduğu Android'dekiyle aynıdır (`rememberIsInPipMode()`: yalnızca video). İşaretçi üstüne gelince KompozR denetimlerini üstüne çizer: kapat (pencere geri döner ve simge durumuna küçülür, etkinlik durur), uygulamaya dön (pencere eskisi gibi, önde) ve parametrelerin `RemoteAction`'ları (ilk üçü, simgeleriyle: bir kaynağın kodlanmış resmi ya da KompozR'ın çizdiği sistemin `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous`'ı); sürüklenerek taşınır, kenarlarından ve köşelerinden en-boy oranı korunarak boyutlanır. `setAutoEnterEnabled(true)` ile pencere simge durumuna küçültülünce kendiliğinden girer (Android'inki kullanıcı uygulamadan çıkınca girdiği gibi); kapatıldıktan sonra pencere geri getirilene dek yeniden girilmez.
 
 - Windows: çerçevesiz bir `WS_EX_TOPMOST` araç penceresi (görev çubuğunun ve Alt+Tab'ın dışında); en-boy oranını Windows'un kendi boyutlandırması korur.
 - macOS: yüzen düzeyde, her Space'te ve tam ekran uygulamaların üstünde kenarlıksız bir pencere, içeriğinin en-boy oranı ayarlı; önce tam ekran pencereden çıkılır.

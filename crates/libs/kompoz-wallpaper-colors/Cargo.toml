@@ -1,0 +1,59 @@
+[package]
+name = "kompoz-wallpaper-colors"
+description = "The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.wallpaper.colors"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the UI thread's coroutine that sets the palettes as they come)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+# (the palettes, the pictures decoded)
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+# (the hosts' lifecycle: the watch started on a host's dispatcher)
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.4.0" }
+# (its installer; the log; Linux's eventfd, inotify and poll; Windows' helper window; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+# (the core's hook: kompoz_ui::platform::set_wallpaper_tonal_palette, LocalWallpaperTonalPalette; the system's theme)
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+# Linux's: inotify's masks.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+# Windows': IDesktopWallpaper (each monitor's picture), the desktop's key, the app's window's monitor.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# The wallpaper's colors on Linux: KDE's config read, changes followed by inotify, stopping while a palette is worked
+# out.
+[[test]]
+name = "wallpaper"
+harness = false

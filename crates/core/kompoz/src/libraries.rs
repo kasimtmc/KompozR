@@ -499,6 +499,21 @@ macro_rules! __kompoz_feature_notifications {
     };
 }
 
+#[cfg(feature = "pip")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_pip {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "pip"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_pip {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `pip` library (feature `pip` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "placeholder")]
 #[doc(hidden)]
 #[macro_export]
@@ -781,6 +796,21 @@ macro_rules! __kompoz_feature_video {
 macro_rules! __kompoz_feature_video {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `video` library (feature `video` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "wallpaper-colors")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wallpaper_colors {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "wallpaper-colors"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wallpaper_colors {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `wallpaper-colors` library (feature `wallpaper-colors` of `kompoz`)"));
     };
 }
 

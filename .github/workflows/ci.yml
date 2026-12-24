@@ -178,6 +178,10 @@ jobs:
       - run: cargo clippy $CARGO_ARGS --all-targets
         env:
           CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+      # (stage 20 U2) The core as an app without the libraries builds it: their libraries alone (no dev-dependency
+      # bringing kompoz-pip in, so kompoz-platform's `picture-in-picture` off), the umbrella with no features.
+      - name: The core without the libraries
+        run: cargo clippy -p kompoz-platform -p kompoz-ui -p kompoz
       # (stage 20) kompoz-audio's real stream: a PulseAudio of the job's own with a null sink (what is played goes
       # nowhere), which its device test plays silence and a quiet tone into (KOMPOZ_AUDIO_SINK names it,
       # KOMPOZ_AUDIO_REQUIRED makes a missing output a failure).
@@ -813,7 +817,8 @@ jobs:
             cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform -p kompoz-webview \
               -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \
-              -p kompoz-notifications -p kompoz-tray -p kompoz-audio --target "$target" \
+              -p kompoz-notifications -p kompoz-tray -p kompoz-wallpaper-colors -p kompoz-pip -p kompoz-audio \
+              --target "$target" \
               -- -A clippy::missing_const_for_thread_local
           done
 
