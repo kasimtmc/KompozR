@@ -43,6 +43,7 @@ kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 kompoz-media-engine = { path = "../kompoz-media-engine" }
 kompoz-media-session = { path = "../kompoz-media-session" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # (stage 19; here since stage 20 U2) The picture-in-picture window's frame with the app's media session: its
 # controls following and driving the playback, the app's actions winning over them.

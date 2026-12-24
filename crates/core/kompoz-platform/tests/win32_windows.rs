@@ -908,17 +908,8 @@ fn main() -> std::process::ExitCode {
         ("tray_icons_in_the_notification_area", on_windows::tray_icons_in_the_notification_area),
         ("a_tray_panel_at_its_icon", on_windows::a_tray_panel_at_its_icon),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 { std::process::ExitCode::FAILURE } else { std::process::ExitCode::SUCCESS }
+    let outcome = kompoz_test_runner::Runner::new().run(tests);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(windows))]

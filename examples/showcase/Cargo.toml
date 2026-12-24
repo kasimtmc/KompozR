@@ -26,6 +26,7 @@ kompoz-platform = { path = "../../crates/core/kompoz-platform", default-features
 
 [dev-dependencies]
 kompoz = { path = "../../crates/core/kompoz", features = ["test"] }
+kompoz-test-runner = { path = "../../crates/core/kompoz-test-runner" }
 
 # What its packages say of it (`cargo xtask package <platform>`): its name, id, icons, menu categories, and the
 # license of the fonts it brings.

@@ -23,6 +23,7 @@ kompoz-ui = { path = "../kompoz-ui", version = "0.4.0" }
 [dev-dependencies]
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-test = { path = "../kompoz-test" }
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 [[test]]
 name = "specs"

@@ -287,10 +287,6 @@ mod linux {
 fn main() {
     #[cfg(target_os = "linux")]
     {
-        let ok = std::panic::catch_unwind(linux::mpris_player_on_the_bus).is_ok();
-        println!("{} mpris_player_on_the_bus", if ok { "ok    " } else { "FAILED" });
-        if !ok {
-            std::process::exit(1);
-        }
+        kompoz_test_runner::run(&[("mpris_player_on_the_bus", linux::mpris_player_on_the_bus)]);
     }
 }

@@ -77,6 +77,7 @@ harness = false
 # (linked: an app run on the headless platform)
 [dev-dependencies]
 kompoz-platform = { path = "../../core/kompoz-platform" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # (now_playing: the main thread's run loop run while the info and command centers change)
 [target.'cfg(target_os = "macos")'.dev-dependencies]

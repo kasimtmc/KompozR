@@ -365,21 +365,5 @@ fn main() {
             video_effects_colour_frames_in_memory_as_decoders_frames,
         ),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        if std::panic::catch_unwind(test).is_ok() {
-            println!("ok     {name}");
-        } else {
-            println!("FAILED {name}");
-            failed.push(*name);
-        }
-    }
-    if !failed.is_empty() {
-        println!("{} failed", failed.len());
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

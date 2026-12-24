@@ -3,8 +3,12 @@
 //! `dev.kompozr.material3`; stage 20: before, `plyg.kompozr`, whose imports still translate with a warning), the
 //! annotations, and what the server does with them:
 //!
-//! - completion inserts the import of what it completes ([`Imports::edit`]) in a `.kr` file, or in a `kompoz!` block
-//!   that imports already (a block's names need none: it is the crate's Rust);
+//! - completion inserts the import of what it completes ([`Imports::insertion`]) in a `.kr` file, or in a `kompoz!`
+//!   block that imports already (a block's names need none: it is the crate's Rust);
+//! - (stage 20) a name several items have is completed once for each, its package shown, and the import that makes
+//!   the name a candidate's own is written wherever it is chosen — which items a name can mean, in which order and
+//!   which of them needs no import is the generator's answer ([`kompoz_kotlin::candidates`]), not a list kept here;
+//!   the generator's error of such a name, and rustc's of a name it doesn't find, have those imports as quick fixes;
 //! - an `import` line is completed package by package, then the package's names ([`import_completion`]);
 //! - the generator's errors about Compose's names (`@Composable`, `import androidx.…`), whose messages name
 //!   KompozR's (`` use `@Kompozable` ``), are quick fixes ([`suggestions`], [`replacement`]): the generator is the one
@@ -83,19 +87,19 @@ pub const ANNOTATIONS: &[Annotation] = &[
 
 /// Whether an API item is one of Kotlin's own names (a kt shim's: `listOf`, `String.trim`): no package's.
 fn kotlin_own(i: &Item) -> bool {
-    let delegate = matches!(i.kotlin, "getValue" | "setValue");
-    i.krate == "kompoz_runtime" && i.module.starts_with("kt") && !delegate
+    kompoz_kotlin::candidates::kotlin_own(i)
 }
 
 /// What an API item is imported as, `dev.kompozr.material3.Text`, when a name in scope is: a free function, value
-/// or type of its crate's package. None for a member (its type's), Kotlin's own.
+/// or type of its crate's package — by the module under it where the crate has several items of the name
+/// (`dev.kompozr.media.engine.streaming.Container`: the name's candidate, [`kompoz_kotlin::candidates`]). None for a
+/// member (its type's), Kotlin's own.
 pub fn import_of(i: &Item) -> Option<String> {
-    let free = i.owner.is_empty() && matches!(i.kind, Kind::Function | Kind::Value | Kind::FunInterface);
-    let ty = i.kind == Kind::Value && !i.owner.is_empty() && i.owner == i.rust;
-    if !(free || ty) || i.kotlin.contains('.') || kotlin_own(i) {
+    if !kompoz_kotlin::candidates::bare_item(i) {
         return None;
     }
-    Some(format!("{}.{}", package_of(i.krate), i.kotlin))
+    let found = kompoz_kotlin::candidates::of(i.kotlin);
+    Some(found.of_item(i).map_or_else(|| format!("{}.{}", package_of(i.krate), i.kotlin), |c| c.import(i.kotlin)))
 }
 
 /// What a member is imported as when Kotlin imports it: an extension's (a method of an extension trait,
@@ -196,9 +200,17 @@ impl Imports {
         })
     }
 
+    /// The import that makes `name` a name of the text: an explicit one of it (not a wildcard), by its last name or
+    /// its alias.
+    pub fn binding(&self, name: &str) -> Option<&Import> {
+        self.list
+            .iter()
+            .find(|i| !i.star && i.alias.as_deref().or_else(|| i.path.rsplit('.').next()).is_some_and(|n| n == name))
+    }
+
     /// Where `import {path}` goes in the text, and the text to insert there: among the imports in order, after the
-    /// package line, else at the start (`at_start`: a `.kr` file's; a `kompoz!` block without imports gets none).
-    pub fn insertion(&self, text: &str, path: &str, at_start: bool) -> Option<(usize, String)> {
+    /// package line, else where `headless` says a text without either gets its first.
+    pub fn insertion(&self, text: &str, path: &str, headless: Headless) -> Option<(usize, String)> {
         let line = format!("import {path}");
         if let Some(first) = self.list.first() {
             let first_line = &text[first.start..first.end];
@@ -212,12 +224,38 @@ impl Imports {
         if let Some(end) = self.package_end {
             return Some((end, format!("\n\n{line}")));
         }
-        if !at_start {
-            return None;
+        match headless {
+            Headless::None => None,
+            Headless::File => {
+                let next_blank = text.lines().next().is_none_or(|l| l.trim().is_empty());
+                Some((0, if next_blank { format!("{line}\n") } else { format!("{line}\n\n") }))
+            }
+            Headless::Block => {
+                // (a line of its own before the block's first, indented as it is)
+                let mut start = 0;
+                for l in text.split_inclusive('\n') {
+                    if !l.trim().is_empty() {
+                        let indent = &l[..l.len() - l.trim_start().len()];
+                        return Some((start, format!("{indent}{line}\n\n")));
+                    }
+                    start += l.len();
+                }
+                Some((0, format!("{line}\n")))
+            }
         }
-        let next_blank = text.lines().next().is_none_or(|l| l.trim().is_empty());
-        Some((0, if next_blank { format!("{line}\n") } else { format!("{line}\n\n") }))
     }
+}
+
+/// Where a text with neither a `package` line nor an import gets its first import.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Headless {
+    /// Nowhere: a `kompoz!` block's names need no import (it is the crate's Rust), one is added only where the
+    /// block's author writes them.
+    None,
+    /// At the start: a `.kr` file's.
+    File,
+    /// Before the first line of a `kompoz!` block: an import the name needs to mean what was chosen.
+    Block,
 }
 
 // ---- Completion of an import line --------------------------------------------------------------------------------
@@ -271,10 +309,10 @@ pub fn import_completion(text: &str, k: usize) -> Option<Vec<ImportItem>> {
     if let Some(krate) = crates.iter().find(|k| package_of(k) == qualifier) {
         push("*", MODULE, format!("every name of {qualifier}"));
         for i in kompoz_kotlin::index::ITEMS.iter().filter(|i| i.krate == *krate) {
-            let name = match (import_of(i), member_import_of(i)) {
-                (Some(_), _) => i.kotlin,
-                (None, Some(_)) => i.kotlin.rsplit('.').next().unwrap_or(i.kotlin),
-                (None, None) => continue,
+            let name = match (kompoz_kotlin::candidates::bare_item(i), member_import_of(i)) {
+                (true, _) => i.kotlin,
+                (false, Some(_)) => i.kotlin.rsplit('.').next().unwrap_or(i.kotlin),
+                (false, None) => continue,
             };
             push(name, crate::kotlin::api_item_kind(i), crate::kotlin::item_signature(i));
         }
@@ -357,25 +395,37 @@ mod tests {
         assert!(!h.has("dev.kompozr.foundation", "Column"));
         assert!(!h.has("no", "Thing"), "an import after a declaration isn't the header's");
         // (in order among them)
-        let (at, line) = h.insertion(text, "dev.kompozr.foundation.Column", false).unwrap();
+        let (at, line) = h.insertion(text, "dev.kompozr.foundation.Column", Headless::None).unwrap();
         assert_eq!(
             (at, line.as_str()),
             (text.find("import dev.kompozr.material3").unwrap(), "import dev.kompozr.foundation.Column\n")
         );
-        let (at, line) = h.insertion(text, "z.Z", false).unwrap();
+        let (at, line) = h.insertion(text, "z.Z", Headless::None).unwrap();
         assert_eq!((at, line.as_str()), (text.find("\n\nfun").unwrap(), "\nimport z.Z"));
         // (after the package; at the start of a file; none in a block without imports)
         let h = Imports::read("package a\n\nfun f() {}\n");
-        assert_eq!(h.insertion("package a\n\nfun f() {}\n", "p.Q", true), Some((9, "\n\nimport p.Q".to_string())));
+        assert_eq!(
+            h.insertion("package a\n\nfun f() {}\n", "p.Q", Headless::File),
+            Some((9, "\n\nimport p.Q".to_string()))
+        );
         let h = Imports::read("fun f() {}\n");
-        assert_eq!(h.insertion("fun f() {}\n", "p.Q", true), Some((0, "import p.Q\n\n".to_string())));
-        assert_eq!(h.insertion("fun f() {}\n", "p.Q", false), None);
+        assert_eq!(h.insertion("fun f() {}\n", "p.Q", Headless::File), Some((0, "import p.Q\n\n".to_string())));
+        assert_eq!(h.insertion("fun f() {}\n", "p.Q", Headless::None), None);
+        // (a block without imports: one the name needs, on a line of its own before the block's first)
+        assert_eq!(
+            h.insertion("\n    fun f() {}\n", "p.Q", Headless::Block),
+            Some((1, "    import p.Q\n\n".to_string()))
+        );
+        let bound = Imports::read("import a.B\nimport c.D as E\nimport f.*\n");
+        assert_eq!(bound.binding("B").map(|i| i.path.as_str()), Some("a.B"));
+        assert_eq!(bound.binding("E").map(|i| i.path.as_str()), Some("c.D"));
+        assert!(bound.binding("D").is_none() && bound.binding("f").is_none());
         // (a kompoz! block's, indented)
         let block = "\n    import dev.kompozr.ui.Modifier\n\n    fun f() {}\n";
         let h = Imports::read(block);
-        let (at, line) = h.insertion(block, "dev.kompozr.material3.Text", false).unwrap();
+        let (at, line) = h.insertion(block, "dev.kompozr.material3.Text", Headless::None).unwrap();
         assert_eq!((at, line.as_str()), (1, "    import dev.kompozr.material3.Text\n"));
-        let (at, line) = h.insertion(block, "dev.kompozr.ui.unit.Dp", false).unwrap();
+        let (at, line) = h.insertion(block, "dev.kompozr.ui.unit.Dp", Headless::None).unwrap();
         assert_eq!((at, line.as_str()), (block.find("\n\n").unwrap(), "\n    import dev.kompozr.ui.unit.Dp"));
     }
 

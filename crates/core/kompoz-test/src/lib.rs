@@ -147,11 +147,44 @@ pub fn create_kompoz_rule() -> KompozTestRule {
     KompozTestRule::empty()
 }
 
+/// The runner of `harness = false` test programs ([`run_tests`] is its `run` on the UI thread): its deadlines
+/// ([`runner::Runner::deadline_of`] for a slow test), a test's steps ([`runner::step`]), a run driven test by test.
+pub use kompoz_test_runner as runner;
+
+/// Runs the tests of a `harness = false` test program one after the other on this thread, made the UI thread: those
+/// the program's arguments name (all without any), each under a deadline — one still running past it ends the
+/// program, saying which test it was and where every thread stood ([`runner`]'s rules); exits with 1 if one failed.
+///
+/// ```no_run
+/// fn the_counter_counts() {
+///     let rule = kompoz_test::KompozTestRule::empty();
+///     rule.wait_for_idle();
+/// }
+/// fn main() {
+///     kompoz_test::run_tests(&[("the_counter_counts", the_counter_counts)]);
+/// }
+/// ```
+pub fn run_tests(tests: &[(&str, fn())]) {
+    kompoz_runtime::set_ui_thread();
+    runner::run(tests);
+}
+
+/// The `main` of a `harness = false` test program from its tests' names ([`run_tests`]):
+/// `kompoz_test::tests!(the_counter_counts, it_resets);`.
+#[macro_export]
+macro_rules! tests {
+    ($($name:ident),* $(,)?) => {
+        fn main() {
+            $crate::run_tests(&[$((stringify!($name), $name as fn())),*]);
+        }
+    };
+}
+
 /// Runs `test` on the tests' UI thread — one thread of its own, made the UI thread as it starts — and waits for it,
 /// a panic in it this test's (KompozR's): for tests on Rust's default harness, which runs them on threads side by
 /// side, each a UI thread of its own were it to compose there — which KompozR refuses (a warning; a panic in debug
 /// builds: there is one UI thread). The tests given to it run one after the other, as the UI runs; a test file of
-/// `harness = false` whose `main` calls `set_ui_thread()` needs none of it.
+/// `harness = false` ([`run_tests`]) needs none of it.
 ///
 /// ```
 /// // (a `#[test]`'s body)

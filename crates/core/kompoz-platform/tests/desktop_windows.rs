@@ -312,9 +312,8 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let ok = std::panic::catch_unwind(on_windows::desktop_on_windows).is_ok();
-    println!("{} desktop_on_windows", if ok { "ok    " } else { "FAILED" });
-    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new().run(&[("desktop_on_windows", on_windows::desktop_on_windows)]);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(windows))]

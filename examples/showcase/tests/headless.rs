@@ -797,17 +797,9 @@ fn main() {
         Err(why) if required => panic!("no GPU device (KOMPOZ_GPU_REQUIRED=1): {why}"),
         Err(why) => println!("skipped it_draws_as_its_references: {why}"),
     }
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 {
-        std::process::exit(1);
-    }
+    // (Every screen drawn on the GPU and compared: 7 minutes on CI's Windows runner, whose GPU is software.)
+    kompoz_test_runner::Runner::new()
+        .deadline_of("it_draws_as_its_references", std::time::Duration::from_secs(1200))
+        .run(&tests)
+        .exit_if_failed();
 }
