@@ -8,10 +8,14 @@ does; a difference that isn't listed is a bug worth reporting.
 
 - Not published on crates.io: use KompozR from its git repository (or the release's source archive).
 - No code-signing identities are used anywhere: macOS apps are signed ad hoc (Gatekeeper treats them as from an
-  unidentified developer), Android APKs with the debug key, Windows programs are not signed.
+  unidentified developer), Android APKs with the debug key unless the app's own keystore is given
+  (`kompoz package android --release --keystore`), Windows programs are not signed.
 - The editor plugins are not on the VS Code Marketplace or JetBrains Marketplace yet; they are built from
   `editors/`.
 - The Flatpak is built locally from the app's program; nothing is published to Flathub.
+- (stage 20) The prebuilt packages (GStreamer, WPE WebKit, libmpv, lavapipe and the Vulkan loader, the Android
+  bridges) are files of the kompoz tool's `packages-1` release on GitHub, each checked by its SHA-256 as it is
+  installed; they are not signed. What there is and isn't of them: "Packaging and release".
 
 ## Linux
 
@@ -44,15 +48,19 @@ does; a difference that isn't listed is a bug worth reporting.
 Windows has been run on GitHub's `windows-latest` runners, under wine, and (stage 18) on one real PC (Windows 11, Ryzen 5
 7600, Radeon RX 6600 and the Ryzen's Radeon iGPU): its media (Media Foundation's and KompozR's decoders, HDR10, HLG,
 Dolby Vision, the native video layer, the sound, Bluetooth headphones), the platform crate's tests and the showcase,
-looked at by hand. The rest below has not been tried by hand.
+looked at by hand; (stage 20) on that PC again (Windows 11 25H2) the showcase with Microsoft's Japanese input method,
+Narrator and NVDA. The rest below has not been tried by hand.
 
 - Pens (pressure curve, eraser, barrel button, hover), touch screens and precision touchpads (pinch, pan, fling):
   CI only injects one touch tap and one pen press.
-- Input methods: real TSF text services (Japanese, Chinese, Korean compositions, reconversion), the touch keyboard,
-  the handwriting panel, voice typing and IMM32 input methods have not been tried.
+- Input methods: (stage 20) one real TSF text service was tried on the PC, Microsoft's Japanese IME in the showcase's
+  text field: the composition underlined in the field, the candidate window beside the caret, the commit. Chinese and
+  Korean text services, reconversion, the touch keyboard, the handwriting panel, voice typing and IMM32 input methods
+  have not been tried.
 - Drag and drop with Explorer, Outlook, browsers and Word, and drag images, have not been tried by hand.
-- UI Automation with Narrator, NVDA or Accessibility Insights has not been tried; scroll percentages of
-  right-to-left horizontal lists are not mirrored.
+- UI Automation: (stage 20) Narrator and NVDA read the showcase on the PC (buttons, fields and checkboxes by Tab;
+  every element under the mouse once Narrator's setting to read with the mouse is on). Accessibility Insights has not
+  been tried; scroll percentages of right-to-left horizontal lists are not mirrored.
 - Theme, accent and wallpaper changes from Settings, slideshow and per-monitor wallpapers; high contrast is
   unit-tested only.
 - Window chrome (snap layouts flyout, Mica, dark captions, layered windows) is checked by CI tests only; with
@@ -101,7 +109,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - (stage 20) The accessibility tree and content capture leave out the nodes covered by the siblings drawn over them,
   as Compose's Android does (each node told with the part of its touch bounds nothing covers); the desktops and the
   web keep them, as Compose Desktop does. Tested in process (the host's tree as Android reads it) and on one
-  phone (Xiaomi 14 Ultra: a button under a surface is gone from `uiautomator dump`); TalkBack not walked yet.
+  phone (Xiaomi 14 Ultra: a button under a surface is gone from `uiautomator dump`; TalkBack, with the showcase's
+  navigation drawer open, read the drawer's items alone, not the page under it).
 - Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
   of the framework's is built, installed or restarted with its state kept, with Gradle and without it (stage 20); not on the emulator.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
@@ -129,13 +138,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - An app's drag can leave the page only when it began with the browser's `dragstart` (a press held and moved), not
   when it leaves the canvas later.
 - The file pickers have not been opened in a real browser (headless browsers can't show them).
-- Hot restart (`kompoz dev web`) has not been run in a real browser yet.
+- Hot restart (`kompoz dev web`) has run in one real browser, Chrome on an Android phone (a change of the app
+  built, the page reloaded, its saved state kept); not by hand in a desktop's browser.
 - A pen's tilt is not passed on.
-- (stage 20) Touch selection: tried on a real phone (Chrome on Android 16) for the selection and its handles and
-  for typing Turkish with the keyboard's suggestions. The text toolbar and the keyboard kept up while the selection
-  moves are checked in headless Chrome (CDP's touch events: Copy, Cut, Paste — of the app's copy and of another
-  app's — written to and read from the clipboard) and by `cargo xtask web test`'s script; on a phone they are still
-  to be tried. The toolbar is the page's own element, not the browser's menu (no Share, Translate or the system's
+- (stage 20) Touch selection: tried on a real phone (Chrome on Android 16) for the selection and its handles, the
+  text toolbar (Copy, Cut, Select all, and Paste once Chrome's clipboard permission was given; its texts in the
+  browser's language), the keyboard kept up across them and across long presses, and typing Turkish with the
+  keyboard's suggestions; on no other phone or browser. The toolbar and the
+  keyboard are also checked in headless Chrome (CDP's touch events: Copy, Cut, Paste — of the app's copy and of
+    another app's — written to and read from the clipboard) and by `cargo xtask web test`'s script. The toolbar is
+  the page's own element, not the browser's menu (no Share, Translate or the system's
   other items); Paste is offered in a field even when the clipboard is empty (the page can't know without asking),
   and the first Paste asks the browser's permission (Chrome) or shows its paste button (Safari, Firefox); in a page
   served over plain http (not localhost) the browser has no Clipboard API, so Paste pastes only what the app copied.
@@ -186,8 +198,17 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Direct3D 11 on the RX 6600 while the screen is on the iGPU (`KOMPOZ_GPU_DEVICE` naming the other GPU) hung in the
   driver there, its process left unkillable until a restart; not yet understood. The automatic choice draws on the
   screen's GPU, and a GPU that doesn't finish in 10 s is now taken as lost (the plan's next choice drawing).
-- Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
-  and have not been investigated; a font's first use by the hinter takes about 34 ms of one frame.
+- (stage 20) The first frame's stalls of 40–58 ms were measured and their causes fixed: the system's font scan (now
+  on a thread of its own as the app starts) and, on a first start, the pipelines made inside the frame (now warmed
+  from a built-in list, then from the app's own). What is left: a start without the driver's cache waits for the
+  pipelines its first frame needs while the driver compiles them (47–72 ms on an Intel laptop's GPU, the Counter), and
+  a pipeline first needed later that the list doesn't hold is made in its frame (about 45–55 ms each there, without
+  the driver's cache). Glyphs, the hinter and path splitting took 5–8 ms together of that first frame. Measured on
+  Linux (Intel and NVIDIA laptop GPUs) only.
+- (stage 20) A library's own shaders (the renderer's plug-in path, as kompoz-video's) are compiled by KompozR's
+  `cargo xtask shaders`, which needs KompozR's checkout and the shader tools (Slang, SPIRV-Cross, spirv-val,
+  glslang); the `kompoz` tool has no command for it. The compiled files are committed, so building the library
+  needs none of them.
 - On an NVIDIA RTX GPU a stroked path's end pixel was seen with alpha 18 in one renderer state and 17 in another
   (within the reference pictures' tolerance); why has not been investigated.
 - A bitmap bigger than a tile (4096 px, less where the device's textures are smaller) is drawn into, kept and drawn
@@ -290,9 +311,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   deep link filled with its arguments), with `androidIntentUri` (the intent a notification's `PendingIntent` is made
   from) and `webAddress`; `navigateUp()` with one destination on the stack goes to its parent graph's stack as
   Compose's Android controller relaunches its activity with it.
-- KompozR has no notifications of its own: an app makes its notification's `PendingIntent` from `androidIntentUri`'s
-  intent (`Intent.parseUri`) in its own Android code. The app's activity needs an intent filter for its links' scheme
-  (the showcase's has `kompoz`; `kompoz new --android`'s has none until the app adds its own).
+- A notification of the `notifications` library carries no link: its click opens the app and is told to the app's
+  `NotificationActionHandler`, which navigates. A notification that opens a deep link by itself is the app's own
+  Android code's, its `PendingIntent` made from `androidIntentUri`'s intent (`Intent.parseUri`). The app's activity
+  needs an intent filter for its links' scheme (the showcase's has `kompoz`; `kompoz new --android`'s has none until
+  the app adds its own).
 - A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
 
 ## Rust syntax
@@ -327,8 +350,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   of stable Rust can point only into a file the compiler read as Rust. In an editor (rust-analyzer's macro server,
   which has no target directory to keep the copy in) they are at the `kompoz_file!` call; kompoz-lsp shows them in
   the file.
-- Kotlin's `import` and `package` are not translated: imports are checked against KompozR's packages (`dev.kompozr.…`;
-  Compose's `androidx.*` ones are errors), but names come from the Rust module's `use`s (the prelude).
+- Kotlin's `package` is not translated, and an `import` is checked, not needed: names come from the Rust module's
+  `use`s (the prelude) and from KompozR's API index, whether imported or not. An import is checked against KompozR's
+  packages (`dev.kompozr.…`, by the crate or by the module under it; Compose's `androidx.*` ones are errors), and
+  (stage 20) it decides a name several packages have: without it such a name is the prelude's, or an error naming
+  the imports where none is the default.
+- (stage 20) A third party's library has no API index of its own yet (the `kompoz` tool doesn't write one: KompozR's
+  own are written by `cargo xtask kotlin-index`): its API is called from Rust's syntax, and a Kotlin file reaches it
+  through the crate's Rust.
 - Errors on purpose, as KompozR has no place for them: context parameters (`context(…)`), definitely non-null types
   (`T & Any`), callable references on a type with type arguments, collection literals outside annotations.
 - Errors because Kotlin itself refuses them (local extension properties, destructuring without a value, local type
@@ -351,6 +380,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   - Android's APIs off Android: `Build.VERSION.SDK_INT` is 36, the device's names are `Build.UNKNOWN`, the app is
     one activity.
   - Android resource ids are a `Res`'s own.
+  - (stage 20) Rust's integer types keep their own Kotlin types (`u32` is `UInt`, `u64` `ULong`, …), but the API's
+    `usize` and `isize` are `Int`s, as Compose's indices and counts are: a value outside `Int`'s range throws
+    `ArithmeticException` where it is read, as a negative `Int` given to a `usize` does (never a value cut short).
+    `i128` and `u128` have no Kotlin type: such a value keeps Rust's, and doesn't mix with `Int` and `Long` in
+    arithmetic.
   - A member property's `saved { }` key is the class's simple name and the property's.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
@@ -362,8 +396,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   clipped to a rounded or other shape.
 - Linux (WPE WebKit), Android and Windows (WebView2) draw the page into the app's content, so it can be clipped,
   transformed and drawn over.
-- Linux needs WPE WebKit installed (it is loaded at run time); Windows needs the WebView2 runtime. Without an
-  engine the WebView says pages can't be shown.
+- Linux needs WPE WebKit (2.50 or later, with its WPE Platform API; loaded at run time): the system's, or
+  (stage 20) the kompoz tool's prebuilt `wpewebkit` package (x86_64, aarch64 and ARMv7; with the five GStreamer
+  packages its media needs), which `kompoz add webview` fetches after a yes, `kompoz dev` runs the app with and
+  `kompoz package linux` ships in the .tar.gz, the AppImage and the Flatpak (some 70 MB compressed). Windows needs the
+  WebView2 runtime. Without an engine the WebView says pages can't be shown.
 - On the web, a page of another origin can't run scripts (`evaluateJavaScript`, the JS bridge), report its
   console, share cookies, have its navigations intercepted, or report its URL, history and title as it moves (the
   browser forbids it); what it navigates to by itself is an entry of the tab's history, which the WebView can't take
@@ -381,7 +418,17 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
   formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
-  error saying so. Android's is KompozR's own MediaCodec engine (the `media` library's: no AndroidX, no Media3), or
+  error saying so. (stage 20) It is the system's, or the kompoz tool's prebuilt packages (`gstreamer-core`, `-base`
+  and `-good`, which `kompoz add media` fetches after a yes; x86_64, aarch64 and ARMv7), which `kompoz dev` runs the
+  app with and `kompoz package linux` ships in the .tar.gz, the AppImage and the Flatpak. An app run with the
+  packages has their plugins alone, never the system's (another build's), and they are GStreamer's LGPL parts only:
+  H.264, H.265, AAC and AC-3 are decoded by `gstreamer-libav`, MPEG-TS and VA-API's decoders are `gstreamer-bad`'s,
+  and those two come only with the WebView's package or installed by name (`kompoz packages install`) — and are
+  shipped only where a library of the app's needs them, so an app of `media` alone plays, from the packages, what
+  KompozR decodes itself (AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) and no H.264 or AAC. The packages have no
+  waylandsink and no X video sink (a native layer's video is drawn as content with them), no gst-plugins-ugly, and
+  none of the software H.264, HEVC and AAC encoders an export looks for (x264, OpenH264, x265, fdk-aac, FFmpeg's).
+  Android's is KompozR's own MediaCodec engine (the `media` library's: no AndroidX, no Media3), or
   Media3's ExoPlayer (1.11) where the app adds the `media-exoplayer` library (kompoz-media-exoplayer, its
   `:kompoz-media-exoplayer` Gradle module): "Android has two engines" below. Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
@@ -742,6 +789,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   and Opus: `on_fallback_applied`); without either, or a media whose decoder is missing, the error names what
   GStreamer lacks. A hardware encoder is tried on a test picture of the output's size before it is used (a few
   hundred milliseconds, once per size). Some VA-API drivers write HEVC Main 10 headers that ffprobe reads as Main.
+  The kompoz tool's prebuilt GStreamer packages have none of the software encoders but Opus's ("Video player"): an
+  app run with them exports H.264 or HEVC only through a hardware encoder's plugin, where the packages have one.
 - (stage 20) On Windows, HEVC needs the HEVC Video Extensions or a GPU's encoder (without one the transformer writes
   H.264 and says so in `on_fallback_applied`), and HDR (HEVC Main 10) an encoder taking P010 (a GPU's), else the
   video is tone mapped to SDR. Media Foundation's AAC encoder takes 44.1 and 48 kHz only: sound at another rate is
@@ -901,9 +950,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## mpv
 
-- libmpv isn't brought with KompozR: the app's users install it (Linux's `mpv`/`libmpv` package; on Windows
-  `libmpv-2.dll` beside the app or on the `PATH`; on macOS Homebrew's `mpv`), or the app ships its own copy and names it
-  with `KOMPOZ_MPV_LIBRARY`. Only libmpv 2 (client API 2.x) is loaded.
+- libmpv isn't a part of KompozR's crates: it is loaded at run time, the system's (Linux's `mpv`/`libmpv` package; on
+  Windows `libmpv-2.dll` beside the app or on the `PATH`; on macOS Homebrew's `mpv`), the app's own copy named with
+  `KOMPOZ_MPV_LIBRARY`, or (stage 20) the kompoz tool's prebuilt `libmpv` package, which `kompoz add mpv` fetches
+  after a yes: Linux (x86_64, aarch64: mpv built without its GPL parts) and Windows (x86_64, ARM64: mpv's own LGPL
+  build); none for ARMv7 Linux or macOS. Only libmpv 2 (client API 2.x) is loaded.
 - Android and the web have no mpv: `MpvPlayerState` there is unavailable (its `error` says why) and `MpvPlayer` shows
   that in its place. KompozR's own media engine plays on them.
 - Windows and macOS: only compiled and checked with the fake mpv here (no run against a real libmpv on them yet). The
@@ -987,8 +1038,9 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Linux: the secrets cross the session bus in the Secret Service's `plain` session (libsecret's encrypted session needs
   Diffie-Hellman and AES, crypto KompozR doesn't carry); the bus is the user's own. The prompt belongs to no window of
   the app's. The Secret portal (`org.freedesktop.portal.Secret`) isn't used: a Flatpak needs
-  `--talk-name=org.freedesktop.secrets`, else it gets `Unavailable`. A collection made for want of a default one is
-  labelled "Login".
+  `--talk-name=org.freedesktop.secrets`, else it gets `Unavailable` (stage 20: `kompoz package linux`'s Flatpak asks
+  for it where the app has the `secrets` library; a Flatpak made another way must ask itself). A collection made for
+  want of a default one is labelled "Login".
 - macOS: the items are the login keychain's (the data protection keychain needs a signed program with an entitlement).
   Their access list is the program that made them, so another build (signed otherwise, or not at all) is asked about
   by the system; a denied prompt answers `UserCanceled`.
@@ -1060,7 +1112,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - macOS: an app bundle without `NSCameraUsageDescription` in its Info.plist gets no camera (asking would end it); a
   program run from a terminal is the terminal's to allow.
 - Linux: V4L2's devices that give YUYV or Motion JPEG (every UVC webcam); the PipeWire camera portal isn't used, so a
-  Flatpak needs `--device=all`. Permission is the device file's: there is no prompt, and `DeniedPermanently` means the
+  Flatpak needs `--device=all` (stage 20: `kompoz package linux`'s Flatpak asks for it where the app has the `camera`
+  library: every device, not the camera alone). Permission is the device file's: there is no prompt, and `DeniedPermanently` means the
   user isn't in the `video` group (or the seat's ACL).
 - Windows: Media Foundation's sources; the privacy setting refused reads as `DeniedPermanently`, its page opened by
   the scanner's button.
@@ -1262,24 +1315,48 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   its notifications and preview pane have not been seen in a running IDE.
 - VS Code: the extension is tested with its unit tests; its notifications have not been seen in a running editor.
 - Kate: the routing of `.kr` files to the KompozR highlighting has not been verified in a running Kate.
-- kompoz-lsp: completion is capped at 400 items; API signatures are shown in Rust types; only rustc's errors (not
-  warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
-  directory.
+- kompoz-lsp: (stage 20) completion gives the 150 best matches of what is typed and has the editor ask again as
+  more is typed (`isIncomplete`). It doesn't offer the prelude's types that have no function or constructor of
+  their name: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (written out, they work, and need no
+  import).
+- (stage 20) The test runner (`kompoz::test::run_tests`, `tests!`) ends the whole program when a test passes its
+  deadline: the tests after it don't run. It says where every thread stood on Linux, Android and macOS only (on
+  Windows the test and its last step alone), and a test program built for the web has no deadline (no thread to
+  watch from).
 - Hot restart and previews: file watchers on Windows and macOS are compiled but have not run on those systems.
 - The `kompoz` tool is installed from its Git repository until it is published on crates.io, and a new app takes
   KompozR from Git at a release tag until KompozR is published there (`kompoz new --framework` names another source).
 
 ## Packaging and release
 
-- Windows, macOS and Android packages are built and checked on CI only (the release workflow); Linux and web
-  packages are also checked locally.
+- Windows and macOS packages are built and checked on CI only (the release workflow); Linux and web packages are
+  also checked locally, and (stage 20) so are Android's: the showcase's APK built without Gradle was installed on one
+  phone (Xiaomi 14 Ultra; its resources checked, its media page played).
+- (stage 20) Android without Gradle is for an app with no Kotlin or Java of its own (its activities extending
+  KompozActivity with nothing in them): any other app is built with Gradle. The prebuilt bridges must be of the
+  KompozR the app links, and the published ones (`kompozr-android-bridges`) are a release's (0.4.0's): an app on
+  another KompozR (a path, a Git revision after it) is built with Gradle, or with bridges made from that KompozR's
+  checkout (`cargo xtask android bridges`, which needs Gradle and a JDK).
+- (stage 20) The prebuilt packages there are: GStreamer 1.28 in five packages and WPE WebKit 2.54 for Linux on
+  x86_64, aarch64 and ARMv7; libmpv 0.42 for Linux on x86_64 and aarch64 and for Windows on x86_64 and ARM64; Mesa's
+  lavapipe and the Vulkan loader for Windows on x86_64; the Android bridges. There are none for macOS (its engines
+  are the system's; libmpv is Homebrew's), no libmpv for ARMv7 Linux, no lavapipe for Windows on ARM. The Linux ones
+  are built on Debian 12 (glibc 2.36 or later) and leave GLib, the GPU's and the display's libraries, the sound
+  servers', fonts and the C++ runtime to the system. They are shipped in the .tar.gz, the AppImage and the Flatpak
+  only where they are installed in the tool's store as the package is made (else the package says so and the app
+  uses the system's); the .deb, the .rpm and the AUR's package always ask the system. What the GStreamer packages
+  leave out: "Video player".
 - The .deb, .rpm and AUR packages are built where dpkg-deb, rpmbuild and makepkg are (CI builds the .deb and .rpm;
   the AUR's package is built on Arch only, its PKGBUILD written everywhere) and checked by unpacking them and running
   the program, not by installing them with apt, dnf or pacman. Their dependencies are Debian's, RPM's library names
   and Arch's: other distributions' package names differ. The AUR's PKGBUILD names the .tar.gz beside it: put it where
   its `source` says (a release's URL) before publishing.
-- An app that plays with libmpv ships it in its AppImage and Flatpak with what it needs that a desktop doesn't have
-  (a hundred megabytes or more); a library its build names by path (Arch's mujs) can't be shipped and must be the
-  system's. The AppImage with libmpv was built on CI only (appimagetool isn't run on the development machine).
+- An app that plays with libmpv ships it in its AppImage and Flatpak: (stage 20) the tool's prebuilt `libmpv`
+  package where it is installed (in the .tar.gz too), else the system's libmpv with what it needs that a desktop
+  doesn't have (a hundred megabytes or more); of the system's, a library its build names by path (Arch's mujs) can't
+  be shipped and must be the system's. The AppImage with libmpv was built on CI only (appimagetool isn't run on the
+  development machine).
+- The .deb's name for WPE WebKit (`libwpewebkit-2.0-1`) hasn't been checked against a Debian or Ubuntu release that
+  has a WPE WebKit new enough (2.50, with its WPE Platform API).
 - `scripts/install.ps1` has been reviewed but not run (no PowerShell on the development machine).
 - See Distribution and signing for signing and publishing.

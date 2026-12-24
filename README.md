@@ -9,7 +9,7 @@ Türkçesi: [README.tr.md](README.tr.md).
 - **Both syntaxes, one API.** Kotlin as Compose apps write it, in `.kr` files (`kompoz_file!`) or `kompoz! { }` blocks, translated to Rust at compile time — no JVM, no Kotlin compiler. Or Rust, with `#[kompozable]` functions taking Compose's named arguments. Both call each other in one crate.
 - **Compose's behaviour.** The runtime (snapshots, slot table, recomposition scopes, effects, saved state), node-based modifiers, measure and place passes, lazy layouts, gestures, animation, Material 3 (1.6, Expressive) and its adaptive layouts, Navigation and Navigation 3, lifecycle and ViewModel, Compose Multiplatform's resources, the UI test API. The [components list](docs/components.md) has every component and API family.
 - **Its own platform layers.** No windowing or drawing library in between: KompozR's own Wayland and X11 (XDG portals, AT-SPI), Win32 (UI Automation, TSF), AppKit (NSAccessibility), Android (its activity, input connection, accessibility) and web (DOM input, ARIA) code, each with its input methods, clipboard, drag and drop, file dialogs, tray, notifications and WebView.
-- **Its own GPU renderer**, on Vulkan, Metal and WebGPU, its shaders written once in Slang; pure-Rust text (font reading, HarfRust shaping, full bidirectional text, emoji).
+- **Its own GPU renderer**, on Vulkan, Metal and WebGPU (OpenGL ES 3 and WebGL 2 as a library, for old hardware and browsers without WebGPU), its shaders written once in Slang; pure-Rust text (font reading, HarfRust shaping, full bidirectional text, emoji).
 
 ## A counter
 

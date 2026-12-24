@@ -9,7 +9,7 @@ English: [README.md](README.md).
 - **İki yazım, tek API.** Compose uygulamalarının yazdığı Kotlin, `.kr` dosyalarında (`kompoz_file!`) ya da `kompoz! { }` bloklarında; derleme sırasında Rust'a çevrilir — ne JVM ne Kotlin derleyicisi gerekir. Ya da Rust: Compose'un adlı bağımsız değişkenlerini alan `#[kompozable]` işlevler. İkisi aynı pakette birbirini çağırır.
 - **Compose'un davranışı.** Çalışma zamanı (anlık görüntüler, yuva tablosu, yeniden oluşturma kapsamları, etkiler, kaydedilen durum), düğüm temelli değiştiriciler, ölçme ve yerleştirme geçişleri, tembel yerleşimler, hareketler, animasyon, Material 3 (1.6, Expressive) ve uyarlanabilir yerleşimleri, Navigation ve Navigation 3, yaşam döngüsü ve ViewModel, Compose Multiplatform'un kaynakları, arayüz sınama API'si. [Bileşenler listesi](docs/components.tr.md) her bileşeni ve API ailesini sayar.
 - **Kendi platform katmanları.** Arada pencere ya da çizim kitaplığı yok: KompozR'ın kendi Wayland ve X11 (XDG portalları, AT-SPI), Win32 (UI Automation, TSF), AppKit (NSAccessibility), Android (etkinliği, giriş bağlantısı, erişilebilirliği) ve web (DOM girişi, ARIA) kodu; her biri giriş yöntemleri, panosu, sürükle-bırakı, dosya pencereleri, sistem tepsisi, bildirimleri ve WebView'ıyla.
-- **Kendi GPU çizicisi**: Vulkan, Metal ve WebGPU üzerinde, gölgelendiricileri Slang ile bir kez yazılmış; saf Rust metin (yazı tipi okuma, HarfRust ile şekillendirme, çift yönlü metnin tamamı, emoji).
+- **Kendi GPU çizicisi**: Vulkan, Metal ve WebGPU üzerinde (eski donanım ve WebGPU'su olmayan tarayıcılar için, bir kütüphane olarak, OpenGL ES 3 ve WebGL 2), gölgelendiricileri Slang ile bir kez yazılmış; saf Rust metin (yazı tipi okuma, HarfRust ile şekillendirme, çift yönlü metnin tamamı, emoji).
 
 ## Bir sayaç
 

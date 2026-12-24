@@ -2,7 +2,7 @@
 
 KompozR'ın kendi eklentileri (Material 3, medya, WebView …) çekirdeğinin üzerindeki kütüphanelerdir ve herkes aynı biçimde bir tane yazabilir: bir bileşen paketi (bir puanlama çubuğu, bir takvim, bir grafik türü) ya da platform parçalarıyla bir hizmet (bir algılayıcı, bir ödeme sayfası). Bu sayfa böyle bir kütüphanenin uyduğu kurallardır; böylece bir uygulama onu KompozR'ın kendininkiler gibi, aynı denetimlerle ve aynı sözle ekler. In English: [libraries.md](../en/libraries.md).
 
-`kompoz new --library <ad>` bu kurallara uyan bir tane yazar: manifesti, `prelude`'u ile bir composable, ekransız bir test, bir README.
+`kompoz new --library <ad>` bu kurallara uyan bir tane yazar: manifesti, `prelude`'u ile bir oluşturulabilir işlev, ekransız bir test, bir README.
 
 ```bash
 kompoz new --library calendar-kompoz
@@ -50,8 +50,8 @@ kompoz = { version = "0.4", features = ["material3", "test"] }
 
 ## API
 
-- **Compose'un biçimi.** Bir composable, Compose'un adlandırdığı gibi adlandırılmış bir `#[kompozable] pub fn`'dir (`Calendar`, `MonthHeader`), parametreleri Rust'ınkidir (`selected_date`, `on_date_click`), varsayılanı olan ilk parametre `modifier: Modifier`'dır. Varsayılanlar `#[default(…)]` ile verilir; bir durum tutucu `remember…State()`'tir; yuvalar `#[kompozable]` kapanışlardır. Kotlin imzasını, KompozR'ın crate'lerindeki gibi belge yorumuna yazın (`Kotlin: Calendar(selectedDate: LocalDate, …)`).
-- **Bir `prelude`.** `pub mod prelude`, uygulamanın onunla yazdıklarını (composable'lar, durumları, biçemleri ve varsayılanları) yeniden dışa açar; başka bir kütüphanenin prelude'unda adı olan hiçbir şeyi açmaz: bir uygulama birkaç prelude'u birden glob ile alır.
+- **Compose'un biçimi.** Bir oluşturulabilir işlev, Compose'un adlandırdığı gibi adlandırılmış bir `#[kompozable] pub fn`'dir (`Calendar`, `MonthHeader`), parametreleri Rust'ınkidir (`selected_date`, `on_date_click`), varsayılanı olan ilk parametre `modifier: Modifier`'dır. Varsayılanlar `#[default(…)]` ile verilir; bir durum tutucu `remember…State()`'tir; yuvalar `#[kompozable]` kapanışlardır. Kotlin imzasını, KompozR'ın crate'lerindeki gibi belge yorumuna yazın (`Kotlin: Calendar(selectedDate: LocalDate, …)`).
+- **Bir `prelude`.** `pub mod prelude`, uygulamanın onunla yazdıklarını (oluşturulabilir işlevler, durumları, biçemleri ve varsayılanları) yeniden dışa açar; başka bir kütüphanenin ön yüklemesinde adı olan hiçbir şeyi açmaz: bir uygulama birkaç ön yüklemeyi birden yıldızla (`*`) alır.
 - **KompozR'ınki gibi kararlı API sözü.** Anlamsal sürümleme: bir yama düzeltir, bir ara sürüm ekler, bir ana sürüm (0.x'te bir ara sürüm) uyumu kırar. Bir sürümde olan, kıran bir sürüme dek kalır ve ancak bir sürüm onu `#[deprecated(note = "use …")]` ile işaretledikten sonra gider (`#[kompozable]` işareti çağıranların andığı şeye koyar). KompozR kendi API'sini `cargo xtask api` ile ve cargo-semver-checks'in denetimleriyle (`cargo xtask semver`) denetler; bir kütüphane kendi deposunda rustdoc JSON'unun aynı karşılaştırmasını ya da `cargo-semver-checks`'i çalıştırabilir.
 - **Gereksiz `unsafe` yok.** Gereken yerde her blokta nedenini söyleyin (`// SAFETY:`) ve testleri Miri altında çalıştırın.
 
@@ -83,7 +83,7 @@ Bir platform için kodu olan bir kütüphane (bir hizmet, yerel bir görünüm) 
 ## Testler
 
 - `kompoz::test` ile ekransız testler (geliştirme bağımlılığı olarak `test` özelliğiyle `kompoz`): `KompozTestRule` ile oluşturun, düğümleri gösterdikleriyle ya da test etiketleriyle bulun, onlar üzerinde eylemde bulunun, neyin değiştiğini ve neyin çizildiğini denetleyin. KompozR'ın kendi testleri tek bir iş parçacığında, kendi programları olarak çalışır (`[[test]] harness = false`): şablonunkiler de öyle.
-- Her composable'ın bir testi vardır; bir aktarım özgününün davranışıyla karşılaştırır (onun testleri, aktarılmış olarak).
+- Her oluşturulabilir işlevin bir testi vardır; bir aktarım özgününün davranışıyla karşılaştırır (onun testleri, aktarılmış olarak).
 - Onu kendi CI'ınızda `core`'unun aldığı en eski ve en yeni çekirdekle, her özelliği tek başına ve hepsi birlikte, kodu olan her platformda derleyip test edin.
 
 ## Yayımlama

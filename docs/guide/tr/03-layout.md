@@ -287,7 +287,7 @@ pub fn Staircase(step: Dp, #[default(Modifier)] modifier: Modifier, content: imp
 
 ## Akıcı ölçekleme
 
-KompozR'ın kendi `dev.kompozr.scaling` paketi (Rust'ta `kompoz::scaling`, prelude'da) tek bir yerleşimin hem telefona
+KompozR'ın kendi `dev.kompozr.scaling` paketi (Rust'ta `kompoz::scaling`, ön yüklemede) tek bir yerleşimin hem telefona
 hem geniş masaüstü penceresine sıçramadan ve hiçbir şeyi kesmeden uymasını sağlar. Compose'un kendi API'leri olduğu
 gibi kalır; bunlar yanlarına eklenir.
 
