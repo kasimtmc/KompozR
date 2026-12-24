@@ -395,6 +395,7 @@ impl WaylandPlatform {
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) Picture-in-picture's new size while the window is one (`None`: nothing — the window is opened
     /// anew as it was), its bottom right corner kept.
     pub(super) fn resize_pip(&mut self, pip: Option<&crate::app::PipWindow>) {

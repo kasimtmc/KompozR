@@ -149,7 +149,7 @@ Android, `on_start` and `on_stop` per platform start, `on_info` for its line in 
 as the media library names its engine); `KOMPOZ_LOG_LIBRARIES=1` logs the libraries a platform starts.
 What a library's backend needs of the core beyond kompoz-platform-sys's FFI helpers (the shared `dl` loader, JNI, the
 HTTP client …) is the documented `kompoz_platform::backend` module: the display's peak and HDR headroom, the active
-media the core's picture-in-picture controls show, the web page's records and turns, its picked files and downloads,
+media kompoz-pip's picture-in-picture controls show, the web page's records and turns, its picked files and downloads,
 and the app entry's hook (`set_entry_hook`: what kompoz-preview runs instead of the app). The host's own window is
 `PlatformCallbacks::native_window` (and, for the desktop portal, `portal_parent_window`); a library's Android code
 reaches the app through the core module's public `KompozRuntime.applicationContext` and `KompozRuntime.activity`
@@ -184,8 +184,10 @@ Since stage 20 the system services are KompozR libraries too, each carrying its 
 (the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
 `kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
 camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
-`kompoz-notifications` (the app's notifications and long jobs, below) and `kompoz-tray` (the desktops' tray icons,
-`Tray` and `rememberTrayState`, with their notifications). The umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
+`kompoz-notifications` (the app's notifications and long jobs, below), `kompoz-tray` (the desktops' tray icons,
+`Tray` and `rememberTrayState`, with their notifications), `kompoz-wallpaper-colors` (the wallpaper's own colours,
+which Material 3's wallpaper colour schemes read) and `kompoz-pip` (the activity's picture-in-picture, below). The
+umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
 `kompoz::ui::haptics` stay); an app on the crates links those it added:
 
 ```rust
@@ -210,9 +212,23 @@ screen's height on macOS; a tray icon keeps the app running without a window thr
 The core keeps what its own components and the app's structure need: `LocalHapticFeedback` (the system's feedback a
 long press or a text handle asks for), the run-time permissions, secure windows, whether a device has a camera (the
 media query's), the single instance's wish and the launches a running app hears (Android's new intents, a macOS
-bundle opened again), the wallpaper's palette that `dynamicColorScheme` reads (a part of the system's appearance, as
-the dark theme and the accent colour are), and picture-in-picture (a window of the app's, or the activity's mode on
-Android). What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
+bundle opened again), the system's own colours that `dynamicColorScheme` reads (Android 12's, the accent colour: a part
+of the system's appearance, as the dark theme is), and the activity's picture-in-picture API (kompoz-lifecycle's:
+what the app calls; `kompoz-pip` does it).
+
+Since stage 20 U2 two parts of the system's appearance and windows left the core as well. The wallpaper's own colours
+are `kompoz-wallpaper-colors` (feature `wallpaper-colors`): Android's WallpaperManager (its Gradle module
+`:kompoz-wallpaper-colors`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
+Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
+(`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` are its baseline. Picture-in-picture is `kompoz-pip`
+(feature `pip`): Android's system window (its Gradle module `:kompoz-pip`), the desktops' small window with KompozR's
+controls and the browser's Document Picture-in-Picture; it enables kompoz-platform's `picture-in-picture` feature, so
+an app without it builds none of the desktops' picture-in-picture, and there `enterPictureInPictureMode` returns
+`false` and `maxNumPictureInPictureActions` is 0. The library gives the core its backend as it starts
+(`kompoz_platform::set_pip_backend`: its controls, Android's and the browser's calls).
+
+What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
 and the media's, the hosts' lifecycle (`on_lifecycle_changed`), the provider of a permission a desktop asks for itself
 (`set_permission_provider`: the camera's, the notifications'), on Windows the platform's helper window, whose messages a
 library hooks (and its popup menu: a tray icon's), and on macOS what the Notification Center and the status bar's items
@@ -1559,7 +1575,8 @@ The surfaces and the window controls are Android's: elsewhere the surfaces lay o
 
 ## Picture-in-picture on a desktop and the web
 
-The same API puts a desktop's or the web's window in picture-in-picture: the activity's `enterPictureInPictureMode(params)` and `setPictureInPictureParams(params)`, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (more than 0 where the platform has it: the place to ask before showing a button), the lifecycle `STARTED` (paused) while in it and `ON_STOP` when its window is closed, `framesPaused` and `lifecycleState` as on Android. The app's own window becomes the small one, above the others, out of the taskbar, at the params' aspect ratio, a quarter of the screen's width (240 to 560 dp) in its bottom right corner; what the app composes there is the same as on Android (`rememberIsInPipMode()`: the video alone). As the pointer comes over it, KompozR draws its controls on it: close (the window goes back and is minimized, the activity stopped), back to the app (the window as it was, in front), and the params' `RemoteAction`s (the first three, as their icons: a resource's encoded picture, or the system's `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous` drawn by KompozR); it moves by a drag and is resized from its edges and corners, keeping its aspect ratio. With `setAutoEnterEnabled(true)` it enters by itself as the window is minimized (as Android's does as the user leaves the app); once closed it isn't entered again until the window is restored.
+Picture-in-picture is the `kompoz-pip` library's (the umbrella's `pip` feature, `full` has it; on the crates:
+`kompoz_platform::link_libraries!(kompoz_pip);`), on Android too. The same API puts a desktop's or the web's window in picture-in-picture: the activity's `enterPictureInPictureMode(params)` and `setPictureInPictureParams(params)`, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (more than 0 where the platform has it: the place to ask before showing a button), the lifecycle `STARTED` (paused) while in it and `ON_STOP` when its window is closed, `framesPaused` and `lifecycleState` as on Android. The app's own window becomes the small one, above the others, out of the taskbar, at the params' aspect ratio, a quarter of the screen's width (240 to 560 dp) in its bottom right corner; what the app composes there is the same as on Android (`rememberIsInPipMode()`: the video alone). As the pointer comes over it, KompozR draws its controls on it: close (the window goes back and is minimized, the activity stopped), back to the app (the window as it was, in front), and the params' `RemoteAction`s (the first three, as their icons: a resource's encoded picture, or the system's `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous` drawn by KompozR); it moves by a drag and is resized from its edges and corners, keeping its aspect ratio. With `setAutoEnterEnabled(true)` it enters by itself as the window is minimized (as Android's does as the user leaves the app); once closed it isn't entered again until the window is restored.
 
 - Windows: a frameless `WS_EX_TOPMOST` tool window (out of the taskbar and Alt+Tab); Windows' own sizing keeps the aspect ratio.
 - macOS: a borderless window at the floating level, on every Space and over full-screen apps, its content's aspect ratio set; out of a full-screen window first.

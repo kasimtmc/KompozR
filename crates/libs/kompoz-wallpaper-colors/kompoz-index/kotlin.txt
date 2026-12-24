@@ -1,0 +1,71 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_wallpaper_colors's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_wallpaper_colors
+item	currentPalette	current_palette	Function				None	Option<DynamicTonalPalette>	REACHABLE
+item	findWallpaper	find_wallpaper	Function	linux			None	Option<String>	REACHABLE
+param	dark	dark	bool	none		0
+param	options	options	&WallpaperOptions	none		0
+item	fromEnv	from_env	Function	linux	WallpaperOptions		None	WallpaperOptions	REACHABLE
+item	kdeWallpaperFromConfig	kde_wallpaper_from_config	Function	linux			None	Option<String>	REACHABLE
+param	config	config	&str	none		0
+param	activity	activity	&str	none		0
+param	dark	dark	bool	none		0
+param	read_dir	readDir	&dyn Fn(&str) -> Vec<String>	none		0	Fn	1	&str	Vec<String>		0	0
+item	listening	listening	Method	linux	WallpaperColors		Ref	bool	REACHABLE
+item	new	new	Function	linux	WallpaperColors		None	WallpaperColors	REACHABLE
+param	dark_theme	darkTheme	bool	none		0
+param	notify	notify	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
+param	options	options	WallpaperOptions	none		0
+item	palette	palette	Method			WallpaperSource	Ref	Option<DynamicTonalPalette>	REACHABLE
+item	palette	palette	Method	linux	WallpaperColors		Ref	Option<DynamicTonalPalette>	REACHABLE
+item	paletteOf	palette_of	Function	palette			None	Option<DynamicTonalPalette>	REACHABLE
+param	path	path	&str	none		0
+item	paletteOfBytes	palette_of_bytes	Function	palette			None	Option<DynamicTonalPalette>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+param	stop	stop	&AtomicBool	none		0
+item	paletteUnlessStopped	palette_unless_stopped	Function	palette			None	Option<DynamicTonalPalette>	REACHABLE
+param	path	path	&str	none		0
+param	stop	stop	&AtomicBool	none		0
+item	setDarkTheme	set_dark_theme	Method			WallpaperSource	Ref	()	REACHABLE
+param	dark	dark	bool	none		0
+item	setDarkTheme	set_dark_theme	Method	linux	WallpaperColors		Ref	()	REACHABLE
+param	dark	dark	bool	none		0
+item	start	start	Function	palette	PaletteWork		None	PaletteWork	REACHABLE
+param	path	path	String	none		0
+param	done	done	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
+item	take	take	Method	palette	PaletteWork		Ref	Option<Option<DynamicTonalPalette>>	REACHABLE
+item	wallpaperPalette	wallpaper_palette	Function	android			None	Option<DynamicTonalPalette>	
+param	colors	colors	&[i32]	none		0
+deref	AndroidWallpaper	WallpaperSource
+deref	Wallpaper	WallpaperSource
+deref	WallpaperColors	WallpaperSource
+alias	Notify	Arc<dyn Fn() + Send + Sync>
+package	Notify
+package	PaletteWork
+package	WallpaperColors
+package	WallpaperOptions
+package	WallpaperSource
+package	currentPalette
+package	darkTheme
+package	findWallpaper
+package	kdeWallpaperFromConfig
+package	listening
+package	palette
+package	paletteOf
+package	paletteOfBytes
+package	paletteUnlessStopped
+package	setDarkTheme
+package	take
+package	wallpaperPalette
+outside	Notify	
+outside	PaletteWork	palette
+outside	WallpaperColors	linux
+outside	WallpaperOptions	linux
+outside	WallpaperSource	
+outside	current_palette	
+outside	find_wallpaper	linux
+outside	kde_wallpaper_from_config	linux
+outside	palette_of	palette
+outside	palette_of_bytes	palette
+outside	palette_unless_stopped	palette

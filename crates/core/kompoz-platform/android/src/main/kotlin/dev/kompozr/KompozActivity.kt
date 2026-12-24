@@ -98,7 +98,6 @@ open class KompozActivity : Activity() {
         )
         nativeServices(insets, back, services, KompozClipboard(this), KompozDragAndDrop(this, view), windowControls)
         services.start()
-        windowControls.start()
         windowControls.topResumed(false, isInMultiWindowMode) // (until the system says so, after onResume)
         configurationChanged()
         // (The launch intent's link once: an activity made again after a process death was there already, as
@@ -211,12 +210,20 @@ open class KompozActivity : Activity() {
         windowControls.multiWindowModeChanged(isInMultiWindowMode)
     }
 
-    /** The user leaving the app (home, recents): picture-in-picture entered by itself where the app's parameters
-     * say so and the system doesn't (before Android 12). */
+    /**
+     * (stage 20 U2) Told as the user leaves the app (home, recents: `onUserLeaveHint`): kompoz-pip's, which enters
+     * picture-in-picture by itself there where the app's parameters say so and the system doesn't (before Android 12).
+     */
+    @JvmField
+    var userLeaveHintListener: Runnable? = null
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        windowControls.userLeaveHint()
+        userLeaveHintListener?.run()
     }
+
+    /** (stage 20 U2) An action of the picture-in-picture window pressed, by its id: the app told (kompoz-pip's). */
+    fun pictureInPictureAction(action: Long) = windowControls.pictureInPictureAction(action)
 
     override fun onStart() {
         super.onStart()

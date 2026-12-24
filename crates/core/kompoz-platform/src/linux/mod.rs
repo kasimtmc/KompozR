@@ -2,9 +2,9 @@
 //! as safe functions ([`sys`]), the event loop ([`event_loop`]), keyboards through xkbcommon ([`xkb`]), the desktop's
 //! links, dropped files and services ([`desktop`]: [`DesktopServices`](desktop::DesktopServices), what a platform
 //! runs them with), and what those are made of: our own D-Bus client ([`dbus`]), the settings portal ([`portal`]),
-//! the screen readers' AT-SPI bridge ([`atspi`]), the wallpaper's colors ([`wallpaper`]), a microphone and a camera
-//! ([`media`]); the images' HTTP client, libcurl ([`curl`]). (The media player's engine, GStreamer, and the media
-//! controls, MPRIS, are the media libraries' since stage 20: kompoz-media, kompoz-media-control.)
+//! the screen readers' AT-SPI bridge ([`atspi`]), a microphone and a camera ([`media`]); the images' HTTP client, libcurl ([`curl`]). (The media player's engine, GStreamer, and the media
+//! controls, MPRIS, are the media libraries' since stage 20: kompoz-media, kompoz-media-control; the wallpaper's colors the
+//! library kompoz-wallpaper-colors'.)
 
 pub mod atspi;
 pub mod dbusmenu;
@@ -17,7 +17,6 @@ pub mod shell;
 pub use crate::transfer; // (shared with Windows: the crate's own)
 // (kompoz-platform-sys's: what the KompozR libraries' Linux backends use too)
 pub use kompoz_platform_sys::linux::{curl, dbus, sys};
-pub mod wallpaper;
 pub mod wayland;
 pub mod x11;
 pub mod xkb;

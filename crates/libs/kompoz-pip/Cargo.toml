@@ -1,0 +1,51 @@
+[package]
+name = "kompoz-pip"
+description = "The activity's picture-in-picture (Android's API: enter_picture_in_picture_mode, its parameters and actions) on every platform, a KompozR library installing its own backends: Android's system window, the desktops' window made small in a corner of the screen (Windows, macOS, X11, Wayland) with KompozR's controls over the content, the browser's Document Picture-in-Picture"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.pip"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+# Its JavaScript on the web: a part of the page's glue, loaded as the library is linked (`cargo xtask web`).
+[package.metadata.kompoz.web]
+module = "src/web/pip.js"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the controls' layouts, gestures and texts)
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+# (Android's API: the parameters, their actions)
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.4.0" }
+# (the core's hook, set_pip_backend; its window machinery built: the `picture-in-picture` feature)
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false, features = ["platform", "picture-in-picture"] }
+# (its installer; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-media-session = { path = "../kompoz-media-session" }
+kompoz-test = { path = "../../core/kompoz-test" }
+
+# (stage 19; here since stage 20 U2) The picture-in-picture window's frame with the app's media session: its
+# controls following and driving the playback, the app's actions winning over them.
+[[test]]
+name = "pip_controls"
+harness = false

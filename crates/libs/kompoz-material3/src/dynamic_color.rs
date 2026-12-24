@@ -4,7 +4,8 @@
 //! system has as they are; the neutral variant tones it lacks its key color's hue and chroma at that tone, Compose
 //! 1.6's `Cam.toColor`), in a scheme of Compose's mapping (`dynamicLightColorScheme31`). Where the system gives no
 //! palette the scheme is Material's baseline. The wallpaper's own palettes ([`LocalWallpaperTonalPalette`], where
-//! the platform reads the wallpaper) make schemes of their own the same way.
+//! the app has the kompoz-wallpaper-colors library — the umbrella's `wallpaper-colors` feature — and it reads the
+//! wallpaper) make schemes of their own the same way; without the library they are the baseline's.
 //!
 //! On Android the host's palettes are the system's `system_accent1_*` … `system_neutral2_*` colors (Android 12's), so
 //! every Android version gets the Android 12 mapping: Android 14's own scheme colors (`system_primary_light`, …:
@@ -70,7 +71,7 @@ pub fn wallpaper_dark_color_scheme() -> ColorScheme {
     }
 }
 
-/// Whether the host has the wallpaper's palette.
+/// Whether the host has the wallpaper's palette (never without the kompoz-wallpaper-colors library).
 pub fn is_wallpaper_color_available() -> bool {
     LocalWallpaperTonalPalette.current().is_some()
 }

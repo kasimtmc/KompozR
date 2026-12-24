@@ -8,7 +8,7 @@
 //! [`Metrics::title_bar`]: super::Metrics::title_bar
 
 use super::menu_bar::{MENU_BAR_ID, MenuBarFrame, MenuBarView};
-use super::pip::{PipControlsView, PipOverlay, PipRequest};
+use super::pip::{PipOverlay, PipRequest, pip_backend};
 use super::{TitleBar, TitleBarStyle, WindowAction, WindowButton};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
@@ -52,7 +52,7 @@ pub struct TitleBarColors {
 }
 
 impl TitleBarColors {
-    /// The bar's colors in the system's theme: from the system's palette (the accent's, the wallpaper's) with the
+    /// The bar's colors in the system's theme: from the system's palette (the accent's) with the
     /// tones Compose's `dynamicLightColorScheme` and `dynamicDarkColorScheme` give these roles, else Material 3's
     /// baseline `lightColorScheme` and `darkColorScheme` ones.
     pub fn of(dark: bool, palette: Option<&DynamicTonalPalette>) -> TitleBarColors {
@@ -491,7 +491,7 @@ pub fn WindowFrame(
 pub type PipFrame = (PipOverlay, Rc<dyn Fn(PipRequest)>);
 
 /// (stage 19) [`WindowFrame`] in picture-in-picture too: with `pip`, no bars — the content the whole window, the
-/// picture-in-picture window's controls over it ([`PipControlsView`]); the content the same composition either way
+/// picture-in-picture window's controls over it (kompoz-pip's `PipControlsView`); the content the same composition either way
 /// (its state kept as the window goes into picture-in-picture and back, as Android's activity's).
 #[kompozable]
 pub fn PipWindowFrame(
@@ -518,8 +518,9 @@ pub fn PipWindowFrame(
         });
         key(&1, || content.compose());
         key(&3, || {
-            if let Some((overlay, act)) = pip.clone() {
-                PipControlsView(overlay, act);
+            // (stage 20 U2: the controls kompoz-pip's, given the core as it starts)
+            if let Some(((overlay, act), backend)) = pip.clone().zip(pip_backend()) {
+                (backend.controls)(overlay, act);
             }
         });
     });

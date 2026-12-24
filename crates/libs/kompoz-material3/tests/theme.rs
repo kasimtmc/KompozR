@@ -197,13 +197,13 @@ fn wallpaper_colors_are_a_source_of_their_own() {
     let now = || seen.borrow().unwrap();
     let (available, light, dark, _) = now();
     assert!(!available && light == light_color_scheme() && dark == dark_color_scheme());
-    rule.host().set_wallpaper_tonal_palette(Some(wall));
+    kompoz_ui::platform::set_wallpaper_tonal_palette(Some(wall));
     rule.host().set_dynamic_tonal_palette(Some(accent));
     rule.wait_for_idle();
     let (available, light, dark, system) = now();
     assert!(available && light == dynamic_light_color_scheme_of(&wall) && dark == dynamic_dark_color_scheme_of(&wall));
     assert!(system == dynamic_light_color_scheme_of(&accent) && light != system);
-    rule.host().set_wallpaper_tonal_palette(None);
+    kompoz_ui::platform::set_wallpaper_tonal_palette(None);
     rule.wait_for_idle();
     let (available, light, _, system) = now();
     assert!(!available && light == light_color_scheme() && system == dynamic_light_color_scheme_of(&accent));

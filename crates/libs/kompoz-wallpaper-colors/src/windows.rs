@@ -1,33 +1,131 @@
-//! The wallpaper's own colors on Windows (Linux's `wallpaper`'s
-//! counterpart): the wallpaper of the monitor the app's main window is on (IDesktopWallpaper: each monitor's own,
-//! a slideshow's picture now), else the desktop's (the `Control Panel\Desktop` key's `Wallpaper`, what
-//! SPI_GETDESKWALLPAPER says), else the copy Windows keeps of it (`%APPDATA%\Microsoft\Windows\Themes\TranscodedWallpaper`, the
-//! picture a slideshow or a deleted file leaves); its palette worked out by the core Linux shares
-//! ([`wallpaper_palette`](crate::wallpaper_palette)) on a thread of its own, and again whenever it may have changed
-//! — the platform's own window tells (WM_SETTINGCHANGE's SPI_SETDESKWALLPAPER, the desktop's key changed), and the
-//! picture is looked at again every 30 seconds (a slideshow's next one, a picture replaced in place, its file's time).
-//! A palette that came is posted to the platform's own window ([`WM_DESKTOP_WALLPAPER`]).
+//! The wallpaper's own colors on Windows (Linux's backend's counterpart): the wallpaper of the monitor the app's
+//! window is on (IDesktopWallpaper: each monitor's own, a slideshow's picture now), else the desktop's (the
+//! `Control Panel\Desktop` key's `Wallpaper`, what SPI_GETDESKWALLPAPER says), else the copy Windows keeps of it
+//! (`%APPDATA%\Microsoft\Windows\Themes\TranscodedWallpaper`, the picture a slideshow or a deleted file leaves);
+//! its palette worked out by what Linux's shares ([`palette`](crate::palette)) on a thread of its own, and again
+//! whenever it may have changed — Windows tells the platform's helper window (WM_SETTINGCHANGE's
+//! SPI_SETDESKWALLPAPER, a display changed: this library's hook on it, `kompoz_platform_sys::windows::helper`), and
+//! the picture is looked at again every 30 seconds (a slideshow's next one, a picture replaced in place, its file's
+//! time, the app's window on another monitor). A palette that came is told (the library's notify). (Stage 20 U2: the
+//! core's desktop services' until then.)
 
 #![allow(unsafe_code)]
 
-use super::desktop::{DESKTOP, WM_DESKTOP_WALLPAPER};
-use super::sys::{self, Hwnd, Rect};
-use crate::wallpaper_palette::PaletteWork;
-use ::windows::Win32::Foundation::{CloseHandle, HANDLE, MAX_PATH};
+use crate::palette::PaletteWork;
+use crate::{Notify, WallpaperSource};
+use ::windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HWND, LPARAM, MAX_PATH, RECT};
+use ::windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
 use ::windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
 };
-use ::windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForSingleObject};
+use ::windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+use ::windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, SetEvent, WaitForSingleObject};
 use ::windows::Win32::UI::Shell::{DesktopWallpaper, IDesktopWallpaper};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
-use ::windows::core::{PCWSTR, PWSTR};
+use ::windows::core::{BOOL, PCWSTR, PWSTR};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+use std::cell::RefCell;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime};
+
+/// The desktop's key: its `Wallpaper` value.
+const DESKTOP: &str = r"Control Panel\Desktop";
+
+/// WM_SETTINGCHANGE's wParam for the wallpaper (SPI_SETDESKWALLPAPER).
+const SPI_SETDESKWALLPAPER: usize = 0x0014;
+
+/// A monitor's rectangle on the virtual screen.
+type Rect = RECT;
+
+/// `s` as a 0-terminated UTF-16 string.
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// A REG_SZ (or REG_EXPAND_SZ, expanded) value of the user's (none: not there).
+fn user_string(key: &str, value: &str) -> Option<String> {
+    let (key, value) = (wide(key), wide(value));
+    let mut text = vec![0u16; 1024];
+    let mut size = (text.len() * 2) as u32;
+    // SAFETY: the strings live through the call; `text` is `size` writable bytes, the size said; the call writes a
+    // 0-terminated string of at most that many.
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(key.as_ptr()),
+            PCWSTR(value.as_ptr()),
+            RRF_RT_REG_SZ, // (a REG_EXPAND_SZ too, expanded)
+            None,
+            Some(text.as_mut_ptr() as *mut c_void),
+            Some(&mut size),
+        )
+    };
+    if read != ERROR_SUCCESS {
+        return None;
+    }
+    let n = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+    Some(String::from_utf16_lossy(&text[..n]))
+}
+
+/// The monitor the first visible window of thread `thread` (the app's UI thread) is on: its rectangle.
+fn app_monitor(thread: u32) -> Option<Rect> {
+    unsafe extern "system" fn first_visible(hwnd: HWND, found: LPARAM) -> BOOL {
+        // SAFETY: a window of the enumeration, alive through the callback.
+        if unsafe { wm::IsWindowVisible(hwnd) }.as_bool() {
+            // SAFETY: `found` is the address of the caller's `Option<HWND>`, alive through the enumeration.
+            unsafe { *(found.0 as *mut Option<HWND>) = Some(hwnd) };
+            return BOOL(0);
+        }
+        BOOL(1)
+    }
+    let mut found: Option<HWND> = None;
+    // SAFETY: the callback writes `found` (alive through the call) and nothing else.
+    let _ = unsafe { wm::EnumThreadWindows(thread, Some(first_visible), LPARAM(&mut found as *mut _ as isize)) };
+    let hwnd = found?;
+    // SAFETY: a window of the app's; the nearest monitor is always one.
+    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: `info` is a MONITORINFO with its size set, written by the call.
+    unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool().then_some(info.rcMonitor)
+}
+
+kompoz_runtime::tls::thread_local! {
+    /// The source the helper window's messages wake (the UI thread's).
+    static WATCHED: RefCell<Weak<Shared>> = const { RefCell::new(Weak::new()) };
+}
+
+/// The helper window's messages (this library's hook): the wallpaper set, a display changed — looked at again.
+fn helper_message(_hwnd: isize, message: u32, wparam: usize, _lparam: isize) -> Option<isize> {
+    let wallpaper = message == wm::WM_SETTINGCHANGE && wparam == SPI_SETDESKWALLPAPER;
+    if wallpaper || message == wm::WM_DISPLAYCHANGE {
+        WATCHED.with(|w| {
+            if let Some(shared) = w.borrow().upgrade() {
+                shared.wake();
+            }
+        });
+    }
+    None
+}
+
+/// The library's source on Windows (on the UI thread: the app's windows are its).
+pub(crate) fn source(notify: Notify) -> Option<Box<dyn WallpaperSource>> {
+    // SAFETY: no arguments.
+    let thread = unsafe { GetCurrentThreadId() };
+    let wallpaper = Wallpaper::start(notify, thread)?;
+    WATCHED.with(|w| *w.borrow_mut() = Arc::downgrade(&wallpaper.shared));
+    kompoz_platform_sys::windows::helper::on_message(helper_message);
+    Some(Box::new(wallpaper))
+}
+
+impl WallpaperSource for Wallpaper {
+    fn palette(&self) -> Option<DynamicTonalPalette> {
+        Wallpaper::palette(self)
+    }
+}
 
 /// How often the picture is looked at again without being told.
 const LOOK_AGAIN: Duration = Duration::from_secs(30);
@@ -36,11 +134,11 @@ const LOOK_AGAIN: Duration = Duration::from_secs(30);
 struct Shared {
     running: AtomicBool,
     palette: Mutex<Option<DynamicTonalPalette>>,
-    /// The monitor whose wallpaper it is (none yet: the primary one's).
-    monitor: Mutex<Option<Rect>>,
+    /// The app's UI thread: its window's monitor's wallpaper.
+    thread: u32,
     /// The thread's wake (an auto-reset event's handle: look again, a palette came, stop).
     wake: isize,
-    helper: Hwnd,
+    notify: Notify,
 }
 
 impl Shared {
@@ -49,7 +147,7 @@ impl Shared {
         let _ = unsafe { SetEvent(HANDLE(self.wake as *mut c_void)) };
     }
 
-    /// The palette now: told the platform's window if it changed.
+    /// The palette now: told if it changed.
     fn tell(&self, value: Option<DynamicTonalPalette>) {
         {
             let mut palette = self.palette.lock().unwrap_or_else(|e| e.into_inner());
@@ -58,7 +156,7 @@ impl Shared {
             }
             *palette = value;
         }
-        self.helper.post(WM_DESKTOP_WALLPAPER, 0, 0);
+        (self.notify)();
     }
 }
 
@@ -70,22 +168,22 @@ impl Drop for Shared {
 }
 
 /// The wallpaper's colors, found and followed on a thread of its own.
-pub(super) struct Wallpaper {
+pub(crate) struct Wallpaper {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Wallpaper {
-    /// Looking for it from now on; each palette that comes posted to `helper`.
-    pub(super) fn start(helper: Hwnd) -> Option<Wallpaper> {
+    /// Looking for it from now on, for the monitor of thread `thread`'s window; each palette that comes told.
+    pub(crate) fn start(notify: Notify, thread: u32) -> Option<Wallpaper> {
         // SAFETY: no attributes, no name: an anonymous auto-reset event, not set.
         let wake = unsafe { CreateEventW(None, false, false, PCWSTR::null()) }.ok()?;
         let shared = Arc::new(Shared {
             running: AtomicBool::new(true),
             palette: Mutex::new(None),
-            monitor: Mutex::new(None),
+            thread,
             wake: wake.0 as isize,
-            helper,
+            notify,
         });
         let theirs = shared.clone();
         let thread = std::thread::Builder::new().name("kompoz-wallpaper".into()).spawn(move || run(&theirs)).ok()?;
@@ -93,21 +191,8 @@ impl Wallpaper {
     }
 
     /// The latest palette; none: no wallpaper found (or it couldn't be read).
-    pub(super) fn palette(&self) -> Option<DynamicTonalPalette> {
+    pub(crate) fn palette(&self) -> Option<DynamicTonalPalette> {
         *self.shared.palette.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// It may have changed: looked at again now.
-    pub(super) fn look_again(&self) {
-        self.shared.wake();
-    }
-
-    /// The monitor whose wallpaper it is.
-    pub(super) fn set_monitor(&self, rect: Rect) {
-        let changed = self.shared.monitor.lock().unwrap_or_else(|e| e.into_inner()).replace(rect) != Some(rect);
-        if changed {
-            self.shared.wake();
-        }
     }
 }
 
@@ -133,7 +218,7 @@ fn run(shared: &Arc<Shared>) {
     let mut told: Option<Key> = None;
     let mut working: Option<(Key, PaletteWork)> = None;
     while shared.running.load(Ordering::SeqCst) {
-        let monitor = *shared.monitor.lock().unwrap_or_else(|e| e.into_inner());
+        let monitor = app_monitor(shared.thread);
         let path = find_wallpaper(monitor, com);
         let stamp = path.as_ref().and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
         let key: Key = (path.clone(), stamp);
@@ -176,7 +261,7 @@ fn find_wallpaper(monitor: Option<Rect>, com: bool) -> Option<String> {
     }
     // (The key's value first: what SPI_GETDESKWALLPAPER says on Windows, kept by it; wine's SPI_GETDESKWALLPAPER is
     // a process's copy, not told when another process sets the wallpaper.)
-    if let Some(p) = super::desktop::user_string(DESKTOP, "Wallpaper").filter(|p| usable(p)) {
+    if let Some(p) = user_string(DESKTOP, "Wallpaper").filter(|p| usable(p)) {
         return Some(p);
     }
     if let Some(p) = desk_wallpaper().filter(|p| usable(p)) {
@@ -191,7 +276,7 @@ fn find_wallpaper(monitor: Option<Rect>, com: bool) -> Option<String> {
 }
 
 /// SPI_GETDESKWALLPAPER: the desktop's picture's path (empty: none).
-pub(super) fn desk_wallpaper() -> Option<String> {
+fn desk_wallpaper() -> Option<String> {
     let mut path = [0u16; MAX_PATH as usize + 1];
     // SAFETY: pvParam is `path`, uiParam its length in characters; the call writes a 0-terminated path into it.
     let read = unsafe {
@@ -232,7 +317,7 @@ fn monitor_wallpaper(monitor: Option<Rect>) -> Option<String> {
         let Some(id) = take_string(unsafe { wallpaper.GetMonitorDevicePathAt(i) }.unwrap_or(PWSTR::null())) else {
             continue;
         };
-        let wide = sys::wide(&id);
+        let wide = wide(&id);
         // SAFETY: as above; `wide` is 0-terminated and lives through the calls.
         let rect = unsafe { wallpaper.GetMonitorRECT(PCWSTR(wide.as_ptr())) };
         // SAFETY: as above.
@@ -251,4 +336,63 @@ fn monitor_wallpaper(monitor: Option<Rect>) -> Option<String> {
         first.get_or_insert(path);
     }
     first
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kompoz_graphics::Color;
+    use kompoz_graphics::material_color::hct::Hct;
+    use std::time::Instant;
+
+    /// The wallpaper set as Settings sets it (written, its change told to the windows: SPIF_SENDCHANGE).
+    fn set_wallpaper(path: &str) -> bool {
+        let mut w = wide(path);
+        // SAFETY: pvParam is the path's 0-terminated string, alive through the call.
+        unsafe {
+            wm::SystemParametersInfoW(
+                wm::SPI_SETDESKWALLPAPER,
+                0,
+                Some(w.as_mut_ptr() as *mut c_void),
+                wm::SPIF_UPDATEINIFILE | wm::SPIF_SENDCHANGE,
+            )
+        }
+        .is_ok()
+    }
+
+    /// The wallpaper set (as the core's desktop test set it before stage 20 U2): its palette comes, the wallpaper
+    /// put back after. Unless KOMPOZ_NO_WALLPAPER_COLORS.
+    #[test]
+    fn the_wallpaper_gives_its_palette() {
+        if kompoz_runtime::environment::var_os("KOMPOZ_NO_WALLPAPER_COLORS").is_some() {
+            return;
+        }
+        struct Restore(Option<String>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                if let Some(path) = &self.0 {
+                    set_wallpaper(path);
+                }
+            }
+        }
+        let _restore = Restore(desk_wallpaper());
+        let path = std::env::temp_dir().join(format!("kompoz-wallpaper-{}.bmp", std::process::id()));
+        std::fs::write(&path, crate::palette::test_bmp(0xD32F2F, 64, 48)).unwrap();
+        assert!(set_wallpaper(&path.to_string_lossy()), "the wallpaper set");
+        // SAFETY: no arguments.
+        let thread = unsafe { GetCurrentThreadId() };
+        let told = Arc::new(AtomicBool::new(false));
+        let t = told.clone();
+        let wallpaper = Wallpaper::start(Arc::new(move || t.store(true, Ordering::SeqCst)), thread).expect("started");
+        let hue = Hct::from_color(DynamicTonalPalette::from_seed(Color::hex(0xD32F2F)).accent1[8]).hue();
+        let red = || wallpaper.palette().is_some_and(|p| (Hct::from_color(p.accent1[8]).hue() - hue).abs() < 8.0);
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !red() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(red(), "the wallpaper's palette");
+        assert!(told.load(Ordering::SeqCst), "told");
+        drop(wallpaper);
+        let _ = std::fs::remove_file(path);
+    }
 }
