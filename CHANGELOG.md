@@ -5,6 +5,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Every name two crates have is decided: the prelude's and the Kotlin syntax's (stage 20)
+
+- The prelude picks the item a Compose app's import means for the names two crates had and nothing decided:
+  `Alignment` (the UI core's), `TextGranularity` (text's), `Layout` (the UI core's), `Transition` (the animations'),
+  `Interval` and `ImageRequestSize` (graphics'), `ShadowScope` and `LocalFuture` (foundation's), `Effect` (the media
+  effects') and `MediaItem` (the media engine's) — each the item the prelude already meant, so nothing changes in
+  Rust; in Kotlin a file's import of the other crate's (`import dev.kompozr.media.transformer.MediaItem`) now means
+  that one. `MAX_SIZE` is neither's (both private modules'); `Container`, `Element`, `Input` and `MediaInfo`, which
+  Compose has no default for, are named by their imports. The reasons are in the umbrella's table,
+  `crates/core/kompoz/libraries.txt` (its new `by-import` lines); `cargo xtask kotlin-index --check` fails on a name
+  of a type's form two crates' packages have that the table leaves undecided.
+- The Kotlin syntax: a bare name more than one item outside the prelude has, none imported, is an error naming the
+  imports that say which — "`MediaInfo` is more than one item's name in KompozR: import the one meant,
+  `import dev.kompozr.media.engine.MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc said only that it
+  wasn't found.
+
 ### The app's icon, independent of its windows: its own, a window's, a tray icon's (stage 20)
 
 - The app's icon — what its notifications show where the system knows none of its own for it (Linux's `image-data`

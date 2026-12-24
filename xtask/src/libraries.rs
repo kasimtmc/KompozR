@@ -18,8 +18,9 @@
 //! end reads at expansion; the thousands of extended icons cost nothing there.
 //!
 //! And it checks the prelude (`crates/core/kompoz/src/lib.rs`): a name several crates' packages have is picked by the
-//! table, never by a hand-written `use` (nor by which glob comes first); a gated crate's `pub use` is under its
-//! feature; and enabling a feature only adds names — in every key combination of the features (the core alone, each
+//! table, never by a hand-written `use` (nor by which glob comes first); every such name of a type's form is the
+//! table's (`pick`, `none`, `only` or `by-import`: none left for the order of the globs or rustc to decide); a gated
+//! crate's `pub use` is under its feature; and enabling a feature only adds names — in every key combination of the features (the core alone, each
 //! library alone, all of them) each name the prelude has means the item it means with all of them, or is absent.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -90,6 +91,10 @@ pub struct Table {
     /// others' Kotlin name is another Rust one's: Material 3's `WindowSizeClass` is `Material3WindowSizeClass`):
     /// (name, crate). Not a pick: Kotlin's files go on naming theirs by their imports.
     pub onlys: Vec<(String, String)>,
+    /// (stage 20) The names several crates' packages have that the prelude has none of and that have no Compose
+    /// default (`MediaInfo`: the media engine's, Nucleus's, and the UI's host's): a Kotlin file says which by its
+    /// import, the front end's error naming the imports where a bare name could be more than one item.
+    pub by_imports: Vec<String>,
 }
 
 impl Table {
@@ -112,12 +117,14 @@ impl Table {
                 }
                 ["none", name] => t.nones.push(name.to_string()),
                 ["only", name, krate] => t.onlys.push((name.to_string(), krate.to_string())),
+                ["by-import", name] => t.by_imports.push(name.to_string()),
                 ["icon-theme", theme, feature, ref rest @ ..] if matches!(rest, [] | ["core"]) => t
                     .icon_themes
                     .push(IconTheme { theme: theme.to_string(), feature: feature.to_string(), core: !rest.is_empty() }),
                 _ => {
                     return Err(format!(
-                        "{TABLE}:{}: neither `library …`, `pick …`, `none …`, `only …` nor `icon-theme …`: {line}",
+                        "{TABLE}:{}: neither `library …`, `pick …`, `none …`, `only …`, `by-import …` nor \
+                         `icon-theme …`: {line}",
                         n + 1
                     ));
                 }
@@ -130,7 +137,8 @@ impl Table {
             }
         }
         let mut names = BTreeSet::new();
-        for n in t.picks.iter().map(|p| &p.name).chain(&t.nones).chain(t.onlys.iter().map(|(n, _)| n)) {
+        let all = t.picks.iter().map(|p| &p.name).chain(&t.nones).chain(t.onlys.iter().map(|(n, _)| n));
+        for n in all.chain(&t.by_imports) {
             if !names.insert(n) {
                 return Err(format!("{TABLE}: `{n}` is picked twice"));
             }
@@ -241,6 +249,11 @@ pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Ve
     let icons = icon_core(root, &table)?;
     let lib = read(UMBRELLA_LIB)?;
     check_prelude(&table, &lib, packages, &feature_map)?;
+    // (a `by-import` name is one the prelude has none of, through any glob)
+    let in_scope = crate::reachable::prelude_names(root, &lib)?;
+    if let Some(n) = table.by_imports.iter().find(|n| in_scope.contains(*n)) {
+        return Err(format!("{TABLE}: the prelude has `{n}`: pick it, no `by-import`"));
+    }
     Ok(vec![
         (UMBRELLA_INDEX.to_string(), render_umbrella(&table, packages, &icons, &gated)),
         (PRELUDE_PICKS.to_string(), render_picks(&table, &gated)),
@@ -509,7 +522,7 @@ fn meanings(
         let gated_on = feature.as_deref().is_none_or(|f| enabled.contains(f) || !gated.contains(f));
         out.insert(p.name.clone(), if gated_on { Meaning::One(p.krate.clone()) } else { Meaning::Absent });
     }
-    for n in &table.nones {
+    for n in table.nones.iter().chain(&table.by_imports) {
         out.insert(n.clone(), Meaning::Absent);
     }
     out
@@ -631,12 +644,32 @@ fn check_prelude(
             errors.push(format!("{TABLE}: `only {n} {k}`: not a name of {k}'s package and another's"));
         }
     }
-    for n in &table.nones {
+    let kinds = table.nones.iter().map(|n| (n, "none")).chain(table.by_imports.iter().map(|n| (n, "by-import")));
+    for (n, kind) in kinds {
         if by_name.get(n.as_str()).is_none_or(|c| c.len() < 2) {
-            errors.push(format!("{TABLE}: `{n}` isn't a name of several crates' packages: no `none` needed"));
+            errors.push(format!("{TABLE}: `{n}` isn't a name of several crates' packages: no `{kind}` needed"));
         }
         if uses.iter().any(|(_, u, _)| u.as_deref() == Some(n.as_str())) {
-            errors.push(format!("{UMBRELLA_LIB}: `{n}` is the table's `none`, but the prelude uses it"));
+            errors.push(format!("{UMBRELLA_LIB}: `{n}` is the table's `{kind}`, but the prelude uses it"));
+        }
+    }
+    // ((stage 20) every name of a type's form two crates' packages have is the table's: the item the prelude and the
+    // Kotlin front end mean by it decided there, not left to the globs' order or to rustc — an icon's name aside,
+    // `Icons.Filled.Badge` being a member, never bare)
+    let decided = |n: &str| {
+        table.picks.iter().any(|p| p.name == n)
+            || table.nones.iter().any(|x| x == n)
+            || table.onlys.iter().any(|(x, _)| x == n)
+            || table.by_imports.iter().any(|x| x == n)
+    };
+    for (name, crates) in &by_name {
+        let not_icons: Vec<&str> = crates.iter().copied().filter(|k| !k.starts_with("kompoz_material_icons")).collect();
+        if name.starts_with(|c: char| c.is_ascii_uppercase()) && not_icons.len() > 1 && !decided(name) {
+            errors.push(format!(
+                "{TABLE}: `{name}` is a name of {}' packages: `pick` the item a Compose app's import means by it, or \
+                 `by-import` where Compose has no default",
+                not_icons.join(", ")
+            ));
         }
     }
     // (a name several crates' packages have, taken by hand: the table's to pick)
@@ -839,7 +872,9 @@ mod tests {
 
     #[test]
     fn the_prelude_check() {
-        let t = Table::parse(TABLE_TEXT).unwrap();
+        // (`Canvas` the prelude's foundation's glob's, the UI's by its import)
+        let decided = format!("{TABLE_TEXT}by-import Canvas\n");
+        let t = Table::parse(&decided).unwrap();
         let p = packages(&[
             ("Surface", "kompoz_material3"),
             ("Surface", "kompoz_foundation"),
@@ -847,6 +882,8 @@ mod tests {
             ("MediaItem", "kompoz_media_engine"),
             ("Canvas", "kompoz_ui"),
             ("Canvas", "kompoz_foundation"),
+            ("Badge", "kompoz_material3"),
+            ("Badge", "kompoz_material_icons_extended"),
         ]);
         let features = BTreeMap::from([("material3".to_string(), vec![]), ("media".to_string(), vec![])]);
         let good = "pub mod prelude {\n pub use kompoz_foundation::*;\n #[cfg(feature = \"material3\")] pub use kompoz_material3::*;\n \
@@ -854,21 +891,31 @@ mod tests {
         // (`Canvas` by hand where foundation has one too)
         let e = check_prelude(&t, good, &p, &features).unwrap_err();
         assert!(e.contains("takes `Canvas` from kompoz_ui by hand"), "{e}");
+        assert!(e.contains("`Canvas` is the table's `by-import`, but the prelude uses it"), "{e}");
         let good = good.replace(" pub use kompoz_ui::Canvas;\n", "");
+        // (an icon's name beside another crate's, `Badge`, is no name to decide: `Icons.Filled.Badge` is a member)
         check_prelude(&t, &good, &p, &features).unwrap();
         // (a gated crate's glob without its feature)
         let bad = good.replace("#[cfg(feature = \"media\")] ", "");
         assert!(check_prelude(&t, &bad, &p, &features).unwrap_err().contains("must be `#[cfg(feature = \"media\")]`"));
         // (without the pick, `Surface` would be foundation's without material3, ambiguous with it)
-        let unpicked = Table::parse(&TABLE_TEXT.replace("pick Surface kompoz_material3 Surface\n", "")).unwrap();
+        let unpicked = Table::parse(&decided.replace("pick Surface kompoz_material3 Surface\n", "")).unwrap();
         let e = check_prelude(&unpicked, &good, &p, &features).unwrap_err();
         assert!(e.contains("the prelude's `Surface` is One(\"kompoz_foundation\")"), "{e}");
-        // (with nothing gated, every combination is the full one)
-        check_prelude(&unpicked, &good, &p, &BTreeMap::new()).unwrap();
+        // (with nothing gated, every combination is the full one; the name is still undecided)
+        let e = check_prelude(&unpicked, &good, &p, &BTreeMap::new()).unwrap_err();
+        assert_eq!(
+            e,
+            "crates/core/kompoz/libraries.txt: `Surface` is a name of kompoz_foundation, kompoz_material3' packages: \
+             `pick` the item a Compose app's import means by it, or `by-import` where Compose has no default"
+        );
         // (a `none`: no prelude's item)
         let none = Table::parse(&format!("{TABLE_TEXT}none Canvas\n")).unwrap();
         check_prelude(&none, &good, &p, &features).unwrap();
-        let none = Table::parse(&format!("{TABLE_TEXT}none Box\n")).unwrap();
+        let none = Table::parse(&format!("{decided}none Box\n")).unwrap();
         assert!(check_prelude(&none, &good, &p, &features).unwrap_err().contains("no `none` needed"));
+        let lone = Table::parse(&format!("{decided}by-import Box\n")).unwrap();
+        assert!(check_prelude(&lone, &good, &p, &features).unwrap_err().contains("no `by-import` needed"));
+        assert!(Table::parse(&format!("{decided}pick Canvas kompoz_ui draw::Canvas\n")).unwrap_err().contains("twice"));
     }
 }

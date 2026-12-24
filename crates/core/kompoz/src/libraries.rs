@@ -806,9 +806,15 @@ pub mod __unavailable {
     #[deprecated(note = "`Contrast` needs the `media` library (feature `media` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct Contrast;
+    #[deprecated(note = "`Effect` needs the `media` library (feature `media` of `kompoz`)")]
+    #[allow(non_camel_case_types)]
+    pub struct Effect;
     #[deprecated(note = "`Icon` needs the `material3` library (feature `material3` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct Icon;
+    #[deprecated(note = "`MediaItem` needs the `media` library (feature `media` of `kompoz`)")]
+    #[allow(non_camel_case_types)]
+    pub struct MediaItem;
     #[deprecated(note = "`MediaPlaybackState` needs the `media` library (feature `media` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct MediaPlaybackState;
