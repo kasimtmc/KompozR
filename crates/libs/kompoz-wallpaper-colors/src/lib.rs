@@ -232,11 +232,11 @@ mod tests {
         let signal = Signal::default();
         let waker = Waker::noop();
         let mut cx = Context::from_waker(waker);
-        let mut next = Box::pin(Next(&signal));
+        let mut next = std::pin::pin!(Next(&signal));
         assert_eq!(next.as_mut().poll(&mut cx), Poll::Pending);
         signal.raise();
         assert_eq!(next.as_mut().poll(&mut cx), Poll::Ready(()));
-        let mut again = Box::pin(Next(&signal));
+        let mut again = std::pin::pin!(Next(&signal));
         assert_eq!(again.as_mut().poll(&mut cx), Poll::Pending);
     }
 }
