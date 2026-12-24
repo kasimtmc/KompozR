@@ -14,7 +14,7 @@
 //!     )
 //!     .set_buffer_size_in_bytes(3 * 19_200)
 //!     .set_stream_name("Phone media sound")
-//!     .build()?;
+//!     .try_build()?;
 //! track.play();
 //! track.write_with_mode(&chunk, 0, chunk.len() as i32, AudioTrack::WRITE_NON_BLOCKING);
 //! ```
@@ -24,7 +24,7 @@
 //! - [`AudioAttributes`] ([`AudioAttributesBuilder`]): what the sound is — the desktop's stream role follows
 //!   (PulseAudio's and PipeWire's `media.role`, Windows' stream category; AAudio's usage and content type).
 //! - [`AudioTrack`] ([`AudioTrackBuilder`]): `MODE_STREAM`. [`write`](AudioTrack::write) (bytes),
-//!   [`write_shorts`](AudioTrack::write_shorts), [`write_floats`](AudioTrack::write_floats), blocking or not, from any
+//!   16-bit samples or floats (Android's overloads: [`AudioData`]), blocking or not, from any
 //!   thread; [`play`](AudioTrack::play), [`pause`](AudioTrack::pause), [`flush`](AudioTrack::flush),
 //!   [`stop`](AudioTrack::stop), [`release`](AudioTrack::release); the playback head, the underruns, a timestamp,
 //!   the buffer's size, the volume. An underrun plays silence: the device keeps running. KompozR's own
@@ -52,7 +52,7 @@ mod track;
 
 pub use attributes::{AudioAttributes, AudioAttributesBuilder};
 pub use format::{AudioFormat, AudioFormatBuilder};
-pub use track::{AudioTimestamp, AudioTrack, AudioTrackBuilder, AudioTrackError};
+pub use track::{AudioData, AudioTimestamp, AudioTrack, AudioTrackBuilder, AudioTrackError};
 
 /// The library's installer: the headless platform's outputs record what they play (at real time); the platform's
 /// own elsewhere.

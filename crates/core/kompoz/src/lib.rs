@@ -248,6 +248,9 @@ pub use kompoz_authentication as authentication;
 // (the haptics engine)
 #[cfg(feature = "haptics")]
 pub use kompoz_haptics as haptics;
+// (the sound output: Android's AudioTrack)
+#[cfg(feature = "audio")]
+pub use kompoz_audio as audio;
 // (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend, registered as the app starts: `GpuBackend::Gles`, and after the
 // platform's own backends in its automatic order)
 #[cfg(feature = "gles")]
@@ -300,6 +303,8 @@ kompoz_platform::link_libraries!(kompoz_storage_volumes);
 kompoz_platform::link_libraries!(kompoz_authentication);
 #[cfg(feature = "haptics")]
 kompoz_platform::link_libraries!(kompoz_haptics);
+#[cfg(feature = "audio")]
+kompoz_platform::link_libraries!(kompoz_audio);
 #[cfg(feature = "camera")]
 kompoz_platform::link_libraries!(kompoz_camera);
 #[cfg(feature = "single-instance")]
@@ -754,6 +759,13 @@ pub mod prelude {
         HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,
         HapticParameter, HapticParameterCurve, HapticPattern, HapticPatternError, HapticPlayer, HapticPrimitive,
         HapticTransient, LocalHapticEngine, remember_haptic_player,
+    };
+    // (stage 20: sound played as it is written — Android's AudioTrack, AudioFormat, AudioAttributes —, the KompozR
+    // library kompoz-audio)
+    #[cfg(feature = "audio")]
+    pub use kompoz_audio::{
+        AudioAttributes, AudioAttributesBuilder, AudioData, AudioFormatBuilder, AudioTimestamp, AudioTrack,
+        AudioTrackBuilder, AudioTrackError,
     };
     pub use kompoz_ui::platform::{
         LocalClipboard, LocalClipboardManager, LocalCursorBlinkEnabled, LocalDeepLinks, LocalDensity,

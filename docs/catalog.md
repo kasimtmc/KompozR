@@ -44,7 +44,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
 | [`video`](#video) | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
-| [`media`](#media) | `kompoz-media`, `kompoz-media-engine`, `kompoz-media-player`, `kompoz-audio-player`, `kompoz-media-effect`, `kompoz-media-transformer` | `kompoz::media`, `kompoz::media_engine`, `kompoz::media_player`, `kompoz::audio_player`, `kompoz::media_effect`, `kompoz::media_transformer` | `dev.kompozr.media.engine`, `dev.kompozr.media.player`, `dev.kompozr.audio.player`, `dev.kompozr.media.effect`, `dev.kompozr.media.transformer` | `video`, `filekit` |
+| [`media`](#media) | `kompoz-media`, `kompoz-media-engine`, `kompoz-media-player`, `kompoz-audio-player`, `kompoz-media-effect`, `kompoz-media-transformer` | `kompoz::media`, `kompoz::media_engine`, `kompoz::media_player`, `kompoz::audio_player`, `kompoz::media_effect`, `kompoz::media_transformer` | `dev.kompozr.media.engine`, `dev.kompozr.media.player`, `dev.kompozr.audio.player`, `dev.kompozr.media.effect`, `dev.kompozr.media.transformer` | `video`, `filekit`, `audio` |
 | [`media-exoplayer`](#media-exoplayer) | `kompoz-media-exoplayer` | `kompoz::media_exoplayer` |  | `media` |
 | [`media-streaming`](#media-streaming) | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
 | [`media-control`](#media-control) | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
@@ -53,6 +53,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`authentication`](#authentication) | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
+| [`audio`](#audio) | `kompoz-audio` | `kompoz::audio` | `dev.kompozr.audio` |  |
 | [`camera`](#camera) | `kompoz-camera` | `kompoz::camera` | `dev.kompozr.camera` |  |
 | [`single-instance`](#single-instance) | `kompoz-single-instance` | `kompoz::single_instance` | `dev.kompozr.single.instance` |  |
 | [`notifications`](#notifications) | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
@@ -655,7 +656,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 ### `media`
 
-- **Turns on:** `video`, `filekit`
+- **Turns on:** `video`, `filekit`, `audio`
 - **Its extra features:**
   - `media-codecs`: turns on `media-codecs-av1`, `media-codecs-vpx`, `media-codecs-theora`, `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`
   - `media-codecs-av1`: turns on `kompoz-media-engine`'s feature `av1`; turns on `media`
@@ -669,7 +670,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media
 
-*KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, KompozR's own engine on the NDK's MediaCodec on Android (Media3's ExoPlayer is kompoz-media-exoplayer's), the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts*
+*KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, KompozR's own engine on the NDK's MediaCodec on Android (Media3's ExoPlayer is kompoz-media-exoplayer's), the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, thumbnails, exports and the desktop's downloads (the own engine's sound through kompoz-audio's outputs), installed as the platform starts*
 
 - Rust `kompoz::media`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -864,6 +865,20 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Public submodules:** `linux` (`kompoz::haptics::linux`, `dev.kompozr.haptics.linux`; only where `target_os = "linux"`)
 - **Android:** Gradle module `:kompoz-haptics` (`android/`); namespace `dev.kompozr.haptics`; lowest SDK 29; compiled against SDK 36; permissions `VIBRATE`
 - **Web:** its JavaScript module `src/web/haptics.js`
+
+### `audio`
+
+#### kompoz-audio
+
+*KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread), a KompozR library with each platform's output: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless*
+
+- Rust `kompoz::audio` · Kotlin `dev.kompozr.audio`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `AudioAttributes`, `AudioAttributesBuilder`, `AudioData`, `AudioFormat`, `AudioFormatBuilder`, `AudioTimestamp`, `AudioTrack`, `AudioTrackBuilder`, `AudioTrackError`
+- **Public submodules:** `device` (`kompoz::audio::device`, in Kotlin its names are the package's)
+- **Web:** its JavaScript module `src/device/web/audio.js`
+- **System libraries:**
+  - libpulse (Linux; optional): PulseAudio's client library, the sound server's (PulseAudio, or PipeWire's pulse server): without it, or without a server, no AudioTrack can be made there
 
 ### `camera`
 

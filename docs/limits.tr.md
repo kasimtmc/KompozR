@@ -1067,6 +1067,25 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 - Linux: feedbackd aracılığıyla (Phosh ya da Plasma Mobile telefonlar); gerçeğiyle hiç çalıştırılmadı. Masaüstünde yok.
 - Windows: yok. `VibrationDevice` telefonlar içindir; bilgisayarların titreşimli dokunmatik yüzeylerine ulaşmaz.
 
+## Ses çıkışı (AudioTrack)
+
+PulseAudio'nun boş çıkışında ve CI makinelerinin çıkışlarında duyuldu (Windows ve macOS makinelerinde çıkış
+olmayabilir: sınama bunu söyler ve geçer); gerçek bir telefonda ya da Android öykünücüsünün sesinde hiç denenmedi.
+
+- Yalnızca `MODE_STREAM` vardır: `MODE_STATIC` (bir kez yüklenen bütün bir ses), `ByteBuffer` ile yazma, işaretler,
+  dönemsel konumlar, döngü noktaları ve `setPlaybackRate` yoktur. Doğrusal PCM dışındaki kodlamalar (AC-3, Opus, …)
+  geri çevrilir.
+- İkiden çok kanal ikiye karıştırılır; macOS her zaman iki kanal açar (tek kanal ikisinde de çalar).
+- Linux'ta PulseAudio'nun kütüphanesi gerekir (`libpulse.so.0`; PipeWire'ın pulse sunucusu yeter): yoksa `build()`
+  `NoOutput` ile başarısız olur. `KOMPOZ_AUDIO_SINK` varsayılandan başka bir çıkışı adlandırır.
+- Akışın adı ve rolü PulseAudio'ya, PipeWire'a ve Windows'un oturumuna ulaşır; macOS ikisini de göstermez, Android'de
+  ve web'de ad yoktur. AAudio kullanım ve içerik türünü alır; Windows onları kendi az sayıdaki akış türüne eşler.
+- `getPlaybackHeadPosition` çıkışa verilen kareleri sayar, `getTimestamp` platformun bildirdiği çıkış gecikmesini
+  çıkarır: bunun duyulana ne kadar yakın olduğu aygıta bağlıdır.
+- Web'de `WRITE_BLOCKING` bekleyemez (sayfanın tek iş parçacığı vardır): `WRITE_NON_BLOCKING` gibi sığanı alır.
+  Tarayıcı bir `AudioContext`'i ancak kullanıcı sayfaya dokunduktan sonra başlatabilir.
+- Ses düzeyi (`setVolume`) örneklere uygulanır; sistemin akış ses düzeyi kullanıcınındır.
+
 ## QR kodları ve kamera
 
 Kodlayıcı ve çözücü ISO 18004'ün örneğiyle, her sürüm ve düzeyle ve çizilmiş resimlerle (döndürülmüş, perspektif

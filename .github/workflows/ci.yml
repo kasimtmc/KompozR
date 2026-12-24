@@ -178,6 +178,16 @@ jobs:
       - run: cargo clippy $CARGO_ARGS --all-targets
         env:
           CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+      # (stage 20) kompoz-audio's real stream: a PulseAudio of the job's own with a null sink (what is played goes
+      # nowhere), which its device test plays silence and a quiet tone into (KOMPOZ_AUDIO_SINK names it,
+      # KOMPOZ_AUDIO_REQUIRED makes a missing output a failure).
+      - name: PulseAudio and a null sink
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --daemonize=yes --exit-idle-time=-1 --log-target=stderr
+          for i in $(seq 1 20); do pactl info >/dev/null 2>&1 && break; sleep 0.5; done
+          pactl load-module module-null-sink sink_name=kompoz_null
+          pactl list short sinks
       - run: cargo test $CARGO_ARGS
         env:
           CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
@@ -185,6 +195,8 @@ jobs:
           KOMPOZ_DBUS_REQUIRED: "1"
           KOMPOZ_CURL_REQUIRED: "1"
           KOMPOZ_GSTREAMER_REQUIRED: "1"
+          KOMPOZ_AUDIO_SINK: kompoz_null
+          KOMPOZ_AUDIO_REQUIRED: "1"
       # (stage 20) The compatibility matrix's pairs crossed with the releases (a v* tag whose tree has a set: the
       # releases' packages with this core, this tree's with the releases' cores), each built; the tree's own pairs
       # are this job's clippy and tests above.
@@ -801,7 +813,7 @@ jobs:
             cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform -p kompoz-webview \
               -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \
-              -p kompoz-notifications -p kompoz-tray --target "$target" \
+              -p kompoz-notifications -p kompoz-tray -p kompoz-audio --target "$target" \
               -- -A clippy::missing_const_for_thread_local
           done
 

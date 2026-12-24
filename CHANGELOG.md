@@ -5,6 +5,31 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Sound played as it is written: Android's AudioTrack, a KompozR library (stage 20)
+
+- `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on it): Android's
+  `android.media.AudioTrack` in its streaming mode on every platform, with `AudioFormat` (and its builder: 8-, 16-,
+  24-, 32-bit and float PCM, 4 to 192 kHz, one to eight channels, more than two mixed into two) and `AudioAttributes`
+  (usage, content type, flags). `AudioTrack.Builder` (`setAudioAttributes`, `setAudioFormat`,
+  `setBufferSizeInBytes`, `setTransferMode`, `setPerformanceMode`; KompozR's `setStreamName`), `getMinBufferSize`,
+  `play`, `pause`, `flush`, `stop` (plays out what is written), `release`, `write` of a `ByteArray`, a `ShortArray`
+  or a `FloatArray` with `WRITE_BLOCKING` or `WRITE_NON_BLOCKING`, from any thread; `getPlaybackHeadPosition`,
+  `getUnderrunCount`, `getTimestamp`, the buffer's size in frames, `setVolume`. An underrun plays silence and the
+  output keeps running. `build()` throws as Android's (Rust: `try_build()` gives the error).
+- Its outputs: PulseAudio (PipeWire's too) on Linux, its library loaded as the app runs (no build dependency), the
+  stream named for the app or by `setStreamName` and its `media.role` from the attributes (`KOMPOZ_AUDIO_SINK` names
+  a sink); WASAPI's shared mode, event-driven, on Windows (the stream category from the attributes, the session
+  named); Core Audio's default output on macOS; AAudio on Android (usage, content type, performance mode: low latency
+  through MMAP where the device has it); an `AudioContext` on the web; on the headless platform a recorder pulling the
+  samples in real time (`kompoz::audio::device::RecordingOutput`, which a test drives by hand through
+  `set_output_backend`).
+- kompoz-media's own engine plays its sound through these outputs on Windows, macOS and the web (its own WASAPI,
+  Core Audio and AudioContext code moved into kompoz-audio).
+- Kotlin's syntax: `ShortArray` (`ShortArray(size)`, `ShortArray(size) { … }`).
+- Tests: every write kind and encoding, the buffer's limits, an underrun's silence, pause, flush, stop, release, a
+  blocking write from another thread, a lost output opened again, on the recorder; a real stream on each CI runner's
+  output (Linux: PulseAudio's null sink) playing silence and a quiet tone; the guide's example in Kotlin and Rust.
+
 ### The app's icon, independent of its windows: its own, a window's, a tray icon's (stage 20)
 
 - The app's icon — what its notifications show where the system knows none of its own for it (Linux's `image-data`

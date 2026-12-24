@@ -37,7 +37,7 @@ fn konrul() -> AudioTrack {
         .set_buffer_size_in_bytes(3 * 19_200)
         .set_transfer_mode(AudioTrack::MODE_STREAM)
         .set_stream_name("Telefon medya sesi")
-        .build()
+        .try_build()
         .expect("a track")
 }
 
@@ -111,7 +111,7 @@ fn the_buffer_holds_what_it_was_built_for() {
     // (bad slices and modes)
     assert_eq!(track.write_with_mode(&c, 10, c.len() as i32, 0), AudioTrack::ERROR_BAD_VALUE);
     assert_eq!(track.write_with_mode(&c, 0, 2, 7), AudioTrack::ERROR_BAD_VALUE);
-    assert_eq!(track.write_floats(&[0.0], 0, 1, 0), AudioTrack::ERROR_INVALID_OPERATION);
+    assert_eq!(track.write_with_mode(&[0.0f32], 0, 1, 0), AudioTrack::ERROR_INVALID_OPERATION);
     device::set_output_backend(None);
 }
 
@@ -227,23 +227,23 @@ fn each_encoding_and_channel_count_plays() {
         AudioFormatBuilder().set_sample_rate(44_100).set_channel_mask(mask).set_encoding(encoding).build()
     };
     // (16-bit stereo: shorts)
-    let t = AudioTrackBuilder().set_audio_format(format(2, AudioFormat::CHANNEL_OUT_STEREO)).build().unwrap();
+    let t = AudioTrackBuilder().set_audio_format(format(2, AudioFormat::CHANNEL_OUT_STEREO)).try_build().unwrap();
     assert_eq!(rec.last().unwrap().format.channels, 2);
-    assert_eq!(t.write_shorts_with_mode(&[16_384, -16_384, 1], 0, 3, AudioTrack::WRITE_NON_BLOCKING), 2);
+    assert_eq!(t.write_with_mode(&[16_384i16, -16_384, 1], 0, 3, AudioTrack::WRITE_NON_BLOCKING), 2);
     t.play();
     rec.advance(2);
     assert_eq!(rec.last().unwrap().samples, [0.5, -0.5, 0.0, 0.0]);
     // (floats, 5.1 mixed into two)
-    let t = AudioTrackBuilder().set_audio_format(format(4, AudioFormat::CHANNEL_OUT_5POINT1)).build().unwrap();
+    let t = AudioTrackBuilder().set_audio_format(format(4, AudioFormat::CHANNEL_OUT_5POINT1)).try_build().unwrap();
     assert_eq!(rec.last().unwrap().format.channels, 2);
-    assert_eq!(t.write_floats(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0, 6, AudioTrack::WRITE_BLOCKING), 6);
-    assert_eq!(t.write_shorts(&[0], 0, 1), AudioTrack::ERROR_INVALID_OPERATION);
+    assert_eq!(t.write_with_mode(&[1.0f32, 0.0, 0.0, 0.0, 0.0, 0.0], 0, 6, AudioTrack::WRITE_BLOCKING), 6);
+    assert_eq!(t.write(&[0i16], 0, 1), AudioTrack::ERROR_INVALID_OPERATION);
     t.play();
     rec.advance(1);
     let s = rec.last().unwrap().samples;
     assert!(s[0] > 0.0 && s[1] == 0.0, "{s:?}");
     // (24-bit packed bytes, a frame's bytes split between writes; the volume)
-    let t = AudioTrackBuilder().set_audio_format(format(21, AudioFormat::CHANNEL_OUT_MONO)).build().unwrap();
+    let t = AudioTrackBuilder().set_audio_format(format(21, AudioFormat::CHANNEL_OUT_MONO)).try_build().unwrap();
     let half = (4_194_304i32).to_le_bytes();
     assert_eq!(t.write(&half[..2], 0, 2), 2);
     assert_eq!(t.write(&half[2..3], 0, 1), 1);
@@ -252,10 +252,10 @@ fn each_encoding_and_channel_count_plays() {
     rec.advance(1);
     assert_eq!(rec.last().unwrap().samples, [0.25]);
     // (8-bit, the defaults: stereo at 48 kHz where nothing was said)
-    let t = AudioTrackBuilder().set_audio_format(AudioFormatBuilder().set_encoding(3).build()).build().unwrap();
+    let t = AudioTrackBuilder().set_audio_format(AudioFormatBuilder().set_encoding(3).build()).try_build().unwrap();
     assert_eq!((t.sample_rate(), t.channel_count(), t.audio_format()), (48_000, 2, 3));
     assert_eq!(t.channel_configuration(), AudioFormat::CHANNEL_OUT_STEREO);
-    let t = AudioTrackBuilder().build().unwrap();
+    let t = AudioTrackBuilder().try_build().unwrap();
     assert_eq!((t.audio_format(), t.buffer_capacity_in_frames()), (AudioFormat::ENCODING_PCM_16BIT, 960));
     assert_eq!(t.audio_attributes().usage(), AudioAttributes::USAGE_MEDIA);
     device::set_output_backend(None);
@@ -263,18 +263,20 @@ fn each_encoding_and_channel_count_plays() {
 
 fn the_builder_refuses_what_it_cant_play() {
     let _rec = recorder();
-    let unsupported = |b: AudioTrackBuilder| matches!(b.build(), Err(AudioTrackError::UnsupportedOperation(_)));
+    let unsupported = |b: AudioTrackBuilder| matches!(b.try_build(), Err(AudioTrackError::UnsupportedOperation(_)));
     assert!(unsupported(AudioTrackBuilder().set_transfer_mode(AudioTrack::MODE_STATIC)));
     assert!(unsupported(AudioTrackBuilder().set_buffer_size_in_bytes(0)));
     // (a buffer of whole frames only: 16-bit stereo's are 4 bytes)
     assert!(unsupported(AudioTrackBuilder().set_buffer_size_in_bytes(6)));
     assert!(unsupported(AudioTrackBuilder().set_audio_format(AudioFormatBuilder().set_encoding(13).build())));
     assert!(unsupported(AudioTrackBuilder().set_audio_format(AudioFormatBuilder().set_sample_rate(1000).build())));
-    assert!(unsupported(AudioTrackBuilder().set_audio_format(AudioFormatBuilder().set_channel_index_mask(0x3ff).build())));
+    assert!(unsupported(
+        AudioTrackBuilder().set_audio_format(AudioFormatBuilder().set_channel_index_mask(0x3ff).build())
+    ));
     // (low latency asked through the attributes' flag)
     let t = AudioTrackBuilder()
         .set_audio_attributes(AudioAttributesBuilder().set_flags(AudioAttributes::FLAG_LOW_LATENCY).build())
-        .build()
+        .try_build()
         .unwrap();
     assert_eq!(t.performance_mode(), AudioTrack::PERFORMANCE_MODE_LOW_LATENCY);
     device::set_output_backend(None);
@@ -286,7 +288,7 @@ fn the_builder_refuses_what_it_cant_play() {
         }
     }
     device::set_output_backend(Some(Arc::new(None_)));
-    assert_eq!(AudioTrackBuilder().build().unwrap_err(), AudioTrackError::NoOutput("no device".into()));
+    assert_eq!(AudioTrackBuilder().try_build().unwrap_err(), AudioTrackError::NoOutput("no device".into()));
     device::set_output_backend(None);
 }
 
@@ -329,7 +331,11 @@ impl OutputBackend for Losing {
 fn an_output_that_goes_is_opened_again() {
     let rec = RecordingOutput::new();
     let lose = Arc::new(AtomicBool::new(false));
-    device::set_output_backend(Some(Arc::new(Losing { rec: rec.clone(), lose: Arc::clone(&lose), opened: Mutex::new(0) })));
+    device::set_output_backend(Some(Arc::new(Losing {
+        rec: rec.clone(),
+        lose: Arc::clone(&lose),
+        opened: Mutex::new(0),
+    })));
     let track = konrul();
     track.play();
     lose.store(true, Ordering::Relaxed);
@@ -353,7 +359,9 @@ fn main() {
         ("each_encoding_and_channel_count_plays", each_encoding_and_channel_count_plays),
         ("the_builder_refuses_what_it_cant_play", the_builder_refuses_what_it_cant_play),
         ("an_output_that_goes_is_opened_again", an_output_that_goes_is_opened_again),
-        ("min_buffer_size", || assert_eq!(AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, 2), 1920)),
+        ("min_buffer_size", || {
+            assert_eq!(AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, 2), 1920)
+        }),
     ];
     for (name, test) in tests {
         test();

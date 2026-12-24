@@ -22,6 +22,40 @@ const MIN_BURSTS: usize = 2;
 /// The sample rate of a format that says none.
 const DEFAULT_RATE: i32 = 48_000;
 
+/// What [`AudioTrack::write`] takes (Android's `write` overloads): bytes of the track's encoding (`u8`), 16-bit
+/// samples (`i16`), floats (`f32`).
+pub trait AudioData: Copy + sealed::Sealed {
+    /// `size` of `audio_data` from `offset` written to `track` (`write_mode`: `WRITE_BLOCKING` or
+    /// `WRITE_NON_BLOCKING`); what was written, or an `ERROR_*`.
+    #[doc(hidden)]
+    fn write_to(track: &AudioTrack, audio_data: &[Self], offset: i32, size: i32, write_mode: i32) -> i32;
+}
+
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for u8 {}
+    impl Sealed for i16 {}
+    impl Sealed for f32 {}
+}
+
+impl AudioData for u8 {
+    fn write_to(track: &AudioTrack, audio_data: &[u8], offset: i32, size: i32, write_mode: i32) -> i32 {
+        track.write_bytes(audio_data, offset, size, write_mode)
+    }
+}
+
+impl AudioData for i16 {
+    fn write_to(track: &AudioTrack, audio_data: &[i16], offset: i32, size: i32, write_mode: i32) -> i32 {
+        track.write_shorts(audio_data, offset, size, write_mode)
+    }
+}
+
+impl AudioData for f32 {
+    fn write_to(track: &AudioTrack, audio_data: &[f32], offset: i32, size: i32, write_mode: i32) -> i32 {
+        track.write_floats(audio_data, offset, size, write_mode)
+    }
+}
+
 /// Why an [`AudioTrack`] couldn't be made (Android's `build()` throws `UnsupportedOperationException` then).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AudioTrackError {
@@ -415,20 +449,29 @@ impl AudioTrack {
         self.inner.release();
     }
 
-    /// Writes PCM bytes of the track's encoding (little-endian), waiting until all of them are in the buffer; the
-    /// bytes written, or an `ERROR_*`.
+    /// Writes samples, waiting until all of them are in the buffer: bytes (`u8`) of the track's encoding
+    /// (little-endian), 16-bit samples (`i16`: a [`ENCODING_PCM_16BIT`](AudioFormat::ENCODING_PCM_16BIT) track's) or
+    /// floats from -1 to 1 (`f32`: a [`ENCODING_PCM_FLOAT`](AudioFormat::ENCODING_PCM_FLOAT) track's), as Android's
+    /// overloads of a `ByteArray`, a `ShortArray` and a `FloatArray`; `offset` and `size` count them. What was
+    /// written (in the same unit), or an `ERROR_*`
+    /// ([`ERROR_INVALID_OPERATION`](Self::ERROR_INVALID_OPERATION) for samples of another encoding than the track's).
     ///
     /// Kotlin: `write(audioData: ByteArray, offsetInBytes: Int, sizeInBytes: Int): Int`
-    pub fn write(&self, audio_data: &[u8], offset_in_bytes: i32, size_in_bytes: i32) -> i32 {
-        self.write_with_mode(audio_data, offset_in_bytes, size_in_bytes, AudioTrack::WRITE_BLOCKING)
+    pub fn write<T: AudioData>(&self, audio_data: &[T], offset: i32, size: i32) -> i32 {
+        T::write_to(self, audio_data, offset, size, AudioTrack::WRITE_BLOCKING)
     }
 
-    /// Writes PCM bytes of the track's encoding (little-endian): all of them, waiting for room
+    /// Writes samples as [`write`](Self::write): all of them, waiting for room
     /// ([`WRITE_BLOCKING`](Self::WRITE_BLOCKING)), or what fits now
-    /// ([`WRITE_NON_BLOCKING`](Self::WRITE_NON_BLOCKING)); the bytes written, or an `ERROR_*`.
+    /// ([`WRITE_NON_BLOCKING`](Self::WRITE_NON_BLOCKING)); what was written, or an `ERROR_*`.
     ///
     /// Kotlin: `write(audioData: ByteArray, offsetInBytes: Int, sizeInBytes: Int, writeMode: Int): Int`
-    pub fn write_with_mode(&self, audio_data: &[u8], offset_in_bytes: i32, size_in_bytes: i32, write_mode: i32) -> i32 {
+    pub fn write_with_mode<T: AudioData>(&self, audio_data: &[T], offset: i32, size: i32, write_mode: i32) -> i32 {
+        T::write_to(self, audio_data, offset, size, write_mode)
+    }
+
+    /// Bytes of the track's encoding into the buffer.
+    fn write_bytes(&self, audio_data: &[u8], offset_in_bytes: i32, size_in_bytes: i32, write_mode: i32) -> i32 {
         let Some(data) = slice(audio_data, offset_in_bytes, size_in_bytes) else { return AudioTrack::ERROR_BAD_VALUE };
         let Some(blocking) = blocking(write_mode) else { return AudioTrack::ERROR_BAD_VALUE };
         let encoding = self.inner.format.encoding();
@@ -462,25 +505,8 @@ impl AudioTrack {
         }
     }
 
-    /// Writes 16-bit samples (a [`ENCODING_PCM_16BIT`](AudioFormat::ENCODING_PCM_16BIT) track's), waiting until all
-    /// of them are in the buffer; the samples written, or an `ERROR_*`.
-    ///
-    /// Kotlin: `write(audioData: ShortArray, offsetInShorts: Int, sizeInShorts: Int): Int`
-    pub fn write_shorts(&self, audio_data: &[i16], offset_in_shorts: i32, size_in_shorts: i32) -> i32 {
-        self.write_shorts_with_mode(audio_data, offset_in_shorts, size_in_shorts, AudioTrack::WRITE_BLOCKING)
-    }
-
-    /// Writes 16-bit samples (a [`ENCODING_PCM_16BIT`](AudioFormat::ENCODING_PCM_16BIT) track's), blocking or not as
-    /// [`write_with_mode`](Self::write_with_mode); the samples written, or an `ERROR_*`.
-    ///
-    /// Kotlin: `write(audioData: ShortArray, offsetInShorts: Int, sizeInShorts: Int, writeMode: Int): Int`
-    pub fn write_shorts_with_mode(
-        &self,
-        audio_data: &[i16],
-        offset_in_shorts: i32,
-        size_in_shorts: i32,
-        write_mode: i32,
-    ) -> i32 {
+    /// 16-bit samples (a 16-bit track's) into the buffer.
+    fn write_shorts(&self, audio_data: &[i16], offset_in_shorts: i32, size_in_shorts: i32, write_mode: i32) -> i32 {
         if self.inner.format.encoding() != AudioFormat::ENCODING_PCM_16BIT {
             return AudioTrack::ERROR_INVALID_OPERATION;
         }
@@ -490,11 +516,8 @@ impl AudioTrack {
         self.write_samples(data.iter().map(|&s| f32::from(s) / 32768.0), data.len(), write_mode)
     }
 
-    /// Writes float samples, -1 to 1 (a [`ENCODING_PCM_FLOAT`](AudioFormat::ENCODING_PCM_FLOAT) track's), blocking
-    /// or not as [`write_with_mode`](Self::write_with_mode); the samples written, or an `ERROR_*`.
-    ///
-    /// Kotlin: `write(audioData: FloatArray, offsetInFloats: Int, sizeInFloats: Int, writeMode: Int): Int`
-    pub fn write_floats(&self, audio_data: &[f32], offset_in_floats: i32, size_in_floats: i32, write_mode: i32) -> i32 {
+    /// Float samples (a float track's) into the buffer.
+    fn write_floats(&self, audio_data: &[f32], offset_in_floats: i32, size_in_floats: i32, write_mode: i32) -> i32 {
         if self.inner.format.encoding() != AudioFormat::ENCODING_PCM_FLOAT {
             return AudioTrack::ERROR_INVALID_OPERATION;
         }
@@ -750,8 +773,17 @@ impl AudioTrackBuilder {
         self
     }
 
+    /// The track, its output opened (stopped, nothing written), as Android's: what can't be throws an
+    /// UnsupportedOperationException (here panics; [`try_build`](Self::try_build) gives it as an error).
+    ///
+    /// Kotlin: `build(): AudioTrack`
+    pub fn build(self) -> AudioTrack {
+        self.try_build()
+            .unwrap_or_else(|e| kompoz_runtime::kt::panic_kt("UnsupportedOperationException", &e.to_string()))
+    }
+
     /// The track, its output opened (stopped, nothing written); why it can't be.
-    pub fn build(self) -> Result<AudioTrack, AudioTrackError> {
+    pub fn try_build(self) -> Result<AudioTrack, AudioTrackError> {
         let unsupported = |why: String| Err(AudioTrackError::UnsupportedOperation(why));
         let mode = self.transfer_mode.unwrap_or(AudioTrack::MODE_STREAM);
         if mode != AudioTrack::MODE_STREAM {
@@ -791,9 +823,9 @@ impl AudioTrackBuilder {
             Some(b) => b,
         };
         let capacity = (bytes / frame) as usize;
-        let attributes = self.attributes.unwrap_or_else(|| {
-            crate::AudioAttributesBuilder::new().set_usage(AudioAttributes::USAGE_MEDIA).build()
-        });
+        let attributes = self
+            .attributes
+            .unwrap_or_else(|| crate::AudioAttributesBuilder::new().set_usage(AudioAttributes::USAGE_MEDIA).build());
         let performance_mode = if attributes.flags() & AudioAttributes::FLAG_LOW_LATENCY != 0 {
             AudioTrack::PERFORMANCE_MODE_LOW_LATENCY
         } else {
@@ -850,8 +882,14 @@ mod tests {
         assert_eq!(AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, 2), 1920);
         assert_eq!(AudioTrack::get_min_buffer_size(44_100, AudioFormat::CHANNEL_OUT_STEREO, 4), 2 * 441 * 2 * 4);
         assert_eq!(AudioTrack::get_min_buffer_size(8000, AudioFormat::CHANNEL_OUT_5POINT1, 3), 2 * 80 * 6);
-        assert_eq!(AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, 0), AudioTrack::ERROR_BAD_VALUE);
-        assert_eq!(AudioTrack::get_min_buffer_size(1000, AudioFormat::CHANNEL_OUT_MONO, 2), AudioTrack::ERROR_BAD_VALUE);
+        assert_eq!(
+            AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, 0),
+            AudioTrack::ERROR_BAD_VALUE
+        );
+        assert_eq!(
+            AudioTrack::get_min_buffer_size(1000, AudioFormat::CHANNEL_OUT_MONO, 2),
+            AudioTrack::ERROR_BAD_VALUE
+        );
         assert_eq!(AudioTrack::get_min_buffer_size(48_000, 0, 2), AudioTrack::ERROR_BAD_VALUE);
     }
 

@@ -6,7 +6,9 @@
 //! Linux it plays only to the sink `KOMPOZ_AUDIO_SINK` names (CI's null sink; never the desktop's speakers): without
 //! it, and not required, it is skipped.
 
-use kompoz_audio::{AudioAttributes, AudioAttributesBuilder, AudioFormat, AudioFormatBuilder, AudioTimestamp, AudioTrack};
+use kompoz_audio::{
+    AudioAttributes, AudioAttributesBuilder, AudioFormat, AudioFormatBuilder, AudioTimestamp, AudioTrack,
+};
 use std::time::{Duration, Instant};
 
 const RATE: usize = 48_000;
@@ -63,10 +65,7 @@ fn main() {
     track.play();
     assert_eq!(track.play_state(), AudioTrack::PLAYSTATE_PLAYING);
     let start = Instant::now();
-    assert!(
-        wait_for(Duration::from_secs(5), || track.playback_head_position() > 0),
-        "the head didn't move: {track:?}"
-    );
+    assert!(wait_for(Duration::from_secs(5), || track.playback_head_position() > 0), "the head didn't move: {track:?}");
     // (a quiet tone, at 1 % of 1 % of full scale)
     for n in 1..3 {
         let tone = chunk(0.01, n * CHUNK_FRAMES);
@@ -137,5 +136,5 @@ fn konrul_track() -> Result<AudioTrack, kompoz_audio::AudioTrackError> {
         .set_buffer_size_in_bytes(3 * 2 * CHUNK_FRAMES as i32)
         .set_performance_mode(AudioTrack::PERFORMANCE_MODE_LOW_LATENCY)
         .set_stream_name("KompozR audio test")
-        .build()
+        .try_build()
 }

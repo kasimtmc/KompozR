@@ -59,13 +59,11 @@ impl AudioFormat {
     /// Two channels, left and right.
     pub const CHANNEL_OUT_STEREO: i32 = AudioFormat::CHANNEL_OUT_FRONT_LEFT | AudioFormat::CHANNEL_OUT_FRONT_RIGHT;
     /// Four: front and back, left and right.
-    pub const CHANNEL_OUT_QUAD: i32 = AudioFormat::CHANNEL_OUT_STEREO
-        | AudioFormat::CHANNEL_OUT_BACK_LEFT
-        | AudioFormat::CHANNEL_OUT_BACK_RIGHT;
+    pub const CHANNEL_OUT_QUAD: i32 =
+        AudioFormat::CHANNEL_OUT_STEREO | AudioFormat::CHANNEL_OUT_BACK_LEFT | AudioFormat::CHANNEL_OUT_BACK_RIGHT;
     /// Four: left, right, centre and back centre.
-    pub const CHANNEL_OUT_SURROUND: i32 = AudioFormat::CHANNEL_OUT_STEREO
-        | AudioFormat::CHANNEL_OUT_FRONT_CENTER
-        | AudioFormat::CHANNEL_OUT_BACK_CENTER;
+    pub const CHANNEL_OUT_SURROUND: i32 =
+        AudioFormat::CHANNEL_OUT_STEREO | AudioFormat::CHANNEL_OUT_FRONT_CENTER | AudioFormat::CHANNEL_OUT_BACK_CENTER;
     /// 5.1: the quad's, the centre and the low frequencies.
     pub const CHANNEL_OUT_5POINT1: i32 =
         AudioFormat::CHANNEL_OUT_QUAD | AudioFormat::CHANNEL_OUT_FRONT_CENTER | AudioFormat::CHANNEL_OUT_LOW_FREQUENCY;

@@ -56,6 +56,7 @@ library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics
+library audio audio kompoz_audio
 library camera camera kompoz_camera
 library single-instance single-instance kompoz_single_instance
 library notifications notifications kompoz_notifications
@@ -67,6 +68,7 @@ library gles gles kompoz_gpu_gles
 # Kotlin file's import of their package. Stage 20 U15: each the item Rust's prelude meant with every library — the
 # core's where the core has one, else the library's, nothing without its feature —, so that enabling a feature only
 # adds names)
+pick AudioFormat kompoz_audio AudioFormat
 pick Canvas kompoz_ui draw::Canvas
 pick Composition kompoz_runtime Composition
 pick Content kompoz_runtime Content

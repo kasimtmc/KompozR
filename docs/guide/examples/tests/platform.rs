@@ -1,6 +1,6 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
-//! backend of the test's); haptics; QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
+//! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
 //! test's own); the WebView;
 //! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
@@ -36,6 +36,7 @@ mod kotlin {
     kompoz_file!("kr/platform/authentication.kr");
     kompoz_file!("kr/platform/secrets.kr");
     kompoz_file!("kr/platform/haptics.kr");
+    kompoz_file!("kr/platform/audio_track.kr");
     kompoz_file!("kr/platform/qr.kr");
     kompoz_file!("kr/platform/notifications.kr");
     kompoz_file!("kr/platform/permissions.kr");
@@ -49,6 +50,8 @@ mod kotlin {
     kompoz_file!("kr/platform/desktop_services.kr");
 }
 
+#[path = "../rs/platform/audio_track.rs"]
+mod audio_track;
 #[path = "../rs/platform/authentication.rs"]
 mod authentication;
 #[path = "../rs/platform/clipboard.rs"]
@@ -186,6 +189,35 @@ fn haptics_kotlin() {
 }
 fn haptics_rust() {
     heart(kompozable_lambda!(|| haptics::Heart()));
+}
+
+// ---- a sound output ------------------------------------------------------------------------------------------------
+
+/// The track the example builds, on a recorder of the test's (its time moved by the test): what it played.
+fn phone_sound(open: fn() -> AudioTrack, beep: fn(&AudioTrack) -> i32) {
+    use kompoz::audio::device::{RecordingOutput, set_output_backend};
+    let rec = RecordingOutput::new();
+    set_output_backend(Some(std::sync::Arc::new(rec.clone())));
+    let track = open();
+    assert_eq!((track.sample_rate(), track.channel_count()), (48_000, 1));
+    assert_eq!(beep(&track), 4800);
+    assert_eq!(track.play_state(), AudioTrack::PLAYSTATE_PLAYING);
+    rec.advance(4800);
+    let out = rec.last().expect("an output");
+    assert!(out.running);
+    assert_eq!(out.samples.len(), 4800);
+    assert_eq!((out.samples[0], out.samples[55]), (1000.0 / 32768.0, -1000.0 / 32768.0));
+    assert_eq!(track.playback_head_position(), 4800);
+    track.release();
+    assert!(rec.last().expect("an output").closed);
+    set_output_backend(None);
+}
+
+fn audio_track_kotlin() {
+    phone_sound(kotlin::phone_sound, |t| kotlin::beep(t.clone()));
+}
+fn audio_track_rust() {
+    phone_sound(audio_track::phone_sound, audio_track::beep);
 }
 
 // ---- QR codes -------------------------------------------------------------------------------------------------------
@@ -1019,6 +1051,8 @@ guide_examples::checks!(
     gpu_backend_rust,
     haptics_kotlin,
     haptics_rust,
+    audio_track_kotlin,
+    audio_track_rust,
     qr_kotlin,
     qr_rust,
     notifications_kotlin,

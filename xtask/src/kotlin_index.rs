@@ -136,6 +136,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-notifications",
     // (stage 20 WP4c: the tray icons)
     "kompoz-tray",
+    // (stage 20: sound played as it is written, Android's AudioTrack)
+    "kompoz-audio",
     "kompoz-test",
 ];
 
@@ -150,6 +152,8 @@ const API_MODULES: &[(&str, &[&str])] = &[("kompoz-platform", &["app::entry"]), 
 const BACKEND_MODULES: &[(&str, &[&str])] = &[
     ("kompoz-webview", &["android", "linux", "macos", "overlay", "web", "windows"]),
     ("kompoz-filekit", &["android", "linux", "macos", "web", "windows", "windows_file_filters_tested_here"]),
+    // (stage 20: the sound outputs, under its `device` module: the platforms' and the recorder)
+    ("kompoz-audio", &["device"]),
 ];
 
 /// Whether `module` (a top-level module of crate `package`) is one of its platform backends ([`BACKEND_MODULES`]).

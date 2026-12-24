@@ -291,10 +291,15 @@ mod tests {
     #[test]
     fn a_real_time_output_pulls_on_its_own() {
         let rec = RecordingOutput::real_time();
-        let mut device = rec.open(&OutputConfig::new(48_000, 2), Box::new(|out, _| {
-            out.fill(0.5);
-            out.len() / 2
-        })).unwrap();
+        let mut device = rec
+            .open(
+                &OutputConfig::new(48_000, 2),
+                Box::new(|out, _| {
+                    out.fill(0.5);
+                    out.len() / 2
+                }),
+            )
+            .unwrap();
         device.set_running(true);
         std::thread::sleep(std::time::Duration::from_millis(60));
         device.set_running(false);

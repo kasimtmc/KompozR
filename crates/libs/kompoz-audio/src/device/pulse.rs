@@ -14,8 +14,8 @@
 use super::{OutputConfig, OutputDevice, OutputFormat, Render};
 use kompoz_platform_sys::dl::Library;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
-use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 type Cb = Option<unsafe extern "C" fn(*mut c_void, *mut c_void)>;
 type WriteCb = Option<unsafe extern "C" fn(*mut c_void, usize, *mut c_void)>;
@@ -271,14 +271,8 @@ pub(super) fn open(config: &OutputConfig, render: Render) -> Result<Box<dyn Outp
         return Err("libpulse: no main loop".into());
     }
     let state = Arc::new(State::default());
-    let user = Box::into_raw(Box::new(User {
-        f,
-        mainloop,
-        render,
-        samples: Vec::new(),
-        channels,
-        state: Arc::clone(&state),
-    }));
+    let user =
+        Box::into_raw(Box::new(User { f, mainloop, render, samples: Vec::new(), channels, state: Arc::clone(&state) }));
     let mut device = PulseDevice {
         f,
         mainloop,
@@ -318,8 +312,7 @@ pub(super) fn open(config: &OutputConfig, render: Render) -> Result<Box<dyn Outp
             }
             let spec = SampleSpec { format: SAMPLE_FLOAT32LE, rate: config.sample_rate, channels: channels as u8 };
             let role = config.media_role().unwrap_or("");
-            let props =
-                proplist(f, &[(c"media.name", &name), (c"media.role", role), (c"media.software", "KompozR")]);
+            let props = proplist(f, &[(c"media.name", &name), (c"media.role", role), (c"media.software", "KompozR")]);
             device.stream =
                 (f.pa_stream_new_with_proplist)(device.context, c_name.as_ptr(), &spec, std::ptr::null(), props);
             (f.pa_proplist_free)(props);

@@ -36,7 +36,10 @@ kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 # Windows' output: WASAPI's shared-mode stream (COM), its session's name and the stream's category.
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
-features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Threading"]
+features = [
+    "Win32_Foundation", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading", "Win32_System_Variant",
+]
 
 # (the web's: the page through the web glue, as the core's)
 [target.'cfg(target_family = "wasm")'.dependencies]

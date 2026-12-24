@@ -184,8 +184,9 @@ Since stage 20 the system services are KompozR libraries too, each carrying its 
 (the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
 `kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
 camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
-`kompoz-notifications` (the app's notifications and long jobs, below) and `kompoz-tray` (the desktops' tray icons,
-`Tray` and `rememberTrayState`, with their notifications). The umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
+`kompoz-notifications` (the app's notifications and long jobs, below), `kompoz-tray` (the desktops' tray icons,
+`Tray` and `rememberTrayState`, with their notifications) and `kompoz-audio` (sound played as it is written, Android's
+`AudioTrack`). The umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
 `kompoz::ui::haptics` stay); an app on the crates links those it added:
 
 ```rust
@@ -973,6 +974,100 @@ The engine is the KompozR library `kompoz-haptics` (the umbrella has it as `komp
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />
 ```
+
+## Sound played as it is written
+
+`AudioTrack` is Android's streaming sound output: an app that makes or receives its sound itself (a synthesizer, a
+call, a phone's media sound arriving over the network) writes raw PCM to it, and it plays what it is given in order.
+`AudioFormat.Builder` says the samples (`setSampleRate`, `setChannelMask` with `CHANNEL_OUT_MONO`, `CHANNEL_OUT_STEREO`
+and the others, `setEncoding`: 8-, 16-, 24- and 32-bit integers or floats), `AudioAttributes.Builder` what the sound is
+(`setUsage`, `setContentType`, `FLAG_LOW_LATENCY`), and `AudioTrack.Builder` makes the track with a buffer
+(`setBufferSizeInBytes`, at least `AudioTrack.getMinBufferSize(…)`) in `MODE_STREAM`.
+
+`play` starts it, `write` (a `ByteArray`, a `ShortArray` or a `FloatArray`, with an offset and a size) puts samples in
+its buffer — `WRITE_BLOCKING` waits for room, `WRITE_NON_BLOCKING` takes what fits and says how much —, `pause` holds
+what is written, `flush` drops it, `stop` plays it out first, `release` closes the output. When the buffer runs dry the
+output plays silence and goes on (`getUnderrunCount` counts the times); `getPlaybackHeadPosition` and `getTimestamp`
+say which frame is being heard. A track can be used from any thread.
+
+<!-- example: kr/platform/audio_track.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.*
+
+// A phone's media sound as it arrives over the network: 48 kHz mono 16-bit, played as it is written.
+fun phoneSound(): AudioTrack {
+    val format = AudioFormat.Builder()
+        .setSampleRate(48000)
+        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+        .build()
+    val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+    val least = AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+    return AudioTrack.Builder()
+        .setAudioAttributes(attributes)
+        .setAudioFormat(format)
+        .setBufferSizeInBytes(least * 10)
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .build()
+}
+
+// A tenth of a second of a quiet square wave (about 436 Hz), written as a chunk would arrive.
+fun beep(track: AudioTrack): Int {
+    val chunk = ShortArray(4800) { i -> if ((i / 55) % 2 == 0) 1000.toShort() else (-1000).toShort() }
+    track.play()
+    return track.write(chunk, 0, chunk.size)
+}
+```
+
+<!-- example: rs/platform/audio_track.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A phone's media sound as it arrives over the network: 48 kHz mono 16-bit, played as it is written.
+pub fn phone_sound() -> AudioTrack {
+    let format = AudioFormatBuilder()
+        .set_sample_rate(48_000)
+        .set_channel_mask(AudioFormat::CHANNEL_OUT_MONO)
+        .set_encoding(AudioFormat::ENCODING_PCM_16BIT)
+        .build();
+    let attributes = AudioAttributesBuilder()
+        .set_usage(AudioAttributes::USAGE_MEDIA)
+        .set_content_type(AudioAttributes::CONTENT_TYPE_MUSIC)
+        .build();
+    let least = AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, AudioFormat::ENCODING_PCM_16BIT);
+    AudioTrackBuilder()
+        .set_audio_attributes(attributes)
+        .set_audio_format(format)
+        .set_buffer_size_in_bytes(least * 10)
+        .set_transfer_mode(AudioTrack::MODE_STREAM)
+        .build()
+}
+
+// A tenth of a second of a quiet square wave (about 436 Hz), written as a chunk would arrive.
+pub fn beep(track: &AudioTrack) -> i32 {
+    let chunk: Vec<i16> = (0..4800).map(|i| if (i / 55) % 2 == 0 { 1000 } else { -1000 }).collect();
+    track.play();
+    track.write(&chunk, 0, chunk.len() as i32)
+}
+```
+
+Each platform plays it on its own output: PulseAudio's (PipeWire's too) on Linux, loaded as the app runs, with the
+stream named for the app or by `setStreamName` and its role from the attributes (`media.role`: video, music, game,
+phone); WASAPI's shared mode on Windows, its stream category from the attributes and the session named; Core Audio's
+default output on macOS; AAudio on Android, with the attributes' usage and content type and the performance mode
+(low latency through MMAP where the device has it); an `AudioContext` on the web; on the headless platform a recorder
+that pulls the samples in real time (`kompoz::audio::device::RecordingOutput`, which a test gives its own time with
+`set_output_backend`). Without PulseAudio on Linux `build()` fails with `AudioTrackError.NoOutput`. The media engine's
+own sound plays through the same outputs. `MODE_STATIC`, `ByteBuffer` writes, markers and loop points are not
+there (see the limits).
+
+The output is the KompozR library `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on
+it). It needs no Android permission.
 
 ## QR codes and the camera
 

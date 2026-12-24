@@ -191,6 +191,8 @@ impl Gen<'_, '_> {
                     // ((stage 16) a file's bytes, FileKit's: Rust's `Vec<u8>`)
                     "ByteArray" => Ty::List(Box::new(Ty::OtherInt)),
                     "FloatArray" => Ty::List(Box::new(Ty::Float)),
+                    // ((stage 20) 16-bit samples, an AudioTrack's: Rust's `Vec<i16>`)
+                    "ShortArray" => Ty::List(Box::new(Ty::OtherInt)),
                     "Set" => Ty::Set(Box::new(first())),
                     "Map" => Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
                     "Pair" => Ty::Pair(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
@@ -543,6 +545,7 @@ impl Gen<'_, '_> {
             "IntArray" => quote_spanned!(span=> ::std::vec::Vec<i32>),
             "ByteArray" => quote_spanned!(span=> ::std::vec::Vec<u8>),
             "LongArray" => quote_spanned!(span=> ::std::vec::Vec<i64>),
+            "ShortArray" => quote_spanned!(span=> ::std::vec::Vec<i16>),
             "FloatArray" => quote_spanned!(span=> ::std::vec::Vec<f32>),
             "DoubleArray" => quote_spanned!(span=> ::std::vec::Vec<f64>),
             "BooleanArray" => quote_spanned!(span=> ::std::vec::Vec<bool>),

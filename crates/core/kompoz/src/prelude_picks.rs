@@ -2,6 +2,12 @@
 // picks of the names several crates have — the Kotlin front end's PRELUDE_PICKS are the same table's. A pick
 // of a gated library is under its feature, a placeholder without it: no name means another crate's item when
 // a feature is off.
+#[cfg(feature = "audio")]
+#[allow(deprecated)]
+pub use kompoz_audio::AudioFormat;
+#[cfg(not(feature = "audio"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::AudioFormat;
 #[allow(deprecated)]
 pub use kompoz_ui::draw::Canvas;
 #[allow(deprecated)]
