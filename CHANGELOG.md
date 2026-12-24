@@ -5,6 +5,42 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Compatibility warnings in the editors, on Cargo.toml's dependency lines, with quick fixes (stage 20)
+
+- An app's `Cargo.toml` opened in an editor says where a KompozR library doesn't go with the rest, on the
+  dependency's line (the version's string where it has one), from `kompoz`, in `kompoz doctor`'s words: `other-core`
+  (an error: the library works with another core than the app's, and cargo refuses two cores), `two-cores` (an
+  error), `two-versions` (a warning: a library in the graph twice) and `untested` (an information: a pair KompozR's
+  CI never built together). Every way of writing a dependency is read: a version's string, an inline table, a
+  `[dependencies.x]` table, dotted keys, target tables, a renamed package (`package = `), `workspace = true` (marked
+  on the member's line, with the place of its version in the workspace's root manifest as related information).
+  A `path` or `git` dependency is reported from the resolved graph only, never guessed from the matrix.
+- Quick fixes, editing `Cargo.toml` alone, its comments and layout kept: **Use kompoz-camera 0.3.1, the newest one
+  tested with core 0.3.0** (`isPreferred`: the version `kompoz add` writes), and, where the version is for a newer
+  core, **Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with**, which edits the core's dependencies and
+  the app's other libraries that need another version with that core, naming them (and saying which has none).
+- One rule: whether an app's packages go together is `kompoz-api-index`'s `compat::graph` (the packages of a graph,
+  the problems with what to do in words and as data, the report as text and JSON, `Tested::version_for`, a
+  requirement checked as written: `declared`). The `kompoz` tool's own copy is gone (kompoz-tool's `compat` module
+  re-exports it), so `kompoz doctor`, `kompoz add` and the editors can't disagree. New beside it:
+  `VersionReq::same`, `Matrix::versions_of` and `Matrix::cores`, `discover::locked` (an app's lock file: its
+  KompozR packages and where cargo has them) and `discover::locked_metadata`, `quote_json`.
+- Offline: the server runs `cargo metadata --offline --locked` in the manifest's folder (no network, no lock file
+  written) when a manifest is opened and when a file is saved; where that fails (the manifest asks what the lock
+  file hasn't, a package isn't on the disk) it reads `Cargo.lock` for the core and the `kompoz` package's folder
+  (the tested set and the matrix) and checks each dependency as written. A line changed since the graph was
+  resolved is checked as written too, so a fix clears its diagnostic at once. Before an app's first build nothing
+  is known: nothing is said, and the server logs why once (`window/logMessage`).
+- The editors: VS Code's extension gives the server `**/Cargo.toml` and starts it for a manifest naming a KompozR
+  package (activated in a workspace with a `Cargo.toml`); the RustRover and CLion plugin does the same (the file's
+  language told as `toml`); `kompoz-lsp --kate` installs a third highlighting definition, KompozR Cargo
+  (`Cargo.toml` files, Kate's TOML rules), because Kate gives a server the documents of named highlighting modes and
+  its TOML mode is every `.toml`, `.ini` and `.conf` file.
+- Tests: the rule's (kompoz-api-index), the manifest reader's and the fixes' (kompoz-lsp), the server's over LSP on
+  an app whose packages are a directory source (the error, both fixes, the fix applied and the error gone; a stale
+  lock file checked as written; no lock file), Kate's definition against Kate's TOML, the extension's and the
+  plugin's rule for which manifests start the server.
+
 ### Sound played as it is written: Android's AudioTrack, a KompozR library (stage 20)
 
 - `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on it): Android's
