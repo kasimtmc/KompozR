@@ -1,5 +1,6 @@
 //! KompozR's language server, `kompoz-lsp`: one server for a crate's Rust and its Kotlin syntax (`kompoz! { … }`
-//! blocks in `.rs` files, `.kr` files read by `kompoz_file!`), rust-analyzer behind it for the Rust.
+//! blocks in `.rs` files, `.kr` files read by `kompoz_file!`), rust-analyzer behind it for the Rust. And for its
+//! `Cargo.toml`: whether its KompozR libraries go with its core.
 //!
 //! - [`server`]: the editor on stdin/stdout, the toolchain's rust-analyzer as a child (started when first needed,
 //!   once) for everything outside the Kotlin; inside it, the server's own answers.
@@ -19,15 +20,20 @@
 //! - [`rank`]: the Kotlin's completion ranked: prefix and hump matches, composables where they can be called, the
 //!   libraries the package depends on first.
 //! - [`signature`]: the API's items as Kotlin declares them (Kotlin's types and defaults), signature help.
+//! - [`manifest`], [`compat`]: a `Cargo.toml`'s dependencies where they are written, and their compatibility with
+//!   the app's core: KompozR's own rule (`kompoz doctor`'s, [`kompoz_api_index::compat::graph`]) as warnings on the
+//!   dependency lines, its suggestions as quick fixes.
 //! - [`check`]: `kompoz-lsp --check` (`kompoz check`): a package's `cargo check` with rustc's errors and warnings
 //!   on the Kotlin's lines, through its shadow project.
 
 pub mod bridge;
 pub mod check;
+pub mod compat;
 pub mod doc;
 pub mod json;
 pub mod kate;
 pub mod kotlin;
+pub mod manifest;
 pub mod names;
 pub mod preview;
 pub mod rank;

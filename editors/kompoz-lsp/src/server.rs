@@ -13,13 +13,18 @@
 //! capabilities make them) and one semantic tokens legend for both. Positions are UTF-16 (LSP's default) on both
 //! sides. Without rust-analyzer (not installed, `--no-rust-analyzer`, or gone) the Kotlin's answers remain.
 //!
+//! (stage 20) A `Cargo.toml` is the server's alone: the compatibility of its KompozR libraries with the app's core as
+//! diagnostics on its dependency lines, with quick fixes ([`crate::compat`]); the app is read offline, on a thread,
+//! when the manifest is opened and when a document is saved.
+//!
 //! Translations run a moment after the last change (or at once when a request needs them); a document's change
 //! makes the open documents of its crate due too (its declarations are their module table's).
 
 use crate::bridge::{Bridge, Reply};
 use crate::doc::{Doc, Lang};
 use crate::json::Json;
-use crate::{kotlin, rpc, tokens, workspace};
+use crate::{compat, kotlin, rpc, tokens, workspace};
+use kompoz_api_index::compat::graph;
 use std::collections::HashMap;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -117,6 +122,11 @@ pub struct Server {
     /// (stage 20) The crates each package depends on, by its directory (completion ranks their names first; none:
     /// cargo's resolve couldn't be read).
     deps: HashMap<PathBuf, Option<Arc<std::collections::HashSet<String>>>>,
+    /// (stage 20) What is known of the app of each open `Cargo.toml` (by its path), read offline on a thread of its
+    /// own when it is opened and when a document is saved ([`graph::load`]): its compatibility warnings' facts.
+    apps: HashMap<PathBuf, Arc<graph::App>>,
+    /// The manifests whose app is being read; true: to be read again after (saved meanwhile).
+    loading: HashMap<PathBuf, bool>,
 }
 
 /// Runs the server on stdin/stdout until the editor's `exit`; the process's exit code.
@@ -162,6 +172,8 @@ impl Server {
             rendering: None,
             render_queue: Vec::new(),
             deps: HashMap::new(),
+            apps: HashMap::new(),
+            loading: HashMap::new(),
         }
     }
 
@@ -509,6 +521,8 @@ impl Server {
                     }
                 }
                 self.schedule();
+                // (a manifest, or a build since, may have changed what cargo resolves: the open manifests' apps again)
+                self.manifests_due();
                 if self.previews {
                     self.previews_saved(&uri);
                 }
@@ -587,7 +601,16 @@ impl Server {
         let td = &m["params"]["textDocument"];
         let uri = td["uri"].str().to_string();
         let mut doc = Doc::new(&uri, td["text"].str().to_string(), td["version"].int());
-        if doc.lang != Lang::Kotlin {
+        if doc.lang == Lang::Manifest {
+            // (the server's alone: its dependencies' compatibility)
+            self.docs.insert(uri, doc);
+            self.manifests_due();
+            self.manifests_changed();
+            return;
+        }
+        // (a TOML file that isn't a manifest is nobody's: an editor may give the server every one of them)
+        let nobodys = doc.path.as_ref().and_then(|p| p.extension()).is_some_and(|e| e == "toml");
+        if doc.lang != Lang::Kotlin && !nobodys {
             let mut m = m.clone();
             if doc.lang == Lang::Rust {
                 m.entry("params").entry("textDocument").set("languageId", "rust");
@@ -611,6 +634,11 @@ impl Server {
         }
         doc.version = m["params"]["textDocument"]["version"].as_i64().unwrap_or(doc.version + 1);
         doc.refresh();
+        if doc.lang == Lang::Manifest {
+            // (a member's lines take their versions from the workspace's root: every open manifest again)
+            self.manifests_changed();
+            return;
+        }
         let (kotlin, manifest, forward) = (doc.has_kotlin(), doc.manifest.clone(), doc.in_analyzer);
         if forward {
             self.send_analyzer(m);
@@ -626,7 +654,7 @@ impl Server {
         if doc.in_analyzer {
             self.send_analyzer(m);
         }
-        if doc.has_kotlin() || doc.lang == Lang::Kotlin {
+        if doc.has_kotlin() || matches!(doc.lang, Lang::Kotlin | Lang::Manifest) {
             self.to_editor(rpc::notification(
                 "textDocument/publishDiagnostics",
                 Json::object([("uri", uri.into()), ("diagnostics", Json::Array(Vec::new()))]),
@@ -701,6 +729,14 @@ impl Server {
     /// Publishes a document's diagnostics: rust-analyzer's off the Kotlin, the generator's, the bridge's.
     pub fn publish(&mut self, uri: &str) {
         let Some(d) = self.docs.get(uri) else { return };
+        if d.lang == Lang::Manifest {
+            let diagnostics = self.manifest_said(uri, None);
+            self.to_editor(rpc::notification(
+                "textDocument/publishDiagnostics",
+                Json::object([("uri", uri.into()), ("version", d.version.into()), ("diagnostics", diagnostics)]),
+            ));
+            return;
+        }
         let mut all: Vec<Json> = Vec::new();
         for x in d.analyzer_diagnostics.array() {
             if !d.has_kotlin() || !d.position_in_kotlin(&x["range"]["start"]) {
@@ -717,6 +753,97 @@ impl Server {
             "textDocument/publishDiagnostics",
             Json::object([("uri", uri.into()), ("version", d.version.into()), ("diagnostics", Json::Array(all))]),
         ));
+    }
+
+    // ---- Manifests (stage 20) --------------------------------------------------------------------------------
+
+    /// The text of the manifest at `path` where the editor has it open.
+    fn open_manifest(&self, path: &Path) -> Option<String> {
+        let open = |d: &&Doc| d.lang == Lang::Manifest && d.path.as_deref() == Some(path);
+        self.docs.values().find(open).map(|d| d.text.clone())
+    }
+
+    /// The open manifests that name KompozR (theirs, or their workspace's root): their paths.
+    fn manifests(&self) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for d in self.docs.values().filter(|d| d.lang == Lang::Manifest) {
+            let Some(path) = d.path.clone() else { continue };
+            let root = compat::root_of(&path, &d.text, |p| self.open_manifest(p));
+            if compat::names_kompozr(&d.text, root.as_ref().map(|r| r.1.as_str())) && !out.contains(&path) {
+                out.push(path);
+            }
+        }
+        out
+    }
+
+    /// The open manifests' apps read again (each on a thread of its own, one reading of an app at a time), their
+    /// diagnostics published as each is read.
+    fn manifests_due(&mut self) {
+        for path in self.manifests() {
+            if let Some(again) = self.loading.get_mut(&path) {
+                *again = true;
+                continue;
+            }
+            self.loading.insert(path.clone(), false);
+            let events = self.events.clone();
+            std::thread::spawn(move || {
+                let app = graph::load(&path);
+                let _ = events.send(Event::Call(Box::new(move |s: &mut Server| s.app_read(path, app))));
+            });
+        }
+    }
+
+    fn app_read(&mut self, path: PathBuf, app: graph::App) {
+        if app.core.is_none() && !self.apps.get(&path).is_some_and(|known| known.core.is_none()) {
+            // (said once: before an app's first build nothing is known of its KompozR)
+            let why = app.notes.first().and_then(|n| n.lines().next()).unwrap_or("no KompozR core in its graph");
+            let message = format!(
+                "kompoz-lsp: {}: the compatibility of its KompozR libraries isn't checked until cargo has resolved \
+                 the app once (a build writes Cargo.lock and fetches its packages): {why}",
+                path.display()
+            );
+            self.to_editor(rpc::notification(
+                "window/logMessage",
+                Json::object([("type", 3.into()), ("message", message.into())]),
+            ));
+        }
+        self.apps.insert(path.clone(), Arc::new(app));
+        if self.loading.remove(&path) == Some(true) {
+            self.manifests_due();
+        }
+        self.manifests_changed();
+    }
+
+    /// Every open manifest's diagnostics published; one that names KompozR and whose app isn't known yet read.
+    fn manifests_changed(&mut self) {
+        let unread = |path: &PathBuf| !self.apps.contains_key(path) && !self.loading.contains_key(path);
+        if self.manifests().iter().any(unread) {
+            self.manifests_due();
+        }
+        let uris: Vec<String> =
+            self.docs.values().filter(|d| d.lang == Lang::Manifest).map(|d| d.uri.clone()).collect();
+        for uri in uris {
+            self.publish(&uri);
+        }
+    }
+
+    /// What is said of an open manifest: its diagnostics, as LSP's, or (`range`) its quick fixes there.
+    fn manifest_said(&self, uri: &str, range: Option<&Json>) -> Json {
+        let none = Json::Array(Vec::new());
+        let Some(doc) = self.docs.get(uri) else { return none };
+        let Some((path, app)) = doc.path.as_deref().and_then(|p| Some((p, self.apps.get(p)?))) else { return none };
+        let root = compat::root_of(path, &doc.text, |p| self.open_manifest(p));
+        let root_uri = root.as_ref().map(|(p, _)| crate::doc::path_to_uri(p));
+        let found = compat::check(path, &doc.text, root.as_ref().map(|r| r.1.as_str()), app);
+        let said = compat::Said {
+            uri,
+            text: &doc.text,
+            root: root_uri.as_ref().zip(root.as_ref()).map(|(uri, (_, text))| (uri.as_str(), text.as_str())),
+        };
+        match range {
+            Some(range) => said.actions(&found, range),
+            None => Json::Array(found.iter().map(|f| said.diagnostic(f)).collect()),
+        }
     }
 
     // ---- Requests about a document ---------------------------------------------------------------------------
@@ -740,6 +867,15 @@ impl Server {
         }
         let id = m["id"].clone();
         let (lang, kotlin) = (doc.lang, doc.has_kotlin());
+        if lang == Lang::Manifest {
+            // (stage 20) A manifest's quick fixes: its compatibility warnings'; nothing else is answered of it.
+            let answer = match method {
+                "textDocument/codeAction" => self.manifest_said(&uri, Some(&m["params"]["range"])),
+                _ => empty_result(method),
+            };
+            self.respond(&id, answer);
+            return;
+        }
         if lang == Lang::Other || method == "completionItem/resolve" {
             if method == "completionItem/resolve" && m["params"]["data"]["kompoz"].as_bool() == Some(true) {
                 self.respond(&id, m["params"].clone());

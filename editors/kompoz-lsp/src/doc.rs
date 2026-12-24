@@ -21,7 +21,9 @@ pub enum Lang {
     Rust,
     /// A `.kr` file: Kotlin throughout, the server's alone.
     Kotlin,
-    /// Anything else: rust-analyzer's (a `Cargo.toml`, …).
+    /// (stage 20) A `Cargo.toml`: the server's alone, for its dependencies' compatibility ([`crate::compat`]).
+    Manifest,
+    /// Anything else: rust-analyzer's.
     Other,
 }
 
@@ -83,6 +85,7 @@ impl Doc {
         let lang = match path.as_ref().and_then(|p| p.extension()).and_then(|e| e.to_str()) {
             Some("rs") => Lang::Rust,
             Some("kr") => Lang::Kotlin,
+            _ if path.as_ref().and_then(|p| p.file_name()).is_some_and(|n| n == "Cargo.toml") => Lang::Manifest,
             _ => Lang::Other,
         };
         let manifest = path.as_deref().and_then(workspace::manifest_dir);
@@ -131,7 +134,7 @@ impl Doc {
                     })
                     .collect()
             }
-            Lang::Other => Vec::new(),
+            Lang::Manifest | Lang::Other => Vec::new(),
         };
         self.dirty = true;
     }
