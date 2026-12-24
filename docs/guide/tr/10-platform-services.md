@@ -370,7 +370,7 @@ Direct3D 11'de uygulama Vulkan'da aldığı her şeyi alır: yollar, kırpmalar,
 
 Vulkan'ın ya da WebGPU'nun bulunamadığı yerde de çalışması gereken bir uygulama — Vulkan sürücüsü olmayan ya da KompozR'ın atladığı bir sürücüsü olan bir GPU; WebGPU'su olmayan bir tarayıcı (26'dan önceki Safari, Linux'ta WebKit) — `gles` kütüphanesini ekler: `kompoz = { …, features = ["gles"] }` (doğrudan sandıklar üzerindeki bir uygulama `kompoz-gpu-gles`'i ekler ve bir kez adını verir: `kompoz_platform::link_libraries!(kompoz_gpu_gles);`). OpenGL ES 3.0 ile (Linux'ta — Wayland, X11 — ve Android'de EGL üzerinden) ve web'de WebGL 2 ile çizer; öteki arka uçlarla aynı gölgelendiriciler (aynı kaynaklardan üretilen GLSL ES'leri), aynı resimler. Onu eklemeyen uygulama ondan hiçbir şey taşımaz: ne arka ucu ne gölgelendiricilerin GLSL ES'ini.
 
-Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından sonra alır: Linux'ta GPU'da Vulkan, sonra GPU'da OpenGL ES, sonra işlemcide Vulkan (lavapipe), sonra işlemcide OpenGL ES (llvmpipe: hiç Vulkan sürücüsü olmayan yerde); Android'de Vulkan, sonra OpenGL ES; web'de WebGPU, sonra WebGL 2; ekransız (headless) çalıştırmalar (testler, ekran görüntüleri) kendi arka uçlarını önde tutar, resimleri lavapipe'ınki kalır. Uygulama da onu seçebilir: `GpuBackend.Gles` (`GpuBackend::Gles`), yedek seçim yukarıdaki gibi; `KOMPOZ_GPU=gles` ikisinin de önüne geçer. Masaüstü OpenGL yoktur; Windows'ta ve Apple'ın sistemlerinde de bir şey yoktur (kütüphane orada hiçbir şey kaydetmez).
+Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından sonra alır: Linux'ta GPU'da Vulkan, sonra GPU'da OpenGL ES, sonra işlemcide Vulkan (lavapipe), sonra işlemcide OpenGL ES (llvmpipe: hiç Vulkan sürücüsü olmayan yerde); Android'de Vulkan, sonra OpenGL ES; web'de WebGPU, sonra WebGL 2; ekransız çalıştırmalar (testler, ekran görüntüleri) yerel arka ucu önde tutar, resimleri lavapipe'ınki kalır. Uygulama da onu seçebilir: `GpuBackend.Gles` (`GpuBackend::Gles`), yedek seçim yukarıdaki gibi; `KOMPOZ_GPU=gles` ikisinin de önüne geçer. Masaüstü OpenGL yoktur; Windows'ta ve Apple'ın sistemlerinde de bir şey yoktur (kütüphane orada hiçbir şey kaydetmez).
 
 Öteki arka uçlardan eksiği vardır: HDR pencere yok, çözücülerle kopyasız paylaşılan video kareleri yok (yüklenirler; web bir `<video>`'nun karelerini kopyalar), GPU zamanlaması yok, ardışık düzenler uygulama çalışırken kaynaktan derlenir (çalıştırmalar arasında saklanmaz), 16 bitlik video düzlemleri yalnızca sürücüde `EXT_texture_norm16` varsa. Bkz. [sınırlar](../../limits.tr.md).
 
@@ -1326,7 +1326,7 @@ Linux'ta onları masaüstünün bildirim sunucusu gösterir (`org.freedesktop.No
 
 `LocalPermissions` uygulamanın izinleridir, Android'deki gibi. Bir izin Android'in manifest'inin onu adlandırdığı gibi adlandırılır: `Manifest.permission.CAMERA`, `RECORD_AUDIO`, `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`, `READ_MEDIA_IMAGES`… (başka her ad da alınır: bir uygulamanın kendi izni, daha yeni bir Android'inki). `status(permission)` bir `PermissionStatus`'tur: `Granted`, `NotDetermined` (henüz sorulmadı), `Denied` (kullanıcı hayır dedi ve yeniden sorulabilir: önce nedenini söyleyin), `DeniedPermanently` (artık yalnızca sistemin ayarları verebilir), `Unavailable` (manifest onu bildirmiyor ya da işe yarayacağı bir şey yok). `request(permissions)` birkaçını birden sorar ve kullanıcı yanıtlayana dek askıya alınır; `openAppSettings()` sistem ayarlarının uygulamaya ait sayfasını açar.
 
-Bir composable'da Accompanist'in yoluyla: `rememberPermissionState(permission) { granted -> … }` `status`'u okunan (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) ve `launchPermissionRequest()`'i bir olay işleyicisinden çağrılan bir durum verir; `rememberMultiplePermissionsState(permissions) { result -> … }` aynısını birkaçı için verir (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`; sonuç, sorulan her iznin verilip verilmediğinin bir eşlemidir). İkisi de uygulama ön plana dönünce durumlarını yeniden okur: kullanıcı bu arada onları ayarlarda değiştirmiş olabilir.
+Bir oluşturulabilir işlevde Accompanist'in yoluyla: `rememberPermissionState(permission) { granted -> … }` `status`'u okunan (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) ve `launchPermissionRequest()`'i bir olay işleyicisinden çağrılan bir durum verir; `rememberMultiplePermissionsState(permissions) { result -> … }` aynısını birkaçı için verir (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`; sonuç, sorulan her iznin verilip verilmediğinin bir eşlemidir). İkisi de uygulama ön plana dönünce durumlarını yeniden okur: kullanıcı bu arada onları ayarlarda değiştirmiş olabilir.
 
 <!-- example: kr/platform/permissions.kr -->
 ```kotlin
@@ -1845,13 +1845,13 @@ pub fn library_player() -> MediaPlaybackState {
 
 ## Android'in medya motorları
 
-Android'de aynı oynatıcının arkasında iki motor vardır. KompozR'ın kendi MediaCodec motoru `media` kitaplığınındır:
+Android'de aynı oynatıcının arkasında iki motor vardır. KompozR'ın kendi MediaCodec motoru `media` kütüphanesinindir:
 yalnızca NDK'nin MediaExtractor'ını, MediaCodec'ini ve AAudio'sunu kullanır, Java yanı (`:kompoz-media`) hiçbir AndroidX
 ve Media3 taşımaz — hiçbir Google ya da AndroidX kitaplığı taşımaması gereken bir uygulama yalnızca `media`'yı ekler ve
 dosyaları, `content://` ve `fd:` kaynaklarını ("birlikte aç"ın verdiği, bir galerinin MediaStore videoları),
 varlıkları ve http(s) ortamlarını oynatır: çözücünün donanım arabellekleri GPU'da, HDR10/HLG/HDR10+, Dolby Vision
 (çözücüsüyle ya da uyumlu temel katmanıyla), izleri ve akış içi altyazıları, perdesi korunan hız, döngüler, atlamalar,
-yerel katman ve küçük resimlerle. ExoPlayer (Media3) ayrı bir kitaplıktır, `media-exoplayer` (kompoz-media-exoplayer;
+yerel katman ve küçük resimlerle. ExoPlayer (Media3) ayrı bir kütüphanedir, `media-exoplayer` (kompoz-media-exoplayer;
 Gradle modülü Media3'ün ExoPlayer'ıyla `:kompoz-media-exoplayer`): uyarlamalı akışları (HLS, DASH, Smooth Streaming;
 `media-streaming` özelliği onu getirir) oynatır, ortamları çevrimdışı oynatmak için indirir, bir disk önbelleği tutar.
 Eklendiğinde bağlanırken kendini kaydeder ve `AndroidEngine::Auto` (varsayılan) onu seçer; o yokken `Auto`
@@ -2082,7 +2082,7 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   `Effect` beklenen yerde bir `Effect`'tir; `TextOverlay` ile `BitmapOverlay` da Kotlin'deki gibi birer
   `TextureOverlay`'dir
   (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
-  Guava'nın `ImmutableList.of(…)`'u da); şemsiye crate'in prelude'unda efekt ve dönüştürücü sınıfları vardır.
+  Guava'nın `ImmutableList.of(…)`'u da); şemsiye crate'in ön yüklemesinde efekt ve dönüştürücü sınıfları vardır.
 - **HDR.** `Composition::HDR_MODE_KEEP_HDR` (varsayılan) PQ ve HLG videoyu HDR tutar: çıktı, girdinin aktarım
   eğrisinde ve HDR10 üst verisiyle HEVC Main 10'dur; SDR için yapılmış bir `.cube` görünümü ışığa SDR'ın aralığında
   uygulanıp geri getirilir (SDR beyazının ötesindeki parlak yerler parlaklığını korur).
@@ -2221,7 +2221,7 @@ Resmin nasıl gösterildiğini `VideoPlayerSurface`'inki gibi `surfaceType` söy
   OpenGL ile KompozR'ın Vulkan çizicisinin içe aldığı dmabuf'lara çizer (kopyasız; çizicinin GPU'sunda), olmazsa belleğe
   geri okunan bir dokuya; Windows ve macOS'ta mpv'nin yazılım çizicisi çizer (işlemcinin: küçük videolara yeter,
   büyüklerde yavaştır). Hangisi olduğunu `state.videoOutput` söyler.
-- **`MpvSurfaceType.NativeLayer`**: resim pencerenin yerel bir katmanında, sistemin birleştirdiği; composable onun
+- **`MpvSurfaceType.NativeLayer`**: resim pencerenin yerel bir katmanında, sistemin birleştirdiği; oluşturulabilir işlev onun
   üzerinde bir deliktir (uygulamanın üzerine çizdiği resmin üzerinde görünür; KompozR'ın kırpmaları, dönüşümleri ve
   saydamlığı ona ulaşmaz). X11'de katmanın içinde mpv'nin kendi penceresidir (mpv'nin `wid`'i: kendi video çıkışı,
   kendi zamanlaması ve donanım çözmesi); Wayland'de katmanın, mpv'nin render API'sinin EGL ile içine çizdiği bir alt

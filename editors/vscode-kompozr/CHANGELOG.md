@@ -7,6 +7,12 @@
   `dev.kompozr.coil`), the one the name alone means first, choosing another adding its import; one of a library the
   app doesn't have is last and says what it needs. The error of a name with no default (`MediaInfo`) has a quick fix
   for each candidate, "Import dev.kompozr.ui.MediaInfo". (kompoz-lsp's; the extension itself is unchanged.)
+- Completion is ranked by relevance: names that start with what is typed, then those whose humps match it (`fMS`:
+  `fillMaxSize`), composables first where one can be called, the app's own names and its libraries' before the
+  others; its best 150, asked again as more is typed. Hovers and completion details show an API's signature as
+  Kotlin declares it, and signature help shows the parameters of the call being written. rustc's warnings are on
+  the Kotlin's lines as its errors are, and an error rustc and rust-analyzer both tell at one place is shown once.
+  (kompoz-lsp's; the extension itself is unchanged.)
 
 - KompozR's Kotlin files are `.kr` (they were `.kt`), a language of their own, `kompozr`: highlighted, and given to
   kompoz-lsp, as `.kr` files; a `.kt` file is JVM Kotlin (an Android app's own), no longer claimed, and no longer
