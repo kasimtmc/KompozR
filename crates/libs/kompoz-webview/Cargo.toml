@@ -109,6 +109,7 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 kompoz-test = { path = "../../core/kompoz-test" }
 # (webview_display: the app in a real window of the platform's)
 kompoz-platform = { path = "../../core/kompoz-platform" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # (webview_display's macOS steps: the WKWebView's clip, its mask's path and its hit testing read from the app)
 [target.'cfg(target_os = "macos")'.dev-dependencies]

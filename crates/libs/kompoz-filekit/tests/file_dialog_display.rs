@@ -567,9 +567,8 @@ fn main() -> std::process::ExitCode {
     let (name, test): (&str, fn()) = ("file_dialogs_answered", on_windows::file_dialogs_answered);
     #[cfg(target_os = "macos")]
     let (name, test): (&str, fn()) = ("panels_answered", on_macos::panels_answered_or_thrown);
-    let ok = std::panic::catch_unwind(test).is_ok();
-    println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new().run(&[(name, test)]);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]

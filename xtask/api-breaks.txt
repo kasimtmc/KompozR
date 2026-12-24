@@ -39,3 +39,4 @@ removed **::android::window::SEAMLESS the same: an encoding flag, kompoz_pip::en
 gated **::app::pip_window the desktop's picture-in-picture machinery is built with kompoz-platform's `picture-in-picture` feature only (stage 20 U2), which kompoz-pip enables
 gated **::app::pip_window_resized the same
 semver:enum_variant_added **::Event*SystemColorsChanged Event::WallpaperChanged renamed (stage 20 U2): a variant of an exhaustive enum added
+removed **::dbus::testing::run_tests the test programs' one runner is kompoz-test-runner (stage 20): kompoz_test_runner::run, each test under a deadline

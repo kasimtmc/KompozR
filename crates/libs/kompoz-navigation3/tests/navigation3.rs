@@ -1331,22 +1331,5 @@ fn main() {
         ("scene_nav_shared_samples", scene_nav_shared_samples),
         ("nav_back_stack_samples", nav_back_stack_samples),
     ];
-    let filter = std::env::args().nth(1).filter(|a| !a.starts_with('-'));
-    let mut failed = 0;
-    for (name, test) in tests {
-        if filter.as_ref().is_some_and(|f| !name.contains(f.as_str())) {
-            continue;
-        }
-        match std::panic::catch_unwind(test) {
-            Ok(()) => println!("test {name} ... ok"),
-            Err(_) => {
-                println!("test {name} ... FAILED");
-                failed += 1;
-            }
-        }
-    }
-    println!("{} run, {failed} failed", tests.len());
-    if failed > 0 {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

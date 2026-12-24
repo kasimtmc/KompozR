@@ -43,6 +43,9 @@ block2 = "0.6.2"
 objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
 
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
 # polkit's part on a D-Bus of the test's own (Linux; skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
 [[test]]
 name = "polkit"

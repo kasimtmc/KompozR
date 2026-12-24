@@ -52,6 +52,9 @@ features = [
     "Win32_UI_WindowsAndMessaging",
 ]
 
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
 # The wallpaper's colors on Linux: KDE's config read, changes followed by inotify, stopping while a palette is worked
 # out.
 [[test]]

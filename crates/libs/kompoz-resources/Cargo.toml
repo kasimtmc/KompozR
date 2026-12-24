@@ -28,6 +28,7 @@ kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
 [dev-dependencies]
 kompoz-foundation = { path = "../../core/kompoz-foundation" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 [[test]]
 name = "resources"

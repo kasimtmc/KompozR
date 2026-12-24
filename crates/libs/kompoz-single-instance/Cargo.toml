@@ -38,6 +38,9 @@ features = [
     "Win32_UI_WindowsAndMessaging",
 ]
 
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
 # The single instance on a D-Bus of the test's own (Linux; skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
 [[test]]
 name = "bus"

@@ -88,6 +88,10 @@ enum Runner {
     Thread { jobs: RefCell<Option<mpsc::Sender<Job>>>, thread: RefCell<Option<std::thread::JoinHandle<()>>> },
 }
 
+/// The app's last core letting go of the render thread waits for it to end: when this returns the thread's last
+/// jobs are done, what was left on it is gone (devices, the bitmaps' renderer) and its function has returned (it is
+/// joined). What the system still says of the thread then is the system's: Linux lists a joined thread among the
+/// process's tasks for a moment more.
 impl Drop for Runner {
     fn drop(&mut self) {
         if let Runner::Thread { jobs, thread } = self {

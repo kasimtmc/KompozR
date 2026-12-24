@@ -148,10 +148,7 @@ impl Run {
         if !self.selects(name) {
             return None;
         }
-        let deadline = self.runner.deadlines.iter().find(|(n, _)| n == name).map_or(self.runner.deadline, |(_, d)| *d);
-        self.watchdog.arm(name, deadline);
-        let passed = catch_unwind(AssertUnwindSafe(test)).is_ok();
-        self.watchdog.disarm();
+        let passed = self.under_deadline(name, test).is_ok();
         self.ran += 1;
         if passed {
             println!("ok     {name}");
@@ -160,6 +157,17 @@ impl Run {
             self.failed.push(name.to_string());
         }
         Some(passed)
+    }
+
+    /// Runs `test` under the deadline of the test named `name` and gives what it returned, or its panic; nothing is
+    /// printed nor counted: for a program that says and counts its tests' outcomes its own way (checks that fail
+    /// without a panic, a page's output on the web) and asks [`Run::selects`] itself.
+    pub fn under_deadline<T>(&self, name: &str, test: impl FnOnce() -> T) -> std::thread::Result<T> {
+        let deadline = self.runner.deadlines.iter().find(|(n, _)| n == name).map_or(self.runner.deadline, |(_, d)| *d);
+        self.watchdog.arm(name, deadline);
+        let outcome = catch_unwind(AssertUnwindSafe(test));
+        self.watchdog.disarm();
+        outcome
     }
 
     /// Says that the test `name` isn't run here and `why` (a tool this machine lacks), if the filters name it.

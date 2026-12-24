@@ -59,5 +59,5 @@ mod linux {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    kompoz_platform_sys::linux::dbus::testing::run_tests(&[("feedbackd_vibrates", linux::feedbackd_vibrates)]);
+    kompoz_test_runner::run(&[("feedbackd_vibrates", linux::feedbackd_vibrates)]);
 }

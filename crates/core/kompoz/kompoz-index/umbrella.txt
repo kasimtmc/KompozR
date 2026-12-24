@@ -11630,6 +11630,7 @@ catalog	runPauseOrOnDisposeEffect	kompoz_lifecycle
 catalog	runQueuedBackgroundWork	kompoz_coroutines
 catalog	runReady	kompoz_coroutines
 catalog	runStopOrDisposeEffect	kompoz_lifecycle
+catalog	runTests	kompoz_test
 catalog	runTimers	kompoz_coroutines
 catalog	runTransaction	kompoz_vico
 catalog	runWithoutImplicitWait	kompoz_test

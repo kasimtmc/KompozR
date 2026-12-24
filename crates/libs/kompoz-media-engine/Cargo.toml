@@ -48,6 +48,7 @@ parking_lot = { workspace = true }
 # (the unit tests decode with every one of KompozR's own decoders)
 [dev-dependencies]
 kompoz-media-engine = { path = ".", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # Nucleus's media-engine tests (PlayerContractTest, PlaylistContractTest, VideoPlayerErrorTest, VideoMetadataTest,
 # TimeUtilsTest) on the scripted test engine, driven on a dispatcher's virtual clock as kotlinx-coroutines-test's

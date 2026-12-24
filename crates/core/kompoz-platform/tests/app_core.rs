@@ -1098,6 +1098,20 @@ impl Drop for GatedDevice {
     }
 }
 
+/// Notes a thread's end in a device's log: kept in the thread's own storage, which the thread lets go of as its
+/// function has returned — before a `join` of it returns.
+struct ThreadEnd(DeviceLog, String);
+
+impl Drop for ThreadEnd {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().push(format!("ended {}", self.1));
+    }
+}
+
+thread_local! {
+    static THREAD_END: RefCell<Option<ThreadEnd>> = const { RefCell::new(None) };
+}
+
 impl Device for GatedDevice {
     passed_on! {
         backend(&self) -> Backend;
@@ -1133,6 +1147,10 @@ impl Device for GatedDevice {
         self.gate.wait();
         let (w, h) = (self.drawable)();
         let thread = std::thread::current().name().unwrap_or("?").to_string();
+        // (the thread that draws: its end noted where this device's doings are)
+        THREAD_END.with(|end| {
+            end.borrow_mut().get_or_insert_with(|| ThreadEnd(self.log.clone(), thread.clone()));
+        });
         self.note(format!("begin {w}x{h} on {thread}"));
         self.inner.begin_frame();
     }
@@ -1264,17 +1282,12 @@ fn the_surface_lost_and_back_waits_for_the_frame_in_flight() {
     drop(core);
 }
 
-/// The render thread's threads, by their names (Linux tells: /proc).
-fn render_threads() -> usize {
-    let Ok(tasks) = std::fs::read_dir("/proc/self/task") else { return 0 };
-    tasks
-        .flatten()
-        .filter(|t| std::fs::read_to_string(t.path().join("comm")).is_ok_and(|c| c.trim() == "kompoz-render"))
-        .count()
-}
-
 /// The core dropped while a frame is in flight: the frame ends, the GPU goes idle and the device goes on the render
-/// thread, then the thread ends (the app's last core let go of it).
+/// thread, then the thread ends (the app's last core let go of it) — all of it before the drop returns: the drop
+/// joins the thread. (The thread's end is what the thread itself notes as it lets go of its storage, which a join
+/// waits for. The system's list of the process's threads, /proc/self/task, is no witness of it: the kernel wakes the
+/// joiner before it takes the thread off that list, so a joined thread is still listed for a moment — one join in
+/// some hundreds on an idle machine, nearly every one when both threads share a CPU.)
 fn ending_with_a_frame_in_flight_lets_it_finish() {
     let seen = Rc::new(Cell::new(-1));
     let (mut core, gate, log) = gated_core(200.0, 160.0, &seen);
@@ -1290,9 +1303,7 @@ fn ending_with_a_frame_in_flight_lets_it_finish() {
     let at = |what: &str| after.iter().position(|l| l.starts_with(what)).unwrap_or_else(|| panic!("{what}: {after:?}"));
     assert!(at("begin") < at("end") && at("end") < at("idle") && at("idle") < at("dropped"), "{after:?}");
     assert!(after.iter().any(|l| l == "dropped on kompoz-render"), "{after:?}");
-    if cfg!(target_os = "linux") {
-        assert_eq!(render_threads(), 0, "the render thread ended");
-    }
+    assert!(at("dropped") < at("ended kompoz-render"), "the render thread ended, its device gone: {after:?}");
 }
 
 /// What a photo tool does on the UI thread while the app runs: a bitmap of a panorama with its frame (5000 x 600,
@@ -1506,17 +1517,5 @@ fn main() {
             a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread,
         ),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

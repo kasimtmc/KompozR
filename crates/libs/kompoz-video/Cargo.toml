@@ -38,6 +38,7 @@ kompoz-video = { path = ".", features = ["av1", "vpx", "theora"] }
 kompoz-av1 = { path = "../kompoz-av1" }
 kompoz-vpx = { path = "../kompoz-vpx" }
 kompoz-theora = { path = "../kompoz-theora" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The GPU tests: one binary on one device, the tests in sequence (harness = false).
 [[test]]

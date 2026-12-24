@@ -103,6 +103,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-platform",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -116,6 +117,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-platform",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -662,6 +664,7 @@ dependencies = [
  "kompoz-splitpane",
  "kompoz-storage-volumes",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-tray",
  "kompoz-ui",
@@ -683,6 +686,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -697,6 +701,7 @@ dependencies = [
  "kompoz-resources",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -711,6 +716,7 @@ dependencies = [
  "kompoz-media-engine",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -721,6 +727,7 @@ dependencies = [
  "block2",
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "objc2",
  "objc2-foundation",
  "windows",
@@ -773,6 +780,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -787,6 +795,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -799,6 +808,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -808,6 +818,7 @@ version = "0.4.0"
 dependencies = [
  "kompoz-lifecycle",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "parking_lot",
 ]
 
@@ -825,6 +836,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -839,6 +851,7 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
  "kompoz-web",
  "objc2",
@@ -862,6 +875,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -887,6 +901,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -900,6 +915,7 @@ dependencies = [
  "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
  "kompoz-web",
@@ -943,6 +959,7 @@ dependencies = [
  "kompoz-lifecycle",
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-ui",
  "objc2-app-kit",
 ]
@@ -958,6 +975,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -994,6 +1012,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1007,6 +1026,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
 ]
 
 [[package]]
@@ -1043,6 +1063,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1074,6 +1095,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1102,6 +1124,7 @@ dependencies = [
  "kompoz-resources",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
  "writeable",
@@ -1121,6 +1144,7 @@ dependencies = [
  "kompoz-navigation",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1139,6 +1163,7 @@ dependencies = [
  "kompoz-material3-adaptive",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1154,6 +1179,7 @@ dependencies = [
  "kompoz-material-ripple",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1199,6 +1225,7 @@ dependencies = [
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "objc2",
  "objc2-foundation",
  "windows",
@@ -1239,6 +1266,7 @@ dependencies = [
  "kompoz-mp3",
  "kompoz-opus",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-theora",
  "kompoz-thread",
  "kompoz-video",
@@ -1283,6 +1311,7 @@ dependencies = [
  "kompoz-platform",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
  "kompoz-video",
@@ -1302,6 +1331,7 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
  "kompoz-web",
 ]
@@ -1360,6 +1390,7 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
  "kompoz-video",
@@ -1380,6 +1411,7 @@ dependencies = [
  "kompoz-navigationevent",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1395,6 +1427,7 @@ dependencies = [
  "kompoz-navigationevent",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1406,6 +1439,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1419,6 +1453,7 @@ dependencies = [
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-ui",
  "libc",
  "objc2",
@@ -1443,6 +1478,7 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1459,6 +1495,7 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-shimmer",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1478,6 +1515,7 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-tray",
  "kompoz-ui",
@@ -1502,6 +1540,7 @@ dependencies = [
  "dispatch2",
  "kompoz-platform-sys-fixture",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-web",
  "libc",
  "objc2",
@@ -1528,6 +1567,7 @@ dependencies = [
  "kompoz-preview-fixture",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1558,6 +1598,7 @@ dependencies = [
  "kompoz-navigationevent",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1570,6 +1611,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1584,6 +1626,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1597,6 +1640,7 @@ dependencies = [
  "kompoz-macros",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
  "kompoz-web",
@@ -1612,6 +1656,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1627,6 +1672,7 @@ dependencies = [
  "icu_time",
  "kompoz-graphics",
  "kompoz-macros",
+ "kompoz-test-runner",
  "libc",
  "parking_lot",
  "trybuild",
@@ -1648,6 +1694,7 @@ dependencies = [
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1658,6 +1705,7 @@ version = "0.4.0"
 dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "windows",
 ]
 
@@ -1677,6 +1725,7 @@ name = "kompoz-single-instance"
 version = "0.4.0"
 dependencies = [
  "kompoz-platform-sys",
+ "kompoz-test-runner",
  "kompoz-ui",
  "libc",
  "windows",
@@ -1694,6 +1743,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1707,6 +1757,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1733,6 +1784,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1778,6 +1830,7 @@ dependencies = [
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-ui",
  "objc2",
  "objc2-app-kit",
@@ -1796,6 +1849,7 @@ dependencies = [
  "kompoz-navigationevent",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "parking_lot",
 ]
@@ -1810,6 +1864,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -1824,6 +1879,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
 ]
@@ -1836,6 +1892,7 @@ dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-theora",
  "kompoz-ui",
  "kompoz-video",
@@ -1864,6 +1921,7 @@ dependencies = [
  "kompoz-lifecycle",
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "kompoz-test-runner",
  "kompoz-ui",
  "libc",
  "windows",
@@ -1897,6 +1955,7 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
  "kompoz-web",
  "objc2",
@@ -1921,6 +1980,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-test-runner",
  "kompoz-ui",
 ]
 
@@ -2397,6 +2457,7 @@ version = "0.4.0"
 dependencies = [
  "kompoz",
  "kompoz-platform",
+ "kompoz-test-runner",
 ]
 
 [[package]]

@@ -255,6 +255,7 @@ kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles", version = "0.4.0", opti
 # (its own tests use `kompoz::test`, and every library: the Kotlin goldens use them all)
 kompoz = { path = ".", features = ["test", "full"] }
 trybuild = "1"
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 # Kotlin's syntax end to end: kompoz! { … } compiled and composed, one thread, in sequence.
 [[test]]

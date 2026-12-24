@@ -5,6 +5,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### No test waits forever; every CI job has a time limit (stage 20)
+
+- **kompoz-test-runner** (new, core): the one runner of the `harness = false` test programs. A UI test program runs
+  its tests one after the other on one thread; each of KompozR's own had a copy of that loop (six shared modules,
+  the D-Bus tests' `run_tests`, some forty loops written out in the test files) and none had a time limit: a test
+  that hung held its CI job until GitHub cancelled it six hours later, with nothing in the log about where. Now
+  every such program runs through `kompoz_test_runner::run` (or a `Run` driven test by test: closures, skipped
+  tests, a verdict of the program's own): the tests the arguments name, `ok`/`FAILED` per test, the counts, and a
+  **deadline per test** — five minutes by default, `KOMPOZ_TEST_DEADLINE=<seconds>` for another,
+  `Runner::deadline_of` for one slow test (the showcase's pictures: twenty minutes). A test still running past its
+  deadline ends the program with the exit code 124 after saying which test it was, the last step it named
+  (`kompoz_test_runner::step`), and what every thread of the program was doing: each thread's stack, the test's
+  own first (Linux, Android, macOS; on Windows and the web the threads aren't read).
+- **kompoz-test**: `kompoz_test::run_tests(&[("name", test), …])` and `kompoz_test::tests!(name, …)` are that
+  runner on the UI thread for an app's own test programs (`kompoz::test::run_tests`), `kompoz_test::runner` the
+  runner itself. The guide's testing chapter says so, in place of "a `main` that calls them".
+- kompoz-platform-sys: `linux::dbus::testing::run_tests` is removed (breaking, for a test helper): its callers call
+  `kompoz_test_runner::run`.
+- kompoz-platform: the last core's drop joins the render thread (its devices gone, its function returned), and its
+  documentation says so. The test of it (`ending_with_a_frame_in_flight_lets_it_finish`) failed now and then: it
+  looked for the thread in `/proc/self/task`, where Linux still lists a joined thread for a moment (the joiner is
+  woken before the thread is taken off the list). It now reads the thread's end from the thread itself.
+- CI: every job of every workflow has a `timeout-minutes`, about twice its longest measured time and never under
+  fifteen minutes (linux 140, macOS 240, Android 135, the Windows jobs 35 to 110, the release's packages 30 to 90…),
+  and `cargo xtask affected --check` fails a job without one, in any workflow.
+
 ### Video's shaders in the video library; a library's own shaders (stage 20, breaking)
 
 - The video conversion's shaders (`video.slang`: a decoder's YCbCr, NV12, P010… frame made RGB, HDR tone mapped,

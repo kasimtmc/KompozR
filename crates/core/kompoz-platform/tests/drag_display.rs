@@ -1418,7 +1418,6 @@ fn main() -> ExitCode {
         println!("skipped: the drag display tests run with KOMPOZ_DISPLAY_TESTS=1");
         return ExitCode::SUCCESS;
     }
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let compositor = std::env::var("KOMPOZ_TEST_COMPOSITOR").unwrap_or_default();
     let kwin = matches!(compositor.trim(), "" | "kwin");
     type Run = Box<dyn Fn(&Path)>;
@@ -1457,13 +1456,13 @@ fn main() -> ExitCode {
         },
         Box::new(|w: &Path| x11::run_xtest(w)),
     ));
-    let mut failed = 0;
+    let mut tests = kompoz_test_runner::Runner::new().start();
     for (name, skip, run) in runs {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
+        if !tests.selects(name) {
             continue;
         }
         if let Some(why) = skip {
-            println!("skipped {name}: {why}");
+            tests.skip(name, why);
             continue;
         }
         let work = std::env::temp_dir().join(format!(
@@ -1473,16 +1472,11 @@ fn main() -> ExitCode {
         ));
         let _ = std::fs::remove_dir_all(&work);
         std::fs::create_dir_all(&work).unwrap();
-        let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&work))).is_ok();
-        if ok {
+        if tests.test(name, || run(&work)) == Some(true) {
             let _ = std::fs::remove_dir_all(&work);
+        } else {
+            println!("  (kept: {})", work.display());
         }
-        failed += usize::from(!ok);
-        println!(
-            "{} {name}{}",
-            if ok { "ok    " } else { "FAILED" },
-            if ok { String::new() } else { format!(" (kept: {})", work.display()) }
-        );
     }
-    if failed > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+    if tests.finish().passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

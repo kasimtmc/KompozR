@@ -1738,13 +1738,8 @@ fn main() -> std::process::ExitCode {
         ("a_tray_panel_at_its_status_item", on_macos::a_tray_panel_at_its_status_item),
         ("notifications_from_a_bundle", on_macos::notifications_from_a_bundle),
     ];
-    let mut failed = 0;
-    for (name, test) in tests {
-        let ok = std::panic::catch_unwind(test).is_ok();
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-        failed += usize::from(!ok);
-    }
-    if failed == 0 { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new().run(&tests);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(target_os = "macos"))]
