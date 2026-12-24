@@ -197,7 +197,7 @@ impl Gen<'_, '_> {
                     "ByteArray" => Ty::List(Box::new(Ty::OtherInt(IntTy::U8))),
                     "FloatArray" => Ty::List(Box::new(Ty::Float)),
                     // ((stage 20) 16-bit samples, an AudioTrack's: Rust's `Vec<i16>`)
-                    "ShortArray" => Ty::List(Box::new(Ty::OtherInt)),
+                    "ShortArray" => Ty::List(Box::new(Ty::OtherInt(IntTy::I16))),
                     "Set" => Ty::Set(Box::new(first())),
                     "Map" => Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
                     "Pair" => Ty::Pair(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
