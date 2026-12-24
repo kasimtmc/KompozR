@@ -112,7 +112,7 @@ pub mod linked;
 pub mod manifest;
 pub mod sha256;
 
-pub use json::{Value as JsonValue, parse as parse_json};
+pub use json::{Value as JsonValue, parse as parse_json, quote as quote_json};
 
 use std::borrow::Cow;
 

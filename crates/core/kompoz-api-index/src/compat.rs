@@ -1,6 +1,8 @@
 //! (stage 20) Versions and compatibility: what each KompozR package declares of the core it works with, the tested
 //! version set (a BOM) and the compatibility matrix, as the tools read them — xtask (which writes and checks them),
-//! the macros (the build's check), the `kompoz` tool (`kompoz add` choosing versions, `kompoz doctor`'s report).
+//! the macros (the build's check), the `kompoz` tool (`kompoz add` choosing versions, `kompoz doctor`'s report) and
+//! the language server (the warnings on a Cargo.toml's dependency lines). Whether an app's packages go together, and
+//! what to do where they don't, is [`graph`]'s: the one rule the tool and the editors both say.
 //!
 //! # What a package declares
 //!
@@ -48,6 +50,8 @@
 use crate::{escape, fields, is_record, unescape};
 use std::cmp::Ordering;
 use std::fmt::{self, Write as _};
+
+pub mod graph;
 
 /// The first line of the set.
 pub const SET_HEADER: &str = "kompoz-set 1";
@@ -302,6 +306,12 @@ impl VersionReq {
     /// The requirement as written.
     pub fn as_str(&self) -> &str {
         &self.text
+    }
+
+    /// Whether `other` asks the same, however each is written (`0.3` and `^0.3`: `cargo metadata` writes a
+    /// manifest's `"0.3"` as `^0.3`).
+    pub fn same(&self, other: &VersionReq) -> bool {
+        self.comparators == other.comparators
     }
 }
 
@@ -606,6 +616,23 @@ impl Matrix {
     /// The newest version of `krate` tested with core `core`.
     pub fn newest_for_core(&self, krate: &str, core: &Version) -> Option<&Version> {
         self.tested.iter().filter(|(c, _, k)| c == krate && k == core).map(|(_, v, _)| v).max()
+    }
+
+    /// The versions of `krate` the matrix has (each once), oldest first.
+    pub fn versions_of(&self, krate: &str) -> Vec<&Version> {
+        let mut versions: Vec<&Version> =
+            self.tested.iter().filter(|(c, _, _)| c == krate).map(|(_, v, _)| v).collect();
+        versions.sort();
+        versions.dedup();
+        versions
+    }
+
+    /// The cores the matrix has (each once), oldest first.
+    pub fn cores(&self) -> Vec<&Version> {
+        let mut cores: Vec<&Version> = self.tested.iter().map(|(_, _, k)| k).collect();
+        cores.sort();
+        cores.dedup();
+        cores
     }
 
     /// The cores `krate` `version` was tested with, oldest first.
