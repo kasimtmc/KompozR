@@ -16,18 +16,13 @@ const ACTIVITY: &str = "dev.kompozr.showcase/.MainActivity";
 
 /// The packages of the bridges with resources (an R.txt), in the index's order.
 pub(super) fn packages(bridges: &Path) -> Result<Vec<String>, String> {
-    let index = bridges.join(super::bridges::INDEX);
-    let text = std::fs::read_to_string(&index).map_err(|e| format!("{}: {e}", index.display()))?;
+    let index = kompoz_api_index::bridges::Index::read(bridges)?;
+    let modules = index.modules.iter().map(|m| (Some(&m.package), &m.folder));
     let mut out = Vec::new();
-    for line in text.lines() {
-        let f: Vec<&str> = line.split('\t').collect();
-        let (package, folder) = match f.as_slice() {
-            ["module", _, _, package, _, folder] => (*package, *folder),
-            ["artifact", _, _, package, folder] if *package != "-" => (*package, *folder),
-            _ => continue,
-        };
-        if bridges.join(folder).join("R.txt").is_file() && !out.iter().any(|p| p == package) {
-            out.push(package.to_string());
+    for (package, folder) in modules.chain(index.artifacts.iter().map(|a| (a.package.as_ref(), &a.folder))) {
+        let Some(package) = package else { continue };
+        if bridges.join(folder).join("R.txt").is_file() && !out.contains(package) {
+            out.push(package.clone());
         }
     }
     Ok(out)

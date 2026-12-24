@@ -2,4 +2,4 @@
 # preview | web build|serve`, xtask/src/tool.rs), and the revision CI installs (`cargo xtask tool install`) and tests
 # on this checkout (`cargo xtask tool test`). Moved forward with a change of the tool's that KompozR's CI needs.
 repository = "https://github.com/kasimtmc/kompoz-tool"
-rev = "536d1de07761de9dadacaf313d08bda9c16f702a"
+rev = "ab3e9adf933194b749ccbbd15f151d5866f4709f"

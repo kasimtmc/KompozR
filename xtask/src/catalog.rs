@@ -395,9 +395,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
 }
 
 fn read(root: &Path) -> Result<Data, String> {
-    let table_text =
-        fs::read_to_string(root.join(libraries::TABLE)).map_err(|e| format!("{}: {e}", libraries::TABLE))?;
-    let table = Table::parse(&table_text)?;
+    let table = libraries::table(root)?;
     let (packages, features) = metadata(root)?;
     let lib = fs::read_to_string(root.join(UMBRELLA_LIB)).map_err(|e| format!("{UMBRELLA_LIB}: {e}"))?;
     let picks = fs::read_to_string(root.join(PRELUDE_PICKS)).map_err(|e| format!("{PRELUDE_PICKS}: {e}"))?;

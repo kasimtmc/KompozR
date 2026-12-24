@@ -4,6 +4,12 @@
 //! (stage 20) Its [`compat`] module is the other thing each package tells the tools: the core versions it works with,
 //! the tested version set and the compatibility matrix.
 //!
+//! (stage 20) And it is where the files of KompozR's that other programs read have their one model and parser, so
+//! that no reader keeps a copy that a change of the format breaks: the umbrella's table of libraries
+//! ([`libraries`]), the crates of an app's build with their libraries and JavaScript ([`linked`]), the prebuilt
+//! Android bridges' index and sources' hash ([`bridges`]). A file that outlives the parser reading it says its
+//! format's version, and [`format`] is the rule for what a parser does with another version.
+//!
 //! Every library ships its own part of the index, a *fragment*, in a `kompoz-index/` directory beside its
 //! `Cargo.toml` (published with the package): the macros and the Kotlin front end read the fragments of the
 //! packages the crate being compiled depends on ([`discover`]), so a crate sees the API of the libraries it has and
@@ -96,10 +102,15 @@
 //!   of the theme (listed by `icon-core`), the feature only the rest.
 //! - `icon-core`: an icon of the core set in a `core` theme (`Filled`, `AutoMirrored.Filled`).
 
+pub mod bridges;
 pub mod compat;
 pub mod discover;
+pub mod format;
 mod json;
+pub mod libraries;
+pub mod linked;
 pub mod manifest;
+pub mod sha256;
 
 pub use json::{Value as JsonValue, parse as parse_json};
 
