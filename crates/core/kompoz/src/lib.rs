@@ -267,6 +267,9 @@ pub use kompoz_single_instance as single_instance;
 // (stage 20 U2: the wallpaper's colors, what Material 3's wallpaper color schemes read)
 #[cfg(feature = "wallpaper-colors")]
 pub use kompoz_wallpaper_colors as wallpaper_colors;
+// (stage 20 U2: the activity's picture-in-picture, its controls on desktops)
+#[cfg(feature = "pip")]
+pub use kompoz_pip as pip;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -313,6 +316,8 @@ kompoz_platform::link_libraries!(kompoz_notifications);
 kompoz_platform::link_libraries!(kompoz_tray);
 #[cfg(feature = "wallpaper-colors")]
 kompoz_platform::link_libraries!(kompoz_wallpaper_colors);
+#[cfg(feature = "pip")]
+kompoz_platform::link_libraries!(kompoz_pip);
 #[cfg(feature = "gles")]
 kompoz_platform::link_libraries!(kompoz_gpu_gles);
 

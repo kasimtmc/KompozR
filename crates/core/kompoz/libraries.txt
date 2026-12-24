@@ -61,6 +61,7 @@ library single-instance single-instance kompoz_single_instance
 library notifications notifications kompoz_notifications
 library tray tray kompoz_tray
 library wallpaper-colors wallpaper-colors kompoz_wallpaper_colors
+library pip pip kompoz_pip
 library gles gles kompoz_gpu_gles
 
 # pick <name> <crate> <its path in the crate>

@@ -27,7 +27,7 @@ full = [
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
     "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-exoplayer", "media-streaming",
     "media-control", "secrets", "folder-watch", "storage-volumes", "authentication", "haptics", "camera",
-    "single-instance", "notifications", "tray", "wallpaper-colors", "gles",
+    "single-instance", "notifications", "tray", "wallpaper-colors", "pip", "gles",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -136,6 +136,9 @@ notifications = ["dep:kompoz-notifications"]
 tray = ["dep:kompoz-tray", "notifications"]
 # (stage 20 U2) The wallpaper's colors (Material 3's wallpaper color schemes read them; its baseline without them)
 wallpaper-colors = ["dep:kompoz-wallpaper-colors"]
+# (stage 20 U2) The activity's picture-in-picture (Android's system window, the desktops' small window with KompozR's
+# controls, the browser's Document Picture-in-Picture); without it `enter_picture_in_picture_mode` is refused
+pip = ["dep:kompoz-pip"]
 # (stage 20) The OpenGL ES 3 / WebGL 2 GPU backend (Linux, Android, the web): old and limited hardware, browsers
 # without WebGPU
 gles = ["dep:kompoz-gpu-gles"]
@@ -243,6 +246,8 @@ kompoz-notifications = { path = "../../libs/kompoz-notifications", version = "0.
 kompoz-tray = { path = "../../libs/kompoz-tray", version = "0.4.0", optional = true }
 # (stage 20 U2: the wallpaper's colors)
 kompoz-wallpaper-colors = { path = "../../libs/kompoz-wallpaper-colors", version = "0.4.0", optional = true }
+# (stage 20 U2: the activity's picture-in-picture)
+kompoz-pip = { path = "../../libs/kompoz-pip", version = "0.4.0", optional = true }
 # (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend)
 kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles", version = "0.4.0", optional = true }
 

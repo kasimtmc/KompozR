@@ -133,6 +133,7 @@ tested	kompoz-notifications	0.4.0	0.4.0
 tested	kompoz-opus	0.3.0	0.3.0
 tested	kompoz-opus	0.3.0	0.4.0
 tested	kompoz-opus	0.4.0	0.4.0
+tested	kompoz-pip	0.4.0	0.4.0
 tested	kompoz-placeholder	0.3.0	0.3.0
 tested	kompoz-placeholder	0.3.0	0.4.0
 tested	kompoz-placeholder	0.4.0	0.4.0

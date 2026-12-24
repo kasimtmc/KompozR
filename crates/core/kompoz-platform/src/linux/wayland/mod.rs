@@ -1968,11 +1968,13 @@ impl Platform for WaylandWindow {
         let r = o.place.logical(o.info.scale);
         (r.width() > 0 && r.height() > 0).then(|| (r.left, r.top, r.width(), r.height()))
     }
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window opened anew as picture-in-picture: a toplevel can't become a layer surface, nor be
     /// restored from minimized by the app.
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::Reopen
     }
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.on().resize_pip(pip);
     }

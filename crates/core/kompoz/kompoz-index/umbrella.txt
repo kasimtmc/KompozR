@@ -51,6 +51,7 @@ library	kompoz_navigation	navigation	navigation	1
 library	kompoz_navigation3	navigation3	navigation3	1
 library	kompoz_navigationevent	core	-	0
 library	kompoz_notifications	notifications	notifications	1
+library	kompoz_pip	pip	pip	1
 library	kompoz_placeholder	placeholder	placeholder	1
 library	kompoz_platform	core	-	0
 library	kompoz_preview	preview	preview	1
@@ -106,10 +107,14 @@ catalog	A	kompoz_graphics
 catalog	AAC_FREQUENCIES	kompoz_media_engine
 catalog	ABGR2101010	kompoz_graphics
 catalog	ABGR8888	kompoz_graphics
+catalog	ACTION_ENABLED	kompoz_pip
+catalog	ACTION_SHOWS_ICON	kompoz_pip
 catalog	AHEAD	kompoz_media_engine
 catalog	ARGB8888	kompoz_graphics
 catalog	AUDIO_AAC	kompoz_media_transformer
 catalog	AUDIO_OPUS	kompoz_media_transformer
+catalog	AUTO_ENTER	kompoz_pip
+catalog	AUTO_ENTER_SET	kompoz_pip
 catalog	Abc	kompoz_material_icons_extended
 catalog	AbsoluteAlignment	kompoz_ui
 catalog	AbsoluteCutCornerShape	kompoz_graphics
@@ -2128,7 +2133,14 @@ catalog	Groups2	kompoz_material_icons_extended
 catalog	Groups3	kompoz_material_icons_extended
 catalog	HAPTIC_MAX_CONTINUOUS_MILLIS	kompoz_haptics
 catalog	HAPTIC_TRANSIENT_MILLIS	kompoz_haptics
+catalog	HAS_ACTIONS	kompoz_pip
+catalog	HAS_ASPECT	kompoz_pip
+catalog	HAS_CLOSE	kompoz_pip
+catalog	HAS_EXPANDED	kompoz_pip
+catalog	HAS_HINT	kompoz_pip
 catalog	HAS_PROGRESS	kompoz_notifications
+catalog	HAS_SUBTITLE	kompoz_pip
+catalog	HAS_TITLE	kompoz_pip
 catalog	HDR_LOOK_EXPORT_SIZE	kompoz_video
 catalog	HEADER	kompoz_media_engine
 catalog	HLG_PEAK	kompoz_video
@@ -2281,6 +2293,8 @@ catalog	HyphenationType	kompoz_text
 catalog	Hyphenator	kompoz_text
 catalog	Hyphens	kompoz_text
 catalog	HyphensScope	kompoz_foundation
+catalog	ICON_DATA	kompoz_pip
+catalog	ICON_RESOURCE	kompoz_pip
 catalog	ID3_EMSG_SCHEME	kompoz_media_engine
 catalog	ID3_SCHEME	kompoz_media_engine
 catalog	IJsMessageHandler	kompoz_webview
@@ -3737,6 +3751,8 @@ catalog	PinnableContainerRef	kompoz_ui
 catalog	PinnedHandle	kompoz_ui
 catalog	PinnedItem	kompoz_foundation
 catalog	PinnedItemRef	kompoz_foundation
+catalog	PipControlsView	kompoz_pip
+catalog	PipMediaControl	kompoz_pip
 catalog	PipResult	kompoz_media_player
 catalog	PivotTableChart	kompoz_material_icons_extended
 catalog	Pix	kompoz_material_icons_extended
@@ -4228,6 +4244,8 @@ catalog	RunningWithErrors	kompoz_material_icons_extended
 catalog	RvHookup	kompoz_material_icons_extended
 catalog	SAVED_STATE_REGISTRY_OWNER_KEY	kompoz_lifecycle
 catalog	SCHEMA	kompoz_secrets
+catalog	SEAMLESS	kompoz_pip
+catalog	SEAMLESS_SET	kompoz_pip
 catalog	SHIPPED_FOLDER	kompoz_mpv
 catalog	SHIPPED_LIST	kompoz_mpv
 catalog	SILENCE_DB	kompoz_media_engine
@@ -6306,6 +6324,7 @@ catalog	backStack	kompoz_navigation3
 catalog	backStarted	kompoz_navigationevent
 catalog	backStarted	kompoz_ui
 catalog	backend	kompoz_gpu
+catalog	backend	kompoz_pip
 catalog	backend	kompoz_text
 catalog	background	kompoz_foundation
 catalog	background	kompoz_graphics
@@ -6785,6 +6804,7 @@ catalog	combinedClickableIndication	kompoz_foundation
 catalog	combinedClickableIndicationWith	kompoz_foundation
 catalog	combinedClickableWith	kompoz_foundation
 catalog	command	kompoz_mpv
+catalog	command	kompoz_pip
 catalog	commandAsync	kompoz_mpv
 catalog	commandNode	kompoz_mpv
 catalog	commandNodeAsync	kompoz_mpv
@@ -7627,6 +7647,7 @@ catalog	encodeInt	kompoz_runtime
 catalog	encodeJpeg	kompoz_graphics
 catalog	encodeJpegWith	kompoz_graphics
 catalog	encodeLong	kompoz_runtime
+catalog	encodeParams	kompoz_pip
 catalog	encodePng	kompoz_graphics
 catalog	encodeSerializableValue	kompoz_runtime
 catalog	encodeString	kompoz_runtime
@@ -8672,6 +8693,7 @@ catalog	hyphenator	kompoz_text
 catalog	hyphens	kompoz_foundation
 catalog	i	kompoz_media_engine
 catalog	icon	kompoz_lifecycle
+catalog	icon	kompoz_pip
 catalog	icon	kompoz_tray
 catalog	icon	kompoz_ui
 catalog	iconButtonColors	kompoz_material3
@@ -10007,6 +10029,7 @@ catalog	name	kompoz_ui
 catalog	nameWithoutExtension	kompoz_filekit
 catalog	named	kompoz_lifecycle
 catalog	named	kompoz_runtime
+catalog	namedIcon	kompoz_pip
 catalog	names	kompoz_navigation3
 catalog	names	kompoz_ui
 catalog	nanos	kompoz_coroutines
@@ -10688,6 +10711,7 @@ catalog	pinchToZoom	kompoz_zoomable
 catalog	pinchWith	kompoz_test
 catalog	pinnableContainer	kompoz_foundation
 catalog	pinnedScrollBehavior	kompoz_material3
+catalog	pipMediaControls	kompoz_pip
 catalog	pitch	kompoz_media_transformer
 catalog	pivotOffset	kompoz_ui
 catalog	pixelBytes	kompoz_graphics

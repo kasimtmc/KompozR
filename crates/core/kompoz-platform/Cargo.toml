@@ -72,6 +72,10 @@ platform = [
     "dep:objc2-foundation",
     "dep:objc2-quartz-core",
 ]
+# (stage 20 U2) The activity's picture-in-picture on desktops — the app core's machinery, the windows made small in a
+# corner of the screen (Windows, macOS, X11, Wayland), the web's and Android's calls —: the kompoz-pip library's to
+# enable (an app without it builds none of it).
+picture-in-picture = []
 
 [dependencies]
 kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0", optional = true }
@@ -217,6 +221,9 @@ features = [
 
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
+# (stage 20 U2: the activity's picture-in-picture is the kompoz-pip library's: its tests here — the app core's, the
+# windows' — with it, which builds the core's machinery: the `picture-in-picture` feature)
+kompoz-pip = { path = "../../libs/kompoz-pip" }
 # (stage 18: dynamic HDR metadata written as encoders write it, for the engines' checks)
 kompoz-graphics = { path = "../kompoz-graphics" }
 

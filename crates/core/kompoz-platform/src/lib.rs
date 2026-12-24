@@ -108,12 +108,13 @@ mod macos_tested_here {
 pub use kompoz_platform_sys::{library, link_libraries};
 
 #[cfg(feature = "platform")]
+pub use app::{ActivityPip, DocumentPip, pip_backend};
+#[cfg(feature = "platform")]
 pub use app::{
     App, AppConfig, AppContent, AppCore, AppWindows, CaptionPart, DISPLAY_PLATFORMS, DisplayPlatform, Event, GpuApi,
-    GpuBackend, GpuFallback, GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, PipChange,
-    PipControlsView, PipFrame, PipMediaControl, PipOverlay, PipOverlayAction, PipRequest, PipWindow, PipWindowFrame,
+    GpuBackend, GpuFallback, GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, PIP_MAX_ACTIONS,
+    PipBackend, PipChange, PipControls, PipFrame, PipOverlay, PipOverlayAction, PipRequest, PipWindow, PipWindowFrame,
     Platform, ResizeEdge, TitleBar, TitleBarColors, TitleBarStyle, TrayImage, TrayMenuItem, WindowAction,
     WindowActions, WindowButton, WindowFrame, WindowSpec, active_gpu, active_gpu_name, application, button_action,
-    button_icon, caption_button_colors, caption_button_icon, caption_part, pip_media_controls,
-    single_window_application,
+    button_icon, caption_button_colors, caption_button_icon, caption_part, set_pip_backend, single_window_application,
 };

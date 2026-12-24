@@ -60,9 +60,6 @@ pub(super) struct Services {
     clip_watch: MethodId,
     drag_start: MethodId,
     drag_read: MethodId,
-    enter_pip: MethodId,
-    set_pip: MethodId,
-    max_pip_actions: MethodId,
     requested_orientation: MethodId,
     set_requested_orientation: MethodId,
     set_screen_brightness: MethodId,
@@ -111,9 +108,6 @@ impl Services {
             clip_watch: m(&cc, c"watch", c"(Z)V")?,
             drag_start: m(&cd, c"start", c"([B[BIIII)Z")?,
             drag_read: m(&cd, c"read", c"([B)[B")?,
-            enter_pip: m(&cw, c"enterPictureInPicture", c"([B)Z")?,
-            set_pip: m(&cw, c"setPictureInPictureParams", c"([B)V")?,
-            max_pip_actions: m(&cw, c"maxPictureInPictureActions", c"()I")?,
             requested_orientation: m(&cw, c"requestedOrientation", c"()I")?,
             set_requested_orientation: m(&cw, c"setRequestedOrientation", c"(I)V")?,
             set_screen_brightness: m(&cw, c"setScreenBrightness", c"(F)V")?,
@@ -238,29 +232,6 @@ impl Services {
     }
 
     // ---- KompozWindow ----
-
-    /// Picture-in-picture entered with `params`: whether the system did.
-    pub fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
-        let bytes = super::window::encode_params(params);
-        self.with(|env| {
-            let array = env.new_bytes(&bytes)?;
-            Some(env.call_boolean(self.window.object(), self.enter_pip, &[jvalue::from(array.object())]))
-        })
-        .unwrap_or(false)
-    }
-
-    /// The activity's picture-in-picture parameters from now on.
-    pub fn set_picture_in_picture_params(&self, params: &kompoz_lifecycle::PictureInPictureParams) {
-        let bytes = super::window::encode_params(params);
-        self.with(|env| {
-            let array = env.new_bytes(&bytes)?;
-            env.call_void(self.window.object(), self.set_pip, &[jvalue::from(array.object())]).then_some(())
-        });
-    }
-
-    pub fn max_picture_in_picture_actions(&self) -> i32 {
-        self.with(|env| env.call_int(self.window.object(), self.max_pip_actions, &[])).unwrap_or(0)
-    }
 
     pub fn requested_orientation(&self) -> i32 {
         self.with(|env| env.call_int(self.window.object(), self.requested_orientation, &[]))

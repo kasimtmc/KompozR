@@ -155,6 +155,7 @@ pub const WMSZ_BOTTOM: usize = 6;
 pub const WMSZ_BOTTOMLEFT: usize = 7;
 pub const WMSZ_BOTTOMRIGHT: usize = 8;
 
+#[cfg(feature = "picture-in-picture")]
 /// (stage 19) WM_SIZING's rectangle `r` ([left, top, right, bottom]) as the user drags edge `wmsz`, kept at the
 /// aspect ratio `n` : `d` (a picture-in-picture window's): the side dragged leads (a corner: the wider change), the
 /// other follows from the edge across from the one held (a side's: its bottom or right).
@@ -208,6 +209,7 @@ mod tests {
     use super::*;
     use crate::app::TitleBarStyle;
 
+    #[cfg(feature = "picture-in-picture")]
     #[test]
     fn picture_in_picture_keeps_its_aspect_ratio_as_it_is_resized() {
         // (16:9; the right edge dragged to 320 wide: 180 high, the top kept)

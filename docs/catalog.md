@@ -58,6 +58,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`notifications`](#notifications) | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
 | [`tray`](#tray) | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
 | [`wallpaper-colors`](#wallpaper-colors) | `kompoz-wallpaper-colors` | `kompoz::wallpaper_colors` | `dev.kompozr.wallpaper.colors` |  |
+| [`pip`](#pip) | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
 | [`gles`](#gles) | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
 
 ## The core
@@ -931,7 +932,20 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Counterpart:** none, KompozR's own
 - **In `kompoz::prelude`:** none of its names (named by their paths)
 - **Public submodules:** `linux` (`kompoz::wallpaper_colors::linux`, `dev.kompozr.wallpaper.colors.linux`; only where `target_os = "linux"`); `palette` (`kompoz::wallpaper_colors::palette`, `dev.kompozr.wallpaper.colors.palette`)
-- **Android:** Gradle module `:kompoz-wallpaper-colors` (`android/`); namespace `dev.kompozr.wallpapercolors`; lowest SDK 29; compiled against SDK 36
+- **Android:** Gradle module `:kompoz-wallpaper-colors` (`android/`); namespace `dev.kompozr.wallpaper.colors`; lowest SDK 29; compiled against SDK 36
+
+### `pip`
+
+#### kompoz-pip
+
+*The activity's picture-in-picture (Android's API: enter_picture_in_picture_mode, its parameters and actions) on every platform, a KompozR library installing its own backends: Android's system window, the desktops' window made small in a corner of the screen (Windows, macOS, X11, Wayland) with KompozR's controls over the content, the browser's Document Picture-in-Picture*
+
+- Rust `kompoz::pip` · Kotlin `dev.kompozr.pip`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `encoding` (`kompoz::pip::encoding`, `dev.kompozr.pip.encoding`)
+- **Android:** Gradle module `:kompoz-pip` (`android/`); namespace `dev.kompozr.pip`; lowest SDK 29; compiled against SDK 36
+- **Web:** its JavaScript module `src/web/pip.js`
 
 ### `gles`
 

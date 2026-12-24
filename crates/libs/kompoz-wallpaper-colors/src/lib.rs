@@ -44,6 +44,7 @@ mod windows;
 use kompoz_coroutines::{CoroutineScope, Dispatcher};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_lifecycle::LifecycleState;
+#[cfg(any(target_os = "linux", windows, target_os = "android"))]
 use kompoz_platform_sys::library::PlatformKind;
 use kompoz_ui::platform::SystemTheme;
 use std::cell::{Cell, RefCell};

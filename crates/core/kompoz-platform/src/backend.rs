@@ -7,9 +7,12 @@
 //! - The display: [`display_peak`] (the peak luminance of the display the app's window is on, as the platform last
 //!   read it), [`display_hdr`] (whether it shows HDR, and its HDR/SDR headroom, where the platform tells that
 //!   instead: Android).
-//! - The app's active media: [`active_media`] (what the core's own media controls — the desktop's picture-in-picture
-//!   window's — show and drive), its provider set by the media session's library
+//! - The app's active media: [`active_media`] (what KompozR's own media controls — kompoz-pip's on the desktop's
+//!   picture-in-picture window — show and drive), its provider set by the media session's library
 //!   ([`set_active_media_provider`]: kompoz-media-session's latest open binding); none without one.
+//! - (stage 20 U2) The activity's picture-in-picture: `kompoz_platform::set_pip_backend` (kompoz-pip's
+//!   controls, Android's and the browser's own picture-in-picture), the core's machinery built with the library
+//!   (the `picture-in-picture` feature).
 //! - The web's page ([`web`]): the page's records of a library's kind handed to it, a turn at each of the loop's
 //!   turns, and what of the page's files and storage a backend reads.
 //! - The app's entry ([`set_entry_hook`]): what runs instead of the app as it starts, where a library says so

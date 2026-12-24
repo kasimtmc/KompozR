@@ -58,6 +58,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`notifications`](#notifications) | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
 | [`tray`](#tray) | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
 | [`wallpaper-colors`](#wallpaper-colors) | `kompoz-wallpaper-colors` | `kompoz::wallpaper_colors` | `dev.kompozr.wallpaper.colors` |  |
+| [`pip`](#pip) | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
 | [`gles`](#gles) | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
 
 ## Çekirdek
@@ -931,7 +932,20 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
 - **Herkese açık alt modülleri:** `linux` (`kompoz::wallpaper_colors::linux`, `dev.kompozr.wallpaper.colors.linux`; yalnızca şu koşulda: `target_os = "linux"`); `palette` (`kompoz::wallpaper_colors::palette`, `dev.kompozr.wallpaper.colors.palette`)
-- **Android:** Gradle modülü `:kompoz-wallpaper-colors` (`android/`); ad alanı `dev.kompozr.wallpapercolors`; en düşük SDK 29; derlendiği SDK 36
+- **Android:** Gradle modülü `:kompoz-wallpaper-colors` (`android/`); ad alanı `dev.kompozr.wallpaper.colors`; en düşük SDK 29; derlendiği SDK 36
+
+### `pip`
+
+#### kompoz-pip
+
+*The activity's picture-in-picture (Android's API: enter_picture_in_picture_mode, its parameters and actions) on every platform, a KompozR library installing its own backends: Android's system window, the desktops' window made small in a corner of the screen (Windows, macOS, X11, Wayland) with KompozR's controls over the content, the browser's Document Picture-in-Picture*
+
+- Rust `kompoz::pip` · Kotlin `dev.kompozr.pip`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
+- **Herkese açık alt modülleri:** `encoding` (`kompoz::pip::encoding`, `dev.kompozr.pip.encoding`)
+- **Android:** Gradle modülü `:kompoz-pip` (`android/`); ad alanı `dev.kompozr.pip`; en düşük SDK 29; derlendiği SDK 36
+- **Web:** JavaScript modülü `src/web/pip.js`
 
 ### `gles`
 

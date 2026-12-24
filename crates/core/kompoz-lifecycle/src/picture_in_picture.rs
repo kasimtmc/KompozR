@@ -12,8 +12,9 @@
 //! `PendingIntent` the platform makes: a press comes back to the app as its `on_click`, on the UI thread.
 //!
 //! Android's (KompozActivity's), and (stage 19) a desktop's and the web's where the platform has it: the app's own
-//! window made a small one above the others, KompozR's controls drawn over it (kompoz-platform's `pip`); where there
-//! is none entering it fails (false), the activity is never in it (`max_num_picture_in_picture_actions` 0). The
+//! window made a small one above the others, KompozR's controls drawn over it (kompoz-platform's `pip`). (stage 20 U2)
+//! All of it with the kompoz-pip library (the umbrella's `pip` feature); without it, and where the platform has none,
+//! entering it fails (false), the activity is never in it (`max_num_picture_in_picture_actions` 0). The
 //! requested orientation is Android's alone (elsewhere the window's: unspecified). The manifest's `android:supportsPictureInPicture="true"` on the
 //! activity is the app's (Android refuses picture-in-picture without it).
 

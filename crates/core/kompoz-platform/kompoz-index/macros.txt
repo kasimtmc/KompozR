@@ -32,11 +32,6 @@ kompoz-platform/windows kompozable Listed - crates/core/kompoz-platform/tests/wi
 kompoz-platform/wayland_display kompozable Panel - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/wayland_display kompozable PictureInPicture - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/x11_windows kompozable PictureInPicture - crates/core/kompoz-platform/tests/x11_windows.rs
-* kompozable PipActionView rr crates/core/kompoz-platform/src/app/pip.rs
-* kompozable PipButton rrrrr crates/core/kompoz-platform/src/app/pip.rs
-* kompozable PipControlsView rr crates/core/kompoz-platform/src/app/pip.rs
-* kompozable PipEdge rr crates/core/kompoz-platform/src/app/pip.rs
-* kompozable PipMediaControls r crates/core/kompoz-platform/src/app/pip.rs
 * kompozable PipWindowFrame rrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/dbus kompozable Plus r crates/core/kompoz-platform/tests/dbus.rs
 kompoz-platform/app_core kompozable Recorder r crates/core/kompoz-platform/tests/app_core.rs

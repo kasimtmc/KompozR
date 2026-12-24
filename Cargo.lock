@@ -644,6 +644,7 @@ dependencies = [
  "kompoz-navigation3",
  "kompoz-navigationevent",
  "kompoz-notifications",
+ "kompoz-pip",
  "kompoz-placeholder",
  "kompoz-platform",
  "kompoz-preview",
@@ -1429,6 +1430,23 @@ name = "kompoz-opus"
 version = "0.4.0"
 
 [[package]]
+name = "kompoz-pip"
+version = "0.4.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-lifecycle",
+ "kompoz-media-engine",
+ "kompoz-media-session",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-placeholder"
 version = "0.4.0"
 dependencies = [
@@ -1455,6 +1473,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-notifications",
+ "kompoz-pip",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",

@@ -895,6 +895,7 @@ struct XWindowData {
     colormap: ffi::Colormap,
     /// A tray icon's panel (`WindowSpec::popup`): with `focus_on_hover`, the input focus set as the pointer enters.
     popup: Option<WindowPopup>,
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window as it was before it became picture-in-picture (none: it isn't).
     pip_saved: Option<PipSaved>,
     /// Whether the user can resize it (its size hints otherwise its size).
@@ -908,6 +909,7 @@ struct XWindowData {
     sync_value: Option<i64>,
 }
 
+#[cfg(feature = "picture-in-picture")]
 /// (stage 19) What picture-in-picture changes of a window, as it was: its place, size and placement, its Motif hints,
 /// `_NET_WM_STATE` and size hints.
 #[derive(Clone, Debug)]
@@ -920,6 +922,16 @@ struct PipSaved {
     normal_hints: Option<Vec<c_long>>,
     /// Its desktop (`_NET_WM_DESKTOP`), if the window manager said.
     desktop: Option<c_long>,
+}
+
+impl XWindowData {
+    /// Whether the window is the activity's picture-in-picture (never without kompoz-pip).
+    fn in_pip(&self) -> bool {
+        #[cfg(feature = "picture-in-picture")]
+        return self.pip_saved.is_some();
+        #[cfg(not(feature = "picture-in-picture"))]
+        false
+    }
 }
 
 impl XWindowData {
@@ -937,6 +949,7 @@ impl XWindowData {
             field: Rc::new(Cell::new((false, XPoint::default()))),
             colormap: NONE,
             popup: None,
+            #[cfg(feature = "picture-in-picture")]
             pip_saved: None,
             resizable: true,
             min_size: None,
@@ -1580,6 +1593,7 @@ impl X11Platform {
     /// A `_NET_WM_STATE` change asked of the window manager (EWMH: 1 adds, 0 removes the states).
     /// (stage 19) The window manager asked to move the window to `desktop` (EWMH's `_NET_WM_DESKTOP`: 0xFFFFFFFF
     /// every desktop), as an application asks.
+    #[cfg(feature = "picture-in-picture")]
     fn ask_desktop(&self, desktop: c_long) {
         let (d, a) = (self.display(), self.shared.atoms);
         let data = [desktop, 1, 0, 0, 0];
@@ -1640,6 +1654,7 @@ impl X11Platform {
         d.set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
     }
 
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window as the activity's picture-in-picture (EWMH): out of the Motif decorations, above the
     /// others, on every desktop, out of the taskbar and the pager; its size hints keeping `pip`'s aspect ratio (ICCCM's
     /// PAspect) and its place the user's (USPosition); un-maximized, mapped again if minimized, moved, resized and
@@ -2155,7 +2170,7 @@ impl Platform for X11Platform {
     /// picture-in-picture (whose hints are its own until it is back).
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         self.win.min_size = size;
-        if self.window() != NONE && self.win.resizable && self.win.pip_saved.is_none() {
+        if self.window() != NONE && self.win.resizable && !self.win.in_pip() {
             self.size_hints(true);
         }
     }
@@ -2170,10 +2185,12 @@ impl Platform for X11Platform {
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.picture_in_picture(pip);
     }
@@ -2434,9 +2451,11 @@ impl Platform for X11Window {
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);
     }
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
     }
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.on().set_picture_in_picture(pip);
     }

@@ -61,6 +61,7 @@ crate	kompoz-navigation3	0.4.0	library	navigation3	0.4.0
 crate	kompoz-navigationevent	0.4.0	core	-	-
 crate	kompoz-notifications	0.4.0	library	notifications	0.4.0
 crate	kompoz-opus	0.4.0	library	-	0.4.0
+crate	kompoz-pip	0.4.0	library	pip	0.4.0
 crate	kompoz-placeholder	0.4.0	library	placeholder	0.4.0
 crate	kompoz-platform	0.4.0	core	-	-
 crate	kompoz-platform-sys	0.4.0	core	-	-
@@ -104,10 +105,11 @@ android	kompoz-media-hls	android	dev.kompozr.media.hls	29	36	1	androidx.media3:m
 android	kompoz-media-session	android	dev.kompozr.media.session	29	36	2	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
 android	kompoz-media-smoothstreaming	android	dev.kompozr.media.smoothstreaming	29	36	1	androidx.media3:media3-exoplayer-smoothstreaming:1.11.1
 android	kompoz-notifications	android	dev.kompozr.notifications	29	36	0
+android	kompoz-pip	android	dev.kompozr.pip	29	36	0
 android	kompoz-platform	android	dev.kompozr	29	36	0
 android	kompoz-secrets	android	dev.kompozr.secrets	29	36	0
 android	kompoz-storage-volumes	android	dev.kompozr.storage.volumes	29	36	0
-android	kompoz-wallpaper-colors	android	dev.kompozr.wallpapercolors	29	36	0
+android	kompoz-wallpaper-colors	android	dev.kompozr.wallpaper.colors	29	36	0
 android	kompoz-webview	android	dev.kompozr.webview	29	36	0
 web	kompoz-filekit	src/web/filekit.js	0
 web	kompoz-gpu-gles	src/web/webgl.js	0
@@ -115,6 +117,7 @@ web	kompoz-haptics	src/web/haptics.js	0
 web	kompoz-media	src/web/media.js	1	src/web/decoder-worker.js
 web	kompoz-media-session	src/web/session.js	0
 web	kompoz-notifications	src/web/notifications.js	0
+web	kompoz-pip	src/web/pip.js	0
 web	kompoz-webview	src/web/webview.js	0
 system	kompoz-gpu	Vulkan loader	-	1	2	linux	android	1	libvulkan.so.1	Vulkan 1.1; on Linux without a GPU driver Mesa's lavapipe
 system	kompoz-gpu	Vulkan loader	-	0	1	windows	1	vulkan-1.dll	Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe

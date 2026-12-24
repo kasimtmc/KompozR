@@ -1,0 +1,9 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# <scope> <kind> <name> <parameters> <owner>
+* kompozable PipActionView rr crates/libs/kompoz-pip/src/controls.rs
+* kompozable PipButton rrrrr crates/libs/kompoz-pip/src/controls.rs
+* kompozable PipControlsView rr crates/libs/kompoz-pip/src/controls.rs
+* kompozable PipEdge rr crates/libs/kompoz-pip/src/controls.rs
+* kompozable PipMediaControls r crates/libs/kompoz-pip/src/controls.rs
