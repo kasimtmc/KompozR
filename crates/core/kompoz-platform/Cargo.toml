@@ -226,6 +226,7 @@ kompoz-test = { path = "../kompoz-test" }
 kompoz-pip = { path = "../../libs/kompoz-pip" }
 # (stage 18: dynamic HDR metadata written as encoders write it, for the engines' checks)
 kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 # (macos_display reads the app's accessibility from inside it, as AppKit's assistive technologies do: the view's
 # NSAccessibility elements, on the main thread through its dispatch queue; its windows moved, resized, zoomed,

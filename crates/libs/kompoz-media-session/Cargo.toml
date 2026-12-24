@@ -45,6 +45,7 @@ kompoz-ui = { path = "../../core/kompoz-ui" }
 kompoz-foundation = { path = "../../core/kompoz-foundation" }
 kompoz-graphics = { path = "../../core/kompoz-graphics" }
 kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # Nucleus's media-session behaviour over the scripted test engine and a session of the test's own: what the system's
 # controls are shown (the item, its title's fallbacks, whole seconds, next and previous) as the playback changes,

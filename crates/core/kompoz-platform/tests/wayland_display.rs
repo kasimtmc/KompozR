@@ -1206,10 +1206,9 @@ fn main() -> ExitCode {
         Drive::Editor,
         vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")],
     ));
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
+    let mut tests = kompoz_test_runner::Runner::new().start();
     for (name, drive, env) in runs {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
+        if !tests.selects(name) {
             continue;
         }
         let work = std::env::temp_dir().join(format!(
@@ -1219,8 +1218,7 @@ fn main() -> ExitCode {
         ));
         let _ = std::fs::remove_dir_all(&work);
         std::fs::create_dir_all(&work).unwrap();
-        let (app, on) = name.split_once(": ").unwrap_or(("counter", name));
-        let ok = std::panic::catch_unwind(|| {
+        let passed = tests.test(name, || {
             let compositor = Compositor::start(&work, &format!("kompoz-test-{}", std::process::id()));
             match drive {
                 Drive::Counter => {
@@ -1281,17 +1279,12 @@ fn main() -> ExitCode {
                     check_extras(&work, &out, !exported, !global);
                 }
             }
-        })
-        .is_ok();
-        if ok {
+        });
+        if passed == Some(true) {
             let _ = std::fs::remove_dir_all(&work);
+        } else {
+            println!("  (kept: {})", work.display());
         }
-        failed += usize::from(!ok);
-        println!(
-            "{} {app} on {on}{}",
-            if ok { "ok    " } else { "FAILED" },
-            if ok { String::new() } else { format!(" (kept: {})", work.display()) }
-        );
     }
-    if failed > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+    if tests.finish().passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

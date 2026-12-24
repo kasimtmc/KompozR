@@ -437,9 +437,9 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let ok = std::panic::catch_unwind(on_windows::ui_automation_drives_the_app).is_ok();
-    println!("{} ui_automation_drives_the_app", if ok { "ok    " } else { "FAILED" });
-    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new()
+        .run(&[("ui_automation_drives_the_app", on_windows::ui_automation_drives_the_app)]);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(windows))]

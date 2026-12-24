@@ -24,6 +24,7 @@ kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
 kompoz-test = { path = "../kompoz-test" }
 # (the host half of saved_state_outlives_the_host: a text field state)
 kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 [[test]]
 name = "lifecycle"

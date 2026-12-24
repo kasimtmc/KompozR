@@ -4,10 +4,14 @@
 
 use kompoz_platform_sys::library::{self, Library};
 
-fn main() {
+fn an_unused_crates_library_isnt_linked() {
     assert!(library::linked().is_empty(), "an unused crate's library isn't linked: {:?}", library::linked());
     library::add(Library::new("explicit"));
     let names: Vec<&str> = library::libraries().iter().map(|l| l.name()).collect();
     assert_eq!(names, ["explicit"], "the explicit fallback");
     println!("unanchored: passed");
+}
+
+fn main() {
+    kompoz_test_runner::run(&[("an_unused_crates_library_isnt_linked", an_unused_crates_library_isnt_linked)]);
 }

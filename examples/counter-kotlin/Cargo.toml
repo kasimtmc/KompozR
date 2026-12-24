@@ -26,6 +26,7 @@ kompoz-graphics = { path = "../../crates/core/kompoz-graphics" }
 kompoz-runtime = { path = "../../crates/core/kompoz-runtime" }
 kompoz-text = { path = "../../crates/core/kompoz-text" }
 kompoz-ui = { path = "../../crates/core/kompoz-ui" }
+kompoz-test-runner = { path = "../../crates/core/kompoz-test-runner" }
 
 # The Kotlin Counter counts, and (with a GPU device) draws the Rust Counter's pixels: one thread, in sequence.
 [[test]]

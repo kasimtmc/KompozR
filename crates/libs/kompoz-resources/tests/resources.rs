@@ -550,21 +550,5 @@ fn main() {
         ("fonts_are_read_once_for_their_weight_and_style", fonts_are_read_once_for_their_weight_and_style),
         ("a_provided_environment_decides", a_provided_environment_decides),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        if std::panic::catch_unwind(test).is_err() {
-            failed.push(*name);
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
-    }
-    println!("\n{} failed", failed.len());
-    if !failed.is_empty() {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

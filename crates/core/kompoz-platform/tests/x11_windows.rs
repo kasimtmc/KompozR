@@ -439,21 +439,12 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     assert!(std::env::var_os("DISPLAY").is_some(), "KOMPOZ_DISPLAY_TESTS=1 but DISPLAY isn't set");
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut tests: Vec<(&str, fn())> = vec![("windows_on_x11", windows_on_x11)];
     #[cfg(target_os = "linux")]
     tests.push(("extras_on_x11", extras_on_x11));
     #[cfg(target_os = "linux")]
     tests.push(("pip_on_x11", pip_on_x11));
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new().run(&tests);
+    if outcome.passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

@@ -41,7 +41,7 @@ fn names(libraries: &[Library]) -> Vec<&'static str> {
     libraries.iter().map(Library::name).collect()
 }
 
-fn main() {
+fn libraries_are_linked_ordered_and_run_once() {
     let (start, stop, slots) = library::linked_layout();
     println!("the libraries' section: {start:#x}..{stop:#x}, {slots} slots");
 
@@ -108,4 +108,11 @@ fn main() {
     take_calls();
 
     println!("libraries: passed");
+}
+
+fn main() {
+    kompoz_test_runner::run(&[(
+        "libraries_are_linked_ordered_and_run_once",
+        libraries_are_linked_ordered_and_run_once,
+    )]);
 }

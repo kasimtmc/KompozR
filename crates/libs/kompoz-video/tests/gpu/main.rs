@@ -100,9 +100,10 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
 /// Tests that make devices of their own (none here).
 const ON_THEIR_OWN: &[(&str, fn())] = &[];
 
-fn run<T>(name: &str, test: impl FnOnce() -> T) {
+/// Runs a test under its deadline (kompoz-test-runner's): failed if it panicked or one of its checks did.
+fn run<T>(tests: &kompoz_test_runner::Run, name: &str, test: impl FnOnce() -> T) {
     let failures = FAILURES.load(Ordering::Relaxed);
-    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(test));
+    let ran = tests.under_deadline(name, test);
     if ran.is_err() {
         FAILURES.fetch_add(1, Ordering::Relaxed);
     }
@@ -113,14 +114,15 @@ fn run<T>(name: &str, test: impl FnOnce() -> T) {
 fn main() {
     #[cfg(target_family = "wasm")]
     kompoz_web::start();
-    // (Natively the arguments; on the web the page's KOMPOZ_GPU_TESTS=a,b.)
-    #[cfg(not(target_family = "wasm"))]
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+    // (The tests named: natively by the arguments; on the web by the page's KOMPOZ_GPU_TESTS=a,b.)
+    let runner = kompoz_test_runner::Runner::new();
     #[cfg(target_family = "wasm")]
-    let filters: Vec<String> = kompoz_runtime::environment::var("KOMPOZ_GPU_TESTS")
-        .map(|names| names.split(',').filter(|n| !n.is_empty()).map(str::to_string).collect())
-        .unwrap_or_default();
-    let selected = |name: &str| filters.is_empty() || filters.iter().any(|f| name.contains(f.as_str()));
+    let runner = runner.filters(
+        kompoz_runtime::environment::var("KOMPOZ_GPU_TESTS")
+            .map(|names| names.split(',').filter(|n| !n.is_empty()).map(str::to_string).collect())
+            .unwrap_or_default(),
+    );
+    let tests = runner.start();
     match Gpu::start(None) {
         Err(why) => {
             println!("skipped: {why}");
@@ -131,16 +133,16 @@ fn main() {
         }
         Ok(mut g) => {
             println!("device: {}", g.device.device_name());
-            for (name, test) in ON_THE_DEVICE.iter().filter(|(name, _)| selected(name)) {
-                run(name, || test(&mut g));
+            for (name, test) in ON_THE_DEVICE.iter().filter(|(name, _)| tests.selects(name)) {
+                run(&tests, name, || test(&mut g));
             }
             // (Counted with KOMPOZ_GPU_VALIDATION=1; WebGPU always validates.)
             let errors = g.device.validation_errors();
             check!(errors == 0, "  {errors} validation errors");
         }
     }
-    for (name, test) in ON_THEIR_OWN.iter().filter(|(name, _)| selected(name)) {
-        run(name, test);
+    for (name, test) in ON_THEIR_OWN.iter().filter(|(name, _)| tests.selects(name)) {
+        run(&tests, name, test);
     }
     finish();
 }

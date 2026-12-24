@@ -87,6 +87,9 @@ objc2-core-graphics = { version = "0.3.2", default-features = false, features = 
 kompoz-web = { path = "../kompoz-web", version = "0.4.0" }
 
 
+[dev-dependencies]
+kompoz-test-runner = { path = "../kompoz-test-runner" }
+
 # The GPU tests: one binary on one device, the tests in sequence (harness = false).
 [[test]]
 name = "gpu"

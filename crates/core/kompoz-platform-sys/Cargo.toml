@@ -65,6 +65,7 @@ cc = "1.11"
 [dev-dependencies]
 # (a library linked from another crate: the registry gathers several crates' sections)
 kompoz-platform-sys-fixture = { path = "fixture" }
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 # The registry as a program links it: the linked libraries, the explicit ones, their order, every entry point
 # reached twice; one process, in sequence.
