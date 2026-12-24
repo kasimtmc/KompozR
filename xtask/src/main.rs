@@ -1,8 +1,10 @@
 //! KompozR's development tasks, run as `cargo xtask <task>` (the alias in `.cargo/config.toml`):
 //!
 //! ```text
-//! cargo xtask shaders            compile crates/core/kompoz-gpu/shaders/*.slang and write what they compile to
-//! cargo xtask shaders --check    compile them and fail if what is committed differs (CI)
+//! cargo xtask shaders [crate…]   compile the shaders of every crate that has them (<crate>/shaders/*.slang:
+//!                                kompoz-gpu's, kompoz-video's), or of the crates named (a package or a crate's
+//!                                directory), and write what they compile to (<crate>/src/shaders/generated)
+//! cargo xtask shaders --check [crate…]  compile them and fail if what is committed differs (CI)
 //! cargo xtask wayland            generate the Wayland protocols' Rust from their XML
 //! cargo xtask wayland --check    generate it and fail if what is committed differs (CI)
 //! cargo xtask kotlin-index         write the API index's fragments (each package's kompoz-index/) and the umbrella's
@@ -160,7 +162,7 @@ mod package {
     pub(crate) use crate::json;
 }
 
-const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland [--check] | cargo xtask kotlin-index \
+const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xtask wayland [--check] | cargo xtask kotlin-index \
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
@@ -177,8 +179,10 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["shaders"] => shaders::run(&workspace(), false),
-        ["shaders", "--check"] => shaders::run(&workspace(), true),
+        ["shaders", rest @ ..] if rest.iter().filter(|a| **a == "--check").count() <= 1 => {
+            let crates: Vec<&str> = rest.iter().copied().filter(|a| *a != "--check").collect();
+            shaders::run(&workspace(), rest.contains(&"--check"), &crates)
+        }
         ["wayland"] => wayland::run(&workspace(), false),
         ["wayland", "--check"] => wayland::run(&workspace(), true),
         ["kotlin-index"] => kotlin_index::run(&workspace(), false),

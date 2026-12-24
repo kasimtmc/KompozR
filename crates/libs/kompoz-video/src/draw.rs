@@ -13,10 +13,11 @@
 //! is kept (its buffer the decoder's no longer) until the GPU is done with the pass that read it. A page's `<video>`
 //! (the web's) is copied by the browser instead, through the colour transform's LUT pass where it has one.
 //!
-//! (video.slang's compiled conversion is still kompoz-gpu's generated shaders' — `VIDEO_VS`, `VIDEO_FS` —, whose
-//! present entry point is the core's HDR present: shaders are compiled per crate once `cargo xtask shaders` writes a
-//! library's own.)
+//! (stage 20) video.slang is this crate's (`shaders/`, compiled by `cargo xtask shaders` as kompoz-gpu's are): its
+//! pipelines are made here, on this plug-in's state on each renderer, so an app without video builds and carries
+//! none of it.
 
+use crate::shaders::{VIDEO_FS, VIDEO_VS};
 use crate::{
     ColorPrimaries, ColorTransfer, GpuVideoFrame, LutStage, PlaneLayout, VideoBuffer, VideoLut, VideoPixelFormat, cpu,
 };
@@ -27,7 +28,7 @@ use kompoz_gpu::device::{
 use kompoz_gpu::renderer::{
     Content, ContentContext, ContentDrawer, ContentState, VideoTarget, register_content_drawer,
 };
-use kompoz_gpu::shaders::{QUAD_VERTICES, VIDEO_FS, VIDEO_VS, VideoPassUniforms, to_clip};
+use kompoz_gpu::shaders::{GpuData, QUAD_VERTICES, to_clip};
 use kompoz_graphics::ImageBitmap;
 use std::any::Any;
 use std::collections::HashMap;
@@ -35,6 +36,52 @@ use std::sync::{Arc, Once};
 
 static VIDEO_VERTEX: ShaderCode = VIDEO_VS.code();
 static VIDEO_FRAGMENT: ShaderCode = VIDEO_FS.code();
+
+/// A video pass's uniforms (video.slang's Uniforms: eight float4s, 128 bytes), for its `fs` (a frame made RGB). Its
+/// instance is an effect pass's ([`EffectInstance`](kompoz_gpu::shaders::EffectInstance)).
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct VideoPassUniforms {
+    /// clip = position * to_clip.xy + to_clip.zw.
+    pub to_clip: [f32; 4],
+    /// The visible part in plane 0's texture coordinates: x, y, width, height.
+    pub map: [f32; 4],
+    /// R', G', B' from the samples (Y, Cb, Cr; RGB's channels): `dot(row.xyz, sample) + row.w`.
+    pub rows: [[f32; 4]; 3],
+    /// The chroma samples' offset from luma's (plane 0's texture coordinates), the planes (1, 2, 3) + 4 × the LUT's
+    /// stage + 16 × the matrix step, the quarter turns + 4 if mirrored + 8 × the LUT's size.
+    pub chroma: [f32; 4],
+    /// The transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear, 5 and on the other SDR curves), the primaries (0
+    /// BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625, 5 BT.470 M, 6 film, 7 XYZ, 8 DCI-P3, 9 EBU 3213), the content's
+    /// peak and the target's (cd/m²).
+    pub tone: [f32; 4],
+    /// SDR white (cd/m²), the target is HDR (1) or not (0), HLG's nominal peak (cd/m²), a linear frame's scale.
+    pub extra: [f32; 4],
+}
+
+impl VideoPassUniforms {
+    /// Its members' names in the shader, in order.
+    pub const FIELDS: [&'static str; 8] = ["toClip", "map", "rowR", "rowG", "rowB", "chroma", "tone", "extra"];
+
+    /// Its floats, in the shader's order.
+    pub fn floats(&self) -> [f32; 32] {
+        let mut out = [0.0; 32];
+        let all =
+            [self.to_clip, self.map, self.rows[0], self.rows[1], self.rows[2], self.chroma, self.tone, self.extra];
+        for (i, v) in all.into_iter().enumerate() {
+            out[i * 4..i * 4 + 4].copy_from_slice(&v);
+        }
+        out
+    }
+}
+
+impl GpuData for VideoPassUniforms {
+    const SIZE: usize = 128;
+    fn write_to(&self, out: &mut Vec<u8>) {
+        for v in self.floats() {
+            out.extend_from_slice(&v.to_ne_bytes());
+        }
+    }
+}
 
 /// A bitmap that shows decoded frames ([`ImageBitmap`]'s video, as kompoz-video adds it).
 pub trait VideoBitmap {

@@ -10,6 +10,10 @@
 //! whether the bitmap holds HDR content (the platform's cue to show the window in HDR: [`Renderer::hdr_content`]).
 //! What the drawer's passes read is theirs to keep until the GPU is done ([`Device::keep_until_done`]). A bitmap
 //! holding content no drawer is registered for draws nothing.
+//!
+//! The drawer's shaders are its library's own, compiled into that crate by `cargo xtask shaders` and its pipelines
+//! made on its state (see [`shaders`](crate::shaders)' "A library's own shaders"): an app without the library carries
+//! none of them.
 
 use super::{Pass, Renderer, VideoTarget};
 use crate::device::{Device, Format, Texture, TextureId, TextureUsage};

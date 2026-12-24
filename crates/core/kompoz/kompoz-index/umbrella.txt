@@ -1520,6 +1520,7 @@ catalog	EMOJI_PRESENTATION_SELECTOR	kompoz_text
 catalog	EMULATED	kompoz_storage_volumes
 catalog	EMobiledata	kompoz_material_icons_extended
 catalog	ENCODING_PCM_FLOAT	kompoz_media_transformer
+catalog	ENTRY_POINTS	kompoz_video
 catalog	EQUALIZER_Q	kompoz_media_engine
 catalog	EVENT_PERIOD_MILLIS	kompoz_test
 catalog	Earbuds	kompoz_material_icons_extended
@@ -5446,8 +5447,14 @@ catalog	Usb	kompoz_material_icons_extended
 catalog	UsbOff	kompoz_material_icons_extended
 catalog	UserDirectory	kompoz_ui
 catalog	UserDirsBackend	kompoz_ui
+catalog	VERSION	kompoz_video
+catalog	VIDEO_FS	kompoz_video
+catalog	VIDEO_FS_NAMES	kompoz_video
 catalog	VIDEO_H264	kompoz_media_transformer
 catalog	VIDEO_H265	kompoz_media_transformer
+catalog	VIDEO_VERSION	kompoz_video
+catalog	VIDEO_VS	kompoz_video
+catalog	VIDEO_VS_NAMES	kompoz_video
 catalog	VIEW_MODEL_KEY	kompoz_lifecycle
 catalog	VIEW_MODEL_STORE_OWNER_KEY	kompoz_lifecycle
 catalog	Vaccines	kompoz_material_icons_extended
@@ -5533,6 +5540,7 @@ catalog	VideoLook	kompoz_video
 catalog	VideoLut	kompoz_video
 catalog	VideoMetadata	kompoz_media_engine
 catalog	VideoOutput	kompoz_media_engine
+catalog	VideoPassUniforms	kompoz_video
 catalog	VideoPlayerError	kompoz_media_engine
 catalog	VideoPlayerState	kompoz_media_player
 catalog	VideoPlayerSurface	kompoz_media_player
@@ -7976,6 +7984,7 @@ catalog	floatingScrollBehavior	kompoz_material3
 catalog	floatingScrollBehaviorModifier	kompoz_material3
 catalog	floatingToolbarVerticalNestedScroll	kompoz_material3
 catalog	floats	kompoz_graphics
+catalog	floats	kompoz_video
 catalog	flow	kompoz_coroutines
 catalog	flow	kompoz_foundation
 catalog	flowOf	kompoz_coroutines

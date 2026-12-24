@@ -73,7 +73,7 @@ To see what a change would run: `cargo xtask affected` (against `origin/main`, t
 | `cargo xtask docs` | the guide's and the READMEs' quoted examples | `docs/guide/examples` |
 | `cargo xtask components-list` | `docs/components.md`, `docs/components.tr.md` | the API index |
 | `cargo xtask catalog` | `docs/catalog.md`, `docs/catalog.tr.md` | the crates' manifests (`cargo metadata`, their Android manifests), `crates/core/kompoz/libraries.txt`, the umbrella's and the crates' `src/lib.rs`, the API index, the guide's headings: run it after adding a library, a feature, a public submodule or a guide section a library's entry links to |
-| `cargo xtask shaders` | the compiled shaders (SPIR-V, MSL, WGSL) | `crates/core/kompoz-gpu/shaders/*.slang` (needs Slang) |
+| `cargo xtask shaders [crate…]` | the compiled shaders (SPIR-V, MSL, WGSL, HLSL, GLSL ES) in each crate's `src/shaders/generated/` | every crate's `shaders/*.slang` (kompoz-gpu's, kompoz-video's: a library that draws through the renderer's plug-in path brings its own), or the crates named (needs Slang, SPIRV-Cross, spirv-val, glslang) |
 | `cargo xtask wayland` | the Wayland protocols' Rust | their XML |
 | `cargo xtask material3-tokens`, `material3-strings`, `adaptive-strings`, `compose-ui-strings`, `material-icons` | Material's tokens, texts and icons | the libraries' sources jars and aars |
 | `cargo xtask tzdata` | the web's time zone database | `/usr/share/zoneinfo` |
