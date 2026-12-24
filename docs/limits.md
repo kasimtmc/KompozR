@@ -321,8 +321,12 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Inside `kompoz! { }` Rust's lexer reads the text first, so what it rejects can't be written there: backticked
   names, the escapes `\$`, `\b` and four-digit `\u`, raw strings with backslashes, a name right before a quote.
   Use a `.kr` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
-- rustc's own errors (a type mismatch) in a `.kr` file point at the `kompoz_file!` call, not at the Kotlin line;
-  kompoz-lsp shows them on the Kotlin line.
+- rustc's own errors and warnings (a type mismatch, a deprecation) in a `.kr` file are at the Kotlin line and
+  column, but the path rustc prints is the file's copy under the target directory
+  (`target/<profile>/kompoz-kr/<crate>/<path>`: the same text at the same positions), not the file itself: a macro
+  of stable Rust can point only into a file the compiler read as Rust. In an editor (rust-analyzer's macro server,
+  which has no target directory to keep the copy in) they are at the `kompoz_file!` call; kompoz-lsp shows them in
+  the file.
 - Kotlin's `import` and `package` are not translated: imports are checked against KompozR's packages (`dev.kompozr.…`;
   Compose's `androidx.*` ones are errors), but names come from the Rust module's `use`s (the prelude).
 - Errors on purpose, as KompozR has no place for them: context parameters (`context(…)`), definitely non-null types

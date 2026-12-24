@@ -488,6 +488,9 @@ pub(crate) struct Gen<'a, 'd> {
     /// The element type the next `listOf(…)` written is to have (a declared type's, an outer list's: Kotlin's
     /// inference of a nested list's elements).
     pub expected_elem: Option<Ty>,
+    /// (stage 20) Whether the lambda written last took Kotlin's `it` (its body named it): what a lambda written as
+    /// a value is a function of ([`Gen::lambda_value_ty`]).
+    pub lambda_took_it: bool,
     /// The shared trait object (Rust's type text, `Rc<dyn SceneStrategy<T>>`) the elements of the next `listOf(…)`
     /// written are to be held as: a parameter's `List<SceneStrategy<T>>` given `listOf(DialogSceneStrategy())`,
     /// Kotlin's values of an interface.
@@ -555,6 +558,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             peek_scopes: Default::default(),
             peek_receivers: Default::default(),
             expected_elem: None,
+            lambda_took_it: false,
             shared_elem: None,
             state_value: None,
             call_type_args: Vec::new(),

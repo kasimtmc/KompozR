@@ -1,0 +1,66 @@
+// (stage 20, Konrul's) `a ?: b` whose other side tells no type of its own — an empty collection, a text, a number —
+// as the value of a lambda kept in a local and called later (a lambda taking nothing is a function of nothing giving
+// what its body does: `copiedFiles()` a `List<String>`, its `size` an `Int` made an `Any` where one is taken), as a
+// function's result, in a block's last expression; the two sides' types joined as Kotlin joins them (nullable where
+// the other side is, a mutable collection and a read-only one the read-only kind, integers of two types the wider).
+fun describe(text: String, vararg values: Any?): String = text + values.size
+
+@Kompozable
+fun Panel() {
+    val system = LocalClipboard.current
+    val copiedFiles = { system.getClipEntryNow()?.files() ?: listOf() }
+    var copied by remember { mutableStateOf(copiedFiles()) }
+    LaunchedEffect(Unit) {
+        copied = copiedFiles()
+    }
+    Column(modifier = Modifier.onKeyEvent { e ->
+        if (e.type != KeyEventType.KeyDown) false
+        else {
+            val files = copiedFiles()
+            if (files.isNotEmpty()) describe("{} files", files.size)
+            true
+        }
+    }) {
+        Text("${copied.size}")
+    }
+}
+
+// (expression bodies: each lambda's call of its body's type)
+fun expressionLambdas(clipboard: Clipboard): String {
+    val files = { clipboard.getClipEntryNow()?.files() ?: emptyList() }
+    val mutable = { clipboard.getClipEntryNow()?.files() ?: mutableListOf() }
+    val text = { clipboard.getClipEntryNow()?.readPlainText() ?: "" }
+    val count = { clipboard.getClipEntryNow()?.itemCount ?: 0 }
+    val types = { clipboard.getClipEntryNow()?.clipMetadata?.mimeTypeCount ?: -1 }
+    val first = { clipboard.getClipEntryNow()?.getItemAt(0)?.text() ?: "" }
+    val either = { clipboard.getClipEntryNow()?.readPlainText() ?: clipboard.getClipEntryNow()?.firstUriOrNull() }
+    // (called from lambdas in it; one called where it is written)
+    val sum = { listOf(1, 2).map { it + files().size + count() }.sum() }
+    val inner = { { files().size + mutable().size }() }
+    return describe("{}", files().size, mutable().size, text(), count(), types(), first(), either(), sum(), inner())
+}
+
+// (block bodies: the block's last expression, its locals known)
+fun blockLambdas(clipboard: Clipboard): String {
+    val files = {
+        val entry = clipboard.getClipEntryNow()
+        entry?.files() ?: listOf()
+    }
+    val picked = {
+        val now = clipboard.getClipEntryNow()?.files() ?: listOf()
+        if (now.isNotEmpty()) now else listOf("nothing")
+    }
+    return describe("{}", files().size, picked().size)
+}
+
+// (a function's result, declared and inferred)
+fun filesOr(clipboard: Clipboard): List<String> = clipboard.getClipEntryNow()?.files() ?: listOf()
+fun filesInferred(clipboard: Clipboard) = clipboard.getClipEntryNow()?.files() ?: emptyList()
+fun textOrOther(clipboard: Clipboard, other: String?) = clipboard.getClipEntryNow()?.readPlainText() ?: other
+
+// (collections of two kinds; a map, a set)
+fun readOnly(edited: MutableList<String>?): List<String> = edited ?: listOf()
+fun readOnlyOfMutable(names: List<String>?) = names ?: mutableListOf()
+fun sizes(known: Map<String, Int>?) = known ?: mapOf()
+fun kinds(known: Set<String>?) = known ?: setOf()
+fun given(known: Map<String, Int>?, kinds: Set<String>?) = describe("{} {}", (known ?: emptyMap()).size, (kinds ?: emptySet()).size)

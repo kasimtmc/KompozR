@@ -345,8 +345,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   yazılamaz: ters tırnaklı adlar, `\$`, `\b` ve dört basamaklı `\u` kaçışları, ters eğik çizgili ham dizgiler,
   tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kr` dosyası kullanın (orada bu sınırlar yok) ya da
   `${'$'}`, `\u{8}`, `\u{41}` yazın.
-- Bir `.kr` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
-  gösterir; kompoz-lsp onları Kotlin satırında gösterir.
+- Bir `.kr` dosyasında rustc'nin kendi hataları ve uyarıları (tür uyuşmazlığı, kullanımdan kalkan bir ad) Kotlin
+  satırını ve sütununu gösterir, ama rustc'nin yazdığı yol dosyanın kendisi değil hedef klasöründeki kopyasıdır
+  (`target/<profil>/kompoz-kr/<paket>/<yol>`: aynı metin, aynı konumlarda): kararlı Rust'ın bir makrosu yalnızca
+  derleyicinin Rust olarak okuduğu bir dosyanın içini gösterebilir. Bir düzenleyicide (rust-analyzer'ın makro
+  sunucusunda kopyanın tutulacağı bir hedef klasörü yoktur) `kompoz_file!` çağrısını gösterirler; kompoz-lsp onları
+  dosyanın kendisinde gösterir.
 - Kotlin'in `import` ve `package` bildirimleri çevrilmez: içe aktarımlar KompozR'ın paketlerine göre denetlenir
   (`dev.kompozr.…`; Compose'un `androidx.*` paketleri hatadır), ama adlar Rust modülünün `use`'larından (prelude'dan) gelir.
 - KompozR'da yeri olmadığı için bilerek hata verilenler: bağlam parametreleri (`context(…)`), kesin boş olmayan

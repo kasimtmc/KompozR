@@ -219,6 +219,15 @@ impl Gen<'_, '_> {
         } else if is_any(&to.non_null()) {
             let kt = self.kt(span);
             let f = self.fresh("any", span);
+            // ((stage 20) a nullable value — `other()` of a `String?` given to a `vararg Any?` —: what it holds made
+            // the shared object, `null` left null)
+            if from.is_nullable() {
+                let x = self.fresh("x", span);
+                return quote_spanned!(span=> ::core::option::Option::map(#v, |#x| {
+                    let #f: ::std::rc::Rc<dyn #kt::KtObject> = ::std::rc::Rc::new(#x);
+                    #f
+                }));
+            }
             quote_spanned!(span=> { let #f: ::std::rc::Rc<dyn #kt::KtObject> = ::std::rc::Rc::new(#v); #f })
         } else if let Ty::Named(f, _) = from.non_null()
             && self.api_converts(&f, &t)

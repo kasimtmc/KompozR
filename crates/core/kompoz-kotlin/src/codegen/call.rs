@@ -256,9 +256,16 @@ impl Gen<'_, '_> {
                 out
             }
             _ => {
-                let f = self.expr(callee).ts;
+                // ((stage 20) a function value called where it is written — `{ files().size }()` —: what it gives
+                // is its result's type, as a call of a local holding it is)
+                let f = self.expr(callee);
+                let ret = match f.ty.non_null() {
+                    Ty::Fun(ft) if !ft.suspend => ft.ret,
+                    _ => Ty::Unknown,
+                };
+                let f = f.ts;
                 let vals: Vec<TokenStream> = list.iter().map(|a| self.loose_arg(a)).collect();
-                Out::plain(quote_spanned!(span=> (#f)(#(#vals),*)), Ty::Unknown)
+                Out::plain(quote_spanned!(span=> (#f)(#(#vals),*)), ret)
             }
         };
         self.call_type_args.pop();
