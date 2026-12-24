@@ -877,6 +877,92 @@ fn compose_names_are_quick_fixes() {
     finish(client.stop());
 }
 
+/// (stage 20) A name several of KompozR's items have, as an editor that shows label details gets it: each candidate
+/// a completion item of its own with its package — the table's pick first, said to be the default and importing
+/// nothing, the others with their imports —, and the generator's error of a name the table leaves to the import
+/// (`MediaInfo`) with one quick fix for each candidate, "Import dev.kompozr.….MediaInfo".
+#[test]
+fn names_several_items_have() {
+    let f = Fixture::new();
+    let mut client = Client::start(&["--no-rust-analyzer", "--no-shadow"], &f.0);
+    let caps = Json::parse(
+        r#"{"textDocument": {"completion": {"completionItem": {"labelDetailsSupport": true}},
+            "codeAction": {"codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["quickfix"]}}}}}"#,
+    )
+    .unwrap();
+    let init = client.request(
+        "initialize",
+        Json::object([
+            ("processId", Json::Null),
+            ("rootUri", kompoz_lsp::doc::path_to_uri(&f.0).into()),
+            ("capabilities", caps),
+        ]),
+    );
+    client.notify("initialized", Json::new_object());
+    client.check(
+        "the server says it gives label details to an editor that shows them",
+        init["capabilities"]["completionProvider"]["completionItem"]["labelDetailsSupport"].as_bool() == Some(true),
+    );
+    let text = "import dev.kompozr.foundation.Column\n\n@Kompozable\nfun Shared(info: MediaInfo) {\n    Imag\n}\n";
+    let kt = open(&mut client, &f.uri("src/shared.kr"), text, "kotlin");
+    let uri = kt.uri.clone();
+    client.wait_for("a name several items have: the generator's error", &uri, 60, |d| {
+        d.iter().any(|x| x["source"].str() == "kompoz" && x["message"].str().contains("more than one item"))
+    });
+    let r = client.request("textDocument/completion", kt.params(kt.at("    Imag", 8)));
+    let images: Vec<(String, Vec<String>)> = r["items"]
+        .array()
+        .iter()
+        .filter(|i| i["label"].str() == "Image")
+        .map(|i| {
+            let edits = i["additionalTextEdits"].array().iter().map(|e| e["newText"].str().to_string()).collect();
+            (i["labelDetails"]["description"].str().to_string(), edits)
+        })
+        .collect();
+    let from = |package: &str| images.iter().filter(|(p, _)| p == package).collect::<Vec<_>>();
+    client.check(
+        &format!("completion of `Image`: the pick first, the default, no import ({images:?})"),
+        images.first().is_some_and(|(p, e)| p == "dev.kompozr.foundation · default" && e.is_empty())
+            && from("dev.kompozr.foundation · default").iter().all(|(_, e)| e.is_empty()),
+    );
+    client.check(
+        &format!("completion of `Image`: Coil's after it, with its import ({images:?})"),
+        from("dev.kompozr.coil")
+            == [&("dev.kompozr.coil".to_string(), vec!["import dev.kompozr.coil.Image\n".to_string()])],
+    );
+    client.check(
+        &format!("completion of `Image`: no icon's name, no package twice with one signature ({images:?})"),
+        !images.iter().any(|(p, _)| p.contains("icons")),
+    );
+    let line = kt.line_of("fun Shared");
+    let range = Json::object([
+        ("start", Json::object([("line", line.into()), ("character", 0.into())])),
+        ("end", Json::object([("line", line.into()), ("character", 30.into())])),
+    ]);
+    let context = Json::object([("diagnostics", Json::Array(Vec::new()))]);
+    let r = client.request(
+        "textDocument/codeAction",
+        Json::object([("textDocument", kt.doc()), ("range", range), ("context", context)]),
+    );
+    let fixes: Vec<(String, String)> = r
+        .array()
+        .iter()
+        .map(|a| (a["title"].str().to_string(), a["edit"]["changes"][uri.as_str()][0]["newText"].str().to_string()))
+        .collect();
+    client.check(
+        &format!("the error's quick fixes: an import for each candidate ({fixes:?})"),
+        fixes
+            == [
+                (
+                    "Import dev.kompozr.media.engine.MediaInfo".to_string(),
+                    "\nimport dev.kompozr.media.engine.MediaInfo".to_string(),
+                ),
+                ("Import dev.kompozr.ui.MediaInfo".to_string(), "\nimport dev.kompozr.ui.MediaInfo".to_string()),
+            ],
+    );
+    finish(client.stop());
+}
+
 /// (stage 20) An import of KompozR's old root (`plyg.kompozr`) is a warning on its line naming the new import
 /// (`dev.kompozr`), one per import line, and its quick fix writes it, an alias kept.
 #[test]

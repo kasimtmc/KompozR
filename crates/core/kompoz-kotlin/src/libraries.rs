@@ -117,7 +117,7 @@ pub(crate) fn check(
 /// MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc would say only that it isn't found. A member's name
 /// is never one (`with(TextFieldDefaults) { Container(…) }`: the receiver's), nor a name one item has.
 fn several(name: &str, file: &File) -> Option<String> {
-    if !name.starts_with(|c: char| c.is_ascii_uppercase()) || crate::index::prelude_pick(name).is_some() {
+    if !name.starts_with(|c: char| c.is_ascii_uppercase()) {
         return None;
     }
     let imported =
@@ -125,28 +125,8 @@ fn several(name: &str, file: &File) -> Option<String> {
     if file.imports.iter().any(imported) || crate::index::lookup(name).iter().any(|i| !i.owner.is_empty()) {
         return None;
     }
-    let found: Vec<(&str, &str)> =
-        crate::index::OUTSIDE.iter().filter(|(n, _, _)| *n == name).map(|(_, k, m)| (*k, *m)).collect();
-    if found.len() < 2 {
-        return None;
-    }
-    // (by the package where the crate has one such item, by its module where it has more)
-    let imports: Vec<String> = found
-        .iter()
-        .map(|(krate, module)| {
-            let package = crate::names::package_of(krate);
-            if found.iter().filter(|(k, _)| k == krate).count() > 1 && !module.is_empty() {
-                format!("`import {package}.{}.{name}`", module.replace("::", "."))
-            } else {
-                format!("`import {package}.{name}`")
-            }
-        })
-        .collect();
-    let (last, first) = imports.split_last()?;
-    Some(format!(
-        "`{name}` is more than one item's name in KompozR: import the one meant, {} or {last}",
-        first.join(", ")
-    ))
+    // (the candidates and their order: [`crate::candidates`], the language server's too)
+    crate::candidates::of(name).several()
 }
 
 /// The names Kotlin imports into every file (`kotlin.*`, `kotlin.collections.*`, `kotlin.ranges.*`, …) that a

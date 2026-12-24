@@ -31,6 +31,35 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   fifteen minutes (linux 140, macOS 240, Android 135, the Windows jobs 35 to 110, the release's packages 30 to 90…),
   and `cargo xtask affected --check` fails a job without one, in any workflow.
 
+### Completion lists every item of a name with its package; import quick fixes (stage 20)
+
+- kompoz-lsp completes a name several of KompozR's items have as Android Studio completes classes of one name: each
+  candidate is an entry of its own with its Kotlin package beside it (LSP's `labelDetails.description`:
+  `dev.kompozr.foundation`, `dev.kompozr.coil`; `detail` stays the signature), and choosing one adds the import that
+  makes the name its own in that file. The one the name alone means — the table's pick (`Image`, the foundation's),
+  or the only item outside the prelude — is first and says `default`: no import. A name the table leaves to the
+  import (`by-import`: `MediaInfo`, `Container`) lists its candidates with none the default, by the module under the
+  package where a crate has several (`dev.kompozr.media.engine.streaming.Container`). A candidate the file imports
+  already says `imported` and nothing is imported twice; one of a library the package doesn't depend on is last,
+  says what it needs (`dev.kompozr.coil · needs coil`) and adds no import (it would be an error until the library is
+  added). An import a name needs is written in a `kompoz!` block without imports too, on a line of its own before
+  the block's first. Types of the packages the index has no item of (`ClipboardManager`, a trait) are completed now.
+  A name only one item has is imported in a `.kr` file as before.
+- Quick fixes: the generator's error of a name several items have ("`MediaInfo` is more than one item's name in
+  KompozR: import the one meant, …") and rustc's of a name it doesn't find that a package has (E0412, E0425, E0433,
+  E0405, E0422, through the shadow project) offer one fix for each candidate, "Import dev.kompozr.ui.MediaInfo",
+  written where completion writes its imports (one implementation: among the imports in order, each once).
+- One answer to "which items can this name mean": `kompoz_kotlin::candidates::of(name)` — each candidate's crate,
+  package (and module), whether the name alone means it, the library it needs where the crate isn't a dependency —
+  from the API index and the umbrella's table (`pick`, `by-import`, the catalog). The generator's error, the
+  server's completion and its quick fixes all ask it, so they list the same candidates in the same order; the
+  server keeps no list of names or packages of its own.
+- The server honours the editor's `completionItem.labelDetailsSupport` (and says so in its capabilities): an editor
+  without it (Kate) gets the package at the start of the item's `detail`. VS Code and RustRover/CLion (the platform's
+  LSP client, 2026.3) show label details themselves: the plugins are unchanged.
+- In Rust files nothing changed: rust-analyzer's completion (same-named items with their paths, the `use` added) and
+  its import quick fix pass through kompoz-lsp as before; the guide says so (Tools, The editors).
+
 ### Video's shaders in the video library; a library's own shaders (stage 20, breaking)
 
 - The video conversion's shaders (`video.slang`: a decoder's YCbCr, NV12, P010… frame made RGB, HDR tone mapped,

@@ -5,9 +5,10 @@
 
 use crate::doc::{Doc, ModuleDecl};
 use crate::json::Json;
-use crate::names::{self, Imports};
+use crate::names::{self, Headless, Imports};
 use crate::tokens::{self, Names, SemanticToken};
 use kompoz_kotlin::analysis::{Analysis, DeclKind, Declaration, LocalDecl, LocalKind, Target};
+use kompoz_kotlin::candidates;
 use kompoz_kotlin::index::{self, Item, Kind};
 use kompoz_kotlin::module::ModuleTable;
 use kompoz_kotlin::{Loc, OneSpan};
@@ -530,7 +531,10 @@ fn find_symbol<'a>(roots: &'a mut [(String, Json)], kotlin: &str) -> Option<&'a 
 /// document: one for each suggestion; one fixing every such error of the file when there are several; the file's
 /// as `source.fixAll` when `only` asks for it (an editor's fixes on save). `only`: LSP's `context.only`, the kinds
 /// wanted (none: all).
-pub fn code_actions(doc: &Doc, range: &Json, only: &[String]) -> Json {
+///
+/// And the imports that say which item a name is ([`import_actions`]): of the generator's error of a name several
+/// items have, and of rustc's of a name it doesn't find (`rustc`: the shadow project's diagnostics of the document).
+pub fn code_actions(doc: &Doc, range: &Json, only: &[String], rustc: &[Json]) -> Json {
     let wanted = |kind: &str| only.is_empty() || only.iter().any(|o| kind == o || kind.starts_with(&format!("{o}.")));
     let offset = |p: &Json| doc.lines.offset_of(&doc.text, p);
     let (from, to) = (offset(&range["start"]), offset(&range["end"]));
@@ -565,6 +569,14 @@ pub fn code_actions(doc: &Doc, range: &Json, only: &[String]) -> Json {
             ]));
         }
     }
+    if wanted("quickfix") {
+        for d in doc.kotlin_diagnostics().iter().chain(rustc) {
+            let (a, b) = (offset(&d["range"]["start"]), offset(&d["range"]["end"]));
+            if a <= to && from <= b {
+                actions.extend(import_actions(doc, d, a, &edit));
+            }
+        }
+    }
     let all = |kind: &str| {
         let mut seen = std::collections::HashSet::new();
         let fixes: Vec<&(Json, Json)> = whole.iter().filter(|(_, e)| seen.insert(e["range"].dump())).collect();
@@ -582,6 +594,51 @@ pub fn code_actions(doc: &Doc, range: &Json, only: &[String]) -> Json {
         actions.push(all("source.fixAll.kompoz"));
     }
     Json::Array(actions)
+}
+
+/// rustc's errors of a name it doesn't find: a type, a value or a function, a trait, a path's first name.
+const NOT_FOUND: &[&str] = &["E0405", "E0412", "E0422", "E0425", "E0433"];
+
+/// The quick fixes importing what a name can mean, one for each candidate of the libraries the package has
+/// ([`candidates`], in its order): "Import dev.kompozr.ui.MediaInfo". Of the generator's error of a name several
+/// items have (known by its text, [`candidates::Candidates::several`]: the same query asked again), and of rustc's of
+/// a name it doesn't find that some package has (not the name's default: its import changes nothing). `at`: the
+/// diagnostic's start in the document. The import goes where a completion's does ([`Importer`]); none where the text
+/// imports the name already.
+fn import_actions(doc: &Doc, d: &Json, at: usize, edit: &dyn Fn(Vec<Json>) -> Json) -> Vec<Json> {
+    let Some((region, k)) = doc.region_at(at) else { return Vec::new() };
+    let text = doc.kotlin(region);
+    let k = crate::text::floor_char(text, k.min(text.len()));
+    let end = text[k..].find(|c: char| !kompoz_kotlin::lexer::ident_part(c)).map_or(text.len(), |n| k + n);
+    let name = &text[k..end];
+    if name.is_empty() {
+        return Vec::new();
+    }
+    let found = candidates::of(name);
+    let message = d["message"].str();
+    let several = d["source"].str() == "kompoz" && found.several().as_deref() == Some(message);
+    let not_found = d["source"].str() == "rustc" && NOT_FOUND.contains(&d["code"].str());
+    if !several && !not_found {
+        return Vec::new();
+    }
+    let importer = Importer::new(doc, region);
+    found
+        .present()
+        .filter(|c| several || !c.default)
+        .filter_map(|c| {
+            let import = c.import(name);
+            let edits = importer.required(&import);
+            (!edits.is_empty()).then(|| {
+                Json::object([
+                    ("title", format!("Import {import}").into()),
+                    ("kind", "quickfix".into()),
+                    ("diagnostics", Json::Array(vec![d.clone()])),
+                    ("isPreferred", false.into()),
+                    ("edit", edit(edits)),
+                ])
+            })
+        })
+        .collect()
 }
 
 // ---- Completion ------------------------------------------------------------------------------------------------
@@ -687,12 +744,15 @@ pub struct Items {
     deps: Option<Arc<std::collections::HashSet<String>>>,
     /// The document's own composables' names.
     composables: std::collections::HashSet<String>,
+    /// The editor shows an item's label details (LSP's `labelDetailsSupport`): a candidate's package is its
+    /// `labelDetails.description`; without, the start of its `detail`.
+    pub label_details: bool,
 }
 
 /// An item's rank: how it matches, whether it is a composable here or one that can't be called here, where it comes
 /// from (`sort`: `0` locals and members, `1` the crate's Kotlin and the API's members, `2` the crate's Rust, `3` the
 /// API of the libraries the package depends on, `4` keywords, `5` the API's other libraries, `6` the libraries not
-/// there), then the label.
+/// there), then the label, then which of a name's candidates it is (the default first: [`candidates`]).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
     hump: bool,
@@ -701,7 +761,21 @@ struct Rank {
     other_case: bool,
     len: usize,
     label: String,
+    nth: usize,
 }
+
+/// Where a candidate of a name is from, as its completion item shows it.
+struct From<'a> {
+    /// Its Kotlin package (`dev.kompozr.material3`).
+    package: &'a str,
+    /// What is said after it: `default` (the name alone means it), `imported`, the library it needs.
+    mark: &'a str,
+    /// Its place among the name's candidates.
+    nth: usize,
+}
+
+/// The group of the items of libraries the package doesn't have ([`Rank`]'s `6`).
+const ABSENT: u8 = 6;
 
 impl Items {
     pub fn new(prefix: &str, composable_here: bool, deps: Option<Arc<std::collections::HashSet<String>>>) -> Items {
@@ -712,17 +786,33 @@ impl Items {
             composable_here,
             deps,
             composables: Default::default(),
+            label_details: false,
         }
     }
 
     /// Adds an item (unless it doesn't match or is there already): it, for more of its fields. `sort`: its group
     /// (see [`Rank`]).
     fn add(&mut self, label: &str, kind: i64, detail: &str, doc: Option<String>, sort: &str) -> Option<&mut Json> {
+        self.add_from(label, kind, detail, doc, sort, None)
+    }
+
+    /// [`Items::add`], of a candidate of a name (`from`): an item of its own beside the name's other candidates',
+    /// its package shown.
+    fn add_from(
+        &mut self,
+        label: &str,
+        kind: i64,
+        detail: &str,
+        doc: Option<String>,
+        sort: &str,
+        from: Option<From>,
+    ) -> Option<&mut Json> {
         if label.is_empty() {
             return None;
         }
         let m = crate::rank::matches(&self.prefix, label)?;
-        if !self.seen.insert(format!("{label}\u{0}{detail}")) {
+        let package = from.as_ref().map_or("", |f| f.package);
+        if !self.seen.insert(format!("{label}\u{0}{detail}\u{0}{package}")) {
             return None;
         }
         let composable =
@@ -740,6 +830,7 @@ impl Items {
             other_case: m != crate::rank::Match::Exact,
             len: label.len(),
             label: label.to_string(),
+            nth: from.as_ref().map_or(0, |f| f.nth),
         };
         let mut item = Json::object([
             ("label", label.into()),
@@ -749,6 +840,16 @@ impl Items {
         ]);
         if let Some(d) = doc {
             item.set("documentation", Json::object([("kind", "markdown".into()), ("value", d.into())]));
+        }
+        if let Some(f) = from {
+            let shown = if f.mark.is_empty() { f.package.to_string() } else { format!("{} · {}", f.package, f.mark) };
+            if self.label_details {
+                item.set("labelDetails", Json::object([("description", shown.into())]));
+            } else if detail.is_empty() {
+                item.set("detail", shown);
+            } else {
+                item.set("detail", format!("{shown} · {detail}"));
+            }
         }
         self.list.push((item, rank));
         self.list.last_mut().map(|(i, _)| i)
@@ -760,19 +861,6 @@ impl Items {
         match &self.deps {
             Some(d) if !d.contains(krate) => "5",
             _ => sort,
-        }
-    }
-
-    /// The names of the libraries the package doesn't have (the umbrella's catalog), each saying which it needs.
-    fn absent_libraries(&mut self) {
-        for (name, _) in index::index().catalog.iter() {
-            if crate::rank::matches(&self.prefix, name).is_none() {
-                continue;
-            }
-            if let Some(lib) = index::absent_library(name) {
-                let kind = if name.starts_with(char::is_uppercase) { item_kind::CLASS } else { item_kind::FUNCTION };
-                self.add(name, kind, &index::needs(name, lib), None, "6");
-            }
         }
     }
 
@@ -794,8 +882,8 @@ impl Items {
     }
 }
 
-/// The imports a completion adds: in a `.kr` file, or a `kompoz!` block that imports already (a block's names need
-/// no import, it is the crate's Rust: one is added only where the block's author writes them).
+/// The imports a completion or a quick fix adds, at one place for both: among the text's imports in order, each
+/// once ([`Imports::insertion`]).
 struct Importer<'a> {
     doc: &'a Doc,
     region: usize,
@@ -807,10 +895,10 @@ impl Importer<'_> {
         Importer { doc, region, header: Imports::read(doc.kotlin(region)) }
     }
 
-    /// The edits importing `paths` (`dev.kompozr.material3.Text`), those not in scope already: LSP `TextEdit`s.
+    /// The edits importing `paths` (`dev.kompozr.material3.Text`) as Kotlin's editors import what they complete,
+    /// those not in scope already: in a `.kr` file, or a `kompoz!` block that imports already (a block's names need
+    /// no import, it is the crate's Rust: one is added only where the block's author writes them). LSP `TextEdit`s.
     fn edits(&self, paths: &[String]) -> Vec<Json> {
-        let text = self.doc.kotlin(self.region);
-        let at_start = self.doc.lang == crate::doc::Lang::Kotlin;
         let mut needed: Vec<&str> = paths
             .iter()
             .map(String::as_str)
@@ -818,16 +906,34 @@ impl Importer<'_> {
             .collect();
         needed.sort_unstable();
         needed.dedup();
+        let headless = if self.doc.lang == crate::doc::Lang::Kotlin { Headless::File } else { Headless::None };
+        self.insert(&needed, headless)
+    }
+
+    /// The edits importing `path`, which its name needs to mean that item (a candidate of the name that isn't its
+    /// default: [`candidates`]) — in a block without imports too; none where the text binds the name by an import
+    /// already (this one, or another's: a second would clash).
+    fn required(&self, path: &str) -> Vec<Json> {
+        let name = path.rsplit('.').next().unwrap_or(path);
+        if self.header.binding(name).is_some() {
+            return Vec::new();
+        }
+        let headless = if self.doc.lang == crate::doc::Lang::Kotlin { Headless::File } else { Headless::Block };
+        self.insert(&[path], headless)
+    }
+
+    fn insert(&self, paths: &[&str], headless: Headless) -> Vec<Json> {
+        let text = self.doc.kotlin(self.region);
         // (no imports yet: the lines together, one block after the package or at the start)
-        let groups: Vec<String> = if self.header.list.is_empty() && !needed.is_empty() {
-            vec![needed.join("\nimport ")]
+        let groups: Vec<String> = if self.header.list.is_empty() && !paths.is_empty() {
+            vec![paths.join("\nimport ")]
         } else {
-            needed.iter().map(|p| p.to_string()).collect()
+            paths.iter().map(|p| p.to_string()).collect()
         };
         let pos = |offset| kompoz_kotlin::Pos { offset, line: 0, column: 0 };
         groups
             .iter()
-            .filter_map(|path| self.header.insertion(text, path, at_start))
+            .filter_map(|path| self.header.insertion(text, path, headless))
             .map(|(at, insert)| {
                 let range = self.doc.range(self.region, Loc::new(pos(at), pos(at)));
                 Json::object([("range", range), ("newText", insert.into())])
@@ -837,16 +943,29 @@ impl Importer<'_> {
 
     /// `item` with the edits importing `paths`, and them named in its documentation.
     fn add_to(&self, item: &mut Json, paths: &[String]) {
-        let edits = self.edits(paths);
+        self.set(item, self.edits(paths), paths);
+    }
+
+    /// `item` with the edits importing `path`, which its name needs ([`Importer::required`]).
+    fn require(&self, item: &mut Json, path: &str) {
+        self.set(item, self.required(path), &[path.to_string()]);
+    }
+
+    fn set(&self, item: &mut Json, edits: Vec<Json>, paths: &[String]) {
         if edits.is_empty() {
             return;
         }
         let said: Vec<String> = paths.iter().map(|p| format!("`import {p}`")).collect();
-        let doc = item["documentation"]["value"].str().to_string();
-        let doc = if doc.is_empty() { said.join("\n") } else { format!("{}\n\n{doc}", said.join("\n")) };
-        item.set("documentation", Json::object([("kind", "markdown".into()), ("value", doc.into())]));
+        note(item, &said.join("\n"));
         item.set("additionalTextEdits", Json::Array(edits));
     }
+}
+
+/// A completion item's documentation with `said` before it.
+fn note(item: &mut Json, said: &str) {
+    let doc = item["documentation"]["value"].str().to_string();
+    let doc = if doc.is_empty() { said.to_string() } else { format!("{said}\n\n{doc}") };
+    item.set("documentation", Json::object([("kind", "markdown".into()), ("value", doc.into())]));
 }
 
 /// What the completion at a place is of: the name being written, and the receiver's end before a `.` (a member).
@@ -928,13 +1047,32 @@ fn kt_traits(base: &str) -> &'static [&'static str] {
     }
 }
 
-/// The completion list at a document offset in the Kotlin (`snippets`: the editor takes snippets, LSP's
-/// `snippetSupport`).
+/// What of a completion item the editor takes, from its capabilities (LSP's `completionItem`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ItemSupport {
+    /// Snippets (`snippetSupport`).
+    pub snippets: bool,
+    /// An item's label details (`labelDetailsSupport`): where a candidate's package is shown.
+    pub label_details: bool,
+}
+
+impl ItemSupport {
+    /// The editor's, from its `initialize` parameters.
+    pub fn of(init: &Json) -> ItemSupport {
+        let item = &init["capabilities"]["textDocument"]["completion"]["completionItem"];
+        ItemSupport {
+            snippets: item["snippetSupport"].as_bool() == Some(true),
+            label_details: item["labelDetailsSupport"].as_bool() == Some(true),
+        }
+    }
+}
+
+/// The completion list at a document offset in the Kotlin (`support`: what of an item the editor takes).
 pub fn completion(
     doc: &Doc,
     offset: usize,
     table: Option<Arc<ModuleTable>>,
-    snippets: bool,
+    support: ItemSupport,
     deps: Option<Arc<std::collections::HashSet<String>>>,
 ) -> Json {
     let empty = Json::object([("isIncomplete", false.into()), ("items", Json::Array(Vec::new()))]);
@@ -942,6 +1080,7 @@ pub fn completion(
     let text = doc.kotlin(region);
     let s = spot(text, k);
     let mut items = Items::new(&s.prefix, crate::rank::composable_context(doc, region, s.start), deps);
+    items.label_details = support.label_details;
     for t in &doc.translated {
         items
             .composables
@@ -968,7 +1107,7 @@ pub fn completion(
     match s.receiver_end {
         Some(end) => members(doc, &a, current, text, end, &importer, &mut items),
         None => {
-            if snippets {
+            if support.snippets {
                 snippet_items(&importer, &mut items);
             }
             names(doc, region, &a, current, s.start, table.as_deref(), &importer, &mut items)
@@ -1204,24 +1343,93 @@ fn names(
             }
         }
     }
-    // (the API's free functions, values and types)
-    for i in index::ITEMS {
-        let free = i.owner.is_empty() && matches!(i.kind, Kind::Function | Kind::Value | Kind::FunInterface);
-        let ty = i.kind == Kind::Value && !i.owner.is_empty() && i.owner == i.rust;
-        if !(free || ty) || i.kotlin.contains('.') {
-            continue;
-        }
+    // (Kotlin's own free functions and values, the kt shims': no package's)
+    for i in index::ITEMS.iter().filter(|i| candidates::bare_form(i) && candidates::kotlin_own(i)) {
         let path = item_path(i.krate, i.module, i.owner, i.rust);
         let sort = items.api_sort(i.krate, "3");
-        let item = items.add(i.kotlin, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), sort);
-        if let (Some(item), Some(import)) = (item, names::import_of(i)) {
-            importer.add_to(item, &[import]);
-        }
+        items.add(i.kotlin, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), sort);
     }
+    api_names(importer, items);
     for k in KEYWORDS {
         items.add(k, item_kind::KEYWORD, "", None, "4");
     }
-    items.absent_libraries();
+}
+
+/// The API's names written alone — free functions, values, types —, each candidate of a name an item of its own
+/// with its package ([`candidates`]: the generator's own answer to which items a name can mean): the name's default
+/// first, saying so where the name has others (it needs no import); the others with the imports that make the name
+/// theirs; last those of the libraries the package doesn't have, each saying which it needs and adding no import
+/// (the import would be an error until the library is added).
+fn api_names(importer: &Importer, items: &mut Items) {
+    for name in candidates::names() {
+        if crate::rank::matches(&items.prefix, name).is_none() {
+            continue;
+        }
+        let found = candidates::of(name);
+        let shared = found.list.len() > 1;
+        // (the text's own import of the name: its candidate is the name here, whatever the default)
+        let bound = importer.header.binding(name).map(|i| i.path.clone());
+        let class = name.starts_with(char::is_uppercase);
+        let first = items.list.len();
+        for (n, c) in found.list.iter().enumerate() {
+            let (package, import) = (c.package(), c.import(name));
+            if let Some(lib) = c.absent {
+                let kind = if class { item_kind::CLASS } else { item_kind::FUNCTION };
+                // (beside the label where the editor shows it there; else the detail's sentence says it)
+                let mark = if items.label_details { format!("needs {}", lib.library) } else { String::new() };
+                let from = From { package: &package, mark: &mark, nth: n + 1 };
+                let enable = (lib.feature != "-")
+                    .then(|| format!("Enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature));
+                items.add_from(name, kind, &index::needs(name, lib), enable, "6", Some(from));
+                continue;
+            }
+            let here = bound.as_deref() == Some(import.as_str());
+            let mark = match (here, &bound) {
+                (true, _) => "imported",
+                (false, None) if c.default && shared => "default",
+                _ => "",
+            };
+            let from = |nth| Some(From { package: &package, mark, nth: if here { 0 } else { nth } });
+            let sort = items.api_sort(c.krate, "3");
+            let own: Vec<&Item> = index::lookup(name).iter().filter(|i| candidates::bare_item(i) && c.has(i)).collect();
+            let mut added = Vec::new();
+            for i in &own {
+                let path = format!("Rust: `{}`", item_path(i.krate, i.module, i.owner, i.rust));
+                let signature = item_signature(i);
+                if items.add_from(name, api_item_kind(i), &signature, Some(path), sort, from(n + 1)).is_some() {
+                    added.push(items.list.len() - 1);
+                }
+            }
+            if own.is_empty() {
+                // (a type the index has no item of: a trait, a class without a constructor)
+                let path = item_path(c.krate, c.module, "", name);
+                let kind = if class { item_kind::CLASS } else { item_kind::VALUE };
+                if items.add_from(name, kind, &path, None, sort, from(n + 1)).is_some() {
+                    added.push(items.list.len() - 1);
+                }
+            }
+            for at in added {
+                let item = &mut items.list[at].0;
+                match (&bound, c.default) {
+                    (Some(_), _) if here => {}
+                    // (another's import makes the name its own in this text: no second import of the name)
+                    (Some(other), _) => note(item, &format!("`{name}` is `{other}` in this file, by its import")),
+                    (None, false) => importer.require(item, &import),
+                    // (the default of a name with other candidates: no import, the list says so)
+                    (None, true) if shared => {}
+                    (None, true) => importer.add_to(item, std::slice::from_ref(&import)),
+                }
+            }
+        }
+        // (the name's candidates together, in their order: ranked as the best of them is)
+        let present: Vec<usize> = (first..items.list.len()).filter(|&at| items.list[at].1.group != ABSENT).collect();
+        let best = present.iter().map(|&at| (items.list[at].1.context, items.list[at].1.group)).min();
+        if let Some((context, group)) = best {
+            for at in present {
+                (items.list[at].1.context, items.list[at].1.group) = (context, group);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1287,16 +1495,16 @@ mod tests {
         let texts = |a: &Json| -> Vec<String> {
             a["edit"]["changes"]["file:///w/src/a.kr"].array().iter().map(|e| e["newText"].str().to_string()).collect()
         };
-        let r = code_actions(&doc, &line(2), &[]);
+        let r = code_actions(&doc, &line(2), &[], &[]);
         assert_eq!(r[0]["title"].str(), "Use `@Kompozable`");
         assert_eq!(texts(&r[0]), ["Kompozable"]);
         assert_eq!(r[1]["title"].str(), "Use KompozR's names throughout the file");
         assert_eq!(texts(&r[1]), ["import dev.kompozr.runtime.Kompozable", "Kompozable"]);
-        let r = code_actions(&doc, &line(0), &["quickfix".to_string()]);
+        let r = code_actions(&doc, &line(0), &["quickfix".to_string()], &[]);
         assert_eq!(texts(&r[0]), ["import dev.kompozr.runtime.Kompozable"]);
-        let r = code_actions(&doc, &line(3), &[]);
+        let r = code_actions(&doc, &line(3), &[], &[]);
         assert!(r.array().is_empty(), "no suggestion: no fix");
-        let r = code_actions(&doc, &line(3), &["source.fixAll".to_string()]);
+        let r = code_actions(&doc, &line(3), &["source.fixAll".to_string()], &[]);
         assert_eq!((r.array().len(), r[0]["kind"].str()), (1, "source.fixAll.kompoz"));
         assert_eq!(texts(&r[0]).len(), 2);
     }
@@ -1318,6 +1526,277 @@ mod tests {
         let got = pick_symbol(&symbols, "padding", "/kompoz-foundation/", "layout::padding", "Modifier").unwrap();
         assert_eq!(got["uri"].str(), "file:///w/crates/core/kompoz-foundation/src/layout/padding.rs");
         assert!(pick_symbol(&symbols, "padding", "/kompoz-text/", "", "").is_none());
+    }
+
+    /// An index of a few libraries: `Image` the table's pick (foundation's; Coil's by its import; the icons' no
+    /// candidate), `MediaInfo` and `Container` outside the prelude in several places (`by-import`), `AsyncImage`
+    /// and vico's `Image` of libraries the package doesn't have.
+    fn shared_names() -> &'static index::Index {
+        let mut ix = index::Index::default();
+        let fragments = [
+            "crate\tkompoz_foundation\n\
+             item\tImage\tImage\tFunction\timage\t\t\tNone\t()\tKOMPOZABLE|NAMED\npackage\tImage\n\
+             item\tImage\tBitmapImage\tFunction\timage\t\t\tNone\t()\tKOMPOZABLE|NAMED\n\
+             param\tbitmap\tbitmap\tImageBitmap\tnone\t\t0\n\
+             item\tColumn\tColumn\tFunction\tlayout\t\t\tNone\t()\tKOMPOZABLE|NAMED\npackage\tColumn\n",
+            "crate\tkompoz_coil\npackage\tImage\nmodule\tImage\trequest\n",
+            "crate\tkompoz_material_icons_extended\npackage\tImage\n",
+            "crate\tkompoz_ui\npackage\tMediaInfo\noutside\tMediaInfo\tmedia_query\n",
+            "crate\tkompoz_media_engine\npackage\tMediaInfo\noutside\tMediaInfo\tengine\n\
+             package\tContainer\noutside\tContainer\tstreaming\noutside\tContainer\tsoftware_video::demux\n",
+        ];
+        for f in fragments {
+            ix.add(Box::leak(format!("kompoz-kotlin-index 1\n{f}").into_boxed_str()), false).unwrap();
+        }
+        ix.add(
+            "kompoz-umbrella-index 1\ncrate\tkompoz\n\
+             library\tkompoz_foundation\tcore\t-\t0\nlibrary\tkompoz_ui\tcore\t-\t0\n\
+             library\tkompoz_coil\tcoil\tcoil\t1\nlibrary\tkompoz_media_engine\tmedia\tmedia\t1\n\
+             library\tkompoz_material_icons_extended\ticons\ticons\t1\nlibrary\tkompoz_vico\tvico\tvico\t1\n\
+             pick\tImage\tkompoz_foundation\n\
+             catalog\tImage\tkompoz_coil\ncatalog\tImage\tkompoz_foundation\ncatalog\tImage\tkompoz_vico\n\
+             catalog\tImage\tkompoz_material_icons_extended\ncatalog\tAsyncImage\tkompoz_vico\n\
+             catalog\tMediaInfo\tkompoz_ui\ncatalog\tMediaInfo\tkompoz_media_engine\n",
+            true,
+        )
+        .unwrap();
+        ix.settle();
+        Box::leak(Box::new(ix))
+    }
+
+    /// A `.kr` document of `text`, translated; the completion at the end of `needle` (`label_details`: the editor
+    /// shows them).
+    fn kr(text: &str) -> Doc {
+        let mut doc = Doc::new("file:///w/src/a.kr", text.to_string(), 1);
+        doc.manifest = Some(std::path::PathBuf::from("/w"));
+        doc.translate(None);
+        doc
+    }
+
+    fn complete(doc: &Doc, needle: &str, label_details: bool) -> Vec<Json> {
+        let at = doc.text.find(needle).unwrap() + needle.len();
+        let support = ItemSupport { snippets: false, label_details };
+        completion(doc, at, None, support, None)["items"].array().to_vec()
+    }
+
+    /// (an item as text: its label, what its label details say, the texts its choosing adds)
+    fn shown(item: &Json) -> (String, String, Vec<String>) {
+        let edits = item["additionalTextEdits"].array().iter().map(|e| e["newText"].str().to_string()).collect();
+        (item["label"].str().to_string(), item["labelDetails"]["description"].str().to_string(), edits)
+    }
+
+    fn entry(label: &str, from: &str, edits: &[&str]) -> (String, String, Vec<String>) {
+        (label.to_string(), from.to_string(), edits.iter().map(|e| e.to_string()).collect())
+    }
+
+    /// (stage 20) A name several items have: each candidate an item of its own with its package, as Android Studio
+    /// lists classes of one name; choosing one adds the import that makes the name its own.
+    #[test]
+    fn completion_of_a_name_several_items_have() {
+        index::with_index(shared_names(), || {
+            // (outside the prelude, the table's `by-import`: every candidate with its import, none the default)
+            let doc = kr("import dev.kompozr.foundation.Column\n\nfun a(info: MediaI) = 1\n");
+            let got: Vec<_> = complete(&doc, "info: MediaI", true).iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [
+                    entry("MediaInfo", "dev.kompozr.media.engine", &["\nimport dev.kompozr.media.engine.MediaInfo"]),
+                    entry("MediaInfo", "dev.kompozr.ui", &["\nimport dev.kompozr.ui.MediaInfo"]),
+                ]
+            );
+            // (two of one crate's modules: by the module)
+            let doc = kr("fun a(c: Contai) = 1\n");
+            let got: Vec<_> = complete(&doc, "Contai", true).iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [
+                    entry(
+                        "Container",
+                        "dev.kompozr.media.engine.software_video.demux",
+                        &["import dev.kompozr.media.engine.software_video.demux.Container\n\n"]
+                    ),
+                    entry(
+                        "Container",
+                        "dev.kompozr.media.engine.streaming",
+                        &["import dev.kompozr.media.engine.streaming.Container\n\n"]
+                    ),
+                ]
+            );
+            // (the table's pick: first, said to be the default, no import; the other with its import; the library the
+            // package doesn't have last, saying what it needs and importing nothing; the icon of the name isn't one)
+            let doc = kr("import dev.kompozr.foundation.Column\n\n@Kompozable\nfun A() {\n    Imag\n}\n");
+            let items = complete(&doc, "Imag", true);
+            let got: Vec<_> = items.iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [
+                    entry("Image", "dev.kompozr.foundation · default", &[]),
+                    entry("Image", "dev.kompozr.foundation · default", &[]),
+                    entry("Image", "dev.kompozr.coil", &["import dev.kompozr.coil.Image\n"]),
+                    entry("Image", "dev.kompozr.vico · needs vico", &[]),
+                ]
+            );
+            // (its overloads are items of their own, as before: each its signature)
+            assert_eq!(items[0]["detail"].str(), "@Kompozable fun Image(bitmap: ImageBitmap)");
+            assert_eq!(items[1]["detail"].str(), "@Kompozable fun Image()");
+            assert_eq!(items[2]["detail"].str(), "kompoz_coil::Image");
+            assert_eq!(items[3]["detail"].str(), "`Image` needs the `vico` library (feature `vico` of `kompoz`)");
+            assert_eq!(items[2]["additionalTextEdits"][0]["range"]["start"]["line"].as_i64(), Some(0));
+            // (a name one item has: imported as before, where the file imports — no mark, it has no other)
+            let got: Vec<_> =
+                complete(&kr("import a.B\n\nfun a() {\n    Colu\n}\n"), "Colu", true).iter().map(shown).collect();
+            assert_eq!(got, [entry("Column", "dev.kompozr.foundation", &["\nimport dev.kompozr.foundation.Column"])]);
+            // (a name only a library the package doesn't have has)
+            let got: Vec<_> = complete(&kr("fun a() {\n    AsyncI\n}\n"), "AsyncI", true).iter().map(shown).collect();
+            assert_eq!(got, [entry("AsyncImage", "dev.kompozr.vico · needs vico", &[])]);
+        });
+    }
+
+    /// (stage 20) A candidate the file imports already is the name there: first, said to be imported, and no
+    /// candidate adds a second import of the name.
+    #[test]
+    fn completion_of_a_name_imported_already() {
+        index::with_index(shared_names(), || {
+            let doc = kr("import dev.kompozr.coil.Image\n\n@Kompozable\nfun A() {\n    Imag\n}\n");
+            let items = complete(&doc, "    Imag", true);
+            let got: Vec<_> = items.iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [
+                    entry("Image", "dev.kompozr.coil · imported", &[]),
+                    entry("Image", "dev.kompozr.foundation", &[]),
+                    entry("Image", "dev.kompozr.foundation", &[]),
+                    entry("Image", "dev.kompozr.vico · needs vico", &[]),
+                ]
+            );
+            let said = items[1]["documentation"]["value"].str();
+            assert!(said.starts_with("`Image` is `dev.kompozr.coil.Image` in this file, by its import"), "{said}");
+            let doc = kr("import dev.kompozr.ui.MediaInfo\n\nfun a(info: MediaI) = 1\n");
+            let got: Vec<_> = complete(&doc, "info: MediaI", true).iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [
+                    entry("MediaInfo", "dev.kompozr.ui · imported", &[]),
+                    entry("MediaInfo", "dev.kompozr.media.engine", &[]),
+                ]
+            );
+        });
+    }
+
+    /// (stage 20) An editor that doesn't show label details (no `labelDetailsSupport`): the package at the start of
+    /// the item's detail, no label details.
+    #[test]
+    fn completion_for_an_editor_without_label_details() {
+        index::with_index(shared_names(), || {
+            let doc = kr("@Kompozable\nfun A() {\n    Imag\n}\n");
+            let items = complete(&doc, "Imag", false);
+            assert!(items.iter().all(|i| i["labelDetails"].is_null()), "{items:?}");
+            let details: Vec<&str> = items.iter().map(|i| i["detail"].str()).collect();
+            assert_eq!(
+                details,
+                [
+                    "dev.kompozr.foundation · default · @Kompozable fun Image(bitmap: ImageBitmap)",
+                    "dev.kompozr.foundation · default · @Kompozable fun Image()",
+                    "dev.kompozr.coil · kompoz_coil::Image",
+                    "dev.kompozr.vico · `Image` needs the `vico` library (feature `vico` of `kompoz`)",
+                ]
+            );
+            assert_eq!(items[2]["additionalTextEdits"][0]["newText"].str(), "import dev.kompozr.coil.Image\n\n");
+        });
+        let with = Json::parse(
+            r#"{"capabilities": {"textDocument": {"completion": {"completionItem":
+            {"snippetSupport": true, "labelDetailsSupport": true}}}}}"#,
+        )
+        .unwrap();
+        assert_eq!(ItemSupport::of(&with), ItemSupport { snippets: true, label_details: true });
+        assert_eq!(ItemSupport::of(&Json::new_object()), ItemSupport::default());
+        let caps = |init: &Json| {
+            crate::server::capabilities(init)["completionProvider"]["completionItem"]["labelDetailsSupport"].as_bool()
+        };
+        assert_eq!((caps(&with), caps(&Json::new_object())), (Some(true), Some(false)));
+    }
+
+    /// (stage 20) The generator's error of a name several items have, and rustc's of a name it doesn't find: one
+    /// quick fix for each candidate, "Import dev.kompozr.x.Name", its import where a completion's goes — among the
+    /// imports in order, or the first of a `kompoz!` block.
+    #[test]
+    fn quick_fixes_importing_the_item_meant() {
+        fn line(n: i64) -> Json {
+            Json::object([
+                ("start", Json::object([("line", n.into()), ("character", 0.into())])),
+                ("end", Json::object([("line", n.into()), ("character", 40.into())])),
+            ])
+        }
+        fn fixes(doc: &Doc, n: i64, rustc: &[Json]) -> Vec<(String, String, i64)> {
+            code_actions(doc, &line(n), &[], rustc)
+                .array()
+                .iter()
+                .map(|a| {
+                    assert_eq!((a["kind"].str(), a["diagnostics"].array().len()), ("quickfix", 1));
+                    let edits = a["edit"]["changes"][doc.uri.as_str()].array();
+                    assert_eq!(edits.len(), 1, "{a:?}");
+                    let line = edits[0]["range"]["start"]["line"].as_i64().unwrap();
+                    (a["title"].str().to_string(), edits[0]["newText"].str().to_string(), line)
+                })
+                .collect()
+        }
+        let fix = |title: &str, text: &str, line: i64| (title.to_string(), text.to_string(), line);
+        index::with_index(shared_names(), || {
+            let doc = kr("import dev.kompozr.foundation.Column\nimport dev.kompozr.runtime.remember\n\n\
+                          fun a(info: MediaInfo) = 1\n");
+            let errors = doc.kotlin_diagnostics();
+            assert!(errors.iter().any(|d| d["message"].str().contains("more than one item")), "{errors:?}");
+            assert_eq!(
+                fixes(&doc, 3, &[]),
+                [
+                    fix("Import dev.kompozr.media.engine.MediaInfo", "import dev.kompozr.media.engine.MediaInfo\n", 1),
+                    fix("Import dev.kompozr.ui.MediaInfo", "\nimport dev.kompozr.ui.MediaInfo", 1),
+                ]
+            );
+            assert!(fixes(&doc, 0, &[]).is_empty(), "no error there");
+            // (a `kompoz!` block without imports: its first line)
+            let text = "fn main() {}\nkompoz! {\n    fun a(info: MediaInfo) = 1\n}\n";
+            let mut block = Doc::new("file:///w/src/main.rs", text.to_string(), 1);
+            block.manifest = Some(std::path::PathBuf::from("/w"));
+            block.translate(None);
+            assert_eq!(
+                fixes(&block, 2, &[]),
+                [
+                    fix(
+                        "Import dev.kompozr.media.engine.MediaInfo",
+                        "    import dev.kompozr.media.engine.MediaInfo\n\n",
+                        2
+                    ),
+                    fix("Import dev.kompozr.ui.MediaInfo", "    import dev.kompozr.ui.MediaInfo\n\n", 2),
+                ]
+            );
+            // (rustc's "cannot find" of a name some package has: the candidates that aren't the name's default; not
+            // another error's, not a name imported already)
+            let doc = kr("@Kompozable\nfun A() {\n    Image()\n}\n");
+            let rustc = |code: &str| {
+                Json::object([
+                    ("range", doc.lines.range(&doc.text, 26, 31)),
+                    ("severity", 1.into()),
+                    ("source", "rustc".into()),
+                    ("code", code.into()),
+                    ("message", "cannot find function `Image` in this scope".into()),
+                ])
+            };
+            assert_eq!(&doc.text[26..31], "Image");
+            assert_eq!(
+                fixes(&doc, 2, &[rustc("E0425")]),
+                [fix("Import dev.kompozr.coil.Image", "import dev.kompozr.coil.Image\n\n", 0)]
+            );
+            assert!(fixes(&doc, 2, &[rustc("E0308")]).is_empty());
+            let imported = kr("import dev.kompozr.coil.Image\n\n@Kompozable\nfun A() {\n    Image()\n}\n");
+            let d = Json::object([
+                ("range", imported.lines.range(&imported.text, 57, 62)),
+                ("source", "rustc".into()),
+                ("code", "E0425".into()),
+                ("message", "cannot find function `Image` in this scope".into()),
+            ]);
+            assert!(fixes(&imported, 4, &[d]).is_empty());
+        });
     }
 
     fn labels(list: &Json) -> Vec<String> {

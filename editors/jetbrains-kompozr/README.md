@@ -15,7 +15,11 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
   semantic tokens.
 - **KompozR's own names**: the Kotlin imports KompozR's names from `dev.kompozr.<crate>` (`kompoz-material3`'s
   from `dev.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
-  after `@`) adds its import to a `.kr` file; an `import` line is completed package by package; snippets write a
+  after `@`) adds its import to a `.kr` file; an `import` line is completed package by package; a name several
+  packages have (`Image`: the foundation's, Coil's) is listed once for each, its package beside it, the one the
+  name alone means first (`default`, no import), the others adding the import that makes the name theirs, and the
+  error of such a name with no default (`MediaInfo`) has a quick fix (Alt+Enter) for each, "Import
+  dev.kompozr.ui.MediaInfo"; snippets write a
   `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
   quick fixes (Alt+Enter) write KompozR's, one by one or the whole file at once.
 - **Previews**: the KompozR Previews tool window (on the right; Tools, Show KompozR Previews) shows the selected
