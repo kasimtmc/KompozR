@@ -2,7 +2,7 @@
 //! `String` → `impl Into<String>`, a function type → `impl Fn(…) -> R + 'static`; and the generator's own view of a
 //! type ([`Ty`]).
 
-use super::resolve::{FunTy, LInfo, Ty};
+use super::resolve::{FunTy, IntConversion, IntTy, LInfo, Ty, int_conversion};
 use super::{Gen, last_segment, respan};
 use crate::ast::*;
 use crate::index::LambdaKind;
@@ -170,7 +170,12 @@ impl Gen<'_, '_> {
                     "String" | "CharSequence" => Ty::String,
                     "Unit" => Ty::Unit,
                     "Any" if args.is_empty() => Ty::Named("Rc".into(), vec![Ty::named("KtObject")]),
-                    "Short" | "Byte" | "UInt" | "ULong" | "UShort" | "UByte" => Ty::OtherInt,
+                    "Short" => Ty::OtherInt(IntTy::I16),
+                    "Byte" => Ty::OtherInt(IntTy::I8),
+                    "UInt" => Ty::OtherInt(IntTy::U32),
+                    "ULong" => Ty::OtherInt(IntTy::U64),
+                    "UShort" => Ty::OtherInt(IntTy::U16),
+                    "UByte" => Ty::OtherInt(IntTy::U8),
                     "List" | "Collection" | "Iterable" | "Array" => Ty::List(Box::new(first())),
                     // ((stage 14 LISTS) Kotlin's mutable collections: kt's shared ones, Kotlin's references)
                     "MutableList" | "ArrayList" => Ty::Named("MutableList".into(), vec![first()]),
@@ -189,7 +194,7 @@ impl Gen<'_, '_> {
                     "MutableCollection" | "MutableIterable" => Ty::Named("MutableList".into(), vec![first()]),
                     "IntArray" => Ty::List(Box::new(Ty::Int)),
                     // ((stage 16) a file's bytes, FileKit's: Rust's `Vec<u8>`)
-                    "ByteArray" => Ty::List(Box::new(Ty::OtherInt)),
+                    "ByteArray" => Ty::List(Box::new(Ty::OtherInt(IntTy::U8))),
                     "FloatArray" => Ty::List(Box::new(Ty::Float)),
                     "Set" => Ty::Set(Box::new(first())),
                     "Map" => Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
@@ -640,6 +645,24 @@ impl Gen<'_, '_> {
         if c.is_dyn() { quote_spanned!(span=> ::std::rc::Rc<dyn #i #g>) } else { quote_spanned!(span=> #i #g) }
     }
 
+    /// (stage 20) A value `v` of the integer type `from` as one of the integer type `to`, as [`int_conversion`] says:
+    /// as it is, through Rust's `as` where every value or every bit is kept, else checked (`kt::exact`, Kotlin's
+    /// `ArithmeticException` for a value that doesn't fit); none if either isn't an integer type.
+    pub(crate) fn int_convert(&self, v: TokenStream, from: &Ty, to: &Ty, span: Span) -> Option<TokenStream> {
+        let t = self.rust_of_ty(to, span);
+        Some(match int_conversion(from, to)? {
+            IntConversion::Same => v,
+            IntConversion::Exact => {
+                let v = super::cast_operand(v);
+                quote_spanned!(span=> (#v as #t))
+            }
+            IntConversion::Checked => {
+                let kt = self.kt(span);
+                quote_spanned!(span=> #kt::exact::<#t, _>(#v))
+            }
+        })
+    }
+
     /// A type the generator inferred, as Rust's (for a function's result it wasn't written for).
     pub(crate) fn rust_of_ty(&self, ty: &Ty, span: Span) -> TokenStream {
         let kt = self.kt(span);
@@ -647,6 +670,10 @@ impl Gen<'_, '_> {
             Ty::Unit => quote_spanned!(span=> ()),
             Ty::Int => quote_spanned!(span=> i32),
             Ty::Long => quote_spanned!(span=> i64),
+            Ty::OtherInt(i) => {
+                let i = proc_macro2::Ident::new(i.rust(), span);
+                quote_spanned!(span=> #i)
+            }
             Ty::Float => quote_spanned!(span=> f32),
             Ty::Double => quote_spanned!(span=> f64),
             Ty::Bool => quote_spanned!(span=> bool),

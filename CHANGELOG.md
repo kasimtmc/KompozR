@@ -471,6 +471,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   modules an import may name is one rule now (`kompoz_api_index::importable_module`), which the front end and the
   catalog's lists of a library's submodules both follow: the catalog gives the Kotlin form of the submodules whose
   names the prelude reaches too (`dev.kompozr.material3.carousel`, `dev.kompozr.navigation3.scene`, …).
+- Kotlin: a `u64` read from Rust and given back to a Rust method lost its high bits (Konrul's
+  `TextButton(onClick = { app.respond(prompt.requestId, true) })` gave `respond` `0x1` for `(1 << 62) | 1`). Every
+  property of another of Rust's integer types was read as Kotlin's `Int` through `as i32`, and an `Int` given to an
+  integer parameter of another type through `as`: a `u64`, `u32`, `usize` or `i128` was cut to 32 bits on the way.
+  Each of Rust's integer types is now kept as its own (`u64` Kotlin's `ULong`, `u32` `UInt`, `u8` `UByte`, `i16`
+  `Short`, …; `usize` and `isize` the API's `Int`s; `i64` stays `Long`), from a property, a method's result, a
+  lambda's parameter, a `?.` chain; where it meets another integer type — an argument, a declared local, a function's
+  result, arithmetic, `?:`, `+=` — it is converted through `as` only where every value fits or both are as wide (the
+  bits kept, as `toLong()`/`toULong()` keep them: an ARGB color's `Int`), and checked elsewhere (`kt::exact`: a value
+  that doesn't fit throws Kotlin's `ArithmeticException`, a `usize` beyond `Int`'s range read as an `Int`, a negative
+  `Int` given to a `usize`); two integers of different types compare by their values (through `i128`). A `u`
+  literal too wide for `UInt` is a `ULong`, as Kotlin's; `ushr` of a `Long` shifts its 64 bits (it shifted 32);
+  Kotlin's `toUByte()`, `toUShort()`, `toUInt()` and `toULong()` are there; a function's inferred result of such a
+  type is that type (it was `_`). The guide's Kotlin chapter says how the types map.
 
 ## [0.4.0] - 2026-12-22
 

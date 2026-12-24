@@ -212,6 +212,25 @@ impl Gen<'_, '_> {
             (None, None) if want.result => self.fun.result.clone(),
             (None, None) => None,
         };
+        // ((stage 20) an integer of another integer type than the result's — `fun id(): Long = prompt.requestId` of a
+        // `u64`, `fun lines(): Int = layout.lineCount` of a `usize` —: converted as `int_convert` does, never cut
+        // silently; an `Int` literal is of the result's type as it is)
+        if let Some(to) = target.as_ref().map(Ty::non_null)
+            && !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int)
+            && let from = self.peek_ty(e)
+            && from != to
+            && int_conversion(&from, &to).is_some()
+        {
+            let out = self.expr(e);
+            let from = out.ty.clone();
+            let v = self.finish(out, Want { some: false, ..want }, e.loc);
+            let span = self.span(e.loc);
+            let v = match self.int_convert(v.clone(), &from, &to, span) {
+                Some(c) => c,
+                None => v,
+            };
+            return if want.some { quote_spanned!(span=> ::core::option::Option::Some(#v)) } else { v };
+        }
         // ((stage 20) a `MutableState<T>` where a `State<T>` is to be — the function's result, `return mutableStateOf(x)`
         // —: Kotlin's subtype, converted)
         let to_state = matches!(&target, Some(Ty::Named(t, _)) if t == "State");
@@ -937,10 +956,6 @@ impl Gen<'_, '_> {
                 let g = ident(own.rust, span);
                 return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
             }
-            // (another of Rust's integer types read as Kotlin's `Int`: a buffer's `length` in `edit { … }`)
-            if ty == Ty::OtherInt {
-                return Out::plain(quote_spanned!(span=> (#r.#m() as i32)), Ty::Int);
-            }
             // ((stage 17 K11) a property of a Rust name a function of the receiver's has too: through its type)
             if item.receiver == crate::index::Receiver::Ref
                 && let Some(t) = self.shadowed_owner(&recv.ty, item)
@@ -1151,8 +1166,11 @@ impl Gen<'_, '_> {
                 }
             }
             NumberKind::Long => (format!("{prefix}{digits}_i64"), Ty::Long),
-            NumberKind::UInt => (format!("{prefix}{digits}_u32"), Ty::OtherInt),
-            NumberKind::ULong => (format!("{prefix}{digits}_u64"), Ty::OtherInt),
+            // (Kotlin's `u` literal a `UInt`, a `ULong` when it doesn't fit, as Kotlin's)
+            NumberKind::UInt if u32::from_str_radix(&digits, n.radix).is_ok() => {
+                (format!("{prefix}{digits}_u32"), Ty::OtherInt(IntTy::U32))
+            }
+            NumberKind::UInt | NumberKind::ULong => (format!("{prefix}{digits}_u64"), Ty::OtherInt(IntTy::U64)),
             NumberKind::Float => {
                 let d = if digits.starts_with('.') { format!("0{digits}") } else { digits.clone() };
                 (format!("{d}_f32"), Ty::Float)
@@ -1515,11 +1533,8 @@ impl Gen<'_, '_> {
             let g = ident(own.rust, mspan);
             return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
         }
-        // (another of Rust's integer types — a `TextRange`'s `start`, a buffer's `length`, `usize`s — read as Kotlin's
-        // `Int`, which the property is there: its arithmetic and comparisons with Kotlin's numbers as Kotlin's)
-        if ty == Ty::OtherInt {
-            return Out::plain(quote_spanned!(span=> (#r.#m() as i32)), Ty::Int);
-        }
+        // ((stage 20) another of Rust's integer types — a `TextRange`'s `start`, a buffer's `length`, a struct's `u64`
+        // — read as that type, every bit kept: converted where it meets another number, see `int_convert`)
         // ((stage 14 WPD) a property Rust lends of a generic holder's values (`key: &T`, `backStack: &[K]`): Kotlin's
         // value of it, owned)
         if let Some(item) = found
@@ -1736,6 +1751,13 @@ impl Gen<'_, '_> {
         // ((stage 17 K10) a map's key of a class where it holds its open class's shared objects: that object)
         let key = self.map_key_ty(&recv.ty);
         let args: Vec<TokenStream> = indices.iter().map(|i| self.held_value(i, key.clone())).collect();
+        // ((stage 20) a list's or a text's index of another of Rust's integer types — `items[state.index]` of a
+        // `usize` —: Kotlin's `Int` index, checked as `int_convert` does)
+        let args: Vec<TokenStream> = if key.is_none() {
+            args.into_iter().zip(indices).map(|(a, i)| self.int_index(a, i, span)).collect()
+        } else {
+            args
+        };
         match &recv.ty {
             Ty::Map(_, v) => {
                 let v = (**v).clone();
@@ -1755,6 +1777,19 @@ impl Gen<'_, '_> {
                 let el = t.element();
                 Out::plain(quote_spanned!(span=> #kt::KtList::get(&#r, #(#args),*)), el)
             }
+        }
+    }
+
+    /// (stage 20) A list's or a text's index `a` (written as `e`) as Kotlin's `Int` its `get` and `set` take: one of
+    /// another of Rust's integer types (`items[state.index]` of a `usize`) converted as `int_convert` does, checked.
+    pub(crate) fn int_index(&mut self, a: TokenStream, e: &Expr, span: Span) -> TokenStream {
+        let from = self.peek_ty(e);
+        if !matches!(from, Ty::OtherInt(_)) {
+            return a;
+        }
+        match self.int_convert(a.clone(), &from, &Ty::Int, span) {
+            Some(ts) => ts,
+            None => a,
         }
     }
 
@@ -2375,7 +2410,11 @@ impl Gen<'_, '_> {
                     return Out::plain(ts, Ty::Map(k, v));
                 }
                 let (a, b) = self.numeric_operands(lhs, rhs);
-                let ty = if a.ty == Ty::Unknown || (b.ty.is_float() && !a.ty.is_float()) {
+                // ((stage 20) a literal and another of Rust's integers, `1 + id`: of the other's type)
+                let ty = if a.ty == Ty::Unknown
+                    || (b.ty.is_float() && !a.ty.is_float())
+                    || (a.kind == OutKind::IntLit && matches!(b.ty, Ty::OtherInt(_)))
+                {
                     b.ty.clone()
                 } else {
                     a.ty.clone()
@@ -2437,7 +2476,14 @@ impl Gen<'_, '_> {
     fn typed_operands(&mut self, lhs: &Expr, rhs: &Expr, values: bool) -> (Out, Out) {
         let lt = self.peek_ty(lhs);
         let rt = self.peek_ty(rhs);
-        let wider = wider_number(&lt, &rt);
+        // ((stage 20) two integers of other types compared — a `usize` with an `Int`, a `ULong` with a `Long` —: as
+        // `i128`, which holds both, no value cut; a literal not negative is of the other's type as it is)
+        let literal = |e: &Expr| matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int);
+        let wider = if !values && (matches!(lt, Ty::OtherInt(_)) || matches!(rt, Ty::OtherInt(_))) {
+            compared_ints(&lt, &rt).filter(|_| !literal(lhs) && !literal(rhs))
+        } else {
+            wider_number(&lt, &rt)
+        };
         let a = self.operand(lhs, rt.is_float(), values, &lt, wider.as_ref());
         let b = self.operand(rhs, lt.is_float(), values, &rt, wider.as_ref());
         (a, b)
@@ -2467,6 +2513,11 @@ impl Gen<'_, '_> {
             ),
         };
         match wider {
+            // ((stage 20) an integer of another integer type: as `int_convert` makes it, checked where not every value
+            // fits — a `usize` in an `Int`'s arithmetic)
+            Some(w) if w != ty && int_conversion(ty, w).is_some() => {
+                Out::plain(self.int_convert(ts, ty, w, span).expect("integers"), w.clone())
+            }
             Some(w) if w != ty && ty.is_number() => {
                 let t = self.rust_of_ty(w, span);
                 // (the operand parenthesized: `label.size.width / 2` converted whole, as Kotlin's Int division then
@@ -2532,6 +2583,22 @@ impl Gen<'_, '_> {
         }
         let awaits = self.awaits;
         let b = self.value(rhs);
+        // ((stage 20) integers of two types — `prompt?.count ?: -1` of a `usize` and an `Int` —: both of the type
+        // their arithmetic is, as `int_convert` makes them (a literal not negative is of the other's type as it is))
+        let rt = self.peek_ty(rhs);
+        let (a, b, ty) = match wider_number(&ty, &rt) {
+            Some(w)
+                if !matches!(&rhs.kind, ExprKind::Number(n) if n.kind == NumberKind::Int)
+                    && int_conversion(&ty, &w).is_some()
+                    && int_conversion(&rt, &w).is_some() =>
+            {
+                let v = self.fresh("v", span);
+                let to_w = self.int_convert(quote!(#v), &ty, &w, span).expect("integers");
+                let b = self.int_convert(b, &rt, &w, span).expect("integers");
+                (quote_spanned!(span=> ::core::option::Option::map(#a, |#v| #to_w)), b, w)
+            }
+            _ => (a, b, ty),
+        };
         // (`b` suspends: Kotlin's `?:` is no function, it suspends with the coroutine)
         if self.in_async && self.awaits > awaits {
             let at = self.awaited(None, loc);
@@ -2580,7 +2647,17 @@ impl Gen<'_, '_> {
                     "xor" => quote_spanned!(span=> (#a ^ #b)),
                     "shl" => quote_spanned!(span=> (#a << #b)),
                     "shr" => quote_spanned!(span=> (#a >> #b)),
-                    _ => quote_spanned!(span=> ((#a as u32 >> #b) as i32)),
+                    // (an unsigned shift: through the unsigned type as wide — a `Long`'s 64 bits, not 32 —; an
+                    // unsigned type's own `>>`)
+                    _ => match &ty {
+                        Ty::Long => quote_spanned!(span=> ((#a as u64 >> #b) as i64)),
+                        Ty::OtherInt(IntTy::I8) => quote_spanned!(span=> ((#a as u8 >> #b) as i8)),
+                        Ty::OtherInt(IntTy::I16) => quote_spanned!(span=> ((#a as u16 >> #b) as i16)),
+                        Ty::OtherInt(IntTy::Isize) => quote_spanned!(span=> ((#a as usize >> #b) as isize)),
+                        Ty::OtherInt(IntTy::I128) => quote_spanned!(span=> ((#a as u128 >> #b) as i128)),
+                        Ty::OtherInt(_) => quote_spanned!(span=> (#a >> #b)),
+                        _ => quote_spanned!(span=> ((#a as u32 >> #b) as i32)),
+                    },
                 };
                 Out::plain(ts, ty)
             }
@@ -2664,7 +2741,8 @@ impl Gen<'_, '_> {
                 NumberKind::Long => Ty::Long,
                 NumberKind::Float => Ty::Float,
                 NumberKind::Double => Ty::Double,
-                _ => Ty::OtherInt,
+                NumberKind::UInt if u32::from_str_radix(&n.digits(), n.radix).is_ok() => Ty::OtherInt(IntTy::U32),
+                _ => Ty::OtherInt(IntTy::U64),
             },
             ExprKind::String(_) => Ty::String,
             ExprKind::Char(_) => Ty::Char,
@@ -3241,9 +3319,7 @@ impl Gen<'_, '_> {
         if let Some(o) = recv.owner()
             && let Some(i) = property.or_else(|| members_called(o, name).find(|i| call || i.params.is_empty()))
         {
-            // (a property of another of Rust's integer types is read as Kotlin's `Int`: see `property_read`)
-            let t = owner_arg_ret(recv, i.ret);
-            return if !call && t == Ty::OtherInt { Ty::Int } else { t };
+            return owner_arg_ret(recv, i.ret);
         }
         if let Some(f) = self.file.extension_of_kind(name, recv.owner(), !call) {
             return f.ret.clone();
@@ -3760,7 +3836,7 @@ pub(crate) fn choose_overload(
                         Ty::Int => !any_float,
                         Ty::Long => long,
                         // (an offset's `usize`: Kotlin's Int there — `TextRange(0, 3)`)
-                        Ty::OtherInt => !any_float && !long,
+                        Ty::OtherInt(_) => !any_float && !long,
                         Ty::Named(n, _) if exact => *given == Ty::Unknown || given.owner() == Some(n.as_str()),
                         _ => true,
                     }
@@ -3848,8 +3924,31 @@ fn fill_unknown(t: Ty, with: &Ty) -> Ty {
 
 /// The wider of two known number types, when they differ (Kotlin's arithmetic gives it).
 pub(crate) fn wider_number(a: &Ty, b: &Ty) -> Option<Ty> {
+    // ((stage 20) another of Rust's integers: a `Byte`, a `Short`, their unsigned kinds and the API's `usize` and
+    // `isize` `Int`s are Kotlin's `Int` in its arithmetic (`length - 1` an `Int`, -1 for an empty text, as
+    // Kotlin's), a `Long` next to a `Long`; two of them, the one that holds the other's values; `UInt`, `ULong`,
+    // `i128` and `u128` don't mix with `Int` and `Long`, as in Kotlin (a literal next to one is of its type))
+    if let (Ty::OtherInt(x), Ty::OtherInt(y)) = (a, b) {
+        if x == y {
+            return None;
+        }
+        return match (int_conversion(a, b), int_conversion(b, a)) {
+            (Some(IntConversion::Exact), _) => Some(b.clone()),
+            (_, Some(IntConversion::Exact)) => Some(a.clone()),
+            _ => None,
+        };
+    }
+    let as_int = |t: &Ty| match t {
+        Ty::OtherInt(IntTy::I8 | IntTy::I16 | IntTy::U8 | IntTy::U16 | IntTy::Usize | IntTy::Isize) => Some(Ty::Int),
+        Ty::OtherInt(_) => None,
+        t => Some(t.clone()),
+    };
+    if let (Ty::OtherInt(_), Ty::Int | Ty::Long) | (Ty::Int | Ty::Long, Ty::OtherInt(_)) = (a, b) {
+        let (a2, b2) = (as_int(a)?, as_int(b)?);
+        return Some(if a2 == Ty::Long || b2 == Ty::Long { Ty::Long } else { Ty::Int });
+    }
     let rank = |t: &Ty| match t {
-        Ty::Int => Some(1),
+        Ty::Int | Ty::OtherInt(_) => Some(1),
         Ty::Long => Some(2),
         Ty::Float => Some(3),
         Ty::Double => Some(4),
@@ -3861,6 +3960,14 @@ pub(crate) fn wider_number(a: &Ty, b: &Ty) -> Option<Ty> {
     }
     // (a Long and a Float make a Float, as Kotlin's)
     Some(if ra > rb { a.clone() } else { b.clone() })
+}
+
+/// (stage 20) The type two integers of different types are compared as, one of them another of Rust's integer types
+/// (a `usize` and an `Int`, a `ULong` and a `Long`): `i128`, which holds the values of both (none for an `i128` or
+/// a `u128`, compared as they are, or for what isn't an integer).
+fn compared_ints(a: &Ty, b: &Ty) -> Option<Ty> {
+    let wide = |t: &Ty| matches!(t, Ty::OtherInt(IntTy::I128 | IntTy::U128));
+    (a != b && int_conversion(a, b).is_some() && !wide(a) && !wide(b)).then_some(Ty::OtherInt(IntTy::I128))
 }
 
 /// The integer literal an expression is (`2`, `-2`).
