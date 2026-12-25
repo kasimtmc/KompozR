@@ -543,8 +543,8 @@ doc	engine		release	Frees every engine resource. Idempotent; nothing is reported
 doc	software_video::presenter	SoftwareVideo	release	Stops decoding and lets the decoder, the source and the frames waiting go (the frame on the output stays until the output is cleared). Nothing is told after it returns.
 doc	software_video::sound::player	SoftwareSound	release	Stops: the thread ends, the device closes.
 doc	test_engine	TestSession	released	Whether it was released.
-doc	downloads		remove	Stops `uri`'s download if it runs, and deletes what was stored.
-doc	downloads	MediaDownloads	remove	Stops `uri`'s download if it runs, and deletes what was stored.
+doc	downloads		remove	Stops `uri`'s download if it runs, and deletes what was stored: from its return, out of the list and never played from the device.
+doc	downloads	MediaDownloads	remove	Stops `uri`'s download if it runs, and deletes what was stored. From its return (on the main thread) the download is out of the list and a player opened plays nothing stored of it, though its files may still be being deleted (Android's Media3 removes them on a thread of its own).
 doc	types	PlaybackStats	rendered_frames	Video frames shown.
 doc	state	MediaPlaybackState	repeat_mode	What happens at the end of an item; `RepeatMode.ONE` is `loop`.
 doc	audio	EffectsProcessor	reset	A flush (a seek): the filters' history belongs to the media left behind.
