@@ -1317,7 +1317,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - VS Code: the extension is tested with its unit tests; its highlighting, completion (shared names with their
   packages, imports added) and quick fixes were used in a running VS Code (2026-12-25); its notifications have not
   been seen there.
-- Kate: the routing of `.kr` files to the KompozR highlighting has not been verified in a running Kate.
+- Kate: `kompoz-lsp --kate`'s highlighting of `.kr` files and the server's completion were used in a running Kate
+  (2026-12-25).
 - kompoz-lsp: (stage 20) completion gives the 150 best matches of what is typed and has the editor ask again as
   more is typed (`isIncomplete`). It doesn't offer the prelude's types that have no function or constructor of
   their name: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (written out, they work, and need no
