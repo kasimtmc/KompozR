@@ -625,6 +625,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   notice annotations of its job (`kompoz-budget`), kept by GitHub with the run; a later run reads them back through
   the API (`xtask/src/budget_history.rs`, `gh api`; the linux and ci-times jobs read `actions` and `checks`). One
   loaded runner never fails CI; where the history can't be read, an excess stays a warning.
+- CI's `macos` job (about two hours) is split, like Windows: `macos-tests` runs the tests in three shards (showcase;
+  kompoz and kompoz-gpu; the rest) and `macos-display` the real windows (Accessibility, VoiceOver, the WebView, the
+  file panels, the native video layer), each building once. The macOS work takes about 27 minutes of wall time;
+  `cargo xtask affected` and `xtask/ci-times.txt` name the two jobs.
 - An APK-size budget: the counter's release APK for arm64-v8a, built by the kompoz tool with Gradle and without it,
   each held to its `apk` line (the bytes CI measured plus 3%, a failure past it where the line was measured, as the
   binary size is). `cargo xtask budgets --apk [--update]`; CI's android job runs it after the showcase's APKs and puts
