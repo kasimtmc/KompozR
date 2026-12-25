@@ -228,7 +228,6 @@ doc	indication	IndicationNode	new	A node made already (a design system's node a 
 doc	text::input::input_transformation		InputTransformation	The companion (Compose's `InputTransformation.Companion`): an input transformation changing nothing, on which `InputTransformation.maxLength(…)`, `.byValue(…)`, `.allCaps(…)` are called.
 doc	text::input::input_transformation		input_transformation	An input transformation from `transform` (Kotlin's SAM constructor `InputTransformation { … }`, a lambda given where an input transformation goes — `maxLength(10).then { … }`).
 doc	text::input::tracked_range	ExpandPolicy	InsideOnly	Text inserted at its start or end goes outside it.
-doc	lazy::layout::interval	Interval	new	Panics, as Compose's precondition throws, on a negative start or an empty interval.
 doc	text::selection::registrar		InvalidSelectableId	An id no selectable has (Compose's SelectionRegistrar.InvalidSelectableId).
 doc	basic_marquee	MarqueeDefaults	Iterations	How many times it scrolls by (Compose's `Iterations`).
 doc	content	TransferableContentSource	Keyboard	An input method (the soft keyboard) committed it.
@@ -1364,6 +1363,7 @@ doc	external_surface	AndroidSurface	new	A surface of these handles (an engine's:
 doc	layout::padding	PaddingValues	new	Each side its own, start and end mirrored right to left (Compose's `PaddingValues(start, top, end, bottom)`). Panics on a negative side.
 doc	layout::window_insets	WindowInsets	new	Each side its own, in pixels (Compose's `WindowInsets(left, top, right, bottom)` of Ints).
 doc	lazy::grid::state	LazyGridState	new	A state scrolled to item `firstVisibleItemIndex`, `firstVisibleItemScrollOffset` px into its line.
+doc	lazy::layout::interval	Interval	new	Panics, as Compose's precondition throws, on a negative start or an empty interval.
 doc	lazy::list::state	LazyListState	new	A state scrolled to item `firstVisibleItemIndex`, `firstVisibleItemScrollOffset` px into it.
 doc	lazy::staggeredgrid::state	LazyStaggeredGridState	new	A state scrolled to item `initialFirstVisibleItemIndex`, `initialFirstVisibleItemOffset` px into it.
 doc	pager::state	PagerState	new	A state at `currentPage`, of the pages `pageCount` tells.

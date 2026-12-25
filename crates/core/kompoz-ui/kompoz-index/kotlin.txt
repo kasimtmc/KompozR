@@ -2056,7 +2056,7 @@ item	currentValueOf	current_value_of	Method	node::layout_node	LayoutNode		Ref	T
 param	local	local	&'static KompozitionLocal<T>	none		0
 item	cursor	cursor	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	icon	icon	PointerIcon	none		0
-field	cursorBlinkInterval	cursor_blink_interval	platform	ViewConfiguration	Option<Duration>
+field	cursorBlinkInterval	cursor_blink_interval	platform	ViewConfiguration	Option<std::time::Duration>
 item	cursorRect	cursor_rect	Method	platform_text_layout	PlatformTextLayout		Ref	Rect	REACHABLE
 param	offset	offset	usize	none		0
 item	custom	custom	Function	alignment	Alignment		None	Alignment	REACHABLE
@@ -2216,9 +2216,9 @@ item	displayMetrics	display_metrics	Method	configuration	Resources		Ref	DisplayM
 item	dispose	dispose	Method	layout::subcompose	PrecomposedSlotHandle		Ref	()	
 item	dispose	dispose	Method	text_input	TextInputSession		Ref	()	REACHABLE
 field	doubleClickArea	double_click_area	platform	ViewConfiguration	Option<Size>
-field	doubleTapMinTime	double_tap_min_time	platform	ViewConfiguration	Duration
+field	doubleTapMinTime	double_tap_min_time	platform	ViewConfiguration	std::time::Duration
 item	doubleTapMinTimeMillis	double_tap_min_time_millis	Method	platform	ViewConfiguration		Ref	i64	REACHABLE
-field	doubleTapTimeout	double_tap_timeout	platform	ViewConfiguration	Duration
+field	doubleTapTimeout	double_tap_timeout	platform	ViewConfiguration	std::time::Duration
 item	doubleTapTimeoutMillis	double_tap_timeout_millis	Method	platform	ViewConfiguration		Ref	i64	REACHABLE
 item	down	down	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
 item	downcastRef	downcast_ref	Method	layout::modifiers	dyn LayoutIdKey		Ref	Option<&T>	TURBOFISH
@@ -3546,7 +3546,7 @@ field	locales	locales	configuration	ConfigurationValues	AndroidLocaleList
 item	locals	locals	Method	window::application	WindowRequest		Ref	MutableState<KompozitionLocalContext>	REACHABLE
 item	locationChanged	location_changed	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	path	path	&str	none		0
-field	longPressTimeout	long_press_timeout	platform	ViewConfiguration	Duration
+field	longPressTimeout	long_press_timeout	platform	ViewConfiguration	std::time::Duration
 item	longPressTimeoutMillis	long_press_timeout_millis	Method	platform	ViewConfiguration		Ref	i64	REACHABLE
 item	lookaheadConstraints	lookahead_constraints	Method	layout::lookahead	ApproachMeasureScope		Ref	Constraints	
 item	lookaheadScopeCoordinates	lookahead_scope_coordinates	Method	layout::lookahead		LookaheadScope	Ref	LayoutCoordinates	
@@ -6261,6 +6261,10 @@ type	PermissionStatus	PermissionStatus
 type	PinnableContainer.PinnedHandle	PinnedHandle
 type	Placeable.PlacementScope	PlacementScope
 type	TraversableNode.Companion.TraverseDescendantsAction	TraversalDecision
+type	UiMediaScope.KeyboardKind	KeyboardKind
+type	UiMediaScope.PointerPrecision	PointerPrecision
+type	UiMediaScope.Posture	Posture
+type	UiMediaScope.ViewingDistance	ViewingDistance
 type	UserDirectory	UserDirectory
 type	WindowFullscreen	WindowFullscreen
 type	WindowManager.LayoutParams	WindowManagerLayoutParams
@@ -6655,7 +6659,6 @@ package	KeyInputNode
 package	KeyModifiers
 package	KeyShortcut
 package	KeyboardCapitalization
-package	KeyboardKind
 package	KeyboardType
 package	KompozHost
 package	KompozWindow
@@ -6816,13 +6819,11 @@ package	PointerInputChange
 package	PointerInputModifierNode
 package	PointerInputScope
 package	PointerKeyboardModifiers
-package	PointerPrecision
 package	PointerType
 package	Popup
 package	PopupPositionProvider
 package	PopupPositionProviderAtPosition
 package	PopupProperties
-package	Posture
 package	PrecomposedSlotHandle
 package	PredictiveBackHandler
 package	PreviewParameterProvider
@@ -6929,7 +6930,6 @@ package	VelocityTracker1D
 package	VerticalAlignmentLine
 package	VerticalRuler
 package	ViewConfiguration
-package	ViewingDistance
 package	WheelScrollAmount
 package	Window
 package	WindowBehavior
@@ -8829,10 +8829,13 @@ module	ClipboardChangedEffect	clipboard_watch
 module	ClipboardWatchSupport	clipboard_watch
 module	CollectionPreviewParameterProvider	tooling::preview
 module	ColorPainter	draw::painter
+module	Configuration	configuration
+module	Context	configuration
 module	CustomAccessibilityAction	semantics
 module	DefaultAlpha	draw
 module	DisplayFrame	display_list
 module	DisplayList	display_list
+module	DisplayMetrics	configuration
 module	DragAndDropEvent	draganddrop
 module	DragAndDropTarget	draganddrop
 module	DragAndDropTransferAction	draganddrop
@@ -8842,6 +8845,7 @@ module	FirstBaseline	layout
 module	FocusRequester	focus
 module	FrameWindowScope	window::application
 module	FullscreenEffect	window::fullscreen
+module	HorizontalAlignment	alignment
 module	HostHandle	host
 module	IdleScope	idle
 module	IdleWorkQueue	idle
@@ -8892,6 +8896,7 @@ module	LocalWindowFullscreen	window::fullscreen
 module	LocalWindowInfo	platform
 module	LookaheadScope	layout
 module	LoremIpsum	tooling::preview
+module	ManifestPermission	permissions
 module	Measurable	layout
 module	MeasurePolicy	layout
 module	MeasureResult	layout
@@ -8916,13 +8921,16 @@ module	Painter	draw::painter
 module	PaintingStyle	draw
 module	Path	draw::vector
 module	PermissionState	permissions
+module	PermissionStatus	permissions
 module	Permissions	permissions
 module	Placeable	layout
+module	PlacementScope	layout
 module	PointerInputScope	input
 module	PopupPositionProvider	window
 module	Posture	media_query
 module	PrecomposedSlotHandle	layout
 module	PredictiveBackHandler	back
+module	Resources	configuration
 module	Role	semantics
 module	SecondInstance	single_instance
 module	SecondInstanceHandler	single_instance
@@ -8942,7 +8950,11 @@ module	TextGranularity	platform_text_layout
 module	TextInputService	text_input
 module	TextInputSession	text_input
 module	TransformOrigin	layout
+module	UserDirectory	user_dirs
 module	VectorPainter	draw::painter
+module	VerticalAlignment	alignment
+module	WindowFullscreen	window::fullscreen
+module	WindowManagerLayoutParams	activity_window
 module	WindowPlacement	window::application
 module	WindowPopup	window::application
 module	WindowPosition	window::application

@@ -854,6 +854,7 @@ module	NavigableSupportingPaneScaffold	navigation
 module	NavigatorContentKey	navigation
 module	PaneAdaptedValue	layout
 module	PaneExpansionAnchor	layout
+module	PaneExpansionAnchorOffset	layout
 module	PaneExpansionAnchorOffsetDirection	layout
 module	PaneExpansionState	layout
 module	PaneExpansionStateKey	layout

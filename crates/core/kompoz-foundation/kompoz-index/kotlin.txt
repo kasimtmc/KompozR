@@ -535,10 +535,6 @@ param	transform	transform	impl Fn(&mut TextFieldBuffer) + 'static	none		0	Fn	1	&
 item	Insert	Insert	Variant	text::input::internal::undo	TextEditType		None	TextEditType	REACHABLE
 item	Insertion	Insertion	Variant	text::input::internal::transformed_text_field_state	IndexTransformationType		None	IndexTransformationType	REACHABLE
 item	InsideOnly	InsideOnly	Constant	text::input::tracked_range	ExpandPolicy		None	ExpandPolicy	
-item	Interval	new	Function	lazy::layout::interval	Interval		None	Interval<T>	
-param	start_index	startIndex	i32	none		0
-param	size	size	i32	none		0
-param	value	value	T	none		0
 item	InvalidSelectableId	InvalidSelectableId	Value	text::selection::registrar			None	u64	
 item	Item	Item	Variant	text::context_menu	TextContextMenuComponent		None	TextContextMenuComponent	REACHABLE
 param	0	0	TextContextMenuItem	none		0
@@ -633,7 +629,7 @@ item	LazyLayoutCacheWindow	lazy_layout_cache_window_of_fractions	Function	lazy::
 param	ahead_fraction	aheadFraction	f32	rust	0.0	0
 param	behind_fraction	behindFraction	f32	rust	0.0	0
 item	LazyLayoutKeyIndexMap	LazyLayoutKeyIndexMap	Function	lazy::layout::item_provider			None	NearestRangeKeyIndexMap	
-param	item_index_range	itemIndexRange	Range<i32>	none		0
+param	item_index_range	itemIndexRange	std::ops::Range<i32>	none		0
 param	interval_content	intervalContent	&C	none		0
 item	LazyLayoutMeasurePolicy	LazyLayoutMeasurePolicy	FunInterface	lazy::layout::lazy_layout			None	LazyLayoutMeasurePolicy	
 param	block	block	impl LazyLayoutMeasurePolicy	none		0	Fn	2	&LazyLayoutMeasureScope	Constraints	MeasureResult	LazyLayoutMeasureScope	0	0
@@ -762,7 +758,7 @@ param	initial_insets	initialInsets	WindowInsets	none		0
 item	NEW_LINE	NEW_LINE	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	NEXT_PARAGRAPH	NEXT_PARAGRAPH	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	NearestRangeKeyIndexMap	new	Function	lazy::layout::item_provider	NearestRangeKeyIndexMap		None	Self	
-param	nearest_range	nearestRange	Range<i32>	none		0
+param	nearest_range	nearestRange	std::ops::Range<i32>	none		0
 param	interval_content	intervalContent	&C	none		0
 item	NeverMerge	NeverMerge	Variant	text::input::internal::undo	TextFieldEditUndoBehavior		None	TextFieldEditUndoBehavior	REACHABLE
 item	New	New	Variant	scrollbar	AnyScrollbarAdapter		None	AnyScrollbarAdapter	REACHABLE
@@ -3385,6 +3381,10 @@ param	bottom	bottom	i32	none		0
 item	new	new	Function	lazy::grid::state	LazyGridState		None	LazyGridState	
 param	first_visible_item_index	firstVisibleItemIndex	i32	none		0
 param	first_visible_item_scroll_offset	firstVisibleItemScrollOffset	i32	none		0
+item	new	new	Function	lazy::layout::interval	Interval		None	Interval<T>	
+param	start_index	startIndex	i32	none		0
+param	size	size	i32	none		0
+param	value	value	T	none		0
 item	new	new	Function	lazy::list::state	LazyListState		None	LazyListState	
 param	first_visible_item_index	firstVisibleItemIndex	i32	none		0
 param	first_visible_item_scroll_offset	firstVisibleItemScrollOffset	i32	none		0
@@ -5221,7 +5221,7 @@ param	output_annotations	outputAnnotations	Option<Vec<PlacedAnnotation>>	none		0
 param	text_field_text_styles	textFieldTextStyles	Option<TextFieldTextStylesImpl>	none		0
 item	withBlinkInterval	with_blink_interval	Function	text::input::internal::cursor_animation_state	CursorAnimationState		None	Rc<CursorAnimationState>	REACHABLE
 param	animate	animate	bool	none		0
-param	interval	interval	Option<Duration>	none		0
+param	interval	interval	Option<std::time::Duration>	none		0
 item	withCallbacks	with_callbacks	Function	style::state	StyleStateKey		None	StyleStateKey<T>	
 param	default_value	defaultValue	T	none		0
 param	callbacks	callbacks	impl StyleStateKeyCallbacks<T>	none		0
@@ -5957,6 +5957,7 @@ type	Arrangement.Horizontal	HorizontalArrangement
 type	Arrangement.HorizontalOrVertical	HorizontalOrVerticalArrangement
 type	Arrangement.Vertical	VerticalArrangement
 type	ContextMenuState.Status	ContextMenuStatus
+type	IntervalList.Interval	Interval
 type	LazyLayoutIntervalContent.Interval	LazyLayoutInterval
 type	LazyLayoutPinnedItemList.PinnedItem	PinnedItem
 type	LazyLayoutPrefetchState.PrefetchHandle	PrefetchHandle
@@ -6395,7 +6396,6 @@ package	InputType
 package	Interaction
 package	InteractionId
 package	InteractionSource
-package	Interval
 package	IntervalList
 package	IntoInteraction
 package	IntrinsicSize
@@ -8280,6 +8280,7 @@ outside	update_text_layout_result	text::text_field_delegate
 outside	validating_empty_offset_mapping_identity	text::validating_offset_mapping
 outside	visible_bounds	text::selection
 outside	windows_key_mapping	text
+module	AbsoluteArrangement	layout
 module	AlignBy	layout
 module	AlphaScope	style
 module	AnchorKey	gestures
@@ -8292,6 +8293,8 @@ module	AnchoredDraggableState	gestures
 module	AndroidEmbeddedExternalSurface	external_surface
 module	AndroidExternalSurface	external_surface
 module	AndroidExternalSurfaceScope	external_surface
+module	AndroidExternalSurfaceZOrder	external_surface
+module	AndroidSurface	external_surface
 module	AnimateStyleScope	style
 module	AnimateStyleScopeExt	style
 module	Arrangement	layout
@@ -8319,6 +8322,7 @@ module	BringIntoViewRequester	relocation
 module	BringIntoViewResponder	relocation
 module	BringIntoViewSpec	gestures
 module	Callback	clickable
+module	ChangeList	text::input
 module	ClipScope	style
 module	ColorFilterScope	style
 module	Column	layout
@@ -8332,6 +8336,7 @@ module	ContextMenuDataProvider	context_menu
 module	ContextMenuItem	context_menu
 module	ContextMenuRepresentation	context_menu
 module	ContextMenuState	context_menu
+module	ContextMenuStatus	context_menu
 module	ContextualFlowColumn	layout
 module	ContextualFlowColumnOverflow	layout
 module	ContextualFlowColumnOverflowScope	layout
@@ -8426,7 +8431,9 @@ module	GridTrackSize	layout
 module	GridTrackSizeArgs	layout
 module	GridTrackSpec	layout
 module	Horizontal	layout
+module	HorizontalArrangement	layout
 module	HorizontalOrVertical	layout
+module	HorizontalOrVerticalArrangement	layout
 module	HorizontalPager	pager
 module	HorizontalScrollbar	scrollbar
 module	HyphensScope	style
@@ -8601,6 +8608,7 @@ module	TooltipArea	tooltip_area
 module	TooltipPlacement	tooltip_area
 module	TrackedRange	text::input
 module	TransferableContent	content
+module	TransferableContentSource	content
 module	TransformBlock	gestures
 module	TransformInput	text::input
 module	TransformOriginScope	style
@@ -8612,6 +8620,7 @@ module	TranslationScope	style
 module	TranslationScopeExt	style
 module	UndoState	text::input
 module	Vertical	layout
+module	VerticalArrangement	layout
 module	VerticalPager	pager
 module	VerticalScrollbar	scrollbar
 module	WindowInsets	layout

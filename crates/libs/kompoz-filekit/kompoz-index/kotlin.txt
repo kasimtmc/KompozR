@@ -358,3 +358,5 @@ outside	is_content_uri
 outside	set_content_files	
 outside	set_download	
 outside	set_file_dialogs	
+module	FileKitMacOSSettings	file_dialog
+module	FileKitType	file_dialog

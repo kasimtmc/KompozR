@@ -89,7 +89,6 @@ doc	paragraph::intrinsics	ParagraphIntrinsics	new	`text` in `style` with the spa
 doc	paragraph_style		ParagraphStyle	Compose's `ParagraphStyle(textAlign = …, lineHeight = …, …)`: each setting not given the style's around it. A negative line height panics (as Compose's).
 doc	visual_transformation		PasswordVisualTransformation	A password's visual transformation (Compose's PasswordVisualTransformation): each character shown as `mask`.
 doc	placeholder	Placeholder	new	An unspecified width or height panics (as Compose's).
-doc	annotated_string	Range	new	Untagged (a range ending before it starts panics, as Compose's).
 doc	line_break::hyphenation	EndHyphenEdit	ReplaceWithHyphen	Its last character drawn as a hyphen.
 doc	edit_command	EditCommand	SetComposingRegion	The text from `start` to `end` (either order) composing, none if they are the same; a composition before finished (Compose's SetComposingRegionCommand).
 doc	edit_command	EditCommand	SetComposingText	`text` in place of the composition (or the selection), and composing (none if it is empty); the caret as for `CommitText` (Compose's SetComposingTextCommand).
@@ -462,6 +461,7 @@ doc	style	BaselineShift	multiplier	Its share of the ascent (Compose's multiplier
 doc	font::family	GenericFontFamily	name	Its CSS name (Compose's GenericFontFamily.name): `sans-serif`, `serif`, `monospace`, `cursive`; none for the default.
 doc	font::variation	FontVariationSetting	needs_density	Whether its value needs a density (an optical size in sp).
 doc	font::variation	FontVariationSettings	needs_density	Whether any value needs a density.
+doc	annotated_string	Range	new	Untagged (a range ending before it starts panics, as Compose's).
 doc	font::variation	FontVariationSettings	new	These settings (an axis set twice panics, as Compose's).
 doc	input	TextFieldValue	new	An annotated text, its selection and composition (kept within it).
 doc	paragraph	Paragraph	new	`intrinsics` laid out in `constraints` (Compose's Paragraph(paragraphIntrinsics, constraints, maxLines, overflow)): its width is `constraints.maxWidth`; a min width or height other than 0, or no line allowed, panics (as Compose's). With `TextOverflow.Ellipsis`, lines past `constraints.maxHeight` are left out and the last one that fits is ellipsized (one at least), as Compose's AndroidParagraph does.

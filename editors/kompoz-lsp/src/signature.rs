@@ -68,6 +68,9 @@ struct TypeParser<'a> {
     at: usize,
     /// What `Self` is (a method's owner, Kotlin's name).
     this: &'a str,
+    /// (stage 20) The crate whose item's types these are (empty: unknown): its own type of a Rust name another crate
+    /// has too is its Kotlin name (the UI's `Posture`, `UiMediaScope.Posture`).
+    krate: &'a str,
 }
 
 /// Bounds of an `impl`/`dyn` type that say nothing in Kotlin.
@@ -271,7 +274,15 @@ impl TypeParser<'_> {
             "Path" | "PathBuf" => Kt::plain("String"),
             "Duration" => Kt::plain("Duration"),
             _ => {
-                let kotlin = index::kotlin_type(&name);
+                // ((stage 20) one written by the standard library's path, `std::ops::Range`: Rust's own)
+                let std = segs.first().is_some_and(|(n, _, _)| matches!(n.as_str(), "std" | "core" | "alloc"));
+                let kotlin = if std {
+                    name.as_str()
+                } else if self.krate.is_empty() {
+                    index::kotlin_type(&name)
+                } else {
+                    index::kotlin_type_in(&name, self.krate)
+                };
                 // (a type Kotlin names otherwise and doesn't declare generic — a generic alias's Kotlin name,
                 // `HorizontalOrVerticalArrangement<A>`'s `Arrangement.HorizontalOrVertical` —: its arguments are
                 // Rust's alone)
@@ -303,8 +314,8 @@ fn join(items: &[Kt]) -> String {
     items.iter().map(|k| k.text.as_str()).collect::<Vec<_>>().join(", ")
 }
 
-fn kt_of(rust: &str, this: &str) -> Kt {
-    let mut p = TypeParser { toks: tokens(rust), at: 0, this };
+fn kt_of(rust: &str, this: &str, krate: &str) -> Kt {
+    let mut p = TypeParser { toks: tokens(rust), at: 0, this, krate };
     let k = p.ty();
     if p.at < p.toks.len() { Kt::plain(rust) } else { k }
 }
@@ -312,12 +323,24 @@ fn kt_of(rust: &str, this: &str) -> Kt {
 /// Kotlin's type of a Rust type (`Option<Rc<dyn Fn(Offset)>>` → `((Offset) -> Unit)?`, `impl Into<String>` →
 /// `String`, `&[f32]` → `FloatArray`); `this`: what `Self` is.
 pub fn kotlin_type(rust: &str, this: &str) -> String {
-    kt_of(rust, this).text
+    kt_of(rust, this, "").text
+}
+
+/// (stage 20) [`kotlin_type`] of a type of an item of `krate` (its own types by their Kotlin names where another
+/// crate has the Rust name too).
+pub fn kotlin_type_in(rust: &str, this: &str, krate: &str) -> String {
+    kt_of(rust, this, krate).text
 }
 
 /// A parameter's Kotlin type: its lambda's as Kotlin declares it (a receiver's `DrawScope.() -> Unit`, a suspending
 /// one's `suspend`), else its type's.
 pub fn param_type(p: &Param, this: &str) -> String {
+    param_type_in(p, this, "")
+}
+
+/// (stage 20) [`param_type`] of a parameter of an item of `krate` ([`kotlin_type_in`]).
+pub fn param_type_in(p: &Param, this: &str, krate: &str) -> String {
+    let kotlin_type = |t: &str, this: &str| kotlin_type_in(t, this, krate);
     let Some(l) = p.lambda else { return kotlin_type(p.ty, this) };
     let nullable = p.ty.trim_start().starts_with("Option");
     let suspend = if l.suspend || l.kind == LambdaKind::Future { "suspend " } else { "" };
@@ -365,8 +388,8 @@ pub fn kotlin_default(rust: &str, ty: &str) -> String {
 /// nullable — Kotlin's `null` is the same as leaving it out —, but an `Option<Option<T>>`'s, whose `null` is a value
 /// of its own: `overscrollEffect: OverscrollEffect? = rememberOverscrollEffect()`), else the index's, written as
 /// Kotlin.
-pub fn param_shown(p: &Param, this: &str, docs: Option<&index::ItemDoc>) -> (String, Option<String>) {
-    let ty = param_type(p, this);
+pub fn param_shown(p: &Param, this: &str, krate: &str, docs: Option<&index::ItemDoc>) -> (String, Option<String>) {
+    let ty = param_type_in(p, this, krate);
     if let Some(shown) = docs.and_then(|d| d.default_of(p.kotlin)) {
         let t = p.ty.trim();
         let single = t.strip_prefix("Option<").is_some_and(|inner| !inner.trim_start().starts_with("Option<"));
@@ -401,7 +424,7 @@ pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
     } else {
         format!("{this}.")
     };
-    let ret_kt = if i.ret.is_empty() { "Unit".to_string() } else { kotlin_type(i.ret, this) };
+    let ret_kt = if i.ret.is_empty() { "Unit".to_string() } else { kotlin_type_in(i.ret, this, i.krate) };
     let docs = index::docs_of(i);
     let ret = if ret_kt == "Unit" { String::new() } else { format!(": {ret_kt}") };
     let mut ranges = Vec::new();
@@ -420,7 +443,7 @@ pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
                 head.push_str(p.kotlin);
                 head.push_str(": ");
             }
-            let (ty, default) = param_shown(p, this, docs);
+            let (ty, default) = param_shown(p, this, i.krate, docs);
             head.push_str(&ty);
             if let Some(d) = default {
                 head.push_str(" = ");
@@ -468,7 +491,7 @@ pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
 
 /// The Kotlin type an API item belongs to (what `Self` is in its types), or nothing (a free item).
 pub fn owner_type(i: &Item) -> &'static str {
-    if i.owner.is_empty() { "" } else { index::kotlin_type(i.owner) }
+    if i.owner.is_empty() { "" } else { index::kotlin_type_in(i.owner, i.krate) }
 }
 
 /// [`item_signature_parts`]'s text.
@@ -896,6 +919,21 @@ mod tests {
             ]
         );
         assert_eq!(shown("spacedBy", "AbsoluteArrangement").len(), 3);
+    }
+
+    #[test]
+    fn nested_types_by_compose_s_names() {
+        // ((stage 20) a crate's own type by its Kotlin name where another crate has the Rust name: the UI's
+        // `UiMediaScope.Posture` beside material3-adaptive's `Posture`; the standard library's `Range` as Rust's)
+        assert_eq!(kotlin_type_in("Posture", "", "kompoz_ui"), "UiMediaScope.Posture");
+        assert_eq!(kotlin_type_in("Posture", "", "kompoz_material3_adaptive"), "Posture");
+        assert_eq!(kotlin_type("Posture", ""), "Posture");
+        assert_eq!(kotlin_type_in("Interval<T>", "", "kompoz_foundation"), "IntervalList.Interval<T>");
+        assert_eq!(kotlin_type("Interval<T>", ""), "Interval<T>");
+        assert_eq!(kotlin_type("Range<SpanStyle>", ""), "AnnotatedString.Range<SpanStyle>");
+        assert_eq!(kotlin_type("std::ops::Range<usize>", ""), "Range<Int>");
+        let kind = index::lookup("keyboardKind").iter().find(|i| i.owner == "UiMediaScope").map(item_signature);
+        assert_eq!(kind.as_deref(), Some("fun UiMediaScope.keyboardKind(): UiMediaScope.KeyboardKind"));
     }
 
     #[test]

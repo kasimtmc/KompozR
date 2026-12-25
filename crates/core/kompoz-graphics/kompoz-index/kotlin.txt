@@ -1721,7 +1721,7 @@ param	id	id	u64	none		0
 field	format	format	external	ExternalImage	PlanarFormat
 field	fraction	fraction	brush	BlurStop	f32
 item	frameCount	frame_count	Method	image::animation	ImageAnimation		Ref	usize	
-item	frameDuration	frame_duration	Method	image::animation	ImageAnimation		Ref	Duration	
+item	frameDuration	frame_duration	Method	image::animation	ImageAnimation		Ref	std::time::Duration	
 param	index	index	usize	none		0
 item	frames	frames	Method	image::animation	ImageAnimation		Ref	ImageAnimationFrames	
 item	from	from	Function	material_color::hct	Hct		None	Hct	REACHABLE
@@ -4781,6 +4781,7 @@ module	CompositeShader	brush
 module	CompositeShaderBrush	brush
 module	CompressFormat	image
 module	ComputeScaleFactor	image
+module	ConicEvaluation	path
 module	Constraints	constraints
 module	ContentScale	image
 module	Contour	path
@@ -4840,6 +4841,7 @@ module	ImageBitmapConfig	image
 module	ImageRequestSize	image
 module	ImageShader	brush
 module	ImageVector	vector
+module	ImageVectorBuilder	vector
 module	IntOffset	geometry
 module	IntRect	geometry
 module	IntRectArgs	geometry
@@ -4868,6 +4870,7 @@ module	Path	path
 module	PathBuilder	vector
 module	PathCommand	path
 module	PathData	vector
+module	PathDirection	path
 module	PathEffect	path
 module	PathFillType	path
 module	PathHitTester	path
@@ -4877,6 +4880,7 @@ module	PathNode	vector
 module	PathOperation	path
 module	PathParser	vector
 module	PathSegment	path
+module	PathSegmentType	path
 module	PathStroke	path
 module	PixelMap	image
 module	PointTransformer	material_shapes

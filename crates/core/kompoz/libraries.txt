@@ -109,7 +109,7 @@ pick Image kompoz_foundation prelude::Image
 pick ImageRequestSize kompoz_graphics ImageRequestSize
 pick Interaction kompoz_foundation prelude::Interaction
 # (ui-graphics' top-level `Interval`, IntervalTree's; foundation's is Compose's nested `IntervalList.Interval`,
-# never bare in Compose code)
+# never bare in Compose code: Rust's prelude has the graphics' one by the name)
 pick Interval kompoz_graphics Interval
 pick Job kompoz_coroutines Job
 pick Key kompoz_ui input::Key
@@ -125,10 +125,15 @@ pick MediaPlaybackState kompoz_media_engine MediaPlaybackState
 pick NavigationBackHandler kompoz_navigationevent NavigationBackHandler
 pick Node kompoz_runtime Node
 pick Path kompoz_ui draw::vector::Path
+# (material3-adaptive's `Posture`; the UI's is Compose's nested `UiMediaScope.Posture`, Rust's prelude having
+# the adaptive one by the name)
 pick Posture kompoz_material3_adaptive Posture
 pick Presentation kompoz_media_effect Presentation
 pick PreviewParameterProvider kompoz_ui tooling::preview::PreviewParameterProvider
 pick RepeatMode kompoz_animation RepeatMode
+# (Compose's nested `Transition.Segment`, Rust's prelude's by the name; the media engine's streaming segment by
+# `import dev.kompozr.media.engine.Segment`)
+pick Segment kompoz_animation Segment
 pick SelectionMode kompoz_jewel SelectionMode
 pick SemanticsProperties kompoz_material3_adaptive prelude::SemanticsProperties
 # (Compose's foundation.style `ShadowScope`, foundation over ui; ui's is the drop shadow block's receiver,
@@ -137,9 +142,6 @@ pick ShadowScope kompoz_foundation prelude::ShadowScope
 pick Surface kompoz_material3 Surface
 # (Compose's `androidx.compose.ui.text.TextGranularity`; the UI's is its platform text layout's)
 pick TextGranularity kompoz_text TextGranularity
-# (Compose's `androidx.compose.animation.core.Transition`; the media engine's package has the name
-# only as a Kotlin name, no item)
-pick Transition kompoz_animation Transition
 pick Window kompoz_ui window::Window
 
 # none <name>

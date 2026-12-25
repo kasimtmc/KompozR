@@ -272,7 +272,10 @@ outside	set_platform_media_library_factory	library
 outside	set_platform_media_session_factory	
 outside	shown	web
 outside	state_of	
+module	LibraryContentStyle	library
 module	LibraryItem	library
+module	LibraryPlayRequest	library
 module	MediaLibraryBinding	library
 module	MediaLibraryEffect	library
+module	PlatformMediaLibrary	library
 module	platform_media_library	library

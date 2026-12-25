@@ -335,7 +335,7 @@ doc	mp4		find	The first box of `kind` among `data`'s top-level boxes.
 doc	audio	EffectsProcessor	finish	The round's level: `sum` of squares of `count` samples.
 doc	export		finish	The streams ended: the encoders drained, the file finished.
 doc	software_video::sound::output	SoundFeed	finish	The decoding side has written the stream's end.
-doc	streaming		finish_segment	A segment of `track` as fetched (`bytes`; `key` its encryption key's bytes when it has one: `Transition.Segment.key`), made playable by Media Source Extensions: decrypted, as fragmented MP4 where it isn't (Smooth Streaming's fragments get the decode time they carry elsewhere, a transport stream is remuxed, with an initialization segment ahead of its first fragment); as it is otherwise. An error when it can't be.
+doc	streaming		finish_segment	A segment of `track` as fetched (`bytes`; `key` its encryption key's bytes when it has one: `Segment.key`), made playable by Media Source Extensions: decrypted, as fragmented MP4 where it isn't (Smooth Streaming's fragments get the decode time they carry elsewhere, a transport stream is remuxed, with an initialization segment ahead of its first fragment); as it is otherwise. An error when it can't be.
 doc	sound::ts	Stream	first	The first time it says.
 doc	probe::codec		flac	FLAC's STREAMINFO, from its metadata block's header on.
 doc	software_video::sound::codec		flac_config	(stage 18) A FLAC configuration made of what a platform says of a stream whose metadata it keeps none of (Windows' FLAC source: a type of rate, channels and bits per sample, no user data): `fLaC` and a STREAMINFO of those, its block sizes the format's whole range, its length and MD5 unknown. Each frame's header says its block size and, nearly always, its rate and bits; this STREAMINFO is read only where a header refers to it for them. None where they can't be FLAC's (a rate past 2^20 - 1 Hz, 1 to 8 channels, 4 to 32 bits).
@@ -363,7 +363,7 @@ doc	export	VideoEncoding	hdr	HDR: PQ or HLG, BT.2020, 10 bits (HEVC Main 10), it
 doc	sound::frames		header	The frame `b` starts with (32 bytes of it are enough), none if it starts with none.
 doc	sound::frames	Unit	header	Its first frame's header, the channels the others add counted.
 doc	sound::ts	Stream	header	Sound's first frame, and the configuration its decoder needs.
-doc	streaming	ByteRange	header	The HTTP `Range` header's value asking for it.
+doc	streaming	ByteRange	header	The HTTP `AnnotatedString.Range` header's value asking for it.
 doc	loopback	LoopbackRequest	headers	Its headers, names lowercase.
 doc	test_engine	TestSession	headers	The headers it was given.
 doc	types	MediaItem	headers	HTTP request headers sent with every request for `uri`.
@@ -785,7 +785,7 @@ doc	streaming	StreamTrack	text_group	HLS: the subtitle group a variant offers (`
 doc	sound::frames	Unit	time	When it is heard, in the stream's ticks (90 kHz); none before the stream said a time.
 doc	streaming	Segment	time	Its start in the track's own timescale where the format needs it to rebuild the segment (Smooth Streaming's fragments carry none of their own).
 doc	mp4	TrackConfig	timescale	Its time units per second.
-doc	streaming	StreamTrack	timescale	The track's own time units per second (Smooth Streaming's `TimeScale`, a DASH representation's): what `Transition.Segment.time` counts in.
+doc	streaming	StreamTrack	timescale	The track's own time units per second (Smooth Streaming's `TimeScale`, a DASH representation's): what `Segment.time` counts in.
 doc	types	MediaItem	title	Shown by the system's media controls; the media's own title when none.
 doc	test_engine		tone_and_silence_wav	A WAV file's bytes for the audio effects' and the silences' checks on real engines (16-bit mono PCM at `TONE_WAV_RATE`: every platform's engine plays it): 4 s of a 440 Hz tone at `TONE_WAV_LEVEL_DB`, 3 s of digital silence, 1 s of the tone again — 8 s in all.
 doc	downloads	MediaDownload	total_bytes	The size to store, -1 while unknown (a stream's until it completes).

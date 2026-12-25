@@ -114,6 +114,91 @@ pub(crate) fn guava_lists(tokens: &mut Vec<Token>) {
     }
 }
 
+/// (stage 20) The imports of a nested class Rust names as its own name (`import dev.kompozr.ui.UiMediaScope.Posture`,
+/// Compose's `import androidx.compose.ui.UiMediaScope.Posture`; `… as P`): the file's name of it is the nested one
+/// (`UiMediaScope.Posture`), as Kotlin's import makes it, before a name the prelude has as another type
+/// (material3-adaptive's `Posture`) — unless the file declares a class of that name.
+pub(crate) fn nested_class_imports(tokens: &mut Vec<Token>) {
+    let mut nested: Vec<(String, Vec<String>)> = Vec::new();
+    let mut i = 0;
+    while i < tokens.len() {
+        if !tokens[i].is_word("import") {
+            i += 1;
+            continue;
+        }
+        let mut path: Vec<String> = Vec::new();
+        let mut j = i + 1;
+        while let Some(t) = tokens.get(j).filter(|t| t.is_ident()) {
+            path.push(t.text.clone());
+            j += 1;
+            if tokens.get(j).is_some_and(|t| t.is_op(".")) && tokens.get(j + 1).is_some_and(|t| t.is_ident()) {
+                j += 1;
+            } else {
+                break;
+            }
+        }
+        let alias = (tokens.get(j).is_some_and(|t| t.is_word("as")))
+            .then(|| tokens.get(j + 1).filter(|t| t.is_ident()).map(|t| t.text.clone()))
+            .flatten();
+        let segs: Vec<&str> = path.iter().map(String::as_str).collect();
+        if let Some((krate, _, at)) = crate::names::import_target(&segs)
+            && segs.len() > at + 1
+            && segs[at..].iter().all(|s| s.starts_with(|c: char| c.is_ascii_uppercase()))
+        {
+            let kotlin = segs[at..].join(".");
+            if crate::index::rust_type(&kotlin).is_some() && crate::index::type_crate(&kotlin) == Some(krate) {
+                let name = alias.unwrap_or_else(|| segs[segs.len() - 1].to_string());
+                nested.push((name, segs[at..].iter().map(|s| s.to_string()).collect()));
+            }
+        }
+        i = j.max(i + 1);
+    }
+    nested.retain(|(name, _)| !declared(tokens, name));
+    if !nested.is_empty() {
+        qualify(tokens, &nested);
+    }
+}
+
+/// Writes each of `nested`'s names in `tokens` (not a member's, not an import's) as its nested name's path.
+fn qualify(tokens: &mut Vec<Token>, nested: &[(String, Vec<String>)]) {
+    let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
+    let mut in_import = false;
+    for (k, mut t) in std::mem::take(tokens).into_iter().enumerate() {
+        if t.kind == TokenKind::Newline {
+            in_import = false;
+        } else if t.is_word("import") && (k == 0 || out.last().is_some_and(|p| p.kind == TokenKind::Newline)) {
+            in_import = true;
+        }
+        let member = out.last().is_some_and(|p| p.is_op(".") || p.is_op("?."));
+        if let TokenKind::String { pieces, .. } = &mut t.kind {
+            for piece in pieces.iter_mut() {
+                if let StringPiece::Expr { tokens, .. } = piece {
+                    qualify(tokens, nested);
+                }
+            }
+        }
+        let found = (!in_import && !member && t.kind == (TokenKind::Ident { backticked: false }))
+            .then(|| nested.iter().find(|(name, _)| *name == t.text))
+            .flatten();
+        let Some((_, path)) = found else {
+            out.push(t);
+            continue;
+        };
+        for (n, seg) in path.iter().enumerate() {
+            if n > 0 {
+                out.push(Token { kind: TokenKind::Op, text: ".".to_string(), loc: t.loc, space_before: false });
+            }
+            out.push(Token {
+                kind: t.kind.clone(),
+                text: seg.clone(),
+                loc: t.loc,
+                space_before: n == 0 && t.space_before,
+            });
+        }
+    }
+    *tokens = out;
+}
+
 /// Whether the file declares a class of that name.
 fn declared(tokens: &[Token], name: &str) -> bool {
     let words = ["class", "object", "interface", "typealias"];

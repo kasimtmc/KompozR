@@ -45,6 +45,10 @@ fn arrangements_by_the_alignment_s_axis() {
     assert!(!rule.on_all_nodes_with_text("b").fetch_semantics_nodes().is_empty());
 }
 
+fn nested_types_by_compose_s_names() {
+    assert_eq!(nested(), "true true true true true 1 0 2");
+}
+
 fn main() {
     common::run(&[
         ("types_outside_the_prelude", types_outside_the_prelude),
@@ -54,5 +58,6 @@ fn main() {
         ("the_imported_package_s_size_class", the_imported_package_s_size_class),
         ("constructors_by_parameter_name", constructors_by_parameter_name),
         ("arrangements_by_the_alignment_s_axis", arrangements_by_the_alignment_s_axis),
+        ("nested_types_by_compose_s_names", nested_types_by_compose_s_names),
     ]);
 }

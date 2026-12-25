@@ -307,10 +307,6 @@ item	PlatformTextStyle	new	Function	platform_style	PlatformTextStyle		None	Platf
 param	span_style	spanStyle	Option<PlatformSpanStyle>	none		0
 param	paragraph_style	paragraphStyle	Option<PlatformParagraphStyle>	none		0
 item	Proportional	Proportional	Constant	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
-item	Range	new	Function	annotated_string	Range		None	Range<T>	REACHABLE
-param	item	item	T	none		0
-param	start	start	usize	none		0
-param	end	end	usize	none		0
 item	ReplaceWithHyphen	ReplaceWithHyphen	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
 item	Right	Right	Variant	style	TextAlign		None	TextAlign	REACHABLE
 item	Rtl	Rtl	Variant	style	ResolvedTextDirection		None	ResolvedTextDirection	REACHABLE
@@ -631,7 +627,7 @@ param	text	text	&str	none		0
 param	index	index	usize	none		0
 item	codePointCount	code_point_count	Function	segment			None	usize	REACHABLE
 param	text	text	&str	none		0
-param	range	range	Range<usize>	none		0
+param	range	range	std::ops::Range<usize>	none		0
 item	coerceIn	coerce_in	Method	range	TextRange		Ref	TextRange	REACHABLE
 param	minimum	minimum	usize	none		0
 param	maximum	maximum	usize	none		0
@@ -881,7 +877,7 @@ param	request	request	&FontRunRequest<'_>	none		0
 item	fontSize	font_size	Method	draw	TextDraw		Ref	f32	REACHABLE
 field	fontSize	font_size	draw	TextRunStyle	f32
 item	fontSize	font_size	Method	line_break		LineMeasure	Ref	f32	REACHABLE
-param	range	range	Range<usize>	none		0
+param	range	range	std::ops::Range<usize>	none		0
 item	fontSize	font_size	Property	span_style	SpanStyle		Ref	TextUnit	REACHABLE
 item	fontSize	font_size	Property	text_style	TextStyle		Ref	TextUnit	REACHABLE
 field	fontStyle	font_style	draw	TextRunStyle	FontStyle
@@ -1117,7 +1113,7 @@ item	grade	grade	Function	font::variation	FontVariation		None	FontVariationSetti
 param	value	value	i32	none		0
 item	graphemeBreaks	grapheme_breaks	Function	segment			None	impl Iterator<Item = usize> + '_	REACHABLE
 param	text	text	&str	none		0
-item	graphemes	graphemes	Function	segment			None	impl Iterator<Item = Range<usize>> + '_	REACHABLE
+item	graphemes	graphemes	Function	segment			None	impl Iterator<Item = std::ops::Range<usize>> + '_	REACHABLE
 param	text	text	&str	none		0
 field	hardBreak	hard_break	line_break	BrokenLine	bool
 item	harfrustBackend	harfrust_backend	Method	font::resolver_impl	FontFamilyResolverImpl		Ref	&Rc<HarfrustBackend>	
@@ -1153,7 +1149,7 @@ field	height	height	placeholder	Placeholder	TextUnit
 item	horizontal	horizontal	Method	bidi	BidiLine		Ref	f32	REACHABLE
 param	offset	offset	usize	none		0
 param	primary	primary	bool	none		0
-param	width	width	impl FnMut(Range<usize>) -> f32	none		0	FnMut	1	Range<usize>	f32		0	0
+param	width	width	impl FnMut(std::ops::Range<usize>) -> f32	none		0	FnMut	1	std::ops::Range<usize>	f32		0	0
 field	hoveredStyle	hovered_style	link	TextLinkStyles	Option<SpanStyle>
 item	hyphenate	hyphenate	Method	line_break::hyphenation		Hyphenator	Ref	Vec<(usize, HyphenationType)>	
 param	word	word	&str	none		0
@@ -1339,11 +1335,11 @@ param	offset	offset	usize	none		0
 item	levelDirection	level_direction	Function	bidi			None	ResolvedTextDirection	REACHABLE
 param	level	level	u8	none		0
 item	levelRuns	level_runs	Method	bidi	BidiParagraph		Ref	Vec<BidiRun>	REACHABLE
-param	range	range	Range<usize>	none		0
+param	range	range	std::ops::Range<usize>	none		0
 item	levels	levels	Method	bidi	BidiParagraph		Ref	&[u8]	REACHABLE
 item	line	line	Method	bidi	BidiParagraph		Ref	BidiLine	REACHABLE
 param	text	text	&str	none		0
-param	range	range	Range<usize>	none		0
+param	range	range	std::ops::Range<usize>	none		0
 field	lineBreak	line_break	line_break	LineBreakParams	LineBreak
 item	lineBreak	line_break	Property	paragraph_style	ParagraphStyle		Ref	LineBreak	REACHABLE
 item	lineBreak	line_break	Property	text_style	TextStyle		Ref	LineBreak	REACHABLE
@@ -1458,7 +1454,7 @@ param	text	text	&str	none		0
 param	measure	measure	&dyn LineMeasure	none		0
 param	line_break	lineBreak	LineBreak	none		0
 param	locale	locale	&Locale	none		0
-param	unbreakable	unbreakable	&[Range<usize>]	none		0
+param	unbreakable	unbreakable	&[std::ops::Range<usize>]	none		0
 item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
 item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	f32	REACHABLE
 item	minIntrinsicWidth	min_intrinsic_width	Method	paragraph	Paragraph		Ref	f32	REACHABLE
@@ -1476,6 +1472,10 @@ item	name	name	Method	font::font	DeviceFontFamilyName		Ref	&str
 item	needsDensity	needs_density	Method	font::variation	FontVariationSetting		Ref	bool	
 item	needsDensity	needs_density	Method	font::variation	FontVariationSettings		Ref	bool	
 item	new	new	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
+item	new	new	Function	annotated_string	Range		None	Range<T>	REACHABLE
+param	item	item	T	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
 item	new	new	Function	font::variation	FontVariationSettings		None	FontVariationSettings	
 param	settings	settings	impl IntoIterator<Item = FontVariationSetting>	none		0
 item	new	new	Function	input	TextFieldValue		None	Self	REACHABLE
@@ -1620,7 +1620,7 @@ param	index	index	usize	none		0
 item	position	position	Method	bidi	BidiLine		Ref	f32	REACHABLE
 param	offset	offset	usize	none		0
 param	trailing	trailing	bool	none		0
-param	width	width	impl FnMut(Range<usize>) -> f32	none		0	FnMut	1	Range<usize>	f32		0	0
+param	width	width	impl FnMut(std::ops::Range<usize>) -> f32	none		0	FnMut	1	std::ops::Range<usize>	f32		0	0
 item	preload	preload	Method	font::resolver		FontFamilyResolver	Ref	Pin<Box<dyn Future<Output = Result<(), FontLoadError>>>>	SUSPEND
 param	family	family	&FontFamily	none		0
 item	presentation	presentation	Function	segment			None	Presentation	REACHABLE
@@ -1657,13 +1657,13 @@ param	annotation	annotation	UrlAnnotation	none		0
 item	put	put	Method	text_measurer	TextLayoutCache		RefMut	()	REACHABLE
 param	value	value	TextLayoutResult	none		0
 item	range	range	Method	annotated_string	Range		Ref	TextRange	REACHABLE
-item	range	range	Method	bidi	BidiLine		Ref	Range<usize>	REACHABLE
-field	range	range	bidi	BidiRun	Range<usize>
-field	range	range	line_break	BrokenLine	Range<usize>
-field	range	range	segment	WordSegment	Range<usize>
-field	range	range	shape	FontRun	Range<usize>
-field	range	range	shape	FontRunRequest	Range<usize>
-field	range	range	shape	ShapeRequest	Range<usize>
+item	range	range	Method	bidi	BidiLine		Ref	std::ops::Range<usize>	REACHABLE
+field	range	range	bidi	BidiRun	std::ops::Range<usize>
+field	range	range	line_break	BrokenLine	std::ops::Range<usize>
+field	range	range	segment	WordSegment	std::ops::Range<usize>
+field	range	range	shape	FontRun	std::ops::Range<usize>
+field	range	range	shape	FontRunRequest	std::ops::Range<usize>
+field	range	range	shape	ShapeRequest	std::ops::Range<usize>
 item	region	region	Method	intl	Locale		Ref	&str	REACHABLE
 item	register	register	Method	font::collection	FontCollection		Ref	Vec<String>	
 param	bytes	bytes	FontBytes	none		0
@@ -1940,7 +1940,7 @@ param	family	family	Option<&FontFamily>	none		0
 param	weight	weight	FontWeight	none		0
 param	style	style	FontStyle	none		0
 param	synthesis	synthesis	FontSynthesis	none		0
-field	unbreakable	unbreakable	line_break	LineBreakParams	&'a[Range<usize>]
+field	unbreakable	unbreakable	line_break	LineBreakParams	&'a[std::ops::Range<usize>]
 field	underlinePosition	underline_position	shape	FontMetrics	f32
 field	underlineThickness	underline_thickness	shape	FontMetrics	f32
 item	uniform	uniform	Function	line_break	LineWidths		None	LineWidths	REACHABLE
@@ -1978,13 +1978,13 @@ field	width	width	font::platform	PlatformGlyphImage	usize
 item	width	width	Function	font::variation	FontVariation		None	FontVariationSetting	
 param	value	value	f32	none		0
 item	width	width	Method	line_break		LineMeasure	Ref	f32	REACHABLE
-param	range	range	Range<usize>	none		0
+param	range	range	std::ops::Range<usize>	none		0
 field	width	width	line_break	BrokenLine	f32
 item	width	width	Method	multi_paragraph	MultiParagraph		Ref	f32	REACHABLE
 item	width	width	Method	paragraph	Paragraph		Ref	f32	REACHABLE
 field	width	width	placeholder	Placeholder	TextUnit
 item	widthWithHyphens	width_with_hyphens	Method	line_break		LineMeasure	Ref	f32	REACHABLE
-param	range	range	Range<usize>	none		0
+param	range	range	std::ops::Range<usize>	none		0
 param	start	start	StartHyphenEdit	none		0
 param	end	end	EndHyphenEdit	none		0
 field	widths	widths	line_break	LineBreakParams	LineWidths
@@ -2079,6 +2079,7 @@ deref	TextLinkStyles	Saveable
 deref	TextRange	Saveable
 deref	char	BuilderAppend
 type	AnnotatedString.Builder	AnnotatedStringBuilder
+type	AnnotatedString.Range	Range
 type	FontFamily.Resolver	FontFamilyResolver
 type	FontVariation.Setting	FontVariationSetting
 type	FontVariation.Settings	FontVariationSettings
@@ -2248,7 +2249,6 @@ package	PlatformSpanStyle
 package	PlatformStyle
 package	PlatformTextStyle
 package	Presentation
-package	Range
 package	ResolvedTextDirection
 package	ShapeCacheStats
 package	ShapeRequest
@@ -2788,6 +2788,7 @@ outside	word_breaks	segment
 outside	words	segment
 module	Alignment	style::line_height_style
 module	AnnotatedString	annotated_string
+module	AnnotatedStringBuilder	annotated_string
 module	Annotation	annotated_string
 module	BaselineShift	style
 module	BidiLine	bidi
@@ -2807,6 +2808,7 @@ module	Font	font
 module	FontBackend	shape
 module	FontCollection	font
 module	FontFamily	font
+module	FontFamilyResolver	font
 module	FontFamilyResolverImpl	font
 module	FontFeature	font::feature
 module	FontId	font
@@ -2818,6 +2820,8 @@ module	FontSource	font
 module	FontStyle	font
 module	FontSynthesis	font
 module	FontVariation	font
+module	FontVariationSetting	font
+module	FontVariationSettings	font
 module	FontWeight	font
 module	GenericFontFamily	font
 module	Glyph	draw
@@ -2830,6 +2834,9 @@ module	INLINE_CONTENT_TAG	annotated_string
 module	LineBreak	style::line_break
 module	LineBreakParams	line_break
 module	LineHeightStyle	style::line_height_style
+module	LineHeightStyleAlignment	style::line_height_style
+module	LineHeightStyleMode	style::line_height_style
+module	LineHeightStyleTrim	style::line_height_style
 module	LineMeasure	line_break
 module	LineWidths	line_break
 module	LinkAnnotation	link

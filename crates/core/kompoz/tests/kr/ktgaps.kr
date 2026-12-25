@@ -1,8 +1,10 @@
 // (stage 20) Kotlin-syntax gaps the samples found, closed: constructors and anonymous objects of types outside the
 // prelude, public fields as properties, Kotlin's precedence of infix calls, collections' `plus` and `minus`, the
-// imported package's `WindowWidthSizeClass`, constructors' overloads by parameter name.
+// imported package's `WindowWidthSizeClass`, constructors' overloads by parameter name, Arrangement's overloads,
+// nested types by Compose's names.
 
 import dev.kompozr.material3.*
+import dev.kompozr.ui.UiMediaScope.KeyboardKind
 
 // ---- constructors and anonymous objects of types outside the prelude --------------------------------------------
 
@@ -134,3 +136,28 @@ fun arrangements(): String {
         centered.spacing, top.spacing, absolute.spacing,
     ).joinToString(" ") + " ${end == Arrangement.spacedBy(6.dp, Alignment.End)}"
 }
+
+// ---- nested types by Compose's names: `UiMediaScope.Posture`, `AnnotatedString.Range`, an import of one ----------
+
+fun nested(): String {
+    val posture: UiMediaScope.Posture = UiMediaScope.Posture.Tabletop
+    val keyboard: KeyboardKind = KeyboardKind.Physical
+    val precision = UiMediaScope.PointerPrecision.Fine
+    val distance: UiMediaScope.ViewingDistance = UiMediaScope.ViewingDistance.Far
+    // (material3-adaptive's `Posture`, bare)
+    val adaptive: Posture = Posture()
+    val text = buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("ab") }
+        append("c")
+    }
+    val ranges = text.spanStyles
+    return listOf(
+        posture == UiMediaScope.Posture.Tabletop,
+        keyboard == KeyboardKind.Physical,
+        precision != UiMediaScope.PointerPrecision.Coarse,
+        distance == UiMediaScope.ViewingDistance.Far,
+        !adaptive.isTabletop,
+    ).joinToString(" ") + " ${ranges.size} ${startOf(ranges[0])} ${ranges[0].end}"
+}
+
+fun startOf(range: AnnotatedString.Range<SpanStyle>): Int = range.start

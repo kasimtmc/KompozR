@@ -39,11 +39,11 @@ item	UNDISPATCHED	UNDISPATCHED	Variant	executor	CoroutineStart		None	CoroutineSt
 item	UNLIMITED	UNLIMITED	Constant	channel	Channel		None	usize	
 item	Unconfined	Unconfined	Constant	background	Dispatchers		None	MainDispatcher	
 item	WhileSubscribed	WhileSubscribed	Function	hot	SharingStarted		None	SharingStarted	
-param	stop_timeout	stopTimeout	Duration	kotlin	Duration.ZERO	0
-param	replay_expiration	replayExpiration	Duration	kotlin	Duration.INFINITE	0
+param	stop_timeout	stopTimeout	std::time::Duration	kotlin	Duration.ZERO	0
+param	replay_expiration	replayExpiration	std::time::Duration	kotlin	Duration.INFINITE	0
 item	WhileSubscribed	WhileSubscribed	Variant	hot	SharingStarted		None	SharingStarted	
-param	stop_timeout	stopTimeout	Duration	none		0
-param	replay_expiration	replayExpiration	Duration	none		0
+param	stop_timeout	stopTimeout	std::time::Duration	none		0
+param	replay_expiration	replayExpiration	std::time::Duration	none		0
 item	WhileSubscribed	WhileSubscribed_millis	Function	hot	SharingStarted		None	SharingStarted	
 param	stop_timeout_millis	stopTimeoutMillis	i64	kotlin	0	0
 param	replay_expiration_millis	replayExpirationMillis	i64	kotlin	Long.MAX_VALUE	0
@@ -106,11 +106,11 @@ item	currentCoroutineContext	current_coroutine_context	Function	context			None	C
 item	currentEffectCoroutineContext	current_effect_coroutine_context	Function	compose			None	CoroutineContext	
 item	currentJob	current_job	Function	executor			None	Job	
 item	debounce	debounce	Method	flow	Flow		Ref	Flow<T>	
-param	timeout	timeout	Duration	none		0
+param	timeout	timeout	std::time::Duration	none		0
 item	debounce	debounce_millis	Method	flow	Flow		Ref	Flow<T>	
 param	timeout_millis	timeoutMillis	i64	none		0
 item	debounce	debounce	Method	hot		AsFlow	Ref	Flow<T>	
-param	timeout	timeout	Duration	none		0
+param	timeout	timeout	std::time::Duration	none		0
 item	debounce	debounce_millis	Method	hot		AsFlow	Ref	Flow<T>	
 param	timeout_millis	timeoutMillis	i64	none		0
 item	delay	delay	Function	time			None	Delay	SUSPEND
@@ -320,10 +320,10 @@ item	withLock	with_lock	Method	sync	Mutex		Ref	impl Future<Output = T> + 'static
 param	owner	owner	Option<MutexOwner>	kotlin	null	0
 param	action	action	F	none		0	FnOnce	0	T		1	0
 item	withTimeout	with_timeout	Function	scope			None	Result<T, TimeoutCancellation>	SUSPEND
-param	limit	limit	Duration	none		0
+param	limit	limit	std::time::Duration	none		0
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	withTimeoutOrNull	with_timeout_or_null	Function	scope			None	Option<T>	SUSPEND
-param	limit	limit	Duration	none		0
+param	limit	limit	std::time::Duration	none		0
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	yield	yield	Function	executor			None	()	SUSPEND
 deref	Duration	DelayTime

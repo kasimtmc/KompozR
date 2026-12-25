@@ -139,7 +139,7 @@ item	update	update	Method	hysteresis	BreakpointHysteresis		Ref	usize
 param	value	value	f32	none		0
 item	width	width	Method	scaling	SmoothScalingInfo		Ref	f32	
 item	windowMinSize	window_min_size	Property	policy	SmoothScalingPolicy		Ref	WindowMinSize	
-item	wrapLines	wrap_lines	Function	adaptive_row			None	Vec<Range<usize>>	
+item	wrapLines	wrap_lines	Function	adaptive_row			None	Vec<std::ops::Range<usize>>	
 param	widths	widths	&[i32]	none		0
 param	spacing	spacing	i32	none		0
 param	max	max	i32	none		0

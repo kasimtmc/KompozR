@@ -1256,13 +1256,13 @@ item	pullScheduled	pull_scheduled	Method	software_video::sound::output	SoundFeed
 param	out	out	&mut [f32]	none		0
 param	ahead	ahead	i64	none		0
 item	pump	pump	Method	software_video::presenter	SoftwareVideo		Ref	()	
-param	budget	budget	Duration	none		0
+param	budget	budget	std::time::Duration	none		0
 item	pump	pump	Function	software_video::session			None	()	
 param	budget	budget	std::time::Duration	none		0
 item	pump	pump	Function	software_video::session::pumped			None	()	
 param	budget	budget	std::time::Duration	none		0
 item	pump	pump	Method	software_video::sound::player	SoftwareSound		Ref	()	
-param	budget	budget	Duration	none		0
+param	budget	budget	std::time::Duration	none		0
 item	push	push	Method	sound::frames	Framer		RefMut	()	
 param	data	data	&[u8]	none		0
 param	time	time	Option<i64>	none		0
@@ -2118,7 +2118,6 @@ package	TimedMetadata
 package	TrackConfig
 package	TrackRun
 package	TrackType
-package	Transition
 package	TsSound
 package	UNKNOWN_US
 package	UnavailableEngine
@@ -2824,7 +2823,15 @@ outside	uses_ours	software_video
 outside	uses_ours_for_sound	software_video::sound
 outside	xiph_lace	software_video
 outside	xiph_unlace	software_video
+module	DownloadState	downloads
+module	DynamicRange	probe
+module	DynamicRangeDolbyVision	probe
 module	MediaDownload	downloads
+module	MediaDownloads	downloads
+module	MediaProbe	probe
 module	Presentation	streaming
+module	ProbedAudioTrack	probe
+module	ProbedSubtitleTrack	probe
+module	ProbedVideo	probe
 module	Segment	streaming
 module	probe_media	probe

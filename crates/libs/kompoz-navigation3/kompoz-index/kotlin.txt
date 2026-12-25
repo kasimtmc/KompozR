@@ -788,6 +788,7 @@ outside	request_extras	runtime::deeplink
 module	AnyScene	ui
 module	BackStackList	runtime
 module	CovariantBackStack	runtime
+module	DialogKey	scene
 module	DialogSceneStrategy	scene
 module	EntryKeyOf	runtime
 module	EntryMetadata	runtime
@@ -804,6 +805,9 @@ module	NavDisplay	ui
 module	NavDisplayOfEntries	ui
 module	NavDisplayOfSceneState	ui
 module	NavDisplayOnBack	ui
+module	NavDisplayPopTransitionKey	ui
+module	NavDisplayPredictivePopTransitionKey	ui
+module	NavDisplayTransitionKey	ui
 module	NavEntry	runtime
 module	NavEntryDecorator	runtime
 module	NavEntryKey	runtime

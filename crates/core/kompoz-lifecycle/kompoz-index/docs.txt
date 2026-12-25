@@ -236,7 +236,7 @@ doc	activity		is_top_resumed_activity	Whether the activity is the one the user i
 doc	viewmodel	KClass	java	Its JVM class (Kotlin's `T.class.java`, what Android's factories are given): the class itself.
 doc	viewmodel::handle	SavedStateHandle	keys	Its keys, in the order first set, then those of its providers (Compose's `keys()`).
 doc	viewmodel::store	ViewModelStore	keys	Its keys, in the order they were put (Compose's `keys`).
-doc	viewmodel	KClass	kotlin_simple_name	(stage 16 K5) The class with Kotlin's simple name where Rust names its type otherwise (`Modifier.Node.class`, the trait `Modifier.Node`: `Node`), its qualified name its Rust type's as another class of the API's is.
+doc	viewmodel	KClass	kotlin_simple_name	(stage 16 K5) The class with Kotlin's simple name where Rust names its type otherwise (`Modifier.Node.class`, the trait `ModifierNodeBase`: `Node`), its qualified name its Rust type's as another class of the API's is.
 doc	lifecycle	LifecycleCoroutineScope	launch_when_created	Launches `block` once the lifecycle is at least `CREATED`, suspended while it is below (deprecated as Compose's: it suspends rather than cancels — prefer `repeatOnLifecycle`).
 doc	lifecycle	LifecycleCoroutineScope	launch_when_resumed	The same, at least `RESUMED`.
 doc	lifecycle	LifecycleCoroutineScope	launch_when_started	The same, at least `STARTED`.

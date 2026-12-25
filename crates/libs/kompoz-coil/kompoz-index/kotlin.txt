@@ -445,6 +445,7 @@ outside	remember_constraints_size_resolver	compose
 outside	transform_of	compose
 module	AsyncImage	compose
 module	AsyncImagePainter	compose
+module	AsyncImagePainterState	compose
 module	AsyncImageWith	compose
 module	Image	request
 module	ImageLoader	loader

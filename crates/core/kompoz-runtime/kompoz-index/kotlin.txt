@@ -587,11 +587,11 @@ item	checkNotNull	check_not_null	Function	kt			None	T	ASYNC_TWIN|REACHABLE
 param	value	value	Option<T>	none		0
 param	lazy_message	lazyMessage	Option<&dyn Fn() -> String>	kotlin	null	0	Fn	0	String		0	0
 item	checkedAdd	checked_add	Method	clock	Instant		Ref	Option<Instant>	REACHABLE
-param	duration	duration	Duration	none		0
-item	checkedDurationSince	checked_duration_since	Method	clock	Instant		Ref	Option<Duration>	REACHABLE
+param	duration	duration	std::time::Duration	none		0
+item	checkedDurationSince	checked_duration_since	Method	clock	Instant		Ref	Option<std::time::Duration>	REACHABLE
 param	earlier	earlier	Instant	none		0
 item	checkedSub	checked_sub	Method	clock	Instant		Ref	Option<Instant>	REACHABLE
-param	duration	duration	Duration	none		0
+param	duration	duration	std::time::Duration	none		0
 item	chunked	chunked	Method	kt::collections		KtList	Ref	Vec<Vec<Self::Item>>	REACHABLE
 param	size	size	i32	none		0
 item	class	class	Function	saved_value	SerialDescriptor		None	SerialDescriptor	
@@ -765,9 +765,9 @@ param	n	n	i32	none		0
 item	dropWhile	drop_while	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
 param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
 item	dstSavings	dst_savings	Method	kt::java_util	TimeZone		Ref	i32	REACHABLE
-item	durationSince	duration_since	Method	clock	Instant		Ref	Duration	REACHABLE
+item	durationSince	duration_since	Method	clock	Instant		Ref	std::time::Duration	REACHABLE
 param	earlier	earlier	Instant	none		0
-item	elapsed	elapsed	Method	clock	Instant		Ref	Duration	REACHABLE
+item	elapsed	elapsed	Method	clock	Instant		Ref	std::time::Duration	REACHABLE
 item	elementAt	element_at	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
 param	index	index	i32	none		0
 item	elementDescriptor	element_descriptor	Method	saved_value	SerialDescriptor		Ref	SerialDescriptor	
@@ -1918,7 +1918,7 @@ param	a	a	Option<u64>	none		0
 param	b	b	Option<u64>	none		0
 item	sameInstance	same_instance	Method	private		Instance	Ref	bool	
 param	other	other	&Self	none		0
-item	saturatingDurationSince	saturating_duration_since	Method	clock	Instant		Ref	Duration	REACHABLE
+item	saturatingDurationSince	saturating_duration_since	Method	clock	Instant		Ref	std::time::Duration	REACHABLE
 param	earlier	earlier	Instant	none		0
 item	save	save	Method	saveable	SaveableStateRegistry		Ref	SavedValue	
 item	save	save	Method	saveable	Saver		Ref	SavedValue	
