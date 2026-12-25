@@ -272,6 +272,8 @@ impl LazyLayoutPrefetchState {
 
 /// A prefetch scheduled (Compose's `LazyLayoutPrefetchState.PrefetchHandle`): it can be cancelled (what it
 /// composed is disposed of), or marked urgent (the item shows next frame: it runs whenever there is any time).
+///
+/// Kotlin: `LazyLayoutPrefetchState.PrefetchHandle`
 #[derive(Clone)]
 pub struct PrefetchHandle(Option<Rc<HandleAndRequest>>);
 

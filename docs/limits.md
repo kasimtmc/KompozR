@@ -1337,7 +1337,7 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   import).
 - kompoz-lsp: (stage 20) hovers and completion show an item's documentation translated from its Rust docs by rule:
   a parameter is listed alone only where the docs give it a sentence of its own (466 parameters of KompozR's), the
-  others are described in the description's text; examples written in Rust are left out, none is shown in Kotlin;
+  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead);
   a default Kotlin shows other than the Rust one's translation comes from the item's `Kotlin:` doc line (882
   parameters, the foundation's lazy lists, grids and pagers among them), the others are the Rust defaults
   translated. Signature help opened after a call's completion runs in VS Code and, as Parameter Info, in RustRover

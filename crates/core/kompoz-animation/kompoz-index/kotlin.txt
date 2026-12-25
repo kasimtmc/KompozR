@@ -1393,6 +1393,9 @@ deref	ZIndexModifierNode	LayoutModifierNode
 deref	ZIndexModifierNode	ModifierNode
 type	AnimatedContentTransitionScope.SlideDirection	SlideDirection
 type	InfiniteTransition.TransitionAnimationState	InfiniteTransitionAnimationState
+type	KeyframesSpec.KeyframeEntity	KeyframeEntity
+type	KeyframesSpec.KeyframesSpecConfig	KeyframesSpecConfig
+type	KeyframesWithSplineSpec.KeyframesWithSplineSpecConfig	KeyframesWithSplineSpecConfig
 type	SharedTransitionScope.OverlayClip	OverlayClip
 type	SharedTransitionScope.PlaceholderSize	PlaceholderSize
 type	SharedTransitionScope.ResizeMode	ResizeMode
@@ -1649,11 +1652,8 @@ package	FloatSpringSpec
 package	FloatTweenSpec
 package	InfiniteRepeatableSpec
 package	InfiniteTransition
-package	KeyframeEntity
 package	KeyframesSpec
-package	KeyframesSpecConfig
 package	KeyframesWithSplineSpec
-package	KeyframesWithSplineSpecConfig
 package	LinearEasing
 package	LinearOutSlowInEasing
 package	LookaheadAnimationVisualDebugging

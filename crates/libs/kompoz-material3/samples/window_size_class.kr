@@ -1,0 +1,29 @@
+// Samples of kompoz-material3's window size classes, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.LocalActivity
+import dev.kompozr.material3.*
+import dev.kompozr.material3.WindowWidthSizeClass
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(calculateWindowSizeClass)
+@Kompozable
+fun CalculateWindowSizeClassSample() {
+    // The size class of the composition's window, recomputed as the window is resized.
+    val windowSizeClass = calculateWindowSizeClass()
+    when (windowSizeClass.widthSizeClass) {
+        WindowWidthSizeClass.Compact -> Column { Text("List"); Text("Detail") }
+        else -> Row { Text("List"); Text("Detail") }
+    }
+}
+
+@Sample(calculateWindowSizeClass)
+@Kompozable
+fun CalculateWindowSizeClassOfActivitySample() {
+    // The size class of an activity's window, on Android as material3-window-size-class has it.
+    val windowSizeClass = calculateWindowSizeClass(LocalActivity.current!!)
+    val showNavigationRail = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
+    Text(if (showNavigationRail) "Navigation rail" else "Navigation bar")
+}

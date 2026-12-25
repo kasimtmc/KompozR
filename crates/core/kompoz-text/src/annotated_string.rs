@@ -572,6 +572,8 @@ impl MutableRange {
 /// Builds an [`AnnotatedString`] (Compose's AnnotatedString.Builder): text appended, styles and annotations added
 /// on ranges, or pushed on what is appended until popped (an annotation goes in when it is pushed, so an outer
 /// style comes before the ones inside it).
+///
+/// Kotlin: `AnnotatedString.Builder`
 #[derive(Clone, Default)]
 pub struct AnnotatedStringBuilder {
     text: String,

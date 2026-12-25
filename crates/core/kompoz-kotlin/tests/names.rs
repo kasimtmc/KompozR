@@ -329,6 +329,11 @@ fun f(c: ClipboardManager): FocusDirection = FocusDirection.Next
     // (every outside record of the index, by its module path; one at its crate's root by the package)
     // ((stage 20) a free function or value by its Kotlin name: `isRtlLanguage` of `is_rtl_language`)
     for (name, krate, module) in kompoz_kotlin::index::OUTSIDE.iter() {
+        // ((stage 20) not a type Kotlin names otherwise: its record is the generated Rust's path of its Kotlin name,
+        // `TextFieldBuffer.ChangeList`, no import)
+        if kompoz_kotlin::index::kotlin_type(name) != *name {
+            continue;
+        }
         let item =
             kompoz_kotlin::index::ITEMS.iter().find(|i| i.rust == *name && i.krate == *krate && i.owner.is_empty());
         // (a layout scope's extension, `RowScope.AnimatedVisibility`: imported by its own name, not this test's)

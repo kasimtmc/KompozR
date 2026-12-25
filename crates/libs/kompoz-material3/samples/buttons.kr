@@ -1,0 +1,81 @@
+// Samples of kompoz-material3's buttons and toggle buttons, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Button)
+@Kompozable
+fun ButtonSample() {
+    var clicks by remember { mutableStateOf(0) }
+    Button(onClick = { clicks++ }) { Text("Clicked $clicks times") }
+}
+
+@Sample(Button)
+@Kompozable
+fun ButtonWithIconSample() {
+    Button(
+        onClick = { /* Do something! */ },
+        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasStartIcon = true),
+    ) {
+        Icon(
+            Icons.Filled.Favorite,
+            contentDescription = "Localized description",
+            modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)),
+        )
+        Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(ButtonDefaults.MinHeight)))
+        Text("Like")
+    }
+}
+
+@Sample(Button)
+@Kompozable
+fun ButtonWithAnimatedShapeSample() {
+    Button(onClick = { /* Do something! */ }, shapes = ButtonDefaults.shapes()) { Text("Button") }
+}
+
+@Sample(ElevatedButton)
+@Kompozable
+fun ElevatedButtonSample() {
+    ElevatedButton(onClick = { /* Do something! */ }) { Text("Elevated Button") }
+}
+
+@Sample(FilledTonalButton)
+@Kompozable
+fun FilledTonalButtonSample() {
+    var enabled by remember { mutableStateOf(true) }
+    FilledTonalButton(onClick = { enabled = false }, enabled = enabled) {
+        Text(if (enabled) "Send once" else "Sent")
+    }
+}
+
+@Sample(ElevatedToggleButton)
+@Kompozable
+fun ElevatedToggleButtonSample() {
+    var checked by rememberSaveable { mutableStateOf(false) }
+    ElevatedToggleButton(checked = checked, onCheckedChange = { checked = it }) {
+        Text(if (checked) "Following" else "Follow")
+    }
+}
+
+@Sample(FilledTonalToggleButton)
+@Kompozable
+fun FilledTonalToggleButtonSample() {
+    var checked by rememberSaveable { mutableStateOf(false) }
+    FilledTonalToggleButton(
+        checked = checked,
+        onCheckedChange = { checked = it },
+        icon = {
+            Icon(
+                if (checked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                contentDescription = "Localized description",
+            )
+        },
+    ) {
+        Text("Favorite")
+    }
+}

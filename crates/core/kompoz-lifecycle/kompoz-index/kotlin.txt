@@ -976,6 +976,7 @@ type	Lifecycle.Event	LifecycleEvent
 type	Lifecycle.State	LifecycleState
 type	PictureInPictureParams.Builder	PictureInPictureParamsBuilder
 type	SavedStateConfiguration.Builder	SavedStateConfigurationBuilder
+type	SavedStateRegistry.SavedStateProvider	SavedStateProvider
 type	ViewModelProvider.Factory	ViewModelProviderFactory
 type	ViewModelProvider.NewInstanceFactory	NewInstanceFactory
 type	ViewModelProvider.OnRequeryFactory	OnRequeryFactory

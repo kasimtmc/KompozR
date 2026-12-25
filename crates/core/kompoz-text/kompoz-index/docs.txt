@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_text's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_text
@@ -52,7 +52,7 @@ doc	font::family	FontFamily	new	A family of these fonts (Compose's FontFamily(va
 doc	style	Linearity	FontHinting	Hinted to the pixel grid (sharp still text).
 doc	font::feature	FontFeature	GLOBAL_END	Over everything.
 doc	style::line_break	LineBreak	Heading	Lines as even as they can be, loose, by phrases: titles (Compose's LineBreak.Heading).
-doc	annotated_string		INLINE_CONTENT_TAG	The tag of the annotation `AnnotatedStringBuilder.appendInlineContent` puts on its alternate text (Compose foundation's INLINE_CONTENT_TAG): where a Text's inline content goes.
+doc	annotated_string		INLINE_CONTENT_TAG	The tag of the annotation `AnnotatedString.Builder.appendInlineContent` puts on its alternate text (Compose foundation's INLINE_CONTENT_TAG): where a Text's inline content goes.
 doc	draw	GlyphSynthesis	ITALIC_SKEW	Skia's synthetic italic slant.
 doc	visual_transformation	OffsetMapping	Identity	The identity: both texts the same (Compose's `OffsetMapping.Identity`).
 doc	style::line_height_style	LineHeightStyleTrim	LastLineBottom	Nothing below the last line.
@@ -655,7 +655,7 @@ doc	segment		words	The segments between `text`'s word boundaries and what each i
 type	annotated_string	AnnotatedString	Text with styles and annotations on its ranges (Compose's AnnotatedString): span styles, paragraph styles (each range a paragraph of its own; nested ones merge, partly overlapping ones panic), string annotations, text-to-speech and URL annotations, links. Offsets are UTF-8 bytes. Cheap to clone; equal by text and annotations (in their order).
 type	annotated_string	AnnotatedStringBuilder	Builds an `AnnotatedString` (Compose's AnnotatedString.Builder): text appended, styles and annotations added on ranges, or pushed on what is appended until popped (an annotation goes in when it is pushed, so an outer style comes before the ones inside it).
 type	annotated_string	Annotation	What an annotated string's range carries (Compose's AnnotatedString.Annotation): a span style, a paragraph style, a string annotation (a tag's item: a URL, an id), a text-to-speech or URL annotation, a link (boxed: its four link styles would make every annotation as big).
-type	annotated_string	BuilderAppend	What a builder appends (`AnnotatedStringBuilder.append`): text, a character, or an annotated string with its annotations.
+type	annotated_string	BuilderAppend	What a builder appends (`AnnotatedString.Builder.append`): text, a character, or an annotated string with its annotations.
 type	annotated_string	BuilderStyle	A style a builder adds or pushes: a span style or a paragraph style.
 type	annotated_string	Range	An item on `start .. end` of a text (UTF-8 byte offsets), with a tag (a string annotation's; empty for the others) (Compose's AnnotatedString.Range).
 type	bidi	BidiLine	A line of a `BidiParagraph` in visual order: its levels after rule L1 and its runs left to right.
@@ -744,7 +744,7 @@ type	range	TextRangeArgs	What `TextRange` is given, each overload by its types.
 type	segment	Presentation	How a grapheme cluster asks to be shown: as emoji (in a color emoji font), as text, or as its first character's default says.
 type	segment	WordKind	What a word segment is (ICU's WordType): letters (CJK ideographs too), a number, or something else (spaces, punctuation, symbols).
 type	segment	WordSegment	A segment between two word boundaries.
-type	shape	FontBackend	The bottom of the text pipeline (single-threaded, as the UI is): picks the faces a text's characters are shaped in, shapes, measures. The resolver that hands it typefaces (`FontFamilyResolver`) gives it out (`backend()`).
+type	shape	FontBackend	The bottom of the text pipeline (single-threaded, as the UI is): picks the faces a text's characters are shaped in, shapes, measures. The resolver that hands it typefaces (`FontFamily.Resolver`) gives it out (`backend()`).
 type	shape	FontInstance	A face at a size: the font, its variation coordinates (normalised, F2Dot14 bits, one per fvar axis), its size in px and what is faked.
 type	shape	FontMetrics	A face's metrics at a size, in px: how far it reaches above and below the baseline (both positive), the gap it puts below a line (lines are ascent + descent + leading apart), how far its tallest and lowest glyphs reach (`top` and `bottom`, at least the ascent and descent: Android's FontMetrics top and bottom, which `includeFontPadding` pads a text's first and last lines to), where its underline's and strikeout's middles are (from the baseline, positive below) and how thick they are, its x-height and cap height.
 type	shape	FontRun	A stretch of text shaped in one face (a fallback face where the typeface's lacks its characters).

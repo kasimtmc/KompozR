@@ -1,0 +1,33 @@
+// Samples of kompoz-material3's badges, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(BadgedBox, Badge)
+@Kompozable
+fun BadgedBoxSample() {
+    var unread by remember { mutableStateOf(8) }
+    IconButton(onClick = { unread = 0 }) {
+        BadgedBox(
+            badge = {
+                if (unread > 0) {
+                    Badge { Text(if (unread > 99) "99+" else unread.toString()) }
+                }
+            }
+        ) {
+            Icon(Icons.Filled.Email, contentDescription = "Inbox, $unread unread")
+        }
+    }
+}
+
+@Sample(Badge)
+@Kompozable
+fun DotBadgeSample() {
+    BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.tertiary) }) {
+        Icon(Icons.Filled.Notifications, contentDescription = "New notifications")
+    }
+}

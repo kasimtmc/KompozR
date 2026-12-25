@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_haptics's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_haptics
@@ -62,6 +62,7 @@ doc		HapticEngine	prepare_with	Kotlin's `prepare(pattern, isLooping)`, in plain 
 doc		HapticCapabilities	primitives	The primitives it has (Android 11 and later).
 doc	shared	Tap	pulse_millis	How long a pulse stands for it: a dull tap 30 ms, a crisp one 10.
 doc			remember_haptic_player	A player of `pattern`, made ready as it is composed and stopped as it leaves the composition (or as `pattern` or `isLooping` change, which make another).
+sample	RememberHapticPlayerSample	val heartbeat = remember {\n    HapticPattern(\n        listOf(HapticTransient(), HapticTransient(timeMillis = 150, intensity = 0.6f, sharpness = 0.2f)),\n        durationMillis = 900,\n    )\n}\nval player = rememberHapticPlayer(heartbeat, isLooping = true)\nval intensity = rememberSliderState(value = 1f)\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = { if (player.isPlaying()) player.stop() else player.start() }) {\n        Text(if (player.isPlaying()) "Stop the heartbeat" else "Start the heartbeat")\n    }\n    Text("Intensity")\n    Slider(state = intensity, onValueChange = {\n        intensity.value = it\n        player.intensity = it\n    })\n}
 doc	shared		render	`stretch`'s pattern from where it starts, the curves and the player's own intensity and sharpness worked in. Of events at one time the strongest is left.
 param	stretch	's pattern from where it starts, the curves and the player's own intensity and sharpness worked in
 doc			set_haptics_backend	The haptics in place of the platform's on this thread (a test's; none: the platform's again).

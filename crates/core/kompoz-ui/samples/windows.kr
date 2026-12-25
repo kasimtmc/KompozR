@@ -1,0 +1,76 @@
+// Samples of kompoz-ui's desktop windows: windows opened from content, their state, full screen from content, and
+// the app's later launches.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Window)
+@Kompozable
+fun WindowSample() {
+    var settingsOpen by remember { mutableStateOf(false) }
+    Button(onClick = { settingsOpen = true }) { Text("Settings") }
+    if (settingsOpen) {
+        // A window of its own, sharing the app's state; closing it removes it from the composition.
+        Window(
+            onCloseRequest = { settingsOpen = false },
+            title = "Settings",
+            resizable = false,
+        ) {
+            var darkMode by remember { mutableStateOf(false) }
+            Row(modifier = Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = darkMode, onCheckedChange = { darkMode = it })
+                Text("Dark mode")
+            }
+        }
+    }
+}
+
+@Sample(rememberWindowState)
+@Kompozable
+fun RememberWindowStateSample() {
+    var open by remember { mutableStateOf(true) }
+    if (open) {
+        // Its size and position given, and read back as the user changes them.
+        val state = rememberWindowState(size = DpSize(480.dp, 320.dp), position = WindowPosition(Alignment.Center))
+        Window(onCloseRequest = { open = false }, state = state, title = "Notes") {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Size: ${state.size.width} x ${state.size.height}")
+                Button(onClick = { state.isMinimized = true }) { Text("Minimize") }
+            }
+        }
+    }
+}
+
+@Sample(FullscreenEffect)
+@Kompozable
+fun FullscreenEffectSample() {
+    var presenting by remember { mutableStateOf(false) }
+    // The window is full screen while the slides are presented, and back as it was afterwards.
+    if (presenting) {
+        FullscreenEffect()
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black).clickable { presenting = false }, contentAlignment = Alignment.Center) {
+            Text("Slide 1", color = Color.White, style = MaterialTheme.typography.displayLarge)
+        }
+    } else {
+        Button(onClick = { presenting = true }) { Text("Present") }
+    }
+}
+
+@Sample(SecondInstanceHandler)
+@Kompozable
+fun SecondInstanceHandlerSample() {
+    var openedFiles by remember { mutableStateOf(listOf<String>()) }
+    // The app started again (a file opened from the file manager, say): the new process hands its arguments over
+    // to this one and exits.
+    SecondInstanceHandler { launch ->
+        openedFiles = openedFiles + launch.args.drop(1)
+    }
+    Column {
+        Text("Opened files:")
+        for (file in openedFiles) Text(file)
+    }
+}

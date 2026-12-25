@@ -263,6 +263,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
         files.push((rel(&p.dir, kompoz_api_index::DOCS), text.clone()));
     }
     files.push((CLASS_NAMES.to_string(), index.class_names.clone()));
+    files.push((SAMPLES_TEST.to_string(), index.samples_test.clone()));
     files.extend(kotlin_names(root, &packages)?);
     // (the umbrella's table of libraries, catalog and prelude picks)
     files.extend(crate::libraries::generate(root, &index.packages)?);
@@ -289,6 +290,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
             }
             return Err("run `cargo xtask kotlin-index` and commit what it writes".to_string());
         }
+        unsampled(&index.unsampled)?;
         println!("kotlin-index: up to date");
         return Ok(());
     }
@@ -306,7 +308,22 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
             println!("wrote {path}");
         }
     }
-    Ok(())
+    unsampled(&index.unsampled)
+}
+
+/// (stage 20) The composables without a sample told, an error: every public composable has one.
+fn unsampled(missing: &[String]) -> Result<(), String> {
+    if missing.is_empty() {
+        return Ok(());
+    }
+    for m in missing {
+        eprintln!("no sample: {m}");
+    }
+    Err(format!(
+        "{} composables have no sample: write one in their library's samples/*.kr, a function annotated \
+         `@Sample(Name)` (kompoz-api-index's `samples`)",
+        missing.len()
+    ))
 }
 
 // ---- The workspace: packages, their targets, the files of each target ----
@@ -1378,6 +1395,10 @@ struct Scan {
     /// they are defined in, a private one too), those the umbrella's prelude doesn't bring into scope the fragments'
     /// `outside` records, by the public module that reaches them.
     bare_types: BTreeSet<(String, String, String)>,
+    /// (stage 20) The public types Kotlin names otherwise (a doc line's name), as [`Scan::bare_types`]: by Rust's
+    /// names, those the prelude doesn't bring into scope `outside` records (the generated Rust's path of
+    /// `TextFieldBuffer.ChangeList`).
+    renamed_types: BTreeSet<(String, String, String)>,
     /// (stage 20 WP-IDX) The crate whose files are being read ([`Scan::note`]).
     krate: String,
     /// (stage 20) The items' doc comments ([`note_docs`]), by (crate, module, owner, Rust name): what the crate's
@@ -1512,6 +1533,10 @@ struct KotlinIndex {
     supers: Vec<(String, String, BTreeSet<String>)>,
     class_names: String,
     packages: BTreeSet<(String, String)>,
+    /// (stage 20) The test compiling the libraries' samples ([`SAMPLES_TEST`]).
+    samples_test: String,
+    /// (stage 20) The composables without a sample ([`Samples::missing`]).
+    unsampled: Vec<String>,
 }
 
 fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String> {
@@ -1565,10 +1590,29 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
         })
         .map(|i| (i.rust.clone(), i.krate.clone(), i.module.clone()))
         .collect();
-    let outside = crate::libraries::outside_prelude(root, &names, &scan.bare_types, &free)?;
+    // ((stage 20) the types Kotlin names otherwise, by Rust's names too: the generated Rust's path of one the prelude
+    // doesn't bring into scope, `TextFieldBuffer.ChangeList`'s `::kompoz::foundation::text::input::ChangeList`)
+    let mut reachable = names.clone();
+    reachable.extend(scan.type_crates.iter().map(|(krate, rust, _)| (rust.clone(), krate.clone())));
+    let typed: BTreeSet<(String, String, String)> = scan.bare_types.union(&scan.renamed_types).cloned().collect();
+    let outside = crate::libraries::outside_prelude(root, &reachable, &typed, &free)?;
     let reached = crate::libraries::prelude_modules(root, &names, &scan.bare_types, &free)?;
+    // (a doc line naming a type is one Kotlin type name, dotted where it is nested: what the generator reads a
+    // written type as, and what the editors show of it)
+    let bad: Vec<String> = scan
+        .types
+        .iter()
+        .filter(|(kotlin, _)| !kotlin.split('.').all(kotlin_text_ident))
+        .map(|(kotlin, rust)| {
+            format!("the doc line ``Kotlin: `{kotlin}` `` of the type `{rust}` isn't a Kotlin type name")
+        })
+        .collect();
+    if !bad.is_empty() {
+        return Err(bad.join("\n"));
+    }
     let fragments = render_fragments(&items, &scan, &names, &outside, &reached);
-    let docs = render_docs(&items, &scan);
+    let samples = collect_samples(root, packages, &items)?;
+    let docs = render_docs(&items, &scan, &samples.by_item);
     let mut supers: Vec<(String, String, BTreeSet<String>)> = Vec::new();
     for (ty, sup) in &scan.derefs {
         supers.push((ty.clone(), sup.clone(), deref_origin(&scan, ty, sup)));
@@ -1576,7 +1620,133 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     for (ty, sup) in &scan.alias_supers {
         supers.push((ty.clone(), sup.clone(), scan.origin("alias-super", &pair(ty, sup)).cloned().collect()));
     }
-    Ok(KotlinIndex { fragments, docs, supers, class_names: render_class_names(&scan.type_crates), packages: names })
+    Ok(KotlinIndex {
+        fragments,
+        docs,
+        supers,
+        class_names: render_class_names(&scan.type_crates),
+        packages: names,
+        samples_test: samples.test,
+        unsampled: samples.missing,
+    })
+}
+
+/// A name of Kotlin's (a segment of a qualified one): a letter or `_`, then letters, digits and `_`.
+fn kotlin_text_ident(s: &str) -> bool {
+    s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
+        && s.chars().all(|c| c.is_alphanumeric() || c == '_')
+}
+
+/// (stage 20) The test compiling every library's samples ([`collect_samples`]).
+pub(crate) const SAMPLES_TEST: &str = "crates/core/kompoz/tests/kotlin_samples.rs";
+
+/// (stage 20) The libraries' samples (kompoz-api-index's `samples`): each API crate's `samples/*.kr`.
+struct Samples {
+    /// Each composable's, by (crate, Kotlin name): (the sample function, its body), in the files' order.
+    by_item: BTreeMap<(String, String), Vec<(String, String)>>,
+    /// The test compiling them all ([`SAMPLES_TEST`]), each crate's files in a module of its own.
+    test: String,
+    /// The composables without one: `kompoz_foundation: LazyColumn`.
+    missing: Vec<String>,
+}
+
+/// (stage 20) The samples of the API crates' composables, read from each crate's `samples/` directory and checked:
+/// each a function of a unique name whose `@Sample(…)` names composables of its crate (by their Kotlin names, as
+/// the index has them); and the test that compiles them, so that none rots. The composables without a sample are
+/// told ([`Samples::missing`]): every public composable has one, as Compose's do.
+fn collect_samples(root: &Path, packages: &[Package], items: &[KItem]) -> Result<Samples, String> {
+    let composables: BTreeSet<(&str, &str)> = items
+        .iter()
+        .filter(|i| i.flags.contains("KOMPOZABLE") && matches!(i.kind, "Function" | "Overload"))
+        .map(|i| (i.krate.as_str(), i.kotlin.as_str()))
+        .collect();
+    let krates: BTreeSet<&str> = items.iter().map(|i| i.krate.as_str()).collect();
+    let mut by_item: BTreeMap<(String, String), Vec<(String, String)>> = BTreeMap::new();
+    let mut names: BTreeMap<String, String> = BTreeMap::new();
+    let mut errors = Vec::new();
+    let mut modules = String::new();
+    let umbrella = root.join("crates/core/kompoz");
+    for p in packages {
+        let Some(lib) = p.targets.iter().find(|t| t.lib && krates.contains(t.krate.as_str())) else { continue };
+        let dir = p.dir.join(kompoz_api_index::samples::DIR);
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|f| f.extension().is_some_and(|x| x == "kr"))
+            .collect();
+        files.sort();
+        if files.is_empty() {
+            continue;
+        }
+        let module = lib.krate.strip_prefix("kompoz_").unwrap_or(&lib.krate);
+        let _ = writeln!(modules, "\nmod {module} {{\n    use kompoz::prelude::*;");
+        // (the resources its samples read, `Res.string.greeting`: an app's, its `samples/kompozResources`)
+        let resources = dir.join("kompozResources");
+        if resources.is_dir() {
+            let path = pathdiff(&resources, &umbrella);
+            let _ = writeln!(modules, "    kompoz_resources!(dir = {path:?});");
+        }
+        for f in &files {
+            let file = shown(root, f);
+            let text = read(f)?;
+            let found = match kompoz_api_index::samples::read(&text) {
+                Ok(found) => found,
+                Err(e) => {
+                    errors.push(format!("{file}: {e}"));
+                    continue;
+                }
+            };
+            if found.is_empty() {
+                errors.push(format!("{file}: no `@Sample(…)` function"));
+            }
+            for s in found {
+                let at = format!("{file}:{}", s.line);
+                if let Some(other) = names.insert(s.name.clone(), at.clone()) {
+                    errors.push(format!("{at}: a second sample `{}` (the first at {other})", s.name));
+                }
+                for shown in &s.shows {
+                    if !composables.contains(&(lib.krate.as_str(), shown.as_str())) {
+                        errors.push(format!("{at}: `{shown}` in `@Sample(…)` is no composable of {}", lib.krate));
+                        continue;
+                    }
+                    by_item
+                        .entry((lib.krate.clone(), shown.clone()))
+                        .or_default()
+                        .push((s.name.clone(), s.code.clone()));
+                }
+            }
+            let path = pathdiff(f, &umbrella);
+            let _ = writeln!(modules, "    kompoz_file!({path:?});");
+        }
+        modules.push_str("}\n");
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
+    }
+    let missing = composables
+        .iter()
+        .filter(|(k, n)| !by_item.contains_key(&(k.to_string(), n.to_string())))
+        .map(|(k, n)| format!("{k}: {n}"))
+        .collect();
+    let test = format!(
+        "//! @generated by `cargo xtask kotlin-index` (do not edit): the samples the editors show in the documentation of\n\
+         //! the composables (each library's `samples/*.kr`, kompoz-api-index's `samples`), compiled as Compose's sample\n\
+         //! functions are, so that none rots.\n\n\
+         #![allow(non_snake_case, non_upper_case_globals, dead_code, unused)]\n{modules}\n\
+         fn main() {{}}\n"
+    );
+    Ok(Samples { by_item, test, missing })
+}
+
+/// `path` relative to the directory `base` (both under the workspace's root), with `/`s: `../kompoz-foundation/
+/// samples/lazy.kr` of the umbrella's.
+fn pathdiff(path: &Path, base: &Path) -> String {
+    let p: Vec<_> = path.components().collect();
+    let b: Vec<_> = base.components().collect();
+    let common = p.iter().zip(&b).take_while(|(a, b)| a == b).count();
+    let mut out: Vec<String> = vec!["..".to_string(); b.len() - common];
+    out.extend(p[common..].iter().map(|c| c.as_os_str().to_string_lossy().into_owned()));
+    out.join("/")
 }
 
 /// The crates saying a type's supertype: where the `Deref`, the supertrait or the interface's impl is.
@@ -1717,8 +1887,11 @@ fn substitute(body: TokenStream, param: &str, ty: &proc_macro2::Ident) -> TokenS
 }
 
 thread_local! {
-    /// The fun interfaces found (traits implemented for the closures of a signature): the closures' bounds.
-    static FUN_INTERFACES: std::cell::RefCell<BTreeMap<String, Vec<TypeParamBound>>> =
+    /// The fun interfaces found (traits implemented for the closures of a signature): the closures' bounds, and the
+    /// impl's generics' (a future's, `impl<T, Fut: Future<Output = ()>, F: Fn(T) -> Fut> ResultHandler<T> for F`:
+    /// a suspending lambda).
+    #[allow(clippy::type_complexity)]
+    static FUN_INTERFACES: std::cell::RefCell<BTreeMap<String, (Vec<TypeParamBound>, BTreeMap<String, Vec<TypeParamBound>>)>> =
         const { std::cell::RefCell::new(BTreeMap::new()) };
 }
 
@@ -1824,7 +1997,8 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                         })
                         && bounds.iter().any(|b| matches!(b, TypeParamBound::Trait(t) if t.path.segments.last().is_some_and(|s| s.ident == "Fn")))
                     {
-                        FUN_INTERFACES.with(|f| f.borrow_mut().insert(trait_name, bounds));
+                        let generics = bounds_of(&imp.generics);
+                        FUN_INTERFACES.with(|f| f.borrow_mut().insert(trait_name, (bounds, generics)));
                     }
                 }
             }
@@ -2098,7 +2272,16 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                     }
                 }
             }
-            Item::Type(ty) if is_pub(&ty.vis) && !hidden(&ty.attrs) => declare(cx, &ty.attrs, &ty.ident, scan),
+            // ((stage 20) a generic alias's doc line names it as Kotlin does, a type of no type arguments: its own are
+            // Rust's alone — `type HorizontalOrVerticalArrangement<A> = Arrangement<A>`, of whichever layout's axis, is
+            // Kotlin's `Arrangement.HorizontalOrVertical`)
+            Item::Type(ty) if is_pub(&ty.vis) && !hidden(&ty.attrs) => {
+                declare(cx, &ty.attrs, &ty.ident, scan);
+                if let Some(kotlin) = kotlin_doc(&ty.attrs).filter(|d| !d.contains(['(', '<'])) {
+                    scan.type_crates.insert((cx.krate.to_string(), ty.ident.to_string(), kotlin.clone()));
+                    scan.types.insert((kotlin, ty.ident.to_string()));
+                }
+            }
             Item::Struct(s) if is_pub(&s.vis) && !hidden(&s.attrs) => {
                 declare(cx, &s.attrs, &s.ident, scan);
                 if let Some(kotlin) = kotlin_doc(&s.attrs).filter(|d| !d.contains('(')) {
@@ -2226,8 +2409,11 @@ fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
         return;
     }
     let doc = kotlin_doc(attrs).filter(|d| !d.contains('(') && !d.contains(' '));
+    let typed = (unraw(ident), cx.krate.to_string(), cx.module.to_string());
     if doc.is_none() {
-        scan.bare_types.insert((unraw(ident), cx.krate.to_string(), cx.module.to_string()));
+        scan.bare_types.insert(typed);
+    } else {
+        scan.renamed_types.insert(typed);
     }
     // (a nested type's name is its outer one's, `Arrangement` of `Arrangement.Absolute`; one named with its package,
     // `dev.kompozr.material3.WindowSizeClass` — another crate has a `WindowSizeClass` —, is its last name)
@@ -2759,8 +2945,10 @@ fn from_bounds(
             "FnOnce" => "FnOnce",
             // (a fun interface: the lambda its closures are)
             name => {
-                let fun = FUN_INTERFACES.with(|f| f.borrow().get(name).cloned())?;
-                return from_bounds(&fun, generic, boxed_futures);
+                let (fun, own) = FUN_INTERFACES.with(|f| f.borrow().get(name).cloned())?;
+                let mut generic = generic.clone();
+                generic.extend(own);
+                return from_bounds(&fun, &generic, boxed_futures);
             }
         };
         let syn::PathArguments::Parenthesized(args) = &seg.arguments else { return None };
@@ -3079,7 +3267,11 @@ impl kompoz_api_index::kotlin_text::Names for IndexNames {
 /// (stage 20) Each crate's documentation for the editors, `kompoz-index/docs.txt` (kompoz-api-index's `docs`): the
 /// doc comments of its items in the index ([`Scan::docs`]) and of its types, written for a Kotlin reader
 /// (kompoz-api-index's `kotlin_text::doc`), with the defaults Kotlin shows that a doc line says.
-fn render_docs(items: &[KItem], scan: &Scan) -> BTreeMap<String, String> {
+fn render_docs(
+    items: &[KItem],
+    scan: &Scan,
+    samples: &BTreeMap<(String, String), Vec<(String, String)>>,
+) -> BTreeMap<String, String> {
     use kompoz_api_index::kotlin_text;
     let names = IndexNames::new(items, scan);
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -3089,7 +3281,12 @@ fn render_docs(items: &[KItem], scan: &Scan) -> BTreeMap<String, String> {
         if !seen.insert(key.clone()) {
             continue;
         }
-        let Some(raw) = scan.docs.get(&key) else { continue };
+        let none = RawDoc::default();
+        // ((stage 20) a composable's samples, the doc of an item without a comment too)
+        let shown_samples = samples
+            .get(&(it.krate.clone(), it.kotlin.clone()))
+            .filter(|_| it.flags.contains("KOMPOZABLE") && matches!(it.kind, "Function" | "Overload"));
+        let Some(raw) = scan.docs.get(&key).or(shown_samples.map(|_| &none)) else { continue };
         let params: Vec<kotlin_text::Param> =
             it.params.iter().map(|p| kotlin_text::Param { rust: &p.rust, kotlin: &p.kotlin, ty: &p.ty }).collect();
         let doc = kotlin_text::doc(&raw.text, &params, &names);
@@ -3104,13 +3301,14 @@ fn render_docs(items: &[KItem], scan: &Scan) -> BTreeMap<String, String> {
                 })
             })
             .collect();
-        if doc.text.is_empty() && doc.params.is_empty() && shown.is_empty() {
+        if doc.text.is_empty() && doc.params.is_empty() && shown.is_empty() && shown_samples.is_none() {
             continue;
         }
         let lines = out.entry(it.krate.clone()).or_default();
         lines.push(Record::new("doc").f(&it.module).f(&it.owner).f(&it.rust).f(&doc.text).0);
         lines.extend(doc.params.iter().map(|(k, t)| Record::new("param").f(k).f(t).0));
         lines.extend(shown.iter().map(|(k, d)| Record::new("default").f(k).f(d).0));
+        lines.extend(shown_samples.into_iter().flatten().map(|(n, c)| Record::new("sample").f(n).f(c).0));
     }
     // (the types of the crates that have a fragment)
     let krates: BTreeSet<&String> = items.iter().map(|it| &it.krate).collect();

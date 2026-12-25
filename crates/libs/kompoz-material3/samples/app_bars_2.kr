@@ -1,0 +1,208 @@
+// Samples of kompoz-material3's scaffold, top app bars, their scroll states and vertical floating toolbars, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(Scaffold)
+@Kompozable
+fun ScaffoldSample() {
+    var presses by remember { mutableIntStateOf(0) }
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Counter") }) },
+        bottomBar = {
+            BottomAppBar {
+                Text("Bottom app bar", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { presses++ }) {
+                Icon(Icons.Filled.Add, contentDescription = "Add")
+            }
+        },
+    ) { innerPadding ->
+        // The content is padded so that the bars don't cover it.
+        Text("You have pressed the button $presses times.", Modifier.padding(innerPadding).padding(16.dp))
+    }
+}
+
+@Sample(TopAppBar)
+@Kompozable
+fun TopAppBarSample() {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Photos", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = { /* Open the navigation drawer */ }) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { /* Share the album */ }) {
+                        Icon(Icons.Filled.Share, contentDescription = "Share")
+                    }
+                    IconButton(onClick = { /* Show more options */ }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+                    }
+                },
+            )
+        }
+    ) { innerPadding ->
+        Text("Your albums", Modifier.padding(innerPadding).padding(16.dp))
+    }
+}
+
+@Sample(TopAppBar)
+@Kompozable
+fun TopAppBarWithSubtitleSample() {
+    TopAppBar(
+        title = { Text("Inbox") },
+        subtitle = { Text("24 unread") },
+        titleHorizontalAlignment = Alignment.CenterHorizontally,
+        navigationIcon = {
+            IconButton(onClick = { /* Go back */ }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+        },
+    )
+}
+
+@Sample(rememberTopAppBarState)
+@Kompozable
+fun RememberTopAppBarStateSample() {
+    val topAppBarState = rememberTopAppBarState()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(topAppBarState)
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = { TopAppBar(title = { Text("News") }, scrollBehavior = scrollBehavior) },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(50) { index -> Text("Headline $index", Modifier.fillMaxWidth().padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(TwoRowsTopAppBar)
+@Kompozable
+fun TwoRowsTopAppBarSample() {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TwoRowsTopAppBar(
+                // The title in the expanded row is larger than in the collapsed one.
+                title = { expanded ->
+                    Text(
+                        "Settings",
+                        style = if (expanded) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                    )
+                },
+                subtitle = { expanded -> if (expanded) Text("Account and privacy") },
+                collapsedHeight = 64.dp,
+                expandedHeight = 152.dp,
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(40) { index -> Text("Setting $index", Modifier.fillMaxWidth().padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(rememberBottomAppBarState)
+@Kompozable
+fun RememberBottomAppBarStateSample() {
+    val bottomAppBarState = rememberBottomAppBarState()
+    val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(bottomAppBarState)
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        bottomBar = {
+            BottomAppBar(
+                actions = {
+                    IconButton(onClick = { /* Mark as done */ }) { Icon(Icons.Filled.Check, contentDescription = "Done") }
+                    IconButton(onClick = { /* Edit */ }) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(50) { index -> Text("Task $index", Modifier.fillMaxWidth().padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(VerticalFloatingToolbar)
+@Kompozable
+fun VerticalFloatingToolbarSample() {
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    Box(Modifier.fillMaxSize()) {
+        VerticalFloatingToolbar(
+            expanded = expanded,
+            modifier = Modifier.align(Alignment.CenterEnd).offset(x = -FloatingToolbarDefaults.ScreenOffset),
+            leadingContent = {
+                IconButton(onClick = { /* Edit */ }) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
+            },
+            trailingContent = {
+                IconButton(onClick = { /* Share */ }) { Icon(Icons.Filled.Share, contentDescription = "Share") }
+            },
+        ) {
+            FilledIconButton(onClick = { expanded = !expanded }) {
+                Icon(Icons.Filled.Add, contentDescription = if (expanded) "Collapse" else "Expand")
+            }
+        }
+    }
+}
+
+@Sample(VerticalFloatingToolbar)
+@Kompozable
+fun VerticalFloatingToolbarWithFabSample() {
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    Box(Modifier.fillMaxSize()) {
+        VerticalFloatingToolbar(
+            expanded = expanded,
+            floatingActionButton = {
+                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = { expanded = !expanded }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Show or hide the tools")
+                }
+            },
+            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(FloatingToolbarDefaults.ScreenOffset),
+        ) {
+            IconButton(onClick = { /* Call */ }) { Icon(Icons.Filled.Call, contentDescription = "Call") }
+            IconButton(onClick = { /* Email */ }) { Icon(Icons.Filled.Email, contentDescription = "Email") }
+        }
+    }
+}
+
+@Sample(rememberFloatingToolbarState)
+@Kompozable
+fun RememberFloatingToolbarStateSample() {
+    val toolbarState = rememberFloatingToolbarState()
+    val scrollBehavior =
+        FloatingToolbarDefaults.exitAlwaysScrollBehavior(
+            exitDirection = FloatingToolbarExitDirection.End,
+            state = toolbarState,
+        )
+    Box(Modifier.fillMaxSize().nestedScroll(scrollBehavior)) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(60) { index -> Text("Photo $index", Modifier.fillMaxWidth().padding(16.dp)) }
+        }
+        // The toolbar slides out to the end while the list scrolls down, back in when it scrolls up.
+        VerticalFloatingToolbar(
+            expanded = true,
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.align(Alignment.CenterEnd).offset(x = -FloatingToolbarDefaults.ScreenOffset),
+        ) {
+            IconButton(onClick = { /* Favorite */ }) { Icon(Icons.Filled.Favorite, contentDescription = "Favorite") }
+            IconButton(onClick = { /* Delete */ }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+        }
+    }
+}

@@ -1,0 +1,52 @@
+// Samples of kompoz-animation's AnimatedContent and Crossfade: content replaced by other content with an animation.
+package dev.kompozr.animation.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(AnimatedContent)
+@Kompozable
+fun AnimatedContentSample() {
+    var count by remember { mutableStateOf(0) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        AnimatedContent(
+            targetState = count,
+            transitionSpec = {
+                // A bigger number slides in from below, a smaller one from above.
+                val transform = if (targetState > initialState) {
+                    (slideInVertically { height -> height } + fadeIn()) togetherWith (slideOutVertically { height -> -height } + fadeOut())
+                } else {
+                    (slideInVertically { height -> -height } + fadeIn()) togetherWith (slideOutVertically { height -> height } + fadeOut())
+                }
+                transform using SizeTransform(clip = false)
+            },
+            label = "count",
+        ) { targetCount ->
+            Text("$targetCount", style = MaterialTheme.typography.displayMedium)
+        }
+        Row {
+            Button(onClick = { count-- }) { Text("Minus") }
+            Button(onClick = { count++ }) { Text("Plus") }
+        }
+    }
+}
+
+@Sample(Crossfade)
+@Kompozable
+fun CrossfadeSample() {
+    var currentPage by remember { mutableStateOf("A") }
+    Crossfade(targetState = currentPage, animationSpec = tween(durationMillis = 500), label = "page") { screen ->
+        when (screen) {
+            "A" -> Box(modifier = Modifier.fillMaxSize().background(Color.Red).clickable { currentPage = "B" }) {
+                Text("Page A")
+            }
+            else -> Box(modifier = Modifier.fillMaxSize().background(Color.Blue).clickable { currentPage = "A" }) {
+                Text("Page B")
+            }
+        }
+    }
+}

@@ -42,9 +42,9 @@ kompoz-navigation3/navigation3 kompozable DialogSample - crates/libs/kompoz-navi
 * super Rc - BackStackList
 * super RemoveLastOrNull - NavDisplayOnBack
 * kompozable ResultEffect dr crates/libs/kompoz-navigation3/src/runtime/result.rs
-* lambdas ResultEffect 2/1:on_result:v1 crates/libs/kompoz-navigation3/src/runtime/result.rs
+* lambdas ResultEffect 2/1:on_result:s1 crates/libs/kompoz-navigation3/src/runtime/result.rs
 * kompozable ResultEffectOfKey rdr crates/libs/kompoz-navigation3/src/runtime/result.rs
-* lambdas ResultEffectOfKey 3/2:on_result:v1 crates/libs/kompoz-navigation3/src/runtime/result.rs
+* lambdas ResultEffectOfKey 3/2:on_result:s1 crates/libs/kompoz-navigation3/src/runtime/result.rs
 * super Scene - DynEq
 * super Scene - KtClassOf
 * super SceneDecoratorStrategy - KtClassOf

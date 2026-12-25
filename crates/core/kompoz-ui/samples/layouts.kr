@@ -1,0 +1,102 @@
+// Samples of kompoz-ui's layouts of one's own: children measured and placed by a measure policy, content composed
+// while it is measured, and lookahead.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Layout)
+@Kompozable
+fun LayoutSample() {
+    // A simple vertical stack: each child placed below the one before it.
+    Layout(
+        content = {
+            Text("First")
+            Text("Second")
+            Text("Third")
+        },
+        modifier = Modifier.padding(16.dp),
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val width = placeables.maxOf { it.width }
+        val height = placeables.sumOf { it.height }
+        layout(width, height) {
+            var y = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(0, y)
+                y += placeable.height
+            }
+        }
+    }
+}
+
+@Sample(MultiMeasureLayout)
+@Kompozable
+fun MultiMeasureLayoutSample() {
+    // Buttons all as wide as the widest one: each is measured once to find that width, then again at it.
+    MultiMeasureLayout(
+        modifier = Modifier.padding(16.dp),
+        content = {
+            Button(onClick = { }) { Text("OK") }
+            Button(onClick = { }) { Text("Cancel") }
+            Button(onClick = { }) { Text("Remind me later") }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val widest = measurables.maxOf { it.measure(loose).width }
+        val placeables = measurables.map { it.measure(loose.copy(minWidth = widest, maxWidth = widest)) }
+        layout(widest, placeables.sumOf { it.height }) {
+            var y = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(0, y)
+                y += placeable.height
+            }
+        }
+    }
+}
+
+@Sample(SubcomposeLayout)
+@Kompozable
+fun SubcomposeLayoutSample() {
+    // The underline is composed after the title is measured, to be exactly as wide as it.
+    SubcomposeLayout { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val title = subcompose("title") {
+            Text("Quarterly report", style = MaterialTheme.typography.titleLarge)
+        }.map { it.measure(loose) }
+        val titleWidth = title.maxOf { it.width }
+        val titleHeight = title.sumOf { it.height }
+        val underline = subcompose("underline") {
+            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(Color.Blue))
+        }.map { it.measure(loose.copy(maxWidth = titleWidth)) }
+        layout(titleWidth, titleHeight + underline.sumOf { it.height }) {
+            title.forEach { it.placeRelative(0, 0) }
+            underline.forEach { it.placeRelative(0, titleHeight) }
+        }
+    }
+}
+
+@Sample(LookaheadScope)
+@Kompozable
+fun LookaheadScopeSample() {
+    var atEnd by remember { mutableStateOf(false) }
+    // The layout is first computed where it ends up (the lookahead); the box animates its bounds there.
+    LookaheadScope {
+        Column(
+            modifier = Modifier.fillMaxWidth().clickable { atEnd = !atEnd },
+            horizontalAlignment = if (atEnd) Alignment.End else Alignment.Start,
+        ) {
+            Box(
+                modifier = Modifier
+                    .animateBounds(this@LookaheadScope)
+                    .size(if (atEnd) 96.dp else 48.dp)
+                    .background(Color.Blue),
+            )
+            Text("Tap to move the box")
+        }
+    }
+}

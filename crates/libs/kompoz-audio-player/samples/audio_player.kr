@@ -1,0 +1,35 @@
+// Samples of kompoz-audio-player: an audio player and its live state (what it plays, where, how loud).
+package dev.kompozr.audio.player.samples
+
+import dev.kompozr.audio.player.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberAudioPlayerLiveState)
+@Kompozable
+fun RememberAudioPlayerLiveStateSample() {
+    val live = rememberAudioPlayerLiveState()
+    val player = live.player
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                when (live.state) {
+                    AudioPlayerState.PLAYING -> player.pause()
+                    AudioPlayerState.IDLE -> player.play("https://example.com/song.mp3", loop = true)
+                    else -> player.play()
+                }
+            }) {
+                Text(if (live.state == AudioPlayerState.PLAYING) "Pause" else "Play")
+            }
+            Text("${live.position / 1000} / ${live.duration / 1000} s")
+        }
+        Text("Volume")
+        val volume = rememberSliderState(value = live.volume)
+        Slider(state = volume, onValueChange = {
+            volume.value = it
+            player.setVolume(it)
+        })
+    }
+}

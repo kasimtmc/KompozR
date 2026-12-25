@@ -1,0 +1,48 @@
+// Samples of kompoz-unstyled's Disclosure: an accordion's sections built from a button and the content it shows.
+package dev.kompozr.unstyled.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Disclosure, DisclosureButton, DisclosedContent)
+@Kompozable
+fun DisclosureSample() {
+    val questions = listOf(
+        "What is the return policy?" to "You can return any item within 30 days of delivery.",
+        "Do you ship abroad?" to "Yes, we ship to over 40 countries.",
+    )
+    var openIndex by remember { mutableStateOf(0) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        questions.forEachIndexed { index, (question, answer) ->
+            Disclosure(expanded = openIndex == index, onExpandedChange = { openIndex = if (it) index else -1 }) {
+                DisclosureButton(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                    Text(question, style = MaterialTheme.typography.titleSmall)
+                }
+                DisclosedContent(enter = expandVertically(), exit = shrinkVertically()) {
+                    Text(answer, modifier = Modifier.padding(12.dp))
+                }
+            }
+            HorizontalDivider()
+        }
+    }
+}
+
+@Sample(UnstyledDisclosure, UnstyledDisclosureButton, UnstyledDisclosedContent)
+@Kompozable
+fun UnstyledDisclosureSample() {
+    var expanded by remember { mutableStateOf(false) }
+    UnstyledDisclosure(expanded = expanded, onExpandedChange = { expanded = it }) {
+        UnstyledDisclosureButton(
+            modifier = Modifier.fillMaxWidth().background(Color(0xFFF1F1F1), RoundedCornerShape(8.dp)),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(if (expanded) "Hide details" else "Show details")
+        }
+        UnstyledDisclosedContent {
+            Text("Shipped from Berlin, delivered in 2–4 business days.", modifier = Modifier.padding(16.dp))
+        }
+    }
+}

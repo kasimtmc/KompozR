@@ -248,8 +248,12 @@ package	toJson
 package	toMediaItem
 package	update
 outside	ActiveMediaSession	
+outside	DesktopMediaSession	
+outside	NoMediaLibrary	library
 outside	PlatformMediaLibraryFactory	library
 outside	PlatformMediaSessionFactory	
+outside	SessionCommandSeekBy	
+outside	SessionCommandSeekTo	
 outside	Shown	web
 outside	act	web
 outside	active_media_session	

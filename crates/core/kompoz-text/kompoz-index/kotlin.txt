@@ -1877,9 +1877,17 @@ deref	TextFieldValue	Saveable
 deref	TextLinkStyles	Saveable
 deref	TextRange	Saveable
 deref	char	BuilderAppend
+type	AnnotatedString.Builder	AnnotatedStringBuilder
+type	FontFamily.Resolver	FontFamilyResolver
+type	FontVariation.Setting	FontVariationSetting
+type	FontVariation.Settings	FontVariationSettings
+type	LineBreak.Strategy	Strategy
+type	LineBreak.Strictness	Strictness
+type	LineBreak.WordBreak	WordBreak
 type	LineHeightStyle.Alignment	LineHeightStyleAlignment
 type	LineHeightStyle.Mode	LineHeightStyleMode
 type	LineHeightStyle.Trim	LineHeightStyleTrim
+type	TextMotion.Linearity	Linearity
 generics	FixedState	1	T
 generics	Range	1	T
 twin	annotated_string	AnnotatedStringBuilder	with_style	style	1	SpanStyle	1	ParagraphStyle
@@ -1943,7 +1951,6 @@ copy	WordKind
 supertraits-only	SuspendingBuilderStyle
 package	Alignment
 package	AnnotatedString
-package	AnnotatedStringBuilder
 package	Annotation
 package	AssetLoader
 package	AsyncFontLoader
@@ -1982,7 +1989,6 @@ package	FontCollectionOptions
 package	FontData
 package	FontFamily
 package	FontFamilyId
-package	FontFamilyResolver
 package	FontFamilyResolverImpl
 package	FontFeature
 package	FontId
@@ -1999,8 +2005,6 @@ package	FontSource
 package	FontStyle
 package	FontSynthesis
 package	FontVariation
-package	FontVariationSetting
-package	FontVariationSettings
 package	FontWeight
 package	GenericFontFamily
 package	Glyph
@@ -2017,7 +2021,6 @@ package	LineBreakParams
 package	LineHeightStyle
 package	LineMeasure
 package	LineWidths
-package	Linearity
 package	LinkAnnotation
 package	LinkInteractionListener
 package	Locale
@@ -2052,8 +2055,6 @@ package	ShapedGlyph
 package	ShapedRun
 package	SpanStyle
 package	StartHyphenEdit
-package	Strategy
-package	Strictness
 package	StringTextRangeExt
 package	TEXT_PRESENTATION_SELECTOR
 package	TabStops
@@ -2088,7 +2089,6 @@ package	TtsAnnotation
 package	Typeface
 package	UrlAnnotation
 package	VisualTransformation
-package	WordBreak
 package	WordIterator
 package	WordKind
 package	WordSegment
@@ -2587,7 +2587,6 @@ outside	word_breaks	segment
 outside	words	segment
 module	Alignment	style::line_height_style
 module	AnnotatedString	annotated_string
-module	AnnotatedStringBuilder	annotated_string
 module	Annotation	annotated_string
 module	BaselineShift	style
 module	BidiLine	bidi
@@ -2607,7 +2606,6 @@ module	Font	font
 module	FontBackend	shape
 module	FontCollection	font
 module	FontFamily	font
-module	FontFamilyResolver	font
 module	FontFamilyResolverImpl	font
 module	FontFeature	font::feature
 module	FontId	font
@@ -2619,8 +2617,6 @@ module	FontSource	font
 module	FontStyle	font
 module	FontSynthesis	font
 module	FontVariation	font
-module	FontVariationSetting	font
-module	FontVariationSettings	font
 module	FontWeight	font
 module	GenericFontFamily	font
 module	Glyph	draw

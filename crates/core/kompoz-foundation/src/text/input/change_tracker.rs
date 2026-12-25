@@ -5,6 +5,8 @@ use kompoz_text::TextRange;
 
 /// The changes made to a [`TextFieldBuffer`](super::TextFieldBuffer) (Compose's `TextFieldBuffer.ChangeList`):
 /// non-overlapping ranges in order, each with the range of the original text it replaced.
+///
+/// Kotlin: `TextFieldBuffer.ChangeList`
 pub trait ChangeList: kompoz_runtime::kt::KtClassOf {
     /// How many changes there are.
     fn change_count(&self) -> usize;

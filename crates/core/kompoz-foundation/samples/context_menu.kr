@@ -1,0 +1,74 @@
+// Samples of kompoz-foundation's context menus (opened by a right click), shown in the editors' documentation of the
+// composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ContextMenuArea)
+@Kompozable
+fun ContextMenuAreaSample() {
+    var lastAction by remember { mutableStateOf("none") }
+    Column {
+        ContextMenuArea(items = {
+            listOf(
+                ContextMenuItem("Refresh") { lastAction = "Refresh" },
+                ContextMenuItem("Copy name") { lastAction = "Copy name" },
+                ContextMenuItem("Delete", enabled = false) {},
+            )
+        }) {
+            Box(Modifier.size(200.dp, 100.dp).background(Color.LightGray), contentAlignment = Alignment.Center) {
+                Text("Right click here")
+            }
+        }
+        Text("Last action: $lastAction")
+    }
+}
+
+@Sample(ContextMenuDataProvider)
+@Kompozable
+fun ContextMenuDataProviderSample() {
+    // The provider's items are added to the menus of every context menu area inside it (text fields' included).
+    val state = rememberTextFieldState("Right click this text")
+    ContextMenuDataProvider(items = { listOf(ContextMenuItem("Search the web") { println("Search: ${state.text}") }) }) {
+        Column {
+            BasicTextField(state = state, modifier = Modifier.width(240.dp))
+            ContextMenuArea(items = { listOf(ContextMenuItem("Share") { println("Share") }) }) {
+                Box(Modifier.size(200.dp, 60.dp).background(Color.LightGray))
+            }
+        }
+    }
+}
+
+@Sample(TextContextMenuArea)
+@Kompozable
+fun TextContextMenuAreaSample() {
+    // The context menu of the texts below: a search of the selected text and a word count.
+    var lastSearch by remember { mutableStateOf("") }
+    val searchMenu = object : TextContextMenu {
+        @Kompozable
+        override fun area(textManager: TextManager, state: ContextMenuState, content: @Kompozable () -> Unit) {
+            TextContextMenuArea(
+                textManager = textManager,
+                items = {
+                    val selected = textManager.selectedText.text.toString()
+                    listOf(
+                        ContextMenuItem("Search \"$selected\"", enabled = selected.isNotEmpty()) { lastSearch = selected },
+                        ContextMenuItem("Count words") { println(selected.split(" ").size) },
+                    )
+                },
+                state = state,
+                content = { content() },
+            )
+        }
+    }
+    Column {
+        Text("Last search: $lastSearch")
+        CompositionLocalProvider(LocalTextContextMenu.providesUnequal(searchMenu)) {
+            SelectionContainer {
+                Text("Select some of this text, then right click it.")
+            }
+        }
+    }
+}

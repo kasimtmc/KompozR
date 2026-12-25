@@ -1,0 +1,64 @@
+// Samples of kompoz-datatable's data tables: rows from a list, sorted from the header, selected, scrolled from code.
+package dev.kompozr.datatable.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.datatable.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+data class Fruit(val name: String, val calories: Int)
+
+@Sample(DataTable, row, cell)
+@Kompozable
+fun DataTableSample() {
+    var ascending by remember { mutableStateOf(true) }
+    var selected by remember { mutableStateOf("") }
+    val fruits = listOf(Fruit("Apple", 52), Fruit("Banana", 89), Fruit("Cherry", 50), Fruit("Mango", 60))
+    val sorted = if (ascending) fruits.sortedBy { it.calories } else fruits.sortedByDescending { it.calories }
+    DataTable(
+        columns = listOf(
+            DataColumn { Text("Fruit") },
+            DataColumn(alignment = Alignment.End, onSort = { _, up -> ascending = up }) { Text("Calories") },
+        ),
+        sortColumnIndex = 1,
+        sortAscending = ascending,
+        modifier = Modifier.fillMaxWidth().height(300.dp),
+    ) {
+        items(sorted, key = { it.name }) { fruit ->
+            row(selected = fruit.name == selected, onClick = { selected = fruit.name }) {
+                cell { Text(fruit.name) }
+                cell(alignment = Alignment.End) { Text("${fruit.calories} kcal") }
+            }
+        }
+    }
+}
+
+@Sample(rememberDataTableState)
+@Kompozable
+fun RememberDataTableStateSample() {
+    val state = rememberDataTableState()
+    val scope = rememberCoroutineScope()
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { scope.launch { state.listState.animateScrollToItem(0) } }) { Text("Back to top") }
+            OutlinedButton(onClick = { state.resetColumnWidths() }) { Text("Reset column widths") }
+        }
+        DataTable(
+            columns = listOf(DataColumn { Text("Number") }, DataColumn { Text("Square") }, DataColumn { Text("Cube") }),
+            state = state,
+            frozenColumns = 1,
+            modifier = Modifier.fillMaxWidth().height(300.dp),
+        ) {
+            items(100) { n ->
+                row {
+                    cell { Text("$n") }
+                    cell { Text("${n * n}") }
+                    cell { Text("${n * n * n}") }
+                }
+            }
+        }
+    }
+}

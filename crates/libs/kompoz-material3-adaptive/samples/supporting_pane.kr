@@ -1,0 +1,102 @@
+// Samples of kompoz-material3-adaptive's supporting pane scaffolds: a main pane and a pane supporting it, side by side
+// where the window is wide enough, navigated by a navigator, with an extra pane levitated as a resizable sheet.
+package dev.kompozr.material3.adaptive.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.RoundedCornerShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(SupportingPaneScaffold, rememberSupportingPaneScaffoldNavigator)
+@Kompozable
+fun SupportingPaneScaffoldSample() {
+    val navigator = rememberSupportingPaneScaffoldNavigator<Int>()
+    val scope = rememberCoroutineScope()
+    BackHandler(navigator.canNavigateBack()) { scope.launch { navigator.navigateBack() } }
+    SupportingPaneScaffold(
+        directive = navigator.scaffoldDirective,
+        scaffoldState = navigator.scaffoldState,
+        mainPane = {
+            AnimatedPane {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Article", style = MaterialTheme.typography.headlineSmall)
+                    // Hidden beside the article in a compact window: a button shows the supporting pane instead.
+                    if (navigator.scaffoldValue[SupportingPaneScaffoldRole.Supporting] == PaneAdaptedValue.Hidden) {
+                        Button(onClick = { scope.launch { navigator.navigateTo(SupportingPaneScaffoldRole.Supporting) } }) {
+                            Text("Related articles")
+                        }
+                    }
+                }
+            }
+        },
+        supportingPane = {
+            AnimatedPane(modifier = Modifier.preferredWidth(280.dp)) { Text("Related articles", Modifier.padding(16.dp)) }
+        },
+    )
+}
+
+@Sample(NavigableSupportingPaneScaffold, rememberDragToResizeState)
+@Kompozable
+fun NavigableSupportingPaneScaffoldSample() {
+    // The extra pane levitated as a bottom sheet, resized by dragging its handle (100 dp at least).
+    val dragToResizeState = rememberDragToResizeState(dockedEdge = DockedEdge.Bottom, minSize = 100.dp)
+    val navigator =
+        rememberSupportingPaneScaffoldNavigator<Int>(
+            adaptStrategies =
+                SupportingPaneScaffoldDefaults.adaptStrategies(
+                    extraPaneAdaptStrategy =
+                        AdaptStrategy.Levitate(alignment = Alignment.BottomCenter, dragToResizeState = dragToResizeState)
+                )
+        )
+    val scope = rememberCoroutineScope()
+    NavigableSupportingPaneScaffold(
+        navigator = navigator,
+        mainPane = {
+            AnimatedPane {
+                Button(onClick = { scope.launch { navigator.navigateTo(SupportingPaneScaffoldRole.Extra) } }) {
+                    Text("Show comments")
+                }
+            }
+        },
+        supportingPane = { AnimatedPane { Text("Author") } },
+        extraPane = {
+            AnimatedPane(
+                modifier = Modifier.preferredHeight(300.dp),
+                dragToResizeHandle = { state ->
+                    Box(
+                        Modifier.padding(vertical = 12.dp)
+                            .size(32.dp, 4.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(2.dp))
+                    )
+                },
+                shape = RoundedCornerShape(28.dp),
+            ) {
+                Text("Comments", Modifier.padding(16.dp))
+            }
+        },
+    )
+}
+
+@Sample(rememberSupportingPaneScaffoldNavigatorOfAny)
+@Kompozable
+fun RememberSupportingPaneScaffoldNavigatorOfAnySample() {
+    // A navigator of any key that can be saved: here the name of the place the map's supporting pane tells of.
+    val navigator: ThreePaneScaffoldNavigator<String> = rememberSupportingPaneScaffoldNavigator()
+    val scope = rememberCoroutineScope()
+    NavigableSupportingPaneScaffold(
+        navigator = navigator,
+        mainPane = {
+            AnimatedPane {
+                TextButton(onClick = { scope.launch { navigator.navigateTo(SupportingPaneScaffoldRole.Supporting, "Harbor") } }) {
+                    Text("Harbor")
+                }
+            }
+        },
+        supportingPane = {
+            AnimatedPane { Text("About ${navigator.currentDestination?.contentKey ?: "the map"}") }
+        },
+    )
+}

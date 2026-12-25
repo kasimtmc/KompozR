@@ -1,0 +1,77 @@
+// Samples of kompoz-ui's vector graphics: an ImageVector as a painter, and vector content composed of paths and
+// groups.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.Favorite
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberVectorPainter)
+@Kompozable
+fun RememberVectorPainterSample() {
+    // An ImageVector drawn as a painter: by an Image, or by anything that takes a Painter.
+    val painter = rememberVectorPainter(Icons.Filled.Favorite)
+    Image(
+        painter = painter,
+        contentDescription = "Favorite",
+        modifier = Modifier.size(48.dp),
+        colorFilter = ColorFilter.tint(Color.Red),
+    )
+}
+
+@Sample(Path)
+@Kompozable
+fun VectorPathSample() {
+    var done by remember { mutableStateOf(false) }
+    val drawn by animateFloatAsState(if (done) 1f else 0f, tween(durationMillis = 500))
+    // A check mark that draws itself in (trimPathEnd) when it is switched on.
+    val check = rememberVectorPainter(defaultWidth = 48.dp, defaultHeight = 48.dp, viewportWidth = 24f, viewportHeight = 24f) { _, _ ->
+        Path(
+            pathData = addPathNodes("M5,12.5l4.5,4.5l9.5,-10"),
+            stroke = SolidColor(Color(0xFF2E7D32)),
+            strokeLineWidth = 2.5f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+            trimPathEnd = drawn,
+        )
+    }
+    Image(painter = check, contentDescription = "Done", modifier = Modifier.clickable { done = !done })
+}
+
+@Sample(Group)
+@Kompozable
+fun VectorGroupSample() {
+    var angle by remember { mutableStateOf(0f) }
+    val rotation by animateFloatAsState(angle)
+    // A group's paths transformed together: the arrow turned about the middle of the viewport.
+    val arrow = rememberVectorPainter(defaultWidth = 48.dp, defaultHeight = 48.dp, viewportWidth = 24f, viewportHeight = 24f) { _, _ ->
+        Group(name = "arrow", rotation = rotation, pivotX = 12f, pivotY = 12f) {
+            Path(pathData = addPathNodes("M12,4l6,8h-4v8h-4v-8h-4z"), fill = SolidColor(Color.Black))
+        }
+    }
+    Image(painter = arrow, contentDescription = "Direction", modifier = Modifier.clickable { angle += 90f })
+}
+
+@Sample(RenderVectorGroup)
+@Kompozable
+fun RenderVectorGroupSample() {
+    val heart = Icons.Filled.Favorite
+    // An ImageVector's root group drawn inside vector content of one's own: here mirrored and tinted.
+    val mirrored = rememberVectorPainter(
+        defaultWidth = heart.defaultWidth,
+        defaultHeight = heart.defaultHeight,
+        viewportWidth = heart.viewportWidth,
+        viewportHeight = heart.viewportHeight,
+        tintColor = Color.Magenta,
+    ) { viewportWidth, _ ->
+        Group(scaleX = -1f, pivotX = viewportWidth / 2) {
+            RenderVectorGroup(group = heart.root)
+        }
+    }
+    Image(painter = mirrored, contentDescription = "Heart", modifier = Modifier.size(48.dp))
+}

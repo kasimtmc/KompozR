@@ -1,0 +1,104 @@
+// Samples of kompoz-material3's bottom sheets, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import kotlinx.coroutines.launch
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ModalBottomSheet)
+@Kompozable
+fun ModalBottomSheetSample() {
+    var openBottomSheet by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val bottomSheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
+
+    Button(onClick = { openBottomSheet = true }) { Text("Share") }
+
+    if (openBottomSheet) {
+        ModalBottomSheet(onDismissRequest = { openBottomSheet = false }, sheetState = bottomSheetState) {
+            listOf("Copy link", "Email", "Messages").forEach { target ->
+                ListItem(
+                    content = { Text(target) },
+                    leadingContent = { Icon(Icons.Filled.Share, contentDescription = null) },
+                    modifier =
+                        Modifier.clickable {
+                            // Hide the sheet with its animation before removing it.
+                            scope
+                                .launch { bottomSheetState.hide() }
+                                .invokeOnCompletion {
+                                    if (!bottomSheetState.isVisible) openBottomSheet = false
+                                }
+                        },
+                )
+            }
+        }
+    }
+}
+
+@Sample(BottomSheetScaffold)
+@Kompozable
+fun BottomSheetScaffoldSample() {
+    val scope = rememberCoroutineScope()
+    val scaffoldState = rememberBottomSheetScaffoldState()
+
+    BottomSheetScaffold(
+        scaffoldState = scaffoldState,
+        sheetPeekHeight = 128.dp,
+        sheetContent = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
+                    Text("Swipe up to expand sheet")
+                }
+                Text("Sheet content")
+                Button(
+                    modifier = Modifier.padding(bottom = 64.dp),
+                    onClick = { scope.launch { scaffoldState.bottomSheetState.partialExpand() } },
+                ) {
+                    Text("Click to collapse sheet")
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+            Text("Scaffold Content")
+        }
+    }
+}
+
+@Sample(BottomSheet)
+@Kompozable
+fun BottomSheetSample() {
+    var showSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Button(onClick = { showSheet = true }) { Text("Show sheet") }
+    }
+    if (showSheet) {
+        // Unlike ModalBottomSheet, BottomSheet is drawn in place: no window, no scrim of its own.
+        Scrim("Close sheet", onClick = { showSheet = false })
+        BottomSheet(state = sheetState, onDismissRequest = { showSheet = false }) {
+            LazyColumn {
+                items(25) { index ->
+                    ListItem(
+                        content = { Text("Item $index") },
+                        leadingContent = { Icon(Icons.Default.Favorite, contentDescription = null) },
+                    )
+                }
+            }
+        }
+    }
+    // Animates the sheet in and out as `showSheet` changes.
+    LaunchedEffect(showSheet) {
+        if (showSheet) sheetState.show() else sheetState.hide()
+    }
+}

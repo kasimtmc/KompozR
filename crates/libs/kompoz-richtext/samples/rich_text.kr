@@ -1,0 +1,78 @@
+// Samples of kompoz-richtext: a RichTextState edited in rich text editors and shown read-only.
+package dev.kompozr.richtext.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(rememberRichTextState, RichTextEditor)
+@Kompozable
+fun RichTextEditorSample() {
+    val state = rememberRichTextState()
+    val isBold = state.currentSpanStyle.fontWeight == FontWeight.Bold
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = isBold,
+                onClick = { state.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold)) },
+                label = { Text("Bold") },
+            )
+            FilterChip(
+                selected = state.isUnorderedList,
+                onClick = { state.toggleUnorderedList() },
+                label = { Text("Bullets") },
+            )
+            TextButton(onClick = { state.history.undo() }, enabled = state.history.canUndo) { Text("Undo") }
+        }
+        RichTextEditor(
+            state = state,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Write something…") },
+            minLines = 4,
+        )
+    }
+}
+
+@Sample(OutlinedRichTextEditor)
+@Kompozable
+fun OutlinedRichTextEditorSample() {
+    val state = rememberRichTextState { setHtml("<p>Meeting at <b>10:00</b> in room <i>B2</i>.</p>") }
+    Column {
+        OutlinedRichTextEditor(
+            state = state,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Note") },
+            supportingText = { Text("${state.annotatedString.text.length} characters") },
+            maxLines = 6,
+        )
+        TextButton(onClick = { state.addLink(text = " Agenda", url = "https://example.com/agenda") }) { Text("Add link") }
+    }
+}
+
+@Sample(BasicRichTextEditor)
+@Kompozable
+fun BasicRichTextEditorSample() {
+    val state = rememberRichTextState { setMarkdown("Start typing **here**") }
+    BasicRichTextEditor(
+        state = state,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color.Gray, RoundedCornerShape(4.dp)).padding(12.dp),
+        textStyle = TextStyle(fontSize = 16.sp),
+        minLines = 3,
+    )
+}
+
+@Sample(RichText)
+@Kompozable
+fun RichTextSample() {
+    val state = rememberRichTextState { setMarkdown("# Welcome\n\nThis is **rich** text with a [link](https://example.com).") }
+    RichText(state = state, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurface)
+}
+
+@Sample(BasicRichText)
+@Kompozable
+fun BasicRichTextSample() {
+    val state = rememberRichTextState { setHtml("<p>Plain <u>underlined</u> and <s>struck</s> text.</p>") }
+    BasicRichText(state = state, modifier = Modifier.padding(16.dp), style = TextStyle(fontSize = 18.sp))
+}

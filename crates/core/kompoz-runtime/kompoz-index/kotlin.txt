@@ -2422,6 +2422,7 @@ type	Build.VERSION	BuildVersion
 type	Build.VERSION_CODES	BuildVersionCodes
 type	Parcelable.Creator	ParcelableCreator
 type	PrimitiveKind	PrimitiveKind
+type	SaveableStateRegistry.Entry	SaveableStateRegistryEntry
 type	android.os.Build	Build
 type	android.os.LocaleList	AndroidLocaleList
 type	android.os.Parcel	Parcel
@@ -2776,7 +2777,6 @@ package	Saveable
 package	SaveableStateHolder
 package	SaveableStateProvider
 package	SaveableStateRegistry
-package	SaveableStateRegistryEntry
 package	SavedValue
 package	Saver
 package	SerialDescriptor

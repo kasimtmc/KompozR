@@ -95,7 +95,8 @@ pub static PRELUDE_PICKS: Table<(&str, &str)> = Table(|i| &i.prelude_picks);
 /// (stage 20) The public items of the crates' Kotlin packages the umbrella's prelude doesn't bring into scope — types,
 /// free functions, values —, sorted: (Rust's name, crate, the public module a path reaches it by — `ClipboardManager`,
 /// `kompoz_ui`, `platform`; `Dialog`, `kompoz_ui`, `window` —). The Kotlin syntax names them bare, as Compose code
-/// does; the generated Rust names them by their paths.
+/// does; the generated Rust names them by their paths. (A type Kotlin names otherwise is here by Rust's name: the path
+/// of its Kotlin name, `TextFieldBuffer.ChangeList`, no bare name of Kotlin's.)
 pub static OUTSIDE: Table<(&str, &str, &str)> = Table(|i| &i.outside);
 
 /// (stage 20) The public items of the crates' Kotlin packages the umbrella's prelude brings into scope, by the public

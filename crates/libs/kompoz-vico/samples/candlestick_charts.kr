@@ -1,0 +1,75 @@
+// Samples of kompoz-vico's candlestick charts: candles colored by their own change, or by it and the previous one's.
+package dev.kompozr.vico.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.vico.*
+
+@Sample(rememberCandlestickCartesianLayer, CandlestickCartesianLayer.CandleProvider.rememberAbsolute)
+@Kompozable
+fun RememberCandlestickCartesianLayerSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            candlestickSeries(
+                x = listOf(0, 1, 2, 3, 4),
+                opening = listOf(10, 12, 11, 14, 13),
+                closing = listOf(12, 11, 14, 13, 16),
+                low = listOf(9, 10, 10, 12, 12),
+                high = listOf(13, 13, 15, 15, 17),
+            )
+        }
+    }
+    // A candle closing higher than it opened is green and filled, one closing lower red and hollow.
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberCandlestickCartesianLayer(
+                CandlestickCartesianLayer.CandleProvider.rememberAbsolute(
+                    bullish = CandlestickCartesianLayer.Candle.sharpFilledCandle(Color(0xFF26A69A)),
+                    bearish = CandlestickCartesianLayer.Candle.sharpHollowCandle(Color(0xFFEF5350)),
+                ),
+                candleSpacing = 6.dp,
+            ),
+            startAxis = VerticalAxis.rememberStart(),
+            bottomAxis = HorizontalAxis.rememberBottom(),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(CandlestickCartesianLayer.CandleProvider.rememberAbsoluteRelative)
+@Kompozable
+fun RememberAbsoluteRelativeSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            candlestickSeries(
+                x = listOf(0, 1, 2, 3),
+                opening = listOf(20, 22, 21, 23),
+                closing = listOf(22, 21, 23, 25),
+                low = listOf(19, 20, 20, 22),
+                high = listOf(23, 23, 24, 26),
+            )
+        }
+    }
+    // Filled or hollow by the candle's own change, green or red by its close against the previous close.
+    val green = Color(0xFF26A69A)
+    val red = Color(0xFFEF5350)
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberCandlestickCartesianLayer(
+                CandlestickCartesianLayer.CandleProvider.rememberAbsoluteRelative(
+                    absolutelyBullishRelativelyBullish = CandlestickCartesianLayer.Candle.sharpHollowCandle(green),
+                    absolutelyBullishRelativelyBearish = CandlestickCartesianLayer.Candle.sharpHollowCandle(red),
+                    absolutelyBearishRelativelyBullish = CandlestickCartesianLayer.Candle.sharpFilledCandle(green),
+                    absolutelyBearishRelativelyBearish = CandlestickCartesianLayer.Candle.sharpFilledCandle(red),
+                )
+            ),
+            startAxis = VerticalAxis.rememberStart(),
+        ),
+        modelProducer,
+    )
+}

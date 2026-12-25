@@ -1,0 +1,71 @@
+// Samples of kompoz-material3-adaptive's window information: the window's size classes and posture, its size in dp
+// and in pixels, read to adapt a layout.
+package dev.kompozr.material3.adaptive.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(currentWindowAdaptiveInfo)
+@Suppress("DEPRECATION")
+@Kompozable
+fun CurrentWindowAdaptiveInfoSample() {
+    val adaptiveInfo = currentWindowAdaptiveInfo()
+    val wide = adaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val content = @Kompozable {
+        Card(Modifier.padding(8.dp)) { Text("Inbox", Modifier.padding(16.dp)) }
+        Card(Modifier.padding(8.dp)) { Text("Message", Modifier.padding(16.dp)) }
+    }
+    // Side by side in a medium or expanded window; one above the other in a compact one.
+    if (wide) Row { content() } else Column { content() }
+    if (adaptiveInfo.windowPosture.isTabletop) {
+        Text("Half-opened like a laptop")
+    }
+}
+
+@Sample(currentWindowAdaptiveInfoV2)
+@Kompozable
+fun CurrentWindowAdaptiveInfoV2Sample() {
+    // With the large and extra-large width classes of big screens and desktop windows.
+    val sizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    val columns =
+        when {
+            sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND) -> 4
+            sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) -> 3
+            sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) -> 2
+            else -> 1
+        }
+    LazyVerticalGrid(columns = GridCells.Fixed(columns)) {
+        items(24) { index -> Card(Modifier.padding(4.dp)) { Text("Photo $index", Modifier.padding(16.dp)) } }
+    }
+}
+
+@Sample(currentWindowDpSize)
+@Suppress("DEPRECATION")
+@Kompozable
+fun CurrentWindowDpSizeSample() {
+    val windowSize = currentWindowDpSize()
+    // A sheet half the window wide, 320 dp at least.
+    Surface(
+        modifier = Modifier.width(maxOf(windowSize.width / 2f, 320.dp)).fillMaxHeight(),
+        tonalElevation = 1.dp,
+    ) {
+        Text("Window: ${windowSize.width} × ${windowSize.height}", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(currentWindowSize)
+@Suppress("DEPRECATION")
+@Kompozable
+fun CurrentWindowSizeSample() {
+    // The window's size in pixels, as the platform gives it.
+    val windowSize = currentWindowSize()
+    val landscape = windowSize.width > windowSize.height
+    Text(
+        text = "${windowSize.width} × ${windowSize.height} px, " + if (landscape) "landscape" else "portrait",
+        modifier = Modifier.padding(16.dp),
+    )
+}

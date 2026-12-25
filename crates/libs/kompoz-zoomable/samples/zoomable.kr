@@ -1,0 +1,31 @@
+// Samples of kompoz-zoomable: content pinched, panned, double-tapped and zoomed from code.
+package dev.kompozr.zoomable.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.zoomable.*
+
+@Sample(rememberZoomableState)
+@Kompozable
+fun RememberZoomableStateSample() {
+    val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f))
+    val scope = rememberCoroutineScope()
+    Column {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(300.dp).clip(RectangleShape)
+                .zoomable(zoomableState, onDoubleClick = DoubleClickToZoomListener.cycle(maxZoomFactor = 2f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Pinch, drag or double-tap me", style = MaterialTheme.typography.headlineSmall)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Zoom: ${((zoomableState.zoomFraction ?: 0f) * 100).toInt()}%", modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = { scope.launch { zoomableState.zoomTo(zoomFactor = 2f) } }) { Text("2×") }
+            OutlinedButton(onClick = { scope.launch { zoomableState.resetZoom() } }) { Text("Reset") }
+        }
+    }
+}

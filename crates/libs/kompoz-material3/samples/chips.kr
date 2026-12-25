@@ -1,0 +1,245 @@
+// Samples of kompoz-material3's assist, filter, input and suggestion chips, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(AssistChip)
+@Kompozable
+fun AssistChipSample() {
+    AssistChip(
+        onClick = { /* Do something! */ },
+        label = { Text("Add to calendar") },
+        leadingIcon = {
+            Icon(
+                Icons.Filled.DateRange,
+                contentDescription = null,
+                Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+    )
+}
+
+@Sample(ElevatedAssistChip)
+@Kompozable
+fun ElevatedAssistChipSample() {
+    ElevatedAssistChip(
+        onClick = { /* Do something! */ },
+        label = { Text("Get directions") },
+        leadingIcon = {
+            Icon(
+                Icons.Filled.Place,
+                contentDescription = null,
+                Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+    )
+}
+
+@Sample(FilterChip)
+@Kompozable
+fun FilterChipSample() {
+    var selected by remember { mutableStateOf(false) }
+    FilterChip(
+        selected = selected,
+        onClick = { selected = !selected },
+        label = { Text("Vegetarian") },
+        leadingIcon =
+            if (selected) {
+                {
+                    Icon(
+                        imageVector = Icons.Filled.Done,
+                        contentDescription = null,
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                }
+            } else {
+                null
+            },
+    )
+}
+
+@Sample(FilterChip)
+@Kompozable
+fun FilterChipGroupSample() {
+    val sizes = listOf("S", "M", "L", "XL")
+    val selectedSizes = remember { mutableStateListOf("M") }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        sizes.forEach { size ->
+            FilterChip(
+                selected = size in selectedSizes,
+                onClick = {
+                    if (size in selectedSizes) selectedSizes.remove(size) else selectedSizes.add(size)
+                },
+                label = { Text(size) },
+            )
+        }
+    }
+}
+
+@Sample(ElevatedFilterChip)
+@Kompozable
+fun ElevatedFilterChipSample() {
+    var selected by remember { mutableStateOf(false) }
+    ElevatedFilterChip(
+        selected = selected,
+        onClick = { selected = !selected },
+        label = { Text("In stock") },
+        leadingIcon =
+            if (selected) {
+                {
+                    Icon(
+                        imageVector = Icons.Filled.Done,
+                        contentDescription = null,
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                }
+            } else {
+                null
+            },
+    )
+}
+
+@Sample(InputChip)
+@Kompozable
+fun InputChipSample() {
+    var recipients by remember { mutableStateOf(listOf("Ada", "Grace", "Linus")) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        recipients.forEach { name ->
+            InputChip(
+                selected = false,
+                onClick = { recipients = recipients - name },
+                label = { Text(name) },
+                avatar = {
+                    Icon(
+                        Icons.Filled.Person,
+                        contentDescription = null,
+                        Modifier.size(InputChipDefaults.AvatarSize),
+                    )
+                },
+                trailingIcon = {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "Remove $name",
+                        Modifier.size(InputChipDefaults.IconSize),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Sample(ElevatedSuggestionChip)
+@Kompozable
+fun ElevatedSuggestionChipSample() {
+    var reply by remember { mutableStateOf("") }
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Sounds good!", "On my way", "Thanks").forEach { suggestion ->
+                ElevatedSuggestionChip(onClick = { reply = suggestion }, label = { Text(suggestion) })
+            }
+        }
+        Text("Reply: $reply")
+    }
+}
+
+// Compose keeps the chips' overloads without `horizontalArrangement` and `contentPadding`, and the ones taking a
+// `ChipBorder`, for binary compatibility only: new code calls the chips above.
+
+@Sample(AssistChipWithoutArrangement)
+@Suppress("DEPRECATION")
+@Kompozable
+fun AssistChipWithoutArrangementSample() {
+    AssistChipWithoutArrangement(
+        onClick = { /* Do something! */ },
+        label = { Text("Share") },
+        leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+    )
+}
+
+@Sample(AssistChipWithChipBorder)
+@Suppress("DEPRECATION")
+@Kompozable
+fun AssistChipWithChipBorderSample() {
+    AssistChipWithChipBorder(
+        onClick = { /* Do something! */ },
+        label = { Text("Call") },
+        leadingIcon = { Icon(Icons.Filled.Call, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+    )
+}
+
+@Sample(ElevatedAssistChipWithoutArrangement)
+@Suppress("DEPRECATION")
+@Kompozable
+fun ElevatedAssistChipWithoutArrangementSample() {
+    ElevatedAssistChipWithoutArrangement(
+        onClick = { /* Do something! */ },
+        label = { Text("Set alarm") },
+        leadingIcon = { Icon(Icons.Filled.Notifications, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+    )
+}
+
+@Sample(ElevatedAssistChipWithChipBorder)
+@Suppress("DEPRECATION")
+@Kompozable
+fun ElevatedAssistChipWithChipBorderSample() {
+    ElevatedAssistChipWithChipBorder(
+        onClick = { /* Do something! */ },
+        label = { Text("Get directions") },
+        leadingIcon = { Icon(Icons.Filled.Place, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+    )
+}
+
+@Sample(FilterChipWithoutArrangement)
+@Suppress("DEPRECATION")
+@Kompozable
+fun FilterChipWithoutArrangementSample() {
+    var selected by remember { mutableStateOf(false) }
+    FilterChipWithoutArrangement(
+        selected = selected,
+        onClick = { selected = !selected },
+        label = { Text("Unread") },
+    )
+}
+
+@Sample(ElevatedFilterChipWithoutArrangement)
+@Suppress("DEPRECATION")
+@Kompozable
+fun ElevatedFilterChipWithoutArrangementSample() {
+    var selected by remember { mutableStateOf(true) }
+    ElevatedFilterChipWithoutArrangement(
+        selected = selected,
+        onClick = { selected = !selected },
+        label = { Text("Starred") },
+    )
+}
+
+@Sample(InputChipWithoutArrangement)
+@Suppress("DEPRECATION")
+@Kompozable
+fun InputChipWithoutArrangementSample() {
+    var selected by remember { mutableStateOf(false) }
+    InputChipWithoutArrangement(
+        selected = selected,
+        onClick = { selected = !selected },
+        label = { Text("Kotlin") },
+    )
+}
+
+@Sample(ElevatedSuggestionChipWithoutArrangement)
+@Suppress("DEPRECATION")
+@Kompozable
+fun ElevatedSuggestionChipWithoutArrangementSample() {
+    ElevatedSuggestionChipWithoutArrangement(onClick = { /* Do something! */ }, label = { Text("Try again") })
+}
+
+@Sample(ElevatedSuggestionChipWithChipBorder)
+@Suppress("DEPRECATION")
+@Kompozable
+fun ElevatedSuggestionChipWithChipBorderSample() {
+    ElevatedSuggestionChipWithChipBorder(onClick = { /* Do something! */ }, label = { Text("See more") })
+}

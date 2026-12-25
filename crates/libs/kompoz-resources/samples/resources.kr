@@ -1,0 +1,122 @@
+// Samples of kompoz-resources: strings, plurals, string arrays, images, vectors and fonts read from an app's
+// composeResources, and the environment resources are chosen by.
+package dev.kompozr.resources.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.resources.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.FontFamily
+import dev.kompozr.text.FontWeight
+import dev.kompozr.ui.*
+
+@Sample(stringResource)
+@Kompozable
+fun StringResourceSample() {
+    val name = rememberTextFieldState("Alex")
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge)
+        // "Hello, %1$s!" with its argument
+        Text(stringResource(Res.string.greeting, name.text.toString()))
+        OutlinedTextField(state = name, label = { Text("Name") })
+    }
+}
+
+@Sample(pluralStringResource)
+@Kompozable
+fun PluralStringResourceSample() {
+    var count by remember { mutableStateOf(1) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // "%d new message" / "%d new messages", chosen by the count in the UI's language
+        Text(pluralStringResource(Res.plurals.new_messages, count, count))
+        Spacer(Modifier.width(16.dp))
+        Button(onClick = { count++ }) { Text("Receive") }
+    }
+}
+
+@Sample(stringArrayResource)
+@Kompozable
+fun StringArrayResourceSample() {
+    val planets = stringArrayResource(Res.array.planets)
+    LazyColumn {
+        items(planets) { planet -> Text(planet, modifier = Modifier.padding(8.dp)) }
+    }
+}
+
+@Sample(painterResource)
+@Kompozable
+fun PainterResourceSample() {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // A bitmap (PNG, JPEG, WebP), an XML vector drawable or an SVG: each is painted as it is.
+        Image(
+            painter = painterResource(Res.drawable.landscape),
+            contentDescription = "Landscape",
+            modifier = Modifier.size(120.dp),
+        )
+        Icon(painterResource(Res.drawable.ic_compass), contentDescription = "Compass")
+    }
+}
+
+@Sample(imageResource)
+@Kompozable
+fun ImageResourceSample() {
+    val photo = imageResource(Res.drawable.landscape)
+    Column {
+        Image(bitmap = photo, contentDescription = "Landscape", modifier = Modifier.size(160.dp))
+        Text("${photo.width} × ${photo.height} pixels")
+    }
+}
+
+@Sample(vectorResource)
+@Kompozable
+fun VectorResourceSample() {
+    val compass = vectorResource(Res.drawable.ic_compass)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(imageVector = compass, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(8.dp))
+        Text("Navigate")
+    }
+}
+
+@Sample(Font)
+@Kompozable
+fun FontResourceSample() {
+    val sansFamily =
+        FontFamily(
+            Font(Res.font.sans_regular, FontWeight.Normal),
+            Font(Res.font.sans_bold, FontWeight.Bold),
+        )
+    Column {
+        Text("Regular text", fontFamily = sansFamily)
+        Text("Bold text", fontFamily = sansFamily, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Sample(rememberResourceEnvironment)
+@Kompozable
+fun RememberResourceEnvironmentSample() {
+    // The environment (language, theme, density) the resources here are chosen by, for reading one outside
+    // composition: in a click's coroutine.
+    val environment = rememberResourceEnvironment()
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    Column {
+        Button(onClick = { scope.launch { snackbarHostState.showSnackbar(getString(environment, Res.string.greeting, "Alex").getOrThrow()) } }) {
+            Text("Greet")
+        }
+        SnackbarHost(snackbarHostState)
+    }
+}
+
+@Sample(defaultRememberEnvironment)
+@Kompozable
+fun DefaultRememberEnvironmentSample() {
+    // The composition's own environment: its UI language, its dark or light theme, its density.
+    val environment = defaultRememberEnvironment()
+    var planets by remember { mutableStateOf(listOf<String>()) }
+    LaunchedEffect(environment) {
+        planets = getStringArray(environment, Res.array.planets).getOrThrow()
+    }
+    Text(planets.joinToString(", "))
+}

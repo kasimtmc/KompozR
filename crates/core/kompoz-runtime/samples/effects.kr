@@ -1,0 +1,43 @@
+// Samples of kompoz-runtime's effects: work done after a composition, and cleaned up when its keys change or it
+// leaves.
+package dev.kompozr.runtime.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(DisposableEffect)
+@Kompozable
+fun DisposableEffectSample() {
+    var lastEvent by remember { mutableStateOf("none") }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Observes the lifecycle while this is composed; the observer is removed when the owner changes or this leaves.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> lastEvent = event.toString() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    Text("Last lifecycle event: $lastEvent")
+}
+
+class Analytics {
+    var userName: String = ""
+}
+
+@Sample(SideEffect)
+@Kompozable
+fun SideEffectSample() {
+    val analytics = remember { Analytics() }
+    var userName by remember { mutableStateOf("Ada") }
+    // Runs after every successful composition: an object outside the composition kept in step with its state.
+    SideEffect {
+        analytics.userName = userName
+    }
+    Button(onClick = { userName = if (userName == "Ada") "Grace" else "Ada" }) {
+        Text("Signed in as $userName")
+    }
+}

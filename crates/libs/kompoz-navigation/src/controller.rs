@@ -24,6 +24,8 @@ use std::rc::{Rc, Weak};
 
 /// Told each time the destination shown changes (Compose's `NavController.OnDestinationChangedListener`): a
 /// closure `|controller, destination, arguments| …` is one.
+///
+/// Kotlin: `NavController.OnDestinationChangedListener`
 pub trait OnDestinationChangedListener: kompoz_runtime::kt::KtClassOf + 'static {
     fn on_destination_changed(
         &self,

@@ -52,5 +52,9 @@ copy	PressConfiguration
 package	InsetRing
 package	RippleNodeConfiguration
 package	createRippleModifierNode
+outside	DragConfiguration	
+outside	FocusConfiguration	
+outside	HoverConfiguration	
 outside	InsetRing	
+outside	PressConfiguration	
 outside	RippleNodeConfiguration	

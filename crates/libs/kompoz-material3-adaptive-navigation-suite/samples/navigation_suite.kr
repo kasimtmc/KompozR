@@ -1,0 +1,109 @@
+// Samples of kompoz-material3-adaptive-navigation-suite: an app's navigation shown as the window suits (a bar, a rail
+// or a drawer), hidden and shown by its state, and laid out by hand.
+package dev.kompozr.material3.adaptive.navigation.suite.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.*
+import dev.kompozr.material3.adaptive.navigation.suite.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.TextAlign
+import dev.kompozr.ui.*
+
+@Sample(NavigationSuiteScaffold, NavigationSuiteItem)
+@Kompozable
+fun NavigationSuiteScaffoldSample() {
+    var selectedItem by remember { mutableIntStateOf(0) }
+    val navItems = listOf("Songs", "Artists", "Playlists")
+    // A navigation bar in a compact window, a rail in a medium one, as the window's size class suits.
+    NavigationSuiteScaffold(
+        navigationItems = {
+            navItems.forEachIndexed { index, navItem ->
+                NavigationSuiteItem(
+                    selected = selectedItem == index,
+                    onClick = { selectedItem = index },
+                    icon = {
+                        Icon(
+                            if (selectedItem == index) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                        )
+                    },
+                    label = { Text(navItem) },
+                )
+            }
+        },
+    ) {
+        Text("Current destination: ${navItems[selectedItem]}", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(rememberNavigationSuiteScaffoldState)
+@Kompozable
+fun RememberNavigationSuiteScaffoldStateSample() {
+    var selectedItem by remember { mutableIntStateOf(0) }
+    val state = rememberNavigationSuiteScaffoldState()
+    val scope = rememberCoroutineScope()
+    NavigationSuiteScaffold(
+        state = state,
+        navigationItems = {
+            NavigationSuiteItem(
+                selected = selectedItem == 0,
+                onClick = { selectedItem = 0 },
+                icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                label = { Text("Home") },
+            )
+            NavigationSuiteItem(
+                selected = selectedItem == 1,
+                onClick = { selectedItem = 1 },
+                icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                label = { Text("Settings") },
+            )
+        },
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Navigation: ${state.currentValue}", Modifier.padding(16.dp), textAlign = TextAlign.Center)
+            // Hidden while reading full screen, shown again by the same button.
+            Button(onClick = { scope.launch { state.toggle() } }) { Text("Hide/show navigation") }
+        }
+    }
+}
+
+@Sample(NavigationSuiteScaffoldLayout, NavigationSuite)
+@Kompozable
+fun NavigationSuiteScaffoldLayoutSample() {
+    var selectedItem by remember { mutableIntStateOf(0) }
+    val navSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2())
+    // The scaffold's layout with a navigation suite of its own: its items bottom-aligned in a rail, a FAB above them.
+    NavigationSuiteScaffoldLayout(
+        navigationSuiteType = navSuiteType,
+        navigationSuite = {
+            NavigationSuite(
+                navigationSuiteType = navSuiteType,
+                verticalArrangement = Arrangement.Bottom,
+                primaryActionContent = {
+                    FloatingActionButton(onClick = {}) { Icon(Icons.Filled.Add, contentDescription = "Compose") }
+                },
+            ) {
+                NavigationSuiteItem(
+                    selected = selectedItem == 0,
+                    onClick = { selectedItem = 0 },
+                    icon = { Icon(Icons.Filled.Email, contentDescription = null) },
+                    label = { Text("Mail") },
+                    navigationSuiteType = navSuiteType,
+                )
+                NavigationSuiteItem(
+                    selected = selectedItem == 1,
+                    onClick = { selectedItem = 1 },
+                    icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    label = { Text("Contacts") },
+                    navigationSuiteType = navSuiteType,
+                    badge = { Badge { Text("3") } },
+                )
+            }
+        },
+    ) {
+        Text(if (selectedItem == 0) "Inbox" else "Contacts", Modifier.padding(16.dp))
+    }
+}

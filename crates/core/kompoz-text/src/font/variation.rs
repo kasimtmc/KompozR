@@ -8,6 +8,8 @@ use std::hash::{Hash, Hasher};
 
 /// An axis set to a value (Compose's FontVariation.Setting): `wght` 650, `opsz` 14 sp. Made by [`FontVariation`]'s
 /// functions. Equal by axis and value, a whole number not equal to the same as a float (as Compose's).
+///
+/// Kotlin: `FontVariation.Setting`
 #[derive(Clone, Copy, PartialEq)]
 pub struct FontVariationSetting {
     tag: [u8; 4],
@@ -75,6 +77,8 @@ impl fmt::Debug for FontVariationSetting {
 }
 
 /// A variable font's axes as set (Compose's FontVariation.Settings): each axis once.
+///
+/// Kotlin: `FontVariation.Settings`
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct FontVariationSettings {
     settings: Vec<FontVariationSetting>,

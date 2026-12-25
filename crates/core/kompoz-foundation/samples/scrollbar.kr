@@ -1,0 +1,109 @@
+// Samples of kompoz-foundation's scrollbars and the scroll states of value-based text fields, shown in the editors'
+// documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(VerticalScrollbar, rememberScrollbarAdapter)
+@Kompozable
+fun VerticalScrollbarSample() {
+    val state = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(end = 12.dp).verticalScroll(state)) {
+            repeat(100) { index -> Text("Line $index", modifier = Modifier.padding(8.dp)) }
+        }
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(state),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
+    }
+}
+
+@Sample(HorizontalScrollbar)
+@Kompozable
+fun HorizontalScrollbarSample() {
+    val state = rememberLazyListState()
+    Box(Modifier.fillMaxWidth().height(120.dp)) {
+        LazyRow(Modifier.fillMaxSize().padding(bottom = 12.dp), state = state) {
+            items(1000) { index ->
+                Box(Modifier.size(100.dp).padding(4.dp).background(Color.LightGray), contentAlignment = Alignment.Center) {
+                    Text("$index")
+                }
+            }
+        }
+        HorizontalScrollbar(
+            adapter = rememberScrollbarAdapter(state),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+        )
+    }
+}
+
+@Sample(rememberOldScrollbarAdapter)
+@Kompozable
+fun RememberOldScrollbarAdapterSample() {
+    // Deprecated: rememberScrollbarAdapter gives the current adapter.
+    val state = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(state)) {
+            repeat(100) { index -> Text("Line $index", modifier = Modifier.padding(8.dp)) }
+        }
+        VerticalScrollbar(
+            adapter = rememberOldScrollbarAdapter(state),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
+    }
+}
+
+@Sample(rememberTextFieldVerticalScrollState)
+@Kompozable
+fun RememberTextFieldVerticalScrollStateSample() {
+    var text by remember { mutableStateOf((1..50).joinToString("\n") { "Line $it" }) }
+    val scrollState = rememberTextFieldVerticalScrollState()
+    Box(Modifier.size(300.dp, 200.dp)) {
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            modifier = Modifier.fillMaxSize().padding(end = 12.dp),
+            scrollState = scrollState,
+        )
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scrollState),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
+    }
+}
+
+@Sample(rememberTextFieldHorizontalScrollState)
+@Kompozable
+fun RememberTextFieldHorizontalScrollStateSample() {
+    var text by remember { mutableStateOf("A single line far longer than the field it is typed in, scrolled sideways") }
+    val scrollState = rememberTextFieldHorizontalScrollState()
+    Column(Modifier.width(200.dp)) {
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            scrollState = scrollState,
+        )
+        HorizontalScrollbar(adapter = rememberScrollbarAdapter(scrollState), modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Sample(rememberTextFieldScrollState)
+@Kompozable
+fun RememberTextFieldScrollStateSample() {
+    var notes by remember { mutableStateOf("Write your notes here.\n".repeat(30)) }
+    val scrollState = rememberTextFieldScrollState(Orientation.Vertical)
+    Column {
+        Text("Scrolled ${scrollState.offset.toInt()} of ${scrollState.maxOffset.toInt()} px")
+        BasicTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            modifier = Modifier.size(300.dp, 160.dp),
+            scrollState = scrollState,
+        )
+    }
+}

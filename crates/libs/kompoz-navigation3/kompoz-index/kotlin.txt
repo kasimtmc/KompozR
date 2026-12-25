@@ -94,16 +94,16 @@ item	PopTransitionKey	PopTransitionKey	Constant	ui::nav_display	NavDisplay		None
 item	PredictivePopTransitionKey	PredictivePopTransitionKey	Constant	ui::nav_display	NavDisplay		None	NavDisplayPredictivePopTransitionKey	
 item	ResultEffect	ResultEffect	Function	runtime::result			None	()	INLINE|KOMPOZABLE|NAMED
 param	result_event_bus	resultEventBus	ResultEventBus	rust	LocalResultEventBus.current()	0
-param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	Fut		0	0
+param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	()		1	0
 item	ResultEffect	ResultEffectOfKey	Function	runtime::result			None	()	INLINE|KOMPOZABLE|NAMED
 param	result_key	resultKey	String	none		0
 param	result_event_bus	resultEventBus	ResultEventBus	rust	LocalResultEventBus.current()	0
-param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	Fut		0	0
+param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	()		1	0
 item	ResultEventBus	ResultEventBus	Function	runtime::result			None	ResultEventBus	
 item	ResultEventBusNavEntryDecorator	ResultEventBusNavEntryDecorator	Function	runtime::result			None	NavEntryDecorator<T>	TURBOFISH
 param	bus	bus	ResultEventBus	kotlin	ResultEventBus()	0
 item	ResultHandler	ResultHandler	FunInterface	runtime::result			None	ResultHandler	
-param	block	block	impl ResultHandler	none		0	Fn	1	T	Fut		0	0
+param	block	block	impl ResultHandler	none		0	Fn	1	T	()		1	0
 item	SaveableStateHolderNavEntryDecorator	SaveableStateHolderNavEntryDecorator	Function	runtime::saveable_decorator			None	NavEntryDecorator<T>	TURBOFISH
 param	saveable_state_holder	saveableStateHolder	SaveableStateHolder	none		0
 item	SceneDecoratorStrategy	SceneDecoratorStrategy	FunInterface	scene::scene			None	SceneDecoratorStrategy	
@@ -765,12 +765,15 @@ package	uri
 package	withBackStack
 outside	BackStackMatchResult	runtime::deeplink
 outside	BackStackMatcher	runtime::deeplink
+outside	DeepLinkFilter	runtime::deeplink
+outside	DeepLinkMatchResult	runtime::deeplink
 outside	DeepLinkMatcher	runtime::deeplink
 outside	DeepLinkRequest	runtime::deeplink
 outside	DeepLinkSerializer	runtime::deeplink
 outside	DeepLinkSerializerImpl	runtime::deeplink
 outside	DeepLinkUri	runtime::deeplink
 outside	MatchResultOf	runtime::deeplink
+outside	MimeTypeExtrasKey	runtime::deeplink
 outside	RequestExtras	runtime::deeplink
 outside	RequestExtrasKey	runtime::deeplink
 outside	RequestExtrasScope	runtime::deeplink

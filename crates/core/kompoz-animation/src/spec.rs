@@ -775,6 +775,8 @@ pub fn snap<T>(#[default(0)] delay_millis: i32) -> SnapSpec<T> {
 
 /// A value at a time in a keyframes block (Compose's KeyframesSpec.KeyframeEntity): the easing of the stretch
 /// that starts there (`using`), and for keyframes with arcs, how that stretch arcs.
+///
+/// Kotlin: `KeyframesSpec.KeyframeEntity`
 #[derive(Clone)]
 pub struct KeyframeEntity<T> {
     pub(crate) value: T,
@@ -814,6 +816,8 @@ impl<T: PartialEq> PartialEq for KeyframeEntity<T> {
 
 /// What a `keyframes { … }` block sets (Compose's KeyframesSpec.KeyframesSpecConfig): the duration (300 ms by
 /// default), a delay, and the keyframes.
+///
+/// Kotlin: `KeyframesSpec.KeyframesSpecConfig`
 #[derive(Clone, KotlinProperties)]
 pub struct KeyframesSpecConfig<T> {
     #[kotlin(set)]
@@ -852,6 +856,8 @@ impl<T> Default for KeyframesSpecConfig<T> {
 }
 
 /// What a `keyframesWithSpline { … }` block sets (Compose's KeyframesWithSplineSpec.KeyframesWithSplineSpecConfig).
+///
+/// Kotlin: `KeyframesWithSplineSpec.KeyframesWithSplineSpecConfig`
 #[derive(Clone, KotlinProperties)]
 pub struct KeyframesWithSplineSpecConfig<T> {
     #[kotlin(set)]

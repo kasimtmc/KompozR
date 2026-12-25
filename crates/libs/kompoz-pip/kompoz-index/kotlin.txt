@@ -16,9 +16,6 @@ item	HAS_TITLE	HAS_TITLE	Value	encoding			None	i32	REACHABLE
 item	ICON_DATA	ICON_DATA	Value	encoding			None	i32	REACHABLE
 item	ICON_RESOURCE	ICON_RESOURCE	Value	encoding			None	i32	REACHABLE
 item	Next	Next	Variant	controls	PipMediaControl		None	PipMediaControl	
-item	PipControlsView	PipControlsView	Function	controls			None	()	KOMPOZABLE
-param	overlay	overlay	PipOverlay	none		0
-param	act	act	Rc<dyn Fn(PipRequest)>	none		0	Fn	1	PipRequest	()		0	0
 item	PlayPause	PlayPause	Variant	controls	PipMediaControl		None	PipMediaControl	
 param	playing	playing	bool	none		0
 item	Previous	Previous	Variant	controls	PipMediaControl		None	PipMediaControl	
@@ -48,7 +45,6 @@ package	HAS_SUBTITLE
 package	HAS_TITLE
 package	ICON_DATA
 package	ICON_RESOURCE
-package	PipControlsView
 package	PipMediaControl
 package	SEAMLESS
 package	SEAMLESS_SET
@@ -71,7 +67,6 @@ outside	HAS_SUBTITLE	encoding
 outside	HAS_TITLE	encoding
 outside	ICON_DATA	encoding
 outside	ICON_RESOURCE	encoding
-outside	PipControlsView	
 outside	PipMediaControl	
 outside	SEAMLESS	encoding
 outside	SEAMLESS_SET	encoding

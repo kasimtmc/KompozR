@@ -1,0 +1,64 @@
+// Samples of kompoz-foundation's tooltips (the basic tooltip box and the desktop's tooltip areas), shown in the
+// editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlinx.coroutines.launch
+
+@Sample(BasicTooltipBox, rememberBasicTooltipState)
+@Kompozable
+fun BasicTooltipBoxSample() {
+    val tooltipState = rememberBasicTooltipState(isPersistent = false)
+    val scope = rememberCoroutineScope()
+    BasicTooltipBox(
+        positionProvider = rememberComponentRectPositionProvider(
+            anchor = Alignment.TopCenter,
+            alignment = Alignment.TopCenter,
+            offset = DpOffset(0.dp, (-4).dp),
+        ),
+        tooltip = {
+            Text("Add to favorites", modifier = Modifier.background(Color.DarkGray).padding(8.dp, 4.dp), color = Color.White)
+        },
+        state = tooltipState,
+    ) {
+        Text(
+            "Favorite (long press)",
+            modifier = Modifier.padding(16.dp).clickable { scope.launch { tooltipState.show(MutatePriority.Default) } },
+        )
+    }
+}
+
+@Sample(TooltipArea)
+@Kompozable
+fun TooltipAreaSample() {
+    TooltipArea(
+        tooltip = {
+            Text("Saves the document", modifier = Modifier.background(Color.DarkGray).padding(8.dp, 4.dp), color = Color.White)
+        },
+        delayMillis = 600,
+        tooltipPlacement = TooltipPlacement.CursorPoint(offset = DpOffset(0.dp, 16.dp)),
+    ) {
+        Box(Modifier.size(120.dp, 40.dp).background(Color.LightGray), contentAlignment = Alignment.Center) {
+            Text("Save")
+        }
+    }
+}
+
+@Sample(BoxWithTooltip)
+@Kompozable
+fun BoxWithTooltipSample() {
+    // Deprecated: use TooltipArea.
+    BoxWithTooltip(
+        tooltip = { Text("Opens the settings", modifier = Modifier.background(Color.LightGray).padding(4.dp)) },
+        delay = 500,
+        tooltipPlacement = TooltipPlacement.ComponentRect(
+            anchor = Alignment.BottomCenter,
+            alignment = Alignment.BottomCenter,
+            offset = DpOffset(0.dp, 4.dp),
+        ),
+    ) {
+        Text("Settings", modifier = Modifier.padding(16.dp))
+    }
+}

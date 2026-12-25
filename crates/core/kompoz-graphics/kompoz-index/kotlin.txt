@@ -3234,8 +3234,10 @@ deref	RoundedPolygonShape	Shape
 deref	Shape	KtClassOf
 deref	Shape	ShapeEq
 deref	Xyz	ColorSpace
-type	CompressFormat.JPEG`, `CompressFormat.PNG	CompressFormat
+type	ImageVector.Builder	ImageVectorBuilder
 type	Path.Direction	PathDirection
+type	PathIterator.ConicEvaluation	ConicEvaluation
+type	PathSegment.Type	PathSegmentType
 generics	Interval	1	T
 generics	IntervalTree	1	D
 alias	PlaneBytes	Box<dyn AsRef<[u8]> + Send + Sync>
@@ -3375,7 +3377,6 @@ package	CompositeShaderBrush
 package	CompressFormat
 package	ComputeScaleFactor
 package	Conic
-package	ConicEvaluation
 package	Connector
 package	Constraints
 package	ContentScale
@@ -3465,7 +3466,6 @@ package	ImageColors
 package	ImageRequestSize
 package	ImageShader
 package	ImageVector
-package	ImageVectorBuilder
 package	IntOffset
 package	IntRect
 package	IntRectArgs
@@ -3519,7 +3519,6 @@ package	PathNode
 package	PathOperation
 package	PathParser
 package	PathSegment
-package	PathSegmentType
 package	PathStroke
 package	PixelMap
 package	PixelWriter
@@ -4446,7 +4445,6 @@ module	CompositeShader	brush
 module	CompositeShaderBrush	brush
 module	CompressFormat	image
 module	ComputeScaleFactor	image
-module	ConicEvaluation	path
 module	Constraints	constraints
 module	ContentScale	image
 module	Contour	path
@@ -4505,7 +4503,6 @@ module	ImageBitmapConfig	image
 module	ImageRequestSize	image
 module	ImageShader	brush
 module	ImageVector	vector
-module	ImageVectorBuilder	vector
 module	IntOffset	geometry
 module	IntRect	geometry
 module	IntRectArgs	geometry
@@ -4543,7 +4540,6 @@ module	PathNode	vector
 module	PathOperation	path
 module	PathParser	vector
 module	PathSegment	path
-module	PathSegmentType	path
 module	PathStroke	path
 module	PixelMap	image
 module	PointTransformer	material_shapes

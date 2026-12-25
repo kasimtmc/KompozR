@@ -1,0 +1,47 @@
+// Samples of kompoz-ui's run-time permissions: a permission's state asked from content, and several at once.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberPermissionState)
+@Kompozable
+fun RememberPermissionStateSample() {
+    val cameraPermission = rememberPermissionState(Manifest.permission.CAMERA)
+    if (cameraPermission.status.isGranted) {
+        Text("Camera permission granted")
+    } else {
+        Column {
+            // Explain why it is needed when the user has denied it once.
+            val text = if (cameraPermission.status.shouldShowRationale) {
+                "The camera is needed to scan documents. Please grant the permission."
+            } else {
+                "Scanning documents needs the camera."
+            }
+            Text(text)
+            Button(onClick = { cameraPermission.launchPermissionRequest() }) { Text("Request permission") }
+        }
+    }
+}
+
+@Sample(rememberMultiplePermissionsState)
+@Kompozable
+fun RememberMultiplePermissionsStateSample() {
+    var result by remember { mutableStateOf("") }
+    val permissions = rememberMultiplePermissionsState(
+        listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION),
+    ) { granted ->
+        result = "${granted.values.count { it }} of ${granted.size} granted"
+    }
+    Column {
+        if (permissions.allPermissionsGranted) {
+            Text("Ready to record a geotagged voice note")
+        } else {
+            Text("Missing: ${permissions.revokedPermissions.size} permissions")
+            Button(onClick = { permissions.launchMultiplePermissionRequest() }) { Text("Grant permissions") }
+        }
+        Text(result)
+    }
+}

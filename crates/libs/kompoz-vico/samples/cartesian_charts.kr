@@ -1,0 +1,126 @@
+// Samples of kompoz-vico's Cartesian charts: column and line layers fed by a model producer, their columns, lines and
+// points, and a long chart scrolled and zoomed with faded edges.
+package dev.kompozr.vico.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Brush
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.RoundedCornerShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.vico.*
+
+@Sample(CartesianChartHost, rememberCartesianChart, rememberColumnCartesianLayer)
+@Kompozable
+fun CartesianChartHostSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            columnSeries { series(5, 6, 5, 2, 11, 8, 5, 2, 15, 11, 8, 13, 12, 10, 2, 7) }
+        }
+    }
+    CartesianChartHost(
+        chart =
+            rememberCartesianChart(
+                rememberColumnCartesianLayer(),
+                startAxis = VerticalAxis.rememberStart(),
+                bottomAxis = HorizontalAxis.rememberBottom(),
+            ),
+        modelProducer = modelProducer,
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text("Loading…") },
+    )
+}
+
+@Sample(rememberLineComponent)
+@Kompozable
+fun RememberLineComponentSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            columnSeries {
+                series(12, 15, 9, 18, 14)
+                series(7, 9, 11, 6, 10)
+            }
+        }
+    }
+    // Each series' columns: 12 dp wide, their corners rounded.
+    val shape = RoundedCornerShape(4.dp)
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberColumnCartesianLayer(
+                ColumnCartesianLayer.ColumnProvider.series(
+                    rememberLineComponent(fill = Fill(Color(0xFF3F51B5)), thickness = 12.dp, shape = shape),
+                    rememberLineComponent(fill = Fill(Color(0xFFFF9800)), thickness = 12.dp, shape = shape),
+                ),
+                stackKeyProvider = ColumnCartesianLayer.StackKeyProvider.Stacked,
+            ),
+            startAxis = VerticalAxis.rememberStart(),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(rememberLineCartesianLayer, LineCartesianLayer.rememberLine, rememberShapeComponent)
+@Kompozable
+fun RememberLineCartesianLayerSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            lineSeries { series(14, 17, 16, 21, 24, 22, 19, 23, 26) }
+        }
+    }
+    val lineColor = Color(0xFF00897B)
+    val point = LineCartesianLayer.Point(rememberShapeComponent(Fill(lineColor), CircleShape), size = 8.dp)
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberLineCartesianLayer(
+                LineCartesianLayer.LineProvider.series(
+                    LineCartesianLayer.rememberLine(
+                        fill = LineCartesianLayer.LineFill.single(Fill(lineColor)),
+                        areaFill =
+                            LineCartesianLayer.AreaFill.single(
+                                Fill(Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.4f), Color.Transparent)))
+                            ),
+                        pointProvider = LineCartesianLayer.PointProvider.single(point),
+                        interpolator = LineCartesianLayer.Interpolator.cubic(),
+                    )
+                )
+            ),
+            startAxis = VerticalAxis.rememberStart(valueFormatter = CartesianValueFormatter.decimal(suffix = "°")),
+            bottomAxis = HorizontalAxis.rememberBottom(),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(rememberVicoScrollState, rememberVicoZoomState, rememberFadingEdges)
+@Kompozable
+fun RememberVicoScrollStateSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { lineSeries { series(List(100) { (it * 7 % 23) + 2 }) } }
+    }
+    // Opened at its latest values, ten x-values in view; dragged to scroll, pinched to zoom.
+    val scrollState = rememberVicoScrollState(initialScroll = Scroll.Absolute.End)
+    val zoomState = rememberVicoZoomState(initialZoom = Zoom.x(10.0))
+    val coroutineScope = rememberCoroutineScope()
+    Column {
+        CartesianChartHost(
+            rememberCartesianChart(
+                rememberLineCartesianLayer(),
+                bottomAxis = HorizontalAxis.rememberBottom(),
+                fadingEdges = rememberFadingEdges(),
+            ),
+            modelProducer,
+            scrollState = scrollState,
+            zoomState = zoomState,
+        )
+        TextButton(onClick = { coroutineScope.launch { scrollState.animateScroll(Scroll.Absolute.Start) } }) {
+            Text("Back to the start")
+        }
+    }
+}

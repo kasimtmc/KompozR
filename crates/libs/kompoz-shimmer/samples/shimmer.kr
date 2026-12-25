@@ -1,0 +1,28 @@
+// Samples of kompoz-shimmer: a skeleton list shimmering in step while its content loads.
+package dev.kompozr.shimmer.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.shimmer.*
+import dev.kompozr.ui.*
+
+@Sample(rememberShimmer)
+@Kompozable
+fun RememberShimmerSample() {
+    // One shimmer for the whole window: every placeholder shimmers in step.
+    val shimmer = rememberShimmer(shimmerBounds = ShimmerBounds.Window)
+    val placeholder = MaterialTheme.colorScheme.surfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(3) {
+            Row(modifier = Modifier.shimmer(shimmer), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(48.dp).background(placeholder, CircleShape))
+                Column(modifier = Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(modifier = Modifier.size(160.dp, 14.dp).background(placeholder, RoundedCornerShape(4.dp)))
+                    Box(modifier = Modifier.size(100.dp, 12.dp).background(placeholder, RoundedCornerShape(4.dp)))
+                }
+            }
+        }
+    }
+}

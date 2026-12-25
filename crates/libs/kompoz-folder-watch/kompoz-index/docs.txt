@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_folder_watch's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_folder_watch
@@ -6,6 +6,7 @@ doc		FolderEvent	Created	A file or a folder was created (or moved in from outsid
 doc		FolderEvent	Overflowed	Events were lost (the system's queue filled up, a folder couldn't be watched): what the app knows of the folder may be out of date — it reads it again.
 doc			FolderWatchEffect	Watches `path` while it is composed (the folders inside too if `recursive`), `onEvents` (the latest given) run on the UI thread with each burst of what happened in it; another `path` or `recursive` watches anew. A folder that can't be watched is told to `onError` (by default written to the log).
 default	onError	{ }
+sample	FolderWatchEffectSample	var events by remember { mutableStateOf(listOf<String>()) }\nvar error by remember { mutableStateOf("") }\nFolderWatchEffect("/home/user/Downloads", recursive = true, onError = { e -> error = "Can't watch the folder: $e" }) { batch ->\n    val lines = batch.map { event ->\n        when (event) {\n            is FolderEvent.Created -> "Created ${event.path}"\n            is FolderEvent.Removed -> "Removed ${event.path}"\n            is FolderEvent.Renamed -> "Renamed to ${event.path}"\n            else -> "Changed ${event.path}"\n        }\n    }\n    events = (lines + events).take(20)\n}\nColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {\n    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)\n    if (events.isEmpty()) Text("Nothing has happened in Downloads yet")\n    for (line in events) Text(line, style = MaterialTheme.typography.bodySmall)\n}
 doc		FolderWatcher	start	Starts watching `folder` as `options` say, through the platform's backend, `onEvents` run on this thread's main dispatcher (the UI thread's).
 doc		FolderWatchError	LimitReached	The system's limit on watches was reached (Linux's `maxUserWatches`).
 doc		FolderEvent	Modified	A file's content (or its attributes) changed.

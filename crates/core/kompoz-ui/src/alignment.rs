@@ -76,6 +76,8 @@ impl fmt::Debug for Alignment {
 }
 
 /// Where a box goes across (Compose's Alignment.Horizontal).
+///
+/// Kotlin: `Alignment.Horizontal`
 #[derive(Clone)]
 pub enum HorizontalAlignment {
     /// From -1 (the start) to 1 (the end), mirrored right to left.
@@ -126,6 +128,8 @@ impl fmt::Debug for HorizontalAlignment {
 }
 
 /// Where a box goes down (Compose's Alignment.Vertical).
+///
+/// Kotlin: `Alignment.Vertical`
 #[derive(Clone)]
 pub enum VerticalAlignment {
     /// From -1 (the top) to 1 (the bottom).

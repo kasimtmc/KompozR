@@ -495,6 +495,8 @@ impl PartialEq for SaveableStateRegistry {
 
 /// What [`SaveableStateRegistry::register_provider`] gives (Compose's SaveableStateRegistry.Entry): unregister it
 /// when the value goes.
+///
+/// Kotlin: `SaveableStateRegistry.Entry`
 pub struct SaveableStateRegistryEntry {
     registry: Weak<RefCell<Registry>>,
     id: u64,

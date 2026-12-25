@@ -5803,9 +5803,15 @@ deref	WindowNavigationEventDispatcherOwner	NavigationEventDispatcherOwner
 deref	ZIndexElement	ModifierNodeElement
 deref	ZIndexNode	LayoutModifierNode
 deref	ZIndexNode	ModifierNode
+type	Alignment.Horizontal	HorizontalAlignment
+type	Alignment.Vertical	VerticalAlignment
+type	BeyondBoundsLayout.LayoutDirection	BeyondBoundsDirection
 type	Manifest.permission	ManifestPermission
 type	Modifier.Node	ModifierNodeBase
 type	PermissionStatus	PermissionStatus
+type	PinnableContainer.PinnedHandle	PinnedHandle
+type	Placeable.PlacementScope	PlacementScope
+type	TraversableNode.Companion.TraverseDescendantsAction	TraversalDecision
 type	UserDirectory	UserDirectory
 type	WindowFullscreen	WindowFullscreen
 type	WindowManager.LayoutParams	WindowManagerLayoutParams
@@ -6039,7 +6045,6 @@ package	AwaitPointerEvent
 package	AwaitPointerEventScope
 package	BackEventCompat
 package	BackHandler
-package	BeyondBoundsDirection
 package	BeyondBoundsLayout
 package	BeyondBoundsScope
 package	BiasAbsoluteAlignment
@@ -6159,7 +6164,6 @@ package	HapticFeedbackType
 package	HdrCapabilities
 package	HdrType
 package	HistoricalChange
-package	HorizontalAlignment
 package	HorizontalAlignmentLine
 package	HorizontalRuler
 package	HostHandle
@@ -6332,11 +6336,9 @@ package	Permissions
 package	Picture
 package	PinnableContainer
 package	PinnableContainerRef
-package	PinnedHandle
 package	PlaceTarget
 package	Placeable
 package	PlacementApproachInProgress
-package	PlacementScope
 package	PlatformCallbacks
 package	PlatformDragAndDrop
 package	PlatformHandle
@@ -6463,7 +6465,6 @@ package	ToggleableState
 package	TouchBoundsExpansion
 package	TransformOrigin
 package	TraversableNode
-package	TraversalDecision
 package	TreeOptions
 package	UiMediaScope
 package	UnplacedAwareModifierNode
@@ -6476,7 +6477,6 @@ package	VectorProperty
 package	Velocity
 package	VelocityTracker
 package	VelocityTracker1D
-package	VerticalAlignment
 package	VerticalAlignmentLine
 package	VerticalRuler
 package	ViewConfiguration
@@ -8393,7 +8393,6 @@ module	FirstBaseline	layout
 module	FocusRequester	focus
 module	FrameWindowScope	window::application
 module	FullscreenEffect	window::fullscreen
-module	HorizontalAlignment	alignment
 module	HostHandle	host
 module	IdleScope	idle
 module	IdleWorkQueue	idle
@@ -8470,7 +8469,6 @@ module	Path	draw::vector
 module	PermissionState	permissions
 module	Permissions	permissions
 module	Placeable	layout
-module	PlacementScope	layout
 module	PointerInputScope	input
 module	PopupPositionProvider	window
 module	Posture	media_query
@@ -8496,7 +8494,6 @@ module	TextInputService	text_input
 module	TextInputSession	text_input
 module	TransformOrigin	layout
 module	VectorPainter	draw::painter
-module	VerticalAlignment	alignment
 module	WindowPlacement	window::application
 module	WindowPopup	window::application
 module	WindowPosition	window::application

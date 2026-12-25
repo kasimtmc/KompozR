@@ -114,9 +114,10 @@ fn import_of(i: &Item) -> Option<String> {
 
 /// (stage 20) An API item's documentation as a hover, a completion and signature help show it, in Android Studio's
 /// order: its Kotlin declaration (`signature`: a hover's), its description and its parameters' (its library's
-/// `docs.txt`, read when first asked for: Kotlin's names, the Rust-only parts left out), its import, the type at the
-/// hover (`ty`), and last, after a rule, where it is in Rust.
-pub fn api_markdown(i: &Item, signature: bool, import: Option<String>, ty: Option<&str>) -> String {
+/// `docs.txt`, read when first asked for: Kotlin's names, the Rust-only parts left out), its samples (`samples`: a
+/// hover's and a completion's, Kotlin blocks, as Compose's `@sample`), its import, the type at the hover (`ty`), and
+/// last, after a rule, where it is in Rust.
+pub fn api_markdown(i: &Item, signature: bool, samples: bool, import: Option<String>, ty: Option<&str>) -> String {
     let mut parts = Vec::new();
     if signature {
         parts.push(fenced(&item_signature(i)));
@@ -132,6 +133,11 @@ pub fn api_markdown(i: &Item, signature: bool, import: Option<String>, ty: Optio
     if let Some(d) = docs.filter(|d| !d.params.is_empty()) {
         let list: Vec<String> = d.params.iter().map(|(k, t)| format!("- `{k}` — {t}")).collect();
         parts.push(format!("**Parameters**\n\n{}", list.join("\n")));
+    }
+    if let Some(d) = docs.filter(|d| samples && !d.samples.is_empty()) {
+        let title = if d.samples.len() == 1 { "**Sample**" } else { "**Samples**" };
+        let blocks: Vec<String> = d.samples.iter().map(|(_, code)| fenced(code)).collect();
+        parts.push(format!("{title}\n\n{}", blocks.join("\n\n")));
     }
     if let Some(p) = import {
         parts.push(format!("`import {p}`"));
@@ -241,7 +247,7 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
                 }
             }
             Target::Api { kotlin, rust, krate, module, owner } => match api_item(kotlin, rust, krate, module, owner) {
-                Some(i) => api_markdown(i, true, import_of(i), shown_ty),
+                Some(i) => api_markdown(i, true, true, import_of(i), shown_ty),
                 None => {
                     let path = item_path(krate, module, owner, rust);
                     format!("{}\n\n---\n\nRust: `{path}`", typed(fenced(kotlin), shown_ty))
@@ -1384,7 +1390,7 @@ fn members(
         let label = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
         let sort = items.api_sort(i.krate, "1");
         for (o, shape) in shaped(i) {
-            let doc = Some(api_markdown(o, false, None, None));
+            let doc = Some(api_markdown(o, false, true, None, None));
             let item = items.add_call(label, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
             // (an extension, imported as Kotlin imports one: `Modifier.padding`'s `padding`)
             if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
@@ -1504,7 +1510,7 @@ fn names(
     for i in index::ITEMS.iter().filter(|i| candidates::bare_form(i) && candidates::kotlin_own(i)) {
         let sort = items.api_sort(i.krate, "3");
         for (o, shape) in shaped(i) {
-            let doc = Some(api_markdown(o, false, None, None));
+            let doc = Some(api_markdown(o, false, true, None, None));
             items.add_call(i.kotlin, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
         }
     }
@@ -1559,7 +1565,7 @@ fn api_names(importer: &Importer, items: &mut Items) {
                 for (o, shape) in shaped(i) {
                     let signature = item_signature(o);
                     let kind = api_item_kind(i);
-                    let doc = Some(api_markdown(o, false, None, None));
+                    let doc = Some(api_markdown(o, false, true, None, None));
                     if items.add_shaped(name, kind, &signature, doc, sort, from(n + 1), shape.as_ref()).is_some() {
                         added.push(items.list.len() - 1);
                     }
@@ -2092,8 +2098,9 @@ mod tests {
         if present {
             ix.add_library(charts, "example-charts").unwrap();
             // ((stage 20) its documentation for the editors, as the library writes it by hand)
-            let docs = "kompoz-docs-index 1.0\ncrate\texample_charts\n\
-                 doc\tchart\t\tLineChart\tA line chart of `points`.\nparam\tpoints\tthe values charted, in order\n";
+            let docs = "kompoz-docs-index 1.1\ncrate\texample_charts\n\
+                 doc\tchart\t\tLineChart\tA line chart of `points`.\nparam\tpoints\tthe values charted, in order\n\
+                 sample\tLineChartSample\tLineChart(points = listOf(1f, 2f))\n";
             let docs = kompoz_api_index::docs::read(docs, kompoz_api_index::docs::Mode::Strict).unwrap();
             ix.docs.push(index::CrateDocs::given("example_charts", docs));
         } else {
@@ -2186,6 +2193,13 @@ mod tests {
                 said.contains("A line chart of `points`.\n\n**Parameters**\n\n- `points` — the values charted"),
                 "{said}"
             );
+            // ((stage 20) its sample, after the parameters, a Kotlin block)
+            assert!(
+                said.contains(
+                    "in order\n\n**Sample**\n\n```kotlin\nLineChart(points = listOf(1f, 2f))\n```\n\n`import"
+                ),
+                "{said}"
+            );
             // (the name alone, the library's and Vico's: the error's quick fixes import each)
             let doc = kr("import a.B\n\n@Kompozable\nfun A() {\n    LineChart(listOf(1f))\n}\n");
             let errors = doc.kotlin_diagnostics();
@@ -2233,19 +2247,25 @@ mod tests {
             "flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior()",
             "overscrollEffect: OverscrollEffect? = rememberOverscrollEffect()",
             "content: LazyListScope.() -> Unit)",
+            // ((stage 20) Compose's names of the types, the Kotlin syntax's: not Rust's `HorizontalAlignment`)
+            "horizontalAlignment: Alignment.Horizontal = Alignment.Start",
             "`contentPadding` pads the content",
             "(left out: `rememberOverscrollEffect()`; `null`: none)",
             "- `state` — (remembered by default) scrolls it and tells where it is",
         ] {
             assert!(said.contains(part), "{part}\n{said}");
         }
-        for rust in ["content_padding", "Some(None)", "PaddingValues.new", "Type:", "LazyListState?"] {
+        for rust in
+            ["content_padding", "Some(None)", "PaddingValues.new", "Type:", "LazyListState?", "HorizontalAlignment"]
+        {
             assert!(!said.contains(rust), "{rust}\n{said}");
         }
         let order = [
             "```kotlin\n@Kompozable fun LazyColumn(",
             "A vertically scrolling list",
             "**Parameters**",
+            // ((stage 20) its sample, as Compose's `@sample`: a function of kompoz-foundation's samples/*.kr)
+            "**Sample**\n\n```kotlin\n",
             "`import dev.kompozr.foundation.LazyColumn`",
             "\n\n---\n\n",
         ]
@@ -2274,7 +2294,9 @@ mod tests {
         let item = lazy(support);
         let said = item["documentation"]["value"].str();
         assert!(said.contains("A vertically scrolling list") && said.contains("- `contentPadding` — pads"), "{said}");
-        assert!(!said.contains("```kotlin"), "the signature is the item's detail: {said}");
+        assert!(!said.contains("fun LazyColumn("), "the signature is the item's detail: {said}");
+        // ((stage 20) its sample is shown, after the parameters)
+        assert!(said.contains("**Sample**\n\n```kotlin\n"), "{said}");
         assert!(said.ends_with("---\n\nRust: `kompoz_foundation::lazy::list::dsl::LazyColumn`"), "{said}");
         assert_eq!(item["command"]["command"].str(), PARAMETER_HINTS);
         assert!(lazy(ItemSupport { parameter_hints: false, ..support })["command"].is_null());

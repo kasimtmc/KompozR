@@ -1,0 +1,151 @@
+// Samples of kompoz-vico's markers (shown on a press, a tap or a hover) and legends (in a row or a column).
+package dev.kompozr.vico.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.CircleShape
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.vico.*
+import dev.kompozr.vico.Insets
+
+@Sample(rememberDefaultCartesianMarker, CartesianMarkerController.rememberShowOnPress)
+@Kompozable
+fun RememberDefaultCartesianMarkerSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { lineSeries { series(62, 64, 61, 66, 70, 68, 72) } }
+    }
+    // Pressed, the chart shows the nearest point's value above it, a dot on the point and a line down to the axis.
+    val marker =
+        rememberDefaultCartesianMarker(
+            label = rememberTextComponent(),
+            valueFormatter = DefaultCartesianMarker.ValueFormatter.default(suffix = " bpm"),
+            labelPosition = DefaultCartesianMarker.LabelPosition.AbovePoint,
+            indicator = { color -> ShapeComponent(Fill(color), CircleShape) },
+            guideline = rememberAxisGuidelineComponent(),
+        )
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberLineCartesianLayer(),
+            startAxis = VerticalAxis.rememberStart(),
+            marker = marker,
+            markerController = CartesianMarkerController.rememberShowOnPress(consumeMoveEvents = true),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(CartesianMarkerController.rememberToggleOnTap)
+@Kompozable
+fun RememberToggleOnTapSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { columnSeries { series(8, 12, 5, 9, 14) } }
+    }
+    // A tap shows the marker on the column tapped, which stays until the next tap.
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberColumnCartesianLayer(),
+            marker = rememberDefaultCartesianMarker(label = rememberTextComponent()),
+            markerController = CartesianMarkerController.rememberToggleOnTap(),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(CartesianMarkerController.rememberShowOnHover)
+@Kompozable
+fun RememberShowOnHoverSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { lineSeries { series(1.2, 1.8, 1.5, 2.4, 2.1, 2.9) } }
+    }
+    // With a mouse, the marker follows the pointer over the chart.
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberLineCartesianLayer(),
+            marker = rememberDefaultCartesianMarker(label = rememberTextComponent()),
+            markerController = CartesianMarkerController.rememberShowOnHover(),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(rememberHorizontalLegend)
+@Kompozable
+fun RememberHorizontalLegendSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            lineSeries {
+                series(3, 5, 4, 7, 6)
+                series(2, 3, 5, 4, 6)
+            }
+        }
+    }
+    val revenueColor = Color(0xFF1E88E5)
+    val costsColor = Color(0xFFE53935)
+    val label = rememberTextComponent()
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberLineCartesianLayer(
+                LineCartesianLayer.LineProvider.series(
+                    LineCartesianLayer.rememberLine(LineCartesianLayer.LineFill.single(Fill(revenueColor))),
+                    LineCartesianLayer.rememberLine(LineCartesianLayer.LineFill.single(Fill(costsColor))),
+                )
+            ),
+            legend =
+                rememberHorizontalLegend(
+                    items = {
+                        add(LegendItem(ShapeComponent(Fill(revenueColor), CircleShape), label, "Revenue"))
+                        add(LegendItem(ShapeComponent(Fill(costsColor), CircleShape), label, "Costs"))
+                    },
+                    padding = Insets(top = 16.dp),
+                ),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(rememberVerticalLegend)
+@Kompozable
+fun RememberVerticalLegendSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            columnSeries {
+                series(4, 6, 5)
+                series(3, 2, 4)
+                series(1, 3, 2)
+            }
+        }
+    }
+    val colors = listOf(Color(0xFF43A047), Color(0xFFFDD835), Color(0xFF8E24AA))
+    val names = listOf("Apples", "Bananas", "Plums")
+    val label = rememberTextComponent()
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberColumnCartesianLayer(
+                ColumnCartesianLayer.ColumnProvider.series(
+                    rememberLineComponent(Fill(colors[0]), 10.dp),
+                    rememberLineComponent(Fill(colors[1]), 10.dp),
+                    rememberLineComponent(Fill(colors[2]), 10.dp),
+                )
+            ),
+            legend =
+                rememberVerticalLegend(
+                    items = {
+                        colors.forEachIndexed { index, color ->
+                            add(LegendItem(ShapeComponent(Fill(color), CircleShape), label, names[index]))
+                        }
+                    },
+                    iconSize = 10.dp,
+                    rowSpacing = 4.dp,
+                    padding = Insets(start = 16.dp, top = 16.dp),
+                ),
+        ),
+        modelProducer,
+    )
+}

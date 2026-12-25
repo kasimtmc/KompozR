@@ -1,0 +1,197 @@
+// Samples of kompoz-material3-adaptive's list-detail scaffolds: a list and the detail of its selected item, side by
+// side where the window is wide enough, navigated by a navigator, with back handling, a draggable divider and a
+// levitated extra pane.
+package dev.kompozr.material3.adaptive.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ListDetailPaneScaffold, rememberListDetailPaneScaffoldNavigator)
+@Kompozable
+fun ListDetailPaneScaffoldSample() {
+    val navigator = rememberListDetailPaneScaffoldNavigator<Int>()
+    val scope = rememberCoroutineScope()
+    val folders = listOf("Inbox", "Drafts", "Sent", "Archive")
+    BackHandler(navigator.canNavigateBack()) { scope.launch { navigator.navigateBack() } }
+    ListDetailPaneScaffold(
+        directive = navigator.scaffoldDirective,
+        scaffoldState = navigator.scaffoldState,
+        listPane = {
+            AnimatedPane(modifier = Modifier.preferredWidth(240.dp)) {
+                Column {
+                    for (index in folders.indices) {
+                        ListItem(
+                            onClick = { scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, index) } }
+                        ) {
+                            Text(folders[index])
+                        }
+                    }
+                }
+            }
+        },
+        detailPane = {
+            AnimatedPane {
+                val selected = navigator.currentDestination?.contentKey
+                Text(if (selected != null) "Messages in ${folders[selected]}" else "Select a folder")
+            }
+        },
+    )
+}
+
+@Sample(NavigableListDetailPaneScaffold)
+@Kompozable
+fun NavigableListDetailPaneScaffoldSample() {
+    val navigator = rememberListDetailPaneScaffoldNavigator<Int>()
+    val scope = rememberCoroutineScope()
+    // The system's back (and its predictive gesture) goes back to the previous item, not only to the list.
+    NavigableListDetailPaneScaffold(
+        navigator = navigator,
+        defaultBackBehavior = BackNavigationBehavior.PopUntilContentChange,
+        listPane = {
+            AnimatedPane(modifier = Modifier.preferredWidth(240.dp)) {
+                LazyColumn {
+                    items(20) { index ->
+                        ListItem(
+                            onClick = { scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, index) } }
+                        ) {
+                            Text("Contact $index")
+                        }
+                    }
+                }
+            }
+        },
+        detailPane = {
+            AnimatedPane {
+                val contact = navigator.currentDestination?.contentKey
+                Text(if (contact != null) "Details of contact $contact" else "No contact selected")
+            }
+        },
+    )
+}
+
+@Sample(rememberPaneExpansionState)
+@Kompozable
+fun RememberPaneExpansionStateSample() {
+    val navigator = rememberListDetailPaneScaffoldNavigator<Int>()
+    // The divider between the panes dragged to a third, a half or two thirds of the window, kept per layout.
+    val paneExpansionState =
+        rememberPaneExpansionState(
+            keyProvider = navigator.scaffoldValue,
+            anchors =
+                listOf(
+                    PaneExpansionAnchor.Proportion(0.33f),
+                    PaneExpansionAnchor.Proportion(0.5f),
+                    PaneExpansionAnchor.Proportion(0.67f),
+                ),
+            initialAnchoredIndex = 1,
+        )
+    NavigableListDetailPaneScaffold(
+        navigator = navigator,
+        listPane = { AnimatedPane { Text("Notes") } },
+        detailPane = { AnimatedPane { Text("Note") } },
+        paneExpansionState = paneExpansionState,
+        paneExpansionDragHandle = { state ->
+            val interactionSource = remember { MutableInteractionSource() }
+            VerticalDragHandle(
+                modifier =
+                    Modifier.paneExpansionDraggable(
+                        state,
+                        LocalMinimumInteractiveComponentSize.current,
+                        interactionSource,
+                    ),
+                interactionSource = interactionSource,
+            )
+        },
+    )
+}
+
+@Sample(rememberListDetailPaneScaffoldNavigatorOfAny)
+@Kompozable
+fun RememberListDetailPaneScaffoldNavigatorOfAnySample() {
+    // A navigator of any key that can be saved: here the selected city's name.
+    val navigator: ThreePaneScaffoldNavigator<String> = rememberListDetailPaneScaffoldNavigator()
+    val scope = rememberCoroutineScope()
+    val cities = listOf("Lisbon", "Oslo", "Kyoto")
+    NavigableListDetailPaneScaffold(
+        navigator = navigator,
+        listPane = {
+            AnimatedPane {
+                Column {
+                    for (city in cities) {
+                        TextButton(onClick = { scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, city) } }) {
+                            Text(city)
+                        }
+                    }
+                }
+            }
+        },
+        detailPane = {
+            AnimatedPane { Text("Weather in ${navigator.currentDestination?.contentKey ?: "…"}") }
+        },
+    )
+}
+
+@Sample(ThreePaneScaffoldPredictiveBackHandler)
+@Kompozable
+fun ThreePaneScaffoldPredictiveBackHandlerSample() {
+    val navigator = rememberListDetailPaneScaffoldNavigator<Int>()
+    val scope = rememberCoroutineScope()
+    // A scaffold of its own navigator's directive and state, the back gesture's progress seeking it back.
+    ThreePaneScaffoldPredictiveBackHandler(navigator, BackNavigationBehavior.PopUntilScaffoldValueChange)
+    ListDetailPaneScaffold(
+        directive = navigator.scaffoldDirective,
+        scaffoldState = navigator.scaffoldState,
+        listPane = {
+            AnimatedPane {
+                Button(onClick = { scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, 1) } }) {
+                    Text("Open the first song")
+                }
+            }
+        },
+        detailPane = { AnimatedPane { Text("Song ${navigator.currentDestination?.contentKey ?: "-"}") } },
+    )
+}
+
+@Sample(LevitatedPaneScrim)
+@Kompozable
+fun LevitatedPaneScrimSample() {
+    val scope = rememberCoroutineScope()
+    val scaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    var scrimClicked by remember { mutableStateOf(false) }
+    // In a single-pane window, the extra pane shown as a dialog over a scrim; a click on the scrim dismisses it.
+    val navigator =
+        rememberListDetailPaneScaffoldNavigator<Int>(
+            scaffoldDirective = scaffoldDirective,
+            adaptStrategies =
+                ListDetailPaneScaffoldDefaults.adaptStrategies(
+                    extraPaneAdaptStrategy =
+                        AdaptStrategy.Levitate(
+                                alignment = Alignment.Center,
+                                scrim = { LevitatedPaneScrim(onClick = { scrimClicked = true }) },
+                            )
+                            .onlyIfSinglePane(scaffoldDirective)
+                ),
+        )
+    LaunchedEffect(scrimClicked) {
+        if (scrimClicked) {
+            navigator.navigateBack()
+            scrimClicked = false
+        }
+    }
+    NavigableListDetailPaneScaffold(
+        navigator = navigator,
+        listPane = { AnimatedPane { Text("Photos") } },
+        detailPane = {
+            AnimatedPane {
+                Button(onClick = { scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Extra) } }) {
+                    Text("Show info")
+                }
+            }
+        },
+        extraPane = { AnimatedPane(modifier = Modifier.preferredWidth(320.dp)) { Text("Taken in 2024, 12 MB") } },
+    )
+}

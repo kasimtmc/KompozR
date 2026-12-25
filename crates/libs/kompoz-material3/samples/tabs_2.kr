@@ -1,0 +1,129 @@
+// Samples of kompoz-material3's tabs and tab rows, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(PrimaryTabRow, Tab)
+@Kompozable
+fun PrimaryTabRowSample() {
+    var selected by remember { mutableStateOf(0) }
+    val titles = listOf("Flights", "Hotels", "Explore")
+    Column {
+        PrimaryTabRow(selectedTabIndex = selected) {
+            titles.forEachIndexed { index, title ->
+                Tab(
+                    selected = selected == index,
+                    onClick = { selected = index },
+                    text = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                )
+            }
+        }
+        Text("${titles[selected]} selected", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(Tab)
+@Kompozable
+fun TabWithIconSample() {
+    var selected by remember { mutableStateOf(0) }
+    val icons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Person)
+    val labels = listOf("Home", "Favorites", "Profile")
+    PrimaryTabRow(selectedTabIndex = selected) {
+        icons.forEachIndexed { index, icon ->
+            Tab(
+                selected = selected == index,
+                onClick = { selected = index },
+                text = { Text(labels[index]) },
+                icon = { Icon(icon, contentDescription = null) },
+            )
+        }
+    }
+}
+
+@Sample(Tab)
+@Kompozable
+fun TabWithCustomContentSample() {
+    var selected by remember { mutableStateOf(0) }
+    val counts = listOf(4, 12)
+    PrimaryTabRow(selectedTabIndex = selected) {
+        listOf("Unread", "All").forEachIndexed { index, title ->
+            Tab(selected = selected == index, onClick = { selected = index }) {
+                Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge)
+                    Text("${counts[index]} messages", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Sample(SecondaryTabRow)
+@Kompozable
+fun SecondaryTabRowSample() {
+    var selected by remember { mutableStateOf(0) }
+    val titles = listOf("Overview", "Specs", "Reviews")
+    Column {
+        SecondaryTabRow(selectedTabIndex = selected) {
+            titles.forEachIndexed { index, title ->
+                Tab(selected = selected == index, onClick = { selected = index }, text = { Text(title) })
+            }
+        }
+        Text("${titles[selected]} of the product", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(PrimaryScrollableTabRow)
+@Kompozable
+fun PrimaryScrollableTabRowSample() {
+    var selected by remember { mutableStateOf(0) }
+    val categories = listOf("All", "Music", "Podcasts", "Audiobooks", "Live", "News", "Sports", "Comedy")
+    PrimaryScrollableTabRow(selectedTabIndex = selected, edgePadding = 16.dp) {
+        categories.forEachIndexed { index, category ->
+            Tab(selected = selected == index, onClick = { selected = index }, text = { Text(category) })
+        }
+    }
+}
+
+@Sample(SecondaryScrollableTabRow)
+@Kompozable
+fun SecondaryScrollableTabRowSample() {
+    var selected by remember { mutableStateOf(0) }
+    val months = listOf("January", "February", "March", "April", "May", "June", "July", "August")
+    SecondaryScrollableTabRow(selectedTabIndex = selected) {
+        months.forEachIndexed { index, month ->
+            Tab(selected = selected == index, onClick = { selected = index }, text = { Text(month) })
+        }
+    }
+}
+
+@Sample(TabRow)
+@Suppress("DEPRECATION")
+@Kompozable
+fun TabRowSample() {
+    var selected by remember { mutableStateOf(0) }
+    val titles = listOf("Chats", "Status", "Calls")
+    TabRow(selectedTabIndex = selected) {
+        titles.forEachIndexed { index, title ->
+            Tab(selected = selected == index, onClick = { selected = index }, text = { Text(title) })
+        }
+    }
+}
+
+@Sample(ScrollableTabRow)
+@Suppress("DEPRECATION")
+@Kompozable
+fun ScrollableTabRowSample() {
+    var selected by remember { mutableStateOf(0) }
+    val titles = listOf("Top stories", "World", "Business", "Technology", "Science", "Health")
+    ScrollableTabRow(selectedTabIndex = selected) {
+        titles.forEachIndexed { index, title ->
+            Tab(selected = selected == index, onClick = { selected = index }, text = { Text(title) })
+        }
+    }
+}

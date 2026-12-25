@@ -1,0 +1,314 @@
+// Samples of kompoz-material3's outlined, text, toggle, split and small floating action buttons, chips, cards, surfaces and dividers, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(OutlinedButton)
+@Kompozable
+fun OutlinedButtonSample() {
+    var count by remember { mutableStateOf(0) }
+    OutlinedButton(onClick = { count++ }) { Text("Added $count to cart") }
+}
+
+@Sample(TextButton)
+@Kompozable
+fun TextButtonSample() {
+    var showDetails by remember { mutableStateOf(false) }
+    Column {
+        TextButton(onClick = { showDetails = !showDetails }) {
+            Text(if (showDetails) "Hide details" else "Show details")
+        }
+        if (showDetails) Text("Delivery in 2 to 3 business days.")
+    }
+}
+
+@Sample(OutlinedIconButton)
+@Kompozable
+fun OutlinedIconButtonSample() {
+    OutlinedIconButton(onClick = { /* Share the item */ }) {
+        Icon(Icons.Filled.Share, contentDescription = "Share")
+    }
+}
+
+@Sample(OutlinedIconToggleButton)
+@Kompozable
+fun OutlinedIconToggleButtonSample() {
+    var checked by remember { mutableStateOf(false) }
+    OutlinedIconToggleButton(checked = checked, onCheckedChange = { checked = it }) {
+        if (checked) {
+            Icon(Icons.Filled.Favorite, contentDescription = "Remove from favorites")
+        } else {
+            Icon(Icons.Filled.FavoriteBorder, contentDescription = "Add to favorites")
+        }
+    }
+}
+
+@Sample(ToggleButton)
+@Kompozable
+fun ToggleButtonSample() {
+    var checked by rememberSaveable { mutableStateOf(false) }
+    ToggleButton(checked = checked, onCheckedChange = { checked = it }) {
+        Icon(
+            if (checked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            contentDescription = null,
+            modifier = Modifier.size(ToggleButtonDefaults.IconSize),
+        )
+        Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+        Text("Like")
+    }
+}
+
+@Sample(OutlinedToggleButton)
+@Kompozable
+fun OutlinedToggleButtonSample() {
+    var following by rememberSaveable { mutableStateOf(false) }
+    OutlinedToggleButton(checked = following, onCheckedChange = { following = it }) {
+        Text(if (following) "Following" else "Follow")
+    }
+}
+
+@Sample(SplitButtonLayout)
+@Kompozable
+fun SplitButtonLayoutSample() {
+    var menuOpen by remember { mutableStateOf(false) }
+    SplitButtonLayout(
+        leadingButton = {
+            SplitButtonDefaults.LeadingButton(onClick = { /* Send the message */ }) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = null,
+                    modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize),
+                )
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text("Send")
+            }
+        },
+        trailingButton = {
+            SplitButtonDefaults.TrailingButton(checked = menuOpen, onCheckedChange = { menuOpen = it }) {
+                Icon(
+                    Icons.Filled.KeyboardArrowDown,
+                    contentDescription = "More send options",
+                    modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize),
+                )
+            }
+        },
+    )
+}
+
+@Sample(SmallFloatingActionButton)
+@Kompozable
+fun SmallFloatingActionButtonSample() {
+    SmallFloatingActionButton(
+        onClick = { /* Add an item */ },
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.secondary,
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = "Add")
+    }
+}
+
+@Sample(SmallExtendedFloatingActionButton)
+@Kompozable
+fun SmallExtendedFloatingActionButtonSample() {
+    val listState = rememberLazyListState()
+    // The button shows its text only while the list is at its top.
+    val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            items(50) { index -> Text("Message $index", Modifier.padding(16.dp)) }
+        }
+        SmallExtendedFloatingActionButton(
+            onClick = { /* Compose a message */ },
+            expanded = expanded,
+            icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+            text = { Text("Compose") },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        )
+    }
+}
+
+@Sample(SmallExtendedFloatingActionButton)
+@Kompozable
+fun SmallExtendedFloatingActionButtonWithContentSample() {
+    SmallExtendedFloatingActionButton(onClick = { /* Start a chat */ }) {
+        Icon(Icons.Filled.Add, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text("New chat")
+    }
+}
+
+@Sample(ToggleFloatingActionButton)
+@Kompozable
+fun ToggleFloatingActionButtonSample() {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        FloatingActionButtonMenu(
+            expanded = expanded,
+            button = {
+                ToggleFloatingActionButton(checked = expanded, onCheckedChange = { expanded = it }) {
+                    val icon = if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add
+                    Icon(
+                        icon,
+                        contentDescription = if (expanded) "Close the menu" else "Open the menu",
+                        modifier = Modifier.animateIcon({ checkedProgress }),
+                    )
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomEnd),
+        ) {
+            FloatingActionButtonMenuItem(
+                onClick = { expanded = false },
+                icon = { Icon(Icons.Filled.Email, contentDescription = null) },
+                text = { Text("Reply") },
+            )
+            FloatingActionButtonMenuItem(
+                onClick = { expanded = false },
+                icon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                text = { Text("Forward") },
+            )
+        }
+    }
+}
+
+@Sample(SingleChoiceSegmentedButtonRow)
+@Kompozable
+fun SingleChoiceSegmentedButtonRowSample() {
+    var selectedIndex by remember { mutableStateOf(0) }
+    val options = listOf("Day", "Week", "Month")
+    SingleChoiceSegmentedButtonRow {
+        options.forEachIndexed { index, label ->
+            SegmentedButton(
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                onClick = { selectedIndex = index },
+                selected = index == selectedIndex,
+            ) {
+                Text(label)
+            }
+        }
+    }
+}
+
+@Sample(SuggestionChip)
+@Kompozable
+fun SuggestionChipSample() {
+    val suggestions = listOf("Sounds good", "On my way", "Call me later")
+    var reply by remember { mutableStateOf("") }
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            suggestions.forEach { suggestion ->
+                SuggestionChip(onClick = { reply = suggestion }, label = { Text(suggestion) })
+            }
+        }
+        if (reply.isNotEmpty()) Text("Reply: $reply")
+    }
+}
+
+@Sample(SuggestionChipWithChipBorder)
+@Suppress("DEPRECATION")
+@Kompozable
+fun SuggestionChipWithChipBorderSample() {
+    SuggestionChipWithChipBorder(
+        onClick = { /* Apply the suggestion */ },
+        label = { Text("Nearby restaurants") },
+        icon = { Icon(Icons.Filled.Place, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) },
+    )
+}
+
+@Sample(SuggestionChipWithoutArrangement)
+@Suppress("DEPRECATION")
+@Kompozable
+fun SuggestionChipWithoutArrangementSample() {
+    SuggestionChipWithoutArrangement(
+        onClick = { /* Apply the suggestion */ },
+        label = { Text("Open now") },
+        icon = { Icon(Icons.Filled.Info, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) },
+    )
+}
+
+@Sample(OutlinedCard)
+@Kompozable
+fun OutlinedCardSample() {
+    OutlinedCard(Modifier.size(width = 240.dp, height = 120.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Weekly report", style = MaterialTheme.typography.titleMedium)
+            Text("12 tasks done, 3 left", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Sample(OutlinedCard)
+@Kompozable
+fun ClickableOutlinedCardSample() {
+    var opened by remember { mutableStateOf(0) }
+    OutlinedCard(onClick = { opened++ }, modifier = Modifier.size(width = 240.dp, height = 100.dp)) {
+        Text("Opened $opened times", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(Surface)
+@Kompozable
+fun SurfaceSample() {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        tonalElevation = 2.dp,
+        shadowElevation = 4.dp,
+    ) {
+        Text("Text on a surface takes its content color", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(Surface)
+@Kompozable
+fun ClickableSurfaceSample() {
+    var count by remember { mutableStateOf(0) }
+    Surface(onClick = { count++ }, shape = MaterialTheme.shapes.large, tonalElevation = 1.dp) {
+        Text("Clicked $count times", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(Surface)
+@Kompozable
+fun SelectableSurfaceSample() {
+    var selected by remember { mutableStateOf(false) }
+    Surface(
+        selected = selected,
+        onClick = { selected = !selected },
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(if (selected) "Selected" else "Not selected", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(Surface)
+@Kompozable
+fun ToggleableSurfaceSample() {
+    var checked by remember { mutableStateOf(false) }
+    Surface(
+        checked = checked,
+        onCheckedChange = { checked = it },
+        color = if (checked) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(if (checked) "Notifications on" else "Notifications off", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(VerticalDivider)
+@Kompozable
+fun VerticalDividerSample() {
+    Row(Modifier.height(IntrinsicSize.Min).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Inbox")
+        VerticalDivider(Modifier.padding(horizontal = 12.dp))
+        Text("Sent")
+        VerticalDivider(Modifier.padding(horizontal = 12.dp), thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
+        Text("Drafts")
+    }
+}

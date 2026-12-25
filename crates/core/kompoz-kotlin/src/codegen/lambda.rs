@@ -850,6 +850,8 @@ pub(crate) fn std_paths(
                     "Option" => Some(quote!(::core::option::Option)),
                     "Vec" => Some(quote!(::std::vec::Vec)),
                     "String" => Some(quote!(::std::string::String)),
+                    // ((stage 20) a suspending lambda that never ends normally, `PlatformTextInputInterceptor`'s)
+                    "Infallible" => Some(quote!(::core::convert::Infallible)),
                     "DrawScope" | "ContentDrawScope" => Some(quote!(#ui::draw::#i)),
                     // ((stage 20) a type the prelude doesn't bring into scope: by its path)
                     n => outside(n),

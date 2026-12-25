@@ -1,0 +1,45 @@
+// Samples of kompoz-foundation's LazyLayout (the layout under the lazy lists, grids and pagers), shown in the
+// editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(LazyLayout, LazyLayoutPinnableItem)
+@Kompozable
+fun LazyLayoutSample() {
+    class TextItemProvider(val texts: List<String>, val pinnedItems: LazyLayoutPinnedItemList) : LazyLayoutItemProvider {
+        override val itemCount: Int
+            get() = texts.size
+
+        @Kompozable
+        override fun item(index: Int, key: LazyKey) {
+            // An item its content can pin, to keep it composed while it is out of view.
+            LazyLayoutPinnableItem(key, index, pinnedItems) {
+                BasicText(texts[index], Modifier.padding(8.dp))
+            }
+        }
+    }
+    val pinnedItems = remember { LazyLayoutPinnedItemList.new() }
+    val itemProvider = remember { TextItemProvider((0 until 100).map { "Item $it" }, pinnedItems) }
+    LazyLayout(itemProvider = { itemProvider }, modifier = Modifier.fillMaxSize()) { constraints ->
+        // Only the items that fit are composed and measured.
+        val placeables = mutableListOf<Placeable>()
+        var height = 0
+        var index = 0
+        while (index < itemProvider.itemCount && height < constraints.maxHeight) {
+            val placeable = compose(index).first().measure(constraints)
+            placeables.add(placeable)
+            height += placeable.height
+            index++
+        }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            var y = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(0, y)
+                y += placeable.height
+            }
+        }
+    }
+}

@@ -1,0 +1,134 @@
+// Samples of kompoz-material3's radio buttons, switches, tri-state checkboxes and sliders, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(RadioButton)
+@Kompozable
+fun RadioButtonSample() {
+    val options = listOf("Standard delivery", "Express delivery", "Pick up in store")
+    var selectedOption by remember { mutableStateOf(options[0]) }
+    // Modifier.selectableGroup() is essential for correct accessibility behavior.
+    Column(Modifier.selectableGroup()) {
+        options.forEach { option ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .height(56.dp)
+                    .selectable(
+                        selected = option == selectedOption,
+                        onClick = { selectedOption = option },
+                        role = Role.RadioButton,
+                    )
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // null onClick: the whole row is selectable.
+                RadioButton(selected = option == selectedOption, onClick = null)
+                Text(option, Modifier.padding(start = 16.dp))
+            }
+        }
+    }
+}
+
+@Sample(Switch)
+@Kompozable
+fun SwitchSample() {
+    var checked by remember { mutableStateOf(true) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Wi-Fi", Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = { checked = it },
+            thumbContent =
+                if (checked) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(SwitchDefaults.IconSize)) }
+                } else {
+                    null
+                },
+        )
+    }
+}
+
+@Sample(TriStateCheckbox)
+@Kompozable
+fun TriStateCheckboxSample() {
+    var emails by remember { mutableStateOf(true) }
+    var messages by remember { mutableStateOf(false) }
+    val parentState =
+        if (emails && messages) ToggleableState.On
+        else if (!emails && !messages) ToggleableState.Off
+        else ToggleableState.Indeterminate
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TriStateCheckbox(
+                state = parentState,
+                onClick = {
+                    val checked = parentState != ToggleableState.On
+                    emails = checked
+                    messages = checked
+                },
+            )
+            Text("All notifications")
+        }
+        Row(Modifier.padding(start = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = emails, onCheckedChange = { emails = it })
+            Text("Emails")
+        }
+        Row(Modifier.padding(start = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = messages, onCheckedChange = { messages = it })
+            Text("Messages")
+        }
+    }
+}
+
+@Sample(rememberSliderState, Slider)
+@Kompozable
+fun SliderSample() {
+    // Multiples of 10 only: 9 steps between the ends of the track.
+    val sliderState = rememberSliderState(value = 50f, steps = 9, trackRange = 0f..100f)
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text("Brightness: ${sliderState.value.toInt()}%")
+        Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
+            onValueChangeFinished = { /* Save the brightness */ },
+        )
+    }
+}
+
+@Sample(rememberRangeSliderState, RangeSlider)
+@Kompozable
+fun RangeSliderSample() {
+    val rangeSliderState = rememberRangeSliderState(startValue = 18f, endValue = 65f, trackRange = 0f..100f)
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text("Ages ${rangeSliderState.startValue.toInt()} to ${rangeSliderState.endValue.toInt()}")
+        RangeSlider(
+            state = rangeSliderState,
+            onValueChange = {
+                rangeSliderState.startValue = it.start
+                rangeSliderState.endValue = it.endInclusive
+            },
+        )
+    }
+}
+
+@Sample(VerticalSlider)
+@Kompozable
+fun VerticalSliderSample() {
+    val sliderState = rememberSliderState(value = 40f, trackRange = 0f..100f)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("${sliderState.value.toInt()}")
+        VerticalSlider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
+            modifier = Modifier.height(240.dp),
+            // The track's start at the bottom, as a level reads.
+            topToBottom = false,
+        )
+    }
+}

@@ -32,7 +32,8 @@
 //!   `kompoz`)"), and the prelude's picks of names two libraries have.
 //! - `kompoz-index/docs.txt` ([`DOCS`]), (stage 20) the library's documentation for the editors: each item's
 //!   description, its parameters' and the defaults Kotlin shows, as Markdown for a Kotlin reader ([`docs`], its format
-//!   and its one parser; [`kotlin_text`], how Rust's documentation is written for Kotlin). Tools read it, a build never
+//!   and its one parser; [`kotlin_text`], how Rust's documentation is written for Kotlin), and the samples of its
+//!   composables (written in `.kr` files of its `samples/` directory, [`samples`]). Tools read it, a build never
 //!   does.
 //!
 //! # The text format of `kotlin.txt` and `umbrella.txt`
@@ -136,6 +137,7 @@ pub mod libraries;
 pub mod linked;
 pub mod manifest;
 pub mod packages;
+pub mod samples;
 pub mod sha256;
 
 pub use json::{Value as JsonValue, parse as parse_json, quote as quote_json};

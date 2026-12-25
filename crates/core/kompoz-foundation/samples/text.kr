@@ -1,0 +1,82 @@
+// Samples of kompoz-foundation's basic text and text fields, shown in the editors' documentation of the composables
+// they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(BasicText)
+@Kompozable
+fun BasicTextSample() {
+    BasicText(
+        text = "A long paragraph cut after two lines, ending with an ellipsis where it is cut so that the reader " +
+            "knows there is more of it.",
+        modifier = Modifier.width(200.dp),
+        style = TextStyle(fontSize = 16.sp, color = Color.DarkGray),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Sample(BasicTextField, rememberTextFieldState)
+@Kompozable
+fun BasicTextFieldSample() {
+    val state = rememberTextFieldState(initialText = "Hello")
+    Column {
+        BasicTextField(
+            state = state,
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color.Gray).padding(8.dp),
+            textStyle = TextStyle(fontSize = 18.sp),
+            lineLimits = TextFieldLineLimits.SingleLine,
+        )
+        Text("You typed: ${state.text}")
+    }
+}
+
+@Sample(BasicTextField)
+@Kompozable
+fun BasicTextFieldWithStringSample() {
+    var value by remember { mutableStateOf("initial value") }
+    BasicTextField(
+        value = value,
+        onValueChange = { value = it },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        decorationBox = { innerTextField ->
+            Box(Modifier.border(1.dp, Color.LightGray, RoundedCornerShape(8.dp)).padding(12.dp)) {
+                if (value.isEmpty()) Text("Type something", color = Color.Gray)
+                innerTextField()
+            }
+        },
+    )
+}
+
+@Sample(BasicSecureTextField)
+@Kompozable
+fun BasicSecureTextFieldSample() {
+    val password = rememberTextFieldState()
+    var visible by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BasicSecureTextField(
+            state = password,
+            modifier = Modifier.weight(1f).border(1.dp, Color.Gray).padding(8.dp),
+            textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        )
+        Text(if (visible) "Hide" else "Show", modifier = Modifier.padding(8.dp).clickable { visible = !visible })
+    }
+}
+
+@Sample(SmoothText)
+@Kompozable
+fun SmoothTextSample() {
+    var expanded by remember { mutableStateOf(false) }
+    // When the text wraps to more lines or back, its height glides and what is below it moves with it.
+    SmoothText {
+        Column(Modifier.width(240.dp).clickable { expanded = !expanded }) {
+            Text(if (expanded) "A status that grew long enough to wrap onto a second and even a third line" else "Short status")
+            Text("Tap the status to change it", color = Color.Gray)
+        }
+    }
+}

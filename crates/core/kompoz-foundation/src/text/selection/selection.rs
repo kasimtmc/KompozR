@@ -4,6 +4,8 @@ use kompoz_text::{ResolvedTextDirection, TextRange};
 
 /// One end of a selection (Compose's Selection.AnchorInfo): the selectable it is in, its offset there (a UTF-8
 /// byte offset into the selectable's text) and the direction of the text at it.
+///
+/// Kotlin: `Selection.AnchorInfo`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct AnchorInfo {
     /// The direction of the text at the edge of the selection.

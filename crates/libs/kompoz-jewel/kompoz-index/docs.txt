@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_jewel's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_jewel
@@ -9,6 +9,7 @@ default	onElementClick	{}
 default	onElementDoubleClick	{}
 default	onSelectionChange	{}
 default	indentSize	20.dp
+sample	LazyTreeSample	val tree = remember {\n    buildTree {\n        addNode("src") {\n            addNode("main") {\n                addLeaf("App.kt")\n                addLeaf("Theme.kt")\n            }\n            addLeaf("build.gradle.kts")\n        }\n        addLeaf("README.md")\n    }\n}\nval treeState = rememberTreeState()\nvar opened by remember { mutableStateOf("Nothing opened") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = { treeState.openNodes(listOf("src", "main")) }) { Text("Expand src") }\n    LazyTree(\n        tree = tree,\n        treeState = treeState,\n        onElementDoubleClick = { opened = it.data },\n        modifier = Modifier.fillMaxWidth().height(300.dp),\n    ) { element ->\n        Text(if (element.isNode()) "${element.data}/" else element.data)\n    }\n    Text("Opened: $opened")\n}
 doc	state	TreeState	new	A state with nothing open or selected, its rows at the top.
 doc	tree	TreeBuilder	add_leaf	A leaf of `data` (Jewel's `addLeaf`), its id as `addNode`'s.
 default	id	data
@@ -31,6 +32,7 @@ doc	state	TreeState	open_nodes	The open nodes' ids. Observable.
 doc	state	TreeState	open_nodes_of	Opens the nodes of `ids` (Jewel's `openNodes`).
 doc	tree	TreeElement	parent	The node it is in (none for a root).
 doc	state		remember_tree_state	A tree's state, kept across compositions and saved with the app's state (Jewel's `rememberTreeState`).
+sample	LazyTreeSample	val tree = remember {\n    buildTree {\n        addNode("src") {\n            addNode("main") {\n                addLeaf("App.kt")\n                addLeaf("Theme.kt")\n            }\n            addLeaf("build.gradle.kts")\n        }\n        addLeaf("README.md")\n    }\n}\nval treeState = rememberTreeState()\nvar opened by remember { mutableStateOf("Nothing opened") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = { treeState.openNodes(listOf("src", "main")) }) { Text("Expand src") }\n    LazyTree(\n        tree = tree,\n        treeState = treeState,\n        onElementDoubleClick = { opened = it.data },\n        modifier = Modifier.fillMaxWidth().height(300.dp),\n    ) { element ->\n        Text(if (element.isNode()) "${element.data}/" else element.data)\n    }\n    Text("Opened: $opened")\n}
 doc	tree	Tree	roots	Its roots.
 doc	state	TreeState	select_only	Selects the element of `id` alone.
 doc	state	TreeState	selected_keys	The selected elements' ids. Observable.

@@ -1,0 +1,35 @@
+// Samples of kompoz-mpv: mpv playing in the window, driven by its remembered state.
+package dev.kompozr.mpv.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.mpv.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberMpvPlayerState, MpvPlayer)
+@Kompozable
+fun MpvPlayerSample() {
+    val state = rememberMpvPlayerState(options = mapOf("hwdec" to "auto"))
+    LaunchedEffect(Unit) { state.load("https://example.com/video.mp4") }
+    Column {
+        MpvPlayer(state = state, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black))
+        if (state.isBuffering) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        val position = rememberSliderState(trackRange = 0f..(if (state.duration > 0.0) state.duration.toFloat() else 1f))
+        // The slider follows the playback; a drag seeks.
+        LaunchedEffect(state.timePos) { position.value = state.timePos.toFloat() }
+        Slider(
+            state = position,
+            onValueChange = { state.seekTo(it.toDouble()) },
+            enabled = state.isSeekable,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { state.togglePause() }) {
+                Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                     contentDescription = if (state.isPlaying) "Pause" else "Play")
+            }
+            Text("${state.timePos.toInt()} / ${state.duration.toInt()} s")
+        }
+    }
+}

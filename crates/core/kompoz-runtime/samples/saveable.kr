@@ -1,0 +1,30 @@
+// Samples of kompoz-runtime's saveable state: a registry of its own for what rememberSaveable keeps below.
+package dev.kompozr.runtime.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ProvideSaveableStateRegistry)
+@Kompozable
+fun ProvideSaveableStateRegistrySample() {
+    // This form's own registry: the rememberSaveable values below are saved in it, not in the screen's.
+    val registry = remember { SaveableStateRegistry.new(null) }
+    var saves by remember { mutableStateOf(0) }
+    Column {
+        ProvideSaveableStateRegistry(registry) {
+            var subscribed by rememberSaveable { mutableStateOf(false) }
+            Row {
+                Checkbox(checked = subscribed, onCheckedChange = { subscribed = it })
+                Text("Subscribe to the newsletter")
+            }
+        }
+        Button(onClick = {
+            val saved = registry.performSave()  // what to write to disk, to restore the form from later
+            saves++
+        }) {
+            Text("Save the form (saved $saves times)")
+        }
+    }
+}

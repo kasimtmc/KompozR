@@ -1,0 +1,121 @@
+// Samples of kompoz-material3's snackbars and tooltips, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlinx.coroutines.launch
+
+@Sample(SnackbarHost)
+@Kompozable
+fun SnackbarHostSample() {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    scope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Message archived",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            /* Restore the message */
+                        }
+                    }
+                }
+            ) {
+                Text("Archive")
+            }
+        },
+    ) { innerPadding ->
+        Text("Inbox", Modifier.padding(innerPadding).padding(16.dp))
+    }
+}
+
+@Sample(Snackbar)
+@Kompozable
+fun SnackbarSample() {
+    Snackbar(
+        modifier = Modifier.padding(16.dp),
+        action = { TextButton(onClick = { /* Retry */ }) { Text("Retry") } },
+        dismissAction = {
+            IconButton(onClick = { /* Dismiss */ }) { Icon(Icons.Filled.Close, contentDescription = "Dismiss") }
+        },
+    ) {
+        Text("Couldn't send the photo.")
+    }
+}
+
+@Sample(Snackbar, SnackbarHost)
+@Kompozable
+fun SnackbarHostWithCustomSnackbarSample() {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Scaffold(
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                // Each snackbar the host shows, drawn with colors of one's own.
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    actionColor = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+        },
+    ) { innerPadding ->
+        Button(
+            onClick = { scope.launch { snackbarHostState.showSnackbar("Draft saved", actionLabel = "View") } },
+            modifier = Modifier.padding(innerPadding).padding(16.dp),
+        ) {
+            Text("Save draft")
+        }
+    }
+}
+
+@Sample(TooltipBox)
+@Kompozable
+fun TooltipBoxSample() {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text("Add to favorites") } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = { /* Add to favorites */ }) {
+            Icon(Icons.Filled.Favorite, contentDescription = "Add to favorites")
+        }
+    }
+}
+
+@Sample(rememberTooltipState, TooltipBox)
+@Kompozable
+fun RememberTooltipStateSample() {
+    val tooltipState = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = {
+                RichTooltip(
+                    title = { Text("Storage almost full") },
+                    action = { TextButton(onClick = { tooltipState.dismiss() }) { Text("Got it") } },
+                ) {
+                    Text("Free up space to keep backing up your photos.")
+                }
+            },
+            state = tooltipState,
+        ) {
+            Icon(Icons.Filled.Info, contentDescription = "Storage")
+        }
+        Spacer(Modifier.height(24.dp))
+        // The tooltip shown from code, not only on a long press or hover.
+        OutlinedButton(onClick = { scope.launch { tooltipState.show() } }) { Text("Show tip") }
+    }
+}

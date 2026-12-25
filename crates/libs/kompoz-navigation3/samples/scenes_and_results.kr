@@ -1,0 +1,78 @@
+// Samples of kompoz-navigation3's scenes and results: a scene state shown by NavDisplay with its own back handling,
+// and a result passed back from one screen to the one below it.
+package dev.kompozr.navigation3.samples
+
+import kotlinx.serialization.Serializable
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.navigation3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberSceneState, rememberNavigationEventState, NavigationBackHandler)
+@Kompozable
+fun RememberSceneStateSample() {
+    val backStack = rememberSaveable { mutableStateListOf("Inbox") }
+    val entries =
+        rememberDecoratedNavEntries(backStack) { key ->
+            NavEntry(key) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(key)
+                    Button(onClick = { backStack.add("Message ${backStack.size}") }) { Text("Open a message") }
+                }
+            }
+        }
+    // The scenes the entries are shown in, and the back navigation between them, held outside NavDisplay.
+    val sceneState =
+        rememberSceneState(entries, listOf(SinglePaneSceneStrategy()), onBack = { backStack.removeLastOrNull() })
+    val navigationEventState = rememberNavigationEventState(sceneState)
+    NavigationBackHandler(sceneState, navigationEventState, onBackCompleted = { backStack.removeLastOrNull() })
+    NavDisplay(sceneState, navigationEventState)
+}
+
+@Serializable object ProfileScreen : NavKey
+
+@Serializable object ColorPicker : NavKey
+
+@Sample(rememberResultEventBus, rememberResultEventBusNavEntryDecorator, ResultEffect)
+@Kompozable
+fun RememberResultEventBusSample() {
+    val backStack = rememberNavBackStack(ProfileScreen)
+    val resultEventBus = rememberResultEventBus()
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                // Each entry's LocalResultEventBus: the bus the picker sends its result into.
+                rememberResultEventBusNavEntryDecorator(resultEventBus),
+            ),
+        entryProvider =
+            entryProvider {
+                entry<ProfileScreen> {
+                    var color by rememberSaveable { mutableStateOf("none") }
+                    // Each color the picker sends back.
+                    ResultEffect<String> { picked -> color = picked }
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Favorite color: $color")
+                        Button(onClick = { backStack.add(ColorPicker) }) { Text("Pick a color") }
+                    }
+                }
+                entry<ColorPicker> {
+                    val bus = LocalResultEventBus.current
+                    Row {
+                        for (name in listOf("Red", "Green", "Blue")) {
+                            TextButton(onClick = {
+                                bus.sendResult(name)
+                                backStack.removeLastOrNull()
+                            }) {
+                                Text(name)
+                            }
+                        }
+                    }
+                }
+            },
+    )
+}
