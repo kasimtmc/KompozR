@@ -21,7 +21,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `verticalArrangement: Arrangement.Vertical`, `Arrangement.HorizontalOrVertical` (the return type of
   `Arrangement.Center`, `SpaceEvenly`, `SpaceBetween`, `SpaceAround` and `spacedBy`, a new alias
   `HorizontalOrVerticalArrangement<A>` of `Arrangement<A>`), `AnnotatedString.Builder`, `LineBreak.Strategy`,
-  `Placeable.PlacementScope` and 25 more nested types of Compose's, by the compiler's own table (the types'
+  `Placeable.PlacementScope` and 24 more nested types of Compose's, by the compiler's own table (the types'
   `Kotlin:` doc lines); the compiler takes these names in `.kr` code too. `cargo xtask kotlin-index` refuses a
   type's `Kotlin:` line that isn't a dotted name.
 - `ResultEffect`'s `onResult` is a suspending lambda in Kotlin's syntax (a fun interface's lambda giving a future is
