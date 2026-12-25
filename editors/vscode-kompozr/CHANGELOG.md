@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Choosing a function or a composable in completion writes its call from its signature: a trailing content lambda
+  as braces (`LazyColumn { }`), the parameters without a default as named arguments with Tab stops
+  (`Button(onClick = { }) { }`), `()` or `Name()` otherwise; one entry for each overload of other required
+  parameters, told apart by their parameters (`Button`'s two). A function's name alone as a statement is Kotlin's
+  error, "function invocation `LazyColumn(...)` expected"; an unused value a warning. (kompoz-lsp's.)
+- `kompoz-lsp` is found for the file that starts it: the newest built in the file's own Cargo workspace first, then
+  the workspace folder's target directories (`editors/server-lookup.json`, the rule and cases the JetBrains plugin
+  shares), and it runs in that workspace. A checkout nested in the folder opened (a git worktree) had the folder's
+  stale one. **KompozR: Restart kompoz-lsp** looks for the active file's.
 - A name that needs a library the app doesn't have ("`Icons.Filled.Add` needs the `icons` library (feature `icons`
   of `kompoz`)") has the code `missing-library` and the quick fix **Add the `icons` library**, which edits the app's
   `Cargo.toml` as `kompoz add icons` does (the feature in `kompoz`'s `features`, or the library's crates), comments

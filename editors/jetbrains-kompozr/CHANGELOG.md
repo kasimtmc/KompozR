@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Choosing a function or a composable in completion writes its call from its signature: a trailing content lambda
+  as braces (`LazyColumn { }`), the parameters without a default as named arguments with Tab stops
+  (`Button(onClick = { }) { }`), `()` or `Name()` otherwise; one entry for each overload of other required
+  parameters, told apart by their parameters (`Button`'s two). A function's name alone as a statement is Kotlin's
+  error, "function invocation `LazyColumn(...)` expected"; an unused value a warning. (kompoz-lsp's; the IDE's
+  client takes the snippets.)
+- `kompoz-lsp` is found for each file: the newest built in the file's own Cargo workspace first, then the project's
+  target directories (`editors/server-lookup.json`, the rule and cases the VS Code extension shares). One server runs
+  for each Cargo workspace, in it: a checkout nested in the project (a git worktree) has its own, not the project's
+  stale one; a file opened in LightEdit is looked for from its own directory, not the IDE's configuration one.
+- `.kr` highlighting works as soon as the plugin is installed, updated or turned on without a restart, and stops
+  when it is turned off: the TextMate plugin reads its bundles again then (it read them once, at startup).
 - A name that needs a library the app doesn't have ("`Icons.Filled.Add` needs the `icons` library (feature `icons`
   of `kompoz`)") has the code `missing-library` and the quick fix **Add the `icons` library**, which edits the app's
   `Cargo.toml` as `kompoz add icons` does (the feature in `kompoz`'s `features`, or the library's crates), comments

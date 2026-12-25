@@ -1316,12 +1316,18 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
-  its notifications and preview pane have not been seen in a running IDE.
+  its notifications and preview pane have not been seen in a running IDE. (stage 20) Its `.kr` highlighting read
+  again when the plugin is installed, updated or turned off without a restart, its one server for each Cargo
+  workspace and its lookup from a LightEdit file's own directory are tested by its unit tests and the verifier
+  only, not yet tried in a running IDE.
 - VS Code: the extension is tested with its unit tests; its highlighting, completion (shared names with their
   packages, imports added) and quick fixes were used in a running VS Code (2026-12-25); its notifications have not
   been seen there.
 - Kate: `kompoz-lsp --kate`'s highlighting of `.kr` files and the server's completion were used in a running Kate
-  (2026-12-25).
+  (2026-12-25). (stage 20) The calls completion writes reach Kate as snippets when its "add parentheses" option
+  is on, and Kate inserts them without their stops: read from Kate 26.08's language client, not yet tried there.
+- VS Code: (stage 20) one `kompoz-lsp` serves the window, found for the file that starts it: a second Cargo
+  workspace's files opened in the same window (a checkout nested in the folder) are served by that one too.
 - kompoz-lsp: (stage 20) completion gives the 150 best matches of what is typed and has the editor ask again as
   more is typed (`isIncomplete`). It doesn't offer the prelude's types that have no function or constructor of
   their name: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (written out, they work, and need no

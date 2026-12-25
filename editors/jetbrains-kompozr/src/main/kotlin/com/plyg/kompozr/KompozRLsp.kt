@@ -3,7 +3,8 @@
 // the generator's errors on the Kotlin's lines (rustc's too, through its shadow-project bridge), hovers, completion,
 // going to definitions, and its colors (semantic tokens) for the Kotlin, which the IDE asks for in these files.
 // And for a Cargo.toml that names a KompozR package: the compatibility of the app's KompozR libraries, on their
-// dependency lines, with the server's quick fixes under Alt+Enter.
+// dependency lines, with the server's quick fixes under Alt+Enter. One server runs for each file's root (its Cargo
+// workspace), with the kompoz-lsp found for it (KompozRServer.find).
 package com.plyg.kompozr
 
 import com.intellij.execution.configurations.GeneralCommandLine
@@ -20,11 +21,16 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.util.EnvironmentUtil
 import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.toNioPathOrNull
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.lsp.api.Lsp4jClient
 import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.LspServerNotificationsHandler
-import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
+import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.LspClientDescriptor
+import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 import com.intellij.openapi.components.service
@@ -76,9 +82,12 @@ class KompozRLspIntegrationProvider : LspIntegrationProvider {
             SystemInfo.isMac -> KompozRServer.Platform.MAC
             else -> KompozRServer.Platform.OTHER
         }
+        val path = file.toNioPathOrNull()?.toFile() ?: return  // (a file on disk: kompoz-lsp reads its crate)
+        val projectDir = KompozRServer.projectOf(path, project.basePath?.let(::File))
+        val root = LocalFileSystem.getInstance().findFileByIoFile(KompozRServer.rootOf(path, projectDir)) ?: return
         // (the user's shell's environment: an IDE started from the desktop has a PATH of its own, without ~/.cargo/bin)
         val found = KompozRServer.find(
-            KompozRSettings.getInstance().serverPath, EnvironmentUtil.getEnvironmentMap(), project.basePath?.let(::File), platform,
+            KompozRSettings.getInstance().serverPath, EnvironmentUtil.getEnvironmentMap(), projectDir, platform, file = path,
         )
         val server = found.server
         if (server == null) {
@@ -87,8 +96,25 @@ class KompozRLspIntegrationProvider : LspIntegrationProvider {
             KompozRServerMissing.tell(project, found)
             return
         }
-        LOG.info("KompozR: ${file.path}: $server for it")
-        clientStarter.ensureClientStarted(KompozRLspClientDescriptor(project, server))
+        LOG.info("KompozR: ${file.path}: $server for it, in ${root.path}")
+        clientStarter.ensureClientStarted(KompozRLspClientDescriptor(project, root, server))
+    }
+
+    companion object {
+        /**
+         * The root a file's server runs for (KompozRServer.rootOf): one client for each, so a checkout nested in the
+         * project (a git worktree in it) has its own server, its own kompoz-lsp, and a file opened from outside the
+         * project (LightEdit's) its own workspace's.
+         */
+        fun rootOf(project: Project, file: VirtualFile): String? {
+            val path = file.toNioPathOrNull()?.toFile() ?: return null
+            return FileUtil.toSystemIndependentName(KompozRServer.rootOf(path, project.basePath?.let(::File)).path)
+        }
+
+        /** The running client a file is for. */
+        fun clientFor(project: Project, file: VirtualFile): LspClient? =
+            LspClientManager.getInstance(project).getClients(KompozRLspIntegrationProvider::class.java)
+                .firstOrNull { it.descriptor.isSupportedFile(file) }
     }
 }
 
@@ -110,14 +136,17 @@ object KompozRServerMissing {
     fun forget(project: Project) = project.putUserData(told, null)
 }
 
-private class KompozRLspClientDescriptor(project: Project, private val server: String) : ProjectWideLspClientDescriptor(project, "KompozR") {
-    override fun isSupportedFile(file: VirtualFile): Boolean = KompozRSources.isKompozR(file)
+// One for each root (the client's identity is its class, name and roots): the files whose root it is are its.
+private class KompozRLspClientDescriptor(project: Project, private val root: VirtualFile, private val server: String) :
+    LspClientDescriptor(project, "KompozR", root) {
+    override fun isSupportedFile(file: VirtualFile): Boolean =
+        KompozRSources.isKompozR(file) && KompozRLspIntegrationProvider.rootOf(project, file) == root.path
 
     override fun createCommandLine(): GeneralCommandLine {
         val settings = KompozRSettings.getInstance()
         val args = KompozRServer.arguments(settings.shadowEnabled, settings.shadowRustAnalyzerPath, settings.extraArguments())
-        LOG.info("KompozR: starting $server ${args.joinToString(" ")}")
-        return GeneralCommandLine(listOf(server) + args).withWorkDirectory(project.basePath)
+        LOG.info("KompozR: starting $server ${args.joinToString(" ")} in ${root.path}")
+        return GeneralCommandLine(listOf(server) + args).withWorkDirectory(root.path)
     }
 
     // (stage 16 T1) The previews drawn as sources are saved (kompoz-lsp's `kompoz/previews`), for the preview pane.

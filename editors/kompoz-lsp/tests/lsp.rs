@@ -906,6 +906,38 @@ fn compose_names_are_quick_fixes() {
     finish(client.stop());
 }
 
+/// (stage 20) A statement that does nothing, as Kotlin reports it, in the editor: a function's bare name is the
+/// generator's error at the name ("function invocation `LazyColumn(...)` expected"), a value's a warning.
+#[test]
+fn unused_expressions_are_reported() {
+    let f = Fixture::new();
+    let mut client = Client::start(&["--no-rust-analyzer", "--no-shadow"], &f.0);
+    initialize(&mut client, &f.0, Json::Null);
+    let text = "@Kompozable\nfun Screen(count: Int) {\n    LazyColumn\n    count\n    Text(\"$count\")\n}\n";
+    let kt = open(&mut client, &f.uri("src/unused.kr"), text, "kotlin");
+    let uri = kt.uri.clone();
+    client.wait_for("a bare name: the generator's error, a bare value: a warning", &uri, 60, |d| {
+        d.iter().any(|x| x["message"].str().contains("function invocation `LazyColumn(...)` expected"))
+            && d.iter().any(|x| x["message"].str().contains("the expression is unused"))
+    });
+    let d = client.diagnostics.get(&uri).cloned().unwrap_or_default();
+    let at = |needle: &str| d.array().iter().find(|x| x["message"].str().contains(needle)).cloned().unwrap_or_default();
+    let call = at("function invocation `LazyColumn(...)` expected");
+    client.check(
+        &format!("LazyColumn: an error on its name, line 3 ({})", call.dump()),
+        call["severity"].int() == 1
+            && call["source"].str() == "kompoz"
+            && call["range"]["start"]["line"].int() == 2
+            && call["range"]["start"]["character"].int() == 4,
+    );
+    let value = at("the expression is unused");
+    client.check(
+        &format!("count: a warning on line 4 ({})", value.dump()),
+        value["severity"].int() == 2 && value["range"]["start"]["line"].int() == 3,
+    );
+    finish(client.stop());
+}
+
 /// (stage 20) A name several of KompozR's items have, as an editor that shows label details gets it: each candidate
 /// a completion item of its own with its package — the table's pick first, said to be the default and importing
 /// nothing, the others with their imports —, and the generator's error of a name the table leaves to the import
@@ -990,6 +1022,81 @@ fn names_several_items_have() {
             ],
     );
     finish(client.stop());
+}
+
+/// (stage 20) Completing a callable writes its call's skeleton as Android Studio's completion does: to an editor that
+/// takes snippets (VS Code, the JetBrains IDEs, Kate) a snippet with tab stops — `LazyColumn { $0 }`,
+/// `Button(onClick = { $1 }) { $0 }` —, each overload whose required parameters differ an item of its own with them
+/// beside its label; to one that doesn't, the parentheses and braces as plain text.
+#[test]
+fn completion_writes_call_skeletons() {
+    let f = Fixture::new();
+    for snippets in [true, false] {
+        let mut client = Client::start(&["--no-rust-analyzer", "--no-shadow"], &f.0);
+        let caps = Json::parse(&format!(
+            r#"{{"textDocument": {{"completion": {{"completionItem":
+                {{"labelDetailsSupport": true, "snippetSupport": {snippets}}}}}}}}}"#
+        ))
+        .unwrap();
+        client.request(
+            "initialize",
+            Json::object([
+                ("processId", Json::Null),
+                ("rootUri", kompoz_lsp::doc::path_to_uri(&f.0).into()),
+                ("capabilities", caps),
+            ]),
+        );
+        client.notify("initialized", Json::new_object());
+        let text = "@Kompozable\nfun Skeletons() {\n    LazyCol\n    Butto\n}\n";
+        let kt = open(&mut client, &f.uri("src/skeletons.kr"), text, "kotlin");
+        let calls = |client: &mut Client, needle: &str, label: &str| -> Vec<(String, String, Option<i64>)> {
+            let r = client.request("textDocument/completion", kt.params(kt.at(needle, needle.len())));
+            r["items"]
+                .array()
+                .iter()
+                .filter(|i| i["label"].str() == label)
+                .map(|i| {
+                    let detail = i["labelDetails"]["detail"].str().to_string();
+                    (detail, i["insertText"].str().to_string(), i["insertTextFormat"].as_i64())
+                })
+                .collect()
+        };
+        let lazy = calls(&mut client, "    LazyCol", "LazyColumn");
+        let buttons = calls(&mut client, "    Butto", "Button");
+        let call =
+            |detail: &str, text: &str| (detail.to_string(), text.to_string(), if snippets { Some(2) } else { None });
+        if snippets {
+            client.check(
+                &format!("a snippet: LazyColumn's trailing lambda ({lazy:?})"),
+                lazy == [call("(…) {…}", "LazyColumn { $0 }")],
+            );
+            client.check(
+                &format!("a snippet of each Button, its parameters beside it ({buttons:?})"),
+                buttons
+                    == [
+                        call("(onClick: () -> Unit, …) {…}", "Button(onClick = { $1 }) { $0 }"),
+                        call(
+                            "(onClick: () -> Unit, shapes: ButtonShapes, …) {…}",
+                            "Button(onClick = { $1 }, shapes = $2) { $0 }",
+                        ),
+                    ],
+            );
+        } else {
+            client.check(
+                &format!("no snippets: the braces as plain text ({lazy:?})"),
+                lazy == [call("(…) {…}", "LazyColumn {}")],
+            );
+            client.check(
+                &format!("no snippets: each Button's parentheses and braces ({buttons:?})"),
+                buttons
+                    == [
+                        call("(onClick: () -> Unit, …) {…}", "Button() {}"),
+                        call("(onClick: () -> Unit, shapes: ButtonShapes, …) {…}", "Button() {}"),
+                    ],
+            );
+        }
+        finish(client.stop());
+    }
 }
 
 /// (stage 20) An import of KompozR's old root (`plyg.kompozr`) is a warning on its line naming the new import

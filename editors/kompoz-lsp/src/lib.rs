@@ -20,6 +20,8 @@
 //! - [`rank`]: the Kotlin's completion ranked: prefix and hump matches, composables where they can be called, the
 //!   libraries the package depends on first.
 //! - [`signature`]: the API's items as Kotlin declares them (Kotlin's types and defaults), signature help.
+//! - [`skeleton`]: the call a completion of a callable writes (`LazyColumn { … }`, `Text(text = …)`), as a snippet
+//!   or as plain text.
 //! - [`manifest`], [`compat`]: a `Cargo.toml`'s dependencies where they are written, and their compatibility with
 //!   the app's core: KompozR's own rule (`kompoz doctor`'s, [`kompoz_api_index::compat::graph`]) as warnings on the
 //!   dependency lines, its suggestions as quick fixes.
@@ -43,6 +45,7 @@ pub mod rpc;
 pub mod server;
 pub mod shadow;
 pub mod signature;
+pub mod skeleton;
 pub mod text;
 pub mod tokens;
 pub mod workspace;

@@ -509,9 +509,13 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Files(&[".github/workflows/release.yml", "LICENSE", "NOTICE"]),
         ],
     },
-    Job { name: "vscode", covers: &[Covers::Files(&["editors/vscode-kompozr/**"])] },
+    // (editors/server-lookup.json: how both editors find kompoz-lsp, the cases their tests run)
+    Job { name: "vscode", covers: &[Covers::Files(&["editors/vscode-kompozr/**", "editors/server-lookup.json"])] },
     // (by hand only, as before)
-    Job { name: "jetbrains", covers: &[Covers::Files(&["editors/jetbrains-kompozr/**"])] },
+    Job {
+        name: "jetbrains",
+        covers: &[Covers::Files(&["editors/jetbrains-kompozr/**", "editors/server-lookup.json"])],
+    },
     Job { name: "ci-ok", covers: &[Covers::Always] },
     // The run's times against its kind's target (xtask/ci-times.txt), after ci-ok: a warning, a failure when repeated.
     Job { name: "ci-times", covers: &[Covers::Always] },

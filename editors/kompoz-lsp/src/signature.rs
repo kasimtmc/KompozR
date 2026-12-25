@@ -439,7 +439,7 @@ fn number(n: &str, float: bool) -> String {
 /// An API item's Kotlin declaration (`@Kompozable fun Text(text: String, modifier: Modifier = Modifier, …)`), and
 /// each parameter's byte range in it (signature help's parameter labels).
 pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
-    let this = if i.owner.is_empty() { "" } else { index::kotlin_type(i.owner) };
+    let this = owner_type(i);
     let owner = if this.is_empty() || i.kind == Kind::Variant || i.kind == Kind::Constant && i.owner == i.rust {
         String::new()
     } else {
@@ -509,6 +509,11 @@ pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
     (text, ranges)
 }
 
+/// The Kotlin type an API item belongs to (what `Self` is in its types), or nothing (a free item).
+pub fn owner_type(i: &Item) -> &'static str {
+    if i.owner.is_empty() { "" } else { index::kotlin_type(i.owner) }
+}
+
 /// [`item_signature_parts`]'s text.
 pub fn item_signature(i: &Item) -> String {
     item_signature_parts(i).0
@@ -516,7 +521,7 @@ pub fn item_signature(i: &Item) -> String {
 
 /// The parameters' byte ranges of a declaration's Kotlin line (`fun total(a: Int, b: Int = 2): Int`): its top-level
 /// parentheses' commas.
-fn declared_params(detail: &str) -> Vec<Range<usize>> {
+pub fn declared_params(detail: &str) -> Vec<Range<usize>> {
     let Some(open) = detail.find('(') else { return Vec::new() };
     let mut ranges = Vec::new();
     let (mut depth, mut start) = (0i32, open + 1);

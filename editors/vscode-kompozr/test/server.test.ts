@@ -4,8 +4,8 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import {
-    findServer, hasKompoz, installDirectories, isManifest, namesKompozR, notFoundMessage, onPath, Options, proxiesRust, serverArguments, startsServer,
-    targetDirectories,
+    findServer, foldersOf, hasKompoz, installDirectories, isManifest, namesKompozR, notFoundMessage, onPath, Options, proxiesRust,
+    serverArguments, startsServer, targetDirectories, workspaceOf,
 } from "../src/server";
 
 function scratch(): string {
@@ -118,6 +118,56 @@ test("the target directories: the folders', their Cargo workspace's above, a Car
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
+});
+
+interface LookupCase {
+    name: string;
+    files: Record<string, string | number>;
+    folders: string[];
+    open: string;
+    env?: Record<string, string>;
+    rawEnv?: Record<string, string>;
+    setting?: string;
+    workspace: string | null;
+    server: string | null;
+    looked?: string[];
+}
+
+// editors/server-lookup.json: the rule both editors find kompoz-lsp by, and its cases, which the JetBrains plugin's
+// tests run too. (out/test/ is where this runs from.)
+test("kompoz-lsp is found for a file as editors/server-lookup.json says", () => {
+    const lookup = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "server-lookup.json"), "utf8")) as { cases: LookupCase[] };
+    assert.ok(lookup.cases.length > 0);
+    for (const c of lookup.cases) {
+        const root = scratch();
+        try {
+            const at = (p: string) => path.join(root, ...p.split("/"));
+            for (const [file, value] of Object.entries(c.files)) {
+                if (typeof value === "number") {
+                    built(at(file), value);
+                } else {
+                    fs.mkdirSync(path.dirname(at(file)), { recursive: true });
+                    fs.writeFileSync(at(file), value);
+                }
+            }
+            const env: NodeJS.ProcessEnv = { PATH: at("none") };
+            for (const [key, value] of Object.entries(c.env ?? {})) env[key] = at(value);
+            Object.assign(env, c.rawEnv ?? {});
+            const open = at(c.open);
+            assert.equal(workspaceOf(open), c.workspace === null ? undefined : at(c.workspace), c.name);
+            const found = findServer({ setting: c.setting ?? "", env, folders: c.folders.map(at), file: open, platform: "linux", installed: [] });
+            assert.equal(found.server, c.server === null ? undefined : at(c.server), c.name);
+            if (c.looked) assert.deepEqual(found.looked, c.looked.map((p) => (p === "PATH" ? "PATH" : at(p))), c.name);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    }
+});
+
+test("the workspace folders a file is in", () => {
+    assert.deepEqual(foldersOf("/p/a/src/x.kr", ["/p/a", "/p/b", "/p"]), ["/p/a", "/p"]);
+    assert.deepEqual(foldersOf("/notes/x.kr", ["/p/a"]), []);
+    assert.deepEqual(foldersOf("/p/ab/x.kr", ["/p/a"]), []);
 });
 
 test("the install directories: Cargo's first, then the platform's own", () => {
