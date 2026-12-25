@@ -2493,18 +2493,18 @@ impl<P: Platform> AppCore<P> {
                 Command::Type(text) => {
                     host.text_input(&text);
                 }
-                Command::Key(key) => {
-                    if let Some((key, modifiers)) = key {
-                        let used = host.key_down(key, modifiers);
-                        host.key_up(key, modifiers);
-                        // (the modifier keys let go with it: what comes next isn't Ctrl's)
-                        host.set_keyboard_modifiers(KeyModifiers::None);
-                        // (as the user's Escape: one a popup's content leaves unused closes it)
-                        if !used && key == Key::Escape && self.popup().is_some() {
-                            self.popup_close_requested();
-                        }
+                Command::Key(Ok((key, modifiers))) => {
+                    let used = host.key_down(key, modifiers);
+                    host.key_up(key, modifiers);
+                    // (the modifier keys let go with it: what comes next isn't Ctrl's)
+                    host.set_keyboard_modifiers(KeyModifiers::None);
+                    // (as the user's Escape: one a popup's content leaves unused closes it)
+                    if !used && key == Key::Escape && self.popup().is_some() {
+                        self.popup_close_requested();
                     }
                 }
+                // (stage 20) A key whose name it doesn't know: said, with the names there are.
+                Command::Key(Err(error)) => self.logf(&error),
                 Command::Resize(w, h) => {
                     if w > 0 && h > 0 {
                         self.platform.set_window_size(w, h);

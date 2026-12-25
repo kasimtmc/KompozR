@@ -10,6 +10,10 @@
 //! claim as it registers ([`set_single_instance_claim`]). Android keeps one activity itself (the manifest's
 //! `launchMode`), a macOS bundle opened again is the system's own (its reopen and URLs delivered here by the app's
 //! delegate): both the core's. The web has none.
+//!
+//! (stage 20) A headless run (`KOMPOZ_HEADLESS=1`) is its own unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>` names a
+//! group: it then claims `<app id>.headless.<group>`, so the runs of that group are a single
+//! instance among themselves — a test of the handover — and never reach the user's app running on the display.
 
 pub use kompoz_ui::single_instance::{Claim, SingleInstanceClaim, deliver, set_single_instance_claim, take};
 
@@ -22,6 +26,18 @@ pub fn this_launch(args: &[String]) -> kompoz_ui::single_instance::SecondInstanc
         .iter()
         .find_map(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()));
     kompoz_ui::single_instance::SecondInstance { args: args.to_vec(), cwd, activation_token: token }
+}
+
+/// (stage 20) The name a launch of the app `app_id` claims: the id itself on a display; on the headless platform
+/// (`headless`) only where `KOMPOZ_HEADLESS_SINGLE_INSTANCE` names a `group` — `<app_id>.headless.<group>`, so that
+/// headless runs find only each other, those of one group (a test's), never the user's running app (whose claim is
+/// the id's: a session bus name, a socket, a pipe of its own on each system) — none without one (each run its own).
+pub(crate) fn instance_name(app_id: &str, headless: bool, group: Option<&str>) -> Option<String> {
+    if !headless {
+        return Some(app_id.to_string());
+    }
+    let group = group.map(str::trim).filter(|g| !g.is_empty())?;
+    Some(format!("{app_id}.headless.{group}"))
 }
 
 /// Claims the app's id `app_id` for this launch (`args`: its command line) through the library's claim:
@@ -37,5 +53,24 @@ pub fn claim(app_id: &str, args: &[String]) -> Claim {
             );
             Claim::First
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::instance_name;
+
+    /// (stage 20) A display's launch claims the app's id; a headless run a name of its group's, never the id (the
+    /// user's running app's), and none without a group (each run its own, as before).
+    #[test]
+    fn headless_runs_claim_their_groups_name() {
+        assert_eq!(instance_name("dev.kompozr.sergi", false, None).as_deref(), Some("dev.kompozr.sergi"));
+        assert_eq!(instance_name("dev.kompozr.sergi", false, Some("ci")).as_deref(), Some("dev.kompozr.sergi"));
+        assert_eq!(instance_name("dev.kompozr.sergi", true, None), None);
+        assert_eq!(instance_name("dev.kompozr.sergi", true, Some("  ")), None);
+        assert_eq!(
+            instance_name("dev.kompozr.sergi", true, Some(" ci ")).as_deref(),
+            Some("dev.kompozr.sergi.headless.ci")
+        );
     }
 }

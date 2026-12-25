@@ -1208,7 +1208,10 @@ Android telefon).
   çalıştırır. Sonraki başlatma ilkinin onu işleyip işlemediğini bilemez: boru komut satırını alınca biter.
 - X11'de sonraki başlatmanın başlatma kimliği pencereye konur ve `_TIME`'ı isteğin zamanıdır; uygulamalardan gelen
   `_NET_ACTIVE_WINDOW`'u yok sayan pencere yöneticileri pencereyi öne getirmez.
-- Web'de yoktur (her sekme kendi uygulamasıdır), başsız da yoktur (her çalıştırma kendinindir).
+- Web'de yoktur (her sekme kendi uygulamasıdır). Başsız her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE` bir
+  grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları birbirini bulur (sahiplendikleri ad
+  `<uygulama kimliği>.headless.<grup>`'tur, her sistemin kendi yoluyla; sürekli tümleştirmenin testleri bunu Linux'ta,
+  Windows'ta ve macOS'ta çalıştırır), ekranda çalışan uygulamayı da başka bir grubun çalıştırmalarını da hiç bulmaz.
 
 ## Bildirimler ve uzun işler
 
@@ -1380,7 +1383,9 @@ Android telefon).
   verilen bir `content://` adresi).
 - İçerikten tam ekran: masaüstü penceresi ve web (Fullscreen API: tarayıcının istediği gibi bir basıştan; sayfa
   Esc ile kendisi çıkar); Android'de sistem çubukları gizlenir (kaydırınca bir anlığına gelir). Telefon ve Windows
-  elle denenmedi.
+  elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,
+  varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
+  yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
 
 ## Araçlar ve düzenleyiciler
 

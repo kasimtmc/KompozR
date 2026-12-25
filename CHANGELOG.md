@@ -5,6 +5,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Headless runs: key names in any case, full screen that fills the screen, a single instance among themselves (stage 20)
+
+- A script's `key` reads names, letters and modifier prefixes in any case: `key F11`, `key Ctrl+S`, `key Escape`
+  (punctuation keys as they were). A key name it doesn't know, or a `key` with none, is an error in the log that
+  lists the names there are (`kompoz: script: unknown key 'F25' (the keys: enter, backspace, …)`); before, it was
+  left out without a word.
+- The headless platform places a window as a window manager would: full screen or maximized it fills the headless
+  screen (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default) and has its own size back as it floats again, its new size
+  told to the app (read back into a `Window`'s state). An app's own F11 (`LocalWindowFullscreen`) driven by a
+  script's `key F11` takes the headless window full screen and back, the content reading both its state and its
+  size. Before, the placement was kept but the window kept its size.
+- `App::single_instance` on the headless platform: with `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>`, headless runs of
+  that group are a single instance among themselves (a later one hands its command line, directory and token to the
+  first, which hears it through its `SecondInstanceHandler`, and ends with 0 before composing anything). They claim
+  `<app id>.headless.<group>`, never the app's id, so a test never reaches the app the user has running nor another
+  group's runs; without the variable each headless run is its own, as before. kompoz-single-instance's new
+  `headless` test launches two such runs (and one of no group between them) and checks the handover.
+
 ### Documentation in hovers and completion, Kotlin's defaults, parameter hints after a call's completion (stage 20)
 
 - kompoz-lsp's hover of an API item reads as Android Studio's: its declaration, its description, its parameters',

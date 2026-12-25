@@ -13,7 +13,9 @@
 //! platform's window minimized: stage 19), `type text`, `key [ctrl+][shift+][alt+][meta+]name` (`control+`,
 //! `option+` and `cmd+` too; enter,
 //! backspace, escape, tab, space, up, down, left, right, home, end, delete, pageup, pagedown, a letter, a digit,
-//! f1–f24, and (stage 19) `=`, `+`, `-`, `,`, `.`, `/`, `` ` ``, `[`, `]`, `'`, `\`: `key ctrl+=`, `key ctrl+-`),
+//! f1–f24, and (stage 19) `=`, `+`, `-`, `,`, `.`, `/`, `` ` ``, `[`, `]`, `'`, `\`: `key ctrl+=`, `key ctrl+-`; (stage
+//! 20) names, letters and prefixes in any case: `key F11`, `key Ctrl+S`, `key Escape`; a name it doesn't know is an
+//! error in the log that lists the names),
 //! `resize w h` (window points), `shot path.png`, `quit`; (stage 20) the clipboard as another app would fill it, on
 //! the headless platform only (elsewhere the command is an error in the log and the system's clipboard is left as it
 //! is): `clipfiles path path…` (files copied in a file manager: a `text/uri-list` of their `file://` URIs; a path
@@ -118,7 +120,8 @@ pub(crate) enum Command {
     DropText(Offset, String),
     Window(Option<WindowEvent>),
     Type(String),
-    Key(Option<(Key, KeyModifiers)>),
+    /// A key named, or (stage 20) the error to log about its name.
+    Key(Result<(Key, KeyModifiers), String>),
     /// (stage 19) A mouse's command with these modifier keys held (`click ctrl 70 70`).
     Held(KeyModifiers, Box<Command>),
     Resize(i32, i32),
@@ -268,7 +271,10 @@ pub(crate) fn parse_command(line: &str) -> Option<Command> {
             _ => None,
         }),
         "type" => Command::Type(w.rest()),
-        "key" => Command::Key(w.next().and_then(key_named)),
+        "key" => Command::Key(match w.next() {
+            Some(name) => key_named(name),
+            None => Err("kompoz: script: 'key' names no key (key [ctrl+][shift+][alt+][meta+]name)".to_string()),
+        }),
         "resize" => {
             let width = w.number();
             Command::Resize(width, w.number())
@@ -283,22 +289,58 @@ pub(crate) fn parse_command(line: &str) -> Option<Command> {
     })
 }
 
+/// The keys a script names by a word (in any case: `Escape`, `ESCAPE` and `escape` are one).
+const NAMED_KEYS: [(&str, Key); 14] = [
+    ("enter", Key::Enter),
+    ("backspace", Key::Backspace),
+    ("escape", Key::Escape),
+    ("tab", Key::Tab),
+    ("space", Key::Spacebar),
+    ("up", Key::DirectionUp),
+    ("down", Key::DirectionDown),
+    ("left", Key::DirectionLeft),
+    ("right", Key::DirectionRight),
+    ("home", Key::MoveHome),
+    ("end", Key::MoveEnd),
+    ("delete", Key::Delete),
+    ("pageup", Key::PageUp),
+    ("pagedown", Key::PageDown),
+];
+
+/// The modifier keys' prefixes (in any case: `Ctrl+`, `CTRL+`).
+const MODIFIER_PREFIXES: [(&str, KeyModifiers); 7] = [
+    ("ctrl+", KeyModifiers::Ctrl),
+    ("control+", KeyModifiers::Ctrl),
+    ("shift+", KeyModifiers::Shift),
+    ("alt+", KeyModifiers::Alt),
+    ("option+", KeyModifiers::Alt),
+    ("meta+", KeyModifiers::Meta),
+    ("cmd+", KeyModifiers::Meta),
+];
+
+/// The names a script's `key` takes, as the error about one it doesn't know says them.
+fn key_names() -> String {
+    let named: Vec<&str> = NAMED_KEYS.iter().map(|(n, _)| *n).collect();
+    let prefixes: Vec<&str> = MODIFIER_PREFIXES.iter().map(|(p, _)| *p).collect();
+    format!(
+        "{}, a letter, a digit, f1–f24, = + - , . / ` [ ] ' \\; in front, in any order: {}; in any case: F11, Ctrl+S",
+        named.join(", "),
+        prefixes.join(" ")
+    )
+}
+
 /// A key as a script names it: `ctrl+` (`control+`), `shift+`, `alt+` (`option+`) and `meta+` (`cmd+`) in front (any
-/// order, each held across the key), then a name, a letter, a
-/// digit, f1–f24 or (stage 19) a punctuation key's character (`=`, `+`, `-`: `ctrl++` is Ctrl and the plus key).
-pub(crate) fn key_named(name: &str) -> Option<(Key, KeyModifiers)> {
+/// order, each held across the key), then a name, a letter, a digit, f1–f24 or (stage 19) a punctuation key's
+/// character (`=`, `+`, `-`: `ctrl++` is Ctrl and the plus key). (stage 20) Names, letters and prefixes in any case
+/// (`F11`, `Ctrl+S`, `Escape`; a capital letter is its key, Shift is named: `shift+a`). One it doesn't know: the error
+/// to log, which says the names there are.
+pub(crate) fn key_named(name: &str) -> Result<(Key, KeyModifiers), String> {
+    let unknown = || format!("kompoz: script: unknown key '{name}' (the keys: {})", key_names());
+    let lower = name.to_ascii_lowercase();
     let mut modifiers = KeyModifiers::None;
-    let mut bare = name;
+    let mut bare = lower.as_str();
     'prefixes: loop {
-        for (prefix, flag) in [
-            ("ctrl+", KeyModifiers::Ctrl),
-            ("control+", KeyModifiers::Ctrl),
-            ("shift+", KeyModifiers::Shift),
-            ("alt+", KeyModifiers::Alt),
-            ("option+", KeyModifiers::Alt),
-            ("meta+", KeyModifiers::Meta),
-            ("cmd+", KeyModifiers::Meta),
-        ] {
+        for (prefix, flag) in MODIFIER_PREFIXES {
             if let Some(rest) = bare.strip_prefix(prefix) {
                 modifiers = modifiers | flag;
                 bare = rest;
@@ -307,24 +349,8 @@ pub(crate) fn key_named(name: &str) -> Option<(Key, KeyModifiers)> {
         }
         break;
     }
-    let named = [
-        ("enter", Key::Enter),
-        ("backspace", Key::Backspace),
-        ("escape", Key::Escape),
-        ("tab", Key::Tab),
-        ("space", Key::Spacebar),
-        ("up", Key::DirectionUp),
-        ("down", Key::DirectionDown),
-        ("left", Key::DirectionLeft),
-        ("right", Key::DirectionRight),
-        ("home", Key::MoveHome),
-        ("end", Key::MoveEnd),
-        ("delete", Key::Delete),
-        ("pageup", Key::PageUp),
-        ("pagedown", Key::PageDown),
-    ];
-    if let Some(&(_, key)) = named.iter().find(|(n, _)| *n == bare) {
-        return Some((key, modifiers));
+    if let Some(&(_, key)) = NAMED_KEYS.iter().find(|(n, _)| *n == bare) {
+        return Ok((key, modifiers));
     }
     let b = bare.as_bytes();
     let key = match b {
@@ -341,10 +367,13 @@ pub(crate) fn key_named(name: &str) -> Option<(Key, KeyModifiers)> {
         [b']'] => Key::RightBracket,
         [b'\''] => Key::Apostrophe,
         [b'\\'] => Key::Backslash,
-        [b'f', ..] => FUNCTION_KEYS[bare[1..].parse::<usize>().ok().filter(|n| (1..=24).contains(n))? - 1],
-        _ => return None,
+        [b'f', ..] => match bare[1..].parse::<usize>().ok().filter(|n| (1..=24).contains(n)) {
+            Some(n) => FUNCTION_KEYS[n - 1],
+            None => return Err(unknown()),
+        },
+        _ => return Err(unknown()),
     };
-    Some((key, modifiers))
+    Ok((key, modifiers))
 }
 
 #[cfg(test)]
@@ -396,6 +425,7 @@ mod tests {
 
     #[test]
     fn keys_are_named_as_cpps() {
+        let key_named = |name: &str| key_named(name).ok();
         assert_eq!(key_named("enter"), Some((Key::Enter, KeyModifiers::None)));
         assert_eq!(key_named("ctrl+shift+a"), Some((Key::A, KeyModifiers::Ctrl | KeyModifiers::Shift)));
         assert_eq!(key_named("alt+7"), Some((Key::Seven, KeyModifiers::Alt)));
@@ -403,6 +433,8 @@ mod tests {
         assert_eq!(key_named("f24"), Some((Key::F24, KeyModifiers::None)));
         assert_eq!(key_named("home"), Some((Key::MoveHome, KeyModifiers::None)));
         assert_eq!(key_named("f25"), None);
+        assert_eq!(key_named("f0"), None);
+        assert_eq!(key_named("f"), Some((Key::F, KeyModifiers::None)));
         assert_eq!(key_named("ctrl+"), None);
         assert_eq!(key_named("ab"), None);
         // (stage 19) Zoom's shortcuts, the punctuation keys, Meta.
@@ -420,7 +452,33 @@ mod tests {
         assert_eq!(key_named("cmd+a"), Some((Key::A, KeyModifiers::Meta)));
         assert_eq!(key_named("option+left"), Some((Key::DirectionLeft, KeyModifiers::Alt)));
         assert_eq!(key_named("shift+ctrl+left"), Some((Key::DirectionLeft, KeyModifiers::Ctrl | KeyModifiers::Shift)));
-        assert_eq!(parse_command("key control+a"), Some(Command::Key(Some((Key::A, KeyModifiers::Ctrl)))));
+        assert_eq!(parse_command("key control+a"), Some(Command::Key(Ok((Key::A, KeyModifiers::Ctrl)))));
+    }
+
+    /// (stage 20) Names, letters and modifier prefixes in any case (`F11` as an app's test writes it); the punctuation
+    /// keys as they are; a name not known an error that says the names there are.
+    #[test]
+    fn key_names_are_read_in_any_case() {
+        let key_named = |name: &str| key_named(name).ok();
+        assert_eq!(key_named("F11"), Some((Key::F11, KeyModifiers::None)));
+        assert_eq!(key_named("F1"), Some((Key::F1, KeyModifiers::None)));
+        assert_eq!(key_named("Escape"), Some((Key::Escape, KeyModifiers::None)));
+        assert_eq!(key_named("PAGEDOWN"), Some((Key::PageDown, KeyModifiers::None)));
+        assert_eq!(key_named("Ctrl+S"), Some((Key::S, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("CTRL+Shift+Left"), Some((Key::DirectionLeft, KeyModifiers::Ctrl | KeyModifiers::Shift)));
+        assert_eq!(key_named("Cmd+Q"), Some((Key::Q, KeyModifiers::Meta)));
+        assert_eq!(key_named("Option+F4"), Some((Key::F4, KeyModifiers::Alt)));
+        assert_eq!(key_named("A"), Some((Key::A, KeyModifiers::None)));
+        assert_eq!(key_named("Ctrl++"), Some((Key::Plus, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("Ctrl+\\"), Some((Key::Backslash, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("F25"), None);
+        let error = super::key_named("F25").unwrap_err();
+        assert!(error.starts_with("kompoz: script: unknown key 'F25' (the keys: enter, backspace,"), "{error}");
+        assert!(error.contains("f1–f24") && error.contains("ctrl+ control+ shift+"), "{error}");
+        assert!(super::key_named("Hyper+a").unwrap_err().contains("'Hyper+a'"));
+        assert_eq!(parse_command("key F11"), Some(Command::Key(Ok((Key::F11, KeyModifiers::None)))));
+        assert!(matches!(parse_command("key"), Some(Command::Key(Err(e))) if e.contains("names no key")));
+        assert!(matches!(parse_command("key nope"), Some(Command::Key(Err(e))) if e.contains("unknown key 'nope'")));
     }
 
     #[test]
