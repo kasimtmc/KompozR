@@ -1,0 +1,164 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_webview's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_webview
+doc	engine	EngineEvent	BringIntoView	A part of the page to show (px from its top left): the caret of the field typed in, as the keyboard comes up (Android's `requestChildRectangleOnScreen`): the scrollables around the WebView bring it into view, and again as the keyboard settles while the WebView has the focus.
+doc	engine	EngineEvent	Console	A message of the page's console (`level`: log, info, warn, error, debug).
+doc	bridge		ConsoleBridge	A console bridge (Kotlin's constructor, `ConsoleBridge(onLog = { … })`).
+doc	types		Cookie	A cookie (Kotlin's constructor, `Cookie(name = "theme", value = "dark", isSecure = true)`).
+doc	engine	EngineEvent	Cursor	The mouse pointer's look the page asks for where the pointer is (its CSS `cursor`): the WebView's `pointerHoverIcon`.
+doc	engine	EngineEvent	Error	A load failed.
+doc	engine	EngineEvent	Frame	A new frame (a drawing engine's).
+doc	engine	EngineEvent	HistoryChanged	Whether the history goes back and forward from here.
+doc	engine	EngineEvent	InputMethod	Whether an editable part of the page has the focus, for an engine that takes text from KompozR's input method (WPE WebKit's): the WebView opens a text input session while it does, `area` the caret's (px in the page).
+doc	engine	EngineEvent	JsMessage	The page's message to the JS bridge (JSON: `{methodName, params, callbackId}`).
+doc	engine	EngineEvent	JsResult	What a script `WebEngine.evaluateJavascript` ran with callback `id` gave (JSON; empty if it threw).
+doc	engine	EngineEvent	Loading	How loading goes.
+doc	engine	EngineEvent	Navigation	A navigation to decide on (when intercepting): `decide(true)` lets it go, `decide(false)` stops it. Decided on the UI thread: at once when the event is told there (Android's `shouldOverrideUrlLoading` answers synchronously), else when the WebView gets to it.
+doc	json	JsonValue	Number	The number's text (`12`, `1.5`, `-3e2`).
+doc	json	JsonValue	Object	Its members in order (a key may come twice: the last wins where it is read as a map).
+doc	engine	EngineEvent	Pressed	The user pressed the page in a view of the engine's own over the window (an overlay engine's: the web's iframe, macOS's WKWebView), which the press reached without the app: the WebView takes the focus, as it does on every press it is told itself — so that the field the app had focused lets the keyboard go.
+doc	engine	EngineEvent	TitleChanged	The page's title now.
+doc	engine	EngineEvent	UrlChanged	The page's URL now.
+doc	types		WebRequest	A request (Kotlin's constructor: an interceptor's `Modify(WebRequest(url = …, headers = …))`).
+doc	web_view		WebView	A WebView showing what `state` says (compose-webview-multiplatform's `WebView`), moved by `navigator` (one of its own by default), the page's calls to `webViewJsBridge`'s handlers, its console to `consoleBridge`; `onCreated` as its engine is made (before it loads anything: settings changed there are the first page's), `onDispose` as it goes. With `captureBackPresses`, the system's back goes back in the page's history while it can. Each platform's own engine shows the page; without one, the WebView says pages can't be shown here.
+doc	cookies		WebViewCookieManager	The WebViews' cookies (compose-webview-multiplatform's `WebViewCookieManager()`).
+doc	json	JsonValue	as_i64	A number as an integer (one written with a fraction or an exponent: its value, cut).
+doc	json	JsonValue	as_str	A string's text.
+doc	navigator	WebViewNavigator	can_go_back	Whether the history goes back from the page (a state).
+doc	navigator	WebViewNavigator	can_go_forward	Whether it goes forward (a state).
+doc	bridge	WebViewJsBridge	clear	Unregisters every handler.
+doc	engine		commit_text	Text an input method committed (while the engine said an editable part has the focus).
+doc	state	WebViewState	content	What it should show.
+doc	state	WebViewState	cookie_manager	The WebViews' cookies.
+doc	types	WebContent	data	HTML to show (`WebContent.Data(data)`), as UTF-8 with no base URL.
+doc	json		data_to_json_string	`res` as JSON (compose-webview-multiplatform's `dataToJsonString(value)`, kotlinx's Json).
+param	res	as JSON (compose-webview-multiplatform's `dataToJsonString(value)`, kotlinx's Json)
+doc	json		decode_from_string	A JSON text as a `T` (kotlinx's `Json.decodeFromString<T>`).
+doc	engine		delete_surrounding_text	An input method deleted `before` bytes before the caret and `after` after it.
+doc	bridge	WebViewJsBridge	dispatch	Hands `message` to the first handler that can handle it; its answer goes to the page's callback (none when the page asked for none).
+doc	bridge	ConsoleBridge	emit_from_platform	A platform's console message, as the library's platforms give it (`timestamp`: UTC, `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`).
+doc	json		encode_to_string	A `T` as a JSON text (kotlinx's `Json.encodeToString(value)`).
+doc	state	WebViewState	errors_for_current_request	The errors of the load under way or done last.
+doc	navigator	WebViewNavigator	evaluate_java_script	Runs `script` in the page, its result (JSON) to `callback` on the UI thread.
+doc	engine		evaluate_javascript	Runs `script` in the page; with a callback id, its result (as JSON) is reported as `EngineEvent.JsResult` with it.
+doc	engine		focus	The WebView took the focus (the page's: the keys and the keyboard go to it) or lost it. Told again, focused, on each press of the page's: the platform's own focus given back to the page wherever it went meanwhile.
+doc	json	JsonValue	get	A member of an object (the last of that key), or none.
+doc	cookies	CookieManager	get_cookies	The cookies `url` is sent.
+doc	engine		has_web_engine_factory	Whether an engine maker is set.
+doc	types		http_date	Seconds since the epoch as HTTP's date ("Sat, 09 Feb 2030 10:36:18 GMT").
+doc	types	LoadingState	is_finished	Whether the last load is done.
+doc	state	WebViewState	is_loading	Whether a load isn't finished (before the first too).
+doc	types	LoadingState	is_loading	Whether a load is under way.
+doc	engine		is_overlay	Whether the engine shows the page in a view of its own over the window (cut where the app draws over it: `WebEngine.setCovered`) rather than in frames.
+doc	engine	WebFrame	kept	Its pixels made as the WebView's image keeps them, where it is (an engine whose frames come on a thread of its own calls it there: the per-pixel work off the UI thread, which only takes them then). The same pixels the WebView would keep of it.
+doc	engine		key	A key (`KeyEventType.Unknown`: a character typed, its `utf16CodePoint`).
+doc	state	WebViewState	last_loaded_url	The URL of the page shown last (as its engine says it).
+doc	types	AndroidWebSettings	layer_type	One of `PlatformWebSettings.AndroidWebSettings.LayerType`'s (Android's `View.LAYER_TYPE_…`).
+doc	navigator	WebViewNavigator	load_html	Shows `html`.
+default	mimeType	"text/html"
+doc	navigator	WebViewNavigator	load_html_file	Shows a file of the app's.
+doc	navigator	WebViewNavigator	load_url	Loads `url` with `additionalHttpHeaders`.
+default	additionalHttpHeaders	emptyMap()
+doc	state	WebViewState	loading_state	How loading goes.
+doc	engine		log	Tells of a WebView's work (to stderr, "kompoz: webview: …") at `severity`, when its settings say to (the last settings a WebView took: `WebSettings.logSeverity`). An engine tells of its own through it too (on the UI thread), at the same level: what the platform's engine reports, before it becomes the WebView's.
+doc	engine		make_web_engine	An engine of the platform's maker, if there is one.
+doc	bridge	WebViewJsBridge	new	A bridge named `jsBridgeName` in the page (`window.<name>`).
+doc	navigator	WebViewNavigator	new	A navigator with `requestInterceptor` deciding on its WebView's navigations.
+doc	state	WebViewState	new	A state showing `webContent` (Kotlin's constructor).
+doc	types	Cookie	new	A cookie of a name and a value, the rest unset (Kotlin's `Cookie(name = …, value = …)`).
+doc	types	WebRequest	new	A GET of `url` (Kotlin's `WebRequest(url = …)`).
+doc	state	WebViewState	page_title	The page's title.
+doc	json	JsonValue	parse	Parses `json` (the whole of it).
+doc	engine		place	Where the page is in the window, px (a platform view laid out there: its keyboard, selection handles and popups where the page is shown; an overlay's own place).
+doc	engine		pointer	The pointer on the page (px from its top left): `button` 1 primary, 2 secondary, 3 tertiary, 4 back, 5 forward; `clickCount` the press's (1, 2 for a double click…).
+param	clickCount	the press's (1, 2 for a double click…)
+doc	engine		pointer_icon_of_css	The pointer icon of a CSS `cursor` (what a page asks for, by name: WPE's, the scripts' of an engine that has no cursor event of its own): the nearest of KompozR's, the default where there is none (`help`, `context-menu`, the diagonal resizes, `none`, an image's).
+doc	navigator	WebViewNavigator	post_url	Posts `postData` to `url` and shows the answer.
+doc	engine	WebFrame	premultiplied	A frame of premultiplied pixels.
+doc	engine	EngineEvents	pressed	The page pressed in the engine's own view (see `EngineEvent.Pressed`).
+doc	json		process_params	A message's params as a `T` (compose-webview-multiplatform's `processParams < T > message`, kotlinx's Json): `T` a `@Serializable` class (`#[derive(Saveable)]`: its fields strings, numbers, booleans, lists, maps, nullable, other such classes). Panics, as kotlinx's `SerializationException` is thrown, if the params aren't one: see `tryProcessParams`.
+doc	types	LoadingState	progress	The progress: a load's, 1 when done, 0 before.
+doc	types	LoadingStateLoading	progress	How far it is, 0..1.
+doc	json		quote	`s` as a JSON string literal, appended to `out`.
+doc	json		quoted	`s` as a JSON string literal.
+param	s	as a JSON string literal
+doc	bridge	WebViewJsBridge	register	Registers `handler` for its method (replacing the one before of that method).
+doc	state		remember_saveable_web_view_state	A state saved with the app's (compose-webview-multiplatform's `rememberSaveableWebViewState`): its WebView's history, page and scroll, the title and URL. It shows nothing of its own (`NavigatorOnly`: `if (state.viewState == null) navigator.loadUrl(url)`); `url` and the headers are the library's signature's.
+param	url	and the headers are the library's signature's
+default	additionalHttpHeaders	emptyMap()
+doc	bridge		remember_web_view_js_bridge	A bridge remembered (compose-webview-multiplatform's `rememberWebViewJsBridge`).
+doc	navigator		remember_web_view_navigator	A navigator remembered (compose-webview-multiplatform's `rememberWebViewNavigator`).
+doc	state		remember_web_view_state	The state of a WebView showing `url` (compose-webview-multiplatform's `rememberWebViewState`): remembered, a new URL loads it; `extraSettings` changes its settings as it composes.
+param	extraSettings	changes its settings as it composes
+default	additionalHttpHeaders	emptyMap()
+default	extraSettings	{}
+doc	state		remember_web_view_state_with_html_data	The state of a WebView showing HTML (compose-webview-multiplatform's `rememberWebViewStateWithHTMLData`).
+doc	state		remember_web_view_state_with_html_file	The state of a WebView showing a file of the app's (compose-webview-multiplatform's `rememberWebViewStateWithHTMLFile`): Android's assets (`file:///android_asset/`), elsewhere the app's resource directory, or (`KOMPOZ_RESOURCE_FILES`) a path.
+doc	cookies	CookieManager	remove_all_cookies	Removes every cookie.
+doc	cookies	CookieManager	remove_cookies	Removes the cookies `url` is sent.
+doc	engine		resize	The page's size in px, at `scale` px a dp.
+doc	engine		restore_state	A saved session shown again, scrolled to `scroll` once loaded.
+doc	engine		save_state	Its session now (none yet: nothing shown).
+doc	engine		scroll	A wheel's or touchpad's scroll at (`x`, `y`): `dx`, `dy` in notches, down and right positive.
+doc	engine		scroll_offset	The page's scroll, px.
+doc	state	WebViewState	scroll_offset	The page's scroll then, px.
+doc	engine	EngineEvents	send	Tells the WebView `event`: at once when told on the UI thread while nothing of it is running, else queued for it (its dispatcher woken).
+doc	engine		set_composing_text	An input method's composing text (empty: none), its caret at byte `cursor` of it.
+doc	engine		set_console_capture	The console's messages reported (`EngineEvent.Console`) or not.
+doc	state	WebViewState	set_content	Shows `content` (its WebView loads it).
+doc	cookies	CookieManager	set_cookie	Sets `cookie` for `url` (a cookie without a domain: the URL's host; without a path: the whole site).
+doc	engine		set_covered	What the app draws over the page (px from its top left, cut to it: the layouts drawn after the WebView, the popups and dialogs above it), told to an overlay engine as it changes: its view cut there too (see `visibleParts`), so that the app's content shows over the page.
+doc	engine		set_intercepting	The main frame's navigations reported to be decided (`EngineEvent.Navigation`) or not.
+doc	engine		set_js_bridge	The JS bridge as `window.<name>` in every page (empty: none).
+doc	engine		set_visible_rect	The part of the page that shows (px from its top left, cut by what clips it and the window), none when none does (an overlay engine hides its view; a drawing engine needn't care).
+doc	engine		set_web_cookie_store	Sets the platform's cookie store (the platform, with its engine maker), on the UI thread.
+doc	engine		set_web_engine_factory	Sets the platform's engine maker (the platform as it starts; a test's own), on the UI thread; none: WebViews say pages can't be shown.
+doc	engine		skip_next_decision	A Modify's load comes next: let it go without asking (an engine that asks of its own loads).
+doc	json		try_process_params	The same, what isn't one an error.
+doc	bridge	WebViewJsBridge	unregister	Unregisters the handler of `handler`'s method.
+doc	types	WebContent	url	A URL to load (`WebContent.Url(url)`), without headers.
+doc	types	WebContent	url_or_null	The URL it loads, if it is one (Kotlin's `(content as? WebContent.Url)?.url`).
+doc	state	WebViewState	view_state	What its WebView was when it went (or when the state was saved: `rememberSaveableWebViewState`), shown again by the next WebView of a `NavigatorOnly` state.
+doc	engine		web_cookie_store	The platform's cookie store, if it has one.
+doc	state	WebViewState	web_settings	Its settings, changed in place (`state.webSettings().zoomLevel = 1.5`), taken by its WebView as it composes.
+doc	state		web_state_saver	What a state is saved as (compose-webview-multiplatform's `WebStateSaver`): its title, its last URL, its WebView's session now (base64) and the page's scroll — under the library's keys `pagetitle`, `lastloaded`, `bundle`, `scrollOffset` —; restored, a `NavigatorOnly` state with them.
+doc	json	JsonValue	write	The value written out (compactly).
+type	bridge	ConsoleBridge	The page's console (compose-webview-multiplatform's `ConsoleBridge`): each `console.log`, `info`, `warn`, `error` and `debug` as JSON (emoji, type, level, content, cause, lineNumber, fileName, filePath, timestamp) to `onLog` (made by `ConsoleBridge`, Kotlin's constructor).
+type	bridge	IJsMessageHandler	What handles one method of the page's calls (compose-webview-multiplatform's `IJsMessageHandler`): `callback(result)` answers it (the page's callback is given the result).
+type	bridge	IntoJsMessageHandler	What `WebViewJsBridge.register` takes: a handler (an `Rc` of one, or one by value).
+type	bridge	WebViewJsBridge	The page's calls to the app (compose-webview-multiplatform's `WebViewJsBridge`): `window.<jsBridgeName> .callNative(…)` in every page its WebView shows, each to the handler registered for its method. Clones share it.
+type	cookies	CookieManager	The WebViews' cookies (compose-webview-multiplatform's `CookieManager`): `state.cookieManager()`, or `WebViewCookieManager`.
+type	engine	EngineContext	What an engine is made with besides its events: the window the WebView is in (for an engine laying its own view over it) and its density.
+type	engine	EngineEvent	What an engine reports, reaching the WebView on the UI thread.
+type	engine	EngineEvents	An engine's reports: callable from any thread, each reaching its WebView on the UI thread. Cheap to clone.
+type	engine	PointerKind	A pointer event's kind, as an engine is told it.
+type	engine	WebCookieStore	The platform's cookie store (its WebViews'): each call's `done` callable from any thread.
+type	engine	WebEngine	A page engine: made and called on the UI thread.
+type	engine	WebEngineFactory	The platform's engine maker: an engine reporting to `events`, or none (this window can't have one).
+type	engine	WebFrame	A frame of the page: RGBA rows of `width * 4` bytes, top row first — premultiplied, or, `kept`, already as the WebView's image keeps them (`WebFrame.kept`).
+type	json	JsonError	What isn't JSON, or isn't the JSON a type is (kotlinx.serialization's `SerializationException`).
+type	json	JsonValue	A JSON value: its numbers as they are written (an integer stays one).
+type	navigator	JsCallback	A JS evaluation's callback (Kotlin's `((String) -> Unit)?`).
+type	navigator	RequestInterceptor	What decides on the page's navigations (compose-webview-multiplatform's `RequestInterceptor`): asked of the main frame's pages before they show (not of the load a `Modify` made), on the UI thread.
+type	navigator	WebViewNavigator	Moves a WebView (compose-webview-multiplatform's `WebViewNavigator`): back and forward, reload, stop, load something else, run JavaScript (its result, as JSON, to the callback). What it is asked while no WebView uses it waits for one. Clones share it.
+type	state	WebViewState	A WebView's state (compose-webview-multiplatform's `WebViewState`): what it should show (setting `content` loads it), and what it shows — the last URL, the title, how loading goes, the errors of the current load (states: what reads them is told when they change) —; its settings, changed in place. Clones share it.
+type	types	AndroidWebSettings	Android's own settings (compose-webview-multiplatform's `PlatformWebSettings.AndroidWebSettings`), taken by android.webkit.WebView.
+type	types	Cookie	A cookie (compose-webview-multiplatform's `Cookie`): `expiresDate` and `maxAge` in seconds (since the epoch for the date); one without an expiry, or session-only, lasts as long as the app. Its `Display` is its Set-Cookie line.
+type	types	DesktopWebSettings	The desktop's own settings (compose-webview-multiplatform's `PlatformWebSettings.DesktopWebSettings`: its KCEF's offscreen rendering and transparency; `disablePopupWindows` is every desktop engine's here: a page's popup loads in the WebView itself rather than nowhere).
+type	types	HTTPCookieSameSitePolicy	A cookie's SameSite policy (compose-webview-multiplatform's `Cookie.HTTPCookieSameSitePolicy`).
+type	types	IOSWebSettings	Apple's own settings (compose-webview-multiplatform's `PlatformWebSettings.IOSWebSettings`), taken by macOS's WKWebView where they apply (its background, inspectability, media's gesture).
+type	types	JsMessage	A call from the page (compose-webview-multiplatform's `JsMessage`): `window.kmpJsBridge.callNative(methodName, params, callback)`, its params a string (JSON as a rule), its callback's id (-1: none).
+type	types	KLogSeverity	How much a WebView logs (compose-webview-multiplatform's `KLogSeverity`): what it tells of its work (to the platform's log, "kompoz: webview: …"), from this level up.
+type	types	LayerType	Android's view layer types (compose-webview-multiplatform's `PlatformWebSettings.AndroidWebSettings.LayerType`).
+type	types	LoadingState	How loading goes (compose-webview-multiplatform's sealed `LoadingState`): not started, under way (its progress, 0..1), done.
+type	types	LoadingStateLoading	A load under way, as Kotlin's `is` / `as` give it (`if (state.loadingState is LoadingState.Loading) state.loadingState.progress`): `LoadingState.Loading`'s progress.
+type	types	PlatformWebSettings	Each platform's own settings (compose-webview-multiplatform's `PlatformWebSettings`): its classes' namespace.
+type	types	WasmJSWebSettings	The web's own settings (compose-webview-multiplatform's `PlatformWebSettings.WasmJSWebSettings`), taken by the `<iframe>` the web's WebView is.
+type	types	WebContent	What a WebView shows (compose-webview-multiplatform's sealed `WebContent`): a URL (with headers), HTML data (its base URL, encoding, MIME type, history URL), a file of the app's, a URL posted to, or only what its navigator is told (`NavigatorOnly`).
+type	types	WebRequest	A navigation the page is about to make (compose-webview-multiplatform's `WebRequest`).
+type	types	WebRequestInterceptResult	What a `RequestInterceptor` makes of a navigation (compose-webview-multiplatform's sealed `WebRequestInterceptResult`): let it go, stop it, or load another request instead.
+type	types	WebSettings	A page's settings (compose-webview-multiplatform's `WebSettings`, the ones every engine takes, and each platform's own): a WebView state's own, changed in place (`state.webSettings().isJavaScriptEnabled = false`, Kotlin's `state.webSettings.isJavaScriptEnabled = false`) and taken by its WebView as it composes.
+type	types	WebViewBundle	A WebView's saved state (compose-webview-multiplatform's `WebViewBundle`): its engine's session (the history, the page), as the engine writes it.
+type	types	WebViewError	A failed load (compose-webview-multiplatform's `WebViewError`): the engine's code and description, whether the page's own load failed (not a subresource's).
+type	types	WebViewFileReadType	Where a file of `WebContent.File` is read from (compose-webview-multiplatform's `WebViewFileReadType`): the app's assets (Android's `file:///android_asset/`, the app's resource directory elsewhere), or Compose resources' files (a path).

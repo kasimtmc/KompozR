@@ -1406,6 +1406,15 @@ Android telefon).
   yeniden sormasını ister (`isIncomplete`). Ön yüklemenin, kendi adında bir işlevi ya da kurucusu olmayan türlerini
   sunmaz: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (elle yazıldıklarında çalışırlar, içe
   aktarım da gerekmez).
+- kompoz-lsp: (aşama 20) üzerine gelince çıkan bilgi ve tamamlama, bir öğenin belgesini Rust belgesinden kurala göre
+  çevrilmiş olarak gösterir: bir parametre yalnızca belge ona kendine ait bir cümle ayırdığında ayrıca listelenir
+  (KompozR'ınkilerden 466 parametre), ötekiler açıklamanın metninde anlatılır; Rust'la yazılmış örnekler gösterilmez,
+  Kotlin'le de örnek gösterilmez; Kotlin'in gösterdiği, Rust varsayılanının çevirisinden başka bir varsayılan öğenin
+  `Kotlin:` belge satırından gelir (882 parametre, aralarında foundation'ın tembel listeleri, ızgaraları ve sayfa
+  çeviricileri), ötekiler Rust varsayılanlarının çevirisidir. Bir çağrının tamamlanmasından sonra açılan imza yardımı
+  VS Code'da, Parameter Info olarak da RustRover ve CLion'da çalışır (yalnızca birim testleri ve doğrulayıcıyla
+  denendi, çalışan bir IDE'de henüz denenmedi); Kate'e komut gitmez (o, imza yardımını tamamlama listesinin içinde
+  kendisi gösterir), bir komutu çalıştırdığını söylemeyen hiçbir istemciye de gitmez.
 - (aşama 20) Test çalıştırıcısı (`kompoz::test::run_tests`, `tests!`), bir test süre sınırını aşınca bütün programı
   bitirir: ondan sonraki testler çalışmaz. Her iş parçacığının nerede durduğunu yalnızca Linux, Android ve macOS'ta
   söyler (Windows'ta yalnızca testi ve son adımını); web için derlenmiş bir test programının süre sınırı yoktur

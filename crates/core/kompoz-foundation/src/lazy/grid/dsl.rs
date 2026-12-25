@@ -260,12 +260,14 @@ impl LazyGridScope {
 /// `horizontal_arrangement` the columns across (its spacing between them, taken from the width before the columns
 /// share it); `fling_behavior`, `user_scroll_enabled`, `overscroll_effect` (`None`: `remember_overscroll_effect()`;
 /// `Some(None)`: none) as `LazyColumn`.
+///
+/// Kotlin: `LazyVerticalGrid(state: LazyGridState = rememberLazyGridState(), verticalArrangement: Arrangement.Vertical = if (!reverseLayout) Arrangement.Top else Arrangement.Bottom, flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn LazyVerticalGrid(
     columns: GridCells,
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] state: Option<LazyGridState>,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(false)] reverse_layout: bool,
     #[default(None)] vertical_arrangement: Option<VerticalArrangement>,
     #[default(Arrangement::Start)] horizontal_arrangement: HorizontalArrangement,
@@ -314,12 +316,14 @@ pub fn LazyVerticalGrid(
 /// A grid of `rows` scrolling horizontally (Compose's `LazyHorizontalGrid`): as [`LazyVerticalGrid`], along its
 /// width (right to left mirrored); `reverse_layout` puts item 0 at the end (`horizontal_arrangement` then End by
 /// default), `vertical_arrangement` puts the rows across.
+///
+/// Kotlin: `LazyHorizontalGrid(state: LazyGridState = rememberLazyGridState(), horizontalArrangement: Arrangement.Horizontal = if (!reverseLayout) Arrangement.Start else Arrangement.End, flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn LazyHorizontalGrid(
     rows: GridCells,
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] state: Option<LazyGridState>,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(false)] reverse_layout: bool,
     #[default(None)] horizontal_arrangement: Option<HorizontalArrangement>,
     #[default(Arrangement::Top)] vertical_arrangement: VerticalArrangement,

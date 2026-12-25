@@ -204,12 +204,14 @@ impl LazyStaggeredGridScope {
 /// and tells where it is; `content_padding` pads the content; `reverse_layout` puts item 0 at the bottom;
 /// `vertical_item_spacing` is the space between items of a column, `horizontal_arrangement`'s spacing the space
 /// between columns; `fling_behavior`, `user_scroll_enabled`, `overscroll_effect` as `LazyColumn`.
+///
+/// Kotlin: `LazyVerticalStaggeredGrid(state: LazyStaggeredGridState = rememberLazyStaggeredGridState(), flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn LazyVerticalStaggeredGrid(
     columns: StaggeredGridCells,
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] state: Option<LazyStaggeredGridState>,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(false)] reverse_layout: bool,
     #[default(Dp(0.0))] vertical_item_spacing: Dp,
     #[default(Arrangement::spaced_by(Dp(0.0)))] horizontal_arrangement: HorizontalArrangement,
@@ -274,12 +276,14 @@ pub fn LazyVerticalStaggeredGrid(
 /// A staggered grid of `rows` scrolling horizontally (Compose's `LazyHorizontalStaggeredGrid`): as
 /// [`LazyVerticalStaggeredGrid`], along its width (right to left mirrored); `horizontal_item_spacing` is the space
 /// between items of a row, `vertical_arrangement`'s spacing the space between rows.
+///
+/// Kotlin: `LazyHorizontalStaggeredGrid(state: LazyStaggeredGridState = rememberLazyStaggeredGridState(), flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn LazyHorizontalStaggeredGrid(
     rows: StaggeredGridCells,
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] state: Option<LazyStaggeredGridState>,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(false)] reverse_layout: bool,
     #[default(Arrangement::spaced_by(Dp(0.0)))] vertical_arrangement: VerticalArrangement,
     #[default(Dp(0.0))] horizontal_item_spacing: Dp,

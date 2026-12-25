@@ -1,0 +1,23 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_ratingbar's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_ratingbar
+doc		RatingBarStyle	Default	compose-ratingbar's `RatingBarStyle.Default`: `Stroke`'s defaults.
+doc		StepSize	HALF	Half a star a step.
+doc		StepSize	ONE	A whole star a step.
+doc			RatingBar	A row of `numOfStars` stars `size` big, `spaceBetween` on each inner side, showing `value` (a fraction of a star filled) (compose-ratingbar's `RatingBar`). Unless it is an indicator (or hides its inactive stars), a press sets the rating by `stepSize` at once and a horizontal drag past the slop changes it, each told to `onValueChange`; let go, `onRatingChanged` has the press's or the drag's. Right to left the first star is at the right. `painterEmpty` and `painterFilled` (both, or neither) are drawn in place of the stars.
+doc			RatingBarStyle	The companion (Kotlin's `RatingBarStyle` itself, as in `RatingBarStyle.Fill()`): the default style.
+doc		RatingBarStyle	Fill	The stars filled, the part past the rating in `inActiveColor` (compose-ratingbar's `RatingBarStyle.Fill`).
+default	activeColor	Color(0xFFFFCA00)
+default	inActiveColor	Color(0x66FFCA00)
+doc		RatingBarStyle	Stroke	The stars outlined `width` wide in `strokeColor`, the rating filled in `activeColor` (compose-ratingbar's `RatingBarStyle.Stroke`).
+default	activeColor	Color(0xFFFFCA00)
+default	strokeColor	Color(0xFF888888)
+doc		RatingBarStyle	active_color	The rating's color (compose-ratingbar's `activeColor`).
+doc			calculate_stars	The rating a press or a drag at `x` (from the start) gives (compose-ratingbar's `RatingBarUtils.calculateStars`): 0 before the first star, else the star it is over (or, by halves, the half). One unit for all of them (dp or px).
+doc		RatingBarStyle	in_active_color	A fill style's color past the rating (`inActiveColor`; none for a stroke style).
+doc		StepSize	step	A step's share of a star: 1 or 0.5.
+doc		RatingBarStyle	stroke_color	A stroke style's outline color (`strokeColor`; none for a fill style).
+doc		RatingBarStyle	width	A stroke style's outline width (`width`; none for a fill style).
+type		RatingBarStyle	How the stars look (compose-ratingbar's sealed `RatingBarStyle`): `Fill`'s, the inactive part of each star filled in a fainter color; `Stroke`'s, outlined (`Default`: its defaults). The width is in px of the star's canvas (Kotlin's `Float`), as the original's. The value of the same name is the class's companion (the default style), on which `Fill` and `Stroke` are called: `RatingBarStyle.Stroke(width = 2f)`.
+type		StepSize	How far one step of the rating goes (compose-ratingbar's `StepSize`): a whole star (`ONE`) or half of one (`HALF`).

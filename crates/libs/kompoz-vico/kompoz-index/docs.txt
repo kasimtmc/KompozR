@@ -1,0 +1,555 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_vico's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_vico
+doc	cartesian::axis	BaseAxisSize	Auto	What its labels, ticks and title need, between the two (`BaseAxis.Size.Auto`).
+doc	cartesian::axis		auto_axis_size	What an axis needs, between `min` and `max` (Vico's `BaseAxis.Size.Auto`).
+doc	cartesian::axis		fixed_axis_size	As large as `value` (Vico's `BaseAxis.Size.Fixed`).
+doc	cartesian::axis		text_axis_size	As large as a label of `text` needs (Vico's `BaseAxis.Size.Text`).
+doc	cartesian::layer::candlestick		CandlestickCartesianLayer	A candlestick layer.
+doc	cartesian::layer::candlestick		Candle	A candle: `body`, and wicks like it (its stroke's color, or its fill's) by default.
+default	topWick	body.asWick()
+doc	cartesian::layer::candlestick		sharp_filled_candle	A candle filled with `color`, `thickness` wide (Vico's `CandlestickCartesianLayer.Candle.sharpFilledCandle`).
+default	thickness	8.dp
+doc	cartesian::layer::candlestick		sharp_hollow_candle	A hollow candle outlined in `color`, `thickness` wide (Vico's `CandlestickCartesianLayer.Candle.sharpHollowCandle`).
+default	thickness	8.dp
+default	strokeThickness	1.dp
+doc	cartesian::layer::candlestick		absolute_candle_provider	Candles by the change from the opening to the closing (Vico's `CandlestickCartesianLayer.CandleProvider.absolute`).
+default	neutral	bullish.copyWithColor(...)
+default	bearish	bullish.copyWithColor(...)
+doc	cartesian::layer::candlestick		absolute_relative_candle_provider	Candles by the absolute change, then the relative one (Vico's `CandlestickCartesianLayer.CandleProvider.absoluteRelative`).
+doc	cartesian::layer::candlestick		remember_absolute_candle_provider	Candles by the change from the opening to the closing, in the theme's colors by default (Vico's compose `CandlestickCartesianLayer.CandleProvider.absolute()`): filled ones.
+default	bullish	…
+default	neutral	…
+default	bearish	…
+doc	cartesian::layer::candlestick		remember_absolute_relative_candle_provider	Candles by the absolute change, then the relative one, in the theme's colors by default (Vico's compose `CandlestickCartesianLayer.CandleProvider.absoluteRelative()`): hollow where the price rose from the opening, filled where it fell or stayed, in the relative change's color.
+default	absolutelyBullishRelativelyBullish	…
+default	absolutelyBullishRelativelyNeutral	…
+default	absolutelyBullishRelativelyBearish	…
+default	absolutelyNeutralRelativelyBullish	…
+default	absolutelyNeutralRelativelyNeutral	…
+default	absolutelyNeutralRelativelyBearish	…
+default	absolutelyBearishRelativelyBullish	…
+default	absolutelyBearishRelativelyNeutral	…
+default	absolutelyBearishRelativelyBearish	…
+doc	cartesian::data::candlestick	CandlestickCartesianLayerModel	new	A model of `series` and `key` (Vico's constructor). Panics for no candles.
+doc	cartesian::data::candlestick		CandlestickCartesianLayerModelEntry	A candle's prices. Panics where `low` is over another price or `high` under the opening or the closing, as Vico throws.
+doc	cartesian::data::candlestick		candlestick_model_build	A model of the prices at `x` (Vico's `build`).
+default	key	0
+doc	cartesian::data::candlestick		candlestick_model_build_indexed	A model of the prices at x 0, 1, 2… (Vico's other `build`).
+default	key	0
+doc	cartesian::host		CartesianChartHost	Shows `chart` with the data of `modelProducer` (Vico's `CartesianChartHost`): as wide as it may be, its layers `chartAreaHeight` tall and its axes and legend besides, or as tall as its modifier says; `placeholder` until there is data. Its content scrolls as `scrollState` says and is zoomed as `zoomState` does; a change of the data is animated along `animationSpec`, the first data along `initialAnimationSpec` (none: at once).
+param	placeholder	until there is data
+default	zoomState	rememberDefaultVicoZoomState(scrollState.scrollEnabled)
+default	animationSpec	defaultCartesianDiffAnimationSpec
+default	chartAreaHeight	192.dp
+doc	cartesian::host		CartesianChartHostOfModel	Shows `chart` with `model` (Vico's other `CartesianChartHost`): data that doesn't change, a preview's.
+default	zoomState	rememberDefaultVicoZoomState(scrollState.scrollEnabled)
+default	chartAreaHeight	192.dp
+doc	cartesian::data::model	CartesianChartModel	new	A chart's data of its layers' models.
+doc	cartesian::data::model	CartesianChartModel	of	A chart's data of its layers' models, without extras.
+doc	cartesian::data::producer	CartesianChartModelProducer	new	One without data.
+doc	cartesian::data::drawing		candlestick_drawing_model_interpolator	Candles' interpolator (Vico's `CartesianLayerDrawingModelInterpolator.candlestick`).
+doc	cartesian::data::drawing		column_drawing_model_interpolator	Columns' interpolator (Vico's `CartesianLayerDrawingModelInterpolator.column`).
+doc	cartesian::data::drawing		line_drawing_model_interpolator	Lines' interpolator (Vico's `CartesianLayerDrawingModelInterpolator.line`).
+doc	cartesian::context		CartesianLayerPadding	Layer padding (Vico's `CartesianLayerPadding`).
+doc	cartesian::data::ranges		auto_range_provider	The data's x-values; its y-values rounded, with 0 in them (Vico's `CartesianLayerRangeProvider.auto`, the default).
+doc	cartesian::data::ranges		fixed_range_provider	The values given, the data's for the others, its y-values with 0 in them (Vico's `CartesianLayerRangeProvider.fixed`).
+doc	cartesian::marker		remember_show_on_hover	Shows the marker while a mouse hovers over the chart (Vico's `CartesianMarkerController.rememberShowOnHover`).
+doc	cartesian::marker		remember_show_on_press	Shows the marker while the chart is pressed, at the x under the pointer as it moves (Vico's `CartesianMarkerController.rememberShowOnPress`): the default. `consumeMoveEvents`: a chart that doesn't scroll keeps the moves from a scroll around it.
+param	consumeMoveEvents	: a chart that doesn't scroll keeps the moves from a scroll around it
+doc	cartesian::marker		remember_toggle_on_tap	Shows the marker at the values tapped, hides it by a tap on them again (Vico's `CartesianMarkerController.rememberToggleOnTap`).
+doc	cartesian::data::formatter		decimal_value_formatter	Numbers of `decimalCount` decimals at most, trailing zeros dropped (Vico's `CartesianValueFormatter.decimal`).
+doc	cartesian::data::formatter		y_percent_value_formatter	A percentage of the greatest y drawn (Vico's `CartesianValueFormatter.yPercent`).
+doc	cartesian::layer::column		ColumnCartesianLayer	A column layer.
+doc	cartesian::layer::column		series_column_provider	Each series the next of `columns`, over again after the last (Vico's `ColumnCartesianLayer.ColumnProvider.series`).
+doc	cartesian::zoom	dyn Zoom	Content	All of the content in view (Vico's `Zoom.Content`).
+doc	common::dashed_shape		DashedShape	A dashed shape (Vico's `DashedShape`): each dash a `shape`.
+doc	cartesian::marker::default		DefaultCartesianMarker	A default marker.
+doc	cartesian::marker::default		default_marker_value_formatter	The default value formatter (Vico's `DefaultCartesianMarker.ValueFormatter.default`).
+doc	common::text_component		DefaultTextLayoutSize	The room a text has where none is given (px; Vico's default).
+doc	cartesian::scroll	dyn AbsoluteScroll	End	The content's end.
+doc	cartesian::marker	CartesianMarkerInteraction	Exit	The pointer left, `isInBounds` whether it is still over the chart (another node took it).
+doc	common	ExtraStoreKey	new	A key of its own.
+doc	cartesian::fading_edges		FadingEdges	Fading edges `startWidth` and `endWidth` wide. Panics for a negative width, as Vico throws.
+default	startWidth	32.dp
+default	endWidth	32.dp
+default	visibilityThreshold	16.dp
+doc	cartesian::fading_edges		fading_edges_of_width	Fading edges `width` wide at both ends (Vico's other `FadingEdges`).
+default	width	32.dp
+default	visibilityThreshold	16.dp
+doc	pie::chart	dyn PieSizeOuter	Fill	As large as the room (Vico's `PieSize.Outer.Fill`).
+doc	common::dashed_shape	DashedShapeFitStrategy	Fixed	Dashes and gaps as given, the last one cut where the length ends.
+doc	cartesian::data::model	SeriesValue	Gap	No value.
+doc	cartesian::axis::horizontal_placer		aligned_item_placer	Labels, ticks and guidelines at the x-values (Vico's `HorizontalAxis.ItemPlacer.aligned`, the default): from the one at `offset`, each `spacing`th, fewer where they wouldn't fit. With `addExtremeLabelPadding` the first and the last have the room they need; with `shiftExtremeLabels` they are within the content's ends.
+default	spacing	{ 1 }
+default	offset	{ 0 }
+doc	cartesian::axis::horizontal_placer		extremes_item_placer	The x-values at the ends of what is in view (Vico's `HorizontalAxis.ItemPlacer.extremes`), their labels within them.
+doc	cartesian::axis::horizontal_placer		segmented_item_placer	Labels at the x-values, ticks and guidelines halfway between them (Vico's `HorizontalAxis.ItemPlacer.segmented`): for columns, with layer padding of half their spacing.
+doc	cartesian::axis::horizontal		remember_bottom_axis	An axis of x-values at the bottom (Vico's `HorizontalAxis.rememberBottom`): `null` for a part it shouldn't have.
+doc	cartesian::axis::horizontal		remember_top_axis	An axis of x-values at the top (Vico's `HorizontalAxis.rememberTop`): `null` for a part it shouldn't have.
+doc	cartesian::decoration		HorizontalBox	A box between the y-values `y` gives, drawn with `box`; `labelComponent` draws `label` ("a–b" by default) at its start, at its top.
+default	label	{ "a–b" }
+doc	common::legend		HorizontalLegend	A legend of the items `items` adds, in lines (Vico's `HorizontalLegend`).
+default	padding	Insets.Zero
+doc	cartesian::decoration		HorizontalLine	A line at the y `y` gives (read with the data's extras), drawn with `line`; `labelComponent` draws `label` (the y by default) at its start, above it.
+default	label	{ y(it).format() }
+doc	cartesian::data::model	SeriesKey	Index	The series' place (what a built model has as a `Number`).
+doc	common::legend		LayeredComponent	A layered component.
+default	padding	Insets.Zero
+default	margins	Insets.Zero
+doc	common::legend		LegendItem	A legend item (its label a text: `"Sales"`).
+doc	cartesian::layer::line		LineCartesianLayer	A line layer.
+doc	cartesian::layer::fill		color_scale_area_fill	The area between the line and 0, each y its color (Vico's `LineCartesianLayer.AreaFill.colorScale`).
+doc	cartesian::layer::fill		double_area_fill	`topFill` between the line and `splitY` where the line is over it, `bottomFill` where it is under it (Vico's `LineCartesianLayer.AreaFill.double`).
+default	splitY	{ 0 }
+doc	cartesian::layer::fill		single_area_fill	One fill between the line and `splitY` (Vico's `LineCartesianLayer.AreaFill.single`).
+default	splitY	{ 0 }
+doc	cartesian::layer::interpolator		catmull_rom_interpolator	A Catmull-Rom spline (Vico's `LineCartesianLayer.Interpolator.catmullRom`): smooth, a little past the values where they turn. `alpha`, from 0 to under 1, straightens it.
+param	alpha	, from 0 to under 1, straightens it
+doc	cartesian::layer::interpolator		cubic_interpolator	Cubic Béziers, level at the points (Vico's `LineCartesianLayer.Interpolator.cubic`): never past the values. `curvature` is over 0 and at most 1.
+param	curvature	is over 0 and at most 1
+doc	cartesian::layer::line		LineCartesianLayerLine	A line.
+doc	cartesian::layer::fill		color_scale_line_fill	A line whose color is its y's (Vico's `LineCartesianLayer.LineFill.colorScale`): `colors` gives colors to y-values, the others blended between them.
+doc	cartesian::layer::fill		double_line_fill	A line of `topFill` over `splitY` and of `bottomFill` under it (Vico's `LineCartesianLayer.LineFill.double`).
+default	splitY	{ 0 }
+doc	cartesian::layer::fill		single_line_fill	A line of one fill (Vico's `LineCartesianLayer.LineFill.single`).
+doc	cartesian::layer::line		series_line_provider	Each series the next of `lines`, over again after the last (Vico's `LineCartesianLayer.LineProvider.series`).
+doc	cartesian::layer::line		continuous_stroke	A line without dashes (Vico's `LineCartesianLayer.LineStroke.Continuous`).
+doc	cartesian::layer::line		dashed_stroke	A dashed line (Vico's `LineCartesianLayer.LineStroke.Dashed`).
+doc	cartesian::layer::line		LineCartesianLayerPoint	A point.
+doc	cartesian::layer::line		single_point_provider	`point` at each entry (Vico's `LineCartesianLayer.PointProvider.single`).
+param	point	at each entry (Vico's `LineCartesianLayer.PointProvider.single`)
+doc	cartesian::layer::line		remember_line	A line remembered for its values (Vico's `LineCartesianLayer.rememberLine`): by default in the theme's first color.
+doc	common::component		LineComponent	A line component (Vico's `LineComponent`).
+doc	cartesian::layer::candlestick		as_wick	A wick of `body`: its stroke's fill (or its fill), 1 dp thick, a rectangle without a stroke (Vico's `LineComponent.asWick`).
+doc	common::marker_shape		MarkerCornerBasedShape	A marker's shape.
+doc	pie::chart		PieChart	A pie chart. Panics for a negative spacing, as Vico throws.
+default	outerSize	PieSize.Outer.Fill
+default	innerSize	PieSize.Inner.Zero
+default	valueFormatter	PieValueFormatter.Value
+doc	pie::chart		PieChartSlice	A slice.
+default	fill	Fill.Black
+default	strokeFill	Fill.Transparent
+doc	pie::chart		inside_slice_label	A label in the slice, in the middle of its ring (Vico's `PieChart.SliceLabel.Inside`).
+doc	pie::chart		outside_slice_label	A label out of the pie, a line bent at `angledSegmentLength` out to it and `horizontalSegmentLength` across (Vico's `PieChart.SliceLabel.Outside`). Panics for `maxWidthToBoundsRatio` 1 or more, as Vico throws.
+doc	pie::chart		series_slice_provider	The `i`th value's slice `slices[i]`, repeated past the last (Vico's `PieChart.SliceProvider.series`). Panics for none.
+doc	pie::chart		series_slice_provider_of	`PieChart.SliceProvider.series` of slices given one by one (Kotlin's `series(a, b)`).
+doc	pie::host		PieChartHost	Shows `chart` with the data of `modelProducer` (Vico's `PieChartHost`): as wide as it may be, the pie `chartAreaHeight` tall and its outside labels and legend besides, or as tall as its modifier says; `placeholder` until there is data. A change of the data is animated along `animationSpec`, the first data too where `animateIn`; `rotationState` turns it.
+param	rotationState	turns it
+param	placeholder	until there is data
+default	animationSpec	defaultPieDiffAnimationSpec
+default	chartAreaHeight	232.dp
+doc	pie::host		PieChartHostOfModel	Shows `chart` with `model` (Vico's other `PieChartHost`): data that doesn't change, a preview's.
+default	chartAreaHeight	232.dp
+doc	pie::model		PieChartModelEntry	A slice's value. Panics for a negative one, as Vico throws.
+doc	pie::model	PieChartModel	build	A model of `values` without extras (Vico's `PieChartModel.build`).
+doc	pie::model	PieChartModel	partial	A model of `values` the extras are given to later (Vico's `PieChartModel.partial`).
+doc	pie::model	PieChartModelProducer	new	One without data.
+doc	pie::chart		fixed_inner_pie_size	A hole `maxDiameter` across at most (Vico's `PieSize.Inner.fixed`).
+doc	pie::chart		fixed_outer_pie_size	A pie `maxDiameter` across at most (Vico's `PieSize.Outer.fixed`).
+doc	common::theme		ProvideVicoTheme	Gives the charts in `content` a theme (Vico's `ProvideVicoTheme`).
+doc	common::dashed_shape	DashedShapeFitStrategy	Resize	Dashes and gaps resized together, a whole dash at each end.
+doc	cartesian::scroll		absolute_pixels_scroll	`pixels` px from the start (Vico's `Scroll.Absolute.pixels`).
+param	pixels	px from the start (Vico's `Scroll.Absolute.pixels`)
+doc	cartesian::scroll		absolute_x_scroll	The x-value `x` at the start of the area, or `bias` of its width from the start (0.5: in its middle; Vico's `Scroll.Absolute.x`).
+doc	cartesian::scroll		relative_pixels_scroll	`pixels` px further (back where negative; Vico's `Scroll.Relative.pixels`).
+param	pixels	px further (back where negative; Vico's `Scroll.Relative.pixels`)
+doc	cartesian::scroll		relative_x_scroll	`x` x-units further (Vico's `Scroll.Relative.x`).
+param	x	x-units further (Vico's `Scroll.Relative.x`)
+doc	common::component		ShapeComponent	A shape component (Vico's `ShapeComponent`).
+doc	cartesian::scroll	dyn AbsoluteScroll	Start	The content's start.
+doc	cartesian::axis	BaseAxisSize	Text	What a label of this text needs.
+doc	common::text_component		TextComponent	A text component (Vico's `TextComponent`).
+doc	common::text_component		fixed_min_width	`value` at least (Vico's `TextComponent.MinWidth.fixed`).
+param	value	at least (Vico's `TextComponent.MinWidth.fixed`)
+doc	common::text_component		text_min_width	As wide as `text` at least (Vico's `TextComponent.MinWidth.text`).
+doc	pie::model	dyn PieValueFormatter	Value	The value (Vico's `PieValueFormatter.Value`).
+doc	cartesian::axis::vertical_placer		count_item_placer	`count` labels at most, evenly apart (Vico's `VerticalAxis.ItemPlacer.count`); `null`: as many as fit.
+param	count	labels at most, evenly apart (Vico's `VerticalAxis.ItemPlacer.count`)
+default	count	{ null }
+doc	cartesian::axis::vertical_placer		step_item_placer	Labels multiples of `step` apart, the fewest steps that leave them room (Vico's `VerticalAxis.ItemPlacer.step`, the default); `null`: a tenth of the values' magnitude.
+default	step	{ null }
+doc	cartesian::axis::vertical		remember_end_axis	An axis of y-values at the end (Vico's `VerticalAxis.rememberEnd`): `null` for a part it shouldn't have.
+doc	cartesian::axis::vertical		remember_start_axis	An axis of y-values at the start (Vico's `VerticalAxis.rememberStart`): `null` for a part it shouldn't have.
+doc	common::legend		VerticalLegend	A legend of the items `items` adds, one under another (Vico's `VerticalLegend`).
+default	padding	Insets.Zero
+doc	common		VicoFill	A fill of a color or a brush (Vico's `Fill(color)` and `Fill(brush)`).
+doc	cartesian::scroll		VicoScrollState	A scroll state (Vico's `VicoScrollState(…)`): see `rememberVicoScrollState`.
+default	initialScroll	Scroll.Absolute.Start
+default	autoScroll	initialScroll
+default	autoScrollCondition	AutoScrollCondition.Never
+default	autoScrollAnimationSpec	spring()
+default	snapAnimationSpec	spring()
+doc	common::theme		VicoTheme	A theme (Vico's `VicoTheme`).
+doc	common::theme		CandlestickCartesianLayerColors	Candles' colors.
+doc	cartesian::zoom	VicoZoomState	new	A zoom state.
+doc	pie::chart	dyn PieSizeInner	Zero	No hole (Vico's `PieSize.Inner.Zero`).
+doc	cartesian::zoom		fixed_zoom	A zoom factor of `value` (Vico's `Zoom.fixed`).
+doc	cartesian::zoom		max_zoom	The greater of `a`'s and `b`'s (Vico's `Zoom.max`).
+doc	cartesian::zoom		min_zoom	The smaller of `a`'s and `b`'s (Vico's `Zoom.min`).
+doc	cartesian::zoom		x_zoom	`x` x-units in view (Vico's `Zoom.x`).
+param	x	x-units in view (Vico's `Zoom.x`)
+doc	cartesian::layer		accepts	Whether `model` is of the kind it draws.
+doc	cartesian::marker		accepts_long_press	Whether long presses are told.
+doc	cartesian::data::producer	CartesianChartModelTransaction	add	Adds a layer's data.
+doc	common::legend	AdditionScope	add	Adds `element`.
+doc	cartesian::context	CartesianDrawingContext	add_marker_target	Adds what a layer drew at `x` that a marker may point at (Vico's layers' `markerTargets`).
+doc	pie::host	PieRotationState	angle	Where the first slice starts, degrees clockwise from 3 o'clock. Observable.
+doc	cartesian::scroll	VicoScrollState	animate_scroll	Scrolls to or by `scroll` along `animationSpec` (Vico's `animateScroll`).
+doc	cartesian::zoom	VicoZoomState	animate_zoom	Zooms to `zoom`'s factor along `animationSpec`, about the point `bias` of the width from its start (Vico's `animateZoom`).
+doc	cartesian::data::model		as_any	This, for a layer to read as the type it draws.
+doc	cartesian::marker		as_any	This, to read as the type it is.
+doc	cartesian::layer::fill	ColorScaleScope	at	`color` at the y `value`, blended with the next ones' between them (Vico's `color at value`).
+doc	cartesian::marker	PersistentMarkerScope	at	Shows `marker` at `x` (Vico's `marker at x`; another at the same x replaces it).
+doc	common::legend		bounds	Where it is drawn (Vico's `Bounded.bounds`).
+doc	pie::chart	PieChart	bounds	Where it was last drawn (Vico's `bounds`).
+doc	cartesian::data::model	ColumnCartesianLayerModel	build	A model of the series `block` adds (Vico's `build`).
+doc	cartesian::data::model	LineCartesianLayerModel	build	A model of the series `block` adds (Vico's `build`).
+doc	cartesian::data::producer	CartesianChartModelTransaction	candlestick_model	Adds a candlestick layer's data: the prices at `x` (Vico's `candlestickModel`).
+default	key	0
+doc	cartesian::data::producer	CartesianChartModelTransaction	candlestick_model_indexed	Adds a candlestick layer's data: the prices at x 0, 1, 2… (Vico's other `candlestickModel`).
+default	key	0
+doc	cartesian::data::producer	CartesianChartModelTransaction	candlestick_series	`candlestickModel` by its name before Vico 3.2.
+default	key	0
+doc	cartesian::data::producer	CartesianChartModelTransaction	candlestick_series_indexed	`candlestickModelIndexed` by its name before Vico 3.2.
+default	key	0
+doc	cartesian::marker		canvas_x	Where it is across the canvas, px.
+doc	cartesian::data::producer	CartesianChartModelTransaction	column_model	Adds a column layer's data (Vico's `columnModel { series(…) }`).
+doc	cartesian::data::producer	CartesianChartModelTransaction	column_series	`columnModel` by its name before Vico 3.2.
+doc	pie::model	PieChartModelPartial	complete	The model, `extraStore` its extras.
+doc	cartesian::marker		consume_move_events	Whether moves over a chart that doesn't scroll are consumed (a scroll around it doesn't get them).
+doc	common::component	LineComponent	copy	This with those given in place of its own (Vico's `copy`).
+doc	common::component	ShapeComponent	copy	This with those given in place of its own (Vico's `copy`).
+doc	common::theme	VicoTheme	copy	This with those given in place of its own (Vico's `copy`).
+doc	pie::model	PieChartModel	copy	This with `extraStore`.
+doc	cartesian::layer::candlestick	Candle	copy_with_color	This in `color` (Vico's `CandlestickCartesianLayer.Candle.copyWithColor`): its parts' fills and strokes that aren't transparent.
+doc	common::theme	VicoTheme	dark	Vico's dark colors.
+doc	cartesian::layer		draw	Draws its model.
+doc	cartesian::layer::fill		draw	Fills the layers' area, `halfLineThickness` (px) more over and under it: what of it is on the line shows.
+doc	common::component		draw	Draws it from `left`, `top` to `right`, `bottom` (px on the chart's canvas).
+doc	common::legend		draw	Draws it in its `bounds`.
+doc	common::text_component	TextComponent	draw	Draws `text` beside `x`, `y` (px): before it, over it or after it across; above it, over it or below it.
+doc	common::component	LineComponent	draw_horizontal	Draws it from `left` to `right`, its middle at `y` (Vico's `drawHorizontal`).
+doc	cartesian::decoration		draw_over_layers	Draws what goes over the layers (nothing by default).
+doc	cartesian::marker		draw_over_layers	Draws what goes over the layers (nothing by default).
+doc	cartesian::context	CartesianDrawingContext	draw_scope	What it draws into (Vico's `mutableDrawScope`).
+doc	common::context	DrawingContext	draw_scope	What it draws into (Vico's `mutableDrawScope`).
+doc	cartesian::decoration		draw_under_layers	Draws what goes under the layers (nothing by default).
+doc	cartesian::marker		draw_under_layers	Draws what goes under the layers (nothing by default).
+doc	common::component	LineComponent	draw_vertical	Draws it from `top` to `bottom`, its middle at `x` (Vico's `drawVertical`).
+doc	cartesian::context	CartesianDrawingContext	drawing	The context components draw with.
+doc	pie::chart	PieChartDrawingContext	drawing	The context components draw with.
+doc	cartesian::context	CartesianLayerDimensions	ensure_values_at_least	Makes each as large as given where it is smaller (Vico's `ensureValuesAtLeast`).
+doc	cartesian::context	CartesianLayerMargins	ensure_values_at_least	Makes each as large as given where it is smaller (Vico's `ensureValuesAtLeast`).
+doc	cartesian::layer::fill	ColorScaleScope	extra_store	The chart's extras.
+doc	common::context	MeasuringContext	extra_store	The chart's data's extras.
+doc	cartesian::data::producer	CartesianChartModelTransaction	extras	Values kept beside the data (Vico's `extras { it[key] = value }`).
+doc	pie::model	PieChartModelTransaction	extras	Values kept beside the data (Vico's `extras { it[key] = value }`).
+doc	cartesian::data::formatter		format	`value`'s text. An axis's must not be blank: its item placer says which values are labeled.
+param	value	's text
+doc	cartesian::data::formatter		format_annotated	`String.format` with styles, what is drawn (the text plain by default).
+doc	cartesian::data::drawing	DrawingEntries	get	The entry at `x`.
+doc	common	ExtraStore	get	The value of `key` (Kotlin's `extraStore[key]`). Panics without one, as Vico throws.
+doc	cartesian::axis::vertical_placer		get_bottom_layer_margin	The room needed under them.
+doc	cartesian::context	CartesianLayerDimensions	get_content_width	The content's width.
+doc	cartesian::axis::horizontal_placer		get_end_layer_margin	The room needed after them.
+doc	cartesian::axis::horizontal_placer		get_first_label_value	The first x-value labeled, where room is made for half its label.
+doc	cartesian::context	CartesianMeasuringContext	get_full_x_range	The x-values from one end of the content to the other, its paddings in (Vico's `getFullXRange`).
+doc	common::legend		get_height	Its height, `maxWidth` wide.
+doc	common::text_component	TextComponent	get_height	The height it takes, px (Vico's `getHeight`).
+doc	cartesian::axis::horizontal_placer		get_height_measurement_label_values	Those whose labels' heights make the axis's.
+doc	cartesian::axis::vertical_placer		get_height_measurement_label_values	Those whose labels' heights say how many fit.
+doc	common::legend	LegendItem	get_label_height	Its label's height (Vico's `getLabelHeight`).
+doc	cartesian::axis::horizontal_placer		get_label_values	The x-values labeled.
+doc	cartesian::axis::vertical_placer		get_label_values	The y-values labeled.
+doc	common::legend	LegendItem	get_label_width	Its label's width (Vico's `getLabelWidth`).
+doc	cartesian::layer::line		get_largest_point	The largest one it gives: room is made for it.
+doc	cartesian::axis::horizontal_placer		get_last_label_value	The last x-value labeled, where room is made for half its label.
+doc	cartesian::axis::horizontal_placer		get_line_values	The ticks' and guidelines' x-values, where they aren't the labels'.
+doc	cartesian::axis::vertical_placer		get_line_values	The guidelines' y-values, where they aren't the labels'.
+doc	cartesian::context	CartesianDrawingContext	get_max_scroll_distance	How far the content scrolls (Vico's `getMaxScrollDistance`).
+doc	common	ExtraStore	get_or_null	The value of `key`, `null` without one.
+doc	cartesian::layer::line		get_point	The point at `entry`, `null` for none.
+doc	cartesian::context	CartesianLayerDimensions	get_scalable_content_width	The content's width that the zoom scales.
+doc	cartesian::axis::horizontal_placer		get_shift_extreme_labels	Whether the first and the last label are within the labels' ends, not centered there.
+doc	cartesian::axis::horizontal_placer		get_shift_extreme_lines	Whether the lines at the content's ends are beyond it.
+doc	cartesian::axis::vertical_placer		get_shift_top_lines	Whether the lines at the greatest y are over it, the others under theirs.
+doc	cartesian::axis::horizontal_placer		get_start_layer_margin	The room needed before the layers.
+doc	cartesian::axis::vertical_placer		get_top_layer_margin	The room needed over the layers.
+doc	cartesian::zoom		get_value	The zoom factor.
+doc	common::text_component		get_value	The width, px.
+doc	cartesian::context	CartesianDrawingContext	get_visible_x_range	The x-values in view (Vico's `getVisibleXRange`).
+doc	cartesian::layer::candlestick		get_widest_candle	The widest one: room is made for it.
+doc	cartesian::layer::column		get_widest_series_column	The widest one a series has: room is made for it.
+doc	common::legend	LegendItem	get_width	Its width, its icon's in (Vico's `getWidth`).
+doc	common::text_component	TextComponent	get_width	The width it takes, px (Vico's `getWidth`).
+doc	cartesian::axis::horizontal_placer		get_width_measurement_label_values	Those whose labels' widths say how many fit.
+doc	cartesian::axis::vertical_placer		get_width_measurement_label_values	Those whose labels' widths make the axis's.
+doc	cartesian::data::model		get_x_delta_gcd	The greatest common divisor of the differences between the x-values.
+doc	cartesian::data::model	CartesianChartModel	get_x_delta_gcd	The greatest common divisor of the differences between the x-values.
+doc	cartesian::data::ranges	CartesianChartRanges	get_y_range	The y-values drawn by the layers of a vertical axis; every layer's where it has none of its own, or for no axis.
+doc	cartesian::layer::interpolator		get_y_range	The y-values the line of `y` reaches: their own, unless it goes past them.
+doc	cartesian::context	CartesianMeasuringContext	host_extra_store	What the host keeps beside the data (Vico's `CartesianMeasuringContext.extraStore`): the layers' drawing models (by their keys) as a change of the data is animated.
+doc	cartesian::layer::interpolator		interpolate	Adds the line to `path`: from the first of `visibleIndexRange`'s `points` to its last.
+doc	cartesian::data::candlestick	CandlestickCartesianLayerModel	key	Its key: what its candle provider is given.
+doc	cartesian::context	CartesianDrawingContext	layer_bounds	The layers' area, px on the canvas.
+doc	common::context	MeasuringContext	layout_direction_multiplier	1 left to right, -1 right to left.
+doc	cartesian::data::ranges	ChartYRange	length	Its extent.
+doc	common::theme	VicoTheme	light	Vico's light colors.
+doc	cartesian::data::producer	CartesianChartModelTransaction	line_model	Adds a line layer's data (Vico's `lineModel { series(…) }`).
+doc	cartesian::data::producer	CartesianChartModelTransaction	line_series	`lineModel` by its name before Vico 3.2.
+doc	cartesian::marker		lock	What the marker stays with.
+doc	cartesian::scroll	VicoScrollState	max_value	How far it scrolls, px (negative right to left). Observable.
+doc	cartesian::data::model	CartesianChartModel	max_x	The greatest x of its layers, 0 without any.
+doc	cartesian::data::model	CartesianChartModel	min_x	The least x of its layers, 0 without any.
+doc	cartesian::data::producer	CartesianChartModelProducer	model	The data now. Observable.
+doc	pie::model	PieChartModelProducer	model	The data now. Observable.
+doc	cartesian::data::drawing	DrawingEntries	new	Entries in any order.
+doc	common	ExtraStore	new	One with no value.
+doc	common	Lambda	new	`f`, which calls a closure of type `G`: the function at `pointer`, where it is one.
+doc	common::context	DrawingContext	new	A context drawing into `scope`.
+doc	pie::model	PieChartModelTransaction	pie_model	The values `block` adds (Vico's `pieModel`).
+doc	pie::model	PieChartModelTransaction	pie_series	`pieModel` by its name before Vico 3.2.
+doc	cartesian::marker	CartesianMarkerInteraction	point	Where.
+doc	cartesian::layer		prepare_for_transformation	Readies the animation from what it draws to `model`'s data (none: no data of its kind), the ranges `ranges` (Vico's `prepareForTransformation`): its drawing model in `extraStore` and the new data's are given to its interpolator. Nothing by default.
+doc	cartesian::axis		remember_axis_guideline_component	An axis's guidelines (Vico's `rememberAxisGuidelineComponent`): by default 1 dp in the theme's line color, dashed.
+doc	cartesian::axis		remember_axis_label_component	An axis's labels (Vico's `rememberAxisLabelComponent`): by default 12 sp in the theme's text color.
+doc	cartesian::axis		remember_axis_line_component	An axis's line (Vico's `rememberAxisLineComponent`): by default 1 dp in the theme's line color.
+doc	cartesian::axis		remember_axis_tick_component	An axis's ticks (Vico's `rememberAxisTickComponent`): by default 1 dp in the theme's line color.
+doc	cartesian::layer::candlestick		remember_candlestick_cartesian_layer	A candlestick layer remembered for its values (Vico's `rememberCandlestickCartesianLayer`): by default filled candles in the theme's colors by the change from the opening to the closing, 4 dp apart; a body 1 dp tall at least. `scaleCandleWicks`: the wicks are zoomed with the bodies.
+param	scaleCandleWicks	: the wicks are zoomed with the bodies
+doc	cartesian::chart		remember_cartesian_chart	A chart remembered for its values (Vico's `rememberCartesianChart`): `layers` over one another, each the data of its kind; the axes it has; `marker`, shown as `markerController` says (while pressed by default), and what is told when it shows and hides; `layerPadding` at the content's ends; `legend` under it; `fadingEdges` where the content scrolls on; `decorations` over the layers; `persistentMarkers`, markers always shown at given x-values; `getXStep(model, minX, maxX)`, how far apart the x-values are (the greatest common divisor of the differences between the data's, by default).
+param	layerPadding	at the content's ends
+param	legend	under it
+param	fadingEdges	where the content scrolls on
+param	decorations	over the layers
+param	persistentMarkers	, markers always shown at given x-values
+default	layerPadding	{ CartesianLayerPadding() }
+default	getXStep	…
+doc	cartesian::layer::column		remember_column_cartesian_layer	A column layer remembered for its values (Vico's `rememberColumnCartesianLayer`): by default 16 dp columns in the theme's colors, the series' side by side (`stackKeyProvider` stacks them). `groupSpacing` is between the columns of one x and the next's, `stackSpacing` between those of one x.
+doc	cartesian::marker::default		remember_default_cartesian_marker	A default marker remembered for its values (Vico's `rememberDefaultCartesianMarker`): `label` draws the values `valueFormatter` writes, where `labelPosition` says; `indicator` makes the component drawn on each value in its color, `indicatorSize` across; `guideline` is drawn down the layers at the x.
+param	guideline	is drawn down the layers at the x
+doc	cartesian::fading_edges		remember_fading_edges	Fading edges remembered for their values (Vico's `rememberFadingEdges`).
+doc	cartesian::fading_edges		remember_fading_edges_of_width	Fading edges `width` wide at both ends, remembered (Vico's other `rememberFadingEdges`).
+default	width	32.dp
+default	visibilityThreshold	16.dp
+doc	common::legend		remember_horizontal_legend	A horizontal legend remembered for its values (Vico's `rememberHorizontalLegend`): `items` adds its items, read with the chart's extras; the next line where one doesn't fit.
+doc	cartesian::layer::line		remember_line_cartesian_layer	A line layer remembered for its values (Vico's `rememberLineCartesianLayer`): by default a line in each of the theme's colors. `pointSpacing` apart at least where the chart scrolls; where it doesn't, as far as its width allows. `verticalAxisPosition` gives it the y-values of that axis alone.
+param	pointSpacing	apart at least where the chart scrolls
+param	verticalAxisPosition	gives it the y-values of that axis alone
+doc	common::component		remember_line_component	A line component remembered for its values (Vico's `rememberLineComponent`).
+doc	common::theme		remember_m3_vico_theme	The Material theme's colors as a `VicoTheme` (Vico's `rememberM3VicoTheme`, its compose-m3 module): the layers' primary, secondary and tertiary, the lines' outline, the labels' onBackground (`null`, Kotlin's default).
+doc	pie::chart		remember_pie_chart	A pie chart remembered for its values (Vico's `rememberPieChart`): by default a slice in each of the theme's colors, as large as the room, without a hole; `spacing` between the slices; `valueFormatter` writes the labels; `legend` under it.
+param	spacing	between the slices
+param	valueFormatter	writes the labels
+param	legend	under it
+default	sliceProvider	…
+default	outerSize	PieSize.Outer.Fill
+default	innerSize	PieSize.Inner.Zero
+default	valueFormatter	PieValueFormatter.Value
+doc	pie::host		remember_pie_rotation_state	A rotation state remembered and saved (Vico's `rememberPieRotationState`): turned to `initialRotation` (the top, by default); `rotationEnabled`, whether the user turns it.
+param	rotationEnabled	, whether the user turns it
+doc	common::component		remember_shape_component	A shape component remembered for its values (Vico's `rememberShapeComponent`).
+doc	common::text_component		remember_text_component	A text component remembered for its values (Vico's `rememberTextComponent`).
+doc	common::legend		remember_vertical_legend	A vertical legend remembered for its values (Vico's `rememberVerticalLegend`).
+doc	cartesian::scroll		remember_vico_scroll_state	A scroll state remembered, and saved (Vico's `rememberVicoScrollState`): `scrollEnabled`, the user scrolls it; at `initialScroll` when it is first drawn; to `autoScroll` along `autoScrollAnimationSpec` when the data changes as `autoScrollCondition` says; after a fling, on a multiple of `xSnapStep` x-units if given, along `snapAnimationSpec`.
+doc	cartesian::zoom		remember_vico_zoom_state	A zoom state remembered, and saved (Vico's `rememberVicoZoomState`): by default as large as needed for the content to fill the width at least (`Zoom.max(Zoom.fixed(), Zoom.Content)`), from that much to ten times its size or more. `zoomEnabled`: pinches and the mouse wheel zoom it (where the chart scrolls).
+param	zoomEnabled	: pinches and the mouse wheel zoom it (where the chart scrolls)
+doc	common	ExtraStore	remove	Forgets the value of `key`.
+doc	cartesian::data::producer	CartesianChartModelProducer	run_transaction	Replaces the data by what `block` adds (Vico's `runTransaction`); without a layer's data, the chart shows its placeholder. The same data again changes nothing.
+doc	pie::model	PieChartModelProducer	run_transaction	Replaces the data by what `block` sets (Vico's `runTransaction`); without values, the chart shows its placeholder.
+doc	cartesian::data::model		same_model	Whether `other` is the same data.
+doc	cartesian::scroll	VicoScrollState	scroll	Scrolls to or by `scroll` at once, once a scroll in progress is over (Vico's `scroll`). Nothing before the chart is first drawn.
+doc	cartesian::context	CartesianMeasuringContext	scroll_enabled	Whether the chart scrolls (its `VicoScrollState`'s).
+doc	cartesian::scroll	VicoScrollState	scroll_enabled	Whether the user scrolls it. Observable.
+doc	cartesian::data::candlestick	CandlestickCartesianLayerModel	series	Its candles, sorted by x.
+doc	cartesian::data::model	ColumnCartesianLayerModel	series	Its series, each sorted by x.
+doc	cartesian::data::model	LineCartesianLayerModel	series	Its series, each sorted by x.
+doc	cartesian::data::model	SeriesModelScope	series	A series of `y`-values at x 0, 1, 2…; a missing one (`null`) is a gap.
+default	key	SeriesKey.Index
+doc	cartesian::data::model	SeriesModelScope	series_of	Numbers of any types (Kotlin's `series(13, 8, 7.5, null)`).
+default	key	SeriesKey.Index
+doc	cartesian::data::model	SeriesModelScope	series_xy	A series of `y`-values, each at its `x`.
+default	key	SeriesKey.Index
+doc	pie::model	PieChartModelBuilder	series	The values (the last call's).
+doc	pie::model	PieChartModelBuilder	series_of	Numbers of any types (Kotlin's `series(13, 8, 7.5)`).
+doc	common	ExtraStore	set	Keeps `value` by `key` (Kotlin's `it[key] = value` in `extras { … }`).
+doc	common::legend		set_bounds	Sets where it is drawn (Vico's `Bounded.setBounds`).
+doc	cartesian::data::drawing		set_models	The model drawn (none: nothing yet) and the new data's (none: no data).
+doc	cartesian::marker		should_accept_interaction	Whether it acts on `interaction`, `targets` under it.
+doc	cartesian::marker		should_show_marker	Whether the marker shows after `interaction` it acted on.
+doc	pie::model	PieChartModel	sum	The values' sum.
+doc	common::marker_shape	MarkerCornerBasedShape	tick_x	Where the tick's tip is from the middle, px (none: no tick).
+doc	cartesian::data::model	SeriesValue	to_double	Its value, NaN for none.
+doc	cartesian::data::producer	CartesianChartModelProducer	transact	`runTransaction` for plain code (a first frame with its data: nothing in it suspends).
+doc	pie::model	PieChartModelProducer	transact	`runTransaction` for plain code.
+doc	cartesian::data::drawing		transform	The model `fraction` of the way (none: nothing is drawn of it).
+doc	cartesian::layer		transform	Puts the drawing model `fraction` of the way to the new data's in `extraStore` (Vico's `transform`). Nothing by default.
+doc	cartesian::data::ranges	CartesianChartRanges	try_update	Widens them to a layer's values (Vico's `tryUpdate`).
+doc	cartesian::layer		update_chart_ranges	The values it draws.
+doc	cartesian::layer		update_dimensions	How far apart its x-values are, and its paddings.
+doc	cartesian::layer		update_layer_margins	The room it needs around the layers.
+doc	cartesian::marker		update_layer_margins	The room it needs around the layers (Vico's `updateLayerMargins`; none by default).
+doc	cartesian::scroll	VicoScrollState	value	How far it is scrolled, px. Observable.
+doc	cartesian::zoom	VicoZoomState	value	The zoom factor now. Observable.
+doc	cartesian::zoom	VicoZoomState	value_range	The zoom factors it may have. Observable.
+doc	common::theme		vico_theme	The theme in effect (Vico's `vicoTheme`): the one `ProvideVicoTheme` gives, else Vico's light or dark colors as the system is.
+doc	cartesian::layer::interpolator		visible_padding	How many points beyond those in view it needs; `null`: all.
+doc	cartesian::data::model	CartesianChartModel	width	The x-values' extent.
+doc	cartesian::data::model		with_extra_store	This with other extras (a transaction's).
+doc	cartesian::marker		x	The x-value.
+doc	cartesian::data::ranges	CartesianChartRanges	x_length	The x-values' extent.
+doc	cartesian::scroll	VicoScrollState	x_snap_step	The x-step snapped to after a fling, if any.
+doc	cartesian::context	CartesianLayerDimensions	x_spacing	Between two x-values a step apart.
+doc	cartesian::zoom	VicoZoomState	zoom	Zooms to `zoom`'s factor at once, about the middle (Vico's `zoom`).
+doc	cartesian::context	CartesianMeasuringContext	zoom_enabled	Whether the user zooms the chart: it scrolls, and its `VicoZoomState` lets them.
+doc	cartesian::zoom	VicoZoomState	zoom_enabled	Whether the user zooms it.
+type	cartesian::axis	AxisPositionHorizontal	Which horizontal axis (Vico's `Axis.Position.Horizontal`).
+type	cartesian::axis	AxisPositionVertical	Which vertical axis (Vico's `Axis.Position.Vertical`): a layer's `verticalAxisPosition` gives it that axis's y-values.
+type	cartesian::axis	BaseAxisSize	How wide a vertical axis is, how tall a horizontal one (Vico's `BaseAxis.Size`).
+type	cartesian::axis	LineDrawingOrder	Whether an axis's line and ticks are under the layers or over them (Vico's `BaseAxis.LineDrawingOrder`).
+type	cartesian::axis	TickPosition	Where an axis's ticks are beside its line (Vico's `BaseAxis.TickPosition`).
+type	cartesian::axis	TitlePosition	Where an axis's title is (Vico's `BaseAxis.TitlePosition`): along it, or at its end.
+type	cartesian::axis::horizontal	HorizontalAxis	An axis of x-values (Vico's `HorizontalAxis`): `HorizontalAxis.rememberTop`, `HorizontalAxis.rememberBottom`.
+type	cartesian::axis::horizontal_placer	HorizontalAxisItemPlacer	Which x-values a horizontal axis labels, ticks and draws guidelines at (Vico's `HorizontalAxis.ItemPlacer`): under the data's (`HorizontalAxis.ItemPlacer.aligned`), the lines between them (`HorizontalAxis.ItemPlacer.segmented`), the ends (`HorizontalAxis.ItemPlacer.extremes`), or an app's own.
+type	cartesian::axis::vertical	HorizontalLabelPosition	Which side of a vertical axis's line its labels are on (Vico's `VerticalAxis.HorizontalLabelPosition`).
+type	cartesian::axis::vertical	VerticalAxis	An axis of y-values (Vico's `VerticalAxis`): `VerticalAxis.rememberStart`, `VerticalAxis.rememberEnd`.
+type	cartesian::axis::vertical_placer	VerticalAxisItemPlacer	Which y-values a vertical axis labels, ticks and draws guidelines at (Vico's `VerticalAxis.ItemPlacer`): some distance apart (`VerticalAxis.ItemPlacer.step`), so many (`VerticalAxis.ItemPlacer.count`), or an app's own.
+type	cartesian::chart	CartesianChart	A chart (Vico's `CartesianChart`): its layers, drawn in order, and its axes. `rememberCartesianChart`; a `CartesianChartHost` shows it with data. Cloning is cheap.
+type	cartesian::context	CartesianDrawingContext	What drawing one has (Vico's `CartesianDrawingContext`): where the layers are, the dimensions as zoomed, the scroll, and the `CartesianMeasuringContext`'s members.
+type	cartesian::context	CartesianLayerDimensions	How far apart the x-values are and the paddings at the content's ends, px (Vico's `CartesianLayerDimensions`, and its `MutableCartesianLayerDimensions`): each layer and axis makes them as large as it needs.
+type	cartesian::context	CartesianLayerMargins	Room around the layers, px (Vico's `CartesianLayerMargins`): the axes', the lines' at the edges.
+type	cartesian::context	CartesianLayerPadding	Room at the ends of the layers' content (Vico's `CartesianLayerPadding`), scaled with the zoom or not.
+type	cartesian::context	CartesianMeasuringContext	What measuring a cartesian chart has (Vico's `CartesianMeasuringContext`): its data, the values drawn, and the `MeasuringContext`'s members.
+type	cartesian::data::candlestick	CandlestickCartesianLayerModel	A candlestick layer's data (Vico's `CandlestickCartesianLayerModel`): its candles, sorted by x, and a key. Cloning is cheap.
+type	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry	A candle's prices (Vico's `CandlestickCartesianLayerModel.Entry`): the change from its opening to its closing (absolute) and from the last closing to its (relative).
+type	cartesian::data::candlestick	Change	How a price changed (Vico's `CandlestickCartesianLayerModel.Change`).
+type	cartesian::data::candlestick	DefaultCandlestickKey	The key a candlestick model has where none is given: 0 (Kotlin's `key: Any = 0`).
+type	cartesian::data::drawing	CandlestickCartesianLayerDrawingModel	What a candlestick layer draws (Vico's `CandlestickCartesianLayerDrawingModel`).
+type	cartesian::data::drawing	CandlestickCartesianLayerDrawingModelEntry	A candle (Vico's `CandlestickCartesianLayerDrawingModel.Entry`): its body's and wicks' ends, fractions of the height from the bottom.
+type	cartesian::data::drawing	CandlestickDrawingModelInterpolator	Candles between their models (Vico's `CandlestickCartesianLayerDrawingModelInterpolator`): each from where it was (from 0 where it is new); the layer fades in where there was none.
+type	cartesian::data::drawing	CartesianLayerDrawingModelInterpolator	What finds the drawing models between the one drawn and the one of new data (Vico's `CartesianLayerDrawingModelInterpolator`): `CartesianLayerDrawingModelInterpolator.line`, `CartesianLayerDrawingModelInterpolator.column`, `CartesianLayerDrawingModelInterpolator.candlestick`, or an app's own.
+type	cartesian::data::drawing	ColumnCartesianLayerDrawingModel	What a column layer draws (Vico's `ColumnCartesianLayerDrawingModel`).
+type	cartesian::data::drawing	ColumnCartesianLayerDrawingModelEntry	A column (Vico's `ColumnCartesianLayerDrawingModel.Entry`): its height, a fraction of the layers'.
+type	cartesian::data::drawing	ColumnDrawingModelInterpolator	Columns between their models (Vico's `ColumnCartesianLayerDrawingModelInterpolator`): each from its height before (0 where it is new); the layer fades in where there was none.
+type	cartesian::data::drawing	DrawingEntries	A series' drawing entries by x, in order of x.
+type	cartesian::data::drawing	LineCartesianLayerDrawingModel	What a line layer draws (Vico's `LineCartesianLayerDrawingModel`): each series' points, how opaque the layer is, how much of it is swept in.
+type	cartesian::data::drawing	LineCartesianLayerDrawingModelEntry	A line's point (Vico's `LineCartesianLayerDrawingModel.Entry`): its y, a fraction of the height from the bottom.
+type	cartesian::data::drawing	LineDrawingModelInterpolator	Lines between their models (Vico's `LineCartesianLayerDrawingModelInterpolator`): each point from its y before (0 where it is new); the layer fades in where there was none, or (`sweep`) is swept in from the start.
+type	cartesian::data::formatter	CartesianValueFormatter	How values become labels (Vico's `fun interface CartesianValueFormatter`): `CartesianValueFormatter.decimal`, `CartesianValueFormatter.yPercent`, or any closure `(context, value, verticalAxisPosition) -> String` (an x-value's position none).
+type	cartesian::data::model	CartesianChartModel	A chart's data (Vico's `CartesianChartModel`): its layers' models in order, and the extras. Cloning is cheap.
+type	cartesian::data::model	CartesianLayerModel	A layer's data (Vico's `CartesianLayerModel`): the chart gives each `CartesianLayer` the first one of its kind not yet taken.
+type	cartesian::data::model	ColumnCartesianLayerModel	A column layer's data (Vico's `ColumnCartesianLayerModel`). Cloning is cheap.
+type	cartesian::data::model	ColumnCartesianLayerModelEntry	A column layer's value (Vico's `ColumnCartesianLayerModel.Entry`): its key and index its series'. A missing one's `y` is NaN.
+type	cartesian::data::model	IndexSeriesKey	The key a series has where none is given: its place (Kotlin's `SeriesKey.Index`).
+type	cartesian::data::model	LineCartesianLayerModel	A line layer's data (Vico's `LineCartesianLayerModel`). Cloning is cheap.
+type	cartesian::data::model	LineCartesianLayerModelEntry	A line layer's value (Vico's `LineCartesianLayerModel.Entry`): its key and index its series'. A gap's `y` is NaN.
+type	cartesian::data::model	SeriesKey	A series' key (Vico's `Any`): a text, a number or Unit; its place among the series where none is given. A column layer's `StackKeyProvider` stacks the series by theirs.
+type	cartesian::data::model	SeriesModelScope	What a line or column model's series are added with (Vico's `BuilderScope`).
+type	cartesian::data::model	SeriesValue	A number given to a series (Kotlin's `Number`), or none: a missing one (`null`, Kotlin's `null`, a NaN) is a gap — the line breaks there, no column is drawn.
+type	cartesian::data::producer	CartesianChartModelProducer	What gives a chart its data (Vico's `CartesianChartModelProducer`): each transaction the whole of it, shown by the `CartesianChartHost`s it is given to. Clones are the same producer; transactions may run on any thread.
+type	cartesian::data::producer	CartesianChartModelTransaction	What a transaction adds (Vico's `CartesianChartModelProducer.Transaction`): the layers' models, in the order of the layers of their kind, and extras.
+type	cartesian::data::ranges	CartesianChartRanges	The values a chart draws (Vico's `CartesianChartRanges`): x from `minX` to `maxX`, `xStep` apart; y for each vertical axis.
+type	cartesian::data::ranges	CartesianLayerRangeProvider	How the values a layer draws come from its data's (Vico's `CartesianLayerRangeProvider`): rounded, with 0 in them (`CartesianLayerRangeProvider.auto`), some of them fixed (`CartesianLayerRangeProvider.fixed`), its data's own (`IntrinsicRangeProvider`), or an app's own, what it doesn't give as a fixed provider without values.
+type	cartesian::data::ranges	ChartYRange	The y-values drawn (Vico's `CartesianChartRanges.YRange`).
+type	cartesian::data::ranges	IntrinsicRangeProvider	The data's own values, as they are (Vico's `CartesianLayerRangeProvider.Intrinsic`).
+type	cartesian::decoration	Decoration	Something a chart draws besides its data (Vico's `Decoration`): `HorizontalLine`, `HorizontalBox`, or an app's own. Its parts are drawn under the layers and over them.
+type	cartesian::decoration	HorizontalBox	A box across the layers between two y-values, with a label (Vico's `HorizontalBox`): over the layers.
+type	cartesian::decoration	HorizontalLine	A line across the layers at a y, with a label (Vico's `HorizontalLine`): over the layers.
+type	cartesian::fading_edges	FadingEdges	The layers' content faded out at its start and end where more of it is there, the edges `startWidth` and `endWidth` wide; each shows as the content is scrolled from that end up to `visibilityThreshold`, along `visibilityEasing` (Vico's `FadingEdges`). Only where the chart scrolls.
+type	cartesian::layer	CartesianLayer	A layer of a chart (Vico's `CartesianLayer`): `rememberLineCartesianLayer`, `rememberColumnCartesianLayer`, or an app's own. The chart gives each layer the first of its models the layer `accepts` and no layer before it took; one without a model isn't drawn.
+type	cartesian::layer::candlestick	Candle	A candle's body and wicks (Vico's `CandlestickCartesianLayer.Candle`).
+type	cartesian::layer::candlestick	CandleProvider	Which candle a price has (Vico's `CandlestickCartesianLayer.CandleProvider`): by its change (`CandlestickCartesianLayer.CandleProvider.rememberAbsolute`, `CandlestickCartesianLayer.CandleProvider.rememberAbsoluteRelative`), or an app's own.
+type	cartesian::layer::candlestick	CandlestickCartesianLayer	Candles (Vico's `CandlestickCartesianLayer`): `rememberCandlestickCartesianLayer`.
+type	cartesian::layer::column	ColumnCartesianLayer	Columns (Vico's `ColumnCartesianLayer`): `rememberColumnCartesianLayer`.
+type	cartesian::layer::column	ColumnProvider	Which column an entry has (Vico's `ColumnCartesianLayer.ColumnProvider`): by its series' place (`ColumnCartesianLayer.ColumnProvider.series`), or an app's own (a color by its value).
+type	cartesian::layer::column	GroupedStackKeyProvider	Each series' column of its own (Vico's `ColumnCartesianLayer.StackKeyProvider.Grouped`, the default).
+type	cartesian::layer::column	StackKeyProvider	Which stack a series is in (Vico's `fun interface ColumnCartesianLayer.StackKeyProvider`): series with the same key are stacked, the stacks side by side in the order of their first series. `GroupedStackKeyProvider`, `StackedStackKeyProvider`, or any closure `(seriesKey, seriesIndex, extraStore) -> key`.
+type	cartesian::layer::column	StackedStackKeyProvider	All of them in one stack (Vico's `ColumnCartesianLayer.StackKeyProvider.Stacked`).
+type	cartesian::layer::fill	AreaFill	What the area between a line and a y is painted with (Vico's `LineCartesianLayer.AreaFill`): one fill (`LineCartesianLayer.AreaFill.single`), two split at a y (`LineCartesianLayer.AreaFill.double`), colors by y (`LineCartesianLayer.AreaFill.colorScale`), or an app's own.
+type	cartesian::layer::fill	ColorScaleScope	What a color scale's block gives colors in (Vico's `ColorScaleScope`): `Color.Red at 30`.
+type	cartesian::layer::fill	LineFill	What a line is painted with (Vico's `LineCartesianLayer.LineFill`): one fill (`LineCartesianLayer.LineFill.single`), two split at a y (`LineCartesianLayer.LineFill.double`), colors by y (`LineCartesianLayer.LineFill.colorScale`), or an app's own.
+type	cartesian::layer::interpolator	LineInterpolator	How a line joins its points (Vico's `LineCartesianLayer.Interpolator`): straight (`SharpInterpolator`), curved (`LineCartesianLayer.Interpolator.cubic`, `LineCartesianLayer.Interpolator.catmullRom`), or an app's own. A line with gaps is joined in parts.
+type	cartesian::layer::interpolator	SharpInterpolator	Straight lines (Vico's `LineCartesianLayer.Interpolator.Sharp`, the default).
+type	cartesian::layer::line	LineCartesianLayer	Lines, one for each series (Vico's `LineCartesianLayer`): `rememberLineCartesianLayer`.
+type	cartesian::layer::line	LineCartesianLayerLine	A series' line (Vico's `LineCartesianLayer.Line`): its fill and stroke, the area under it, its points, how it goes from one to the next, its data labels. `LineCartesianLayer.rememberLine`.
+type	cartesian::layer::line	LineCartesianLayerPoint	What is drawn at a line's point (Vico's `LineCartesianLayer.Point`): a component `size` across.
+type	cartesian::layer::line	LinePointProvider	The points a line has (Vico's `LineCartesianLayer.PointProvider`): the same at each entry (`LineCartesianLayer.PointProvider.single`), or an app's own.
+type	cartesian::layer::line	LineProvider	Which line a series has (Vico's `LineCartesianLayer.LineProvider`): by its place (`LineCartesianLayer.LineProvider.series`), or an app's own.
+type	cartesian::layer::line	LineStroke	How a line is drawn (Vico's `LineCartesianLayer.LineStroke`): `LineCartesianLayer.LineStroke.Continuous`, `LineCartesianLayer.LineStroke.Dashed`.
+type	cartesian::marker	CandlestickCartesianLayerMarkerTarget	A candle a marker points at (Vico's `CandlestickCartesianLayerMarkerTarget`): its entry, its model's key, where its four prices are drawn and their colors.
+type	cartesian::marker	CartesianMarker	What points at the values at an x (Vico's `CartesianMarker`): `rememberDefaultCartesianMarker`, or an app's own. It draws under the layers and over them, and asks for room around them.
+type	cartesian::marker	CartesianMarkerController	When the marker shows (Vico's `fun interface CartesianMarkerController`): `CartesianMarkerController.rememberShowOnPress` (the default), `CartesianMarkerController.rememberShowOnHover`, `CartesianMarkerController.rememberToggleOnTap`, or an app's own — any closure `(interaction, targets) -> bool` is a `shouldShowMarker`.
+type	cartesian::marker	CartesianMarkerControllerLock	What a marker stays with as the chart scrolls and zooms (Vico's `CartesianMarkerController.Lock`): its x, or the place on the chart (the x under it then).
+type	cartesian::marker	CartesianMarkerInteraction	What the user did on a chart (Vico's `Interaction`), where (px on the canvas). By this name in Rust: Compose's `Interaction` (a press, a hover of an interaction source) is another.
+type	cartesian::marker	CartesianMarkerTarget	What a marker points at (Vico's `CartesianMarker.Target`): a layer's values at an x, where they are drawn — `LineCartesianLayerMarkerTarget`, `ColumnCartesianLayerMarkerTarget`, `CandlestickCartesianLayerMarkerTarget`, or an app's own layer's.
+type	cartesian::marker	CartesianMarkerVisibilityListener	What is told when the marker shows, points elsewhere, and hides (Vico's `CartesianMarkerVisibilityListener`).
+type	cartesian::marker	ColumnCartesianLayerMarkerTarget	A stack's columns at an x (Vico's `ColumnCartesianLayerMarkerTarget`).
+type	cartesian::marker	ColumnCartesianLayerMarkerTargetColumn	A column a marker points at (Vico's `ColumnCartesianLayerMarkerTarget.Column`): its entry, its end's y (its top, a negative value's bottom), its color.
+type	cartesian::marker	LineCartesianLayerMarkerTarget	The lines' points at an x (Vico's `LineCartesianLayerMarkerTarget`).
+type	cartesian::marker	LineCartesianLayerMarkerTargetPoint	A line's point a marker points at (Vico's `LineCartesianLayerMarkerTarget.Point`): its entry, where it is up and down, its color.
+type	cartesian::marker	PersistentMarkerScope	Where markers are always shown (Vico's `PersistentMarkerScope`): `marker at x`.
+type	cartesian::marker::default	DefaultCartesianMarker	A label of the values at an x, over the layers by default, with an indicator on each value and a guideline down the layers (Vico's `DefaultCartesianMarker`). A label whose background is a shape component of a `MarkerCornerBasedShape` points at them.
+type	cartesian::marker::default	DefaultMarkerValueFormatter	The values, in their colors (Vico's `DefaultValueFormatter`): a line's points' y-values; a stack's sum and its columns' values; a candle's four prices (its closing alone among others).
+type	cartesian::marker::default	LabelPosition	Where the label goes (Vico's `DefaultCartesianMarker.LabelPosition`): over the layers, under them, at the topmost point (under it where there is no room over it), over it, or under the lowest.
+type	cartesian::marker::default	MarkerValueFormatter	What the label says (Vico's `fun interface DefaultCartesianMarker.ValueFormatter`): `DefaultCartesianMarker.ValueFormatter.default`, or any closure `(context, targets) -> text` (a `String`, an `AnnotatedString`).
+type	cartesian::scroll	AbsoluteScroll	A place to scroll to (Vico's `fun interface Scroll.Absolute`): the scroll value there (px), or any closure `(context, layerDimensions, bounds, maxValue) -> Float`.
+type	cartesian::scroll	AutoScrollCondition	When a change of the data scrolls the chart (Vico's `fun interface AutoScrollCondition`): `AutoScrollCondition.Never`, `AutoScrollCondition.OnModelGrowth`, or any closure `(oldModel, newModel) -> bool`.
+type	cartesian::scroll	EndScroll	The content's end (Vico's `Scroll.Absolute.End`).
+type	cartesian::scroll	IntoScroll	What `VicoScrollState.scroll` and `VicoScrollState.animateScroll` take: any scroll, a place (`Rc<dyn AbsoluteScroll>`, `Scroll.Absolute.End`) or a distance (`Rc<dyn RelativeScroll>`) as Kotlin's `Scroll.Absolute` and `Scroll.Relative` are scrolls.
+type	cartesian::scroll	NeverAutoScroll	Never (Vico's `AutoScrollCondition.Never`).
+type	cartesian::scroll	OnModelGrowthAutoScroll	Where there are more layers' models than before, or the data is wider (Vico's `AutoScrollCondition.OnModelGrowth`).
+type	cartesian::scroll	RelativeScroll	A distance to scroll by (Vico's `fun interface Scroll.Relative`): px, or any closure `(context, layerDimensions, bounds, maxValue) -> Float`.
+type	cartesian::scroll	Scroll	Where to scroll (Vico's `sealed interface Scroll`): to a place (`AbsoluteScroll`: `Scroll.Absolute.Start`, `Scroll.Absolute.End`, `Scroll.Absolute.pixels`, `Scroll.Absolute.x`) or by a distance (`RelativeScroll`: `Scroll.Relative.pixels`, `Scroll.Relative.x`). An app's own of either is given as such (`Rc<dyn AbsoluteScroll>`, `Rc<dyn RelativeScroll>`: both are scrolls).
+type	cartesian::scroll	StartScroll	The content's start (Vico's `Scroll.Absolute.Start`).
+type	cartesian::scroll	VicoScrollState	A chart's scroll (Vico's `VicoScrollState`): `rememberVicoScrollState`. Its value is how far (px) the content is scrolled from its start, negative right to left. Dragging and flinging scroll it where it is enabled, the mouse too; `scroll` and `animateScroll` from code. Clones are the same state.
+type	cartesian::zoom	ContentZoom	All of the content in view (Vico's `Zoom.Content`).
+type	cartesian::zoom	VicoZoomState	A chart's zoom factor (Vico's `VicoZoomState`): `rememberVicoZoomState`. Pinches and the mouse wheel zoom it where it is enabled and the chart scrolls; `zoom` and `animateZoom` from code. Clones are the same state.
+type	cartesian::zoom	Zoom	A chart's zoom factor (Vico's `fun interface Zoom`): `Zoom.Content`, `Zoom.fixed`, `Zoom.x`, `Zoom.min`, `Zoom.max`, or any closure `(context, layerDimensions, bounds) -> Float`, the dimensions as they are unzoomed.
+type	common	ExtraStore	Values a chart keeps beside its data, by key (Vico's `ExtraStore`, and its `MutableExtraStore`): what a transaction's `extras` gave, read back by the chart's providers and formatters. Cloning is cheap.
+type	common	ExtraStoreKey	What an `ExtraStore` keeps a value by (Vico's `ExtraStore.Key<T>`): each one made is another key, its copies the same.
+type	common	PositionHorizontal	Where something goes beside a point, across (Vico's `Position.Horizontal`).
+type	common	PositionVertical	Where something goes beside a point, up and down (Vico's `Position.Vertical`).
+type	common	VicoFill	A component's paint (Vico's `Fill`): a color, or a brush. In Rust `Fill` too; by this name in the prelude, beside Compose's `Fill` (the draw style).
+type	common	VicoInsets	Space around something (Vico's `Insets`): start and end follow the layout direction. In Rust `Insets` too; by this name in the prelude, beside the window insets' `Insets`.
+type	common::component	Component	Something drawn in a rect (Vico's `Component`): a `ShapeComponent`, a `LineComponent`, or an app's own.
+type	common::component	LineComponent	A `ShapeComponent` drawn as a line `thickness` thick (Vico's `LineComponent`): an axis's line, a column.
+type	common::component	ShapeComponent	A shape filled (and stroked) within margins, over its shadows (Vico's `ShapeComponent`).
+type	common::context	DrawingContext	What drawing has besides (Vico's `DrawingContext`): the `DrawScope` of the chart's canvas.
+type	common::context	MeasuringContext	What measuring has (Vico's `MeasuringContext`): the canvas's size (px), the density and layout direction, what lays text out, the chart's extras. Its `Density`'s members are its own.
+type	common::dashed_shape	DashedShape	A shape cut into dashes along its longer side (Vico's `DashedShape`): the axes' guidelines by default.
+type	common::dashed_shape	DashedShapeFitStrategy	How a `DashedShape`'s dashes fit its length (Vico's `DashedShape.FitStrategy`).
+type	common::legend	AdditionScope	What adds elements to a collection (Vico's `fun interface AdditionScope<E>`): a legend's items are added with it.
+type	common::legend	HorizontalLegend	Its items in lines (Vico's `HorizontalLegend`): one after another, on the next line where they don't fit.
+type	common::legend	LayeredComponent	Two components on one another (Vico's `LayeredComponent`): `back`, and `front` within `padding` of it.
+type	common::legend	Legend	What draws a legend (Vico's `Legend`): `rememberHorizontalLegend`, `rememberVerticalLegend`, or an app's own. A chart asks for its height for the canvas's width, gives it its bounds under the chart, and draws it.
+type	common::legend	LegendItem	A legend's item (Vico's `LegendItem`): an icon and its label.
+type	common::legend	VerticalLegend	Its items one under another (Vico's `VerticalLegend`).
+type	common::marker_shape	MarkerCornerBasedShape	`base` with a tick `tickSize` long on one side (Vico's `MarkerCornerBasedShape`): a `DefaultCartesianMarker`'s label in a shape component of it points at the values, the tick at `tickX` from its middle, on the side `tickPosition` says (the marker sets both as it draws).
+type	common::marker_shape	MarkerTickPosition	Which side of the shape its tick is on (Vico's `MarkerCornerBasedShape.MarkerTickPosition`).
+type	common::same_value	SameValue	How the values of Vico's interfaces compare: the built-in ones by type and value (Kotlin's data classes), an app's own only with themselves. (No name outside the crate: the interfaces' hidden members only.)
+type	common::text_component	MinWidth	The least width of a `TextComponent` (Vico's `TextComponent.MinWidth`): `TextComponent.MinWidth.fixed`, as wide as a text (`TextComponent.MinWidth.text`), or an app's own.
+type	common::text_component	TextComponent	Text drawn beside a point (Vico's `TextComponent`): its style, lines, overflow, margins, padding and background.
+type	common::theme	CandlestickCartesianLayerColors	The colors of a candlestick layer's candles (Vico's `VicoTheme.CandlestickCartesianLayerColors`).
+type	common::theme	VicoTheme	The colors charts have by default (Vico's `VicoTheme`): their layers' (each series the next one), the axes' lines, ticks and guidelines, their labels.
+type	pie::chart	FillPieSize	As large as the room (Vico's `PieSize.Outer.Fill`).
+type	pie::chart	PieChart	A pie chart (Vico's `PieChart`): `rememberPieChart`; a `PieChartHost` shows it with data. Cloning is cheap.
+type	pie::chart	PieChartDrawingContext	What drawing one has (Vico's `PieChartDrawingContext`): where the chart is, and the measuring context's members.
+type	pie::chart	PieChartMeasuringContext	What measuring a pie chart has (Vico's `PieChartMeasuringContext`): its data and the `MeasuringContext`'s members.
+type	pie::chart	PieChartSlice	How a slice looks (Vico's `PieChart.Slice`): its fill, its outline, how far it is moved out from the center, its label.
+type	pie::chart	PieChartSliceLabel	A slice's label (Vico's `PieChart.SliceLabel`): in the slice (`PieChart.SliceLabel.Inside`), or out of the pie, a line to it (`PieChart.SliceLabel.Outside`).
+type	pie::chart	PieChartSliceProvider	Which slice a value has (Vico's `fun interface PieChart.SliceProvider`): by its place (`PieChart.SliceProvider.series`), or any closure `(entry, index, extras) -> PieChart.Slice`.
+type	pie::chart	PieSize	How large a pie is (Vico's `PieSize`): its radius in the room it has.
+type	pie::chart	PieSizeInner	Its hole's size (Vico's `PieSize.Inner`): none (`ZeroPieSize`, `PieSize.Inner.Zero`), `PieSize.Inner.fixed`.
+type	pie::chart	PieSizeOuter	The pie's outer size (Vico's `PieSize.Outer`): `FillPieSize` (as large as it fits), `PieSize.Outer.fixed`.
+type	pie::chart	ZeroPieSize	No hole (Vico's `PieSize.Inner.Zero`).
+type	pie::host	PieRotationState	How far a pie is turned (Vico's `PieRotationState`): `rememberPieRotationState`. Where rotation is enabled, dragging the slices around turns it, and a fling keeps it turning. Clones are the same state.
+type	pie::model	PieChartModel	A pie chart's data (Vico's `PieChartModel`): its values and the extras. Cloning is cheap.
+type	pie::model	PieChartModelBuilder	What a transaction's `pieModel` adds the values with (Vico's `PieChartModel.Builder`).
+type	pie::model	PieChartModelEntry	A slice's value (Vico's `PieChartModel.Entry`). Nonnegative.
+type	pie::model	PieChartModelPartial	A model without its extras (Vico's `PieChartModel.Partial`).
+type	pie::model	PieChartModelProducer	What gives a pie chart its data (Vico's `PieChartModelProducer`): each transaction the whole of it. Clones are the same producer.
+type	pie::model	PieChartModelTransaction	What a transaction sets (Vico's `PieChartModelProducer.Transaction`): the values and extras.
+type	pie::model	PieValueFormatter	What a slice's label says (Vico's `fun interface PieValueFormatter`): `ValuePieValueFormatter` (the value), or any closure `(context, value, index) -> text` (a `String`, an `AnnotatedString`).
+type	pie::model	ValuePieValueFormatter	The value, two decimals at most (Vico's `PieValueFormatter.Value`).

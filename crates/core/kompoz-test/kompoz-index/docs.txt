@@ -1,0 +1,244 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_test's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_test
+doc	input		EVENT_PERIOD_MILLIS	The time between two events of a gesture, ms (Compose's `InputDispatcher.eventPeriodMillis`).
+doc			FRAME_NANOS	One frame of virtual time (Compose's test clock: 16 ms).
+doc	input		advance_event_time	Moves the event clock on (the next event comes that much later).
+doc		KompozTestRule	advance_frame	Advances virtual time by one frame and runs it; a difference the layout check or the keep check found fails.
+doc		KompozTestRule	advance_time_by	Runs frames for `millis` of virtual time, rounded up to whole frames (the clock's `advanceTimeBy`).
+doc		MainClock	advance_time_by	Advances by `milliseconds` (Compose's `advanceTimeBy`): rounded up to whole frames, each run; with `ignoreFrameDuration`, exactly by `milliseconds` — the frames due on the way run, then the coroutine timers due by its end without a frame.
+doc		MainClock	advance_time_by_frame	Advances by exactly one frame (Compose's `advanceTimeByFrame`).
+doc		MainClock	advance_time_until	Advances frame by frame until `condition` holds (Compose's `advanceTimeUntil`); panics with a `KompozTimeoutException` after `timeoutMillis` of virtual time.
+doc		KompozTestRule	all_nodes	The nodes of every window's tree (the host's, its popups'), merged or not, once the host is idle (Compose's test owner's `getAllSemanticsNodes`: its `getRoots` waits for idle first, unless in `runWithoutImplicitWait`). Every finder's fetch and every assertion goes through it: what they see is the UI settled as `waitForIdle` leaves it — to check a state mid-animation, turn the clock's `autoAdvance` off and step it.
+doc	matcher	SemanticsMatcher	and	Both (Compose's `and`).
+doc	input	MouseInjectionScope	animate_move_along	The cursor along `curve` in `durationMillis`, a move each event period (Compose's `animateMoveAlong`).
+doc	input	MouseInjectionScope	animate_move_by	The cursor by `delta`, 300 ms by default (Compose's `animateMoveBy`).
+doc	input	MouseInjectionScope	animate_move_to	The cursor to `position`, 300 ms by default.
+doc	input	MouseInjectionScope	animate_move_to_with	The cursor to `position` in `durationMillis` (Compose's `animateMoveTo`).
+doc	recording	RecordingCanvas	anti_aliased	Whether drawing is anti-aliased now.
+doc	interaction	SemanticsNodeInteraction	assert	Asserts `matcher` holds for the node (Compose's `assert`).
+doc	interaction	SemanticsNodeInteractionCollection	assert_all	Asserts `matcher` holds for each of them (Compose's `assertAll`).
+doc	interaction	SemanticsNodeInteractionCollection	assert_any	Asserts `matcher` holds for one of them at least (Compose's `assertAny`).
+doc	interaction	SemanticsNodeInteraction	assert_content_description_contains	One of its content descriptions is `value` (Compose's `assertContentDescriptionContains(value)`).
+doc	interaction	SemanticsNodeInteraction	assert_content_description_contains_with	One of its content descriptions is `value` (or contains it) (Compose's `assertContentDescriptionContains`).
+doc	interaction	SemanticsNodeInteraction	assert_content_description_equals	Its content descriptions are exactly `values` (Compose's `assertContentDescriptionEquals`).
+doc	interaction	SemanticsNodeInteractionCollection	assert_count_equals	Asserts there are `expected` (Compose's `assertCountEquals`).
+doc	interaction	SemanticsNodeInteraction	assert_is_displayed	Asserts it is displayed (Compose's `assertIsDisplayed`): in the window and not clipped away.
+doc	interaction	SemanticsNodeInteraction	assert_is_not_displayed	Asserts it is not (fully) displayed (Compose's `assertIsNotDisplayed`).
+doc	interaction	SemanticsNodeInteraction	assert_position_in_root_is_equal_to	Its top left in the root is (`left`, `top`) dp (Compose's `assertPositionInRootIsEqualTo`).
+doc	interaction	SemanticsNodeInteraction	assert_text_contains	One of its texts is `value` (Compose's `assertTextContains(value)`).
+doc	interaction	SemanticsNodeInteraction	assert_text_contains_with	One of its texts is `value` (or contains it, with `substring`) (Compose's `assertTextContains`).
+doc	interaction	SemanticsNodeInteraction	assert_text_equals	Its texts (and its field's shown text) are exactly `values` (Compose's `assertTextEquals(vararg values)`).
+doc	interaction	SemanticsNodeInteraction	assert_text_equals_with	Its texts (and its field's shown text) are exactly `values` (Compose's `assertTextEquals`).
+doc	interaction	SemanticsNodeInteraction	assert_touch_height_is_equal_to	Its touch bounds' height is `expected` (dp) (Compose's `assertTouchHeightIsEqualTo`).
+doc	interaction	SemanticsNodeInteraction	assert_touch_width_is_equal_to	Its touch bounds' width is `expected` (dp) (Compose's `assertTouchWidthIsEqualTo`).
+doc	interaction	SemanticsNodeInteraction	assert_value_equals	Its state description is `value` (Compose's `assertValueEquals`).
+doc	interaction	SemanticsNodeInteraction	assert_width_is_equal_to	Its width is `expected` (dp), within half a dp (Compose's `assertWidthIsEqualTo`).
+doc		MainClock	auto_advance	Whether waiting for idle advances it (Compose's `autoAdvance`, true by default).
+doc	recording	RecordingCanvas	blend	The blend mode in effect.
+doc	input	TouchInjectionScope	cancel	The gesture is cancelled an event period on (Compose's `cancel()`).
+doc	input	MouseInjectionScope	cancel_after	The mouse gesture is cancelled `delayMillis` on (Compose's `cancel`).
+doc	input	TouchInjectionScope	cancel_after	The gesture is cancelled `delayMillis` on (Compose's `cancel`).
+doc	input	MouseInjectionScope	click	A click at the center with the primary button by default.
+doc	input	TouchInjectionScope	click	A click at the center by default (Compose's `click`).
+doc	input	MouseInjectionScope	click_with	A press and, 60 ms on, a release of `button` at `position` (Compose's `click`).
+doc	input	TouchInjectionScope	click_with	A down, a move an event period on (where it is), an up (Compose's `click(position)`).
+doc			create_kompoz_rule	Compose's `createComposeRule()`: a rule with nothing composed yet (`KompozTestRule.empty`), its content given by `setContent` — what a test written in Kotlin's syntax starts with.
+doc	input	MouseInjectionScope	current_position	Where the cursor is, local to the node (Compose's `currentPosition`).
+doc	input	TouchInjectionScope	current_position	Where the pointer is (local to the node), if it is down (Compose's `currentPosition`).
+doc		MainClock	current_time	The virtual time, in milliseconds (Compose's `currentTime`).
+doc		KompozTestRule	density	The host's density.
+doc	interaction	SemanticsNodeInteraction	description	Its selector's description.
+doc	input	TouchInjectionScope	double_click	A double click, half way between the double tap minimum and timeout by default (Compose's `doubleClick`).
+doc	input	MouseInjectionScope	double_click_with	Two clicks the default double tap delay apart (Compose's `doubleClick`).
+doc	input	TouchInjectionScope	double_click_with	Two clicks `delayMillis` apart, between the double tap minimum and timeout (Compose's `doubleClick`).
+doc	input	TouchInjectionScope	down	Pointer 0 goes down at `position` (Compose's `down(position)`).
+doc	input	TouchInjectionScope	down_pointer	A pointer goes down (Compose's `down(pointerId, position)`): it mustn't be down already.
+doc	input	MouseInjectionScope	drag_and_drop_with	Presses `button` at `start`, moves to `end`, lets go (Compose's `dragAndDrop`).
+doc		KompozTestRule	draw	What the host draws now, recorded.
+doc		KompozTestRule	drawn_texts	The texts the host draws now, in order.
+doc	recording	RecordedElevationShadow	elevation	How high (a flat one's).
+doc		KompozTestRule	empty	A rule with nothing composed yet, in a 400 by 800 viewport (Compose's `createComposeRule()`): its clock can be set up first (`mainClock().setAutoAdvance(false)`), then `setContent` composes.
+doc		KompozTestRule	empty_with_viewport	The same in a viewport of `viewport` px.
+doc	input	MouseInjectionScope	enter	The cursor comes over the window, where it is by default.
+doc	input	MouseInjectionScope	enter_with	The cursor comes over the window at `position` `delayMillis` on (Compose's `enter`).
+doc	input		event_period_millis	The time between two events, ms.
+doc	interaction	SemanticsNodeInteraction	exists	Whether exactly one node matches.
+doc	input	MouseInjectionScope	exit	The cursor leaves the window, from where it is by default.
+doc	input	MouseInjectionScope	exit_with	The cursor leaves the window from `position` `delayMillis` on (Compose's `exit`).
+doc	matcher	SemanticsMatcher	expect_value	`key` set to `expected` (Compose's `expectValue`).
+doc	interaction	SemanticsNodeInteraction	fetch_semantics_node	The node, or why there isn't exactly one (Compose's `fetchSemanticsNode`).
+doc	interaction	SemanticsNodeInteractionCollection	fetch_semantics_nodes	The nodes (Compose's `fetchSemanticsNodes`).
+doc	interaction	SemanticsNodeInteractionCollection	filter	Those `matcher` matches (Compose's `filter`).
+doc	interaction	SemanticsNodeInteractionCollection	filter_to_one	The one `matcher` matches (Compose's `filterToOne`).
+doc	recording	RecordingCanvas	filtered	A color as the filters in effect make it (the innermost first): what a backend would show.
+doc	interaction	SemanticsNodeInteractionCollection	get	The one at `index` (Compose's `get`, its `[index]`).
+doc	interaction	SemanticsNodeInteraction	get_bounds_in_root	Its bounds in the root, cut by clipping layers (Compose's `getBoundsInRoot`), px.
+doc	interaction	SemanticsNodeInteraction	get_touch_bounds_in_root	The bounds a touch hits it in, in the root (Compose's `SemanticsNode.touchBoundsInRoot`), px: a node taking clicks grown to the minimum touch target (48 dp).
+doc	interaction	SemanticsNodeInteraction	get_unclipped_bounds_in_root	Its bounds in the root, not cut by clipping layers (Compose's `getUnclippedBoundsInRoot`), px.
+doc	matcher		has_content_description	A content description equal to `value` (or containing it, with `substring`) (Compose's `hasContentDescription`).
+doc	matcher		has_content_description_exactly	Exactly these content descriptions, in any order (Compose's `hasContentDescriptionExactly`).
+doc	matcher		has_role	What the node is (KompozR's: Compose's tests use `expectValue(Role, …)`).
+doc	matcher		has_text	A text (or a field's input or shown text) equal to `text`, or containing it with `substring` (Compose's `hasText`).
+doc	matcher		has_text_exactly	Exactly these texts (and the shown field text, with `includeEditableText`), in any order (Compose's `hasTextExactly`).
+doc	interaction	SemanticsNodeInteraction	is_displayed	Whether it is displayed (Compose's `isDisplayed`): its layout and those above it placed, its bounds in the window (cut by clips and the window) not empty.
+doc	matcher		is_enabled	Not disabled (Compose's `isEnabled`).
+doc	matcher		is_focusable	Has a focused state (a focusable).
+doc	input	MouseInjectionScope	is_key_down	Whether `key` is held (pressed here, or left down by a `performKeyInput` before).
+doc	interaction	SemanticsNodeInteraction	is_not_displayed	Whether it is not displayed fully (Compose's `isNotDisplayed`).
+doc	matcher		is_root	A root (of the host's window or of a popup).
+doc	matcher		is_selectable	Has a selected state.
+doc	matcher		is_toggleable	Has a toggleable state.
+doc	input	KeyInjectionScope	key_down	Presses `key` (Compose's `keyDown`); panics if it is down already. A lock key toggles its lock.
+doc	input	MouseInjectionScope	key_down	Presses `key` (a modifier: `Key.CtrlLeft`, `Key.ShiftLeft`, …); panics if it is down already.
+doc	matcher	SemanticsMatcher	key_is_defined	`key` set (Compose's `keyIsDefined`).
+param	key	set (Compose's `keyIsDefined`)
+doc	matcher	SemanticsMatcher	key_not_defined	`key` not set (Compose's `keyNotDefined`).
+param	key	not set (Compose's `keyNotDefined`)
+doc	input	KeyInjectionScope	key_up	Lets go of `key` (Compose's `keyUp`); panics if it isn't down.
+doc	input	MouseInjectionScope	key_up	Lets go of `key`; panics if it isn't down.
+doc	interaction	SemanticsNodeInteraction	layout_node	The layout node it is.
+doc	interaction	SemanticsNodeInteractionCollection	len	How many there are.
+doc	input	TouchInjectionScope	long_click	A long click: the long press timeout and 100 ms more by default (Compose's `longClick`).
+doc	input	MouseInjectionScope	long_click_with	Pressed for the long press timeout and 100 ms more (Compose's `longClick`).
+doc	input	TouchInjectionScope	long_click_with	Held still for `durationMillis`, at least the long press timeout (Compose's `longClick`).
+doc	interaction	SemanticsSelector	map	Selects from `nodes` (Compose's `map`); panics if a step needing one node got another count.
+doc	input	TouchInjectionScope	move	The pointers' moves, `delayMillis` after the last event: one event of all of them (Compose's `move`).
+doc	input	TouchInjectionScope	move_by	Pointer 0 moves by `delta` an event period on (Compose's `moveBy(delta)`).
+doc	input	TouchInjectionScope	move_by_pointer	A pointer moves by `delta` `delayMillis` on.
+doc	input	MouseInjectionScope	move_by_with	The cursor moves by `delta` (Compose's `moveBy`).
+doc	input	MouseInjectionScope	move_to	The cursor moves an event period on.
+doc	input	TouchInjectionScope	move_to	Pointer 0 moves to `position` an event period on (Compose's `moveTo(position)`).
+doc	input	TouchInjectionScope	move_to_pointer	A pointer moves to `position` `delayMillis` on (Compose's `moveTo(pointerId, position, delayMillis)`).
+doc	input	MouseInjectionScope	move_to_with	The cursor moves to `position` `delayMillis` on (Compose's `moveTo`).
+doc	input	TouchInjectionScope	multi_touch_swipe	Pointers 0, 1, … along `curves` at once (Compose's `multiTouchSwipe`).
+doc		KompozTestRule	new	A rule composing `content` in a 400 by 800 viewport, run until idle.
+doc	interaction	SemanticsSelector	of	The nodes `matcher` matches.
+doc		KompozTestRule	on_all_nodes	The nodes `matcher` matches (Compose's `onAllNodes(matcher, useUnmergedTree)`).
+doc		KompozTestRule	on_all_nodes_with	The nodes `matcher` matches (Compose's `onAllNodes`).
+doc		KompozTestRule	on_all_nodes_with_content_description	The nodes with a content description `label` (Compose's `onAllNodesWithContentDescription`).
+doc		KompozTestRule	on_all_nodes_with_tag	The nodes whose test tag is `tag` (Compose's `onAllNodesWithTag`).
+doc		KompozTestRule	on_all_nodes_with_text	The nodes with a text `text` (Compose's `onAllNodesWithText`).
+doc	interaction	SemanticsNodeInteraction	on_ancestors	The nodes above it, nearest first (Compose's `onAncestors`).
+doc	interaction	SemanticsNodeInteraction	on_child	Its only child (Compose's `onChild`).
+doc	interaction	SemanticsNodeInteraction	on_child_at	Its child at `index` (Compose's `onChildAt`).
+doc	interaction	SemanticsNodeInteraction	on_children	Its children (Compose's `onChildren`).
+doc	interaction	SemanticsNodeInteractionCollection	on_first	The first (Compose's `onFirst`).
+doc	interaction	SemanticsNodeInteractionCollection	on_last	The last (Compose's `onLast`).
+doc		KompozTestRule	on_node	The one node `matcher` matches (Compose's `onNode(matcher, useUnmergedTree)`).
+doc		KompozTestRule	on_node_with	The one node `matcher` matches (Compose's `onNode`), in the merged tree (or the unmerged one).
+doc		KompozTestRule	on_node_with_content_description	The node with a content description `label` (Compose's `onNodeWithContentDescription`).
+doc		KompozTestRule	on_node_with_tag	The node whose test tag is `tag` (Compose's `onNodeWithTag`).
+doc		KompozTestRule	on_node_with_tag_unmerged	The node whose test tag is `tag`, in the unmerged tree.
+doc		KompozTestRule	on_node_with_text	The node with a text `text` (or containing it, with `substring`) (Compose's `onNodeWithText`).
+doc	interaction	SemanticsNodeInteraction	on_parent	Its parent (Compose's `onParent`).
+doc		KompozTestRule	on_root	The root of the host's window (Compose's `onRoot`; with a popup shown there are several roots: use `onAllNodes(isRoot())`).
+doc	interaction	SemanticsNodeInteraction	on_sibling	Its only sibling (Compose's `onSibling`).
+doc	interaction	SemanticsNodeInteraction	on_siblings	Its siblings (Compose's `onSiblings`).
+doc			on_the_ui_thread	Runs `test` on the tests' UI thread — one thread of its own, made the UI thread as it starts — and waits for it, a panic in it this test's (KompozR's): for tests on Rust's default harness, which runs them on threads side by side, each a UI thread of its own were it to compose there — which KompozR refuses (a warning; a panic in debug builds: there is one UI thread). The tests given to it run one after the other, as the UI runs; a test file of `harness = false` (`runTests`) needs none of it.
+doc	matcher	SemanticsMatcher	or	Either (Compose's `or`).
+doc	input		percent_offset	A fraction of the size from the top left (Compose's `percentOffset`).
+doc	interaction	SemanticsNodeInteraction	perform_click	Clicks it: a finger tap at its center (Compose's `performClick` on Android: `performTouchInput { click() }`), then the rule run until idle.
+doc	interaction	SemanticsNodeInteraction	perform_custom_accessibility_action_with_label	Performs its custom accessibility action labelled `label` (Compose's `performCustomAccessibilityActionWithLabel`).
+doc	text_actions	SemanticsNodeInteraction	perform_ime_action	Performs the node's keyboard action (Compose's `performImeAction`: its PerformImeAction action, the node focused). Panics if it has none, its action is the default one, or the action says it didn't run.
+doc	input	SemanticsNodeInteraction	perform_key_input	Injects key input (Compose's `performKeyInput`): `block` queues it, then it is sent to the host (the focused path).
+doc	input	SemanticsNodeInteraction	perform_key_press	Sends `event` to the host the node is in (Compose's `performKeyPress`); whether it was taken.
+doc	input	SemanticsNodeInteraction	perform_mouse_input	Injects mouse input on the node (Compose's `performMouseInput`).
+doc	interaction	SemanticsNodeInteraction	perform_scroll_to	Scrolls it into view through the closest scrollable above it, by its `ScrollBy` action: just far enough to show its far side, again until it shows (Compose's `performScrollTo`), the rule run until idle each time. Panics if nothing above it scrolls.
+doc	interaction	SemanticsNodeInteraction	perform_scroll_to_index	Scrolls this lazy layout to its item `index` by its `ScrollToIndex` action (Compose's `performScrollToIndex`).
+doc	interaction	SemanticsNodeInteraction	perform_scroll_to_key	Scrolls this lazy layout to the item of `key` by its `IndexForKey` and `ScrollToIndex` (Compose's `performScrollToKey`).
+doc	interaction	SemanticsNodeInteraction	perform_scroll_to_node	Scrolls this scrollable until a node below it matching `matcher` shows (Compose's `performScrollToNode`): to that node if it is there (composed), else, a lazy layout, from its start a viewport at a time until it is. Panics if there is none.
+doc	interaction	SemanticsNodeInteraction	perform_semantics_action	Performs its action `key` (one taking nothing) (Compose's `performSemanticsAction(key)`), the rule run until idle. Panics if it has none.
+doc	interaction	SemanticsNodeInteraction	perform_semantics_action_with	Performs its action `key` through `invocation`, which calls it with what it takes (Compose's `performSemanticsAction(key, invocation)`), the rule run until idle.
+doc	text_actions	SemanticsNodeInteraction	perform_text_clearance	Clears the node's text (Compose's `performTextClearance`).
+doc	text_actions	SemanticsNodeInteraction	perform_text_input	Types `text` at the caret, in place of the selection (Compose's `performTextInput`: the node focused, its InsertTextAtCursor action), the rule run until idle.
+doc	text_actions	SemanticsNodeInteraction	perform_text_input_selection	Selects `selection` of the node's text — of its original text if `relativeToOriginalText`, else of the text it shows (Compose's `performTextInputSelection`: its SetSelection action, the node focused).
+doc	text_actions	SemanticsNodeInteraction	perform_text_replacement	Replaces the node's text with `text` (Compose's `performTextReplacement`: its SetText action).
+doc	input	SemanticsNodeInteraction	perform_touch_input	Injects a finger gesture on the node (Compose's `performTouchInput`): `block` queues it, then it is sent.
+doc	input	TouchInjectionScope	pinch	A pinch, 400 ms by default.
+doc	input	TouchInjectionScope	pinch_with	Two pointers from `start0` and `start1` to `end0` and `end1` (Compose's `pinch`).
+doc	interaction	SemanticsNodeInteraction	position_in_root	Its position in the root, px.
+doc	input	MouseInjectionScope	press	Presses a button, the primary one by default (Compose's `press`).
+doc	input	MouseInjectionScope	press_button	Presses `button` where the cursor is (Compose's `press`).
+doc	input	KeyInjectionScope	press_key	Presses `key` and lets go after `pressDurationMillis` (Compose's `pressKey(key, pressDurationMillis = 50)`).
+doc	input	KeyInjectionScope	press_key_for	Presses `key`, holds it `pressDurationMillis`, lets go (Compose's `pressKey`).
+doc	interaction		print_node	A node and its subtree to `maxDepth` printed (Compose's `SemanticsNode.printToString`).
+doc	interaction		print_nodes	Nodes printed, numbered if several (Compose's `Collection<SemanticsNode>.printToString`).
+doc	interaction	SemanticsNodeInteraction	print_to_log	The same to the log (Compose's `printToLog(tag)`).
+doc	interaction	SemanticsNodeInteractionCollection	print_to_log	The same to the log (stderr) under `tag`.
+doc	interaction	SemanticsNodeInteraction	print_to_log_depth	The same, printed to the log (stderr) under `tag` (Compose's `printToLog`).
+doc	interaction	SemanticsNodeInteraction	print_to_string	It and its whole subtree printed (Compose's `printToString()`).
+doc	interaction	SemanticsNodeInteractionCollection	print_to_string	Them printed to `maxDepth` (Compose's `printToString(maxDepth = 0)`).
+doc	interaction	SemanticsNodeInteraction	print_to_string_depth	It and its subtree to `maxDepth` printed (Compose's `printToString`).
+doc	input	MouseInjectionScope	release	Lets go of a button, the primary one by default.
+doc	input	MouseInjectionScope	release_button	Lets go of `button` (Compose's `release`).
+doc	interaction	SemanticsNodeInteraction	request_focus	Asks for the focus through its `RequestFocus` action (Compose's `requestFocus`).
+doc	input		right	The last pixel's x (Compose's `right`: width - 1).
+doc	input	MouseInjectionScope	right_click	A click of the secondary button (Compose's `rightClick`).
+doc		MainClock	run_current	Runs what is due at the current time, the clock not moving (Compose's `runCurrent`, its test scheduler's `mainClock.scheduler.runCurrent()`): the coroutines launched or resumed since (launched by the test: queued on the dispatcher, as Kotlin's `launch` dispatches them), what they change composed and laid out.
+doc		KompozTestRule	run_on_idle	Runs `action` once the host is idle, giving its value (Compose's `runOnIdle`).
+doc			run_tests	Runs the tests of a `harness = false` test program one after the other on this thread, made the UI thread: those the program's arguments name (all without any), each under a deadline — one still running past it ends the program, saying which test it was and where every thread stood (`runner`'s rules); exits with 1 if one failed.
+doc		KompozTestRule	run_without_implicit_wait	Runs `block` with the finders and assertions not waiting for idle (Compose's `runWithoutImplicitWait`): they see the tree as it is now.
+doc	input	MouseInjectionScope	scroll	The vertical wheel by default.
+doc	input	MouseInjectionScope	scroll_offset	Both wheels at once (Compose's `scroll(offset)`).
+doc	input	MouseInjectionScope	scroll_with	The wheel turned by `delta` notches (down or right positive: Compose's `scroll(delta, scrollWheel)`; a notch scrolls 64 dp, as on Android).
+doc		MainClock	set_auto_advance	Lets waiting for idle advance it, or not (Compose's `autoAdvance =`): off, infinite animations run, and waiting for idle runs only what is due at the current time.
+doc		KompozTestRule	set_content	Composes `content` instead, run until idle.
+doc		KompozTestRule	set_keep_check	Turns the keep check off (a test that counts draws: the check draws everything twice more each frame) or on.
+doc		KompozTestRule	set_layout_check	Turns the layout check off (a test that counts measurements: the check measures everything once more) or on.
+doc		KompozTestRule	set_lifecycle_state	Moves the app's lifecycle (the host's, LocalLifecycleOwner's outside a navigation entry) to `state`, its observers told at once: what the platform does as the window goes to the background and back. The rule's host starts resumed.
+doc	input		shortcut_modifier	The modifier the platform's shortcuts are pressed with: Cmd on macOS, Ctrl elsewhere — what copy, cut, paste, select all and undo take in its key mapping (`platformDefaultKeyMapping`).
+doc	input	MouseInjectionScope	smooth_scroll_with	The wheel turned `scrollAmount` in steps over `durationMillis` (Compose's `smoothScroll`).
+doc	input	TouchInjectionScope	swipe	A swipe, 200 ms by default.
+doc	input	TouchInjectionScope	swipe_along	Along `curve` (position at each time since the start), a move each event period and at each of `keyTimes` (Compose's `swipe(curve, durationMillis, keyTimes)`).
+doc	input	TouchInjectionScope	swipe_down	Down the middle, top to bottom by default.
+doc	input	TouchInjectionScope	swipe_down_with	Down the middle (Compose's `swipeDown`).
+doc	input	TouchInjectionScope	swipe_left	Leftwards, right to left by default.
+doc	input	TouchInjectionScope	swipe_left_with	Leftwards across the middle (Compose's `swipeLeft`).
+doc	input	TouchInjectionScope	swipe_right	Rightwards, left to right by default.
+doc	input	TouchInjectionScope	swipe_right_with	Rightwards across the middle (Compose's `swipeRight`).
+doc	input	TouchInjectionScope	swipe_up	Up the middle, bottom to top in 200 ms by default.
+doc	input	TouchInjectionScope	swipe_up_with	Up the middle from `startY` to `endY` (Compose's `swipeUp`).
+doc	input	TouchInjectionScope	swipe_with	From `start` to `end` in `durationMillis`, a move each event period (Compose's `swipe`).
+doc	input	TouchInjectionScope	swipe_with_velocity	A swipe ending at `endVelocity` px/s, in the time it takes to reach it from rest by default (Compose's `swipeWithVelocity`: 2 × the distance ÷ the velocity, 200 ms past 100 ms; Kotlin's default of the other parameters, here none).
+doc	input	TouchInjectionScope	swipe_with_velocity_with	From `start` to `end` in `durationMillis`, along a path whose velocity at the end (as a velocity tracker measures it) is `endVelocity` px/s (Compose's `swipeWithVelocity`, its Android path: a quadratic over the last stretch, Lsq2's).
+doc	input	MouseInjectionScope	triple_click_with	Three clicks (Compose's `tripleClick`).
+doc	interaction	SemanticsSelector	try_map	The same, the failure given back.
+doc	input	TouchInjectionScope	up	Pointer 0 goes up (Compose's `up()`).
+doc	input	TouchInjectionScope	up_pointer	A pointer goes up where it is, at once (Compose's `up(pointerId)`).
+doc	input	TouchInjectionScope	update_pointer_by	The same by `delta` (Compose's `updatePointerBy`).
+doc	input	MouseInjectionScope	update_pointer_to	Puts the cursor at `position` without sending anything (Compose's `updatePointerTo`).
+doc	input	TouchInjectionScope	update_pointer_to	Changes where a pointer is without sending anything (Compose's `updatePointerTo`): the next `move` does.
+doc	input		view_configuration	The gesture thresholds where the node was composed.
+doc	input		visible_size	The node's size, px (its bounds in the root, cut by clips).
+doc		KompozTestRule	wait_for_idle	Waits until the host is idle (Compose's `waitForIdle`: its idling strategy's `runUntilIdle` over the ComposeIdlingResource's `isIdleNow`). Each round runs what is due at the current time (Compose's `runCurrent`: applied changes, composition, layout, effects and the coroutines they wake), then — with the clock's `autoAdvance` on — advances it frame by frame, up to 100 frames, while the host has work only a frame does (coroutines awaiting a frame, animations, scopes asking for one: the frame clock's awaiters; changes not yet composed or laid out); it is idle after a round that advanced no frame and left nothing to lay out, twice in a row. Coroutine timers (`delay`) aren't waited for, as Compose's aren't: a test waiting for one advances the clock to it (`mainClock().advanceTimeBy`). Infinite animations are cancelled while `autoAdvance` is on (the rule's `InfiniteAnimationPolicy`), so they never keep it busy. With `autoAdvance` off, a round runs what is due now and lays it out, the clock left where it is.\n\nWork on worker threads (`runInBackground`) is waited for too, in real time: KompozR's own idling resource for its background pool (Compose's tests register theirs). Panics when the host isn't idle after 60 s of real time (Espresso's master idling policy), and when called from inside a frame (a composition, a layout, an effect, a frame callback): Compose's synchronization can't run on the UI thread.
+doc		KompozTestRule	wait_until	Waits until `condition` holds (Compose's `waitUntil`): frame by frame while the clock's `autoAdvance` is on; else what is due runs, the clock still, while the work of other threads (real time) goes on. Panics with a `KompozTimeoutException` after `timeoutMillis` of real time, `conditionDescription` in its message.
+doc	input	KeyInjectionScope	with_key_down	Runs `block` with `key` held (Compose's `withKeyDown`).
+doc	input	MouseInjectionScope	with_key_down	Runs `block` with `key` held: `withKeyDown(Key.CtrlLeft, |m| m.click(…))` is a Ctrl+click.
+doc	input	KeyInjectionScope	with_key_toggled	Runs `block` with `key` toggled (pressed before and after: Compose's `withKeyToggled`).
+doc	input	KeyInjectionScope	with_keys_down	Runs `block` with `keys` held (Compose's `withKeysDown`).
+doc	input	MouseInjectionScope	with_keys_down	Runs `block` with `keys` held (Ctrl and Shift: a Ctrl+Shift+click).
+doc	input	KeyInjectionScope	with_keys_toggled	Runs `block` with `keys` toggled (Compose's `withKeysToggled`).
+doc		KompozTestRule	with_viewport	The same in a viewport of `viewport` px. Text is measured by kompoz-text's fake backend (fixed numbers, independent of fonts) unless the test installs another resolver (`host().setFontFamilyResolver`).
+type		KompozTestRule	Composes content in a headless host and drives it (Compose's ComposeContentTestRule): its viewport (400 by 800 px by default), a virtual clock of 16 ms frames, finders over the semantics tree. The layout check (every settled layout measured again from scratch, which must come out the same) and the keep check (every frame drawn into a display list keeping the nodes that didn't change and into one drawing them all, which must record the same) are on: a difference fails the frame.
+type		KompozTimeoutException	What `waitUntil` and `advanceTimeUntil` panic with when their time runs out (Compose's KompozTimeoutException).
+type		MainClock	The rule's virtual clock (Compose's MainTestClock): frames of 16 ms. While `autoAdvance` is on (the default), waiting for idle (and so every finder) advances it frame by frame while the host has frame work — not to a coroutine's delay —, and the rule's `InfiniteAnimationPolicy` cancels infinite animations (they would never let it be idle); off, it moves only when the test advances it, and infinite animations run.
+type	input	InjectionScope	What both injection scopes have (Compose's InjectionScope): the node's size and the positions on it (local to it), the gesture thresholds, the event clock.
+type	input	KeyInjectionScope	Where `performKeyInput` injects keys (Compose's KeyInjectionScope): keys pressed and let go at the event clock's times, the modifier keys held and the lock keys toggled carried in each event.
+type	input	MouseInjectionScope	Where `performMouseInput` injects mouse input (Compose's MouseInjectionScope): positions local to the node. (stage 19) Modifier keys pressed in it (`keyDown`, `withKeyDown`) are held for the clicks and the wheel's turns after them — Ctrl+click, Shift+click, Ctrl+wheel — as keys a `performKeyInput` left down are.
+type	input	ScrollWheel	A mouse's wheel (Compose's ScrollWheel).
+type	input	TouchInjectionScope	Where `performTouchInput` injects a finger gesture (Compose's TouchInjectionScope): pointers by id (0 unless said), positions local to the node.
+type	interaction	SelectionResult	What a selection came to (Compose's SelectionResult): its nodes, or why none (an index out of range).
+type	interaction	SemanticsNodeInteraction	A node a finder found, to assert about and act on (Compose's SemanticsNodeInteraction): looked up anew each time, so it follows the tree as it changes.
+type	interaction	SemanticsNodeInteractionCollection	The nodes a finder found (Compose's SemanticsNodeInteractionCollection): looked up anew each time.
+type	interaction	SemanticsSelector	A chain of selections from all the nodes (Compose's SemanticsSelector): a matcher's, then children, parent, index… of what the one before selected.
+type	matcher	SemanticsMatcher	A condition on a semantics node, and its description (Compose's SemanticsMatcher). Combined with `and`, `or` and `not` (`!`).
+type	recording	RecordedArc	A `drawArc` call.
+type	recording	RecordedBackdrop	A `drawBackdrop` call.
+type	recording	RecordedClipShape	A `pushClipRoundRect` or `pushClipPath` call: its bounds (where it is), corners, path (around the origin it was clipped at) and op.
+type	recording	RecordedElevationShadow	A `drawElevationShadow` call: the outline's bounds where it is, the outline, the shadow.
+type	recording	RecordedMesh	A `drawVertices` call, with the blend mode and the filters in effect.
+type	recording	RecordedPathShadow	A `drawShadowPath` call (an outline shape's): the outline's bounds where it is.
+type	recording	RecordedShapeShadow	A `drawShadow` call (drop_shadow, inner_shadow): where, its corners, the shadow, and the blend mode it was drawn with.
+type	recording	RecordingCanvas	Records what is drawn: each kind of call in lists tests read, `order` the fills as they came ('r' a rect, 'p' a path, 's' a shadow, 'e' an elevation shadow, 'b' a backdrop, 'v' a mesh), `stack` what was pushed and popped (a layer L l, a clip C c, a transform T t, a translation M m, a color filter F f, a blend mode B b, anti-aliasing A a). Colors are recorded as the filters in effect make them.

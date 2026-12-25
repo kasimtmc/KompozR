@@ -1,0 +1,294 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_navigation3's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_navigation3
+doc	runtime::nav_entry	NavEntry	Content	Composes its content with its key (Compose's `Content()`). Composable: a restartable scope of its own, skipped when the entry is the same.
+doc	ui::scene_ref	AnyScene	Content	Composes its content (Kotlin's `scene.content()`).
+doc	runtime::deeplink::matcher		with_back_stack	This matcher building a back stack when it matches: `backStackBuilder` of its result (Compose's `withBackStack`).
+doc	runtime::deeplink::matcher		mime_type_filter	A filter passing the requests whose mime type extra (`DeepLinkRequest.mimeTypeExtra`) is `mimeType`, case aside.
+doc	runtime::deeplink::request	DeepLinkRequest	from_uri_string	A request of the URI `uri` (its text) and `extras`.
+doc	runtime::deeplink::request	DeepLinkRequest	new	A request of `uri` and `extras`.\n\n**Panics**\n\nWith neither a URI nor extras (Kotlin's `require`: an IllegalArgumentException).
+doc	runtime::deeplink::request	DeepLinkRequest	of_uri	A request of `uri` alone.
+doc	runtime::deeplink::request	DeepLinkRequest	mime_type_extra	`RequestExtras` storing `mimeType` with `DeepLinkRequest.MimeTypeExtrasKey` (`extras.get(DeepLinkRequest.MimeTypeExtrasKey)` reads it).
+doc	runtime::deeplink::uri		DeepLinkUri	A `DeepLinkUri` parsing `uriString` (an RFC 2396-compliant, encoded URI).
+doc	ui::nav_display		LocalNavAnimatedContentScope	The scope of `NavDisplay`'s contents (Compose's `LocalNavAnimatedContentScope`): the `AnimatedContentScope` an entry's content is animated in (shared elements: `Modifier.sharedElement(…, animatedVisibilityScope = LocalNavAnimatedContentScope.current)`). No default: read outside a `NavDisplay`'s entry it panics (an overlay scene's is a scope that doesn't animate).
+doc	runtime::back_stack		NavBackStack	A back stack of `elements` (Compose's constructors `NavBackStack()` and `NavBackStack(vararg elements)`).
+doc	runtime::back_stack	NavBackStack	of_list	A back stack over `base` (Compose's primary constructor: `base` is the list).
+doc	runtime::back_stack		NavBackStackSerializer	The saver of a back stack whose keys `elementSerializer` saves (Compose's `NavBackStackSerializer(elementSerializer)`).
+doc	runtime::back_stack		nav_back_stack_serializer	The saver of a back stack of keys of any type, each saved with its class (Compose's `NavBackStackSerializer < T > Unit`, its element serializer the polymorphic `NavKey`'s: Android's reflection, or the subclasses of `NavKey` in the serializers module of the configuration given to `encodeToSavedState`/`decodeFromSavedState`).
+doc	ui::nav_display		NavDisplay	Shows the back stack `backStack` (Compose's `NavDisplay(backStack, …)`): its keys' entries (made by `entryProvider`, decorated by `entryDecorators`: by default with a saveable state holder's) shown in the scenes `sceneStrategies` calculate (a single pane when none does), decorated by `sceneDecoratorStrategies`, a change of scene animated: a navigation by `transitionSpec`, a pop by `popTransitionSpec`, a predictive back gesture's pop by `predictivePopTransitionSpec` (the scene's metadata, else the entry's, gives others: `NavDisplay`'s keys); entries shared between scenes in `sharedTransitionScope`. Back calls `onBack` (by default the back stack's last key removed, if it is mutable). The back stack must not be empty.
+default	onBack	{ if (backStack is MutableList<T>) backStack.removeLastOrNull() }
+default	sceneStrategies	listOf(SinglePaneSceneStrategy())
+default	transitionSpec	defaultTransitionSpec()
+default	popTransitionSpec	defaultPopTransitionSpec()
+default	predictivePopTransitionSpec	defaultPredictivePopTransitionSpec()
+doc	ui::nav_display		NavDisplayOfEntries	Shows `entries` (Compose's `NavDisplay(entries, …)`): what `NavDisplay` does with entries made already (by `rememberDecoratedNavEntries`, with their states: back stacks switched, each with its decorators' states, or concatenated). Back calls `onBack`. The entries must not be empty.
+default	sceneStrategies	listOf(SinglePaneSceneStrategy())
+default	transitionSpec	defaultTransitionSpec()
+default	popTransitionSpec	defaultPopTransitionSpec()
+default	predictivePopTransitionSpec	defaultPredictivePopTransitionSpec()
+doc	ui::nav_display		NavDisplayOfSceneState	Shows `sceneState` (Compose's `NavDisplay(sceneState, navigationEventState, …)`): its current scene, a change of it animated (by the transitions given, or the scene's metadata's), its overlay scenes above it; a predictive back gesture of `navigationEventState` (registered by a navigation back handler) seeks the animation to the previous scene. The current scene's lifecycle is RESUMED once the animation has settled and no overlay is shown (STARTED till then); the top-most overlay's RESUMED, the others' STARTED.
+default	transitionSpec	defaultTransitionSpec()
+default	popTransitionSpec	defaultPopTransitionSpec()
+default	predictivePopTransitionSpec	defaultPredictivePopTransitionSpec()
+doc	runtime::nav_entry		NavEntry	An entry of `key` showing `content` (Compose's `NavEntry(key, contentKey, metadata, content)`): its content key `defaultContentKey` unless given, its metadata none unless given.
+default	contentKey	defaultContentKey(key)
+default	metadata	emptyMap()
+doc	runtime::nav_entry		NavEntryDecorator	A decorator of these callbacks (Compose's `NavEntryDecorator(onPop, decorate)`): `onPop` none unless given.
+default	onPop	{}
+doc	runtime::back_stack		NavKeySerializer	The saver of a key of any type (Compose's `NavKeySerializer`, Android's): its class's name and its value.
+doc	scene::info		SceneNavigationBackHandler	Handles back for `sceneState` (Compose's `NavigationBackHandler(sceneState, state, onBackCancelled, onBackCompleted)`, scene's): enabled while the current scene has previous entries; a completed back calls `onBackCompleted` once per entry the scene's back pops (the entries beyond its previous entries).
+default	state	rememberNavigationEventState(sceneState)
+doc	runtime::result		ResultEffect	Receives each result of type `T` (Compose's reified `ResultEffect < T > resultEventBus to onResult`): `onResult` (the latest given) runs for each, in a coroutine. Composable.
+doc	runtime::result		ResultEffectOfKey	Receives each result of `resultKey` (Compose's `ResultEffect(resultKey, resultEventBus, onResult)`): `onResult` (the latest given) runs for each, in a coroutine, from the key's channel (again when it is replaced). Composable.
+doc	runtime::result		ResultEventBus	A new bus (Compose's constructor).
+doc	runtime::result		ResultEventBusNavEntryDecorator	The decorator providing `bus` as `LocalResultEventBus` to each entry's content (Compose's `ResultEventBusNavEntryDecorator`): results passed to entries below on the back stack.
+doc	runtime::saveable_decorator		SaveableStateHolderNavEntryDecorator	The decorator keeping each entry's `rememberSaveable` state in `saveableStateHolder` under its content key (Compose's `SaveableStateHolderNavEntryDecorator`: its content in `SaveableStateProvider(contentKey)`), the state of a popped content key removed. The one decorator that is required: saving state isn't optional.
+doc	scene::scene		SceneDecoratorStrategy	Kotlin's SAM constructor `SceneDecoratorStrategy { scene -> … }`.
+doc	scene::scene		SceneDecoratorStrategyScope	A scope whose back does nothing, for decorating scenes alone (Compose's public `SceneDecoratorStrategyScope()`).
+doc	scene::scene		SceneStrategy	Kotlin's SAM constructor `SceneStrategy { entries -> … }`: the strategy of this closure.
+doc	scene::scene		SceneStrategyScope	A scope whose back does nothing, for calculating scenes alone (Compose's public `SceneStrategyScope()`; a test of `onBack`: `rememberSceneState`'s).
+doc	runtime::deeplink::uri_matcher	UriDeepLinkMatcher	new	A matcher of `uriPattern`, its keys made by `serializer` (Kotlin's `KSerializer<T>`: a `Saver`, `serializer<T>()` for a `Saveable` `T`), requests filtered by `filters`.
+doc	viewmodel		ViewModelStoreNavEntryDecorator	The decorator giving each entry a ViewModel store owner of its own (Compose's `ViewModelStoreNavEntryDecorator`): `viewModelStoreProvider`'s store of the entry's content key, provided as `LocalViewModelStoreOwner` to its content (its ViewModels' handles saved with the entry's `LocalSavedStateRegistryOwner`); the store cleared when the entry's content key is popped. Used with the saveable state holder's decorator (the entry's saved state).
+doc	viewmodel		ViewModelStoreNavEntryDecorator_of_store	The decorator of a store of its own, kept in `viewModelStore` (Compose's deprecated constructor `ViewModelStoreNavEntryDecorator(viewModelStore, removeViewModelStoreOnPop)`: the lambda is never called — all decorator state is cleared on pop).
+doc	runtime::deeplink::matcher		compare_wrapped	`WrappedMatchResult`'s order: its `matchResult` against `other` (`other`'s wrapped result if it wraps one).
+doc	runtime::back_stack	NavBackStack	add	Adds `element` at its top (Kotlin's `add(element)`, `+=`).
+doc	runtime::back_stack	NavBackStack	add_at_index	Inserts `element` at `index`.
+doc	runtime::back_stack	NavBackStack	add_all	Kotlin's `addAll(elements)`.
+doc	runtime::entry_dsl	EntryProviderScope	add_entry_provider	Adds the entry of `key` showing `content` (Compose's `addEntryProvider(key, contentKey, metadata, content)`, both overloads: `metadata` a `Metadata` or a lambda of the key). Its content key is `defaultContentKey``key` unless given. A key given twice panics.
+default	contentKey	defaultContentKey(key)
+default	metadata	emptyMap()
+doc	runtime::entry_dsl	EntryProviderScope	add_entry_provider_of_class	Adds the entries of the keys of class `K` (Compose's `addEntryProvider(clazz, clazzContentKey, metadata, content)`, both overloads): a key's content key is `clazzContentKey`'s of it (`defaultContentKey` unless given). A class given twice panics.
+default	clazzContentKey	{ defaultContentKey(it) }
+default	metadata	emptyMap()
+doc	runtime::deeplink::uri_matcher	UriMatchResult	arguments	The arguments the request gave.
+doc	scene::scene		as_overlay_scene	It as an `OverlayScene` if it is one (Kotlin's `scene is OverlayScene`): an overlay scene returns `self`.
+doc	runtime::deeplink::matcher		as_uri_match_result	It as a `UriMatchResult`, if it is one (Kotlin's `is UriMatchResult`: a type built on one answers with it).
+doc	runtime::deeplink::matcher		as_wrapped	The result it wraps, if it is a `WrappedMatchResult` (Kotlin's `is WrappedMatchResult` and its `matchResult`).
+doc	runtime::deeplink::matcher	BackStackMatchResult	back_stack	The back stack of navigation keys built for this match: built when first asked for, then kept.
+doc	runtime::back_stack	NavBackStack	base	Its list (Compose's internal `base`).
+doc	runtime::entry_dsl	EntryProviderScope	build	The entry provider of the entries added (Compose's internal `build()`): a key's entry is its key provider's, else its class's, else the fallback's; each key's metadata is computed once.
+doc	runtime::nav_metadata	MetadataScope	build	The metadata built (Compose's internal `build()`).
+doc	scene::scene		calculate_scene	The scene of `entries` this strategy shows, if it shows one (Compose's `SceneStrategyScope<T>.calculateScene`).
+doc	ui::scene_ref	AnyScene	class_name	Its type's name.
+doc	runtime::deeplink::matcher		compare_to	This match against `other`: positive if this one is greater, 0 if equal, negative if less.
+doc	runtime::result	ResultEventBus	conflate_as_state	The latest result of type `T` as a state (Compose's reified `conflateAsState < T > defaultValue`): its key `T`'s class. Composable.
+doc	runtime::result	ResultEventBus	conflate_as_state_of_key	The latest result of `resultKey` as a state (Compose's `conflateAsState(resultKey, defaultValue)`), `defaultValue` until there is one. Composable.
+doc	runtime::back_stack	NavBackStack	contains	Whether it has a key equal to `element`.
+doc	runtime::deeplink::extras	RequestExtras	contains	Whether `key` has a value (Kotlin's `key in extras`).
+doc	runtime::nav_metadata	Metadata	contains	Whether it has a value for `key` (Kotlin's `key in metadata`).
+doc	runtime::nav_metadata	Metadata	contains_name	Whether it has a value of the name `name` (Kotlin's `metadata.containsKey(name)`).
+doc	scene::scene		content	Its content: its entries' content, with what it adds around them (Compose's `content` property). Composable.
+doc	runtime::nav_entry	NavEntry	content_key	What tells its content apart (Kotlin's `contentKey`).
+doc	runtime::result	LocalResultEventBusLocal	current	The bus provided here (Compose's `current`).\n\n**Panics**\n\n"No ResultEventBus has been provided".
+doc	scene::state	SceneState	current_scene	The scene shown below the overlays (Kotlin's `currentScene`).
+doc	runtime::nav_entry	NavEntryDecorator	decorate	Decorates `entry` (Compose's internal `decorate`). Composable.
+doc	scene::scene		decorate_scene	`scene` decorated (Compose's `SceneDecoratorStrategyScope<T>.decorateScene`).
+param	scene	decorated (Compose's `SceneDecoratorStrategyScope<T>.decorateScene`)
+doc	runtime::nav_key		default_content_key	Kotlin's `defaultContentKey(key)` (`"$key:${key::class}"`): what tells an entry's content apart by default.
+doc	ui::nav_display		default_pop_transition_spec	`NavDisplay`'s default transition of a pop (Compose's `defaultPopTransitionSpec()`): a fade in and out over 700 ms.
+doc	ui::nav_display		default_predictive_pop_transition_spec	`NavDisplay`'s default transition of a predictive pop (Compose's `defaultPredictivePopTransitionSpec()`): a fade in (material3's default effects spring: damping 1, stiffness 1600) and a scale out to 0.7.
+doc	ui::nav_display		default_transition_spec	`NavDisplay`'s default transition of a navigation (Compose's `defaultTransitionSpec()`, Android's actual): a fade in and out over 700 ms.
+doc	runtime::deeplink::serializer		descriptor	A `STRING` primitive of its serial name.
+doc	runtime::deeplink::serializer		deserialize	`value` read as a value (what `serialize` writes). A text it can't read is, as in Kotlin, the serializer's own exception to throw: a panic (`SerializationException`).
+param	value	read as a value (what `serialize` writes)
+doc	scene::dialog	DialogSceneStrategy	dialog	The metadata of an entry shown in a dialog of `dialogProperties` (Compose's `DialogSceneStrategy.dialog(…)`).
+doc	runtime::nav_key	dyn NavKey	downcast_ref	It as a `K`, if it is one (Kotlin's `key as? K`).
+doc	scene::scene	dyn Scene<T>	downcast_ref	It as an `S`, if it is one (Kotlin's `scene as? S`).
+doc	runtime::deeplink::extras		empty_request_extras	An empty `RequestExtras`.
+doc	scene::scene		entries	The entries it may show (each composed by the latest target scene showing it).
+doc	scene::state	SceneState	entries	All of its entries (Kotlin's `entries`).
+doc	runtime::entry_dsl	EntryProviderScope	entry	Adds the entries of the keys of class `K` (Compose's reified `entry<K>(clazzContentKey, metadata, content)`, both overloads): what `addEntryProviderOfClass` does.
+default	clazzContentKey	{ defaultContentKey(it) }
+default	metadata	emptyMap()
+doc	runtime::entry_dsl	EntryProviderScope	entry_of_key	Adds the entry of `key` (Compose's `entry(key, contentKey, metadata, content)`, both overloads): what `addEntryProvider` does.
+default	contentKey	defaultContentKey(key)
+default	metadata	emptyMap()
+doc	ui::scene_ref	AnyScene	entry_content_keys	Its entries' content keys.
+doc	runtime::entry_dsl		entry_provider	An entry provider built with the DSL (Compose's `entryProvider(fallback) { entry<K> { … } }`): the entries `builder` adds; a key none of them is for gets `fallback`'s entry (by default it panics: "Unknown screen").
+default	fallback	{ throw IllegalStateException("Unknown screen $it") }
+doc	runtime::deeplink::matcher		filter_request	Whether `request` passes.
+doc	runtime::deeplink::matcher		filters	The filters a request passes before it is matched.
+doc	runtime::entry_dsl		from_entry_key	`key` as a `K`, if it is one (of `K`'s class exactly: Kotlin's `class == K.class`).
+param	key	as a `K`, if it is one (of `K`'s class exactly: Kotlin's `class == K.class`)
+doc	runtime::deeplink::extras	RequestExtras	get	`key`'s value, if it has one (Kotlin's `extras[key]`).
+param	key	's value, if it has one (Kotlin's `extras[key]`)
+doc	runtime::nav_metadata	Metadata	get	The value of `key`, if there is one of its type (Kotlin's `metadata[key]`, an operator extension of `Map<String, Any>`).
+doc	runtime::nav_metadata	Metadata	get_by_name	The value of the name `key`, of any type (Kotlin's `metadata["name"]`, a value of `Any?`).
+doc	runtime::nav_metadata	Metadata	get_as	The value of the name `name` if it is a `T` (Kotlin's `metadata["name"] as? T`).
+doc	runtime::back_stack	NavBackStack	get_at	The key at `index` (Kotlin's `get(index)`, `backStack[index]`).
+doc	runtime::deeplink::uri	DeepLinkUri	get_authority	The authority: `[ userinfo '@' ] host [ ':' port ]` (`"google.com"`, `"bob@google.com:80"`).
+doc	runtime::deeplink::uri	DeepLinkUri	get_fragment	The decoded fragment, everything after the `#`.
+doc	runtime::deeplink::uri	DeepLinkUri	get_path_segments	The decoded path segments.
+doc	runtime::deeplink::uri	DeepLinkUri	get_query	The query: after the `?`, before the `#` (`"q=android"` of `"http://www.google.com/search?q=android"`).
+doc	runtime::deeplink::uri	DeepLinkUri	get_query_parameter_names	The names of the query's parameters, each once, in the order they first come (decoded, but for a parameter without a `=`, which is as it is).\n\n**Panics**\n\nIf it isn't hierarchical (Kotlin's `require`).
+doc	runtime::deeplink::uri	DeepLinkUri	get_query_parameters	The decoded values of the query's parameters named `key`.\n\n**Panics**\n\nIf it isn't hierarchical (Kotlin's `require`).
+doc	runtime::result	ResultEventBus	get_result_flow	The results of `resultKey` (Compose's internal `getResultFlow`): its channel's, made if it has none.
+doc	runtime::deeplink::uri	DeepLinkUri	get_scheme	The scheme (`"http"`).
+doc	runtime::result		handle	The coroutine handling `result`.
+doc	runtime::entry_dsl		into_entry_key	It as a `T`.
+doc	runtime::nav_key	dyn NavKey	is	Whether it is a `K` (Kotlin's `key is K`).
+doc	scene::scene	dyn Scene<T>	is	Whether it is an `S` (Kotlin's `scene is S`).
+doc	runtime::deeplink::uri_matcher	UriMatchResult	is_exact_path	Whether it matched on an exact path: no arguments, no wildcards in it. Kotlin: `isExactPath: Boolean` (protected)
+doc	runtime::deeplink::uri	DeepLinkUri	is_hierarchical	Whether it is hierarchical: relative, or its scheme-specific part starting with a `/`.
+doc	ui::scene_ref	AnyScene	is_overlay	Whether it is an overlay scene (Kotlin's `scene is OverlayScene`).
+doc	runtime::deeplink::matcher		key	The navigation key of the deep link's target.
+doc	scene::scene		key	What identifies it among the scenes of its type (with its type: the key of `NavDisplay`'s animation).
+doc	ui::scene_ref	AnyScene	key	Its key (Kotlin's `scene.key`).
+doc	runtime::nav_key		key_class_name	Its class's name (Kotlin's `class`'s).
+doc	runtime::nav_key		key_to_string	Kotlin's `toString()` of it.
+doc	runtime::nav_key		key_value	The key as a value of its class (an `Rc<dyn NavKey>`'s key itself).
+doc	runtime::decorated		keys	Its keys, in order.
+doc	runtime::back_stack	NavBackStack	last_index	The index of its last key (Kotlin's `lastIndex`): -1 when it is empty.
+doc	runtime::deeplink::matcher	DeepLinkMatchResult	map_key	The same match, its key `f`'s of it (Kotlin's covariance, `out T`).
+doc	runtime::deeplink::uri_matcher	UriMatchResult	map_key	The same match, its key `f`'s of it (Kotlin's covariance, `out T`: matches of keys of different types compared).
+doc	runtime::deeplink::matcher		match	The result of `request`, if each filter passes it and it matches (Compose's final `match`: not to be given another body).
+doc	runtime::deeplink::matcher	BackStackMatcher	match	`DeepLinkMatcher.match` of its type (what the Kotlin syntax reads its result's type by).
+doc	runtime::deeplink::matcher	StaticKeyDeepLinkMatcher	match	`DeepLinkMatcher.match` of its type (what the Kotlin syntax reads its result's type by).
+doc	runtime::deeplink::uri_matcher	UriDeepLinkMatcher	match_arguments	The match of a URI's arguments: a key made of them by the serializer (path arguments taking precedence, then the query's, then the fragment's), or none if it can't be. Kotlin: `matchArguments(pathArgs: Map<String, List<String>> = emptyMap(), queryArgs: Map<String, List<String>> = emptyMap(), fragmentArgs: Map<String, List<String>> = emptyMap()): UriMatchResult<T>?` (protected)\n\n**Panics**\n\nAs Kotlin's decoder throws for a key type it can't read (see `UriDeepLinkMatcher`).
+doc	runtime::deeplink::matcher		match_request	The matching proper, after the filters: the result, if `request` matches.
+doc	runtime::deeplink::matcher		match_result	The wrapped match.
+doc	runtime::deeplink::uri_matcher	UriDeepLinkMatcher	match_uri	The match of `uri`: its scheme, authority and path segments (count, literals, placeholders) the pattern's, then the arguments it gives made a key. Kotlin: `matchUri(uri: DeepLinkUri): UriMatchResult<T>?` (protected)
+doc	runtime::deeplink::matcher	BackStackMatcher	matcher	The wrapped matcher.
+doc	runtime::nav_entry	NavEntry	metadata	What it tells its display (Kotlin's `metadata`).
+doc	runtime::nav_metadata		metadata	Builds metadata with the DSL (Compose's `metadata { put(key, value) }`).
+doc	scene::scene		metadata	What it tells `NavDisplay` (transitions…): by default its last entry's metadata.
+doc	ui::scene_ref	AnyScene	metadata	Its metadata (Kotlin's `scene.metadata`).
+doc	runtime::nav_metadata		metadata_key_name	Its name in the map.
+doc	runtime::deeplink::extras	RequestExtras	minus	Its entries but those of `other`'s keys (Kotlin's `-`).
+doc	runtime::nav_metadata	Metadata	names	Its names, in order (Kotlin's `keys`).
+doc	runtime::nav_key		nav_key_as_any	(stage 16 K4) A key as a value of Kotlin's `Any` (`NavBackStack<NavKey>` seen as a `List<Any>`, `NavDisplay<Any>`'s keys): the one object, its class's `equals` and `toString()` those of `Any`'s values (`ktAnyClassOf`), saved and restored as a key of any type is (its class's name, its value).
+doc	runtime::decorated		nav_keys_as_any	(stage 16 K4) A back stack of `NavKey`s as one of Kotlin's `Any` (`List<NavKey>` is a `List<Any>`): each key the same object as a value of `Any` (`navKeyAsAny`).
+doc	runtime::back_stack	NavBackStack	new	A back stack of `elements`.
+doc	runtime::decorated	CovariantBackStack	new	`stack` seen as a back stack of `U`s, each key made one by `widen`.
+doc	runtime::deeplink::serializer	DeepLinkSerializer	new	The serializer `imp` is.
+doc	runtime::entry_dsl	EntryProviderScope	new	A scope whose unknown keys get `fallback`'s entries (Compose's constructor).
+doc	runtime::nav_entry	NavEntry	new	An entry of `key` showing `content` (Compose's primary constructor, every parameter given).
+doc	runtime::nav_entry	NavEntryDecorator	new	One of these callbacks (Compose's constructor).
+doc	runtime::nav_metadata	Metadata	new	An empty one (Kotlin's `emptyMap()`).
+doc	runtime::nav_metadata	Metadata	of	One of a value by name (Kotlin's `mapOf(name to value)`).
+doc	ui::scene_ref	AnyScene	of	`scene`, of any key type.
+param	scene	, of any key type
+doc	runtime::nav_entry	NavEntry	of_entry	An entry of `navEntry`'s key, content key and metadata showing `content` (Compose's constructor `NavEntry(navEntry, content)`).\n\n(Kotlin's `NavEntry(navEntry, content)`: the Kotlin syntax's `NavEntry(x) { … }` is the primary constructor, an argument's type not told apart there — stage 14.)
+doc	scene::scene	SceneStrategyScope	on_back	The display's back (Compose's `onBack`).
+doc	ui::nav_display		on_back	Handles back; `pop` pops the display's back stack (if it is mutable).
+param	pop	pops the display's back stack (if it is mutable)
+doc	runtime::nav_entry	NavEntryDecorator	on_pop	Calls its `onPop` (Compose's internal `onPop`).
+doc	scene::scene		on_remove	What it does once it has been popped, before it leaves the composition (Compose's suspending `onRemove`): its exit animation. By default nothing.
+doc	scene::scene		overlaid_entries	The entries a scene below it shows (as a rule its previous entries).
+doc	scene::state	SceneState	overlay_scenes	Its overlay scenes, the top-most first (Kotlin's `overlayScenes`).
+doc	runtime::deeplink::extras	RequestExtras	plus	Its entries and `other`'s, `other`'s values taking the place of its own for the same keys (Kotlin's `+`).
+doc	runtime::nav_metadata	Metadata	plus	This one with `other`'s values, `other`'s taking the place of this one's of the same names (Kotlin's `metadata + other`).
+doc	ui::nav_display	NavDisplay	pop_transition_spec	The metadata giving the transition of a pop from it (Compose's `NavDisplay.popTransitionSpec(…)`).
+doc	ui::nav_display	NavDisplay	predictive_pop_transition_spec	The metadata giving the transition of a predictive pop from it (Compose's `NavDisplay.predictivePopTransitionSpec(…)`).
+doc	scene::scene		previous_entries	The entries after a back from it: their scene is what predictive back animates to.
+doc	scene::state	SceneState	previous_scenes	The scenes before the current one, the earliest first (Kotlin's `previousScenes`).
+doc	runtime::result	LocalResultEventBusLocal	provides	`eventBus` provided below (Kotlin's infix `provides`).
+param	eventBus	provided below (Kotlin's infix `provides`)
+doc	runtime::deeplink::extras	RequestExtrasScope	put	Stores `value` with `key`.
+doc	runtime::nav_metadata	MetadataScope	put	Adds `value` for `key` (Compose's `put(key: K, value: T)`): a value of the key's type, or what makes one (a lambda of a transition key, as Kotlin writes it: `put(NavDisplay.TransitionKey) { slideIn… }`).
+doc	runtime::nav_key		register_nav_key	Makes `K`'s keys restorable by their class's name before any is seen in this process (what Android's reflection finds by itself; kotlinx's `polymorphic(NavKey.class) { subclass(K.class) }`).
+doc	runtime::decorated		remember_decorated_nav_entries	The entries of `backStack`'s keys, made by `entryProvider` and decorated with `entryDecorators` (Compose's `rememberDecoratedNavEntries(backStack, entryDecorators, entryProvider)`): remembered while the keys are the same (across recompositions, not process death: the back stack and the decorators' states are hoisted and saved by the caller). An observable back stack (a `NavBackStack`, a `SnapshotStateList`) or an immutable one replaced with another: navigate and pop change it, the entries follow. One call per back stack (several back stacks: one each, their entries concatenated if wanted).
+default	entryDecorators	listOf()
+doc	runtime::decorated		remember_decorated_nav_entries_of	`entries` decorated with `entryDecorators` (Compose's `rememberDecoratedNavEntries(entries, entryDecorators)`): entries decorated already are decorated again, these decorators outside theirs. A decorator's `onPop` of a content key is called once the last entry of that key has left the entries and its content the composition.
+default	entryDecorators	listOf()
+doc	runtime::back_stack		remember_nav_back_stack	A back stack of `elements` remembered across recompositions and saved with the composition's state (restored after the process ends: Compose's `rememberNavBackStack(vararg elements)`, Android's, saving each key with its class: see `NavBackStack`'s `Saveable`). Keys are `NavKey`s of any type.
+doc	runtime::back_stack		remember_nav_back_stack_configured	`rememberNavBackStack` saved with `configuration` in effect: its keys' classes found by its serializers module (Compose's `rememberNavBackStack(configuration, vararg elements)`, kotlinx's open polymorphism: each class registered with `polymorphic(NavKey.class) { subclass(…) }`).
+doc	scene::info		remember_navigation_event_state_of_scene_state	A `NavigationEventState` of `sceneState` remembered across recompositions (Compose's `rememberNavigationEventState(sceneState)`): its current info the current scene's, its back infos the previous scenes', kept to them.
+doc	runtime::result		remember_result_event_bus	A `ResultEventBus` remembered across recompositions (Compose's `rememberResultEventBus`).
+doc	runtime::result		remember_result_event_bus_nav_entry_decorator	A `ResultEventBusNavEntryDecorator` of `resultEventBus` remembered across recompositions (Compose's `rememberResultEventBusNavEntryDecorator`; its first bus kept, as Compose's `remember { }` without keys).
+doc	runtime::saveable_decorator		remember_saveable_state_holder_nav_entry_decorator	A `SaveableStateHolderNavEntryDecorator` of `saveableStateHolder` remembered across recompositions (Compose's `rememberSaveableStateHolderNavEntryDecorator`): by default of a holder remembered and saved here.
+doc	scene::state		remember_scene_state	The scene state of `entries` remembered while they and the strategies are the same (Compose's `rememberSceneState`): its scenes calculated by `sceneStrategies` in order (a single pane when none does), the non-overlay ones decorated by `sceneDecoratorStrategies`; the overlay scenes' overlaid entries calculated again down to a scene that isn't one; the previous scenes from each scene's previous entries. The entries are decorated again first: shared between scenes in `sharedTransitionScope` (if given: the entries' content must be shown by a `NavDisplay`, for its `LocalNavAnimatedContentScope`), each in a movable content (composed by one scene only, moved between them), their lifecycle capped at CREATED once off the back stack. `onBack` is what a scene's own back calls (the latest given).
+param	onBack	is what a scene's own back calls (the latest given)
+doc	viewmodel		remember_view_model_store_nav_entry_decorator	A `ViewModelStoreNavEntryDecorator` remembered across recompositions, its stores in a provider kept in `viewModelStoreOwner`'s store (by default the nearest owner's) (Compose's `rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner)`): its default factory and creation extras the owner's.
+default	viewModelStoreOwner	checkNotNull(LocalViewModelStoreOwner.current) { "No ViewModelStoreOwner was provided via LocalViewModelStoreOwner" }
+doc	viewmodel		remember_view_model_store_nav_entry_decorator_of	A `ViewModelStoreNavEntryDecorator` of `viewModelStoreProvider` remembered across recompositions (Compose's `rememberViewModelStoreNavEntryDecorator(viewModelStoreProvider)`).
+doc	viewmodel		remember_view_model_store_nav_entry_decorator_removing	The same (Compose's deprecated `rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner, removeViewModelStoreOnPop)`: the lambda is ignored, never called).\n\n(Deprecated in Compose: use `rememberViewModelStoreNavEntryDecorator`.)
+default	viewModelStoreOwner	checkNotNull(LocalViewModelStoreOwner.current) { "No ViewModelStoreOwner was provided via LocalViewModelStoreOwner" }
+doc	runtime::back_stack	NavBackStack	remove	Removes the first key equal to `element`: whether there was one.
+doc	runtime::back_stack	NavBackStack	remove_at	Removes the key at `index`: the one it was.
+doc	runtime::back_stack	NavBackStack	remove_first_or_null	Removes its first key: the one it was, or none when it is empty.
+doc	runtime::back_stack	NavBackStack	remove_last	Removes its last key, which it must have.
+doc	runtime::decorated		remove_last_key	Removes its last key (Kotlin's `removeLastOrNull()`), if it is mutable: whether it could.
+doc	runtime::back_stack	NavBackStack	remove_last_or_null	Removes its last key: the one it was, or none when it is empty.
+doc	runtime::result	ResultEventBus	remove_result	Removes the results of type `T` and stops giving them (Compose's reified `removeResult < T > Unit`).
+doc	runtime::result	ResultEventBus	remove_result_of_key	Removes the results of `resultKey` and stops giving them (Compose's `removeResult(resultKey)`): its channel closed.
+doc	viewmodel	ViewModelStoreNavEntryDecoratorDefaults	remove_view_model_store_on_pop	Whether a popped entry's store is cleared (always: `{ true }`).
+doc	runtime::deeplink::extras		request_extras	`RequestExtras` made by `builder` (Compose's `requestExtras { put(Key, value) }`).
+doc	runtime::deeplink::serializer		saver	It as a serializer (Kotlin's object as the `KSerializer<T>` it is): a value saved as the text it writes, read back by reading that text.
+doc	scene::info	SceneInfo	scene	Its scene (Kotlin's `scene`).
+doc	ui::scene_ref	AnyScene	scene	The scene, if its keys are `T`s (Kotlin's `scene as Scene<T>`).
+doc	runtime::result	ResultEventBus	send_result	Sends `result` with the key of its type (Compose's reified `sendResult < T > result`).
+doc	runtime::result	ResultEventBus	send_result_of_key	Sends `result` into `resultKey`'s channel (Compose's `sendResult(resultKey, result)`), made if it has none.
+doc	runtime::deeplink::serializer		serial_name	The unique serial name of the type it serializes.
+doc	runtime::deeplink::serializer		serialize	`value` written as a text (what `deserialize` reads).
+param	value	written as a text (what `deserialize` reads)
+doc	runtime::back_stack	NavBackStack	set	Replaces the key at `index`: the one it was.
+doc	runtime::deeplink::extras	RequestExtras	size	The number of entries.
+doc	runtime::nav_metadata	Metadata	size	How many values it has (Kotlin's `size`).
+doc	runtime::decorated	CovariantBackStack	stack	The back stack it sees.
+doc	scene::scene		then	The strategy asking `first` and then `second` (Compose's deprecated infix `then`: the first scene either calculates).
+doc	runtime::back_stack	NavBackStack	to_list	Its keys (Kotlin's `toList()`): a read that subscribes.
+doc	ui::nav_display	NavDisplay	transition_spec	The metadata giving the transition of a navigation to it (Compose's `NavDisplay.transitionSpec(…)`): none falls back to `NavDisplay`'s.
+doc	scene::scene	SceneDecoratorStrategyScope	with_on_back	A scope of `onBack` (Compose's internal constructor).
+doc	scene::scene	SceneStrategyScope	with_on_back	A scope of `onBack` (Compose's internal constructor).
+type	runtime::back_stack	NavBackStack	A mutable back stack of keys that is a snapshot state (Compose's `NavBackStack`, a `MutableList` and a `StateObject` by its `SnapshotStateList`): a change makes its readers compose again. Its list's functions are its own (it derefs to its `SnapshotStateList`); those taking a key take a key of any of its types (`backStack.add(Details(42))` on a back stack of `Rc<dyn NavKey>`s). Clones are the same back stack.\n\nUsually made by `rememberNavBackStack` (saved and restored), else `NavBackStack(vec![…])`.
+type	runtime::decorated	BackStackList	A list of keys as a back stack (Kotlin's `List<T>` of `rememberDecoratedNavEntries(backStack, …)` and `NavDisplay(backStack, …)`): its keys (read where it is given: an observable list — a `NavBackStack` (super::NavBackStack), a `SnapshotStateList` — makes the reader compose again when it changes), and whether it is one a display may pop (Kotlin's `backStack is MutableList`).
+type	runtime::decorated	CovariantBackStack	(stage 16 K4) A back stack of keys of one type seen as one of a wider type (Kotlin's covariance of `List<out E>`: a `NavBackStack<NavKey>` given where a `List<Any>` is, `NavDisplay(backStack, sceneStrategies = listOf( SceneStrategy<Any>))`): its keys each made a value of the wider type by `widen` as they are read, popped as the back stack is (the same back stack: Kotlin's one object, never a copy).
+type	runtime::deeplink::extras	RequestExtras	A map of `RequestExtrasKey`s to their values, a `DeepLinkRequest`'s extras (Compose's `RequestExtras`): made by `requestExtras` or `emptyRequestExtras`. Its entries keep the order they were put in (Kotlin's `LinkedHashMap`); two are equal with the same entries in any order. Its text writes each key by its `Debug` (Kotlin's objects' `toString()` is their class's name and a hash).
+type	runtime::deeplink::extras	RequestExtrasKey	A key of `RequestExtras`, of values of type `Value` (Compose's `RequestExtrasKey<T>`): typically a unit struct (Kotlin's `object MyKey : RequestExtrasKey<String>`). Keys are told apart by their type and `==`.
+type	runtime::deeplink::extras	RequestExtrasScope	Builds `RequestExtras` with `put`: the scope of `requestExtras` (Compose's `RequestExtrasScope`).
+type	runtime::deeplink::matcher	BackStackMatchResult	A `BackStackMatcher`'s match (Compose's `BackStackMatchResult<T, K>`, a `WrappedMatchResult`): the wrapped matcher's match and the back stack built of it, when first asked for.
+type	runtime::deeplink::matcher	BackStackMatcher	A matcher building a back stack when it matches (Compose's `BackStackMatcher<T, K>`, made by `withBackStack`): its `matcher`'s match, wrapped with the back stack its builder gives of it. Kotlin's `T : K` (the key one of the stack's): here the builder makes `K`s of whatever it is given.
+type	runtime::deeplink::matcher	DeepLinkFilter	A filter of deep link requests, such as a mime type's (Compose's fun interface `DeepLinkMatcher.Filter`): what a matcher declares a request must have (a request may have more). A closure `Fn(&DeepLinkRequest) -> bool` is one.
+type	runtime::deeplink::matcher	DeepLinkMatchResult	A match of a `DeepLinkMatcher`: the key of the deep link's target (Compose's `DeepLinkMatcher.MatchResult`, as it is: equal to any other in order).
+type	runtime::deeplink::matcher	DeepLinkMatcher	A deep link that can be deep linked into when matched with a `DeepLinkRequest` (Compose's abstract class `DeepLinkMatcher<T, R>`): associated with a navigation key type (`Key`, Kotlin's `T`; a key type may have several matchers), giving its results (`Result`, Kotlin's `R`) when a request passes its `filters` and `matchRequest` says so.
+type	runtime::deeplink::matcher	MatchResultOf	What a match of a `DeepLinkMatcher` is (the members of Compose's open class `DeepLinkMatcher.MatchResult<T>`, whose instances are `DeepLinkMatcher.MatchResult`s): the key of the deep link's target, and an order among matches (`compareTo`: the greater wins).\n\nKotlin's results are covariant (`out T`: a `UriMatchResult<Article>` is a `MatchResult<NavKey>`); here a result's key type is one type: results of different key types compare once mapped to one (`mapKey`).
+type	runtime::deeplink::matcher	StaticKeyDeepLinkMatcher	A matcher of filters alone: when they all pass a request, a `DeepLinkMatcher.MatchResult` of its `key` (Compose's `StaticKeyDeepLinkMatcher`).
+type	runtime::deeplink::matcher	WrappedMatchResult	A match wrapping another one (Compose's abstract class `WrappedMatchResult`): its key the wrapped one's, its order the wrapped one's. An implementation's `MatchResultOf` gives the wrapped result as `asWrapped` and compares by `WrappedMatchResult.compareTo` (as `BackStackMatchResult`).
+type	runtime::deeplink::request	DeepLinkRequest	A requested deep link (Compose's `DeepLinkRequest`): its URI and its `RequestExtras`, at least one of them.
+type	runtime::deeplink::request	MimeTypeExtrasKey	The `RequestExtrasKey` of the mime type `DeepLinkRequest.mimeTypeExtra` stores.
+type	runtime::deeplink::serializer	DeepLinkSerializer	A `DeepLinkSerializerImpl` as a value (Kotlin's object of a `DeepLinkSerializer<T>` subclass, as the type `DeepLinkSerializer<T>`): a clone is the same serializer.
+type	runtime::deeplink::serializer	DeepLinkSerializerImpl	A serializer writing a value as a text, and reading it back (Compose's abstract class `DeepLinkSerializer<T>`, a `KSerializer<T>` of a `STRING` primitive descriptor): what gives a navigation key's argument of a type of one's own (not a primitive) its value from a deep link's argument, as it does the saved value of a key saved with its back stack.
+type	runtime::deeplink::uri	DeepLinkUri	A URI (Compose's `DeepLinkUri`, see Android's `android.net.Uri`): its scheme, authority, path segments, query and fragment, read from its encoded text when first asked for.\n\nKotlin's is an abstract class whose one implementation off Android is the private `ActualUri` (made by `DeepLinkUri`): this is that implementation. Indices in it are its text's bytes (every delimiter is ASCII), where Kotlin counts UTF-16 units: the same places.
+type	runtime::deeplink::uri_matcher	UriDeepLinkMatcher	A `DeepLinkMatcher` of a URI pattern (Compose's `UriDeepLinkMatcher<T>`): a request whose URI matches it gives a `UriMatchResult`, its key `T` made by the serializer of the arguments the URI gives.\n\n**Path patterns** and what they take:\n1. An exact path, `www.example.com/users`: `https://www.example.com/users`, no arguments.\n2. A placeholder, `www.example.com/users/{id}`: `https://www.example.com/users/123` gives `id` `["123"]`.\n3. Placeholders, `www.example.com/users/{first}-{last}`: `…/users/john-doe` gives `first` `["john"]` and `last` `["doe"]`.\n4. A wildcard, `www.example.com/users/.*`: `…/users/123/456`, no arguments.\n5. A literal and a placeholder, `www.example.com/users/user_{id}`: `…/users/user_123` gives `id` `["123"]`.\n6. An empty text, `www.example.com/users/{id}/profile`: `…/users//profile` gives `id` `[""]`.\n\n**Query patterns**:\n1. A named parameter, `?name={name}`: `?name=john` gives `name` `["john"]`.\n2. An unnamed one, `?{rawQuery}`: `?anything&else` gives `rawQuery` `["anything", "else"]`.\n3. A partial literal, `?type=user_{id}`: `?type=user_123` gives `id` `["123"]`.\n4. Placeholders in one parameter, `?name={first}_{last}`: `?name=john_doe` gives `first` `["john"]`, `last` `["doe"]`.\n5. A collection, `?list={list}`: `?list=10&list=20` gives `list` `["10", "20"]`.\n6. A wildcard, `?type=user_.*`: `?type=user_admin` gives `type` `["admin"]`.\n7. Named and unnamed, `?user={name}&{other}`: `?user=john&something` gives `name` `["john"]`, `other` `["something"]`.\n\nNot supported: a parameter name twice in a pattern (`?name={first}&name={last}`), two unnamed parameters (`?{arg1}&{arg2}`) — both IllegalArgumentExceptions (panics) when the pattern is first matched with; a request's parameters the pattern doesn't name are left aside (`?name=john&city=someCity` gives `name` alone).\n\n**Fragment patterns**: a static one, `#section1`; a placeholder, `#section_{id}` (`#section_123` gives `id` `["123"]`); a wildcard, `#section_.*`.\n\n**An empty value** (`?name=&age=`) is an empty text for a `String` argument, and no value for any other (its default if it has one; else a required value missing: no match).\n\n**Arguments of a class** (not a primitive): `Profile(user: User, id: Int)`, `User(name: String, age: Int)`, read from flattened arguments (`www.nav3example.com/profile?name=john&age=25&id=1234`), each class's elements of the same arguments: a name two elements have takes one value for both (of two types, unpredictable mismatches).\n\nKotlin's open class's protected `matchUri` and `matchArguments` are public here (`matchUri`, `matchArguments`): a matcher of its own built on one calls them.
+type	runtime::deeplink::uri_matcher	UriMatchResult	A `UriDeepLinkMatcher`'s match (Compose's open class `UriMatchResult<T>`): the key and the arguments the request gave.\n\n**Order**: against another match, this one wins (1)\n1. if the other isn't a `UriMatchResult` (once unwrapped if it is a `WrappedMatchResult`);\n2. with an exact path when the other's has a wildcard or arguments;\n3. with more path arguments;\n4. with arguments when the other has none;\n5. with more arguments in all (path, query, fragment).
+type	runtime::entry_dsl	EntryKeyOf	What a key of type `K` is among keys of type `T` (Kotlin's `K : T`): `K` itself, or a `NavKey` among `Rc<dyn NavKey>`s.
+type	runtime::entry_dsl	EntryMetadata	An entry's metadata as an entry provider takes it (Compose's two overloads of each `entry`): a `Metadata`, or a lambda making it from the key (`metadata = { key -> … }`).
+type	runtime::entry_dsl	EntryProviderScope	Where the `entryProvider` DSL adds entries (Compose's `EntryProviderScope`): of a key (`entry(key) { }`) or of a class of keys (`entry<K> { }`); a key none of them is for gets the fallback's entry.
+type	runtime::entry_dsl	NoMetadata	No metadata (Kotlin's default `emptyMap()` of an entry's metadata).
+type	runtime::nav_entry	NavEntry	A destination of a back stack: its key and the content shown for it (Compose's `NavEntry`), made by an entry provider (the `entryProvider` DSL) for each key.\n\n- `contentKey` tells its content apart (and its decorators' states: entries of one content key share them); derived from the key, by default `defaultContentKey` (`"$key:${key::class}"`). It must be saveable (a text or a number) where a decorator saves state by it.\n- `metadata` tells its display how to show it (a scene strategy's, `NavDisplay`'s transitions).\n\nTwo are equal when their keys, content keys and metadata are, and their content is the same closure (Kotlin's `content === other.content`).
+type	runtime::nav_entry	NavEntryDecorator	What decorates the entries `rememberDecoratedNavEntries` gives (Compose's open class `NavEntryDecorator`): `decorate` composes an entry's content within something (a composition local provided, a wrapper; it calls `entry.Content()`), for the entries actually shown; `onPop` cleans up the decorator's state of a content key when the last entry of that key has been popped and its content has left the composition. Reused as a function returning one (or a type of one's own made into one: Kotlin's subclasses are such functions here, `SaveableStateHolderNavEntryDecorator(holder)`).\n\nDecorators are the same when they are one (Kotlin's identity of a decorator object).
+type	runtime::nav_key	NavEntryKey	What a back stack's keys can be (Kotlin's `T : Any` of `NavEntry<T>`, `NavDisplay<T>`, …): compared by `==`, written by `Debug` (Kotlin's `toString`), each of a class (Kotlin's `class`: what `entry<K> { }` finds it by). `NavKey` types are, and `Rc<dyn NavKey>` (its class the key's), texts and numbers.
+type	runtime::nav_key	NavKey	A key of a back stack's destination (Compose's marker interface `NavKey`): a data holder compared structurally, as Kotlin's `data class` and `object` keys are (`PartialEq`), written out with the back stack (Kotlin: keys "must be marked with the `@Serializable` annotation in order to be saved"; here a key is `Saveable`, a compile-time rule: `#[derive(Saveable)]`). A type says it is one: `impl NavKey for Profile {}`.\n\nKotlin's type `NavKey` (a back stack of keys of any type, `NavBackStack<NavKey>`) is `Rc<dyn NavKey>`: what `rememberNavBackStack(Profile)` holds, what `entry<Profile> { … }` finds its `Profile` in. A key is a value of Kotlin's `Any` too (`Rc<dyn KtObject>`, `navKeyAsAny`): a `NavDisplay<Any>`'s.
+type	runtime::nav_metadata	IntoMetadataValue	What makes a metadata value of type `T` (its `M` tells the ways apart): a `T` itself, or a lambda of a transition key (made into the key's value type).
+type	runtime::nav_metadata	Metadata	What an entry or a scene tells its display (Compose's `Map<String, Any>` metadata): values of any type by name, in the order they were put. Two are equal when they have the same names with the same values (each value compared by identity: Kotlin compares them with `equals`, here they can be of any type — closures —; a map built once, as an entry provider's are, is equal to itself).
+type	runtime::nav_metadata	MetadataScope	What the `metadata` DSL's builder is given (Compose's `MetadataScope`): `put(key, value)` adds a value.
+type	runtime::nav_metadata	NavMetadataKey	A key of a value of type `T` in a `Metadata` (Compose's `NavMetadataKey<T>`): the `metadata { put(key, value) }` DSL takes only these. A key is an object of its own (a unit struct): `impl NavMetadataKey<Dp> for PaneWidth {}`. Its name in the map is its type's (Kotlin's `key.toString()` of an `object`).
+type	runtime::result	LocalResultEventBusLocal	The composition local of the `ResultEventBus` results are received from (Compose's object `LocalResultEventBus`): its `current` panics where none is provided.
+type	runtime::result	ResultEventBus	What passes results between screens (Compose's `ResultEventBus`): a channel of results per key. An event result is received by a `ResultEffect` (each one), a state result by `conflateAsState` (the latest of a key). Results aren't saved (configuration changes, process death). Clones are the same bus.
+type	runtime::result	ResultEventBusNavEntryDecorator	What `ResultEventBusNavEntryDecorator` makes (Compose's class of that name).
+type	runtime::result	ResultHandler	What a `ResultEffect` does with a result (Kotlin's `onResult: suspend (T) -> Unit`): a suspending lambda of the result, `|result: T| async move { … }` (its parameter's type the results').
+type	runtime::saveable_decorator	SaveableStateHolderNavEntryDecorator	What `SaveableStateHolderNavEntryDecorator` makes (Compose's class of that name, a `NavEntryDecorator`).
+type	scene::dialog	DialogKey	The key of an entry's metadata showing it in a `Dialog` of these properties (Compose's `DialogSceneStrategy.DialogKey`).
+type	scene::dialog	DialogSceneStrategy	The strategy showing an entry whose metadata has a `DialogSceneStrategy.DialogKey` in a `Dialog` (Compose's `DialogSceneStrategy`), over the scene of the entries before it. Put before the strategies of other scenes.
+type	scene::info	SceneInfo	A scene in the navigation event history (Compose's `SceneInfo`, a `NavigationEventInfo`): what a predictive back animation is built from. Equal when the scenes are.
+type	scene::scene	OverlayScene	A scene shown above the others, in a window of its own (a dialog, a popup, a sheet: Compose's interface `OverlayScene`): the scene of its `overlaidEntries` (never empty) is shown below it. Calculating that scene starts again from the first strategy (several overlay scenes may be shown: their keys tell them apart). Its `asOverlayScene` returns itself.
+type	scene::scene	Scene	What renders one or more entries (Compose's interface `Scene`), calculated by a `SceneStrategy` from the back stack's entries; a change of scene (its type and `key`) is what `NavDisplay` animates.\n\nIts `content` composes each of its `entries` at most once, with any UI of its own around them. Two scenes may show one entry: while both are shown (an animation, predictive back), the entry is composed in the one that is the latest target. `previousEntries` are the entries after a back: their scene is what predictive back shows. Scenes compare structurally (Kotlin: a data class, or `equals`): `#[derive(PartialEq)]`. An `OverlayScene` says it is one (`asOverlayScene`).
+type	scene::scene	SceneDecoratorStrategy	What decorates a scene with another (Compose's fun interface `SceneDecoratorStrategy`): the scene it gives may show the given one's content or not. Overlay scenes aren't decorated (they are animated apart). A closure `|scope, scene| …` is one.
+type	scene::scene	SceneDecoratorStrategyScope	What a `SceneDecoratorStrategy` decorates a scene in (Compose's `SceneDecoratorStrategyScope`, a `SceneStrategyScope`: it derefs to one).
+type	scene::scene	SceneStrategy	What calculates a scene from the back stack's entries (Compose's fun interface `SceneStrategy`): a scene showing some of the last entries, or none (then the next strategy is asked; at the end, a single pane). A closure `|scope, entries| …` is one (Kotlin's `SceneStrategy { entries -> … }`, `this` the scope).
+type	scene::scene	SceneStrategyScope	What a `SceneStrategy` calculates a scene in (Compose's open class `SceneStrategyScope`): its `onBack` is what a scene handling back itself calls (a window of its own, a gesture of its UI), the display's back.
+type	scene::scene	SinglePaneSceneStrategy	The strategy showing the last entry alone (Compose's `SinglePaneSceneStrategy`): it always calculates one; what `NavDisplay` falls back to.
+type	scene::state	SceneState	What a display shows of its entries (Compose's `SceneState`): the entries, the overlay scenes (top-most first), the current scene (below them) and the scenes before it (the earliest first). What `NavDisplay` and the navigation back handler read.
+type	ui::nav_display	NavDisplay	What `NavDisplay` handles of entries' and scenes' metadata (Compose's object `NavDisplay`): the transition keys and the functions making their metadata. (`NavDisplay(…)` is the composable.)
+type	ui::nav_display	NavDisplayOnBack	What a display does on back (Kotlin's `onBack: () -> Unit` with its default popping the back stack given): a lambda (`{ backStack.removeLastOrNull() }`), or `RemoveLastOrNull`, the default.
+type	ui::nav_display	NavDisplayPopTransitionKey	The key of the metadata giving the transition of a pop (Compose's `NavDisplay.PopTransitionKey`).
+type	ui::nav_display	NavDisplayPredictivePopTransitionKey	The key of the metadata giving the transition of a pop by a predictive back gesture (Compose's `NavDisplay.PredictivePopTransitionKey`), of the gesture's swipe edge.
+type	ui::nav_display	NavDisplayTransitionKey	The key of the metadata giving the transition of a navigation to an entry or scene (Compose's `NavDisplay.TransitionKey`). `NavDisplay` reads only the scene's metadata (a scene's by default its last entry's).
+type	ui::nav_display	RemoveLastOrNull	`NavDisplay`'s default back: its back stack's last key removed if the back stack is mutable (Kotlin's `if (backStack is MutableList<T>) backStack.removeLastOrNull()`).
+type	ui::nav_display	ScenePredictivePopTransitionSpec	A predictive pop's transition given by metadata (Kotlin's `AnimatedContentTransitionScope<Scene<*>>.(@SwipeEdge Int) -> ContentTransform?`), of the gesture's swipe edge (`NavigationEvent.EDGE_…`).
+type	ui::nav_display	SceneTransitionSpec	A transition of `NavDisplay` given by an entry's or a scene's metadata (Kotlin's `AnimatedContentTransitionScope< Scene<*>>.() -> ContentTransform?`): none falls back to `NavDisplay`'s.
+type	ui::scene_ref	AnyScene	A scene of any key type (Kotlin's `Scene<*>`, and `Scene<T>` where `NavDisplay` animates it): the state of `NavDisplay`'s transition, what its transitions' scopes give as their `initialState` and `targetState`. Equal when the scenes are (of one key type). `scene` gives it typed.
+type	viewmodel	ViewModelStoreNavEntryDecorator	What `ViewModelStoreNavEntryDecorator` makes (Compose's class of that name, a `NavEntryDecorator`).
+type	viewmodel	ViewModelStoreNavEntryDecoratorDefaults	Compose's deprecated object `ViewModelStoreNavEntryDecoratorDefaults`.

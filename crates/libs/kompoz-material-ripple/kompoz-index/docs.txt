@@ -1,0 +1,12 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_material_ripple's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_material_ripple
+doc	ripple		RippleAlpha	Compose's `RippleAlpha(draggedAlpha, focusedAlpha, hoveredAlpha, pressedAlpha)`.
+doc	ripple_animation	RippleAnimation	animate	Fades in and spreads, waits to be let go, fades out (Compose's `animate`).
+doc	ripple		create_ripple_modifier_node	A ripple node (Compose's `createRippleModifierNode`), what a design system's ripple indication makes for each component (its `IndicationNodeFactory.create`, or a node of its own delegating to it): `interactionSource`'s presses spread ripples (from the press when `bounded`, clipped to the bounds; else from the middle, unclipped), to `radius` (unspecified: to the corners, and 10 dp further when bounded) in `color` (read as it draws) at `rippleAlpha`'s pressed alpha; its hovers, focuses and drags show a state layer of that radius at their alphas.
+doc	ripple_animation	RippleAnimation	draw	Draws it in `color` (Compose's `DrawScope.draw`): clipped to the bounds when bounded.
+doc	ripple_animation	RippleAnimation	finish	Lets it go: it fades out once faded in (Compose's `finish`).
+doc	ripple_animation		get_ripple_end_radius	How far a ripple spreads: to the corners from the middle, and 10 dp further when bounded (Compose's `getRippleEndRadius`).
+type	ripple	RippleAlpha	How opaque a ripple and its state layer are for each interaction (Compose's RippleAlpha): a design system's.
+type	ripple_animation	RippleAnimation	A ripple's animations (Compose's RippleAnimation): `origin` is where it was pressed (none: the middle, an unbounded one's), `radius` how far it spreads.

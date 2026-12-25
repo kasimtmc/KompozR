@@ -178,8 +178,17 @@ fn third_party(root: &Path, packages: &[Package]) -> Result<(), String> {
         let path = p.dir.join(kompoz_api_index::DIR).join(kompoz_api_index::KOTLIN);
         let Ok(text) = fs::read_to_string(&path) else { continue };
         let file = shown(root, &path);
-        if let Err(found) = kompoz_api_index::fragment::check(&text, &file, kompoz_api_index::fragment::Mode::Strict) {
+        let mode = kompoz_api_index::fragment::Mode::Strict;
+        if let Err(found) = kompoz_api_index::fragment::check(&text, &file, mode) {
             errors.extend(found);
+        }
+        // ((stage 20) its documentation for the editors, where it has one: of its fragment's items)
+        let docs = p.dir.join(kompoz_api_index::DIR).join(kompoz_api_index::DOCS);
+        if let Ok(docs_text) = fs::read_to_string(&docs) {
+            let file = shown(root, &docs);
+            if let Err(found) = kompoz_api_index::docs::check(&docs_text, &file, mode, Some(&text)) {
+                errors.extend(found);
+            }
         }
     }
     if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
@@ -248,6 +257,11 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
         let p = package_of.get(krate.as_str()).ok_or_else(|| format!("no package of the crate {krate}"))?;
         files.push((rel(&p.dir, kompoz_api_index::KOTLIN), text.clone()));
     }
+    // ((stage 20) the editors' documentation, beside each fragment)
+    for (krate, text) in &index.docs {
+        let p = package_of.get(krate.as_str()).ok_or_else(|| format!("no package of the crate {krate}"))?;
+        files.push((rel(&p.dir, kompoz_api_index::DOCS), text.clone()));
+    }
     files.push((CLASS_NAMES.to_string(), index.class_names.clone()));
     files.extend(kotlin_names(root, &packages)?);
     // (the umbrella's table of libraries, catalog and prelude picks)
@@ -255,7 +269,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
     // (fragments the sources no longer make: a crate without API now)
     let stale_fragments: Vec<PathBuf> = packages
         .iter()
-        .flat_map(|p| [kompoz_api_index::KOTLIN, kompoz_api_index::MACROS].map(|f| (p, f)))
+        .flat_map(|p| [kompoz_api_index::KOTLIN, kompoz_api_index::MACROS, kompoz_api_index::DOCS].map(|f| (p, f)))
         .filter(|(p, f)| {
             let path = rel(&p.dir, f);
             root.join(&path).is_file() && !files.iter().any(|(f, _)| *f == path)
@@ -684,6 +698,49 @@ fn kotlin_doc(attrs: &[Attribute]) -> Option<String> {
         }
     }
     None
+}
+
+/// (stage 20) An item's doc comment, as its `///` lines say it (each line's text, with its leading space).
+fn doc_text(attrs: &[Attribute]) -> String {
+    let mut lines = Vec::new();
+    for a in attrs.iter().filter(|a| a.path().is_ident("doc")) {
+        let syn::Meta::NameValue(nv) = &a.meta else { continue };
+        let Expr::Lit(l) = &nv.value else { continue };
+        let syn::Lit::Str(s) = &l.lit else { continue };
+        lines.push(s.value());
+    }
+    lines.join("\n")
+}
+
+/// (stage 20) What an item's sources say for its documentation: its doc comment, and the defaults Kotlin shows of
+/// its parameters that have a Rust one — a doc line's (``Kotlin: `LazyColumn(state: LazyListState =
+/// rememberLazyListState())` ``: the call still gets the Rust default, `None`; the line says what that is).
+#[derive(Clone, Debug, Default)]
+struct RawDoc {
+    text: String,
+    shown: Vec<(String, String)>,
+}
+
+/// (stage 20) The documentation of the items made of one Rust item (`items`: a function's and its overloads, a
+/// value's…), by the first's key: [`Scan::docs`]. A key seen already (another `cfg`'s twin) keeps its first.
+fn note_docs(scan: &mut Scan, attrs: &[Attribute], items: &[KItem]) {
+    let Some(it) = items.first() else { return };
+    let text = doc_text(attrs);
+    let doc = kotlin_doc(attrs).and_then(|d| kotlin_sig(&d));
+    let shown: Vec<(String, String)> = it
+        .params
+        .iter()
+        .filter(|p| matches!(p.default, Some((false, _))))
+        .filter_map(|p| {
+            let (_, _, default, _) = doc.as_ref()?.params.iter().find(|(k, _, _, _)| *k == p.kotlin)?;
+            Some((p.kotlin.clone(), default.clone()?))
+        })
+        .collect();
+    if text.trim().is_empty() && shown.is_empty() {
+        return;
+    }
+    let key = (it.krate.clone(), it.module.clone(), it.owner.clone(), it.rust.clone());
+    scan.docs.entry(key).or_insert(RawDoc { text, shown });
 }
 
 // ---- kompoz-index/macros.txt ----
@@ -1245,33 +1302,10 @@ fn split_top(s: &str, sep: char) -> Vec<String> {
     out
 }
 
-/// `snake_case` as Kotlin's `camelCase` (`join_to_string` → `joinToString`); a PascalCase or upper-case name as it
-/// is.
+/// `snake_case` as Kotlin's `camelCase`: the generator's rule (kompoz-api-index's `kotlin_text::camel`, the one the
+/// documentation's names are written by too).
 fn camel(name: &str) -> String {
-    let name = name.trim_start_matches("r#");
-    if name.chars().next().is_some_and(|c| c.is_uppercase()) {
-        return name.to_string();
-    }
-    let chars: Vec<char> = name.chars().collect();
-    let mut out = String::new();
-    let mut up = false;
-    for (i, &c) in chars.iter().enumerate() {
-        // (a dimension's `2d` after a word is Kotlin's `2D`: `draggable2d` → `draggable2D`; `is_1d` stays `is1d`)
-        let dimension = c == 'd'
-            && i > 1
-            && chars[i - 1].is_ascii_digit()
-            && chars[i - 2].is_ascii_alphabetic()
-            && chars.get(i + 1).is_none_or(|n| *n == '_');
-        if c == '_' {
-            up = !out.is_empty();
-        } else if up || dimension {
-            out.extend(c.to_uppercase());
-            up = false;
-        } else {
-            out.push(c);
-        }
-    }
-    out
+    kompoz_api_index::kotlin_text::camel(name)
 }
 
 /// What the scan of the API crates collects.
@@ -1346,6 +1380,11 @@ struct Scan {
     bare_types: BTreeSet<(String, String, String)>,
     /// (stage 20 WP-IDX) The crate whose files are being read ([`Scan::note`]).
     krate: String,
+    /// (stage 20) The items' doc comments ([`note_docs`]), by (crate, module, owner, Rust name): what the crate's
+    /// `docs.txt` says of them ([`render_docs`]).
+    docs: BTreeMap<(String, String, String, String), RawDoc>,
+    /// (stage 20) The types' doc comments, by (crate, module, name).
+    type_docs: BTreeMap<(String, String, String), String>,
     /// (stage 20 WP-IDX) The crates whose sources say each fact of the index's tables (by table and key): the
     /// fragments the fact goes into.
     origins: BTreeMap<(&'static str, String), BTreeSet<String>>,
@@ -1468,6 +1507,8 @@ struct KBase {
 /// umbrella's catalog).
 struct KotlinIndex {
     fragments: BTreeMap<String, String>,
+    /// (stage 20) Each crate's documentation for the editors (`docs.txt`).
+    docs: BTreeMap<String, String>,
     supers: Vec<(String, String, BTreeSet<String>)>,
     class_names: String,
     packages: BTreeSet<(String, String)>,
@@ -1527,6 +1568,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     let outside = crate::libraries::outside_prelude(root, &names, &scan.bare_types, &free)?;
     let reached = crate::libraries::prelude_modules(root, &names, &scan.bare_types, &free)?;
     let fragments = render_fragments(&items, &scan, &names, &outside, &reached);
+    let docs = render_docs(&items, &scan);
     let mut supers: Vec<(String, String, BTreeSet<String>)> = Vec::new();
     for (ty, sup) in &scan.derefs {
         supers.push((ty.clone(), sup.clone(), deref_origin(&scan, ty, sup)));
@@ -1534,7 +1576,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     for (ty, sup) in &scan.alias_supers {
         supers.push((ty.clone(), sup.clone(), scan.origin("alias-super", &pair(ty, sup)).cloned().collect()));
     }
-    Ok(KotlinIndex { fragments, supers, class_names: render_class_names(&scan.type_crates), packages: names })
+    Ok(KotlinIndex { fragments, docs, supers, class_names: render_class_names(&scan.type_crates), packages: names })
 }
 
 /// The crates saying a type's supertype: where the `Deref`, the supertrait or the interface's impl is.
@@ -1988,10 +2030,13 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
             Item::Fn(f) if is_pub(&f.vis) && !hidden(&f.attrs) => {
                 let mut it = function(cx, &f.attrs, &f.sig, "", "", scan);
                 mark_twins(&mut it, &f.sig, &twins, scan);
+                note_docs(scan, &f.attrs, &it);
                 scan.items.extend(it);
             }
             Item::Const(c) if is_pub(&c.vis) && !hidden(&c.attrs) => {
-                scan.items.push(value(cx, &c.ident, &c.ty, "Value", ""));
+                let it = value(cx, &c.ident, &c.ty, "Value", "");
+                note_docs(scan, &c.attrs, std::slice::from_ref(&it));
+                scan.items.push(it);
                 // ((stage 17 K8) a doc line ``Kotlin: `VideoPlayerState.MAX_PLAYBACK_SPEED` ``: an interface's
                 // companion constant too, which Rust keeps free — a trait's constant would make it no object)
                 if let Some(kotlin) = kotlin_doc(&c.attrs).filter(|d| d.contains('.') && !d.contains(['(', ' '])) {
@@ -2001,7 +2046,9 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                 }
             }
             Item::Static(s) if is_pub(&s.vis) && !hidden(&s.attrs) => {
-                scan.items.push(value(cx, &s.ident, &s.ty, "Value", ""));
+                let it = value(cx, &s.ident, &s.ty, "Value", "");
+                note_docs(scan, &s.attrs, std::slice::from_ref(&it));
+                scan.items.push(it);
             }
             Item::Enum(e) if is_pub(&e.vis) && !hidden(&e.attrs) => {
                 declare(cx, &e.attrs, &e.ident, scan);
@@ -2029,6 +2076,7 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                     let mut it = base(cx, &kotlin, &rust, "Variant", &owner);
                     it.params = params;
                     it.ret = owner.clone();
+                    note_docs(scan, &v.attrs, std::slice::from_ref(&it));
                     scan.items.push(it);
                 }
             }
@@ -2148,6 +2196,7 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                     {
                         let mut it = function(cx, &f.attrs, &f.sig, "", &via, scan);
                         mark_twins(&mut it, &f.sig, &twins, scan);
+                        note_docs(scan, &f.attrs, &it);
                         scan.items.extend(it);
                     }
                 }
@@ -2169,6 +2218,10 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
 /// (stage 16 KN) A public type of the crate, by Kotlin's name, in [`Scan::declared`]; the kt shims' types
 /// (`kompoz_runtime::kt`: Kotlin's, Java's and Android's own classes) aren't KompozR's package's.
 fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
+    let text = doc_text(attrs);
+    if !text.trim().is_empty() {
+        scan.type_docs.entry((cx.krate.to_string(), cx.module.to_string(), unraw(ident))).or_insert(text);
+    }
     if kt_shim(cx.krate, cx.module) {
         return;
     }
@@ -2268,6 +2321,7 @@ fn properties(cx: &Cx, s: &syn::ItemStruct, scan: &mut Scan) {
         if all_set || kotlin_opt(&f.attrs, "set") {
             it.flags.insert("SETTER");
         }
+        note_docs(scan, &f.attrs, std::slice::from_ref(&it));
         scan.items.push(it);
     }
 }
@@ -2299,6 +2353,7 @@ fn impl_block(cx: &Cx, imp: &ItemImpl, scan: &mut Scan) {
                         it.flags.insert("NAMED");
                     }
                 }
+                note_docs(scan, &f.attrs, &items);
                 // (the impl's generics bound what its methods' lambdas take)
                 scan.items.extend(items);
             }
@@ -2308,6 +2363,7 @@ fn impl_block(cx: &Cx, imp: &ItemImpl, scan: &mut Scan) {
                 if let Some(kotlin) = kotlin_doc(&c.attrs).filter(|d| !d.contains(['(', ' ', '.'])) {
                     it.kotlin = kotlin;
                 }
+                note_docs(scan, &c.attrs, std::slice::from_ref(&it));
                 scan.items.push(it);
             }
             _ => {}
@@ -2977,6 +3033,103 @@ fn render_fragments(
                  # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.\n\
                  crate\t{krate}\n",
                 kompoz_api_index::fragment::header(kompoz_api_index::fragment::FORMAT)
+            );
+            for l in lines {
+                text.push_str(&l);
+                text.push('\n');
+            }
+            (krate, text)
+        })
+        .collect()
+}
+
+/// (stage 20) Kotlin's names of the API's items and types, as the index has them: what the documentation is written
+/// with ([`kompoz_api_index::kotlin_text`]).
+struct IndexNames {
+    /// (owner, Rust name) → Kotlin name (a free item's owner empty; a trait's methods aren't free items).
+    items: BTreeMap<(String, String), String>,
+    /// Rust type → Kotlin's name of it.
+    types: BTreeMap<String, String>,
+}
+
+impl IndexNames {
+    fn new(items: &[KItem], scan: &Scan) -> IndexNames {
+        let mut names = BTreeMap::new();
+        for it in items.iter().filter(|it| it.kind != "Overload" && !(it.owner.is_empty() && !it.via.is_empty())) {
+            names.entry((it.owner.clone(), it.rust.clone())).or_insert_with(|| it.kotlin.clone());
+        }
+        let mut types = BTreeMap::new();
+        for (kotlin, rust) in &scan.types {
+            types.entry(rust.clone()).or_insert_with(|| kotlin.clone());
+        }
+        IndexNames { items: names, types }
+    }
+}
+
+impl kompoz_api_index::kotlin_text::Names for IndexNames {
+    fn item(&self, owner: &str, rust: &str) -> Option<String> {
+        self.items.get(&(owner.to_string(), rust.to_string())).cloned()
+    }
+
+    fn ty(&self, rust: &str) -> Option<String> {
+        self.types.get(rust).cloned()
+    }
+}
+
+/// (stage 20) Each crate's documentation for the editors, `kompoz-index/docs.txt` (kompoz-api-index's `docs`): the
+/// doc comments of its items in the index ([`Scan::docs`]) and of its types, written for a Kotlin reader
+/// (kompoz-api-index's `kotlin_text::doc`), with the defaults Kotlin shows that a doc line says.
+fn render_docs(items: &[KItem], scan: &Scan) -> BTreeMap<String, String> {
+    use kompoz_api_index::kotlin_text;
+    let names = IndexNames::new(items, scan);
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut seen = BTreeSet::new();
+    for it in items.iter().filter(|it| it.kind != "Overload") {
+        let key = (it.krate.clone(), it.module.clone(), it.owner.clone(), it.rust.clone());
+        if !seen.insert(key.clone()) {
+            continue;
+        }
+        let Some(raw) = scan.docs.get(&key) else { continue };
+        let params: Vec<kotlin_text::Param> =
+            it.params.iter().map(|p| kotlin_text::Param { rust: &p.rust, kotlin: &p.kotlin, ty: &p.ty }).collect();
+        let doc = kotlin_text::doc(&raw.text, &params, &names);
+        // (a doc line's default that the Rust one written as Kotlin says already isn't repeated)
+        let shown: Vec<&(String, String)> = raw
+            .shown
+            .iter()
+            .filter(|(k, d)| {
+                it.params.iter().find(|p| p.kotlin == *k).is_none_or(|p| match &p.default {
+                    Some((false, rust)) => kotlin_text::expr(rust, &p.ty, &names) != *d,
+                    _ => true,
+                })
+            })
+            .collect();
+        if doc.text.is_empty() && doc.params.is_empty() && shown.is_empty() {
+            continue;
+        }
+        let lines = out.entry(it.krate.clone()).or_default();
+        lines.push(Record::new("doc").f(&it.module).f(&it.owner).f(&it.rust).f(&doc.text).0);
+        lines.extend(doc.params.iter().map(|(k, t)| Record::new("param").f(k).f(t).0));
+        lines.extend(shown.iter().map(|(k, d)| Record::new("default").f(k).f(d).0));
+    }
+    // (the types of the crates that have a fragment)
+    let krates: BTreeSet<&String> = items.iter().map(|it| &it.krate).collect();
+    for ((krate, module, name), raw) in &scan.type_docs {
+        if !krates.contains(krate) {
+            continue;
+        }
+        let doc = kotlin_text::doc(raw, &[], &names);
+        if !doc.text.is_empty() {
+            out.entry(krate.clone()).or_default().push(Record::new("type").f(module).f(name).f(&doc.text).0);
+        }
+    }
+    out.into_iter()
+        .map(|(krate, lines)| {
+            let mut text = format!(
+                "{}\n# KompozR's documentation for the editors: {krate}'s, for a Kotlin reader. Written by `cargo xtask\n\
+                 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.\n\
+                 crate\t{krate}\n",
+                kompoz_api_index::docs::header(kompoz_api_index::docs::FORMAT)
             );
             for l in lines {
                 text.push_str(&l);

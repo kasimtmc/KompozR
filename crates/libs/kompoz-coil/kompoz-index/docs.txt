@@ -1,0 +1,109 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_coil's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_coil
+doc	compose		AsyncImage	An image loaded from `model` by the platform's singleton loader and painted (coil-compose's `AsyncImage(model, contentDescription, modifier, placeholder, error, fallback, onLoading, onSuccess, onError, alignment, contentScale, alpha, colorFilter, filterQuality, clipToBounds)`): the placeholder painter while it loads, the error one if it fails, the fallback for no data.
+default	fallback	error
+default	alpha	DefaultAlpha
+doc	compose		AsyncImageWith	An image loaded from `model` with `imageLoader` and painted (Coil's `AsyncImage(model, contentDescription, imageLoader, modifier, transform, onState, alignment, contentScale, alpha, colorFilter, filterQuality, clipToBounds)`): loaded at the size its constraints give (the original size for `ContentScale.None`), sized as `Image` sizes a painter, described to accessibility as an image.
+default	transform	DefaultTransform
+default	alpha	DefaultAlpha
+doc	loader	ImageLoader	Builder	A builder (Coil's `ImageLoader.Builder(context)`).
+doc	request	ImageRequest	Builder	A builder (Coil's `ImageRequest.Builder(context)`).
+doc	request	ImageRequest	ENCODED_LOOP_COUNT	`ImageRequestBuilder.repeatCount`'s as the file says (coil-gif's `AnimatedImageDecoder.ENCODED_LOOP_COUNT`).
+doc	request	Precision	Exact	The image exactly the size resolved: fitted in it, or covering it, to the pixel (Coil's `computeDstSize`), scaled down or up (a picture decoded smaller by a power of two first, then resampled).
+doc	request	ExifOrientationStrategy	IGNORE	None applied: the pixels as stored.
+doc	request	Precision	Inexact	A bigger or smaller image may do (the painter scales it as it draws): a picture decoded smaller by the power of two that keeps it at least that big; one smaller than the size as it is.
+doc	compose		LocalPlatformContext	The platform context here (Coil's `LocalPlatformContext`): the host's platform, whose image loader loads.
+doc	request	ImageRequest	REPEAT_INFINITE	`ImageRequestBuilder.repeatCount`'s forever (coil-gif's `MovieDrawable.REPEAT_INFINITE`).
+doc	request	ExifOrientationStrategy	RESPECT_ALL	Every format's that holds one, PNG's `eXIf` too.
+doc	request	ExifOrientationStrategy	RESPECT_PERFORMANT	JPEG's, WebP's and HEIF's (AVIF's too): the formats cameras write it in (Coil's default).
+doc	compose		SubcomposeAsyncImage	The singleton loader's (coil-compose's `SubcomposeAsyncImage(model, contentDescription, modifier, transform, loading, success, error, onLoading, onSuccess, onError, alignment, contentScale, alpha, colorFilter, filterQuality, clipToBounds)`): a slot composed for each state it is given, the image otherwise.
+default	transform	DefaultTransform
+default	alpha	DefaultAlpha
+doc	compose		SubcomposeAsyncImageWith	An image whose states compose content (Coil's `SubcomposeAsyncImage(model, contentDescription, imageLoader, modifier, transform, onState, alignment, contentScale, alpha, colorFilter, filterQuality, clipToBounds, content)`): in a box (with its constraints when they give the size), `content` composed with the painter.
+default	transform	DefaultTransform
+default	alpha	DefaultAlpha
+doc	compose		SubcomposeAsyncImageContent	The image of a `SubcomposeAsyncImage` as its scope says (Coil's `SubcomposeAsyncImageScope.SubcomposeAsyncImageContent(modifier, painter, contentDescription, alignment, contentScale, alpha, colorFilter, clipToBounds)`).
+doc	loader	ImageLoaderBuilder	allow_animation	Whether its requests' animated GIFs and WebPs are played unless they say (yes by default), or only their first frame shown.
+doc	request	ImageRequestBuilder	allow_animation	Whether an animated GIF or WebP is played (by default the loader's: yes) or only its first frame shown.
+doc	loader	ImageLoaderBuilder	allow_hdr	Whether its requests' Ultra HDR pictures are shown in HDR unless they say (no by default; see `ImageRequestBuilder.allowHdr`).
+doc	request	ImageRequestBuilder	allow_hdr	Whether an Ultra HDR JPEG (one with a gain map) is shown in HDR: brighter than SDR white by as much as the display shows now, its window in HDR while it is there. By default the loader's: no, the SDR picture, as a grid of photos wants it; a viewer of one photo allows it. Where the display or the platform has no HDR it is the SDR picture too. Each way has its own in the memory cache (an SDR one there stands in until the HDR one is loaded).
+doc	loader	ImageLoaderBuilder	allow_jpeg_dct_scaling	Whether its requests' JPEGs are scaled down as they are decoded unless they say (no by default; see `ImageRequestBuilder.allowJpegDctScaling`).
+doc	request	ImageRequestBuilder	allow_jpeg_dct_scaling	Whether a JPEG decoded smaller than it is gets there as it is decoded (by default the loader's: no, it is decoded whole and its pixels averaged). To 1/2, 1/4 or 1/8 with smaller inverse DCTs, as libjpeg's `scaleDenom` and BitmapFactory's `inSampleSize`: a big photo is there several times as fast, with a fraction of the memory. The image is as big either way, its pixels a little different; each way has its own in the memory cache. Nothing to other formats, nor on the web to http(s) URLs (the browser decodes those).
+doc	request	Image	as_painter	Its painter (Coil compose's `Image.asPainter(context, filterQuality)`): an animated picture's plays it, as many times as its file says.
+doc	loader	ImageLoaderBuilder	bitmap_factory_exif_orientation_strategy	Which files' EXIF orientation its requests apply unless they say (Coil's `bitmapFactoryExifOrientationStrategy`; by default `RESPECT_PERFORMANT`: JPEG's, WebP's and HEIF's).
+doc	request	ImageRequestBuilder	bitmap_factory_exif_orientation_strategy	Which files' EXIF orientation this request applies (Coil's `bitmapFactoryExifOrientationStrategy`; by default the loader's).
+doc	loader		clear_image_cache	Empties the memory cache of images (Coil's `imageLoader.memoryCache.clear()`).
+doc	compose		content_of	The content of the loading, success and error slots (Coil's internal `contentOf`): a slot for the state if one is given, else the image.
+doc	compose		content_scale_to_scale	What a content scale fits by (Coil's `ContentScale.toScale()`): `Fit` and `Inside` fit, the rest fill.
+doc	loader	ImageLoader	context	Its platform context.
+doc	loader	ImageLoaderBuilder	crossfade	Requests cross-faded over 200 ms unless they say otherwise (Coil's `crossfade(enable)`).
+doc	request	ImageRequestBuilder	crossfade	Cross-faded over Coil's default 200 ms, or not (Coil's `crossfade(enable)`).
+doc	request	ImageRequestBuilder	crossfade_millis	Cross-faded over `durationMillis` (Coil's `crossfade(durationMillis)`).
+doc	compose	AsyncImagePainter	current_painter	The painter it paints now (the state's, or a cross-fade).
+doc	compose		default_transform	The identity transform (Coil's `AsyncImagePainter.DefaultTransform`).
+doc	loader	ImageLoader	execute	Runs `request` (Coil's suspending `execute`).
+doc	loader	SingletonImageLoader	get	The context's loader, made when first asked (Coil's `SingletonImageLoader.get(context)`).
+doc	loader		image_cache_size	How many bytes of images the memory cache holds (Coil's `MemoryCache.size`).
+doc	compose	AsyncImagePainter	input	What it loads (Coil's `input.value`).
+doc	animated	AnimatedImagePainter	is_running	Whether it is playing: started, and not at its end (Android's `Animatable.isRunning`).
+doc	loader	ImageLoaderBuilder	max_bitmap_size	The most its requests' images are decoded to each way unless they say (Coil's `maxBitmapSize(size)`; 4096 x 4096 by default; `Size.ORIGINAL`: none, images at their full size).
+doc	request	ImageRequestBuilder	max_bitmap_size	The most the image is decoded to each way (Coil's `maxBitmapSize(size)`; by default the loader's, 4096 x 4096): a bigger one is decoded smaller to fit it, whatever size is asked for. `Size.ORIGINAL` (or an undefined side): no limit that way — a photo at its full size (BitmapFactory's `inSampleSize = 1`), to edit or save; a bitmap bigger than the GPU's textures is still drawn (in tiles).
+doc	request	ImageRequestBuilder	memory_cache_key	What the image is kept by in the memory cache, in place of its data (Coil's `memoryCacheKey(key)`): requests of one key share an image, whatever they load, and a file isn't looked at for changes: another key for another version of it. (Without one, a local file changed since its image was cached is loaded again.) How the image is decoded (its EXIF orientation, `maxBitmapSize` and the like) still keeps images apart. None: by its data.
+doc	animated	AnimatedImagePainter	new	`image`'s animation played `repeatCount` times more after the first (-1: forever; none: as its file says), `onStart` and `onEnd` called as it starts and as it has ended; none for a bitmap without one.
+doc	request	ImageRequest	new_builder	A builder of the same request (Coil's `newBuilder()`).
+doc	request	ImageRequestBuilder	on_animation_end	Called once an animated picture has been played as many times as it is (coil-gif's `onAnimationEnd`); not where it goes before that.
+doc	request	ImageRequestBuilder	on_animation_start	Called as an animated picture starts playing: as it is first drawn (coil-gif's `onAnimationStart`).
+doc	compose		on_state_of	The three listeners as one (Coil's internal `onStateOf`).
+doc	compose	AsyncImagePainterState	painter	Its painter (Coil's `painter`).
+doc	loader	ImageLoaderBuilder	precision	Whether its requests' images are made exactly the size resolved unless they say (Coil's `precision`; `EXACT` by default; `AsyncImage`'s requests of no precision of their own are `INEXACT`, see `Precision`).
+doc	request	ImageRequestBuilder	prefer_end_first_intrinsic_size	Coil compose's `preferEndFirstIntrinsicSize(enable)`.
+doc	compose		remember_async_image_painter	A painter of `model` loaded by the platform's singleton loader (coil-compose's `rememberAsyncImagePainter(model, placeholder, error, fallback, onLoading, onSuccess, onError, contentScale, filterQuality)`): the placeholder while it loads, the error image if it fails, the fallback for no data.
+default	fallback	error
+doc	compose		remember_async_image_painter_with	A painter of `model` loaded with `imageLoader` (Coil's `rememberAsyncImagePainter(model, imageLoader, transform, onState, contentScale, filterQuality)`): it loads once remembered, at the original size unless the request sets one; another model restarts it.
+default	transform	DefaultTransform
+doc	compose		remember_constraints_size_resolver	A size resolver of the layout it is a modifier of (Coil's `rememberConstraintsSizeResolver()`).
+doc	request	ImageRequestBuilder	repeat_count	How many times an animated picture is played again after the first (coil-gif's `repeatCount`): 0, once; `REPEAT_INFINITE`, forever; by default, or `ENCODED_LOOP_COUNT`, as its file says, as browsers do. Panics, as Coil throws, for less.
+doc	compose	AsyncImagePainter	restart	Runs its request again (Coil's `restart()`).
+doc	compose	ConstraintsSizeResolver	set_constraints	The layout's constraints now; who waits for them is told.
+doc	compose	ConstraintsSizeResolver	size	The size, once the layout has constraints.
+doc	request	SizeResolver	size	The size, once known (a constraints resolver waits for its layout's first measure).
+doc	request	ImageRequest	size_resolver	The size resolver, the original size where none was set (Coil's `sizeResolver`).
+doc	compose	AsyncImagePainter	state	Its state now (Coil's `state.value`; read: who reads it is told of the next).
+doc	compose	AsyncImagePainter	state_flow	Its state as a state (Coil's `state.collectAsState()`).
+doc	compose		transform_of	Placeholder, error and fallback painters as a transform (Coil's internal `transformOf`).
+doc	request	ImageRequestBuilder	use_existing_image_as_placeholder	Coil compose's `useExistingImageAsPlaceholder(enable)`.
+doc	compose	AsyncImagePainterState	with_painter	The same state with another painter (Kotlin's data class `copy(painter = …)`).
+type	animated	AnimatedImagePainter	A painter that plays an animated GIF or WebP: from when it is first drawn, its frames for as long as the file says (as browsers show them), as many times as it or the request says, its last frame staying. A new frame is only drawn: no recomposition, no layout. It stops where it isn't drawn (scrolled away, its window hidden, the app in the background) and goes on from there. Two frames are in memory beside the one being made, however many it has.
+type	animated	AnimationListener	What a request is told as its animation starts or ends (`ImageRequestBuilder.onAnimationStart`); always equal to another (a lambda made again each composition isn't another request, as Coil's compose layer takes it).
+type	compose	AsyncImagePainter	A painter that loads its image (Coil's `AsyncImagePainter`): once remembered (or attached, in an `AsyncImage`) it runs its request, the states it goes through (`state`) transformed and told, and paints the current state's painter (a cross-fade into a fresh load). Its intrinsic size its painter's.
+type	compose	AsyncImagePainterState	What an `AsyncImagePainter` is at (Coil's `AsyncImagePainter.State`): nothing asked yet, loading (its placeholder), loaded, failed (its error image). Equal when of one kind with the same painter (by instance) and result.
+type	compose	ConstraintsSizeResolver	A size resolver of a layout's constraints (Coil's `ConstraintsSizeResolver`): its size waits for the layout's first constraints that aren't zero, then is their maximum (an unbounded side undefined).
+type	compose	CrossfadePainter	A painter fading from `start` into `end` over `duration` ms from when it is first drawn (Coil's `CrossfadePainter`): each drawn at its alpha in the middle of the size, scaled by `contentScale`; drawn again each frame until done.
+type	compose	Input	What a painter loads (Coil's `AsyncImagePainter.Input`): its loader and request.
+type	compose	StateListener	What is told each state (Coil's `onState: ((State) -> Unit)?`).
+type	compose	StateTransform	What turns a state into the one shown (Coil's `transform: (State) -> State`).
+type	compose	SubcomposeAsyncImageScope	What a `SubcomposeAsyncImage`'s content is given (Coil's `SubcomposeAsyncImageScope`, a BoxScope): its painter and how the image is shown.
+type	compose	SubcomposeContent	The content of a subcomposed image's state (Coil's `@Composable SubcomposeAsyncImageScope.() -> Unit`).
+type	compose	SubcomposeSlot	A slot of one state (Coil's `@Composable SubcomposeAsyncImageScope.(State.Loading) -> Unit` …).
+type	loader	ImageLoader	What loads images (Coil's `ImageLoader`): through its platform context's image loader, a request's crossfade its own unless it set one. Equal to itself only.
+type	loader	ImageLoaderBuilder	Coil's `ImageLoader.Builder`.
+type	loader	SingletonImageLoader	The image loader of each platform context (Coil's `SingletonImageLoader`).
+type	request	CoilSize	The size an image is wanted at (Coil's `coil3.size.Size`); `ORIGINAL`: both undefined, the whole image.
+type	request	DataSource	Where an image came from (Coil's `DataSource`).
+type	request	Dimension	A side of a size (Coil's `Dimension`): pixels, or undefined (as big as it is).
+type	request	ErrorResult	A request that gave no image (Coil's `ErrorResult`): its error image, if it has one.
+type	request	ExifOrientationStrategy	Which image files' EXIF orientation is applied as they are decoded (Coil's `ExifOrientationStrategy`): the picture turned and mirrored upright, its intrinsic size the upright one, and a smaller decode chosen by that size.
+type	request	Image	An image a request gives (Coil's `Image`): a bitmap here, an animated picture's with its animation (`ImageBitmap.animation`).
+type	request	ImageData	What a request loads (Coil's `data: Any?`): what KompozR's platform image loader takes — a path (an asset, a file next to the program), a `file:` or `http(s):` URI — or an image file's bytes; none (Coil's `NullRequestData`: an error, the fallback shown).
+type	request	ImageError	Why a request gave no image (Coil's `throwable`): its data was none (`NullRequestDataException`), or it couldn't be loaded or decoded.
+type	request	ImageRequest	A request (Coil's `ImageRequest`): its data, its size resolver, scale and precision (none: the loader's), its cross-fade (ms; 0: none), its placeholder, error and fallback images. Equal by all of it (Coil's `@Poko`) but what its animation's start and end are told to.
+type	request	ImageRequestBuilder	Coil's `ImageRequest.Builder`.
+type	request	ImageResult	What came of a request (Coil's `ImageResult`).
+type	request	MemoryCacheKey	What `ImageRequestBuilder.memoryCacheKey` takes (Kotlin's `String?`): a text, or none.
+type	request	PlatformContext	What requests are made in (Coil's `PlatformContext`: Android's Context, elsewhere nothing): here the platform whose image loader loads them (the host's callbacks).
+type	request	Precision	Whether the size must be met exactly (Coil's `Precision`; `Exact` unless the request or its loader says, but for `AsyncImage`'s and the painter's requests of no precision of their own, which are `Inexact`).
+type	request	Scale	How an image is fitted to the size asked (Coil's `Scale`): to fill it (cropped) or to fit in it.
+type	request	SizeResolver	Where a request's size comes from (Coil's `SizeResolver`): a size, or the layout's constraints once it is measured (Coil compose's `ConstraintsSizeResolver`).
+type	request	SuccessResult	A request that gave an image (Coil's `SuccessResult`).

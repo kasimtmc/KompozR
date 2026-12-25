@@ -5,6 +5,31 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Documentation in hovers and completion, Kotlin's defaults, parameter hints after a call's completion (stage 20)
+
+- kompoz-lsp's hover of an API item reads as Android Studio's: its declaration, its description, its parameters',
+  its import and last, under a rule, `Rust: path`; a composable's or a `Unit` function's has no `Type: Unit`.
+  Completion entries' documentation and signature help (the signature's and each parameter's) carry the
+  description too. It is the item's Rust documentation written for a Kotlin reader by one rule
+  (kompoz-api-index's `kotlin_text`): parameters by their Kotlin names, intra-doc links as Kotlin names, `None` /
+  `Some(None)` of a parameter as "left out" / `null`, Rust code blocks, `# Safety` sections and link definitions
+  left out; a parameter is listed with its description where one sentence is its own.
+- Defaults as Kotlin writes them, in hovers, signature help and completion details alike: `PaddingValues(0.dp)`,
+  `emptyList()`, `null`, `Alignment.Start`; a default chosen inside (`Option` with `None`) is the one the item's
+  `Kotlin:` doc line states (`state: LazyListState = rememberLazyListState()`, the foundation's lazy lists, grids,
+  staggered grids and pagers now say theirs). The lazy layouts' and pagers' `content_padding` default is written
+  `PaddingValues::all(Dp(0.0))` (the same value).
+- A new index file, `kompoz-index/docs.txt` (`kompoz-docs-index 1.0`), beside each library's `kotlin.txt`: written
+  by `cargo xtask kotlin-index` for KompozR's crates (checked by `--check`), by hand for a third party's (checked
+  against its fragment; example-charts has one). Only tools read it, never a build: `kotlin.txt`'s format is
+  unchanged. About 2.8 MB across KompozR's packages (0.74 MB compressed; Material 3's and the foundation's ~0.11 MB
+  each compressed), read by kompoz-lsp lazily, a crate's when one of its items is shown.
+- Completion of a call taking arguments carries the command `editor.action.triggerParameterHints` for a client that
+  says it runs it (`initializationOptions.commands`, or rust-analyzer's `experimental.commands`): VS Code's
+  extension and the JetBrains plugin say so (the plugin runs it as the IDE's Parameter Info); Kate, which shows
+  signature help in its completion list itself, gets none. Signature help answers in a trailing lambda's braces
+  (`LazyColumn { | }`: its `content`).
+
 ### Completion writes the call; a bare name is Kotlin's error; each file's own kompoz-lsp (stage 20)
 
 - kompoz-lsp's completion writes a function's or a composable's call, as Android Studio does, from its signature in

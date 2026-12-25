@@ -1,0 +1,53 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_markdown's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_markdown
+doc	markdown		Markdown	Markdown shown as composables (mikepenz's `Markdown`): CommonMark and GitHub's Markdown — headings, paragraphs, emphasis, links (opened with `LocalUriHandler`), images (`AsyncImage`), block quotes, lists (nested, ordered from their start, task items with checkboxes), fenced and indented code, thematic breaks, tables (their columns aligned) and inline HTML's common tags — in a Column, `padding.block` between its blocks. `content` is read again only when it changes. `colors`: the theme's where unspecified; each kind of block drawn by a component of `components` where given.
+param	content	is read again only when it changes
+param	colors	: the theme's where unspecified
+default	colors	markdownColor()
+default	padding	markdownPadding()
+default	components	markdownComponents()
+doc	markdown		MarkdownBlocks	A block's children drawn as `Markdown` draws them (inside a component of one's own, around them).
+doc	model	MarkdownComponentModel	alt	An image's.
+doc	model	MarkdownPadding	block	Between blocks.
+doc	model	MarkdownPadding	block_quote	Around a quote's text (start, top, end, bottom).
+doc	model	MarkdownPadding	block_quote_text	Between a quote's blocks.
+doc	markdown		build_markdown_annotated_string	Inlines as styled text (bold, italic, code, links, …), for a component's own Text, in the theme's colors and typography.
+doc	model	MarkdownColors	code_background	A code block's background: `onSurface` at 8%.
+doc	model	MarkdownPadding	code_block	Inside a code block.
+doc	model	MarkdownColors	code_text	A code block's: `onSurfaceVariant`.
+doc	model	MarkdownComponentModel	content	The Markdown it was read from.
+doc	model	MarkdownColors	divider_color	A rule's, a quote's bar and a table's lines: `outlineVariant`.
+doc	model	MarkdownColors	inline_code_background	```code```'s background: `onSurface` at 10%.
+doc	model	MarkdownColors	inline_code_text	```code```'s: the text's.
+doc	model	MarkdownColors	link_text	A link's: `primary`.
+doc	model	MarkdownPadding	list	Above and below a list.
+doc	model	MarkdownPadding	list_indent	A nested list's in from its item's text.
+doc	model	MarkdownPadding	list_item_bottom	Below a list's item.
+doc	model	MarkdownPadding	list_item_top	Above a list's item.
+doc	model		markdown_color	The colors given, the theme's for the others (mikepenz's `markdownColor(…)`).
+doc	model		markdown_components	Composables of one's own for kinds of blocks, the default for those not given (mikepenz's `markdownComponents(codeBlock = { model -> … }, …)`).
+doc	model		markdown_padding	The room around blocks, as given (mikepenz's `markdownPadding(…)`).
+doc	model		markdown_typography	The styles given, the theme's for the others (mikepenz's `markdownTypography(…)`): headings from `displaySmall` down to `titleMedium`, body text `bodyLarge`, code `bodyMedium` in monospace, quotes italic, links in the primary color underlined; `text` given and `paragraph` not, paragraphs are `text`.
+doc	model	MarkdownComponentModel	node	The block (mikepenz's ASTNode: here the parser's block).
+doc	parser		parse	The blocks of a Markdown document.
+doc	parser		parse_inlines	The inlines of a paragraph's text.
+doc	parser		plain_text	The text of inlines without their markup (an image's alt text, a heading's anchor).
+doc	model	MarkdownColors	table_background	A table's background: `surfaceContainerLow`.
+doc	model	MarkdownColors	table_text	A table's text: the text's.
+doc	model	MarkdownColors	text	The text's: `onSurface`.
+doc	parser	Inline	text	A text run.
+doc	model	MarkdownComponentModel	url	An image's.
+type	markdown	MarkdownContext	What the blocks are drawn with: the source, its looks, the components given.
+type	model	MarkdownColors	The colors (mikepenz's `MarkdownColors`; `markdownColor` fills those not given from the theme).
+type	model	MarkdownComponent	A composable drawing a kind of block (mikepenz's `MarkdownComponent`, a `@Composable (MarkdownComponentModel) -> Unit`).
+type	model	MarkdownComponentModel	What a component draws (mikepenz's `MarkdownComponentModel`): the block, the Markdown it was read from, the typography; an image's URL and alt text.
+type	model	MarkdownComponents	Composables of one's own for kinds of blocks (mikepenz's `MarkdownComponents`): the default for those not given. Inside one, `MarkdownBlocks` draws a block's children as Markdown does.
+type	model	MarkdownPadding	The room around blocks (mikepenz's `MarkdownPadding`).
+type	model	MarkdownTypography	The type styles (mikepenz's `MarkdownTypography`): headings, body text, code, quotes, list items, links, tables.
+type	parser	Block	A block of a Markdown document.
+type	parser	BlockKind	What kind of block a `Block` is.
+type	parser	Inline	A run of a paragraph's (or heading's, or table cell's) text and its markup.
+type	parser	InlineKind	What kind of inline an `Inline` is.
+type	parser	TableAlign	A table column's alignment (GitHub's `:--`, `:-:`, `--:`).

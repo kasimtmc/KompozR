@@ -1,0 +1,59 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_authentication's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_authentication
+doc			AuthenticationRequest	An `AuthenticationRequest` of a title, the rest as given.
+doc		AllowedAuthenticators	Biometric	A biometric alone (`BIOMETRIC_WEAK`): Android and macOS.
+doc		AllowedAuthenticators	BiometricOrDeviceCredential	A biometric, or the device's PIN, pattern or password (`BIOMETRIC_WEAK or DEVICE_CREDENTIAL`).
+doc		AuthenticationFailure	Busy	Another prompt of the app's is up.
+doc		AuthenticationResult	Cancelled	The user closed the prompt, or the system did (the app left, the screen locked).
+doc		AllowedAuthenticators	DeviceCredential	The device's PIN, pattern or password alone (`DEVICE_CREDENTIAL`): Android.
+doc		AuthenticationFailure	Error	What the system says went wrong otherwise.
+doc		AuthenticationResult	Failed	Why, and the system's own text for it (in the system's language; may be empty).
+doc			LocalAuthenticator	The system's authentication prompt: the platform's (this library's backend, set as the platform starts).
+doc		AuthenticationFailure	Lockout	Too many wrong tries: the sensor is locked (for a while, or until the device's credential unlocks it).
+doc		AuthenticationAvailability	MissingPermission	Android: the app's merged manifest doesn't have `android.permission.USE_BIOMETRIC`.
+doc		AuthenticationFailure	MissingPermission	Android: the app's merged manifest doesn't have `android.permission.USE_BIOMETRIC`.
+doc		AuthenticationAvailability	NoneEnrolled	The device could, but the user set nothing up: no fingerprint or face, no screen lock.
+doc		AuthenticationFailure	NoneEnrolled	Nothing is enrolled.
+doc		AuthenticationAvailability	NotAvailable	The platform, the device or its policy has no such prompt.
+doc		AuthenticationFailure	NotAvailable	There is no prompt to show (`AuthenticationAvailability.NotAvailable`).
+doc		AuthenticationFailure	NotRecognized	The user was asked and didn't prove it was them.
+doc		AuthenticationAvailability	TemporarilyUnavailable	Not now: the sensor is busy or locked after too many tries.
+doc		AuthenticationFailure	Timeout	The prompt waited too long.
+doc	linux		action_id	The app's action (polkit's ids are lower case letters, digits, `.` and `-`).
+doc			authenticate	The prompt shown over the app's window: what came of it given once, from any thread (after the prompt was taken away too). What it returns takes the prompt away.
+doc		Authenticator	authenticate	Shows the prompt and waits for what comes of it. Cancelling the coroutine takes the prompt away; while one is up, another fails (`Busy`). On Android the app's merged manifest has `android.permission.USE_BIOMETRIC` (this library's module declares it); without it: `MissingPermission`.
+doc	linux		authenticate	`authenticateAt` of the app's own action, on the system bus (its texts are the action's, not the request's).
+doc	macos		authenticate	The system's prompt; what it returns takes it away (and keeps it: a context let go ends its prompt).
+doc	windows		authenticate	Hello's prompt over the app's active window (asked for on the UI thread: its active window is the app's); what it returns takes it away.
+doc	linux		authenticate_at	The prompt, waited for on a thread of its own; what it returns takes it away.
+doc			authentication_backend	The platform's prompt, if it has one.
+doc			availability	Whether the prompt can be shown for `allowed`, and whether something is enrolled: the answer given once, from any thread.
+doc		Authenticator	availability	Whether the user can be asked for `allowedAuthenticators`, and whether something is enrolled (androidx's `BiometricManager.canAuthenticate`). On Android the app's merged manifest has `android.permission.USE_BIOMETRIC` (this library's module declares it); without it: `MissingPermission`.
+doc	linux		availability	`availabilityAt` of the app's own action, on the system bus.
+doc	macos		availability	Whether the user can be asked.
+doc	windows		availability	Whether Hello can be asked.
+doc	linux		availability_at	Whether the user can be asked, on a thread of its own.
+doc	android		availability_of	What KompozAuthentication's `availability` says.
+doc		AuthenticationAnswer	give	The answer.
+doc		AuthenticationAvailability	is_enrolled	Whether there is something enrolled to ask for (a locked sensor's is).
+doc		AuthenticationResult	is_succeeded	Whether the user proved it was them.
+doc		AuthenticationRequest	message	Its texts in one, a line each (the platforms whose prompt shows a message only).
+doc		AuthenticationResultFailed	message	The system's own text for it (may be empty).
+doc		AuthenticationAnswer	new	`send` given the answer, `otherwise` if there is none.
+doc		AuthenticationResultFailed	reason	Why.
+doc	android		result_of	What came of a prompt that answered `code`, with the system's text.
+doc			set_authentication_backend	The platform's prompt (set as it starts; a test's).
+doc	linux		system_bus_address	The system bus's address.
+doc		Authenticator	with_backend	This prompt asked of `backend` (a test's), not the platform's.
+type		AllowedAuthenticators	What the user may authenticate with (androidx.biometric's `setAllowedAuthenticators`).
+type		AuthenticationAnswer	Where a platform's answer goes: given once, from any thread; dropped without one, the answer it was made with is given (so a prompt that goes wrong never leaves a coroutine waiting).
+type		AuthenticationAvailability	Whether the user can be asked.
+type		AuthenticationCancel	Takes a prompt away (the coroutine waiting for it was cancelled): run on the UI thread, at most once.
+type		AuthenticationFailure	Why an authentication failed.
+type		AuthenticationRequest	What the prompt says and asks for.
+type		AuthenticationResult	What came of asking.
+type		AuthenticationResultFailed	A failed authentication, as Kotlin's smart cast has it (`if (result is AuthenticationResult.Failed) result.reason`).
+type		Authenticator	The system's authentication prompt (`LocalAuthenticator`'s).
+type		PlatformAuthentication	What shows the system's prompt (a platform's, a test's): called on the UI thread.

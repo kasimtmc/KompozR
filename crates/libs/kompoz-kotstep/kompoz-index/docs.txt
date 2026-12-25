@@ -1,0 +1,41 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_kotstep's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_kotstep
+doc			BorderStyle	KotStep's `BorderStyle(width, color, shape)`.
+doc			IconStyle	KotStep's `IconStyle(iconTint, iconSize)`.
+doc			KotStep	A stepper (KotStep's `KotStep`): the steps `content` gives (its receiver's `step`s), one under another (`StepLayoutStyle.Vertical`) or one after another, each in the state `currentStep` gives it (read as it is composed: a state read there recomposes it).
+doc			KotStepStyle	KotStep's `KotStepStyle(stepLayoutStyle, itemPadding, showCheckMarkOnDone, ignoreCurrentState, stepStyle, lineStyle)`.
+default	stepStyle	StepStyles.default()
+default	lineStyle	LineStyles.default()
+doc			LineStyle	KotStep's `LineStyle(lineColor, progressColor, lineLength, lineThickness, linePadding, lineStrokeCap, progressStrokeCap, lineType, progressType)`.
+doc		LineStyles	default	KotStep's `LineStyles.default(onTodo, onCurrent, onDone)`: the defaults (`LineStyle.defaultTodo` and the others) where none is given.
+doc			LineType	The companion (Kotlin's `LineType` itself, as in `LineType.Dashed()`): a solid line.
+doc		LineType	Dashed	Dashes of `dashLength` with `gapLength` between them (KotStep's `LineType.Dashed`).
+doc		LineType	Dotted	Dots as wide as the line, `gapLength` apart (KotStep's `LineType.Dotted`).
+doc		LineType	Solid	A solid line (KotStep's `LineType.Solid`).
+doc			StepStyle	KotStep's `StepStyle(stepColor, stepSize, stepShape, textStyle, iconStyle, borderStyle)`.
+doc		StepStyles	default	KotStep's `StepStyles.default(onTodo, onCurrent, onDone)`: the defaults (`StepStyle.defaultTodo` and the others) where none is given.
+doc		LineStyle	default_current	The current step's: the progress blue.
+doc		StepStyle	default_current	The current step: blue.
+doc		LineStyle	default_done	A step done's: the progress green.
+doc		StepStyle	default_done	A step done: green.
+doc		LineStyle	default_todo	A step to do's line: a gray track at 30%, its progress the same.
+doc		StepStyle	default_todo	A step to do: gray at 30%.
+doc		KotStepScope	step	A step showing its `title` (a short text: "1"), its `icon`, `content` of its own, or (none of them) a ring with a dot (KotStep's four `step` overloads, one of the three given at most); its labels before and after it; a click (`onClick`) toggling a collapsible one's labels and line. `onDone` is kept, not called (as in KotStep 3).
+param	onDone	is kept, not called (as in KotStep 3)
+doc			step_progress_of	How far step `index`'s line to the next one has filled.
+doc			step_state_of	The state of step `index` with the current step at `current` (KotStep's step items').
+doc		KotStepScope	steps	The steps so far.
+type		BorderStyle	A step's border (KotStep's `BorderStyle`): an unspecified color, none.
+type		IconStyle	A step's icon and the check mark of a done one (KotStep's `IconStyle`): an unspecified tint, the icon's own (black).
+type		KotStepScope	KotStep's content's receiver (KotStep's `KotStepScope`): its steps, in order.
+type		KotStepStyle	A stepper's style (KotStep's `KotStepStyle`). `ignoreCurrentState`: the steps are done up to and at `currentStep`, to do after it (a timeline). `itemPadding` is kept, unused (as in KotStep 3).
+type		LineStyle	The line from a step to the next one in one state (KotStep's `LineStyle`): its track's color and the progress drawn over it, its length (at least: a longer label stretches it), thickness, padding, caps and types.
+type		LineStyles	A line style for each state (KotStep's `LineStyles`).
+type		LineType	How a line is drawn (KotStep's `LineType`): `Solid`, `Dashed` (dash and gap) or `Dotted` (the gap between dots).
+type		Step	One of a stepper's steps, as its content gave it.
+type		StepLayoutStyle	Which way the steps go (KotStep's `StepLayoutStyle`).
+type		StepState	Where a step is (KotStep's `StepState`): to do, the current one, done.
+type		StepStyle	How a step looks in one state (KotStep's `StepStyle`): its indicator's color, size and shape, its title's text style, its icon's and its border.
+type		StepStyles	A step style for each state (KotStep's `StepStyles`).

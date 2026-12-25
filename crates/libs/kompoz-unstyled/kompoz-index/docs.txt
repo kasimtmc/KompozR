@@ -1,0 +1,13 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_unstyled's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_unstyled
+doc	disclosure		DisclosedContent	What the disclosure it is in shows while open (Compose Unstyled's `DisclosedContent`): composed while it is open, coming in with `enter` and going with `exit`, gone once it has gone out.
+doc	disclosure		Disclosure	A part of the screen that opens and closes (Compose Unstyled's `Disclosure`): open while `expanded`, a change asked for told to `onExpandedChange`; `content` its `DisclosureButton` and `DisclosedContent` (and whatever else), in a column.
+param	content	its `DisclosureButton` and `DisclosedContent` (and whatever else), in a column
+doc	disclosure		DisclosureButton	The button that opens and closes the disclosure it is in (Compose Unstyled's `DisclosureButton`): a click, Enter or Space; `content` in a box aligned by `contentAlignment`, inside `contentPadding`; `indication` the press's (`null`: none; by default `LocalIndication`'s). To accessibility services: a button, expanded or collapsed, with a custom action that collapses or expands it (`Strings`' words).
+param	indication	the press's (`null`: none; by default `LocalIndication`'s)
+default	contentPadding	PaddingValues()
+doc	disclosure		UnstyledDisclosedContent	`DisclosedContent` by Compose Unstyled 2's name.
+doc	disclosure		UnstyledDisclosure	`Disclosure` by Compose Unstyled 2's name.
+doc	disclosure		UnstyledDisclosureButton	`DisclosureButton` by Compose Unstyled 2's name.

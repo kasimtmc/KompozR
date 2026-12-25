@@ -1,0 +1,1031 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_graphics's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_graphics
+doc	colorimetry	SdrCurve	ALL	Every one.
+doc	external	PlanarFormat	ALL	Every format.
+doc	external	ExternalBuffer	AndroidHardwareBuffer	Android's `AHardwareBuffer *` (an `AImage`'s), and the fence (a sync file) the decoder signals when it is written, if it gave one.
+doc	colorimetry	LogCurve	AppleLog	Apple Log (iPhone 15 Pro and later; BT.2020 primaries).
+doc	vector::node	PathNode	ArcTo	`A`.
+doc	brush	RenderEffectStep	Blur	A Gaussian blur, its radii across and down in px as Android's (a sigma of 0.57735 r + 0.5 px), the pixels past the edges of what it blurs taken as `edgeTreatment` says.
+doc	brush		BlurEffect	The pixels of the layer blurred by `radiusX` across and `radiusY` down (Compose's BlurEffect(radiusX, radiusY, edgeTreatment), Compose's default edge treatment: `TileMode.Clamp`). A radius of 0 (or below) leaves that direction as it is.
+doc	brush		BorderStroke	`BorderStroke(1.dp, Color.Red)` or `BorderStroke(2.dp, brush)` (Compose's two constructors).
+doc	colorimetry	SdrCurve	Bt1361	12: BT.1361's extended colour gamut system: BT.709's, extended below 0 (a quarter of the curve at four times the value) and past 1.
+doc	colorspace::ColorSpaces		Bt2020Hlg	BT.2100, Hybrid Log Gamma.
+doc	colorspace::ColorSpaces		Bt2020Pq	BT.2100, Perceptual Quantizer.
+doc	colorimetry	ColorPrimaries	Bt470M	(stage 18) H.273's 4: BT.470 System M's (NTSC's of 1953), illuminant C's white.
+doc	vector::image_vector	ImageVector	Builder	A builder (Compose's ImageVector.Builder), every parameter given; Compose's defaults: name `DefaultGroupName`, tint color `Color.Unspecified`, tint blend mode `BlendMode.SrcIn`, not auto mirrored (`ImageVectorBuilder.new` takes them).
+doc	colorimetry	LogCurve	CLog3	Canon Canon Log 3 (Cinema Gamut).
+doc	colorspace::ColorSpaces		CieLab	D50, L 0..100, a and b -128..128.
+doc	colorspace::ColorSpaces		CieXyz	D50, -2..2.
+doc	shape		CircleShape	A circle, or the pill or round-ended shape of a rect that isn't square (Compose's CircleShape: corners of 50 percent).
+doc	vector::node	PathNode	Close	`z` and `Z`: the contour closed, back to its start.
+doc	color		Color	Compose's `Color(…)`, its overloads by their arguments: `Color(0xFF6200EE)` (a `Long`: ARGB in its low 32 bits), `Color(argb: Int)`, `Color((red, green, blue))` and `Color((red, green, blue, alpha))` of `Int`s (0..255, masked) or of `Float`s (0..1, kept within, in sRGB), `Color((red, green, blue, alpha, colorSpace))`; a `u32` is ARGB, a `u64` the packed bits (Compose's `Color(value: ULong)`).
+doc	brush		ColorMatrix	A color matrix of `values`, four rows of five (Compose's `ColorMatrix(floatArrayOf(…))`; fewer: the rest the identity's).
+doc	brush		color_matrix_identity	The identity color matrix (Compose's `ColorMatrix()`).
+doc	brush		CompositeShader	`src` composited onto `dst` by `blendMode`, pixel by pixel (Compose's CompositeShader).
+doc	path::path	PathCommand	Conic	Its control point, end and weight.
+doc	constraints		Constraints	Compose's `Constraints(minWidth = 0, maxWidth = Infinity, minHeight = 0, maxHeight = Infinity)`, with named arguments in a kompozable body (`Constraints(maxWidth = 100)`); plain code calls `Constraints.new`.
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	Content	The source as it is (a picture's), its tertiary an analogous color.
+doc	geometry		CornerRadius	Compose's `CornerRadius(x, y = x)`: one radius both ways, or `x to y`.
+doc	shape		CornerSize	`CornerSize(16.dp)`, `CornerSize(4.0)` (px), `CornerSize(50)` (percent): Compose's three constructors.
+doc	material_shapes::cubic		Cubic	A cubic of these anchor and control points (Compose's Cubic(…)).
+doc	path::path	PathCommand	Cubic	Its two control points and end.
+doc	external	ExternalBuffer	Cuda	(stage 20) Linux's: a frame in a CUDA device's memory (NVIDIA's decoders', through GStreamer's `memory:CUDAMemory`), which CUDA can't hand to another API: its producer copies it, inside the GPU, into images the renderer made and exported to it (`CudaFrame.copyInto`), or gives its planes in memory where the renderer can't (`CudaFrame.download`).
+doc	colorimetry	ColorTransfer	Curve	(stage 18) An SDR curve that isn't BT.709's: shown with the light it means (`SdrCurve`).
+doc	vector::node	PathNode	CurveTo	`C`.
+doc	external	ExternalBuffer	D3D11Texture	Windows': a shared D3D11 texture's NT handle (`D3D11_RESOURCE_MISC_SHARED_NTHANDLE`), the frame written and flushed before it is handed over.
+doc	colorspace::Illuminant		D50Xyz	D50 in CIE XYZ (internal in Compose).
+doc	path::stroke		DEFAULT_FLATTEN_TOLERANCE	How far a curve cut into lines may stray from it, in pixels.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	DEFAULT_SPEC_VERSION	What schemes follow unless told: 2021's.
+doc	material_color::dynamiccolor	TonePolarity	Darker	Role A darker than role B.
+doc	colorimetry	ColorPrimaries	DciP3	(stage 18) 11: SMPTE RP 431-2's (DCI-P3: Display P3's primaries, D-Cinema's greenish white).
+doc	draw_style	Stroke	DefaultCap	Compose's Stroke.DefaultCap.
+doc	brush		DefaultFilterQuality	What images are drawn with unless told otherwise (Compose's DrawScope.DefaultFilterQuality).
+doc	draw_style	Stroke	DefaultJoin	Compose's Stroke.DefaultJoin.
+doc	draw_style	Stroke	DefaultMiter	Compose's Stroke.DefaultMiter.
+doc	path::stroke	PathStroke	DefaultMiter	Compose's Stroke.DefaultMiter.
+doc	shadow		DefaultShadowColor	Compose's default shadow color.
+doc	vector::image_vector		DefaultStrokeLineWidth	A stroke's width where none is given (Compose's: 0, a hairline).
+doc	path::hit_test	PathHitTester	DefaultTolerance	The tolerance Compose's takes by default.
+doc	unit		Density	Compose's `Density(density, fontScale = 1f)`.
+doc	external	ExternalBuffer	DmaBuf	Linux's: a dmabuf (VA-API's, NVDEC's, V4L2's through GStreamer's `memory:DMABuf`), its DRM format (fourcc) and modifier, a plane each (one descriptor for all of them, or one each).
+doc	unit		DpOffset	Compose's `DpOffset(x, y)`.
+doc	unit		DpRect	Compose's `DpRect(…)`: `(left, top, right, bottom)` or `origin to size`.
+doc	unit		DpSize	Compose's `DpSize(width, height)`.
+doc	colorimetry	ColorPrimaries	Ebu3213	(stage 18) 22: EBU Tech. 3213-E's (JEDEC P22's phosphors).
+doc	unit	TextUnitType	Em	Of the font size (a line height of 1.5.em).
+doc	stretch	StretchEffect	Empty	None (hwui's StretchEffect()).
+doc	vector::node		EmptyPath	No path data (Compose's EmptyPath).
+doc	material_color::dynamiccolor	DeltaConstraint	Exact	Exactly the delta apart.
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	Expressive	The source's hue turned, a playful mix.
+doc	colorspace::ColorSpaces		ExtendedSrgb	scRGB-nl IEC 61966-2-2:2003: sRGB's curve both ways from 0.
+doc	material_color::score	Score	FALLBACK_COLOR_ARGB	Google blue: what `Score.score` gives when no color is fit.
+doc	colorimetry	LogCurve	FLog	Fujifilm F-Log (F-Gamut = BT.2020 primaries).
+doc	material_color::dynamiccolor	DeltaConstraint	Farther	At least the delta apart.
+doc	material_color::dynamiccolor	TonePolarity	Farther	Role A farther from it (2021).
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	Fidelity	The source as it is, its tertiary its complement.
+doc	draw_style		Fill	Filled (Compose's Fill).
+doc	colorimetry	ColorPrimaries	Film	(stage 18) 8: generic film's (colour filters of illuminant C).
+doc	image::content_scale	ContentScale	FixedScale	Compose's FixedScale(value).
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	FruitSalad	Accents of hues around the source's.
+doc	material_color::wallpaper		GOOGLE_BLUE	Google blue (System UI's GOOGLE_BLUE): the seed when a picture has none.
+doc	image::gainmap		Gainmap	`Gainmap.new` as Kotlin writes it: `Gainmap(contents)`.
+doc	colorimetry	SdrCurve	Gamma22	4: BT.470 System M's assumed display gamma, 2.2.
+doc	colorimetry	SdrCurve	Gamma28	5: BT.470 System B, G's, 2.8.
+doc	material_color::wallpaper	WallpaperColors	HINT_FROM_BITMAP	Its colors were extracted from a picture.
+doc	material_color::wallpaper	WallpaperColors	HINT_SUPPORTS_DARK_TEXT	Dark text is best over the wallpaper (a launcher may set its text color to black).
+doc	material_color::wallpaper	WallpaperColors	HINT_SUPPORTS_DARK_THEME	A dark theme is best with the wallpaper (a launcher may set its drawer color to black).
+doc	unit	Dp	Hairline	No length.
+doc	draw_style	Stroke	HairlineWidth	Compose's Stroke.HairlineWidth.
+doc	vector::node	PathNode	HorizontalTo	`H`.
+doc	image::exif	ExifOrientationPolicy	Ignore	None: the pixels as stored (Coil's `IGNORE`; BitmapFactory's and `decodeImage`'s way).
+doc	image::bitmap		ImageBitmap	Compose's ImageBitmap(width, height, config, hasAlpha, colorSpace), with its defaults, in a `#[kompozable]` body: `ImageBitmap(4, 3, config = ImageBitmapConfig.Rgb565)` (from plain code: `ImageBitmap.new`). Panics as that does.
+doc	brush		ImageShader	`image` from its top left, a pixel a pixel, going on past its edges as `tileModeX` says across and `tileModeY` down (Compose's ImageShader; Compose's defaults: `TileMode.Clamp` both ways).
+doc	constraints	Constraints	Infinity	A max that leaves its side unbounded.
+doc	geometry		IntOffset	Compose's `IntOffset(x, y)`.
+doc	geometry		IntRect	Compose's `IntRect(…)`: `(left, top, right, bottom)`, `offset to size`, `topLeft to bottomRight` or `center to radius`.
+doc	geometry		IntSize	Compose's `IntSize(width, height)`.
+doc	external	ExternalBuffer	IoSurface	Apple's: an `IOSurfaceRef` (a `CVPixelBuffer`'s, Metal-compatible).
+doc	image::jpeg_encoder		JpegOptions	`JpegOptions.new` as Kotlin writes it: `JpegOptions(quality)`.
+doc	colorimetry	LogCurve	KNOWN	Every curve this converts.
+doc	material_color::dynamiccolor	TonePolarity	Lighter	Role A lighter than role B.
+doc	vector::node	PathNode	LineTo	`L`.
+doc	colorspace::ColorSpaces		LinearExtendedSrgb	scRGB IEC 61966-2-2:2003.
+doc	brush		LinearGradientShader	A linear gradient from `from` to `to` (Compose's LinearGradientShader): `colors` spread evenly, or at `colorStops` (each 0..1) where given, going on past the ends as `tileMode` says. Panics, as Compose throws, for fewer than two colors without stops, or stops not as many as the colors.
+doc	colorspace::ColorSpaces		LinearSrgb	sRGB, linear.
+doc	colorimetry	ColorTransfer	Log	(stage 17 V8) A camera's log encoding (detected from its metadata: the stream's own tags say SDR or nothing): shown as its code values are (flat, as a camera's monitor without a LUT), made viewable by a colour transform (kompoz-video's `ColorTransform`).
+doc	colorimetry	SdrCurve	Log100	9: logarithmic, 100:1.
+doc	colorimetry	SdrCurve	Log316	10: logarithmic, 100·√10:1.
+doc	colorimetry	LogCurve	LogC3	ARRI LogC3, EI 800 (ARRI Wide Gamut 3).
+doc	image::sample		MAX_BITMAP_DIMENSION	The most pixels a bitmap is each way (Android's bitmaps reach as far as memory does; a JPEG's 65535).
+doc	image::sample		MAX_BITMAP_PIXELS	The most pixels a bitmap has in all: 2^28 (1 GiB of RGBA), a 268-megapixel photo.
+doc	image::sample		MAX_IMAGE_DIMENSION	The most pixels an image is decoded to each way by default (a request's `maxWidth` and `maxHeight`), as Coil's `maxBitmapSize` (4096 x 4096): what is shown on the screen, a texture each.
+doc	colorspace		MIN_ID	The lowest and the highest id a color space has: a built-in's (ColorSpaces) or, for any other, `MIN_ID`.
+doc	external::drm		MOD_INVALID	No modifier said (the driver's own layout: not one an importer can be told).
+doc	external::drm		MOD_LINEAR	The linear (untiled) modifier.
+doc	matrix		Matrix	The identity (Compose's `Matrix()`).
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	Monochrome	All grey.
+doc	material_shapes::morph	Morph	new	The morph from `start` to `end`.
+doc	vector::node	PathNode	MoveTo	`M`.
+doc	material_color::dynamiccolor	DeltaConstraint	Nearer	At most the delta apart.
+doc	material_color::dynamiccolor	TonePolarity	Nearer	Role A nearer the background's tone (2021).
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	Neutral	Close to grey, a hint of the source's hue.
+doc	image::content_scale	ContentScale	None	As it is (Compose's ContentScale.None: FixedScale(1)).
+doc	shadow	Shadow	None	Black, where it is, sharp (Compose's Shadow.None: no shadow drawn, as nothing is moved or blurred).
+doc	brush	RenderEffectStep	Offset	Moved.
+doc	geometry		Offset	Compose's `Offset(x, y)`.
+doc	brush		OffsetEffect	The pixels of the layer moved (Compose's OffsetEffect(offsetX, offsetY)).
+doc	colorspace::ColorSpaces		Oklab	D65, L 0..1, a and b -0.5..0.5.
+doc	path::path	Path	new	An empty path.
+doc	vector::builder		PathData	The nodes `block` adds to a `PathBuilder` (Compose's PathData).
+doc	path::measure	PathMeasure	new	One with no path: no length.
+doc	external	ExternalBuffer	Planes	In the app's memory (a software decoder's): `data`, its planes as `planes` say. Uploaded plane by plane and converted on the GPU (the upload the one copy: no conversion, nor a copy of its own, on the CPU).
+doc	brush	RenderEffectStep	ProgressiveBlur	A progressive blur (Compose 1.13's), the pixels past the edges taken as `edgeTreatment` says (Decal: none; any other: the edges').
+doc	vector::node	PathNode	QuadTo	`Q`.
+doc	path::path	PathCommand	Quadratic	Its control point and end.
+doc	brush		RadialGradientShader	A radial gradient round `center` out to `radius` (Compose's RadialGradientShader); as `LinearGradientShader` otherwise.
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	Rainbow	Colorful accents, grey neutrals.
+doc	geometry		Rect	Compose's `Rect(…)`: `(left, top, right, bottom)`, `offset to size`, `topLeft to bottomRight` or `center to radius`.
+doc	shape		RectangleShape	A rectangle (Compose's RectangleShape).
+doc	vector::node	PathNode	ReflectiveCurveTo	`S`.
+doc	vector::node	PathNode	ReflectiveQuadTo	`T`.
+doc	vector::node	PathNode	RelativeArcTo	`a`: the ellipse's radii, its turn in degrees, which of the four arcs, and where it ends.
+doc	vector::node	PathNode	RelativeCurveTo	`c`: its two control points and end.
+doc	material_color::dynamiccolor	TonePolarity	RelativeDarker	Darker in light schemes, lighter in dark ones (2025).
+doc	vector::node	PathNode	RelativeHorizontalTo	`h`.
+doc	material_color::dynamiccolor	TonePolarity	RelativeLighter	Lighter in light schemes, darker in dark ones (2025).
+doc	vector::node	PathNode	RelativeLineTo	`l`.
+doc	vector::node	PathNode	RelativeMoveTo	`m`.
+doc	vector::node	PathNode	RelativeQuadTo	`q`: its control point and end.
+doc	vector::node	PathNode	RelativeReflectiveCurveTo	`s`: its second control point and end (the first the last cubic's second mirrored).
+doc	vector::node	PathNode	RelativeReflectiveQuadTo	`t`: its end (its control point the last quadratic's mirrored).
+doc	vector::node	PathNode	RelativeVerticalTo	`v`.
+doc	image::exif	ExifOrientationPolicy	RespectAll	Every format's that can hold it, PNG's `eXIf` too (Coil's `RESPECT_ALL`).
+doc	image::exif	ExifOrientationPolicy	RespectPerformant	JPEG's, WebP's and HEIF's (and AVIF's) only, the formats cameras write it in and where reading it costs little (Coil's `RESPECT_PERFORMANT`, its default).
+doc	geometry		RoundRect	A rect from `left`, `top` to `right`, `bottom` whose four corners are rounded by `cornerRadius` (Compose's `RoundRect(left, top, right, bottom, cornerRadius)`).
+doc	colorimetry	LogCurve	SLog3	Sony S-Log3 (S-Gamut3.Cine).
+doc	stretch		STRETCH_INTERPOLATION_STRENGTH	The shader's interpolation strength (hwui's INTERPOLATION_STRENGTH_VALUE): 0 stretches evenly over all of the layer, 1 the most at the edge pulled and none at the other.
+doc	brush		ShaderBrush	A brush painting `shader` whatever the size (Compose's ShaderBrush(shader)); equal by it.
+doc	shadow		Shadow	A text's shadow: of `color`, moved by `offset`, blurred by `blurRadius` (px).
+default	color	Color(0xFF000000)
+default	blurRadius	0.0f
+doc	geometry		Size	Compose's `Size(width, height)`.
+doc	colorimetry	SdrCurve	Smpte240	7: SMPTE 240M's (shown as BT.1886's: its camera curve is BT.709's but for its constants).
+doc	brush		SolidColor	A brush of one color (Compose's SolidColor).
+doc	unit	TextUnitType	Sp	Scaled pixels: dp times the font scale.
+doc	colorimetry	SdrCurve	Srgb	13: IEC 61966-2-1, sRGB's (and sYCC's).
+doc	colorspace::ColorSpaces		Srgb	sRGB IEC61966-2.1.
+doc	colorimetry	SdrCurve	St428	17: SMPTE ST 428-1's (D-Cinema's X'Y'Z': gamma 2.6, 52.37 cd/m² at code 1 against 48 for white).
+doc	draw_style		Stroke	Compose's `Stroke(width = …, miter = …, cap = …, join = …, pathEffect = …)`, each defaulted: a hairline.
+doc	brush		SweepGradientShader	A gradient sweeping round `center`, clockwise from 3 o'clock (Compose's SweepGradientShader); as `LinearGradientShader` otherwise (its ends clamped).
+doc	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette	TONES	The tones of each key color's 13, in order.
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	TonalSpot	Calm, the source's hue at a low chroma: Android's default.
+doc	colorspace		TypeHLGish	A `TransferParameters`' gamma for an HLG curve (internal in Compose).
+doc	colorspace		TypePQish	A `TransferParameters`' gamma for a PQ curve (internal in Compose).
+doc	colorimetry	LogCurve	Unknown	A camera said its footage is log but not which curve this knows (Xiaomi, Samsung, DJI…): shown as it is; made viewable only by the camera maker's LUT (kompoz-video's `ColorTransform.Lut`).
+doc	material_shapes::rounded_polygon	CornerRounding	Unrounded	A sharp corner.
+doc	color	Color	Unspecified	No color: 0x10, in ColorSpaces::Unspecified (none of Transparent's).
+doc	colorspace::ColorSpaces		Unspecified	No color's (internal in Compose).
+doc	geometry	Offset	Unspecified	Not given (NaN both ways).
+doc	geometry	Size	Unspecified	Not given (NaN both ways).
+doc	image::content_scale	ScaleFactor	Unspecified	Neither given (a sentinel: NaN both ways).
+doc	unit	Dp	Unspecified	Not given (NaN).
+doc	colorimetry	LogCurve	VLog	Panasonic V-Log (V-Gamut).
+doc	vector::node	PathNode	VerticalTo	`V`.
+doc	brush		Vertices	Compose's `Vertices(vertexMode, positions, textureCoordinates, colors, indices)`: `Vertices.new`.
+doc	material_color::dynamiccolor::dynamic_scheme	Variant	Vibrant	The source's hue at the most chroma.
+doc	external	ExternalBuffer	Web	The web's: a page's element (a `<video>`) by its handle in the web glue's table (kompoz-web), copied on the GPU (WebGPU's `copyExternalImageToTexture`).
+doc	colorimetry	SdrCurve	Xvycc	11: IEC 61966-2-4 (xvYCC): BT.709's, extended below 0 and past 1 (sign-symmetric) for colours outside BT.709's gamut.
+doc	colorimetry	ColorPrimaries	Xyz	(stage 18) 10: CIE 1931 XYZ itself (SMPTE ST 428-1, D-Cinema's X'Y'Z'; ST 2085's): X, Y, Z as R, G, B, equal energy's white.
+doc	image::jpeg_encoder	ChromaSubsampling	Yuv420	At half the width and height (4:2:0): Android's `Bitmap.compress` at every quality, libjpeg's default.
+doc	image::jpeg_encoder	ChromaSubsampling	Yuv444	At full resolution (4:4:4): sharper colored edges (red text, say), a bigger file.
+doc	shape	CornerSize	Zero	A corner of no size (Compose's ZeroCornerSize).
+doc	shape		ZeroCornerSize	A corner of no size (Compose's ZeroCornerSize).
+doc	colorspace		adapt	This space with another white point, Bradford's (Compose's ColorSpace.adapt): an RGB one's colors adapted to it, a new `Rgb` (id `MIN_ID`). One of another model, or already of that white point, is this space itself.
+doc	path::path	Path	add_arc	An arc as a contour of its own (a turn or more from a quarter's angle: the whole oval, from that quarter, as Skia's).
+doc	vector::image_vector	ImageVectorBuilder	add_group	Compose's addGroup: a group of these (Compose's defaults) open, what is added after it in it.
+doc	vector::image_vector	ImageVectorBuilder	add_group_of	What is added after it goes in `group` (after the children it has), inside the open groups, until its `clearGroup`.
+doc	path::interval_tree	IntervalTree	add_interval	Adds `start..=end` with its data (Compose's addInterval).
+doc	path::path	Path	add_outline	Its outline added as a contour of its own (Compose's Path.addOutline): a rect's or rounded rect's (counterclockwise), or the path.
+doc	path::path	Path	add_oval	An oval as a contour of its own from its right, four conics going round as `direction` says (Compose's `addOval`).
+doc	path::path	Path	add_path	Its contours, moved by `offset`.
+doc	vector::image_vector	ImageVectorBuilder	add_path	Compose's addPath: a path of `pathData` in these paints (Compose's defaults: neither filled nor stroked).
+doc	vector::parser		add_path_nodes	SVG path data's nodes (Compose's addPathNodes).
+doc	vector::parser	PathParser	add_path_nodes	`nodes` added to its nodes.
+param	nodes	added to its nodes
+doc	vector::image_vector	ImageVectorBuilder	add_path_of	`path` added to the open group.
+param	path	added to the open group
+doc	path::path	Path	add_rect	A rect as a contour of its own from its top left, going round as `direction` says (Compose's `addRect`).
+doc	path::path	Path	add_round_rect	A round rect as a contour of its own, its corners quarter ellipses (fitted as Skia fits them: all by one factor), from where its top left corner meets its left side (counterclockwise) or its bottom left corner meets it (clockwise). All corners round: an oval from its left; none: a rect (Compose's `addRoundRect`).
+doc	projective	Projective	affine	No perspective: w the same everywhere.
+doc	material_shapes	MaterialShapes	all	All of them, in Material's order, with their names.
+doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	all_colors	Every role, in Material Color Utilities' order.
+doc	material_color::wallpaper	WallpaperColors	all_colors	Every color (ARGB) and how much of the wallpaper it is, the most first.
+doc	material_color::temperature	TemperatureCache	analogous_colors	5 colors of 12 divisions of the temperature wheel, the input among them.
+doc	material_color::temperature	TemperatureCache	analogous_colors_with	`count` colors, the input in the middle, its neighbors in `divisions` equal steps of temperature around the hues.
+doc	color		animated_color	`fraction` of the way from `from` to `to` as Compose animates a color (its ColorVectorConverter): in Oklab, each component as far along (past 0..1 too, as a spring overshoots it), kept within Oklab's range and alpha within 0..1, in `to`'s color space.
+doc	image::bitmap	ImageBitmap	animation	The animated picture it is the first frame of, decoded where animation was allowed (`ImageRequestSize.allowAnimation`); none for another. Drawn, the bitmap is that frame: what plays the others is Coil's painters, or `ImageAnimation.frames`.
+doc	image::sample	ImageRequestSize	any	No size: the whole image wanted.
+doc	brush	ColorFilter	apply	A pixel (straight, taken in sRGB) through it.
+doc	brush	ColorMatrix	apply	The color's channels (0..255) through the matrix, each kept to 0..255, as Android applies it: taken in sRGB, straight.
+doc	colorimetry		apply	`m` applied to the colour `c`.
+doc	projective	Projective	apply	Where (x, y) goes.
+doc	brush	ColorFilter	apply_brush	A brush filtered: a color's and a gradient's colors through it, a composite's two brushes; a shader brush of one's own as it is.
+doc	image::exif		apply_exif_orientation	`image` turned and mirrored upright as `orientation` says.
+doc	brush	ColorFilter	apply_image	A filtered copy of `image` (an Argb8888 bitmap of its own, in sRGB): each of its pixels through it. Made once for each bitmap (as it is: one drawn into since is filtered again) and filter, and kept while the bitmap lives (the last 32 made).
+doc	projective	Projective	apply_w	Where (x, y) goes, and its w there (the point is behind the eye where that isn't positive; where it is 0, the origin).
+doc	path::path	Path	arc_to	Part of the oval in `oval` (Compose's arcTo): from `startAngleDegrees` (0 at the right, clockwise) through `sweepAngleDegrees` (a turn at most), joined to what is there by a line unless `forceMoveTo` (or it is the first thing) starts it on its own; as conics.\n\nAs Skia's SkPathBuilder::arcTo: a lone point where it is one; the unit circle's arc from the start's direction to the end's as conics, scaled onto the oval; a sweep too small for those a line to its end.
+doc	material_color::utils::color_utils		argb_from_linrgb	From linear RGB, 0..100 each.
+doc	material_color::utils::color_utils		argb_from_lstar	The grey of that L*.
+doc	material_color::utils::color_utils		argb_from_rgb	Opaque, from 0..255 channels.
+doc	material_shapes::morph	Morph	as_cubics	The shape `progress` of the way (0 the start, 1 the end; a little past either for an overshoot), its last cubic ending exactly where the first starts.
+doc	colorspace		as_dyn	This space as a `dyn ColorSpace`.
+doc	colorspace		as_rgb	This space as an `Rgb`, if it is one.
+doc	projective	Projective	axis_aligned	Only scaled and moved: axis-aligned rects stay so.
+doc	path::curves	Conic	between	The piece between t1 and t2.
+doc	brush		blend	`source` drawn onto `destination` with `mode`: both straight colors (taken in sRGB), as is the result. The Porter-Duff modes as their coefficients say, the others as W3C's compositing spec (and Skia) blend them.
+doc	brush	Shader	blend_mode	How a composite's source goes onto its destination.
+doc	brush	RenderEffect	blur_effect	`renderEffect` (none: the layer's pixels) blurred (Compose's BlurEffect class).
+param	renderEffect	(none: the layer's pixels) blurred (Compose's BlurEffect class)
+doc	brush	Vertices	bounds	Its positions' bounds.
+doc	path::outline	Outline	bounds	The rect it fills: a rect's, a rounded rect's, or its path's bounds.
+doc	colorimetry	SdrCurve	bt1886	Whether a display shows it as BT.1886's (SMPTE 240M's, xvYCC's and BT.1361's: BT.709's on a display).
+doc	material_color::dynamiccolor	DynamicColorBuilder	build	The color; its tone, unless set, its background's (50 without one). Panics, as Material Color Utilities throws, for a second background or a contrast curve without a background, or a background without a contrast curve.
+doc	vector::image_vector	ImageVectorBuilder	build	The vector (the groups still open closed).
+doc	material_shapes::features	Feature	build_concave_corner	A concave corner (inward). Panics as `buildIgnorableFeature`.
+doc	material_shapes::features	Feature	build_convex_corner	A convex corner (outward). Panics as `buildIgnorableFeature`.
+doc	material_shapes::features	Feature	build_edge	An edge of one cubic.
+doc	material_shapes::features	Feature	build_ignorable_feature	Cubics a morph's default mapping ignores (any indentation). Panics, as Compose throws, for none or ones not continuous.
+doc	material_color::dynamiccolor	DynamicColor	builder	A color's parts, set one by one.
+doc	image::animation	ImageAnimation	byte_count	What it holds in memory: its file's size.
+doc	vector::image_vector	ImageVector	cache_bitmap_config	What a painter keeps it drawn in, drawing it through `colorFilter` (Compose's VectorComponent): an Alpha8 bitmap where it is one color and both its own tint and that filter show the same through its alpha alone (`tintableWithAlphaMask`), else an Argb8888 one.
+doc	material_shapes::cubic	Cubic	calculate_bounds	Its bounds, left, top, right, bottom: its own (where its derivative is 0), or (`approximate`) its anchors' and controls'.
+doc	material_shapes::morph	Morph	calculate_bounds	The bounds of both shapes, left, top, right, bottom (as `RoundedPolygon.calculateBounds`).
+doc	material_shapes::rounded_polygon	RoundedPolygon	calculate_bounds	Its bounds, left, top, right, bottom: its cubics' own, or (`approximate`, Compose's default) their anchors' and controls'. (As Compose's, the right and bottom start from Kotlin's Float.MIN_VALUE, the smallest positive float.)
+doc	material_shapes::morph	Morph	calculate_max_bounds	The square either shape fits in at any rotation (as `RoundedPolygon.calculateMaxBounds`).
+doc	material_shapes::rounded_polygon	RoundedPolygon	calculate_max_bounds	The square, left, top, right, bottom, round its center that holds it at any rotation: as far out as the furthest of its cubics' starts and middles.
+doc	path::iterator	PathIterator	calculate_size	How many segments it gives in all (conics as the quadratics they become, unless `includeConvertedConics` is false: then a conic counts once).
+doc	material_color::hct		cam_to_color	The sRGB color of a CAM16 hue (degrees), chroma and an L*, as Android's CAMToColor found it before HctSolver (Cam.getInt, as KompozR's palettes from a seed are made): by bisecting CAM16 lightness for that tone (within 0.2) at that chroma, then, if sRGB has no such color, bisecting chroma (down to within 0.4) for the most it has. Under 1 of chroma, or a tone that rounds to 0 or 100, it is the grey of that tone.
+doc	vector::node		can_morph	Whether one list of nodes morphs into the other: as many, each of the same kind as its counterpart.
+doc	path::effect	PathEffect	chain_path_effect	`inner`'s effect, then `outer`'s on what it made.
+doc	image::exif	ExifOrientation	changes	Whether it changes anything (2-8).
+doc	path::curves	Conic	chop	Its halves.
+doc	path::curves	Conic	chop_at	Split at t; None if a piece isn't finite.
+doc	path::curves	Conic	chop_into_quads_pow2	The quadratics it is halved into `pow2` times: its start, then two points for each (2 * 2^pow2 + 1 points; fewer for an extreme weight that makes two lines).
+doc	external	PlanarFormat	chroma_shift	How its chroma is subsampled: log2 of the factor across and down ((1, 1) 4:2:0, (1, 0) 4:2:2, (0, 0) 4:4:4, (0, 1) 4:4:0; luma alone and RGB (0, 0)).
+doc	colorimetry	ColorPrimaries	chromaticities	Red, green and blue's chromaticities and the white point's (CIE 1931 xy).
+doc	material_shapes::rounded_polygon	RoundedPolygon	circle	Close to a circle (Compose's RoundedPolygon.circle): a regular polygon of `numVertices`, each corner rounded by `radius` (Compose's defaults: 8 vertices, radius 1, center (0, 0)). Panics for fewer than 3 vertices.
+doc	geometry	CornerRadius	circular	The same both ways.
+doc	material_shapes::cubic	Cubic	circular_arc	Close to the shorter circular arc round the center from (x0, y0) to (x1, y1) (equally far from it).
+doc	path::interval_tree	IntervalTree	clear	Removes every interval.
+doc	vector::parser	PathParser	clear	Its nodes emptied (Compose's clear).
+doc	vector::image_vector	ImageVectorBuilder	clear_group	The group last added closed: what is added after it goes in the one it is in. With none open, nothing (where Compose's throws).
+doc	colorimetry	SdrCurve	code	Its number among `ALL` (video.slang's curves 4 and on, its transfers 5 and on).
+doc	external	PlanarFormat	code_scale	The bits of a sample's value (YCbCr), what a 16-bit container's value is divided by to give it: a value `v` read from the texture (0..1 of the container's range) is the code `v * scale`. `bits to scale`.
+doc	material_color::temperature	TemperatureCache	coldest	The coolest of the input's chroma and tone.
+doc	brush	Brush	color_at	The color it paints at absolute point `p` when painting `area` (absolute), through its transform.
+doc	brush	Shader	color_at	Its color at `p` (straight): an image's bilinearly from its pixels, as Compose's default sampling does.
+doc	brush	Brush	color_at_parameter	The color that far along it, its tile mode applied (a color's: the color).
+doc	image::bitmap	ImageBitmap	color_space	The color space it says it is in (sRGB unless made in another, or decoded from a file that says another).
+doc	brush	Brush	color_stops	A gradient's colors at their places (spread evenly where it was given none); a color's, the one.
+doc	brush	Vertices	colors	ARGB.
+doc	path::ops	Path	combine	`a` combined with `b` (Compose's Path.combine).
+doc	material_color::temperature	TemperatureCache	complement	The color as far on the other side of warm and cool as the input is on its side (its chroma and tone).
+doc	colorspace	ColorModel	component_count	4 for CMYK, 3 for the others.
+doc	brush	Brush	composite	`srcBrush` composited onto `dstBrush` by `blendMode`, pixel by pixel (Compose's Brush.composite: each made a shader brush, a color as a vertical gradient of it).
+doc	color	Color	composite_over	This over `background`, in the background's color space (Compose's compositeOver).
+doc	image::codec	ImageBitmap	compress	Its pixels written as `format` into `out` (Android's `Bitmap.compress(String.format, quality, stream)`): a JPEG at `quality` (1-100; 4:2:0, over black where it isn't opaque, as Android's), a PNG lossless (the quality unused, as Android's). False if they can't be (nothing written: the stream's error, or too big a JPEG). Its pixels as `pixels` reads them (read back first where a renderer drew them).
+doc	path::bezier		compute_cubic_vertical_bounds	The least and greatest of the cubic Bézier of `p0y`..`p3y` (one axis's coordinates) over 0..1 (Compose's computeCubicVerticalBounds, its roots found in an array of its own).
+doc	path::bezier		compute_horizontal_bounds	The least and greatest x of `segment` (Compose's computeHorizontalBounds; `roots`, at least 5 long, is scratch).
+doc	image::content_scale	ContentScale	compute_scale_factor	How much `srcSize` is scaled into `dstSize` (Compose's computeScaleFactor).
+doc	stretch	StretchEffect	compute_stretched_position_x	Where a point `normalizedX` (0 to 1) across the content shows stretched, a fraction of the layer's width (hwui's computeStretchedPositionX: the warp's reverse).
+doc	stretch	StretchEffect	compute_stretched_position_y	The same down (hwui's computeStretchedPositionY).
+doc	path::path	Path	conic_to	A conic to (x2, y2), its control point (x1, y1) weighed by w (Skia's conicTo: 1 is a quadratic, cos(θ / 2) a circle's arc of θ; 0 or less a line).
+doc	colorspace		connect	The connector from this space to `destination` (Compose's ColorSpace.connect), perceptual: from sRGB to sRGB, or a space to itself, the identity (its intent Relative). Two built-in spaces' is made once and kept for good (Compose's cache, by ids and intent); others' are made anew.
+doc	colorspace		connect_with	The same with another intent.
+doc	constraints	Constraints	constrain	`other` brought within these (each of its bounds clamped into this range).
+param	other	brought within these (each of its bounds clamped into this range)
+doc	constraints	Constraints	constrain_size	The nearest size to `size` these allow.
+doc	geometry	Rect	contains	Whether `point` is in it (its left and top edges in, its right and bottom ones out).
+doc	geometry	RoundRect	contains	Whether `point` is inside it, the corners' curves counted.
+doc	path::hit_test	PathHitTester	contains	As Compose's: inside its bounds (their far edges not), wound round by its segments as they are (an open contour not closed, a point on an edge not inside), by its fill type.
+doc	path::interval_tree	IntervalTree	contains	Whether an interval holds `value` (Compose's `value in tree`).
+doc	path::path	Path	contains	Whether a point is inside, by its fill type, its curves exact (Skia's contains: open contours count as closed; a point on the outline is inside).
+doc	path::interval_tree	IntervalTree	contains_range	Whether an interval overlaps `start..=end`.
+doc	material_color::palettes::core_palette	CorePalette	content_of	The palettes of a content color (one from a picture): its own chroma, a third, a half (turned 60°), a twelfth (at most 4) and a sixth (at most 8).
+doc	colorimetry	HdrMetadata	content_peak	The brightest light the content has, as well as it is known: MaxCLL, else the mastering display's peak, else `fallback`.
+doc	stretch	StretchUniforms	content_position	Where the content the stretched layer shows at `coord` (its px) comes from: hwui's shader's `main` before it samples the content there.
+doc	color	Color	convert	The same color in `colorSpace` (Compose's convert: through the spaces' connector, perceptually).
+doc	image::colors	ImageColors	convert	Straight RGBA pixels in these colors made sRGB, what is outside it clipped.
+doc	brush	ColorMatrix	convert_rgb_to_yuv	RGB to YUV (libjpeg's coefficients).
+doc	brush	ColorMatrix	convert_yuv_to_rgb	YUV to RGB (libjpeg's coefficients).
+doc	brush	BorderStroke	copy	Another width or brush, the rest its own (Compose's copy).
+doc	color	Color	copy	Other components, in its color space, each the color's own unless given (Compose's copy: `c.copy(alpha = 0.5)` in a `#[kompozable]` body).
+doc	constraints	Constraints	copy	A copy with some bounds replaced (Compose's `copy`).
+doc	image::content_scale	ScaleFactor	copy	Another x or y scale, each its own unless given.
+doc	shape	CornerBasedShape	copy	Other corners, the rest its own, of the same kind (Compose's copy).
+doc	shape	CornerBasedShape	copy_all	The same size at all four corners (Compose's copy(all)).
+doc	external		copy_into	The frame's planes copied into `targets` (one per plane, in plane order: memory the renderer exported to CUDA, `CudaTarget`), done when it returns (a copy inside the GPU, no byte of it through the CPU); false where the frame isn't on the targets' GPU or CUDA can't (nothing written then).
+doc	constraints	Constraints	copy_max_dimensions	The same without the mins (Compose's `copyMaxDimensions`).
+doc	path::effect	PathEffect	corner_path_effect	Each corner between two lines cut back by `radius` (half each line at most) and joined by a quadratic through it; curves as they are.
+doc	shape		create_outline	Its outline in `size` (px), mirrored right to left where it has a start and an end (Compose's createOutline).
+doc	brush	BlurRadiusSpec	create_render_effect	The effect for a layer of `size`, the pixels past its edges as `edgeTreatment` says (Decal: none; any other: the edges', as Compose's takes them), its radii in px by `density`. One that blurs nothing changes nothing (an offset of none).
+doc	brush	Brush	create_shader	The shader it paints `size` with (Compose's ShaderBrush.createShader), through its transform: a gradient's where it lies on that size; a color's a vertical gradient of it; a composite's two composited. Panics, as Compose's gradient shaders throw, for a gradient of fewer than two colors.
+doc	brush	ShaderBrushSource	create_shader	The shader for `size`, made only if it wasn't made for that size last.
+doc	material_shapes::rounded_polygon	RoundedPolygon	cubics	Its outline, its features' cubics flattened.
+doc	material_color::contrast	Contrast	darker	A tone at least `ratio` darker than `tone`, or -1 where there is none.
+doc	material_color::contrast	Contrast	darker_unsafe	`Contrast.darker`, or 0 where there is none (the most contrast darker can give).
+doc	path::effect	PathEffect	dash_path_effect	On, off, on… (in pairs, an odd last one left out as Android leaves it; none negative, not all 0), `phase` into the pattern (its length's remainder; negative: from its end), starting again on each contour; a closed one joins its last dash to its first. Strokes only: a fill is drawn as it is.
+doc	image::bmp_decoder		decode_bmp	A BMP file's pixels as straight RGBA; none if they can't be read (run-length encoded, a JPEG or PNG inside, cut short, beyond 32768 pixels each way or 2^26 in all).
+doc	image::codec		decode_exact_size	A bitmap decoded for `size` (by a power of two, as it is shown) resampled to the exact size it asks for, where it does (`ImageRequestSize.exact`): the size `exactImageSize` gives for the image's `original` size (as shown); for platform decoders' bitmaps as for KompozR's.
+doc	image::gainmap		decode_gainmap	The whole gain map of an image file (a JPEG's), as it is stored: not turned by the file's EXIF orientation, not scaled down. None where it has none that brightens its picture (or the picture itself is the HDR one).
+doc	image::codec		decode_image	An image file's bytes decoded (JPEG, PNG, WebP, GIF, BMP, by what the bytes are), scaled down for `size` as `imageSampleSize` says (by averaging, as `scaleDown` does; a JPEG as it is decoded, if `size` says so); none if they can't be. In the colors its file says: a JPEG's, PNG's or WebP's ICC profile (a matrix and curves: Display P3, Adobe RGB, ProPhoto RGB and the like, or gray's curve), a PNG's cICP, sRGB, gAMA and cHRM chunks by the PNG specification's order; sRGB where it says nothing, or nothing that can be read (a profile of tables alone, of CMYK, a broken one). Colors outside sRGB are kept, and drawn where a window shows them; `ImageBitmap.pixels` and what reads through it gives sRGB, and `ImageBitmap.colorSpace` the file's. An Ultra HDR JPEG's gain map comes with it (`ImageBitmap.gainmap`) where `size` allows HDR. A PNG's HDR (PQ, HLG) is tone mapped to sRGB. No EXIF orientation applied (as BitmapFactory and libjpeg-turbo don't). An animated picture's first frame; a GIF's and a WebP's others come with it (`ImageBitmap.animation`) where `size` allows animation.
+doc	image::codec		decode_image_oriented	An image file's bytes decoded as `decodeImage` does, then turned and mirrored upright as its EXIF orientation says where `policy` reads it (Coil's `ExifOrientationStrategy`), scaled down for `size` by its upright size.
+doc	image::png_decoder		decode_png	A PNG file's pixels (any color type and bit depth, interlaced or not; an animated one's default image) as straight RGBA, 8 bits a channel; none if they can't be read (or the image is beyond 32768 pixels each way or 2^26 in all). In sRGB, what is outside it clipped.
+doc	image::codec		decode_to_image_bitmap	An image file's bytes decoded whole (Compose's ByteArray.decodeToImageBitmap; where it throws, none).
+doc	material_color::hct::viewing_conditions	ViewingConditions	default_conditions	sRGB's (Material Color Utilities' ViewingConditions.DEFAULT).
+doc	material_color::hct::viewing_conditions	ViewingConditions	default_with_background_lstar	sRGB's, with another background (its L*).
+doc	material_color::utils::color_utils		delinearized	Linear, 0..100, to an 8-bit channel.
+doc	colorimetry	LogCurve	detect	The log encoding a camera's metadata names (MP4 `udta`/`meta`/XML boxes, Matroska tags, QuickTime keys: what Sony's XAVC `CaptureGammaEquation`, Panasonic's, Canon's, Apple's `com.apple.quicktime.camera.*`/"Apple Log" and phone makers' strings say), or none. `text` is the metadata's bytes (any encoding with ASCII names).
+param	text	is the metadata's bytes (any encoding with ASCII names)
+doc	material_color::utils::math_utils		difference_degrees	The angle between two hues, 0..180.
+doc	image::colors	ImageColors	display_p3	Display P3's.
+doc	material_color::hct::cam16	Cam16	distance	How far apart two colors look (CAM16-UCS ΔE').
+doc	material_color::quantize	PointProviderLab	distance	The distance squared.
+doc	image::bitmap	ImageBitmap	downgrade	It held without being kept alive (for what is made of it and kept while it lives: a filtered copy, draws waiting for a renderer).
+doc	external		download	The frame's planes in the app's memory (read back from the GPU: CUDA's own copy), for a renderer that can't take it where it is (another GPU's, a CPU's); none where they can't be read.
+doc	vector::image_vector	ImageVector	draw_color_filter	What a painter draws that bitmap through (Compose's VectorComponent): `colorFilter`, else its own tint, else (an Alpha8 one) a tint of its one color, opaque.
+doc	image::bitmap	ImageBitmap	drawn_on_renderer	For renderers: drawn into where only the renderer has its pixels (a new version, the CPU copy behind it); that version.
+doc	brush	Shader	dst	A composite's destination (Compose's dst).
+doc	colorimetry		eetf	ITU-R BT.2390's EETF: cd/m² of content peaking at `peak` brought under `target`.
+doc	material_color::dynamiccolor	DynamicColor	enable_light_foreground	The tone, moved to 49 where it prefers a light foreground but has not contrast enough for one.
+doc	image::codec	ImageBitmap	encode_jpeg	Its pixels as a JPEG file's bytes written as `options` say (4:4:4, an EXIF block, a gain map: see `encodeJpegWith`); none if they can't be. In sRGB, or, with an ICC profile, in that one's colors, converted to them where it is in others. A profile that can't be used is taken as sRGB, as when a picture with it is decoded: the pixels go in with it as they are. An HDR one (PQ, HLG) is left out, the pixels being SDR.
+doc	image::jpeg_encoder		encode_jpeg	Straight RGBA pixels (`width` x `height`, the top row first) as a JPEG file's bytes at `quality` (1-100), as Android's `Bitmap.compress(JPEG, quality, out)` writes them: 4:2:0, no EXIF; a pixel's alpha taken as Android's premultiplied bitmaps have it (over black: JPEG has no alpha). None for a size of 0 or past 65535 either way, or too few pixels.
+doc	image::jpeg_encoder		encode_jpeg_with	The same written as `options` say (none also for an EXIF block past the 64 KB a JPEG segment holds, an ICC profile of nothing or past 255 of them, a gain map whose numbers or size no reader would take).
+doc	image::codec		encode_png	Straight RGBA pixels (`width` x `height`, the top row first) as a PNG file's bytes; none for a size of 0 or too few pixels.
+doc	image::codec	ImageBitmap	encode_to_byte_array	The same as a file's bytes (the inverse of Compose's `ByteArray.decodeToImageBitmap`); none if they can't be. A JPEG with an EXIF block, or 4:4:4: `encodeJpegWith`.
+doc	brush	Shader	end	A linear gradient's end.
+doc	path::path	PathCommand	end	Where it ends (none for a close).
+doc	colorspace	Rgb	eotf	The EOTF, its argument kept within min..max.
+doc	colorspace		equals	Equal as Compose's equals (see the trait).
+doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	error_dim	2025 (a watch's): error, dimmer.
+doc	path::bezier		evaluate_cubic	The cubic Bézier from 0 to 1 whose control points are `p1` and `p2`, at `t` (Compose's evaluateCubic).
+doc	path::bezier		evaluate_y	The y coordinate of `segment`'s curve at `t` (Compose's evaluateY): NaN for a conic, a close, a done.
+doc	image::sample		exact_image_size	The size a `width` x `height` image (as shown) comes out at for an `exact` `size` (Coil's `DecodeUtils.computeDstSize`): scaled by one factor so that it fits in the size asked for, or fills it (`fill`; a side of 0 or less left out), up too; then down again where that is past its `maxWidth` x `maxHeight` or what a bitmap holds. Each side rounded, at least 1. None where nothing is asked for (any size: the image's own, or a power of two below it for its maximum) or for an empty image.
+doc	image::exif		exif_orientation	The orientation `policy` has a file of these bytes shown at (normal where it reads none, or the file has none).
+doc	image::exif		exif_with_orientation	EXIF metadata (a TIFF structure, as `readExif` reads it) with its orientation tag set to `orientation` (added to its first IFD if it has none): normal once the pixels were turned upright as it said (decoded with `decodeImageOriented`, written again), as Android's `ExifInterface.setAttribute(TAG_ORIENTATION, …)` sets it. None for what isn't a TIFF structure.
+doc	material_color::dynamiccolor	DynamicColor	extend_spec_version	This color, but `extended`'s in schemes of `specVersion` (Material Color Utilities' extendSpecVersion): the same name and background-ness. Panics where they differ.
+doc	colorimetry	SdrCurve	extended	Whether values past 0..1 are colours (xvYCC's and BT.1361's extended gamut) rather than clipped.
+doc	external		external_imports	What the GPU drawing video imports, as its renderer said (empty before).
+doc	brush	Brush	faded	Each of its colors `alpha` times as opaque (as a paint's alpha fades what it paints): a color's and a gradient's colors, a shader brush's `shaderAlpha`.
+doc	path::stroke	PathStroke	fill_path	What drawing `path` this way covers at `resScale` (a positive number of) pixels a unit, as a path filled by its fill type (as Android's Paint.getFillPath): the path effect first (at those pixels), then, for a stroke, the outline it covers, its curves within DEFAULT_FLATTEN_TOLERANCE pixels, filled non-zero (a hairline one pixel wide, its corners round).
+doc	path::effect	PathEffect	filter_path	What the effect makes of `src` drawn with `stroke` at `resScale` pixels a unit (Skia's filterPath): into `dst`, `stroke` changed if it draws the result otherwise (a stamp's, a dashed line's, filled); false if it leaves the path as it is. (What it makes winds non-zero, as a Skia path builder's does.)
+doc	path::bezier		find_first_cubic_root	The first root within 0..1 of the cubic Bézier of `p0`..`p3` (one axis's coordinates), NaN if there is none (Compose's findFirstCubicRoot: Cardano's method, as "A Primer on Bézier Curves" describes it).
+doc	path::interval_tree	IntervalTree	find_first_overlap	The first interval (in the tree's search order) overlapping `start..=end`, if any (Compose's findFirstOverlap; its EmptyInterval is `null` here).
+doc	path::bezier		find_first_root	Where along `segment` (0..1) its x is `fraction`, the first such place; NaN if there is none (Compose's findFirstRoot: conics, closes and dones have none).
+doc	path::interval_tree	IntervalTree	find_overlaps	Every interval overlapping `start..=end`, in the tree's search order (Compose's findOverlaps).
+doc	image::bitmap	PixelWriter	finish	Done: the bitmap's CPU copy is these pixels, a new version if `drawn` (else the version it holds).
+doc	image::bitmap	PixelWriter	finish_version	Done, for a renderer on another thread: these are the pixels as of `version` (see `ImageBitmap.storeVersion`).
+doc	constraints	Constraints	fit_prioritizing_height	Compose's `Constraints.fitPrioritizingHeight` (as `fitPrioritizingWidth`).
+doc	constraints	Constraints	fit_prioritizing_width	Compose's `Constraints.fitPrioritizingWidth`: the range given, the width kept as it is and the height made to fit what can be represented — everything can be here, so it is the range given (mins clamped to their maxes).
+doc	external::drm		fits	Whether a dmabuf of fourcc `code` holds pixels of `format`.
+doc	material_color::dislike	DislikeAnalyzer	fix_if_disliked	The color at tone 70 if it is disliked; otherwise as it is.
+doc	constraints	Constraints	fixed	Exactly `width` by `height`.
+doc	constraints	Constraints	fixed_height	Exactly `height` high, any width.
+doc	brush	ShaderBrushSource	fixed_shader	The one shader it paints whatever the size, if it is one.
+doc	constraints	Constraints	fixed_width	Exactly `width` wide, any height.
+doc	path::stroke		flatten_path	The path's contours as polylines, each point first put where `place` says (where it is drawn), its curves cut finely enough (by Wang's formula) that no point there is more than `tolerance` off the curve.
+doc	color		float_to_half	Compose's floatToHalf (its Float16's), bit for bit.
+doc	image::bitmap	ImageBitmap	floats	F16's pixels as straight RGBA at half floats' precision (another config's: none), read back first as `pixels` are.
+doc	material_shapes::morph	Morph	for_each_cubic	Each of the shape's cubics `progress` of the way, in `mutableCubic`, handed to `callback` in turn (no cubics made).
+doc	material_color::dynamiccolor	DynamicColor	foreground_tone	The tone (lighter or darker than `bgTone`) that has `ratio` against it, the lighter preferred on a dark background; or the one nearest it where neither has.
+doc	external		forget_cuda_target	(stage 20) Says that the image exported to CUDA as `id` (`CudaTarget.id`) is gone (its renderer let go of it): whoever imported it lets go of its import.
+doc	image::animation	ImageAnimation	frame_count	How many frames its file has (2 or more; fewer are shown where the rest turn out broken).
+doc	image::animation	ImageAnimation	frame_duration	How long frame `index` is shown: what its file says, 100 ms where that is 10 or less, as browsers do.
+doc	image::animation	ImageAnimation	frames	Its frames from the first, each made as it is asked for.
+doc	material_color::hct	Hct	from	Of a hue (degrees), chroma and tone.
+doc	color	Color	from_argb	0xAARRGGBB, in sRGB (Compose's Color(color: Int)).
+doc	brush	Vertices	from_arrays	From arrays: x, y pairs (an odd one left over is left out) and ARGB colors; checked as `Vertices.new`.
+doc	material_color::wallpaper	WallpaperColors	from_bitmap	From a picture (ARGB pixels, `width` × `height`; Android's fromBitmap): scaled to at most 112 × 112 of area without filtering, its colors quantized (Celebi, 5 to 128 of them, a 16th of its area), its hints from the scaled picture.
+doc	material_color::wallpaper	WallpaperColors	from_bitmap_dimmed	The same, the wallpaper dimmed by `dimAmount` (0..1) when the dark hints are worked out.
+doc	geometry	Rect	from_center	`Rect(center, radius)`: the square around a circle.
+doc	material_color::hct	Hct	from_color	Of a color, as drawn in sRGB (8 bits a channel).
+doc	material_color::wallpaper	WallpaperColors	from_colors	From three colors (the first given; the third only with the second), a dark theme hinted where the first is dark (its HSL lightness under 0.3).
+doc	path::path	Path	from_commands	A path of these commands as they are (a vector's).
+doc	geometry	Rect	from_corners	`Rect(topLeft, bottomRight)`.
+doc	material_shapes::rounded_polygon	RoundedPolygon	from_features	The polygon of these features (Compose's RoundedPolygon(features, …)), which say how a morph maps it; its center given or (none) its cubics' first anchors' average. Panics, as Compose throws, for fewer than 2.
+doc	colorimetry	ColorPrimaries	from_h273	(stage 18) H.273's ColourPrimaries code point's; none for 2 (unspecified) and the reserved ones.
+doc	material_color::palettes	TonalPalette	from_hct	The palette of a color's hue and chroma, the color its key color.
+doc	material_color::palettes	TonalPalette	from_hue_and_chroma	The palette of a hue and chroma, its key color the tone nearest 50 that has the chroma.
+doc	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette	from_image	Material You from a picture (ARGB pixels, `width` × `height`), as Android makes it from the wallpaper (WallpaperColors and System UI): `fromSeed` of the picture's best seed (`seedColors`' first) of its colors (`QuantizerCelebi`, 128 of them), the picture first scaled to at most 112 × 112 of area without filtering, as Android does. An empty picture gives Google blue's.
+doc	material_color::hct	Hct	from_int	Of an ARGB color.
+doc	material_color::hct::cam16	Cam16	from_int	Of an ARGB color, seen in sRGB's conditions.
+doc	material_color::palettes	TonalPalette	from_int	The palette of an ARGB color's hue and chroma, the color its key color.
+doc	material_color::quantize	PointProviderLab	from_int	Of an ARGB color, its channels taken as KompozR's colors keep them (floats, n/255).
+doc	material_color::hct::cam16	Cam16	from_jch	Of a lightness `j`, chroma `c` and hue `h` (degrees), in sRGB's conditions.
+doc	colorimetry	SdrCurve	from_linear	A value from linear light (`toLinear`'s inverse; the log curves' 0 below their range).
+doc	colorspace	Rgb	from_linear	Through the OETF.
+doc	geometry	Rect	from_offset_size	`Rect(offset, size)`.
+doc	material_color::dynamiccolor	DynamicColor	from_palette	A color of a palette and a tone, nothing kept in contrast (Material Color Utilities' fromPalette).
+doc	image::bitmap	ImageBitmap	from_pixels	A bitmap of these pixels (kept as they are, not copied): straight RGBA, 8 bits a channel, the top row first, Argb8888 in sRGB. None for a size `sizeOk` refuses, or too few pixels.
+doc	image::bitmap	ImageBitmap	from_pixels_with_color_space	The same of pixels in `colorSpace` (Compose's `colorSpace`; an image editor's raw Display P3 ones): drawn in its colors, and read (`pixels`, `readPixels`) in sRGB. The bytes are kept as they are where the space's curve is sRGB's (Display P3's is), else given that curve; those of an HDR space (PQ, HLG) are tone mapped to sRGB.
+doc	image::bitmap	ImageBitmap	from_pixels_with_icc_profile	The same of pixels in the colors an ICC profile says, read as an image file's is (`decodeImage`): sRGB where it can't be used.
+doc	material_shapes::cubic	Cubic	from_points	Its 8 values: anchor 0, control 0, control 1, anchor 1, x and y each.
+doc	colorspace	Rgb	from_primaries	From primaries (6 floats in CIE xyY or 9 in CIE XYZ), a white point, the transfer functions and a range.
+doc	colorspace	Rgb	from_primaries_with_gamma	From primaries, a white point and a gamma.
+doc	colorspace	Rgb	from_primaries_with_parameters	From primaries, a white point and the transfer parameters.
+doc	geometry	RoundRect	from_rect	`RoundRect(rect, topLeft, topRight, bottomRight, bottomLeft)`.
+doc	geometry	RoundRect	from_rect_radius	Every corner the same.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	from_scheme	`other`, light or dark and at another contrast level, its palettes kept.
+param	other	, light or dark and at another contrast level, its palettes kept
+doc	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette	from_seed	The palettes Material You makes from one color (Android 13+'s "tonal spot"): its hue at chroma 36, 16 (accent2), 24 turned 60° (accent3), 6 and 8 (the neutrals); each tone as Android's CAMToColor finds it (`camToColor`). On Linux the desktop's accent color (the XDG portal's) is turned into them.
+doc	brush	ColorMatrix	from_slice	Up to 20 values, the rest the identity's.
+doc	vector::image_vector	ImageVector	from_svg_path	One path of SVG path data filled black (as Compose's Material icons are), its default size its viewport's in dp.
+doc	material_color::hct::cam16	Cam16	from_ucs	Of CAM16-UCS coordinates, in sRGB's conditions.
+doc	color	Color	from_value	The packed bits (Compose's Color(value)).
+doc	brush	ColorMatrix	from_values	Its 20 values, four rows of five (Compose's ColorMatrix(floatArrayOf(…))).
+doc	vector::vector_xml	ImageVector	from_vector_xml	An Android vector drawable read as Compose's `ImageVector.vectorResource` reads it: `<vector>` (width, height (dp; another unit read as dp), viewport (24 where it isn't given; the default size the viewport's), autoMirrored, tint, tintMode, alpha), `<group>`s (name, rotation, pivot, scale, translate; nested) and `<path>`s (name, pathData, fillColor, strokeColor, strokeWidth (1 where it isn't given), their alphas, line cap, join, miter limit, fillType, trimPathStart, End and Offset; aapt:attr `<gradient>`s as brushes: linear, radial, sweep, their items or start, center and end colors, tile mode) and `<clip-path>`s (clipping what comes after them in their group). Colors are `#RGB`, `#ARGB`, `#RRGGBB` or `#AARRGGBB`; references (`@color/…`) aren't resolved (black: `fromVectorXmlWith` resolves them). The vector's alpha fades its paths' fills and strokes. An `<animated-vector>`'s drawable is read as it starts. None if there is no `<vector>`.
+doc	vector::vector_xml	ImageVector	from_vector_xml_with	`fromVectorXml`, each color written as a reference (`@color/…`, `?attr/…`, as it is written) the color `colorReference` gives it (none: black). What an animated vector's resources resolve its drawable's colors with.
+doc	material_shapes::rounded_polygon	RoundedPolygon	from_vertices	The polygon through `vertices` (x, y pairs, in order round it), each corner rounded by `rounding` or its own of `perVertexRounding`, a side's two roundings (then smoothings) shrunk to fit it; its center given or (none) the vertices' average. Panics, as Compose throws, for fewer than 3 vertices, an odd number of values, or roundings not one a vertex.
+doc	colorspace	WhitePoint	from_xyz	From CIE XYZ.
+doc	colorspace		from_xyz_in_place	`v` from CIE XYZ, in place.
+param	v	from CIE XYZ, in place
+doc	image::bitmap	ImageBitmap	gainmap	Its gain map (Android's `Bitmap.getGainmap`): an Ultra HDR picture's, decoded where HDR was allowed (`ImageRequestSize.allowHdr`), or what was set.
+doc	colorimetry	LogCurve	gamut	Its gamut's red, green, blue and white chromaticities (CIE 1931 xy).
+doc	colorimetry		gamut_matrix	The matrix from linear RGB in gamut `from` to gamut `to` (same white point: no adaptation).
+doc	brush	Brush	geometry	Where it lies when painting `area` (absolute), the far edges and the default centers resolved, in absolute points (a color's and a shader brush's: nothing).
+doc	color	ColorProducer	get	The color now (Compose's `invoke`): unspecified for none.
+doc	image::bitmap	PixelMap	get	The color at (x, y) (Compose's get); outside the buffer, transparent.
+doc	material_color::dynamiccolor	ContrastCurve	get	The ratio at a contrast level, -1..1.
+doc	vector::image_vector	VectorGroup	get	What it holds at `index` (Compose's get), if it holds that many.
+doc	material_color::dynamiccolor	DynamicColor	get_argb	The ARGB color of this role in `scheme`.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	get_argb	The ARGB color of a role.
+doc	path::path	Path	get_bounds	The bounds of all its points, control points included (none: Rect::Zero).
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	get_color	The color of a role.
+doc	colorspace::ColorSpaces		get_color_space	The built-in color space of an id, 0..19 (Compose's getColorSpace); panics for another.
+doc	geometry	Offset	get_distance	Its length.
+doc	material_color::dynamiccolor	DynamicColor	get_hct	The color of this role in `scheme`.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	get_hct	The color of a role, in HCT.
+doc	material_color::palettes	TonalPalette	get_hct	The color of any tone (not only a whole one).
+doc	material_color::dynamiccolor	DynamicColor	get_initial_tone_from_background	A tone function that is the background's tone, or 50 without one.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	get_piecewise_hue	The hue of the range of `hueBreakpoints` the source's hue is in (`hues[i]` for breakpoints i..i+1), or the source's hue where it is in none.
+doc	path::measure	PathMeasure	get_position	Where `distance` (kept within 0..length) lands; unspecified (NaN) if there is no contour.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	get_rotated_hue	The source's hue turned by the rotation of the range it is in.
+doc	path::measure	PathMeasure	get_segment	Adds the piece from `startDistance` to `stopDistance` (kept within 0..length; false unless start is under stop) to `destination`: its curves cut at those places, beginning with a move (else going on from where it was).
+doc	path::measure	PathMeasure	get_tangent	The unit vector the contour goes at `distance` (kept within 0..length); unspecified (NaN) if there is no contour.
+doc	material_color::dynamiccolor	DynamicColor	get_tone	The tone of this role in `scheme`, after what keeps it in contrast.
+doc	vector::image_vector	ImageVectorBuilder	group	Compose's Builder.group: a group of these, what `block` adds in it.
+doc	vector::image_vector	VectorGroup	group_matrix	What it draws what is in it through, in its parent's units (Compose's GroupComponent's group matrix): moved by its translation and pivot, turned, scaled, moved back from its pivot.
+doc	vector::image_vector	ImageVectorBuilder	group_of	`group`, what `block` adds in it.
+doc	color		half_to_float	Compose's halfToFloat, bit for bit.
+doc	image::bitmap	ImageBitmap	has_alpha	Alpha8: yes; Rgb565: no.
+doc	constraints	Constraints	has_bounded_width	Whether the width has a bound (its max isn't Infinity).
+doc	constraints	Constraints	has_fixed_width	Whether only one width fits.
+doc	image::bitmap	ImageBitmap	has_gainmap	Whether it has a gain map (Android's `Bitmap.hasGainmap`): drawn brighter than SDR white on a display that shows that, its window in HDR meanwhile.
+doc	colorimetry		hdr_output_shown	Whether the window's last frame was shown in HDR: an HDR video showing on an HDR display, the swapchain or canvas in an HDR color space (see `reportHdrOutput`).
+doc	image::heif		heif_thumbnail	A HEIF's (or AVIF's) smallest thumbnail at least as big as `size` asks (its box as stored: the picture's transformations not applied), the picture's shape (within a pixel each way), as a file whose primary item it is; none if it has none such, if `size` asks for the whole picture, or for another file. The thumbnail's orientation is the picture's (cameras write the same `irot` to both); its EXIF item stays the picture's.
+doc	image::exif		heif_transformation	A HEIF's (or AVIF's) primary item's `irot` and `imir` as the EXIF orientation that shows its stored picture upright; none for another file, or one with neither (its EXIF item's orientation not looked at: no decoder applies that). For a platform's decoder that applies them itself, to give back the stored picture.
+doc	color	Color	hex	0xRRGGBB, opaque, in sRGB.
+doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	highest_surface	The surface the most foregrounds are drawn on: the bright one in dark schemes, the dim one in light ones.
+doc	colorimetry		hlg_inverse_ootf	(stage 18) `hlgOotf`'s inverse: display light in cd/m² (BT.2020) to scene light.
+doc	colorimetry		hlg_ootf	(stage 18) BT.2100's HLG OOTF at a display of `peak` cd/m² (gamma 1.2 at 1000, its extension elsewhere): scene light (BT.2020, 0..1) to display light in cd/m².
+doc	colorimetry		hlg_to_scene	ARIB STD-B67's inverse OETF: an HLG value to scene light (0..1).
+doc	brush	BlurRadiusSpec	horizontal_gradient	From the left to the right.
+doc	brush	Brush	horizontal_gradient	Left to right from `startX` to `endX` (Compose's Brush.horizontalGradient; Compose's defaults: 0 to infinity, the right edge).
+doc	brush	Brush	horizontal_gradient_of	`Brush.horizontalGradient` of a list of colors (Compose's `Brush.horizontalGradient(colors: List<Color>, …)`, what the Kotlin syntax calls: Kotlin's defaults, from the left edge to the right one, clamped, come from the doc line).
+doc	color	Color	hsl	From hue (0..360), saturation and lightness (0..1), in sRGB (Compose's Color.hsl). Panics outside those ranges.
+doc	color	Color	hsl_in	The same in an RGB color space.
+doc	color	Color	hsv	From hue (0..360), saturation and value (0..1), in sRGB (Compose's Color.hsv). Panics outside those ranges.
+doc	color	Color	hsv_in	The same in an RGB color space.
+doc	colorspace		id	Internal in Compose.
+doc	external		id	The frame's identity, unique in the process: a renderer that drew it already (into images it keeps) draws it again without copying it again.
+doc	image::bitmap	ImageBitmap	id	Its own, for as long as it lives (no other bitmap's).
+doc	vector::image_vector	ImageVector	id	Its own, among all built (Compose's genId): what is drawn of it is kept by it.
+doc	brush	Shader	image	An image shader's image.
+doc	image::sample		image_covers	Whether a `width` x `height` image is big enough for `size` (never for any size: that one wants the whole image).
+doc	image::sample		image_sample_size	How much a `width` x `height` image can be scaled down for `size`: 1, 2, 4, ... And at least so far that it is at most the size's `maxWidth` x `maxHeight` (`MAX_IMAGE_DIMENSION` each way by default), and no bigger than a bitmap can be (`MAX_BITMAP_DIMENSION`, `MAX_BITMAP_PIXELS`).
+doc	external		import_failed	Whether a renderer couldn't import a decoder's buffer (see `reportImportFailure`).
+doc	color	Color	in_srgb	The color in sRGB, as it is drawn (to an sRGB surface, as Compose's to Android's), 8 bits a channel.
+doc	material_color::hct	Hct	in_viewing_conditions	The color that looks in sRGB's conditions as this one does in `vc` (Material Color Utilities' inViewingConditions): what a color seen against a dark background looks like, for example.
+doc	image::animation	ImageAnimationFrames	index	Which frame the last one given is (from 0; 0 before the first too).
+doc	geometry	Rect	inflate	Grown by `delta` on every side.
+doc	material_shapes::cubic	MutableCubic	interpolate	`progress` of the way from `c1` to `c2`, point by point.
+doc	geometry	Rect	intersect	The overlap (edges the wrong way round where there is none, as Compose's).
+doc	image::codec	RgbaImage	into_bitmap	As a bitmap (Argb8888, sRGB).
+doc	vector::image_vector	ImageVector	intrinsic_color_filter	Its tint as a filter (Compose's VectorPainter's intrinsic color filter): none unless its tint color is specified.
+doc	brush	Brush	intrinsic_size	Its size where it has one (Compose's intrinsicSize): a linear gradient's from its start to its end where those are finite (NaN across or down where not), a radial one's diameter, a shader brush's own; unspecified for the others.
+doc	projective	Projective	inverse	Its inverse; the identity if there is none.
+doc	colorspace	Rgb	inverse_transform	CIE XYZ to RGB (linear).
+doc	colorimetry		invert	The inverse of `m` (an invertible one).
+doc	matrix	Matrix	invert	Left as it is if it has no inverse.
+doc	image::bitmap	WeakImageBitmap	is_alive	Whether the bitmap still lives.
+doc	material_color::temperature	TemperatureCache	is_between	Whether `angle` is between `a` and `b` going up from `a` (both in).
+doc	material_color::hct	Hct	is_blue	250..270.
+doc	path::measure	PathMeasure	is_closed	The current contour ends with a close (or the path was measured force closed).
+doc	path::path	Path	is_convex	One contour that turns one way all round (Skia's: lines and points are convex too).
+doc	vector::node	PathNode	is_curve	A cubic (what a reflective cubic after it mirrors).
+doc	material_color::hct	Hct	is_cyan	170..207.
+doc	geometry	Rect	is_empty	No area (or edges the wrong way round).
+doc	geometry	Size	is_empty	No area (or a negative side).
+doc	stretch	StretchEffect	is_empty	Whether it stretches nothing: its direction none either way (hwui's isEmpty).
+doc	path::path	Path	is_finite	Whether all its points are finite (Skia's SkPath::isFinite: a canvas draws nothing of one that isn't).
+doc	colorimetry	ColorTransfer	is_hdr	Whether it is HDR (PQ, HLG, or linear: scRGB's values past SDR white).
+doc	material_shapes::features	Feature	is_ignorable_feature	Ignored by a morph's mapping (an edge).
+doc	external	PlanarFormat	is_monochrome	Whether it is luma alone (its chroma neutral: grey).
+doc	image::bitmap	WeakImageBitmap	is_of	Whether it is `bitmap`'s.
+doc	vector::image_vector	ImageVector	is_one_color	Whether it paints in one color (Compose's VectorComponent's isOneColor): drawn as an alpha mask where its filters allow (`cacheBitmapConfig`).
+doc	vector::node	PathNode	is_quad	A quadratic (what a reflective quadratic after it mirrors).
+doc	geometry	RoundRect	is_rect	No corner rounded.
+doc	constraints	Constraints	is_satisfied_by	Whether `size` is within these.
+doc	geometry	RoundRect	is_simple	Every corner the same, and as round one way as the other.
+doc	color	Color	is_specified	Not `Color.Unspecified`.
+doc	image::content_scale	ScaleFactor	is_specified	Not `Unspecified` (its bits, as Compose's packed value compares).
+doc	color	Color	is_srgb	In sRGB (its id, 0).
+doc	draw_style	DrawStyle	is_stroke	Whether it strokes.
+doc	brush	BlendMode	is_supported	Whether it can be drawn here (Compose's isSupported): every mode can.
+doc	brush	RenderEffect	is_supported	Whether it can be drawn here (Compose's isSupported): every effect can.
+doc	brush	TileMode	is_supported	Whether it can be drawn here (Compose's isSupported): every mode can.
+doc	vector::image_vector	ImageVector	is_tintable	Whether everything it paints is in one rgb, no gradients (Compose's GroupComponent.isTintable of its root).
+doc	geometry	Offset	is_valid	Neither component NaN.
+doc	external	PlanarFormat	is_ycbcr	Whether its values are YCbCr (luma alone included; else RGB).
+doc	material_color::hct	Hct	is_yellow	105..125.
+doc	constraints	Constraints	is_zero	Whether nothing bigger than nothing fits one way or the other.
+doc	path::interval_tree	IntervalTree	iter	The intervals by their starts (Compose's iterator: in order, lowest first).
+doc	path::iterator	Path	iterator	Its segments (Compose's Path.iterator()): conics as quadratics within a quarter of a unit of them.
+doc	path::iterator	Path	iterator_with	Its segments, conics as `conicEvaluation` says (as quadratics within `tolerance` of them).
+doc	material_color::palettes	TonalPalette	key_color	The color the palette stands for: of its hue and chroma, the tone nearest 50 that has the chroma.
+doc	path::measure	PathMeasure	length	The current contour's (the first, until next_contour()); 0 if none.
+doc	brush	Brush	lerp	This `fraction` of the way to `other` (Compose's Interpolatable.lerp of each brush): a color to a color, a gradient to one of its kind (colors and stops index by index, the shorter's last again; ends, centers and radii mixed; the tile mode switching half way), a gradient to a color as to itself in that color; none (`other`) as to transparent. `null` where it can't be.
+doc	color		lerp_color	Between two colors, in Oklab, in `stop`'s color space (Compose's lerp: `fraction` kept within 0..1, so an easing's overshoot stays within the colors).
+doc	geometry		lerp	Between two values.
+doc	material_color::utils::math_utils		lerp	From `start` (`amount` 0) to `stop` (1).
+doc	shape		lerp	This `fraction` of the way to `other` (none: to nothing, as a shape takes it), or `null` where it can't be (Compose's Interpolatable.lerp; by default it can't).
+doc	brush		lerp_brush	Between two brushes (Compose's Interpolatable.lerp): equal ones switch half way; else `start`'s lerp to `stop`, or `stop`'s back to `start`, or (neither can) a switch half way.
+doc	shape		lerp_corner_size	A corner `fraction` of the way from `start` to `stop`: their sizes in px mixed when it is resolved (Compose's lerp of CornerSize).
+doc	unit		lerp_dp	Between two lengths.
+doc	vector::node		lerp_path_nodes	Path data `fraction` of the way from `start` to `stop`, as an animated vector's pathData animates: each number in between, an arc's flag set while it is anywhere but 0 (as Android interpolates its flags as numbers and draws them as set unless 0). Lists that can't morph (`canMorph`) go from one to the other halfway.
+doc	image::content_scale		lerp_scale_factor	Between two scale factors (Compose's lerp).
+doc	shadow		lerp_shadow	Between two shadows (Compose's lerp(Shadow, Shadow, fraction)): the color, offset, blur, spread and alpha along, the brush and blend mode the nearer one's.
+doc	shape		lerp_shape	Between two shapes (Compose's Interpolatable.lerp): equal ones switch half way; else `start`'s lerp to `stop`, or `stop`'s back to `start`, or (neither can) a switch half way.
+doc	unit		lerp_text_unit	Between two text lengths of one unit (Compose's lerp(TextUnit, TextUnit, fraction)); of two units, or an unspecified one, panics.
+doc	material_color::contrast	Contrast	lighter	A tone at least `ratio` lighter than `tone`, or -1 where there is none.
+doc	material_color::contrast	Contrast	lighter_unsafe	`Contrast.lighter`, or 100 where there is none (the most contrast lighter can give).
+doc	brush	ColorFilter	lighting	Each channel times `multiply`'s, plus `add`'s (alpha left as it is).
+doc	brush	BlurRadiusSpec	linear_gradient	Along the line from `start` to `end`.
+doc	brush	Brush	linear_gradient	A linear gradient of `colors` spread evenly from `start` to `end` (Compose's Brush.linearGradient; Compose's defaults: from `Offset.Zero` to `Offset.Infinite`, the far corner, `TileMode.Clamp`).
+doc	brush	Brush	linear_gradient_of	`Brush.linearGradient` of a list of colors (Compose's `Brush.linearGradient(colors: List<Color>, …)`, what the Kotlin syntax calls: Kotlin's defaults, from the top left to the far corner, clamped, come from the doc line).
+doc	brush	Brush	linear_gradient_stops	The same through `offset to color` stops.
+doc	material_color::utils::color_utils		linearized	An 8-bit channel to linear, 0..100.
+doc	material_color::utils::color_utils		lstar_from_y	Y (0..100) to L*.
+doc	color	Color	luminance	Its relative luminance, 0..1 (Compose's luminance: an RGB color space's, through its EOTF). Panics for a color of another model, as Compose throws.
+doc	material_color::wallpaper	WallpaperColors	main_colors	The most noticeable colors, the most first.
+doc	material_color::hct::viewing_conditions	ViewingConditions	make	Of a white point (CIE XYZ), the light the eye has adapted to (in lux), the background's L*, the surround (0 dark, 1 dim, 2 average) and whether the eye discounts the illuminant.
+doc	stretch	StretchEffect	make_linear_stretch	A layer of `width` x `height` px scaled from the edge pulled instead of warped (hwui's makeLinearStretch: Android's StretchEffectBehavior::UniformScale).
+doc	matrix	Matrix	map	Where `point` goes (divided by its w; where that is 0, the origin).
+doc	matrix	Matrix	map_rect	The bounds of where the rectangle's corners go.
+doc	projective	Projective	map_rect	The bounding box of the mapped rect; if part of it is behind the eye, all of the plane.
+doc	colorspace::ColorSpaces		match	The built-in RGB space whose matrix, adapted to D50, and transfer parameters are these within 1e-3 (Compose's match), or none.
+doc	material_color::utils::math_utils		matrix_multiply	`row` times `matrix` (its rows).
+doc	colorimetry	HdrMetadata	max_content_light_level	MaxCLL: the brightest pixel of the content.
+doc	colorimetry	HdrMetadata	max_frame_average_light_level	MaxFALL: the brightest frame's average.
+doc	projective	Projective	max_scale	How much it enlarges lengths at (x, y), the most in any direction.
+doc	stretch	StretchEffect	merge_with	`other` added to it (hwui's mergeWith, what RenderNode.stretch does): none changes nothing; onto none it is `other`; else the directions add up (none if they cancel out) and each most is the larger.
+param	other	added to it (hwui's mergeWith, what RenderNode.stretch does): none changes nothing
+doc	projective	Projective	min_scale	How much it enlarges lengths at (x, y), the least in any direction.
+doc	material_shapes::morph	Morph	morph_match	The matched cubics, the start's and the end's of each pair.
+doc	path::path	Path	move_to	One right after another takes its place.
+doc	colorimetry		mul	The product of two matrices (`a` after `b`).
+doc	colorimetry	LogCurve	name	Its name as people know it.
+doc	brush	ColorMatrix	new	The identity.
+doc	brush	Vertices	new	Panics, as Compose throws, unless there are as many texture coordinates and colors as positions and every index is one of a position.
+doc	color	Color	new	In sRGB, each channel kept within 0..1 (Compose's Color(red, green, blue, alpha)).
+doc	colorspace	Rgb	new	From the RGB to CIE XYZ matrix and the transfer functions, 0..1.
+doc	colorspace	TransferParameters	new	Panics where Compose throws: a NaN, or (not PQ or HLG) d outside 0..1, a constant or decreasing curve.
+doc	constraints	Constraints	new	Compose's `Constraints(minWidth, maxWidth, minHeight, maxHeight)`: the mins at least 0, each max at least its min (panics otherwise, as Compose's does).
+doc	draw_style	Stroke	new	Every parameter given (for plain code: `Stroke` takes them by name in a kompozable body).
+doc	image::bitmap	ImageBitmap	new	Its pixels clear (black and opaque where it has no alpha: Rgb565, or `hasAlpha` false, as Android clears an opaque bitmap), `config` as it keeps them, in `colorSpace` (Compose's ImageBitmap(width, height, config, hasAlpha, colorSpace): an RGB one, as Android's bitmaps are). Any size up to `MAX_BITMAP_DIMENSION` each way and `MAX_BITMAP_PIXELS` in all, bigger than a GPU's texture too (as Android's Bitmap.createBitmap): a renderer draws into it, and draws it, in tiles. Panics, as Compose throws, for a width or height of 0 or less, and for a size past those (see `tryNew`).
+doc	image::gainmap	Gainmap	new	Of these gains, as Android's: ratios of 1 to 2, no gamma or offsets, all of it from twice SDR white up.
+doc	image::jpeg_encoder	JpegOptions	new	At `quality`, 4:2:0, no EXIF, profile or gain map (Android's `Bitmap.compress(JPEG, quality, out)`).
+doc	image::sample	ImageRequestSize	new	At most `MAX_IMAGE_DIMENSION` each way.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	new	The scheme of a source color in a variant, its palettes the spec's (a spec other than 2021 only for tonal spot, neutral, vibrant and expressive: the others fall back to 2021's).
+doc	material_color::wallpaper	WallpaperColors	new	From colors and how much of the wallpaper each is, and hints: the main colors the best scored (chroma and how much of the wallpaper is within 15° of its hue), at least 15° apart.
+doc	material_shapes::cubic	MutableCubic	new	All its points at the origin.
+doc	material_shapes::rounded_polygon	RoundedPolygon	new	A regular polygon (Compose's RoundedPolygon(numVertices, …)): `numVertices` vertices `radius` from the center, the first at 3 o'clock, each corner rounded by `rounding` or its own of `perVertexRounding` (Compose's defaults: radius 1, center (0, 0), unrounded). Panics, as Compose throws, for fewer than 3 or roundings not one a vertex.
+doc	path::hit_test	PathHitTester	new	One with no path: nothing is inside.
+doc	path::stroke	PathStroke	new	A stroke `width` wide, its other properties the defaults.
+doc	shadow	Shadow	new	One of `color`, moved, blurred and spread, painted by no brush, opaque, over what is under it.
+doc	stretch	StretchEffect	new	Stretched by `direction` (each axis a fraction of the layer's size: positive from the left or top, negative from the right or bottom), `maxStretchAmountX` and `y` px at most.
+doc	vector::image_vector	ImageVectorBuilder	new	A builder with Compose's defaults for the rest (no name, no tint, not auto mirrored).
+doc	color	Color	new_in	In `colorSpace`, each component kept within its range (Compose's Color(red, green, blue, alpha, colorSpace)). Panics, as Compose throws, for a space of other than three components, or one of none of ColorSpaces' ids (unless it is sRGB).
+doc	path::measure	PathMeasure	next_contour	Moves on to the next contour, if there is one.
+doc	external		next_cuda_id	(stage 20) A new `CudaTarget.id` (and `CudaFrame.id`s: one counter for both), unique in the process.
+doc	image::animation	ImageAnimationFrames	next_frame	The next frame's pixels (straight RGBA, all of the picture), none after the last, or where the rest can't be read.
+doc	colorimetry		nits_to_pq	cd/m² to a PQ value.
+doc	path::effect	PathEffect	none	None: the path as it is.
+doc	material_shapes::rounded_polygon	RoundedPolygon	normalized	Moved and scaled into the unit square (0, 0 to 1, 1), its proportions kept, centered the way it has room.
+doc	colorspace	Rgb	oetf	The OETF, its result kept within min..max.
+doc	external::drm		of	The fourcc of a pixel format, if a dmabuf can be in it.
+doc	material_color::palettes::core_palette	CorePalette	of	The palettes of a color's hue: a1 at its chroma (at least 48), a2 at 16, a3 at 24 turned 60°, n1 at 4 and n2 at 8.
+doc	projective	Projective	of	A Matrix's plane part (its z row and column left out, as Android leaves them out); where w is the same everywhere, 1 (in front, whatever its sign was).
+doc	constraints	Constraints	offset	Grown (or shrunk, for negative values) by `horizontal` and `vertical` pixels: the mins at least 0, an unbounded max left so (Compose's `Constraints.offset`; both given here, as plain Rust has no defaults).
+doc	brush	RenderEffect	offset_effect	`renderEffect` (none: the layer's pixels) moved by `offset` (Compose's OffsetEffect class).
+doc	path::ops	Path	op	This path becomes `a` combined with `b` (each by its fill type): closed contours with what is inside on their left, made of the pieces of a's and b's segments that bound the result (a curve's piece the same curve); false if nothing is left.\n\nDone on the segments cut into fine chords (within a hundredth of a unit of the curves) that remember where along their segment they lie: every chord split where another crosses it, the pieces kept whose two sides differ in the result (by where the segments themselves pass, exactly), turned to have the inside on their left, chained into contours; then each run of pieces of one segment becomes that segment's piece (a curve's the curve between those two places).
+doc	image::sample	ImageRequestSize	original	The whole image at its full size, however big (BitmapFactory's `decodeFile` with `inSampleSize = 1`; Coil's `Size.ORIGINAL` with `maxBitmapSize(Size.ORIGINAL)`): for editing and saving a photo, not for showing it (a bitmap bigger than the GPU's textures is drawn in tiles).
+doc	brush	RenderEffect	output_bounds	Where what it makes of content within `bounds` may reach: a blur three sigmas past each edge, a progressive one its widest radius and a pixel, moved where it moves.
+doc	material_color::palettes::dynamic_tonal_palette		palette_tone	A tone (0 black .. 100 white, CIELAB lightness) of one of the palette's key colors: one of its 13 as it is, any other the nearest one's color at that lightness, as Compose works out the tones the system does not give (98, 94, 87, 6, …: its setLuminance).
+doc	brush	Brush	parameter_at	Where absolute point `p` is along the gradient painting `area` (absolute), before its tile mode, through its transform: 0 at its start, 1 at its end (a sweep's 0..1 round its center).
+doc	material_shapes::svg	FeatureSerializer	parse	Features from `serialize`'s text (any version read as version 1, an unknown tag as an edge). Panics, as Compose throws, for no tags, a feature without enough numbers, or what isn't a number.
+doc	material_shapes::svg	SvgPathParser	parse_features	The features of the first closed shape in `svgPath` (a path's `d`), oriented clockwise (Compose's parseFeatures). Panics, as Compose throws, for a path it can't read or a shape that isn't a closed polygon.
+doc	vector::parser	PathParser	parse_path_string	`pathData`'s nodes, in place of what it held.
+param	pathData	's nodes, in place of what it held
+doc	vector::image_vector	ImageVectorBuilder	path	Compose's Builder.path: a path of what `pathBuilder` makes, in these paints.
+doc	path::effect		path_effected	`stroke`'s path effect on `path` at `resScale` (as Skia's FillPathWithPaint applies it): the path to draw (`path` itself where the effect leaves it as it is) and how, in `stroke`, its effect gone.
+doc	vector::image_vector	ImageVectorBuilder	path_of	A path of what `pathBuilder` makes, in the paints of `path` (its own data replaced).
+doc	vector::parser	PathParser	path_string_to_nodes	`pathData`'s nodes added to `nodes`, which it returns.
+doc	draw_style	DrawStyle	path_stroke	What a backend draws with: a fill, or the stroke's.
+doc	draw_style	Stroke	path_stroke	What a backend strokes with: a width of 0 a hairline.
+doc	shape	CornerSize	percent	`percent` of the shape's shorter side. Panics outside 0..=100, as Compose throws.
+param	percent	of the shape's shorter side
+doc	material_shapes::rounded_polygon	RoundedPolygon	pill	A pill (Compose's RoundedPolygon.pill): a `width` by `height` rect whose shorter sides are semicircles (defaults: 2 by 1, no smoothing, at (0, 0)). Panics, as Compose throws, for a side not above 0.
+doc	material_shapes::rounded_polygon	RoundedPolygon	pill_star	A pill with tips and notches along its outline, as a star round a circle (Compose's RoundedPolygon.pillStar): `numVerticesPerRadius` of each, the notches `innerRadiusRatio` of the way out; on the round ends the inner ones (`vertexSpacing` 0) or the outer ones (1) spaced as along the edges; starting `startLocation` of the way round (Compose's defaults: 2 by 1, 8, 0.5, unrounded, 0.5, 0, at (0, 0)). Panics, as Compose throws, for a side not above 0 or a ratio not within (0, 1].
+doc	external	PlanarFormat	pixel_bytes	The bytes a sample of plane `plane` takes (NV12's chroma: Cb and Cr together; RGB: a pixel).
+doc	image::bitmap	ImageBitmap	pixels	Its pixels in sRGB as straight RGBA, 8 bits a channel, the top row first (Alpha8's black; F16's kept to 0..1): read back first where only the renderer has what was drawn into it (see `setBitmapReadBack`), else what its CPU copy holds (`pixelsCurrent` says whether that is all that was drawn into it).
+doc	image::bitmap	ImageBitmap	pixels_current	Its CPU copy holds what it holds (nothing drawn into it by a renderer since that was read back).
+doc	external	PlanarFormat	planar	The format of a software decoder's planar frame: three planes (luma, Cb, Cr) whose chroma is subsampled by `shift` (log2 across and down, as `chromaShift`), or luma alone (`monochrome`), its samples of `bits` (8; 10 or 12 in the low bits of 16-bit containers). None for a layout no format is (another depth, a subsampling by 4).
+doc	external	PlanarFormat	plane_channels	How many values a sample of plane `plane` has (NV12's chroma: Cb and Cr together; RGB: 4).
+doc	external	PlanarFormat	plane_size	The size of plane `plane` of a `width` × `height` frame, in samples (subsampled chroma: rounded up).
+doc	external	PlanarFormat	planes	How many planes it has.
+doc	material_shapes::cubic	Cubic	point_on_curve	The point `t` of the way along it (0 its first anchor, 1 its second).
+doc	brush	Vertices	positions	x, y pairs.
+doc	colorimetry		pq_to_nits	SMPTE ST 2084: a PQ value to cd/m².
+doc	image::bitmap	ImageBitmap	prepare_to_draw	Android's hint to upload it now (Compose's prepareToDraw): the renderer uploads it when it is drawn.
+doc	colorspace	Rgb	primaries	In CIE xyY.
+doc	material_color::wallpaper	WallpaperColors	primary_color	The most noticeable color of the wallpaper.
+doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	primary_dim	2025 (a watch's): primary, dimmer.
+doc	projective	Projective	project	Polygons (each closed) mapped through it, cut where they pass behind the eye (Sutherland-Hodgman at w just in front of it); one left with fewer than two points goes.
+doc	projective	Projective	project_polylines	Polylines mapped through it as they are, closed ones as `project` maps them and open ones open: cut where they pass behind the eye into the runs in front of it (a hairline's lines, which a closing line would add to). A single point in front stays one.
+doc	image::bitmap	PixelWriter	put	`width` x `height` premultiplied RGBA pixels, 8 bits a channel, rows `width` apart, at (x, y) (what is outside the bitmap left out; too few pixels: nothing).
+doc	image::bitmap	PixelWriter	put_floats	The same from floats (0..1 and past it: an F16 bitmap keeps what is past).
+doc	path::curves	Conic	quad_pow2	How many times to halve it (a power of 2) for quadratics within `tolerance` of it.
+doc	material_color::quantize::quantizer_wsmeans	QuantizerWsmeans	quantize	Each cluster's color (opaque ARGB, clipped to sRGB) and its pixels, by color.
+doc	material_color::quantize::quantizer_wu	QuantizerWu	quantize	Up to `maxColors` colors (opaque ARGB) of the pixels' colors and their counts.
+doc	brush	BlurRadiusSpec	radial_gradient	Out from `center` (unspecified: the middle) to `falloffRadius` (unspecified: half the shorter side).
+doc	brush	Brush	radial_gradient	Round `center` out to `radius` (Compose's Brush.radialGradient; Compose's defaults: `Offset.Unspecified`, the middle, and infinity, half the shorter side).
+doc	brush	Shader	radius	A radial gradient's radius.
+doc	material_color::contrast	Contrast	ratio_of_tones	The contrast ratio of two tones (each kept within 0..100).
+doc	material_color::contrast	Contrast	ratio_of_ys	The contrast ratio of two luminances (0..100).
+doc	material_color::temperature	TemperatureCache	raw_temperature	A color's temperature, from about -0.5 (cool) to 3 (warm): its L*a*b* chroma and hue as Ou, Woodcock and Wright measured it, turned 50° (warmest at a hue of 50, the oranges).
+doc	path::effect	PathEffect	reach	How far past the bounds of a path what it makes of it can reach (as Skia's computeFastBounds outsets them for an effect): a stamp's corner farthest from where it is put (turned along the path or bent round it, no farther); a dash or a corner, not past them.
+doc	image::exif		read_exif	A file's EXIF metadata (what Android's ExifInterface reads): the TIFF structure of a JPEG's APP1 `Exif` segment, a WebP's `EXIF` chunk, a PNG's `eXIf` chunk, a HEIF's or AVIF's `Exif` item; none if it has none. What `encodeJpegWith` puts into the JPEG it writes (`JpegOptions.exif`): a photo's metadata — camera, date, place — kept through an edit.
+doc	image::icc		read_icc_profile	A file's ICC profile (a JPEG's, a PNG's, a WebP's) as it is, whatever it says; none without one. What `JpegOptions.withIccProfile` puts into the JPEG written from its pixels.
+doc	image::bitmap	ImageBitmap	read_pixels	`width` x `height` of its pixels from (start_x, start_y) as non-premultiplied ARGB in sRGB (Compose's readPixels), into `buffer` from `bufferOffset`, rows `stride` apart (none: the width read). Where it reads outside the bitmap, or would write outside `buffer`, nothing (where Compose throws).
+doc	material_shapes::rounded_polygon	RoundedPolygon	rectangle	A rectangle `width` by `height` round its center (Compose's RoundedPolygon.rectangle; defaults: 2 by 2, unrounded, at (0, 0)), its corners from the bottom right, clockwise.
+doc	path::path	Path	relative_move_to	From the last point (after close(), from the contour's start).
+doc	material_color::temperature	TemperatureCache	relative_temperature	Where a color's temperature is between the coldest and the warmest of the input's chroma and tone, 0..1 (0.5 where they are as warm: at tone 100 there is only white).
+doc	vector::image_vector	VectorPath	render_path	The path it draws (Compose's PathComponent's render path): its data's, in its fill type; trimmed, the piece of its first contour from its trim start to its trim end, as Android's PathMeasure measures it (round its end where the start comes after the end; filled non-zero, as Compose's render path is).
+doc	image::animation	ImageAnimation	repeat_count	How many times its file says it is played again after the first (Android's `repeatCount`): -1, forever.
+doc	colorimetry		report_hdr_output	Says whether the window's last frame was shown in HDR (the render thread's, as it presents).
+doc	external		report_import_failure	Says that a renderer couldn't import a decoder's buffer it was handed (its format, or the driver): the engines then give frames another way (Android's: drawn into memory), for good.
+doc	stretch	StretchEffect	requires_layer	Whether the layer it is on has to be drawn offscreen (hwui's requiresLayer): whenever it stretches.
+doc	path::effect		res_scale_of	The scale a matrix draws strokes and path effects at (Skia's ComputeResScaleForStroking): its larger column's length (1 if none).
+doc	brush	ColorMatrix	reset	The identity again.
+doc	path::path	Path	reset	Emptied.
+doc	matrix	Matrix	reset_to_pivoted_transform	Scaled, then turned about x, y and z, then moved, all about the pivot (what graphicsLayer does).
+doc	image::sample		resize_exact	A bitmap resampled to exactly `width` x `height` as `resizeRgba` does, in the colors it is in; itself where it is that size already (or can't be).
+doc	image::animation	ImageAnimationFrames	restart	Back to the first frame; false if there aren't two that can be shown.
+doc	constraints	Constraints	restrict_constraints	Compose's `Constraints.restrictConstraints`: the range given, the width or the height first as `prioritizeWidth` says (both fit here).
+doc	material_shapes::cubic	Cubic	reverse	The same curve the other way.
+doc	material_shapes::features	Feature	reversed	Its cubics the other way, in reverse order (a corner's convexity flipped, as Compose's).
+doc	path::path	Path	rewind	Emptied, its memory kept (as reset() here).
+doc	colorimetry		rgb_to_xyz	The matrix from linear RGB in the gamut of `primaries` (R, G, B, white xy) to CIE XYZ.
+doc	vector::image_vector	ImageVector	root_tint_color	That one color (Compose's GroupComponent.tintColor of its root): unspecified where it paints nothing, or not in one rgb.
+doc	matrix	Matrix	rotate_x	After what it does: columns 1 and 2 mixed.
+doc	matrix	Matrix	rotate_y	After what it does: columns 0 and 2 mixed.
+doc	matrix	Matrix	rotate_z	Clockwise on the screen, before what it does: rows 0 and 1 mixed.
+doc	material_color::utils::math_utils		rotation_direction	1 when the shortest way from `from` to `to` is increasing the angle, -1 otherwise.
+doc	geometry	Offset	round	Rounded to whole pixels (Compose's round()).
+doc	material_color::utils::math_utils		round	Java's Math.round: the nearest whole number, halves up.
+doc	geometry	Rect	round_out	Its edges rounded outwards to whole pixels.
+doc	geometry	Rect	round_to_int_rect	Its edges rounded to the nearest whole pixels (Compose's roundToIntRect).
+doc	unit	Density	round_to_px	`dp.roundToPx()`: the nearest whole pixel (a half up); an infinite length as `Int.MAX_VALUE` (Compose's Constraints.Infinity).
+doc	colorspace		same_space	The very same space (an object, not an equal one).
+doc	external	PlanarFormat	sample_bytes	The bytes of one sample of a plane (a luma's or a chroma's; RGB: a pixel's).
+doc	material_color::utils::math_utils		sanitize_degrees_double	Within 0..360 (360 out).
+doc	material_color::utils::math_utils		sanitize_degrees_int	Within 0..360.
+doc	image::jpeg_encoder		save_jpeg	The same written to `path`.
+doc	image::codec		save_png	The same written to `path`.
+doc	image::sample		scale_down	The image 1/`sample` the size (rounded up), each pixel the average of the ones it covers, weighted by their alpha (a transparent one adds no color): for decoders that can't scale down as they decode. A sample of 1 or less: the image itself.
+doc	material_color::wallpaper		scale_to_extraction_area	The picture scaled to at most 112 × 112 of area (its aspect kept), without filtering: each pixel the one under its center, as Android's createScaledBitmap without a filter. Smaller pictures as they are.
+doc	image::codec	RgbaImage	scaled_down	1/`sample` the size, as `scaleDown` makes it (a sample of 1 or less: as it is).
+doc	geometry	RoundRect	scaled_radii	Its radii scaled down so that neighbouring corners don't overlap (what Compose draws and tests with).
+doc	colorimetry		scene_to_hlg	(stage 18) ARIB STD-B67's OETF: scene light (0..1) to an HLG value, `hlgToScene`'s inverse.
+doc	material_color::score	Score	score	The best 4 colors (ARGB) of `colorsToPopulation` (each color and how many pixels have it), best first; Google blue alone when none is fit.
+doc	material_color::score	Score	score_with	Up to `desired`, `fallbackColorArgb` when none is fit; `filter` false keeps the greyish and the rare.
+param	filter	false keeps the greyish and the rare
+doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	secondary_dim	2025 (a watch's): secondary, dimmer.
+doc	material_color::wallpaper		seed_colors	Which of a picture's colors (each with how many pixels have it) make good theme seeds, best first, as Android's System UI picks a wallpaper's (monet's ColorScheme.getSeedColors; Material Color Utilities' Score follows it): each scored by its chroma (48 is best) and by how much of the picture is within 15° of its hue (its greys left out), the greyish (chroma below 5) and the rare (1% or less) not taken, then picked as far apart in hue as `desired` of them can be. When none is left: Google blue alone.
+doc	material_color::hct	Hct	set_chroma	Another chroma (as far as sRGB lets it), the hue and tone kept.
+doc	external		set_cuda_target_forget	(stage 20) What is told when a renderer's image exported to CUDA goes (`forgetCudaTarget`): the producer's imports of it let go of (set by the producer that imports them).
+doc	stretch	StretchEffect	set_empty	Made none (hwui's setEmpty).
+doc	external		set_external_imports	Says what the GPU drawing video imports (the renderer's, when its device is made).
+doc	brush	ColorMatrix	set_from	`src`'s values (Compose's set(src)).
+param	src	's values (Compose's set(src))
+doc	image::bitmap	ImageBitmap	set_gainmap	Gives it a gain map, or none (Android's `Bitmap.setGainmap`): kept whatever is drawn into it, shown from when it is next drawn. Its pixels stay the SDR picture's, which is what reads and encodes them.
+doc	material_color::hct	Hct	set_hue	Another hue, the chroma and tone kept (the chroma as far as sRGB lets it).
+doc	path::measure	PathMeasure	set_path	Measures `path` (each contour closed if `forceClosed`), from its first contour.
+doc	path::measure	PathMeasure	set_path_at_res_scale	Measures `path` drawn at `resScale` pixels a unit: its curves within half a pixel of the lines measured.
+doc	brush	ColorMatrix	set_to_rotate_blue	Turned `degrees` about the blue axis.
+doc	brush	ColorMatrix	set_to_rotate_green	Turned `degrees` about the green axis.
+doc	brush	ColorMatrix	set_to_rotate_red	Turned `degrees` about the red axis.
+doc	brush	ColorMatrix	set_to_saturation	Saturation `sat`: 0 gray (Rec. 709's luminance, as Android's), 1 as it is.
+doc	brush	ColorMatrix	set_to_scale	Each channel scaled.
+doc	material_color::hct	Hct	set_tone	Another tone, the hue and chroma kept (the chroma as far as sRGB lets it).
+doc	brush	BlurRadiusSpec	shader	Each pixel by `maxRadius` times the alpha of the shader `block` makes for the layer (the density, and its size), in its px from its top left (Compose's BlurRadiusSpec.shader; the shader made each time the effect is). Equal only to itself.
+doc	brush	Brush	shader_alpha	How opaque what a shader brush paints is (a paint's alpha it was faded by).
+doc	brush	Brush	shader_brush	A brush of one's own (Compose's ShaderBrush implemented): `createShader` makes its shader for the size of what it paints, once for each size in a row; its intrinsic size (unspecified: none). Equal only to itself and its copies.
+doc	shape		shape_as_any	The shape itself (call it on a `&dyn Shape`, not on what holds one).
+doc	shape		shape_eq	Whether `other` is a shape of the same type, equal to this.
+doc	image::exif	ExifOrientation	shown_size	The size shown for a stored `width` x `height`.
+doc	material_color::utils::math_utils		signum	-1, 0 or 1.
+doc	vector::image_vector	VectorGroup	size	How many it holds (Compose's size).
+doc	image::bitmap	ImageBitmap	size_ok	Whether a bitmap can be `width` x `height`: 1 to `MAX_BITMAP_DIMENSION` pixels each way, at most `MAX_BITMAP_PIXELS` in all.
+doc	image::animation	ImageAnimationFrames	skip_frame	Past the next frame, without its pixels given out; false where there is none.
+doc	brush	Brush	solid_color	A color's color.
+doc	material_color::hct::hct_solver	HctSolver	solve_to_cam	The same, as a `Cam16`.
+doc	material_color::hct::hct_solver	HctSolver	solve_to_int	The sRGB color of that hue (degrees), chroma and L*, if there is one; otherwise one of that hue and L*, its chroma as high as sRGB has.
+doc	material_shapes::cubic	Cubic	split	Two curves, this one split `t` of the way along.
+doc	brush	Shader	src	A composite's source (Compose's src).
+doc	color	Color	srgb_components	Its components in sRGB, red, green, blue and alpha, not rounded to 8 bits (as Skia draws a paint's color): another space's in extended sRGB (past 0..1 where it is past sRGB).
+doc	colorimetry		srgb_decode	(stage 18) `srgbEncode`'s inverse, extended the same way.
+doc	colorimetry		srgb_encode	sRGB's curve, extended past 0..1 with its sign kept.
+doc	path::effect	PathEffect	stamped_path_effect	`shape` every `advance` along each contour, filled (the stroke becomes a fill); a phase of p puts the first one at advance - p.
+doc	material_shapes::rounded_polygon	RoundedPolygon	star	A star (Compose's RoundedPolygon.star): `numVerticesPerRadius` tips on `radius` and as many notches on `innerRadius`, alternating; its tips rounded by `rounding`, its notches by `innerRounding` (none: the same), or each its own (Compose's defaults: radius 1, inner radius 0.5, unrounded, at (0, 0)). Panics, as Compose throws, for radii not above 0 or an inner radius not below the radius.
+doc	brush	Shader	start	Where it lies: a linear gradient's start, a radial one's or a sweep's center.
+doc	brush	Shader	stops	A gradient's stops (its colors spread evenly where it was given none).
+doc	image::bitmap	ImageBitmap	store	For renderers: what was drawn into it, premultiplied RGBA 8 bits a channel, kept as its config keeps it (straight; Alpha8 its alpha alone; Rgb565 over black, rounded to 5, 6 and 5 bits as Skia stores them; an opaque one's over black), and, if `drawn`, a new version. Too few pixels: nothing.
+doc	image::bitmap	ImageBitmap	store_floats	The same from floats (premultiplied RGBA, 0..1 and past it: an F16 one keeps what is past).
+doc	material_shapes::cubic	Cubic	straight_line	A straight line from (x0, y0) to (x1, y1), its controls a third of the way from each end.
+doc	stretch	StretchEffect	stretch_direction	Its direction (hwui's getStretchDirection).
+doc	path::stroke		stroke_outline	The outline a stroke `width` wide covers along `contours` (closed polygons, filled by the non-zero rule): miter joins beyond `miterLimit` (the miter's length over half the width, as Skia and FreeType have it) become bevels; a contour that goes nowhere is a dot for round and square caps and nothing for butt ones, as in Skia. Round joins and caps stay within `tolerance`.
+doc	path::stroke	PathStroke	strokes	Whether it strokes (else it fills).
+doc	image::exif	ExifOrientation	swaps_sides	Whether it turns the picture a quarter (5-8): the shown width is the stored height.
+doc	brush	Brush	sweep_gradient	Round `center` (unspecified: the middle), clockwise from 3 o'clock (Compose's Brush.sweepGradient).
+doc	color	Color	take_or_else	This, or `block`'s where this is unspecified (Compose's takeOrElse).
+doc	unit	Dp	take_or_else	This, or `other` where this is unspecified (Compose's takeOrElse).
+doc	unit	DpOffset	take_or_else	This, or `other` where this is unspecified (Compose's takeOrElse).
+doc	unit	DpSize	take_or_else	This, or `other` where this is unspecified (Compose's takeOrElse).
+doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	tertiary_dim	2025 (a watch's): tertiary, dimmer.
+doc	unit	Density	text_to_dp	`sp.toDp()`: an sp length in dp (the font scale).
+doc	unit	Density	text_to_px	An sp or em length in pixels (an em one isn't one on its own: panics).
+doc	brush	Vertices	texture_coordinates	x, y pairs.
+doc	brush	Brush	tile_mode	How a gradient goes on past its ends (a sweep's and the others' clamped).
+doc	brush	Shader	tile_mode	How a gradient goes on past its ends; an image's across.
+doc	brush	Shader	tile_mode_y	How an image goes on past its edges down.
+doc	brush	ColorMatrix	times_assign	This, after `other`'s change (Compose's timesAssign: this times `other`).
+doc	matrix	Matrix	times_assign	This, then `m`.
+doc	brush	ColorFilter	tint	`color` blended onto what is drawn by `blendMode` (Compose's default: `BlendMode.SrcIn`, its shape in the color).
+doc	vector::image_vector	ImageVector	tint_color	The color it is tinted with (unspecified: none).
+doc	vector::image_vector		tintable_with_alpha_mask	Whether a bitmap drawn through `filter` shows the same whether it holds its colors or its alpha alone (Compose's tintableWithAlphaMask): no filter, or a tint by SrcIn or SrcOver.
+doc	color	Color	to_argb	In sRGB, 0xAARRGGBB (Compose's toArgb).
+doc	material_color::dynamiccolor	DynamicColor	to_builder	Its parts, to change some.
+doc	unit	Density	to_dp	`px.toDp()`.
+doc	unit	Density	size_to_dp	`size.toDpSize()`.
+doc	material_color::hct::cam16	Cam16	to_int	The ARGB color it is in sRGB's conditions.
+doc	material_color::quantize	PointProviderLab	to_int	The ARGB color of the point, clipped to sRGB.
+doc	colorimetry	SdrCurve	to_light	The light a value is shown as (relative: 1.0 is SDR white): BT.1886's display for SMPTE 240M's, and for xvYCC's and BT.1361's within 0..1; outside it theirs is the OETF's inverse.
+doc	colorimetry	LogCurve	to_linear	A code value (0..1, full range) to scene-linear light, 0.18 being mid grey's reflectance (the makers' published inverse OETFs).
+doc	colorimetry	SdrCurve	to_linear	Linear light from a value by the inverse of its OETF (for its display gamma: that gamma).
+doc	colorspace	Rgb	to_linear	Through the EOTF.
+doc	material_shapes	Morph	to_path	The shape `progress` of the way as a path, turned to start at `startAngle` degrees about the origin (material3's Morph.toPath; Compose's default 0).
+doc	material_shapes	RoundedPolygon	to_path	Its outline as a path, turned to start at `startAngle` degrees (material3's RoundedPolygon.toPath; Compose's default 0, as it is).
+doc	vector::parser	PathParser	to_path	The path its nodes draw, a new one each time.
+doc	vector::to_path		to_path	The path the nodes draw (Compose's `List<PathNode>.toPath`), a new one.
+doc	material_shapes	Morph	to_path_into	The shape `progress` of the way into `path` (emptied first): turned so that it starts `startAngle` degrees round the pivot, twice round if `repeatPath`, closed if `closePath` (material3's internal toPath; its defaults 270, false, true, a pivot at the origin).
+doc	material_shapes	RoundedPolygon	to_path_into	Its outline into `path` (emptied first): turned so that it starts `startAngle` degrees round its center, twice round if `repeatPath`, closed if `closePath` (material3's internal toPath, as its progress indicators draw parts of it; its default start 270, 12 o'clock).
+doc	vector::parser	PathParser	to_path_into	The path its nodes draw, into `target` (emptied, its fill type kept).
+doc	vector::to_path		to_path_into	The path the nodes draw, into `target` (emptied, its fill type kept), as Compose's toPath(target): relative nodes from the current point, reflective ones mirroring the last control point of a node of their kind (else starting at the current point), H and V keeping the other coordinate, a close going back to its contour's start. An arc becomes cubics of at most an eighth of a turn, as Compose's (its radii made bigger, as SVG has it, where they can't reach its end); where a radius is 0, a line (as SVG has it; Compose's arithmetic would make the path not finite).
+doc	image::bitmap	ImageBitmap	to_pixel_map	Its pixels read into a `PixelMap` (Compose's toPixelMap, into a buffer of its own).
+doc	shape	CornerSize	to_px	Its size in px for a shape of `shapeSize` (Compose's toPx).
+doc	unit	Density	to_px	`dp.toPx()`.
+doc	unit	Density	rect_to_px	`dpRect.toRect()`.
+doc	material_shapes	Morph	to_shape	The shape `progress` of the way as a `Shape`: a morph of normalized shapes stretched from the unit square over the size it fills (what Compose writes as an `object : Shape` over `Morph.toPath`).
+doc	material_shapes	RoundedPolygon	to_shape	It as a `Shape` (material3's RoundedPolygon.toShape): its path stretched over the size it fills (its unit square, for a normalized one), centered there.
+doc	unit	Density	size_to_px	`dpSize.toSize()` (Compose's member extension `DpSize.toSize()` of Density, the size its parameter).
+doc	unit	Density	to_sp	`px.toSp()`.
+doc	colorspace	WhitePoint	to_xyz	In CIE XYZ, Y 1.
+doc	colorspace		to_xyz_in_place	`v` into CIE XYZ, in place.
+param	v	into CIE XYZ, in place
+doc	material_color::palettes	TonalPalette	tone	The ARGB color of a tone, 0..100. Yellows at 99 are the average of 98 and 100 (their 99 is too colorful next to white).
+doc	material_color::dynamiccolor	DynamicColor	tone_allows_light_foreground	Whether a light foreground has contrast enough on this tone: 49 or under, rounded.
+doc	material_color::dynamiccolor	DynamicColor	tone_prefers_light_foreground	Whether a light foreground is preferred on this tone: under 60, rounded (people prefer white on mid-tones, though black has more contrast up to 49).
+doc	brush	Brush	transform	Its transform (Compose's ShaderBrush.transform).
+doc	colorspace	Adaptation	transform	CIE XYZ to LMS (internal in Compose).
+doc	colorspace	Connector	transform	A color of the source in the destination.
+doc	colorspace	Rgb	transform	RGB (linear) to CIE XYZ.
+doc	material_shapes::cubic	MutableCubic	transform	Its points moved by `f`.
+doc	path::path	Path	transform	Every point through `matrix`'s plane (as Skia's SkPath::transform): affinely, every point; in perspective, first cut to what is in front of the eye, then quadratics and conics as conics (their weights through the map: exact), cubics in four (approximate), every point divided by its w.
+doc	brush	Shader	transformed	This through `matrix` (what it painted at p it paints at matrix(p)), after any transform it has (Android's local matrix).
+doc	material_shapes::cubic	Cubic	transformed	Its points moved by `f`.
+doc	material_shapes::features	Feature	transformed	Its points moved by `f`.
+doc	material_shapes::rounded_polygon	RoundedPolygon	transformed	Its points (and center) moved by `f`.
+doc	material_shapes	RoundedPolygon	transformed_by	Its points through `matrix` (material3's internal RoundedPolygon.transformed(matrix)).
+doc	path::curves	Conic	transformed_weight	The weight of the conic `pts`, w, through a projective map (rows m0..m8).
+doc	path::path	Path	translate	Every point moved.
+doc	brush	Vertices	triangles	Its triangles, each three indices into its positions, in the order they are drawn.
+doc	image::bitmap	ImageBitmap	try_new	The same, none for a size `sizeOk` refuses.
+doc	brush	BlurRadiusSpec	uniform	The same everywhere: a `BlurEffect`.
+doc	stretch	StretchEffect	uniforms	What hwui's shader is given for a layer of `width` x `height` px (StretchEffect::getShader's uniforms); none when it stretches nothing.
+doc	geometry	Rect	union	The smallest rectangle holding both.
+doc	path::curves	Conic	unit_arc	An arc of the unit circle from the unit vector `start` to `stop` (clockwise or not) as at most five conics, mapped by `m` (x' = m0 x + m1 y + m2, y' = m3 x + m4 y + m5): none if they coincide.
+doc	image::bitmap	WeakImageBitmap	upgrade	The bitmap, while it lives.
+doc	brush	FilterQuality	value	Compose's value.
+doc	color	Color	value	The packed bits.
+doc	stretch	StretchUniforms	values	Their values in the shader's order of them.
+doc	image::bitmap	ImageBitmap	version	What it holds: another each time it is drawn into.
+doc	brush	BlurRadiusSpec	vertical_gradient	From the top to the bottom.
+doc	brush	Brush	vertical_gradient	Top to bottom from `startY` to `endY` (Compose's Brush.verticalGradient; Compose's defaults: 0 to infinity, the bottom edge).
+doc	brush	Brush	vertical_gradient_of	`Brush.verticalGradient` of a list of colors (Compose's `Brush.verticalGradient(colors: List<Color>, …)`, with Kotlin's defaults, from the top edge to the bottom one, clamped, from the doc line).
+doc	material_color::hct::cam16	Cam16	viewed	The ARGB color it is in `viewingConditions`.
+doc	material_color::temperature	TemperatureCache	warmest	The warmest of the input's chroma and tone.
+doc	image::sample	ImageRequestSize	with_allow_animation	The same with an animated picture's other frames, or without.
+doc	image::sample	ImageRequestSize	with_allow_hdr	The same with an Ultra HDR picture's gain map, or without.
+doc	image::sample	ImageRequestSize	with_exact	The same at exactly the size asked for (Coil's `Precision.EXACT`), or at a power of two at or above it (`Precision.INEXACT`, the default).
+doc	image::jpeg_encoder	JpegOptions	with_exif	The same with `exif` (the TIFF structure) put in.
+doc	image::jpeg_encoder	JpegOptions	with_gainmap	The same with `gainmap` put in after the picture: an Ultra HDR JPEG (Android's format 1.1: ISO 21496-1's metadata and Adobe's, found by the XMP container and by the multi-picture directory), which what knows nothing of it reads as the SDR picture alone. Its contents, of any size up to the picture's (or 4096 each way), stretched over the picture as it is written, are written at the same quality, as Android's; gray where they are.
+doc	image::gainmap	Gainmap	with_gainmap_contents	The same numbers for other contents (Android's `Gainmap(gainmap, newContents)`): the map cropped, turned or warped as its photo was.
+doc	colorspace	Rgb	with_gamma	From the RGB to CIE XYZ matrix and a gamma.
+doc	material_color::wallpaper	WallpaperColors	with_hints	From three colors and hints. Panics, as Android throws, for a tertiary color without a secondary one.
+doc	image::jpeg_encoder	JpegOptions	with_icc_profile	The same with `iccProfile` put in (as `readIccProfile` reads it from another file): the colors `encodeJpegWith`'s pixels are in, written as they are, and the ones `ImageBitmap.encodeJpeg` makes a bitmap's.
+doc	image::sample	ImageRequestSize	with_jpeg_dct_scaling	The same with a JPEG scaled down as it is decoded, or not.
+doc	image::sample	ImageRequestSize	with_max_size	The same at most `maxWidth` x `maxHeight` (0 or less: none that way).
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	with_palettes	The scheme of these palettes (the error palette, unless given, hue 25 at chroma 84).
+doc	colorspace	Rgb	with_parameters	From the RGB to CIE XYZ matrix and the transfer parameters.
+doc	path::hit_test	PathHitTester	with_path	One for `path`, its conics as quadratics within `tolerance` of them.
+doc	image::jpeg_encoder	JpegOptions	with_subsampling	The same with its chroma sampled so.
+doc	brush	Brush	with_transform	This brush with its shader through `transform` (Compose's ShaderBrush.transform: what it paints at p it paints at transform(p), in what it paints from its top left). A color has none; the identity is none.
+doc	material_color::hct::cam16	Cam16	xyz_in_viewing_conditions	Its CIE XYZ in `viewingConditions`, before sRGB clips it.
+doc	material_color::utils::color_utils		y_from_lstar	L* to Y (0..100): the luminance of a tone.
+type	brush	BlendMode	How a drawing (the source) goes onto what is there (the destination), Compose's BlendMode in its order: the Porter-Duff ones, Plus and Modulate, the separable ones and the non-separable ones (hue, saturation, color, luminosity), as W3C's compositing spec and Skia define them. Also how a tint's color goes onto the pixels it filters (`ColorFilter.tint`).
+type	brush	BlurRadiusSpec	How much a blur blurs where (Compose 1.13's BlurRadiusSpec): the same everywhere (uniform: a `BlurEffect`), or progressively from one radius to another (or through stops, sorted by their fractions) down, across, along a line, or out from a center; or by a shader's alpha. Radii are dp, positions px from the layer's top left. Radii below 0 are taken as 0, fractions kept to 0..1, a fall-off radius that isn't positive and finite as unset.
+type	brush	BlurStop	A radius along a progressive blur (Compose's BlurStop): `fraction` of the way along it (0..1), `radius`.
+type	brush	BorderStroke	A border's width and paint (Compose's BorderStroke), for a border round a shape.
+type	brush	Brush	What paints (Compose's Brush): a color (`SolidColor`), a gradient, a shader of one's own (`ShaderBrush`, `Brush.shaderBrush`) or two composited (`Brush.composite`); all but a color through a transform if they have one (Compose's ShaderBrush.transform). Gradient coordinates are in what it paints, from its top left; an infinite one is that side's far edge.
+type	brush	BrushGeometry	Where a gradient lies when it paints an area, the far edges and the default centers resolved (what a backend draws it from): a linear one from `start` to `end`; a radial one round `start` out to `radius`; a sweep round `start`.
+type	brush	BrushKind	What a brush is.
+type	brush	ColorFilter	What the pixels drawn turn into (Compose's ColorFilter): a color blended onto them (`tint`: Compose's BlendModeColorFilter), a color matrix (ColorMatrixColorFilter), or a light that multiplies and adds (LightingColorFilter).
+type	brush	ColorMatrix	A 4x5 matrix over a color's red, green, blue and alpha (Compose's ColorMatrix, row by row): each row's first four times the color's channels in 0..255, plus its fifth (so the fifth column is in 0..255, as Android's).
+type	brush	ColorStop	A color at a place along a gradient, 0..1 (Compose's color stops, `offset to color`).
+type	brush	CompositeShaderBrush	Two brushes composited (Compose's CompositeShaderBrush, made by `Brush.composite`): each made a shader for the size painted, `srcBrush`'s onto `dstBrush`'s by `blendMode`. Equal by what it composites.
+type	brush	FilterQuality	How an image is sampled where it is drawn bigger or smaller than its pixels (Compose's FilterQuality): the nearest pixel (None), between the four nearest (Low, bilinear), from copies halved and halved again as small as it is drawn (Medium: mipmaps), or a cubic of the sixteen nearest (High: Mitchell's).
+type	brush	LinearGradient	A linear gradient's brush (Compose's LinearGradient): `colors` at `stops` (none: evenly) from `start` to `end` in what it paints, an infinite coordinate the far edge.
+type	brush	ProgressiveBlur	A progressive blur's: how far it blurs each pixel (`BlurRadiusSpec.createRenderEffect`). Along a line from `start` to `end`, or (`radial`) out from `start` to `radius`, in px from the layer's top left; the radius there (px) between `stops` (fraction along it, radius). Or by a mask (`shader`): each pixel's radius the widest stop's times the shader's alpha there, kept to 0..1.
+type	brush	RadialGradient	A radial gradient's brush (Compose's RadialGradient): round `center` (unspecified: the middle; an infinite coordinate the far edge) out to `radius` (infinite: half the shorter side).
+type	brush	RenderEffect	What a layer's pixels go through as it is composited (Compose's RenderEffect, set on a graphics layer): steps done one after another, each on what the one before it made, the innermost (the input) first. Made by `BlurEffect`, `OffsetEffect`, `RenderEffect.blurEffect`, `RenderEffect.offsetEffect` and `BlurRadiusSpec.createRenderEffect`.
+type	brush	RenderEffectStep	One step of a `RenderEffect`.
+type	brush	Shader	What paints a shape pixel by pixel (Compose's Shader): a gradient, an image (tiled), or two shaders composited, through a transform if it has one; an image's pixel a pixel. Made by `LinearGradientShader`, `RadialGradientShader`, `SweepGradientShader`, `ImageShader` and `CompositeShader`; painted by a `Brush` (`ShaderBrush`). Copies share what they are; equal by what they are (an image by being the same bitmap).
+type	brush	ShaderBrushSource	A brush of one's own (Compose's ShaderBrush implemented): the shader its maker makes for the size of what it paints (made again only for another size, as Compose's), or one shader whatever the size. Copies share it; one shader whatever the size is equal by it, a maker only to itself.
+type	brush	ShaderKind	What kind of shader it is.
+type	brush	SweepGradient	A sweep gradient's brush (Compose's SweepGradient): round `center` (unspecified: the middle), clockwise from 3 o'clock.
+type	brush	TileMode	How a gradient (or an image's shader) goes on past its ends (Compose's TileMode): its end colors (Clamp), over again (Repeated), back and forth (Mirror), or not at all (Decal: transparent there).
+type	brush	VertexMode	How `Vertices` make triangles (Compose's VertexMode): each three in turn, each three running along a strip (each one with the two before it), or a fan round the first.
+type	brush	Vertices	A triangle mesh for a canvas's drawVertices (Compose's Vertices): where each vertex is, where it samples the paint's shader (its texture coordinate) and its color, in the order `indices` give (none: as they come), kept as Compose keeps them (x, y pairs, ARGB colors, 16 bit indices).
+type	color	Color	A color (Compose's Color): 64 bits, packed as Compose packs them. One in sRGB keeps 8 bits a channel, 0..1 (its ARGB in the upper 32 bits); one in another color space keeps its components as half floats (each within the space's range), its alpha in 10 bits and the space's id (`ColorSpaces`). `red`, `green`, `blue` are the components in its color space (an Lab or Oklab one's L, a, b), `alpha` its alpha.
+type	color	ColorArgs	What `Color` is given: Kotlin's arguments, one as itself, several as a tuple, each overload by its types.
+type	color	ColorProducer	A color given when it is asked for (Compose's ColorProducer): what a composable draws in, read as it draws, so an animated color redraws it without composing it again. Equal only to itself (a clone of it).
+type	colorimetry	ColorPrimaries	A frame's color primaries (H.273's ColourPrimaries): BT.709's (sRGB's), BT.601's 525 and 625 line ones (SMPTE 170M, BT.470BG), BT.2020's (UHD, HDR), Display P3's (Apple's cameras); (stage 18) and the rest of H.273's, their white points brought to D65 as they are shown (Bradford's adaptation, as zimg's).
+type	colorimetry	ColorTransfer	How a frame's R'G'B' values are light (H.273's TransferCharacteristics): SDR (BT.709/BT.601/BT.2020: shown as they are on an SDR display — BT.1886), PQ (SMPTE ST 2084: absolute, up to 10000 cd/m²: HDR10, HDR10+, Dolby Vision's base), HLG (ARIB STD-B67: relative, scene light), linear (scRGB: 1.0 is 80 cd/m², SDR white), or (stage 18) another SDR curve.
+type	colorimetry	HdrMetadata	HDR static metadata (SMPTE ST 2086 mastering display + CTA-861.3 content light levels): what a tone mapper aims at and what an HDR display is told (Vulkan's VkHdrMetadataEXT, Android's HdrStaticInfo). Chromaticities in CIE 1931 xy, luminances in cd/m²; 0 where unknown.
+type	colorimetry	LogCurve	A camera's log encoding (its OETF and the gamut it is paired with).
+type	colorimetry	Matrix3	A 3×3 matrix (rows).
+type	colorimetry	SdrCurve	(stage 18) H.273's SDR transfers other than BT.709's (1, 6, 14, 15: BT.1886 on a display), each shown with the light it means on an SDR display as zimg has them: the display's light (relative, 1.0 SDR white) where H.273 has an EOTF or a display gamma, the scene's where it has only an OETF (the log curves). That light is shown in sRGB's curve, the window's — sRGB's own then as it is —, but for BT.1886's family (SMPTE 240M's, xvYCC's, BT.1361's: `bt1886`), shown as BT.709's R'G'B' are: as they are, as every player shows them. Constant luminance (kompoz-video's `StepCurve`) goes through its OETF.
+type	colorspace	Adaptation	A chromatic adaptation transform, CIE XYZ to LMS, for the von Kries method (Compose's Adaptation).
+type	colorspace	Adapted	What `ColorSpace.adapt` gives: the space itself, or a new RGB one.
+type	colorspace	ColorModel	How a color space's components describe a color (Compose's ColorModel).
+type	colorspace	ColorSpace	A color space (Compose's ColorSpace): its components' model and range, and how they turn into CIE XYZ (D50) and back. Its id is the built-in space's (`ColorSpaces`), `MIN_ID` for any other. Two are equal when they are of the same type with the same id, name and model (an `Rgb`'s: also its white point, primaries, range and transfer parameters; with none on either side, whatever its functions, as Compose's; with them on one side only, the same functions).
+type	colorspace	Connector	Turns colors from one color space into another (Compose's Connector), from `ColorSpace.connect`. A handle: clones are the same connector. Two built-in spaces' is kept for good.
+type	colorspace	Lab	CIE L*a*b*, through CIE XYZ D50 (Compose's Lab): L 0..100, a and b -128..128.
+type	colorspace	Oklab	Oklab, D65, through CIE XYZ D50 (Compose's Oklab): L 0..1, a and b -0.5..0.5.
+type	colorspace	RenderIntent	How a connector treats colors the destination cannot show (Compose's RenderIntent).
+type	colorspace	Rgb	An RGB color space (Compose's Rgb): three primaries and a white point (in CIE xyY, or the primaries in CIE XYZ: 6 or 9 floats), or the RGB to CIE XYZ matrix they make, and its transfer functions: the OETF (linear to encoded) and the EOTF (encoded to linear), given, from `TransferParameters` or a gamma. Its components are within min..max (0..1 unless given). The constructors panic where Compose throws: an empty name, primaries of another size, min not under max, bad transfer parameters.
+type	colorspace	TransferParameters	An ICC parametric curve, type 4 (Compose's TransferParameters): the EOTF is (a·x + b)^gamma + e from d up, c·x + f below it. A gamma of `TypePQish` or `TypeHLGish` makes it a PQ or HLG curve, its parameters packed as Skia packs them.
+type	colorspace	WhitePoint	A white point in CIE xyY, its Y 1 (Compose's WhitePoint).
+type	colorspace	Xyz	CIE XYZ, D50, within -2..2 (Compose's Xyz).
+type	constraints	Constraints	The range of sizes a layout may measure itself to, in whole pixels (Compose's Constraints): a width from `minWidth` to `maxWidth` and a height from `minHeight` to `maxHeight`; a max of `Constraints.Infinity` leaves that side unbounded. Compose packs the four into a `Long` (which caps them at 2^18 px); here they are plain `i32`s, so any size goes.
+type	draw_style	DrawStyle	How a shape is painted (Compose's DrawStyle): filled, or stroked.
+type	draw_style	Stroke	A stroke (Compose's Stroke): `width` px wide (0: a hairline, a pixel whatever the transform), its ends `cap`, its corners `join` (a miter beveled past `miter` times half the width), its path through `pathEffect` first.
+type	external	CudaFrame	(stage 20) A frame in a CUDA device's memory (`ExternalBuffer.Cuda`), its producer's (kompoz-media's GStreamer engine: the CUDA driver API loaded at run time, never linked; the core knows only this).
+type	external	CudaTarget	(stage 20) One plane's image a renderer exported to CUDA (`CudaFrame.copyInto`): its memory as an opaque file descriptor (the renderer's while the image lives: an importer duplicates it), the bytes allocated and whether the allocation is the image's own (a dedicated one: CUDA's import must say so), the image's size in samples and each sample's channels and bytes a channel (1 or 2), and its GPU's UUID (only a CUDA context on that GPU can import it). `id` names the image for as long as it lives (unique in the process: what an importer keeps its import by); when the image goes, `forgetCudaTarget` says so.
+type	external	DmaBufPlane	One plane of a dmabuf (`ExternalBuffer.DmaBuf`): its file descriptor (the frame's while it lives: whoever imports it duplicates it), where the plane starts in it and its rows' pitch, in bytes.
+type	external	ExternalBuffer	The memory a frame's pixels are in.
+type	external	ExternalImage	A buffer as a device imports it (`ExternalBuffer` and what it holds): `width` × `height` (plane 0's samples) of `String.format`, `bufferId` the decoder's buffer it is when it reuses a pool of them (a device imports each of those once and keeps the import while the buffer is handed over again).
+type	external	ExternalImports	What the GPU that draws video can take of decoders' buffers where they are, said by the renderer once its device is made: what the platform's engines ask their decoders for (Linux: dmabufs of these DRM formats and modifiers, from decoders on that DRM render node). Empty until a renderer says (headless, or before the first window): the engines then ask for frames in memory.
+type	external	NativeHandle	A platform object a frame's buffer is (an `AHardwareBuffer *`, an `IOSurfaceRef`, a `CVPixelBufferRef`, a shared D3D11 texture's NT `HANDLE`), referenced by the frame for as long as it lives (its `release` lets go of it).
+type	external	PlanarFormat	How a frame's pixels are laid out (a decoded video frame's: kompoz-video's `GpuVideoFrame.format`, which calls it `VideoPixelFormat`).\n\nYCbCr 4:2:0 in two planes (luma, then interleaved Cb Cr at half the width and height): `Nv12` 8 bits; `P010`, `P012`, `P016` 10, 12 and 16 bits in 16-bit containers, the value in their high bits (Microsoft's P010; VA-API's, MediaCodec's, AVFoundation's x420/xf20 are this layout).\n\nYCbCr in three planes (luma, Cb, Cr), as software decoders give them (KompozR's own AV1, VP8/VP9 and Theora decoders: see kompoz-video's `software`; FFmpeg's yuv4xxp formats, GStreamer's I420/Y42B/Y444): 8 bits a sample, or 10 and 12 bits in the low bits of 16-bit little-endian containers (FFmpeg's `…p10le`/`…p12le`, GStreamer's `…_10LE`/`…_12LE`), chroma\n- at half the width and height (4:2:0): `I420`, `I010`, `I012`;\n- at half the width (4:2:2): `I422`, `I210`, `I212`;\n- at the full size (4:4:4): `I444`, `I410`, `I412`;\n- at half the height (4:4:0, VP9's): `I440`, `I440_10`, `I440_12`.\n\nRGB coded in planes (VP9's sRGB, AV1's and H.273's identity matrix: G, B and R in the luma, Cb and Cr planes; FFmpeg's gbrp) is a 4:4:4 format whose colour says `YCbCrMatrix.Identity` (kompoz-video's). Luma alone (AV1's monochrome; FFmpeg's gray): `Gray8`, `Gray10`, `Gray12` in one plane, its chroma neutral (grey); (stage 18) `Gray16`: 16 bits (GStreamer's GRAY16_LE, a 16-bit greyscale picture's).\n\nRGB in one plane: `Bgra8`, `Rgba8`, `Rgb10a2` (10 bits a color, Vulkan's A2B10G10R10, Metal's RGB10A2), `Rgba16f` (half floats, linear: what an HDR decoder may give, Windows' scRGB).
+type	external	PlaneBytes	Bytes a frame's planes are in, in the app's memory: owned (a `Vec<u8>`), or the decoder's own buffer mapped (let go of — unmapped, given back — when dropped), read where they are.
+type	external	PlaneLayout	One plane of a frame in memory (`ExternalBuffer.Planes`): where it starts in the data and how far apart its rows are, in bytes.
+type	geometry	CornerRadius	The radii of a corner's ellipse.
+type	geometry	CornerRadiusArgs	What `CornerRadius` is given: Kotlin's arguments, one as itself, two as a pair.
+type	geometry	IntOffset	A position in whole pixels.
+type	geometry	IntRect	A rectangle in whole pixels, by its edges.
+type	geometry	IntRectArgs	What `IntRect` is given: Kotlin's arguments as a tuple, each overload by its types.
+type	geometry	IntSize	A size in whole pixels.
+type	geometry	Offset	A point or a displacement.
+type	geometry	Rect	A rectangle by its edges.
+type	geometry	RectArgs	What `Rect` is given: Kotlin's arguments as a tuple, each overload by its types.
+type	geometry	RoundRect	A rectangle with rounded corners (Compose's RoundRect).
+type	geometry	Size	A width and a height.
+type	image::animation	ImageAnimation	An animated picture: its file (a GIF's or a WebP's), from which its frames are made as they are needed (`frames`), at the size and the way up its bitmap was decoded at. What a bitmap decoded from one has where `ImageRequestSize.allowAnimation` says so (`ImageBitmap.animation`). Clones are the same one. (Its frames resampled to the size its bitmap was resampled to, where a request wanted an exact size.)
+type	image::animation	ImageAnimationFrames	An animated picture's frames in turn (`ImageAnimation.frames`), composed on a canvas of its own: to be used on a worker thread, a big picture's frame taking a while.
+type	image::bitmap	ImageBitmap	A bitmap (Compose's ImageBitmap): decoded pixels (`decodeImage`, `fromPixels`), or pixels to draw into (`ImageBitmap.new`, then a canvas over it). Clones are the same bitmap: what is drawn into one shows in all; two are equal when they are the same one. Its pixels are read in sRGB, whatever color space it says it is in; a decoded picture's whose file says wider colors are kept, and drawn, in those.
+type	image::bitmap	ImageBitmapConfig	How a bitmap keeps its pixels (Compose's ImageBitmapConfig, Android's Bitmap.Config): 8 bits a channel (Argb8888; Gpu: the same, kept by the GPU), alpha alone (Alpha8: drawn in a paint's color as a mask), 5, 6 and 5 bits of red, green and blue and no alpha (Rgb565), half floats (F16: more than 8 bits, and past 0..1).
+type	image::bitmap	PixelMap	Pixels read from a bitmap (Compose's PixelMap): `get(x, y)` the color at (x, y).
+type	image::bitmap	WeakImageBitmap	A bitmap held without being kept alive (`ImageBitmap.downgrade`). Equal when of the same bitmap.
+type	image::codec	CompressFormat	What an image is written as (Android's `Bitmap.CompressFormat`): a JPEG (lossy, no alpha) or a PNG (lossless).
+type	image::codec	RgbaImage	Pixels as straight RGBA bytes, the top row first.
+type	image::content_scale	ComputeScaleFactor	A content scale of one's own (Compose's ContentScale interface, implemented).
+type	image::content_scale	ContentScale	How an image (or a painter) of one size fills a space of another (Compose's ContentScale): all of it inside, as big as fits (Fit), covering it, cut at the sides (Crop), stretched (FillBounds), as it is unless too big (Inside), the width or the height filled, scaled by a fixed amount (FixedScale; None: as it is), or one's own (Custom). Two are equal when they are the same scale (a custom one: the very same).
+type	image::content_scale	ScaleFactor	How much something is scaled horizontally and vertically (Compose's ScaleFactor).
+type	image::exif	ExifOrientation	What a file's orientation does to its stored pixels to show them upright: EXIF's 1-8 (1: nothing; 2: mirrored left to right; 3: turned 180°; 4: mirrored top to bottom; 5: transposed; 6: turned 90° clockwise; 7: transversed; 8: turned 90° counter-clockwise).
+type	image::exif	ExifOrientationPolicy	Which files' EXIF orientation is applied as they are decoded (Coil's `ExifOrientationStrategy`).
+type	image::gainmap	Gainmap	What makes an SDR picture HDR (Android's `Gainmap`): for each channel, the picture's linear light `sdr` becomes `(sdr + epsilonSdr) * ratioMin^(1 - g) * ratioMax^g - epsilonHdr`, where `g` is what its contents hold there to the power of `1 / gamma`; all of it on a display showing at least `displayRatioForFullHdr` times SDR white, none of it at `minDisplayRatioForHdrTransition` or less, part of it (by their logarithms) in between.\n\nIts contents are a picture of their own, of any size, stretched over the one they are for: what crops, turns or warps a photo does the same to them.
+type	image::gainmap	GainmapPrimaries	A color space kept for its primaries (`Gainmap.alternativeImagePrimaries`).
+type	image::heif	HeifThumbnail	A HEIF file made to show its thumbnail (`heifThumbnail`).
+type	image::jpeg_encoder	ChromaSubsampling	How a JPEG's chroma (Cb and Cr) is sampled.
+type	image::jpeg_encoder	JpegOptions	How a JPEG is written (`encodeJpegWith`): its quality (1-100, as Android's `Bitmap.compress`; past those kept to them), its chroma's sampling, and an EXIF block to put in (`exif`: the TIFF structure, as `readExif` reads it from another file — the camera's metadata copied into an edited photo; `exifWithOrientation` sets its orientation, to normal once the pixels are upright), the ICC profile its pixels are in (none: sRGB), and the gain map that makes it an Ultra HDR photo.
+type	image::sample	ImageRequestSize	The size an image is wanted at, in pixels (0: any), as Coil's size and scale: a bigger image may be decoded smaller, by a power of two, but never below it, still filling it one way (`fill` false, as a fitted image does) or both ways (`fill` true, as a cropped one). And the most it is decoded to each way, `maxWidth` x `maxHeight` (Coil's `maxBitmapSize`): `MAX_IMAGE_DIMENSION` by default, as Coil's, for images shown on the screen; 0 or less: none that way, the image at its full size (Coil's `maxBitmapSize(Size.ORIGINAL)`, BitmapFactory's `inSampleSize = 1`; see `original`) — up to what a bitmap holds (`MAX_BITMAP_DIMENSION`, `MAX_BITMAP_PIXELS`).\n\n`jpegDctScaling` (false by default): a JPEG that is decoded smaller is scaled down to 1/2, 1/4 or 1/8 as it is decoded (smaller inverse DCTs, as libjpeg's `scaleDenom` and Android's `inSampleSize`), rather than decoded whole and averaged: several times as fast and with a fraction of the memory, to the same size, the pixels a little different.\n\n`allowHdr` (false by default): an Ultra HDR JPEG keeps its gain map (`ImageBitmap.gainmap`), and is drawn brighter than SDR white where the display shows that.\n\n`allowAnimation` (false by default): an animated GIF or WebP keeps its other frames too (`ImageBitmap.animation`), as its file.\n\n`exact` (false by default; Coil's `Precision.EXACT`): the image comes out at exactly the size that meets the one wanted (`exactImageSize`: its own scaled by one factor, to fit in it or fill it, up too), rather than at the power of two at or above it: decoded smaller by a power of two first, as without it, then resampled (an area average down, bilinear up, weighted by alpha as `scaleDown` is).
+type	material_color::contrast	Contrast	Material Color Utilities' Contrast. A ratio is from 1 (none) to 21 (black on white); 4.5 is what WCAG asks of text, 3 of large text and of what is not text.
+type	material_color::dislike	DislikeAnalyzer	Material Color Utilities' DislikeAnalyzer. Colors that look like bile or mud (hue 90..111, chroma over 16, tone under 65) are disliked, consistently across ages and cultures; lighter, they become pleasant.
+type	material_color::dynamiccolor	ContrastCurve	A contrast ratio for each contrast level (Material Color Utilities' ContrastCurve): at -1 (reduced), 0 (standard), 0.5 (medium) and 1 (high), linear between.
+type	material_color::dynamiccolor	DeltaConstraint	How a `ToneDeltaPair`'s delta is kept (Material Color Utilities' DeltaConstraint, 2025).
+type	material_color::dynamiccolor	DynamicColor	A color role of a scheme (Material Color Utilities' DynamicColor): which palette, which tone, and what keeps that tone readable: the background it is drawn on (and a second one) with the contrast it needs there, and the role it is kept a delta apart from. Background roles stay out of the awkward 50..59 tones.
+type	material_color::dynamiccolor	DynamicColorBuilder	A dynamic color's parts, set one by one (Material Color Utilities' DynamicColor.Builder).
+type	material_color::dynamiccolor	SchemeFn	A function of a scheme, as a dynamic color's parts are.
+type	material_color::dynamiccolor	ToneDeltaPair	Two roles whose tones are kept a delta apart (Material Color Utilities' ToneDeltaPair): a container and the color on it, a fixed color and its dim one.
+type	material_color::dynamiccolor	TonePolarity	Which way a `ToneDeltaPair`'s delta goes (Material Color Utilities' TonePolarity).
+type	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	A color scheme of a source color (Material Color Utilities' DynamicScheme): its variant, light or dark, its contrast level (-1 reduced, 0 standard, 0.5 medium, 1 high), the platform and spec it is for, and the six palettes it is made of. Ask it the color of a `MaterialDynamicColors` role (`DynamicScheme.getColor`, or the role's method: `scheme.primary()`).
+type	material_color::dynamiccolor::dynamic_scheme	Platform	What the scheme is for (Material Color Utilities' Platform): 2025's colors differ on a watch.
+type	material_color::dynamiccolor::dynamic_scheme	SpecVersion	Which version of the Material spec a scheme's colors follow (Material Color Utilities' SpecVersion): 2025's (Material 3 Expressive) changes tonal spot, neutral, vibrant and expressive; the others stay 2021's.
+type	material_color::dynamiccolor::dynamic_scheme	Variant	How a scheme turns its source color into palettes (Material Color Utilities' Variant).
+type	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	The roles of a Material color scheme (Material Color Utilities' MaterialDynamicColors), each a `DynamicColor` to ask a `DynamicScheme` the color of. Its roles follow the scheme's spec version: 2021's, or 2025's where it changes them.
+type	material_color::hct	Hct	A color in HCT (Material Color Utilities' Hct): its hue (0..360), chroma and tone (0..100), and the sRGB color they make. Made from hue, chroma and tone, it is the sRGB color of that hue and tone with as much of that chroma as sRGB has there (`HctSolver`).
+type	material_color::hct::cam16	Cam16	A color in CAM16 (Material Color Utilities' Cam16): hue, chroma, lightness J, brightness Q, colorfulness M, saturation s, and its CAM16-UCS coordinates J*, a*, b*, where distances measure how far apart colors look.
+type	material_color::hct::hct_solver	HctSolver	Material Color Utilities' HctSolver.
+type	material_color::hct::viewing_conditions	ViewingConditions	In what conditions a color is seen, and the values CAM16 works out of them once (Material Color Utilities' ViewingConditions). `ViewingConditions.defaultConditions` are sRGB's (MCU's DEFAULT): D65, a mid-grey (L* 50) background, average surround, adapting to 200/π × the luminance of L* 50.
+type	material_color::palettes	TonalPalette	A hue and chroma in every tone (Material Color Utilities' TonalPalette): tone 0 is black, 100 white, and each tone between has as much of the chroma as sRGB has there.
+type	material_color::palettes::core_palette	CorePalette	The five palettes of a key color, all but one of its hue, differing in chroma, and an error palette (Material Color Utilities' CorePalette, from before dynamic schemes): between a theme's key color and its scheme.
+type	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette	The system's color palettes where it derives them from the wallpaper (Android 12+, "Material You"; its system_accent1_0 … system_neutral2_1000): five key colors in 13 tones each, from tone 100 (white) through 99, 95, 90, 80, …, 10 down to 0 (black). What Compose's dynamicLightColorScheme and dynamicDarkColorScheme read.
+type	material_color::quantize	PointProviderLab	A color as the k-means measures it: L*a*b* (D65), its distance squared (Material Color Utilities' PointProviderLab).
+type	material_color::quantize	QuantizerCelebi	A picture's colors (Material Color Utilities' QuantizerCelebi): Wu's quantizer, its colors then refined by k-means in L*a*b*. Up to `maxColors` (at most 256), each with how many pixels went to it, the most first. Pixels not fully opaque are left out.
+type	material_color::quantize	QuantizerMap	Every opaque pixel's color and how many there are of it (Material Color Utilities' QuantizerMap); pixels not fully opaque are left out.
+type	material_color::quantize	QuantizerResult	What a quantizer finds: each color (ARGB, opaque) and how many pixels went to it, the most first (and, as many, by color).
+type	material_color::quantize::quantizer_wsmeans	QuantizerWsmeans	Weighted k-means in L*a*b* (Material Color Utilities' QuantizerWsmeans): the colors' clusters, starting from `startingClusters` (Wu's colors), and how many pixels each has.
+type	material_color::quantize::quantizer_wu	QuantizerWu	Wu's color quantizer (Material Color Utilities' QuantizerWu): boxes of a 32-level RGB cube, cut where the variance falls most, up to as many as asked; each box's mean color.
+type	material_color::score	Score	Ranks a picture's colors as theme (source) colors (Material Color Utilities' Score): by chroma (48 is best) and by how much of the picture is near its hue, the greyish (chroma under 5) and the rare (1% or less of the picture around their hue) left out, then picked as far apart in hue as `desired` of them can be.
+type	material_color::temperature	TemperatureCache	How warm a color is next to the others of its chroma and tone in every hue (Material Color Utilities' TemperatureCache): the analogous colors (neighbors by temperature, not merely by hue) and the complement (the color as far on the other side of warm and cool), as Content and Fidelity schemes take their tertiary.
+type	material_color::wallpaper	WallpaperColors	A wallpaper's colors (Android's WallpaperColors): its colors and how much of it each is, its main colors (the most noticeable, as far apart in hue as 15° at least) and its hints.
+type	material_shapes	MaterialShapes	Material 3 Expressive's 35 shapes (Compose's MaterialShapes), each made once, normalized into the unit square.
+type	material_shapes	MorphShape	A `Morph` at a progress as a `Shape` (`Morph.toShape`): its path stretched from the unit square over the size it fills. Equal by its morph (the same one) and progress.
+type	material_shapes	RoundedPolygonShape	A `RoundedPolygon` as a `Shape` (`RoundedPolygon.toShape`, material3's toShape): its path scaled to the size it fills and centered there. Equal by its polygon and start angle.
+type	material_shapes::cubic	Cubic	One cubic Bézier curve (Compose's Cubic): from its first anchor, pulled toward its two control points, to its second anchor. Equal by its points.
+type	material_shapes::cubic	MutableCubic	A cubic changed in place (Compose's MutableCubic), as a morph hands out each of its curves in turn.
+type	material_shapes::cubic	MutablePoint	A point that can be changed (Compose's MutablePoint).
+type	material_shapes::cubic	PointTransformer	What moves points (Compose's PointTransformer): rotates, scales, translates… Any `Fn(Float, Float) -> (Float, Float)` is one.
+type	material_shapes::cubic	TransformResult	What a `PointTransformer` gives: the point moved (Compose's TransformResult, a float pair).
+type	material_shapes::features	Feature	Cubics grouped (Compose's Feature): an edge (straight, ignored by a morph's default mapping), a convex corner (outward) or a concave one (inward). A `Morph` maps corners to corners of their kind. Equal by its cubics and kind.
+type	material_shapes::morph	Morph	A morph from one polygon to another (Compose's Morph): their cubics matched one to one (cut where one has more, corners to corners of their kind, nearest first), each pair mixed as the progress says.
+type	material_shapes::rounded_polygon	CornerRounding	How a polygon's corner is rounded (Compose's CornerRounding): by a circle of `radius` (0: sharp), its arc extended into the edges by `smoothing` (0: the arc alone; 1: no arc, the flanking curves meeting in the middle). The radius is in the polygon's own units (scaled with it).
+type	material_shapes::rounded_polygon	RoundedPolygon	A polygon with rounded corners (Compose's RoundedPolygon): its outline as `Feature`s (corners and the edges between them) and their cubics, and a center (what it is made and turned round). Equal by its features.
+type	material_shapes::svg	FeatureSerializer	Features to and from text (Compose's FeatureSerializer, its version 1): "V1", then each feature's tag (`n` an edge, `x` a convex corner, `o` a concave one) and its cubics' numbers, comma separated, each cubic after the first without its first anchor (its predecessor's last).
+type	material_shapes::svg	SvgPathParser	SVG path data as features (Compose's SvgPathParser), for making a polygon from a designer's path once (then kept as `FeatureSerializer` text).
+type	matrix	Matrix	4x4, `values[row * 4 + column]`, a point taken as the row (x, y, z, 1) times it, so row 3 is the translation and column 3 the perspective. As in Compose, `translate`, `scale` and `rotateZ` come before what the matrix did already (as a canvas's do), `rotateX` and `rotateY` after it. Drawn through, it acts in the plane: its z row and column are left out, as Android leaves them out.
+type	path::effect	PathEffect	What a path goes through before it is drawn (Compose's PathEffect, Skia's): dashes, rounded corners, copies of a shape stamped along it, or one effect after another. Applied as the path is drawn, at the pixels it is drawn at (as Skia applies a paint's effect). One made of what Skia refuses (dashes of an odd count or none, a negative interval, nothing on; a corner of no radius; a stamp of no advance or an empty shape) is none, as Skia's: it leaves the path as it is. Equal when made the same way.
+type	path::effect	StampedPathEffectStyle	How stamped_path_effect lays each copy of its shape on the path (Compose's StampedPathEffectStyle, Skia's SkPath1DPathEffect styles): moved there, also turned the way the path goes, or bent along it.
+type	path::hit_test	PathHitTester	Tests points against a path again and again (Compose's PathHitTester), its conics as quadratics within a tolerance.
+type	path::interval_tree	Interval	An interval, `start..=end`, with its data (Compose's Interval).
+type	path::interval_tree	IntervalTree	Intervals found by what they overlap (Compose's IntervalTree). Nodes live in an arena; index 0 is the terminator, an empty interval (`Float.MAX_VALUE .. Float.MIN_VALUE`) as Compose's.
+type	path::iterator	ConicEvaluation	How a path's iterator gives its conics (Compose's PathIterator.ConicEvaluation): as they are, or as quadratics.
+type	path::iterator	PathIterator	A path's segments in order (Compose's PathIterator): conics as they are (AsConic), or each as quadratics within `tolerance` of it (AsQuadratics, the default: as Skia approximates them).
+type	path::iterator	PathSegment	One segment of a path as its iterator gives it (Compose's PathSegment): its points, the point it starts from first (a move's: its point; a close's: none), and a conic's weight (0 for the others).
+type	path::iterator	PathSegmentType	What a segment is (Compose's PathSegment.Type). Done is what Compose's iterator gives past its end; this one gives None there instead.
+type	path::measure	PathMeasure	Lengths along a path (Compose's PathMeasure, Android's: Skia's SkPathMeasure), contour by contour (those of no length skipped), its curves measured as Skia measures them: cut in halves until each piece is within half a unit of a line (half a unit over its res scale), positions and tangents on the curves themselves, pieces of them as curves.
+type	path::ops	PathOperation	How Path::op combines two shapes (Compose's PathOperation): what is in the first but not the second, in both, in either, in exactly one, or in the second but not the first.
+type	path::outline	Outline	What a Shape is in a size (Compose's Outline): a rect, a rounded rect, or any path, from the top left of what it is for. Backgrounds, borders, clips and shadows draw the first two as themselves and the third as a path.
+type	path::path	Path	As Compose's (an Android Path, which is Skia's SkPath): ovals, round rects and arcs are made of conics (quarter circles exactly), a shape starts where Skia's does and goes round as asked, drawing after close() starts a new contour from the last one's start.
+type	path::path	PathCommand	One step of a path: a move, a line, a quadratic, a conic (a quadratic whose control point is weighed by its weight: arcs and ovals, exactly), a cubic, or the close of a contour. Each holds its control points (as needed) and its end point.
+type	path::path	PathDirection	Which way a shape added whole goes round (Compose's Path.Direction): its winding.
+type	path::path	PathFillType	How a path's inside is worked out (Compose's PathFillType): where its outline winds round a point other than zero times, or an odd number of times.
+type	path::stroke	Contour	A polyline: a contour's curves cut into lines, closed or not.
+type	path::stroke	PathStroke	How a path is drawn: filled, or stroked `width` wide (half each side) with its caps, joins and miter limit, or as a hairline (one pixel wide, whatever the transform: the width unused); through its path effect first.
+type	path::stroke	StrokeCap	How an open contour's ends are drawn (Compose's StrokeCap): cut square at the end, round, or square past it by half the width.
+type	path::stroke	StrokeJoin	How a stroke's segments are joined (Compose's StrokeJoin): their outer edges met (a miter, up to the miter limit), a round corner, or cut straight across.
+type	projective	Projective	A projective transform of the plane: (x, y, 1) to (x', y', w), row by row, the point x' / w, y' / w.
+type	shadow	Shadow	A shadow (Compose's Shadow, for text and, with spread, for dropShadow/innerShadow): its color, how far it is moved and how much it is blurred (px), and how much bigger (a drop shadow) or smaller (an inner one's hole) the shape is.
+type	shape	CornerBasedShape	Any of the shapes made of four `CornerSize`s (Compose's CornerBasedShape, as a theme's shapes hold them).
+type	shape	CornerSize	A corner's size (Compose's CornerSize): dp, px, a percentage of the shape's shorter side, none (`ZeroCornerSize`), or one between two others (`lerpCornerSize`). `CornerSize(16.dp)`, `CornerSize(4.0)` (px), `CornerSize(50)` (percent).
+type	shape	GenericShape	A shape made by a path built in its size and layout direction, then closed (Compose's GenericShape): `GenericShape(|path, size, _| { path.moveTo(size.width / 2.0, 0.0); … })`. Equal only to itself and its copies.
+type	shape	OutlineShape	A shape whose outline `createOutline` makes (what Compose writes as an `object : Shape`). Equal only to itself and its copies.
+type	shape	RectangleShape	The type of `RectangleShape`.
+type	shape	Shape	What backgrounds, borders, clips and shadows take the form of (Compose's Shape): in a size, a layout direction and a density it makes an `Outline`, from the top left of what it is for. Equal by what it is (its type's `PartialEq`); interpolated by `lerpShape` where its type says how (Compose's Interpolatable).
+type	shape	ShapeEq	Equality across shapes of any type, for `Shape` (any `PartialEq` type has it).
+type	stretch	StretchEffect	A layer's stretch (hwui's StretchEffect): its direction, and the most it may stretch each way (px). Two are equal when all three are (hwui's operator==).
+type	stretch	StretchUniforms	hwui's stretch shader's uniforms, by their names there (StretchEffect::getShader sets them; the GPU renderer's port of the shader reads them as they are). Lengths are the layer's px.
+type	unit	Density	How many pixels a dp is and how much bigger sp are than dp (Compose's Density): what turns dp and sp into pixels and back.
+type	unit	DensityArgs	What `Density` is given: Kotlin's arguments, one as itself, two as a pair.
+type	unit	Dp	A density-independent length: 1 dp is 1 px at 160 dpi.
+type	unit	DpOffset	A position in dp (Compose's DpOffset).
+type	unit	DpRect	A rectangle in dp (Compose's DpRect).
+type	unit	DpRectArgs	What `DpRect` is given: Kotlin's arguments as a tuple, each overload by its types.
+type	unit	DpSize	A size in dp (Compose's DpSize).
+type	unit	LayoutDirection	Which way layouts go (Compose's LayoutDirection): left to right, or right to left (where a start is on the right).
+type	unit	TextUnit	A text length in sp or em (Compose's TextUnit). Equal by unit and value, an unspecified one to another (as Compose's packed values are).
+type	unit	TextUnitType	What a scale and a text size are measured in.
+type	unit	UnitExt	`16.dp`, `14.sp`, `1.5.em`: Compose's `16.dp`, `14.sp`, `1.5.em`.
+type	vector::builder	PathBuilder	Path data made by calls (Compose's PathBuilder), each adding its node: `PathData(|p| { p.moveTo(5.0, 12.0).lineToRelative(5.0, 5.0).lineToRelative(9.0, -10.0); })`.
+type	vector::image_vector	ImageVector	A vector image (Compose's ImageVector): a tree of paths and groups (`root`) in a viewport of its own (24 x 24 for Material icons), its size where nothing else gives one, the color it is tinted with and how (unspecified: it draws in its own colors), and whether it is drawn mirrored in a right-to-left layout (a back arrow points to the start). Made by an `ImageVectorBuilder` (`ImageVector.Builder`), from SVG path data (`fromSvgPath`) or an Android vector drawable (`fromVectorXml`). Copies share it; equal by all of it, not by its id.
+type	vector::image_vector	ImageVectorBuilder	Single use, as Compose's: a call after `build` panics, as Compose throws.
+type	vector::image_vector	VectorGroup	A group of a vector's paths and groups (Compose's VectorGroup): what is in it scaled and turned (degrees, clockwise) about its pivot, then moved, and clipped to its clip path (in its own units; none: not clipped), all in its parent's units. Its default is Compose's defaults; equal by all of it.
+type	vector::image_vector	VectorNode	What a group holds (Compose's VectorNode): a path or a group.
+type	vector::image_vector	VectorPath	One path of a vector (Compose's VectorPath), in the vector's viewport units: its data, filled with `fill` (none: not) and stroked with `stroke` (none: not; a width of 0 a hairline), each at its alpha, only the piece from `trimPathStart` to `trimPathEnd` drawn (fractions of its first contour's length, both moved on by `trimPathOffset`, wrapping round its end, as Android's). Gradients are in the units it is drawn in. Its default is Compose's defaults; equal by all of it.
+type	vector::node	PathNode	One command of a vector's path data (Compose's PathNode), as SVG path data has them: moves, lines, cubics, quadratics (their reflective ones mirror the last control point) and elliptical arcs, to a point or relative to the current one. Its fields are Compose's properties.
+type	vector::parser	PathParser	Compose's PathParser: SVG path data ("M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z") read into nodes it keeps. Read as Compose reads it: a command letter (any letter but `e` and `E`, an exponent's) and as many whole sets of numbers as follow it (a move's after the first are lines; numbers left over dropped); numbers run together where they can't be one ("1.41-1.41", ".5.5"), with no `+` sign; the first arc's flags of a command one character each ("a1 1 0 01.5.5"), a later set's read as numbers. Where Compose throws, at a letter it has no command for, reading stops there.

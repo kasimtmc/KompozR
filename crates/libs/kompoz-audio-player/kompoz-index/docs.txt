@@ -1,0 +1,53 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_audio_player's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_audio_player
+doc			AudioPlayer	Kotlin's constructor: the platform's engine, the sound only.
+doc		AudioPlayerState	BUFFERING	Opening the media, or waiting for data.
+doc		AudioPlayerState	IDLE	No media: never opened, failed, or released.
+doc		AudioPlayerState	PAUSED	Media is loaded and stands still: paused, stopped, or at its end.
+doc		AudioPlayerState	PLAYING	Playing.
+doc		AudioPlayer	current_duration	Duration in milliseconds, or none without media or when unknown.
+doc		AudioPlayer	current_index	Index in `playlist` of the item playing, or -1.
+doc		AudioPlayer	current_player_state	The current `state`.
+doc		AudioPlayer	current_position	Position in milliseconds, or none without media.
+doc		AudioPlayer	current_volume	The current `volume`.
+doc		AudioPlayer	duration_ms	Duration in milliseconds; 0 without media, or when unknown (live streams).
+doc		AudioPlayer	error	The last failure, until the next `playUrl`.
+doc		AudioPlayer	is_live	Whether the media is a live stream (a radio): no duration, `seekTo` within its window only.
+doc		AudioPlayer	is_playing	Whether the media is playing (or about to, once its data arrives).
+doc		AudioPlayer	loop	Whether the media restarts from the beginning at its end.
+doc		AudioPlayer	new	A player on the platform's engine, asked for the sound only.
+doc		AudioPlayer	next	Goes to the next item.
+doc			on_error	Playback failed; `message` says why.
+param	message	says why
+doc		AudioPlayer	on_item_changed	Called with `currentIndex` when another item starts, on the UI thread.
+doc		AudioPlayer	pause	Pauses, keeping the position.
+doc		AudioPlayer	play	Resumes playback (from the start once the end was reached).
+doc		AudioPlayer	play_items	Plays `items` from `startIndex`, each after the previous one, prepared ahead for a near-gapless switch.
+doc		AudioPlayer	play_url	Opens `url` and plays it from the start: an `http(s)` URL, a file path, a `file:` URI, or a resource's URI (`Res.getUri("files/track.mp3")`). `loop`: restart from the beginning at the end, until `stop` or the next URL played.
+param	loop	: restart from the beginning at the end, until `stop` or the next URL played
+doc		AudioPlayer	playback	The playback this player drives (Nucleus's `@InternalMediaPlayerApi` `playback`: for KompozR's own modules — a media session of it — and conformance runners).
+doc		AudioPlayer	playlist	The items `playItems` gave; one item after `playUrl`.
+doc		AudioPlayer	position_ms	Position in milliseconds; 0 without media.
+doc		AudioPlayer	previous	Goes back to the previous item in its first seconds, to the start of the current one after.
+doc		AudioPlayer	rate	Playback rate, `0.25..=2` (`setRate`).
+doc		AudioPlayer	release	Releases the player's engine; the player must not be used afterwards.
+doc			remember_audio_player_live_state	Makes and remembers an `AudioPlayer`, released when the composable leaves the composition (or made again when `audioMode` or `cacheConfig` change), and reads its state: the caller recomposes as the player plays.
+doc		AudioPlayer	repeat_mode	What happens at the end of an item.
+doc		AudioPlayer	seek_to	Seeks to `time` milliseconds, clamped to the duration.
+doc		AudioPlayer	select_track	Plays `track` (an audio language of the media).
+doc		AudioPlayer	set_on_error_listener	Receives every failure from now on (on the UI thread); none stops.
+doc		AudioPlayer	set_rate	Sets the playback rate, clamped to `0.25..=2`.
+doc		AudioPlayer	set_volume	Sets the output gain, clamped to `0..=1`; it does not change the system volume.
+doc		AudioPlayer	shuffle	Plays the playlist in a random order, each item once per pass.
+doc		AudioPlayer	skip_to	Opens the item at `index` of the playlist.
+doc		AudioPlayer	state	What the player is doing now.
+doc		AudioPlayer	stop	Pauses and goes back to the start.
+doc		AudioPlayer	tracks	The media's tracks; an audio player selects among the audio ones.
+doc		AudioPlayer	volume	Output gain, `0..=1` (`setVolume`).
+doc		AudioPlayer	with_playback	A player of `playback` (another engine's: a test's, a conformance runner's).
+type		AudioPlayer	Plays audio with the platform's own decoders (Nucleus's `AudioPlayer`): see the crate's documentation. A class: clones are the same player. Release it when done (`release`); in a composition `rememberAudioPlayerLiveState` does.\n\nThe state reads (`state`, `positionMs`, …) are snapshot states: a composition reading them recomposes as they change.
+type		AudioPlayerState	What an `AudioPlayer` is doing (Nucleus's `AudioPlayerState`).
+type		ComposeAudioPlayerLiveState	A snapshot of an `AudioPlayer`, for display (Nucleus's `ComposeAudioPlayerLiveState`).
+type		ErrorListener	Receives an `AudioPlayer`'s failures (Nucleus's fun interface `ErrorListener`).

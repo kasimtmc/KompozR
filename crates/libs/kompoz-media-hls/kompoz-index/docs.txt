@@ -1,0 +1,21 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_media_hls's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_media_hls
+doc			HLS_MIME_TYPE	HLS's MIME type.
+doc	playlist		apply_media_info	Updates a presentation's live state from a media playlist just read: ended (it has its end now), or how often to read it again.
+doc	aes		decrypt_cbc	`data` decrypted with AES-128-CBC (`key`, `iv`), its PKCS#7 padding removed; an error when it isn't whole blocks or its padding is wrong (a wrong key).
+doc			format	The format, to register.
+doc			is_hls_uri	Whether `uri` names an HLS playlist (by its path's extension, as Nucleus's `HlsJsPlayer.handles`).
+doc	playlist		is_media_playlist	Whether `text` is a media playlist (it lists segments) rather than a master playlist.
+doc	playlist		is_playlist	Whether `text` is an HLS playlist at all (its first line `#EXTM3U`).
+doc	aes		iv_of_number	The IV of segment `number` when its key names none: the number, big-endian (RFC 8216 §5.2).
+doc	playlist		mime_of	The MIME type of segments in `container` for a track of `kind`.
+doc	playlist		parse_master	A master playlist (`text`, read from `url`) as a presentation: a track per variant (`EXT-X-STREAM-INF`: video, its media playlist to read), per audio rendition with a playlist of its own and per subtitle rendition (`EXT-X-MEDIA`). A media playlist given instead is one variant, its segments read at once. Tracks numbered.
+doc	playlist		parse_media	Reads a media playlist (`text`, read from `url`) into `track`'s segments. A live playlist read again keeps the times of the segments it already had (by their media sequence numbers), so that a moving window stays on one timeline.
+doc	playlist		references	The URIs `text` references, in order (Nucleus's `HlsPlaylists.references`): variants and renditions, init segments, keys, segments.
+doc	ts		remux	A transport stream segment remuxed into an initialization segment followed by one fragment (and its timed ID3 as `emsg` boxes ahead of it), its earliest time placed at `startUs`.
+doc	ts		remux_packed_audio	A packed audio segment (ADTS or MP3 frames after an ID3 tag whose `PRIV` frame `com.apple.streaming.transportStreamTimestamp` gives the first frame's time) remuxed as `remux` does.
+doc	playlist		rewrite	`text` with every referenced URI replaced by `replace`'s answer (Nucleus's `HlsPlaylists.rewrite`).
+type		HlsFormat	HLS as a `StreamingFormat` (what kompoz-platform registers).
+type	playlist	Reference	A URI a playlist references (Nucleus's `HlsPlaylists.Reference`); `isPlaylist` for a variant or a rendition.

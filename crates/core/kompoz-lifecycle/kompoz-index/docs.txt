@@ -1,0 +1,492 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_lifecycle's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_lifecycle
+doc	picture_in_picture	ActivityInfo	COLOR_MODE_DEFAULT	The window in sRGB.
+doc	picture_in_picture	ActivityInfo	COLOR_MODE_WIDE_COLOR_GAMUT	The window in a wide gamut (Display P3), where its display shows one.
+doc	lifecycle	LifecycleState	Created	Created, not on the screen (after `onCreate`, after `onStop`).
+doc	activity		Consumer	A `Consumer` of `accept`.
+doc	viewmodel::provider		CreationExtras	Extras of `initialExtras`'s values, `builderAction` setting more (Compose's `CreationExtras(initialExtras) { … }`).
+doc	viewmodel::handle		DEFAULT_ARGS_KEY	The default values of the ViewModel's `SavedStateHandle` (a navigation entry's arguments) (Compose's `DEFAULT_ARGS_KEY`).
+doc	lifecycle	LifecycleState	Destroyed	Destroyed: it dispatches no more events (an activity's state right before `onDestroy`).
+doc	picture_in_picture	RemoteActionIcon	Data	An encoded image.
+doc	viewmodel::provider	CreationExtras	Empty	None (Compose's `CreationExtras.Empty`).
+doc	lifecycle	LifecycleState	Initialized	Made, not created yet (an activity's state before `onCreate`).
+doc	compose::effect		LifecycleEventEffect	Runs `onEvent` each time the owner's lifecycle has `event` (Compose's `LifecycleEventEffect`): the latest `onEvent` given; first composed, also the events that bring an observer up to the lifecycle's state (`ON_RESUME` runs at once on a resumed screen). Left the composition: no more.\n\n**Panics**\n\nWith `ON_DESTROY` (Compose disposes of the composition before `ON_DESTROY` observers are told).
+doc	lifecycle		LifecycleOwner	An owner of `lifecycle` (Compose's `LifecycleOwner(lifecycle)` factory).
+doc	compose::effect		LifecycleResumeEffect	Runs `effects` each time the owner's lifecycle resumes (`ON_RESUME`, and at once when it is resumed already), and what it gives back (`onPauseOrDispose`) each time it pauses or the effect leaves the composition (Compose's `LifecycleResumeEffect`); keyed as `LifecycleStartEffect`.
+doc	compose::effect		LifecycleStartEffect	Runs `effects` each time the owner's lifecycle starts (`ON_START`, and at once when it is started already), and what it gives back (`onStopOrDispose`) each time it stops or the effect leaves the composition (Compose's `LifecycleStartEffect`). Keyed as `DisposableEffect` by `keys` (Kotlin's `key1`, `key1, key2`, … and `vararg keys`: a tuple) and the owner: changed, the last result runs and it starts over; the `effects` of the composition that started it is the one that runs (as Compose's).
+doc	activity		LocalActivity	The activity the composition is shown in (activity-compose's `LocalActivity`): the host's (see the module's doc); none outside a host.
+doc	compose		LocalLifecycleOwner	The nearest lifecycle owner (Compose's `LocalLifecycleOwner`): the host's (the app's, following its window) unless a navigation entry or `rememberLifecycleOwner` gives another below. A static local (Compose's `staticCompositionLocalOf`); not provided, reading it panics ("CompositionLocal LocalLifecycleOwner not present").
+doc	saved_state::compose		LocalSavedStateRegistryOwner	The nearest saved state registry owner (Compose's `LocalSavedStateRegistryOwner`): the host's (the app's) unless a navigation entry gives its own below. A static local; not provided, reading it panics ("CompositionLocal LocalSavedStateRegistryOwner not present").
+doc	viewmodel::compose		LocalViewModelStoreOwner	The nearest ViewModel store owner (Compose's `LocalViewModelStoreOwner`): the host's (the app's, its host default) unless a navigation entry or `rememberViewModelStoreOwner` gives another below.
+doc	viewmodel::provider	MutableCreationExtras	new	Extras with `initialExtras`'s values (a copy) (Compose's `MutableCreationExtras(initialExtras = Empty)`).
+doc	lifecycle	LifecycleEvent	OnAny	Any of them (an observer's wildcard; never dispatched).
+doc	viewmodel::store	AnyKey	Object	A Kotlin object used as a key (`ViewModelStoreProvider.ProviderMarkerKey`), by its name.
+doc	picture_in_picture		PictureInPictureParamsBuilder	A builder of nothing set (Kotlin's `android.app.PictureInPictureParams.Builder()`).
+doc	lifecycle	LifecycleState	Resumed	In front, taking input (after `onResume`).
+doc	picture_in_picture		Rational	`numerator / denominator`, reduced as Android's constructor reduces it (`Rational(32, 18)` is 16/9; a negative denominator's sign goes to the numerator; 0/0 is NaN, x/0 an infinity).
+doc	picture_in_picture		RemoteAction	An action of `icon` and `title`, `contentDescription` said of it, running `onClick` when pressed (Android's `RemoteAction(icon, title, contentDescription, intent)`, the intent KompozR's).
+doc	picture_in_picture	RemoteActionIcon	Resource	A drawable resource of `package`, by its name (`icMediaPlay`, `icLauncher`).
+doc	viewmodel::handle		SAVED_STATE_REGISTRY_OWNER_KEY	The `SavedStateRegistryOwner` of the ViewModel being made (Compose's `SAVED_STATE_REGISTRY_OWNER_KEY`).
+doc	lifecycle	LifecycleState	Started	On the screen, not in front (after `onStart`, after `onPause`).
+doc	saved_state::configuration		SavedStateConfiguration	A configuration made by `builderAction` from `from`'s (savedstate's `SavedStateConfiguration { serializersModule = … }`).
+default	from	SavedStateConfiguration.DEFAULT
+doc	viewmodel::handle	SavedStateHandle	new_with	A handle of `initialState`'s values (Compose's `SavedStateHandle(initialState)`).
+doc	saved_state::configuration		SerializersModule	A module of what `builderAction` registers (kotlinx's `SerializersModule { … }`).
+doc	viewmodel::provider		VIEW_MODEL_KEY	The key of the ViewModel being made, among the extras its factory is given (Compose's `ViewModelProvider.VIEW_MODEL_KEY`).
+doc	viewmodel::provider	ViewModelProvider	VIEW_MODEL_KEY	The key of the ViewModel being made (Compose's `ViewModelProvider.VIEW_MODEL_KEY`).
+doc	viewmodel::handle		VIEW_MODEL_STORE_OWNER_KEY	The `ViewModelStoreOwner` of the ViewModel being made (Compose's `VIEW_MODEL_STORE_OWNER_KEY`).
+doc	viewmodel::store	ViewModelStore	new	An empty store (Compose's `ViewModelStore()`).
+doc	viewmodel::store_provider		ViewModelStoreOwner	An owner of `viewModelStore` (Compose's `ViewModelStoreOwner(viewModelStore, defaultArgs, defaultCreationExtras, defaultFactory)`): its ViewModels made by `defaultFactory`, given `defaultCreationExtras` with `defaultArgs` and the owner (by default: no arguments, no extras, a `SavedStateViewModelFactory`). Named as the trait, its builder is the trait object's (`#[named(dyn)]`).
+default	defaultArgs	savedState()
+default	defaultFactory	SavedStateViewModelFactory()
+doc	viewmodel::store_provider		ViewModelStoreOwner_of	An owner of `viewModelStore` saving its ViewModels' handles with `savedStateRegistryOwner`'s state (Compose's `ViewModelStoreOwner(viewModelStore, savedStateRegistryOwner, …)`).
+default	defaultArgs	savedState()
+default	defaultFactory	SavedStateViewModelFactory()
+doc	viewmodel::store_provider		ViewModelStoreOwner_with	An owner of `viewModelStore` saving its ViewModels' handles in `savedStateRegistry`, `lifecycle` its owner's (Compose's `ViewModelStoreOwner(viewModelStore, savedStateRegistry, lifecycle, …)`): handles enabled in the registry if they aren't yet.
+default	defaultArgs	savedState()
+default	defaultFactory	SavedStateViewModelFactory()
+doc	viewmodel::store_provider	ViewModelStoreProvider	new	A provider keeping its stores in `parentStore` under `parentKey` (none: its own) (Compose's `ViewModelStoreProvider(parentStore, parentKey, defaultArgs, defaultCreationExtras, defaultFactory)`).
+doc	viewmodel::store_provider	ViewModelStoreProvider	of_owner	A provider keeping its stores in `parentOwner`'s store, its defaults the owner's (Compose's `ViewModelStoreProvider(parentOwner, …)`).
+doc	viewmodel::store_provider	ViewModelStoreProvider	acquire_token	A reference to `key`'s store (made if there is none): it isn't cleared while the token is open (Compose's `acquireToken`).
+doc	picture_in_picture	PictureInPictureParams	action	The action of `id` among its actions and its close action.
+doc	picture_in_picture	PictureInPictureParams	actions	Its actions (none set: none).
+doc	viewmodel	ViewModelImpl	add_closeable	Closes `closeable` as it is cleared; cleared already: at once (Compose's `addCloseable(closeable)`).
+doc	viewmodel	ViewModelImpl	add_closeable_with_key	Closes `closeable` as it is cleared, under `key` (the one there before closed at once); cleared already: closes it at once (Compose's `addCloseable(key, closeable)`).
+doc	viewmodel::provider	InitializerViewModelFactoryBuilder	add_initializer	`initializer` makes the `clazz`es (Compose's `addInitializer`).\n\n**Panics**\n\nIf `clazz` has one already ("A `initializer` with the same `clazz` has already been added: …").
+doc	lifecycle		add_observer	Adds `observer`, brought up to the current state at once (told the events up to it).
+doc	lifecycle	Lifecycle	add_observer	Adds `observer`: told the events that bring it up to the current state at once (from `INITIALIZED`; one added while `RESUMED` hears `ON_CREATE`, `ON_START`, `ON_RESUME`), then each event as it happens. Added already: nothing.
+doc	lifecycle	Lifecycle	add_observer_with	Adds an event observer of `action` (Kotlin's inline `addObserver { source, event -> }`, the observer its receiver): the observer, to remove it with.
+doc	activity		add_on_picture_in_picture_mode_changed_listener	Calls `listener` as the activity enters and leaves picture-in-picture (androidx's `OnPictureInPictureModeChangedProvider`).
+doc	activity		add_on_top_resumed_activity_changed_listener	Calls `listener` as the activity becomes the one the user interacts with and as it no longer is, at once (not with the next frame).
+doc	lifecycle		as_default_lifecycle_observer	The default observer it is, if it is one (a method for each event).
+doc	viewmodel::store		as_has_default_view_model_provider_factory	Its default factory and extras, if it has them.
+doc	lifecycle		as_lifecycle_event_observer	The event observer it is, if it is one (told each event, after the `DefaultLifecycleObserver` method).
+doc	viewmodel::provider		as_on_requery_factory	The factory as one told each time a provider gives a ViewModel it had (Kotlin's `is OnRequeryFactory`).
+doc	picture_in_picture	PictureInPictureParams	aspect_ratio	The window's aspect ratio (none: the system's; Android takes 1:2.39 to 2.39:1).
+doc	viewmodel::provider	InitializerViewModelFactoryBuilder	build	The factory of its initializers (Compose's `build()`).
+doc	viewmodel	KClass	canonical_name	Kotlin's `canonicalName` (what a provider's default key is made of): its full name.
+doc	viewmodel::store	ViewModelStore	clear	Clears its ViewModels (each closed, then told `onCleared`) and forgets them (Compose's `clear`).
+doc	viewmodel::store_provider	ViewModelStoreProvider	clear_all_keys	Every store goes as its tokens close, unless the provider's own composable still holds its token (Compose's `clearAllKeys`).
+doc	viewmodel::store_provider	ViewModelStoreProvider	clear_key	`key`'s store goes as soon as no token references it (at once if none does) (Compose's `clearKey`).
+param	key	's store goes as soon as no token references it (at once if none does) (Compose's `clearKey`)
+doc	viewmodel::handle	SavedStateHandle	clear_saved_state_provider	No longer saves what the provider of `key` gives (Compose's `clearSavedStateProvider`).
+doc	picture_in_picture	RemoteAction	click	What it does (the platform calls it as it is pressed).
+doc	viewmodel::store_provider	ReferenceToken	close	Gives the reference back (Compose's `close()`).
+doc	picture_in_picture	PictureInPictureParams	close_action	The action replacing the system's close button (Android 13).
+doc	compose::flow	Flow	collect_as_state_with_lifecycle	Its latest value as composition state (`initialValue` until the first), collected only while `lifecycleOwner`'s lifecycle is at least `minActiveState` (Compose's `Flow.collectAsStateWithLifecycle`).
+doc	compose::flow	Flow	collect_as_state_with_lifecycle_of	The same, collected while `lifecycle` is active.
+doc	compose::flow	StateFlow	collect_as_state_with_lifecycle	Its value as composition state, collected only while `lifecycleOwner`'s lifecycle is at least `minActiveState` (Compose's `StateFlow.collectAsStateWithLifecycle`): its value now at first; below the state the collection stops (no longer a subscriber: a `WhileSubscribed` upstream lets go), back it catches up.
+doc	compose::flow	StateFlow	collect_as_state_with_lifecycle_of	The same, collected while `lifecycle` is active.
+doc	activity		component_activity_impl	Its base class's part.
+doc	saved_state::configuration		configured_saver	`serializer` with `configuration` in effect while it saves and restores (what a configured saver is).
+doc	saved_state::registry	SavedStateRegistry	consume_restored_state_for_key	The state the provider of `key` saved, given once (a second call gives none) (Compose's `consumeRestoredStateForKey`); what isn't consumed is saved again with the owner's state.\n\n**Panics**\n\nBefore its owner restored it ("You can 'consumeRestoredStateForKey' only after the corresponding component has moved to the 'CREATED' state").
+doc	saved_state	SavedStateReader	contains	Whether it has `key` (Kotlin's `key in reader`).
+doc	viewmodel::handle	SavedStateHandle	contains	Whether it has a value of `key` (Compose's `contains` operator).
+doc	viewmodel::provider	CreationExtras	contains	Whether it has a value of `key` (Compose's `contains` operator, `key in extras`).
+doc	saved_state	SavedStateReader	content_deep_equals	Whether `other` has the same contents, all the way down.
+doc	saved_state	SavedStateReader	content_deep_hash_code	A hash of its contents, all the way down (equal for states `contentDeepEquals` says are).
+doc	saved_state	SavedStateReader	content_deep_to_string	Its contents written out (Kotlin's `contentDeepToString`: `[id=123, name=foo]`, nested states and lists in brackets).
+doc	picture_in_picture	PictureInPictureParams	copy_only_set	These parameters with `other`'s set ones over them (Android's `copyOnlySet`: what an update to an activity's parameters keeps of the ones before).
+doc	lifecycle	Lifecycle	coroutine_scope	The coroutine scope tied to it (Compose's `Lifecycle.coroutineScope`): cancelled once it is destroyed; its coroutines on the main dispatcher (`Dispatcher.main`), failing on their own (a supervisor). The same scope each time.
+doc	saved_state::registry	SavedStateRegistryController	create	The controller of `owner`'s registry (Compose's `create(owner)`), made with the owner.
+doc	viewmodel::provider		create	A new ViewModel of `modelClass` (Compose's `create(modelClass, extras)`). The default can't: it panics (Kotlin's UnsupportedOperationException).
+doc	viewmodel::provider	ViewModelProvider	create	A provider of `owner`'s store, its ViewModels made by `factory` (none: the owner's default) with `extras` (none: the owner's default) (Compose's `ViewModelProvider.create(owner, factory, extras)`).
+doc	viewmodel::provider	ViewModelProvider	create_from_store	A provider of `store`, its ViewModels made by `factory` (none: the default factory, a class's own construction) with `extras` (none: none) (Compose's `ViewModelProvider.create(store, factory, extras)`).
+doc	viewmodel::handle	SavedStateHandle	create_handle	A handle of `restoredState` (what one saved before the process ended), else of `defaultState` (a navigation entry's arguments) (Compose's `createHandle`, LIBRARY_GROUP).
+doc	viewmodel	KClass	create_instance	One made as a factory with only its class makes it (Kotlin's reflective construction): panics if it can't be ("Cannot create an instance of class …", Kotlin's RuntimeException).
+doc	viewmodel::handle	CreationExtras	create_saved_state_handle	The `SavedStateHandle` of the ViewModel being made (Compose's `CreationExtras.createSavedStateHandle()`): the one its owner kept for its key, else one of what was saved under that key before the process ended, else of the default arguments. Needs the owner's `enableSavedStateHandles` (the host and navigation entries do it).\n\n**Panics**\n\nWhen the extras haven't the saved state registry owner, the ViewModel store owner or the ViewModel's key (Kotlin's IllegalArgumentException), or the owner didn't enable handles.
+doc	registry	LifecycleRegistry	create_unsafe	The same (Compose's `createUnsafe`, whose calls aren't checked to be on the main thread: neither are `new`'s, kept on their thread by the compiler).
+doc	picture_in_picture	RemoteActionIcon	create_with_data	An icon of an encoded image's bytes, `length` of them from `offset` (Android's `Icon.createWithData`).
+doc	picture_in_picture	RemoteActionIcon	create_with_resource	An icon of a drawable of `package`, by its name (Android's `Icon.createWithResource`, the drawable named rather than by its id: KompozR's resources aren't Android's).
+doc	viewmodel::compose	LocalViewModelStoreOwnerLocal	current	The nearest owner, none if nothing gives one (Compose's `current`).
+doc	lifecycle		current_state	The state now.
+doc	lifecycle	Lifecycle	current_state	The state now (not observed: a composable reads `currentStateAsState`).
+doc	compose	Lifecycle	current_state_as_state	Its state as composition state (Compose's `Lifecycle.currentStateAsState()`, of its `currentStateFlow` collected): the caller recomposes as it changes.
+doc	lifecycle		current_state_flow	Its state as a flow, if it keeps one (`Lifecycle.currentStateFlow`'s; none: a flow of an observer's).
+doc	lifecycle	Lifecycle	current_state_flow	Its state as a flow: a `LifecycleRegistry`'s own, else one an observer added now keeps (Compose's open `currentStateFlow`).
+doc	saved_state::serialization		decode_from_saved_state	The value `savedState` holds, as `encodeToSavedState` wrote it (Compose's `decodeFromSavedState<T>`).\n\n**Panics**\n\nWhen it doesn't hold a `T` (Kotlin's SerializationException).
+doc	saved_state::serialization		decode_from_saved_state_configured	The value `savedState` holds, read by `deserializer` with `configuration` in effect (Compose's `decodeFromSavedState(deserializer, savedState, configuration)`): a polymorphic value's subclass found by the configuration's serializers module.
+doc	saved_state::serialization		decode_from_saved_state_with	The value `savedState` holds, read by `deserializer` (Compose's `decodeFromSavedState(deserializer, savedState)`).
+doc	saved_state::configuration	SavedStateConfiguration	default_configuration	The default configuration (Kotlin's `SavedStateConfiguration.DEFAULT`): no module of its own.
+doc	viewmodel::store		default_view_model_creation_extras	The extras a factory is given (the owner's saved state registry and itself, for a SavedStateHandle).
+doc	viewmodel::store	dyn ViewModelStoreOwner + '_	default_view_model_creation_extras	Its default extras, else none (Compose's `ViewModelStoreOwner?.defaultViewModelCreationExtras`).
+doc	viewmodel::store		default_view_model_provider_factory	The factory a provider of the owner uses when none is given.
+doc	viewmodel::store	dyn ViewModelStoreOwner + '_	default_view_model_provider_factory	Its default factory, else `DefaultViewModelProviderFactory` (Compose's `ViewModelStoreOwner?. defaultViewModelProviderFactory`).
+doc	activity	ComponentActivityImpl	dispatch_picture_in_picture_mode_changed	It entered or left picture-in-picture (the platform's `onPictureInPictureModeChanged`): its state set, its listeners told.
+doc	activity	ComponentActivityImpl	dispatch_top_resumed_activity_changed	It became the top resumed activity or no longer is, or its window entered or left multi-window mode (the platform's): its states set, its listeners told of the first.
+doc	picture_in_picture	Rational	double_value	Its value (Android's `doubleValue()`).
+doc	lifecycle	LifecycleEvent	down_from	The event leaving `state` for the state below it: none from `DESTROYED` or `INITIALIZED`.
+doc	lifecycle	LifecycleEvent	down_to	The event entering `state` from the state above it: none into `INITIALIZED` or `RESUMED`.
+doc	compose::owner		drop_unless_resumed	The same while it is at least `RESUMED` (Compose's `dropUnlessResumed`).
+doc	compose::owner		drop_unless_started	`block` as a callback that runs only while `lifecycleOwner`'s lifecycle is at least `STARTED`, dropped otherwise (Compose's `dropUnlessStarted`: a click on a screen going away, after navigating, does nothing).
+doc	viewmodel::handle		enable_saved_state_handles	Lets the owner's ViewModels have `SavedStateHandle`s (`CreationExtras.createSavedStateHandle`): their handles saved with the owner's state (Compose's `enableSavedStateHandles()`); called once, while the owner is `INITIALIZED` or `CREATED` (again: nothing).\n\n**Panics**\n\nWhen the owner is started.
+doc	saved_state::serialization		encode_to_saved_state	`value` as a saved state (Compose's `encodeToSavedState(value)`): a value saved as a map (a struct of `#[derive(Saveable)]`, a saved state) is its entries, by field; any other is under the key `""` (as kotlinx.serialization writes a value that isn't a structure).
+param	value	as a saved state (Compose's `encodeToSavedState(value)`): a value saved as a map (a struct of `#[derive(Saveable)]`, a saved state) is its entries, by field
+doc	saved_state::serialization		encode_to_saved_state_configured	`value` as a saved state, written by `serializer` with `configuration` in effect (Compose's `encodeToSavedState(serializer, value, configuration)`).
+doc	saved_state::serialization		encode_to_saved_state_with	`value` as a saved state, written by `serializer` (Compose's `encodeToSavedState(serializer, value)`).
+doc	activity		enter_picture_in_picture_mode	Enters picture-in-picture with `params` (Android's `enterPictureInPictureMode`): whether the system did (false where there is none: an activity of no window, an app without the kompoz-pip library, a platform without it, a manifest without `supportsPictureInPicture`). The activity's own parameters are these from now on.
+doc	picture_in_picture		enter_picture_in_picture_mode	Enters picture-in-picture with these parameters: whether the system did.
+doc	lifecycle	Lifecycle	event_flow	Its events as a flow (Compose's `Lifecycle.eventFlow`): those bringing a new collector up to the current state first, each event after; done after `ON_DESTROY`.
+doc	picture_in_picture	PictureInPictureParams	expanded_aspect_ratio	Its aspect ratio expanded (Android 13; none: not expandable).
+doc	picture_in_picture	Rational	float_value	Its value (Android's `floatValue()`).
+doc	repeat	Flow	flow_with_lifecycle	The flow's values while `lifecycle` is at least `minActiveState`: the upstream collected each time it gets there, cancelled each time it goes below; done once it is destroyed.
+doc	viewmodel::compose		from_rc	It, of the ViewModel the store gave.
+doc	saved_state	SavedState	from_saved_value	One of the entries of a saved value that is a map (a saved state written out); none of anything else.
+doc	viewmodel::handle	SavedStateHandle	get	Its value of `key`, if it has one that is a `T` (Compose's `get` operator; one of another type is kept, as Kotlin's unchecked cast keeps it).
+doc	viewmodel::provider	CreationExtras	get	The value of `key`, if it has one (Compose's `get` operator).
+doc	viewmodel::provider	ViewModelProvider	get	The `T` of its store, made the first time (Compose's `get < VM > Unit`, `get(VM.class)`).
+doc	viewmodel::provider	ViewModelProvider	get_class	The ViewModel of `modelClass` (Compose's `get(modelClass)`).
+doc	viewmodel::provider	ViewModelProvider	get_class_keyed	The ViewModel of `modelClass` under `key` (Compose's `get(key, modelClass)`).
+doc	viewmodel::provider	ViewModelProvider	get_keyed	The `T` under `key` (Compose's `get < VM > key`, `get(key, VM.class)`).
+doc	viewmodel::store	ViewModelStore	get	The ViewModel under `key` (Compose's `get`, LIBRARY_GROUP).
+doc	saved_state	SavedStateReader	get_boolean	A bool.
+doc	saved_state	SavedStateReader	get_boolean_array	An array of bools.
+doc	saved_state	SavedStateReader	get_boolean_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_boolean_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_char	A character.
+doc	saved_state	SavedStateReader	get_char_array	An array of characters.
+doc	saved_state	SavedStateReader	get_char_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_char_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_char_sequence	A text (Kotlin's `CharSequence`).
+doc	saved_state	SavedStateReader	get_char_sequence_array	An array of texts.
+doc	saved_state	SavedStateReader	get_char_sequence_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_char_sequence_list	A list of texts.
+doc	saved_state	SavedStateReader	get_char_sequence_list_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_char_sequence_or_null	The same, none if there is no such value.
+doc	viewmodel	ViewModelImpl	get_closeable	The resource added under `key`, if it is a `T` (Compose's `getCloseable < T > key`).
+doc	saved_state	SavedStateReader	get_double	A number.
+doc	saved_state	SavedStateReader	get_double_array	An array of numbers.
+doc	saved_state	SavedStateReader	get_double_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_double_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_float	A number, as a `Float`.
+doc	saved_state	SavedStateReader	get_float_array	An array of `Float`s.
+doc	saved_state	SavedStateReader	get_float_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_float_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_int	A whole number that fits an `Int`.
+doc	saved_state	SavedStateReader	get_int_array	An array of `Int`s.
+doc	saved_state	SavedStateReader	get_int_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_int_list	A list of `Int`s.
+doc	saved_state	SavedStateReader	get_int_list_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_int_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_long	A whole number.
+doc	saved_state	SavedStateReader	get_long_array	An array of whole numbers.
+doc	saved_state	SavedStateReader	get_long_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_long_or_null	The same, none if there is no such value.
+doc	viewmodel::handle	SavedStateHandle	get_mutable_state_flow	Its value of `key` as a `MutableStateFlow` (Compose's `getMutableStateFlow`): what is set to the flow is its value (saved, and read by `get`), what is set to it the flow's.
+doc	viewmodel::store_provider	ViewModelStoreProvider	get_or_create	`key`'s store, made if there is none (Compose's `getOrCreate`).
+param	key	's store, made if there is none (Compose's `getOrCreate`)
+doc	viewmodel::store_provider	ViewModelStoreProvider	get_or_create_owner	An owner of `key`'s store (Compose's `getOrCreateOwner`), its handles saved with `savedStateRegistryOwner`'s state if one is given.
+default	defaultArgs	this.defaultArgs
+default	defaultCreationExtras	this.defaultCreationExtras
+default	defaultFactory	this.defaultFactory
+doc	viewmodel::store	ViewModelStore	get_or_put	The ViewModel under `key`, `defaultValue()`'s kept there if there is none (Compose's `getOrPut`).\n\n**Panics**\n\nIf the one there isn't a `T` (Kotlin's unchecked cast).
+doc	saved_state	SavedStateReader	get_saved_state	A saved state put in it (a copy).
+doc	saved_state	SavedStateReader	get_saved_state_array	An array of saved states.
+doc	saved_state	SavedStateReader	get_saved_state_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_saved_state_list	A list of saved states.
+doc	saved_state	SavedStateReader	get_saved_state_list_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_saved_state_or_null	The same, none if there is no such value.
+doc	saved_state::registry	SavedStateRegistry	get_saved_state_provider	The provider registered under `key`, if one is (Compose's `getSavedStateProvider`).
+doc	viewmodel::handle	SavedStateHandle	get_state_flow	Its value of `key` as a `StateFlow`, the value given whenever it is set (Compose's `getStateFlow`): `initialValue` (set as its value) if it has none. Asked again, the same flow.\n\n**Panics**\n\nIf the key's flow is of another type (Kotlin's unchecked cast).
+doc	saved_state	SavedStateReader	get_string	A text.
+doc	saved_state	SavedStateReader	get_string_array	An array of texts.
+doc	saved_state	SavedStateReader	get_string_array_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_string_list	A list of texts.
+doc	saved_state	SavedStateReader	get_string_list_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_string_or_null	The same, none if there is no such value.
+doc	saved_state	SavedStateReader	get_value	Its value of `key` as it is held (none if there is none): Rust's way to Kotlin's untyped `toMap()[key]`.
+doc	registry	LifecycleRegistry	handle_lifecycle_event	Moves it to `event`'s target state (Kotlin's `handleLifecycleEvent`).
+doc	picture_in_picture	PictureInPictureParams	has_set_actions	Whether the actions were set (to none, too).
+doc	picture_in_picture	PictureInPictureParams	has_set_aspect_ratio	Whether the aspect ratio was set.
+doc	picture_in_picture	RemoteAction	id	What tells it apart from the others (what the platform says was pressed).
+doc	saved_state::configuration	SavedStateConfiguration	in_effect	`block` with this configuration in effect: what a polymorphic value's reader finds its subclasses by.
+param	block	with this configuration in effect: what a polymorphic value's reader finds its subclasses by
+doc	saved_state::configuration	SerializersModuleBuilder	include	The module `other`'s registrations too (kotlinx's `include(module)`).
+doc	viewmodel::provider	InitializerViewModelFactoryBuilder	initializer	`initializer` makes the `VM`s (Compose's `initializer { … }`, the block's receiver the extras).
+param	initializer	makes the `VM`s (Compose's `initializer { … }`, the block's receiver the extras)
+doc	viewmodel::provider	NewInstanceFactory	instance	The one (Compose's `ViewModelProvider.NewInstanceFactory.instance`, LIBRARY_GROUP).
+doc	saved_state::registry	SavedStateRegistry	is_allowing_saving_state	Whether its owner may save now (started; not between ON_STOP and ON_START: Compose's internal `isAllowingSavingState`).
+doc	lifecycle	LifecycleState	is_at_least	Whether it is `state` or after it.
+doc	picture_in_picture	PictureInPictureParams	is_auto_enter_enabled	Entered by itself as the user leaves the app (Android 12; set false or never: not).
+doc	viewmodel	ViewModelImpl	is_cleared	Whether it was cleared.
+doc	activity		is_in_multi_window_mode	Whether the activity's window is in multi-window mode: split screen, a free-form window, picture-in-picture (Android's `isInMultiWindowMode`): a state, its reader recomposed as it changes. Off Android always false.
+doc	picture_in_picture	TopResumedActivityChangedInfo	is_in_multi_window_mode	Whether its window is beside others: no longer top resumed, it is still seen there.
+doc	activity		is_in_picture_in_picture_mode	Whether the activity is in picture-in-picture now (Android's `isInPictureInPictureMode`): a state, its reader recomposed as it changes.
+doc	viewmodel::provider	ViewModelLazy	is_initialized	Whether it was got already (Compose's `isInitialized()`).
+doc	viewmodel	KClass	is_instance	Whether `value` is one (Kotlin's `isInstance`).
+doc	saved_state	SavedStateReader	is_null	Whether it has `key`, its value null.
+doc	saved_state::registry	SavedStateRegistry	is_restored	Whether its owner restored it (with a state or none): only then can what was saved be consumed.
+doc	picture_in_picture	PictureInPictureParams	is_seamless_resize_enabled	Resized by the system seamlessly (Android 12; true unless set false: a video's content, cross-faded otherwise).
+doc	picture_in_picture	TopResumedActivityChangedInfo	is_top_resumed	Whether the activity is the one the user interacts with.
+doc	activity		is_top_resumed_activity	Whether the activity is the one the user interacts with (Android's `onTopResumedActivityChanged`): a state, its reader recomposed as it changes. False comes as the swipe to the recents screen starts, before the activity is paused; in multi-window mode also while another window has the focus, this one still seen. Off Android always true.
+doc	viewmodel	KClass	java	Its JVM class (Kotlin's `T.class.java`, what Android's factories are given): the class itself.
+doc	viewmodel::handle	SavedStateHandle	keys	Its keys, in the order first set, then those of its providers (Compose's `keys()`).
+doc	viewmodel::store	ViewModelStore	keys	Its keys, in the order they were put (Compose's `keys`).
+doc	viewmodel	KClass	kotlin_simple_name	(stage 16 K5) The class with Kotlin's simple name where Rust names its type otherwise (`Modifier.Node.class`, the trait `Modifier.Node`: `Node`), its qualified name its Rust type's as another class of the API's is.
+doc	lifecycle	LifecycleCoroutineScope	launch_when_created	Launches `block` once the lifecycle is at least `CREATED`, suspended while it is below (deprecated as Compose's: it suspends rather than cancels — prefer `repeatOnLifecycle`).
+doc	lifecycle	LifecycleCoroutineScope	launch_when_resumed	The same, at least `RESUMED`.
+doc	lifecycle	LifecycleCoroutineScope	launch_when_started	The same, at least `STARTED`.
+doc	lifecycle		lifecycle	Its lifecycle.
+doc	lifecycle	LifecycleCoroutineScope	lifecycle	The lifecycle it is tied to (gone: none).
+doc	registry	LifecycleRegistry	lifecycle	It as a `Lifecycle` (what its owner gives).
+doc	lifecycle		lifecycle_scope	Its lifecycle's coroutine scope (`Lifecycle.coroutineScope`).
+doc	registry	LifecycleRegistry	mark_state	The same (deprecated as Compose's: set `currentState`).
+doc	activity		max_num_picture_in_picture_actions	How many actions the picture-in-picture window shows (Android's `getMaxNumPictureInPictureActions`; 0 where there is none).
+doc	picture_in_picture		max_num_picture_in_picture_actions	How many actions the window shows (Android's; 0 where there is none).
+doc	lifecycle	LifecycleEvent	name	Its Kotlin name (`"ON_RESUME"`), what it prints as.
+doc	lifecycle	LifecycleState	name	Its Kotlin name (`"RESUMED"`), what it prints as.
+doc	viewmodel	KClass	named	(stage 16 K3) The class with Kotlin's names (the Kotlin syntax's `Box.class` of a class of its own: a local class's qualified name none, an object expression's no name at all).
+doc	viewmodel::provider	CreationExtrasKey	named	The key named `name` (a constant: the library's keys, `VIEW_MODEL_KEY`…): keys of one name are the same.
+doc	activity	ComponentActivityImpl	new	The part of an activity of its own owners (Android's `ComponentActivity()`): a lifecycle in `INITIALIZED`, an empty ViewModel store, a saved state registry attached and restored with nothing, handles enabled; no window.
+doc	compose::effect	LifecycleResumePauseEffectScope	new	A scope of `lifecycle`.
+doc	compose::effect	LifecycleStartStopEffectScope	new	A scope of `lifecycle`.
+doc	lifecycle	Lifecycle	new	A lifecycle made of `lifecycle` (a lifecycle of one's own, Kotlin's subclass of `Lifecycle`).
+doc	picture_in_picture	Rational	new	`Rational`.
+doc	picture_in_picture	RemoteAction	new	`RemoteAction`.
+doc	registry	LifecycleRegistry	new	The registry of `provider` (held weakly, as Kotlin's; made with its owner: `Rc.newCyclic`), in `INITIALIZED`. (Kotlin checks its calls are on the main thread; a registry is an `Rc` here: it stays on the thread that made it, which the compiler checks.)
+doc	saved_state	SavedState	new	An empty one (Kotlin's `savedState()`).
+doc	viewmodel	ViewModelImpl	new	Kotlin's `ViewModel()`.
+doc	viewmodel::handle	SavedStateHandle	new	An empty handle (Compose's `SavedStateHandle()`, VisibleForTesting: a ViewModel gets its own from its factory).
+doc	viewmodel::provider	CreationExtrasKey	new	A key of its own (Compose's `CreationExtras.Key < T > Unit`): no other is the same.
+doc	viewmodel::provider	ViewModelInitializer	new	`initializer` makes the `clazz`es (Compose's `ViewModelInitializer(clazz, initializer)`).
+doc	viewmodel		new_instance	It made by a factory that has only its class (Kotlin's reflective constructor: a public one taking nothing — `ViewModelProvider.NewInstanceFactory` —, or, as Android's `SavedStateViewModelFactory` finds, one taking a `SavedStateHandle`: `extras.createSavedStateHandle()`). None (the default): such a factory can't make it ("Cannot create an instance of class …"): give it an initializer or a factory of its own.
+doc	registry	LifecycleRegistry	observer_count	How many observers it has.
+doc	activity	ComponentActivityImpl	of	The part of the activity whose owners `owners` gives (the host's: the ones it holds now, made again when its state is restored).
+doc	saved_state::configuration	SerialClass	of	`T`'s class (Kotlin's `T.class`).
+doc	viewmodel	KClass	of	`T`'s class (Kotlin's `T.class`).
+doc	viewmodel	KClass	of_runtime_class	(stage 16 K4) The class a value says it is of (an object of the user's interface asked through its trait, `kzClass()`: an adapter of the interface's variance answering with its object's), as `ofValue`'s.
+doc	viewmodel	KClass	of_type	(stage 16) The class of a type that isn't a ViewModel (Kotlin's `String.class`, `Point.class`): no factory makes one (`createInstance` says so).
+doc	viewmodel	KClass	of_value	(stage 16) A value's class, Kotlin's `class`: its runtime class — an object held by one of its interfaces (a `dyn` trait of the user's, `Any`'s `dyn KtObject`, or one of the API's whose supertrait is `KtClassOf`: `&*shape` of an `Arc<dyn Shape>`) the object's own class (stage 16 K4: `RoundedCornerShape`, a user's class its Kotlin names). Its names are Kotlin's for a class the Kotlin syntax wrote, else its Rust type's.
+doc	viewmodel		on_cleared	Called once as it is cleared, after its resources are closed (Compose's protected `onCleared()`).
+doc	lifecycle		on_create	After the owner's `onCreate`.
+doc	lifecycle		on_destroy	Before the owner's `onDestroy`.
+doc	lifecycle		on_pause	Before the owner's `onPause`.
+doc	compose::effect	LifecycleResumePauseEffectScope	on_pause_or_dispose	What to do when the lifecycle pauses, or the effect leaves the composition (the scope its receiver: Kotlin's `LifecycleOwner.() -> Unit`, the scope the owner).
+doc	lifecycle		on_resume	After the owner's `onResume`.
+doc	lifecycle		on_start	After the owner's `onStart`.
+doc	lifecycle		on_stop	Before the owner's `onStop`.
+doc	compose::effect	LifecycleStartStopEffectScope	on_stop_or_dispose	What to do when the lifecycle stops, or the effect leaves the composition (the scope its receiver: Kotlin's `LifecycleOwner.() -> Unit`, the scope the owner).
+doc	lifecycle	LifecycleEvent	ordinal	Its place in the order, from 0 (`ON_CREATE`).
+doc	lifecycle	LifecycleState	ordinal	Its place in the order, from 0 (`DESTROYED`).
+doc	saved_state::configuration	SerializersModule	overwrite_with	This module and `other`'s, `other`'s taking precedence (kotlinx's `overwriteWith`, `+`).
+doc	activity	ComponentActivityImpl	owners	Its owners now.
+doc	saved_state::registry	SavedStateRegistryController	perform_attach	Attaches the registry to its owner's lifecycle, once, while the owner is `INITIALIZED`.\n\n**Panics**\n\nWhen the owner isn't `INITIALIZED`, or a second time.
+doc	saved_state::registry	SavedStateRegistryController	perform_restore	Restores the registry from `savedState` (what `performSave` wrote; none: nothing), once, before the owner is started (attaching it first if it isn't).\n\n**Panics**\n\nWhen the owner is started, or a second time.
+doc	saved_state::registry	SavedStateRegistryController	perform_save	Writes into `outBundle` the states of the registry's providers and what was restored and not consumed.
+doc	activity	ComponentActivityImpl	picture_in_picture_params	Its picture-in-picture parameters as set so far (what its window is given).
+doc	saved_state::configuration	SerializersModuleBuilder	polymorphic	The subclasses of the open base `baseClass` that `builderAction` registers (kotlinx's `polymorphic(baseClass) { subclass(…) }`).
+doc	saved_state::configuration		polymorphic_restorer	What reads back a value of the subclass of `B` named `name` (Rust's name of its type), from the configurations in effect (the innermost first): what a polymorphic value's reader asks for a class it doesn't know otherwise.
+doc	saved_state::configuration		polymorphic_saver	(stage 16 K4) A value of the open base `B` written out with its class's name (`value`, the object, as `Any`), by the configurations in effect (the innermost first) that have its class as a subclass of `B`: what a polymorphic value's writer asks for a class it doesn't know otherwise (kotlinx's polymorphic serializer of `Any`).
+doc	viewmodel::store_provider	ViewModelStoreProvider	provider_marker_key	The key of the token its composable holds (Compose's `ViewModelStoreProvider.ProviderMarkerKey`).
+doc	viewmodel::compose	LocalViewModelStoreOwnerLocal	provides	`viewModelStoreOwner` as the owner of the content below (Compose's `provides`).
+param	viewModelStoreOwner	as the owner of the content below (Compose's `provides`)
+doc	saved_state	SavedState	ptr_eq	Whether `self` and `other` are the same object (Kotlin's `===`).
+doc	viewmodel::store	ViewModelStore	put	Keeps `viewModel` under `key`, the one there before cleared (Compose's `put`, LIBRARY_GROUP).
+doc	saved_state	SavedStateWriter	put_all	All of `from`'s values (replacing those of the same keys).
+doc	saved_state	SavedStateWriter	put_null	A null value under `key` (there, and null).
+doc	saved_state	SavedStateWriter	put_saved_state	`value` under `key` (its contents as they are now: a copy).
+doc	saved_state	SavedStateWriter	put_value	A value as it is held (Rust's way to put what a `SavedStateReader.getValue` gave, or any `Saveable`'s saved form).
+doc	saved_state::configuration	SerialClass	qualified_name	Its qualified name (Kotlin's `qualifiedName`: Rust's name of the type).
+doc	viewmodel	KClass	qualified_name	Its full name (Kotlin's `qualifiedName`: a class of the Kotlin syntax's its Kotlin name — none for a local class or an object expression's —, another Rust's type name, with its path).
+doc	saved_state	SavedState	read	Calls `block` with a `SavedStateReader` of it (Kotlin's `SavedState.read { … }`), giving what it gives.
+doc	saved_state::registry	SavedStateRegistry	register_saved_state_provider	Asks `provider` for its state under `key` whenever the owner's is saved (Compose's `registerSavedStateProvider`); it replaces what was restored and not consumed under that key.\n\n**Panics**\n\nIf a provider is registered under `key` already ("SavedStateProvider with the given key is already registered").
+doc	activity		remember_is_in_pip_mode	Whether the activity the composition is shown in is in picture-in-picture (Android's Compose guidance's `rememberIsInPipMode`): read by the UI to show the content alone there (a player's controls hidden), the reader recomposed as it enters and leaves (Android's, and a desktop's or the web's window in it). False outside an activity.
+doc	activity		remember_is_top_resumed_activity	Whether the activity the composition is shown in is the one the user interacts with (`ComponentActivity.isTopResumedActivity`): read by the UI to cover what the recents screen shouldn't show as the swipe to it starts. True outside an activity and off Android.
+doc	compose::owner		remember_lifecycle_owner	A lifecycle owner of its own for the content below (Compose's `rememberLifecycleOwner`): following `parent`'s lifecycle (the nearest owner's by default) but never above `maxLifecycle`; with no parent, as if it were resumed; destroyed when it leaves the composition. Provide it as `LocalLifecycleOwner` to the content it caps.
+doc	saved_state::configuration		remember_serializable	`remember { init() }` saved with the composition's state by `serializer` (savedstate-compose's `rememberSerializable(serializer) { … }`).
+doc	saved_state::configuration		remember_serializable_configured	`rememberSerializable` with `configuration` in effect while it saves and restores (savedstate-compose's `rememberSerializable(serializer, configuration) { … }`).
+doc	viewmodel::compose		remember_view_model_store_owner	A ViewModel store owner of the caller's own (Compose's `rememberViewModelStoreOwner(parent, …)`): its store kept in `parent`'s (the nearest owner's) under the caller's position, cleared as the caller leaves the composition for good; its ViewModels' handles saved with `savedStateRegistryOwner`'s state. Provide it as `LocalViewModelStoreOwner` to the content its ViewModels are scoped to.
+default	parent	…
+default	defaultArgs	savedState()
+default	defaultCreationExtras	…
+default	defaultFactory	…
+doc	viewmodel::compose		remember_view_model_store_owner_keyed	An owner of `provider`'s store of `key` (a pager's page) (Compose's `rememberViewModelStoreOwner(key, provider, savedStateRegistryOwner)`): the store referenced while the caller is in the composition.
+doc	viewmodel::compose		remember_view_model_store_owner_of	An owner of the caller's own of `provider`'s stores, under the caller's position (Compose's `rememberViewModelStoreOwner(provider, savedStateRegistryOwner)`).
+doc	viewmodel::compose		remember_view_model_store_provider	A provider of ViewModel stores of the caller's own (Compose's `rememberViewModelStoreProvider(parent, …)`), kept in `parent`'s store under the caller's position: its stores cleared as the caller leaves the composition for good (not as the app is destroyed: they go with the parent's store then).
+default	parent	…
+default	defaultArgs	savedState()
+default	defaultCreationExtras	…
+default	defaultFactory	…
+doc	viewmodel::compose		remember_view_model_store_provider_keyed	The same, kept under `key` in `parent`'s store (Compose's `rememberViewModelStoreProvider(key, parent, …)`): parts of the screen with the same key share it.
+default	parent	…
+default	defaultArgs	savedState()
+default	defaultCreationExtras	…
+default	defaultFactory	…
+doc	viewmodel::handle	SavedStateHandle	remove	Forgets the value of `key` and its flows, giving the value if it was a `T` (Compose's `remove`).
+doc	lifecycle		remove_observer	Removes `observer` (no more events; none told now).
+doc	lifecycle	Lifecycle	remove_observer	Removes `observer` (added as this `Rc`, or a clone of it): it is told no more events.
+doc	activity		remove_on_picture_in_picture_mode_changed_listener	Takes `listener` back (the same `Rc` as was added).
+doc	activity		remove_on_top_resumed_activity_changed_listener	Takes `listener` back (the same `Rc` as was added).
+doc	lifecycle		repeat_on_lifecycle	`Lifecycle.repeatOnLifecycle` of its lifecycle.
+doc	repeat	Lifecycle	repeat_on_lifecycle	Runs `block` in a coroutine of its own each time the lifecycle reaches `state`, cancelling it each time it goes below (Compose's `repeatOnLifecycle`): `STARTED` runs it on `ON_START`, cancels it on `ON_STOP`, again on the next `ON_START`. Suspends the caller until the lifecycle is destroyed (done at once if it is already); cancelling the caller cancels it all. Each run starts once the last one is done.\n\n**Panics**\n\nWith `INITIALIZED` ("repeatOnLifecycle cannot start work with the INITIALIZED lifecycle state.").
+doc	activity		requested_orientation	The orientation the activity asks for (Android's `getRequestedOrientation`: an `android.content.pm.ActivityInfo` `SCREEN_ORIENTATION_*`; unspecified where there is no window to turn).
+doc	picture_in_picture		requested_orientation	The orientation the activity asks for now.
+doc	activity	ComponentActivityImpl	save_state	What its saved state registry saves now (Android's `onSaveInstanceState`'s bundle): its providers' states.
+doc	saved_state::registry		save_state	The state to save (Kotlin's `saveState()`).
+doc	viewmodel::handle	SavedStateHandle	saveable	A value saved in it under `key` (viewmodel-compose's `handle.saveable(key) { … }`, SavedStateHandleSaveableApi): what was saved before the process ended, else `init()`'s; saved, as it then is, with the handle.
+doc	viewmodel::handle	SavedStateHandle	saveable_state	A state saved in it under `key`, its value written by `stateSaver` (viewmodel-compose's `handle.saveable(key, stateSaver) { mutableStateOf(…) }`).
+doc	viewmodel::handle	SavedStateHandle	saveable_with	The same, written by `saver`.
+doc	saved_state::serialization		saved	A value saved with the owner's state under `key` (Compose's `val user by saved(key) { User(…) }`): read, it is what was saved before the process ended, else `init()`'s. (Kotlin's key defaults to the property's qualified name, which Rust can't name: it is given.)
+doc	saved_state::serialization		saved_with	The same, written by `serializer` (Compose's `saved(serializer, key) { … }`).
+doc	viewmodel::handle	SavedStateHandle	saved	A value kept in it under `key` (lifecycle-viewmodel-savedstate's `val user by handle.saved(key) { … }`): read, it is what was saved before the process ended, else `init()`'s. (Kotlin's key defaults to the property's qualified name, which Rust can't name: it is given.)
+doc	viewmodel::handle	SavedStateHandle	saved_with	The same, written by `serializer`.
+doc	saved_state		saved_state	A new saved state, `builderAction` writing it (Compose's `savedState(builderAction)`; Kotlin's `savedState()` is `SavedState.new`).
+doc	saved_state		saved_state_from	A new saved state of `initialState`'s entries (a copy), `builderAction` writing it (Compose's `savedState(initialState: SavedState, builderAction)`).
+doc	saved_state		saved_state_of	A new saved state of `initialState`'s entries (copied), `builderAction` writing it (Compose's `savedState(initialState: Map<String, Any?>, builderAction)`).
+doc	viewmodel::handle	SavedStateHandle	saved_state_provider	What saves its values (Compose's `savedStateProvider()`, LIBRARY_GROUP): the state flows' values written into them first, and the states of the providers set on it.
+doc	saved_state::registry		saved_state_registry	Its registry.
+doc	saved_state::registry	SavedStateRegistryController	saved_state_registry	Its registry.
+doc	saved_state::configuration	SavedStateConfiguration	serializers_module	Its serializers module (Kotlin's `serializersModule`).
+doc	saved_state::configuration	SavedStateConfigurationBuilder	serializers_module	The module of the configuration made (Kotlin's `serializersModule`).
+doc	viewmodel::handle	SavedStateHandle	set	`value` as its value of `key`, given to the key's state flows (Compose's `set` operator, `state[key] = v`).
+doc	viewmodel::provider	MutableCreationExtras	set	`t` as the value of `key` (Compose's `set` operator, `extras[key] = t`).
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_actions	Its actions (at most the activity's `maxNumPictureInPictureActions`; the system shows the first ones).
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_aspect_ratio	The window's aspect ratio (none: the system's).
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_auto_enter_enabled	Entered by itself as the user leaves the app (Android 12; on older ones KompozActivity enters it as the user leaves, as Android's guidance does in `onUserLeaveHint`).
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_close_action	The action replacing the system's close button (Android 13).
+doc	registry	LifecycleRegistry	set_current_state	Moves it to `state`, one event at a time, its observers told each (Kotlin's `currentState = state`).\n\n**Panics**\n\nFrom `INITIALIZED` to `DESTROYED`, out of `DESTROYED` (Kotlin's IllegalStateException), and with its owner gone.
+doc	picture_in_picture	RemoteAction	set_enabled	Enabled (pressable) or shown greyed out.
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_expanded_aspect_ratio	Its aspect ratio expanded (Android 13).
+doc	activity		set_picture_in_picture_params	The parameters picture-in-picture is entered with — by itself too, where they say so — and shown with in it, over the ones before (what `params` sets: Android's `setPictureInPictureParams`).
+doc	picture_in_picture		set_picture_in_picture_params	The parameters the activity's picture-in-picture is entered with (and shown with, in it) from now on.
+doc	activity		set_recents_screenshot_enabled	Whether the system may keep a picture of the activity for the recents screen (Android 13's `setRecentsScreenshotEnabled`; nothing before it and off Android).
+doc	picture_in_picture		set_recents_screenshot_enabled	Whether the system may keep a picture of the activity for the recents screen.
+doc	activity		set_requested_orientation	The orientation the activity asks for from now on (Android's `setRequestedOrientation`); kompoz-ui's `Modifier.screenOrientation` asks for its own over it while it is laid out.
+doc	picture_in_picture		set_requested_orientation	The orientation the activity asks for from now on (`SCREEN_ORIENTATION_UNSET`: the one it had).
+doc	viewmodel::handle	SavedStateHandle	set_saved_state_provider	Saves under `key` what `provider` gives (Compose's `setSavedStateProvider`), replacing the one there.
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_seamless_resize_enabled	Resized seamlessly (Android 12): false for a video, which the system then cross-fades.
+doc	saved_state::configuration	SavedStateConfigurationBuilder	set_serializers_module	Kotlin's `serializersModule = module`.
+doc	picture_in_picture	RemoteAction	set_should_show_icon	Its icon shown, or its title alone.
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_source_rect_hint	Where the content shown is in the activity's window, px (Android's `setSourceRectHint(Rect)`).
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_subtitle	Its subtitle (Android 13).
+doc	picture_in_picture	PictureInPictureParamsBuilder	set_title	Its title (Android 13).
+doc	viewmodel::handle	SavedStateHandle	set_value	The same of a value as it is held.
+doc	activity	ComponentActivityImpl	set_window	What its window does for it (the host's, over its platform).
+doc	activity	ComponentActivityImpl	set_window_size	Its window's size as it changes (the host's).
+doc	viewmodel	KClass	simple_name	Its name without its path (Kotlin's `simpleName`: a class of the Kotlin syntax's its Kotlin name — none for an object expression's —, another Rust's type name's last segment).
+doc	saved_state	SavedStateReader	size	How many values it has.
+doc	picture_in_picture	PictureInPictureParams	source_rect_hint	Where the app's content shown in the window is in the activity's window (px): what entering animates from.
+doc	saved_state::configuration	PolymorphicModuleBuilder	subclass	The subclass `clazz`, its serializer its type's (kotlinx's reified `subclass(K.class)`).
+doc	saved_state::configuration	PolymorphicModuleBuilder	subclass_serializer	The subclass `serializer` writes and reads (kotlinx's `subclass(K.serializer())`).
+doc	saved_state::configuration	SerializersModule	subclass_names	The names of the subclasses of `B` it has, in the order they were given.
+doc	lifecycle	LifecycleEvent	target_state	The state the lifecycle is in right after it.\n\n**Panics**\n\nFor `ON_ANY` ("ON_ANY has no target state", Kotlin's IllegalArgumentException).
+doc	picture_in_picture	PictureInPictureParams	title	Its title and subtitle (Android 13).
+doc	saved_state	SavedStateReader	to_map	Its values by key (a copy).
+doc	saved_state	SavedState	to_saved_value	Its entries as a saved value (a map): what it is written out as.
+doc	saved_state::registry	SavedStateRegistry	unregister_saved_state_provider	No longer asks the provider of `key` (Compose's `unregisterSavedStateProvider`).
+doc	lifecycle	LifecycleEvent	up_from	The event leaving `state` for the state above it: none from `DESTROYED` or `RESUMED`.
+doc	lifecycle	LifecycleEvent	up_to	The event entering `state` from the state below it: none into `DESTROYED` or `INITIALIZED`.
+doc	saved_state::configuration		upcast	`value` as a value of the base (Kotlin's upcast).
+param	value	as a value of the base (Kotlin's upcast)
+doc	viewmodel::handle	SavedStateHandle	validate_value	Whether a value of `T`'s type can be kept (Compose's `validateValue`): every `Saveable` can.
+doc	viewmodel::provider	ViewModelLazy	value	The ViewModel (got the first time).
+doc	viewmodel::compose		view_model	The `VM` of `viewModelStoreOwner` (the nearest by default) for `key` (none: the class's), made by `factory` (none: the owner's default) the first time, with `extras` (none: the owner's defaults) (Compose's `viewModel < VM > Unit`): the same one while the owner lives. The type is the one the result goes to (Kotlin's type argument), a reference to it: `let vm: Rc<TickViewModel> = viewModel();` (or a type naming one, a Kotlin class's Rust twin `type TickViewModel = Rc<TickViewModelClass>`: `ViewModelRef`).
+default	viewModelStoreOwner	…
+default	extras	…
+doc	viewmodel::compose		view_model_of	The ViewModel of `modelClass` (Compose's `viewModel(modelClass, …)`).
+default	viewModelStoreOwner	…
+default	extras	…
+doc	viewmodel::compose		view_model_with	The `VM` made by `initializer` the first time (its receiver the extras: `extras.createSavedStateHandle()`) (Compose's `viewModel { … }`).
+default	viewModelStoreOwner	…
+doc	viewmodel::provider		view_model_factory	A factory of initializers, `builder` adding them (Compose's `viewModelFactory { initializer { … } }`).
+doc	viewmodel		view_model_impl	Its base class's part (Kotlin's private `impl`): the closeables it closes as it is cleared.
+doc	viewmodel		view_model_scope	Its coroutine scope (Compose's `viewModelScope`): cancelled as it is cleared.
+doc	viewmodel	ViewModelImpl	view_model_scope	Its `viewModelScope` (Compose's `ViewModel.viewModelScope`): made the first time, on the main dispatcher with a supervisor job, cancelled as it is cleared (right before `onCleared`). What a ViewModel's constructor launches on (`flow.stateIn(viewModelScope, …)`). Made outside a host (no main dispatcher: where Kotlin falls back to `EmptyCoroutineContext`), on a dispatcher of its own, which runs what is launched when it is driven.
+doc	viewmodel::store		view_model_store	Its store.
+doc	lifecycle		when_created	`Lifecycle.whenCreated` of its lifecycle (deprecated as Compose's).
+doc	pausing	Lifecycle	when_created	`whenStateAtLeast` `CREATED` (deprecated as Compose's).
+doc	lifecycle		when_resumed	`Lifecycle.whenResumed` of its lifecycle (deprecated as Compose's).
+doc	pausing	Lifecycle	when_resumed	`whenStateAtLeast` `RESUMED` (deprecated as Compose's).
+doc	lifecycle		when_started	`Lifecycle.whenStarted` of its lifecycle (deprecated as Compose's).
+doc	pausing	Lifecycle	when_started	`whenStateAtLeast` `STARTED` (deprecated as Compose's).
+doc	pausing	Lifecycle	when_state_at_least	Runs `block` while the lifecycle is at least `minState`, suspended (not cancelled) while it is below; the caller is cancelled if it is destroyed (deprecated as Compose's: prefer `repeatOnLifecycle`, or `withStateAtLeast` for work that doesn't suspend).
+doc	activity	ComponentActivityImpl	window	Its window's side, if it has one.
+doc	activity	ComponentActivityImpl	window_size	Its window's size, px (what androidx.window's `computeCurrentWindowMetrics(activity).bounds` is): 0 by 0 for one of no window.
+doc	viewmodel	ViewModelImpl	with_closeables	Kotlin's `ViewModel(vararg closeables)`: closed as it is cleared.
+doc	lifecycle		with_created	`Lifecycle.withCreated` of its lifecycle.
+doc	repeat	Lifecycle	with_created	`withStateAtLeast` `CREATED`.
+doc	lifecycle		with_resumed	`Lifecycle.withResumed` of its lifecycle.
+doc	repeat	Lifecycle	with_resumed	`withStateAtLeast` `RESUMED`.
+doc	viewmodel	ViewModelImpl	with_scope	Kotlin's `ViewModel(viewModelScope)`: `viewModelScope` is its `viewModelScope`, cancelled as it is cleared.
+doc	viewmodel	ViewModelImpl	with_scope_and_closeables	Kotlin's `ViewModel(viewModelScope, vararg closeables)`.
+doc	picture_in_picture	PictureInPictureParams	with_source	The same with a source rect hint and, where none was set, the aspect ratio of `source` (a modifier's bounds, px): what the platform is given.
+doc	lifecycle		with_started	`Lifecycle.withStarted` of its lifecycle.
+doc	repeat	Lifecycle	with_started	`withStateAtLeast` `STARTED`.
+doc	lifecycle		with_state_at_least	`Lifecycle.withStateAtLeast` of its lifecycle.
+doc	repeat	Lifecycle	with_state_at_least	Runs `block` once the lifecycle is at least `state`, at once if it is (Compose's `withStateAtLeast`): its value. Destroyed before: the caller is cancelled (`LifecycleDestroyedException`).\n\n**Panics**\n\nBelow `CREATED` ("target state must be CREATED or greater, found …").
+doc	saved_state	SavedState	write	Calls `block` with a `SavedStateWriter` of it (Kotlin's `SavedState.write { … }`), giving what it gives.
+type	activity	ActivityOwners	What an activity is made of: its lifecycle, its ViewModels, its saved state.
+type	activity	ComponentActivity	An activity (androidx.activity's `ComponentActivity`, Kotlin's `Activity` too): the owners of a screen's lifecycle, ViewModels and saved state, and the window it shows. Implemented through its base part (`ComponentActivityImpl`), which a class deriving from it holds; its owners' traits are implemented for every activity through that part.
+type	activity	ComponentActivityImpl	A `ComponentActivity`'s base part: its owners (its own, or another's it is the activity of: the host's) and its window's size.
+type	activity	Consumer	A listener an activity keeps (androidx.core.util's `Consumer`), as `addOnTopResumedActivityChangedListener` takes it: kept by the app to take it back with.
+type	compose::effect	LifecyclePauseOrDisposeEffectResult	What a `LifecycleResumeEffect`'s block gives back: run when the lifecycle pauses, or the effect leaves (Compose's `LifecyclePauseOrDisposeEffectResult`); made by `LifecycleResumePauseEffectScope.onPauseOrDispose`.
+type	compose::effect	LifecycleResumePauseEffectScope	The receiver of a `LifecycleResumeEffect`'s block (Compose's `LifecycleResumePauseEffectScope`): the lifecycle's owner, and `on_pause_or_dispose { … }`, what the block ends with.
+type	compose::effect	LifecycleStartStopEffectScope	The receiver of a `LifecycleStartEffect`'s block (Compose's `LifecycleStartStopEffectScope`): the lifecycle's owner, and `on_stop_or_dispose { … }`, what the block ends with.
+type	compose::effect	LifecycleStopOrDisposeEffectResult	What a `LifecycleStartEffect`'s block gives back: run when the lifecycle stops, or the effect leaves (Compose's `LifecycleStopOrDisposeEffectResult`); made by `LifecycleStartStopEffectScope.onStopOrDispose`.
+type	lifecycle	DefaultLifecycleObserver	An observer with a method for each event (Compose's `DefaultLifecycleObserver`), each doing nothing unless written; told before its `LifecycleEventObserver` side, if it has one.
+type	lifecycle	Lifecycle	What has a lifecycle (an app, a window, a navigation entry) goes through: it is in a `Lifecycle.State` and goes up and down from one to the next by `Lifecycle.Event`s, which its observers are told (Compose's `Lifecycle`). Cheap to clone (the same lifecycle); equal when the same one.\n\n```text\nINITIALIZED ─ON_CREATE→ CREATED ─ON_START→ STARTED ─ON_RESUME→ RESUMED\nDESTROYED ←ON_DESTROY─ CREATED ←ON_STOP─ STARTED ←ON_PAUSE─ RESUMED\n```
+type	lifecycle	LifecycleCoroutineScope	The coroutine scope tied to a lifecycle (Compose's `LifecycleCoroutineScope`, `Lifecycle.coroutineScope`, an owner's `lifecycleScope`): cancelled once the lifecycle is destroyed. It is a `CoroutineScope` (`launch`, `async`…), and has the deprecated `launchWhen…` forms.
+type	lifecycle	LifecycleEvent	A step of a lifecycle from one state to the next (Compose's `Lifecycle.Event`): what its observers are told.
+type	lifecycle	LifecycleEventObserver	An observer told each event with the owner whose lifecycle has it (Compose's fun interface `LifecycleEventObserver`): a closure `|source, event| …` is one.
+type	lifecycle	LifecycleImpl	What a `Lifecycle` is made of: Kotlin's abstract members of `Lifecycle`, which `LifecycleRegistry` (or a lifecycle of one's own) implements.
+type	lifecycle	LifecycleObserver	An observer is told apart from another by its identity (the `Rc` it is added as), as Kotlin's objects.
+type	lifecycle	LifecycleOwner	What has a `Lifecycle` (Compose's `LifecycleOwner`): the host's (the app's, following its window), a navigation entry's, `rememberLifecycleOwner`'s. Shared as `Rc<dyn LifecycleOwner>` (`LocalLifecycleOwner`), told apart by identity.
+type	lifecycle	LifecycleOwnerExtensions	What lifecycle-runtime adds to an owner (Compose's `LifecycleOwner` extensions): its lifecycle's scope, and the suspending calls of its lifecycle (`repeatOnLifecycle`, `withStarted`, …) on the owner.
+type	lifecycle	LifecycleState	A lifecycle's state (Compose's `Lifecycle.State`): the nodes of its graph, ordered — a state is "at least" those before it (`isAtLeast`, `>=`).
+type	lifecycle	LocalFuture	A future of the UI thread, boxed (what an owner's suspending calls give: a trait's own can't be named).
+type	picture_in_picture	ActivityInfo	An activity's screen orientations (Android's `android.content.pm.ActivityInfo`'s `SCREEN_ORIENTATION_*`): what `setRequestedOrientation` and kompoz-ui's `Modifier.screenOrientation` take; and its window's color modes (`COLOR_MODE_*`): what `Modifier.windowColorMode` takes.
+type	picture_in_picture	ActivityWindow	What an activity's window does for it (the host's, over its platform: Android's KompozActivity, a desktop's or the web's window). Set on the activity's base part (`ComponentActivityImpl.setWindow`).
+type	picture_in_picture	PictureInPictureModeChangedInfo	What a picture-in-picture listener is told (androidx.core's `androidx.core.app.PictureInPictureModeChangedInfo`).
+type	picture_in_picture	PictureInPictureParams	A picture-in-picture window's parameters (Android's `android.app.PictureInPictureParams`): built by a `PictureInPictureParams.Builder`; what isn't set is the system's (or, for the source rect and the aspect ratio, a [`pictureInPictureSourceRectHint`](https://docs.rs/kompoz-ui) modifier's bounds).
+type	picture_in_picture	PictureInPictureParamsBuilder	Builds `android.app.PictureInPictureParams` (Android's `android.app.PictureInPictureParams.Builder`).
+type	picture_in_picture	Rational	A ratio of two integers (Android's `android.util.Rational`): a picture-in-picture window's aspect ratio (`Rational(16, 9)`).
+type	picture_in_picture	RemoteAction	An action of the picture-in-picture window (Android's `android.app.RemoteAction`): its icon, its title, what a screen reader says of it, whether it is enabled and shows its icon; `onClick` runs (on the UI thread) when it is pressed — what Android's `PendingIntent` would send (the platform makes it, and its receiver).
+type	picture_in_picture	RemoteActionIcon	A picture-in-picture action's icon (the parts of Android's `android.graphics.drawable.Icon` an action takes): an image's encoded bytes (PNG, JPEG, WebP: a resource of the app's read with `Res.readBytes`), or a drawable of an Android package by its name (the system's media icons: `createWithResource("android", "ic_media_pause")`).
+type	picture_in_picture	TopResumedActivityChangedInfo	What a top resumed listener is told (`ComponentActivity.addOnTopResumedActivityChangedListener` (crate::ComponentActivity::add_on_top_resumed_activity_changed_listener)).
+type	registry	LifecycleRegistry	A lifecycle its owner moves from state to state (Compose's `LifecycleRegistry`): set its `currentState` (or `handleLifecycleEvent`), and it steps there one event at a time, telling each observer each event in order — up in the order they were added, down in the reverse —; an observer added while it is in a state is told the events up to it at once. It is a `Lifecycle` (it derefs to it). Cheap to clone (the same registry).
+type	repeat	LifecycleDestroyedException	What `withStateAtLeast` and its forms fail with when the lifecycle is destroyed before the state is reached (Compose's `LifecycleDestroyedException`, a CancellationException: the coroutine awaiting it is cancelled).
+type	saved_state	SavedState	Values by key, saved and restored as the platform ends the app and brings it back (Compose's `SavedState`, a Bundle on Android): each a `SavedValue` — a bool, a number, a text, a list, or a saved state of its own (a map) —; read with `read`, written with `write`. A clone is the same object (Kotlin's reference). Two compare equal when their contents do (Kotlin's `contentDeepEquals`; Kotlin's `==` is identity).\n\nA saved state put into another (`SavedStateWriter.putSavedState`) is copied there: writing to it afterwards doesn't change the other (a Kotlin Bundle holds the same object).
+type	saved_state	SavedStateReader	Reads a `SavedState` (Compose's `SavedStateReader`, the receiver of `read { }`): a value of a key as a type, panicking when there is none of that type (`getInt`), or none then (`getIntOrNull`). Numbers are kept as Kotlin's widest (an `Int` read as a `Long` too, a `Float` as a `Double`); a `Char` is a one-letter string.
+type	saved_state	SavedStateWriter	Writes a `SavedState` (Compose's `SavedStateWriter`, the receiver of `savedState { }` and `write { }`): a value put under a key replaces the one there.
+type	saved_state::configuration	PolymorphicBase	An open base whose values a subclass `K`'s are (kotlinx's `polymorphic(Base.class) { subclass(K.class) }`): implemented by the base's trait object for its subclasses (`dyn NavKey` for every `NavKey`), the value made one.
+type	saved_state::configuration	PolymorphicModuleBuilder	What `polymorphic(Base.class) { … }`'s block registers the base's subclasses with (kotlinx's `PolymorphicModuleBuilder<Base>`).
+type	saved_state::configuration	SavedStateConfiguration	How savedstate encodes and decodes (savedstate's `SavedStateConfiguration`): the serializers module its polymorphic values' subclasses are read back by. (KompozR's savers write every property and a polymorphic value's class whatever is configured: kotlinx's `encodeDefaults` and `classDiscriminatorMode` have no part in them.)
+type	saved_state::configuration	SavedStateConfigurationBuilder	What `SavedStateConfiguration { … }`'s block sets (savedstate's `SavedStateConfiguration.Builder`).
+type	saved_state::configuration	SerialClass	A class, as a value (Kotlin's `KClass<T>` of `Home.class`, `NavKey.class`): what `SerializersModule`'s `polymorphic(baseClass)` and `subclass(clazz)` take. An interface's is the trait object's (`SerialClass<dyn NavKey>`). (A ViewModel's class, what a factory is given, is `KClass`.)
+type	saved_state::configuration	SerializersModule	The serializers a configuration adds (kotlinx.serialization's `SerializersModule`): the subclasses of open bases, each with its serializer (`polymorphic(NavKey.class) { subclass(Home.class) }`). Empty by default (`EmptySerializersModule()`).
+type	saved_state::configuration	SerializersModuleBuilder	What `SerializersModule { … }`'s block registers with (kotlinx's `SerializersModuleBuilder`).
+type	saved_state::registry	SavedStateProvider	What a component saves its state with (Compose's `SavedStateRegistry.SavedStateProvider`, a fun interface): asked as its owner's state is saved, what it gives is restored under its key (`SavedStateRegistry.consumeRestoredStateForKey`). A closure `|| savedState(…)` is one.
+type	saved_state::registry	SavedStateRegistry	Where an owner's components register what they save and consume what they saved before (Compose's `SavedStateRegistry`): an activity's, a navigation entry's, the host's. Made by its owner's `SavedStateRegistryController`; a clone is the same registry.
+type	saved_state::registry	SavedStateRegistryController	What a `SavedStateRegistryOwner` controls its registry with (Compose's `SavedStateRegistryController`): made as the owner is (`Rc.newCyclic`, the owner held weakly), `performAttach`ed in `INITIALIZED`, `performRestore`d before the owner is started, `performSave`d into the owner's saved state.
+type	saved_state::registry	SavedStateRegistryOwner	What owns a `SavedStateRegistry` (Compose's `SavedStateRegistryOwner`, a `LifecycleOwner`): the host, a navigation entry. Its registry is made by a `SavedStateRegistryController` as the owner is made (in `INITIALIZED`), restored before it is started, saved after it is stopped. Shared as `Rc<dyn SavedStateRegistryOwner>`, told apart by identity.
+type	saved_state::serialization	SavedStateDelegate	What a `saved` delegate is (Compose's private SavedStateRegistryOwnerDelegate / SavedStateHandleDelegate, a `ReadWriteProperty`): a value saved under its key with its owner's state and restored from it. Its first read registers it and loads the value (restored, else `init()`'s); its first write registers it and sets it. Read and written as a Kotlin `by` delegate (`getValue` / `setValue`); a clone is the same delegate.
+type	saved_state::serialization	SavedStateRegistryOwnerExtensions	savedstate's `SavedStateRegistryOwner.saved { }` (SavedStateRegistryOwnerDelegate.kt), for every owner.
+type	viewmodel	CloseableCoroutineScope	A coroutine scope closed by cancelling it (Compose's internal `CloseableCoroutineScope`).
+type	viewmodel	KClass	A ViewModel class, as a factory is given it (Kotlin's `KClass<T>` of a ViewModel): its type, its name, and how it is made by a factory that has only its class (`ViewModel.newInstance`). `KClass.of<T>()` is Kotlin's `T.class`.
+type	viewmodel	ViewModel	What a screen's state and work live in, beyond the composables showing it (Compose's abstract class `ViewModel`): made by a `ViewModelProvider.Factory` the first time its owner (the app, a navigation entry) is asked for it (`viewModel`), kept in its owner's `ViewModelStore` while the owner lives, cleared as it goes — its resources closed (its `viewModelScope` cancelled), then `onCleared`.\n\nA Kotlin class `class X : ViewModel() { … }` in the Kotlin syntax is such a type: its handle holding the `ViewModelImpl`, its `onCleared` override the trait's, its constructor (none, or a `SavedStateHandle`) its `newInstance`.
+type	viewmodel	ViewModelExtensions	A ViewModel's members of its base class, for every ViewModel (Compose's `ViewModel` methods and its `viewModelScope` extension): through its `ViewModelImpl`.
+type	viewmodel	ViewModelImpl	The part of a `ViewModel` its base class holds (Compose's internal `ViewModelImpl`): the resources closed as it is cleared — those with a key first, then the constructor's, then those added without one —, and whether it was. A resource added after it was cleared is closed at once.
+type	viewmodel::compose	LocalViewModelStoreOwnerLocal	The type of `LocalViewModelStoreOwner` (Compose's `object LocalViewModelStoreOwner`).
+type	viewmodel::compose	ViewModelRef	What `viewModel` gives: a shared reference to a ViewModel (Kotlin's object reference) — an `Rc<V>`, or a type naming one (a Kotlin class's Rust twin, `type QueryViewModel = Rc<QueryViewModelClass>`, which a Kotlin parameter `vm: QueryViewModel` takes).
+type	viewmodel::handle	SavedStateHandle	A ViewModel's values that outlive the process (Compose's `SavedStateHandle`): by key, saved with its owner's state (the app's, a navigation entry's) and given back to the ViewModel made again after the platform ended the app; a navigation entry's starts with its arguments. Values are of `Saveable` types (Kotlin's types a Bundle holds); each key can be watched as a `StateFlow` (`getStateFlow`). A clone is the same handle.
+type	viewmodel::handle	SavedStateHandleSupport	lifecycle-viewmodel-savedstate's SavedStateHandleSupport.kt `enableSavedStateHandles()`, for an owner of both a saved state registry and a ViewModel store.
+type	viewmodel::handle	SavedStateViewModelFactory	The factory of an owner with saved state (Compose's `SavedStateViewModelFactory`, the host's and a navigation entry's default): a class made by its own construction (`ViewModel.newInstance`), which may take a `SavedStateHandle` (`extras.createSavedStateHandle()`) — Android's actual, which finds a constructor taking one; the desktop one can't make a class at all (UnsupportedOperationException: only factories and initializers).
+type	viewmodel::provider	CreationExtras	What a `ViewModelProvider.Factory` is given beside the class to make a ViewModel with (Compose's `CreationExtras`): values by `CreationExtras.Key` — the ViewModel's key (`ViewModelProvider.VIEW_MODEL_KEY`), its owner and saved state registry owner (for a `SavedStateHandle`), default arguments. A clone holds the same values. Equal when they hold the same values under the same keys.
+type	viewmodel::provider	CreationExtrasKey	A key of `CreationExtras`, of the type of its value (Compose's `CreationExtras.Key<T>`): two keys are the same when they are the same key (Kotlin's objects), made by `new` (Kotlin's `CreationExtras.Key < T > Unit`) or, for a library's, `named`.
+type	viewmodel::provider	InitializerViewModelFactoryBuilder	The receiver of `viewModelFactory`'s block (Compose's `InitializerViewModelFactoryBuilder`): an initializer per class.
+type	viewmodel::provider	MutableCreationExtras	Extras a factory's caller fills (Compose's `MutableCreationExtras`): it is the `CreationExtras` it holds (Deref), and `set`s values.
+type	viewmodel::provider	NewInstanceFactory	The factory making a class by its own construction (Compose's desktop `ViewModelProvider.NewInstanceFactory`, a public constructor taking nothing found by reflection: here `ViewModel.newInstance`).
+type	viewmodel::provider	OnRequeryFactory	A factory told of each ViewModel a provider gives that it had already (Compose's LIBRARY_GROUP `ViewModelProvider.OnRequeryFactory`).
+type	viewmodel::provider	ViewModelInitializer	How a ViewModel class is made by a `viewModelFactory` (Compose's `ViewModelInitializer`).
+type	viewmodel::provider	ViewModelLazy	A ViewModel got the first time it is read (Compose's `ViewModelLazy`, a `Lazy<VM>`: `val vm by ViewModelLazy(…)`): from a provider of `storeProducer()`'s store with `factoryProducer()`'s factory and `extrasProducer()`'s extras.
+type	viewmodel::provider	ViewModelProvider	Gives the ViewModels of a store, made by its factory the first time each is asked for (Compose's `ViewModelProvider`): by class (under the class's default key) or by key.
+type	viewmodel::provider	ViewModelProviderFactory	What makes the ViewModels a `ViewModelProvider` doesn't have yet (Compose's `ViewModelProvider.Factory`): given the class and the `CreationExtras`, it gives a ViewModel of that class.
+type	viewmodel::store	AnyKey	A key of a `ViewModelStore` or a `ViewModelStoreProvider` (Kotlin's `Any?` keys): none, a number, or a text — made from what a Kotlin key is (`5`, `"page"`, `null`).
+type	viewmodel::store	DefaultViewModelProviderFactory	The factory of an owner without one of its own (Compose's internal desktop `DefaultViewModelProviderFactory`): a class's own construction (`ViewModel.newInstance`, Kotlin's reflection).
+type	viewmodel::store	HasDefaultViewModelProviderFactory	An owner's default factory and the extras it gives a factory (Compose's `HasDefaultViewModelProviderFactory`): the host's makes ViewModels with a `SavedStateHandle` of their own.
+type	viewmodel::store	ViewModelStore	The ViewModels of an owner by key (Compose's `ViewModelStore`): an owner keeps its own while it lives and `clear`s it as it goes for good (the host as it is destroyed, a navigation entry as it is popped). A clone is the same store.
+type	viewmodel::store	ViewModelStoreOwner	What has a `ViewModelStore` (Compose's `ViewModelStoreOwner`): the host (the app), a navigation entry, what `rememberViewModelStoreOwner` makes. An owner that has default factories and extras says so (Kotlin's `is HasDefaultViewModelProviderFactory`). Shared as `Rc<dyn ViewModelStoreOwner>`, told apart by identity.
+type	viewmodel::store_provider	ReferenceToken	What `ViewModelStoreProvider.acquireToken` gives (Compose's fun interface `ReferenceToken`, an AutoCloseable): close it as what uses the store goes.
+type	viewmodel::store_provider	ViewModelStoreProvider	ViewModel stores by key, kept in a parent store (Compose's `ViewModelStoreProvider`): each of its keys' stores lives while something holds a reference token to it, and goes once its key is cleared and nothing does; all go when the parent's store is cleared. What `rememberViewModelStoreOwner` scopes ViewModels to a part of a screen with (a pager's page, a feature). A clone is the same provider.

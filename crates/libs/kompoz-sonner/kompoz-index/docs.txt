@@ -1,0 +1,39 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_sonner's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_sonner
+doc	state	ToasterDefaults	DurationDefault	4 s.
+doc	state	ToasterDefaults	DurationLong	8 s.
+doc	state	ToasterDefaults	DurationShort	2 s.
+doc	state	ToasterDefaults	Elevation	12 dp.
+doc	toaster		LocalToastBackground	The background of the toast composed inside (compose-sonner's `LocalToastBackground`).
+doc	toaster		LocalToastBorderStroke	The border of the toast composed inside (compose-sonner's `LocalToastBorderStroke`).
+doc	toaster		LocalToastContentColor	The content color of the toast composed inside (compose-sonner's `LocalToastContentColor`).
+doc	state	ToasterDefaults	Shape	A toast's shape: 8 dp corners.
+doc	state		TextToastAction	compose-sonner's `TextToastAction(text, onClick)`.
+doc	toaster		ToastCloseButton	The × of a toast (compose-sonner's `ToastCloseButton`): at its top start corner, in its colors and border.
+doc	toaster	ToastWidthPolicy	new	compose-sonner's constructor.
+doc	toaster		Toaster	The toasts of `state` (compose-sonner's `Toaster`): in a popup at `alignment` of the window (moved by `offset`), over everything, letting presses elsewhere through; the newest in front, the others behind it (`expanded`: one under another), up to `maxVisibleToasts`. Each toast's look by its type (Sonner's colors with `richColors`, light or `darkTheme`'s) unless `contentColor`, `border`, `background`, `shape`, `contentPadding` or `widthPolicy` give one; its parts the slots' (`null`: `ToasterDefaults`'), its × `closeButton` (`null`: `ToastCloseButton` where `showCloseButton`), `toastBox` around each. Swiped the ways `swipeDirections` allows (`swipeable`); its time paused as `dismissPause` says.
+doc	state	ToasterDefaults	action_slot	The action slot's default: a `TextToastAction`'s button (white on black, 4 dp corners), none without one.
+doc	toaster	ToastSwipeDirections	contains	Whether it has all of `other`'s ways (and `other` some).
+doc	state	ToasterState	dismiss	Dismisses `toast` (compose-sonner's `dismiss(toast)`).
+doc	state	ToasterState	dismiss_id	Dismisses the toast of `id` (compose-sonner's `dismiss(id)`).
+doc	state	ToasterState	dismiss_all	Dismisses them all (compose-sonner's `dismissAll`).
+doc	state	ToasterDefaults	icon_slot	The icon slot's default: the type's icon (none for `Normal`), 20 dp, in the toast's content color, said by the type's name (`Strings`').
+doc	toaster	ToastSwipeDirections	is_empty	Whether it has no way.
+doc	state	ToasterDefaults	message_slot	The message slot's default: the message in the theme's body medium, in the toast's content color.
+doc	state	ToastId	new	A new one: the time now (ns), after the last one made.
+doc	state		remember_toaster_state	A toaster's state, kept across compositions (compose-sonner's `rememberToasterState`): `onToastDismissed` told each toast gone.
+doc	state	ToasterState	show	Shows a toast of `message` (compose-sonner's `show`): one of the same id shown is updated, shown again, its time going on from where it was. The toast is given back.
+default	id	…
+doc	state	ToasterState	show_toast	Shows `toast` (compose-sonner's `show(toast)`).
+doc	state	ToasterState	toasts	The toasts it holds now (shown, going, gone not yet emptied), observable.
+type	state	TextToastAction	A button in a toast (compose-sonner's `TextToastAction`): its text, and what a click does with the toast.
+type	state	Toast	A toast (compose-sonner's `Toast`): its message, id, icon (one of one's own, for an icon slot), action, type and how long it stays. Equal by what is shown of it (its action by its text).
+type	state	ToastId	A toast's id (compose-sonner's `Any`): a number or a text; by default the time it was made (two made in one tick still two).
+type	state	ToastType	A toast's type (compose-sonner's `ToastType`): its icon and, with rich colors, its colors.
+type	state	ToasterDefaults	compose-sonner's `ToasterDefaults`: the durations, the toasts' shape and elevation, the slots' defaults.
+type	state	ToasterState	The toasts shown (compose-sonner's `ToasterState`): shown, updated (the same id) and dismissed from anywhere; observable. Equal only to itself (a clone of it).
+type	toaster	ToastDismissPause	When a toast's time stops running (compose-sonner's `ToastDismissPause`): never, while it isn't in front, or while it isn't among those shown (the default).
+type	toaster	ToastSwipeDirections	The ways a toast is swiped away (compose-sonner's `ToastSwipeDirections`): sums of `Up`, `Down`, `Left`, `Right` (`Vertical`, `Horizontal`, `All`), `ToastSwipeDirections.Down + ToastSwipeDirections.Horizontal`.
+type	toaster	ToastWidthPolicy	How wide a toast is (compose-sonner's `ToastWidthPolicy`): between `min` and `max`, as wide as it may be within them where `fillMaxWidth`.

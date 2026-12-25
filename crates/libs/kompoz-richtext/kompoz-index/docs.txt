@@ -1,0 +1,91 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_richtext's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_richtext
+doc	editor		BasicRichText	`state`'s rich text shown as foundation's `BasicText` (Compose Rich Editor's `BasicRichText`).
+param	state	's rich text shown as foundation's `BasicText` (Compose Rich Editor's `BasicRichText`)
+doc	editor		BasicRichTextEditor	A field editing `state`'s rich text with no decoration of its own (Compose Rich Editor's `BasicRichTextEditor`): foundation's `BasicTextField(value, onValueChange, …)`, `decorationBox` around it; as `RichTextEditor` otherwise.
+doc	editor		OutlinedRichTextEditor	An outlined text field editing `state`'s rich text (Compose Rich Editor's `OutlinedRichTextEditor`): as `RichTextEditor`, on Material's `OutlinedTextField(value, onValueChange, …)`.
+doc	editor		RichText	`state`'s rich text shown, not editable (Compose Rich Editor's `RichText`): Material's `Text` of its styled text and list markers, its links opened with `LocalUriHandler`. The other parameters as Text's.
+param	state	's rich text shown, not editable (Compose Rich Editor's `RichText`): Material's `Text` of its styled text and list markers, its links opened with `LocalUriHandler`
+doc	editor		RichTextEditor	A filled text field editing `state`'s rich text (Compose Rich Editor's `RichTextEditor`): Material's `TextField(value, onValueChange, …)` with the state's text shown styled, its list markers before items; its keys Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y), Ctrl+B, Ctrl+I, Ctrl+U, Tab and Shift+Tab in a list. The other parameters as the text field's.
+doc	state	RichTextState	add_link	`text` inserted after the selection, a link to `url`.
+doc	state	RichTextState	add_link_to_selection	The selection's text made a link to `url`.
+doc	state	RichTextState	add_link_to_text_range	`textRange`'s text made a link to `url`.
+doc	state	RichTextState	add_span_style	`style` on the selection's text (with no selection: what is typed next).
+doc	state	RichTextState	add_span_style_in	`style` on `textRange`'s text.
+doc	state	RichTextState	annotated_string	The text as shown: its styles, list markers ("• ", "1. ") and links (Compose Rich Editor's `annotatedString`).
+doc	model	RichModel	append	Text appended with a style (building one from HTML or Markdown).
+doc	model	RichModel	boundary	`offset` within the text, at the start of the character it falls in (an offset given in code may fall inside one: a byte of a UTF-8 sequence).
+param	offset	within the text, at the start of the character it falls in (an offset given in code may fall inside one: a byte of a UTF-8 sequence)
+doc	state	RichTextState	can_decrease_list_level	Whether any of the selection's items is nested.
+doc	state	RichTextState	can_increase_list_level	Whether the selection's item can go a level deeper: under an item of a list before it at least as deep.
+doc	state	RichTextHistory	can_redo	Whether there is a step to redo (observable).
+doc	state	RichTextHistory	can_undo	Whether there is a step to undo (observable).
+doc	state	RichTextHistory	clear	No steps to undo or redo.
+doc	state	RichTextState	clear	No text, no styles.
+doc	state	RichTextState	config	Its configuration (Compose Rich Editor's `config`).
+doc	state	RichTextState	current_heading_style	The selection's first paragraph's heading.
+doc	state	RichTextState	current_paragraph_style	The paragraph style all of the selection's paragraphs have.
+doc	state	RichTextState	current_span_style	The style the selection has all of (with no selection: what is typed next).
+doc	state	RichTextState	get_paragraph_style	The paragraph style all of `range`'s paragraphs have (Compose Rich Editor's `getParagraphStyle`).
+doc	state	RichTextState	get_span_style	The style all of `range` has (Compose Rich Editor's `getSpanStyle`).
+doc	state	RichTextHistory	group	What `changes` does, one step.
+doc	state	RichTextState	history	Its undo history.
+doc	state	RichTextState	insert_html	`html` inserted at `position`.
+doc	state	RichTextState	insert_markdown	`markdown` inserted at `position`.
+doc	model	RichModel	insertion_style	What text typed at `at` takes: the style of the character before it in its paragraph (or after it, at a paragraph's start); a link or code span only inside one, not at its ends.
+doc	state	RichTextState	is_code_span	Whether all the selection is a code span (with none: what is typed next).
+doc	state	RichTextState	is_link	Whether the selection is in a link.
+doc	state	RichTextState	is_list	Whether the selection's paragraphs are items of lists of one kind.
+doc	state	RichTextState	is_ordered_list	Whether all the selection's paragraphs are items of ordered lists.
+doc	state	RichTextState	is_unordered_list	Whether all the selection's paragraphs are items of unordered lists.
+doc	model	HeadingStyle	level	Its level, 1 to 6 (`Normal`: 0).
+doc	state	RichTextHistory	limit	The steps kept (100), the oldest dropped.
+doc	state	RichTextConfig	list_indent	The sp each level of a list goes in (both kinds': the ordered ones' read).
+doc	state	RichTextState	new	An empty rich text, its history keeping 100 steps, typing within half a second one step.
+doc	model	HeadingStyle	of_level	The heading of level 1 to 6 (anything else: `Normal`).
+doc	editor	RichTextEditorDefaults	outlined_rich_text_editor_colors	The outlined editor's colors (Compose Rich Editor's `outlinedRichTextEditorColors(…)`): what isn't given the theme's, as `OutlinedTextFieldDefaults.colors(…)`.
+doc	model	RichModel	paragraph_range	The paragraph's range, without its line break.
+doc	model	RichModel	plain	`text`, plain: one run, its paragraphs plain.
+param	text	, plain: one run, its paragraphs plain
+doc	state	RichTextHistory	redo	The step undone last made again.
+doc	state		remember_rich_text_state	A `RichTextState` remembered and saved (Compose Rich Editor's `rememberRichTextState()`): its history keeping `historyLimit` steps, typing within `coalesceWindowMs` one step; `init` (its first content) run once, as the state is made, leaving no step to undo.
+param	init	(its first content) run once, as the state is made, leaving no step to undo
+default	init	{}
+doc	state	RichTextState	remove_link	The link at the selection (and the selection's links) made text.
+doc	state	RichTextState	remove_span_style	`style` off the selection's text (with no selection: what is typed next).
+doc	state	RichTextState	remove_span_style_in	`style` off `textRange`'s text.
+doc	state	RichTextState	replace_text_range	`textRange`'s text replaced by `text` (in the style of its first character, or the style typed there).
+doc	editor	RichTextEditorDefaults	rich_text_editor_colors	The filled editor's colors (Compose Rich Editor's `richTextEditorColors(…)`): what isn't given the theme's, as `TextFieldDefaults.colors(…)`.
+doc	state	RichTextState	saver	Its saver: its HTML and selection (Compose Rich Editor's `RichTextState.Saver`).
+doc	state	RichTextState	selected_link_text	The text of the link at the selection.
+doc	state	RichTextState	selected_link_url	The URL of the link at the selection.
+doc	state	RichTextState	selection	The selection (Compose Rich Editor's `selection`).
+doc	state	RichTextState	set_annotated_string	Its text and styles set to `text`'s: its span and paragraph styles, its links.
+doc	state	RichTextState	set_heading_style	The selection's paragraphs made headings of `heading` (`Normal`: body text).
+doc	state	RichTextState	set_html	Its text and styles read from `html`: paragraphs, headings, lists, links, the tags and inline styles rich text editors write.
+doc	state	RichTextConfig	set_list_indent	Both kinds of lists' indent.
+doc	state	RichTextState	set_markdown	Its text and styles read from `markdown` (CommonMark and GitHub's).
+doc	state	RichTextState	set_selection	The selection set (clamped to the text).
+doc	state	RichTextState	set_text	The text set to `text`, with no styles, the caret at its end.
+doc	state	RichTextState	text_field_value	The editor field's value: the text and the selection (Compose Rich Editor's `textFieldValue`).
+doc	state	RichTextState	to_html	Its HTML.
+doc	state	RichTextState	to_html_in	`textRange`'s HTML.
+param	textRange	's HTML
+doc	state	RichTextState	to_markdown	Its Markdown.
+doc	state	RichTextState	to_markdown_in	`textRange`'s Markdown.
+param	textRange	's Markdown
+doc	state	RichTextState	to_text	Its text, without styles or markers.
+doc	state	RichTextState	to_text_in	`textRange`'s text.
+param	textRange	's text
+doc	state	RichTextState	toggle_paragraph_style	`style` on the selection's paragraphs, or off where all of them have it.
+doc	state	RichTextState	toggle_span_style	`style` on all of the selection's text, or off where all of it has it (with no selection: what is typed next).
+doc	state	RichTextHistory	undo	The text and styles back to before the last step.
+doc	state	RichTextState	update_link	The link at the selection taken to `url`.
+doc	state	RichTextState	with_history	An empty rich text, its history keeping `historyLimit` steps, typing within `coalesceWindowMs` of the last edit one step with it.
+type	editor	RichTextEditorDefaults	The editors' colors (Compose Rich Editor's `RichTextEditorDefaults`): a filled and an outlined text field's.
+type	model	HeadingStyle	A paragraph's heading level (Compose Rich Editor's heading styles; `Normal`: a paragraph of body text), in the theme's typography.
+type	state	RichTextConfig	How a rich text looks where its HTML and Markdown say nothing (Compose Rich Editor's `RichTextConfig`, its state's `config`): links', code spans' and lists' looks, and which typing shortcuts work. Read and set (observable: what shows it changes with it).
+type	state	RichTextHistory	A rich text's undo history (its state's `history`): what is typed comes back a burst at a time (edits within the coalescing window of each other), each style change a step of its own.
+type	state	RichTextState	A rich text (Compose Rich Editor's `RichTextState`, com.mohamedrejeb.richeditor): its text and its styles — character styles (`SpanStyle`), links and code spans, and each paragraph's style (`ParagraphStyle`), heading (`HeadingStyle`) and list (ordered, unordered, nested). Its toggle and add functions change the selection's text (with no selection, what is typed next); `currentSpanStyle` and the `is_…` functions tell the selection's, for a toolbar. Typed text takes the style before it; Enter continues a list (an empty item leaves it), Backspace at an item's start leaves the list; Tab and Shift+Tab nest an item deeper and back. "- ", "* " and "1. " at a paragraph's start make lists, and with the config's shortcuts "# " headings and `**bold**`, `*italic*`, ```code```, `~~strike~~`. Ctrl+B, Ctrl+I and Ctrl+U toggle bold, italic and underline; Ctrl+Z and Ctrl+Shift+Z (Ctrl+Y) undo and redo through `history`. `setHtml` / `toHtml` and `setMarkdown` / `toMarkdown` read and write it.\n\nIts reads are observable (what reads them in a composition is composed again as it changes). Clones share it.

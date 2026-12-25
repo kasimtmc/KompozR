@@ -33,6 +33,14 @@ import com.intellij.platform.lsp.api.LspClientDescriptor
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
+import com.intellij.platform.lsp.api.customization.LspCommandsSupport
+import com.intellij.platform.lsp.api.LspServer
+import com.intellij.codeInsight.hint.ShowParameterInfoHandler
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.psi.PsiManager
+import com.google.gson.JsonArray
+import org.eclipse.lsp4j.Command
 import com.intellij.openapi.components.service
 import com.intellij.psi.PsiFile
 import com.google.gson.JsonObject
@@ -149,8 +157,12 @@ private class KompozRLspClientDescriptor(project: Project, private val root: Vir
         return GeneralCommandLine(listOf(server) + args).withWorkDirectory(root.path)
     }
 
-    // (stage 16 T1) The previews drawn as sources are saved (kompoz-lsp's `kompoz/previews`), for the preview pane.
-    override fun createInitializationOptions(): Any = JsonObject().apply { addProperty("previews", true) }
+    // (stage 16 T1) The previews drawn as sources are saved (kompoz-lsp's `kompoz/previews`), for the preview pane;
+    // (stage 20) the editor commands this client runs, which a completion item may carry (lspCustomization below).
+    override fun createInitializationOptions(): Any = JsonObject().apply {
+        addProperty("previews", true)
+        add("commands", JsonArray().apply { add(PARAMETER_HINTS) })
+    }
 
     override fun createLsp4jClient(handler: LspServerNotificationsHandler): Lsp4jClient = KompozRLsp4jClient(handler, project)
 
@@ -169,8 +181,30 @@ private class KompozRLspClientDescriptor(project: Project, private val root: Vir
             override fun getTextAttributesKey(tokenType: String, modifiers: List<String>): TextAttributesKey? =
                 if (tokenType == "decorator") DefaultLanguageHighlighterColors.METADATA else super.getTextAttributesKey(tokenType, modifiers)
         }
+
+        // (stage 20) A completion item's command: VS Code's `editor.action.triggerParameterHints` (the call written,
+        // its parameters shown) is the IDE's Parameter Info, as Android Studio shows it after a call's completion;
+        // any other command the server's, as the platform runs it. (The platform's completion still calls this,
+        // the LspServer overload, and its LspClient one calls it too.)
+        override val commandsCustomizer = object : LspCommandsSupport() {
+            @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+            override fun executeCommand(server: LspServer, contextFile: VirtualFile, command: Command) {
+                if (command.command != PARAMETER_HINTS) return super.executeCommand(server, contextFile, command)
+                val project = server.project
+                // (after the insertion: the snippet's template started, the cursor in the call)
+                ApplicationManager.getApplication().invokeLater({
+                    val editor = FileEditorManager.getInstance(project).selectedTextEditor ?: return@invokeLater
+                    if (FileDocumentManager.getInstance().getFile(editor.document) != contextFile) return@invokeLater
+                    val file = PsiManager.getInstance(project).findFile(contextFile) ?: return@invokeLater
+                    ShowParameterInfoHandler.invoke(project, editor, file, -1, null, false)
+                }, project.disposed)
+            }
+        }
     }
 }
+
+/** (stage 20) The editor command kompoz-lsp's completion items carry for a written call: its parameters shown. */
+const val PARAMETER_HINTS = "editor.action.triggerParameterHints"
 
 /** kompoz-lsp's own messages to it: `kompoz/renderPreviews { uri }` (a source's previews drawn now). */
 interface KompozRLanguageServer : LanguageServer {

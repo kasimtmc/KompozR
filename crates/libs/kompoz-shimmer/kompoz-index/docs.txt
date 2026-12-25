@@ -1,0 +1,14 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_shimmer's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_shimmer
+doc			LocalShimmerTheme	The shimmer theme of what is composed inside (compose-shimmer's `LocalShimmerTheme`).
+doc			default_shimmer_theme	compose-shimmer's `defaultShimmerTheme`: 800 ms linear and 1.5 s still, repeated; `DstIn`; 15°; white at 25%, 100%, 25% (stops 0, 0.5, 1); 400 dp wide.
+doc			remember_shimmer	A shimmer of `shimmerBounds` and `theme` (compose-shimmer's `rememberShimmer`): its sweep runs while it is composed, the same for every node it is on.
+doc		Modifier	shimmer	The content masked by the band of `customShimmer` sweeping across it (`null`: a shimmer of its own, over its own bounds, in `LocalShimmerTheme`'s theme) — drawn in a layer, the band blended into it by the theme's blend mode.
+doc			shimmer_spec	A shimmer's sweep (compose-shimmer's `shimmerSpec`): 0 to 1 in `durationMillis` along `easing`, then 1 for `delayMillis`.
+doc		Shimmer	update_bounds	`ShimmerBounds.Custom`'s bounds, in the window (px); `null`: each node's own (compose-shimmer's `updateBounds`).
+type		Shimmer	A shimmer's sweep and bounds (compose-shimmer's `Shimmer`): `Modifier.shimmer(it)` on every node it sweeps over. Equal only to itself (a clone of it).
+type		ShimmerBounds	Where a shimmer's band sweeps (compose-shimmer's `ShimmerBounds`): each node over its own bounds (`View`), the window (`Window`: every node of the shimmer in step), or a rect the app gives (`Shimmer.updateBounds`; `Custom`: nothing drawn until it does).
+type		ShimmerNode	The node of `shimmer`: a given shimmer's sweep read as it draws, or a sweep of its own run in its coroutine.
+type		ShimmerTheme	How a shimmer looks and moves (compose-shimmer's `ShimmerTheme`): the sweep's animation, how the band is blended into the content (`DstIn`: the content as opaque as the band), its rotation (degrees, 0 and up), its colors and their stops (`null`: spread evenly), its width. Equal by its looks and the sweep's spec.

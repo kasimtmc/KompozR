@@ -1,0 +1,157 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_qr's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_qr
+doc	encode	QrErrorCorrection	ALL	The levels from the lowest.
+doc	options	QrLogoPadding	Accurate	The logo's shape `size` of it larger, cleared exactly (qrose's `QrLogoPadding.Accurate`).
+doc	encode	QrMode	Alphanumeric	Digits, the capitals A–Z and `$%*+-./:`, two in 11 bits.
+doc	options	PixelType	Background	Nothing drawn.
+doc	encode	QrMode	Byte	Bytes, 8 bits each (text as UTF-8).
+doc	encode	QrEncodeError	DataTooLong	It is longer than the largest version (or the versions allowed) holds at the level.
+doc	options	QrBrush	Default	Black (qrose's `QrBrush.Default`).
+doc	options	QrCodeShape	Default	The square (qrose's `QrCodeShape.Default`).
+doc	encode	QrMode	Eci	An extended channel interpretation's designator: how the bytes after it are read (26: UTF-8).
+doc	options	Neighbors	Empty	None of them (qrose's `Neighbors.Empty`).
+doc	options	QrLogoPadding	Empty	None (qrose's `QrLogoPadding.Empty`).
+doc	encode	QrErrorCorrection	H	About 30%.
+doc	encode	QrMode	Kanji	Shift JIS's double-byte characters, 13 bits each (read, not written).
+doc	encode	QrErrorCorrection	L	About 7% of the codewords.
+doc	options	PixelType	Logo	Under the logo (nothing drawn).
+doc	encode	QrErrorCorrection	M	About 15%.
+doc	options	QrLogoPadding	Natural	The pixels the logo's shape `size` of it larger touches left out (qrose's `QrLogoPadding.Natural`).
+doc	options		Neighbors	qrose's `Neighbors(…)`: none of them by default.
+doc	encode	QrMode	Numeric	Digits, three in 10 bits.
+doc	encode	QrMaskPattern	PATTERN000	(x + y) mod 2 = 0
+doc	encode	QrMaskPattern	PATTERN001	y mod 2 = 0
+doc	encode	QrMaskPattern	PATTERN010	x mod 3 = 0
+doc	encode	QrMaskPattern	PATTERN011	(x + y) mod 3 = 0
+doc	encode	QrMaskPattern	PATTERN100	(y / 2 + x / 3) mod 2 = 0
+doc	encode	QrMaskPattern	PATTERN101	(x·y) mod 2 + (x·y) mod 3 = 0
+doc	encode	QrMaskPattern	PATTERN110	((x·y) mod 2 + (x·y) mod 3) mod 2 = 0
+doc	encode	QrMaskPattern	PATTERN111	((x + y) mod 2 + (x·y) mod 3) mod 2 = 0
+doc	encode	QrErrorCorrection	Q	About 25%.
+doc	options		QrBackground	qrose's `QrBackground(…)`.
+doc	options		QrBrush	The companion (Kotlin's `QrBrush`, as in `QrBrush.solid(Color.Red)`): black.
+doc	painter		QrCodePainter	qrose's `QrCodePainter(data, options)`.
+doc	options		QrCodeShape	The companion (Kotlin's `QrCodeShape`, as in `QrCodeShape.circle()`): the square.
+doc	options		QrColors	qrose's `QrColors(…)`.
+doc	options		QrLogo	qrose's `QrLogo(…)`.
+doc	options		QrLogoPadding	The companion (Kotlin's `QrLogoPadding`, as in `QrLogoPadding.Natural(.1f)`): none.
+doc	options		QrOptions	qrose's `QrOptions(…)`, with KompozR's quiet zone (none by default, as qrose's).
+doc	options		qr_options	qrose's `QrOptions { … }`: the options `block` sets.
+doc	scanner		QrScanner	A camera's preview that reads QR codes (KompozR's; Compose has none): the camera's frames fill it (cropped to fill, turned and mirrored as the screen shows them) under a viewfinder, each read as it comes off the UI thread, and `onResult` given each code read (once while it stays in view: again after it left and came back). It asks for the camera's permission itself — at once if the user wasn't asked; after a no, why it wants it and a button to ask again (`Cancel` beside it); after a no for good, a button to the system's settings (looked at again as the app comes back) — and says when there is no camera. Its close button and the system's back call `onCancel`. The camera runs while the app is resumed and stops as it pauses or the scanner leaves.\n\nAndroid: the app's manifest declares `android.permission.CAMERA` (and `android.hardware.camera` not required); macOS: the app's Info.plist has `NSCameraUsageDescription`. No camera on the web and headless.
+doc	options		QrShapes	qrose's `QrShapes(…)`.
+doc	options	QrBrush	Unspecified	None: the part isn't drawn, or (an eye's) is the dark pixels' (qrose's `QrBrush.Unspecified`).
+doc	encode	QrSegment	alphanumeric	Alphanumeric text (`null` if `text` has a character the mode hasn't).
+doc	options	QrBallShape	as_pixel	3 × 3 pixels of `pixelShape` (qrose's `QrBallShape.asPixel`).
+doc	options	QrFrameShape	as_pixel	The ring of 7 × 7 pixels of `pixelShape` (qrose's `QrFrameShape.asPixel`).
+doc	options	QrOptionsBuilderScope	background	The background (qrose's `background { … }`).
+doc	options	QrBrush	brush	A brush made for the size it paints (the code's, joined; a pixel's, separate) (qrose's `QrBrush.brush`). Equal only to itself.
+doc	options	QrBrush	brush_of	The brush for a part `size` wide whose neighbors are `neighbors` (qrose's `QrBrush.brush(size, neighbors)`).
+doc	decode	QrScanResult	bytes	Its data as bytes (digits and alphanumeric characters as ASCII; kanji as Shift JIS).
+doc	encode	QrSegment	bytes	Bytes.
+doc	options	QrBallShape	circle	A circle `size` of the ball wide (qrose's `QrBallShape.circle`).
+doc	options	QrCodeShape	circle	The code in a circle `padding` times its diagonal, of random pixels (qrose's `QrCodeShape.circle`): `precise`, the circle's edge whole. The random's next number seeds the pixels, so equal randoms make equal shapes.
+doc	options	QrFrameShape	circle	A round ring `size` pixels wide (qrose's `QrFrameShape.circle`).
+doc	options	QrLogoShape	circle	A circle (qrose's `QrLogoShape.circle`).
+doc	options	QrPixelShape	circle	Circles `size` of a pixel wide (qrose's `QrPixelShape.circle`).
+doc	options	QrOptionsBuilderScope	colors	The brushes (qrose's `colors { … }`).
+doc	decode	QrScanResult	corners	Where its corners are in the picture (px): top left, top right, bottom right, bottom left, as the code has them.
+doc	scanner	QrScannerStrings	current	The texts in the app's language (`LocalStrings`', read in a composition): Turkish or English.
+doc	options	QrCodeShape	custom	A shape of one's own: the code's matrix made into another, the code in it, `sizeIncrease` times as large.
+doc	painter	QrCodePainter	data	Its text (qrose's `data`).
+doc	decode		decode_qr_code	The first QR code in a bitmap, none if it has none.
+doc	decode		decode_qr_codes	The QR codes in a bitmap (its pixels' luminance), as `decodeQrCodesLuminance` finds them.
+doc	decode		decode_qr_codes_luminance	The QR codes in a picture of `width` × `height` luminances (8 bits each, row by row, `stride` bytes from one row to the next): each code once, the clearest first. A camera's Y plane is such a picture.
+doc	encode	QrSegment	eci	An ECI designator (0–999999): what the byte segments after it are (26: UTF-8, 3: ISO 8859-1).
+doc	encode	QrCode	encode_bytes	Bytes, as `encodeText` does text.
+doc	encode	QrCode	encode_segments	Segments in the smallest version from `minVersion` to `maxVersion` (1–40) they fit at `errorCorrection` (raised while they still fit, if `boostErrorCorrection`), masked with `mask` (none: the one of least penalty).
+doc	encode	QrCode	encode_text	`text` in the smallest version it fits at `errorCorrection` (raised while it still fits), its mask the one of least penalty.
+doc	painter	QrCodePainter	error	Why nothing is drawn: the text doesn't fit a code at the level asked for.
+doc	encode	QrCode	error_correction	Its error correction level.
+doc	options	QrErrorCorrectionLevel	error_correction	The encoder's level.
+doc	options	QrErrorCorrectionLevel	fit	`Auto`'s level for `options` (qrose's `fit`): High for four eyes (KompozR's); Low without a logo; High for a long logo or one over 0.3 of the code with its padding; MediumHigh from 0.2; Medium past 0.05. Another level is itself.
+doc	decode::binarize	BitImage	get	Whether the pixel is dark (outside the image: light).
+doc	encode	QrCode	get	Whether the module at column `x`, row `y` is dark (outside it: light, as its quiet zone is).
+doc	options	QrCodeMatrix	get	The cell at `x`, `y`. Panics outside it (qrose throws).
+doc	options	Neighbors	has_all	Whether all eight are (qrose's `hasAll`).
+doc	options	Neighbors	has_all_nearest	Whether the four beside it are (qrose's `hasAllNearest`).
+doc	options	Neighbors	has_any	Whether any of them is (qrose's `hasAny`).
+doc	options	QrCodeShape	hexagon	The code in a hexagon turned `rotation` degrees, of random pixels (qrose's `QrCodeShape.hexagon`).
+doc	options	QrPixelShape	horizontal_lines	Horizontal lines `width` of a pixel high, joined left and right, round at their ends (qrose's `QrPixelShape.horizontalLines`).
+doc	options	QrBrush	image	`painter`'s picture over the code (qrose's `QrBrush.image`), faded by `alpha`, through `colorFilter`.
+doc	decode::binarize	BitImage	inverted	The same image, dark for light.
+doc	options	QrBrush	is_specified	Whether it is some (qrose's `isSpecified`).
+doc	options	QrBrush	is_unspecified	Whether it is none (qrose's `isUnspecified`).
+doc	options	QrOptionsBuilderScope	logo	The logo (qrose's `logo { … }`).
+doc	decode		luminance_of_rgba	The luminance of straight RGBA pixels (BT.601's weights; transparent pixels light, as a code drawn on nothing is seen over a light page).
+doc	decode::transform	Perspective	map	Where `p` goes.
+doc	encode	QrCode	mask	Its mask.
+doc	painter	QrCodePainter	matrix	The cells drawn (the code in its shape and quiet zone).
+doc	encode	QrSegment	mode	Its mode.
+doc	options	QrBrush	mode	How it paints.
+doc	options	QrCodeMatrix	neighbors	Which cells around `x`, `y` are of its kind (outside: none).
+doc	options	QrCodeMatrix	new	`size` × `size` cells of `fill`.
+doc	encode	QrSegment	numeric	Digits (`null` if `digits` has anything else).
+doc	encode	QrMaskPattern	of	The mask of a reference 0–7.
+doc	options	QrCodeMatrix	of_code	The code's modules: dark ones dark, the others light.
+doc	encode	QrSegment	of_text	Text in the fewest bits one segment takes: numeric if it is digits, alphanumeric if it is that mode's characters, else its UTF-8 bytes (no segments for no text).
+doc	painter	QrCodePainter	options	Its options (qrose's `options`).
+doc	options	QrLogoShape	oval	An oval of `aspectRatio` (qrose's `QrLogoShape.oval`).
+doc	options	QrShapesBuilderScope	pattern	The code's shape (qrose's `pattern`).
+doc	decode::transform	Perspective	quad_to_quad	The mapping of `from`'s corners to `to`'s (each in the same order around).
+doc	options	QrOptionsBuilderScope	quiet_zone	KompozR's: light pixels around the code.
+doc	options	QrBrush	random	A color a pixel, each of `probabilities`' colors as likely as its share (qrose's `QrBrush.random`); the random's next number seeds them, so equal randoms paint alike. Panics with none (qrose throws).
+doc	options	QrLogoShape	rect	A rectangle of `aspectRatio`, its corners rounded by `cornerRadius` of it (qrose's `QrLogoShape.rect`).
+doc	encode	QrMaskPattern	reference	Its reference, 0–7.
+doc	painter		remember_qr_code_painter	A QR code of `data` with the options `options` sets (qrose's `rememberQrCodePainter(data) { … }`): the options are made again as the composition is, the painter kept while they and the text are equal.
+doc	painter		remember_qr_code_painter_flat	A QR code of `data`, each option a parameter (qrose's `rememberQrCodePainter(data, codeShape, darkPixelShape, …)`), with KompozR's quiet zone.
+doc	painter		remember_qr_code_painter_options	A QR code of `data` drawn as `options` say (qrose's `rememberQrCodePainter(data, options)`).
+doc	painter		remember_qr_code_painter_parts	A QR code of `data` from its options' parts (qrose's `rememberQrCodePainter(data, shapes, colors, …)`), with KompozR's quiet zone.
+doc	options	QrBallShape	round_corners	A square whose corners asked for are rounded by `radius` of it (qrose's `QrBallShape.roundCorners`).
+doc	options	QrFrameShape	round_corners	A square ring `width` pixels wide whose corners asked for are rounded by `corner` of it (qrose's `QrFrameShape.roundCorners`).
+doc	options	QrLogoShape	round_corners	A square whose corners are rounded by `radius` of it (qrose's `QrLogoShape.roundCorners`).
+doc	options	QrPixelShape	round_corners	Squares whose corners are rounded by `radius` of a pixel where no neighbor joins them (qrose's `QrPixelShape.roundCorners`).
+doc	options	QrCodeMatrix	set	Sets the cell at `x`, `y`. Panics outside it.
+doc	options	QrCodeShape	shape_size_increase	How many times as large as the code it is (qrose's `shapeSizeIncrease`).
+doc	options	QrOptionsBuilderScope	shapes	The shapes (qrose's `shapes(centralSymmetry) { … }`).
+doc	encode	QrCode	size	Its side, modules (21 to 177).
+doc	options	QrCodeMatrix	size	Its side, cells.
+doc	options	QrLogoPadding	size	How much more than the logo it is (qrose's `size`).
+doc	options	QrBrush	solid	One color (qrose's `QrBrush.solid`).
+doc	options	QrBallShape	square	A square `size` of the ball wide (qrose's `QrBallShape.square`).
+doc	options	QrFrameShape	square	A square ring `size` pixels wide (qrose's `QrFrameShape.square`).
+doc	options	QrPixelShape	square	Squares `size` of a pixel wide (qrose's `QrPixelShape.square`).
+doc	decode	QrScanResult	text	What it says: its byte segments as UTF-8 where they are (or as their ECI says), else ISO 8859-1.
+doc	options	QrCodeShape	transform	The code's matrix in this shape (qrose's `QrCodeMatrix.transform`).
+doc	decode	QrScanResult	version	Its version, 1–40.
+doc	encode	QrCode	version	Its version, 1–40.
+doc	options	QrPixelShape	vertical_lines	Vertical lines `width` of a pixel wide, joined up and down, round at their ends (qrose's `QrPixelShape.verticalLines`).
+type	decode	QrScanResult	A QR code read from a picture.
+type	encode	QrCode	A QR code's modules (qrose's `Matrix2D` of a QR encoder): a square `size` modules a side, dark or light, without its quiet zone.
+type	encode	QrEncodeError	Why text couldn't be encoded.
+type	encode	QrErrorCorrection	How much of a code can be lost and still be read (QR's error correction levels: ISO/IEC 18004's L, M, Q, H; qrose's `QrErrorCorrection`).
+type	encode	QrMaskPattern	One of the eight masks (qrose's `QrMaskPattern`, ISO/IEC 18004's mask pattern references 000–111).
+type	encode	QrMode	How a segment's characters are coded.
+type	encode	QrSegment	A run of text coded one way (ISO/IEC 18004's segment): its mode, its characters' count and their bits.
+type	options	Neighbors	Which of the eight pixels around one are of its kind (qrose's `Neighbors`): what a pixel's shape may join to.
+type	options	PixelType	What a cell of a `QrCodeMatrix` is (qrose's `QrCodeMatrix.PixelType`).
+type	options	QrBackground	What is under the code (qrose's `QrBackground`): a painter and a fill, in `shape`.
+type	options	QrBackgroundBuilderScope	What `background { … }` sets (qrose's `QrBackgroundBuilderScope`).
+type	options	QrBrush	What a part of the code is filled with (qrose's `QrBrush`): a color, a brush of the code's size, a random color a pixel, a painter's picture.
+type	options	QrBrushMode	Whether a brush paints the code as one (`Join`: its brush the code's size) or each pixel by itself (`Separate`: its brush a pixel's, from its neighbors) (qrose's `QrBrushMode`).
+type	options	QrCodeMatrix	A square of cells, `[x, y]` (qrose's `QrCodeMatrix`): the code's, as a `QrCodeShape` changes it.
+type	options	QrCodeShape	The shape of the whole code (qrose's `QrCodeShape`): the square, or the code inside a circle or a hexagon of random pixels that readers ignore.
+type	options	QrColors	The brushes of a code (qrose's `QrColors`): its dark pixels (black), its light ones (none), its eyes' balls and frames (the dark pixels').
+type	options	QrColorsBuilderScope	What `colors { … }` sets (qrose's `QrColorsBuilderScope`).
+type	options	QrErrorCorrectionLevel	How much of the code may be lost and still be read (qrose's `QrErrorCorrectionLevel`): `Auto` chooses by the logo (Low without one, more the larger it is).
+type	options	QrLogo	A logo in the code's middle (qrose's `QrLogo`): `size` of the code, `padding` around it in `shape`.
+type	options	QrLogoBuilderScope	What `logo { … }` sets (qrose's `QrLogoBuilderScope`).
+type	options	QrLogoPadding	The room around the logo (qrose's sealed `QrLogoPadding`): none (`Empty`); the logo's shape cleared exactly (`Accurate(size)`, `size` of the logo more); or the pixels it touches left out (`Natural(size)`).
+type	options	QrOptions	Everything a QR code painter draws (qrose's `QrOptions`): `fourEyed` adds an eye at the bottom right (readers may not read it), `scale` draws the code smaller or larger in its place; `quietZone` (KompozR's) leaves that many light pixels around the code, which readers need where what is around it isn't light.
+type	options	QrOptionsBuilderScope	What `rememberQrCodePainter(data) { … }` and `QrOptions { … }` set (qrose's `QrOptionsBuilderScope`).
+type	options	QrShapes	The shapes of a code (qrose's `QrShapes`): `centralSymmetry` turns each eye to its corner.
+type	options	QrShapesBuilderScope	What `shapes { … }` sets (qrose's `QrShapesBuilderScope`).
+type	options	ShapeFunction	A shape's path in `size` from what is around it (qrose's `QrShapeModifier.path`).
+type	painter	QrCodePainter	A QR code of `data` drawn as `options` say (qrose's `QrCodePainter`): equal to another of the same text and options. Text too long for a code draws nothing (`error` says so; qrose throws).
+type	scanner	QrScannerStrings	What a `QrScanner` says, in the app's language.

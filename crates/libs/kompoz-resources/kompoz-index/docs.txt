@@ -1,0 +1,131 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_resources's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_resources
+doc	font		font_resource	A font of a family from a font resource (CMP's `Font(resource, weight = Normal, style = Normal, variationSettings = FontVariation.Settings(weight, style))`): its file for the environment here, read once for these weight, style and axes. Panics if it can't be read.
+default	variationSettings	FontVariation.Settings(weight, style)
+doc	qualifier	DensityQualifier	Hdpi	Kotlin: `HDPI` (240 dpi)
+doc	qualifier	DensityQualifier	Ldpi	Kotlin: `LDPI` (120 dpi)
+doc	environment		LocalKompozEnvironment	How resources' environment is made where they are read (CMP's `LocalComposeEnvironment`, which its tests provide; KompozR's tests do the same: `LocalKompozEnvironment.provides(KompozEnvironment.fixed(…))`).
+doc	reader		LocalResourceReader	The reader composables read resources with (CMP's `LocalResourceReader`, `@ExperimentalResourceApi`; in KompozR no opt-in): the default one unless provided (tests count reads or give files of their own).
+doc	qualifier	DensityQualifier	Mdpi	Kotlin: `MDPI` (160 dpi: 1 px a dp)
+doc	qualifier	DensityQualifier	Xhdpi	Kotlin: `XHDPI` (320 dpi)
+doc	qualifier	DensityQualifier	Xxhdpi	Kotlin: `XXHDPI` (480 dpi)
+doc	qualifier	DensityQualifier	Xxxhdpi	Kotlin: `XXXHDPI` (640 dpi)
+doc	plural	PluralRule	applies_to	Whether `n` is of its category.
+doc	vector::xmldom	Element	child_elements	Its child elements, in order.
+doc	caches	ResourceCaches	clear	Clears every cached resource: what is read next is loaded again (CMP's internal suspending `clear()`; `clearBlocking` is its desktop form).
+doc	caches	ResourceCaches	clear_blocking	The same, blocking (CMP desktop's `ResourceCaches.clearBlocking()`, `@ExperimentalResourceApi`: in KompozR no opt-in).
+doc	plural	PluralRule	condition	Its condition as simplified for whole numbers, written in CLDR's syntax.
+doc	svg	SvgPainter	decode	The SVG of `bytes` at `density`.
+doc	image		decode_to_image_bitmap	An image file's bytes decoded (CMP's `ByteArray.decodeToImageBitmap()`): unscaled.
+doc	vector		decode_to_image_vector	An Android vector drawable's bytes as a vector at `density` (CMP's `ByteArray.decodeToImageVector(density)`, `@ExperimentalResourceApi`, in KompozR no opt-in); its XML or a value not as Android writes it is an error.
+doc	image		decode_to_svg_painter	An SVG's bytes as a painter at `density` (CMP's `ByteArray.decodeToSvgPainter(density)`).
+doc	font		default_font	The font an asynchronous platform shows while one loads (CMP's `defaultFont`: a system font of its own identity); desktop loads at once, so composables never give it.
+doc	environment		default_remember_environment	The composition's environment (CMP's `DefaultComposeEnvironment`): its UI language (`LocalStrings`' locale; CMP reads Compose's `Locale.current`, which KompozR's host gives as that locale), its theme (`isSystemInDarkTheme`), its density (`LocalDensity`), remembered while they stay.
+doc	reader		default_resource_reader	The default reader as a composition local holds it (one instance a thread).
+doc	qualifier	DensityQualifier	dpi	Its dots per inch.
+doc	reader		drawable_of_package	The drawable `name` of the resources `path` is one of (what `@drawable/name` in it refers to), if its `Res` is known.
+doc	ids		drawable_resource_by_id	The drawable of `id` (panics, Android's `android.content.res.Resources.NotFoundException`, if no `Res` known has one of it).
+doc	vector		element_to_image_vector	The `<vector>` element as a vector (CMP's `Element.toImageVector(density)`).
+doc	qualifier	DensityQualifier	entries	All of them, from the lowest (Kotlin's `entries`).
+doc	environment	KompozEnvironment	fixed	One environment always (what tests provide).
+doc	ids		font_resource_by_id	The font of `id` (panics if there is none).
+doc	plural	PluralCategory	from_string	The category of a name (`one`, `FEW`: any case).
+doc	vector::xmldom	Element	get_attribute	Attribute `name` as written (its qualified name), empty if it has none (the DOM's `getAttribute`).
+doc	vector::xmldom	Element	get_attribute_ns	Attribute `localName` of namespace `namespaceUri`, empty if it has none (the DOM's `getAttributeNS`).
+doc	plural	PluralRuleList	get_category	The category of `quantity`: the first rule that applies (a list without rules: panics, as Kotlin's `first` throws NoSuchElementException — what a quantity string of a language CLDR doesn't have gets).
+doc	image		get_drawable_resource_bytes	A drawable's bytes for `environment`, read by the default reader (CMP's `getDrawableResourceBytes`).
+doc	font		get_font_resource_bytes	A font's bytes for `environment`, read by the default reader (CMP's `getFontResourceBytes`).
+doc	plural	PluralRuleList	get_instance	The list of a language and region: CLDR's `languageREGION`, else its `language`'s; none of them, an empty one.
+doc	plural	PluralRuleList	get_instance_of	The list of a CLDR locale name (`ptPT`, `ru`); panics for one CLDR doesn't have (Kotlin's `!!`).
+doc	environment	Resource	get_resource_item_by_environment	The item for `environment` (CMP's `getResourceItemByEnvironment`): by locale (the exact language and region, else the language alone, else none), then by theme, then by density, as Android picks (developer.android.com/guide/topics/resources/providing-resources#BestMatch).
+doc	reader		get_resource_uri	A resource file's URI (CMP's `getResourceUri`, what `Res.getUri` calls).
+doc	strings		get_string	The string of `resource` in the system's environment (CMP's suspending `getString(resource)`), through the default reader.
+doc	strings		get_string_formatted	The string, formatted (CMP's `getString(resource, vararg formatArgs)`).
+doc	strings		get_string_formatted_in	The string in `environment`, formatted (CMP's `getString(environment, resource, vararg formatArgs)`).
+doc	strings		get_string_in	The same in `environment` (CMP's `getString(environment, resource)`).
+doc	environment		get_system_resource_environment	The resource environment for code outside a composition (CMP's `getSystemResourceEnvironment()`); asks the system each time — not for a composable to call uncached.
+doc	reader		get_uri	Its URI.
+doc	vector::xmldom	Element	has_attribute	Whether it has attribute `name` (qualified).
+doc	resource	Resource	hash_code	Kotlin's `hashCode()`: its id's (Kotlin's String hash, of its UTF-16 units).
+doc	resource	Resource	id	Its id (`drawable:logo`, `string:app_name`).
+doc	image		image_resource	The bitmap of a drawable resource here (CMP's `imageResource(resource)`): decoded once for its path and the screen's density; an item of a higher density than the screen's scaled down to it (one of a lower density stays as it is, as Android does).
+doc	resource	Resource	items	Its items, one for each set of qualifiers.
+doc	vector::xmldom	Element	lookup_prefix	The prefix bound to `namespaceUri` where it is (the DOM's `lookupPrefix`), the innermost binding; none if none is (or only the default namespace is).
+doc	plural	PluralCategory	name	Its name as Kotlin writes it (`ONE`).
+doc	qualifier	DensityQualifier	name	Its name as Kotlin writes it (`XXHDPI`).
+doc	environment	KompozEnvironment	new	The environment `rememberEnvironment` gives (a composable function: it may read composition locals and remember).
+doc	plural	PluralRule	new	A rule of CLDR's syntax (`n % 10 = 1 and n % 100 != 11`).
+doc	vector::xmldom	Node	node_name	Its node name (the DOM's `nodeName`): an element's qualified name, `#text` for text.
+doc	environment	ResourceEnvironment	of	The environment of a locale, a theme and a density (px a dp).
+doc	ids		painter_resource_of_id	What the drawable of `id` paints with (Compose for Android's `painterResource(id)`): its resource's `painterResource`.
+doc	image		painter_resource	What a drawable resource paints with here (CMP's `painterResource(resource)`): its item for the environment, a vector's painter (`.xml`), an SVG's (`.svg`), else a bitmap's. Panics if it can't be read.
+doc	vector::xmldom		parse_xml	Reads `xml` into its document element (the DOM's `parse(…).documentElement`). Text outside it (other than blanks), a second root, a tag left open or closed by another name, an attribute given twice, an undeclared prefix or an unknown entity make it malformed.
+doc	vector::xmldom		parse_xml_bytes	The same, of bytes (UTF-8, a BOM skipped).
+doc	ids		plural_string_resource_of_id	The string of `id` for `count` (Compose for Android's `pluralStringResource(id, count)`).
+doc	ids		plural_string_resource_of_id_formatted	The same, formatted (Compose for Android's `pluralStringResource(id, count, vararg formatArgs)`).
+doc	strings		plural_string_resource	The string of `resource` for `quantity` here (CMP's `pluralStringResource(resource, quantity)`): the language's plural category of it (CLDR's rules), else its `other` string.
+doc	strings		plural_string_resource_formatted	The same, formatted (CMP's `pluralStringResource(resource, quantity, vararg formatArgs)`).
+doc	ids		plural_string_resource_by_id	The plurals of `id` (panics if there are none).
+doc	reader		read	The whole file.
+doc	reader	DefaultResourceReader	read_now	The whole file now (what the futures give).
+doc	reader		read_part	`size` bytes of it from `offset`.
+doc	reader	DefaultResourceReader	read_part_now	Part of it now: `size` bytes from `offset` (fewer where the file ends first, as `readNBytes` reads them).
+doc	reader		read_resource_bytes	A resource file's bytes by its path in the resources (CMP's `readResourceBytes`, what `Res.readBytes` calls).
+doc	environment	KompozEnvironment	remember_environment	The environment here (Kotlin's `rememberEnvironment()`).
+doc	environment		remember_resource_environment	The environment here (CMP's `rememberResourceEnvironment()`).
+doc	ids		resource_of_id	The resource of `id`, if a `Res` known has it.
+doc	plural	PluralRuleList	rules	Its rules.
+doc	caches		run_blocking	`future` run to its end on this thread (Kotlin's `runBlocking`): polled, the thread parked until it is woken.\n\nOn the web, which can't block, it is polled again as long as something on this thread moves it on (the background work queued, `runQueuedBackgroundWork`, or a wake meanwhile); a future waiting for what only the page's later events could give panics instead of hanging the page. (The resources' own loads never wait: what is embedded is read at once.)
+param	future	run to its end on this thread (Kotlin's `runBlocking`): polled, the thread parked until it is woken
+doc	qualifier	DensityQualifier	select_by_density	The bucket of a density (px a dp: Compose's `Density.density`).
+doc	qualifier	DensityQualifier	select_by_value	The bucket of `dpi` dots per inch: the lowest that is at least as dense.
+doc	qualifier	ThemeQualifier	select_by_value	Dark if `isDark`, else light.
+doc	environment		set_resource_environment_provider	What `getSystemResourceEnvironment` asks from now on (CMP's `getResourceEnvironment` reference, which its tests override); `systemEnvironment` by default.
+doc	ids		string_array_resource_of_id	The strings of `id` (Compose for Android's `stringArrayResource(id)`).
+doc	strings		string_array_resource	The strings of `resource` here (CMP's `stringArrayResource(resource)`).
+doc	ids		string_array_resource_by_id	The string array of `id` (panics if there is none).
+doc	ids		string_resource_of_id	The string of `id` (Compose for Android's `stringResource(id)`).
+doc	ids		string_resource_of_id_formatted	The string of `id`, formatted (Compose for Android's `stringResource(id, vararg formatArgs)`).
+doc	strings		string_resource	The string of `resource` here (CMP's `stringResource(resource)`), in the environment's language. Panics if it can't be read (Kotlin's exception).
+doc	strings		string_resource_formatted	The string of `resource` with its `%N$s`/`%N$d` placeholders replaced by `formatArgs`' texts (CMP's `stringResource(resource, vararg formatArgs)`).
+doc	ids		string_resource_by_id	The string of `id` (panics if there is none).
+doc	environment		system_environment	What the system's environment is, outside a composition (CMP's `getSystemEnvironment`, which its tests replace): the first of the user's locales, the system's theme as the platform told a host (light until then), the screen's density as it told it (MDPI without one: headless, as CMP's desktop default).
+doc	vector::xmldom	Element	text_content	Its text content: its descendants' text, in order (the DOM's `textContent`).
+doc	vector::xmldom	Node	text_content	Its text content (the DOM's `textContent`): a text's text, an element's descendants' text joined.
+doc	reader	DefaultResourceReader	uri_now	Its URI: the file it was embedded from (while it is there) or found on disk, as a `file:` URI; else, an embedded file no longer on disk, written to the temporary directory once and that file's (the platform's: Android's the app's cache directory). On the web (no files), an embedded file's `blob:` URL of its bytes.
+doc	image		vector_resource	The vector of a drawable resource here (CMP's `vectorResource(resource)`): its Android vector drawable read at the composition's density (a `px` size through it), once a path.
+doc	reader	MissingResourceException	with_message	With what more is known (Kotlin's internal `path to message` constructor).
+type	caches	ResourceCaches	The caches of resources (CMP's `ResourceCaches`).
+type	environment	KompozEnvironment	How a composition's environment is made (CMP's internal `KompozEnvironment`, provided by tests): a composable function, called where resources are read.
+type	environment	ResourceEnvironment	What resources are picked for (CMP's ResourceEnvironment): a language, a region, a theme, a density.
+type	environment	ResourceSelectionError	Why no item is picked: none fits, or more than one does (CMP's `error(…)`: IllegalStateException).
+type	font	FontResourceError	Why a font resource can't be read: its file, its item.
+type	ids	ResourceOfId	The resource an id names, of its type.
+type	image	ByteArrayImages	CMP's image extensions of a `ByteArray` (`file.readBytes().decodeToImageBitmap()`): an image file's bytes, in memory (a picked file's, a download's).
+type	image	ImageResourceError	Why an image resource can't be read: its file, its item, its bytes (Skia's "Failed to Image::makeFromEncoded"), its vector's or SVG's text.
+type	plural	PluralCategory	CLDR's plural categories (CMP's internal `PluralCategory`).
+type	plural	PluralRule	A category and its condition (CMP's `PluralRule`).
+type	plural	PluralRuleList	A language's rules, in order (CMP's `PluralRuleList`).
+type	plural	PluralRuleParseException	A rule that doesn't parse (CMP's PluralRuleParseException): "Invalid syntax at position N: …".
+type	qualifier	DensityQualifier	A screen density (CMP's DensityQualifier, Android's buckets) and its dots per inch.
+type	qualifier	LanguageQualifier	A language (ISO 639: `en`, `tr`, `fil`); equal by it (CMP's LanguageQualifier).
+type	qualifier	Qualifier	One qualifier of a resource item (CMP's `Qualifier` interface, its four kinds).
+type	qualifier	RegionQualifier	A region (ISO 3166: `US`, `TR`; written `rUS` in a directory's name); equal by it (CMP's RegionQualifier).
+type	qualifier	ThemeQualifier	A theme (CMP's ThemeQualifier: `LIGHT`, `DARK`).
+type	reader	DefaultResourceReader	The default reader (CMP's `JvmResourceReader.Default`, on the class path): what a generated `Res` embedded, else a file of the path in the working directory or next to the program.
+type	reader	MissingResourceException	A resource that isn't there (CMP's MissingResourceException): "Missing resource with path: …".
+type	reader	ResourceFuture	What a reader's suspending functions give (Kotlin's `suspend fun`: a future, polled on the caller's thread).
+type	reader	ResourceReader	What reads resource files (CMP's `ResourceReader`, `@ExperimentalResourceApi`; in KompozR no opt-in): by their path in the resources (`kompozResources/<package>/drawable/logo.png`).
+type	reader	ResourceReaderRef	A reader as a composition local holds it: compared by instance.
+type	resource	Resource	What every resource is (CMP's sealed `Resource`): an id (`drawable:logo`) and its items. Resources of a kind are equal by id.
+type	resource	ResourceItem	One file (or one record of a values file) of a resource (CMP's ResourceItem): its qualifiers, its path in the resources (`kompozResources/<package>/drawable-dark/logo.png`), and, for a record of a converted values file, where it is in it (`offset` and `size` in bytes; -1 for the whole file).
+type	strings	StringResourceError	Why a string resource can't be read: its file (CMP's MissingResourceException), its item (IllegalStateException), its record of another kind than asked (ClassCastException), a quantity without a string (IllegalStateException).
+type	svg	SvgPainter	An SVG drawn into the size it is given (CMP's internal `SvgPainter`): its intrinsic size its root's width and height in px times the density (none if both are 0 or missing); without a `viewBox`, one of that size.
+type	svg	SvgParseError	An SVG that can't be read (Skia's SVGDOM gives no root: its XML, or a root that isn't `<svg>`).
+type	vector	VectorParseError	Why a vector drawable can't be read: its XML (CMP's MalformedXMLException, the JVM's SAXParseException), a value (Kotlin's NumberFormatException, IllegalArgumentException, UnsupportedOperationException).
+type	vector::xmldom	Attribute	An attribute: its qualified name as written (`android:width`), its namespace (empty: none), its local name, its value with its entities replaced.
+type	vector::xmldom	Element	An element (CMP's Element): its qualified name, namespace and local name, the namespaces declared in scope where it is (prefix → URI, the innermost last), its attributes and its children.
+type	vector::xmldom	MalformedXMLException	An XML text that isn't well formed (CMP's MalformedXMLException; the JVM's SAXParseException): what is wrong and where (1-based line and column).
+type	vector::xmldom	Node	A node of the tree (CMP's Node): an element or a piece of text (character data and CDATA alike).

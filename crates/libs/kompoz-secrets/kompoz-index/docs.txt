@@ -1,0 +1,63 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_secrets's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_secrets
+doc		SecretStoreError	InvalidKey	A key or a service the store can't take: empty, or with a NUL in it (a service with a `/`).
+doc		SecretStoreError	Locked	The store is locked and wasn't unlocked (the system asked for no unlocking, or couldn't).
+doc	windows		MAX_SIZE	The largest secret Windows keeps.
+doc		SecretStoreError	Platform	What the system said went wrong otherwise, in its words.
+doc	linux		SCHEMA	The schema KompozR's items carry (libsecret's `xdg:schema` attribute: how its tools and Seahorse group them).
+doc			SecretStore	The app's secrets (`SecretStore.new`), or another service's (another app of the same author's, a part of the app's kept apart).
+doc		SecretStoreError	TooLarge	The secret is larger than the platform keeps (Windows' Credential Manager: 2560 bytes).
+doc		SecretStoreError	Unavailable	There is no secret store here: the platform has none (the web), or its service isn't running (no Secret Service on the session bus), or the app isn't let at it (a Flatpak without the permission). Why, in words.
+doc		SecretStoreError	UserCanceled	The user closed the system's prompt (to unlock the keyring, to let the app at its keychain item).
+doc	android		answer_of	What an answer of KompozSecrets says: its status, and what follows (the secret, a deletion's `1`/`0`, a message); none: the call itself failed (an exception JNI cleared).
+doc	linux	SecretService	at	The one on the bus at `address`.
+doc	linux		attributes	The attributes a secret is found by.
+doc		SecretCancel	cancel	Cancels it: what `onCancel` was given runs (once).
+doc			default_service	The service of a store not given one (`SecretStore.new`): the app's id.
+doc			delete	What is kept as `key`'s of `service` deleted; whether there was something.
+doc		SecretStore	delete	`key`'s secret deleted; whether there was one.
+param	key	's secret deleted
+doc	macos		error_of	What a status other than success and "not found" means.
+doc			get	What is kept as `key`'s of `service`; none: nothing is.
+doc		SecretStore	get	`key`'s secret; none: nothing is kept as it.
+param	key	's secret
+doc		SecretStore	get_string	`key`'s secret as text; none: nothing is kept as it. One that isn't UTF-8 is a `Platform` error.
+param	key	's secret as text
+doc	linux		install	The session's Secret Service as the app's secret store (set as the platform starts).
+doc	macos		install	The keychain as the app's secret store (set as the platform starts).
+doc	windows		install	The Credential Manager as the app's secret store (set as the platform starts).
+doc		SecretCancel	is_cancelled	Whether it was cancelled.
+doc		MemorySecretBackend	is_empty	Whether it keeps none.
+doc		SecretStore	is_supported	Whether the platform has a secret store (it may still be unavailable when asked: a Secret Service that isn't running).
+doc		SecretStoreError	is_unavailable	Whether there is no secret store to ask (`Unavailable`).
+doc		SecretStoreError	is_user_canceled	Whether the user said no (`UserCanceled`).
+doc		MemorySecretBackend	len	How many secrets it keeps, of every service.
+doc			max_size	The largest secret it keeps, if it has a limit.
+doc		MemorySecretBackend	new	An empty one, without a size limit, its default service `"test"`.
+doc		SecretCancel	new	A token not cancelled.
+doc		SecretStore	new	The app's secrets: its service the app's id (`dev.kompozr.showcase`).
+doc		SecretCancel	on_cancel	`f` run once it is cancelled (now, if it was), on the thread cancelling it.
+param	f	run once it is cancelled (now, if it was), on the thread cancelling it
+doc			secret_backend	The platform's secret store, if it set one.
+doc		SecretStore	service	Its service: the one it was given, else the platform's for the app (its id); empty where there is no secret store.
+doc	linux	SecretService	session	The session bus's.
+doc			set	`value` kept as `key`'s of `service` (what was kept before replaced).
+doc		SecretStore	set	`value` kept as `key`'s secret (what was kept before replaced).
+doc			set_secret_backend	The platform's secret store from now on (none: there is none); this library's installer sets it as the platform starts, a test may set its own (`MemorySecretBackend`).
+doc		SecretStore	set_string	`value` kept as `key`'s secret, in UTF-8.
+doc	windows		target_name	A secret's credential's target name.
+doc		SecretStore	with_backend	This store on `backend` in place of the platform's (a test's).
+doc		MemorySecretBackend	with_default_service	Its default service (the app's id it stands for).
+doc		MemorySecretBackend	with_max_size	Its largest secret (as Windows' 2560 bytes).
+doc		SecretStore	with_service	The secrets of `service` (an id of the app's own: another app's secrets aren't reached by its name on every platform: Android's are the app's files).
+doc	linux	SecretService	without_prompts	One that never asks the user: a locked collection is `Locked`, a missing default collection `Unavailable`.
+type		MemorySecretBackend	Secrets kept in the process's memory, lost as it ends: a test's backend (and what an app's tests set in place of the system's: `setSecretBackend(MemorySecretBackend.new())`).
+type		SecretBackend	A platform's secret store: blocking calls, made on `SecretStore`'s worker thread (never the UI thread), one at a time. `service` and `key` are checked before (not empty, no NUL); a value is no larger than `maxSize`.
+type		SecretCancel	Whether the coroutine waiting for an operation was cancelled (its future dropped before the answer came): what a backend that waits for the user (an unlock prompt) takes its prompt away on. Clones are the same token.
+type		SecretStore	One app's secrets in the system's secret store: its service (the app's id unless one is given) and the key of each secret. Any number of stores of the same service are the same secrets.
+type		SecretStoreError	Why a secret couldn't be kept, read or deleted. A secret that isn't there is no error: `SecretStore.get` gives `null`, `SecretStore.delete` `false`.
+type	linux	SecretService	The Secret Service on a bus: the session's, or (a test's) one at an address.
+type	macos	Keychain	The user's keychain's generic passwords.
+type	windows	CredentialManager	The Credential Manager's generic credentials.

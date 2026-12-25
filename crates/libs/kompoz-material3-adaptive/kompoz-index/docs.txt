@@ -1,0 +1,330 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_material3_adaptive's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_material3_adaptive
+doc	layout::pane_adapted_value	AdaptStrategy	levitate	Levitating with `alignment`, `scrim` blocking the panes under it (`null`: none), resizable by `dragToResizeState` (`null`: not resizable; the pane's `AnimatedPane` shows its `dragToResizeHandle` then) (Compose's `AdaptStrategy.Levitate(…)`; 1.4 added the state, its old two-argument constructor is hidden there).
+doc	layout::pane_scaffold_directive	HingePolicy	AlwaysAvoid	Always avoid where hinges are.
+doc	layout::pane_motion	PaneMotion	AnimateBounds	Shown before and after: its bounds animate.
+doc	layout::pane	ThreePaneScaffoldPaneScope	AnimatedPane	The pane's content, animated with the scaffold (Compose's `ExtendedPaneScaffoldPaneScope.AnimatedPane`): shown while the pane isn't hidden, coming in by `enterTransition` and going out by `exitTransition` (by default the pane's motion's: sliding, expanding, fading as a modal), its bounds animated along `boundsAnimationSpec` while it stays shown; focus and accessibility only while it takes interaction; clipped to `shape`. A levitated pane casts a 15 dp shadow of `shape` and brings its scrim; when it has a drag-to-resize state (`AdaptStrategy.Levitate`'s), it shows `dragToResizeHandle` above its content, dragged and clicked to resize the pane (without a handle the whole pane drags and clicks to resize, without an indication). Of `modifier`, the preferred sizes, margins and graphics layers of properties go on the pane, the rest on its content. `content` is kept (its saveable state) while the pane is hidden. Composable.
+param	content	is kept (its saveable state) while the pane is hidden
+default	enterTransition	motionDataProvider.calculateDefaultEnterTransition(paneRole)
+default	exitTransition	motionDataProvider.calculateDefaultExitTransition(paneRole)
+default	boundsAnimationSpec	PaneMotionDefaults.AnimationSpec
+doc	layout::pane_motion	PaneMotionDefaults	AnimationSpec	The bounds' spring (Compose's `AnimationSpec`): damping 0.8, stiffness 380, to within 1 px.
+doc	layout::pane_scaffold_directive	HingePolicy	AvoidOccluding	Avoid only occluding hinges.
+doc	layout::pane_scaffold_directive	HingePolicy	AvoidSeparating	Avoid separating hinges (and occluding ones, which are separating too).
+doc	window_core	WindowSizeClass	BREAKPOINTS_V1	The recommended breakpoints for window size classes (Compose's `BREAKPOINTS_V1`: width 0, 600, 840 × height 0, 480, 900).
+doc	window_core	WindowSizeClass	BREAKPOINTS_V2	The recommended breakpoints including the Large (1200 dp) and Extra Large (1600 dp) widths (Compose's `BREAKPOINTS_V2`).
+doc	layout::levitated_pane_scrim	LevitatedPaneScrimDefaults	Color	Black at 32% (Compose's `Color`).
+doc	layout::pane_expansion_state	PaneExpansionStateKey	Default	The default key (Compose's `PaneExpansionStateKey.Default`, a private object equal only to itself): the same state whatever the scaffold's value.
+doc	layout::pane_scaffold_directive	PaneScaffoldDirective	Default	The default directive (Compose's `PaneScaffoldDirective.Default`): one pane, 360 by 420 dp preferred, no spacers, nothing excluded.
+doc	layout::pane_motion	PaneMotionDefaults	DelayedAnimationSpec	The same spring started a tenth of its duration later (Compose's `DelayedAnimationSpec`).
+doc	layout::pane_motion	PaneMotionDefaults	DelayedOffsetAnimationSpec	The delayed spring of an offset (Compose's `DelayedOffsetAnimationSpec`).
+doc	layout::pane_motion	PaneMotionDefaults	DelayedSizeAnimationSpec	The delayed spring of a size (Compose's `DelayedSizeAnimationSpec`).
+doc	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole	Detail	The detail pane: the primary pane.
+doc	layout::pane_scaffold_role	ThreePaneScaffoldRole	ENTRIES	Its values in order (Kotlin's `entries`).
+doc	layout::pane_motion	PaneMotion	EnterAsModal	Entering as a modal (fading in).
+doc	layout::pane_motion	PaneMotion	EnterFromLeft	Sliding in from the left.
+doc	layout::pane_motion	PaneMotion	EnterFromLeftDelayed	Sliding in from the left after a delay.
+doc	layout::pane_motion	PaneMotion	EnterFromRight	Sliding in from the right.
+doc	layout::pane_motion	PaneMotion	EnterFromRightDelayed	Sliding in from the right after a delay.
+doc	layout::pane_motion	PaneMotion	EnterWithExpand	Expanding in between shown panes.
+doc	layout::pane_motion	PaneMotionType	Entering	Hidden before, shown after.
+doc	layout::pane_motion	PaneMotionType	EnteringModal	Entering, levitated before or after.
+doc	layout::pane_motion	PaneMotion	ExitAsModal	Exiting as a modal (fading out).
+doc	layout::pane_motion	PaneMotion	ExitToLeft	Sliding out to the left.
+doc	layout::pane_motion	PaneMotion	ExitToRight	Sliding out to the right.
+doc	layout::pane_motion	PaneMotion	ExitWithShrink	Shrinking out between shown panes.
+doc	layout::pane_motion	PaneMotionType	Exiting	Shown before, hidden after.
+doc	layout::pane_motion	PaneMotionType	ExitingModal	Exiting, levitated before or after.
+doc	layout::pane_adapted_value	PaneAdaptedValue	Expanded	Displayed in its full width and height (Compose's `PaneAdaptedValue.Expanded`).
+doc	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole	Extra	The extra pane: the tertiary pane.
+doc	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole	Extra	The extra pane: the tertiary pane.
+doc	layout::pane_expansion_state	PaneExpansionAnchorOffsetDirection	FromEnd	From the end of the room.
+doc	layout::pane_expansion_state	PaneExpansionAnchorOffsetDirection	FromStart	From the start of the room.
+doc	window_core	WindowSizeClass	HEIGHT_DP_EXPANDED_LOWER_BOUND	A lower bound for a size class with Expanded height in dp.
+doc	window_core	WindowSizeClass	HEIGHT_DP_MEDIUM_LOWER_BOUND	A lower bound for a size class with Medium height in dp.
+doc	layout::pane_adapted_value	PaneAdaptedValue	Hidden	Hidden (Compose's `PaneAdaptedValue.Hidden`).
+doc	layout::pane_motion	PaneMotionType	Hidden	Hidden before and after.
+doc	layout::pane_adapted_value	AdaptStrategy	Hide	Hidden when it has to be adapted (Compose's `AdaptStrategy.Hide`, the default).
+doc	layout::pane_adapted_value	AdaptStrategy	Levitate	Levitated with `alignment` (over the other panes, like a pop-up or a sheet) when it is the current destination, hidden otherwise; `scrim` blocks the panes under it; `dragToResizeState` makes it resizable (Compose's class `AdaptStrategy.Levitate`; make it with `AdaptStrategy.Levitate`).
+param	scrim	blocks the panes under it
+param	dragToResizeState	makes it resizable (Compose's class `AdaptStrategy.Levitate`; make it with `AdaptStrategy.Levitate`)
+doc	layout::pane_adapted_value	PaneAdaptedValue	Levitated	Levitated over the other panes with `alignment` in the scaffold, `scrim` (if any) blocking the panes under it, resizable by dragging or clicking its handle when it has a `dragToResizeState` (Compose's class `PaneAdaptedValue.Levitated`; make it with `PaneAdaptedValue.Levitated`).
+doc	layout::levitated_pane_scrim		LevitatedPaneScrim	The scrim of a levitated pane (Compose's `LevitatedPaneScrim`): the whole room in `color`, taking the clicks (`onClick`; none of its own by default) so that the panes under it don't; out of accessibility once it has a click of its own (Compose's: the default no-op click keeps its semantics).
+default	onClick	LevitatedPaneScrimDefaults.onClickAction
+doc	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole	List	The list pane: the secondary pane.
+doc	layout::list_detail_pane_scaffold		ListDetailPaneScaffold	A list pane and its detail pane, side by side when there's room, one at a time otherwise (Compose's `ListDetailPaneScaffold(directive, value, …)`): a three-pane scaffold of `directive` at `value` — the detail pane primary, the list secondary (on its start), the optional `extraPane` tertiary (at the end) — filling the room it is given; the panes typically `AnimatedPane`s. With `paneExpansionDragHandle`, two expanded panes' split can be dragged (by `paneExpansionState`'s rules, else a state remembered for the value).
+doc	layout::list_detail_pane_scaffold		StateListDetailPaneScaffold	The same moved by `scaffoldState` (Compose's `ListDetailPaneScaffold(directive, scaffoldState, …)`): seeking along its transition (a predictive back gesture's) as it is moved.
+doc	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole	Main	The main pane: the primary pane.
+doc	navigation::navigable_scaffolds		NavigableListDetailPaneScaffold	A `ListDetailPaneScaffold` driven by `navigator`, back (and a predictive back gesture) navigating back by `defaultBackBehavior` (Compose's `NavigableListDetailPaneScaffold`).
+doc	navigation::navigable_scaffolds		NavigableSupportingPaneScaffold	A `SupportingPaneScaffold` driven by `navigator`, back navigating back by `defaultBackBehavior` (Compose's `NavigableSupportingPaneScaffold`).
+doc	layout::pane_scaffold_directive	HingePolicy	NeverAvoid	Never avoid any hinges, separating or not.
+doc	layout::pane_motion	PaneMotion	NoMotion	No motion.
+doc	layout::three_pane_motion	ThreePaneMotion	NoMotion	No pane moves (Compose's `ThreePaneMotion.NoMotion`).
+doc	layout::pane_expansion_state	PaneExpansionAnchor	Offset	An offset from the start or the end (Compose's abstract `PaneExpansionAnchor.Offset`).
+doc	layout::pane_motion	PaneMotionDefaults	OffsetAnimationSpec	The bounds' spring of an offset (Compose's `OffsetAnimationSpec`).
+doc	layout::pane_adapted_value	PaneAdaptedValue	levitated	A pane levitated with `alignment` in the scaffold, with `scrim` blocking the panes under it (`null`: no scrim; `LevitatedPaneScrim` is the default one), resizable by `dragToResizeState` (`null`: not resizable; see `rememberDragToResizeState`) (Compose's `PaneAdaptedValue.Levitated(…)`; 1.4 added the state, its old two-argument constructor is hidden there).
+doc	layout::pane_adapted_value	PaneAdaptedValue	reflowed	A pane reflowed to `reflowUnder`: displayed under that pane (Compose's `PaneAdaptedValue.Reflowed(…)`).
+doc	layout::pane_scaffold_directive		PaneScaffoldDirective	(Compose's secondary constructors leave `defaultPanePreferredHeight` out, or `shouldAutoFocusCurrentDestination` — `true` then: defaults here.)
+doc	navigation::three_pane_scaffold_navigator	BackNavigationBehavior	PopLatest	Back to the previous destination, whatever changes.
+doc	navigation::three_pane_scaffold_navigator	BackNavigationBehavior	PopUntilContentChange	Back to the latest destination of another content key, or whose scaffold value differs.
+doc	navigation::three_pane_scaffold_navigator	BackNavigationBehavior	PopUntilCurrentDestinationChange	Back to the latest destination of another pane.
+doc	navigation::three_pane_scaffold_navigator	BackNavigationBehavior	PopUntilScaffoldValueChange	Back to the latest destination whose scaffold value differs from the current one (what the user sees changes).
+doc	layout::pane_scaffold_role	ThreePaneScaffoldRole	Primary	The primary pane: the highest priority in layout adaptation, the screen's most important content (the details of a list-detail layout).
+doc	layout::pane_expansion_state	PaneExpansionAnchor	Proportion	The first pane's proportion of the room, from 0 to 1 (Compose's `PaneExpansionAnchor.Proportion`).
+doc	layout::pane_adapted_value	AdaptStrategy	Reflow	Reflowed under `reflowUnder` in a single-pane layout of more than one vertical partition, when it or that pane is the current destination, hidden otherwise (Compose's class `AdaptStrategy.Reflow`; make it with `AdaptStrategy.Reflow`).
+doc	layout::pane_adapted_value	PaneAdaptedValue	Reflowed	Reflowed under its `reflowUnder` pane (Compose's class `PaneAdaptedValue.Reflowed`; make it with `PaneAdaptedValue.Reflowed`).
+doc	layout::pane_scaffold_role	ThreePaneScaffoldRole	Secondary	The secondary pane: the second highest priority, the screen's supplementary content (the list of a list-detail layout).
+doc	layout::pane_motion	PaneMotionType	Shown	Shown before and after.
+doc	layout::pane_motion	PaneMotionDefaults	SizeAnimationSpec	The bounds' spring of a size (Compose's `SizeAnimationSpec`).
+doc	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole	Supporting	The supporting pane: the secondary pane.
+doc	layout::list_detail_pane_scaffold		StateSupportingPaneScaffold	The same moved by `scaffoldState` (Compose's `SupportingPaneScaffold(directive, scaffoldState, …)`).
+doc	layout::list_detail_pane_scaffold		SupportingPaneScaffold	A main pane and a supporting one, side by side when there's room (the supporting pane at the end), the supporting pane reflowed under the main one or shown alone otherwise (Compose's `SupportingPaneScaffold(directive, value, …)`): a three-pane scaffold — the main pane primary, the supporting secondary, the optional `extraPane` tertiary — filling the room it is given.
+doc	layout::pane_scaffold_role	ThreePaneScaffoldRole	Tertiary	The tertiary pane: the lowest priority, additional content usually shown only on the user's interaction.
+doc	navigation::navigable_scaffolds		ThreePaneScaffoldPredictiveBackHandler	Back navigating `navigator` back by `backBehavior` while it can (Compose's `ThreePaneScaffoldPredictiveBackHandler`): a predictive gesture seeks the scaffold back along its progress (eased, a tenth to a fifth of the way by the panes expanded), then navigates back; called off, it seeks back to where it was.
+doc	layout::pane_expansion_state	PaneExpansionStateKey	TwoPane	The key of two expanded panes (Compose's internal `TwoPaneExpansionStateKeyImpl`).
+doc	layout::pane_expansion_state	PaneExpansionState	Unspecified	The value of a width or an offset not set (Compose's `Unspecified`).
+doc	layout::pane_margins	PaneMargins	Unspecified	No margins (Compose's companion's `PaneMargins.Unspecified`): the pane's position isn't affected, its edges may touch the scaffold's.
+doc	layout::pane_motion	PaneMotionDefaults	VisibilityAnimationSpec	The visibility's spring (Compose's `VisibilityAnimationSpec`): damping 0.8, stiffness 380.
+doc	window_core	WindowSizeClass	WIDTH_DP_EXPANDED_LOWER_BOUND	A lower bound for a size class with Expanded width in dp.
+doc	window_core	WindowSizeClass	WIDTH_DP_EXTRA_LARGE_LOWER_BOUND	A lower bound for a size class width Extra Large width in dp.
+doc	window_core	WindowSizeClass	WIDTH_DP_LARGE_LOWER_BOUND	A lower bound for a size class with Large width in dp.
+doc	window_core	WindowSizeClass	WIDTH_DP_MEDIUM_LOWER_BOUND	A lower bound for a size class with Medium width in dp.
+doc	window_core		WindowSizeClass	Panics when either is negative (Kotlin's `require`).
+doc	window_core	WindowSizeClass	of_float	A convenience constructor that truncates to ints (Kotlin's secondary constructor).
+doc	layout::pane_adapted_value	AdaptStrategy	adapt	The adapted value (Compose's deprecated `adapt()`: always hidden).
+doc	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldDefaults	adapt_strategies	The panes' strategies, each hide by default (Compose's `adaptStrategies`).
+doc	layout::list_detail_pane_scaffold	SupportingPaneScaffoldDefaults	adapt_strategies	The panes' strategies: the supporting pane reflows under the main one by default, the others hide (Compose's `adaptStrategies`).
+doc	posture		all_horizontal_hinge_bounds	All horizontal hinges' bounds.
+doc	posture		all_vertical_hinge_bounds	All vertical hinges' bounds.
+doc	layout::pane_expansion_state	PaneExpansionState	animate_to	Animates the split to `anchor` (one of the state's anchors: panics if not, Kotlin's `require`), from `initialVelocity`, done when it is there (Compose's suspending `animateTo`); before it is measured it only becomes the current anchor.
+default	initialVelocity	0F
+doc	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState	animate_to	Animates it to `targetState` along `animationSpec` (none: the transition's own) (Compose's `animateTo`); not said to be a predictive back gesture's once done or cancelled.
+default	targetState	this.targetState
+doc	layout::pane_scaffold_role		as_any	It as `Any` (Kotlin's `as? ThreePaneScaffoldRole`).
+doc	layout::pane_scaffold_role	DynPaneScaffoldRole	as_three_pane	The role as a three-pane scaffold's, if it is one (Kotlin's `as? ThreePaneScaffoldRole`).
+doc	posture	HingeInfo	bounds	The bounds of the hinge in the relevant viewport.
+doc	layout::pane_motion		calculate_default_enter_transition	The default enter transition of the pane of `role` by its motion: sliding in from the left or right (delayed or not) from beside the panes in its way, expanding (and sliding) between shown panes, fading in as a modal; none otherwise.
+doc	layout::pane_motion		calculate_default_exit_transition	The default exit transition of the pane of `role` by its motion: sliding out to the left or right past the panes in its way, shrinking (and sliding) between shown panes, fading out as a modal; none otherwise.
+doc	layout::pane_scaffold_directive		calculate_pane_scaffold_directive	The recommended directive for the window (Compose's `calculatePaneScaffoldDirective`): one horizontal partition on compact and medium widths, two (24 dp apart) on expanded, three on larger ones (panes 412 dp, not 360); two vertical partitions (24 dp apart) in tabletop posture or on a single-partition window of expanded height; the vertical hinges the policy avoids excluded.
+doc	layout::pane_scaffold_directive		calculate_pane_scaffold_directive_with_two_panes_on_medium_width	The same with two horizontal partitions (24 dp apart) on medium widths too, and one vertical partition there unless in tabletop posture (Compose's `calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth`).
+doc	layout::three_pane_scaffold_value		calculate_three_pane_scaffold_value	The scaffold's value (Compose's `calculateThreePaneScaffoldValue`): the current destination (the history's last) is levitated if its strategy levitates; then by priority — the destinations from the most recent, then primary, secondary, tertiary — panes are expanded while there are horizontal partitions, a pane reflowing under an expanded (or expandable) pane in a single-pane layout of more vertical partitions is reflowed (once); the rest are hidden.
+doc	layout::three_pane_scaffold_value		calculate_three_pane_scaffold_value_of_destination	The scaffold's value for its current destination (Compose's `calculateThreePaneScaffoldValue(…, currentDestination, …)`): the destination history of it alone.
+doc	navigation::three_pane_scaffold_navigator		can_navigate_back	Whether going back is possible (see `ThreePaneScaffoldNavigator.canNavigateBackWith`).
+doc	navigation::three_pane_scaffold_navigator		can_navigate_back_with	Whether going back by `backNavigationBehavior` is possible.
+doc	layout::pane_expansion_state	PaneExpansionState	clear	Clears the width, the proportion and the dragged offset (Compose's `clear`): the anchor stays.
+doc	window_core	WindowSizeClass	compute	The recommended class for a window of these dp: each bound the largest of `BREAKPOINTS_V1`'s it reaches. Panics when either is negative (Kotlin's `IllegalArgumentException`).
+doc	window_core		compute_window_size_class	The largest class within (`widthDp`, `heightDp`), preferring width and breaking ties by the largest height; `WindowSizeClass(0, 0)` if none matches.
+doc	window_core		compute_window_size_class_of_float	The same of floats, truncated to ints.
+doc	window_core		compute_window_size_class_prefer_height	The largest class within (`widthDp`, `heightDp`), preferring height and breaking ties by the largest width; `WindowSizeClass(0, 0)` if none matches.
+doc	layout::pane_scaffold_directive	PaneScaffoldDirective	copy	A copy with the values given (Kotlin's `copy`). Compose's `copy` has no `shouldAutoFocusCurrentDestination` and makes its copy by the constructor without it: the copy's is `true` again (kept so: a directive turning it off is made by the constructor).
+default	maxHorizontalPartitions	this.maxHorizontalPartitions
+default	horizontalPartitionSpacerSize	this.horizontalPartitionSpacerSize
+default	maxVerticalPartitions	this.maxVerticalPartitions
+default	verticalPartitionSpacerSize	this.verticalPartitionSpacerSize
+default	defaultPanePreferredWidth	this.defaultPanePreferredWidth
+default	excludedBounds	this.excludedBounds
+default	defaultPanePreferredHeight	this.defaultPanePreferredHeight
+doc	layout::pane_motion		count	The number of panes.
+doc	layout::pane	AnimatedPaneScope	create	The scope of `animatedVisibilityScope` (Compose's `AnimatedPaneScope.create`).
+doc	layout::pane_expansion_state	PaneExpansionState	current_anchor	The anchor the split is at or settling on, if any (Compose's `currentAnchor`).
+doc	navigation::three_pane_scaffold_navigator		current_destination	The current destination, if any.
+doc	layout::three_pane_scaffold_state		current_state	The value it is at (the transition's current state).
+doc	window_adaptive_info		current_window_adaptive_info	The current window's adaptive info (Compose's `currentWindowAdaptiveInfo`, deprecated since 1.4 for `currentWindowAdaptiveInfoV2`): its size class from the window's size in dp — with the Large (1200 dp) and Extra Large (1600 dp) width classes only when `supportLargeAndXLargeWidth` — and its posture (on the desktop the default one, as Compose for desktop's: postures and hinges are Android's).
+doc	window_adaptive_info		current_window_adaptive_info_v2	The current window's adaptive info with the Large (1200 dp) and Extra Large (1600 dp) width classes (Compose's `currentWindowAdaptiveInfoV2`, the one to use since 1.4: `currentWindowAdaptiveInfo` with `supportLargeAndXLargeWidth`).
+doc	window_adaptive_info		current_window_dp_size	The current window's size in dp (Compose's `currentWindowDpSize`, deprecated since 1.4: "Going to be removed in the next version. Prefer LocalWindowInfo instead").
+doc	window_adaptive_info		current_window_size	The current window's size in pixels (Compose's `currentWindowSize`, deprecated since 1.4: "Prefer LocalWindowInfo instead"): `LocalWindowInfo`'s container size.
+doc	layout::pane_expansion_draggable_modifier	PaneExpansionState	default_drag_handle_semantics	A drag handle's default semantics (Compose's composable, deprecated `PaneExpansionState.defaultDragHandleSemantics()`: leaving the semantics out of `paneExpansionDraggable` gives them): the handle's description, the current anchor's as its state, and a click (labelled with it) animating to the next anchor, if there is one.
+doc	layout::pane_expansion_state	PaneExpansionAnchor	description	Its description, in the UI's language (Compose's composable `description`): "50 percent", "120 DPs from start", "120 DPs from end".
+doc	layout::pane_expansion_state	PaneExpansionAnchorOffset	direction	From where (Compose's `direction`).
+doc	layout::three_pane_scaffold_scope	ThreePaneScaffoldScope	focus_requester	The focus requester of each pane (Compose's `focusRequesters[role]`).
+doc	layout::pane_motion		for_each	`action` of each pane's role and data, left to right.
+param	action	of each pane's role and data, left to right
+doc	layout::three_pane_scaffold_value		for_each	`action` of each pane in the order.
+param	action	of each pane in the order
+doc	layout::three_pane_scaffold_value		for_each_indexed	`action` of each pane in the order, with its index.
+param	action	of each pane in the order, with its index
+doc	layout::three_pane_scaffold_value		for_each_indexed_reversed	`action` of each pane in the order, with its index, from the last.
+param	action	of each pane in the order, with its index, from the last
+doc	layout::pane_motion		for_each_reversed	`action` of each pane's role and data, right to left.
+param	action	of each pane's role and data, right to left
+doc	layout::pane_expansion_state	PaneExpansionAnchorOffset	from_end	An anchor `offset` from the end (Compose's `Offset.fromEnd`). Panics if negative (Kotlin's `require`).
+doc	layout::pane_expansion_state	PaneExpansionAnchorOffset	from_start	An anchor `offset` from the start (Compose's `Offset.fromStart`). Panics if negative (Kotlin's `require`).
+doc	layout::pane_adapted_value	ThreePaneScaffoldAdaptStrategies	get	The strategy of the pane of `role` (Kotlin's operator `get`).
+doc	layout::pane_motion		get	The motion data of the pane of `role` (Kotlin's operator `get(role)`).
+doc	layout::three_pane_motion	ThreePaneMotion	get	The motion of the pane of `role` (Kotlin's operator `get`).
+doc	layout::three_pane_scaffold_value		get	The adapted value of the pane of `role` (Kotlin's operator `get`).
+doc	layout::three_pane_scaffold_value	ThreePaneScaffoldHorizontalOrder	get	The pane at `index` (Kotlin's operator `get`); panics out of 0..3 (Kotlin's IndexOutOfBoundsException).
+doc	layout::pane_motion		get_at	The motion data of the pane at `index`, left to right (Kotlin's operator `get(index)`).
+doc	layout::pane_margins	PaneMargins	get_pane_bottom	The pane's bottom edge, the parent's bottom edge being `parentBottom` (Compose's `getPaneBottom`).
+doc	layout::pane_margins	PaneMargins	get_pane_left	The pane's left edge (Compose's `Placeable.PlacementScope.getPaneLeft`).
+doc	layout::pane_margins	PaneMargins	get_pane_right	The pane's right edge, the parent's right edge being `parentRight` (Compose's `getPaneRight`).
+doc	layout::pane_margins	PaneMargins	get_pane_top	The pane's top edge (Compose's `getPaneTop`).
+doc	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	get_ref	The value of the pane of `role` (Kotlin's operator `get`), by reference.
+doc	layout::pane_motion		get_role_at	The role of the pane at `index`, left to right.
+doc	posture	Posture	hinge_list	All hinges that are relevant to the posture.
+doc	layout::three_pane_scaffold_value		index_of	The index of `role` in the order (-1 if it isn't in it).
+doc	layout::pane_scaffold		is_animated_pane	Whether the pane is an `AnimatedPane`.
+doc	window_core	WindowSizeClass	is_at_least_breakpoint	Whether both bounds are at least the breakpoints. Order dependent: select from the largest breakpoints down.
+doc	navigation::three_pane_scaffold_navigator		is_destination_history_aware	Whether the scaffold's value is calculated of the whole history (else of the current destination alone).
+doc	posture	HingeInfo	is_flat	Whether the hinge is fully open and the window space presented to the user is flat.
+doc	window_core	WindowSizeClass	is_height_at_least_breakpoint	Whether `minHeightDp` is at least `heightDpBreakpoint`. Order dependent: select from the largest breakpoint down.
+doc	layout::pane_scaffold		is_interactable	Whether the pane takes the user's interaction (shown, and not under a levitated pane's scrim).
+doc	layout::pane_adapted_value	AdaptStrategy	is_levitate	Whether it levitates (Kotlin's `is AdaptStrategy.Levitate`).
+doc	layout::pane_adapted_value	PaneAdaptedValue	is_levitated	Whether it is levitated (Kotlin's `is PaneAdaptedValue.Levitated`).
+doc	posture	HingeInfo	is_occluding	Whether the hinge conceals part of the display.
+doc	layout::three_pane_scaffold_state		is_predictive_back_in_progress	Whether a predictive back gesture is moving it.
+doc	layout::pane_adapted_value	AdaptStrategy	is_reflow	Whether it reflows (Kotlin's `is AdaptStrategy.Reflow`).
+doc	layout::pane_adapted_value	PaneAdaptedValue	is_reflowed	Whether it is reflowed (Kotlin's `is PaneAdaptedValue.Reflowed`).
+doc	posture	HingeInfo	is_separating	Whether the hinge creates two logical display areas.
+doc	posture	Posture	is_tabletop	Whether the window is considered in tabletop mode: one half-opened horizontal hinge in its middle (users can hardly reach the area around it: keep the keyboard and controls in the bottom half).
+doc	layout::pane_expansion_state	PaneExpansionState	is_unspecified	Whether nothing is set: no width, no proportion, no dragged offset (Compose's `isUnspecified`).
+doc	posture	HingeInfo	is_vertical	Whether the hinge is vertical (separating the viewport into left and right) rather than horizontal.
+doc	window_core	WindowSizeClass	is_width_at_least_breakpoint	Whether `minWidthDp` is at least `widthDpBreakpoint`. Order dependent: select from the largest breakpoint down.
+doc	layout::three_pane_scaffold_scope	ThreePaneScaffoldScope	lookahead_scope	Its lookahead scope (Compose's `LookaheadScope by lookaheadScope`) as one to give a modifier.
+doc	window_core	WindowSizeClass	min_height_dp	The lower bound for the height of the size class in dp.
+doc	layout::pane_scaffold		min_touch_target_size	The least size to touch a drag handle by (`Dp.Unspecified`: none).
+doc	window_core	WindowSizeClass	min_width_dp	The lower bound for the width of the size class in dp.
+doc	layout::pane_motion	PaneMotionData	motion	The pane's motion of the current change of the scaffold's value.
+doc	layout::pane_scaffold		motion_data_provider	What the scaffold knows of its panes' motion.
+doc	layout::pane_scaffold		motion_progress	The current motion progress, 0 to 1 (1 when not moving).
+doc	layout::pane_scaffold_role	ThreePaneScaffoldRole	name	Its name (Kotlin's `name`).
+doc	navigation::three_pane_scaffold_navigator		navigate_back	Goes back (see `ThreePaneScaffoldNavigator.navigateBackWith`).
+doc	navigation::three_pane_scaffold_navigator		navigate_back_with	Goes back by `backNavigationBehavior` (the history emptied if it can't), animating the scaffold; whether it could.
+doc	navigation::three_pane_scaffold_navigator		navigate_to	Navigates to `pane` with `contentKey` (see `ThreePaneScaffoldNavigator.navigateToWith`).
+doc	navigation::three_pane_scaffold_navigator		navigate_to_with	Navigates to `pane` with `contentKey`, animating the scaffold there; done when it is there.
+doc	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState	new	A state at `initialScaffoldValue`.
+doc	window_core	WindowSizeClass	new	One of these lower bounds. Panics when either is negative (Kotlin's `require`).
+doc	posture		occluding_horizontal_hinge_bounds	The horizontal hinges' bounds that are occluding.
+doc	posture		occluding_vertical_hinge_bounds	The vertical hinges' bounds that are occluding.
+doc	layout::pane_expansion_state	PaneExpansionAnchorOffset	offset	The offset (Compose's `offset`).
+doc	layout::pane_adapted_value	AdaptStrategy	only_if	A levitating strategy levitating only when `condition` holds: else `Hide` — the pane is expanded if there's room, hidden otherwise (Compose's `Levitate.onlyIf`, composable there though it reads nothing of the composition: a plain function here). Of another strategy: it as it is.
+doc	layout::pane_adapted_value	AdaptStrategy	only_if_single_pane	A levitating strategy levitating only in a single-pane layout (Compose's `Levitate.onlyIfSinglePane`).
+doc	layout::pane_scaffold_role	ThreePaneScaffoldRole	ordinal	Its ordinal (Kotlin's `ordinal`).
+doc	layout::pane_motion	PaneMotionData	origin_position	The pane's position in the scaffold before the motion.
+doc	layout::pane_motion	PaneMotionData	origin_size	The pane's size before the motion.
+doc	layout::pane_scaffold		pane_expansion_draggable	`modifier` making its layout the drag handle of `state`: dragged (and clicked, by its semantics) to move the split, `minTouchTargetSize` at least to touch, `interactionSource` hearing the drags, `semanticsProperties` its semantics (Compose's `Modifier.paneExpansionDraggable`).
+doc	layout::pane_scaffold		pane_expansion_draggable_of	`modifier` making its layout the drag handle of `state` (Compose's `Modifier.paneExpansionDraggable`, its `semanticsProperties` defaulting to `null`).
+doc	layout::pane_expansion_state		pane_expansion_state_key	The key of the provider's state.
+doc	layout::pane_scaffold		pane_margins	`modifier` keeping the pane's edges inside `insets` (Compose's composable `Modifier.paneMargins(vararg insets)`, new in 1.4): `paneMarginsWithFixedMargins` of no fixed margins.
+doc	layout::pane_scaffold		pane_margins_with_fixed_margins	`modifier` keeping the pane's edges inside `fixedMargins` and `insets` — each edge at least that far from the scaffold's and inside the rulers' rectangles, as the scaffold places the pane (Compose's composable `Modifier.paneMargins(fixedMargins, vararg insets)`, new in 1.4): the margins in the density and layout direction where it is composed, as the pane's parent data.
+doc	layout::pane_scaffold		pane_motion	The pane's motion of the current change.
+doc	layout::pane_scaffold		pane_role	The pane's role.
+doc	navigation::three_pane_scaffold_navigator		peek_previous_scaffold_value	The value going back would give (see `ThreePaneScaffoldNavigator.peekPreviousScaffoldValueWith`).
+doc	navigation::three_pane_scaffold_navigator		peek_previous_scaffold_value_with	The scaffold's value going back by `backNavigationBehavior` would give (the current one if going back isn't possible).
+doc	layout::pane_scaffold		preferred_height	`modifier` with the pane's preferred height (Compose's `Modifier.preferredHeight(height)`), used when the pane is levitated or reflowed.
+doc	layout::pane_scaffold		preferred_height_proportion	`modifier` with the pane's preferred height as a proportion of the scaffold's (Compose's `Modifier.preferredHeight(proportion)`).
+param	modifier	with the pane's preferred height as a proportion of the scaffold's (Compose's `Modifier.preferredHeight(proportion)`)
+doc	layout::pane_scaffold		preferred_height_in_proportion	The preferred height as a proportion of the scaffold's.
+doc	layout::pane_scaffold		preferred_width	`modifier` with the pane's preferred width (Compose's `Modifier.preferredWidth(width)`): `Dp.Unspecified` for the scaffold's default; otherwise above 0 (Kotlin's `require`: panics).
+doc	layout::pane_scaffold		preferred_width_proportion	`modifier` with the pane's preferred width as a proportion of the scaffold's, 0 to 1 (Compose's `Modifier.preferredWidth(proportion)`).
+param	modifier	with the pane's preferred width as a proportion of the scaffold's, 0 to 1 (Compose's `Modifier.preferredWidth(proportion)`)
+doc	layout::pane_scaffold		preferred_width_in_proportion	The preferred width as a proportion of the scaffold's (NaN: none).
+doc	layout::three_pane_scaffold_state		progress_fraction	How far it is from the current value to the target, 0 to 1.
+doc	layout::drag_to_resize_state		remember_drag_to_resize_state	A drag-to-resize state remembered (and saved) for `dockedEdge` (Compose's composable `rememberDragToResizeState`): give it to an `AdaptStrategy.Levitate` and a `dragToResizeHandle` to the pane's `AnimatedPane`, and the levitated pane acts as a modal sheet: dragging its handle resizes it, clicking it goes through collapsed (`minSize`), partially expanded (its default or dragged size) and expanded (`maxSize`, at most the scaffold's size). `minSize` unspecified: the scaffold's default minimum; `maxSize` unspecified: no maximum but the scaffold's. Rounded in this density; the composition's coroutine scope animates it.
+param	minSize	unspecified: the scaffold's default minimum
+param	maxSize	unspecified: no maximum but the scaffold's
+doc	navigation::three_pane_scaffold_navigator		remember_list_detail_pane_scaffold_navigator	The list-detail scaffold's navigator, saved and restored with the UI's state (Compose's `rememberListDetailPaneScaffoldNavigator<T>`): of `scaffoldDirective` (by default the window's, `calculatePaneScaffoldDirective` of `currentWindowAdaptiveInfoV2` since 1.4: three panes on large widths) and `adaptStrategies`, its history `initialDestinationHistory` at first (the list pane).
+default	adaptStrategies	ListDetailPaneScaffoldDefaults.adaptStrategies()
+default	initialDestinationHistory	DefaultListDetailPaneHistory
+doc	navigation::three_pane_scaffold_navigator		remember_list_detail_pane_scaffold_navigator_of_any	The list-detail scaffold's navigator of content keys of any saveable kind (Compose's non-generic `rememberListDetailPaneScaffoldNavigator`, a navigator of `Any`: Kotlin's keys "storable in a Bundle" — here the `SavedValue`s the UI's state is saved as). (Kotlin's syntax calls the generic one for both overloads: its `rememberListDetailPaneScaffoldNavigator()` without a type argument takes the key type the navigator is used with, as Rust infers it; this one is Rust's name for the `Any` overload.)
+doc	layout::pane_expansion_state		remember_pane_expansion_state	A pane expansion state remembered (and saved with the UI's state) for `key` (Compose's `rememberPaneExpansionState(key, …)`): `anchors` its drags settle on, at `anchors[initial_anchored_index]` to start with (-1: none), settling on `anchoringAnimationSpec` after a `flingBehavior` fling; `consumeDragDelta` takes each drag's delta first and gives back what is left to drag the split by (the latest given is used). Each key has a state data of its own: the same state reads the data of the key it is given.
+param	consumeDragDelta	takes each drag's delta first and gives back what is left to drag the split by (the latest given is used)
+default	anchoringAnimationSpec	DefaultAnchoringAnimationSpec
+default	consumeDragDelta	PaneExpansionState.noOpConsumeDragDelta
+doc	layout::pane_expansion_state		remember_pane_expansion_state_of_key_provider	`rememberPaneExpansionState` for the key `keyProvider` gives (Compose's `rememberPaneExpansionState( keyProvider, …)`): a scaffold's value.
+default	anchoringAnimationSpec	DefaultAnchoringAnimationSpec
+default	consumeDragDelta	PaneExpansionState.noOpConsumeDragDelta
+doc	navigation::three_pane_scaffold_navigator		remember_supporting_pane_scaffold_navigator	The supporting pane scaffold's navigator, saved and restored with the UI's state (Compose's `rememberSupportingPaneScaffoldNavigator<T>`): its history the main pane at first.
+default	adaptStrategies	SupportingPaneScaffoldDefaults.adaptStrategies()
+default	initialDestinationHistory	DefaultSupportingPaneHistory
+doc	navigation::three_pane_scaffold_navigator		remember_supporting_pane_scaffold_navigator_of_any	The supporting pane scaffold's navigator of content keys of any saveable kind (Compose's non-generic `rememberSupportingPaneScaffoldNavigator`; see `rememberListDetailPaneScaffoldNavigatorOfAny` for its Kotlin syntax).
+doc	layout::pane_scaffold_role		role_eq	Whether it is the same role as `other` (Kotlin's `==` of two roles).
+doc	layout::pane_scaffold		saveable_state_holder	The holder of the panes' saveable state (Compose's `saveableStateHolder`): each pane's kept while it is hidden.
+doc	navigation::three_pane_scaffold_navigator		scaffold_directive	The directive the scaffold lays out by.
+doc	layout::three_pane_scaffold_scope	ThreePaneScaffoldPaneScope	scaffold_scope	Its scaffold's scope.
+doc	layout::pane_motion		scaffold_size	The scaffold's size.
+doc	navigation::three_pane_scaffold_navigator		scaffold_state	The state the scaffold is moved by.
+doc	layout::pane_scaffold		scaffold_state_transition	The current transition between the scaffold's values.
+doc	navigation::three_pane_scaffold_navigator		scaffold_value	The scaffold's value of the current destination history.
+doc	navigation::three_pane_scaffold_navigator		seek_back	Seeks back (see `ThreePaneScaffoldNavigator.seekBackWith`).
+default	fraction	1.0f
+doc	navigation::three_pane_scaffold_navigator		seek_back_with	Seeks the scaffold `fraction` of the way back (a predictive back gesture's progress); 0 goes back to the current value.
+doc	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState	seek_to	Puts it `fraction` of the way to `targetState` (Compose's `seekTo`), said to be a predictive back gesture's or not.
+default	targetState	this.targetState
+doc	posture		separating_horizontal_hinge_bounds	The horizontal hinges' bounds that are separating.
+doc	posture		separating_vertical_hinge_bounds	The vertical hinges' bounds that are separating.
+doc	layout::pane_expansion_state	PaneExpansionState	set_first_pane_proportion	Sets the first pane's proportion of the room, from 0 to 1, clearing a width, a dragged offset and the anchor (Compose's `setFirstPaneProportion`). Panics outside 0..1 (Kotlin's `require`).
+doc	layout::pane_expansion_state	PaneExpansionState	set_first_pane_width	Sets the first pane's width, in px, clearing a proportion, a dragged offset and the anchor (Compose's `setFirstPaneWidth`).
+doc	navigation::three_pane_scaffold_navigator		set_is_destination_history_aware	Sets `isDestinationHistoryAware`.
+doc	layout::three_pane_scaffold_value		size	The number of panes in the order (Compose's `size`).
+doc	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState	snap_to	Puts it at `targetState`, current and target, at once (Compose's `snapTo`).
+doc	layout::pane_motion	PaneMotionData	target_position	The pane's position in the scaffold after the motion.
+doc	layout::pane_motion	PaneMotionData	target_size	The pane's size after the motion.
+doc	layout::three_pane_scaffold_state		target_state	The value it is going to.
+doc	layout::pane_motion	PaneMotion	type_	Its kind (Compose's `type`).
+doc	layout::pane_motion	PaneMotionType	value	Its value (Compose's `value`).
+doc	window_core	WindowSizeClass	window_height_size_class	The `WindowHeightSizeClass` that corresponds to the height of the window.
+doc	window_core	WindowSizeClass	window_width_size_class	The `WindowWidthSizeClass` that corresponds to the width of the window.
+type	layout::drag_to_resize_state	DockedEdge	The edge a resizable pane is docked to (Compose's enum `DockedEdge`): whether it is resized horizontally (start, end) or vertically (top, bottom), and which way a drag grows it.
+type	layout::drag_to_resize_state	DragToResizeState	The size of a pane dragged to resize from the edge it is docked to (Compose's abstract class `DragToResizeState`, a `DraggableState`; made by `rememberDragToResizeState`, its members the scaffold's): its size within its range (at an end it is collapsed or expanded), its state, the size a measurement starts it at. A cheap handle: its clones are the same state, equal only to themselves.
+type	layout::levitated_pane_scrim	LevitatedPaneScrimDefaults	The levitated pane scrim's defaults (Compose's `LevitatedPaneScrimDefaults`).
+type	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldDefaults	The list-detail scaffold's defaults (Compose's `ListDetailPaneScaffoldDefaults`).
+type	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole	The list-detail scaffold's panes by their roles (Compose's object `ListDetailPaneScaffoldRole`).
+type	layout::list_detail_pane_scaffold	SupportingPaneScaffoldDefaults	The supporting pane scaffold's defaults (Compose's `SupportingPaneScaffoldDefaults`).
+type	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole	The supporting pane scaffold's panes by their roles (Compose's object `SupportingPaneScaffoldRole`).
+type	layout::pane	AnimatedPaneScope	The scope of an animated pane's content (Compose's sealed interface `AnimatedPaneScope`): an `AnimatedVisibilityScope` (reached through `Deref`).
+type	layout::pane_adapted_value	AdaptStrategy	How a pane is adapted when not all panes can be expanded (Compose's sealed interface `AdaptStrategy`).
+type	layout::pane_adapted_value	PaneAdaptedValue	The adapted state of a pane (Compose's sealed interface `PaneAdaptedValue`): whether a pane scaffold composes it and how.
+type	layout::pane_adapted_value	PaneScrim	A composable scrim of a levitated pane (Compose's `(@Composable () -> Unit)?`), compared by identity.
+type	layout::pane_adapted_value	ThreePaneScaffoldAdaptStrategies	How each pane of a three-pane scaffold is adapted (Compose's `ThreePaneScaffoldAdaptStrategies`): what `calculateThreePaneScaffoldValue` adapts the panes by. Equal by its three strategies.
+type	layout::pane_expansion_state	PaneExpansionAnchor	Where a drag of the split settles (Compose's sealed class `PaneExpansionAnchor`): a proportion of the room (`Proportion`), or an offset from its start or end (`Offset`, made by `PaneExpansionAnchor.Offset.fromStart` / `fromEnd`). Equal by its values; written as Kotlin's `toString`: `PaneExpansionAnchor(Proportion = 0.5)`, `PaneExpansionAnchor(Offset = 120.0.dp)`.
+type	layout::pane_expansion_state	PaneExpansionAnchorOffset	An offset anchor (Compose's `PaneExpansionAnchor.Offset` and its private `StartOffset` / `EndOffset`): an offset from the start or from the end of the room. Equal by both.
+type	layout::pane_expansion_state	PaneExpansionAnchorOffsetDirection	From where an offset anchor is (Compose's value class `PaneExpansionAnchor.Offset.Direction`).
+type	layout::pane_expansion_state	PaneExpansionState	The expansion of the first of two expanded panes (Compose's `PaneExpansionState`): by default none (the scaffold's widths), else a width (`setFirstPaneWidth`), a proportion (`setFirstPaneProportion`) or where a drag of the handle left the split — settling on the nearest of its anchors (or the next one the fling goes toward), animated (`animateTo`). A cheap handle: its clones are the same state, equal only to themselves.
+type	layout::pane_expansion_state	PaneExpansionStateKey	A key a pane expansion state is remembered and found by (Compose's sealed interface `PaneExpansionStateKey`): the default one (one state shared whatever the scaffold shows) or that of two expanded panes.
+type	layout::pane_expansion_state	PaneExpansionStateKeyProvider	What gives a `PaneExpansionStateKey` to remember and find a pane expansion state by (Compose's sealed interface `PaneExpansionStateKeyProvider`): a scaffold's value.
+type	layout::pane_margins	PaneMargins	Where a pane's edges may go (Compose's sealed interface `PaneMargins`): each edge from where the scaffold measured it and where the scaffold's edge is, while placing. `PaneMargins.Unspecified` leaves them where they were measured (a pane may touch the scaffold's edges); the others are made by `PaneScaffoldScope.paneMargins`. Kotlin's sealed interface with one private implementation is a struct here (none can be made but these two kinds); equal by identity, as Kotlin's classes without `equals`.
+type	layout::pane_motion	PaneMotion	A pane's motion between two scaffold values (Compose's sealed interface `PaneMotion` and its predefined motions; the custom motions Compose's sealed interface can't have either). Equal by identity of the predefined one, as Compose's objects.
+type	layout::pane_motion	PaneMotionData	What a pane scaffold knows of a pane's motion (Compose's `PaneMotionData`): its motion (observable), and where it was (origin) and is going (target) in the scaffold during the motion.
+type	layout::pane_motion	PaneMotionDefaults	The specs panes move with (Compose's `PaneMotionDefaults`): a spring of damping 0.8 and stiffness 380 for the bounds, a tenth of its duration later for the delayed ones, their offsets and sizes, the visibility's.
+type	layout::pane_motion	PaneMotionType	The kind of a pane's motion (Compose's value class `PaneMotion.Type`).
+type	layout::pane_motion	PaneScaffoldMotionDataProvider	What a pane scaffold knows of its panes' motion (Compose's sealed interface `PaneScaffoldMotionDataProvider`): the scaffold's size, and each pane's `PaneMotionData` by role or by its index left to right.
+type	layout::pane_motion	PaneScaffoldMotionDataProviderExt	The provider's panes one by one (Compose's inline `forEach` / `forEachReversed` extensions) and the motions it gives (Compose's `calculateDefaultEnterTransition` / `calculateDefaultExitTransition` extensions).
+type	layout::pane_scaffold	PaneScaffoldPaneScope	What a pane's scope knows of the pane (Compose's sealed interface `PaneScaffoldPaneScope`).
+type	layout::pane_scaffold	PaneScaffoldParentData	What a pane scaffold measures a pane by (Compose's sealed interface `PaneScaffoldParentData`).
+type	layout::pane_scaffold	PaneScaffoldScope	The scope of a pane scaffold's panes (Compose's sealed interface `PaneScaffoldScope`): a pane's preferred size and margins, the pane expansion drag handle's modifier, the holder of the panes' saveable state.
+type	layout::pane_scaffold	PaneScaffoldTransitionScope	The transition of a pane scaffold's values (Compose's sealed interface `PaneScaffoldTransitionScope`).
+type	layout::pane_scaffold	SemanticsProperties	A semantics block a drag handle's semantics are given by (Compose's `SemanticsPropertyReceiver.() -> Unit`).
+type	layout::pane_scaffold_directive	HingePolicy	How hinges are addressed in an adaptive layout (Compose's value class `HingePolicy`).
+type	layout::pane_scaffold_directive	PaneScaffoldDirective	What a pane scaffold lays out by (Compose's `PaneScaffoldDirective`): how many panes side by side (`maxHorizontalPartitions`) and the spacer between them, how many stacked (`maxVerticalPartitions`) and the spacer between those, a pane's default preferred width and height, and the bounds no pane is put over (hinges, in window coordinates), and whether the scaffold moves the focus onto the current destination's pane when it changes (`shouldAutoFocusCurrentDestination`, new in 1.4). Equal by its values but that last one (as Compose's `equals`, which leaves it out).
+type	layout::pane_scaffold_role	DynPaneScaffoldRole	A role a value holds (Compose's `PaneScaffoldRole` references): shared, compared by the role.
+type	layout::pane_scaffold_role	PaneScaffoldRole	The roles of panes in pane scaffold implementations (Compose's interface `PaneScaffoldRole`): what a scaffold indexes its panes and their adapted values by. `ThreePaneScaffoldRole` is the three-pane scaffolds'.
+type	layout::pane_scaffold_role	ThreePaneScaffoldRole	The panes of a three-pane scaffold (`ThreePaneScaffold` and the list-detail and supporting pane scaffolds made of it), by priority (Compose's enum `ThreePaneScaffoldRole`).
+type	layout::three_pane_motion	ThreePaneMotion	Each pane's motion of a three-pane scaffold (Compose's `ThreePaneMotion`). Equal by the three.
+type	layout::three_pane_motion	ThreePaneScaffoldMotionDataProvider	The three-pane scaffold's motion data (Compose's internal `ThreePaneScaffoldMotionDataProvider`, what its scopes' `motionDataProvider` is: public here as the scopes' associated type): each pane's, the scaffold's size, the order left to right, the predictive back scale.
+type	layout::three_pane_scaffold	ThreePaneDragHandle	The drag handle's content (Compose's `@Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit`).
+type	layout::three_pane_scaffold	ThreePanePane	A pane's content (Compose's `@Composable ThreePaneScaffoldPaneScope.() -> Unit`).
+type	layout::three_pane_scaffold_scope	ThreePaneScaffoldPaneScope	The scope of a three-pane scaffold's pane (Compose's sealed interface `ThreePaneScaffoldPaneScope`): its scaffold's (`ThreePaneScaffoldScope`, reached through `Deref`) and the pane's role, motion and whether it takes the user's interaction. A cheap handle: clones are the same scope.
+type	layout::three_pane_scaffold_scope	ThreePaneScaffoldScope	The scope of a three-pane scaffold (Compose's sealed interface `ThreePaneScaffoldScope`): the pane scaffold's scope (`PaneScaffoldScope`), the transition of its values (`PaneScaffoldTransitionScope`), its lookahead scope (it is one: `LookaheadScope`) and a focus requester for each pane (the scaffold asks for the focus of the current destination's). A cheap handle: clones are the same scope.
+type	layout::three_pane_scaffold_state	MutableThreePaneScaffoldState	A scaffold state an app moves itself (Compose's `MutableThreePaneScaffoldState`): from `initialScaffoldValue`, snapped, seeked or animated to another value (one move at a time: a new one cancels the running one). A cheap handle: clones are the same state.
+type	layout::three_pane_scaffold_state	ThreePaneScaffoldState	The state of a three-pane scaffold (Compose's sealed class `ThreePaneScaffoldState`): the value it is at, the one it is going to, how far it is between them, whether a predictive back gesture moves it. `MutableThreePaneScaffoldState` is the one an app moves; a navigator gives one too.
+type	layout::three_pane_scaffold_value	PaneScaffoldHorizontalOrder	The horizontal order of a pane scaffold's panes, a 1-to-1 mapping of its roles to their indices (Compose's sealed interface `PaneScaffoldHorizontalOrder<Role>`).
+type	layout::three_pane_scaffold_value	PaneScaffoldValue	The adapted values of a pane scaffold's panes (Compose's sealed interface `PaneScaffoldValue<Role>`).
+type	layout::three_pane_scaffold_value	ThreePaneScaffoldDestinationItem	A navigation destination of a three-pane scaffold (Compose's `ThreePaneScaffoldDestinationItem<T>`): its pane and the key of its content, if any (a value saved with the navigator's state: `Saveable`). Equal by both.
+type	layout::three_pane_scaffold_value	ThreePaneScaffoldHorizontalOrder	The horizontal order of a three-pane scaffold's panes from start to end (Compose's `ThreePaneScaffoldHorizontalOrder`). Equal by its panes.
+type	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	A three-pane scaffold's value (Compose's `ThreePaneScaffoldValue`): each pane's adapted value, and the role of the current destination it was calculated for (if any). Equal by the three values.
+type	layout::three_pane_scaffold_value	TwoPaneExpansionStateKeyImpl	The key of two expanded panes' expansion state (Compose's internal `TwoPaneExpansionStateKeyImpl`).
+type	navigation::three_pane_scaffold_navigator	BackNavigationBehavior	How far back navigation goes (Compose's value class `BackNavigationBehavior`).
+type	navigation::three_pane_scaffold_navigator	DynThreePaneScaffoldNavigator	A navigator as the trait object it is shared as (what `ThreePaneScaffoldNavigatorExt` is implemented for).
+type	navigation::three_pane_scaffold_navigator	NavigatorContentKey	What a content key of a navigator's destinations is: a value saved with the UI's state (Compose's "storable in a Bundle"), held in snapshot state.
+type	navigation::three_pane_scaffold_navigator	ThreePaneScaffoldNavigator	The navigator of a three-pane scaffold (Compose's interface `ThreePaneScaffoldNavigator<T>`): the directive and state the scaffold lays out by, its value (of the destination history), the history it navigates to and back in. `rememberListDetailPaneScaffoldNavigator` and `rememberSupportingPaneScaffoldNavigator` make the default one.
+type	posture	HingeInfo	A hinge relevant to a `Posture` (Compose's `HingeInfo`). Equal by its values.
+type	posture	Posture	What a foldable's posture tells a layout (Compose's adaptive `Posture`): whether the window is in tabletop mode (one half-opened horizontal hinge across its middle) and the hinges relevant to it, their bounds in window coordinates. `currentWindowAdaptiveInfo` gives the window's; on the desktop it is always the default (no hinges, not tabletop), as Compose for desktop's. Equal by its values.
+type	posture	PostureHingeBounds	The bounds of a posture's hinges by kind (Compose's extension properties of `Posture`).
+type	window_adaptive_info	WindowAdaptiveInfo	What a layout adapts to (Compose's `WindowAdaptiveInfo`): the window's size class and its posture. Equal by both.
+type	window_core	WindowHeightSizeClass	A height bucket of the window (window-core's deprecated `WindowHeightSizeClass`): compact (< 480 dp), medium (< 900 dp), expanded.
+type	window_core	WindowSizeClass	Breakpoints for a viewport (window-core's `WindowSizeClass`): the lower bounds of its width and height buckets, in dp. Lay out by these, not by exact sizes; check them from the largest breakpoint down (`isWidthAtLeastBreakpoint` and the others are order dependent, a smaller class matching every larger breakpoint's check too). Equal by its two bounds.
+type	window_core	WindowSizeClassSelectors	Choosing the class of a set for a window's size (window-core's `WindowSizeClassSelectors`, Kotlin's extension functions of `Set<WindowSizeClass>`).
+type	window_core	WindowWidthSizeClass	A width bucket of the window (window-core's deprecated `WindowWidthSizeClass`): compact (< 600 dp), medium (< 840 dp), expanded. Kotlin's class of a private raw value, its companion's values the associated consts.

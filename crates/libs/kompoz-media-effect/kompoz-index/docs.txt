@@ -1,0 +1,85 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_media_effect's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_media_effect
+doc	color		Brightness	Media3's `Brightness`: −1 (black) to 1 (white), 0 as it is: added to each value.
+doc	color		Contrast	Media3's `Contrast`: −1 (flat grey) to 1 (as much as there is), 0 as it is.
+doc	overlay	BitmapSource	Dynamic	The picture at each frame's presentation time (µs); none: nothing at that time.
+doc	overlay	TextSource	Dynamic	The text at each frame's presentation time (µs); empty: nothing at that time.
+doc	geometry	Presentation	LAYOUT_SCALE_TO_FIT	Media3's `Presentation.LAYOUT_SCALE_TO_FIT`.
+doc	geometry	Presentation	LAYOUT_SCALE_TO_FIT_WITH_CROP	Media3's `Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP`.
+doc	geometry	Presentation	LAYOUT_STRETCH_TO_FIT	Media3's `Presentation.LAYOUT_STRETCH_TO_FIT`.
+doc	geometry	Presentation	create_for_aspect_ratio	The frame made `aspectRatio` (width / height) wide, fitted by `layout`, as big as it was otherwise.
+doc	geometry	Presentation	create_for_height	The frame `height` px high, its width in proportion.
+doc	geometry	Presentation	create_for_short_side	The frame's shorter side `shortSide` px, the other in proportion.
+doc	geometry	Presentation	create_for_width_and_height	The frame `width` × `height` px, fitted by `layout`.
+doc	color	RgbFilter	create_grayscale_filter	Each pixel its BT.709 luma.
+doc	color	RgbFilter	create_inverted_filter	Each value 1 − itself.
+doc	geometry	PresentationLayout	ScaleToFit	All of the frame shown, black bars where it doesn't fill (Media3's `LAYOUT_SCALE_TO_FIT`).
+doc	geometry	PresentationLayout	ScaleToFitWithCrop	Filling the size, what goes past it cut (`LAYOUT_SCALE_TO_FIT_WITH_CROP`).
+doc	color	SingleColorLut	create_from_cube	From a cube of ARGB colours indexed `[red][green][blue]` (as Media3 takes it), each side as long.
+doc	geometry	PresentationLayout	StretchToFit	Stretched to the size (`LAYOUT_STRETCH_TO_FIT`).
+doc	overlay		TEXT_SIZE_PIXELS	The default size of overlay text (Media3's `TextOverlay.TEXT_SIZE_PIXELS`).
+doc	color		bake_look	`steps` composed into one look (none: no step, and `hdr` keeps HDR — nothing to do), with what it does with HDR.
+doc	geometry	Affine	bounds	The bounds of a `w` × `h` rectangle from 0, 0 mapped: left, top, right, bottom.
+doc		Effect	color	The colour step it is, if it changes colours.
+doc	overlay	BitmapOverlay	create_dynamic_bitmap_overlay	A picture that changes with the frame's time (Media3's `BitmapOverlay` subclass overriding `getBitmap`).
+doc	overlay	TextOverlay	create_dynamic_text_overlay	Text that changes with the frame's time (Media3's `TextOverlay` subclass overriding `getText`).
+doc	color	SingleColorLut	create_from_cube_file	From a `.cube` file.
+doc	color	SingleColorLut	create_from_cube_text	From a `.cube` file's text (Adobe/Resolve: `LUT_3D_SIZE`, red fastest; a 1D table made a 3D one).
+doc		VideoEffects	draw	Draws `frame` (the input, shown at `plan.input`'s size) through `plan`'s geometry and the overlays showing at `tUs` into `ctx`, the output's pixels mapped by `place` (the identity: the output's own pixels from 0, 0). The output's frame is filled black first where `background` (what the frame doesn't cover: Presentation's bars).
+doc	color	SingleColorLut	from_lut	A table already read.
+doc		Effect	geometry	The geometry step it makes of a `w` × `h` frame at `tUs`, if it moves pixels.
+doc		VideoEffects	has_overlays_at	Whether any overlay shows at `tUs`.
+doc	color		hsl_to_rgb	Hue (0..1), saturation and lightness to RGB.
+doc	geometry	FramePlan	identity	No step: the frame as it is.
+doc	geometry	Affine	invert	Its inverse (the identity for a transform that has none).
+doc	geometry	FramePlan	is_axis_aligned	Whether every step only scales and moves (no turn, no cut past a later frame): the input drawn once into the output's frame, no clip but the output's.
+doc		VideoEffects	look	The colour effects as one look (none: none, and HDR kept).
+doc	color		look_size	The size of a look's table: 33³, or a LUT's own where it is finer (at most 65).
+doc	color	RgbMatrix	new	A matrix of an app's own (column-major).
+doc	geometry	MatrixTransformation	new	The frame's size kept, `matrix` at each time.
+doc	geometry	FramePlan	output_size	The output's size (px).
+doc	geometry		pixels_to_ndc	The transform from a `w` × `h` frame's pixels (y down) to its normalized device coordinates (−1..1, y up), what Media3's matrices act on.
+doc	overlay	StaticOverlaySettings	placement	The transform from an overlay of `size` (px) to the frame's pixels (`frame`: its size).
+doc		VideoEffects	plan	The frame's geometry through the chain for an input `w` × `h` (px, as shown) at `tUs`.
+doc	color		rgb_to_hsl	RGB (0..1) to hue (0..1), saturation and lightness.
+doc	geometry	Affine	rotate	A turn by `degrees` counter-clockwise as seen (y down: the y axis points down the screen).
+doc	overlay	TextureOverlay	shows_at	Whether it shows at `presentationTimeUs`.
+doc		OverlayText	system	Over the system's fonts.
+doc	geometry	Affine	then	`self`, then `next`.
+doc	geometry	Affine	to_matrix	As Compose's 4×4 `Matrix` (a point a row times it).
+doc	geometry	FramePlan	transform	The whole transform from the input's pixels to the output's.
+doc		OverlayText	with	Over `resolver`'s fonts.
+doc	geometry	MatrixTransformation	with_size	The frame `configure` says (from the size it is given), `matrix` at each time.
+doc	overlay	TextOverlay	with_style	The same in `style` (colour, size, font, weight, shadow, background…).
+doc	overlay	TextureOverlay	with_time_range	Shown only from `startUs` to `endUs` (µs of the output: KompozR's, for Media3's time-dependent overlays).
+type		Effect	One video effect (Media3's interface `Effect`): `vec![Presentation.createForHeight(720).into(), …]`. Kotlin's syntax converts each effect class to it where an `Effect` is taken (`listOf<Effect>(HslAdjustment…, …)`).
+type		OverlayText	What draws overlay text: a measurer over the thread's fonts (made once per thread that draws).
+type		VideoEffects	A chain of video effects ready to draw: its colour effects baked once into a look (for each HDR handling asked).
+type	color	ColorStep	One colour effect, as a chain bakes it.
+type	color	HslAdjustment	Media3's `HslAdjustment`: the hue turned by degrees, the saturation and lightness moved by −100..100 (added to their 0..1 values as hundredths, clamped).
+type	color	HslAdjustmentBuilder	Media3's `HslAdjustment.Builder`.
+type	color	RgbAdjustment	Media3's `RgbAdjustment` (its `Builder`): red, green and blue scaled.
+type	color	RgbAdjustmentBuilder	Media3's `RgbAdjustment.Builder`.
+type	color	RgbFilter	Media3's `RgbFilter`: grey scale, inverted.
+type	color	RgbMatrix	Media3's `RgbMatrix`: a 4×4 matrix (column-major, OpenGL's order) applied to each pixel's `(r, g, b, 1)`.
+type	color	SingleColorLut	Media3's `SingleColorLut`: a 3D LUT (a `.cube` file's, or a cube of colours).
+type	geometry	Affine	A 2D affine transform of points: `x' = a·x + c·y + e`, `y' = b·x + d·y + f` (Android's and Compose's order of the six values: `[a, b, c, d, e, f]`).
+type	geometry	Crop	Media3's `Crop`: the part of the frame between `left` and `right`, `bottom` and `top` in normalized device coordinates (−1..1, y up), as big as it is.
+type	geometry	FramePlan	A frame's geometry through a chain of effects: the input's size, each step, and the output's size.
+type	geometry	GeometryStep	One step of a frame's geometry: the size it gives (px) and where it puts the pixels of the frame it is given.
+type	geometry	MatrixTransformation	A transformation of an app's own (Media3's `MatrixTransformation`): the size of the frame it gives for the size it is given (none: the same), and the matrix at each presentation time (µs) from the input's normalized device coordinates (−1..1, y up) to the output's.
+type	geometry	Presentation	Media3's `Presentation`: the frame given a size (a height, a width and height, an aspect ratio, a short side), fitted as its layout says.
+type	geometry	PresentationLayout	How `Presentation` fits the frame into the size it asks for.
+type	geometry	ScaleAndRotateTransformation	Media3's `ScaleAndRotateTransformation`: the frame scaled (`scaleX`, `scaleY`) then turned `rotationDegrees` counter-clockwise about its centre; the frame it gives is as big as what that covers.
+type	geometry	ScaleAndRotateTransformationBuilder	Media3's `ScaleAndRotateTransformation.Builder`.
+type	overlay	BitmapOverlay	Media3's `BitmapOverlay`: a picture (its pixels the frame's at scale 1).
+type	overlay	BitmapSource	What a `BitmapOverlay` shows.
+type	overlay	OverlayEffect	Media3's `OverlayEffect`: overlays drawn in order over the frame.
+type	overlay	OverlayKind	A `TextureOverlay`'s content.
+type	overlay	StaticOverlaySettings	Media3's `StaticOverlaySettings`: where an overlay goes and how.
+type	overlay	StaticOverlaySettingsBuilder	Media3's `StaticOverlaySettings.Builder`.
+type	overlay	TextOverlay	Media3's `TextOverlay`: text, laid out in `style` (its font size in pixels of the frame: a `TextUnit` in sp is taken at a density of 1; Media3's 100 px where the style says none), white unless the style says a colour.
+type	overlay	TextSource	What a `TextOverlay` shows.
+type	overlay	TextureOverlay	Media3's `TextureOverlay`: a text or a picture, shown from `startUs` (inclusive) to `endUs` (exclusive) of the output's time where given.

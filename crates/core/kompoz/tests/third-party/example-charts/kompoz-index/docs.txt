@@ -1,0 +1,13 @@
+kompoz-docs-index 1.0
+# example-charts' documentation for the editors: what kompoz-lsp shows of its items in a hover, a completion and
+# signature help, for a Kotlin reader (Kotlin's names). Written by hand, as a library that isn't KompozR's own writes
+# it; `kompoz index check` checks it (here: `cargo xtask kotlin-index --check`). The format: KompozR's
+# crates/core/kompoz-api-index/src/docs.rs.
+crate	example_charts
+doc	chart		LineChart	A line chart of `points`: what it shows is its label, the number of its points, its grid's step and its style (a text: the tests read it).
+param	points	the values charted, in order
+# (the default Kotlin shows: `kotlin.txt` has the Rust one, a struct's literal)
+default	style	ChartStyle()
+doc	chart		Badge	The chart's badge: a count beside a chart's title (Material 3 has a `Badge` too: a Kotlin file means this one by its import, `import com.example.charts.Badge`).
+doc	chart		nice_step	The step between a chart's grid lines for values spanning `range`: 1, 2 or 5 times a power of ten, about five lines.
+type	chart	ChartStyle	How a chart is drawn: its line's width and its axis.

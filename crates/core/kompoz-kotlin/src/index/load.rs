@@ -7,7 +7,8 @@
 use super::*;
 use kompoz_api_index::fragment::{self, Field, Record};
 use kompoz_api_index::{discover, packages, unescape};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// The merged index.
@@ -55,8 +56,48 @@ pub struct Index {
     pub icon_core: Vec<(&'static str, &'static str)>,
     /// The crates whose fragments were read, sorted.
     pub crates: Vec<&'static str>,
+    /// (stage 20) Each library's documentation for the editors (`kompoz-index/docs.txt` beside its fragment), read
+    /// when a tool first asks for one of its items' ([`Index::docs`]); a build never reads it.
+    pub docs: Vec<CrateDocs>,
+    /// (stage 20) The items by (owner, Rust name), made when first asked for ([`Index::item_of`]).
+    by_owner: OnceLock<HashMap<(&'static str, &'static str), usize>>,
     /// What went wrong finding or reading the fragments.
     pub errors: Vec<String>,
+}
+
+/// (stage 20) Where a library's documentation for the editors is, and what was read of it (kompoz-api-index's
+/// `docs`): nothing until a tool asks ([`Index::docs`]).
+#[derive(Debug)]
+pub struct CrateDocs {
+    pub krate: &'static str,
+    /// The package's directory (its `kompoz-index/` holds the file).
+    pub dir: PathBuf,
+    read: OnceLock<Option<kompoz_api_index::docs::Docs>>,
+}
+
+impl CrateDocs {
+    pub fn new(krate: &'static str, dir: PathBuf) -> CrateDocs {
+        CrateDocs { krate, dir, read: OnceLock::new() }
+    }
+
+    /// The crate's documentation given (a tool's or a test's own, not read from the package).
+    pub fn given(krate: &'static str, docs: kompoz_api_index::docs::Docs) -> CrateDocs {
+        let read = OnceLock::new();
+        let _ = read.set(Some(docs));
+        CrateDocs { krate, dir: PathBuf::new(), read }
+    }
+
+    /// The file read (once): none where the package has none, or it doesn't read (a newer major's: left out, as the
+    /// editor can show the items without it).
+    pub fn get(&self) -> Option<&kompoz_api_index::docs::Docs> {
+        self.read
+            .get_or_init(|| {
+                let path = self.dir.join(kompoz_api_index::DIR).join(kompoz_api_index::DOCS);
+                let text = std::fs::read_to_string(path).ok()?;
+                kompoz_api_index::docs::read(&text, kompoz_api_index::docs::Mode::Reader).ok()
+            })
+            .as_ref()
+    }
 }
 
 /// A crate of a library: of the umbrella's (`kompoz_media_player` of `media`), or (stage 20) a third party's library
@@ -213,6 +254,28 @@ struct Pending {
 }
 
 impl Index {
+    /// (stage 20) The documentation of the crate `krate` for the editors, read when first asked for (none where its
+    /// package has none).
+    pub fn docs(&self, krate: &str) -> Option<&kompoz_api_index::docs::Docs> {
+        self.docs.iter().find(|d| d.krate == krate)?.get()
+    }
+
+    /// (stage 20) The item `rust` of the type `owner` (empty: a free item, not a trait's method), by a table made when
+    /// first asked for: what a Rust path a default or a documentation names is in Kotlin.
+    pub fn item_of(&self, owner: &str, rust: &str) -> Option<&Item> {
+        let map = self.by_owner.get_or_init(|| {
+            let mut map = HashMap::new();
+            for (n, i) in self.items.iter().enumerate() {
+                if i.kind == Kind::Overload || (i.owner.is_empty() && !i.via.is_empty()) {
+                    continue;
+                }
+                map.entry((i.owner, i.rust)).or_insert(n);
+            }
+            map
+        });
+        map.get(&(owner, rust)).map(|n| &self.items[*n])
+    }
+
     /// The fragments the crate being compiled sees (kompoz-api-index's `discover::current`); with the feature
     /// `workspace-index` (KompozR's own tests and tools), every fragment of the workspace this crate is in.
     pub fn current() -> Index {
@@ -280,8 +343,15 @@ impl Index {
                 let Some(path) = p.fragment(file) else { continue };
                 let Some(text) = text_of(&path, &mut ix) else { continue };
                 let added = if umbrella { ix.add_umbrella(text) } else { ix.add_library(text, &p.package) };
-                if let Err(e) = added {
-                    ix.errors.push(format!("{}: {e}", path.display()));
+                match added {
+                    // ((stage 20) where its documentation is, read only when a tool asks)
+                    Ok(()) if !umbrella => {
+                        if let Some(krate) = ix.crates.last() {
+                            ix.docs.push(CrateDocs::new(krate, p.dir.clone()));
+                        }
+                    }
+                    Ok(()) => {}
+                    Err(e) => ix.errors.push(format!("{}: {e}", path.display())),
                 }
             }
         }
