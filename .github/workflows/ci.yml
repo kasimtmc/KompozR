@@ -1692,25 +1692,36 @@ jobs:
 
   # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal, its API validation on everything drawn
   # (MTL_DEBUG_LAYER=1: an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the
-  # device): first the workspace's tests (the affected packages and those the steps below test, the whole workspace
-  # on a full run) — kompoz-gpu's against the same goldens as lavapipe's, strictly (the renderer's y-up clip space
-  # runs here), the app core and the Counters and the showcase on the headless platform (Metal drawing only into the
-  # kept frame; the showcase's sections and its pictures against its approved ones, its text in the showcase's fonts
-  # alone through KOMPOZ_FONTS, as CoreText's aren't narrowed), the media player on AVFoundation, the media controls
-  # on Now Playing —, then the macOS platform in real windows on the runner's display (its own tests, the Counter's
-  # and the showcase's window shots against their headless runs', the Counter by CI's script). Each step runs
-  # whether those before failed or not (each tells something of its own); the pictures that differ are kept.
-  # (stage 20) Every step builds one selection, the job's CARGO_ARGS: cargo builds the workspace's crates once, with
-  # one set of features. Each step naming its own package (`-p kompoz-gpu`, `-p showcase --test headless`) built them
-  # again with that package's features (about 60 minutes of the job), and with a restored cache a later step's
-  # doctests found a crate of another step's build (E0463).
-  macos:
+  # device), in two jobs side by side on four runners (stage 20: one job took about 2 hours, run 51777358568: its
+  # build 42 minutes, the workspace's tests 64, the real windows 15): macos-tests, the workspace's tests in three
+  # shards; macos-display, the macOS platform in real windows on the runner's display. Each step runs whether those
+  # before failed or not (each tells something of its own); the pictures that differ are kept.
+  # The workspace's tests (the affected packages and the job's own, the whole workspace on a full run), in three
+  # shards of about the same length, each building only what it tests (one cargo selection: building it first and
+  # testing it after built the workspace's crates twice, the tests' selection another time): `showcase`, the
+  # showcase's (its sections and its pictures against its approved ones on the headless platform, Metal drawing only
+  # into the kept frame, its text in the showcase's fonts alone through KOMPOZ_FONTS, as CoreText's aren't narrowed);
+  # `core`, the umbrella's, the renderer's and the Kotlin syntax's (kompoz's compile-fail tests; kompoz-gpu's against
+  # the same goldens as lavapipe's, strictly: the renderer's y-up clip space runs here; kompoz-kotlin's goldens, the
+  # language server's previews); `rest`, every other package's — kompoz-video's, kompoz-platform's app core and its
+  # macOS unit tests (its keys, its input methods' replacement ranges, what NSAccessibility says of the semantics
+  # tree — roles, values, actions, notifications — and that its names are AppKit's constants', what a tray icon's
+  # click does, a notification's AppleScript), the video surface's pictures, the Counters (the Kotlin Counter drawing
+  # the Rust Counter's pixels), the media player on AVFoundation, the media controls on Now Playing, the exports on
+  # VideoToolbox, the keychain's secrets.
+  macos-tests:
+    name: macos-tests (${{ matrix.shard }})
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos')
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-tests')
     runs-on: macos-latest
-    timeout-minutes: 240
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [showcase, core, rest]
     env:
-      # (the affected packages and those the steps below test; `--workspace` with them on a full run)
+      # (the affected packages and the packages the job always tests; `--workspace` with them on a full run: each
+      # shard takes its own of them below)
       CARGO_ARGS: >-
         ${{ needs.changes.outputs.cargo-args }} -p kompoz-gpu -p kompoz-video -p kompoz-platform -p kompoz-media-player
         -p counter -p counter-kotlin -p showcase -p kompoz-media -p kompoz-media-control -p kompoz-webview -p kompoz-filekit
@@ -1718,31 +1729,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build $CARGO_ARGS --all-targets
-      # The workspace's tests, Metal validated: kompoz-gpu's against tests/golden, kompoz-video's, kompoz-platform's
-      # app core and its macOS unit tests (its keys, its input methods' replacement ranges, what NSAccessibility says
-      # of the semantics tree — roles, values, actions, notifications — and that its names are AppKit's constants',
-      # what a tray icon's click does, a notification's AppleScript), the video surface's pictures, the Kotlin
-      # Counter drawing the Rust Counter's pixels, the showcase headless; (stage 17) the media player on AVFoundation
-      # for real, the bundled fixtures (tests/media/): playback, exact and key-frame seeks, a turned picture, tracks
-      # and subtitle cues, the end, loops, speed, a playlist going on gaplessly in the queue player, errors in their
-      # kinds, HTTP headers, thumbnails, release; (stage 17 V6a) HLS natively, DASH and Smooth Streaming through the
-      # bridge (played, variants, subtitles, a live window, DASH events, downloads stored and played offline); (stage
-      # 17 V6d) pictures' shapes (an anamorphic clip, variants of three shapes chosen and adapted), players of other
-      # servers not waiting for each other; (stage 17 V6b) the system's media controls: Now Playing told a track and
-      # its state, read back from MPNowPlayingInfoCenter, the remote commands on while listening and off after stop;
-      # (stage 20) the media transformer's exports on AVFoundation for real (kompoz-media's platform_export, required
-      # here): the bundled clip trimmed and exported to H.264 and AAC in MP4 by VideoToolbox and AudioToolbox through
-      # an AVAssetWriter, then to HEVC, each output checked by its boxes and decoded again; the probe against the
-      # encoders found.
-      # (stage 20) The keychain kompoz-secrets' test keeps its secrets in: one of the job's own (a file keychain in the
-      # runner's temp folder, its password random and masked), unlocked, set never to lock (no timeout, not on sleep),
-      # the user's default keychain (where SecItemAdd adds) and first in the search list, the login keychain after it;
-      # the test may not skip (KOMPOZ_KEYCHAIN_REQUIRED). The runner's login keychain refused writes now and then with
-      # "UNIX[Input/output error] (100005)" (runs 51219302599 and 51363188173, attempt 1 each, green on rerun): the
-      # backend now tries such an I/O error again, and the test no longer depends on the state of the login keychain
-      # the runner's image and its daemons share. Put back after the tests.
+        with:
+          key: macos-tests-${{ matrix.shard }}
+      # (stage 20) The keychain kompoz-secrets' test keeps its secrets in (the rest shard's): one of the job's own (a
+      # file keychain in the runner's temp folder, its password random and masked), unlocked, set never to lock (no
+      # timeout, not on sleep), the user's default keychain (where SecItemAdd adds) and first in the search list, the
+      # login keychain after it; the test may not skip (KOMPOZ_KEYCHAIN_REQUIRED). The runner's login keychain refused
+      # writes now and then with "UNIX[Input/output error] (100005)" (runs 51219302599 and 51363188173, attempt 1
+      # each, green on rerun): the backend now tries such an I/O error again, and the test no longer depends on the
+      # state of the login keychain the runner's image and its daemons share. Put back after the tests.
       - name: A keychain of the job's own, unlocked, the default for the tests
+        if: matrix.shard == 'rest'
         run: |
           keychain="$RUNNER_TEMP/kompoz-ci.keychain-db"
           password="$(uuidgen)"
@@ -1754,22 +1751,85 @@ jobs:
           security default-keychain -d user -s "$keychain"
           security default-keychain -d user
           security list-keychains -d user
-      - name: The workspace's tests (Metal, validated; the affected packages and the steps' own, the whole workspace on a full run)
+      # The rest shard's (stage 17) media player on AVFoundation for real, the bundled fixtures (tests/media/):
+      # playback, exact and key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a
+      # playlist going on gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release;
+      # (stage 17 V6a) HLS natively, DASH and Smooth Streaming through the bridge (played, variants, subtitles, a live
+      # window, DASH events, downloads stored and played offline); (stage 17 V6d) pictures' shapes (an anamorphic clip,
+      # variants of three shapes chosen and adapted), players of other servers not waiting for each other; (stage 17
+      # V6b) the system's media controls: Now Playing told a track and its state, read back from
+      # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop; (stage 20) the media
+      # transformer's exports on AVFoundation for real (kompoz-media's platform_export, required here): the bundled
+      # clip trimmed and exported to H.264 and AAC in MP4 by VideoToolbox and AudioToolbox through an AVAssetWriter,
+      # then to HEVC, each output checked by its boxes and decoded again; the probe against the encoders found.
+      - name: The workspace's tests, shard ${{ matrix.shard }} (Metal, validated; the affected packages and the job's own, the whole workspace on a full run)
         if: success() || failure()
         env:
+          SHARD: ${{ matrix.shard }}
           KOMPOZ_KEYCHAIN_REQUIRED: "1"
           KOMPOZ_EXPORT_REQUIRED: "1"
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
           KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test $CARGO_ARGS --no-fail-fast
+        run: |
+          # (the shard's packages, of the selection: the showcase; the core shard's; the rest shard's, the others)
+          showcase="" core="" rest=""
+          if [[ "$CARGO_ARGS" == --workspace* ]]; then
+            showcase="-p showcase"
+            core="-p kompoz -p kompoz-gpu -p kompoz-kotlin -p kompoz-lsp"
+            rest="--workspace --exclude showcase --exclude kompoz --exclude kompoz-gpu --exclude kompoz-kotlin --exclude kompoz-lsp"
+          else
+            set -- $CARGO_ARGS
+            while [ $# -ge 2 ]; do
+              case "$2" in
+                showcase) showcase="-p showcase" ;;
+                kompoz | kompoz-gpu | kompoz-kotlin | kompoz-lsp) core="$core -p $2" ;;
+                *) rest="$rest -p $2" ;;
+              esac
+              shift 2
+            done
+          fi
+          case "$SHARD" in showcase) CARGO_ARGS="$showcase" ;; core) CARGO_ARGS="$core" ;; *) CARGO_ARGS="$rest" ;; esac
+          echo "shard $SHARD: ${CARGO_ARGS:-no workspace packages}"
+          if [ -n "$CARGO_ARGS" ]; then cargo test $CARGO_ARGS --no-fail-fast; fi
       - name: The login keychain the default again
-        if: always()
+        if: always() && matrix.shard == 'rest'
         run: |
           security default-keychain -d user -s "$HOME/Library/Keychains/login.keychain-db"
           security list-keychains -d user -s "$HOME/Library/Keychains/login.keychain-db"
           security delete-keychain "$RUNNER_TEMP/kompoz-ci.keychain-db" || true
+      - name: The pictures that differ from their goldens, the showcase's headless pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: macos-tests-${{ matrix.shard }}-shots
+          path: |
+            crates/core/kompoz-gpu/tests/golden/*.actual.png
+            crates/core/kompoz-gpu/tests/golden/*.diff.png
+            target/tmp/showcase-shots/*/*.png
+          if-no-files-found: ignore
+
+  # The macOS platform (AppKit) in real windows on the runner's display, Metal validated: the Counter headless and in
+  # a window by CI's script, the showcase's native video layer shot from the screen, the platform's own display tests,
+  # the Counter's and the showcase's window shots against their headless runs', the app through the Accessibility API
+  # and VoiceOver, the WebView, the file panels. Every step builds one selection (the packages whose display tests run
+  # here, named alike in each step): its first builds it, and the apps the steps run (target/debug/counter, showcase)
+  # are that build's; a step naming fewer packages would build the workspace's crates again with other features.
+  macos-display:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-display')
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: The display tests and the apps, built
+        run: |
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit --no-run \
+            --test macos_display --test macos --test macos_assistive --test webview_display --test file_dialog_display
       - name: The Counter, headless, clicked by a script
         if: success() || failure()
         env:
@@ -1787,11 +1847,10 @@ jobs:
       # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
       # its colours checked: the bars, the green controls, the translucent band blended with the bars;
       # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut). (The showcase
-      # the first step built, as the Counter's above.)
+      # the first step built, as the Counter above.)
       - name: The video's native layer (AVPlayerLayer under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
-          cargo build $CARGO_ARGS --all-targets
           mkdir -p target/tmp/native-layer
           KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
             target/debug/showcase > target/tmp/native-layer/showcase.log 2>&1 &
@@ -1820,7 +1879,9 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test $CARGO_ARGS --test macos_display --test macos
+        run: |
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test macos_display --test macos
       # (stage 20) The app as VoiceOver reads it: from another process through the macOS Accessibility API
       # (AXUIElement; the runner image grants it to the runner's agent) — its window's elements, their roles, labels,
       # values, frames and parents, the element at a point, presses, a slider stepped and set, a field focused and
@@ -1836,7 +1897,8 @@ jobs:
           KOMPOZ_VOICEOVER_REQUIRED: "1"
         run: |
           scripts/macos-voiceover-setup.sh
-          cargo test $CARGO_ARGS --test macos_assistive
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test macos_assistive
       - name: VoiceOver off
         if: always()
         run: pkill -x VoiceOver || true
@@ -1850,14 +1912,18 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test $CARGO_ARGS --test webview_display
+        run: |
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test webview_display
       # (macOS's file panels, free-standing: a save panel with its suggested name and folder ok-ed, an open panel for
       # images — UTType's public.image — cancelled.)
       - name: The file panels
         if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
-        run: cargo test $CARGO_ARGS --test file_dialog_display
+        run: |
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized
         if: success() || failure()
         env:
@@ -1874,7 +1940,7 @@ jobs:
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(sips -g pixelWidth -g pixelHeight shots/before.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 360x480
           test "$(sips -g pixelWidth -g pixelHeight shots/resized.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 500x400
-      - name: The Counter's shots, and the pictures that differ from their goldens
+      - name: The Counter's shots, the windows' shots and what VoiceOver read
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -1883,9 +1949,6 @@ jobs:
           path: |
             before.png
             shot.png
-            crates/core/kompoz-gpu/tests/golden/*.actual.png
-            crates/core/kompoz-gpu/tests/golden/*.diff.png
-            target/tmp/showcase-shots/*/*.png
             shots/
             target/tmp/macos-display/
             target/tmp/counter-macos-*/
@@ -2132,7 +2195,7 @@ jobs:
   # (stage 20) The one check branch protection requires: it passes when no job failed or was cancelled (a job the
   # change doesn't need is skipped, and a skipped job passes), and fails when the selection itself failed.
   ci-ok:
-    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows-clippy, windows-tests, windows-display, windows-dist, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
+    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows-clippy, windows-tests, windows-display, windows-dist, macos-tests, macos-display, web-check, web-gpu, package, packages, vscode, jetbrains]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -23,7 +23,6 @@ before features (4)             2.3    2.6   2
 before cross                   36.5   44.9   5
 before android                 60.0   66.9   5
 before android-emulator        33.5   37.8   5
-before macos                  139.8  157.9   5
 before web-check                6.0    6.4   5
 before web-gpu (chrome)        35.6   38.9   5
 before web-gpu (firefox)       31.7   45.8   5
@@ -64,6 +63,13 @@ assume windows-tests (core)       48
 assume windows-tests (rest)       42
 assume windows-display            54
 assume windows-dist               50
+# (the macos job, 139.8 minutes before (max 157.9, 5 runs; about 2 hours since: run 51777358568, its build 42, the
+# workspace's tests 64, the real windows 15), split in two side by side: the workspace's tests in three shards; the
+# app in real windows; estimated until measured)
+assume macos-tests (showcase)     35
+assume macos-tests (core)         35
+assume macos-tests (rest)         40
+assume macos-display              40
 
 # target <kind> <wall> <runner>: a run of the kind over one is a warning in its summary, and a failure when the run
 # of the same kind before it on the branch (or its earlier attempt) was over too — the wall and the runner minutes each

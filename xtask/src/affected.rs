@@ -344,8 +344,8 @@ const WINDOWS_DISPLAY: &[&str] = &[
     "kompoz-webview",
     "kompoz-filekit",
 ];
-/// The macOS job's: as Windows' on Metal, the video surface too.
-const MACOS: &[&str] = &[
+/// The macos-tests job's (with the affected packages): as Windows' on Metal, the video surface too.
+const MACOS_TESTS: &[&str] = &[
     "kompoz-gpu",
     "kompoz-video",
     "kompoz-platform",
@@ -358,6 +358,9 @@ const MACOS: &[&str] = &[
     "kompoz-webview",
     "kompoz-filekit",
 ];
+/// The macos-display job's: the packages with display tests on macOS (the platform's windows, its assistive
+/// access, the Counter's and the showcase's windows, the showcase's native video layer, the WebView, the file panels).
+const MACOS_DISPLAY: &[&str] = &["kompoz-platform", "counter", "showcase", "kompoz-webview", "kompoz-filekit"];
 /// The web-gpu job's in the browser: the renderer's and the video plug-in's GPU tests, the Counter and the showcase
 /// (`web test`, `media-check`: its threaded decoder, kompoz-web-decoder), the WebView's check (examples/webview).
 const WEB_GPU: &[&str] = &["kompoz-gpu", "kompoz-video", "counter", "showcase", "webview", "kompoz-web-decoder"];
@@ -465,12 +468,17 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Files(&[WINDOWS_CLEAR_DESKTOP, "LICENSE", "NOTICE"]),
         ],
     },
+    // macOS in two jobs side by side: the workspace's tests in three shards (the showcase's headless pictures in
+    // one; the exports on VideoToolbox and the keychain in another); the app in real windows.
     Job {
-        name: "macos",
+        name: "macos-tests",
+        covers: &[Covers::Carries(Macos), Covers::Workspace(Macos), Covers::Packages(Macos, MACOS_TESTS)],
+    },
+    Job {
+        name: "macos-display",
         covers: &[
             Covers::Carries(Macos),
-            Covers::Workspace(Macos),
-            Covers::Packages(Macos, MACOS),
+            Covers::Packages(Macos, MACOS_DISPLAY),
             Covers::Files(&[NATIVE_LAYER_SCRIPT, "scripts/macos-voiceover-setup.sh"]),
         ],
     },
@@ -1634,7 +1642,8 @@ mod tests {
             "windows-tests",
             "windows-display",
             "windows-dist",
-            "macos",
+            "macos-tests",
+            "macos-display",
             "android",
             "cross",
             "linux-display",
@@ -1671,7 +1680,8 @@ mod tests {
             "windows-tests",
             "windows-display",
             "windows-dist",
-            "macos",
+            "macos-tests",
+            "macos-display",
             "android",
             "android-emulator",
             "cross",
@@ -1690,9 +1700,16 @@ mod tests {
         for j in ["android", "android-emulator", "cross", "gpu", "web-gpu", "packages"] {
             assert!(dash.contains(&j), "{j} doesn't run: {dash:?}");
         }
-        for j in
-            ["windows-clippy", "windows-tests", "windows-display", "windows-dist", "macos", "linux-display", "package"]
-        {
+        for j in [
+            "windows-clippy",
+            "windows-tests",
+            "windows-display",
+            "windows-dist",
+            "macos-tests",
+            "macos-display",
+            "linux-display",
+            "package",
+        ] {
             assert!(!dash.contains(&j), "{j} runs: {dash:?}");
         }
     }
@@ -1742,10 +1759,12 @@ mod tests {
         let (found, wide) = step_packages(&workflow_jobs(&yaml)["gpu"], &names);
         assert_eq!(found, GPU.iter().map(|p| p.to_string()).collect());
         assert!(!wide);
-        for j in ["windows-clippy", "windows-tests"] {
+        for j in ["windows-clippy", "windows-tests", "macos-tests"] {
             assert!(step_packages(&workflow_jobs(&yaml)[j], &names).1, "{j}");
         }
-        assert!(!step_packages(&workflow_jobs(&yaml)["windows-display"], &names).1);
+        for j in ["windows-display", "macos-display"] {
+            assert!(!step_packages(&workflow_jobs(&yaml)[j], &names).1, "{j}");
+        }
     }
 
     #[test]
