@@ -15,7 +15,10 @@ fun MpvScreen(url: String) {
     LaunchedEffect(url) { mpv.load(url) }
     Column(modifier = Modifier.fillMaxSize()) {
         MpvPlayer(mpv, modifier = Modifier.fillMaxWidth().weight(1f), surfaceType = MpvSurfaceType.Texture)
-        Slider(value = mpv.progress, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
+        // The slider shows the position as mpv tells it; a drag seeks.
+        val position = rememberSliderState()
+        position.value = mpv.progress
+        Slider(state = position, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
         Row {
             Button(onClick = { mpv.togglePause() }) { Text(if (mpv.isPaused) "Play" else "Pause") }
             Button(onClick = { mpv.command(listOf("cycle", "sub")) }) { Text("Subtitles") }

@@ -923,13 +923,13 @@ val heartbeat = HapticPattern(
 fun Heart() {
     val haptics = LocalHapticEngine.current
     val beat = rememberHapticPlayer(heartbeat, isLooping = true)
-    var strength by remember { mutableStateOf(1f) }
+    val strength = rememberSliderState(value = 1f)
     Column {
         Button(onClick = { if (beat.isPlaying()) beat.stop() else beat.start() }) {
             Text(if (beat.isPlaying()) "Stop" else "Beat")
         }
-        Slider(value = strength, onValueChange = {
-            strength = it
+        Slider(state = strength, onValueChange = {
+            strength.value = it
             beat.intensity = it
         })
         Button(onClick = { haptics.perform(HapticEffect.Success) }) { Text("Save") }
@@ -954,7 +954,7 @@ fn heartbeat() -> HapticPattern {
 pub fn Heart() {
     let haptics = LocalHapticEngine.current();
     let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
-    let mut strength = remember(mutable_state_of(1.0f32));
+    let strength = remember_slider_state(value = 1.0);
     Column(
         content = {
             Button(
@@ -967,10 +967,10 @@ pub fn Heart() {
                 },
                 content = { Text(if beat.is_playing() { "Stop" } else { "Beat" }) },
             );
-            Slider(
-                value = strength,
+            StateSlider(
+                strength.clone(),
                 on_value_change = {
-                    strength = it;
+                    strength.set_value(it);
                     beat.set_intensity(it);
                 },
             );
@@ -2129,7 +2129,10 @@ fun MpvScreen(url: String) {
     LaunchedEffect(url) { mpv.load(url) }
     Column(modifier = Modifier.fillMaxSize()) {
         MpvPlayer(mpv, modifier = Modifier.fillMaxWidth().weight(1f), surfaceType = MpvSurfaceType.Texture)
-        Slider(value = mpv.progress, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
+        // The slider shows the position as mpv tells it; a drag seeks.
+        val position = rememberSliderState()
+        position.value = mpv.progress
+        Slider(state = position, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
         Row {
             Button(onClick = { mpv.togglePause() }) { Text(if (mpv.isPaused) "Play" else "Pause") }
             Button(onClick = { mpv.command(listOf("cycle", "sub")) }) { Text("Subtitles") }
@@ -2162,12 +2165,11 @@ pub fn MpvScreen(url: String) {
                 modifier = Modifier.fill_max_width().weight(1.0),
                 surface_type = MpvSurfaceType::Texture,
             );
+            // The slider shows the position as mpv tells it; a drag seeks.
+            let position = remember_slider_state();
+            position.set_value(mpv.progress());
             let m = mpv.clone();
-            Slider(
-                value = mpv.progress(),
-                on_value_change = move |p: f32| m.seek_to_percent(f64::from(p) * 100.0),
-                enabled = mpv.is_seekable(),
-            );
+            StateSlider(position, move |p: f32| m.seek_to_percent(f64::from(p) * 100.0), enabled = mpv.is_seekable());
             Row(content = || {
                 let m = mpv.clone();
                 Button(
