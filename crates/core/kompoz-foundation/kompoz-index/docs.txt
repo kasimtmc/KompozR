@@ -525,7 +525,8 @@ doc	layout::flex_box	FlexConfigScope	align_self	How this child is aligned across
 doc	layout::flex_box	FlexConfigScope	align_self_by	This child aligned in its line by the position `alignmentLineBlock` works out from it measured (Compose's `alignSelf { measured -> … }`).
 doc	layout::flex_box	FlexConfigScope	align_self_by_line	This child aligned by `alignmentLine` with the others aligned by a baseline in its line (Compose's `alignSelf(alignmentLine)`); without it, by its far edge.
 doc	layout::arrangement	AbsoluteArrangement	aligned	The children next to each other from the left, the group placed by `alignment` (Compose's `Arrangement.Absolute.aligned(alignment)`).
-doc	layout::arrangement	Arrangement	aligned	The children next to each other, placed by `alignment` (Compose's `Arrangement.aligned(alignment)`).
+doc	layout::arrangement	Arrangement	aligned_horizontal	A Row's children next to each other, placed by `alignment` (Compose's `Arrangement.aligned(alignment: Alignment.Horizontal)`; `Arrangement.aligned` of either axis).
+doc	layout::arrangement	Arrangement	aligned_vertical	A Column's children next to each other, placed by `alignment` (Compose's `Arrangement.aligned(alignment: Alignment.Vertical)`; `Arrangement.aligned` of either axis).
 doc	text::input::input_transformation	InputTransformation	all_caps	This one, then what was typed in capitals as `locale` writes them (Compose's `allCaps`): the keyboard asked for capitals too. Text set in code stays as it is.
 doc	context_menu	ContextMenuData	all_items	All the items: this one's, then those around it (Compose's internal `allItems`).
 doc	gestures::anchored_draggable		anchor_at	The anchor at `index`, in the order they were given (Compose's `anchorAt`).
@@ -1821,10 +1822,12 @@ doc	text::selection::registrar	SelectionRegistrarImpl	sort	The selectables in re
 doc	content	TransferableContent	source	Where it came from.
 doc	layout::arrangement	AbsoluteArrangement	spaced_by	`space` between children from the left (or the top), not aligned (Compose's `Arrangement.Absolute.spacedBy(space)`).
 param	space	between children from the left (or the top), not aligned (Compose's `Arrangement.Absolute.spacedBy(space)`)
-doc	layout::arrangement	AbsoluteArrangement	spaced_by_aligned	`space` between children from the left (or the top), the group placed by `alignment` (Compose's `Arrangement.Absolute.spacedBy(space, alignment)`).
+doc	layout::arrangement	AbsoluteArrangement	spaced_by_horizontal	`space` between a Row's children from the left, the group placed by `alignment` (Compose's `Arrangement.Absolute.spacedBy(space, alignment: Alignment.Horizontal)`).
+doc	layout::arrangement	AbsoluteArrangement	spaced_by_vertical	`space` between a Column's children from the top, the group placed by `alignment` (Compose's `Arrangement.Absolute.spacedBy(space, alignment: Alignment.Vertical)`).
 doc	layout::arrangement	Arrangement	spaced_by	`space` between children, packed at the start (mirrored right to left), however much space there is (Compose's `Arrangement.spacedBy(space)`).
 param	space	between children, packed at the start (mirrored right to left), however much space there is (Compose's `Arrangement.spacedBy(space)`)
-doc	layout::arrangement	Arrangement	spaced_by_aligned	`space` between children, the group placed by `alignment` in what is left: a `Alignment.Horizontal` for a Row, a `Alignment.Vertical` for a Column (Compose's `Arrangement.spacedBy(space, alignment)`).
+doc	layout::arrangement	Arrangement	spaced_by_horizontal	`space` between a Row's children, the group placed by `alignment` in what is left (Compose's `Arrangement.spacedBy(space, alignment: Alignment.Horizontal)`; `Arrangement.spacedByAligned` of either axis).
+doc	layout::arrangement	Arrangement	spaced_by_vertical	`space` between a Column's children, the group placed by `alignment` in what is left (Compose's `Arrangement.spacedBy(space, alignment: Alignment.Vertical)`; `Arrangement.spacedByAligned` of either axis).
 doc	layout::arrangement	Arrangement	spacing	The space it wants between two children (Compose's `spacing`): its layout's intrinsic sizes count it.
 doc	text::input::text_field_buffer	TextFieldBuffer	span_style	The style's span style (Compose's `TrackedRange<SpanStyle>.spanStyle`; a default one if no longer valid).
 doc	text::text_transition	TextTransitionDefaults	standard	The standard: the height glides, the text changes at once (right for a text that changes often — a count following a scroll —, which a fade would keep half shown).
@@ -2200,7 +2203,8 @@ type	layout::arrangement	ArrangementAlignment	An alignment a spaced or aligned a
 type	layout::arrangement	ArrangementAxis	The axis an arrangement arranges along: `Horizontal` or `Vertical`.
 type	layout::arrangement	Horizontal	The horizontal axis: a Row's arrangements (Compose's `Arrangement.Horizontal`).
 type	layout::arrangement	HorizontalArrangement	A Row's arrangement (Compose's `Arrangement.Horizontal`).
-type	layout::arrangement	HorizontalOrVerticalArrangement	An arrangement a Row and a Column alike take (Compose's `Arrangement.HorizontalOrVertical`): what Compose has for both axes (`Arrangement.Center`, `SpaceEvenly`, `SpaceBetween`, `SpaceAround`, `spacedBy(space)`), of the axis of the layout it goes to.
+type	layout::arrangement	HorizontalOrVertical	Either axis: an arrangement Compose has for both (Compose's `Arrangement.HorizontalOrVertical`), kept as such and converted into a Row's or a Column's where it goes (`From`).
+type	layout::arrangement	HorizontalOrVerticalArrangement	An arrangement a Row and a Column alike take (Compose's `Arrangement.HorizontalOrVertical`): what Compose has for both axes (`Arrangement.Center`, `SpaceEvenly`, `SpaceBetween`, `SpaceAround`, `spacedBy(space)`), of the axis of the layout it goes to; written without one, of either (`HorizontalOrVertical`), converting into a Row's and a Column's.
 type	layout::arrangement	SpacingAlignment	Where a spaced arrangement puts its children's group in the space they leave (Compose's SpacingAlignmentCalculator).
 type	layout::arrangement	Vertical	The vertical axis: a Column's arrangements (Compose's `Arrangement.Vertical`).
 type	layout::arrangement	VerticalArrangement	A Column's arrangement (Compose's `Arrangement.Vertical`).

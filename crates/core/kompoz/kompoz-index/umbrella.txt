@@ -2264,6 +2264,7 @@ catalog	HorizontalFloatingToolbar	kompoz_material3
 catalog	HorizontalLegend	kompoz_vico
 catalog	HorizontalLine	kompoz_vico
 catalog	HorizontalMultiBrowseCarousel	kompoz_material3
+catalog	HorizontalOrVertical	kompoz_foundation
 catalog	HorizontalPager	kompoz_foundation
 catalog	HorizontalRule	kompoz_material_icons_extended
 catalog	HorizontalRuler	kompoz_ui

@@ -37,6 +37,14 @@ fn constructors_by_parameter_name() {
     assert_eq!(shapes(), "true true true true true true true true");
 }
 
+fn arrangements_by_the_alignment_s_axis() {
+    assert_eq!(arrangements(), "4.0.dp 4.0.dp 6.0.dp 2.0.dp 5.0.dp 0.0.dp 0.0.dp 3.0.dp true");
+    // (`Arrangement.HorizontalOrVertical` given to a Row and a Column alike)
+    let rule = kompoz::test::KompozTestRule::new(kompozable_lambda!(|| BothWays()));
+    assert!(!rule.on_all_nodes_with_text("a").fetch_semantics_nodes().is_empty());
+    assert!(!rule.on_all_nodes_with_text("b").fetch_semantics_nodes().is_empty());
+}
+
 fn main() {
     common::run(&[
         ("types_outside_the_prelude", types_outside_the_prelude),
@@ -45,5 +53,6 @@ fn main() {
         ("plus_and_minus_of_sets_and_maps", plus_and_minus_of_sets_and_maps),
         ("the_imported_package_s_size_class", the_imported_package_s_size_class),
         ("constructors_by_parameter_name", constructors_by_parameter_name),
+        ("arrangements_by_the_alignment_s_axis", arrangements_by_the_alignment_s_axis),
     ]);
 }

@@ -109,3 +109,28 @@ fun shapes(): String {
         absolute == AbsoluteRoundedCornerShape(3f, 0f, 0f, 0f),
     ).joinToString(" ")
 }
+
+// ---- Arrangement's overloads by the alignment's axis, and `Arrangement.HorizontalOrVertical` as a type ------------
+
+@Kompozable
+fun BothWays(arrangement: Arrangement.HorizontalOrVertical = Arrangement.SpaceBetween) {
+    Row(horizontalArrangement = arrangement) { Text("a") }
+    Column(verticalArrangement = arrangement) { Text("b") }
+}
+
+fun spacingOf(arrangement: Arrangement.HorizontalOrVertical): Dp = arrangement.spacing
+
+fun arrangements(): String {
+    val both: Arrangement.HorizontalOrVertical = Arrangement.spacedBy(4.dp)
+    val row: Arrangement.Horizontal = both
+    val column: Arrangement.Vertical = both
+    val end: Arrangement.Horizontal = Arrangement.spacedBy(6.dp, Alignment.End)
+    val bottom: Arrangement.Vertical = Arrangement.spacedBy(2.dp, Alignment.Bottom)
+    val centered = Arrangement.aligned(Alignment.CenterHorizontally)
+    val top = Arrangement.aligned(Alignment.Top)
+    val absolute = Arrangement.Absolute.spacedBy(3.dp, Alignment.Top)
+    return listOf(
+        row.spacing, column.spacing, end.spacing, bottom.spacing, spacingOf(Arrangement.spacedBy(5.dp)),
+        centered.spacing, top.spacing, absolute.spacing,
+    ).joinToString(" ") + " ${end == Arrangement.spacedBy(6.dp, Alignment.End)}"
+}

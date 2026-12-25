@@ -1571,7 +1571,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
         collect(&s.file.items, &cx, &mut scan);
     }
     let mut items = std::mem::take(&mut scan.items);
-    items.retain(|i| !NOT_KOTLIN.contains(&(i.krate.as_str(), i.rust.as_str())));
+    items.retain(|i| !NOT_KOTLIN.contains(&(i.krate.as_str(), i.owner.as_str(), i.rust.as_str())));
     default_constructors(&mut items, &scan.bare_types);
     items.sort();
     items.dedup();
@@ -1791,11 +1791,20 @@ fn interface_supertypes(items: &[KItem], impls: &BTreeSet<(String, String)>, der
     }
 }
 
-/// Public items of the API crates that Kotlin doesn't call (by crate and Rust name): what Kotlin's name is another
-/// crate's item. kompoz-test's one-line `Text` (the lower crates' tests' stand-in) is Material's `Text` in Kotlin
-/// (stage 12's D9: Compose's `Text` is material3's, 14 sp outside a `MaterialTheme`). A flow's plain `collect`
-/// (WP5): Kotlin's `collect` takes a suspending collector, `collect_async` (doc-lined `collect`).
-const NOT_KOTLIN: &[(&str, &str)] = &[("kompoz_test", "Text"), ("kompoz_coroutines", "collect")];
+/// Public items of the API crates that Kotlin doesn't call (by crate, owner and Rust name): what Kotlin's name is
+/// another crate's item, or Rust's form of what Kotlin has as overloads. kompoz-test's one-line `Text` (the lower
+/// crates' tests' stand-in) is Material's `Text` in Kotlin (stage 12's D9: Compose's `Text` is material3's, 14 sp
+/// outside a `MaterialTheme`). A flow's plain `collect` (WP5): Kotlin's `collect` takes a suspending collector,
+/// `collect_async` (doc-lined `collect`). (stage 20) `Arrangement`'s spaced and aligned arrangements of either
+/// axis's alignment (`spaced_by_aligned<L>`, `aligned<L>`): Kotlin's are Compose's overloads by the alignment's
+/// type, `spacedBy(space, alignment: Alignment.Horizontal): Arrangement.Horizontal` and the vertical one.
+const NOT_KOTLIN: &[(&str, &str, &str)] = &[
+    ("kompoz_test", "", "Text"),
+    ("kompoz_coroutines", "", "collect"),
+    ("kompoz_foundation", "Arrangement", "spaced_by_aligned"),
+    ("kompoz_foundation", "Arrangement", "aligned"),
+    ("kompoz_foundation", "AbsoluteArrangement", "spaced_by_aligned"),
+];
 
 /// Expands, in place, the invocations of a file's own `macro_rules!` that make items from a type's name: a macro of
 /// one arm taking `$name:ident` (`transforms!(DrawScope);`, the transforms of each drawing scope). What such a

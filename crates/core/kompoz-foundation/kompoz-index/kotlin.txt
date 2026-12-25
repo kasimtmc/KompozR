@@ -1293,8 +1293,10 @@ item	alignSelf	align_self_by_line	Method	layout::flex_box	FlexConfigScope		RefMu
 param	alignment_line	alignmentLine	impl Into<AlignmentLine>	none		0
 item	aligned	aligned	Function	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	
 param	alignment	alignment	HorizontalAlignment	none		0
-item	aligned	aligned	Function	layout::arrangement	Arrangement		None	Arrangement<A>	
-param	alignment	alignment	L	none		0
+item	aligned	aligned_horizontal	Function	layout::arrangement	Arrangement		None	HorizontalArrangement	
+param	alignment	alignment	HorizontalAlignment	none		0
+item	aligned	aligned_vertical	Function	layout::arrangement	Arrangement		None	VerticalArrangement	
+param	alignment	alignment	VerticalAlignment	none		0
 item	allCaps	all_caps	Method	text::input::input_transformation	InputTransformation		Ref	InputTransformation	
 param	locale	locale	Locale	none		0
 item	allItems	all_items	Method	context_menu	ContextMenuData		Ref	Vec<ContextMenuItem>	REACHABLE
@@ -4611,14 +4613,20 @@ param	container_layout_coordinates	containerLayoutCoordinates	&LayoutCoordinates
 item	source	source	Method	content	TransferableContent		Ref	TransferableContentSource	REACHABLE
 item	spacedBy	spaced_by	Function	layout::arrangement	AbsoluteArrangement		None	HorizontalOrVerticalArrangement<A>	TURBOFISH
 param	space	space	Dp	none		0
-item	spacedBy	spaced_by_aligned	Function	layout::arrangement	AbsoluteArrangement		None	Arrangement<L::Axis>	
+item	spacedBy	spaced_by_horizontal	Function	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	
 param	space	space	Dp	none		0
-param	alignment	alignment	L	none		0
+param	alignment	alignment	HorizontalAlignment	none		0
+item	spacedBy	spaced_by_vertical	Function	layout::arrangement	AbsoluteArrangement		None	VerticalArrangement	
+param	space	space	Dp	none		0
+param	alignment	alignment	VerticalAlignment	none		0
 item	spacedBy	spaced_by	Function	layout::arrangement	Arrangement		None	HorizontalOrVerticalArrangement<A>	
 param	space	space	Dp	none		0
-item	spacedBy	spaced_by_aligned	Function	layout::arrangement	Arrangement		None	Arrangement<A>	
+item	spacedBy	spaced_by_horizontal	Function	layout::arrangement	Arrangement		None	HorizontalArrangement	
 param	space	space	Dp	none		0
-param	alignment	alignment	L	none		0
+param	alignment	alignment	HorizontalAlignment	none		0
+item	spacedBy	spaced_by_vertical	Function	layout::arrangement	Arrangement		None	VerticalArrangement	
+param	space	space	Dp	none		0
+param	alignment	alignment	VerticalAlignment	none		0
 item	spacing	spacing	Method	layout::arrangement	Arrangement		Ref	Dp	
 item	span	span	Method	lazy::grid::layout_info	LazyGridItemInfo		Ref	i32	
 item	spanStyle	span_style	Method	text::input::text_field_buffer	TextFieldBuffer		Ref	SpanStyle	
@@ -5985,7 +5993,6 @@ fn-bounds	lazy::layout::scroll_scope		LazyLayoutScrollScope	1	S	LazyLayoutScroll
 fn-bounds	lazy::layout::item_provider	NearestRangeKeyIndexMap	new	1	C	LazyLayoutIntervalContent
 fn-bounds	text::input::text_field_buffer	TextFieldBuffer	add_style	1	S	TextFieldStyle
 fn-bounds	text::input::text_field_buffer	TextFieldBuffer	add_style_tracked	1	S	TextFieldStyle
-fn-bounds	layout::arrangement	Arrangement	aligned	1	L	ArrangementAlignment<Axis = A>
 fn-bounds	gestures::anchored_draggable	AnchoredDraggableState	anchored_drag	2	F	Fn(Rc<dyn AnchoredDragScope>, Arc<dyn DraggableAnchors<T>>) -> Fut	Fut	Future<Output = ()>
 fn-bounds	gestures::anchored_draggable	AnchoredDraggableState	anchored_drag_to_target	2	F	Fn(Rc<dyn AnchoredDragScope>, Arc<dyn DraggableAnchors<T>>, T) -> Fut	Fut	Future<Output = ()>
 fn-bounds	gestures::anchored_draggable	Modifier	anchored_draggable	1	T	AnchorKey
@@ -6016,8 +6023,6 @@ fn-bounds	gestures::scrollable2d_state		scroll	2	F	FnOnce(Rc<dyn Scroll2DScope>)
 fn-bounds	gestures::scrollable_state		scroll	2	F	FnOnce(Rc<dyn ScrollScope>) -> Fut	Fut	Future<Output = ()>
 fn-bounds	style::state	MutableStyleState	set	1	T	Clone + PartialEq
 fn-bounds	layout::arrangement	AbsoluteArrangement	spaced_by	1	A	ArrangementAxis
-fn-bounds	layout::arrangement	AbsoluteArrangement	spaced_by_aligned	1	L	ArrangementAlignment
-fn-bounds	layout::arrangement	Arrangement	spaced_by_aligned	1	L	ArrangementAlignment<Axis = A>
 fn-bounds	style::scope		state_of	1	T	Clone + PartialEq
 fn-bounds	gestures::transformable_state		transform	2	F	FnOnce(Rc<dyn TransformScope>) -> Fut	Fut	Future<Output = ()>
 alias	Callback	Rc<dyn Fn()>
@@ -6065,6 +6070,8 @@ param-bounds	DelegatingVectorized	1	1	AnimationVector
 param-bounds	LazyLayoutItemAnimator	1	1	LazyLayoutMeasuredItem
 param-bounds	LazyLineContentAdapter	1	1	LazyLines
 param-bounds	Observed	1	1	Same
+subtype	HorizontalOrVerticalArrangement	HorizontalArrangement
+subtype	HorizontalOrVerticalArrangement	VerticalArrangement
 thread-safe	Interaction
 copy	AnchorInfo
 copy	AndroidExternalSurfaceZOrder
@@ -6368,6 +6375,7 @@ package	HandleState
 package	HandleWidth
 package	HandwritingPointerIcon
 package	Horizontal
+package	HorizontalOrVertical
 package	HorizontalPager
 package	HorizontalScrollbar
 package	HoverableNode
@@ -8418,6 +8426,7 @@ module	GridTrackSize	layout
 module	GridTrackSizeArgs	layout
 module	GridTrackSpec	layout
 module	Horizontal	layout
+module	HorizontalOrVertical	layout
 module	HorizontalPager	pager
 module	HorizontalScrollbar	scrollbar
 module	HyphensScope	style

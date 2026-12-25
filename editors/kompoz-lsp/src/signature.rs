@@ -872,6 +872,33 @@ mod tests {
     }
 
     #[test]
+    fn arrangements_as_compose_s_overloads() {
+        // ((stage 20) `Arrangement.spacedBy`'s and `aligned`'s overloads by the alignment's axis, Compose's types)
+        let shown = |name: &str, owner: &str| -> Vec<String> {
+            let mut v: Vec<String> =
+                index::lookup(name).iter().filter(|i| i.owner == owner).map(item_signature).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(
+            shown("spacedBy", "Arrangement"),
+            [
+                "fun Arrangement.spacedBy(space: Dp): Arrangement.HorizontalOrVertical",
+                "fun Arrangement.spacedBy(space: Dp, alignment: Alignment.Horizontal): Arrangement.Horizontal",
+                "fun Arrangement.spacedBy(space: Dp, alignment: Alignment.Vertical): Arrangement.Vertical",
+            ]
+        );
+        assert_eq!(
+            shown("aligned", "Arrangement"),
+            [
+                "fun Arrangement.aligned(alignment: Alignment.Horizontal): Arrangement.Horizontal",
+                "fun Arrangement.aligned(alignment: Alignment.Vertical): Arrangement.Vertical",
+            ]
+        );
+        assert_eq!(shown("spacedBy", "AbsoluteArrangement").len(), 3);
+    }
+
+    #[test]
     fn declared_parameters() {
         let d = "fun total(a: Int, b: (Int) -> Unit = {}, c: Map<K, V>): Int";
         let r: Vec<&str> = declared_params(d).into_iter().map(|r| &d[r]).collect();
