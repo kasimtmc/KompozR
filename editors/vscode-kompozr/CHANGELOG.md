@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Choosing a function or a composable in completion writes its call from its signature: a trailing content lambda
+  as braces (`LazyColumn { }`), the parameters without a default as named arguments with Tab stops
+  (`Button(onClick = { }) { }`), `()` or `Name()` otherwise; one entry for each overload of other required
+  parameters, told apart by their parameters (`Button`'s two). A function's name alone as a statement is Kotlin's
+  error, "function invocation `LazyColumn(...)` expected"; an unused value a warning. (kompoz-lsp's.)
+- `kompoz-lsp` is found for the file that starts it: the newest built in the file's own Cargo workspace first, then
+  the workspace folder's target directories (`editors/server-lookup.json`, the rule and cases the JetBrains plugin
+  shares), and it runs in that workspace. A checkout nested in the folder opened (a git worktree) had the folder's
+  stale one. **KompozR: Restart kompoz-lsp** looks for the active file's.
+
 - A name several of KompozR's packages have is completed as Android Studio completes classes of one name: each
   candidate an entry of its own with its package beside it (`Image`: `dev.kompozr.foundation · default`,
   `dev.kompozr.coil`), the one the name alone means first, choosing another adding its import; one of a library the

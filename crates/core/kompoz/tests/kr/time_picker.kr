@@ -38,7 +38,6 @@ fun TimePickerSample() {
                 TextButton(
                     enabled = state.isInputValid,
                     onClick = {
-                        state.isHourInputValid
                         val cal = Calendar.getInstance()
                         cal.set(Calendar.HOUR_OF_DAY, state.hour)
                         cal.set(Calendar.MINUTE, state.minute)

@@ -73,7 +73,7 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "The `kompoz-lsp` to run as the language server. Empty: `KOMPOZ_LSP` from the environment, else the newest `kompoz-lsp` built in a Cargo target directory (a workspace folder's `target/`, its Cargo workspace's, `CARGO_TARGET_DIR`), else `kompoz-lsp` on `PATH`, else in `~/.cargo/bin` or the platform's install directories. A path set here or in `KOMPOZ_LSP` that isn't there is said so, not replaced by another."
+          "markdownDescription": "The `kompoz-lsp` to run as the language server. Empty: `KOMPOZ_LSP` from the environment, else the newest `kompoz-lsp` built in the Cargo workspace of the file that starts it (its `target/`, `CARGO_TARGET_DIR`), else in a target directory of the workspace folder it is in (the folder's `target/`, its Cargo workspace's, `CARGO_TARGET_DIR`), else `kompoz-lsp` on `PATH`, else in `~/.cargo/bin` or the platform's install directories. A path set here or in `KOMPOZ_LSP` that isn't there is said so, not replaced by another."
         },
         "kompozr.tool.path": {
           "type": "string",

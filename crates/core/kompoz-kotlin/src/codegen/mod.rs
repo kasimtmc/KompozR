@@ -244,6 +244,7 @@ mod stmt;
 mod tailrec;
 mod this_name;
 mod types;
+mod unused;
 pub(crate) mod variance;
 mod visibility;
 
@@ -1477,6 +1478,10 @@ impl<'a, 'd> Gen<'a, 'd> {
     /// A function's block body: its statements, the last one its value unless it returns nothing (a `return` does
     /// otherwise).
     fn fn_block(&mut self, b: &Block, unit: bool) -> TokenStream {
+        // ((stage 20) the expressions it leaves unused: Kotlin's errors and warnings of them)
+        if self.quiet_depth == 0 {
+            self.unused_expressions(b);
+        }
         self.in_range(b.loc, |g| g.block_inner(b, if unit { stmt::Tail::Unit } else { stmt::Tail::Return }))
     }
 

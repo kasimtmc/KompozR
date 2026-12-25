@@ -21,7 +21,6 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.ActionLink
@@ -59,15 +58,14 @@ class KompozRPreviewService(private val project: Project) : Disposable {
 
     /** A source's previews drawn now (kompoz-lsp's `kompoz/renderPreviews`). */
     fun request(file: VirtualFile) {
-        val clients = LspClientManager.getInstance(project).getClients(KompozRLspIntegrationProvider::class.java)
-        val client = clients.firstOrNull() ?: return
+        val client = KompozRLspIntegrationProvider.clientFor(project, file) ?: return
         val uri = client.descriptor.getFileUri(file)
         client.sendNotification { (it as KompozRLanguageServer).renderPreviews(com.google.gson.JsonObject().apply { addProperty("uri", uri) }) }
     }
 
     /** The URI kompoz-lsp knows `file` by. */
     fun uriOf(file: VirtualFile): String? =
-        LspClientManager.getInstance(project).getClients(KompozRLspIntegrationProvider::class.java).firstOrNull()?.descriptor?.getFileUri(file)
+        KompozRLspIntegrationProvider.clientFor(project, file)?.descriptor?.getFileUri(file)
 
     override fun dispose() {
         panel = null

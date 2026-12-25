@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Completion writes the call; a bare name is Kotlin's error; each file's own kompoz-lsp (stage 20)
+
+- kompoz-lsp's completion writes a function's or a composable's call, as Android Studio does, from its signature in
+  the API index (or the app's own declaration): a trailing content lambda as braces (`LazyColumn { }`), the
+  parameters without a default as named arguments in their order (`Text(text = )`, `Button(onClick = { }) { }`),
+  `()` for none, `Name()` otherwise; nothing more for types, properties, values or where `(` or `{` follows. An
+  editor that takes snippets gets the arguments as Tab stops and the cursor in the trailing lambda last; another the
+  parentheses and braces. A function whose overloads differ in their required parameters lists one entry for each,
+  told apart by their parameters beside the name (Material 3's two `Button`s: the second takes `shapes`); overloads
+  writing the same call are one entry. In `kompoz!` blocks too; an import is added as before.
+- The Kotlin generator reports a statement that does nothing as Kotlin does: a function's bare name is an error at
+  the name, "function invocation `LazyColumn(...)` expected" (it was taken silently), and a class's without a
+  companion object too; a value, a property, a comparison or a lambda left unused is a warning ("the expression is
+  unused"). In the editors through kompoz-lsp, and in `cargo build`.
+- The editors find `kompoz-lsp` for the file opened by one rule, `editors/server-lookup.json`, whose cases both
+  editors' tests run: the setting, `KOMPOZ_LSP`, the newest built in the file's own Cargo workspace, the project's
+  target directories, `PATH`, `~/.cargo/bin`. A checkout nested in the project (a git worktree) had the project's
+  stale `kompoz-lsp`, and RustRover's LightEdit looked in its own configuration directory. The JetBrains plugin runs
+  one server for each Cargo workspace, in it; and its `.kr` highlighting is read again when the plugin is installed,
+  updated or turned off without a restart (the TextMate plugin read its bundles once, at startup).
+
 ### Sound played as it is written: Android's AudioTrack, a KompozR library (stage 20)
 
 - `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on it): Android's

@@ -1383,11 +1383,18 @@ Android telefon).
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
-  çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi.
+  çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi. (aşama 20) Eklenti yeniden
+  başlatmadan kurulunca, güncellenince ya da kapatılınca `.kr` renklendirmesinin yeniden okunması, her Cargo çalışma
+  alanı için bir sunucusu ve bir LightEdit dosyası için sunucuyu dosyanın kendi dizininden araması yalnızca birim
+  testleriyle ve doğrulayıcıyla sınandı, çalışan bir IDE'de henüz denenmedi.
 - VS Code: eklenti birim testleriyle sınanır; renklendirmesi, tamamlaması (paylaşılan adlar paketleriyle,
   eklenen içe aktarmalar) ve hızlı düzeltmeleri çalışan bir VS Code'da kullanıldı (2026-12-25); bildirimleri orada
   görülmedi.
-- Kate: `.kr` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
+- Kate: `.kr` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı. (aşama 20)
+  Tamamlamanın yazdığı çağrılar, "add parentheses" seçeneği açıkken Kate'e kod parçacığı olarak gider, Kate de
+  onları durakları olmadan ekler: bu Kate 26.08'in dil istemcisinden okundu, çalışan bir Kate'te denenmedi.
+- VS Code: (aşama 20) pencereye tek bir `kompoz-lsp` hizmet eder, onu başlatan dosya için bulunur: aynı pencerede
+  açılan ikinci bir Cargo çalışma alanının dosyalarına (klasörün içine yerleşmiş bir kopya) da o hizmet eder.
 - kompoz-lsp: (aşama 20) tamamlama, yazılana en iyi uyan 150 öğeyi verir ve daha çok yazıldıkça düzenleyicinin
   yeniden sormasını ister (`isIncomplete`). Ön yüklemenin, kendi adında bir işlevi ya da kurucusu olmayan türlerini
   sunmaz: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (elle yazıldıklarında çalışırlar, içe

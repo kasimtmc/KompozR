@@ -19,6 +19,8 @@
 //! - [`rank`]: the Kotlin's completion ranked: prefix and hump matches, composables where they can be called, the
 //!   libraries the package depends on first.
 //! - [`signature`]: the API's items as Kotlin declares them (Kotlin's types and defaults), signature help.
+//! - [`skeleton`]: the call a completion of a callable writes (`LazyColumn { … }`, `Text(text = …)`), as a snippet
+//!   or as plain text.
 //! - [`check`]: `kompoz-lsp --check` (`kompoz check`): a package's `cargo check` with rustc's errors and warnings
 //!   on the Kotlin's lines, through its shadow project.
 
@@ -35,6 +37,7 @@ pub mod rpc;
 pub mod server;
 pub mod shadow;
 pub mod signature;
+pub mod skeleton;
 pub mod text;
 pub mod tokens;
 pub mod workspace;

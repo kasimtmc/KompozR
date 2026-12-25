@@ -6,6 +6,7 @@
 use crate::doc::{Doc, ModuleDecl};
 use crate::json::Json;
 use crate::names::{self, Headless, Imports};
+use crate::skeleton::Shape;
 use crate::tokens::{self, Names, SemanticToken};
 use kompoz_kotlin::analysis::{Analysis, DeclKind, Declaration, LocalDecl, LocalKind, Target};
 use kompoz_kotlin::candidates;
@@ -745,8 +746,15 @@ pub struct Items {
     /// The document's own composables' names.
     composables: std::collections::HashSet<String>,
     /// The editor shows an item's label details (LSP's `labelDetailsSupport`): a candidate's package is its
-    /// `labelDetails.description`; without, the start of its `detail`.
+    /// `labelDetails.description`, a callable's parameters its `labelDetails.detail`; without, the start of its
+    /// `detail`.
     pub label_details: bool,
+    /// The editor takes snippets (`snippetSupport`): a call's skeleton with tab stops ([`crate::skeleton`]).
+    pub snippets: bool,
+    /// A callable's item writes its call's parentheses and braces here ([`crate::skeleton::calls_written`]).
+    pub calls: bool,
+    /// The callables' shapes listed, of each name and package: one item for each.
+    shapes: std::collections::HashSet<String>,
 }
 
 /// An item's rank: how it matches, whether it is a composable here or one that can't be called here, where it comes
@@ -762,6 +770,8 @@ struct Rank {
     len: usize,
     label: String,
     nth: usize,
+    /// Of a name's overloads, those without a trailing lambda after those with one.
+    no_trailing: bool,
 }
 
 /// Where a candidate of a name is from, as its completion item shows it.
@@ -787,6 +797,9 @@ impl Items {
             deps,
             composables: Default::default(),
             label_details: false,
+            snippets: false,
+            calls: false,
+            shapes: Default::default(),
         }
     }
 
@@ -794,6 +807,57 @@ impl Items {
     /// (see [`Rank`]).
     fn add(&mut self, label: &str, kind: i64, detail: &str, doc: Option<String>, sort: &str) -> Option<&mut Json> {
         self.add_from(label, kind, detail, doc, sort, None)
+    }
+
+    /// [`Items::add`] of a callable whose call is `shape` (none: not called, as [`Items::add`]): one item for each
+    /// shape of a name ([`Shape::key`]: the parameters a call must give), its parameters beside the label, its call
+    /// written where [`Items::calls`] says so.
+    fn add_call(
+        &mut self,
+        label: &str,
+        kind: i64,
+        detail: &str,
+        doc: Option<String>,
+        sort: &str,
+        shape: Option<&Shape>,
+    ) -> Option<&mut Json> {
+        self.add_shaped(label, kind, detail, doc, sort, None, shape)
+    }
+
+    /// [`Items::add_from`] of a callable ([`Items::add_call`]).
+    #[allow(clippy::too_many_arguments)]
+    fn add_shaped(
+        &mut self,
+        label: &str,
+        kind: i64,
+        detail: &str,
+        doc: Option<String>,
+        sort: &str,
+        from: Option<From>,
+        shape: Option<&Shape>,
+    ) -> Option<&mut Json> {
+        let Some(shape) = shape else { return self.add_from(label, kind, detail, doc, sort, from) };
+        crate::rank::matches(&self.prefix, label)?;
+        let package = from.as_ref().map_or("", |f| f.package);
+        if !self.shapes.insert(format!("{label}\u{0}{package}\u{0}{}", shape.key())) {
+            return None;
+        }
+        let (label_details, snippets, calls) = (self.label_details, self.snippets, self.calls);
+        self.add_from(label, kind, detail, doc, sort, from)?;
+        let (item, rank) = self.list.last_mut()?;
+        rank.no_trailing = !shape.trailing;
+        if label_details {
+            item.entry("labelDetails").set("detail", shape.label_detail());
+        }
+        if calls {
+            if snippets {
+                item.set("insertText", shape.snippet(label));
+                item.set("insertTextFormat", 2);
+            } else {
+                item.set("insertText", shape.plain(label));
+            }
+        }
+        Some(item)
     }
 
     /// [`Items::add`], of a candidate of a name (`from`): an item of its own beside the name's other candidates',
@@ -831,6 +895,7 @@ impl Items {
             len: label.len(),
             label: label.to_string(),
             nth: from.as_ref().map_or(0, |f| f.nth),
+            no_trailing: false,
         };
         let mut item = Json::object([
             ("label", label.into()),
@@ -1081,6 +1146,8 @@ pub fn completion(
     let s = spot(text, k);
     let mut items = Items::new(&s.prefix, crate::rank::composable_context(doc, region, s.start), deps);
     items.label_details = support.label_details;
+    items.snippets = support.snippets;
+    items.calls = crate::skeleton::calls_written(text, s.start, crate::text::floor_char(text, k.min(text.len())));
     for t in &doc.translated {
         items
             .composables
@@ -1230,7 +1297,8 @@ fn members(
                 _ => d.kotlin.clone(),
             };
             let kind = kinds.get(&key).copied().unwrap_or(d.kind);
-            items.add(name, decl_item_kind(kind, true), &d.detail, decl_doc(d, *file), "0");
+            let shape = decl_shape(d);
+            items.add_call(name, decl_item_kind(kind, true), &d.detail, decl_doc(d, *file), "0", shape.as_ref());
         }
     }
     // (the API's: the type's members and what it derefs to, the kt shims' extension members)
@@ -1246,12 +1314,28 @@ fn members(
         let label = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
         let path = item_path(i.krate, i.module, i.owner, i.rust);
         let sort = items.api_sort(i.krate, "1");
-        let item = items.add(label, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), sort);
-        // (an extension, imported as Kotlin imports one: `Modifier.padding`'s `padding`)
-        if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
-            importer.add_to(item, &[import]);
+        for (o, shape) in shaped(i) {
+            let doc = Some(format!("Rust: `{path}`"));
+            let item = items.add_call(label, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
+            // (an extension, imported as Kotlin imports one: `Modifier.padding`'s `padding`)
+            if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
+                importer.add_to(item, &[import]);
+            }
         }
     }
+}
+
+/// An API item with the shapes of its calls ([`Shape::all_of_item`]: an `OVERLOADED` function's overloads, each with
+/// its own signature), or alone without one (what isn't called).
+fn shaped(i: &'static Item) -> Vec<(&'static Item, Option<Shape>)> {
+    let all = Shape::all_of_item(i);
+    if all.is_empty() { vec![(i, None)] } else { all.into_iter().map(|(o, s)| (o, Some(s))).collect() }
+}
+
+/// The shape of a call of the crate's own declaration: a function's, from its header; none for the rest (a class's
+/// name is written alone, as Kotlin's completion writes it).
+fn decl_shape(d: &Declaration) -> Option<Shape> {
+    matches!(d.kind, DeclKind::Function | DeclKind::Composable).then(|| Shape::of_header(&d.detail))
 }
 
 /// (stage 17 K11) A completion item's documentation of the crate's own declaration: the file it is in (another
@@ -1290,7 +1374,8 @@ fn names(
     for t in &doc.translated {
         for d in &t.declarations {
             if !d.kotlin.contains('.') && d.kind != DeclKind::Constructor {
-                items.add(&d.kotlin, decl_item_kind(d.kind, false), &d.detail, decl_doc(d, None), "1");
+                let (kind, shape) = (decl_item_kind(d.kind, false), decl_shape(d));
+                items.add_call(&d.kotlin, kind, &d.detail, decl_doc(d, None), "1", shape.as_ref());
             }
         }
         for d in &t.declarations {
@@ -1304,7 +1389,8 @@ fn names(
                         && !name.contains('.')
                         && m.kind != DeclKind::Constructor
                     {
-                        items.add(name, decl_item_kind(m.kind, true), &m.detail, decl_doc(m, None), "0");
+                        let (kind, shape) = (decl_item_kind(m.kind, true), decl_shape(m));
+                        items.add_call(name, kind, &m.detail, decl_doc(m, None), "0", shape.as_ref());
                     }
                 }
             }
@@ -1314,12 +1400,13 @@ fn names(
         let private =
             m.decl.detail.split_whitespace().take_while(|w| *w != "fun" && *w != "val").any(|w| w == "private");
         if !m.decl.kotlin.contains('.') && !private && m.decl.kind != DeclKind::Constructor {
-            items.add(
+            items.add_call(
                 &m.decl.kotlin,
                 decl_item_kind(m.decl.kind, false),
                 &m.decl.detail,
                 decl_doc(&m.decl, Some(&m.file)),
                 "1",
+                decl_shape(&m.decl).as_ref(),
             );
         }
     }
@@ -1339,7 +1426,8 @@ fn names(
                 } else {
                     format!("crate::{}::{}", r.module, r.rust)
                 };
-                items.add(&r.kotlin, kind, &path, None, "2");
+                let shape = if r.owner.is_empty() { Shape::of_rust(r) } else { None };
+                items.add_call(&r.kotlin, kind, &path, None, "2", shape.as_ref());
             }
         }
     }
@@ -1347,7 +1435,10 @@ fn names(
     for i in index::ITEMS.iter().filter(|i| candidates::bare_form(i) && candidates::kotlin_own(i)) {
         let path = item_path(i.krate, i.module, i.owner, i.rust);
         let sort = items.api_sort(i.krate, "3");
-        items.add(i.kotlin, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), sort);
+        for (o, shape) in shaped(i) {
+            let doc = Some(format!("Rust: `{path}`"));
+            items.add_call(i.kotlin, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
+        }
     }
     api_names(importer, items);
     for k in KEYWORDS {
@@ -1395,9 +1486,13 @@ fn api_names(importer: &Importer, items: &mut Items) {
             let mut added = Vec::new();
             for i in &own {
                 let path = format!("Rust: `{}`", item_path(i.krate, i.module, i.owner, i.rust));
-                let signature = item_signature(i);
-                if items.add_from(name, api_item_kind(i), &signature, Some(path), sort, from(n + 1)).is_some() {
-                    added.push(items.list.len() - 1);
+                for (o, shape) in shaped(i) {
+                    let signature = item_signature(o);
+                    let kind = api_item_kind(i);
+                    let doc = Some(path.clone());
+                    if items.add_shaped(name, kind, &signature, doc, sort, from(n + 1), shape.as_ref()).is_some() {
+                        added.push(items.list.len() - 1);
+                    }
                 }
             }
             if own.is_empty() {
@@ -1797,6 +1892,88 @@ mod tests {
             ]);
             assert!(fixes(&imported, 4, &[d]).is_empty());
         });
+    }
+
+    /// (an item's call as text: its label, its parameters beside it, what it writes and whether as a snippet)
+    fn call(item: &Json) -> (String, String, String, bool) {
+        (
+            item["label"].str().to_string(),
+            item["labelDetails"]["detail"].str().to_string(),
+            item["insertText"].str().to_string(),
+            item["insertTextFormat"].as_i64() == Some(2),
+        )
+    }
+
+    fn calls_in(doc: &Doc, needle: &str, support: ItemSupport, label: &str) -> Vec<(String, String, String, bool)> {
+        let at = doc.text.find(needle).unwrap() + needle.len();
+        let list = completion(doc, at, None, support, None);
+        list["items"].array().iter().filter(|i| i["label"].str() == label).map(call).collect()
+    }
+
+    fn calls_at(text: &str, needle: &str, support: ItemSupport, label: &str) -> Vec<(String, String, String, bool)> {
+        calls_in(&kr(text), needle, support, label)
+    }
+
+    /// (stage 20) Completing a callable writes its call's skeleton, as Android Studio's completion does: a trailing
+    /// content lambda's braces, the parameters without a default as tab stops (named, in order), `()` where it takes
+    /// nothing; each overload whose required parameters differ an item of its own, its parameters beside the label.
+    #[test]
+    fn completion_writes_a_calls_skeleton() {
+        let both = ItemSupport { snippets: true, label_details: true };
+        let body = |line: &str| format!("@Kompozable\nfun A() {{\n    {line}\n}}\n");
+        let entry = |label: &str, detail: &str, insert: &str, snippet: bool| {
+            (label.to_string(), detail.to_string(), insert.to_string(), snippet)
+        };
+        assert_eq!(
+            calls_at(&body("LazyCol"), "LazyCol", both, "LazyColumn"),
+            [entry("LazyColumn", "(…) {…}", "LazyColumn { $0 }", true)]
+        );
+        // (material3's two `Button`s: Compose's overloads, the second with its `shapes`)
+        assert_eq!(
+            calls_at(&body("Butto"), "Butto", both, "Button"),
+            [
+                entry("Button", "(onClick: () -> Unit, …) {…}", "Button(onClick = { $1 }) { $0 }", true),
+                entry(
+                    "Button",
+                    "(onClick: () -> Unit, shapes: ButtonShapes, …) {…}",
+                    "Button(onClick = { $1 }, shapes = $2) { $0 }",
+                    true
+                ),
+            ]
+        );
+        let texts = calls_at(&body("Tex"), "Tex", both, "Text");
+        assert!(texts.contains(&entry("Text", "(text: String, …)", "Text(text = $1)$0", true)), "{texts:?}");
+        // (no snippets: the parentheses and braces as plain text)
+        let plain = ItemSupport { snippets: false, label_details: true };
+        assert_eq!(
+            calls_at(&body("LazyCol"), "LazyCol", plain, "LazyColumn"),
+            [entry("LazyColumn", "(…) {…}", "LazyColumn {}", false)]
+        );
+        assert_eq!(calls_at(&body("Butto"), "Butto", plain, "Button")[0].2, "Button() {}");
+        // (nothing written where the call's parentheses or lambda are there already, nor in a type's place)
+        assert_eq!(calls_at(&body("LazyCol { }"), "LazyCol", both, "LazyColumn")[0].2, "");
+        assert_eq!(calls_at(&body("Butto(onClick = {})"), "Butto", both, "Button")[0].2, "");
+        // (the crate's own functions: from their headers; a function without parameters `()`)
+        let text = "@Kompozable\nfun Greeting(name: String, modifier: Modifier = Modifier) {}\n\
+                    fun refresh() {}\n@Kompozable\nfun A() {\n    Greet\n    refr\n}\n";
+        assert_eq!(
+            calls_at(text, "    Greet", both, "Greeting"),
+            [entry("Greeting", "(name: String, …)", "Greeting(name = $1)$0", true)]
+        );
+        assert_eq!(calls_at(text, "    refr", both, "refresh"), [entry("refresh", "()", "refresh()", true)]);
+        // (a member: `Modifier.padding`'s overloads)
+        let text = "@Kompozable\nfun A() {\n    Box(modifier = Modifier.padd)\n}\n";
+        let pads = calls_at(text, "Modifier.padd", both, "padding");
+        assert!(!pads.is_empty() && pads.iter().all(|(_, _, insert, _)| insert.starts_with("padding(")), "{pads:?}");
+        // (the same in a `kompoz!` block)
+        let text = "fn main() {}\nkompoz! {\n    @Kompozable\n    fun A() {\n        LazyCol\n    }\n}\n";
+        let mut block = Doc::new("file:///w/src/main.rs", text.to_string(), 1);
+        block.manifest = Some(std::path::PathBuf::from("/w"));
+        block.translate(None);
+        assert_eq!(
+            calls_in(&block, "LazyCol", both, "LazyColumn"),
+            [entry("LazyColumn", "(…) {…}", "LazyColumn { $0 }", true)]
+        );
     }
 
     fn labels(list: &Json) -> Vec<String> {

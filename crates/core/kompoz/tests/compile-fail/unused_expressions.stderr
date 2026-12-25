@@ -1,0 +1,31 @@
+error: kompoz: function invocation `LazyColumn(...)` expected
+  --> tests/compile-fail/unused_expressions.rs:12:9
+   |
+12 |         LazyColumn
+   |         ^^^^^^^^^^
+
+error: kompoz: function invocation `Text(...)` expected
+  --> tests/compile-fail/unused_expressions.rs:13:9
+   |
+13 |         Text
+   |         ^^^^
+
+error: kompoz: classifier `Plain` does not have a companion object, and thus must be initialized here
+  --> tests/compile-fail/unused_expressions.rs:14:9
+   |
+14 |         Plain
+   |         ^^^^^
+
+warning: use of deprecated constant `_::kompoz_warning_0`: kompoz: the lambda expression is unused: for a block, use `run { ... }`
+  --> tests/compile-fail/unused_expressions.rs:11:9
+   |
+11 |         { Text("never shown") }
+   |         ^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated constant `_::kompoz_warning_1`: kompoz: the expression is unused
+  --> tests/compile-fail/unused_expressions.rs:15:9
+   |
+15 |         count
+   |         ^^^^^

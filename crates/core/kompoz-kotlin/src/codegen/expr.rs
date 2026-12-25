@@ -361,6 +361,14 @@ impl Gen<'_, '_> {
     }
 
     /// (stage 20) A Kotlin warning (not in a pass written again: once).
+    /// (stage 20) An error at `loc`, once (a pass written again doesn't repeat it).
+    pub(crate) fn error_once(&mut self, loc: Loc, message: impl Into<String>) {
+        let message = message.into();
+        if !self.diags.list.iter().any(|d| d.loc == loc && d.message == message) {
+            self.error(loc, message);
+        }
+    }
+
     pub(crate) fn warning(&mut self, loc: Loc, message: impl Into<String>) {
         if self.quiet_depth == 0 {
             let message = message.into();
@@ -1038,8 +1046,14 @@ impl Gen<'_, '_> {
             }
             Some(item) => Out::plain(self.item_path(item, span), Ty::from_rust(item.ret)),
             // A value whose declaration isn't seen here: a top-level `val` of another `kompoz!` or `.kr` file (a
-            // thread-local), or Rust's own; read as Kotlin reads it.
-            None => Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown),
+            // thread-local), or Rust's own; read as Kotlin reads it. ((stage 20) a function's name, or a class's
+            // without a companion object, isn't one: Kotlin's error, `unused`)
+            None => {
+                if let Some(message) = self.bare_name_error(&n.name) {
+                    self.error_once(n.loc, message);
+                }
+                Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown)
+            }
         }
     }
 

@@ -1,0 +1,149 @@
+{
+  "rule": [
+    "Where the editors' KompozR plugins (VS Code's, JetBrains') find kompoz-lsp for a file, in order:",
+    "1. the plugin's setting, else KOMPOZ_LSP: that one where it is a program (a relative path is the file's Cargo workspace's, else the",
+    "   project's), else none, not another;",
+    "2. the newest kompoz-lsp built in the file's own Cargo workspace: its target/ (and CARGO_TARGET_DIR's, a relative one the workspace's);",
+    "   the file's Cargo workspace is the nearest directory above the file whose Cargo.toml has a [workspace] table (or the one its package's",
+    "   package.workspace names), else the nearest one with a Cargo.toml (a package of its own);",
+    "3. else the newest built in a target directory of the opened project's folders, when the file is in one (a folder's target/, its Cargo",
+    "   workspace's above it, a Cargo project's directly in it, CARGO_TARGET_DIR's);",
+    "4. else kompoz-lsp on PATH; else in an install directory (~/.cargo/bin first); else none.",
+    "Each case: the files made in a scratch directory (a string: a file with this text; a number: a built kompoz-lsp, an executable whose",
+    "modification time is that many seconds), the opened project's folders, the file opened, the environment (env: paths in the scratch",
+    "directory; rawEnv: as written), the setting, and what is found: the file's Cargo workspace, the server (null: none) and, when given, the",
+    "places looked in. Every path is the scratch directory's; the install directories are none. The editors' own tests run each case."
+  ],
+  "cases": [
+    {
+      "name": "a checkout nested in the opened project (a git worktree under it) has its own workspace's server, not the project's newer one",
+      "files": {
+        "outer/Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n",
+        "outer/target/debug/kompoz-lsp": 9000,
+        "outer/.claude/worktrees/w/Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n",
+        "outer/.claude/worktrees/w/crates/app/Cargo.toml": "[package]\nname = \"app\"\n",
+        "outer/.claude/worktrees/w/target/debug/kompoz-lsp": 1000
+      },
+      "folders": ["outer"],
+      "open": "outer/.claude/worktrees/w/crates/app/src/app.kr",
+      "workspace": "outer/.claude/worktrees/w",
+      "server": "outer/.claude/worktrees/w/target/debug/kompoz-lsp"
+    },
+    {
+      "name": "none built in the file's workspace: the project's newest",
+      "files": {
+        "outer/Cargo.toml": "[workspace]\n",
+        "outer/target/debug/kompoz-lsp": 1000,
+        "outer/target/release/kompoz-lsp": 2000,
+        "outer/.claude/worktrees/w/Cargo.toml": "[workspace]\n"
+      },
+      "folders": ["outer"],
+      "open": "outer/.claude/worktrees/w/src/lib.rs",
+      "workspace": "outer/.claude/worktrees/w",
+      "server": "outer/target/release/kompoz-lsp",
+      "looked": ["outer/.claude/worktrees/w/target", "outer/target", "PATH"]
+    },
+    {
+      "name": "a file outside the opened project (JetBrains' LightEdit, its own folder) is looked for from its own workspace only",
+      "files": {
+        "light-edit/target/debug/kompoz-lsp": 9000,
+        "app/Cargo.toml": "[package]\nname = \"app\"\n",
+        "app/target/release/kompoz-lsp": 2000
+      },
+      "folders": ["light-edit"],
+      "open": "app/src/main.rs",
+      "workspace": "app",
+      "server": "app/target/release/kompoz-lsp",
+      "looked": ["app/target", "PATH"]
+    },
+    {
+      "name": "a member crate's file: its workspace's target above it",
+      "files": {
+        "ws/Cargo.toml": "[workspace]\nresolver = \"3\"\n",
+        "ws/crates/a/Cargo.toml": "[package]\nname = \"a\"\n",
+        "ws/target/debug/kompoz-lsp": 1000
+      },
+      "folders": ["ws/crates/a"],
+      "open": "ws/crates/a/src/lib.rs",
+      "workspace": "ws",
+      "server": "ws/target/debug/kompoz-lsp"
+    },
+    {
+      "name": "a workspace with only [workspace.package] and the like is one",
+      "files": {
+        "ws/Cargo.toml": "[workspace.package]\nversion = \"1.0.0\"\n",
+        "ws/a/Cargo.toml": "[package]\nname = \"a\"\n"
+      },
+      "folders": [],
+      "open": "ws/a/src/lib.rs",
+      "workspace": "ws",
+      "server": null
+    },
+    {
+      "name": "a package's package.workspace names its workspace",
+      "files": {
+        "root/Cargo.toml": "[workspace]\nmembers = [\"../pkg\"]\n",
+        "root/target/debug/kompoz-lsp": 1000,
+        "pkg/Cargo.toml": "[package]\nname = \"pkg\"\nworkspace = \"../root\"\n"
+      },
+      "folders": [],
+      "open": "pkg/src/lib.rs",
+      "workspace": "root",
+      "server": "root/target/debug/kompoz-lsp"
+    },
+    {
+      "name": "no Cargo project at all: PATH's",
+      "files": {
+        "notes/a.kr": "fun A() {}\n",
+        "bin/kompoz-lsp": 1000
+      },
+      "folders": [],
+      "open": "notes/a.kr",
+      "env": { "PATH": "bin" },
+      "workspace": null,
+      "server": "bin/kompoz-lsp",
+      "looked": ["PATH"]
+    },
+    {
+      "name": "a relative CARGO_TARGET_DIR is the file's workspace's",
+      "files": {
+        "outer/Cargo.toml": "[workspace]\n",
+        "outer/target/debug/kompoz-lsp": 9000,
+        "outer/w/Cargo.toml": "[workspace]\n",
+        "outer/w/out/debug/kompoz-lsp": 1000
+      },
+      "folders": ["outer"],
+      "open": "outer/w/src/app.kr",
+      "rawEnv": { "CARGO_TARGET_DIR": "out" },
+      "workspace": "outer/w",
+      "server": "outer/w/out/debug/kompoz-lsp"
+    },
+    {
+      "name": "KOMPOZ_LSP before any built",
+      "files": {
+        "w/Cargo.toml": "[workspace]\n",
+        "w/target/debug/kompoz-lsp": 9000,
+        "opt/kompoz-lsp": 1000
+      },
+      "folders": ["w"],
+      "open": "w/src/app.kr",
+      "env": { "KOMPOZ_LSP": "opt/kompoz-lsp" },
+      "workspace": "w",
+      "server": "opt/kompoz-lsp"
+    },
+    {
+      "name": "a relative path set is the file's workspace's",
+      "files": {
+        "outer/Cargo.toml": "[workspace]\n",
+        "outer/target/debug/kompoz-lsp": 1000,
+        "outer/w/Cargo.toml": "[workspace]\n",
+        "outer/w/target/debug/kompoz-lsp": 1000
+      },
+      "folders": ["outer"],
+      "open": "outer/w/src/app.kr",
+      "setting": "target/debug/kompoz-lsp",
+      "workspace": "outer/w",
+      "server": "outer/w/target/debug/kompoz-lsp"
+    }
+  ]
+}

@@ -27,16 +27,21 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
 
 Install the toolchain's rust-analyzer (`rustup component add rust-analyzer`) and build `kompoz-lsp`
 (`cargo install --path editors/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp` in it). The
-extension finds `kompoz-lsp` in this order:
+extension finds `kompoz-lsp` for the file that starts it, in this order (the JetBrains plugin's is the same rule:
+`editors/server-lookup.json` describes it, with the cases both editors' tests run):
 
-1. the `kompozr.server.path` setting;
+1. the `kompozr.server.path` setting (a relative path is the file's Cargo workspace's);
 2. `KOMPOZ_LSP` in the environment;
-3. the newest `kompoz-lsp` built in a Cargo target directory, in a profile's directory (`debug/`, `release/`, a
-   custom profile's) or a target triple's (`<triple>/release/`): a workspace folder's `target/`, the `target/` of
-   the Cargo workspace it is a member of (a crate opened on its own), of a Cargo project directly in it (KompozR's
-   repository checked out there), and `CARGO_TARGET_DIR` (or `CARGO_BUILD_TARGET_DIR`);
-4. `kompoz-lsp` on `PATH`;
-5. the directories programs are installed in that VS Code started from the desktop may not have on its `PATH`:
+3. the newest `kompoz-lsp` built in the file's own Cargo workspace (the nearest directory above the file whose
+   `Cargo.toml` has a `[workspace]` table, else its package's): its `target/` and `CARGO_TARGET_DIR` (or
+   `CARGO_BUILD_TARGET_DIR`; a relative one the workspace's). A checkout nested in the folder opened, a git worktree
+   in it, so has its own `kompoz-lsp`, not the folder's;
+4. else the newest built in a target directory of the workspace folder the file is in, in a profile's directory
+   (`debug/`, `release/`, a custom profile's) or a target triple's (`<triple>/release/`): the folder's `target/`, the
+   `target/` of the Cargo workspace it is a member of (a crate opened on its own), of a Cargo project directly in it
+   (KompozR's repository checked out there), and `CARGO_TARGET_DIR`'s;
+5. `kompoz-lsp` on `PATH`;
+6. the directories programs are installed in that VS Code started from the desktop may not have on its `PATH`:
    `~/.cargo/bin` (`CARGO_INSTALL_ROOT`'s or `CARGO_HOME`'s `bin` where set: `cargo install` puts it there), then
    `~/.local/bin`, `~/.nix-profile/bin`, `/usr/local/bin` and Homebrew's on Linux; `/opt/homebrew/bin`,
    `/usr/local/bin`, `/opt/local/bin` and `~/.local/bin` on macOS; Scoop's shims and WinGet's links on Windows.
@@ -47,8 +52,9 @@ to install it, and a **Settings** button to `kompozr.server.path`; nothing is st
 (after `kompoz-lsp` is installed), a change of the setting or **KompozR: Restart kompoz-lsp** looks again.
 
 The server starts when a `.kr` file or a Rust source with `kompoz!` (or `kompoz_file!`) in it is opened, or any Rust
-source while it is the one in front of rust-analyzer. **KompozR: Restart kompoz-lsp** starts it again (after a
-rebuild of `kompoz-lsp`, say).
+source while it is the one in front of rust-analyzer. One serves the window (the Rust it may answer for, in front of
+rust-analyzer, is the whole window's), found for the file that started it, and run in that file's Cargo workspace.
+**KompozR: Restart kompoz-lsp** starts it again (after a rebuild of `kompoz-lsp`, say), found for the active file.
 
 ## Previews
 

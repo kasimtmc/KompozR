@@ -33,16 +33,21 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
 ## Setting up
 
 Build `kompoz-lsp` (`cargo install --path editors/kompoz-lsp` in KompozR's repository, or `cargo build -p kompoz-lsp`
-in it). The plugin finds it in this order:
+in it). The plugin finds it for each file, in this order (the VS Code extension's is the same rule:
+`editors/server-lookup.json` describes it, with the cases both editors' tests run):
 
-1. Settings, Tools, KompozR;
+1. Settings, Tools, KompozR (a relative path is the file's Cargo workspace's);
 2. `KOMPOZ_LSP` in the environment;
-3. the newest `kompoz-lsp` built in a Cargo target directory, in a profile's directory (`debug/`, `release/`, a
-   custom profile's) or a target triple's (`<triple>/release/`): the project's `target/`, the `target/` of the Cargo
-   workspace it is a member of (a crate opened on its own), of a Cargo project directly in it (KompozR's repository
-   checked out there), and `CARGO_TARGET_DIR` (or `CARGO_BUILD_TARGET_DIR`);
-4. `kompoz-lsp` on `PATH`, the user's shell's (an IDE started from the desktop has a `PATH` of its own);
-5. the directories programs are installed in that such an IDE may not have on its `PATH`: `~/.cargo/bin`
+3. the newest `kompoz-lsp` built in the file's own Cargo workspace (the nearest directory above the file whose
+   `Cargo.toml` has a `[workspace]` table, else its package's): its `target/` and `CARGO_TARGET_DIR` (or
+   `CARGO_BUILD_TARGET_DIR`; a relative one the workspace's). A file opened on its own (LightEdit) is so looked for
+   from its own directory, not the IDE's;
+4. else the newest built in a target directory of the project, when the file is in it, in a profile's directory
+   (`debug/`, `release/`, a custom profile's) or a target triple's (`<triple>/release/`): the project's `target/`,
+   the `target/` of the Cargo workspace it is a member of (a crate opened on its own), of a Cargo project directly in
+   it (KompozR's repository checked out there), and `CARGO_TARGET_DIR`'s;
+5. `kompoz-lsp` on `PATH`, the user's shell's (an IDE started from the desktop has a `PATH` of its own);
+6. the directories programs are installed in that such an IDE may not have on its `PATH`: `~/.cargo/bin`
    (`CARGO_INSTALL_ROOT`'s or `CARGO_HOME`'s `bin` where set: `cargo install` puts it there), then `~/.local/bin`,
    `~/.nix-profile/bin`, `/usr/local/bin` and Homebrew's on Linux; `/opt/homebrew/bin`, `/usr/local/bin`,
    `/opt/local/bin` and `~/.local/bin` on macOS; Scoop's shims and WinGet's links on Windows.
@@ -51,6 +56,10 @@ A path set in the settings or in `KOMPOZ_LSP` is that one: where it isn't there 
 started in its place. Where there is no `kompoz-lsp`, a notification says so, with where it looked and how to install
 it, and an action to Settings, Tools, KompozR; nothing is started, and the next file opened (after `kompoz-lsp` is
 installed) or the settings applied look again.
+
+One server runs for each file's Cargo workspace (else the project, else the file's directory), with the
+`kompoz-lsp` found for it and in that directory: a checkout nested in the project (a git worktree in it) has its own,
+with its own `kompoz-lsp`, beside the project's.
 
 Settings, Tools, KompozR also has the server's extra arguments, and the shadow-project bridge: on or off
 (`--no-shadow`), and its rust-analyzer (`--shadow-rust-analyzer`; empty: `rust-analyzer` on `PATH`,

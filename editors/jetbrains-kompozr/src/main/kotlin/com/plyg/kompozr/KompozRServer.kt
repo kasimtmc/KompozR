@@ -3,6 +3,7 @@
 package com.plyg.kompozr
 
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 object KompozRServer {
     private val kompoz = Regex("""\bkompoz(?:_file)?!""")
@@ -34,8 +35,11 @@ object KompozRServer {
     data class Found(val server: String?, val set: Pair<String, String>? = null, val looked: List<String> = emptyList())
 
     /**
-     * Where kompoz-lsp is: the setting; else KOMPOZ_LSP from the environment (a set one that isn't there is none: the
-     * one asked for, not another); else the newest built in a Cargo target directory (targetDirectories, builtIn);
+     * Where kompoz-lsp is for a file (editors/server-lookup.json is the rule, and the cases both editors' tests run):
+     * the setting; else KOMPOZ_LSP from the environment (a set one that isn't there is none: the one asked for, not
+     * another; a relative path is the file's Cargo workspace's, else the project's); else the newest built in the
+     * file's own Cargo workspace (workspaceOf, workspaceTargets); else the newest built in a target directory of the
+     * project (targetDirectories, builtIn; projectDir is none for a file outside the project, as LightEdit's are);
      * else kompoz-lsp on PATH; else in a directory programs are installed in that an IDE started from the desktop may
      * not have on its PATH (installDirectories: ~/.cargo/bin first; the tests pass their own); else none.
      */
@@ -45,27 +49,91 @@ object KompozRServer {
         projectDir: File?,
         platform: Platform,
         installed: List<File> = installDirectories(env, platform),
+        file: File? = null,
     ): Found {
         val windows = platform == Platform.WINDOWS
         val name = if (windows) "kompoz-lsp.exe" else "kompoz-lsp"
+        val workspace = file?.let(::workspaceOf)
         val set = setting.trim().takeIf { it.isNotEmpty() }?.let { "Settings, Tools, KompozR" to it }
             ?: env["KOMPOZ_LSP"]?.trim()?.takeIf { it.isNotEmpty() }?.let { "KOMPOZ_LSP" to it }
         if (set != null) {
-            val server = executable(set.second, env, projectDir, windows, installed)
+            val server = executable(set.second, env, workspace ?: projectDir, windows, installed)
             return if (server != null) Found(server) else Found(null, set, listOf("${set.first} (${set.second})"))
         }
-        val targets = targetDirectories(env, projectDir)
-        val looked = targets.map { it.path } + "PATH" + installed.map { it.path }
-        targets.mapNotNull { builtIn(it, name) }.maxByOrNull { it.lastModified() }?.let { return Found(it.path, looked = looked) }
+        val own = workspace?.let { workspaceTargets(env, it) }.orEmpty()
+        val project = targetDirectories(env, projectDir).filter { it !in own }
+        val looked = (own + project).map { it.path } + "PATH" + installed.map { it.path }
+        for (targets in listOf(own, project)) {
+            targets.mapNotNull { builtIn(it, name) }.maxByOrNull { it.lastModified() }?.let { return Found(it.path, looked = looked) }
+        }
         val server = onPath(name, env, windows) ?: installed.map { File(it, name) }.firstOrNull(::isProgram)?.path
         return Found(server, looked = looked)
     }
 
-    // A path as it is (a relative one from the project's directory, where the server runs), where it is a program; a
-    // name on PATH or in the install directories (on Windows with .exe added, as the server's own name has it).
-    private fun executable(command: String, env: Map<String, String>, projectDir: File?, windows: Boolean, installed: List<File>): String? {
+    private val workspaceTable = Regex("""(?m)^\s*\[workspace[.\]]""")
+    private val packageWorkspace = Regex("""(?m)^\s*workspace\s*=\s*["']([^"']+)["']""")
+
+    /** A Cargo.toml as the workspace lookup reads it: its stamp (modification time, size), a [workspace] table, package.workspace. */
+    private data class Manifest(val stamp: Pair<Long, Long>, val workspace: Boolean, val named: String?)
+
+    private val manifests = ConcurrentHashMap<String, Manifest>()  // by path
+
+    // (read again only when it changed: the IDE asks which client a file is for often)
+    private fun manifest(file: File): Manifest? {
+        if (!file.isFile) return null
+        val stamp = file.lastModified() to file.length()
+        manifests[file.path]?.let { if (it.stamp == stamp) return it }
+        val text = runCatching { file.readText() }.getOrNull() ?: return null
+        return Manifest(stamp, workspaceTable.containsMatchIn(text), packageWorkspace.find(text)?.groupValues?.get(1))
+            .also { manifests[file.path] = it }
+    }
+
+    /**
+     * A file's Cargo workspace: the nearest directory above it whose Cargo.toml has a [workspace] table (or the one its
+     * package's package.workspace names), else the nearest one with a Cargo.toml (a package of its own), else none.
+     */
+    fun workspaceOf(file: File): File? {
+        var pkg: File? = null
+        for (dir in generateSequence(file.absoluteFile.parentFile) { it.parentFile }) {
+            val manifest = manifest(File(dir, "Cargo.toml")) ?: continue
+            if (manifest.workspace) return dir
+            if (pkg == null) {
+                if (manifest.named != null) return File(dir, manifest.named).normalize()
+                pkg = dir
+            }
+        }
+        return pkg
+    }
+
+    /** The project's directory where the file is in it, else none (a file opened from elsewhere, LightEdit's). */
+    fun projectOf(file: File, projectDir: File?): File? =
+        projectDir?.takeIf { file.absoluteFile.toPath().normalize().startsWith(it.absoluteFile.toPath().normalize()) }
+
+    /**
+     * The root a file's server runs for (one server for each, with its own kompoz-lsp: a checkout nested in the
+     * project has its own): the file's Cargo workspace, else the project's directory where the file is in it, else
+     * the file's own directory.
+     */
+    fun rootOf(file: File, projectDir: File?): File =
+        workspaceOf(file) ?: projectOf(file, projectDir) ?: file.absoluteFile.parentFile
+
+    /** A Cargo workspace's own target directories: its target/, CARGO_TARGET_DIR's (a relative one the workspace's). */
+    fun workspaceTargets(env: Map<String, String>, workspace: File): List<File> {
+        val targets = LinkedHashSet<File>()
+        targets.add(File(workspace, "target"))
+        cargoTargetDir(env)?.let { dir -> targets.add(File(dir).let { if (it.isAbsolute) it else File(workspace, dir) }) }
+        return targets.toList()
+    }
+
+    private fun cargoTargetDir(env: Map<String, String>): String? =
+        (env["CARGO_TARGET_DIR"]?.takeIf { it.isNotBlank() } ?: env["CARGO_BUILD_TARGET_DIR"])?.trim()?.takeIf { it.isNotEmpty() }
+
+    // A path as it is (a relative one from the directory given: the file's workspace, else the project's, where the
+    // server runs), where it is a program; a name on PATH or in the install directories (on Windows with .exe added,
+    // as the server's own name has it).
+    private fun executable(command: String, env: Map<String, String>, base: File?, windows: Boolean, installed: List<File>): String? {
         if (command.contains('/') || command.contains('\\')) {
-            val file = File(command).let { if (it.isAbsolute || projectDir == null) it else File(projectDir, command) }
+            val file = File(command).let { if (it.isAbsolute || base == null) it else File(base, command) }
             return file.takeIf(::isProgram)?.path
         }
         val name = if (windows && !command.lowercase().endsWith(".exe")) "$command.exe" else command
@@ -91,7 +159,7 @@ object KompozRServer {
                 .forEach { targets.add(File(it, "target")) }
             subdirectories(projectDir).filter { File(it, "Cargo.toml").isFile }.forEach { targets.add(File(it, "target")) }
         }
-        (env["CARGO_TARGET_DIR"]?.takeIf { it.isNotBlank() } ?: env["CARGO_BUILD_TARGET_DIR"])?.trim()?.takeIf { it.isNotEmpty() }?.let { dir ->
+        cargoTargetDir(env)?.let { dir ->
             val file = File(dir)
             if (file.isAbsolute) targets.add(file) else projectDir?.let { targets.add(File(it, dir)) }
         }
