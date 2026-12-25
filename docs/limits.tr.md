@@ -97,8 +97,9 @@ hiç çalışmadı.
 Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirmede API 34 öykünücüsünde denendi.
 
 - Bir aygıtta denenmeyenler: gerçek bir otomatik doldurma hizmeti, canlı çeviri, içerik yakalama, uzun ekran
-  görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, gerçek bir duvar kâğıdından dinamik renkler, başka
-  uygulamalardan ve başka uygulamalara sürüklemeler.
+  görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, başka uygulamalardan ve başka uygulamalara
+  sürüklemeler. (Aşama 20, 2026-12-25: gösteri uygulamasının telefonun gerçek duvar kâğıdından aldığı renkler
+  (`kompoz-wallpaper-colors`) ve videosunun resim içinde resim penceresi (`kompoz-pip`) telefonda denendi.)
 - Kalemle el yazısı ve kalem hareketleri (API 34 ve sonrası) hiçbir aygıtta denenmedi: telefonda kalem yok,
   öykünücü de kalem taklit edemiyor.
 - (aşama 20) Vulkan sürücüsü olmayan ya da sürücüsü bozuk sürücüler listesinde olan bir aygıt, uygulama `gles`
@@ -1390,9 +1391,10 @@ Android telefon).
 - VS Code: eklenti birim testleriyle sınanır; renklendirmesi, tamamlaması (paylaşılan adlar paketleriyle,
   eklenen içe aktarmalar) ve hızlı düzeltmeleri çalışan bir VS Code'da kullanıldı (2026-12-25); bildirimleri orada
   görülmedi.
-- Kate: `.kr` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı. (aşama 20)
-  Tamamlamanın yazdığı çağrılar, "add parentheses" seçeneği açıkken Kate'e kod parçacığı olarak gider, Kate de
-  onları durakları olmadan ekler: bu Kate 26.08'in dil istemcisinden okundu, çalışan bir Kate'te denenmedi.
+- Kate: `kompoz-lsp --kate`'in `.kr` dosyalarını vurgulaması ve sunucunun tamamlaması çalışan bir Kate'te kullanıldı
+  (2026-12-25). (aşama 20) Tamamlamanın yazdığı çağrılar, "add parentheses" seçeneği açıkken Kate'e kod parçacığı
+  olarak gider, Kate de onları durakları olmadan ekler: bu Kate 26.08'in dil istemcisinden okundu, orada henüz
+  denenmedi.
 - VS Code: (aşama 20) pencereye tek bir `kompoz-lsp` hizmet eder, onu başlatan dosya için bulunur: aynı pencerede
   açılan ikinci bir Cargo çalışma alanının dosyalarına (klasörün içine yerleşmiş bir kopya) da o hizmet eder.
 - kompoz-lsp: (aşama 20) tamamlama, yazılana en iyi uyan 150 öğeyi verir ve daha çok yazıldıkça düzenleyicinin

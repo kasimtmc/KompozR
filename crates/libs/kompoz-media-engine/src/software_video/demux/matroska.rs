@@ -5,6 +5,7 @@
 
 use super::{
     Container, Demuxed, DemuxedTrack, KeyIndex, Reader, SoundStream, Source, UNKNOWN_US, VideoStream, h273, reduced,
+    ticks_us,
 };
 use crate::probe::matroska::{audio_of, find, float, hdr_metadata, number, subtitles_of};
 use crate::probe::text;
@@ -90,7 +91,7 @@ pub(super) struct Matroska {
     /// Where the next element is read (in a cluster, or between them).
     at: u64,
     /// The cluster being read: its end (none: unknown size), its time in ticks.
-    cluster: Option<(Option<u64>, i64)>,
+    cluster: Option<(Option<u64>, u64)>,
     cluster_at: u64,
     pending: VecDeque<CodedFrame>,
     /// The padding at the end of each pending frame (µs), and of the frame given last.
@@ -254,7 +255,7 @@ impl Matroska {
             Some(id) => (sound_timing.0, id),
             None => (frame_us.flatten(), stream.as_ref().map_or(0, |s| s.id)),
         };
-        let to_us = |ticks: u64| (u128::from(ticks) * u128::from(scale_ns) / 1000) as i64;
+        let to_us = |ticks: u64| ticks_us(i128::from(ticks), scale_ns, 1_000_000_000);
         let mut cues = KeyIndex::default();
         if let Some(body) = cues_body {
             for (id, point) in elements(&body) {
@@ -267,8 +268,11 @@ impl Matroska {
                     if pid != 0xB7 || (sound.is_none() && number(position, 0xF7).is_some_and(|t| t != track)) {
                         continue;
                     }
-                    if let Some(p) = number(position, 0xF1) {
-                        cues.add(to_us(time), segment.data.saturating_add(p));
+                    // (a cue whose time is past what µs can count names no time: not taken)
+                    if let Some(p) = number(position, 0xF1)
+                        && let Some(us) = to_us(time)
+                    {
+                        cues.add(us, segment.data.saturating_add(p));
                     }
                 }
             }
@@ -304,8 +308,9 @@ impl Matroska {
         Some((reader, info))
     }
 
-    fn to_us(&self, ticks: i64) -> i64 {
-        (i128::from(ticks) * i128::from(self.scale_ns) / 1000) as i64
+    /// A block's time (its cluster's ticks and its own, signed, relative to them) in µs; none past what µs can count.
+    fn to_us(&self, cluster_time: u64, relative: i16) -> Option<i64> {
+        ticks_us(i128::from(cluster_time) + i128::from(relative), self.scale_ns, 1_000_000_000)
     }
 
     /// Reads on until a frame of the track is pending, or the file ends.
@@ -349,7 +354,7 @@ impl Matroska {
                         TIMESTAMP => {
                             let b = source.read(e.data, e.size.unwrap_or(0).min(8));
                             let t = b.iter().fold(0u64, |v, &x| (v << 8) | u64::from(x));
-                            self.cluster = Some((end, t as i64));
+                            self.cluster = Some((end, t));
                         }
                         SIMPLE_BLOCK => {
                             let body = source.read(e.data, e.size.unwrap_or(0));
@@ -361,12 +366,14 @@ impl Matroska {
                             if let Some(body) = elements(&group).find(|(id, _)| *id == BLOCK).map(|(_, b)| b) {
                                 let before = self.pending.len();
                                 self.block(body, time, Some(!referenced), t35_of(&group));
-                                // (DiscardPadding, signed nanoseconds: the last frame's end)
-                                let discard = find(&group, 0x75A2).map_or(0, |b| {
-                                    let v = b.iter().fold(0i64, |v, &x| (v << 8) | i64::from(x));
-                                    let bits = 64 - 8 * b.len().min(8) as u32;
-                                    (v << bits) >> bits
-                                });
+                                // (DiscardPadding, signed nanoseconds: the last frame's end; an empty signed
+                                // integer element is 0, as EBML says, and one over 8 bytes is none)
+                                let discard =
+                                    find(&group, 0x75A2).filter(|b| (1..=8).contains(&b.len())).map_or(0, |b| {
+                                        let v = b.iter().fold(0i64, |v, &x| (v << 8) | i64::from(x));
+                                        let bits = 64 - 8 * b.len() as u32;
+                                        (v << bits) >> bits
+                                    });
                                 if discard > 0 && self.pending.len() > before {
                                     *self.padding.back_mut().unwrap_or(&mut 0) = discard / 1000;
                                 }
@@ -382,7 +389,7 @@ impl Matroska {
     }
 
     /// A block's frames, if it is of the track (`key`: a BlockGroup's, else a SimpleBlock's flag says).
-    fn block(&mut self, body: &[u8], cluster_time: i64, key: Option<bool>, mut t35: Option<Vec<u8>>) {
+    fn block(&mut self, body: &[u8], cluster_time: u64, key: Option<bool>, mut t35: Option<Vec<u8>>) {
         let Some((track, n)) = kompoz_video::container::vint(body, false) else { return };
         if track != self.track || body.len() < n + 3 {
             return;
@@ -390,7 +397,10 @@ impl Matroska {
         let relative = i16::from_be_bytes([body[n], body[n + 1]]);
         let flags = body[n + 2];
         let key = key.unwrap_or(flags & 0x80 != 0) || self.sound;
-        let pts_us = self.to_us(cluster_time + i64::from(relative)) - self.delay_us;
+        // (a block whose time is past what µs can count is refused, as a damaged one)
+        let Some(pts_us) = self.to_us(cluster_time, relative).and_then(|us| us.checked_sub(self.delay_us)) else {
+            return;
+        };
         if key {
             self.seen.add(pts_us, self.cluster_at);
         }
@@ -398,7 +408,10 @@ impl Matroska {
         for (i, data) in frames.into_iter().enumerate() {
             let pts_us = match self.frame_us {
                 _ if i == 0 => pts_us,
-                Some(d) => pts_us + i as i64 * d,
+                Some(d) => match (i as i64).checked_mul(d).and_then(|after| pts_us.checked_add(after)) {
+                    Some(us) => us,
+                    None => break,
+                },
                 None if self.sound => UNKNOWN_US,
                 None => pts_us,
             };
@@ -432,7 +445,7 @@ impl Matroska {
                 }
             }
             self.reached = self.reached.max(at);
-            let mut time = 0i64;
+            let mut time = 0u64;
             let mut inner = cluster.data;
             let end = cluster.end().unwrap_or(self.segment_end);
             while inner < end {
@@ -444,18 +457,22 @@ impl Matroska {
                 match e.id {
                     TIMESTAMP => {
                         let b = source.read(e.data, e.size.unwrap_or(0).min(8));
-                        time = b.iter().fold(0u64, |v, &x| (v << 8) | u64::from(x)) as i64;
+                        time = b.iter().fold(0u64, |v, &x| (v << 8) | u64::from(x));
                     }
                     SIMPLE_BLOCK => {
                         let head = source.read(e.data, 16.min(e.size.unwrap_or(0)));
-                        if let Some((relative, true)) = block_key(&head, self.track, self.sound) {
-                            self.seen.add(self.to_us(time + i64::from(relative)), at);
+                        if let Some((relative, true)) = block_key(&head, self.track, self.sound)
+                            && let Some(us) = self.to_us(time, relative)
+                        {
+                            self.seen.add(us, at);
                         }
                     }
                     BLOCK_GROUP => {
                         // (its children's headers, not the frame)
-                        if let Some(relative) = self.group_key(source, e) {
-                            self.seen.add(self.to_us(time + i64::from(relative)), at);
+                        if let Some(relative) = self.group_key(source, e)
+                            && let Some(us) = self.to_us(time, relative)
+                        {
+                            self.seen.add(us, at);
                         }
                     }
                     _ => {}

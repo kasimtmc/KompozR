@@ -397,7 +397,8 @@ fn mp4(source: &mut dyn ByteSource) -> Container {
             break;
         }
         if matches!(&kind, b"moov" | b"udta" | b"meta" | b"uuid" | b"XMP_") && size - header <= MAX_HEADER {
-            let mut body = vec![0; (size - header) as usize];
+            // (as much of its body as the file holds)
+            let mut body = vec![0; (size - header).min((len - at).saturating_sub(header)) as usize];
             let n = source.read_at(at + header, &mut body);
             body.truncate(n);
             if &kind == b"moov" {
@@ -416,7 +417,11 @@ fn mp4(source: &mut dyn ByteSource) -> Container {
                 metadata.push(0);
             }
         }
-        at = at.saturating_add(size);
+        // (a box running past the file's end is its last: the file was cut short, and nothing follows it)
+        match at.checked_add(size) {
+            Some(end) if end <= len => at = end,
+            _ => break,
+        }
     }
     c.log = LogCurve::detect(&metadata);
     c
@@ -861,7 +866,7 @@ impl Hdr10PlusIndex {
     /// The metadata of the frame shown at `pts_us` (the latest frame at or before it, within a millisecond).
     pub fn at(&mut self, pts_us: i64) -> Option<DynamicHdr> {
         self.video.walk_to(self.source.as_mut(), pts_us);
-        let target = pts_us + 1000;
+        let target = pts_us.saturating_add(1000);
         if !self.video.additions.is_empty() {
             let i = self.video.additions.partition_point(|a| a.0 <= target);
             return i.checked_sub(1).map(|i| self.video.additions[i].1);
@@ -883,8 +888,8 @@ impl Hdr10PlusIndex {
     /// a frame without (not the one before's).
     pub fn exact(&mut self, pts_us: i64) -> Option<DynamicHdr> {
         self.video.walk_to(self.source.as_mut(), pts_us);
-        let i = self.video.additions.partition_point(|a| a.0 < pts_us - 1000);
-        self.video.additions.get(i).filter(|a| a.0 <= pts_us + 1000).map(|a| a.1)
+        let i = self.video.additions.partition_point(|a| a.0 < pts_us.saturating_sub(1000));
+        self.video.additions.get(i).filter(|a| a.0 <= pts_us.saturating_add(1000)).map(|a| a.1)
     }
 }
 
@@ -918,6 +923,23 @@ mod tests {
         let mut windows =
             HeadAndTail { len: both.len() as u64, head: both[..20].to_vec(), tail: both[plain.len()..].to_vec() };
         assert_eq!(probe(&mut windows).log, Some(LogCurve::SLog3));
+    }
+
+    #[test]
+    fn a_box_running_past_the_file_end_is_its_last() {
+        // (the weekly fuzz run's finding, run 51679848052: a box of a 64-bit size of 2^64 - 1 after the ftyp; the
+        // walk's next place saturated, and the loop's `at + 8` overflowed)
+        let file = std::fs::read(fixture("fuzz/box-past-the-end.mp4")).unwrap();
+        let c = probe(&mut Bytes(&file));
+        assert!(c.log.is_none() && c.dolby_vision.is_none() && !c.hdr10plus);
+        // (the run's own input: a moov, then a box whose size runs past the end)
+        let found = std::fs::read(fixture("fuzz/box-past-the-end-found.mp4")).unwrap();
+        let _ = probe(&mut Bytes(&found));
+        // A moov cut short (a download's first bytes) is read as far as it goes: its metadata still found.
+        let xml = boxed(b"meta", b"<NonRealTimeMeta><CaptureGammaEquation value=\"s-log3-cine\"/>");
+        let moov = boxed(b"moov", &[boxed(b"mvhd", &[0; 20]), boxed(b"udta", &xml), boxed(b"free", &[0; 64])].concat());
+        let file = [boxed(b"ftyp", b"XAVC"), boxed(b"mdat", &[0; 64]), moov].concat();
+        assert_eq!(probe(&mut Bytes(&file[..file.len() - 40])).log, Some(LogCurve::SLog3));
     }
 
     fn fixture(name: &str) -> std::path::PathBuf {

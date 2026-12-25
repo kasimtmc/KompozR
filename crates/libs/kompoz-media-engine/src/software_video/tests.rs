@@ -306,6 +306,68 @@ fn damaged_files_end_without_panicking() {
     }
 }
 
+#[test]
+fn ivf_frame_times_past_an_i64_of_us_are_no_overflow() {
+    // (the weekly fuzz run's finding, run 51679848052: two frames i64::MAX µs apart, the duration (the last frame's
+    // time and that step) overflowed; now the furthest time there is)
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/fuzz/far-frame-times.ivf");
+    let mut d = VideoDemuxer::open_bytes(std::fs::read(path).unwrap()).expect("an IVF");
+    assert_eq!(d.info().duration_us, i64::MAX);
+    assert_eq!(frames(&mut d).iter().map(|f| f.0).collect::<Vec<_>>(), [0, i64::MAX]);
+    // A frame whose time is past an i64 of µs (10^13 s) ends the index; times further apart than an i64 say no
+    // frame rate.
+    let ivf = |pts: [i64; 2]| {
+        let mut b = b"DKIF\0\0\x20\0VP80\x10\0\x10\0\x01\0\0\0\x01\0\0\0\x02\0\0\0\0\0\0\0".to_vec();
+        for p in pts {
+            b.extend([4, 0, 0, 0]);
+            b.extend(p.to_le_bytes());
+            b.extend([0; 4]);
+        }
+        b
+    };
+    let mut d = VideoDemuxer::open_bytes(ivf([0, 10_000_000_000_000])).expect("an IVF");
+    assert_eq!(frames(&mut d).iter().map(|f| f.0).collect::<Vec<_>>(), [0]);
+    let mut d = VideoDemuxer::open_bytes(ivf([-9_000_000_000_000, 9_000_000_000_000])).expect("an IVF");
+    assert_eq!(d.info().video.as_ref().and_then(|v| v.frame_rate), None);
+    assert_eq!(frames(&mut d).len(), 2);
+}
+
+#[test]
+fn an_mpeg_audio_header_inside_the_id3v1_tag_is_no_frame() {
+    // (found fuzzing this branch: a header in a file's last 128 bytes, an ID3v1 tag's; the stream's end, where the tag
+    // starts, was before its first frame, and their difference underflowed)
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/fuzz/frame-in-id3v1-tag.mp3");
+    assert!(VideoDemuxer::open_bytes(std::fs::read(path).unwrap()).is_none());
+    // The same frame before the tag is the stream's.
+    let mut file = std::fs::read(path).unwrap()[10..].to_vec();
+    file.resize(417, 0);
+    file.extend(std::fs::read(path).unwrap());
+    let d = VideoDemuxer::open_bytes(file).expect("an MPEG audio file");
+    assert_eq!(d.info().container, Container::Mpa);
+}
+
+#[test]
+fn matroska_times_past_an_i64_of_us_are_refused() {
+    // Clusters at timestamps of i64::MAX and u64::MAX ticks of a millisecond: their blocks' times are past any i64 of
+    // µs (the first one's tick after it overflowed), refused, read or walked to in a seek; an empty DiscardPadding
+    // says nothing (it was shifted by 64 bits).
+    let entry = [ebml(0xD7, &[1]), ebml(0x83, &[1]), ebml(0x86, b"V_VP8")].concat();
+    let block = |ms: i16| [&[0x81u8][..], &ms.to_be_bytes(), &[0x80], &[0u8; 4]].concat();
+    let group = [ebml(0xA1, &block(0)), ebml(0x75A2, &[])].concat();
+    let early = [ebml(0xE7, &[0]), ebml(0xA0, &group), ebml(0xA3, &block(33))].concat();
+    let later = [ebml(0xE7, &i64::MAX.to_be_bytes()), ebml(0xA3, &block(1))].concat();
+    let late = [ebml(0xE7, &[0xFF; 8]), ebml(0xA3, &block(-1)), ebml(0xA0, &ebml(0xA1, &block(0)))].concat();
+    let info = ebml(0x1549_A966, &ebml(0x2A_D7B1, &1_000_000u32.to_be_bytes()));
+    let tracks = ebml(0x1654_AE6B, &ebml(0xAE, &entry));
+    let segment =
+        [info, tracks, ebml(0x1F43_B675, &early), ebml(0x1F43_B675, &later), ebml(0x1F43_B675, &late)].concat();
+    let file = [ebml(0x1A45_DFA3, &ebml(0x4282, b"webm")), ebml(0x1853_8067, &segment)].concat();
+    let mut d = VideoDemuxer::open_bytes(file).expect("a WebM");
+    assert_eq!(frames(&mut d).iter().map(|f| f.0).collect::<Vec<_>>(), [0, 33_000]);
+    d.seek(i64::MAX);
+    assert!(frames(&mut d).iter().all(|f| f.0 <= 33_000));
+}
+
 /// A clock a test sets.
 #[derive(Default)]
 struct TestClock {

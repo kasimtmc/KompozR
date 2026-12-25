@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!-- A live MPD whose availability starts at the furthest time an i64 of milliseconds holds, and whose period starts
+     and lasts minus 10^19 seconds: the template's segment count and the timeline's open repeat counted from times past
+     any i64 (kompoz-media-dash's regression test, and a seed of the manifests fuzz target). -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic" availabilityStartTime="292278994-08-17T07:12:55.807Z"
+    timeShiftBufferDepth="PT30S">
+  <Period start="-PT9999999999999999999S" duration="-PT9999999999999999999S">
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="v" bandwidth="1">
+        <SegmentTemplate media="$Number$.m4s" duration="1"/>
+      </Representation>
+      <Representation id="w" bandwidth="1">
+        <SegmentTemplate media="$Time$.m4s">
+          <SegmentTimeline><S t="18446744073709551615" d="1" r="-1"/></SegmentTimeline>
+        </SegmentTemplate>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

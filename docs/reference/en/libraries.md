@@ -59,9 +59,28 @@ kompoz = { version = "0.4", features = ["material3", "test"] }
 
 Apps write KompozR in Kotlin's syntax too (`kompoz_file!`, `kompoz! { … }`). What the Kotlin front end knows of a library is its **index fragments**, shipped in the package beside its manifest: `kompoz-index/kotlin.txt` (its items, their Kotlin names, parameters and defaults) and `kompoz-index/macros.txt` (what the macros rewrite). The front end finds them in the app's dependencies as it compiles.
 
-- Its Kotlin package is your own reverse domain (`com.example.calendar`), never `androidx.*` or `dev.kompozr.*` (nor `plyg.kompozr.*`, KompozR's old root, whose imports still translate as `dev.kompozr`'s until a later release removes them).
+- **Declare its Kotlin package in `kotlin.txt`.** One record after the `crate` line (fields separated by a tab, as every record's): `kotlin-package`, the package, and the Rust module it is of, left empty for the crate's own package. A module can be a package of its own: one more record with the module's path (`month`, `month::grid`). A module without a record is imported by its Rust path under the nearest package above it (`com.example.calendar.month.grid`).
+
+  ```text
+  kompoz-kotlin-index 1.1
+  crate	calendar_kompoz
+  kotlin-package	com.example.calendar
+  kotlin-package	com.example.calendar.month	month
+  ```
+
+  A name in a module that is a package of its own is that package's (`import com.example.calendar.month.MonthHeader`), not the crate's.
+- **The package is yours.** Your own reverse domain, lowercase, at least two names (`com.example.calendar`). Never `dev.kompozr.*` (nor `plyg.kompozr.*`, KompozR's old root), `androidx.*`, `kotlin.*`, `kotlinx.*`, `java.*`, `javax.*` or `android.*`: the build refuses a fragment that claims one, with the line. Each package once, each module once. Two libraries of one app that declare the same package, or have the same fully-qualified name, are a build error that names both.
+- **Say where each name is.** Every name an app can write alone has a `package` record, and an `outside` record with the public module a path reaches it by (empty for the crate's root): your names aren't in KompozR's prelude, so the generated Rust names them by their paths (`::calendar_kompoz::month::MonthHeader`), and the app depends on your crate by its own name.
+- **What an app gets.** Everything KompozR's own packages have:
+  - `import com.example.calendar.Calendar` and `import com.example.calendar.*`, checked: a name the package doesn't have is an error that names the import that does.
+  - A name only your library has needs no import, as KompozR's own.
+  - A name KompozR has too (`Badge`) stays KompozR's when written alone, and is yours in a file that imports it (`import com.example.calendar.Badge`). Where neither is in the prelude, the name alone is an error listing both imports.
+  - In a crate of the workspace that doesn't depend on your library, the error says what to add: "`Calendar` needs the `calendar-kompoz` library".
+  - kompoz-lsp completes your names with the package beside them and adds the import, offers "Import com.example.calendar.Calendar" as a quick fix, and shows the import in the hover.
+- **The format has a version.** The first line says it (`kompoz-kotlin-index 1.1`; `1` is 1.0, KompozR 0.4.0's, without `kotlin-package`). A newer minor adds kinds of record: an older KompozR reads your fragment and leaves those out. A newer major isn't read: the error says to update KompozR.
+- **Check it.** `kompoz index check` (the `kompoz` tool, in your library's folder) checks the fragment as KompozR's CI checks its own: the format, every record, the package rules, and that each name has its `package` and `outside` records.
 - Ship `kompoz-index/` with the crate (a narrowed `include` in `[package]` lists it).
-- KompozR writes its own crates' fragments with `cargo xtask kotlin-index`. The `kompoz` tool doesn't yet write a third party's (planned as `kompoz index`, with its Kotlin package taken from the manifest): until it does, a third party's library is called from Rust's syntax, and a Kotlin file names it through a Rust block. [The known limits](../../limits.md) say where this stands.
+- KompozR writes its own crates' fragments from their sources (`cargo xtask kotlin-index`); its own crates declare no package, theirs is `dev.kompozr.<crate>` by rule. The `kompoz` tool doesn't write a third party's fragment from its sources yet: you write the records yourself ([the format](https://github.com/kasimtmc/KompozR/blob/main/crates/core/kompoz-api-index/src/lib.rs); KompozR's own test library is a small example, `crates/core/kompoz/tests/third-party/example-charts`).
 
 ## Platform parts
 

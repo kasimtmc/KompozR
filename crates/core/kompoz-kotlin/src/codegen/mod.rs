@@ -604,10 +604,36 @@ impl<'a, 'd> Gen<'a, 'd> {
         if krate.is_empty() || self.crate_in_scope(name)? == krate {
             return None;
         }
-        let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, span);
+        let base = crate_path(krate, Some(umbrella), span)?;
         let i = proc_macro2::Ident::new(name, span);
-        let umbrella = respan(umbrella.clone(), span);
-        Some(quote_spanned!(span=> #umbrella::#module::#i))
+        Some(quote_spanned!(span=> #base::#i))
+    }
+
+    /// (stage 20) The items of the index a name written alone means, of `items` (a free name's, of every crate that
+    /// has it), where a crate has the name outside the prelude and another has it too: the one's the file's import
+    /// names by its path (`import com.example.charts.Badge`), else the prelude's — an item outside the prelude is
+    /// reached by its import only where the prelude has the name ([`crate::index::outside_prelude`]'s rule). All
+    /// of them else: the prelude's of several crates are told apart by their arguments.
+    pub(crate) fn in_scope(
+        &self,
+        name: &str,
+        items: Vec<&'static crate::index::Item>,
+    ) -> Vec<&'static crate::index::Item> {
+        let api = |i: &crate::index::Item| !i.krate.is_empty() && !crate::candidates::kotlin_own(i);
+        let Some(first) = items.iter().find(|i| api(i)) else { return items };
+        if items.iter().filter(|i| api(i)).all(|i| i.krate == first.krate) {
+            return items;
+        }
+        let imports = &self.file.outside_imports;
+        let imported = items.iter().find(|i| api(i) && imports.get(i.rust).is_some_and(|(k, _)| *k == i.krate));
+        if let Some(by) = imported {
+            return items.iter().copied().filter(|i| !api(i) || i.krate == by.krate).collect();
+        }
+        let prelude = crate::candidates::prelude_holders(name);
+        if prelude.is_empty() {
+            return items;
+        }
+        items.into_iter().filter(|i| !api(i) || prelude.contains(&i.krate)).collect()
     }
 
     /// (stage 20) An API type the prelude doesn't bring into scope by its path (`::kompoz::ui::platform::
@@ -663,9 +689,9 @@ impl<'a, 'd> Gen<'a, 'd> {
         let mut names: Vec<(&String, &&str)> = self.file.crate_imports.iter().collect();
         names.sort();
         let uses = names.into_iter().filter_map(|(name, krate)| {
-            let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, Span::call_site());
+            let base = crate_path(krate, Some(umbrella), Span::call_site())?;
             let i = proc_macro2::Ident::new(name, Span::call_site());
-            Some(quote!(#[allow(unused_imports)] use #umbrella::#module::#i;))
+            Some(quote!(#[allow(unused_imports)] use #base::#i;))
         });
         quote!(#(#uses)*)
     }
@@ -960,21 +986,32 @@ impl<'a, 'd> Gen<'a, 'd> {
                 && let Some(krate) =
                     crate::names::crate_of(&package.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join("."))
                 && krate != pick
+                // (not one outside the prelude, a library's that isn't KompozR's own: by its path, below)
+                && !crate::index::OUTSIDE.iter().any(|(n, k, _)| *n == last.name && *k == krate)
             {
                 self.file.crate_imports.insert(last.name.clone(), krate);
             }
-            // ((stage 20) a type outside the prelude that several crates or modules have, imported by its package or
-            // its module (`dev.kompozr.foundation.text.undo_manager.UndoManager`): the file's name for it is that one)
+            // ((stage 20) an item outside the prelude that several crates or modules have, or the prelude has one
+            // of its name, imported by its package or its module (`dev.kompozr.foundation.text.undo_manager.
+            // UndoManager`, `com.example.charts.Badge`): the file's name for it is that one — by the Rust name its
+            // `outside` record has, a function's too (`niceStep`, `nice_step`))
             let names: Vec<&str> = segs.iter().map(|s| s.name.as_str()).collect();
             if import.alias.is_none()
                 && let Some((krate, module, at)) = crate::names::import_target(&names)
                 && at + 1 == names.len()
-                && crate::index::outside_prelude(names[at]).is_none()
-                && let Some((_, k, m)) = crate::index::OUTSIDE
-                    .iter()
-                    .find(|(n, k, m)| *n == names[at] && *k == krate && (module.is_empty() || *m == module))
             {
-                self.file.outside_imports.insert(names[at].to_string(), (k, m));
+                let mut rust = vec![names[at]];
+                rust.extend(crate::index::lookup(names[at]).iter().filter(|i| i.krate == krate).map(|i| i.rust));
+                rust.dedup();
+                for name in rust {
+                    if crate::index::outside_prelude(name).is_none()
+                        && let Some((n, k, m)) = crate::index::OUTSIDE
+                            .iter()
+                            .find(|(n, k, m)| *n == name && *k == krate && crate::index::packages::under(m, &module))
+                    {
+                        self.file.outside_imports.insert(n.to_string(), (k, m));
+                    }
+                }
             }
             let Some(class) = segs.iter().position(|s| s.name.starts_with(|c: char| c.is_ascii_uppercase())) else {
                 continue;
@@ -2025,6 +2062,24 @@ fn without_static(ts: TokenStream) -> TokenStream {
     }
 }
 
+/// (stage 20) A crate of the index by its path in the generated Rust: one of KompozR's own through the umbrella crate
+/// where the app has it (`::kompoz::ui` for `kompoz_ui`), else by itself (`::kompoz_ui`); a library's that isn't
+/// KompozR's own by itself (`::example_charts`: the app depends on it by its own name). None for one of KompozR's
+/// the umbrella has no module of (the umbrella itself).
+pub(crate) fn crate_path(krate: &str, umbrella: Option<&TokenStream>, span: Span) -> Option<TokenStream> {
+    match umbrella.filter(|_| kompoz_api_index::packages::own_crate(krate)) {
+        Some(u) => {
+            let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, span);
+            let u = respan(u.clone(), span);
+            Some(quote_spanned!(span=> #u::#module))
+        }
+        None => {
+            let k = proc_macro2::Ident::new(krate, span);
+            Some(quote_spanned!(span=> ::#k))
+        }
+    }
+}
+
 /// (stage 20) [`Gen::outside_path`]'s path of `name`, the file's imports `imports` and the umbrella crate `umbrella`
 /// given (the name not the file's own).
 fn outside_path_in(
@@ -2044,17 +2099,7 @@ fn outside_path_in(
         }
         (None, None) => crate::index::outside_prelude(name),
     }?;
-    let base = match umbrella {
-        Some(u) => {
-            let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, span);
-            let u = respan(u.clone(), span);
-            quote_spanned!(span=> #u::#module)
-        }
-        None => {
-            let k = proc_macro2::Ident::new(krate, span);
-            quote_spanned!(span=> ::#k)
-        }
-    };
+    let base = crate_path(krate, umbrella, span)?;
     let segs = module.split("::").filter(|s| !s.is_empty()).map(|s| proc_macro2::Ident::new(s, span));
     let i = proc_macro2::Ident::new(name, span);
     Some(quote_spanned!(span=> #base #(::#segs)*::#i))

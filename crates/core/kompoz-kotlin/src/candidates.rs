@@ -16,18 +16,24 @@
 //!   more than one (`dev.kompozr.media.engine.streaming.Container`); one alone is the default (Kotlin names it bare,
 //!   the generated Rust by its path), several have none: the bare name is the generator's error;
 //! - else the crates whose package has it as a name written alone — a free function, a value, a type
-//!   ([`bare_item`], [`MODULES`](crate::index::MODULES)) —, one alone the default;
+//!   ([`bare_item`], [`MODULES`](crate::index::MODULES)) —, one alone the default; where several have it, the one
+//!   whose name the prelude brings into scope ([`prelude_holders`]) the default and the others — a library's that
+//!   isn't KompozR's own, `com.example.charts.Badge` beside Material 3's `Badge` — by their imports;
 //! - a class a crate's package has under a name another's means (the index's `type` records of a whole name,
 //!   `dev.kompozr.material3.WindowSizeClass`: the table's `only` names, Vico's `Fill`): by its import, never the
 //!   default;
-//! - the same name in the packages of the umbrella's libraries the crate doesn't depend on (its catalog): each
-//!   saying the library it needs ([`Candidate::absent`]), last.
+//! - the same name in the packages of the libraries the crate doesn't depend on (the umbrella's catalog; another
+//!   library of the build, by its fragment): each saying the library it needs ([`Candidate::absent`]), last.
+//!
+//! A library that isn't KompozR's own is one of these as KompozR's are: its names are outside the prelude (its
+//! fragment's `outside` records), in the packages it declares (`com.example.charts`; a module's own,
+//! `com.example.charts.axis`, where it declares one: [`Candidate::module`]).
 //!
 //! A Material icon's name is never one (`Icons.Filled.Image`, a member: [`icon_only`]), nor a method's or a
 //! variant's (`MenuScope::Item`: the table's `none` names have no candidate).
 
 use crate::index::{self, Item, Kind, Library};
-use crate::names::package_of;
+use crate::names::package_at;
 
 /// One item a bare name can mean.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,19 +41,19 @@ pub struct Candidate {
     /// The crate whose package has it (`kompoz_media_engine`).
     pub krate: &'static str,
     /// The module of the crate its import names it by, `::`-separated (`streaming`), where the crate's package alone
-    /// doesn't say which of its items is meant; else empty.
+    /// doesn't say which of its items is meant, or hasn't the name (a module a library declares a package of its own
+    /// for, `axis` of `com.example.charts.axis`); else empty.
     pub module: &'static str,
     /// The name written alone means this one: no import needed.
     pub default: bool,
-    /// The umbrella's library it needs, where its crate isn't one the crate being compiled depends on.
+    /// The library it needs, where its crate isn't one the crate being compiled depends on.
     pub absent: Option<&'static Library>,
 }
 
 impl Candidate {
     /// Its Kotlin package: `dev.kompozr.material3`, `dev.kompozr.media.engine.streaming`.
     pub fn package(&self) -> String {
-        let package = package_of(self.krate);
-        if self.module.is_empty() { package } else { format!("{package}.{}", self.module.replace("::", ".")) }
+        package_at(self.krate, self.module)
     }
 
     /// What imports it as `name`: `dev.kompozr.material3.Icon`.
@@ -57,10 +63,7 @@ impl Candidate {
 
     /// Whether the index's `item` is this candidate's (one of the items of its name: a function's overloads).
     pub fn has(&self, item: &Item) -> bool {
-        item.krate == self.krate
-            && (self.module.is_empty()
-                || item.module == self.module
-                || item.module.strip_prefix(self.module).is_some_and(|rest| rest.starts_with("::")))
+        item.krate == self.krate && (self.module.is_empty() || index::packages::under(item.module, self.module))
     }
 }
 
@@ -143,6 +146,32 @@ fn named<'a, T>(all: &'a [T], name: &str, key: impl Fn(&T) -> &str) -> &'a [T] {
     &all[start..start + len]
 }
 
+/// The crates whose package has `name` as a name written alone ([`bare_item`], a `module` record's), each with
+/// whether the prelude doesn't bring it into scope there (an `outside` record of the crate names it, or the Rust item
+/// its Kotlin name is of: `niceStep`, `nice_step`).
+fn bare_holders(name: &str) -> Vec<(&'static str, bool)> {
+    let items = index::lookup(name);
+    let modules = named(index::MODULES.get(), name, |x| x.0);
+    let outside = index::OUTSIDE.get();
+    let mut out = Vec::new();
+    for krate in crate::names::crates_of(name).filter(|k| !icon_only(k, name)) {
+        let mut own = items.iter().filter(|i| i.krate == krate && bare_item(i)).peekable();
+        if own.peek().is_none() && !modules.iter().any(|(_, c, _)| *c == krate) {
+            continue;
+        }
+        let is_outside = |n: &str| named(outside, n, |x| x.0).iter().any(|(_, c, _)| *c == krate);
+        out.push((krate, is_outside(name) || own.any(|i| is_outside(i.rust))));
+    }
+    out
+}
+
+/// The crates whose `name`, written alone, the umbrella's prelude brings into scope: what the generated Rust's bare
+/// name means. Where there is one, a name of that spelling outside the prelude — another library's — is reached by
+/// its import only ([`of`], and [`index::outside_prelude`]: the generator's path of a bare name).
+pub fn prelude_holders(name: &str) -> Vec<&'static str> {
+    bare_holders(name).into_iter().filter(|(_, outside)| !outside).map(|(k, _)| k).collect()
+}
+
 /// What the bare `name` can mean (see the module's doc).
 pub fn of(name: &str) -> Candidates {
     let mut list: Vec<Candidate> = Vec::new();
@@ -150,13 +179,15 @@ pub fn of(name: &str) -> Candidates {
     let candidate = |krate, module, default| Candidate { krate, module, default, absent: None };
     let packages = || crate::names::crates_of(name).filter(|k| !icon_only(k, name));
     let outside = named(index::OUTSIDE.get(), name, |x| x.0);
+    let holders = bare_holders(name);
+    let in_prelude = holders.iter().any(|(_, outside)| !outside);
     if let Some(pick) = index::prelude_pick(name) {
         list.extend(packages().map(|k| candidate(k, "", k == pick)));
         // (the pick's library not the crate's: the name is the one other's, where one is)
         if let [only] = list.as_mut_slice() {
             only.default = true;
         }
-    } else if !outside.is_empty() {
+    } else if !outside.is_empty() && !in_prelude {
         let alone = outside.len() == 1;
         ambiguous = !alone && name.starts_with(|c: char| c.is_ascii_uppercase());
         for &(_, krate, module) in outside {
@@ -165,14 +196,16 @@ pub fn of(name: &str) -> Candidates {
             list.push(candidate(krate, if by_module { module } else { "" }, alone));
         }
     } else {
-        let items = index::lookup(name);
-        let modules = named(index::MODULES.get(), name, |x| x.0);
-        let bare = |k: &&'static str| {
-            items.iter().any(|i| i.krate == *k && bare_item(i)) || modules.iter().any(|(_, c, _)| c == k)
+        list.extend(holders.iter().map(|(k, _)| candidate(k, "", false)));
+        // (one alone; else the prelude's one, the others — outside it — by their imports)
+        let mut prelude = holders.iter().filter(|(_, outside)| !outside);
+        let default = match (holders.as_slice(), prelude.next(), prelude.next()) {
+            ([(only, _)], _, _) => Some(*only),
+            (_, Some((one, _)), None) => Some(*one),
+            _ => None,
         };
-        list.extend(packages().filter(bare).map(|k| candidate(k, "", false)));
-        if let [only] = list.as_mut_slice() {
-            only.default = true;
+        for c in &mut list {
+            c.default = Some(c.krate) == default;
         }
     }
     // (a class of a package by its whole name, `dev.kompozr.material3.WindowSizeClass`: by its import)
@@ -185,12 +218,19 @@ pub fn of(name: &str) -> Candidates {
             list.push(candidate(krate, "", false));
         }
     }
-    // (the libraries the crate hasn't: the umbrella's catalog)
-    for &(_, krate) in named(&index::index().catalog, name, |x| x.0) {
+    // (the libraries the crate hasn't: the umbrella's catalog, and the build's other libraries' names)
+    let ix = index::index();
+    for &(_, krate) in named(&ix.catalog, name, |x| x.0) {
         if !icon_only(krate, name)
             && let Some(lib) = index::absent_crate(krate)
         {
             list.push(Candidate { krate, module: "", default: false, absent: Some(lib) });
+        }
+    }
+    // (a name of a module a library declares a package of its own for: by that package)
+    for c in list.iter_mut().filter(|c| c.module.is_empty() && c.absent.is_none()) {
+        if !ix.in_crate_package(name, c.krate) {
+            c.module = ix.modules_of(name, c.krate).first().copied().unwrap_or("");
         }
     }
     list.sort_by_cached_key(|c| (c.absent.is_some(), !c.default, c.import(name)));

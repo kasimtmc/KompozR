@@ -1,0 +1,42 @@
+kompoz-kotlin-index 1.1
+# example-charts' API for KompozR's Kotlin syntax: what a `.kr` file of an app that depends on this library may name.
+# Written by hand, as a library that isn't KompozR's own writes it; `kompoz index check` checks it (here: `cargo xtask
+# kotlin-index --check`). The format: KompozR's crates/core/kompoz-api-index/src/lib.rs.
+crate	example_charts
+# The Kotlin packages: the crate's own, and the module `axis` as a package of its own.
+kotlin-package	com.example.charts	
+kotlin-package	com.example.charts.axis	axis
+item	AxisStyle	AxisStyle	Function	axis			None	AxisStyle	NAMED|REACHABLE
+param	ticks	ticks	i32	rust	5	0
+param	labels	labels	bool	rust	true	0
+item	Badge	Badge	Function	chart			None	()	KOMPOZABLE|NAMED
+param	count	count	i32	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+item	ChartStyle	ChartStyle	Function	chart			None	ChartStyle	NAMED
+param	stroke	stroke	f32	rust	2.0	0
+param	axis	axis	AxisStyle	rust	AxisStyle { ticks: 5, labels: true }	0
+item	LineChart	LineChart	Function	chart			None	()	KOMPOZABLE|NAMED
+param	points	points	Vec<f32>	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	label	label	String	rust	String::new()	0
+param	style	style	ChartStyle	rust	ChartStyle { stroke: 2.0, axis: AxisStyle { ticks: 5, labels: true } }	0
+item	describe	describe	Method	axis	AxisStyle		Ref	String	REACHABLE
+item	niceStep	nice_step	Function	chart			None	f32	
+param	range	range	f32	none		0
+item	thicker	thicker	Method	chart	ChartStyle		Ref	ChartStyle	
+param	by	by	f32	none		0
+copy	AxisStyle
+copy	ChartStyle
+package	AxisStyle
+package	Badge
+package	ChartStyle
+package	LineChart
+package	describe
+package	niceStep
+package	thicker
+# Where each is in the crate: the path the generated Rust names it by (`::example_charts::axis::AxisStyle`).
+outside	AxisStyle	axis
+outside	Badge	
+outside	ChartStyle	
+outside	LineChart	
+outside	nice_step	

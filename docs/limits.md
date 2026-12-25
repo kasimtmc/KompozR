@@ -92,7 +92,9 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
 Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 emulator in CI.
 
 - Not tried on a device: a real autofill service, live translation, content capture, the long-screenshot UI, ADPF,
-  frame-rate vote categories, dynamic colors from a real wallpaper, drags from and to other apps.
+  frame-rate vote categories, drags from and to other apps. (Stage 20, 2026-12-25: the showcase's colors from the
+  phone's real wallpaper (`kompoz-wallpaper-colors`) and its video in picture-in-picture (`kompoz-pip`) were tried on
+  it.)
 - Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
   emulator can't simulate one.
 - (stage 20) A device whose Vulkan driver is missing or on the broken-driver list draws through OpenGL ES 3 where
@@ -1320,9 +1322,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - VS Code: the extension is tested with its unit tests; its highlighting, completion (shared names with their
   packages, imports added) and quick fixes were used in a running VS Code (2026-12-25); its notifications have not
   been seen there.
-- Kate: the routing of `.kr` files to the KompozR highlighting has not been verified in a running Kate. (stage 20)
-  The calls completion writes reach Kate as snippets when its "add parentheses" option is on, and Kate inserts them
-  without their stops: read from Kate 26.08's language client, not tried in a running Kate.
+- Kate: `kompoz-lsp --kate`'s highlighting of `.kr` files and the server's completion were used in a running Kate
+  (2026-12-25). (stage 20) The calls completion writes reach Kate as snippets when its "add parentheses" option
+  is on, and Kate inserts them without their stops: read from Kate 26.08's language client, not yet tried there.
 - VS Code: (stage 20) one `kompoz-lsp` serves the window, found for the file that starts it: a second Cargo
   workspace's files opened in the same window (a checkout nested in the folder) are served by that one too.
 - kompoz-lsp: (stage 20) completion gives the 150 best matches of what is typed and has the editor ask again as

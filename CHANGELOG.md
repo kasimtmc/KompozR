@@ -26,6 +26,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   one server for each Cargo workspace, in it; and its `.kr` highlighting is read again when the plugin is installed,
   updated or turned off without a restart (the TextMate plugin read its bundles once, at startup).
 
+### Other people's libraries have their own Kotlin packages (stage 20)
+
+- A library that isn't KompozR's own declares its Kotlin package in its index fragment: a `kotlin-package <package>
+  <module>` record in `kompoz-index/kotlin.txt` (the module empty for the crate's package; one more record for each
+  module that is a package of its own, `com.example.charts.axis`). An app that depends on it imports its names by
+  that package (`import com.example.charts.LineChart`, `import com.example.charts.*`), checked as KompozR's own are.
+  Until now such a library's names were given a package under `dev.kompozr` made from its crate's name, its own
+  package was refused, and a name it shared with KompozR couldn't be reached from Kotlin.
+- The rules, each a compile error that says what is wrong: a library can't claim `dev.kompozr.*`, `plyg.kompozr.*`,
+  `androidx.*`, `kotlin.*`, `kotlinx.*`, `java.*`, `javax.*` or `android.*`; a library that isn't KompozR's own must
+  declare its package (KompozR's own crates declare none); two libraries of one build with the same package, or the
+  same fully-qualified name, are an error naming both.
+- A name such a library shares with KompozR: the name written alone stays KompozR's (`Badge`, Material 3's), and is
+  the library's in a file that imports it; where neither is in the prelude the name alone is the error that lists
+  both imports. One query answers this for the generator and the language server (`kompoz_kotlin::candidates`).
+- The generated Rust names such a library's items by their paths (`::example_charts::axis::AxisStyle`), from the
+  fragment's `outside` records.
+- A library of the workspace that the crate being compiled doesn't depend on: "`LineChart` needs the
+  `example-charts` library", with the dependency to add; an import of its package says the same.
+- kompoz-lsp: such a library's names complete with their package beside them and add the import; the import line
+  completes its packages; the quick fix "Import com.example.charts.LineChart"; the hover shows the import.
+- `kotlin.txt` has a format version, by kompoz-api-index's rule: `kompoz-kotlin-index 1.1` (`1` is 1.0, KompozR
+  0.4.0's). A reader leaves out a newer minor's new kinds of record and refuses a newer major; KompozR's own checks
+  are strict.
+- kompoz-api-index: `fragment`, the one parser of `kotlin.txt` (typed records; `check`, what `kompoz index check`
+  and `cargo xtask kotlin-index` run on a third party's fragment), and `packages`, the package rules. kompoz-kotlin,
+  the catalog and the components list read fragments through it. `KOTLIN_HEADER` is deprecated (`fragment::header`) and
+  `importable_module` is `fragment::Record::importable_module`.
+- Tests: a third party's library and an app using it from `.kr` files (`crates/core/kompoz/tests/third-party`),
+  headless; the record, each rule's error, the imports, completion, quick fix and hover.
+- Docs: the libraries page (how to declare the package, the rules, the check) and the guide's Kotlin chapter.
+
 ### Sound played as it is written: Android's AudioTrack, a KompozR library (stage 20)
 
 - `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on it): Android's
@@ -558,6 +590,34 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   than `TheoraDecoder::DEFAULT_FRAME_SIZE_LIMIT` (8192 × 8192 luma samples) are refused with the headers
   (`Error::BadHeader`; the header can declare up to 1048560 × 1048560); `TheoraDecoder::with_frame_size_limit` sets
   another limit, as the fuzz target does (1024 × 1024).
+- The weekly fuzz run's second findings (run 51679848052), each with a regression test whose file is a seed too:
+  - The video layer's container probe (`kompoz_video::container::probe`, what reads an MP4's colours, Dolby Vision
+    and HDR10+): a box whose size runs past the file's end (2^64 − 1 after a `moov`) made its walk's next place
+    saturate, and the loop's `at + 8` overflowed. Such a box is the file's last now (a file cut short: what of it is
+    there is read, a `moov` too), and a box's body is read into no more memory than the file holds.
+    `Hdr10PlusIndex::at`/`exact` take their millisecond's window at the ends of time without overflow.
+  - KompozR's own demuxers: an IVF's two frames `i64::MAX` µs apart overflowed its duration. A container's times are
+    summed in `i128` and made µs once, a time no `i64` of µs holds refusing its frame or sample (an IVF's index ends
+    there, as at a frame whose data runs past the end); the same in Matroska (a cluster's timestamp is the unsigned
+    number it is, a block's time, its laced frames' and CodecDelay taken off, a cue's), MP4 (decoding times of 32 or
+    64 bits, composition offsets and the edit list's start, PCM's chunk times, which overflowed in their product),
+    Ogg (a granule position less Opus's pre-skip, packets counted on or back from a page, the seek's bisection in
+    floating point) and Ogg Theora's frame times. An empty Matroska `DiscardPadding` was shifted by 64 bits; it is 0 (an
+    empty EBML integer's value), and one over 8 bytes is none. Found fuzzing the fix: an MPEG audio header inside
+    a file's ID3v1 tag (its last 128 bytes) was taken as the first frame, after the stream's end (where the tag
+    starts), and the bytes between them underflowed; frames are looked for before the tag now.
+  - DASH: `parse_date_time` overflowed on an offset of 3333333333333333 hours. It reads XML Schema's `dateTime` as it
+    is written now: digits only (no sign, `inf` or exponent), months 1 to 12, the month's days, hours to 24:00:00,
+    minutes and seconds below 60, offsets to 14:00, and a time past an `i64` of milliseconds is none. Audited with
+    it: `parse_duration` gives none for a number of seconds past a double's range; a `SegmentTimeline`'s `t` and `d`
+    are the unsigned integers the schema says (`-inf` made its open repeat's count overflow); a template's segment
+    count and a segment's duration are worked out in floating point before they are integers (a period starting
+    and lasting −10^19 s overflowed); `expand_template` leaves an identifier of a width over 64 as it is written (a
+    width of 10^12 was as many bytes in each segment URL).
+  - The D-Bus target's own round trip was wrong, not the decoder or the encoder: a message whose body is a NaN
+    double (its sign and payload set) decodes and encodes back bit for bit, but no NaN is `==` itself, so the
+    decoded message never equalled its copy. The target compares the encodings now; a unit test holds the NaN's bits.
+  `cargo xtask fuzz` seeds the container targets from IVF files too.
 - Kotlin: a name Kotlin imports into every file (`Unit`, `Map`, `List`, …) is Kotlin's even where a library the
   crate hasn't has an item of that name: `LaunchedEffect(Unit) { … }` said "`Unit` needs the `media` library"
   (kompoz-media-engine has a `Unit` and a `Map` of its own) in a crate without `media`.

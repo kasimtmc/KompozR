@@ -6,7 +6,7 @@
 //! bisection over the pages' granule positions (as libvorbisfile seeks): only the file's start, its end and a few
 //! places around the target are read — a file read by ranges (the web's decoding worker) isn't read whole.
 
-use super::{Container, Demuxed, DemuxedTrack, Reader, SoundStream, Source, UNKNOWN_US};
+use super::{Container, Demuxed, DemuxedTrack, Reader, SoundStream, Source, UNKNOWN_US, ticks_us};
 use crate::software_video::presenter::SourceNext;
 use crate::software_video::sound::SoundCodec;
 use crate::software_video::{CodedFrame, xiph_lace};
@@ -132,8 +132,9 @@ pub(super) struct OggStream {
 }
 
 impl OggStream {
-    fn us(&self, granule: i64) -> i64 {
-        (i128::from(granule - self.pre_skip) * 1_000_000 / i128::from(self.granule_rate.max(1))) as i64
+    /// A granule position's time (Opus's pre-skip taken off); none for one past what µs can count.
+    fn us(&self, granule: i64) -> Option<i64> {
+        ticks_us(i128::from(granule) - i128::from(self.pre_skip), 1, self.granule_rate)
     }
 
     /// A header packet (not sound): Vorbis's three, Opus's two, Ogg FLAC's first and its metadata blocks.
@@ -355,7 +356,7 @@ impl OggSound {
             }
         };
         let data_at = data_start(source, chosen.serial);
-        let end_us = last_granule(source, chosen.serial).map(|g| chosen.us(g));
+        let end_us = last_granule(source, chosen.serial).and_then(|g| chosen.us(g));
         let mut sound: Vec<SoundStream> = streams.iter().map(|s| s.stream.clone()).collect();
         for s in &mut sound {
             if s.id == chosen.stream.id {
@@ -416,23 +417,28 @@ impl OggSound {
             }
             let span = (hi - lo) as f64;
             let fraction = if past < 2 && hi_us > lo_us && hi_us != i64::MAX {
-                ((us - lo_us) as f64 / (hi_us - lo_us) as f64).clamp(0.0, 1.0)
+                // (in f64: two times of a file may be further apart than an i64 holds)
+                ((us as f64 - lo_us as f64) / (hi_us as f64 - lo_us as f64)).clamp(0.0, 1.0)
             } else {
                 0.5
             };
             // (a little before where it would be: a page found after the guess still lies before the target; never
             // so near either side that the search stalls)
             let guess = lo + ((span * fraction) as u64).saturating_sub(NEAR / 4).clamp(NEAR / 8, hi - lo - NEAR / 8);
-            match next_granule_page(source, guess, hi, serial) {
-                Some((at, granule, len)) if self.stream.us(granule) < us => {
+            // (a page whose granule position is past what µs can count is taken as past the target, its time
+            // unknown, as the end's when the file doesn't say it)
+            match next_granule_page(source, guess, hi, serial)
+                .map(|(at, granule, len)| (at, granule, len, self.stream.us(granule)))
+            {
+                Some((at, granule, len, Some(t))) if t < us => {
                     best = Some((at, granule));
                     lo = at + len;
-                    lo_us = self.stream.us(granule);
+                    lo_us = t;
                     past = 0;
                 }
-                Some((_, granule, _)) => {
+                Some((_, _, _, t)) => {
                     hi = guess;
-                    hi_us = self.stream.us(granule);
+                    hi_us = t.unwrap_or(i64::MAX);
                     past += 1;
                 }
                 None => {
@@ -444,7 +450,7 @@ impl OggSound {
         // (the pages on from `lo` up to the first at or past the target)
         let mut at = lo;
         while let Some((p, granule, len)) = next_granule_page(source, at, source.len, serial) {
-            if self.stream.us(granule) >= us {
+            if self.stream.us(granule).is_none_or(|t| t >= us) {
                 break;
             }
             best = Some((p, granule));
@@ -492,13 +498,14 @@ impl OggSound {
         if p.flags & 4 != 0 && p.granule != -1 {
             // (the last page: counted on from the page before (its granule position may end the stream before its
             // last packet does: the end's padding, dropped); the first packet after a reset gives nothing)
+            // (a time past what µs can count stays unknown; a sum past an i64 ends the count)
             let mut at = self.previous.unwrap_or(0);
             for (i, n) in lengths.iter().enumerate() {
-                times[i] = self.stream.us(at);
-                match n {
-                    Some(n) => at += n,
+                times[i] = self.stream.us(at).unwrap_or(UNKNOWN_US);
+                match n.map(|n| at.checked_add(n)) {
+                    Some(Some(next)) => at = next,
                     None if i == 0 => {}
-                    None => break,
+                    _ => break,
                 }
             }
         } else if p.granule != -1 {
@@ -506,9 +513,9 @@ impl OggSound {
             // whose position is less than its packets' samples starts the stream later)
             let mut end = p.granule;
             for i in (0..packets.len()).rev() {
-                let Some(n) = lengths[i] else { break };
-                end -= n;
-                times[i] = self.stream.us(end);
+                let Some(start) = lengths[i].and_then(|n| end.checked_sub(n)) else { break };
+                end = start;
+                times[i] = self.stream.us(end).unwrap_or(UNKNOWN_US);
             }
         }
         if p.granule != -1 {
@@ -561,7 +568,7 @@ impl Reader for OggSound {
         };
         // (the page itself is read for its packets' lengths: what it completes is before the target)
         self.at = at;
-        Some(self.stream.us(granule))
+        self.stream.us(granule)
     }
 }
 
