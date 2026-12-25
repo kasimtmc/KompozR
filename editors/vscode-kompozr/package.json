@@ -33,7 +33,9 @@
   "main": "./dist/extension.js",
   "activationEvents": [
     "onLanguage:rust",
-    "onLanguage:kompozr"
+    "onLanguage:kompozr",
+    "onLanguage:toml",
+    "workspaceContains:**/Cargo.toml"
   ],
   "contributes": {
     "languages": [

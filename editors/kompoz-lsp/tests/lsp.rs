@@ -8,6 +8,9 @@
 //! Rust and none of it inside the Kotlin, its semantic tokens merged with the Kotlin's, rustfmt's edits kept off the
 //! Kotlin, a Kotlin call of the crate's Rust function going to it through rust-analyzer's symbols. One server at a
 //! time (rust-analyzer is big).
+//!
+//! (stage 20) And a `Cargo.toml`'s compatibility warnings ([`CompatFixture`]): an app whose packages are a
+//! directory of sources cargo reads instead of the registry (nothing is fetched), a library of it for another core.
 
 use kompoz_lsp::json::Json;
 use std::io::{BufReader, Write};
@@ -114,14 +117,22 @@ struct Client {
     next: i64,
     /// The latest diagnostics, by URI.
     diagnostics: std::collections::HashMap<String, Json>,
+    /// What the server logged (`window/logMessage`).
+    logs: Vec<String>,
     /// The checks that failed.
     failures: Vec<String>,
 }
 
 impl Client {
     fn start(args: &[&str], root: &Path) -> Client {
+        Client::start_with(args, root, &[])
+    }
+
+    /// The server started with `env` in its environment.
+    fn start_with(args: &[&str], root: &Path, env: &[(&str, &Path)]) -> Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_kompoz-lsp"))
             .args(args)
+            .envs(env.iter().copied())
             .current_dir(root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -139,7 +150,15 @@ impl Client {
                 }
             }
         });
-        Client { child, stdin, inbox, next: 100, diagnostics: Default::default(), failures: Vec::new() }
+        Client {
+            child,
+            stdin,
+            inbox,
+            next: 100,
+            diagnostics: Default::default(),
+            logs: Vec::new(),
+            failures: Vec::new(),
+        }
     }
 
     fn send(&mut self, m: Json) {
@@ -155,6 +174,10 @@ impl Client {
     fn take(&mut self, m: Json) -> Option<Json> {
         if m["method"].str() == "textDocument/publishDiagnostics" {
             self.diagnostics.insert(m["params"]["uri"].str().to_string(), m["params"]["diagnostics"].clone());
+            return None;
+        }
+        if m["method"].str() == "window/logMessage" {
+            self.logs.push(m["params"]["message"].str().to_string());
             return None;
         }
         if m.has("method") && m.has("id") {
@@ -1121,4 +1144,384 @@ fn old_root_imports_are_warnings_with_quick_fixes() {
         fix.is_some_and(|a| new_texts(a) == ["import dev.kompozr.material3.Text"]),
     );
     finish(client.stop());
+}
+
+/// (stage 20) An app with KompozR libraries, for the compatibility warnings of its `Cargo.toml`: under the target's
+/// temporary directory, `app/` (its manifest, its `Cargo.lock` where `lock` gives one), the packages its lock file
+/// names as a directory source (`vendor/`, which `.cargo/config.toml` puts in the registry's place: cargo resolves
+/// offline, fetching nothing) — a stand-in core 0.3.0 (`kompoz` with the tested set and the matrix beside its
+/// manifest, `kompoz-runtime`) and `kompoz-camera` 0.3.1 (for core 0.3) and 0.4.0 (for core 0.4) —, and a cargo home
+/// of its own (`home/`) where the registry's sources have the umbrella, as after a build from the registry.
+struct CompatFixture(PathBuf);
+
+const COMPAT_SET: &str = "kompoz-set 1\nset\t0.3.0\ncore\t0.3.0\ncrate\tkompoz\t0.3.0\tcore\t-\t-\n\
+                          crate\tkompoz-runtime\t0.3.0\tcore\t-\t-\ncrate\tkompoz-camera\t0.3.1\tlibrary\tcamera\t0.3\n";
+const COMPAT_MATRIX: &str = "kompoz-compat-matrix 1\ntested\tkompoz-camera\t0.3.0\t0.3.0\n\
+                             tested\tkompoz-camera\t0.3.1\t0.3.0\ntested\tkompoz-camera\t0.4.0\t0.4.0\n";
+const COMPAT_MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n\
+                               [dependencies]\n# KompozR\nkompoz = \"0.3\"\nkompoz-camera = \"0.4\"   # the camera\n";
+
+impl CompatFixture {
+    /// The checksum the lock file and the directory source both give a package (any, as long as they agree).
+    fn checksum(name: &str, version: &str) -> String {
+        let hex: String = format!("{name}{version}").bytes().map(|b| format!("{b:02x}")).collect();
+        format!("{hex:0<64}")[..64].to_string()
+    }
+
+    /// A lock file's record of a registry package.
+    fn locked(name: &str, version: &str, deps: &[&str]) -> String {
+        let deps = match deps {
+            [] => String::new(),
+            deps => format!("dependencies = [\n{}]\n", deps.iter().map(|d| format!(" \"{d}\",\n")).collect::<String>()),
+        };
+        format!(
+            "[[package]]\nname = \"{name}\"\nversion = \"{version}\"\nsource = \
+             \"registry+https://github.com/rust-lang/crates.io-index\"\nchecksum = \"{}\"\n{deps}\n",
+            CompatFixture::checksum(name, version)
+        )
+    }
+
+    /// The lock file of the app depending on `kompoz` and `camera` (a version of `kompoz-camera`).
+    fn lock(camera: &str) -> String {
+        format!(
+            "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n\
+             [[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\n \"kompoz\",\n \"kompoz-camera\",\n]\n\n{}{}{}",
+            CompatFixture::locked("kompoz", "0.3.0", &["kompoz-runtime"]),
+            CompatFixture::locked("kompoz-camera", camera, &[]),
+            CompatFixture::locked("kompoz-runtime", "0.3.0", &[]),
+        )
+    }
+
+    fn new(manifest: &str, lock: Option<&str>) -> CompatFixture {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("lsp-compat-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let write = |rel: &str, text: &str| {
+            let file = dir.join(rel);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        let package = |name: &str, version: &str, metadata: &str, deps: &str| {
+            let at = format!("vendor/{name}-{version}");
+            write(
+                &format!("{at}/Cargo.toml"),
+                &format!(
+                    "[package]\nname = \"{name}\"\nversion = \"{version}\"\nedition = \"2021\"\n\n\
+                     [package.metadata.kompoz]\n{metadata}\n\n[dependencies]\n{deps}"
+                ),
+            );
+            write(&format!("{at}/src/lib.rs"), "");
+            let sum = CompatFixture::checksum(name, version);
+            write(&format!("{at}/.cargo-checksum.json"), &format!("{{\"files\":{{}},\"package\":\"{sum}\"}}"));
+        };
+        package("kompoz", "0.3.0", "part = \"core\"", "kompoz-runtime = \"0.3.0\"\n");
+        package("kompoz-runtime", "0.3.0", "part = \"core\"", "");
+        package("kompoz-camera", "0.3.1", "part = \"library\"\ncore = \"0.3\"", "");
+        package("kompoz-camera", "0.4.0", "part = \"library\"\ncore = \"0.4\"", "");
+        // (the umbrella's files: beside its manifest, and in the cargo home's registry sources)
+        for umbrella in ["vendor/kompoz-0.3.0", "home/registry/src/index.example-0000/kompoz-0.3.0"] {
+            write(&format!("{umbrella}/kompoz-set.txt"), COMPAT_SET);
+            write(&format!("{umbrella}/compat-matrix.txt"), COMPAT_MATRIX);
+        }
+        write("home/registry/src/index.example-0000/kompoz-0.3.0/Cargo.toml", "[package]\nname = \"kompoz\"\n");
+        write(
+            ".cargo/config.toml",
+            "[source.crates-io]\nreplace-with = \"vendored\"\n\n[source.vendored]\ndirectory = \"vendor\"\n",
+        );
+        write("app/Cargo.toml", manifest);
+        write("app/src/lib.rs", "");
+        if let Some(lock) = lock {
+            write("app/Cargo.lock", lock);
+        }
+        CompatFixture(dir.canonicalize().unwrap())
+    }
+
+    fn app(&self) -> PathBuf {
+        self.0.join("app")
+    }
+
+    fn client(&self) -> Client {
+        let app = self.app();
+        let mut client = Client::start_with(
+            &["--no-rust-analyzer", "--no-shadow"],
+            &app,
+            &[("CARGO_HOME", self.0.join("home").as_path())],
+        );
+        initialize(&mut client, &app, Json::Null);
+        client
+    }
+
+    fn uri(&self) -> String {
+        kompoz_lsp::doc::path_to_uri(&self.app().join("Cargo.toml"))
+    }
+}
+
+impl Drop for CompatFixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A text with LSP's edits (of one line each) made.
+fn edited(text: &str, edits: &[Json]) -> String {
+    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    let mut edits: Vec<&Json> = edits.iter().collect();
+    edits.sort_by_key(|e| {
+        std::cmp::Reverse((e["range"]["start"]["line"].int(), e["range"]["start"]["character"].int()))
+    });
+    for e in edits {
+        let (from, to) = (&e["range"]["start"], &e["range"]["end"]);
+        assert_eq!(from["line"].int(), to["line"].int());
+        let line = &mut lines[from["line"].int() as usize];
+        line.replace_range(from["character"].int() as usize..to["character"].int() as usize, e["newText"].str());
+    }
+    lines.join("\n")
+}
+
+fn manifest_actions(client: &mut Client, doc: &Text, needle: &str) -> Json {
+    let at = doc.at(needle, 0);
+    client.request(
+        "textDocument/codeAction",
+        Json::object([
+            ("textDocument", doc.doc()),
+            ("range", Json::object([("start", at.clone()), ("end", at)])),
+            ("context", Json::object([("diagnostics", Json::Array(Vec::new()))])),
+        ]),
+    )
+}
+
+/// (stage 20) A `Cargo.toml` opened in an editor: the library that doesn't go with the app's core is an error on its
+/// dependency's version, from `kompoz`, saying what `kompoz doctor` says; its preferred quick fix sets the version
+/// `kompoz add` would choose, and the error is gone. From the app's resolved graph (its lock file as the manifest
+/// asks: `cargo metadata --locked --offline`).
+#[test]
+fn a_manifests_library_for_another_core_is_an_error_with_a_quick_fix() {
+    let f = CompatFixture::new(COMPAT_MANIFEST, Some(&CompatFixture::lock("0.4.0")));
+    let mut client = f.client();
+    let uri = f.uri();
+    let mut doc = open(&mut client, &uri, COMPAT_MANIFEST, "toml");
+    client.wait_for("the library for another core: an error on its line", &uri, 120, |d| d.len() == 1);
+    let d = client.diagnostics.get(&uri).cloned().unwrap_or_default();
+    let d = &d[0];
+    let line = doc.line_of("kompoz-camera");
+    let column = doc.lines[line].find("\"0.4\"").unwrap();
+    client.check(
+        &format!("on the version's string, an error from kompoz with its code ({})", d.dump()),
+        d["range"]["start"]["line"].int() == line as i64
+            && d["range"]["start"]["character"].int() == column as i64
+            && d["range"]["end"]["character"].int() == column as i64 + 5
+            && d["severity"].int() == 1
+            && d["source"].str() == "kompoz"
+            && d["code"].str() == "other-core",
+    );
+    client.check(
+        &format!("saying what `kompoz doctor` says ({})", d["message"].str()),
+        d["message"].str()
+            == "kompoz-camera 0.4.0: works with KompozR's core 0.4, the app's is 0.3.0\n→ use kompoz-camera 0.3.1, \
+                the newest one tested with core 0.3.0 (`cargo update -p kompoz-camera --precise 0.3.1`, its \
+                requirement in Cargo.toml changed where it doesn't take 0.3.1), or a core it takes (0.4)",
+    );
+    let actions = manifest_actions(&mut client, &doc, "kompoz-camera");
+    let titles: Vec<&str> = actions.array().iter().map(|a| a["title"].str()).collect();
+    client.check(
+        &format!("two quick fixes: the version for the app's core (preferred), the core it takes ({titles:?})"),
+        titles
+            == [
+                "Use kompoz-camera 0.3.1, the newest one tested with core 0.3.0",
+                "Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with",
+            ]
+            && actions.array().iter().all(|a| a["kind"].str() == "quickfix" && a["diagnostics"][0] == *d)
+            && actions[0]["isPreferred"].as_bool() == Some(true)
+            && actions[1]["isPreferred"].is_null(),
+    );
+    let raised = edited(COMPAT_MANIFEST, actions[1]["edit"]["changes"][uri.as_str()].array());
+    client.check(
+        &format!("the core's fix edits the core's dependency ({raised:?})"),
+        raised == COMPAT_MANIFEST.replace("kompoz = \"0.3\"", "kompoz = \"0.4.0\""),
+    );
+    let none = manifest_actions(&mut client, &doc, "kompoz = ");
+    client.check(&format!("no fix on a line without a problem ({})", none.dump()), none.array().is_empty());
+    // The preferred fix applied, as the editor applies it: the version alone changes, the comments stay.
+    let edits = actions[0]["edit"]["changes"][uri.as_str()].array().to_vec();
+    let fixed = edited(COMPAT_MANIFEST, &edits);
+    client.check(
+        &format!("the fix sets the version, the rest of the file as it was ({fixed:?})"),
+        fixed
+            == COMPAT_MANIFEST
+                .replace("kompoz-camera = \"0.4\"   # the camera", "kompoz-camera = \"0.3.1\"   # the camera"),
+    );
+    doc.replace(&mut client, "\"0.4\"", "\"0.3.1\"");
+    client.wait_for("the fix applied: no diagnostic left", &uri, 60, |d| d.is_empty());
+    // (and written as it was again: the graph's error again)
+    doc.replace(&mut client, "\"0.3.1\"", "\"0.4\"");
+    client.wait_for("the version as it was: the error again", &uri, 60, |d| d.len() == 1);
+    let hover = client.request("textDocument/hover", doc.params(doc.at("kompoz-camera", 2)));
+    client.check("nothing else is answered of a manifest", hover.is_null());
+    client.check(&format!("nothing logged ({:?})", client.logs), client.logs.is_empty());
+    finish(client.stop());
+}
+
+/// (stage 20) Where cargo can't give the graph offline — the manifest asks what the lock file hasn't —, the
+/// dependencies are checked as written, against the lock file's core and the matrix of the umbrella in cargo's home;
+/// saved with the fix, nothing is left. Before an app's first build (no lock file) nothing is known: nothing is
+/// said of the manifest, and the server logs why, once.
+#[test]
+fn a_manifest_cargo_cant_resolve_is_checked_as_written() {
+    // (the lock file is of the app before `kompoz-camera = "0.4"` was written)
+    let f = CompatFixture::new(COMPAT_MANIFEST, Some(&CompatFixture::lock("0.3.1")));
+    let mut client = f.client();
+    let uri = f.uri();
+    let mut doc = open(&mut client, &uri, COMPAT_MANIFEST, "toml");
+    client.wait_for("as written: the library for another core, an error", &uri, 120, |d| {
+        d.len() == 1 && d[0]["code"].str() == "other-core" && d[0]["severity"].int() == 1
+    });
+    let message = client.diagnostics.get(&uri).map(|d| d[0]["message"].str().to_string()).unwrap_or_default();
+    client.check(
+        &format!("by the matrix: the cores its version was tested with ({message})"),
+        message.starts_with(
+            "kompoz-camera 0.4.0: was tested with KompozR's core 0.4.0, the app's is 0.3.0\n→ use kompoz-camera \
+             0.3.1, the newest one tested with core 0.3.0",
+        ),
+    );
+    let actions = manifest_actions(&mut client, &doc, "kompoz-camera");
+    client.check(
+        &format!("the same preferred fix ({})", actions.dump()),
+        actions[0]["isPreferred"].as_bool() == Some(true)
+            && actions[0]["edit"]["changes"][uri.as_str()][0]["newText"].str() == "0.3.1",
+    );
+    doc.replace(&mut client, "\"0.4\"", "\"0.3.1\"");
+    client.wait_for("the fix applied: no diagnostic left", &uri, 60, |d| d.is_empty());
+    // Saved: the lock file is what the manifest asks again, the graph resolves, and it goes together.
+    std::fs::write(f.app().join("Cargo.toml"), doc.lines.join("\n")).unwrap();
+    client.notify("textDocument/didSave", Json::object([("textDocument", doc.doc())]));
+    doc.replace(&mut client, "# KompozR", "# KompozR's");
+    client.wait_for("saved with the fix: still nothing", &uri, 60, |d| d.is_empty());
+    client.check(&format!("nothing logged ({:?})", client.logs), client.logs.is_empty());
+    finish(client.stop());
+
+    let f = CompatFixture::new(COMPAT_MANIFEST, None);
+    let mut client = f.client();
+    let uri = f.uri();
+    let doc = open(&mut client, &uri, COMPAT_MANIFEST, "toml");
+    client.wait_for("before the first build: nothing said of the manifest", &uri, 120, |d| d.is_empty());
+    let actions = manifest_actions(&mut client, &doc, "kompoz-camera");
+    client.check("and no fix", actions.array().is_empty());
+    client.check(
+        &format!("the server logs why, once ({:?})", client.logs),
+        client.logs.len() == 1
+            && client.logs[0].contains("isn't checked until cargo has resolved the app once")
+            && client.logs[0].contains("Cargo.toml"),
+    );
+    client.check("no lock file written", !f.app().join("Cargo.lock").exists());
+    finish(client.stop());
+}
+
+/// (stage 20) A name that needs a library the app hasn't: rustc's error of the umbrella's marker of a feature that
+/// is off ("`Icons.Filled.Add` needs the `icons` library (feature `icons` of `kompoz`)", a `compile_error!`, which
+/// has no code) reaches the editor with the code `missing-library` and a quick fix, *Add the `icons` library*, that
+/// edits the app's Cargo.toml as `kompoz add icons` does; with it written, the error is gone.
+///
+/// The app here calls the marker itself, in Rust, where the Kotlin syntax's output calls it; its `kompoz` is a
+/// stand-in with the umbrella's own markers (`crates/core/kompoz/src/libraries.rs`, the generated file) and nothing
+/// else, so that rust-analyzer's `cargo check` of it is short. The error is rustc's, through rust-analyzer.
+#[test]
+fn a_missing_library_is_added_by_its_quick_fix() {
+    if !rust_analyzer_runs() {
+        assert!(
+            std::env::var("KOMPOZ_RUST_ANALYZER_REQUIRED").as_deref() != Ok("1"),
+            "no rust-analyzer (rust-analyzer --version doesn't run) and KOMPOZ_RUST_ANALYZER_REQUIRED=1"
+        );
+        println!("skipped: no rust-analyzer (rust-analyzer --version doesn't run)");
+        return;
+    }
+    let _one = ANALYZER.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("lsp-library-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::create_dir_all(dir.join("kompoz/src")).unwrap();
+    let dir = dir.canonicalize().unwrap();
+    let markers =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/kompoz/src/libraries.rs").canonicalize().unwrap();
+    const MANIFEST: &str = "[package]\nname = \"needs_fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n\
+                            [dependencies]\n# KompozR\nkompoz = { path = \"kompoz\", features = [\"material3\"] }   # the umbrella\n";
+    const SOURCE: &str = "//! An app with Material 3 and without the icons.\n\npub fn one() -> i32 {\n    1\n}\n\n\
+                          kompoz::__kompoz_feature_icons!(\"Icons.Filled.Add\");\n";
+    std::fs::write(dir.join("Cargo.toml"), MANIFEST).unwrap();
+    std::fs::write(dir.join("src/lib.rs"), SOURCE).unwrap();
+    std::fs::write(
+        dir.join("kompoz/Cargo.toml"),
+        "[package]\nname = \"kompoz\"\nversion = \"0.4.0\"\nedition = \"2021\"\n\n[features]\nmaterial3 = []\nicons = []\n\n\
+         [lints.rust]\nunexpected_cfgs = \"allow\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("kompoz/src/lib.rs"),
+        format!("#![allow(dead_code)]\n#[path = {markers:?}]\nmod libraries;\n"),
+    )
+    .unwrap();
+
+    let mut client = Client::start(&["--no-shadow"], &dir);
+    let options = Json::parse(
+        r#"{"cargo": {"buildScripts": {"enable": false}}, "procMacro": {"enable": false},
+            "cachePriming": {"enable": false}, "check": {"extraArgs": ["--offline"]}}"#,
+    )
+    .unwrap();
+    initialize(&mut client, &dir, options);
+    let uri = kompoz_lsp::doc::path_to_uri(&dir.join("src/lib.rs"));
+    let manifest_uri = kompoz_lsp::doc::path_to_uri(&dir.join("Cargo.toml"));
+    let rs = open(&mut client, &uri, SOURCE, "rust");
+    client.notify("textDocument/didSave", Json::object([("textDocument", rs.doc())]));
+    let line = rs.line_of("__kompoz_feature_icons") as i64;
+    let missing = move |d: &[Json]| {
+        d.iter().any(|x| {
+            x["code"].str() == "missing-library"
+                && x["range"]["start"]["line"].int() == line
+                && x["message"]
+                    .str()
+                    .contains("`Icons.Filled.Add` needs the `icons` library (feature `icons` of `kompoz`)")
+        })
+    };
+    client.wait_for("rustc's error of the marker, with the code of a missing library", &uri, 300, missing);
+    let said = client.diagnostics.get(&uri).cloned().unwrap_or_default();
+    let d = said.array().iter().find(|x| x["code"].str() == "missing-library").cloned().unwrap_or_default();
+    let actions = client.request(
+        "textDocument/codeAction",
+        Json::object([
+            ("textDocument", rs.doc()),
+            ("range", d["range"].clone()),
+            ("context", Json::object([("diagnostics", Json::Array(vec![d.clone()]))])),
+        ]),
+    );
+    let fix =
+        actions.array().iter().find(|a| a["title"].str() == "Add the `icons` library").cloned().unwrap_or_default();
+    client.check(
+        &format!("its quick fix, the preferred one, of that diagnostic ({})", actions.dump()),
+        fix["kind"].str() == "quickfix" && fix["isPreferred"].as_bool() == Some(true) && fix["diagnostics"][0] == d,
+    );
+    let edits = fix["edit"]["changes"][manifest_uri.as_str()].array().to_vec();
+    let fixed = edited(MANIFEST, &edits);
+    client.check(
+        &format!("it writes the feature as `kompoz add icons` does, the rest of the manifest as it was ({fixed:?})"),
+        fixed == MANIFEST.replace("[\"material3\"]", "[\"material3\", \"icons\"]"),
+    );
+    // Written and saved (as the editor applies a workspace edit): cargo's next check has the feature.
+    std::fs::write(dir.join("Cargo.toml"), &fixed).unwrap();
+    client.notify("textDocument/didSave", Json::object([("textDocument", rs.doc())]));
+    client.wait_for("with the library added: no error", &uri, 300, |d| d.is_empty());
+    let again = client.request(
+        "textDocument/codeAction",
+        Json::object([
+            ("textDocument", rs.doc()),
+            ("range", d["range"].clone()),
+            ("context", Json::object([("diagnostics", Json::Array(Vec::new()))])),
+        ]),
+    );
+    client.check(
+        &format!("and no fix to offer ({})", again.dump()),
+        !again.array().iter().any(|a| a["title"].str().starts_with("Add the `")),
+    );
+    let failures = client.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+    finish(failures);
 }

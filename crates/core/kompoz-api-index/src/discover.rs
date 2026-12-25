@@ -584,8 +584,23 @@ fn cargo(home: Option<&Path>) -> Command {
 
 /// `cargo metadata --format-version 1 --offline` of `manifest`, with `args`, read.
 fn cargo_metadata(manifest: &Path, args: &[&str], home: Option<&Path>) -> Result<json::Value, String> {
+    cargo_metadata_in(None, manifest, args, home)
+}
+
+/// [`cargo_metadata`] run in `dir` (cargo reads its configuration from the directory it runs in, not from the
+/// manifest's: a tool that isn't run in the package's folder, as an editor's language server isn't).
+fn cargo_metadata_in(
+    dir: Option<&Path>,
+    manifest: &Path,
+    args: &[&str],
+    home: Option<&Path>,
+) -> Result<json::Value, String> {
     let what = format!("cargo metadata {}", args.join(" "));
-    let out = cargo(home)
+    let mut cargo = cargo(home);
+    if let Some(dir) = dir {
+        cargo.current_dir(dir);
+    }
+    let out = cargo
         .args(["metadata", "--format-version", "1", "--offline"])
         .args(args)
         .arg("--manifest-path")
@@ -948,6 +963,54 @@ fn from_lock(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), Str
         graph.packages[from].deps = deps;
     }
     Ok((graph, stamps))
+}
+
+/// A package of a workspace's `Cargo.lock`, and where it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LockedPackage {
+    pub name: String,
+    pub version: String,
+    /// Its directory, where it is here (a path package's; a registry's or a git one's that cargo has downloaded).
+    pub dir: Option<PathBuf>,
+}
+
+/// The packages named `names` of the `Cargo.lock` of the workspace of the package in `dir`, as the lock file has
+/// them — whether or not it is still what cargo would resolve —, each with its directory where it is here. Nothing
+/// is resolved, downloaded or written: for what must be told of an app whose graph cargo can't resolve offline (the
+/// language server's compatibility warnings, [`crate::compat::graph::load`]).
+pub fn locked(dir: &Path, names: &[&str]) -> Result<Vec<LockedPackage>, String> {
+    let dir = canonical(dir);
+    let home = cargo_home();
+    let lock_path = workspace_root(&dir).join("Cargo.lock");
+    let lock = parse_lock(&fs::read_to_string(&lock_path).map_err(|e| format!("{}: {e}", lock_path.display()))?);
+    let wanted: Vec<&Locked> = lock.iter().filter(|p| names.contains(&p.name.as_str())).collect();
+    // (the path packages only where one is wanted: finding them runs `cargo metadata --no-deps`)
+    let paths = match wanted.iter().any(|p| p.source.is_none()) {
+        true => path_packages(&dir, home.as_deref()).map(|(_, paths)| paths).unwrap_or_default(),
+        false => Vec::new(),
+    };
+    Ok(wanted
+        .into_iter()
+        .map(|p| LockedPackage {
+            name: p.name.clone(),
+            version: p.version.clone(),
+            dir: match &p.source {
+                None => paths
+                    .iter()
+                    .find(|k| k.name == p.name && k.version.as_deref().is_none_or(|v| v == p.version))
+                    .map(|k| k.dir.clone()),
+                Some(_) => home.as_deref().and_then(|home| downloaded(home, p)).map(|d| canonical(&d)),
+            },
+        })
+        .collect())
+}
+
+/// `cargo metadata --format-version 1 --offline --locked` of `manifest`: cargo's resolve of its workspace as its
+/// `Cargo.lock` has it, read without the network and without writing anything (a lock file that isn't there, or
+/// isn't what the manifests ask any longer, is an error: cargo's, as it says it). Cargo runs in the manifest's
+/// folder, with the configuration the package is built with (its source replacements, its registries).
+pub fn locked_metadata(manifest: &Path) -> Result<json::Value, String> {
+    cargo_metadata_in(manifest.parent().filter(|d| d.is_dir()), manifest, &["--locked"], cargo_home().as_deref())
 }
 
 /// The workspace's own packages (`cargo metadata --no-deps`), without their dependencies: every one counts.

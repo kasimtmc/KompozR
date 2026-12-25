@@ -288,12 +288,28 @@ export function hasKompoz(text: string): boolean {
     return /\bkompoz(?:_file)?!/.test(text);
 }
 
+/** Whether a file is a package's manifest: by its name (VS Code has no language of its own for TOML). */
+export function isManifest(fileName: string): boolean {
+    return /(^|[\\/])Cargo\.toml$/.test(fileName);
+}
+
+/**
+ * Whether a manifest names a KompozR package (kompoz, kompoz-camera …): as a dependency's key, a table's name or a
+ * renamed dependency's `package`. Such a manifest is an app's, or a library's, whose KompozR packages kompoz-lsp
+ * checks for going together.
+ */
+export function namesKompozR(text: string): boolean {
+    return /(^|[\s.\[{,])kompoz(-[A-Za-z0-9_-]+)?\s*[=.\]]|["']kompoz(-[A-Za-z0-9_-]+)?["']/m.test(text);
+}
+
 /**
  * Whether an opened document starts the server: a .kr file; a Rust source with kompoz! in it; any Rust source when
- * kompoz-lsp is the one in front of rust-analyzer (there is no other server for the Rust then).
+ * kompoz-lsp is the one in front of rust-analyzer (there is no other server for the Rust then); a Cargo.toml that
+ * names a KompozR package (its compatibility warnings and their quick fixes are the server's).
  */
-export function startsServer(languageId: string, text: () => string, proxying: boolean): boolean {
+export function startsServer(languageId: string, text: () => string, proxying: boolean, fileName = ""): boolean {
     if (languageId === "kompozr") return true;
+    if (isManifest(fileName)) return namesKompozR(text());
     if (languageId !== "rust") return false;
     return proxying || hasKompoz(text());
 }

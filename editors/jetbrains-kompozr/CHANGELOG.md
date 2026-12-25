@@ -14,6 +14,18 @@
   stale one; a file opened in LightEdit is looked for from its own directory, not the IDE's configuration one.
 - `.kr` highlighting works as soon as the plugin is installed, updated or turned on without a restart, and stops
   when it is turned off: the TextMate plugin reads its bundles again then (it read them once, at startup).
+- A name that needs a library the app doesn't have ("`Icons.Filled.Add` needs the `icons` library (feature `icons`
+  of `kompoz`)") has the code `missing-library` and the quick fix **Add the `icons` library**, which edits the app's
+  `Cargo.toml` as `kompoz add icons` does (the feature in `kompoz`'s `features`, or the library's crates), comments
+  and layout kept; the error goes with the next check after the manifest is saved. (kompoz-lsp's, under Alt+Enter; the plugin itself is unchanged)
+
+- An app's `Cargo.toml` says on a dependency's line when a KompozR library doesn't go with the app's core (an error:
+  cargo refuses the two cores), when two cores or two versions of a library are in the graph, and when a pair was
+  never built together (an information), in `kompoz doctor`'s words; the quick fixes (Alt+Enter) write the version
+  `kompoz add` would choose or raise the core with the libraries that follow it, the file's comments and layout
+  kept. A manifest naming a KompozR package starts kompoz-lsp and is among the files it is given (as `toml`);
+  nothing is fetched: it is read from the lock file and the packages cargo already has, so nothing is said before
+  the app's first build.
 
 - A name several of KompozR's packages have is completed as Android Studio completes classes of one name: each
   candidate an entry of its own with its package beside it (`Image`: `dev.kompozr.foundation · default`,

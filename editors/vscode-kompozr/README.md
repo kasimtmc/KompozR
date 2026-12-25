@@ -20,6 +20,12 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
   dev.kompozr.ui.MediaInfo"; snippets write a
   `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
   quick fixes write KompozR's, one by one or the whole file at once (`source.fixAll`, also on save).
+- **Compatibility, in `Cargo.toml`**: a KompozR library that doesn't go with the app's core is marked on its
+  dependency's line (the version, where it has one), in `kompoz doctor`'s words, with quick fixes (see below).
+- **A library the app doesn't have**: a name that needs one ("`Icons.Filled.Add` needs the `icons` library (feature
+  `icons` of `kompoz`)", code `missing-library`) has the quick fix **Add the `icons` library**, which edits the
+  app's `Cargo.toml` as `kompoz add icons` does: the feature in the `kompoz` dependency's `features`, or the
+  library's crates for an app without the umbrella; comments and layout stay.
 - **Previews**: the previews of a source (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a
   `@Kompozable` one) beside it, drawn by `kompoz-lsp` each time it is saved (see below).
 
@@ -66,6 +72,31 @@ binary to draw its previews with) and running it headless with `KOMPOZ_PREVIEW_R
 `target/kompoz-previews/`). While they are drawn the last
 ones stay; a build's errors, or why a preview wasn't drawn, are shown in their place. A preview's name goes to its
 line; **Refresh** draws them again. The pane follows the editor from source to source.
+
+## Compatibility warnings in Cargo.toml
+
+A `Cargo.toml` that names a KompozR package (`kompoz`, `kompoz-camera` …) is kompoz-lsp's document too. What
+`kompoz doctor` reports of the app is shown where it is written, from `kompoz` (the diagnostics' source):
+
+| Code | Severity | What |
+| --- | --- | --- |
+| `other-core` | error | the library works with another core than the app's (cargo refuses to build two cores) |
+| `two-cores` | error | the app's graph has two versions of KompozR's core |
+| `two-versions` | warning | a library is in the graph in two versions |
+| `untested` | information | this version and the app's core were never built together by KompozR's CI |
+
+The quick fixes (Ctrl+.) edit `Cargo.toml` only, its comments and layout kept: **Use kompoz-camera 0.3.1, the newest
+one tested with core 0.3.0** (preferred: the version `kompoz add` would write) and, where the library's version is
+for a newer core, **Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with**, which names the app's other
+libraries it moves with it. A dependency by `workspace = true` is marked on its line and fixed where the version is
+(the workspace's root manifest); one by `path` or `git` is reported from the resolved graph only and has no version
+to fix.
+
+Nothing is fetched for this. The server reads the app as cargo has resolved it (`cargo metadata --offline --locked`:
+the lock file, the packages already on the disk) and, where cargo can't answer offline, the lock file itself with
+the tested set and the matrix of the `kompoz` package beside it. Before the app's first build there is no lock file:
+nothing is said of the manifest (the **KompozR** output channel says why), and it is checked again each time a file
+is saved.
 
 ## The kompoz tool's commands
 

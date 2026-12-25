@@ -4,8 +4,8 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import {
-    findServer, foldersOf, hasKompoz, installDirectories, notFoundMessage, onPath, Options, proxiesRust, serverArguments, startsServer,
-    targetDirectories, workspaceOf,
+    findServer, foldersOf, hasKompoz, installDirectories, isManifest, namesKompozR, notFoundMessage, onPath, Options, proxiesRust,
+    serverArguments, startsServer, targetDirectories, workspaceOf,
 } from "../src/server";
 
 function scratch(): string {
@@ -235,6 +235,35 @@ test("a .kr file starts the server; a Rust source does with kompoz! in it, or al
     assert.ok(!startsServer("rust", plain, false));
     assert.ok(startsServer("rust", plain, true));
     assert.ok(!startsServer("cpp", kompoz, true));
+});
+
+test("a Cargo.toml that names a KompozR package starts the server, whatever its language is", () => {
+    assert.ok(isManifest("/home/me/app/Cargo.toml"));
+    assert.ok(isManifest("C:\\Users\\me\\app\\Cargo.toml"));
+    assert.ok(isManifest("Cargo.toml"));
+    assert.ok(!isManifest("/home/me/app/Cargo.lock"));
+    assert.ok(!isManifest("/home/me/app/rustfmt.toml"));
+    assert.ok(!isManifest("/home/me/app/MyCargo.toml"));
+
+    assert.ok(namesKompozR("[dependencies]\nkompoz = \"0.4\"\n"));
+    assert.ok(namesKompozR("[dependencies]\nkompoz-camera = { version = \"0.4\", optional = true }\n"));
+    assert.ok(namesKompozR("[dependencies.kompoz-camera]\nversion = \"0.4\"\n"));
+    assert.ok(namesKompozR("[dependencies]\nkompoz-camera.workspace = true\n"));
+    assert.ok(namesKompozR("[dependencies]\ncamera = { package = \"kompoz-camera\", version = \"0.4\" }\n"));
+    assert.ok(namesKompozR("[workspace.dependencies]\n\"kompoz\" = \"0.4\"\n"));
+    assert.ok(!namesKompozR("[package]\nname = \"app\"\n\n[dependencies]\nserde = \"1\"\n"));
+    assert.ok(!namesKompozR("[dependencies]\nmy-kompoz = \"1\"\nkompozer = \"1\"\n"));
+    assert.ok(!namesKompozR("# about kompoz, a word in a comment's sentence\n"));
+
+    const app = () => "[dependencies]\nkompoz = \"0.4\"\n";
+    const other = () => "[dependencies]\nserde = \"1\"\n";
+    // (no TOML extension: plaintext; with one: toml)
+    assert.ok(startsServer("plaintext", app, false, "/app/Cargo.toml"));
+    assert.ok(startsServer("toml", app, false, "/app/Cargo.toml"));
+    assert.ok(!startsServer("toml", other, false, "/app/Cargo.toml"));
+    assert.ok(!startsServer("toml", other, true, "/app/Cargo.toml"));
+    assert.ok(!startsServer("toml", app, true, "/app/rustfmt.toml"));
+    assert.ok(startsServer("rust", () => "fn main() {}", true, "/app/src/main.rs"));
 });
 
 test("a command is found on PATH when it is an executable file there", () => {

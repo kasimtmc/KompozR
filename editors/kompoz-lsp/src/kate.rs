@@ -11,6 +11,9 @@
 //! the kompoz tool's commands as external tools of the same category ([`kompoz_tools`]): New App (named by the
 //! selected text, made in the document's folder), Add Library and Remove Library (the selected text's names, in the
 //! document's crate), Doctor and Package (for the platform Kate runs on), their output in the tool output pane.
+//! And a third definition, `kate/kompoz-cargo.xml` (KompozR Cargo: a `Cargo.toml`, highlighted as Kate's TOML), for
+//! the server's compatibility warnings on a manifest's dependency lines ([`crate::compat`]): Kate gives a server
+//! the documents of the highlighting modes its settings name, and its TOML is every `.toml`, `.ini` and `.conf`.
 
 use crate::json::Json;
 use std::path::{Path, PathBuf};
@@ -21,6 +24,13 @@ pub const SYNTAX: &str = include_str!("../kate/kompoz-rust.xml");
 /// The highlighting definition of `.kr` files: Kate's Kotlin, under a name of its own (KompozR Kotlin), so that
 /// the server is given `.kr` files and not JVM Kotlin's `.kt` ones.
 pub const KOTLIN_SYNTAX: &str = include_str!("../kate/kompoz-kotlin.xml");
+
+/// The highlighting definition of `Cargo.toml` files: Kate's TOML, under a name of its own (KompozR Cargo), so
+/// that the server is given manifests and not every file Kate reads as TOML.
+pub const CARGO_SYNTAX: &str = include_str!("../kate/kompoz-cargo.xml");
+
+/// The highlighting modes whose documents Kate gives the server: the three definitions' names.
+pub(crate) const MODES: &str = "^KompozR$|^KompozR Kotlin$|^KompozR Cargo$";
 
 /// The server's key in Kate's settings. Not `"kompoz"` (another tool's server may be installed under it).
 const SERVER: &str = "kompozr";
@@ -76,8 +86,9 @@ pub(crate) fn merge(text: Option<&str>, exe: &str) -> Result<String, String> {
     }
     let server = Json::object([
         ("command", Json::from(vec![Json::from(exe), Json::from("--lsp")])),
-        // The .rs files Kate highlights with kate/kompoz-rust.xml, the .kr files with kate/kompoz-kotlin.xml.
-        ("highlightingModeRegex", Json::from("^KompozR$|^KompozR Kotlin$")),
+        // The .rs files Kate highlights with kate/kompoz-rust.xml, the .kr files with kate/kompoz-kotlin.xml, the
+        // Cargo.toml files with kate/kompoz-cargo.xml.
+        ("highlightingModeRegex", Json::from(MODES)),
         ("rootIndicationFileNames", Json::from(vec![Json::from("Cargo.lock"), Json::from("Cargo.toml")])),
         // The server tells a document's language by its URI; Kate's id would be its highlighting's name.
         ("documentLanguageId", Json::from(false)),
@@ -168,6 +179,7 @@ pub fn install(exe: &Path) -> Result<String, String> {
     let syntax_dir = paths.data.join("org.kde.syntax-highlighting").join("syntax");
     let syntax = syntax_dir.join("kompoz-rust.xml");
     let kotlin_syntax = syntax_dir.join("kompoz-kotlin.xml");
+    let cargo_syntax = syntax_dir.join("kompoz-cargo.xml");
     let settings = paths.config.join("kate").join("lspclient").join("settings.json");
     // (a tool's file is named by its name, percent-encoded, as Kate names those it writes)
     let tool = paths.config.join("kate").join("externaltools").join("KompozR%20Preview.ini");
@@ -186,6 +198,7 @@ pub fn install(exe: &Path) -> Result<String, String> {
 
     write(&syntax, SYNTAX)?;
     write(&kotlin_syntax, KOTLIN_SYNTAX)?;
+    write(&cargo_syntax, CARGO_SYNTAX)?;
     write(&settings, &merged)?;
     write(&tool, &preview_tool(&exe))?;
     let kompoz = std::env::var("KOMPOZ_TOOL").ok().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| "kompoz".into());
@@ -196,13 +209,16 @@ pub fn install(exe: &Path) -> Result<String, String> {
     Ok(format!(
         "Kate's highlighting for KompozR (.rs files): {}\n\
          and for KompozR Kotlin (.kr files): {}\n\
-         KompozR's language server, {exe} --lsp, for them and .kr files: {}\n\
+         and for KompozR Cargo (Cargo.toml files, as TOML): {}\n\
+         KompozR's language server, {exe} --lsp, for them (a Cargo.toml's: the compatibility of its KompozR \
+         libraries, with quick fixes): {}\n\
          The previews' command, Tools > External Tools > KompozR > KompozR Preview: {}\n\
          The kompoz tool's commands ({kompoz}), Tools > External Tools > KompozR: New App, Add Library, Remove \
          Library (the selected text's names), Doctor, Package\n\
          Restart Kate; it asks once whether to start the server.\n",
         syntax.display(),
         kotlin_syntax.display(),
+        cargo_syntax.display(),
         settings.display(),
         tool.display()
     ))
@@ -219,7 +235,7 @@ mod tests {
             let server = &config["servers"][SERVER];
             assert_eq!(server["command"][0].str(), "/bin/kompoz-lsp");
             assert_eq!(server["command"][1].str(), "--lsp");
-            assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^KompozR Kotlin$");
+            assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^KompozR Kotlin$|^KompozR Cargo$");
             assert_eq!(server["documentLanguageId"].as_bool(), Some(false));
             assert_eq!(server["rootIndicationFileNames"][1].str(), "Cargo.toml");
         }

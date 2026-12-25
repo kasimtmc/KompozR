@@ -18,6 +18,8 @@
         <p>The KompozR Previews tool window (Tools, Show KompozR Previews) shows the selected source's previews
         (<code>#[preview]</code>, Kotlin's <code>@Preview</code>) as <code>kompoz-lsp</code> draws them each time
         it is saved.</p>
+        <p>In a <code>Cargo.toml</code> that names a KompozR package, a library that doesn't go with the app's core
+        is marked on its dependency's line, with quick fixes (Alt+Enter) writing the version that does.</p>
         <p>Tools, KompozR runs the <code>kompoz</code> tool (KompozR's command line): New App, Add Library, Remove
         Library, Doctor (the toolchain's report) and Package App, in the selected file's app.</p>
     ]]></description>

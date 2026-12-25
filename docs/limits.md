@@ -1079,8 +1079,9 @@ patterns' translation to each platform's form is tested, how they feel is not.
 ## The sound output (AudioTrack)
 
 Heard through PulseAudio's null sink and each CI runner's output (the Windows and macOS runners may have none: the test
-says so and skips), and on a real phone (2026-12-25: the device test and a tone heard clean through AAudio); never
-on an Android emulator's sound.
+says so and skips), and on real devices on 2026-12-25: a phone (the device test, and a tone heard clean through
+AAudio), a Linux laptop's speaker (a tone heard clean through PipeWire's pulse server) and a Windows 11 PC (the same
+tone through WASAPI); never on an Android emulator's sound.
 
 - Only `MODE_STREAM`: `MODE_STATIC` (a whole sound loaded once), `ByteBuffer` writes, markers, periodic positions,
   loop points and `setPlaybackRate` are not there. Encodings other than linear PCM (AC-3, Opus, …) are refused.

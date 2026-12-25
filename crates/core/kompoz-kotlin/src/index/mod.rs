@@ -159,11 +159,8 @@ pub fn absent_crate(krate: &str) -> Option<&'static Library> {
 
 /// (stage 20 WP-IDX) What a name of an absent library needs, as said.
 pub fn needs(name: &str, lib: &Library) -> String {
-    if lib.feature == "-" {
-        format!("`{name}` needs the `{}` library", lib.library)
-    } else {
-        format!("`{name}` needs the `{}` library (feature `{}` of `kompoz`)", lib.library, lib.feature)
-    }
+    // (the words are the API index's, which reads them back for the language server's quick fix)
+    kompoz_api_index::add::needs(name, lib.library, (lib.feature != "-").then_some(lib.feature))
 }
 
 /// (stage 20) How to have an absent library, as a diagnostic's note says it: the umbrella's feature to enable, or

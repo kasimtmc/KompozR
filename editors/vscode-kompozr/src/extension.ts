@@ -12,7 +12,7 @@ import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions, State } from "vscode-languageclient/node";
 import { PreviewsMessage } from "./preview";
 import { PreviewPanel } from "./previewPanel";
-import { findServer, notFoundMessage, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer, workspaceOf } from "./server";
+import { findServer, isManifest, notFoundMessage, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer, workspaceOf } from "./server";
 import * as tool from "./tool";
 
 const rustAnalyzerExtension = "rust-lang.rust-analyzer";
@@ -28,9 +28,9 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         output,
         vscode.workspace.onDidOpenTextDocument(check),
-        // (After a pause in the typing: a Rust source gains its first kompoz!.)
+        // (After a pause in the typing: a Rust source gains its first kompoz!, a Cargo.toml its first KompozR package.)
         vscode.workspace.onDidChangeTextDocument((e) => {
-            if (client || e.document.languageId !== "rust") return;
+            if (client || (e.document.languageId !== "rust" && !isManifest(e.document.fileName))) return;
             const key = e.document.uri.toString();
             clearTimeout(pending.get(key));
             pending.set(key, setTimeout(() => {
@@ -93,7 +93,7 @@ let runningProxied = false;
 /** A document that wants the server: started if it isn't. */
 function check(document: vscode.TextDocument): void {
     if (client || document.uri.scheme !== "file") return;
-    if (startsServer(document.languageId, () => document.getText(), proxying())) void start(false, fileOf(document));
+    if (startsServer(document.languageId, () => document.getText(), proxying(), document.fileName)) void start(false, fileOf(document));
 }
 
 /** A document's file on disk, if it is one. */
@@ -153,6 +153,9 @@ async function startClient(always: boolean, file: string | undefined): Promise<v
         documentSelector: [
             { scheme: "file", language: "rust" },
             { scheme: "file", language: "kompozr" },
+            // (a package's manifest, whatever language an extension gives TOML: the compatibility of its KompozR
+            // libraries, on their dependency lines, with quick fixes)
+            { scheme: "file", pattern: "**/Cargo.toml" },
         ],
         outputChannel: output,
         // (the previews drawn as sources are saved, for the pane: kompoz-lsp's `kompoz/previews`)
@@ -181,7 +184,7 @@ async function restart(always = false): Promise<void> {
     client = undefined;
     await old?.stop();
     const proxied = proxying();
-    const wants = (d: vscode.TextDocument) => d.uri.scheme === "file" && startsServer(d.languageId, () => d.getText(), proxied);
+    const wants = (d: vscode.TextDocument) => d.uri.scheme === "file" && startsServer(d.languageId, () => d.getText(), proxied, d.fileName);
     // (found for the active document when it wants the server, else for the first open one that does)
     const active = vscode.window.activeTextEditor?.document;
     const document = active && wants(active) ? active : vscode.workspace.textDocuments.find(wants);

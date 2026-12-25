@@ -19,7 +19,8 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
        kompoz-lsp --check [PACKAGE_DIR | -p NAME] [-- CARGO_CHECK_ARGS...]
 
   (no option), --lsp       the language server, on stdin/stdout: the Kotlin of kompoz! blocks and .kr files its own,
-                           the Rust rust-analyzer's (the toolchain's, started when first needed)
+                           the Rust rust-analyzer's (the toolchain's, started when first needed); a Cargo.toml's
+                           KompozR libraries checked for going together, on their lines, with quick fixes
   --rust-analyzer PATH     the rust-analyzer to run (default: rust-analyzer on PATH)
   --no-rust-analyzer       none: the Kotlin's answers only
   --shadow-rust-analyzer PATH
@@ -27,7 +28,8 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
                            the Rust it becomes; default: --rust-analyzer's, else rust-analyzer on PATH), started when
                            a package using KompozR has Kotlin open
   --no-shadow              no shadow project
-  --kate                   Kate's highlighting for KompozR, this server in its LSP client's settings, and its
+  --kate                   Kate's highlighting for KompozR (.rs, .kr and Cargo.toml files), this server in its LSP
+                           client's settings, and its
                            KompozR Preview command
   --preview FILE           FILE's previews (#[preview], @Preview) drawn into PNGs by its package's program, the one
                            at the line (1-based; --line0: 0-based, Kate's) opened in the system's image viewer
