@@ -88,7 +88,7 @@ impl Bridge for ShadowBridge {
         self.sent = sent;
         let snaps: Vec<Snapshot> = docs
             .values()
-            .filter(|d| d.lang != Lang::Other)
+            .filter(|d| matches!(d.lang, Lang::Rust | Lang::Kotlin))
             .filter_map(|d| {
                 Some(Snapshot {
                     path: workspace::key(d.path.as_deref()?),

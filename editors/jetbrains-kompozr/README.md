@@ -22,6 +22,19 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
   dev.kompozr.ui.MediaInfo"; snippets write a
   `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
   quick fixes (Alt+Enter) write KompozR's, one by one or the whole file at once.
+- **Compatibility, in `Cargo.toml`**: a manifest that names a KompozR package (`kompoz`, `kompoz-camera` …) is the
+  server's file too (started for it, told as `toml`). What `kompoz doctor` reports of the app is shown on the
+  dependency's line, from `kompoz`: a library for another core than the app's (`other-core`, an error), two cores
+  (`two-cores`, an error), a library in two versions (`two-versions`, a warning), a pair never built together
+  (`untested`, an information). The quick fixes (Alt+Enter) edit `Cargo.toml` only, its comments and layout kept:
+  **Use kompoz-camera 0.3.1, the newest one tested with core 0.3.0** (the version `kompoz add` would write) and,
+  where the version is for a newer core, **Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with**. Nothing
+  is fetched: the server reads the lock file and the packages cargo already has (`cargo metadata --offline
+  --locked`), so nothing is said before the app's first build; it reads again each time a file is saved.
+- **A library the app doesn't have**: a name that needs one ("`Icons.Filled.Add` needs the `icons` library (feature
+  `icons` of `kompoz`)", code `missing-library`) has the quick fix (Alt+Enter) **Add the `icons` library**, which edits the
+  app's `Cargo.toml` as `kompoz add icons` does: the feature in the `kompoz` dependency's `features`, or the
+  library's crates for an app without the umbrella; comments and layout stay.
 - **Previews**: the KompozR Previews tool window (on the right; Tools, Show KompozR Previews) shows the selected
   source's previews (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a `@Kompozable` one; a
   `@PreviewParameter`'s values each one), each under its name (which goes to its line), as `kompoz-lsp` draws them

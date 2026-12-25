@@ -10,6 +10,24 @@ object KompozRServer {
     /** Whether a Rust source has KompozR's Kotlin in it (a kompoz! block, a kompoz_file!). */
     fun hasKompoz(text: CharSequence): Boolean = kompoz.containsMatchIn(text)
 
+    private val kompozPackage = Regex("""(^|[\s.\[{,])kompoz(-[A-Za-z0-9_-]+)?\s*[=.\]]|["']kompoz(-[A-Za-z0-9_-]+)?["']""", RegexOption.MULTILINE)
+
+    /** Whether a file is a package's manifest: by its name. */
+    fun isManifest(name: String): Boolean = name == "Cargo.toml"
+
+    /**
+     * Whether a manifest names a KompozR package (kompoz, kompoz-camera …): as a dependency's key, a table's name or
+     * a renamed dependency's `package`. kompoz-lsp checks such a manifest's KompozR packages for going together.
+     */
+    fun namesKompozR(text: CharSequence): Boolean = kompozPackage.containsMatchIn(text)
+
+    /** The language the server is told a file is in, by its name: a manifest's, a .kr file's, else Rust. */
+    fun languageId(name: String): String = when {
+        isManifest(name) -> "toml"
+        name.substringAfterLast('.', "").lowercase() == "kr" -> "kompozr"
+        else -> "rust"
+    }
+
     /**
      * kompoz-lsp's arguments: --lsp, and --no-rust-analyzer (the IDE has its own Rust); the shadow-project bridge's
      * rust-analyzer (--shadow-rust-analyzer PATH, when one is set) or no bridge (--no-shadow); then the extra

@@ -43,6 +43,25 @@ class KompozRServerTest {
         assertFalse(KompozRServer.hasKompoz("my_kompoz! {}"))
     }
 
+    @Test
+    fun `a Cargo toml that names a KompozR package is the server's, as TOML`() {
+        assertTrue(KompozRServer.isManifest("Cargo.toml"))
+        assertFalse(KompozRServer.isManifest("Cargo.lock"))
+        assertFalse(KompozRServer.isManifest("rustfmt.toml"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\nkompoz = \"0.4\"\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\nkompoz-camera = { version = \"0.4\", optional = true }\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies.kompoz-camera]\nversion = \"0.4\"\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\nkompoz-camera.workspace = true\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\ncamera = { package = \"kompoz-camera\", version = \"0.4\" }\n"))
+        assertTrue(KompozRServer.namesKompozR("[workspace.dependencies]\n\"kompoz\" = \"0.4\"\n"))
+        assertFalse(KompozRServer.namesKompozR("[package]\nname = \"app\"\n\n[dependencies]\nserde = \"1\"\n"))
+        assertFalse(KompozRServer.namesKompozR("[dependencies]\nmy-kompoz = \"1\"\nkompozer = \"1\"\n"))
+        assertFalse(KompozRServer.namesKompozR("# about kompoz, a word in a comment's sentence\n"))
+        assertEquals("toml", KompozRServer.languageId("Cargo.toml"))
+        assertEquals("kompozr", KompozRServer.languageId("main.KR"))
+        assertEquals("rust", KompozRServer.languageId("main.rs"))
+    }
+
     private val linux = KompozRServer.Platform.OTHER
 
     @Test

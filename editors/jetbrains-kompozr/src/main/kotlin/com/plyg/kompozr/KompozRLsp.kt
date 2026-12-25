@@ -2,6 +2,8 @@
 // kompoz! (or kompoz_file!) in them, with --no-rust-analyzer: the IDE has its own Rust. It answers for the Kotlin:
 // the generator's errors on the Kotlin's lines (rustc's too, through its shadow-project bridge), hovers, completion,
 // going to definitions, and its colors (semantic tokens) for the Kotlin, which the IDE asks for in these files.
+// And for a Cargo.toml that names a KompozR package: the compatibility of the app's KompozR libraries, on their
+// dependency lines, with the server's quick fixes under Alt+Enter.
 package com.plyg.kompozr
 
 import com.intellij.execution.configurations.GeneralCommandLine
@@ -37,21 +39,32 @@ private val LOG = logger<KompozRLspIntegrationProvider>()
 
 /**
  * Which files are kompoz-lsp's: .kr files (KompozR's Kotlin syntax; Android's real Kotlin, .kt, isn't the server's),
- * and Rust sources with kompoz! in them.
+ * Rust sources with kompoz! in them, and manifests (Cargo.toml) that name a KompozR package.
  */
 object KompozRSources {
     private val known = ConcurrentHashMap<String, Pair<Long, Boolean>>()  // by path: the text's stamp, the answer
 
     fun isKotlin(file: VirtualFile): Boolean = file.extension?.lowercase() == "kr"
 
-    fun isKompozR(file: VirtualFile): Boolean {
+    fun isManifest(file: VirtualFile): Boolean = KompozRServer.isManifest(file.name)
+
+    /** A source with KompozR's Kotlin in it: the files whose colors and previews are the server's. */
+    fun isSource(file: VirtualFile): Boolean {
         if (isKotlin(file)) return true
         if (file.extension?.lowercase() != "rs") return false
+        return asked(file, KompozRServer::hasKompoz)
+    }
+
+    fun isKompozR(file: VirtualFile): Boolean =
+        if (isManifest(file)) asked(file, KompozRServer::namesKompozR) else isSource(file)
+
+    // (a file's text asked once for each of its states: the IDE asks of every file it shows)
+    private fun asked(file: VirtualFile, question: (CharSequence) -> Boolean): Boolean {
         val document = FileDocumentManager.getInstance().getCachedDocument(file)
         val stamp = document?.modificationStamp ?: file.modificationStamp
         known[file.path]?.let { (at, answer) -> if (at == stamp) return answer }
         val text = document?.charsSequence ?: runCatching { VfsUtilCore.loadText(file) }.getOrNull() ?: return false
-        return KompozRServer.hasKompoz(text).also { known[file.path] = stamp to it }
+        return question(text).also { known[file.path] = stamp to it }
     }
 }
 
@@ -115,14 +128,14 @@ private class KompozRLspClientDescriptor(project: Project, private val server: S
     override val lsp4jServerClass: Class<out LanguageServer> = KompozRLanguageServer::class.java
 
     // (by the file's name: a .kr file is KompozR's Kotlin syntax, a TextMate one in these IDEs)
-    override fun getLanguageId(file: VirtualFile): String = if (KompozRSources.isKotlin(file)) "kompozr" else "rust"
+    override fun getLanguageId(file: VirtualFile): String = KompozRServer.languageId(file.name)
 
     // The server's colors for the Kotlin (its semantic tokens; none for the Rust, which is the IDE's), asked for in
     // the files it serves. An annotation (@Kompozable) as Kotlin colors one.
     override val lspCustomization = object : LspCustomization() {
         override val semanticTokensCustomizer = object : LspSemanticTokensSupport() {
             override fun shouldAskServerForSemanticTokens(psiFile: PsiFile): Boolean =
-                psiFile.virtualFile?.let(KompozRSources::isKompozR) == true
+                psiFile.virtualFile?.let(KompozRSources::isSource) == true
 
             override fun getTextAttributesKey(tokenType: String, modifiers: List<String>): TextAttributesKey? =
                 if (tokenType == "decorator") DefaultLanguageHighlighterColors.METADATA else super.getTextAttributesKey(tokenType, modifiers)

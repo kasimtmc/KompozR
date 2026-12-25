@@ -118,8 +118,10 @@
 //!   of the theme (listed by `icon-core`), the feature only the rest.
 //! - `icon-core`: an icon of the core set in a `core` theme (`Filled`, `AutoMirrored.Filled`).
 
+pub mod add;
 pub mod bridges;
 pub mod compat;
+pub mod dependencies;
 pub mod discover;
 pub mod format;
 pub mod fragment;
@@ -130,7 +132,7 @@ pub mod manifest;
 pub mod packages;
 pub mod sha256;
 
-pub use json::{Value as JsonValue, parse as parse_json};
+pub use json::{Value as JsonValue, parse as parse_json, quote as quote_json};
 
 use std::borrow::Cow;
 
