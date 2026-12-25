@@ -1273,8 +1273,27 @@ mod x11 {
         drop(compositor);
     }
 
+    /// The icon window once it is `want`, or what it is when `deadline` passes, `input` pumped meanwhile (the app
+    /// maps and moves it when it gets to the pointer's motion: on a loaded machine, well after the motion is made).
+    fn icon_window_once(
+        input: &mut dyn Input,
+        d: &Display,
+        want: Option<(i32, i32, i32, i32)>,
+        deadline: Duration,
+    ) -> Option<(i32, i32, i32, i32)> {
+        let end = Instant::now() + deadline;
+        loop {
+            let icon = icon_window(d);
+            if icon == want || Instant::now() >= end {
+                return icon;
+            }
+            input.pump(Duration::from_millis(50));
+        }
+    }
+
     /// The pointer pressed on the source (the app's window at `origin`), along `path`, Ctrl held from `ctrl_from`
-    /// on, Escape pressed at the end if `escape`, let go; the icon window seen just before.
+    /// on, Escape pressed at the end if `escape`, let go. With `icon`, the icon window waited for (up to a deadline)
+    /// before that and what it was returned; without, a moment let pass.
     fn drag(
         input: &mut dyn Input,
         d: &Display,
@@ -1282,6 +1301,7 @@ mod x11 {
         path: &[(i32, i32)],
         escape: bool,
         ctrl_from: Option<usize>,
+        icon: Option<(i32, i32, i32, i32)>,
     ) -> Option<(i32, i32, i32, i32)> {
         input.move_to(origin.0 + SOURCE.0, origin.1 + SOURCE.1);
         input.pump(Duration::from_millis(150));
@@ -1293,7 +1313,7 @@ mod x11 {
             input.move_to(x, y);
         }
         input.pump(Duration::from_millis(200));
-        let icon = icon_window(d);
+        let icon = icon.and_then(|want| icon_window_once(input, d, Some(want), Duration::from_secs(10)));
         if escape {
             input.key(TestKey::Escape, true);
             input.key(TestKey::Escape, false);
@@ -1332,7 +1352,8 @@ mod x11 {
 
         // To the receiver (through its proxy): the types offered, each read, Move (no modifier) on both sides; the
         // icon following the pointer, the pointer where the drag began in it (its middle).
-        let icon = drag(input, &d, (ox, oy), &out(&[(450, 100), receiver_middle]), false, None);
+        let want_icon = (receiver_middle.0 - 60, receiver_middle.1 - 40, 120, 80);
+        let icon = drag(input, &d, (ox, oy), &out(&[(450, 100), receiver_middle]), false, None, Some(want_icon));
         let got = next_drop().unwrap_or_else(|| panic!("the receiver got no drop:\n{}", tail(&log(work))));
         assert!(wait_for(work, "kompoz-drag: completed", 1, &mut |t| input.pump(t)), "no end:\n{}", tail(&log(work)));
         assert_eq!(got.version, 5);
@@ -1347,18 +1368,19 @@ mod x11 {
         assert_eq!(got.latin1, "Merhaba, sürükle b?rak!"); // (Latin-1: what it can't hold as '?')
         assert_eq!(got.action, "move");
         assert_eq!(completed(work, 0), "Some(Move)");
-        assert_eq!(icon, Some((receiver_middle.0 - 60, receiver_middle.1 - 40, 120, 80)), "the drag's icon window");
-        assert_eq!(icon_window(&d), None, "the icon left after the drop");
+        assert_eq!(icon, Some(want_icon), "the drag's icon window");
+        let left = icon_window_once(input, &d, None, Duration::from_secs(10));
+        assert_eq!(left, None, "the icon left after the drop");
 
         // Ctrl held on the way: Copy asked for, taken.
-        drag(input, &d, (ox, oy), &out(&[(450, 100), receiver_middle]), false, Some(2));
+        drag(input, &d, (ox, oy), &out(&[(450, 100), receiver_middle]), false, Some(2), None);
         let got = next_drop().expect("the receiver got no drop");
         assert!(wait_for(work, "kompoz-drag: completed", 2, &mut |t| input.pump(t)), "no end:\n{}", tail(&log(work)));
         assert_eq!(got.action, "copy");
         assert_eq!(completed(work, 1), "Some(Copy)");
 
         // Dropped on nothing: untaken.
-        drag(input, &d, (ox, oy), &out(&[(380, 400), (420, 450)]), false, None);
+        drag(input, &d, (ox, oy), &out(&[(380, 400), (420, 450)]), false, None, None);
         assert!(wait_for(work, "kompoz-drag: completed", 3, &mut |t| input.pump(t)), "no end:\n{}", tail(&log(work)));
         assert_eq!(completed(work, 2), "None");
 
@@ -1366,7 +1388,7 @@ mod x11 {
         // takes the keys during an X client's drag, for its bridge of it to Wayland's clients.)
         let mut ends = 4;
         if escape {
-            drag(input, &d, (ox, oy), &out(&[(450, 100), receiver_middle]), true, None);
+            drag(input, &d, (ox, oy), &out(&[(450, 100), receiver_middle]), true, None, None);
             let end = wait_for(work, "kompoz-drag: completed", 4, &mut |t| input.pump(t));
             assert!(end, "no end:\n{}", tail(&log(work)));
             assert_eq!(completed(work, 3), "None");
@@ -1377,7 +1399,7 @@ mod x11 {
 
         // Out and back onto the app's own target: its own data, moved.
         let back = [(390, 120), (ox + 300, oy + 200), (ox + TARGET.0, oy + TARGET.1)];
-        drag(input, &d, (ox, oy), &out(&back), false, None);
+        drag(input, &d, (ox, oy), &out(&back), false, None, None);
         let end = wait_for(work, "kompoz-drag: completed", ends, &mut |t| input.pump(t));
         assert!(end, "no end:\n{}", tail(&log(work)));
         assert!(
