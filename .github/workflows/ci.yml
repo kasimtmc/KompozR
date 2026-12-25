@@ -1694,7 +1694,8 @@ jobs:
   # (MTL_DEBUG_LAYER=1: an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the
   # device), in two jobs side by side on four runners (stage 20: one job took about 2 hours, run 51777358568: its
   # build 42 minutes, the workspace's tests 64, the real windows 15): macos-tests, the workspace's tests in three
-  # shards; macos-display, the macOS platform in real windows on the runner's display. Each step runs whether those
+  # shards; macos-display, the macOS platform in real windows on the runner's display (run 51855009351: the shards
+  # 22, 23 and 27 minutes, the real windows 17). Each step runs whether those
   # before failed or not (each tells something of its own); the pictures that differ are kept.
   # The workspace's tests (the affected packages and the job's own, the whole workspace on a full run), in three
   # shards of about the same length, each building only what it tests (one cargo selection: building it first and
@@ -1714,7 +1715,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-tests')
     runs-on: macos-latest
-    timeout-minutes: 100
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1821,7 +1822,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-display')
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
