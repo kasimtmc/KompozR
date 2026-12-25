@@ -5,12 +5,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
-### Headless runs: key names in any case, full screen that fills the screen, a single instance among themselves (stage 20)
+### Scripts and headless runs: strict commands, a sideways wheel, key names in any case, full screen that fills the screen, a single instance among themselves (stage 20)
 
+- Every script command keeps to its form: a line with too few words, too many, or a word that isn't what it should
+  be (a number, a name the command knows) is an error in the log naming the command and its form, and is left out
+  (`kompoz: script: 'wheel 1 2 0 -10 5': expected wheel [modifiers] x y notches, or wheel [modifiers] x y dx dy`);
+  a command not known lists those there are. Before, a missing or unreadable number was read as 0 and extra words
+  were dropped, so `wheel x y 0 -10` turned the wheel by 0 without a word, and `resize 0 240`, an empty `shot` or
+  an unknown `window` event did nothing silently.
+- `wheel x y dx dy`: the wheel turned sideways (right positive) and up at once, as a platform's wheel tells it, beside
+  `wheel x y notches` (up positive); `wheel x y 0 -10` is ten notches down. The mouse commands' modifier words are
+  read in any case too (`click Ctrl 70 70`), and `shot` takes a path with blanks in double quotes.
 - A script's `key` reads names, letters and modifier prefixes in any case: `key F11`, `key Ctrl+S`, `key Escape`
-  (punctuation keys as they were). A key name it doesn't know, or a `key` with none, is an error in the log that
-  lists the names there are (`kompoz: script: unknown key 'F25' (the keys: enter, backspace, …)`); before, it was
-  left out without a word.
+  (punctuation keys as they were). A key name it doesn't know is an error in the log that lists the names there are
+  (`kompoz: script: unknown key 'F25' (the keys: enter, backspace, …)`); before, it was left out without a word.
 - The headless platform places a window as a window manager would: full screen or maximized it fills the headless
   screen (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default) and has its own size back as it floats again, its new size
   told to the app (read back into a `Window`'s state). An app's own F11 (`LocalWindowFullscreen`) driven by a

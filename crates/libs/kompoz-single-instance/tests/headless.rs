@@ -103,7 +103,7 @@ fn a_later_headless_launch_hands_over_to_the_first() {
     std::fs::create_dir_all(&dir).unwrap();
     // (its real path, as the launch's directory is read back: macOS's temporary directory is behind a link; Windows'
     // canonical paths are verbatim ones, which a process's directory isn't)
-    #[cfg(unix)]
+    #[cfg(not(windows))]
     let dir = dir.canonicalize().unwrap();
     let id = format!("dev.kompozr.test.headless{}", std::process::id());
     let group = Some("handover");
