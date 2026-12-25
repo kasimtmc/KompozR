@@ -1320,9 +1320,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   workspace and its lookup from a LightEdit file's own directory are tested by its unit tests and the verifier
   only, not yet tried in a running IDE. Installed from disk without a restart (RustRover 2026.3), `.kr`
   highlighting came back but kompoz-lsp didn't start for the files already open (after a restart all worked); the
-  plugin now starts it for them as it is loaded and stops its servers before it is unloaded: tested by its unit
-  tests (the work over the IDE's seams) and the verifier (it can be loaded and unloaded without a restart), not yet
-  tried in a running IDE.
+  plugin now starts it for them as it is loaded and stops its servers before it is unloaded: installed so again in
+  RustRover 2026.3 (2026-12-25), the open `.kr` file got its full highlighting, completion and errors without a
+  restart, the server found by itself (no path set). Unloading has been tested by its unit tests only.
 - VS Code: the extension is tested with its unit tests; its highlighting, completion (shared names with their
   packages, imports added) and quick fixes were used in a running VS Code (2026-12-25); its notifications have not
   been seen there.

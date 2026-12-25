@@ -1390,8 +1390,9 @@ Android telefon).
   testleriyle ve doğrulayıcıyla sınandı, çalışan bir IDE'de henüz denenmedi. Diskten yeniden başlatmadan
   kurulunca (RustRover 2026.3) `.kr` renklendirmesi geldi ama kompoz-lsp zaten açık dosyalar için başlamadı (yeniden
   başlatınca hepsi çalıştı); eklenti artık yüklenirken onlar için sunucuyu başlatıyor, kaldırılmadan önce de
-  sunucularını durduruyor: birim testleriyle (IDE'nin bağlantı noktaları üzerinden yapılan iş) ve doğrulayıcıyla
-  (yeniden başlatmadan yüklenip kaldırılabilir) sınandı, çalışan bir IDE'de henüz denenmedi.
+  sunucularını durduruyor: RustRover 2026.3'te yine böyle kurulunca (2026-12-25) açık `.kr` dosyası tam
+  renklendirmesini, tamamlamasını ve hatalarını yeniden başlatmadan aldı, sunucu kendiliğinden bulundu (yol
+  ayarlanmadan). Kaldırma yalnızca birim testleriyle sınandı.
 - VS Code: eklenti birim testleriyle sınanır; renklendirmesi, tamamlaması (paylaşılan adlar paketleriyle,
   eklenen içe aktarmalar) ve hızlı düzeltmeleri çalışan bir VS Code'da kullanıldı (2026-12-25); bildirimleri orada
   görülmedi.
