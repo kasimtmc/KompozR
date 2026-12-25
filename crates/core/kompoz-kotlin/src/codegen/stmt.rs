@@ -978,6 +978,16 @@ impl Gen<'_, '_> {
         if let Some(ts) = self.collection_assign(target, op, value, loc) {
             return ts;
         }
+        // ((stage 20) `+=`/`-=` of a read-only collection's `var`: Kotlin's `a = a + b`, a new collection)
+        if let Some(bop) = super::operators::compound(op).filter(|b| matches!(b, BinaryOp::Add | BinaryOp::Sub))
+            && matches!(self.peek_ty(target), Ty::List(_) | Ty::Set(_) | Ty::Map(..))
+        {
+            let sum = Expr {
+                kind: ExprKind::Binary { op: bop, lhs: Box::new(target.clone()), rhs: Box::new(value.clone()) },
+                loc,
+            };
+            return self.assign(target, AssignOp::Assign, &sum, loc);
+        }
         let span = self.span(loc);
         let kt = self.kt(span);
         // `target op value` as the new value (`x + v`), its read written by `read`.
@@ -1102,6 +1112,21 @@ impl Gen<'_, '_> {
                         target.loc,
                         format!(
                             "`{}` is a `val`: it is given its value in its class's initializers only (Kotlin's rule)",
+                            name.name
+                        ),
+                    );
+                    return quote!();
+                }
+                // ((stage 20) a public field of the API's struct: read only — the struct is a value, copied where Kotlin
+                // shares an object, a write of its field reaching no one)
+                if let Some(owner) = self.peek_ty(receiver).owner()
+                    && members_of(owner, &name.name).any(|i| i.has(crate::index::flags::FIELD))
+                {
+                    self.error(
+                        name.loc,
+                        format!(
+                            "`{}` is a field of `{owner}`, a Rust value copied where Kotlin shares an object: it is read, \
+                             not written (make a new `{owner}` with the value)",
                             name.name
                         ),
                     );

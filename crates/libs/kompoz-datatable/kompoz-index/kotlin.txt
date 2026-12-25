@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_datatable's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_datatable
@@ -33,15 +33,19 @@ item	HorizontalPadding	HorizontalPadding	Constant		DataTableDefaults		None	Dp	RE
 item	MinColumnWidth	MinColumnWidth	Constant		DataTableDefaults		None	Dp	REACHABLE
 item	RowHeight	RowHeight	Constant		DataTableDefaults		None	Dp	REACHABLE
 item	Wrap	Wrap	Variant		TableColumnWidth		None	TableColumnWidth	REACHABLE
+field	alignment	alignment		DataColumn	HorizontalAlignment
 item	cell	data_table_cell	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
 param	alignment	alignment	Option<HorizontalAlignment>	rust	None	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	columnWidth	column_width	Method		DataTableState		Ref	Option<Dp>	REACHABLE
 param	index	index	i32	none		0
+field	header	header		DataColumn	Rc<dyn Fn()>
 item	horizontalScroll	horizontal_scroll	Method		DataTableState		Ref	ScrollState	REACHABLE
 item	listState	list_state	Method		DataTableState		Ref	LazyListState	REACHABLE
+field	onSort	on_sort		DataColumn	Option<Rc<dyn Fn(i32, bool)>>
 item	rememberDataTableState	remember_data_table_state	Function				None	DataTableState	KOMPOZABLE|REACHABLE
 item	resetColumnWidths	reset_column_widths	Method		DataTableState		Ref	()	REACHABLE
+field	resizable	resizable		DataColumn	bool
 item	row	data_table_row	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
 param	selected	selected	bool	rust	false	0
 param	on_click	onClick	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
@@ -53,6 +57,7 @@ param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	setColumnWidth	set_column_width	Method		DataTableState		Ref	()	REACHABLE
 param	index	index	i32	none		0
 param	width	width	Dp	none		0
+field	width	width		DataColumn	TableColumnWidth
 deref	DataTableState	Saveable
 deref	LazyListScope	DataTableRows
 copy	TableColumnWidth

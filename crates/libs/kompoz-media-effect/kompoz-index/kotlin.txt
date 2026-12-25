@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_media_effect's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_media_effect
@@ -87,15 +87,20 @@ item	adjustLightness	adjust_lightness	Method	color	HslAdjustmentBuilder		Value	S
 param	lightness_adjustment	lightnessAdjustment	f32	none		0
 item	adjustSaturation	adjust_saturation	Method	color	HslAdjustmentBuilder		Value	Self	REACHABLE
 param	saturation_adjustment	saturationAdjustment	f32	none		0
+field	alphaScale	alpha_scale	overlay	StaticOverlaySettings	f32
 item	apply	apply	Method	color	ColorStep		Ref	[f32; 3]	REACHABLE
 param	c	c	[f32; 3]	none		0
 item	apply	apply	Method	color	HslAdjustment		Ref	[f32; 3]	REACHABLE
 param	c	c	[f32; 3]	none		0
 item	apply	apply	Method	color	RgbMatrix		Ref	[f32; 3]	REACHABLE
 param	c	c	[f32; 3]	none		0
+field	aspectRatio	aspect_ratio	geometry	Presentation	Option<f32>
+field	backgroundFrameAnchor	background_frame_anchor	overlay	StaticOverlaySettings	(f32, f32)
 item	bakeLook	bake_look	Function	color			None	Option<VideoLook>	REACHABLE
 param	steps	steps	&[ColorStep<'_>]	none		0
 param	hdr	hdr	LookHdr	none		0
+field	bitmap	bitmap	overlay	BitmapOverlay	BitmapSource
+field	bottom	bottom	geometry	Crop	f32
 item	bounds	bounds	Method	geometry	Affine		Value	(f32, f32, f32, f32)	REACHABLE
 param	w	w	f32	none		0
 param	h	h	f32	none		0
@@ -107,6 +112,7 @@ item	color	color	Method		Effect		Ref	Option<ColorStep<'_>>	REACHABLE
 item	configure	configure	Method	geometry	Crop		Ref	GeometryStep	REACHABLE
 param	w	w	f32	none		0
 param	h	h	f32	none		0
+field	configure	configure	geometry	MatrixTransformation	Option<std::sync::Arc<dyn Fn(i32, i32) -> (i32, i32) + Send + Sync>>
 item	configure	configure	Method	geometry	MatrixTransformation		Ref	GeometryStep	REACHABLE
 param	w	w	f32	none		0
 param	h	h	f32	none		0
@@ -153,22 +159,32 @@ item	getText	get_text	Method	overlay	TextOverlay		Ref	AnnotatedString	REACHABLE
 param	presentation_time_us	presentationTimeUs	i64	none		0
 item	hasOverlaysAt	has_overlays_at	Method		VideoEffects		Ref	bool	REACHABLE
 param	t_us	tUs	i64	none		0
+field	height	height	geometry	Presentation	Option<i32>
 item	hslToRgb	hsl_to_rgb	Function	color			None	[f32; 3]	REACHABLE
 param	h	h	f32	none		0
 param	s	s	f32	none		0
 param	l	l	f32	none		0
+field	hueAdjustmentDegrees	hue_adjustment_degrees	color	HslAdjustment	f32
 item	identity	identity	Function	geometry	FramePlan		None	FramePlan	REACHABLE
 param	w	w	f32	none		0
 param	h	h	f32	none		0
+field	input	input	geometry	FramePlan	(f32, f32)
 item	invert	invert	Method	geometry	Affine		Value	Affine	REACHABLE
 item	isAxisAligned	is_axis_aligned	Method	geometry	FramePlan		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method		VideoEffects		Ref	bool	REACHABLE
+field	kind	kind	overlay	TextureOverlay	OverlayKind
+field	layout	layout	geometry	Presentation	PresentationLayout
+field	left	left	geometry	Crop	f32
+field	lightnessAdjustment	lightness_adjustment	color	HslAdjustment	f32
 item	look	look	Method		VideoEffects		Ref	Option<VideoLook>	REACHABLE
 param	hdr	hdr	LookHdr	none		0
 item	lookSize	look_size	Function	color			None	usize	REACHABLE
 param	steps	steps	&[ColorStep<'_>]	none		0
+field	lut	lut	color	SingleColorLut	Arc<Lut3d>
 item	map	map	Method	geometry	Affine		Value	(f32, f32)	REACHABLE
 param	(x, y)	(x, y)	(f32, f32)	none		0
+field	matrix	matrix	color	RgbMatrix	[f32; 16]
+field	matrix	matrix	geometry	MatrixTransformation	std::sync::Arc<dyn Fn(i64) -> Affine + Send + Sync>
 item	new	new	Function		VideoEffects		None	VideoEffects	REACHABLE
 param	effects	effects	Vec<Effect>	none		0
 item	new	new	Function	color	RgbMatrix		None	RgbMatrix	REACHABLE
@@ -176,6 +192,8 @@ param	matrix	matrix	[f32; 16]	none		0
 item	new	new	Function	geometry	MatrixTransformation		None	MatrixTransformation	REACHABLE
 param	matrix	matrix	impl Fn(i64) -> Affine + Send + Sync + 'static	none		0	Fn	1	i64	Affine		0	0
 item	outputSize	output_size	Method	geometry	FramePlan		Ref	(f32, f32)	REACHABLE
+field	overlayFrameAnchor	overlay_frame_anchor	overlay	StaticOverlaySettings	(f32, f32)
+field	overlays	overlays	overlay	OverlayEffect	Vec<TextureOverlay>
 item	pixelsToNdc	pixels_to_ndc	Function	geometry			None	Affine	REACHABLE
 param	w	w	f32	none		0
 param	h	h	f32	none		0
@@ -188,11 +206,18 @@ param	h	h	f32	none		0
 param	t_us	tUs	i64	none		0
 item	rgbToHsl	rgb_to_hsl	Function	color			None	(f32, f32, f32)	REACHABLE
 param	c	c	[f32; 3]	none		0
+field	right	right	geometry	Crop	f32
 item	rotate	rotate	Function	geometry	Affine		None	Affine	REACHABLE
 param	degrees	degrees	f32	none		0
+field	rotationDegrees	rotation_degrees	geometry	ScaleAndRotateTransformation	f32
+field	rotationDegrees	rotation_degrees	overlay	StaticOverlaySettings	f32
+field	saturationAdjustment	saturation_adjustment	color	HslAdjustment	f32
 item	scale	scale	Function	geometry	Affine		None	Affine	REACHABLE
 param	x	x	f32	none		0
 param	y	y	f32	none		0
+field	scale	scale	overlay	StaticOverlaySettings	(f32, f32)
+field	scaleX	scale_x	geometry	ScaleAndRotateTransformation	f32
+field	scaleY	scale_y	geometry	ScaleAndRotateTransformation	f32
 item	setAlphaScale	set_alpha_scale	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
 param	alpha_scale	alphaScale	f32	none		0
 item	setBackgroundFrameAnchor	set_background_frame_anchor	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
@@ -217,17 +242,28 @@ param	scale_y	scaleY	f32	none		0
 item	setScale	set_scale	Method	overlay	StaticOverlaySettingsBuilder		Value	Self	REACHABLE
 param	x	x	f32	none		0
 param	y	y	f32	none		0
+field	settings	settings	overlay	BitmapOverlay	StaticOverlaySettings
+field	settings	settings	overlay	TextOverlay	StaticOverlaySettings
 item	settings	settings	Method	overlay	TextureOverlay		Ref	&StaticOverlaySettings	REACHABLE
+field	shortSide	short_side	geometry	Presentation	Option<i32>
 item	showsAt	shows_at	Method	overlay	TextureOverlay		Ref	bool	REACHABLE
 param	presentation_time_us	presentationTimeUs	i64	none		0
+field	size	size	geometry	GeometryStep	(f32, f32)
+field	steps	steps	geometry	FramePlan	Vec<GeometryStep>
+field	style	style	overlay	TextOverlay	TextStyle
 item	system	system	Function		OverlayText		None	OverlayText	REACHABLE
+field	text	text	overlay	TextOverlay	TextSource
 item	then	then	Method	geometry	Affine		Value	Affine	REACHABLE
 param	next	next	Affine	none		0
+field	timeRangeUs	time_range_us	overlay	TextureOverlay	Option<(i64, i64)>
 item	toMatrix	to_matrix	Method	geometry	Affine		Value	kompoz_graphics::Matrix	REACHABLE
+field	top	top	geometry	Crop	f32
 item	transform	transform	Method	geometry	FramePlan		Ref	Affine	REACHABLE
+field	transform	transform	geometry	GeometryStep	Affine
 item	translate	translate	Function	geometry	Affine		None	Affine	REACHABLE
 param	x	x	f32	none		0
 param	y	y	f32	none		0
+field	width	width	geometry	Presentation	Option<i32>
 item	with	with	Function		OverlayText		None	OverlayText	REACHABLE
 param	resolver	resolver	std::rc::Rc<dyn kompoz_text::FontFamilyResolver>	none		0
 item	withSize	with_size	Function	geometry	MatrixTransformation		None	MatrixTransformation	REACHABLE

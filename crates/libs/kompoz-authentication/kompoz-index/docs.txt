@@ -36,16 +36,19 @@ doc	macos		availability	Whether the user can be asked.
 doc	windows		availability	Whether Hello can be asked.
 doc	linux		availability_at	Whether the user can be asked, on a thread of its own.
 doc	android		availability_of	What KompozAuthentication's `availability` says.
+doc		AuthenticationRequest	confirmation_required	Whether a passive biometric (a face) is confirmed by a button (Android's `setConfirmationRequired`).
 doc		AuthenticationAnswer	give	The answer.
 doc		AuthenticationAvailability	is_enrolled	Whether there is something enrolled to ask for (a locked sensor's is).
 doc		AuthenticationResult	is_succeeded	Whether the user proved it was them.
 doc		AuthenticationRequest	message	Its texts in one, a line each (the platforms whose prompt shows a message only).
 doc		AuthenticationResultFailed	message	The system's own text for it (may be empty).
+doc		AuthenticationRequest	negative_button_text	The button that cancels a prompt for a `Biometric` alone; none: the system's "Cancel".
 doc		AuthenticationAnswer	new	`send` given the answer, `otherwise` if there is none.
 doc		AuthenticationResultFailed	reason	Why.
 doc	android		result_of	What came of a prompt that answered `code`, with the system's text.
 doc			set_authentication_backend	The platform's prompt (set as it starts; a test's).
 doc	linux		system_bus_address	The system bus's address.
+doc		AuthenticationRequest	title	The prompt's title; on Windows and macOS, whose prompts have their own, the first line of its message.
 doc		Authenticator	with_backend	This prompt asked of `backend` (a test's), not the platform's.
 type		AllowedAuthenticators	What the user may authenticate with (androidx.biometric's `setAllowedAuthenticators`).
 type		AuthenticationAnswer	Where a platform's answer goes: given once, from any thread; dropped without one, the answer it was made with is given (so a prompt that goes wrong never leaves a coroutine waiting).

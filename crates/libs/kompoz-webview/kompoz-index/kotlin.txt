@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_webview's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_webview
@@ -162,6 +162,7 @@ item	customContainerStyle	custom_container_style	Property	types	WasmJSWebSetting
 item	customUserAgentString	custom_user_agent_string	Property	types	WebSettings		Ref	Option<String>	SETTER
 item	data	data	Function	types	WebContent		None	WebContent	
 param	data	data	impl Into<String>	none		0
+field	data	data	types	WebViewBundle	Vec<u8>
 item	dataToJsonString	data_to_json_string	Function	json			None	String	REACHABLE
 param	value	res	&T	none		0
 item	decodeFromString	decode_from_string	Function	json			None	Result<T, JsonError>	REACHABLE|TURBOFISH
@@ -170,6 +171,7 @@ item	defaultFontSize	default_font_size	Property	types	AndroidWebSettings		Ref	i3
 item	deleteSurroundingText	delete_surrounding_text	Method	engine		WebEngine	RefMut	()	REACHABLE
 param	before	before	usize	none		0
 param	after	after	usize	none		0
+field	density	density	engine	EngineContext	f32
 item	description	description	Property	types	WebViewError		Ref	String	
 item	disablePopupWindows	disable_popup_windows	Property	types	DesktopWebSettings		Ref	bool	SETTER
 item	dispatch	dispatch	Method	bridge	WebViewJsBridge		Ref	()	NAMED
@@ -216,6 +218,7 @@ param	navigator	navigator	Option<WebViewNavigator>	none		0
 param	callback	callback	Rc<dyn Fn(String)>	none		0	Fn	1	String	()		0	0
 item	hasWebEngineFactory	has_web_engine_factory	Function	engine			None	bool	REACHABLE
 item	headers	headers	Property	types	WebRequest		Ref	BTreeMap<String, String>	
+field	height	height	engine	WebFrame	i32
 item	hideDefaultVideoPoster	hide_default_video_poster	Property	types	AndroidWebSettings		Ref	bool	SETTER
 item	historyChanged	history_changed	Method	engine	EngineEvents		Ref	()	REACHABLE
 param	can_go_back	canGoBack	bool	none		0
@@ -245,6 +248,7 @@ param	json	json	impl Into<String>	none		0
 item	jsResult	js_result	Method	engine	EngineEvents		Ref	()	REACHABLE
 param	id	id	u64	none		0
 param	result	result	impl Into<String>	none		0
+field	kept	kept	engine	WebFrame	bool
 item	kept	kept	Method	engine	WebFrame		Value	WebFrame	REACHABLE
 item	key	key	Method	engine		WebEngine	RefMut	()	REACHABLE
 param	event	event	&KeyEvent	none		0
@@ -385,6 +389,7 @@ param	scale	scale	f32	none		0
 item	restoreState	restore_state	Method	engine		WebEngine	RefMut	()	REACHABLE
 param	session	session	&[u8]	none		0
 param	scroll	scroll	(i32, i32)	none		0
+field	rgba	rgba	engine	WebFrame	Vec<u8>
 item	safeBrowsingEnabled	safe_browsing_enabled	Property	types	AndroidWebSettings		Ref	bool	SETTER
 item	sameSite	same_site	Property	types	Cookie		Ref	Option<HTTPCookieSameSitePolicy>	
 item	sandboxPermissions	sandbox_permissions	Property	types	WasmJSWebSettings		Ref	String	SETTER
@@ -456,6 +461,8 @@ item	viewState	view_state	Method	state	WebViewState		Ref	Option<WebViewBundle>
 item	webCookieStore	web_cookie_store	Function	engine			None	Option<Rc<dyn WebCookieStore>>	REACHABLE
 item	webSettings	web_settings	Method	state	WebViewState		Ref	RefMut<'_, WebSettings>	
 item	webStateSaver	web_state_saver	Function	state			None	Saver<WebViewState>	
+field	width	width	engine	WebFrame	i32
+field	window	window	engine	EngineContext	Option<NativeWindow>
 item	write	write	Method	json	JsonValue		Ref	()	REACHABLE
 param	out	out	&mut String	none		0
 item	zoomLevel	zoom_level	Property	types	WebSettings		Ref	f64	SETTER

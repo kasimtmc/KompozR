@@ -1,8 +1,11 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_wallpaper_colors's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_wallpaper_colors
+field	configHome	config_home	linux	WallpaperOptions	PathBuf
 item	currentPalette	current_palette	Function				None	Option<DynamicTonalPalette>	REACHABLE
+field	desktop	desktop	linux	WallpaperOptions	String
+field	enabled	enabled	linux	WallpaperOptions	bool
 item	findWallpaper	find_wallpaper	Function	linux			None	Option<String>	REACHABLE
 param	dark	dark	bool	none		0
 param	options	options	&WallpaperOptions	none		0

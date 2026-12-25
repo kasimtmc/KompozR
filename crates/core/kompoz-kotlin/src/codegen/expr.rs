@@ -1533,6 +1533,14 @@ impl Gen<'_, '_> {
             ),
             None => (snake(&name.name), Ty::Unknown, false),
         };
+        // ((stage 20) a public field of the API's struct, Kotlin's property: the field itself, a clone of it)
+        if let Some(item) = found
+            && item.has(crate::index::flags::FIELD)
+        {
+            let r = recv.ts;
+            let m = ident(item.rust, mspan);
+            return Out::plain(quote_spanned!(span=> ::core::clone::Clone::clone(&(#r).#m)), ty);
+        }
         let r = if by_value && recv.kind == OutKind::Local {
             let ts = recv.ts;
             quote_spanned!(span=> ::core::clone::Clone::clone(&#ts))
@@ -2407,16 +2415,41 @@ impl Gen<'_, '_> {
                     };
                     return Out::plain(ts, ty);
                 }
-                // A map plus a pair (`likes + (item to n)`) or minus a key: a new read-only map (Kotlin's
-                // `Map.plus(pair)`, `Map.minus(key)`).
+                // ((stage 20) a set plus or minus an element or a collection: a new read-only set, Kotlin's
+                // `Set.plus`/`Set.minus`)
+                let set_ty = lhs_ty.read_only().unwrap_or_else(|| lhs_ty.clone());
+                if matches!(op, BinaryOp::Add | BinaryOp::Sub)
+                    && let ty @ Ty::Set(_) = set_ty
+                {
+                    let a = self.expr(lhs).ts;
+                    let rhs_ty = self.peek_ty(rhs);
+                    let many = matches!(rhs_ty.read_only().unwrap_or(rhs_ty), Ty::List(_) | Ty::Set(_) | Ty::Range(_));
+                    let b = if many { self.expr(rhs).ts } else { self.value(rhs) };
+                    let ts = match (op, many) {
+                        (BinaryOp::Add, true) => quote_spanned!(span=> #kt::KtSetExt::plus(&#a, &#b)),
+                        (BinaryOp::Add, false) => quote_spanned!(span=> #kt::KtSetExt::plus_element(&#a, #b)),
+                        (_, true) => quote_spanned!(span=> #kt::KtSetExt::minus(&#a, &#b)),
+                        _ => quote_spanned!(span=> #kt::KtSetExt::minus_element(&#a, #b)),
+                    };
+                    return Out::plain(ts, ty);
+                }
+                // A map plus a pair (`likes + (item to n)`), a map or pairs, minus a key or keys: a new read-only map
+                // (Kotlin's `Map.plus`, `Map.minus`).
                 let map_ty = lhs_ty.read_only().unwrap_or(lhs_ty);
                 if matches!(op, BinaryOp::Add | BinaryOp::Sub)
                     && let Ty::Map(k, v) = map_ty
                 {
                     let a = self.expr(lhs).ts;
+                    let rhs_ty = self.peek_ty(rhs);
+                    let rhs_ty = rhs_ty.read_only().unwrap_or(rhs_ty);
+                    // (a collection on the right is pairs or keys, unless it is a key itself: a map of lists' keys)
+                    let many = matches!(rhs_ty, Ty::List(_) | Ty::Set(_)) && rhs_ty != *k;
                     let b = self.expr(rhs).ts;
-                    let ts = match op {
-                        BinaryOp::Add => quote_spanned!(span=> #kt::KtMapExt::plus(&#a, #b)),
+                    let ts = match (op, &rhs_ty) {
+                        (BinaryOp::Add, Ty::Map(..)) => quote_spanned!(span=> #kt::KtMapExt::plus_map(&#a, &#b)),
+                        (BinaryOp::Add, _) if many => quote_spanned!(span=> #kt::KtMapExt::plus_pairs(&#a, &#b)),
+                        (BinaryOp::Add, _) => quote_spanned!(span=> #kt::KtMapExt::plus(&#a, #b)),
+                        _ if many => quote_spanned!(span=> #kt::KtMapExt::minus_keys(&#a, &#b)),
                         _ => quote_spanned!(span=> #kt::KtMapExt::minus(&#a, #b)),
                     };
                     return Out::plain(ts, Ty::Map(k, v));
@@ -2727,6 +2760,7 @@ impl Gen<'_, '_> {
                 // the value's type —, what it gives theirs where they agree)
                 let b = self.value(rhs);
                 let a = recv.ts;
+                let a = if super::operators::binds_loosely(lhs) { quote!((#a)) } else { a };
                 let m = ident(item.rust, self.span(name.loc));
                 let ret = if items.iter().all(|i| i.ret == item.ret) { Ty::from_rust(item.ret) } else { Ty::Unknown };
                 Out::plain(quote_spanned!(span=> #a.#m(#b)), ret)

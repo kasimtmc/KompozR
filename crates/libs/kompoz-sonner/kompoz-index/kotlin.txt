@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_sonner's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_sonner
@@ -70,6 +70,7 @@ param	toast_box	toastBox	Option<Rc<dyn Fn(&Toast, &dyn Fn())>>	rust	None	0	Fn	2	
 item	Up	Up	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
 item	Vertical	Vertical	Constant	toaster	ToastSwipeDirections		None	ToastSwipeDirections	
 item	Warning	Warning	Variant	state	ToastType		None	ToastType	
+field	action	action	state	Toast	Option<TextToastAction>
 item	actionSlot	action_slot	Method	state	ToasterDefaults		Ref	()	
 param	toast	toast	&Toast	none		0
 item	contains	contains	Method	toaster	ToastSwipeDirections		Ref	bool	
@@ -79,12 +80,20 @@ param	toast	toast	&Toast	none		0
 item	dismiss	dismiss_id	Method	state	ToasterState		Ref	()	NAMED
 param	id	id	impl Into<ToastId>	none		0
 item	dismissAll	dismiss_all	Method	state	ToasterState		Ref	()	NAMED
+field	duration	duration	state	Toast	Duration
+field	fillMaxWidth	fill_max_width	toaster	ToastWidthPolicy	bool
+field	icon	icon	state	Toast	Option<ImageVector>
 item	iconSlot	icon_slot	Method	state	ToasterDefaults		Ref	()	
 param	toast	toast	&Toast	none		0
+field	id	id	state	Toast	ToastId
 item	isEmpty	is_empty	Method	toaster	ToastSwipeDirections		Ref	bool	
+field	max	max	toaster	ToastWidthPolicy	Dp
+field	message	message	state	Toast	String
 item	messageSlot	message_slot	Method	state	ToasterDefaults		Ref	()	
 param	toast	toast	&Toast	none		0
+field	min	min	toaster	ToastWidthPolicy	Dp
 item	new	new	Function	state	ToastId		None	ToastId	
+field	onClick	on_click	state	TextToastAction	Rc<dyn Fn(Toast)>
 item	rememberToasterState	remember_toaster_state	Function	state			None	ToasterState	KOMPOZABLE|NAMED
 param	on_toast_dismissed	onToastDismissed	Option<Rc<dyn Fn(&Toast)>>	rust	None	0	Fn	1	&Toast	()		0	0
 item	show	show	Method	state	ToasterState		Ref	Toast	NAMED
@@ -96,7 +105,9 @@ param	type	type	ToastType	rust	ToastType::Normal	0
 param	duration	duration	Duration	rust	ToasterDefaults::DurationDefault	0
 item	show	show_toast	Method	state	ToasterState		Ref	()	NAMED
 param	toast	toast	Toast	none		0
+field	text	text	state	TextToastAction	String
 item	toasts	toasts	Method	state	ToasterState		Ref	Vec<Toast>	NAMED
+field	type	type	state	Toast	ToastType
 deref	InWindow	PopupPositionProvider
 copy	ToastDismissPause
 copy	ToastSwipeDirections

@@ -666,15 +666,21 @@ doc	modifier	Modifier	all	Whether all do (Compose's `all`).
 doc	permissions	Permissions	all_granted	Whether the app holds every one of `permissions`.
 doc	permissions	MultiplePermissionsState	all_permissions_granted	Whether every one is granted (Accompanist's `allPermissionsGranted`).
 doc	semantics::node	SemanticsOwner	all_semantics_nodes	Every node of every window, merged or not, depth first from each root (Compose's `getAllSemanticsNodes`).
+doc	platform	ImageRequestSize	allow_animation	An animated GIF's or WebP's other frames kept with its first (`ImageBitmap.animation`).
+doc	platform	ImageRequestSize	allow_hdr	An Ultra HDR picture's gain map kept with it (shown in HDR).
 doc	draw::canvas	Paint	alpha	Its color's alpha.
 doc	draw::modifiers	Modifier	alpha	Faded to `alpha` (Compose's `Modifier.alpha`: a graphics layer of it, clipped); nothing at 1.
+doc	strings	Strings	am	A time picker's.
 doc	window	LayoutNode	anchor	The node it is a popup of (the node it was composed in), if it is a popup's root.
 doc	platform	SystemInsets	animation	How `kind` is moving, if it is: its entry in `animations`, else (the keyboard) `imeAnimating`'s.
 doc	platform	SystemInsetsHolder	animation	How `kind` is moving, if it is (read).
+doc	platform	SystemInsets	animations	Other kinds moving (and the keyboard's animation in full, in place of `imeAnimating`'s).
 doc	clipboard	ClipItem	annotated_string	Its text with its styles where the app put styled text there (Compose desktop's AnnotatedString flavor), else its plain text unstyled.
 doc	permissions	FakePermissions	answer	How the user answers `permission`'s request.
 doc	permissions	FakePermissions	answer_all	How the user answers the requests of those not set with `answer`.
 doc	modifier	Modifier	any	Whether any element satisfies `predicate` (Compose's `any`).
+doc	input::processor	ProcessResult	any_change_consumed	A change was consumed.
+doc	input::processor	ProcessResult	any_movement_consumed	A change that moved was consumed.
 doc	window::app_icon		app_icon_painter	The icon `source` gives the app now: the first given of it (none: none).
 doc	permissions		app_resumed	The app was resumed (the host's lifecycle moved to `RESUMED`): what waited for it told, the permission states read again.
 doc	window::application	SingleWindowApplicationScope	application_scope	The application's scope alone.
@@ -709,6 +715,7 @@ doc	host	KompozHost	back_cancelled	The back gesture was called off (Android's `o
 doc	host	KompozHost	back_invoked	Back invoked (Android's `onBackInvoked`: a gesture's end, or the back button): back completed. False if nothing takes back (the platform's default: leaving the app).
 doc	host	KompozHost	back_progressed	A step of the back gesture (Android's `onBackProgressed`).
 doc	host	KompozHost	back_started	A back gesture started (Android's `onBackStarted`): it goes to the handler that takes back now (the handlers composed last, a focusable popup's or a dialog's before the content under it), through its steps to its end or cancellation. Nothing if nothing takes back (the platform's own gesture). A gesture never ended is called off first.
+doc	platform_text_layout	LineBounds	baseline	Its baseline's height, px in the window.
 doc	display_list	DisplayList	begin	Starts recording a frame of `viewport` (px).
 doc	graphics_context		begin_node	Before what a layout node (known by its id) draws: a recording canvas lines frames up by these; others ignore them.
 doc	draganddrop	DragData	best_mime_type	The text's best type (Compose desktop's `Text.bestMimeType`); empty for another kind.
@@ -761,6 +768,8 @@ doc	input::pointer	PointerInputChange	changed_to_down	Pressed now, not before, a
 doc	input::pointer	PointerInputChange	changed_to_up	Let go now, not consumed (Compose's `changedToUp`).
 doc	platform_text_layout	PlatformTextLayout	character_at	The character whose box holds `point` (px in the window): its index into `characters`, if one does (AT-SPI's GetOffsetAtPoint, macOS's characterIndexForPoint).
 doc	platform_text_layout	PlatformTextLayout	character_index	The character starting at byte `offset` (an index into `characters`), if one does.
+doc	platform_text_layout	PlatformTextLayout	characters	Each character's bounds, in the text's order (one per `char`).
+doc	semantics::accessibility	AccessibilityNode	checked	On or off (a toggleable's state, or a selectable's selection); none if neither, or indeterminate.
 doc	node::layout_node	LayoutNode	children	Its children, in the order they were emitted (copied out).
 doc	semantics::node	SemanticsNode	children	Its children in this tree (Compose's `children`): in the merged tree none past a clearing node; a merging node's only those below that merge their own.
 doc	draw::picture	Picture	clear	Forgets what it holds.
@@ -771,6 +780,7 @@ doc	host	KompozHost	clear_focus	Takes the focus from where it is in the window t
 doc	draw::graphics_layer	GraphicsLayer	clear_stretch	Takes its stretch away (RenderNode.clearStretch, @hide on Android, as Views call it each frame before EdgeEffect stretches again): false if it had none.
 doc	window::menu	MenuItem	click	It was clicked: its `onClick`, or a checkbox's `onCheckedChange` with what it toggles to.
 doc	window::application	WindowRequest	click_menu_bar_item	The menu bar's item at `path` (a menu's index, then its items' and its submenus') clicked: its `onClick` (a checkbox's `onCheckedChange`), as it was last composed. False if there is none there.
+doc	semantics::accessibility	AccessibilityNode	clickable	It has a click action.
 doc	draw::graphics_layer	GraphicsLayer	clip	Whether it is cut to its outline.
 doc	draw::modifiers	Modifier	clip	Cut to `shape` (Compose's `Modifier.clip`): a graphics layer clipped to it.
 doc	layout::layer	GraphicsLayerScope	clip	Whether what it draws is cut to its shape.
@@ -792,6 +802,8 @@ doc	window::application	WindowRequest	close_requested	The user closing it (its t
 doc	clipboard	ClipEntry	coerce_to_text	What it is as text: its items' (`ClipItem.coerceToText`), a line between each.
 doc	clipboard	ClipItem	coerce_to_text	What it is as text (Android's `Item.coerceToText`): its text, else its URIs a line each, else nothing.
 doc	semantics::configuration	SemanticsConfiguration	collapse_peer	Another node's properties taken in as if set here (Compose's `collapsePeer`): those not set here yet, and for an action set on both, what this one lacks.
+doc	semantics::accessibility	AccessibilityNode	collection_info	It is a collection: its rows and columns (-1 where unknown: a lazy one's).
+doc	semantics::accessibility	AccessibilityNode	collection_item_info	Its place in the collection above it: its own (Compose's `collectionItemInfo`), else, among the selectables of a selectable group that isn't lazy, its index among them (Compose's `setCollectionItemInfo`).
 doc	configuration	Configuration	color_mode	The screen's color gamut and dynamic range (`COLOR_MODE_*` bits).
 doc	autofill	AutofillManager	commit	The form was sent: the platform may save what was entered (Compose's `commit`).
 doc	host	KompozHost	commit_content	Content an input method commits (an image or a file a keyboard sends, with its link URI: Android's `InputConnection.commitContent`; Linux's input methods send none) to the open session's editor: whether it took it (a state-based field under a `contentReceiver`).
@@ -799,6 +811,7 @@ doc	text_input	TextInputService	commit_content	Content the input method commits 
 doc	platform_text_input		commit_text	Commits `text`, the caret then `newCursorPosition` from it (as `EditCommand.CommitText`).
 doc	clipboard		compare_mime_types	Whether `concrete` is of `desired` (Android's `ClipDescription.compareMimeTypes`): `*/*` takes all, `type/*` every subtype of the type, else the same type and subtype. Parameters (`;charset=utf-8`) aren't compared: Linux's clipboards give them, Android's types have none.
 doc	node::layout_node	LayoutNode	composite_key	The key of where it was composed (Compose's `compositeKeyHash`).
+doc	platform	TextEditState	composition	The span an input method is composing, if any.
 doc	platform_text_input		composition	What is being composed, if anything.
 doc	node::layout_node	LayoutNode	compositions	How many times a `Layout` configured it.
 doc	draw::canvas	Canvas	concat	Through `matrix`, its z row and column left out (Android's 3x3).
@@ -814,6 +827,8 @@ doc	layout::subcompose	SlotIdsSet	contains_all	Whether it has all of `slotIds` (
 doc	semantics::configuration	SemanticsConfiguration	contains_important_for_accessibility	Whether a property tells accessibility something (Compose's `containsImportantForAccessibility`).
 doc	semantics::configuration	SemanticsConfiguration	contains_name	Whether the property named `name` is set.
 doc	window::application	WindowRequest	content	Its content, read (by the window's composition: it composes again as the caller does).
+doc	platform_text_input	PlatformTextInputMethodRequest	content_mime_types	The MIME types of content the editor takes from the input method besides text (Android's `EditorInfo.contentMimeTypes`; `*/*`: any); empty: text only.
+doc	semantics::accessibility	AccessibilityNode	content_type	A field's autofill hints (its own content type, or the nearest one above it).
 doc	draw	DrawScope	context	The context drawn into (its coordinates: this scope's top left is `origin`).
 doc	draw::canvas	Canvas	context	The context it draws into.
 doc	platform	ImeController	control_by	Moves the keyboard by `px` up (down if negative) under the finger, as far as it goes (no lower than hidden, no higher than its height when it is sliding up to it); what it moved. It starts being moved only with a field that can be edited focused and a platform that can move it; otherwise nothing moves.
@@ -851,17 +866,22 @@ doc	modifier::node_base		current_value_of	`local`'s value where its layout is (C
 param	local	's value where its layout is (Compose's `currentValueOf`): its default when it isn't attached
 doc	node::layout_node	LayoutNode	current_value_of	`local`'s value where it was composed (what a node's `currentValueOf` reads): a dynamic local's as it is now, the read told to whoever observes reads (a measure, a placement, a drawing runs again when it changes); a static local's as it was when this was last composed.
 param	local	's value where it was composed (what a node's `currentValueOf` reads): a dynamic local's as it is now, the read told to whoever observes reads (a measure, a placement, a drawing runs again when it changes)
+doc	platform	ViewConfiguration	cursor_blink_interval	How long a text field's cursor shows, then hides (Windows' caret blink time); none: it doesn't blink (the system's "none", as `LocalCursorBlinkEnabled` off). Compose's: 500 ms.
 doc	platform_text_layout	PlatformTextLayout	cursor_rect	Where a caret at byte `offset` is drawn (Compose's getCursorRect): no wide, as tall as its line, at the leading edge of the character after it (the end of the text: after the last one).
 doc	alignment	Alignment	custom	An alignment a function works out (Compose's `Alignment { size, space, layoutDirection -> … }`).
+doc	semantics::accessibility	AccessibilityNode	custom_actions	The labels of its custom actions (`SemanticsAction.CustomAction`'s index is into these).
+doc	platform	SystemInsets	cutout_path	The display cutouts' shape (Android's `DisplayCutout.getCutoutPath`, px in the window), if the platform knows it, and each cutout's bounds (`getBoundingRects`).
 doc	platform	SystemInsetsHolder	cutout_path	The display cutouts' shape, if known (read).
 doc	platform	SystemInsetsHolder	cutout_rects	Each display cutout's bounds, px in the window (read).
 doc	single_instance	SecondInstance	cwd	The directory it was started in (empty where the platform doesn't tell: Android, macOS's reopen).
 doc	modifier::node	DelegatableNode	cx	Its context (what it invalidates and reads is where it is delegated to).
 doc	modifier::node	DelegatedNode	cx	The delegate's own context (it invalidates and reads as the node it is part of).
 doc	modifier::node	NodeHandle	cx	The context, while the node is alive.
+doc	strings	Strings	decimal_separator	The language's decimal separator: a number field's text, typed and shown.
 doc	platform		decode_image_async	Decodes an image file's bytes away from the UI thread, as `loadImageAsync` does a file's (in every format it does), and calls `done` with it, from any thread. By default with KompozR's decoders alone.
 doc	platform	ImageRequestSize	decode_size	As kompoz-graphics' decoders take it.
 doc	clipboard		decode_text	Bytes of `mimeType` as text: by its charset (UTF-8 if it names none; Latin-1 for X11's `STRING`, ISO-8859-1 and ASCII; UTF-16 by its byte order mark, little-endian without one), a byte order mark taken off, a C string's ending NULs too. UTF-8 that isn't valid is replaced where it isn't.
+doc	platform_text_layout	PlatformTextLayout	decoration_box_bounds	The field with its decoration (Compose's `decorationBoxBounds`, mapped), px in the window.
 doc	host	KompozHost	deep_links	The links the app is opened with (LocalDeepLinks).
 doc	graphics_context		default_draw_elevation_shadow	What `GraphicsContext.drawElevationShadow` draws by default (see there).
 doc	graphics_context		default_draw_image_mask	What `GraphicsContext.drawImageMask` draws by default: the brush in a layer, the image over it by DstIn.
@@ -876,8 +896,11 @@ doc	platform_text_input		delete_surrounding_text_in_code_points	Deletes `before`
 doc	single_instance		deliver	A later launch heard (from any thread: a claim's listener, Android's new intents, macOS's reopen and URLs): queued for the app core, its root host woken.
 doc	single_instance	SecondInstances	deliver	`instance` to every handler: whether there was one.
 param	instance	to every handler: whether there was one
+doc	configuration	DisplayMetrics	density	px per dp.
+doc	configuration	WindowFacts	density	px per dp.
 doc	input::suspending	PointerInputScope	density	The node's density (PointerInputScope is a Density in Compose).
 doc	configuration	Configuration	density_dpi	The screen's density, dots an inch (160: a dp a pixel).
+doc	configuration	DisplayMetrics	density_dpi	The density, dots an inch.
 doc	media_query		derived_media_query	The same as a state that changes only when the answer does (Compose's `derivedMediaQuery`): for queries of the window's size, which changes with every step of a resize. The latest `query` is the one asked.
 sample	DerivedMediaQuerySample	// Asked again as the window is resized, but this is recomposed only when the answer changes.\nval isWide by derivedMediaQuery { windowWidth >= 600.dp }\nif (isWide) {\n    Row {\n        Text("Mailboxes", modifier = Modifier.weight(1f))\n        Text("Messages", modifier = Modifier.weight(2f))\n    }\n} else {\n    Text("Messages")\n}
 doc	layout::subcompose		describe	What it is, for messages: its value if it is a text or a number, else its type.
@@ -887,11 +910,13 @@ doc	configuration	Configuration	diff	What `delta` defines otherwise (Android's `
 doc	configuration	ConfigurationValues	diff	The fields `delta` defines that differ from these: Android's `diff(delta)`, its `ActivityInfo.CONFIG_*` bits.
 doc	user_dirs		directory	Where `dir` is (none: the system doesn't name it).
 doc	user_dirs	XdgUserDirs	directory	Where `dir` is: the file's entry (none if it is the home folder: turned off), else the desktop's default (`~/Desktop`, GLib's), none for the others.
+doc	strings	Strings	dismiss	A snackbar's close button.
 doc	modifier::node	NodeCx	dispatch_on_scroll_changed	Tells the platform its layout scrolled by `delta`, what a scrollable consumed (Compose's `DelegatableNode.dispatchOnScrollChanged`, which calls the owner's): Compose's Android owner tells its view tree's scroll observers, KompozR's Android host doesn't (nothing is told on any platform); a desktop owner, as Compose's default `Owner.dispatchOnScrollChanged`, has none to tell.
 doc	input::nested_scroll	NestedScrollDispatcher	dispatch_post_fling	Tells the chain above what the fling used and left (Compose's `dispatchPostFling`): the parent it last had, if its node was detached meanwhile.
 doc	input::nested_scroll	NestedScrollDispatcher	dispatch_post_scroll	Tells the chain above what the scroll used and left: what it used of that (Compose's `dispatchPostScroll`).
 doc	input::nested_scroll	NestedScrollDispatcher	dispatch_pre_fling	Offers the chain above a fling's velocity before flinging (Compose's `dispatchPreFling`).
 doc	input::nested_scroll	NestedScrollDispatcher	dispatch_pre_scroll	Offers the chain above `available` before scrolling: what it used (Compose's `dispatchPreScroll`).
+doc	input::processor	ProcessResult	dispatched_to_a_pointer_input_modifier	It went to a pointer input node.
 doc	input::nested_scroll	NestedScrollNode	dispatcher	Its dispatcher (the one given, or its own).
 doc	modifier::node	NodeCx	dispatcher	The dispatcher of the host it is in, while it is in one: its clock (`now()`, the frame's time or a newer event's) is what Android's `AnimationUtils.currentAnimationTimeMillis` is to a view.
 doc	modifier::node	NodeHandle	dispatcher	Its host's dispatcher (see `NodeCx.dispatcher`).
@@ -899,11 +924,13 @@ doc	layout::window_insets_rulers	WindowInsetsRulers	display_cutout	The display c
 doc	configuration	Resources	display_metrics	The display's metrics (Android's `getDisplayMetrics()`).
 doc	layout::subcompose	PrecomposedSlotHandle	dispose	Disposes of the slot's content (Compose's `dispose`), unless a measure used the slot since.
 doc	text_input	TextInputSession	dispose	Closes it (Compose's `dispose`): the platform hides its input method.
+doc	platform	ViewConfiguration	double_click_area	The rectangle, centered on a click, a second click lands within to count with it (a double click; Windows' SM_CXDOUBLECLK × SM_CYDOUBLECLK), px; none: within the pointer's slop (Compose's click counting).
 doc	layout::modifiers	dyn LayoutIdKey	downcast_ref	The id as a `T`, if it is one.
 doc	layout::subcompose	SlotKey	downcast_ref	Its value, if it is a `T`.
 doc	modifier	dyn AnyElement	downcast_ref	The element as a `T`, if it is one.
 doc	draganddrop		drag	Starts a drag carrying `transferData` from the node `cx` (Compose's deprecated `DragAndDropModifierNode.drag`: use a source node's `requestDragAndDropTransfer`).
 doc	draganddrop	DragAndDropEvent	drag_data	What it carries as the desktop reads it (Compose desktop's `dragData()`): unknown before it is known.
+doc	strings	Strings	drag_handle	A bottom sheet's.
 doc	draganddrop	PlatformDragAndDrop	draw	Draws the decoration into `canvas`, from its top left (what a platform makes its drag icon of).
 doc	draw	LayoutNode	draw	Draws it (Compose's `LayoutNode.draw`): asked first whether the canvas keeps what it drew last frame (then nothing more), then between `beginNode` and `endNode`, through its coordinators, what it reads observed (a change draws it again).
 doc	draw::bitmap		draw	`bitmap` drawn into by `draws` (over what it holds, a unit a pixel), now: its new pixels stored (`ImageBitmap.store`) or kept by the renderer (`ImageBitmap.drawnOnRenderer`).
@@ -972,23 +999,30 @@ doc	draw::modifiers	Modifier	draw_with_content	Draws `onDraw`, which decides whe
 doc	display_list	DisplayList	drawn_nodes	In the last recording, the nodes `recordNode` had drawn.
 doc	draw::modifiers	Modifier	drop_shadow	The shadow of `shape` under it (Compose's `Modifier.dropShadow`): its outline spread, moved and blurred, in its color or brush, at its alpha, by its blend mode; before what comes after.
 doc	draw::modifiers	Modifier	drop_shadow_block	The same, set by `block` as it is drawn (Compose's dropShadow(shape) { }).
+doc	platform_text_input	PlatformTextInputMethodRequest	edit_text	Edits the text: what the block does through its scope is applied together after it.
+doc	semantics::accessibility	AccessibilityNode	editable	It is a text field.
 doc	host	KompozHost	effect_coroutine_context	The dispatcher the host runs coroutines on. What the composition's effects and the modifier nodes' coroutines run with (Compose's `Recomposer.effectCoroutineContext`).
 doc	modifier	Modifier	element	A modifier of one element (Compose's `this then element`: `then(Modifier.element(e))`).
 doc	modifier	Modifier	elements	Its elements, outermost first.
 doc	layout::measure	Placeable	empty	A placeable of a fixed size that places nothing (Compose's EmptyPlaceable), as intrinsic measurements give.
 doc	draw::canvas	Canvas	enable_z	Android lets layers drawn after enableZ reorder by their elevation; KompozR draws them in order (z order is the layout's: `zIndex`), so these do nothing.
+doc	semantics::accessibility	AccessibilityNode	enabled	It isn't disabled.
 doc	clipboard		encode_text	`text` as bytes of `mimeType`: Latin-1 for X11's `STRING` and a Latin-1 charset (what it can't hold as '?'), UTF-16 for a UTF-16 charset (with a byte order mark for plain `utf-16`), else UTF-8.
 doc	display_list	DisplayList	end	Ends it: the area whose pixels differ from the last frame's (px), or nothing. That is `areas()`'s bounds; with moves allowed, what `moves()` leaves to draw.
+doc	platform_text_layout	PlatformTextLayout	end_cursor	Where a caret after the text's last character is, px in the window (no wide, as tall as the last line).
 doc	graphics_context		end_node	After what the node last begun drew.
 doc	graphics_context		ended_node_shows	Whether anything the node last ended (end_node) drew, with those in it, can show: false only where the canvas knows all of it was clipped away (a recording canvas: scrolled out of view).
 doc	strings	Strings	english	English's.
 doc	platform		enter_picture_in_picture	Enters picture-in-picture with `params` (the activity's, with its tree's source: Android's `enterPictureInPictureMode`): whether the system did. None but Android's has one.
 doc	modifier		eq_dyn	Equal to `other` (of the same type and `==`).
+doc	semantics::accessibility	AccessibilityNode	error	What is wrong with its input (Compose's `error`), if something is.
 doc	platform_text_input		establish_text_input_session	Establishes a text input session for `node` (attached: `cx` is its context; Compose's `establishTextInputSession`): the interceptors around it (innermost first) and the host's text input service get `block`, which must start the input method (`PlatformTextInputSessionScope.startInputMethod`). It runs until cancelled (the node's coroutine cancelled, or another session established anywhere in the window).
 doc	window::application		exit	The app ends after this frame.
 doc	window::application		exit_application	The app ends (Compose Desktop's is `ApplicationScope.exitApplication`, which this is from anywhere on the app's thread: a tray menu's item in an `App.run` app). Nothing where no app runs.
 doc	window::application	ApplicationScope	exit_application	Closes all the app's windows and ends it (Compose Desktop's `exitApplication`): its effects stopped, its loop done after this frame.
 doc	window::application	SingleWindowApplicationScope	exit_application	Closes the window and ends the app (Compose Desktop's `exitApplication`).
+doc	semantics::accessibility	AccessibilityNode	expanded	Expanded (it offers to collapse) or collapsed (it offers to expand): Compose's Expand and Collapse actions, as Android's delegate offers them; none if it offers neither.
+doc	strings	Strings	expanded	(stage 16 C1) An expandable part's state and the actions that open and close it (a Disclosure's button).
 doc	input::suspending	AwaitPointerEventScope	extended_touch_padding	See `PointerInputScope.extendedTouchPadding`.
 doc	input::suspending	PointerInputScope	extended_touch_padding	How far a finger's touch reaches past each side of a node smaller than the minimum touch target: half of what it lacks (Compose's `extendedTouchPadding`).
 doc	host	KompozHost	external_drag_entered	A drag from outside the app (files from a file manager, text from a browser) came over the window, carrying one of `mimeTypes`: the drag and drop targets that want it are told it started. Whether any wants it. (A drag of the app's own the platform took as it left the window, coming back: with what it carries.)
@@ -1014,6 +1048,7 @@ doc	platform_text_input		finish_composing_text	Finishes composing, the text as i
 doc	platform_text_layout	PlatformTextLayout	first_rect	The box of the part of `start .. end` on the line `start` is on, and where that part ends (macOS's firstRectForCharacterRange and its actual range); a caret's for an empty range.
 doc	clipboard	ClipEntry	first_uri_or_null	Its first URI (Compose's `ClipEntry.firstUriOrNull`).
 doc	graphics_context	ElevationShadow	flat	A caster `elevation` px up everywhere, black, opaque.
+doc	host	KompozHost	focus	The host window's focus: its active target, moving and clearing it, key dispatch. Each popup and dialog has its own (`activeFocus`: the one taking the keys).
 doc	focus		focus_direction_of	The focus direction a key event is (Compose's `KeyEvent.toFocusDirection`): Tab (Shift: back), the arrows and page keys, Enter (into), Escape and Back (out).
 doc	focus::properties	Modifier	focus_properties	Sets the focus properties of the targets below, up to the next target (Compose's `Modifier.focusProperties`).
 doc	focus::owner	FocusOwner	focus_rect	The active target's focus rect in its root's coordinates (Compose's `getFocusRect`).
@@ -1024,9 +1059,11 @@ doc	focus	NodeCx	focus_state	The focus state of this target, or (another node) o
 doc	focus::target	Modifier	focus_target	Makes the layout a focus target: it can take the focus, and its focus state reaches the focus event nodes above it (Compose's `Modifier.focusTarget`).
 doc	focus	NodeCx	focusability	How this target can take the focus (it is a `FocusTargetNode`).
 doc	focus::target	FocusTargetNode	focusability	How it can take the focus.
+doc	semantics::accessibility	AccessibilityNode	focused	It has the keyboard focus.
 doc	focus::owner	FocusOwner	focused_layout_node	The layout node of the target with the focus.
 doc	host	KompozHost	focused_node	The layout node of the focused target of the window taking the keys, if any.
 doc	focus	NodeCx	focused_rect	The focused rect in this node's coordinates, while the focus is here or below (Compose's `getFocusedRect`).
+doc	platform_text_input	PlatformTextInputMethodRequest	focused_rect_in_root	Where editing happens (the caret), in the root, if laid out.
 doc	modifier	Modifier	fold_in	The elements folded outermost first (Compose's `foldIn`).
 doc	modifier	Modifier	fold_out	The elements folded innermost first (Compose's `foldOut`).
 doc	host	KompozHost	font_family_resolver	What text resolves its font families with now.
@@ -1088,6 +1125,7 @@ doc	modifier::node_base	ModifierNodeImpl	handle	Its node's place, while attached
 doc	platform		handle	What a renderer draws into.
 doc	single_instance	SecondInstances	handler_count	How many handlers there are.
 doc	permissions		handles	Whether the platform decides `permission` (the rest are a desktop's: granted, or the camera's and the notifications' own). Android's decides them all.
+doc	platform	ViewConfiguration	handwriting_slop	How far a mouse moves before a press is a drag (Compose desktop's handwriting slop is separate).
 doc	configuration	Configuration	hard_keyboard_hidden	Whether the physical keyboard is hidden (`HARDKEYBOARDHIDDEN_*`).
 doc	draganddrop	DragAndDropNode	has_eligible_drop_target	Whether a child the drag is over, or itself, takes a drop now (Compose's `hasEligibleDropTarget`).
 doc	focus	FocusState	has_focus	Whether it or a target below it has the focus.
@@ -1111,6 +1149,7 @@ doc	idle	IdleWorkQueue	has_work	Whether any work waits.
 doc	idle	IdleWorkQueue	has_work_of	Whether `owner` has work waiting.
 doc	platform	HdrCapabilities	hdr	An HDR display's: HDR10 and HLG up to `maxLuminance`, SDR white at `sdrWhiteLuminance`.
 doc	host	KompozHost	hdr_capabilities	What HDR the window's display shows, as the platform said.
+doc	platform	HdrCapabilities	hdr_sdr_ratio	How many times SDR white the display shows now (Android 14's `Display.getHdrSdrRatio`, Apple's current EDR headroom): it follows the display's brightness, and whether HDR is on the screen. 0 where the system doesn't say.
 doc	platform	HdrCapabilities	headroom	How much brighter than SDR white it shows at most (Apple's potential EDR headroom): 1 on SDR.
 doc	host	KompozHost	hidden_system_bars	The system bars the tree hides, and how they come back (the last `hideSystemBars` laid out); none: shown.
 doc	platform		hide	Hides it.
@@ -1120,15 +1159,20 @@ doc	text_input	TextInputService	hide_software_keyboard	Hides the software keyboa
 doc	text_input	TextInputSession	hide_software_keyboard	Hides the software keyboard (Compose's); false if the session isn't open.
 doc	activity_window	Modifier	hide_system_bars	The system bars hidden while the layout is in the tree (immersive: `types` hidden, shown again as `behavior` says), shown again after it (androidx's `WindowInsetsControllerCompat.hide`).
 doc	platform		hide_text_toolbar	Hides the text toolbar.
+doc	media_query	MediaInfo	high_contrast	The system asks for high contrast (Windows' high contrast themes): KompozR's, as Compose has no high contrast scheme — an app reads it with `UiMediaScope.highContrast` and picks its colors.
 doc	media_query	UiMediaScope	high_contrast	Whether the system asks for high contrast (KompozR's query: Windows' high contrast themes).
+doc	platform_text_input	PlatformTextInputMethodRequest	highlight_chars_in	Highlights a range of the editor's value (bytes) as an input method's preview of a handwriting gesture, an empty one taking it away (Compose's `highlightCharsIn`, `setSelectionPreviewHighlight`); none: it shows none.
 doc	text_input	TextInputService	highlight_chars_in	Highlights `range` (bytes of the open session's editor's value) as `highlightType`, or takes the highlight away for an empty range (an input method's preview of a handwriting gesture: Compose's `highlightCharsIn`, `setSelectionPreviewHighlight`); false if none is open or its editor shows none. The highlight goes as the editor's text or selection changes.
+doc	platform	ImeOptions	hint_locales	The languages the input method is hinted to type in (empty: none).
 doc	input::pointer	PointerInputChange	historical	The positions it passed through since the last event, oldest first (Compose's `historical`).
 doc	window::application	WindowRegistry	hold_keep_alive	(stage 20 WP4c) The app kept running by `holder` (an id of the library's own) until it lets go (`releaseKeepAlive`); the platform's loop woken to see it.
 doc	modifier::node	DelegatableNode	holds	(stage 16) Whether it is a `T` equal to `node` (a class of Kotlin's: the same object).
 doc	alignment	BiasAbsoluteAlignment	horizontal	Compose's `BiasAbsoluteAlignment.Horizontal(bias)`.
 doc	alignment	BiasAlignment	horizontal	Compose's `BiasAlignment.Horizontal(bias)`.
+doc	semantics::accessibility	AccessibilityNode	horizontal_scroll	How far it has scrolled sideways (Compose's `horizontalScrollAxisRange`, read as the tree is made), where it says.
 doc	clipboard	ClipItem	html_text	Its HTML (Android's `Item.getHtmlText`): `text/html`, decoded by its charset or byte order mark (browsers give it as UTF-8 or UTF-16).
 doc	node::layout_node	LayoutNode	id	Its id: unique while the program runs (what a display list knows it by).
+doc	semantics::accessibility	AccessibilityNode	id	Its semantics node's id: the same while the node is there.
 doc	semantics::node	SemanticsNode	id	Its id: its layout node's, the same as long as that is (a fake node's, its node's moved).
 doc	window::application	KompozWindow	id	Its id (the platform's app core's).
 doc	host	KompozHost	idle	Does the idle work that fits in `budgetNanos` (the platform's, until the next frame is due), in order: one whose estimate is more than the time left waits for the next pause; a task runs while there is time, and one with more to do runs first in the next pause (Compose's prefetch scheduler). What each changed is composed then (laid out and drawn by the next frame).
@@ -1140,13 +1184,17 @@ doc	clipboard	ClipItem	image	Its image: one it holds, else its bytes of an image
 doc	platform		image_stamp_async	What tells `model`'s file from what it was before it was changed (its modified time and size, say), read away from the UI thread, for `done` (called from any thread, at once where there is nothing to read): another text once the file is another; none for what has none (an http(s) URL, the app's assets) or can't tell it.
 doc	layout::window_insets_rulers	WindowInsetsRulers	ime	The software keyboard (Compose's `Ime`).
 doc	host	KompozHost	ime_action	The input method's action key (Done, Next, Search, …) to the open session's editor; false if none is open.
+doc	platform	SystemInsets	ime_animating	The keyboard sliding in or out: `ime` follows it frame by frame from `imeAnimationSource` to `imeAnimationTarget`.
 doc	host	KompozHost	ime_control_by	Moves the keyboard by `px` up (down if negative) by hand; what it moved. See `ImeController.controlBy`.
 doc	platform		ime_control_by	The keyboard moved by hand (Android 11+): by `px` up (down if negative).
 doc	host	KompozHost	ime_control_end	Lets go of the keyboard moved by hand.
 doc	platform		ime_control_end	Let go with a velocity (px/s, up positive), to finish shown or hidden.
 doc	host	KompozHost	ime_controlling	Whether the keyboard is being moved by hand.
+doc	platform_text_input	PlatformTextInputMethodRequest	ime_options	The keyboard it wants: single line, autocorrect, …
+doc	platform	SystemInsets	ime_visible	Whether the keyboard is up or on its way up.
 doc	platform		in_app_drag_started	A drag within the app began (the host gave it the pointer): what a platform whose own drag needs the drag's icon at once when it begins (the web's `dragstart`: `setDragImage`) prepares now.
 doc	modifier::node	NodeKind	include_self_in_traversal	Whether a coordinator visits its own layout modifier node for these kinds (Compose's `NodeKind.includeSelfInTraversal`): only for `OnRemeasured` and `OnPlaced`. A layout modifier node's other kinds (its drawing, its pointer input, …) are visited by the coordinator it wraps, in that one's space.
+doc	strings	Strings	increase	A number field's buttons (NumberField).
 doc	input::pointer	PointerButtons	index_of_first_pressed	The index of the first button pressed, -1 if none (Compose's `indexOfFirstPressed`).
 doc	input::pointer	PointerButtons	index_of_last_pressed	The index of the last button pressed, -1 if none.
 doc	host	KompozHost	indirect_pointer	One indirect pointer pressed, moved or let go at `position` (on its device) at `timeNanos` (-1: the last frame's): an event made with where it was before, along the focused path. Whether a node consumed it.
@@ -1155,8 +1203,10 @@ doc	media_query	UiMediaScope	info	The device as the platform told it last (read 
 doc	node::layout_node	LayoutNode	inner_coordinates	The coordinates of its inner coordinator: where its content (its children) is.
 doc	draw::modifiers	Modifier	inner_shadow	The shadow of `shape` inside it (Compose's `Modifier.innerShadow`): its color where the outline worn away by the spread and moved isn't, blurred, cut to the outline; over what comes before, under what comes after.
 doc	draw::modifiers	Modifier	inner_shadow_block	The same, set by `block` as it is drawn (Compose's innerShadow(shape) { }).
+doc	platform_text_layout	PlatformTextLayout	inner_text_field_bounds	What shows of the text: the inner text field's visible bounds (a text node's own bounds), px in the window (Compose's `innerTextFieldBounds`, mapped).
 doc	layout::ruler	RectRulers	innermost_of	The innermost of `rulers`' rectangles as their values are (Compose's `RectRulers.innermostOf`): the greatest left and top, the least right and bottom.
 doc	layout::window_insets_rulers	WindowInsetsRulers	innermost_of	The innermost of `rulers`: the innermost of their `current` and of their `maximum` rectangles (Compose's `innermostOf`).
+doc	host	KompozHost	input	The input package's state.
 doc	draw::scope	ContentDrawScope	inset	`block` in a scope inset by each side (Compose's inset(left, top, right, bottom)): its origin moved, its size smaller.
 param	block	in a scope inset by each side (Compose's inset(left, top, right, bottom)): its origin moved, its size smaller
 doc	draw::scope	ContentDrawScope	inset_all	Inset by `inset` all round (Compose's inset(inset)).
@@ -1204,6 +1254,7 @@ doc	modifier::node_base		is_attached	Whether it is attached (Compose's `isAttach
 doc	modifier::node_base	ModifierNodeImpl	is_attached	Whether its node is attached.
 doc	node::layout_node	LayoutNode	is_attached	Whether it is in a host.
 doc	focus::search		is_better_candidate	Whether `proposed` is a better candidate than `current` to move `direction` from `focused` to (Compose's `isBetterCandidate`, Android's FocusFinder).
+doc	semantics::configuration	SemanticsConfiguration	is_clearing_semantics	Its descendants' semantics are dropped.
 doc	layout::subcompose	PausedPrecomposition	is_complete	Whether nothing is left to compose (Compose's `isComplete`).
 doc	input::pointer	PointerInputChange	is_consumed	Whether a handler took it (Compose's `isConsumed`).
 doc	platform	ImeController	is_controlling	Whether the keyboard is being moved by hand.
@@ -1237,6 +1288,7 @@ doc	layout::coordinates	LayoutCoordinates	is_lookahead	Whether these are lookahe
 doc	layout::measure	MeasureScope	is_looking_ahead	Whether this measures for the lookahead pass (Compose's `IntrinsicMeasureScope.isLookingAhead`): in a lookahead scope, layouts are measured in lookahead first (where they are going to be), then in the approach (on their way there). False outside of a lookahead scope.
 doc	layout::measure	PlacementScope	is_looking_ahead	Whether it places in the lookahead pass (its coordinates are lookahead coordinates then).
 doc	layout::lookahead		is_measurement_approach_in_progress	Whether its measurement is still on its way to `lookaheadSize` (Compose's `isMeasurementApproachInProgress`), asked before `approachMeasure`.
+doc	semantics::configuration	SemanticsConfiguration	is_merging_semantics_of_descendants	Its descendants' semantics are its own (a button's label).
 doc	semantics::node	SemanticsNode	is_merging_semantics_of_descendants	Whether it merges its descendants in this tree.
 doc	window	LayoutNode	is_modal_popup_root	Whether it is the root of a dialog or a focusable popup that is touch modal (what is below it gets no pointer input).
 doc	configuration	Configuration	is_night_mode_active	The night mode is on (Android's `isNightModeActive()`).
@@ -1248,6 +1300,7 @@ doc	node::layout_node	LayoutNode	is_placed	Whether its parent placed it in the l
 doc	semantics::node	SemanticsNode	is_placed	Whether its layout is placed (shown).
 doc	layout::lookahead		is_placement_approach_in_progress	Whether its placement is still on its way to where `lookaheadCoordinates` are (Compose's `Placeable.PlacementScope.isPlacementApproachInProgress`), asked as it is placed. False by default.
 doc	clipboard		is_plain_text_type	Whether `mimeType` names text a clipboard holds as plain text: `text/plain` with any charset, or one of X11's names for text.
+doc	semantics::accessibility	AccessibilityNode	is_popup	It is a popup's or a dialog's root content.
 doc	window	LayoutNode	is_popup_root	Whether it is a popup's or a dialog's root.
 doc	input::pointer	PointerButtons	is_pressed	Whether the button of index `buttonIndex` is pressed (Compose's `isPressed`).
 doc	clipboard	ClipItem	is_read_on_request	Whether it is another app's (read as asked for).
@@ -1272,6 +1325,7 @@ doc	platform	WindowInfo	is_window_focused	Whether this window has the focus: the
 doc	window::menu		item_at	The item at `path` in `items` (an index at each level: a submenu's items below it).
 doc	clipboard	ClipEntry	item_count	How many items it has (Android's `getItemCount`).
 doc	clipboard	ClipEntry	items	Its items.
+doc	window::menu	MenuItem	items	A submenu's items.
 doc	layout::subcompose	SlotIdsSet	iter	The ids, in the order they were added.
 doc	layout::shown_area		keep_in_shown_area	Where `layout` (a layout's size, px) keeps something of `size` that belongs to the window: at `at` (its place without a shown area), moved into `area` along each axis the layout overflows it (as far as the layout allows). The same place where nothing overflows.
 doc	host	KompozHost	keep_screen_on	Whether a `keepScreenOn` is in the tree: the platform keeps the screen on.
@@ -1285,6 +1339,8 @@ param	same	: what is drawn in it is what was drawn in it last frame (but for whe
 doc	configuration	Configuration	keyboard	The kind of keyboard attached (`KEYBOARD_*`).
 doc	configuration	Configuration	keyboard_hidden	Whether a keyboard, any, can be used (`KEYBOARDHIDDEN_*`).
 doc	platform	WindowInfo	keyboard_modifiers	The keyboard modifiers held (the input package's bit set).
+doc	semantics::accessibility	AccessibilityNode	label	What it says: its content descriptions then its texts, and where it merges, those of what it merges, in the order they are below it (what hides from accessibility left out); space separated.
+doc	strings	Strings	language	The language they are in (ISO 639).
 doc	strings		language_tag	A platform's language name ("pt_BR.UTF-8", "de-DE", "sr_RS@latin", "zh-Hant-TW") in BCP 47's form: its language in lower case, its script and region as BCP 47 writes them ("pt-BR", "zh-Hant-TW"); English's for none (an empty one, POSIX's "C").
 doc	platform	WindowInfo	last_known_pointer_position	Where the last pointer event was, px in the window; none once the mouse left it, or before any (Compose for desktop's `ComposeScene.lastKnownPointerPosition`).
 doc	platform_text_input	PlatformTextInputSessionScope	launch	Launches `block` in the session's scope, as `start` says (the scope is a Kotlin CoroutineScope: `CoroutineScope.launch`).
@@ -1313,8 +1369,11 @@ doc	host	KompozHost	lifecycle_owner	The app's lifecycle owner: what `LocalLifecy
 doc	host	KompozHost	lifecycle_state	The app's lifecycle state now.
 doc	graphics_context		light	The light elevation shadows have (set by the platform). By default Android's theme's, over the origin.
 doc	graphics_context		light_center	The light's center in the px drawn in now: as given (the window's) less what has moved the drawing (a backend that knows its translations and layers says so; the default takes the drawing's px for the window's).
+doc	platform_text_layout	CharacterBounds	line	The line it is on (an index into `PlatformTextLayout.lines`).
 doc	platform_text_layout	PlatformTextLayout	line_for_offset	The line byte `offset` is on (Compose's getLineForOffset; the end of the text is on the last line).
 doc	platform_text_layout	PlatformTextLayout	line_for_vertical_position	The line at height `y` (px in the window): the first above the text, the last below it; none without lines.
+doc	platform_text_layout	PlatformTextLayout	lines	Each line's bounds, top to bottom (an empty text has one).
+doc	semantics::accessibility	AccessibilityNode	link	It is a link in a text (Compose's LinkTestMarker: a `LinkAnnotation`'s node).
 doc	semantics::properties	FillableData	list_index_or_default	The list index, or `default` (Compose's `getListIndexOrDefault`).
 doc	clipboard_watch		listener_count	How many listeners there are (what a platform's tests look at).
 doc	platform		load_image	Decodes an image asset.
@@ -1331,6 +1390,7 @@ doc	layout::coordinates	LayoutCoordinates	local_to_root	A point of these in the 
 doc	layout::coordinates	LayoutCoordinates	local_to_screen	A point of these in the screen's coordinates (the window's, moved by where the window is on the screen; Compose's `localToScreen`).
 doc	layout::coordinates	LayoutCoordinates	local_to_window	A point of these in the window's coordinates (the root's, moved by where the host's window puts it).
 doc	configuration	Configuration	locale	The first language (Android's deprecated `locale` field).
+doc	strings	Strings	locale	The UI's language as the platform named it, in BCP 47's form (`pt-BR`, `de`): what libraries with translations of their own pick theirs by (Material's texts, in some 80 languages); KompozR's own are in `language`.
 doc	strings	Strings	locale_language	Its `locale`'s language (`pt` of `pt-BR`).
 doc	strings	Strings	locale_region	Its `locale`'s region (`BR` of `pt-BR`), or empty.
 doc	configuration	Configuration	locales	The user's languages (Android's `getLocales()`).
@@ -1350,7 +1410,7 @@ doc	graphics_context	CornerRadii	max	The largest.
 doc	layout::measure		max_intrinsic_width	The width past which giving it more doesn't make it shorter, at `height`.
 doc	platform		max_picture_in_picture_actions	How many actions the platform's picture-in-picture window shows (0: it has none).
 doc	layout::window_insets_rulers	WindowInsetsRulers	maximum	What it would leave free shown, whether it is or not (Compose's `maximum`; the keyboard provides none).
-doc	platform	ViewConfiguration	maximum_fling_velocity	Compose's `maximumFlingVelocity` property (the field's value): the fastest fling, px/s.
+doc	platform	ViewConfiguration	maximum_fling_velocity	The fastest fling, px/s.
 doc	configuration	Configuration	mcc	The mobile country code (0: undefined).
 doc	layout::composables		measure_policy	A measure policy from a closure (Compose's `MeasurePolicy { measurables, constraints -> … }`), its parameter types inferred: `Layout(content = …, measurePolicy(|scope, measurables, constraints| scope.layout(…)))`.
 doc	layout::lookahead	ApproachMeasureScope	measure_scope	The measure scope it is.
@@ -1376,7 +1436,11 @@ doc	draganddrop	DragAndDropEvent	mime_types	Its MIME types (Compose's `mimeTypes
 doc	draganddrop	DragAndDropTransferData	mime_types	Its MIME types (its entry's metadata).
 doc	layout::lookahead		min_approach_intrinsic_width	Its min intrinsic width in the approach (Compose's `minApproachIntrinsicWidth`): measured by its approach with what it wraps answering with its intrinsic size, once it was measured in lookahead; before, what it wraps' own.
 doc	layout::measure		min_intrinsic_width	The least width it can be laid out in at `height` and still show itself well.
+doc	strings	Strings	minimize	The title bar KompozR draws where the desktop leaves a window undecorated (its close button: `close`).
+doc	platform	ViewConfiguration	minimum_fling_velocity	The slowest fling, px/s.
+doc	platform	ViewConfiguration	minimum_touch_target_size	The least size of something touched (48 dp at density 1: Compose's default).
 doc	configuration	Configuration	mnc	The mobile network code (0: undefined).
+doc	window::menu	MenuItem	mnemonic	The letter that picks it from the keyboard (shown underlined).
 doc	modifier::local	NodeCx	modifier_local_current	`local`'s value as the nearest node above this one provides it — earlier in its chain, then in its ancestors' — else its default (Compose's `ModifierLocalModifierNode.current`). Not observed: read it again when it is needed. A provider busy in one of its own callbacks (measuring, while a subcomposition attaches nodes below it) gives what it provided when last made, updated, attached or read.
 param	local	's value as the nearest node above this one provides it — earlier in its chain, then in its ancestors' — else its default (Compose's `ModifierLocalModifierNode.current`)
 doc	modifier::local		modifier_local_of	Compose's `modifierLocalOf(defaultFactory)`.
@@ -1482,9 +1546,11 @@ doc	configuration	ConfigurationValues	of_window	The configuration of a window wh
 doc	platform	DeepLinks	offer	Offers `link` to the handlers in turn: whether one took it.
 doc	layout::shown_area		offset	Where it starts in the layout: how far the content is scrolled. A state: a placement that reads it is done again as the content scrolls.
 doc	platform_text_layout	PlatformTextLayout	offset_for_position	The byte offset a caret goes to for `point` (px in the window; Compose's getOffsetForPosition): on the line at its height (the first above, the last below), at the edge of the character under it nearer to it (the nearest character's, beyond the line's ends).
+doc	platform_text_input	PlatformTextInputMethodRequest	offset_mapping	How offsets of the editor's value map to those of the text laid out (what shows of it: an output or visual transformation's).
 doc	modifier::node_base		on_attach	Called once it is attached: its place known, its coroutine scope usable (Compose's `onAttach()`).
 doc	input::indirect		on_cancel_indirect_pointer_input	Its stream of events was cancelled: the focus left it, it left the chain, the platform called it off (Compose's `onCancelIndirectPointerInput`).
 doc	input		on_cancel_pointer_input	The gesture it was part of was cancelled (Compose's `onCancelPointerInput`).
+doc	platform_text_input	PlatformTextInputMethodRequest	on_commit_content	What takes content the input method commits (an image a keyboard sends: Android's `commitContent`), given it and its link URI: whether it took it. None: text only.
 doc	modifier::chain	LayoutNode	on_deactivate	The node deactivated by its composition (Compose's `onDeactivate`): a subcomposing layout's slots kept to be reused, its modifier's nodes reset and detached, itself left out of the semantics until it is reused.
 doc	input		on_density_change	Its layout's density changed (Compose's `onDensityChange`): by default, what is under way is cancelled.
 doc	modifier::node_base		on_detach	Called as it is detached, before its coroutine scope is cancelled (Compose's `onDetach()`).
@@ -1493,6 +1559,7 @@ doc	draw::modifiers	CacheDrawScope	on_draw_behind	Draws `block` behind the conte
 doc	draw::modifiers	CacheDrawScope	on_draw_with_content	Draws `block` each frame, the content where it says (`drawContent`).
 doc	layout::visibility	Modifier	on_drawn_over_changed	`onOcclusionsChanged` counting only the layouts drawn after it that draw something themselves (a background, a border, text, an image, a draw modifier): a container laid over it whose children are what shows (a player's overlay `Box`) is told as those children, not as its whole box. KompozR's own: what a platform layer laid over the layout cuts itself by (X11's video layer).
 doc	draganddrop		on_drop	Dropped on it; whether it took what the drag carries.
+doc	platform_text_input	PlatformTextInputMethodRequest	on_edit_command	Applies the input method's commands to the editor.
 doc	layout::visibility	Modifier	on_first_visible	Calls `callback` the first time the layout is visible (as `onVisibilityChanged` says) and has stayed so for `minDurationMs`, then never again (Compose's deprecated `onFirstVisible`: a layout that leaves and comes back, a lazy list's item, is a new one to it).
 doc	layout::visibility	Modifier	on_first_visible_with	`onFirstVisible` with all its parameters, for plain code.
 doc	focus::event	Modifier	on_focus_changed	`onFocusChanged` told the focus state below when it changes (and its first one: Compose's `Modifier.onFocusChanged`).
@@ -1500,6 +1567,7 @@ param	onFocusChanged	told the focus state below when it changes (and its first o
 doc	focus::event	Modifier	on_focus_event	`onFocusEvent` told the focus state below each time it is worked out, changed or not (Compose's `Modifier.onFocusEvent`).
 param	onFocusEvent	told the focus state below each time it is worked out, changed or not (Compose's `Modifier.onFocusEvent`)
 doc	layout::modifiers	Modifier	on_globally_positioned	Calls `onGloballyPositioned` with the layout's coordinates after each layout pass that may have moved or resized it (Compose's `Modifier.onGloballyPositioned`).
+doc	platform_text_input	PlatformTextInputMethodRequest	on_ime_action	The input method's action key.
 doc	semantics::properties	SemanticsConfiguration	on_ime_action	`onImeAction(imeActionType, label, action)`: the action key's kind and what it does.
 doc	input::indirect		on_indirect_pointer_event	An event, in `pass`: the focused one's nodes first in the Initial pass from the root down, then in the Main pass from it up, then the Final pass down again (Compose's `onIndirectPointerEvent`).
 doc	infinite_animation_policy	InfiniteAnimationPolicy	on_infinite_operation	Applies the policy to `block`, part of an infinite animation (Compose's `onInfiniteOperation`): its value if the policy ran it. A policy that returns without running it (nor cancelling the coroutine) is wrong: this panics then, as Kotlin's has to return the block's value.
@@ -1543,11 +1611,14 @@ doc	display_list	DisplayList	opaque_cover	The last recorded frame's last command
 doc	platform	DeepLinks	open	A link to go to: the first handler that takes it does; if none does, it waits.
 doc	shell		open	`uri` (a link, a `file:` URI or a path) opened by what the system has for it.
 param	uri	(a link, a `file:` URI or a path) opened by what the system has for it
+doc	strings	Strings	open	An exposed dropdown menu's arrow; a window's close button.
 doc	permissions		open_app_settings	Opens the system's settings page of the app (where its permissions are changed): whether it could; `closed` called as the user comes back from it (where the platform can tell; else as the app is resumed).
 param	closed	called as the user comes back from it (where the platform can tell; else as the app is resumed)
 doc	permissions	Permissions	open_app_settings	Opens the system's settings page of the app, where the user changes its permissions (Android's app details, macOS's Privacy & Security): whether it could. The states composed read theirs again as the app comes back.
 doc	permissions	Permissions	open_app_settings_and_wait	Opens the system's settings page of the app and waits for the user to come back from it (Android: the page closed; elsewhere, the app resumed): whether it opened.
 doc	host	KompozHost	open_deep_link	A link the app was opened with, or that was sent to it while it runs: the first navigation host with a destination for it goes there.
+doc	strings	Strings	open_file	A file dialog's title where the platform's has none of its own (Linux's portal, zenity, kdialog): FileKit's launchers (`openFile`, `openFiles`, `saveFile`, `selectFolder`).
+doc	strings	Strings	open_menu	A split button's trailing arrow.
 doc	permissions		open_settings	Opens the system's settings where it is changed: whether it could.
 doc	shell		open_uri_for_result	Opens `uri` (a link, a `file:` URI or a file's path) with what the system has for it, as `LocalUriHandler`'s `openUri` does — told whether it could (module docs).
 doc	configuration	Configuration	orientation	The orientation (`ORIENTATION_*`).
@@ -1557,10 +1628,12 @@ doc	draw::canvas	CanvasState	origin	Its origin in its context.
 doc	platform	ImageRequestSize	original	The whole image at its full size, however big (BitmapFactory's `inSampleSize = 1`; Coil's `Size.ORIGINAL` with `maxBitmapSize(Size.ORIGINAL)`): a photo to edit and save; a bitmap bigger than the GPU's textures is drawn in tiles.
 doc	layout::ruler	RectRulers	outermost_of	The outermost of them (Compose's `RectRulers.outermostOf`): the least left and top, the greatest right and bottom.
 doc	draw::graphics_layer	GraphicsLayer	outline	Its outline (none: its bounds).
+doc	draw::graphics_layer	GraphicsLayerProperties	outline	Its outline, from its top left (none: its bounds).
 doc	layout::layer	GraphicsLayerScope	outline	Its outline (its shape in its size): the one made as its parameters were last updated, else made now.
 doc	layout::layer	GraphicsLayerScope	outsets	How far it reaches past its bounds when it is drawn offscreen.
 doc	draw	DrawScope	over_canvas	A scope of `size` over a `Canvas`, drawing into it from its origin (Compose's CanvasDrawScope.draw): `canvas()` and `drawIntoCanvas` give that canvas, what is pushed on it left there.
 doc	host	KompozHost	overlay_count	How many popups and dialogs are shown.
+doc	host	KompozHost	overlays	The popups' and dialogs' roots.
 doc	window	LayoutNode	overlays	The roots of the popups composed in it (not its children).
 doc	util		pack_floats	Two floats in one long: `val1`'s bits in the upper 32, `val2`'s in the lower (Compose's `packFloats`).
 doc	util		pack_ints	Two ints in one long (Compose's `packInts`).
@@ -1572,12 +1645,14 @@ doc	draw::painter		painter_eq	Whether it draws what `other` draws (by default: i
 doc	host	KompozHost	pan	A trackpad's two-finger pan with the mouse at `position` (px): its start (`PanStart`), each move (`PanMove`) and end (`PanEnd`), as Compose's trackpad pan events (Android makes them of a touchpad's swipe; foundation's scrollables scroll with them); `offset` is the pan offset since the last (px), as Compose's `panOffset` (Android's AXIS_GESTURE_SCROLL_X/Y_DISTANCE): the scroll the fingers make, the opposite of their movement (fingers up: positive y). Whether a node consumed it.
 param	offset	is the pan offset since the last (px), as Compose's `panOffset` (Android's AXIS_GESTURE_SCROLL_X/Y_DISTANCE): the scroll the fingers make, the opposite of their movement (fingers up: positive y)
 doc	input::pointer	PointerInputChange	pan_offset	A trackpad pan's offset (Compose's `panOffset`, Android's gesture scroll distance: the opposite of the fingers' movement).
+doc	semantics::accessibility	AccessibilityNode	parent	The id of the node above it in this list (none for a root).
 doc	semantics::node	SemanticsNode	parent	Its parent in this tree: the nearest merging ancestor when merging, else the nearest with semantics or the root of its window (Compose's `parent`).
 doc	layout::coordinates	LayoutCoordinates	parent_coordinates	The coordinates wrapping these: the next layout modifier out, or the parent's inner coordinator (Compose's `parentCoordinates`).
 doc	layout::measure		parent_data	What its parent data modifiers say about it to its parent (Compose's `parentData`).
 doc	node::layout_node	LayoutNode	parent_data	What its parent data modifiers say to its parent.
 doc	layout::coordinates	LayoutCoordinates	parent_layout_coordinates	The coordinates of the layout node it is in's parent (its inner coordinator), none at the root (Compose's `parentLayoutCoordinates`).
 doc	user_dirs	XdgUserDirs	parse	`text` (a `user-dirs.dirs`) read for the user whose home is `home`.
+doc	semantics::accessibility	AccessibilityNode	password	It hides what is typed in it.
 doc	window::application	WindowState	peek	What it holds, read without observing (the platform's app core's view of it).
 doc	platform	SystemInsetsHolder	peek_ignoring_visibility	The same, read by no one.
 doc	platform	SystemInsetsHolder	peek_insets	The same, read by no one.
@@ -1597,6 +1672,7 @@ doc	activity_window	Modifier	picture_in_picture_source_rect_hint	The layout's bo
 doc	layout::pinnable		pin	Pins it; the handle releases the pin (Compose's `pin`).
 doc	layout::pinnable	PinnableContainerRef	pin	Pins the container (see `PinnableContainer.pin`).
 doc	draw::graphics_layer	GraphicsLayer	pivot_offset	What it scales and turns about, px from its top left (unspecified: its middle).
+doc	draw::graphics_layer	GraphicsLayerProperties	pivot_offset	What it scales and turns about, px from its top left (unspecified: its middle).
 doc	layout::measure	PlacementScope	place	Places `placeable` with its top left at (`x`, `y`), whatever the layout direction (Compose's `place`).
 doc	platform		place	Where it is in the window (px) and the part of it that shows, from its top left (none: hidden).
 doc	layout::measure		place_at	Places it at `position` in its parent, above siblings of a lower `zIndex`, through a layer if given.
@@ -1614,6 +1690,7 @@ doc	node::owner	LayoutNode	placed_by_parent	Whether its parent placed it in the 
 doc	draw::layer_draw	LayerDraw	plain	A layer over `bounds` that does nothing: drawn straight through.
 doc	host	KompozHost	platform_drag_ended	The platform's drag of the app's own (a drag within the app it took as it left the window: `PlatformCallbacks.startDragAndDrop`) ended, dropped with `action` or not taken (none): its source is told (Compose desktop's `onTransferCompleted`).
 doc	platform_text_input	PlatformTextInputMethodRequest	platform_text_layout	How the editor's text is laid out and where, as the platform reads it (read in a snapshot): none until it is laid out and placed.
+doc	strings	Strings	play	(stage 19) Media controls KompozR draws (the desktop's picture-in-picture window's, from the app's media session).
 doc	host	KompozHost	pointer_down	A pointer went down at `position` (px in the window), at `timeNanos` on the frame clock (-1: the last frame's). Whether a node took it.
 doc	host	KompozHost	pointer_historical	The positions (px) pointer `pointerId` passed through since its last event, oldest first, each at its time (ns, on the frame clock), as the platform batched them (Android's historical samples): its next event carries them (Compose's `PointerInputChange.historical`, what velocity trackers read).
 doc	input::hover_icon	Modifier	pointer_hover_icon	Shows `icon` as the cursor while the mouse is over the layout (Compose's `Modifier.pointerHoverIcon`): a node inside with its own icon wins while the mouse is over it, unless `overrideDescendants`.
@@ -1628,7 +1705,9 @@ doc	graphics_context		pop_color_filter	Ends the color filter last pushed.
 doc	graphics_context		pop_layer	Ends the layer last pushed (push_layer, push_effect_layer, push_stretch_layer, push_outline_layer, push_shape_layer).
 doc	graphics_context		pop_transform	Ends the transform last pushed.
 doc	graphics_context		pop_translation	Ends the translation last pushed.
+doc	window::application	WindowProperties	popup	A tray icon's panel (`WindowPopup`; none: a window of its own). Read as it opens.
 doc	platform		portal_parent_window	The window as another process's dialogs name it, to be shown over it and modal to it: the XDG desktop portal's `parentWindow` (`x11:<its XID in hex>`, or `wayland:<its handle>` as xdg-foreign exported it) on Linux; none elsewhere (Windows and macOS name it by `nativeWindow`), or where there is none (no window yet, a compositor without xdg-foreign). What a KompozR library's dialogs and portal requests are given (kompoz-filekit's file dialogs).
+doc	input::indirect	IndirectPointerInputChange	position	On the device's surface, in its own units.
 doc	input::pointer	PointerInputChange	position_change	How far it moved; nothing if it is consumed (Compose's `positionChange`).
 doc	input::pointer	PointerInputChange	position_changed	Whether it moved (and isn't consumed).
 doc	layout::coordinates	LayoutCoordinates	position_in_parent	Its top left in its parent layout's coordinates (Compose's `positionInParent`).
@@ -1689,6 +1768,8 @@ doc	draw::graphics_layer	GraphicsLayer	record	Records what `block` draws (Compos
 doc	draw::modifiers	CacheDrawScope	record	Records `block` (with the content: `drawContent`) into `layer` now (Compose's GraphicsLayer.record in a CacheDrawScope), of the size it is built for.
 doc	graphics_context		record_node	Asked as a node (known by its id) is about to be drawn (before begin_node), where the canvas keeps what nodes drew from one frame to the next (a display list's frames): Kept, it drew again what the node drew last frame, moved from where it was to `origin` (where it is in what it is drawn in: its position in its parent, the translation it is drawn through), as the node would (`unchanged`: nothing that it and those in it draw from changed), and the node draws nothing; Fresh, the node is drawn, into the frame kept; Other: it is drawn, but not into what is kept (any other canvas, or a node drawn a second time in a frame).
 doc	draw::modifiers	CacheDrawScope	record_sized	The same of `size`.
+doc	platform_text_layout	CharacterBounds	rect	Its box, px in the window: from its leading to its trailing edge, as tall as its line. A character the visual transformation shows nothing for has a box no wide, where it would be.
+doc	platform_text_layout	LineBounds	rect	Its box, px in the window.
 doc	spatial	NodeCx	register_on_layout_rect_changed	Calls `callback` with the bounds of the layout this node is in whenever they change, Compose's way (Compose's `DelegatableNode.registerOnLayoutRectChanged`): at once when the last call is `throttleMillis` or more ago, else once they have been still for `debounceMillis` (the throttle's when 0); with both 0, at once each time. Told after each layout pass, and when the window resizes.
 doc	host	KompozHost	relaid_out_count	How many times nodes were measured or placed so far (tests read it).
 doc	draw::bitmap		release	The renderer goes (another set in its place, or none): every bitmap's pixels that only it has read back into them. The default has none.
@@ -1721,6 +1802,7 @@ sample	RememberVectorPainterSample	// An ImageVector drawn as a painter: by an I
 doc	window::application		remember_window_state	A window's state remembered, and saved with the app's state (Compose Desktop's `rememberWindowState`).
 sample	RememberWindowStateSample	var open by remember { mutableStateOf(true) }\nif (open) {\n    // Its size and position given, and read back as the user changes them.\n    val state = rememberWindowState(size = DpSize(480.dp, 320.dp), position = WindowPosition(Alignment.Center))\n    Window(onCloseRequest = { open = false }, state = state, title = "Notes") {\n        Column(modifier = Modifier.padding(16.dp)) {\n            Text("Size: ${state.size.width} x ${state.size.height}")\n            Button(onClick = { state.isMinimized = true }) { Text("Minimize") }\n        }\n    }\n}
 doc	layout::subcompose	SlotIdsSet	remove	Takes `slotId` out; whether it was in.
+doc	strings	Strings	remove	A chip's close button (ChipTextField), before the chip's text.
 doc	layout::subcompose	SlotIdsSet	remove_all	Takes all of `slotIds` out (Compose's `removeAll(slotIds)`); whether any was in.
 doc	layout::subcompose	SlotIdsSet	remove_if	Takes the ids `predicate` holds for out (Compose's `removeAll(predicate)`); whether any was.
 doc	platform	Clipboard	remove_primary_clip_changed_listener	Takes `listener` back (the same `Rc` as was added: Android's `removePrimaryClipChangedListener`).
@@ -1769,6 +1851,7 @@ doc	input::suspending	SuspendingPointerInputModifierNode	reset_pointer_input_han
 doc	input::velocity	VelocityTracker	reset_tracking	Forgets the samples.
 doc	input::velocity	VelocityTracker1D	reset_tracking	Forgets the samples.
 doc	configuration	Context	resources	Its resources (Android's `getResources()`).
+doc	platform_text_input	PlatformTextInputMethodRequest	restart_input_requested	Whether the editor's changes since it was last asked want the input method started over with its content (Android's `restartInput`), asking clearing it: Compose's Android sessions decide it as the editor changes (the state's `restartIme`: a change of its content not from the input method nor a soft keyboard's key, while composing; the legacy request's `updateState`: a value other than the one its processor had). None: every change of its content the input method didn't make starts it over.
 doc	text_input		restarts_input	Whether an editor's value going from `oldValue` to `newValue` starts the input method over with it (Compose's Android LegacyTextInputMethodRequest `updateState`): when it is another value than the one before it, by its text or by its composition alone — the developer's own change. Not when there is none before it (the input method's own commands, told as the processor applied them) nor when the processor already had it (a key the field took, a soft keyboard's held delete among them): then the input method only hears where the selection is.
 doc	draw::canvas	Canvas	restore	Takes back what was pushed since the last save (and composites a saveLayer's layer, faded by its paint's alpha, through its color filter, by its blend mode). With nothing saved it does nothing.
 doc	focus	NodeCx	restore_focused_child	Moves the focus back to the child noted (Compose's `restoreFocusedChild`).
@@ -1798,7 +1881,10 @@ doc	draw::scope	ContentDrawScope	rotate_rad	The same in radians (Compose's rotat
 doc	draw::scope	DrawScope	rotate_rad	The same in radians (Compose's rotateRad).
 doc	input::pointer	PointerInputChange	rotation	A trackpad pinch's twist, degrees clockwise (KompozR's: Compose has none).
 doc	layout::layer	GraphicsLayerScope	rotation_x	Degrees about the x axis (its top coming towards the viewer as it grows), the y axis, and the z axis (clockwise on the screen).
+doc	graphics_context	LayerTransform	rotation_z	Degrees, clockwise.
 doc	input::hit_test	DpTouchBoundsExpansion	round_to_touch_bounds_expansion	In px at `density`, rounded (Compose's `roundToTouchBoundsExpansion`).
+doc	platform_text_layout	CharacterBounds	rtl	It is in a right-to-left run (its leading edge is its right).
+doc	platform_text_layout	LineBounds	rtl	Its paragraph goes right to left.
 doc	layout::measure	MeasureResult	rulers	The rulers it provides, if it does all at once.
 doc	host	KompozHost	run_due	What is due at `timeNanos` run without a frame (a test clock between frames, Compose's test scheduler running the tasks due without a frame callback): posted tasks, the coroutine timers due and what they wake, then the applied changes told to their readers, composition, measure and layout and the global position callbacks; the coroutines awaiting a frame and the scopes asking for one wait for the next frame. Whether a redraw is due.
 doc	layout::window_insets_rulers	WindowInsetsRulers	safe_content	`safeDrawing` and `safeGestures` (Compose's `SafeContent`).
@@ -1829,6 +1915,7 @@ doc	input::pointer	PointerInputChange	scale_factor	A trackpad pinch's scale (Com
 doc	motion_duration_scale	MotionDurationScale	scale_factor	The multiplier now (non-negative).
 doc	draw::modifiers	Modifier	scale_xy	Scaled about its middle (Compose's `Modifier.scale(scaleX, scaleY)`); nothing for 1 both ways.
 doc	graphics_context	CornerRadii	scaled	Each `k` times as big.
+doc	configuration	DisplayMetrics	scaled_density	px per sp: the density times the font scale.
 doc	input::suspending	SuspendingPointerInputModifierNode	scope	Its scope (what its block gets).
 doc	activity_window	Modifier	screen_brightness	The window's screen brightness while the layout is in the tree: 0 (dimmest) to 1 (brightest), or `WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE` (the user's); the user's again after it (Android's `WindowManager.LayoutParams.screenBrightness`: a video player's brightness gesture).
 doc	host	KompozHost	screen_brightness	The window's screen brightness the tree asks for (the last `screenBrightness` laid out: 0 to 1, or `BRIGHTNESS_OVERRIDE_NONE`); none: the user's.
@@ -1841,10 +1928,14 @@ doc	configuration	Configuration	screen_width_dp	The window's width, dp.
 doc	host	KompozHost	scroll	A wheel or touchpad scrolled by `delta` notches (down and right positive; a touchpad's or a free-spinning wheel's parts of notches as they come) with the mouse at `position`: the change's `scrollDelta`, in Compose's units (foundation's scrollables make a notch 64 dp, Android's scroll factor); whether a node took it.
 doc	semantics::properties	SemanticsConfiguration	scroll_by_offset	`scrollByOffset(…)`.
 doc	input::pointer	PointerInputChange	scroll_delta	A scroll event's wheel or touchpad delta, in notches (Compose's units: down and right positive; a touchpad's or a free-spinning wheel's parts of notches; foundation's scrollables make a notch 64 dp).
+doc	semantics::accessibility	AccessibilityNode	scrollable	It scrolls.
+doc	platform	HdrCapabilities	sdr_white_luminance	The luminance SDR white is shown at (Windows' SDR content brightness, Apple's reference white; BT.2408's 203 cd/m² where the system doesn't say).
 doc	host	KompozHost	second_instance	(stage 19) The app was launched again while it runs (a single instance's): `instance` to the `SecondInstanceHandler`s composed; whether there was one (the platform's app core has brought the app to the front already).
 doc	host	KompozHost	second_instances	Where the app's second instances go (LocalSecondInstances).
 doc	host	KompozHost	secure_window	Whether a `secureWindow` is in the tree (a popup's or a dialog's too): the platform keeps the window out of screenshots and recordings.
 doc	platform	Modifier	secure_window	Keeps the window out of screenshots, screen recordings and shares, and its picture off the recents screen, while the layout is in the tree (Android's `FLAG_SECURE`; Windows' display affinity, macOS's window sharing type; without effect on Linux and the web). Several at once are counted; in a popup or a dialog it covers the window it is shown in, and the `Window`s a secure window opens are secure with it.
+doc	semantics::accessibility	AccessibilityNode	selectable_group	The selectables in it are one group.
+doc	semantics::accessibility	AccessibilityNode	selected	A selectable's selection (a tab's, an option's: the web's `aria-selected`), apart from a toggle.
 doc	platform_text_input		selection	Its selection.
 doc	semantics::modifier	Modifier	semantics	Semantics properties set by `properties`, and with `mergeDescendants` those of what is below merged in (Compose's `Modifier.semantics`).
 doc	semantics::node	LayoutNode	semantics_configuration	Its semantics (Compose's `collapsedSemantics`): its chain's semantics nodes applied tail to head, what they read observed (a change works it out again). None if it has no semantics node.
@@ -1984,6 +2075,7 @@ doc	host	KompozHost	set_window_focused	Whether the window has the focus (LocalWi
 doc	host	KompozHost	set_window_key_handlers	A window's key handlers (its `Window`'s `onPreviewKeyEvent` and `onKeyEvent`), or none.
 doc	host	KompozHost	set_window_offset	Where the window's content is on the screen's (what `positionInWindow` adds).
 doc	host	KompozHost	set_window_position_on_screen	Where the window's top left is on the screen, px (what `localToScreen` and `positionOnScreen` add to a point of the window; Compose desktop's window location). A platform that can't tell (Wayland) leaves it at zero.
+doc	semantics::accessibility	AccessibilityNode	settable	`SetProgress` sets its value (offered only while it is enabled, as Compose does).
 doc	permissions	FakePermissions	settings_opened	How many times the settings page was opened.
 doc	draw::modifiers	Modifier	shadow	The shadow of an elevation (Compose's `Modifier.shadow`): a graphics layer `elevation` high of `shape`, in its colors, clipped to it (by default when the elevation is above 0: `clip` none); nothing at all without either.
 doc	layout::layer	GraphicsLayerScope	shadow_elevation	How high it is above what is under it, in px (its elevation shadow).
@@ -2005,11 +2097,13 @@ doc	platform	SoftwareKeyboardController	show	Shows the keyboard for the session 
 doc	platform		show_character_palette	Opens the system's emoji and symbols palette where the platform has one (a text field's `KeyCommand.CHARACTER_PALETTE`, macOS's Control-Command-Space); nothing elsewhere.
 doc	shell		show_in_folder	`paths` (there, absolute) shown in the file manager, selected (several: in one window where it can).
 param	paths	(there, absolute) shown in the file manager, selected (several: in one window where it can)
+doc	platform	ImeOptions	show_keyboard	False: the typing goes to the field, the software keyboard stays as it is (Compose's fields decide it with KeyboardOptions' `showKeyboardOnFocus`).
 doc	platform		show_menu	Shows the toolbar over `rect` with the actions given (Compose's `showMenu`).
 doc	text_input		show_software_keyboard	Shows the software keyboard (Compose's `showSoftwareKeyboard`).
 doc	text_input	TextInputService	show_software_keyboard	Shows the software keyboard for the open session again, if one is open (Compose's `showSoftwareKeyboard`).
 doc	text_input	TextInputSession	show_software_keyboard	Shows the software keyboard again (Compose's); false if the session isn't open.
 doc	platform		show_text_toolbar	Shows (or shows again) the platform's floating text toolbar over `rect` (px in the window) with the actions it offers (the host's `TextToolbar`, Android's floating ActionMode).
+doc	semantics::accessibility	TreeOptions	shown_only	Only the nodes that show in their window, not covered by those drawn over them, and what is in them (Compose's Android `getAllUncoveredSemanticsNodesToIntObjectMap`, `SemanticsNode.uncoveredNodes`): a node whose touch bounds, cut by what clips it, don't reach into its root's bounds isn't told, nor anything in it (what is scrolled out of view comes as it is scrolled in); nor is one whose touch bounds the siblings drawn over it (and what is in them) that tell accessibility something cover all of. Each node's bounds are then the box around the part of its touch bounds nothing covers, as Compose's Android tree gives them.
 doc	layout::shown_area		shown_room	The room something that belongs to the window has along each side of `layout`: the shown area's where the layout overflows it, the layout's otherwise.
 doc	modifier::node	NodeCx	side_effect	Runs `effect` once the composition's changes are applied (Compose's `Modifier.Node.sideEffect`).
 doc	single_instance		single_instance_claim	How a launch claims the app's id, if a library set it.
@@ -2031,7 +2125,10 @@ doc	layout::subcompose		slot_hash	Hashes it (with its type).
 doc	configuration	Configuration	smallest_screen_width_dp	The window's shorter side, dp.
 doc	semantics::sort	SemanticsNode	sort_by_geometry_groupings	`list` in reading order (Compose's `sortByGeometryGroupings`): grouped into rows of nodes whose vertical spans overlap, rows top to bottom, each row from its start (by the layout direction of this node), then a stable sort by traversal index; a container in `containers` followed by its sorted descendants (and left out itself unless it is screen-reader focusable).
 param	list	in reading order (Compose's `sortByGeometryGroupings`): grouped into rows of nodes whose vertical spans overlap, rows top to bottom, each row from its start (by the layout direction of this node), then a stable sort by traversal index
+doc	strings	Strings	sorted_ascending	A data table's sorted column, said of its header (DataTable).
 doc	focus::properties	FocusProperties	start	Left in a left-to-right layout, right in a right-to-left one (over `left`/`right` when set).
+doc	platform_text_layout	CharacterBounds	start	Its bytes in the text.
+doc	platform_text_layout	LineBounds	start	Its bytes in the text (its end includes the line break that ends it, if one does).
 doc	platform		start_drag_and_drop	Starts the platform's own drag and drop of `drag`, a drag within the app that left the window (as Compose's drags are the platform's: Wayland's data device with an icon surface of its decoration, X11's XDND source): whether it took it. It reports the drag over the window again as `external_drag_*` (the host knows it for its own: what it carries comes back with it) and its end with `KompozHost.platformDragEnded`.
 doc	draganddrop		start_drag_and_drop_transfer	Starts a drag carrying `transferData`, shown by `drawDragDecoration` in `decorationSize` px (Compose's `startDragAndDropTransfer`): whether it started (not while another drag is under way).
 doc	text_input		start_input	An editor holding `value` starts taking input (Compose's `startInput`): what the input method does to `onEditCommand`, its action key to `onImeActionPerformed`.
@@ -2042,15 +2139,20 @@ doc	platform_text_input	TextInputService	start_input_method	Starts the platform'
 doc	text_input		start_input_without_editor	Input starts without an editor (Compose's `startInput()`).
 doc	platform		start_stylus_handwriting	The input method's handwriting started for the focused field's session (a stylus moved past the handwriting slop over it: Compose's `startStylusHandwriting`, Android 14's `InputMethodManager.startStylusHandwriting`).
 doc	text_input	TextInputService	start_stylus_handwriting	Starts the input method's stylus handwriting for the open session (Compose's `startStylusHandwriting`); if none is open yet (the field the stylus wrote over is only getting the focus), for the next session to open (Compose's replayed handwriting trigger).
+doc	platform_text_input	PlatformTextInputMethodRequest	state	The editor's state.
 doc	window::application	WindowRequest	state	Its state (the one its `Window` was given last).
 doc	permissions		status	Whether the app holds it.
 doc	permissions	PermissionState	status	Its status now (a state: what reads it is told when it changes).
 doc	permissions	Permissions	status	Whether the app holds `permission` (Android's `checkSelfPermission`, with why not).
 doc	platform		status	Whether it is shown.
 doc	layout::window_insets_rulers	WindowInsetsRulers	status_bars	The status bars (Compose's `StatusBars`).
+doc	platform	SystemInsets	status_bars_ignoring_visibility	What each kind would cover shown (Android's `getInsetsIgnoringVisibility`; the keyboard has none): none, what it covers now.
+doc	platform	SystemInsets	status_bars_visible	Whether each kind is shown (Android's `isVisible`): one hidden covers nothing now (its insets above are none), though it would cover what its `*_ignoring_visibility` says. Shown unless told otherwise; the waterfall is shown when it covers something.
+doc	strings	Strings	step	(stage 16 C2) A stepper's step (KotStep), said for its indicator, and its state.
 doc	text_input		stop_input	Input stops (Compose's `stopInput`).
 doc	text_input	TextInputService	stop_input	Closes `session` if it is open (Compose's `stopInput`): the platform hides its input method.
 doc	draw::graphics_layer	GraphicsLayer	stretch	Stretches it as Android's EdgeEffect stretches the RenderNode it draws into (RenderNode.stretch, @hide on Android, which foundation's stretch overscroll reaches through EdgeEffect.draw): `vecX` and `vecY` (each a fraction of its size, -1 to 1: positive pulled from the left or top, negative from the right or bottom) added to its stretch so far (`StretchEffect.mergeWith`: the stretches of a frame's edges add up), at most `maxStretchAmountX` and `y` px each way. The renderer warps it as hwui does when it is drawn (`GraphicsContext.pushStretchLayer`). True, as RenderNode's.\n\nPanics, as RenderNode throws IllegalArgumentException, for a vector that isn't finite or a most that isn't more than 0.
+doc	draw::graphics_layer	GraphicsLayerProperties	stretch	Its stretch overscroll (none unless set).
 doc	draw::graphics_layer	GraphicsLayer	stretch_effect	Its stretch (none unless `stretch` set one).
 doc	host	KompozHost	strings	The framework's texts as last set.
 doc	graphics_context		stroke_round_rect	A rounded rect's outline, `width` px wide.
@@ -2065,6 +2167,7 @@ doc	layout::subcompose	SubcomposeMeasureScope	subcompose	Composes `content` into
 doc	layout::subcompose	SubcomposeMeasureScope	subcompose_shared	`subcompose` with content kept by its instance: the same `Rc` is the same content, not composed again for itself (as Compose compares a lambda by its instance: a lazy layout's item content, kept by its key).
 doc	semantics::node	SemanticsNode	subtree	It and every node below it in this tree, depth first.
 doc	semantics::sort	SemanticsNode	subtree_sorted_by_geometry_grouping	The nodes of `list` and below, in reading order (Compose's `subtreeSortedByGeometryGrouping`): the visible traversal groups and screen-reader-focusable containers, each group's descendants right after it.
+doc	strings	Strings	success	A toast's type, said for its icon (Toaster).
 doc	layout::window_insets_rulers	WindowInsetsRulers	system_bars	The status bars, the navigation bars and the caption bar (Compose's `SystemBars`).
 doc	platform		system_bars_appearance	Dark icons over light system bars (true) or light icons over dark ones.
 doc	host	KompozHost	system_gesture_exclusion	Where the system's edge swipes are kept off (`systemGestureExclusion`), px in the window, as of the last layout: the platform is told them as they change.
@@ -2089,11 +2192,19 @@ doc	clipboard	ClipItem	text	Its text (Android's `Item.getText`): its plain text,
 doc	draganddrop	DragAndDropEvent	text	What it carries as text, once known (empty before).
 doc	draganddrop	DragAndDropTransferData	text	What it carries as text: its items' text (a line between each), else its URIs (`ClipEntry.coerceToText`: a file manager's drop).
 doc	platform_text_input		text	Its text.
+doc	platform_text_layout	PlatformTextLayout	text	The text the offsets are of.
+doc	platform_text_input	PlatformTextInputMethodRequest	text_clipping_rect_in_root	What shows of the text, in the root, if laid out.
+doc	platform_text_input	PlatformTextInputMethodRequest	text_field_rect_in_root	The field, in the root, if laid out.
 doc	host	KompozHost	text_input	Text typed (a keyboard's, or an input method's commit), put in place of the composition or the selection of the editor whose session is open (Compose's CommitTextCommand); false if none is.
 doc	platform		text_input	Shows (or shows again) or hides the keyboard or input method for the focused field, over `area`.
 doc	platform		text_input_changed	The app changed the focused field's text itself: the input method synced again.
 doc	host	KompozHost	text_input_service	The focused editor's input sessions (LocalTextInputService).
 doc	platform		text_input_updated	The focused field's state changed outside the input method, `restart` saying whether the input method starts over with it (Android's `restartInput`: the field's content changed under it, as Compose's Android sessions decide — not a key the input method sent, nor typing the field's processor already had) or only hears where the selection and composition are now (`updateSelection`). By default `textInputChanged` (a platform whose input method rereads the field either way).
+doc	semantics::accessibility	AccessibilityNode	text_layout	Where its text's characters and lines are (Compose's `GetTextLayoutResult`, read as the tree is made): a text's or a field's own layout, what a screen reader's character and line extents and hit tests are of. Its text is what is shown (a field's `value`, a text's text); the focused field's is its input session's (where its text is exactly, its decoration around it). None where it has no layout of its own (a node merging a text below it).
+doc	platform_text_input	PlatformTextInputMethodRequest	text_layout_result	The editor's text layout, if laid out.
+doc	platform_text_input	PlatformTextInputMethodRequest	text_layout_to_root_transform	What takes the text layout's coordinates to the root's (the window's; Compose's `textFieldToRootTransform`: it moves as the field scrolls), if laid out.
+doc	semantics::accessibility	TreeOptions	text_layouts	Each text's characters' boxes (`AccessibilityNode.textLayout`). A bridge that asks for them as a service wants them (Android's, for EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, as Compose's `addExtraDataToAccessibilityNodeInfo`) leaves them out of the tree it builds after every change, which would otherwise lay every text's characters out again.
+doc	semantics::accessibility	AccessibilityNode	text_selection	A field's selection (its caret where it is collapsed), start then end, in code points of its text as typed (Compose's `textSelectionRange`): the same places in `value` where the field shows what is typed, or hides it a character for a character (a password); none where it isn't a field.
 doc	modifier	Modifier	then	This, then `other` (Compose's `then`): `other`'s elements come after (inside) these.
 doc	modifier	Modifier	then_element	This, then one element.
 doc	window::application	KompozWindow	title	Its title.
@@ -2111,12 +2222,15 @@ param	coordinates	as the lookahead pass laid them out (Compose's `toLookaheadCoo
 doc	back	BackEventCompat	to_navigation_event	The event as navigationevent has it (Kotlin's `toNavigationEvent()`).
 doc	text_input	TextEditState	to_value	It as an editor's value.
 doc	window::fullscreen	WindowFullscreen	toggle	Full screen if it isn't, back if it is.
+doc	semantics::accessibility	AccessibilityNode	toggleable_state	A toggleable's state (on, off, indeterminate), apart from a selection (the web's `aria-checked`, `mixed` for the indeterminate).
+doc	strings	Strings	tooltip_label	A tooltip anchor's long-click action, and a tooltip's pane title (Compose's BasicTooltipStrings).
 doc	draw::graphics_layer	GraphicsLayer	top_left	Where `drawLayer` puts it in its scope.
 doc	input		touch_bounds_expansion	How far past its bounds a stylus hits it (Compose's `touchBoundsExpansion`).
 doc	semantics::node	SemanticsNode	touch_bounds_in_root	The bounds a touch hits it in, in the root (Compose's `touchBoundsInRoot`): a clickable one's (it has an `OnClick` action: Compose's `useMinimumTouchTarget`) grown to the minimum touch target, clipped only by what clips it to that target; another's its bounds, cut.
-doc	platform	ViewConfiguration	touch_slop	Compose's `touchSlop` property (the field's value): how far a pointer moves before it is a drag.
+doc	platform	ViewConfiguration	touch_slop	How far a pointer moves before it is a drag.
 doc	configuration	Configuration	touchscreen	The kind of touchscreen (`TOUCHSCREEN_*`).
 doc	draw::scope	DrawTransform	transform	Through `matrix` (from the drawing's coordinates to the scope's, its top left the origin).
+doc	platform_text_layout	PlatformTextLayout	transform	What takes the text layout's coordinates to the window's (Compose's `textFieldToRootTransform`).
 doc	layout::coordinates	LayoutCoordinates	transform_from	Sets `matrix` to the transform from `source`'s coordinates to these (Compose's `transformFrom`).
 doc	layout::coordinates	LayoutCoordinates	transform_to_root	Sets `matrix` to the transform from these to the root's.
 doc	draw::canvas	Canvas	translate	Each transform goes before what is there (what is drawn next goes through it first).
@@ -2124,6 +2238,7 @@ doc	draw::scope	ContentDrawScope	translate	What `block` draws, its content too, 
 doc	draw::scope	DrawScope	translate	What `block` draws, its content too, moved by (`left`, `top`) (Compose's translate).
 doc	draw::scope	ContentDrawScope	translate_with	`translate` with every parameter, for plain code.
 doc	draw::scope	DrawScope	translate_with	`translate` with every parameter, for plain code.
+doc	graphics_context	LayerTransform	translation_x	Px.
 doc	layout::layer	GraphicsLayerScope	translation_x	Moved by this many px, after scaling and turning.
 doc	modifier::node	NodeCx	traverse_ancestors	Visits the `TraversableNode`s with `key` above this one, nearest first, until `visit` says to stop (Compose's `traverseAncestors`).
 doc	modifier::node	NodeCx	traverse_children	The nearest `TraversableNode`s with `key` below this one (Compose's `traverseChildren`).
@@ -2137,6 +2252,7 @@ doc	strings	Strings	turkish	Turkish's.
 doc	input::key	Key	typed_code_point	The character it types on a US keyboard (shifted or not), 0 for none: what a key event without the platform's character carries.
 doc	configuration	Configuration	ui_mode	The device's mode, its type and its night part (`UI_MODE_TYPE_*` | `UI_MODE_NIGHT_*`).
 doc	semantics::node	SemanticsNode	unclipped_bounds_in_root	Its bounds in the root, not cut (Compose's `unclippedBoundsInRoot`).
+doc	platform_text_input	PlatformTextInputMethodRequest	unclipped_text_offset_in_root	Where the text's layout's top left is in the root (it moves as the field scrolls), if laid out.
 doc	semantics::uncovered	SemanticsNode	uncovered_nodes	The nodes of the unmerged tree below this window's root (it, taken as the root of its window, included) that show (Compose's Android `getAllUncoveredSemanticsNodesToIntObjectMap`), by id, each with the part of its touch bounds in the root (rounded to whole pixels) that nothing drawn over it covers (the box around it).\n\nEach node's children are looked at from the one drawn last (on top, `zIndex` counted) to the first; a node that tells accessibility something (Compose's `isImportantForAccessibility`: not hidden nor transparent, merging its descendants or with a property important for accessibility — a click, a text, a container…) covers its touch bounds for the nodes looked at after it (its siblings below it, and what is in them). A node whose touch bounds have nothing uncovered left is left out, and everything in it; so is one not placed. A node that tells nothing (a plain `Box`, a background) covers nothing. A fake node (a merging node's role or description) is kept with its parent's bounds while anything is uncovered.
 doc	modifier::node	NodeCx	undelegate	Takes a delegate back (Compose's `undelegate`): detached if it was attached, its kinds no longer this node's.
 doc	modifier::node_base		undelegate	(stage 16) Takes back a delegate `delegate` gave (Compose's `DelegatingNode.undelegate`): detached if it was attached. Panics if `node` isn't one of its delegates.
@@ -2171,6 +2287,8 @@ doc	clipboard		uris_in_uri_list	The URIs of a `text/uri-list` (RFC 2483): its li
 doc	user_dirs		user_directory	Where the user's `dir` folder is, as the system says (module docs); none where it names none. Read anew each time (the user may move them).
 doc	user_dirs		user_directory_path	`userDirectory` as a path (one that isn't UTF-8 kept as it is).
 doc	clipboard	ClipItem	value	The value it holds as `mimeType` (its own; none if it is read), the type as it has it.
+doc	platform_text_input	PlatformTextInputMethodRequest	value	The editor's value now (read in a snapshot).
+doc	semantics::accessibility	AccessibilityNode	value	A field's text.
 doc	configuration	Configuration	values	What it holds now.
 doc	tooling::preview		values	The values, in order (Compose's `values`, a `Sequence` there).
 doc	tooling::preview	CollectionPreviewParameterProvider	values	The collection's values, in order (Compose's `override val values`, a member of the class itself).
@@ -2180,6 +2298,8 @@ doc	draw::painter		vector_drawn_into	The id of the vector a painter drew into `b
 doc	window::application	WindowRegistry	version	Bumped as a request comes, goes or changes.
 doc	window::application	WindowRequest	version	Bumped as its properties change.
 doc	alignment	BiasAlignment	vertical	Compose's `BiasAlignment.Vertical(bias)`.
+doc	semantics::accessibility	AccessibilityNode	vertical_scroll	How far it has scrolled up and down (Compose's `verticalScrollAxisRange`), where it says.
+doc	strings	Strings	video_player_unavailable	Why a video player plays nothing where its platform has no playback engine (the error its media opens with, a phrase the app may put after its own words: "Couldn't play: …").
 doc	input::suspending	PointerInputScope	view_configuration	The gesture thresholds where the node was composed (LocalViewConfiguration), read when asked.
 doc	host	KompozHost	view_model_store_owner	The app's ViewModel store owner (CMP's `DefaultArchitectureComponentsOwner`): what `LocalViewModelStoreOwner` gives outside a navigation entry; its ViewModels are cleared as the app is destroyed.
 doc	display_list	DisplayFrame	viewport	Its size (px).
@@ -2195,10 +2315,14 @@ doc	host	KompozHost	wants_frame	Of the next frame's work, what it has to show: s
 doc	platform		watch_clipboard	(stage 19) Follows the system's clipboard (`watching`) or no longer: while it does, each change of its content is told with `primaryClipChanged` (the app core's `ClipboardChanged` event). Told as the first listener comes and the last goes (`Clipboard.addPrimaryClipChangedListener`).
 doc	platform	Clipboard	watch_support	(stage 19) How the platform tells the clipboard's changes: always, only while the app has the focus, or not at all.
 doc	layout::window_insets_rulers	WindowInsetsRulers	waterfall	A waterfall display's curved edges (Compose's `Waterfall`).
+doc	strings	Strings	web_view_unavailable	What a WebView shows where its platform has no engine to show pages with.
+doc	platform	ViewConfiguration	wheel_scroll_amount	What a mouse wheel's notch scrolls (Windows' "lines to scroll at a time").
 doc	permissions		when_app_resumes	`f` called the next time the app is resumed (its lifecycle `RESUMED`: back from another app, from the system's settings): what a platform that can't tell when its settings page closes answers with.
 param	f	called the next time the app is resumed (its lifecycle `RESUMED`: back from another app, from the system's settings): what a platform that can't tell when its settings page closes answers with
 doc	input		when_node_released	Runs `f` once the node being called is no longer borrowed (now, if no node is being called): what a node's pointer, key or focus callback sets off that runs user code (a click's `onClick`) or calls back into the node.
 doc	host	KompozHost	wide_color_gamut	Whether the tree asks for a window in a wide gamut (the last `windowColorMode` laid out).
+doc	configuration	DisplayMetrics	width_pixels	The window's size, px.
+doc	configuration	WindowFacts	width_px	The window's size, px.
 doc	window::application	FrameWindowScope	window	The window (Compose Desktop's `window`, an AWT KompozWindow there).
 doc	window::application	SingleWindowApplicationScope	window	The window (Compose Desktop's `window`).
 doc	activity_window	Modifier	window_color_mode	The colors the window shows while the layout is in the tree (Android's `Window.colorMode`): `android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT` for Display P3, where the display and the platform show it (a photo viewer's: a Display P3 photo's colors past sRGB's are clipped otherwise); sRGB content looks the same. sRGB again after it. Its frames are drawn in half floats and encoded whole, so a screen that shows no photos does without it.

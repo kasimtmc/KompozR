@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_navigation's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_navigation
@@ -197,6 +197,7 @@ item	buildWith	build_with	Method	builder	NavDestinationBuilder		Value	NavDestina
 param	destination	destination	NavDestination	none		0
 item	builder	builder	Function	options	NavOptions		None	NavOptionsBuilderBase	
 item	childHierarchy	child_hierarchy	Method	destination	NavGraph		Ref	Vec<NavDestination>	
+field	className	class_name	destination	NavDestinationKind	&'static str
 item	clear	clear	Method	destination	NavGraph		Ref	()	
 item	clear	clear	Method	entry		NavViewModelStoreProvider	Ref	()	
 param	key	key	&str	none		0
@@ -302,12 +303,15 @@ param	save_state	saveState	bool	none		0
 item	encode	encode	Function	uri			None	String	
 param	s	s	&str	none		0
 param	allow	allow	Option<&str>	none		0
+field	enterTransition	enter_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationEnterTransition>
 item	enterTransition	enter_transition	Function	compose::host	DefaultNavTransitions		None	EnterTransition	
 param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
 item	entries	entries	Function	nav_type		NavEnum	None	&'static [Self]	
+field	exitTransition	exit_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationExitTransition>
 item	exitTransition	exit_transition	Function	compose::host	DefaultNavTransitions		None	ExitTransition	
 param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
 item	extra	extra	Method	destination	NavDestination		Ref	Option<Rc<T>>	TURBOFISH
+field	extra	extra	destination	NavDestinationKind	Option<Rc<dyn Any>>
 item	findDestination	find_destination	Method	controller	NavController		Ref	Option<NavDestination>	
 param	route	route	&str	none		0
 item	findDestinationId	find_destination_id	Method	controller	NavController		Ref	Option<NavDestination>	
@@ -331,6 +335,7 @@ item	findNodeSearching	find_node_searching	Method	destination	NavGraph		Ref	Opti
 param	route	route	&str	none		0
 param	search_parents	searchParents	bool	none		0
 item	findStartDestination	find_start_destination	Method	destination	NavGraph		Ref	NavDestination	
+field	floatingWindow	floating_window	destination	NavDestinationKind	bool
 item	fromAction	from_action	Function	deep_link	NavDeepLinkBuilder		None	Self	
 param	action	action	impl Into<String>	none		0
 item	fromAction	from_action	Function	deep_link	NavDeepLinkRequestBuilder		None	Self	
@@ -788,8 +793,10 @@ item	popBackStack	pop_back_stack	Method	navigator		Navigator	Ref	bool
 item	popBackStackTo	pop_back_stack_to	Method	navigator		Navigator	Ref	()	
 param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
 param	saved_state	savedState	bool	none		0
+field	popEnterTransition	pop_enter_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationEnterTransition>
 item	popEnterTransition	pop_enter_transition	Function	compose::host	DefaultNavTransitions		None	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>	
 param	enter_transition	enterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>	none		0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+field	popExitTransition	pop_exit_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationExitTransition>
 item	popExitTransition	pop_exit_transition	Function	compose::host	DefaultNavTransitions		None	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>	
 param	exit_transition	exitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>	none		0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
 item	popUpTo	pop_up_to	Method	options	NavOptionsBuilder		RefMut	()	
@@ -1015,12 +1022,14 @@ item	shouldLaunchSingleTop	should_launch_single_top	Method	options	NavOptions		R
 item	shouldPopUpToSaveState	should_pop_up_to_save_state	Method	options	NavOptions		Ref	bool	
 item	shouldRestoreState	should_restore_state	Method	options	NavOptions		Ref	bool	
 item	simpleName	simple_name	Method	serialization	RouteClass		Ref	&'static str	
+field	sizeTransform	size_transform	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationSizeTransform>
 item	sizeTransform	size_transform	Function	compose::host	DefaultNavTransitions		None	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	
 item	startDestDisplayName	start_dest_display_name	Method	destination	NavGraph		Ref	String	
 item	startDestinationId	start_destination_id	Method	destination	NavGraph		Ref	i32	
 item	startDestinationRoute	start_destination_route	Method	destination	NavGraph		Ref	Option<String>	
 item	state	state	Method	navigator		Navigator	Ref	NavigatorState	
 item	state	state	Method	navigator	NavigatorBase		Ref	NavigatorState	
+field	supportingPane	supporting_pane	destination	NavDestinationKind	bool
 item	toNavValue	to_nav_value	Method	serialization		RouteValue	Ref	Option<Box<dyn Any>>	
 item	toRoute	to_route	Method	entry	NavBackStackEntry		Ref	T	TURBOFISH
 item	toRoute	to_route	Method	serialization		SavedStateHandleRoutes	Ref	T	TURBOFISH
@@ -1048,6 +1057,7 @@ item	viewModelStore	view_model_store	Method	entry	NavBackStackEntry		Ref	ViewMod
 item	viewModelStoreProvider	view_model_store_provider	Method	controller	NavController		Ref	Option<Rc<dyn NavViewModelStoreProvider>>	
 item	viewModelStoreProvider	view_model_store_provider	Method	entry	NavBackStackEntry		Ref	Option<Rc<dyn NavViewModelStoreProvider>>	
 item	visibleEntries	visible_entries	Method	controller	NavController		Ref	StateFlow<Vec<NavBackStackEntry>>	
+field	visibleEntry	visible_entry	compose::host	NavBackStackEntryInfo	Option<NavBackStackEntry>
 item	webAddress	web_address	Function	app_link			None	String	
 param	page	page	&str	none		0
 param	link	link	&str	none		0

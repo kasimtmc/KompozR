@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_graphics's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_graphics
@@ -11,8 +11,64 @@ item	ARGB8888	ARGB8888	Value	external::drm			None	u32	REACHABLE
 item	Absolute	Absolute	Variant	colorspace	RenderIntent		None	RenderIntent	REACHABLE
 item	AbsoluteCut	AbsoluteCut	Variant	shape	CornerBasedShape		None	CornerBasedShape	REACHABLE
 param	0	0	AbsoluteCutCornerShape	none		0
+item	AbsoluteCutCornerShape	AbsoluteCutCornerShape	Function	shape			None	AbsoluteCutCornerShape	REACHABLE
+param	corner	corner	impl Into<CornerSize>	none		0
+item	AbsoluteCutCornerShape	absolute_cut_corner_shape_dp	Function	shape			None	AbsoluteCutCornerShape	NAMED|REACHABLE
+param	top_left	topLeft	Dp	rust	Dp(0.0)	0
+param	top_right	topRight	Dp	rust	Dp(0.0)	0
+param	bottom_right	bottomRight	Dp	rust	Dp(0.0)	0
+param	bottom_left	bottomLeft	Dp	rust	Dp(0.0)	0
+item	AbsoluteCutCornerShape	absolute_cut_corner_shape_of_corners	Function	shape			None	AbsoluteCutCornerShape	REACHABLE
+param	top_left	topLeft	CornerSize	none		0
+param	top_right	topRight	CornerSize	none		0
+param	bottom_right	bottomRight	CornerSize	none		0
+param	bottom_left	bottomLeft	CornerSize	none		0
+item	AbsoluteCutCornerShape	absolute_cut_corner_shape_of_percent	Function	shape			None	AbsoluteCutCornerShape	REACHABLE
+param	percent	percent	i32	none		0
+item	AbsoluteCutCornerShape	absolute_cut_corner_shape_of_px	Function	shape			None	AbsoluteCutCornerShape	REACHABLE
+param	size	size	f32	none		0
+item	AbsoluteCutCornerShape	absolute_cut_corner_shape_of_size	Function	shape			None	AbsoluteCutCornerShape	REACHABLE
+param	size	size	Dp	none		0
+item	AbsoluteCutCornerShape	absolute_cut_corner_shape_percent	Function	shape			None	AbsoluteCutCornerShape	NAMED|REACHABLE
+param	top_left_percent	topLeftPercent	i32	rust	0	0
+param	top_right_percent	topRightPercent	i32	rust	0	0
+param	bottom_right_percent	bottomRightPercent	i32	rust	0	0
+param	bottom_left_percent	bottomLeftPercent	i32	rust	0	0
+item	AbsoluteCutCornerShape	absolute_cut_corner_shape_px	Function	shape			None	AbsoluteCutCornerShape	NAMED|REACHABLE
+param	top_left	topLeft	f32	rust	0.0	0
+param	top_right	topRight	f32	rust	0.0	0
+param	bottom_right	bottomRight	f32	rust	0.0	0
+param	bottom_left	bottomLeft	f32	rust	0.0	0
 item	AbsoluteRounded	AbsoluteRounded	Variant	shape	CornerBasedShape		None	CornerBasedShape	REACHABLE
 param	0	0	AbsoluteRoundedCornerShape	none		0
+item	AbsoluteRoundedCornerShape	AbsoluteRoundedCornerShape	Function	shape			None	AbsoluteRoundedCornerShape	REACHABLE
+param	corner	corner	impl Into<CornerSize>	none		0
+item	AbsoluteRoundedCornerShape	absolute_rounded_corner_shape_dp	Function	shape			None	AbsoluteRoundedCornerShape	NAMED|REACHABLE
+param	top_left	topLeft	Dp	rust	Dp(0.0)	0
+param	top_right	topRight	Dp	rust	Dp(0.0)	0
+param	bottom_right	bottomRight	Dp	rust	Dp(0.0)	0
+param	bottom_left	bottomLeft	Dp	rust	Dp(0.0)	0
+item	AbsoluteRoundedCornerShape	absolute_rounded_corner_shape_of_corners	Function	shape			None	AbsoluteRoundedCornerShape	REACHABLE
+param	top_left	topLeft	CornerSize	none		0
+param	top_right	topRight	CornerSize	none		0
+param	bottom_right	bottomRight	CornerSize	none		0
+param	bottom_left	bottomLeft	CornerSize	none		0
+item	AbsoluteRoundedCornerShape	absolute_rounded_corner_shape_of_percent	Function	shape			None	AbsoluteRoundedCornerShape	REACHABLE
+param	percent	percent	i32	none		0
+item	AbsoluteRoundedCornerShape	absolute_rounded_corner_shape_of_px	Function	shape			None	AbsoluteRoundedCornerShape	REACHABLE
+param	size	size	f32	none		0
+item	AbsoluteRoundedCornerShape	absolute_rounded_corner_shape_of_size	Function	shape			None	AbsoluteRoundedCornerShape	REACHABLE
+param	size	size	Dp	none		0
+item	AbsoluteRoundedCornerShape	absolute_rounded_corner_shape_percent	Function	shape			None	AbsoluteRoundedCornerShape	NAMED|REACHABLE
+param	top_left_percent	topLeftPercent	i32	rust	0	0
+param	top_right_percent	topRightPercent	i32	rust	0	0
+param	bottom_right_percent	bottomRightPercent	i32	rust	0	0
+param	bottom_left_percent	bottomLeftPercent	i32	rust	0	0
+item	AbsoluteRoundedCornerShape	absolute_rounded_corner_shape_px	Function	shape			None	AbsoluteRoundedCornerShape	NAMED|REACHABLE
+param	top_left	topLeft	f32	rust	0.0	0
+param	top_right	topRight	f32	rust	0.0	0
+param	bottom_right	bottomRight	f32	rust	0.0	0
+param	bottom_left	bottomLeft	f32	rust	0.0	0
 item	Aces	Aces	Value	colorspace::ColorSpaces			None	Rgb	REACHABLE
 item	Acescg	Acescg	Value	colorspace::ColorSpaces			None	Rgb	REACHABLE
 item	AdobeRgb	AdobeRgb	Value	colorspace::ColorSpaces			None	Rgb	REACHABLE
@@ -174,6 +230,10 @@ param	0	x	f32	none		0
 param	1	y	f32	none		0
 item	CornerSize	CornerSize	Function	shape			None	CornerSize	REACHABLE
 param	size	size	impl Into<CornerSize>	none		0
+item	CornerSize	corner_size_of_percent	Function	shape			None	CornerSize	REACHABLE
+param	percent	percent	i32	none		0
+item	CornerSize	corner_size_of_px	Function	shape			None	CornerSize	REACHABLE
+param	size	size	f32	none		0
 item	CounterClockwise	CounterClockwise	Variant	path::path	PathDirection		None	PathDirection	
 item	Crop	Crop	Variant	image::content_scale	ContentScale		None	ContentScale	
 item	Cubic	Cubic	Function	material_shapes::cubic			None	Cubic	
@@ -205,6 +265,34 @@ item	Custom	Custom	Variant	image::content_scale	ContentScale		None	ContentScale
 param	0	0	Arc<dyn ComputeScaleFactor>	none		0
 item	Cut	Cut	Variant	shape	CornerBasedShape		None	CornerBasedShape	REACHABLE
 param	0	0	CutCornerShape	none		0
+item	CutCornerShape	CutCornerShape	Function	shape			None	CutCornerShape	REACHABLE
+param	corner	corner	impl Into<CornerSize>	none		0
+item	CutCornerShape	cut_corner_shape_dp	Function	shape			None	CutCornerShape	NAMED|REACHABLE
+param	top_start	topStart	Dp	rust	Dp(0.0)	0
+param	top_end	topEnd	Dp	rust	Dp(0.0)	0
+param	bottom_end	bottomEnd	Dp	rust	Dp(0.0)	0
+param	bottom_start	bottomStart	Dp	rust	Dp(0.0)	0
+item	CutCornerShape	cut_corner_shape_of_corners	Function	shape			None	CutCornerShape	REACHABLE
+param	top_start	topStart	CornerSize	none		0
+param	top_end	topEnd	CornerSize	none		0
+param	bottom_end	bottomEnd	CornerSize	none		0
+param	bottom_start	bottomStart	CornerSize	none		0
+item	CutCornerShape	cut_corner_shape_of_percent	Function	shape			None	CutCornerShape	REACHABLE
+param	percent	percent	i32	none		0
+item	CutCornerShape	cut_corner_shape_of_px	Function	shape			None	CutCornerShape	REACHABLE
+param	size	size	f32	none		0
+item	CutCornerShape	cut_corner_shape_of_size	Function	shape			None	CutCornerShape	REACHABLE
+param	size	size	Dp	none		0
+item	CutCornerShape	cut_corner_shape_percent	Function	shape			None	CutCornerShape	NAMED|REACHABLE
+param	top_start_percent	topStartPercent	i32	rust	0	0
+param	top_end_percent	topEndPercent	i32	rust	0	0
+param	bottom_end_percent	bottomEndPercent	i32	rust	0	0
+param	bottom_start_percent	bottomStartPercent	i32	rust	0	0
+item	CutCornerShape	cut_corner_shape_px	Function	shape			None	CutCornerShape	NAMED|REACHABLE
+param	top_start	topStart	f32	rust	0.0	0
+param	top_end	topEnd	f32	rust	0.0	0
+param	bottom_end	bottomEnd	f32	rust	0.0	0
+param	bottom_start	bottomStart	f32	rust	0.0	0
 item	Cyan	Cyan	Constant	color	Color		None	Color	REACHABLE
 item	D3D11Texture	D3D11Texture	Variant	external	ExternalBuffer		None	ExternalBuffer	REACHABLE
 param	handle	handle	NativeHandle	none		0
@@ -636,6 +724,34 @@ item	Rounded	Rounded	Variant	path::outline	Outline		None	Outline
 param	0	0	RoundRect	none		0
 item	Rounded	Rounded	Variant	shape	CornerBasedShape		None	CornerBasedShape	REACHABLE
 param	0	0	RoundedCornerShape	none		0
+item	RoundedCornerShape	RoundedCornerShape	Function	shape			None	RoundedCornerShape	REACHABLE
+param	corner	corner	impl Into<CornerSize>	none		0
+item	RoundedCornerShape	rounded_corner_shape_dp	Function	shape			None	RoundedCornerShape	NAMED|REACHABLE
+param	top_start	topStart	Dp	rust	Dp(0.0)	0
+param	top_end	topEnd	Dp	rust	Dp(0.0)	0
+param	bottom_end	bottomEnd	Dp	rust	Dp(0.0)	0
+param	bottom_start	bottomStart	Dp	rust	Dp(0.0)	0
+item	RoundedCornerShape	rounded_corner_shape_of_corners	Function	shape			None	RoundedCornerShape	REACHABLE
+param	top_start	topStart	CornerSize	none		0
+param	top_end	topEnd	CornerSize	none		0
+param	bottom_end	bottomEnd	CornerSize	none		0
+param	bottom_start	bottomStart	CornerSize	none		0
+item	RoundedCornerShape	rounded_corner_shape_of_percent	Function	shape			None	RoundedCornerShape	REACHABLE
+param	percent	percent	i32	none		0
+item	RoundedCornerShape	rounded_corner_shape_of_px	Function	shape			None	RoundedCornerShape	REACHABLE
+param	size	size	f32	none		0
+item	RoundedCornerShape	rounded_corner_shape_of_size	Function	shape			None	RoundedCornerShape	REACHABLE
+param	size	size	Dp	none		0
+item	RoundedCornerShape	rounded_corner_shape_percent	Function	shape			None	RoundedCornerShape	NAMED|REACHABLE
+param	top_start_percent	topStartPercent	i32	rust	0	0
+param	top_end_percent	topEndPercent	i32	rust	0	0
+param	bottom_end_percent	bottomEndPercent	i32	rust	0	0
+param	bottom_start_percent	bottomStartPercent	i32	rust	0	0
+item	RoundedCornerShape	rounded_corner_shape_px	Function	shape			None	RoundedCornerShape	NAMED|REACHABLE
+param	top_start	topStart	f32	rust	0.0	0
+param	top_end	topEnd	f32	rust	0.0	0
+param	bottom_end	bottomEnd	f32	rust	0.0	0
+param	bottom_start	bottomStart	f32	rust	0.0	0
 item	Rtl	Rtl	Variant	unit	LayoutDirection		None	LayoutDirection	REACHABLE
 item	SLog3	SLog3	Variant	colorimetry	LogCurve		None	LogCurve	REACHABLE
 item	SRGB_TO_XYZ	SRGB_TO_XYZ	Value	material_color::utils::color_utils			None	[[f64; 3]; 3]	REACHABLE
@@ -769,6 +885,11 @@ item	Zero	Zero	Constant	shape	CornerSize		None	CornerSize	REACHABLE
 item	Zero	Zero	Constant	unit	DpOffset		None	DpOffset	REACHABLE
 item	Zero	Zero	Constant	unit	DpSize		None	DpSize	REACHABLE
 item	ZeroCornerSize	ZeroCornerSize	Value	shape			None	CornerSize	REACHABLE
+field	a	a	colorspace	TransferParameters	f64
+field	a	a	material_color::quantize	PointProviderLab	f64
+field	a1	a1	material_color::palettes::core_palette	CorePalette	TonalPalette
+field	a2	a2	material_color::palettes::core_palette	CorePalette	TonalPalette
+field	a3	a3	material_color::palettes::core_palette	CorePalette	TonalPalette
 item	accent1	accent1	Property	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette		Ref	[Color; 13]	
 item	accent2	accent2	Property	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette		Ref	[Color; 13]	
 item	accent3	accent3	Property	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette		Ref	[Color; 13]	
@@ -840,9 +961,13 @@ item	affine	affine	Method	projective	Projective		Ref	bool	REACHABLE
 item	all	all	Function	material_shapes	MaterialShapes		None	&'static [(&'static str, fn() -> &'static RoundedPolygon)]	REACHABLE
 item	allColors	all_colors	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	Vec<DynamicColor>	
 item	allColors	all_colors	Method	material_color::wallpaper	WallpaperColors		Ref	&[(u32, u32)]	REACHABLE
+field	allowAnimation	allow_animation	image::sample	ImageRequestSize	bool
+field	allowHdr	allow_hdr	image::sample	ImageRequestSize	bool
 item	alpha	alpha	Method	color	Color		Value	f32	CONST|REACHABLE
+field	alpha	alpha	shadow	Shadow	f32
 item	alphaFromArgb	alpha_from_argb	Function	material_color::utils::color_utils			None	i32	REACHABLE
 param	argb	argb	u32	none		0
+field	alternativeImagePrimaries	alternative_image_primaries	image::gainmap	Gainmap	Option<GainmapPrimaries>
 item	alternativeImagePrimaries	alternative_image_primaries	Method	image::gainmap	Gainmap		Ref	Option<GainmapPrimaries>	
 item	analogousColors	analogous_colors	Method	material_color::temperature	TemperatureCache		Ref	Vec<Hct>	REACHABLE
 item	analogousColorsWith	analogous_colors_with	Method	material_color::temperature	TemperatureCache		Ref	Vec<Hct>	REACHABLE
@@ -852,6 +977,7 @@ item	anchor0X	anchor0_x	Method	material_shapes::cubic	Cubic		Ref	f32
 item	anchor0Y	anchor0_y	Method	material_shapes::cubic	Cubic		Ref	f32	
 item	anchor1X	anchor1_x	Method	material_shapes::cubic	Cubic		Ref	f32	
 item	anchor1Y	anchor1_y	Method	material_shapes::cubic	Cubic		Ref	f32	
+field	androidHardwareBuffers	android_hardware_buffers	external	ExternalImports	bool
 item	animatedColor	animated_color	Function	color			None	Color	REACHABLE
 param	from	from	Color	none		0
 param	to	to	Color	none		0
@@ -930,6 +1056,9 @@ param	t	t	f32	none		0
 item	autoMirror	auto_mirror	Method	vector::image_vector	ImageVector		Ref	bool	
 item	aw	aw	Method	material_color::hct::viewing_conditions	ViewingConditions		Ref	f64	
 item	axisAligned	axis_aligned	Method	projective	Projective		Ref	bool	REACHABLE
+field	b	b	colorspace	TransferParameters	f64
+field	b	b	material_color::quantize	PointProviderLab	f64
+field	background	background	material_color::dynamiccolor	DynamicColor	Option<SchemeFn<Option<DynamicColor>>>
 item	background	background	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	f	f	impl Fn(&DynamicScheme) -> Option<DynamicColor> + Send + Sync + 'static	none		0	Fn	1	&DynamicScheme	Option<DynamicColor>		0	0
 item	background	background	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
@@ -940,7 +1069,9 @@ item	blend	blend	Function	brush			None	Color	REACHABLE
 param	source	source	Color	none		0
 param	destination	destination	Color	none		0
 param	mode	mode	BlendMode	none		0
+field	blendMode	blend_mode	brush	CompositeShaderBrush	BlendMode
 item	blendMode	blend_mode	Method	brush	Shader		Ref	BlendMode	REACHABLE
+field	blendMode	blend_mode	shadow	Shadow	BlendMode
 item	blue	blue	Method	color	Color		Value	f32	CONST|REACHABLE
 item	blue	blue	Property	colorimetry	HdrMetadata		Ref	(f32, f32)	REACHABLE
 item	blueFromArgb	blue_from_argb	Function	material_color::utils::color_utils			None	i32	REACHABLE
@@ -950,6 +1081,7 @@ param	render_effect	renderEffect	Option<&RenderEffect>	none		0
 param	radius_x	radiusX	f32	none		0
 param	radius_y	radiusY	f32	none		0
 param	edge_treatment	edgeTreatment	TileMode	none		0
+field	blurRadius	blur_radius	shadow	Shadow	f32
 item	bottom	bottom	Property	geometry	IntRect		Ref	i32	REACHABLE
 item	bottom	bottom	Property	geometry	Rect		Ref	f32	REACHABLE
 item	bottom	bottom	Property	geometry	RoundRect		Ref	f32	REACHABLE
@@ -964,8 +1096,14 @@ item	bottomStart	bottom_start	Method	shape	CornerBasedShape		Ref	&CornerSize	REA
 item	boundingRect	bounding_rect	Method	geometry	RoundRect		Ref	Rect	REACHABLE
 item	bounds	bounds	Method	brush	Vertices		Ref	Rect	REACHABLE
 item	bounds	bounds	Method	path::outline	Outline		Ref	Rect	
+field	brush	brush	brush	BorderStroke	Brush
+field	brush	brush	shadow	Shadow	Option<Brush>
 item	bstar	bstar	Method	material_color::hct::cam16	Cam16		Ref	f64	
 item	bt1886	bt1886	Method	colorimetry	SdrCurve		Value	bool	CONST|REACHABLE
+field	buffer	buffer	external	ExternalImage	&'a ExternalBuffer
+field	buffer	buffer	image::bitmap	PixelMap	Vec<u32>
+field	bufferId	buffer_id	external	ExternalImage	Option<u64>
+field	bufferOffset	buffer_offset	image::bitmap	PixelMap	usize
 item	build	build	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	DynamicColor	REACHABLE
 item	build	build	Method	vector::image_vector	ImageVectorBuilder		RefMut	ImageVector	
 item	buildConcaveCorner	build_concave_corner	Function	material_shapes::features	Feature		None	Feature	
@@ -979,6 +1117,7 @@ param	cubics	cubics	Vec<Cubic>	none		0
 item	builder	builder	Function	material_color::dynamiccolor	DynamicColor		None	DynamicColorBuilder	REACHABLE
 param	name	name	impl Into<Cow<'static, str>>	none		0
 item	byteCount	byte_count	Method	image::animation	ImageAnimation		Ref	usize	
+field	c	c	colorspace	TransferParameters	f64
 item	c	c	Method	material_color::hct::viewing_conditions	ViewingConditions		Ref	f64	
 item	cacheBitmapConfig	cache_bitmap_config	Method	vector::image_vector	ImageVector		Ref	ImageBitmapConfig	
 param	color_filter	colorFilter	Option<&ColorFilter>	none		0
@@ -999,6 +1138,10 @@ param	tone	tone	f64	none		0
 item	canMorph	can_morph	Function	vector::node			None	bool	
 param	start	start	&[PathNode]	none		0
 param	stop	stop	&[PathNode]	none		0
+field	cap	cap	draw_style	Stroke	StrokeCap
+field	cap	cap	path::stroke	PathStroke	StrokeCap
+field	center	center	brush	RadialGradient	Offset
+field	center	center	brush	SweepGradient	Offset
 item	center	center	Method	geometry	IntRect		Value	IntOffset	REACHABLE
 item	center	center	Method	geometry	IntSize		Value	IntOffset	REACHABLE
 item	center	center	Method	geometry	Rect		Value	Offset	REACHABLE
@@ -1012,6 +1155,9 @@ item	chainPathEffect	chain_path_effect	Function	path::effect	PathEffect		None	Pa
 param	outer	outer	&PathEffect	none		0
 param	inner	inner	&PathEffect	none		0
 item	changes	changes	Method	image::exif	ExifOrientation		Value	bool	CONST
+field	channelBytes	channel_bytes	external	CudaTarget	u32
+field	channels	channels	external	CudaTarget	u32
+field	children	children	vector::image_vector	VectorGroup	Vec<VectorNode>
 item	chop	chop	Method	path::curves	Conic		Ref	[Conic; 2]	
 item	chopAt	chop_at	Method	path::curves	Conic		Ref	Option<[Conic; 2]>	
 param	t	t	f32	none		0
@@ -1021,6 +1167,7 @@ param	pow2	pow2	u32	none		0
 item	chroma	chroma	Method	material_color::hct	Hct		Ref	f64	REACHABLE
 item	chroma	chroma	Method	material_color::hct::cam16	Cam16		Ref	f64	
 item	chroma	chroma	Method	material_color::palettes	TonalPalette		Ref	f64	REACHABLE
+field	chromaMultiplier	chroma_multiplier	material_color::dynamiccolor	DynamicColor	Option<SchemeFn<f64>>
 item	chromaMultiplier	chroma_multiplier	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	f	f	impl Fn(&DynamicScheme) -> f64 + Send + Sync + 'static	none		0	Fn	1	&DynamicScheme	f64		0	0
 item	chromaShift	chroma_shift	Method	external	PlanarFormat		Value	(u32, u32)	CONST|REACHABLE
@@ -1050,8 +1197,10 @@ param	input	input	i32	none		0
 item	clear	clear	Method	path::interval_tree	IntervalTree		RefMut	()	
 item	clear	clear	Method	vector::parser	PathParser		RefMut	()	
 item	clearGroup	clear_group	Method	vector::image_vector	ImageVectorBuilder		RefMut	&mut ImageVectorBuilder	
+field	clipPathData	clip_path_data	vector::image_vector	VectorGroup	Vec<PathNode>
 item	close	close	Method	path::path	Path		RefMut	()	
 item	close	close	Method	vector::builder	PathBuilder		RefMut	&mut PathBuilder	
+field	closed	closed	path::stroke	Contour	bool
 item	code	code	Method	colorimetry	SdrCurve		Value	u32	CONST|REACHABLE
 item	codeScale	code_scale	Method	external	PlanarFormat		Value	(u32, f32)	REACHABLE
 item	coerceAtLeast	coerce_at_least	Method	unit	Dp		Value	Dp	REACHABLE
@@ -1062,7 +1211,9 @@ item	coerceIn	coerce_in	Method	unit	Dp		Value	Dp	REACHABLE
 param	min	min	Dp	none		0
 param	max	max	Dp	none		0
 item	coldest	coldest	Method	material_color::temperature	TemperatureCache		Ref	Hct	REACHABLE
+field	color	color	brush	ColorStop	Color
 item	color	color	Method	color		ColorArgs	Value	Color	REACHABLE
+field	color	color	shadow	Shadow	Color
 item	colorAt	color_at	Method	brush	Brush		Ref	Color	REACHABLE
 param	p	p	Offset	none		0
 param	area	area	Rect	none		0
@@ -1076,6 +1227,10 @@ param	color_matrix	colorMatrix	ColorMatrix	none		0
 item	colorSpace	color_space	Method	color	Color		Value	&'static dyn ColorSpace	REACHABLE
 item	colorSpace	color_space	Method	image::bitmap	ImageBitmap		Ref	&Rgb	
 item	colorStops	color_stops	Method	brush	Brush		Ref	Vec<ColorStop>	REACHABLE
+field	colorToCount	color_to_count	material_color::quantize	QuantizerResult	Vec<(u32, u32)>
+field	colors	colors	brush	LinearGradient	Vec<Color>
+field	colors	colors	brush	RadialGradient	Vec<Color>
+field	colors	colors	brush	SweepGradient	Vec<Color>
 item	colors	colors	Method	brush	Vertices		Ref	&[u32]	REACHABLE
 item	combine	combine	Function	path::ops	Path		None	Path	
 param	operation	operation	PathOperation	none		0
@@ -1134,6 +1289,7 @@ item	constrainSize	constrain_size	Method	constraints	Constraints		Ref	IntSize	RE
 param	size	size	IntSize	none		0
 item	constrainWidth	constrain_width	Method	constraints	Constraints		Ref	i32	REACHABLE
 param	width	width	i32	none		0
+field	constraint	constraint	material_color::dynamiccolor	ToneDeltaPair	DeltaConstraint
 item	contains	contains	Method	geometry	IntRect		Value	bool	REACHABLE
 param	point	point	IntOffset	none		0
 item	contains	contains	Method	geometry	Rect		Value	bool	REACHABLE
@@ -1157,8 +1313,10 @@ item	contentPeak	content_peak	Method	colorimetry	HdrMetadata		Ref	f32	REACHABLE
 param	fallback	fallback	f32	none		0
 item	contentPosition	content_position	Method	stretch	StretchUniforms		Ref	Offset	REACHABLE
 param	coord	coord	Offset	none		0
+field	contrastCurve	contrast_curve	material_color::dynamiccolor	DynamicColor	Option<SchemeFn<Option<ContrastCurve>>>
 item	contrastCurve	contrast_curve	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	f	f	impl Fn(&DynamicScheme) -> Option<ContrastCurve> + Send + Sync + 'static	none		0	Fn	1	&DynamicScheme	Option<ContrastCurve>		0	0
+field	contrastLevel	contrast_level	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	f64
 item	control0X	control0_x	Method	material_shapes::cubic	Cubic		Ref	f32	
 item	control0Y	control0_y	Method	material_shapes::cubic	Cubic		Ref	f32	
 item	control1X	control1_x	Method	material_shapes::cubic	Cubic		Ref	f32	
@@ -1225,6 +1383,7 @@ param	x3	x3	f32	none		0
 param	y3	y3	f32	none		0
 item	cubics	cubics	Method	material_shapes::features	Feature		Ref	&[Cubic]	
 item	cubics	cubics	Method	material_shapes::rounded_polygon	RoundedPolygon		Ref	&[Cubic]	
+field	cudaDeviceUuid	cuda_device_uuid	external	ExternalImports	Option<[u8; 16]>
 item	curveTo	curve_to	Method	vector::builder	PathBuilder		RefMut	&mut PathBuilder	
 param	x1	x1	f32	none		0
 param	y1	y1	f32	none		0
@@ -1239,6 +1398,8 @@ param	dx2	dx2	f32	none		0
 param	dy2	dy2	f32	none		0
 param	dx3	dx3	f32	none		0
 param	dy3	dy3	f32	none		0
+field	d	d	colorspace	TransferParameters	f64
+field	d3d11AdapterLuid	d3d11_adapter_luid	external	ExternalImports	Option<[u8; 8]>
 item	darker	darker	Function	material_color::contrast	Contrast		None	f64	REACHABLE
 param	tone	tone	f64	none		0
 param	ratio	ratio	f64	none		0
@@ -1248,6 +1409,7 @@ param	ratio	ratio	f64	none		0
 item	dashPathEffect	dash_path_effect	Function	path::effect	PathEffect		None	PathEffect	
 param	intervals	intervals	&[f32]	none		0
 param	phase	phase	f32	kotlin	0f	0
+field	data	data	path::interval_tree	Interval	Option<T>
 item	decodeBmp	decode_bmp	Function	image::bmp_decoder			None	Option<RgbaImage>	
 param	d	d	&[u8]	none		0
 item	decodeExactSize	decode_exact_size	Function	image::codec			None	ImageBitmap	
@@ -1267,6 +1429,7 @@ item	decodePng	decode_png	Function	image::png_decoder			None	Option<RgbaImage>
 param	bytes	bytes	&[u8]	none		0
 item	decodeToImageBitmap	decode_to_image_bitmap	Function	image::codec			None	Option<ImageBitmap>	
 param	bytes	bytes	&[u8]	none		0
+field	dedicated	dedicated	external	CudaTarget	bool
 item	defaultConditions	default_conditions	Function	material_color::hct::viewing_conditions	ViewingConditions		None	&'static ViewingConditions	
 item	defaultHeight	default_height	Method	vector::image_vector	ImageVector		Ref	Dp	
 item	defaultWidth	default_width	Method	vector::image_vector	ImageVector		Ref	Dp	
@@ -1276,20 +1439,28 @@ item	deflate	deflate	Method	geometry	Rect		Value	Rect	REACHABLE
 param	delta	delta	f32	none		0
 item	delinearized	delinearized	Function	material_color::utils::color_utils			None	i32	REACHABLE
 param	rgb_component	rgbComponent	f64	none		0
+field	delta	delta	material_color::dynamiccolor	ToneDeltaPair	f64
 item	density	density	Method	unit		DensityArgs	Value	Density	REACHABLE
 item	density	density	Property	unit	Density		Ref	f32	REACHABLE
 item	destination	destination	Method	colorspace	Connector		Ref	&'a dyn ColorSpace	REACHABLE
 item	detect	detect	Function	colorimetry	LogCurve		None	Option<LogCurve>	REACHABLE
 param	text	text	&[u8]	none		0
+field	deviceUuid	device_uuid	external	CudaTarget	[u8; 16]
 item	differenceDegrees	difference_degrees	Function	material_color::utils::math_utils			None	f64	REACHABLE
 param	a	a	f64	none		0
 param	b	b	f64	none		0
 item	displayP3	display_p3	Function	image::colors	ImageColors		None	ImageColors	
+field	displayRatioForFullHdr	display_ratio_for_full_hdr	image::gainmap	Gainmap	f32
 item	displayRatioForFullHdr	display_ratio_for_full_hdr	Method	image::gainmap	Gainmap		Ref	f32	
+field	distDiffX	dist_diff_x	stretch	StretchUniforms	f32
+field	distDiffY	dist_diff_y	stretch	StretchUniforms	f32
 item	distance	distance	Method	material_color::hct::cam16	Cam16		Ref	f64	
 param	other	other	&Cam16	none		0
 item	distance	distance	Method	material_color::quantize	PointProviderLab		Ref	f64	REACHABLE
 param	o	o	&PointProviderLab	none		0
+field	distanceStretchedX	distance_stretched_x	stretch	StretchUniforms	f32
+field	distanceStretchedY	distance_stretched_y	stretch	StretchUniforms	f32
+field	dmabufFormats	dmabuf_formats	external	ExternalImports	Vec<(u32, u64)>
 item	downgrade	downgrade	Method	image::bitmap	ImageBitmap		Ref	WeakImageBitmap	
 item	download	download	Method	external		CudaFrame	Ref	Option<(PlaneBytes, Vec<PlaneLayout>)>	REACHABLE
 item	dp	dp	Function	shape	CornerSize		None	CornerSize	CONST|REACHABLE
@@ -1299,7 +1470,10 @@ item	dpRect	dp_rect	Method	unit		DpRectArgs	Value	DpRect	REACHABLE
 item	drawColorFilter	draw_color_filter	Method	vector::image_vector	ImageVector		Ref	Option<ColorFilter>	
 param	color_filter	colorFilter	Option<&ColorFilter>	none		0
 item	drawnOnRenderer	drawn_on_renderer	Method	image::bitmap	ImageBitmap		Ref	u64	
+field	drmRenderNode	drm_render_node	external	ExternalImports	Option<(i64, i64)>
 item	dst	dst	Method	brush	Shader		Ref	Option<&Shader>	REACHABLE
+field	dstBrush	dst_brush	brush	CompositeShaderBrush	Arc<Brush>
+field	e	e	colorspace	TransferParameters	f64
 item	eetf	eetf	Function	colorimetry			None	f32	REACHABLE
 param	nits	nits	f32	none		0
 param	peak	peak	f32	none		0
@@ -1326,18 +1500,26 @@ param	rgba	rgba	&[u8]	none		0
 item	encodeToByteArray	encode_to_byte_array	Method	image::codec	ImageBitmap		Ref	Option<Vec<u8>>	
 param	format	format	CompressFormat	none		0
 param	quality	quality	i32	none		0
+field	end	end	brush	BrushGeometry	Offset
+field	end	end	brush	LinearGradient	Offset
+field	end	end	brush	ProgressiveBlur	Offset
 item	end	end	Method	brush	Shader		Ref	Offset	REACHABLE
 item	end	end	Method	material_shapes::morph	Morph		Ref	&RoundedPolygon	
+field	end	end	path::interval_tree	Interval	f32
 item	end	end	Method	path::path	PathCommand		Ref	Option<Offset>	
 item	eotf	eotf	Method	colorspace	Rgb		Ref	f64	REACHABLE
 param	x	x	f64	none		0
+field	epsilonHdr	epsilon_hdr	image::gainmap	Gainmap	[f32; 3]
 item	epsilonHdr	epsilon_hdr	Method	image::gainmap	Gainmap		Ref	[f32; 3]	
+field	epsilonSdr	epsilon_sdr	image::gainmap	Gainmap	[f32; 3]
 item	epsilonSdr	epsilon_sdr	Method	image::gainmap	Gainmap		Ref	[f32; 3]	
 item	equals	equals	Method	colorspace		ColorSpace	Ref	bool	REACHABLE
 param	other	other	&dyn ColorSpace	none		0
 item	error	error	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
+field	error	error	material_color::palettes::core_palette	CorePalette	TonalPalette
 item	errorContainer	error_container	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	errorDim	error_dim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
+field	errorPalette	error_palette	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	TonalPalette
 item	errorPaletteKeyColor	error_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	evalAt	eval_at	Method	path::measure	SkConic		Ref	Offset	
 param	t	t	f32	none		0
@@ -1348,10 +1530,12 @@ param	t	t	f32	none		0
 item	evaluateY	evaluate_y	Function	path::bezier			None	f32	
 param	segment	segment	&PathSegment	none		0
 param	t	t	f32	none		0
+field	exact	exact	image::sample	ImageRequestSize	bool
 item	exactImageSize	exact_image_size	Function	image::sample			None	Option<(i32, i32)>	
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 param	size	size	ImageRequestSize	none		0
+field	exif	exif	image::jpeg_encoder	JpegOptions	Option<Vec<u8>>
 item	exifOrientation	exif_orientation	Function	image::exif			None	ExifOrientation	
 param	bytes	bytes	&[u8]	none		0
 param	policy	policy	ExifOrientationPolicy	none		0
@@ -1363,12 +1547,20 @@ param	spec_version	specVersion	SpecVersion	none		0
 param	extended	extended	DynamicColor	none		0
 item	extended	extended	Method	colorimetry	SdrCurve		Value	bool	CONST|REACHABLE
 item	externalImports	external_imports	Function	external			None	ExternalImports	REACHABLE
+field	f	f	colorspace	TransferParameters	f64
 item	faded	faded	Method	brush	Brush		Ref	Brush	REACHABLE
 param	alpha	alpha	f32	none		0
+field	fd	fd	external	CudaTarget	i32
+field	fd	fd	external	DmaBufPlane	i32
 item	features	features	Method	material_shapes::rounded_polygon	RoundedPolygon		Ref	&[Feature]	
+field	file	file	image::heif	HeifThumbnail	Vec<u8>
+field	fill	fill	image::sample	ImageRequestSize	bool
+field	fill	fill	vector::image_vector	VectorPath	Option<Brush>
+field	fillAlpha	fill_alpha	vector::image_vector	VectorPath	f32
 item	fillPath	fill_path	Method	path::stroke	PathStroke		Ref	Path	
 param	path	path	&Path	none		0
 param	res_scale	resScale	f32	none		0
+field	fillType	fill_type	path::path	Path	PathFillType
 item	filterPath	filter_path	Method	path::effect	PathEffect		Ref	bool	
 param	dst	dst	&mut Path	none		0
 param	src	src	&Path	none		0
@@ -1435,6 +1627,8 @@ param	bg_tone	bgTone	f64	none		0
 param	ratio	ratio	f64	none		0
 item	forgetCudaTarget	forget_cuda_target	Function	external			None	()	REACHABLE
 param	id	id	u64	none		0
+field	format	format	external	ExternalImage	PlanarFormat
+field	fraction	fraction	brush	BlurStop	f32
 item	frameCount	frame_count	Method	image::animation	ImageAnimation		Ref	usize	
 item	frameDuration	frame_duration	Method	image::animation	ImageAnimation		Ref	Duration	
 param	index	index	usize	none		0
@@ -1621,8 +1815,14 @@ param	x	x	f64	none		0
 param	y	y	f64	none		0
 param	z	z	f64	none		0
 param	vc	vc	&ViewingConditions	none		0
+field	fullHeight	full_height	image::heif	HeifThumbnail	i32
+field	fullWidth	full_width	image::heif	HeifThumbnail	i32
 item	gainmap	gainmap	Method	image::bitmap	ImageBitmap		Ref	Option<Gainmap>	
+field	gainmap	gainmap	image::jpeg_encoder	JpegOptions	Option<Gainmap>
+field	gainmapContents	gainmap_contents	image::gainmap	Gainmap	ImageBitmap
 item	gainmapContents	gainmap_contents	Method	image::gainmap	Gainmap		Ref	ImageBitmap	
+field	gamma	gamma	colorspace	TransferParameters	f64
+field	gamma	gamma	image::gainmap	Gainmap	[f32; 3]
 item	gamma	gamma	Method	image::gainmap	Gainmap		Ref	[f32; 3]	
 item	gamut	gamut	Method	colorimetry	LogCurve		Value	[(f32, f32); 4]	REACHABLE
 item	gamutMatrix	gamut_matrix	Function	colorimetry			None	Matrix3	REACHABLE
@@ -1706,6 +1906,7 @@ item	groupMatrix	group_matrix	Method	vector::image_vector	VectorGroup		Ref	Matri
 item	groupOf	group_of	Method	vector::image_vector	ImageVectorBuilder		RefMut	&mut ImageVectorBuilder	
 param	group	group	VectorGroup	none		0
 param	block	block	impl FnOnce(&mut ImageVectorBuilder)	none		0	FnOnce	1	&mut ImageVectorBuilder	()	ImageVectorBuilder	0	0
+field	hairline	hairline	path::stroke	PathStroke	bool
 item	halfToFloat	half_to_float	Function	color			None	f32	CONST|REACHABLE
 param	h	h	u16	none		0
 item	hasAlpha	has_alpha	Method	image::bitmap	ImageBitmap		Ref	bool	
@@ -1721,16 +1922,23 @@ param	bytes	bytes	&[u8]	none		0
 param	size	size	ImageRequestSize	none		0
 item	heifTransformation	heif_transformation	Function	image::exif			None	Option<ExifOrientation>	
 param	b	b	&[u8]	none		0
+field	height	height	external	CudaTarget	u32
+field	height	height	external	ExternalImage	i32
 item	height	height	Method	geometry	IntRect		Value	i32	REACHABLE
 item	height	height	Property	geometry	IntSize		Ref	i32	REACHABLE
 item	height	height	Method	geometry	Rect		Value	f32	REACHABLE
 item	height	height	Method	geometry	RoundRect		Ref	f32	REACHABLE
 item	height	height	Property	geometry	Size		Ref	f32	REACHABLE
 item	height	height	Method	image::bitmap	ImageBitmap		Ref	i32	
+field	height	height	image::bitmap	PixelMap	i32
+field	height	height	image::codec	RgbaImage	i32
+field	height	height	image::heif	HeifThumbnail	i32
+field	height	height	image::sample	ImageRequestSize	i32
 item	height	height	Method	unit	DpRect		Value	Dp	REACHABLE
 item	height	height	Property	unit	DpSize		Ref	Dp	REACHABLE
 item	hex	hex	Function	color	Color		None	Color	CONST|REACHABLE
 param	rgb	rgb	u32	none		0
+field	high	high	material_color::dynamiccolor	ContrastCurve	f64
 item	highestSurface	highest_surface	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 param	s	s	&DynamicScheme	none		0
 item	hlgInverseOotf	hlg_inverse_ootf	Function	colorimetry			None	[f32; 3]	REACHABLE
@@ -1790,8 +1998,10 @@ param	color_space	colorSpace	&Rgb	none		0
 item	hue	hue	Method	material_color::hct	Hct		Ref	f64	REACHABLE
 item	hue	hue	Method	material_color::hct::cam16	Cam16		Ref	f64	
 item	hue	hue	Method	material_color::palettes	TonalPalette		Ref	f64	REACHABLE
+field	iccProfile	icc_profile	image::jpeg_encoder	JpegOptions	Option<Vec<u8>>
 item	id	id	Method	colorspace		ColorSpace	Ref	i32	REACHABLE
 item	id	id	Method	external		CudaFrame	Ref	u64	REACHABLE
+field	id	id	external	CudaTarget	u64
 item	id	id	Method	image::bitmap	ImageBitmap		Ref	u64	
 item	id	id	Method	vector::image_vector	ImageVector		Ref	u64	
 item	image	image	Method	brush	Shader		Ref	Option<&ImageBitmap>	REACHABLE
@@ -1816,6 +2026,7 @@ item	interpolate	interpolate	Method	material_shapes::cubic	MutableCubic		RefMut	
 param	c1	c1	&Cubic	none		0
 param	c2	c2	&Cubic	none		0
 param	progress	progress	f32	none		0
+field	interpolationStrength	interpolation_strength	stretch	StretchUniforms	f32
 item	intersect	intersect	Method	geometry	IntRect		Value	IntRect	REACHABLE
 param	o	o	IntRect	none		0
 item	intersect	intersect	Method	geometry	Rect		Value	Rect	REACHABLE
@@ -1824,6 +2035,8 @@ item	intoBitmap	into_bitmap	Method	image::codec	RgbaImage		Value	Option<ImageBit
 item	intrinsicColorFilter	intrinsic_color_filter	Method	vector::image_vector	ImageVector		Ref	Option<ColorFilter>	
 item	intrinsicSize	intrinsic_size	Method	brush	Brush		Ref	Size	REACHABLE
 item	inverse	inverse	Method	projective	Projective		Ref	Projective	REACHABLE
+field	inverseDistanceStretchedX	inverse_distance_stretched_x	stretch	StretchUniforms	f32
+field	inverseDistanceStretchedY	inverse_distance_stretched_y	stretch	StretchUniforms	f32
 item	inverseOnSurface	inverse_on_surface	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	inversePrimary	inverse_primary	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	inverseSurface	inverse_surface	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
@@ -1832,6 +2045,7 @@ item	invert	invert	Function	colorimetry			None	Matrix3	REACHABLE
 param	m	m	&Matrix3	none		0
 item	invert	invert	Method	matrix	Matrix		RefMut	()	REACHABLE
 item	isAlive	is_alive	Method	image::bitmap	WeakImageBitmap		Ref	bool	
+field	isBackground	is_background	material_color::dynamiccolor	DynamicColor	bool
 item	isBackground	is_background	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	is_background	isBackground	bool	none		0
 item	isBetween	is_between	Function	material_color::temperature	TemperatureCache		None	bool	REACHABLE
@@ -1847,6 +2061,7 @@ item	isConvexCorner	is_convex_corner	Method	material_shapes::features	Feature		R
 item	isCurve	is_curve	Method	vector::node	PathNode		Ref	bool	
 item	isCyan	is_cyan	Function	material_color::hct	Hct		None	bool	REACHABLE
 param	hue	hue	f64	none		0
+field	isDark	is_dark	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	bool
 item	isDisliked	is_disliked	Function	material_color::dislike	DislikeAnalyzer		None	bool	REACHABLE
 param	hct	hct	&Hct	none		0
 item	isEdge	is_edge	Method	material_shapes::features	Feature		Ref	bool	
@@ -1916,10 +2131,14 @@ item	iteratorWith	iterator_with	Method	path::iterator	Path		Ref	PathIterator<'_>
 param	conic_evaluation	conicEvaluation	ConicEvaluation	none		0
 param	tolerance	tolerance	f32	none		0
 item	j	j	Method	material_color::hct::cam16	Cam16		Ref	f64	
+field	join	join	draw_style	Stroke	StrokeJoin
+field	join	join	path::stroke	PathStroke	StrokeJoin
+field	jpegDctScaling	jpeg_dct_scaling	image::sample	ImageRequestSize	bool
 item	jstar	jstar	Method	material_color::hct::cam16	Cam16		Ref	f64	
 item	keyColor	key_color	Method	material_color::palettes	TonalPalette		Ref	Hct	REACHABLE
 item	kind	kind	Method	brush	Brush		Ref	&BrushKind	REACHABLE
 item	kind	kind	Method	brush	Shader		Ref	ShaderKind	REACHABLE
+field	l	l	material_color::quantize	PointProviderLab	f64
 item	labF	lab_f	Function	material_color::utils::color_utils			None	f64	REACHABLE
 param	t	t	f64	none		0
 item	labFromArgb	lab_from_argb	Function	material_color::utils::color_utils			None	[f64; 3]	REACHABLE
@@ -2041,12 +2260,14 @@ param	end	end	Offset	none		0
 param	tile_mode	tileMode	TileMode	none		0
 item	linearized	linearized	Function	material_color::utils::color_utils			None	f64	REACHABLE
 param	rgb_component	rgbComponent	i32	none		0
+field	low	low	material_color::dynamiccolor	ContrastCurve	f64
 item	lstarFromArgb	lstar_from_argb	Function	material_color::utils::color_utils			None	f64	REACHABLE
 param	argb	argb	u32	none		0
 item	lstarFromY	lstar_from_y	Function	material_color::utils::color_utils			None	f64	REACHABLE
 param	y	y	f64	none		0
 item	luminance	luminance	Method	color	Color		Value	f32	REACHABLE
 item	m	m	Method	material_color::hct::cam16	Cam16		Ref	f64	
+field	m	m	projective	Projective	[f32; 9]
 item	mainColors	main_colors	Method	material_color::wallpaper	WallpaperColors		Ref	&[Color]	REACHABLE
 item	make	make	Function	material_color::hct::viewing_conditions	ViewingConditions		None	ViewingConditions	
 param	white_point	whitePoint	[f64; 3]	none		0
@@ -2077,11 +2298,17 @@ item	maxDimension	max_dimension	Method	geometry	Rect		Value	f32	REACHABLE
 item	maxDimension	max_dimension	Method	geometry	Size		Value	f32	REACHABLE
 item	maxFrameAverageLightLevel	max_frame_average_light_level	Property	colorimetry	HdrMetadata		Ref	f32	REACHABLE
 item	maxHeight	max_height	Property	constraints	Constraints		Ref	i32	REACHABLE
+field	maxHeight	max_height	image::sample	ImageRequestSize	i32
 item	maxMasteringLuminance	max_mastering_luminance	Property	colorimetry	HdrMetadata		Ref	f32	REACHABLE
 item	maxScale	max_scale	Method	projective	Projective		Ref	f32	REACHABLE
 param	x	x	f32	none		0
 param	y	y	f32	none		0
+field	maxStretchAmountX	max_stretch_amount_x	stretch	StretchEffect	f32
+field	maxStretchAmountY	max_stretch_amount_y	stretch	StretchEffect	f32
+field	maxStretchIntensity	max_stretch_intensity	stretch	StretchUniforms	f32
 item	maxWidth	max_width	Property	constraints	Constraints		Ref	i32	REACHABLE
+field	maxWidth	max_width	image::sample	ImageRequestSize	i32
+field	medium	medium	material_color::dynamiccolor	ContrastCurve	f64
 item	mergeWith	merge_with	Method	stretch	StretchEffect		RefMut	()	REACHABLE
 param	other	other	&StretchEffect	none		0
 item	min	min	Function	unit			None	Dp	REACHABLE
@@ -2089,6 +2316,7 @@ param	a	a	Dp	none		0
 param	b	b	Dp	none		0
 item	minDimension	min_dimension	Method	geometry	Rect		Value	f32	REACHABLE
 item	minDimension	min_dimension	Method	geometry	Size		Value	f32	REACHABLE
+field	minDisplayRatioForHdrTransition	min_display_ratio_for_hdr_transition	image::gainmap	Gainmap	f32
 item	minDisplayRatioForHdrTransition	min_display_ratio_for_hdr_transition	Method	image::gainmap	Gainmap		Ref	f32	
 item	minHeight	min_height	Property	constraints	Constraints		Ref	i32	REACHABLE
 item	minMasteringLuminance	min_mastering_luminance	Property	colorimetry	HdrMetadata		Ref	f32	REACHABLE
@@ -2096,6 +2324,8 @@ item	minScale	min_scale	Method	projective	Projective		Ref	f32	REACHABLE
 param	x	x	f32	none		0
 param	y	y	f32	none		0
 item	minWidth	min_width	Property	constraints	Constraints		Ref	i32	REACHABLE
+field	miter	miter	draw_style	Stroke	f32
+field	miter	miter	path::stroke	PathStroke	f32
 item	model	model	Method	colorspace		ColorSpace	Ref	ColorModel	REACHABLE
 item	morph	morph	Method	material_shapes	MorphShape		Ref	&Arc<Morph>	REACHABLE
 item	morphMatch	morph_match	Method	material_shapes::morph	Morph		Ref	&[(Cubic, Cubic)]	
@@ -2112,17 +2342,24 @@ item	mul	mul	Function	colorimetry			None	Matrix3	REACHABLE
 param	a	a	&Matrix3	none		0
 param	b	b	&Matrix3	none		0
 item	n	n	Method	material_color::hct::viewing_conditions	ViewingConditions		Ref	f64	
+field	n1	n1	material_color::palettes::core_palette	CorePalette	TonalPalette
+field	n2	n2	material_color::palettes::core_palette	CorePalette	TonalPalette
 item	name	name	Method	colorimetry	LogCurve		Value	&'static str	REACHABLE
 item	name	name	Method	colorspace		ColorSpace	Ref	&str	REACHABLE
+field	name	name	material_color::dynamiccolor	DynamicColor	Cow<'static, str>
 item	name	name	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	name	name	impl Into<Cow<'static, str>>	none		0
 item	name	name	Method	vector::image_vector	ImageVector		Ref	&str	
+field	name	name	vector::image_vector	VectorGroup	String
+field	name	name	vector::image_vector	VectorPath	String
 item	nbb	nbb	Method	material_color::hct::viewing_conditions	ViewingConditions		Ref	f64	
 item	nc	nc	Method	material_color::hct::viewing_conditions	ViewingConditions		Ref	f64	
 item	ncb	ncb	Method	material_color::hct::viewing_conditions	ViewingConditions		Ref	f64	
 item	neutral1	neutral1	Property	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette		Ref	[Color; 13]	
 item	neutral2	neutral2	Property	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette		Ref	[Color; 13]	
+field	neutralPalette	neutral_palette	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	TonalPalette
 item	neutralPaletteKeyColor	neutral_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
+field	neutralVariantPalette	neutral_variant_palette	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	TonalPalette
 item	neutralVariantPaletteKeyColor	neutral_variant_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	new	new	Function	brush	BlurStop		None	BlurStop	CONST|REACHABLE
 param	fraction	fraction	f32	none		0
@@ -2309,6 +2546,7 @@ item	nitsToPq	nits_to_pq	Function	colorimetry			None	f32	REACHABLE
 param	nits	nits	f32	none		0
 item	nodes	nodes	Method	vector::builder	PathBuilder		Ref	&[PathNode]	
 item	none	none	Function	path::effect	PathEffect		None	PathEffect	
+field	normal	normal	material_color::dynamiccolor	ContrastCurve	f64
 item	normalized	normalized	Method	material_shapes::rounded_polygon	RoundedPolygon		Ref	RoundedPolygon	
 item	oetf	oetf	Method	colorspace	Rgb		Ref	f64	REACHABLE
 param	x	x	f64	none		0
@@ -2318,9 +2556,13 @@ item	of	of	Function	material_color::palettes::core_palette	CorePalette		None	Cor
 param	argb	argb	u32	none		0
 item	of	of	Function	projective	Projective		None	Projective	REACHABLE
 param	t	t	&Matrix	none		0
+field	offset	offset	brush	ColorStop	f32
 item	offset	offset	Method	constraints	Constraints		Ref	Constraints	NAMED|REACHABLE
 param	horizontal	horizontal	i32	none		0
 param	vertical	vertical	i32	none		0
+field	offset	offset	external	DmaBufPlane	u64
+field	offset	offset	external	PlaneLayout	usize
+field	offset	offset	shadow	Shadow	Offset
 item	offsetEffect	offset_effect	Function	brush	RenderEffect		None	RenderEffect	REACHABLE
 param	render_effect	renderEffect	Option<&RenderEffect>	none		0
 param	offset	offset	Offset	none		0
@@ -2359,6 +2601,9 @@ param	other	other	&Interval<T>	none		0
 item	overlapsRange	overlaps_range	Method	path::interval_tree	Interval		Ref	bool	
 param	start	start	f32	none		0
 param	end	end	f32	none		0
+field	overscrollX	overscroll_x	stretch	StretchUniforms	f32
+field	overscrollY	overscroll_y	stretch	StretchUniforms	f32
+field	palette	palette	material_color::dynamiccolor	DynamicColor	SchemeFn<TonalPalette>
 item	palette	palette	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	f	f	impl Fn(&DynamicScheme) -> TonalPalette + Send + Sync + 'static	none		0	Fn	1	&DynamicScheme	TonalPalette		0	0
 item	paletteTone	palette_tone	Function	material_color::palettes::dynamic_tonal_palette			None	Color	
@@ -2387,10 +2632,14 @@ param	stroke_line_miter	strokeLineMiter	f32	rust	DefaultStrokeLineMiter	0
 param	path_fill_type	pathFillType	PathFillType	rust	DefaultFillType	0
 param	path_builder	pathBuilder	impl FnOnce(&mut PathBuilder)	none		0	FnOnce	1	&mut PathBuilder	()	PathBuilder	0	0
 item	path	path	Method	vector::image_vector	VectorNode		Ref	Option<&VectorPath>	
+field	pathData	path_data	vector::image_vector	VectorPath	Vec<PathNode>
+field	pathEffect	path_effect	draw_style	Stroke	Option<PathEffect>
+field	pathEffect	path_effect	path::stroke	PathStroke	Option<PathEffect>
 item	pathEffected	path_effected	Function	path::effect			None	Cow<'a, Path>	
 param	path	path	&'a Path	none		0
 param	stroke	stroke	&mut PathStroke	none		0
 param	res_scale	resScale	f32	none		0
+field	pathFillType	path_fill_type	vector::image_vector	VectorPath	PathFillType
 item	pathOf	path_of	Method	vector::image_vector	ImageVectorBuilder		RefMut	&mut ImageVectorBuilder	
 param	path	path	VectorPath	none		0
 param	path_builder	pathBuilder	impl FnOnce(&mut PathBuilder)	none		0	FnOnce	1	&mut PathBuilder	()	PathBuilder	0	0
@@ -2419,6 +2668,8 @@ param	vertex_spacing	vertexSpacing	f32	none		0
 param	start_location	startLocation	f32	none		0
 param	center_x	centerX	f32	none		0
 param	center_y	centerY	f32	none		0
+field	pivotX	pivot_x	vector::image_vector	VectorGroup	f32
+field	pivotY	pivot_y	vector::image_vector	VectorGroup	f32
 item	pixelBytes	pixel_bytes	Method	external	PlanarFormat		Value	usize	REACHABLE
 param	plane	plane	usize	none		0
 item	pixels	pixels	Method	image::bitmap	ImageBitmap		Ref	Arc<Vec<u8>>	
@@ -2434,9 +2685,13 @@ param	plane	plane	usize	none		0
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	planes	planes	Method	external	PlanarFormat		Value	usize	CONST|REACHABLE
+field	platform	platform	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	Platform
 item	pointOnCurve	point_on_curve	Method	material_shapes::cubic	Cubic		Ref	Point	
 param	t	t	f32	none		0
 item	points	points	Method	material_shapes::cubic	Cubic		Ref	&[f32; 8]	
+field	points	points	path::iterator	PathSegment	Vec<Offset>
+field	points	points	path::stroke	Contour	Vec<Offset>
+field	polarity	polarity	material_color::dynamiccolor	ToneDeltaPair	TonePolarity
 item	polygon	polygon	Method	material_shapes	RoundedPolygonShape		Ref	&RoundedPolygon	REACHABLE
 item	position	position	Method	brush	Vertices		Ref	Offset	REACHABLE
 param	i	i	usize	none		0
@@ -2451,6 +2706,7 @@ item	primaryContainer	primary_container	Method	material_color::dynamiccolor::mat
 item	primaryDim	primary_dim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	primaryFixed	primary_fixed	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	primaryFixedDim	primary_fixed_dim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
+field	primaryPalette	primary_palette	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	TonalPalette
 item	primaryPaletteKeyColor	primary_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	progress	progress	Method	material_shapes	MorphShape		Ref	f32	REACHABLE
 item	project	project	Method	projective	Projective		Ref	Vec<Contour>	REACHABLE
@@ -2489,6 +2745,7 @@ param	x1	x1	f32	none		0
 param	y1	y1	f32	none		0
 param	x2	x2	f32	none		0
 param	y2	y2	f32	none		0
+field	quality	quality	image::jpeg_encoder	JpegOptions	i32
 item	quantize	quantize	Function	material_color::quantize	QuantizerCelebi		None	QuantizerResult	REACHABLE
 param	pixels	pixels	&[u32]	none		0
 param	max_colors	maxColors	i32	none		0
@@ -2501,6 +2758,7 @@ param	max_colors	maxColors	usize	none		0
 item	quantize	quantize	Function	material_color::quantize::quantizer_wu	QuantizerWu		None	Vec<u32>	
 param	counts	counts	&HashMap<u32, u32>	none		0
 param	max_colors	maxColors	usize	none		0
+field	radial	radial	brush	ProgressiveBlur	bool
 item	radialGradient	radial_gradient	Function	brush	BlurRadiusSpec		None	BlurRadiusSpec	REACHABLE
 param	start_radius	startRadius	Dp	none		0
 param	end_radius	endRadius	Dp	none		0
@@ -2520,8 +2778,15 @@ param	color_stops	colorStops	&[(f32, Color)]	none		0
 param	center	center	Offset	none		0
 param	radius	radius	f32	none		0
 param	tile_mode	tileMode	TileMode	none		0
+field	radius	radius	brush	BlurStop	Dp
+field	radius	radius	brush	BrushGeometry	f32
+field	radius	radius	brush	ProgressiveBlur	f32
+field	radius	radius	brush	RadialGradient	f32
 item	radius	radius	Method	brush	Shader		Ref	f32	REACHABLE
+field	radius	radius	material_shapes::rounded_polygon	CornerRounding	f32
+field	ratioMax	ratio_max	image::gainmap	Gainmap	[f32; 3]
 item	ratioMax	ratio_max	Method	image::gainmap	Gainmap		Ref	[f32; 3]	
+field	ratioMin	ratio_min	image::gainmap	Gainmap	[f32; 3]
 item	ratioMin	ratio_min	Method	image::gainmap	Gainmap		Ref	[f32; 3]	
 item	ratioOfTones	ratio_of_tones	Function	material_color::contrast	Contrast		None	f64	REACHABLE
 param	tone_a	toneA	f64	none		0
@@ -2642,10 +2907,13 @@ item	rewind	rewind	Method	path::path	Path		RefMut	()
 item	rgbD	rgb_d	Method	material_color::hct::viewing_conditions	ViewingConditions		Ref	[f64; 3]	
 item	rgbToXyz	rgb_to_xyz	Function	colorimetry			None	Matrix3	REACHABLE
 param	primaries	primaries	[(f32, f32); 4]	none		0
+field	rgba	rgba	image::codec	RgbaImage	Vec<u8>
 item	right	right	Property	geometry	IntRect		Ref	i32	REACHABLE
 item	right	right	Property	geometry	Rect		Ref	f32	REACHABLE
 item	right	right	Property	geometry	RoundRect		Ref	f32	REACHABLE
 item	right	right	Property	unit	DpRect		Ref	Dp	REACHABLE
+field	roleA	role_a	material_color::dynamiccolor	ToneDeltaPair	DynamicColor
+field	roleB	role_b	material_color::dynamiccolor	ToneDeltaPair	DynamicColor
 item	root	root	Method	vector::image_vector	ImageVector		Ref	&VectorGroup	
 item	rootTintColor	root_tint_color	Method	vector::image_vector	ImageVector		Ref	Color	
 item	rotateX	rotate_x	Method	matrix	Matrix		RefMut	()	REACHABLE
@@ -2654,6 +2922,7 @@ item	rotateY	rotate_y	Method	matrix	Matrix		RefMut	()	REACHABLE
 param	degrees	degrees	f32	none		0
 item	rotateZ	rotate_z	Method	matrix	Matrix		RefMut	()	REACHABLE
 param	degrees	degrees	f32	none		0
+field	rotation	rotation	vector::image_vector	VectorGroup	f32
 item	rotationDirection	rotation_direction	Function	material_color::utils::math_utils			None	f64	REACHABLE
 param	from	from	f64	none		0
 param	to	to	f64	none		0
@@ -2695,6 +2964,10 @@ item	scaleToExtractionArea	scale_to_extraction_area	Function	material_color::wal
 param	pixels	pixels	&[u32]	none		0
 param	width	width	usize	none		0
 param	height	height	usize	none		0
+field	scaleX	scale_x	image::content_scale	ScaleFactor	f32
+field	scaleX	scale_x	vector::image_vector	VectorGroup	f32
+field	scaleY	scale_y	image::content_scale	ScaleFactor	f32
+field	scaleY	scale_y	vector::image_vector	VectorGroup	f32
 item	scaledDown	scaled_down	Method	image::codec	RgbaImage		Value	RgbaImage	
 param	sample	sample	i32	none		0
 item	scaledRadii	scaled_radii	Method	geometry	RoundRect		Ref	RoundRect	REACHABLE
@@ -2711,6 +2984,9 @@ param	desired	desired	usize	none		0
 param	fallback_color_argb	fallbackColorArgb	u32	none		0
 param	filter	filter	bool	none		0
 item	scrim	scrim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
+field	scrollX	scroll_x	stretch	StretchUniforms	f32
+field	scrollY	scroll_y	stretch	StretchUniforms	f32
+field	secondBackground	second_background	material_color::dynamiccolor	DynamicColor	Option<SchemeFn<Option<DynamicColor>>>
 item	secondBackground	second_background	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	f	f	impl Fn(&DynamicScheme) -> Option<DynamicColor> + Send + Sync + 'static	none		0	Fn	1	&DynamicScheme	Option<DynamicColor>		0	0
 item	secondary	secondary	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
@@ -2719,6 +2995,7 @@ item	secondaryContainer	secondary_container	Method	material_color::dynamiccolor:
 item	secondaryDim	secondary_dim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	secondaryFixed	secondary_fixed	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	secondaryFixedDim	secondary_fixed_dim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
+field	secondaryPalette	secondary_palette	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	TonalPalette
 item	secondaryPaletteKeyColor	secondary_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	seedColors	seed_colors	Function	material_color::wallpaper			None	Vec<u32>	REACHABLE
 param	colors	colors	&[(u32, u32)]	none		0
@@ -2775,6 +3052,7 @@ param	y	y	f32	none		0
 item	shader	shader	Function	brush	BlurRadiusSpec		None	BlurRadiusSpec	REACHABLE
 param	max_radius	maxRadius	Dp	none		0
 param	block	block	impl Fn(&Density, Size) -> Shader + Send + Sync + 'static	none		0	Fn	2	&Density	Size	Shader	Density	0	0
+field	shader	shader	brush	ProgressiveBlur	Option<Shader>
 item	shaderAlpha	shader_alpha	Method	brush	Brush		Ref	f32	REACHABLE
 item	shaderBrush	shader_brush	Function	brush	Brush		None	Brush	REACHABLE
 param	create_shader	createShader	impl Fn(Size) -> Shader + Send + Sync + 'static	none		0	Fn	1	Size	Shader		0	0
@@ -2788,6 +3066,7 @@ param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	signum	signum	Function	material_color::utils::math_utils			None	f64	REACHABLE
 param	num	num	f64	none		0
+field	size	size	external	CudaTarget	u64
 item	size	size	Method	geometry	IntRect		Value	IntSize	REACHABLE
 item	size	size	Method	geometry	Rect		Value	Size	REACHABLE
 item	size	size	Method	unit	DpRect		Value	DpSize	REACHABLE
@@ -2796,6 +3075,7 @@ item	sizeOk	size_ok	Function	image::bitmap	ImageBitmap		None	bool	CONST
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	skipFrame	skip_frame	Method	image::animation	ImageAnimationFrames		RefMut	bool	
+field	smoothing	smoothing	material_shapes::rounded_polygon	CornerRounding	f32
 item	solidColor	solid_color	Method	brush	Brush		Ref	Option<Color>	REACHABLE
 item	solveToCam	solve_to_cam	Function	material_color::hct::hct_solver	HctSolver		None	Cam16	
 param	hue_degrees	hueDegrees	f64	none		0
@@ -2806,10 +3086,15 @@ param	hue_degrees	hueDegrees	f64	none		0
 param	chroma	chroma	f64	none		0
 param	lstar	lstar	f64	none		0
 item	source	source	Method	colorspace	Connector		Ref	&'a dyn ColorSpace	REACHABLE
+field	sourceColorArgb	source_color_argb	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	u32
+field	sourceColorHct	source_color_hct	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	Hct
 item	sp	sp	Method	unit		UnitExt	Value	TextUnit	REACHABLE
+field	specVersion	spec_version	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	SpecVersion
 item	split	split	Method	material_shapes::cubic	Cubic		Ref	(Cubic, Cubic)	
 param	t	t	f32	none		0
+field	spread	spread	shadow	Shadow	f32
 item	src	src	Method	brush	Shader		Ref	Option<&Shader>	REACHABLE
+field	srcBrush	src_brush	brush	CompositeShaderBrush	Arc<Brush>
 item	srgbComponents	srgb_components	Method	color	Color		Value	[f32; 4]	REACHABLE
 item	srgbDecode	srgb_decode	Function	colorimetry			None	f32	REACHABLE
 param	e	e	f32	none		0
@@ -2829,11 +3114,20 @@ param	inner_rounding	innerRounding	Option<CornerRounding>	none		0
 param	per_vertex_rounding	perVertexRounding	Option<&[CornerRounding]>	none		0
 param	center_x	centerX	f32	none		0
 param	center_y	centerY	f32	none		0
+field	start	start	brush	BrushGeometry	Offset
+field	start	start	brush	LinearGradient	Offset
+field	start	start	brush	ProgressiveBlur	Offset
 item	start	start	Method	brush	Shader		Ref	Offset	REACHABLE
 item	start	start	Method	material_shapes::morph	Morph		Ref	&RoundedPolygon	
+field	start	start	path::interval_tree	Interval	f32
 item	startAngle	start_angle	Method	material_shapes	RoundedPolygonShape		Ref	i32	REACHABLE
+field	stayTogether	stay_together	material_color::dynamiccolor	ToneDeltaPair	bool
 item	steps	steps	Method	brush	RenderEffect		Ref	&[RenderEffectStep]	REACHABLE
+field	stops	stops	brush	LinearGradient	Option<Vec<f32>>
+field	stops	stops	brush	ProgressiveBlur	Vec<(f32, f32)>
+field	stops	stops	brush	RadialGradient	Option<Vec<f32>>
 item	stops	stops	Method	brush	Shader		Ref	&[ColorStop]	REACHABLE
+field	stops	stops	brush	SweepGradient	Option<Vec<f32>>
 item	store	store	Method	image::bitmap	ImageBitmap		Ref	()	
 param	premultiplied	premultiplied	&[u8]	none		0
 param	drawn	drawn	bool	none		0
@@ -2845,7 +3139,18 @@ param	x0	x0	f32	none		0
 param	y0	y0	f32	none		0
 param	x1	x1	f32	none		0
 param	y1	y1	f32	none		0
+field	stretchAffectedDistX	stretch_affected_dist_x	stretch	StretchUniforms	f32
+field	stretchAffectedDistY	stretch_affected_dist_y	stretch	StretchUniforms	f32
 item	stretchDirection	stretch_direction	Method	stretch	StretchEffect		Ref	Offset	REACHABLE
+field	stride	stride	external	DmaBufPlane	u64
+field	stride	stride	external	PlaneLayout	usize
+field	stride	stride	image::bitmap	PixelMap	i32
+field	stroke	stroke	vector::image_vector	VectorPath	Option<Brush>
+field	strokeAlpha	stroke_alpha	vector::image_vector	VectorPath	f32
+field	strokeLineCap	stroke_line_cap	vector::image_vector	VectorPath	StrokeCap
+field	strokeLineJoin	stroke_line_join	vector::image_vector	VectorPath	StrokeJoin
+field	strokeLineMiter	stroke_line_miter	vector::image_vector	VectorPath	f32
+field	strokeLineWidth	stroke_line_width	vector::image_vector	VectorPath	f32
 item	strokeOutline	stroke_outline	Function	path::stroke			None	Vec<Contour>	
 param	contours	contours	&[Contour]	none		0
 param	width	width	f32	none		0
@@ -2854,6 +3159,7 @@ param	join_kind	joinKind	StrokeJoin	none		0
 param	miter_limit	miterLimit	f32	none		0
 param	tolerance	tolerance	f32	none		0
 item	strokes	strokes	Method	path::stroke	PathStroke		Ref	bool	
+field	subsampling	subsampling	image::jpeg_encoder	JpegOptions	ChromaSubsampling
 item	surface	surface	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	surfaceBright	surface_bright	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	surfaceContainer	surface_container	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
@@ -2895,6 +3201,7 @@ item	tertiaryContainer	tertiary_container	Method	material_color::dynamiccolor::m
 item	tertiaryDim	tertiary_dim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	tertiaryFixed	tertiary_fixed	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	tertiaryFixedDim	tertiary_fixed_dim	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
+field	tertiaryPalette	tertiary_palette	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	TonalPalette
 item	tertiaryPaletteKeyColor	tertiary_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	textToDp	text_to_dp	Method	unit	Density		Ref	Dp	REACHABLE
 param	unit	unit	TextUnit	none		0
@@ -2904,6 +3211,8 @@ item	textureCoordinate	texture_coordinate	Method	brush	Vertices		Ref	Offset	REAC
 param	i	i	usize	none		0
 item	textureCoordinates	texture_coordinates	Method	brush	Vertices		Ref	&[f32]	REACHABLE
 item	tileMode	tile_mode	Method	brush	Brush		Ref	TileMode	REACHABLE
+field	tileMode	tile_mode	brush	LinearGradient	TileMode
+field	tileMode	tile_mode	brush	RadialGradient	TileMode
 item	tileMode	tile_mode	Method	brush	Shader		Ref	TileMode	REACHABLE
 item	tileModeY	tile_mode_y	Method	brush	Shader		Ref	TileMode	REACHABLE
 item	timesAssign	times_assign	Method	brush	ColorMatrix		RefMut	()	REACHABLE
@@ -3002,6 +3311,7 @@ item	toXyz	to_xyz	Method	colorspace	WhitePoint		Value	[f32; 3]	CONST|REACHABLE
 item	toXyzInPlace	to_xyz_in_place	Method	colorspace		ColorSpace	Ref	()	REACHABLE
 param	v	v	&mut [f32; 3]	none		0
 item	tolerance	tolerance	Method	path::iterator	PathIterator		Ref	f32	
+field	tone	tone	material_color::dynamiccolor	DynamicColor	SchemeFn<f64>
 item	tone	tone	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	f	f	impl Fn(&DynamicScheme) -> f64 + Send + Sync + 'static	none		0	Fn	1	&DynamicScheme	f64		0	0
 item	tone	tone	Method	material_color::hct	Hct		Ref	f64	REACHABLE
@@ -3009,6 +3319,7 @@ item	tone	tone	Method	material_color::palettes	TonalPalette		Ref	u32	REACHABLE
 param	tone	tone	i32	none		0
 item	toneAllowsLightForeground	tone_allows_light_foreground	Function	material_color::dynamiccolor	DynamicColor		None	bool	REACHABLE
 param	tone	tone	f64	none		0
+field	toneDeltaPair	tone_delta_pair	material_color::dynamiccolor	DynamicColor	Option<SchemeFn<Option<ToneDeltaPair>>>
 item	toneDeltaPair	tone_delta_pair	Method	material_color::dynamiccolor	DynamicColorBuilder		Value	Self	REACHABLE
 param	f	f	impl Fn(&DynamicScheme) -> Option<ToneDeltaPair> + Send + Sync + 'static	none		0	Fn	1	&DynamicScheme	Option<ToneDeltaPair>		0	0
 item	tonePrefersLightForeground	tone_prefers_light_foreground	Function	material_color::dynamiccolor	DynamicColor		None	bool	REACHABLE
@@ -3075,13 +3386,19 @@ param	dy	dy	f32	none		0
 item	translation	translation	Function	projective	Projective		None	Projective	CONST|REACHABLE
 param	x	x	f32	none		0
 param	y	y	f32	none		0
+field	translationX	translation_x	vector::image_vector	VectorGroup	f32
+field	translationY	translation_y	vector::image_vector	VectorGroup	f32
 item	triangles	triangles	Method	brush	Vertices		Ref	Vec<[usize; 3]>	REACHABLE
+field	trimPathEnd	trim_path_end	vector::image_vector	VectorPath	f32
+field	trimPathOffset	trim_path_offset	vector::image_vector	VectorPath	f32
+field	trimPathStart	trim_path_start	vector::image_vector	VectorPath	f32
 item	tryNew	try_new	Function	image::bitmap	ImageBitmap		None	Option<ImageBitmap>	
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 param	config	config	ImageBitmapConfig	none		0
 param	has_alpha	hasAlpha	bool	none		0
 param	color_space	colorSpace	&Rgb	none		0
+field	type	type	path::iterator	PathSegment	PathSegmentType
 item	uniform	uniform	Function	brush	BlurRadiusSpec		None	BlurRadiusSpec	REACHABLE
 param	radius	radius	Dp	none		0
 item	uniforms	uniforms	Method	stretch	StretchEffect		Ref	Option<StretchUniforms>	REACHABLE
@@ -3103,7 +3420,10 @@ item	value	value	Method	brush	FilterQuality		Value	i32	REACHABLE
 item	value	value	Method	color	Color		Value	u64	CONST|REACHABLE
 item	value	value	Method	unit	Dp		Value	f32	CONST|REACHABLE
 item	value	value	Method	unit	TextUnit		Value	f32	CONST|REACHABLE
+field	values	values	brush	ColorMatrix	[f32; 20]
+field	values	values	matrix	Matrix	[f32; 16]
 item	values	values	Method	stretch	StretchUniforms		Ref	[f32; 16]	REACHABLE
+field	variant	variant	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	Variant
 item	version	version	Method	image::bitmap	ImageBitmap		Ref	u64	
 item	vertexCount	vertex_count	Method	brush	Vertices		Ref	usize	REACHABLE
 item	vertexMode	vertex_mode	Method	brush	Vertices		Ref	VertexMode	REACHABLE
@@ -3133,18 +3453,30 @@ item	verticalLineToRelative	vertical_line_to_relative	Method	vector::builder	Pat
 param	dy	dy	f32	none		0
 item	viewed	viewed	Method	material_color::hct::cam16	Cam16		Ref	u32	
 param	viewing_conditions	viewingConditions	&ViewingConditions	none		0
+field	viewportHeight	viewport_height	stretch	StretchUniforms	f32
 item	viewportHeight	viewport_height	Method	vector::image_vector	ImageVector		Ref	f32	
+field	viewportWidth	viewport_width	stretch	StretchUniforms	f32
 item	viewportWidth	viewport_width	Method	vector::image_vector	ImageVector		Ref	f32	
 item	warmest	warmest	Method	material_color::temperature	TemperatureCache		Ref	Hct	REACHABLE
+field	weight	weight	path::iterator	PathSegment	f32
 item	white	white	Property	colorimetry	HdrMetadata		Ref	(f32, f32)	REACHABLE
 item	whitePoint	white_point	Method	colorspace	Rgb		Ref	WhitePoint	REACHABLE
 item	whitePointD65	white_point_d65	Function	material_color::utils::color_utils			None	[f64; 3]	REACHABLE
+field	width	width	brush	BorderStroke	Dp
+field	width	width	draw_style	Stroke	f32
+field	width	width	external	CudaTarget	u32
+field	width	width	external	ExternalImage	i32
 item	width	width	Method	geometry	IntRect		Value	i32	REACHABLE
 item	width	width	Property	geometry	IntSize		Ref	i32	REACHABLE
 item	width	width	Method	geometry	Rect		Value	f32	REACHABLE
 item	width	width	Method	geometry	RoundRect		Ref	f32	REACHABLE
 item	width	width	Property	geometry	Size		Ref	f32	REACHABLE
 item	width	width	Method	image::bitmap	ImageBitmap		Ref	i32	
+field	width	width	image::bitmap	PixelMap	i32
+field	width	width	image::codec	RgbaImage	i32
+field	width	width	image::heif	HeifThumbnail	i32
+field	width	width	image::sample	ImageRequestSize	i32
+field	width	width	path::stroke	PathStroke	f32
 item	width	width	Method	unit	DpRect		Value	Dp	REACHABLE
 item	width	width	Property	unit	DpSize		Ref	Dp	REACHABLE
 item	withAllowAnimation	with_allow_animation	Method	image::sample	ImageRequestSize		Value	ImageRequestSize	CONST
@@ -3199,6 +3531,7 @@ item	withSubsampling	with_subsampling	Method	image::jpeg_encoder	JpegOptions		Va
 param	subsampling	subsampling	ChromaSubsampling	none		0
 item	withTransform	with_transform	Method	brush	Brush		Ref	Brush	REACHABLE
 param	transform	transform	Option<Matrix>	none		0
+field	x	x	colorspace	WhitePoint	f32
 item	x	x	Property	geometry	CornerRadius		Ref	f32	REACHABLE
 item	x	x	Property	geometry	IntOffset		Ref	i32	REACHABLE
 item	x	x	Property	geometry	Offset		Ref	f32	REACHABLE
@@ -3208,6 +3541,7 @@ item	xyzFromArgb	xyz_from_argb	Function	material_color::utils::color_utils			Non
 param	argb	argb	u32	none		0
 item	xyzInViewingConditions	xyz_in_viewing_conditions	Method	material_color::hct::cam16	Cam16		Ref	[f64; 3]	
 param	vc	vc	&ViewingConditions	none		0
+field	y	y	colorspace	WhitePoint	f32
 item	y	y	Property	geometry	CornerRadius		Ref	f32	REACHABLE
 item	y	y	Property	geometry	IntOffset		Ref	i32	REACHABLE
 item	y	y	Property	geometry	Offset		Ref	f32	REACHABLE
@@ -4423,6 +4757,8 @@ outside	to_radians	material_color::utils::math_utils
 outside	white_point_d65	material_color::utils::color_utils
 outside	xyz_from_argb	material_color::utils::color_utils
 outside	y_from_lstar	material_color::utils::color_utils
+module	AbsoluteCutCornerShape	shape
+module	AbsoluteRoundedCornerShape	shape
 module	BlendMode	brush
 module	BlurEffect	brush
 module	BlurRadiusSpec	brush
@@ -4455,6 +4791,7 @@ module	CornerRadiusArgs	geometry
 module	CornerRounding	material_shapes
 module	CornerSize	shape
 module	Cubic	material_shapes
+module	CutCornerShape	shape
 module	DEFAULT_FLATTEN_TOLERANCE	path
 module	DefaultFillType	vector
 module	DefaultFilterQuality	brush
@@ -4554,6 +4891,7 @@ module	RenderEffect	brush
 module	RenderEffectStep	brush
 module	RgbaImage	image
 module	RoundRect	geometry
+module	RoundedCornerShape	shape
 module	RoundedPolygon	material_shapes
 module	RoundedPolygonShape	material_shapes
 module	STRETCH_INTERPOLATION_STRENGTH	stretch
@@ -4588,6 +4926,20 @@ module	VertexMode	brush
 module	Vertices	brush
 module	WeakImageBitmap	image
 module	ZeroCornerSize	shape
+module	absolute_cut_corner_shape_dp	shape
+module	absolute_cut_corner_shape_of_corners	shape
+module	absolute_cut_corner_shape_of_percent	shape
+module	absolute_cut_corner_shape_of_px	shape
+module	absolute_cut_corner_shape_of_size	shape
+module	absolute_cut_corner_shape_percent	shape
+module	absolute_cut_corner_shape_px	shape
+module	absolute_rounded_corner_shape_dp	shape
+module	absolute_rounded_corner_shape_of_corners	shape
+module	absolute_rounded_corner_shape_of_percent	shape
+module	absolute_rounded_corner_shape_of_px	shape
+module	absolute_rounded_corner_shape_of_size	shape
+module	absolute_rounded_corner_shape_percent	shape
+module	absolute_rounded_corner_shape_px	shape
 module	add_path_nodes	vector
 module	animated_color	color
 module	apply_exif_orientation	image
@@ -4596,6 +4948,15 @@ module	can_morph	vector
 module	color_matrix_identity	brush
 module	compute_cubic_vertical_bounds	path
 module	compute_horizontal_bounds	path
+module	corner_size_of_percent	shape
+module	corner_size_of_px	shape
+module	cut_corner_shape_dp	shape
+module	cut_corner_shape_of_corners	shape
+module	cut_corner_shape_of_percent	shape
+module	cut_corner_shape_of_px	shape
+module	cut_corner_shape_of_size	shape
+module	cut_corner_shape_percent	shape
+module	cut_corner_shape_px	shape
 module	decode_bmp	image
 module	decode_exact_size	image
 module	decode_gainmap	image
@@ -4642,6 +5003,13 @@ module	read_exif	image
 module	read_icc_profile	image
 module	res_scale_of	path
 module	resize_exact	image
+module	rounded_corner_shape_dp	shape
+module	rounded_corner_shape_of_corners	shape
+module	rounded_corner_shape_of_percent	shape
+module	rounded_corner_shape_of_px	shape
+module	rounded_corner_shape_of_size	shape
+module	rounded_corner_shape_percent	shape
+module	rounded_corner_shape_px	shape
 module	save_jpeg	image
 module	save_png	image
 module	scale_down	image

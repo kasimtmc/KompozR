@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_media_session's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_media_session
@@ -56,6 +56,8 @@ item	activeMediaSession	active_media_session	Function	active			None	Option<Activ
 item	album	album	Property	library	LibraryItem		Ref	Option<String>	REACHABLE
 item	artist	artist	Property	library	LibraryItem		Ref	Option<String>	REACHABLE
 item	artist	artist	Property	session	SessionState		Ref	Option<String>	
+field	artist	artist	web::session	Shown	String
+field	artwork	artwork	web::session	Shown	String
 item	artworkUri	artwork_uri	Property	library	LibraryItem		Ref	Option<String>	REACHABLE
 item	artworkUri	artwork_uri	Property	session	SessionState		Ref	Option<String>	
 item	browsableStyle	browsable_style	Property	library	LibraryItem		Ref	Option<LibraryContentStyle>	REACHABLE
@@ -67,6 +69,7 @@ param	action	action	&str	none		0
 param	value	value	f64	none		0
 item	control	control	Function	android::session			None	Option<String>	
 param	command	command	Option<SessionCommand>	none		0
+field	duration	duration	web::session	Shown	Option<f64>
 item	durationMs	duration_ms	Property	library	LibraryItem		Ref	i64	REACHABLE
 item	durationMs	duration_ms	Property	session	SessionState		Ref	i64	
 item	find	find	Method	library	LibraryItem		Ref	Option<&LibraryItem>	REACHABLE
@@ -102,6 +105,7 @@ item	new	new	Function	library	MediaLibraryBinding		None	MediaLibraryBinding	REAC
 param	root	root	LibraryItem	none		0
 param	on_play	onPlay	Rc<dyn Fn(LibraryPlayRequest)>	none		0	Fn	1	LibraryPlayRequest	()		0	0
 param	library	library	Rc<dyn PlatformMediaLibrary>	none		0
+field	offsetMs	offset_ms	session	SessionCommandSeekBy	i64
 item	parentOf	parent_of	Method	library	LibraryItem		Ref	Option<&LibraryItem>	REACHABLE
 param	id	id	&str	none		0
 item	platformMediaLibrary	platform_media_library	Function	library			None	Rc<dyn PlatformMediaLibrary>	REACHABLE
@@ -113,7 +117,10 @@ param	id	id	impl Into<String>	none		0
 param	title	title	impl Into<String>	none		0
 param	uri	uri	impl Into<String>	none		0
 item	playableStyle	playable_style	Property	library	LibraryItem		Ref	Option<LibraryContentStyle>	REACHABLE
+field	playbackState	playback_state	web::session	Shown	String
 item	playing	playing	Property	session	SessionState		Ref	bool	
+field	position	position	web::session	Shown	Option<f64>
+field	positionMs	position_ms	session	SessionCommandSeekTo	i64
 item	positionMs	position_ms	Property	session	SessionState		Ref	i64	
 item	preorder	preorder	Method	library	LibraryItem		Ref	Vec<&LibraryItem>	REACHABLE
 item	record	record	Function	web::session			None	()	
@@ -159,6 +166,7 @@ item	stateOf	state_of	Function	binding			None	SessionState
 param	playback	playback	&MediaPlaybackState	none		0
 item	title	title	Property	library	LibraryItem		Ref	String	REACHABLE
 item	title	title	Property	session	SessionState		Ref	Option<String>	
+field	title	title	web::session	Shown	String
 item	toJson	to_json	Function	android::library			None	String	
 param	root	root	&LibraryItem	none		0
 item	toMediaItem	to_media_item	Method	library	LibraryItem		Ref	MediaItem	REACHABLE

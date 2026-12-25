@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_resources's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_resources
@@ -88,9 +88,13 @@ item	Zero	Zero	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
 item	appliesTo	applies_to	Method	plural	PluralRule		Ref	bool	REACHABLE
 param	n	n	i32	none		0
 item	asElement	as_element	Method	vector::xmldom	Node		Ref	Option<&Element>	REACHABLE
+field	attributes	attributes	vector::xmldom	Element	Vec<Attribute>
+field	category	category	plural	PluralRule	PluralCategory
 item	childElements	child_elements	Method	vector::xmldom	Element		Ref	impl Iterator<Item = &Element>	REACHABLE
+field	childNodes	child_nodes	vector::xmldom	Element	Vec<Node>
 item	clear	clear	Function	caches	ResourceCaches		None	()	SUSPEND
 item	clearBlocking	clear_blocking	Function	caches	ResourceCaches		None	()	
+field	column	column	vector::xmldom	MalformedXMLException	usize
 item	condition	condition	Method	plural	PluralRule		Ref	String	REACHABLE
 item	decode	decode	Function	svg	SvgPainter		None	Result<SvgPainter, SvgParseError>	REACHABLE
 param	bytes	bytes	&[u8]	none		0
@@ -107,6 +111,8 @@ param	density	density	Density	none		0
 item	defaultFont	default_font	Function	font			None	Font	REACHABLE
 item	defaultRememberEnvironment	default_remember_environment	Function	environment			None	ResourceEnvironment	KOMPOZABLE|REACHABLE
 item	defaultResourceReader	default_resource_reader	Function	reader			None	ResourceReaderRef	REACHABLE
+field	density	density	environment	ResourceEnvironment	DensityQualifier
+field	description	description	plural	PluralRuleParseException	String
 item	dpi	dpi	Method	qualifier	DensityQualifier		Value	i32	REACHABLE
 item	drawableOfPackage	drawable_of_package	Function	reader			None	Option<crate::resource::DrawableResource>	REACHABLE
 param	path	path	&str	none		0
@@ -190,11 +196,21 @@ item	id	id	Method	resource	Resource		Ref	&str	REACHABLE
 item	imageResource	image_resource	Function	image			None	ImageBitmap	KOMPOZABLE|REACHABLE
 param	resource	resource	DrawableResource	none		0
 item	items	items	Method	resource	Resource		Ref	&[ResourceItem]	REACHABLE
+field	language	language	environment	ResourceEnvironment	LanguageQualifier
+field	language	language	qualifier	LanguageQualifier	String
+field	line	line	vector::xmldom	MalformedXMLException	usize
+field	localName	local_name	vector::xmldom	Attribute	String
+field	localName	local_name	vector::xmldom	Element	String
 item	lookupPrefix	lookup_prefix	Method	vector::xmldom	Element		Ref	Option<&str>	REACHABLE
 param	namespace_uri	namespaceUri	&str	none		0
 item	message	message	Method	reader	MissingResourceException		Ref	&str	REACHABLE
+field	message	message	vector::xmldom	MalformedXMLException	String
 item	name	name	Method	plural	PluralCategory		Value	&'static str	REACHABLE
 item	name	name	Method	qualifier	DensityQualifier		Value	&'static str	REACHABLE
+field	name	name	vector::xmldom	Attribute	String
+field	namespaceUri	namespace_uri	vector::xmldom	Attribute	String
+field	namespaceUri	namespace_uri	vector::xmldom	Element	String
+field	namespaces	namespaces	vector::xmldom	Element	Vec<(String, String)>
 item	new	new	Function	environment	KompozEnvironment		None	KompozEnvironment	REACHABLE
 param	remember_environment	rememberEnvironment	impl Fn() -> ResourceEnvironment + 'static	none		0	Fn	0	ResourceEnvironment		0	0
 item	new	new	Function	plural	PluralRule		None	Result<PluralRule, PluralRuleParseException>	REACHABLE
@@ -204,11 +220,13 @@ item	new	new	Function	reader	MissingResourceException		None	MissingResourceExcep
 param	path	path	impl Into<String>	none		0
 item	new	new	Function	reader	ResourceReaderRef		None	ResourceReaderRef	REACHABLE
 param	reader	reader	impl ResourceReader + 'static	none		0
+field	nodeName	node_name	vector::xmldom	Element	String
 item	nodeName	node_name	Method	vector::xmldom	Node		Ref	&str	REACHABLE
 item	of	of	Function	environment	ResourceEnvironment		None	ResourceEnvironment	REACHABLE
 param	locale	locale	&Locale	none		0
 param	is_dark	isDark	bool	none		0
 param	density	density	f32	none		0
+field	offset	offset	resource	ResourceItem	i64
 item	painterResource	painter_resource_of_id	Function	ids			None	Rc<dyn Painter>	KOMPOZABLE|REACHABLE
 param	id	id	i32	none		0
 item	painterResource	painter_resource	Function	image			None	Rc<dyn Painter>	KOMPOZABLE|REACHABLE
@@ -217,6 +235,8 @@ item	parseXml	parse_xml	Function	vector::xmldom			None	Result<Element, Malformed
 param	xml	xml	&str	none		0
 item	parseXmlBytes	parse_xml_bytes	Function	vector::xmldom			None	Result<Element, MalformedXMLException>	REACHABLE
 param	bytes	bytes	&[u8]	none		0
+field	path	path	reader	MissingResourceException	String
+field	path	path	resource	ResourceItem	String
 item	pluralStringResource	plural_string_resource_of_id	Function	ids			None	String	KOMPOZABLE|REACHABLE
 param	id	id	i32	none		0
 param	count	count	i32	none		0
@@ -233,6 +253,8 @@ param	quantity	quantity	i32	none		0
 param	format_args	formatArgs	&'a[&'a dyn KtToString]	none		1
 item	pluralStringResourceById	plural_string_resource_by_id	Function	ids			None	PluralStringResource	REACHABLE
 param	id	id	i32	none		0
+field	position	position	plural	PluralRuleParseException	usize
+field	qualifiers	qualifiers	resource	ResourceItem	Vec<Qualifier>
 item	read	read	Method	reader		ResourceReader	Ref	ResourceFuture<'a, Vec<u8>>	REACHABLE|SUSPEND
 param	path	path	&'a str	none		0
 item	readNow	read_now	Function	reader	DefaultResourceReader		None	Result<Vec<u8>, MissingResourceException>	REACHABLE
@@ -247,6 +269,8 @@ param	offset	offset	i64	none		0
 param	size	size	i64	none		0
 item	readResourceBytes	read_resource_bytes	Function	reader			None	Result<Vec<u8>, MissingResourceException>	REACHABLE|SUSPEND
 param	path	path	&str	none		0
+field	region	region	environment	ResourceEnvironment	RegionQualifier
+field	region	region	qualifier	RegionQualifier	String
 item	rememberEnvironment	remember_environment	Method	environment	KompozEnvironment		Ref	ResourceEnvironment	REACHABLE
 item	rememberResourceEnvironment	remember_resource_environment	Function	environment			None	ResourceEnvironment	KOMPOZABLE|REACHABLE
 item	resourceOfId	resource_of_id	Function	ids			None	Option<ResourceOfId>	REACHABLE
@@ -262,6 +286,7 @@ item	selectByValue	select_by_value	Function	qualifier	ThemeQualifier		None	Theme
 param	is_dark	isDark	bool	none		0
 item	setResourceEnvironmentProvider	set_resource_environment_provider	Function	environment			None	()	REACHABLE
 param	provider	provider	EnvironmentProvider	none		0
+field	size	size	resource	ResourceItem	i64
 item	stringArrayResource	string_array_resource_of_id	Function	ids			None	Vec<String>	KOMPOZABLE|REACHABLE
 param	id	id	i32	none		0
 item	stringArrayResource	string_array_resource	Function	strings			None	Vec<String>	KOMPOZABLE|REACHABLE
@@ -283,8 +308,10 @@ param	id	id	i32	none		0
 item	systemEnvironment	system_environment	Function	environment			None	ResourceEnvironment	REACHABLE
 item	textContent	text_content	Method	vector::xmldom	Element		Ref	String	REACHABLE
 item	textContent	text_content	Method	vector::xmldom	Node		Ref	String	REACHABLE
+field	theme	theme	environment	ResourceEnvironment	ThemeQualifier
 item	uriNow	uri_now	Function	reader	DefaultResourceReader		None	Result<String, MissingResourceException>	REACHABLE
 param	path	path	&str	none		0
+field	value	value	vector::xmldom	Attribute	String
 item	vectorResource	vector_resource	Function	image			None	ImageVector	KOMPOZABLE|REACHABLE
 param	resource	resource	DrawableResource	none		0
 item	withMessage	with_message	Function	reader	MissingResourceException		None	MissingResourceException	REACHABLE

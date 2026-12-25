@@ -28,8 +28,10 @@ doc	model	MediaMetadata	cover_url	Where the cover art is (a URL).
 doc	mpris	MprisState	current_position	Where it stands at `nowUs`: going on at rate 1 while playing, up to the track's length (never back from a position told).
 doc	service	MediaControlService	default_bus_name	The MPRIS name `configure` owns by default: `org.mpris.MediaPlayer2.` and the app's id made legal.
 doc	service	MediaControlService	default_display_name	The name the media center shows by default: the app's, else "KompozR App".
+doc	mpris	MprisState	desktop_entry	The desktop entry the player's icon and name are found by (the app's id: its packages' desktop file).
 doc	service	MediaControlService	detach	Stops hearing the media center's commands and unregisters from it: nothing is delivered afterwards.
 doc	model	MediaMetadata	duration	The track's duration in milliseconds.
+doc	mpris	MprisState	duration_us	The track's length (µs), -1 when unknown.
 doc	model	MediaPlaybackStatus	entries	Its entries, in order (Kotlin's `entries`).
 doc	mpris		install_media_control	The app's MPRIS player as its media controls (the platform as it starts).
 doc	now_playing		install_media_control	The app's Now Playing as its media controls (the platform as it starts).
@@ -45,9 +47,12 @@ doc	model	MediaControlEvent	offset_ms	A `SeekBy`'s offset (Kotlin's `event.offse
 doc	model	MediaPlaybackStatus	ordinal	Its place in `entries` (Kotlin's `ordinal`).
 doc	model	MediaControlEvent	position_ms	A `SetPosition`'s position; 0 for the others.
 doc	model	MediaPlaybackState	position_ms	Where it stands, in milliseconds; none when not known.
+doc	mpris	MprisState	position_us	Where it stood when last told (µs), and when (the monotonic clock's µs).
 doc	mpris	MprisState	properties	Every property of `interface`, in the introspection's order.
 doc	mpris	MprisState	property	The property `name` of `interface` at `nowUs`, if there is one.
 doc	service	MediaControlService	sanitize_mpris_suffix	A legal D-Bus name's suffix of an app's id (Nucleus's `sanitizeMprisSuffix`): within each dot-separated element, what D-Bus doesn't allow (a space, `é`) becomes ``, an element starting with a digit gets a `` before it, empty elements go; 200 characters at most; "KompozRApp" when nothing is left.
+doc	mpris	MprisState	seek_pending	The media center asked for a seek: the next position told is its result, signalled however small.
+doc	mpris	PlaybackChange	seeked	A seek to there (`Seeked`), µs.
 doc	queue	UiSender	send	Queues `item` for the UI thread and wakes its reader; false once the queue is closed (nothing reads it).
 doc	queue	UiQueue	sender	What other threads send with.
 doc	service		set_app_identity	The app's id and name (the platform's, as it starts: `App.id`, `App.new`'s title — this library's start hook sets them, kompoz_platform_sys::library): what `MediaControlService.configure`'s defaults are made of (Nucleus's `NucleusApp.appId` and `appName`).
@@ -63,8 +68,10 @@ doc	service		set_volume	The player's volume, `0.0..=1.0` (where the media center
 doc	service	MediaControlService	set_volume	The player's volume as the media center shows it, `0.0..=1.0` (clamped). Nothing on macOS and Windows (no app's volume there).
 doc	queue	UiQueue	start	A queue handled by `handler` on `dispatcher` (the UI thread's: `Dispatcher.main`); none handles it without one (what is sent is then dropped as it comes).
 doc	service		start	Registers with the media center, its commands told to `events` from now on (a later call's sink replaces an earlier one's); whether it registered. Never blocks for long (Linux waits for its bus name 10 s at most).
+doc	mpris	PlaybackChange	status_changed	The status changed (`PropertiesChanged` of `PlaybackStatus`).
 doc	service		stop	Unregisters; nothing is told afterwards.
 doc	model	MediaMetadata	title	The track's title.
+doc	mpris	MprisState	track_counter	The track's number (its id's last segment): one more per new track.
 doc	mpris	MprisState	track_id	The track's id: an object path.
 doc	model	MediaControlEvent	uri	An `OpenUri`'s URI; empty for the others.
 doc	model	MediaControlEvent	volume	A `SetVolume`'s volume; 0 for the others.

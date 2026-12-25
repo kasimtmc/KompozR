@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_material3's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_material3
@@ -4251,6 +4251,7 @@ param	disabled_elevation	disabledElevation	Dp	rust	FilledCardTokens::DisabledCon
 item	caretShape	caret_shape	Function	tooltip	TooltipDefaults		None	Arc<dyn Shape>	
 item	caretShape	caret_shape_of_size	Function	tooltip	TooltipDefaults		None	Arc<dyn Shape>	
 param	caret_size	caretSize	DpSize	none		0
+field	caretSize	caret_size	tooltip	DefaultTooltipCaretShape	DpSize
 item	caretSize	CaretSize	Constant	tooltip	TooltipDefaults		None	DpSize	
 item	carouselItemDrawInfo	carousel_item_draw_info	Method	carousel::carousel_item_scope	CarouselItemScope		Ref	CarouselItemDrawInfo	
 item	carouselParallaxScrollEffect	carousel_parallax_scroll_effect	Method	carousel::carousel_parallax_scroll_effect	Modifier	CarouselParallaxScrollEffectModifiers	Value	Modifier	NAMED
@@ -4275,6 +4276,7 @@ item	checkedContentColor	checked_content_color	Property	toggle_button	ToggleButt
 item	checkedIconColor	checked_icon_color	Property	switch	SwitchColors		Ref	Color	
 item	checkedProgress	checked_progress	Method	floating_action_button_menu	ToggleFloatingActionButtonScope		Ref	f32	
 item	checkedShape	checked_shape	Property	icon_button	IconToggleButtonShapes		Ref	Arc<dyn Shape>	
+field	checkedShape	checked_shape	split_button	SplitButtonShapes	Option<Arc<dyn Shape>>
 item	checkedShape	checked_shape	Function	toggle_button	ElevatedToggleButtonDefaults		None	Arc<dyn Shape>	
 item	checkedShape	checked_shape	Function	toggle_button	FilledTonalToggleButtonDefaults		None	Arc<dyn Shape>	
 item	checkedShape	checked_shape	Function	toggle_button	OutlinedToggleButtonDefaults		None	Arc<dyn Shape>	
@@ -4310,9 +4312,11 @@ item	collapsedFraction	collapsed_fraction	Method	bottom_app_bar		BottomAppBarSta
 item	collapsedFraction	collapsed_fraction	Method	top_app_bar_defaults	TopAppBarState		Ref	f32	
 item	color	color	Function	divider	DividerDefaults		None	Color	
 item	color	color	Property	drag_handle	DragHandleColors		Ref	Color	
+field	color	color	ripples	RippleConfiguration	Color
 item	color	color	Function	scrim	ScrimDefaults		None	Color	
 item	color	color	Function	snackbar	SnackbarDefaults		None	Color	
 item	colorScheme	color_scheme	Function	material_theme	MaterialTheme		None	ColorScheme	
+field	colorScheme	color_scheme	material_theme	MaterialThemeValues	ColorScheme
 item	colors	colors	Method	checkbox	CheckboxDefaults		Ref	CheckboxColors	NAMED
 param	checked_color	checkedColor	Color	rust	Color::Unspecified	0
 param	unchecked_color	uncheckedColor	Color	rust	Color::Unspecified	0
@@ -5829,6 +5833,8 @@ param	on_collapse	onCollapse	impl Fn() + 'static	none		0	Fn	0	()		0	0
 param	expand_scroll_distance_threshold	expandScrollDistanceThreshold	Dp	rust	FloatingToolbarDefaults::ScrollDistanceThreshold	0
 param	collapse_scroll_distance_threshold	collapseScrollDistanceThreshold	Dp	rust	FloatingToolbarDefaults::ScrollDistanceThreshold	0
 param	reverse_layout	reverseLayout	bool	rust	false	0
+field	focus	focus	ripples	RippleConfiguration	Option<RippleConfigurationFocus>
+field	focus	focus	ripples	RippleThemeConfiguration	RippleThemeConfigurationFocus
 item	focusedContainerColor	focused_container_color	Property	text_field_defaults	TextFieldColors		Ref	Color	
 item	focusedElevation	focused_elevation	Property	chip	ChipElevation		Ref	Dp	
 item	focusedElevation	focused_elevation	Property	chip	SelectableChipElevation		Ref	Dp	
@@ -6312,6 +6318,7 @@ item	modalExpandedShape	modal_expanded_shape	Function	wide_navigation_rail	WideN
 item	modalScrimColor	modal_scrim_color	Property	wide_navigation_rail	WideNavigationRailColors		Ref	Color	
 item	modalWindowInsets	modal_window_insets	Function	sheet_defaults	BottomSheetDefaults		None	WindowInsets	
 item	motionScheme	motion_scheme	Function	material_theme	MaterialTheme		None	MotionScheme	
+field	motionScheme	motion_scheme	material_theme	MaterialThemeValues	MotionScheme
 item	multiBrowseFlingBehavior	multi_browse_fling_behavior	Method	carousel::carousel	CarouselDefaults		Ref	Rc<dyn TargetedFlingBehavior>	NAMED
 param	state	state	&CarouselState	none		0
 param	decay_animation_spec	decayAnimationSpec	Option<Arc<dyn DecayAnimationSpec<f32>>>	rust	None	0
@@ -6564,6 +6571,7 @@ item	pressedShape	pressed_shape	Property	drag_handle	DragHandleShapes		Ref	Arc<d
 item	pressedShape	pressed_shape	Property	icon_button	IconButtonShapes		Ref	Arc<dyn Shape>	
 item	pressedShape	pressed_shape	Property	icon_button	IconToggleButtonShapes		Ref	Arc<dyn Shape>	
 item	pressedShape	pressed_shape	Property	list_item_defaults	ListItemShapes		Ref	Arc<dyn Shape>	
+field	pressedShape	pressed_shape	split_button	SplitButtonShapes	Option<Arc<dyn Shape>>
 item	pressedShape	pressed_shape	Function	toggle_button	ElevatedToggleButtonDefaults		None	Arc<dyn Shape>	
 item	pressedShape	pressed_shape	Function	toggle_button	FilledTonalToggleButtonDefaults		None	Arc<dyn Shape>	
 item	pressedShape	pressed_shape	Function	toggle_button	OutlinedToggleButtonDefaults		None	Arc<dyn Shape>	
@@ -6736,6 +6744,7 @@ param	enable_press_indication	enablePressIndication	bool	rust	true	0
 param	enable_focus_indication	enableFocusIndication	bool	rust	true	0
 param	enable_hover_indication	enableHoverIndication	bool	rust	true	0
 param	enable_drag_indication	enableDragIndication	bool	rust	true	0
+field	rippleAlpha	ripple_alpha	ripples	RippleConfiguration	Option<RippleAlpha>
 item	roundedShape	rounded_shape	Function	text_field_defaults	OutlinedTextFieldDefaults		None	Arc<dyn Shape>	NAMED
 item	roundedShape	rounded_shape	Function	text_field_defaults	TextFieldDefaults		None	Arc<dyn Shape>	NAMED
 item	saver	saver	Function	carousel::carousel_state	CarouselState		None	Saver<CarouselState>	
@@ -6977,6 +6986,7 @@ item	shape	shape	Function	navigation_drawer	DrawerDefaults		None	Arc<dyn Shape>
 item	shape	shape	Function	pulltorefresh	PullToRefreshDefaults		None	Arc<dyn Shape>	REACHABLE
 item	shape	shape	Method	scroll_field	ScrollFieldDefaults		Ref	Arc<dyn Shape>	NAMED
 item	shape	shape	Function	snackbar	SnackbarDefaults		None	Arc<dyn Shape>	
+field	shape	shape	split_button	SplitButtonShapes	Arc<dyn Shape>
 item	shape	shape	Function	text_field_defaults	OutlinedTextFieldDefaults		None	Arc<dyn Shape>	NAMED
 item	shape	shape	Function	text_field_defaults	TextFieldDefaults		None	Arc<dyn Shape>	NAMED
 item	shape	shape	Method	time_picker_dialog	TimePickerDialogDefaults		Ref	Arc<dyn Shape>	NAMED
@@ -7012,6 +7022,7 @@ param	focused_shape	focusedShape	Option<Arc<dyn Shape>>	rust	None	0
 param	hovered_shape	hoveredShape	Option<Arc<dyn Shape>>	rust	None	0
 param	dragged_shape	draggedShape	Option<Arc<dyn Shape>>	rust	None	0
 item	shapes	shapes	Function	material_theme	MaterialTheme		None	Shapes	
+field	shapes	shapes	material_theme	MaterialThemeValues	Shapes
 item	shapes	shapes	Method	time_picker::defaults	TimeInputDefaults		Ref	TimePickerShapes	NAMED
 param	time_field_shape	timeFieldShape	Option<Arc<dyn Shape>>	rust	None	0
 param	period_selector_shape	periodSelectorShape	Option<Arc<dyn Shape>>	rust	None	0
@@ -7037,6 +7048,9 @@ param	button_height	buttonHeight	Dp	none		0
 item	shapesFor	shapes_for_size	Method	toggle_button	ToggleButtonDefaults		Ref	ToggleButtonShapes	NAMED
 param	button_size	buttonSize	ToggleButtonSize	none		0
 item	shouldAutoSnap	should_auto_snap	Method	slider::state	SliderState		Ref	bool	
+field	shouldDismissOnBackPress	should_dismiss_on_back_press	modal_bottom_sheet	ModalBottomSheetProperties	bool
+field	shouldDismissOnBackPress	should_dismiss_on_back_press	wide_navigation_rail	ModalWideNavigationRailProperties	bool
+field	shouldDismissOnClickOutside	should_dismiss_on_click_outside	modal_bottom_sheet	ModalBottomSheetProperties	bool
 item	show	show	Method	app_bar_dsl	AppBarMenuState		Ref	()	
 item	show	show	Method	button_group	ButtonGroupMenuState		Ref	()	
 item	show	show	Method	sheet_defaults	SheetState		Ref	impl Future<Output = ()> + 'static	SUSPEND
@@ -7355,6 +7369,7 @@ item	transformedByMatrix	transformed_by_matrix	Method	internal::shape_util	Round
 param	matrix	matrix	&Matrix	none		0
 item	transition	transition	Method	tooltip		TooltipState	Ref	MutableTransitionState<bool>	
 item	typography	typography	Function	material_theme	MaterialTheme		None	Typography	
+field	typography	typography	material_theme	MaterialThemeValues	Typography
 item	unbounded	unbounded	Function	number_field		NumberFieldValue	None	RangeInclusive<Self>	
 item	uncheckedBorderColor	unchecked_border_color	Property	checkbox	CheckboxColors		Ref	Color	
 item	uncheckedBorderColor	unchecked_border_color	Property	switch	SwitchColors		Ref	Color	

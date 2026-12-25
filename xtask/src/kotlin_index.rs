@@ -2484,6 +2484,17 @@ fn properties(cx: &Cx, s: &syn::ItemStruct, scan: &mut Scan) {
     });
     let Fields::Named(fields) = &s.fields else { return };
     if !derives {
+        // ((stage 20) a struct without getters: its public fields Kotlin's properties read and written as themselves,
+        // `field` records — Markdown's `block.level`, a `TextContextMenuAction`'s `enabled`)
+        let owner = s.ident.to_string();
+        for f in fields.named.iter().filter(|f| is_pub(&f.vis) && !hidden(&f.attrs)) {
+            let name = unraw(f.ident.as_ref().expect("named"));
+            let mut it = base(cx, &camel(&name), &name, "Field", &owner);
+            it.receiver = "Ref";
+            it.ret = text(f.ty.to_token_stream());
+            note_docs(scan, &f.attrs, std::slice::from_ref(&it));
+            scan.items.push(it);
+        }
         return;
     }
     let kotlin_opt = |attrs: &[Attribute], what: &str| {
@@ -3097,6 +3108,12 @@ fn render_fragments(
 ) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for it in items {
+        // ((stage 20) a public field: its own record, format 1.2's)
+        if it.kind == "Field" {
+            let line = Record::new("field").f(&it.kotlin).f(&it.rust).f(&it.module).f(&it.owner).f(&it.ret);
+            out.entry(it.krate.clone()).or_default().push(line.0);
+            continue;
+        }
         let mut lines = vec![
             Record::new("item")
                 .f(&it.kotlin)

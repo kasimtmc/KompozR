@@ -472,6 +472,20 @@ impl Index {
                 Record::Copy(name) => own.copy.push(kept(name)),
                 Record::Module { name, module } => own.modules.push((kept(name), krate, kept(module))),
                 Record::KotlinPackage { package, module } => declared.push((line, kept(package), kept(module))),
+                // ((stage 20, format 1.2) a public field: a property read and written as the field)
+                Record::Field { kotlin, rust, module, owner, ty } => own.items.push(Item {
+                    kotlin: kept(kotlin),
+                    rust: kept(rust),
+                    kind: Kind::Property,
+                    krate,
+                    module: kept(module),
+                    owner: kept(owner),
+                    via: "",
+                    receiver: Receiver::Ref,
+                    params: &[],
+                    ret: kept(ty),
+                    flags: flags::FIELD,
+                }),
             }
         }
         flush(&mut pending, &mut own.items);

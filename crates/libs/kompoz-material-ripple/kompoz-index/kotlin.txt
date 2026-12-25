@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_material_ripple's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_material_ripple
@@ -19,18 +19,22 @@ param	bounded	bounded	bool	none		0
 param	radius	radius	Dp	none		0
 param	color	color	ColorProducer	none		0
 param	ripple_alpha	rippleAlpha	impl Fn() -> RippleAlpha + 'static	none		0	Fn	0	RippleAlpha		0	0
+field	draggedAlpha	dragged_alpha	ripple	RippleAlpha	f32
 item	draw	draw	Method	ripple_animation	RippleAnimation		Ref	()	
 param	scope	scope	&mut DrawScope	none		0
 param	color	color	Color	none		0
 item	finish	finish	Method	ripple_animation	RippleAnimation		Ref	()	
+field	focusedAlpha	focused_alpha	ripple	RippleAlpha	f32
 item	getRippleEndRadius	get_ripple_end_radius	Function	ripple_animation			None	f32	
 param	density	density	&Density	none		0
 param	bounded	bounded	bool	none		0
 param	size	size	Size	none		0
+field	hoveredAlpha	hovered_alpha	ripple	RippleAlpha	f32
 item	new	new	Function	ripple_animation	RippleAnimation		None	RippleAnimation	
 param	origin	origin	Option<Offset>	none		0
 param	radius	radius	f32	none		0
 param	bounded	bounded	bool	none		0
+field	pressedAlpha	pressed_alpha	ripple	RippleAlpha	f32
 deref	RippleNode	DrawModifierNode
 deref	RippleNode	LayoutAwareModifierNode
 deref	RippleNode	ModifierNode

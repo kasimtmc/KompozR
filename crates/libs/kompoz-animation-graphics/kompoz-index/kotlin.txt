@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_animation_graphics's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_animation_graphics
@@ -6,22 +6,28 @@ item	AnimatedImageVector.animatedVectorResource	animated_vector_resource	Functio
 param	resource	resource	DrawableResource	none		0
 item	XmlResources	XmlResources	FunInterface	vector::compat::resources			None	XmlResources	
 param	block	block	impl XmlResources	none		0	Fn	1	&ResourceReference	Option<String>		0	0
+field	exception	exception	vector::compat::resources	XmlResourceError	&'static str
 item	fromAnimatedVectorXml	from_animated_vector_xml	Function	vector::animated_image_vector	AnimatedImageVector		None	Result<AnimatedImageVector, XmlResourceError>	
 param	xml	xml	&str	none		0
 item	fromAnimatedVectorXmlWith	from_animated_vector_xml_with	Function	vector::animated_image_vector	AnimatedImageVector		None	Result<AnimatedImageVector, XmlResourceError>	
 param	xml	xml	&str	none		0
 param	resources	resources	&dyn XmlResources	none		0	Fn	1	&ResourceReference	Option<String>		0	0
 item	imageVector	image_vector	Method	vector::animated_image_vector	AnimatedImageVector		Ref	ImageVector	
+field	isThemeAttribute	is_theme_attribute	vector::compat::resources	ResourceReference	bool
 item	loadAnimatedVectorResource	load_animated_vector_resource	Function	res::animated_vector_resources			None	Result<AnimatedImageVector, XmlResourceError>	
 param	resource	resource	&DrawableResource	none		0
 param	reader	reader	&dyn ResourceReader	none		0
 param	environment	environment	&ResourceEnvironment	none		0
+field	message	message	vector::compat::resources	XmlResourceError	String
+field	name	name	vector::compat::resources	ResourceReference	String
+field	package	package	vector::compat::resources	ResourceReference	Option<String>
 item	rememberAnimatedVectorPainter	remember_animated_vector_painter	Function	res::animated_vector_painter			None	VectorPainter	KOMPOZABLE
 param	animated_image_vector	animatedImageVector	AnimatedImageVector	none		0
 param	at_end	atEnd	bool	none		0
 item	resolve	resolve	Method	vector::compat::resources		XmlResources	Ref	Option<String>	
 param	reference	reference	&ResourceReference	none		0
 item	totalDuration	total_duration	Method	vector::animated_image_vector	AnimatedImageVector		Ref	i32	
+field	type	type	vector::compat::resources	ResourceReference	String
 item	vectorAt	vector_at	Method	vector::animated_image_vector	AnimatedImageVector		Ref	ImageVector	
 param	millis	millis	f32	none		0
 deref	CombinedSpec	AnimationSpec

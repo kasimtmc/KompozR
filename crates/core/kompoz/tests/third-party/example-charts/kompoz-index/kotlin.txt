@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # example-charts' API for KompozR's Kotlin syntax: what a `.kr` file of an app that depends on this library may name.
 # Written by hand, as a library that isn't KompozR's own writes it; `kompoz index check` checks it (here: `cargo xtask
 # kotlin-index --check`). The format: KompozR's crates/core/kompoz-api-index/src/lib.rs.

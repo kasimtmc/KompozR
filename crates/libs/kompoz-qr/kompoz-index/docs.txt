@@ -43,9 +43,11 @@ doc	scanner		QrScanner	A camera's preview that reads QR codes (KompozR's; Compos
 sample	QrScannerSample	var scanning by remember { mutableStateOf(false) }\nvar result by remember { mutableStateOf("") }\nif (scanning) {\n    QrScanner(\n        onResult = { result = it.text; scanning = false },\n        onCancel = { scanning = false },\n        modifier = Modifier.fillMaxSize(),\n    )\n} else {\n    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n        Button(onClick = { scanning = true }) { Text("Scan a QR code") }\n        if (result.isNotEmpty()) Text("Read: $result")\n    }\n}
 doc	options		QrShapes	qrose's `QrShapes(…)`.
 doc	options	QrBrush	Unspecified	None: the part isn't drawn, or (an eye's) is the dark pixels' (qrose's `QrBrush.Unspecified`).
+doc	scanner	QrScannerStrings	allow	Asks again.
 doc	encode	QrSegment	alphanumeric	Alphanumeric text (`null` if `text` has a character the mode hasn't).
 doc	options	QrBallShape	as_pixel	3 × 3 pixels of `pixelShape` (qrose's `QrBallShape.asPixel`).
 doc	options	QrFrameShape	as_pixel	The ring of 7 × 7 pixels of `pixelShape` (qrose's `QrFrameShape.asPixel`).
+doc	scanner	QrScannerStrings	asking	While the system asks for the camera.
 doc	options	QrOptionsBuilderScope	background	The background (qrose's `background { … }`).
 doc	options	QrBrush	brush	A brush made for the size it paints (the code's, joined; a pixel's, separate) (qrose's `QrBrush.brush`). Equal only to itself.
 doc	options	QrBrush	brush_of	The brush for a part `size` wide whose neighbors are `neighbors` (qrose's `QrBrush.brush(size, neighbors)`).
@@ -56,6 +58,7 @@ doc	options	QrCodeShape	circle	The code in a circle `padding` times its diagonal
 doc	options	QrFrameShape	circle	A round ring `size` pixels wide (qrose's `QrFrameShape.circle`).
 doc	options	QrLogoShape	circle	A circle (qrose's `QrLogoShape.circle`).
 doc	options	QrPixelShape	circle	Circles `size` of a pixel wide (qrose's `QrPixelShape.circle`).
+doc	scanner	QrScannerStrings	close	Its close button (a screen reader's).
 doc	options	QrOptionsBuilderScope	colors	The brushes (qrose's `colors { … }`).
 doc	decode	QrScanResult	corners	Where its corners are in the picture (px): top left, top right, bottom right, bottom left, as the code has them.
 doc	scanner	QrScannerStrings	current	The texts in the app's language (`LocalStrings`', read in a composition): Turkish or English.
@@ -64,6 +67,7 @@ doc	painter	QrCodePainter	data	Its text (qrose's `data`).
 doc	decode		decode_qr_code	The first QR code in a bitmap, none if it has none.
 doc	decode		decode_qr_codes	The QR codes in a bitmap (its pixels' luminance), as `decodeQrCodesLuminance` finds them.
 doc	decode		decode_qr_codes_luminance	The QR codes in a picture of `width` × `height` luminances (8 bits each, row by row, `stride` bytes from one row to the next): each code once, the clearest first. A camera's Y plane is such a picture.
+doc	scanner	QrScannerStrings	denied	After the user said no for good: only the system's settings can allow it.
 doc	encode	QrSegment	eci	An ECI designator (0–999999): what the byte segments after it are (26: UTF-8, 3: ISO 8859-1).
 doc	encode	QrCode	encode_bytes	Bytes, as `encodeText` does text.
 doc	encode	QrCode	encode_segments	Segments in the smallest version from `minVersion` to `maxVersion` (1–40) they fit at `errorCorrection` (raised while they still fit, if `boostErrorCorrection`), masked with `mask` (none: the one of least penalty).
@@ -71,6 +75,7 @@ doc	encode	QrCode	encode_text	`text` in the smallest version it fits at `errorCo
 doc	painter	QrCodePainter	error	Why nothing is drawn: the text doesn't fit a code at the level asked for.
 doc	encode	QrCode	error_correction	Its error correction level.
 doc	options	QrErrorCorrectionLevel	error_correction	The encoder's level.
+doc	scanner	QrScannerStrings	failed	The camera couldn't start or stopped (the reason follows).
 doc	options	QrErrorCorrectionLevel	fit	`Auto`'s level for `options` (qrose's `fit`): High for four eyes (KompozR's); Low without a logo; High for a long logo or one over 0.3 of the code with its padding; MediumHigh from 0.2; Medium past 0.05. Another level is itself.
 doc	decode::binarize	BitImage	get	Whether the pixel is dark (outside the image: light).
 doc	encode	QrCode	get	Whether the module at column `x`, row `y` is dark (outside it: light, as its quiet zone is).
@@ -79,6 +84,7 @@ doc	options	Neighbors	has_all	Whether all eight are (qrose's `hasAll`).
 doc	options	Neighbors	has_all_nearest	Whether the four beside it are (qrose's `hasAllNearest`).
 doc	options	Neighbors	has_any	Whether any of them is (qrose's `hasAny`).
 doc	options	QrCodeShape	hexagon	The code in a hexagon turned `rotation` degrees, of random pixels (qrose's `QrCodeShape.hexagon`).
+doc	scanner	QrScannerStrings	hint	Under the viewfinder: what to do.
 doc	options	QrPixelShape	horizontal_lines	Horizontal lines `width` of a pixel high, joined left and right, round at their ends (qrose's `QrPixelShape.horizontalLines`).
 doc	options	QrBrush	image	`painter`'s picture over the code (qrose's `QrBrush.image`), faded by `alpha`, through `colorFilter`.
 doc	decode::binarize	BitImage	inverted	The same image, dark for light.
@@ -97,12 +103,14 @@ doc	encode	QrSegment	numeric	Digits (`null` if `digits` has anything else).
 doc	encode	QrMaskPattern	of	The mask of a reference 0–7.
 doc	options	QrCodeMatrix	of_code	The code's modules: dark ones dark, the others light.
 doc	encode	QrSegment	of_text	Text in the fewest bits one segment takes: numeric if it is digits, alphanumeric if it is that mode's characters, else its UTF-8 bytes (no segments for no text).
+doc	scanner	QrScannerStrings	open_settings	Opens them.
 doc	painter	QrCodePainter	options	Its options (qrose's `options`).
 doc	options	QrLogoShape	oval	An oval of `aspectRatio` (qrose's `QrLogoShape.oval`).
 doc	options	QrShapesBuilderScope	pattern	The code's shape (qrose's `pattern`).
 doc	decode::transform	Perspective	quad_to_quad	The mapping of `from`'s corners to `to`'s (each in the same order around).
 doc	options	QrOptionsBuilderScope	quiet_zone	KompozR's: light pixels around the code.
 doc	options	QrBrush	random	A color a pixel, each of `probabilities`' colors as likely as its share (qrose's `QrBrush.random`); the random's next number seeds them, so equal randoms paint alike. Panics with none (qrose throws).
+doc	scanner	QrScannerStrings	rationale	Why it wants the camera, after the user said no once (Android's rationale).
 doc	options	QrLogoShape	rect	A rectangle of `aspectRatio`, its corners rounded by `cornerRadius` of it (qrose's `QrLogoShape.rect`).
 doc	encode	QrMaskPattern	reference	Its reference, 0–7.
 doc	painter		remember_qr_code_painter	A QR code of `data` with the options `options` sets (qrose's `rememberQrCodePainter(data) { … }`): the options are made again as the composition is, the painter kept while they and the text are equal.
@@ -113,6 +121,7 @@ doc	painter		remember_qr_code_painter_options	A QR code of `data` drawn as `opti
 sample	RememberQrCodePainterSample	val link = rememberTextFieldState("https://example.com")\nval text = link.text.toString()\nval ink = MaterialTheme.colorScheme.primary\nval painter = rememberQrCodePainter(text) {\n    shapes {\n        darkPixel = QrPixelShape.roundCorners()\n        ball = QrBallShape.circle()\n        frame = QrFrameShape.roundCorners(0.25f)\n    }\n    colors {\n        dark = QrBrush.solid(ink)\n    }\n    errorCorrectionLevel = QrErrorCorrectionLevel.High\n}\nColumn(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {\n    OutlinedTextField(state = link, lineLimits = TextFieldLineLimits.SingleLine, label = { Text("Link") })\n    Image(painter, contentDescription = "QR code of $text", modifier = Modifier.size(200.dp))\n}
 doc	painter		remember_qr_code_painter_parts	A QR code of `data` from its options' parts (qrose's `rememberQrCodePainter(data, shapes, colors, …)`), with KompozR's quiet zone.
 sample	RememberQrCodePainterSample	val link = rememberTextFieldState("https://example.com")\nval text = link.text.toString()\nval ink = MaterialTheme.colorScheme.primary\nval painter = rememberQrCodePainter(text) {\n    shapes {\n        darkPixel = QrPixelShape.roundCorners()\n        ball = QrBallShape.circle()\n        frame = QrFrameShape.roundCorners(0.25f)\n    }\n    colors {\n        dark = QrBrush.solid(ink)\n    }\n    errorCorrectionLevel = QrErrorCorrectionLevel.High\n}\nColumn(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {\n    OutlinedTextField(state = link, lineLimits = TextFieldLineLimits.SingleLine, label = { Text("Link") })\n    Image(painter, contentDescription = "QR code of $text", modifier = Modifier.size(200.dp))\n}
+doc	scanner	QrScannerStrings	retry	Starts it again.
 doc	options	QrBallShape	round_corners	A square whose corners asked for are rounded by `radius` of it (qrose's `QrBallShape.roundCorners`).
 doc	options	QrFrameShape	round_corners	A square ring `width` pixels wide whose corners asked for are rounded by `corner` of it (qrose's `QrFrameShape.roundCorners`).
 doc	options	QrLogoShape	round_corners	A square whose corners are rounded by `radius` of it (qrose's `QrLogoShape.roundCorners`).
@@ -129,6 +138,7 @@ doc	options	QrFrameShape	square	A square ring `size` pixels wide (qrose's `QrFra
 doc	options	QrPixelShape	square	Squares `size` of a pixel wide (qrose's `QrPixelShape.square`).
 doc	decode	QrScanResult	text	What it says: its byte segments as UTF-8 where they are (or as their ECI says), else ISO 8859-1.
 doc	options	QrCodeShape	transform	The code's matrix in this shape (qrose's `QrCodeMatrix.transform`).
+doc	scanner	QrScannerStrings	unavailable	There is no camera.
 doc	decode	QrScanResult	version	Its version, 1–40.
 doc	encode	QrCode	version	Its version, 1–40.
 doc	options	QrPixelShape	vertical_lines	Vertical lines `width` of a pixel wide, joined up and down, round at their ends (qrose's `QrPixelShape.verticalLines`).

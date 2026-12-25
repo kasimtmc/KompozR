@@ -58,6 +58,7 @@ doc	resource	Resource	items	Its items, one for each set of qualifiers.
 doc	vector::xmldom	Element	lookup_prefix	The prefix bound to `namespaceUri` where it is (the DOM's `lookupPrefix`), the innermost binding; none if none is (or only the default namespace is).
 doc	plural	PluralCategory	name	Its name as Kotlin writes it (`ONE`).
 doc	qualifier	DensityQualifier	name	Its name as Kotlin writes it (`XXHDPI`).
+doc	vector::xmldom	Element	namespaces	The namespace declarations in scope (prefix, URI; the default namespace's prefix empty), outermost first.
 doc	environment	KompozEnvironment	new	The environment `rememberEnvironment` gives (a composable function: it may read composition locals and remember).
 doc	plural	PluralRule	new	A rule of CLDR's syntax (`n % 10 = 1 and n % 100 != 11`).
 doc	vector::xmldom	Node	node_name	Its node name (the DOM's `nodeName`): an element's qualified name, `#text` for text.

@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_shimmer's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_shimmer
@@ -6,16 +6,22 @@ item	Custom	Custom	Variant		ShimmerBounds		None	ShimmerBounds	REACHABLE
 item	LocalShimmerTheme	LocalShimmerTheme	Value				None	KompozitionLocal<ShimmerTheme>	REACHABLE
 item	View	View	Variant		ShimmerBounds		None	ShimmerBounds	REACHABLE
 item	Window	Window	Variant		ShimmerBounds		None	ShimmerBounds	REACHABLE
+field	animationSpec	animation_spec		ShimmerTheme	InfiniteRepeatableSpec<f32>
+field	blendMode	blend_mode		ShimmerTheme	BlendMode
 item	defaultShimmerTheme	default_shimmer_theme	Function				None	ShimmerTheme	REACHABLE
 item	rememberShimmer	remember_shimmer	Function				None	Shimmer	KOMPOZABLE|NAMED|REACHABLE
 param	shimmer_bounds	shimmerBounds	ShimmerBounds	none		0
 param	theme	theme	ShimmerTheme	rust	LocalShimmerTheme.current()	0
+field	rotation	rotation		ShimmerTheme	f32
+field	shaderColorStops	shader_color_stops		ShimmerTheme	Option<Vec<f32>>
+field	shaderColors	shader_colors		ShimmerTheme	Vec<Color>
 item	shimmer	shimmer	Method		Modifier	ShimmerModifiers	Value	Modifier	NAMED|REACHABLE
 param	custom_shimmer	customShimmer	Option<Shimmer>	rust	None	0
 item	shimmerSpec	shimmer_spec	Function				None	KeyframesSpec<f32>	NAMED|REACHABLE
 param	duration_millis	durationMillis	i32	rust	300	0
 param	delay_millis	delayMillis	i32	rust	0	0
 param	easing	easing	Arc<dyn Easing>	rust	Arc::new(LinearEasing)	0	Fn	1	f32	f32		0	0
+field	shimmerWidth	shimmer_width		ShimmerTheme	Dp
 item	updateBounds	update_bounds	Method		Shimmer		Ref	()	REACHABLE
 param	bounds	bounds	Option<Rect>	none		0
 deref	ShimmerElement	ModifierNodeElement

@@ -106,6 +106,7 @@ sample	ReusableContentHostSample	var showFilters by remember { mutableStateOf(tr
 doc	saveable	SaveableStateHolder	ReusableSaveableStateProvider	`SaveableStateProvider` as Compose's is made: in `ReusableContent(key)`, so content shown under one key and then another at the same place (a lazy layout's item slot reused for another item) keeps its nodes, its state going with its key and coming back with it.
 doc	kt::android_os	BuildVersion	SDK_INT	The system's API level (`ro.build.version.sdk`, Android's `android.os.Build.VERSION.SDK_INT`); off Android the level KompozR's Android side is compiled against, 36 (`BAKLAVA`): what KompozR's API matches.
 doc	kt::android_os	BuildVersion	SECURITY_PATCH	The security patch level, `YYYY-MM-DD` (`ro.build.version.securityPatch`; empty off Android, as Android's when it isn't set).
+doc	saveable	SaveableStateRegistry	new	A registry giving back `restoredValues` (what `save` wrote before the process ended).
 doc	timing	Part	Segmenting	Text split into words, graphemes and line-break opportunities (ICU4X's segmenters).
 doc	timing	Part	Shaping	Runs shaped (harfrust), those the shape cache didn't have.
 doc	remember		SideEffect	Runs after every successful composition of the enclosing scope (after what entered the composition was told so).
@@ -232,6 +233,7 @@ doc	timing		describe	The totals as a log line's words: `font-scan 12.31 (1) shap
 doc	kt::android_os		describe_contents	What special objects it holds (Android's `CONTENTS_FILE_DESCRIPTOR`): 0 for none.
 doc	saveable	Saver	descriptor	What its values are made of (kotlinx's `KSerializer.descriptor`).
 doc	saved_value		descriptor	What it is made of (kotlinx.serialization's `descriptor` of a serializer): what reads a value of it from something else than its saved value needs (Navigation 3's deep link decoder: a key from a link's arguments). By default a value of its own kind (`SerialKind.Contextual`): its saved value read as it is.
+doc	saved_value	SerialElement	descriptor	What it is (a function: descriptors of recursive types are made when asked).
 doc	serialization		descriptor	What its values are (a primitive's: `PrimitiveSerialDescriptor`).
 doc	serialization		deserialize	The value `decoder` holds, read back.
 doc	composer::composition	Composition	dispose	Disposes of it (Compose's `dispose`): all of it leaves, what it held forgotten last composed first (or abandoned, if it never entered). Dropping it does the same.
@@ -452,7 +454,9 @@ doc	kt::math		min_of	Kotlin's `minOf(a, b)`: the lesser (a NaN wins; on a tie th
 doc	kt::java_util	Calendar	minimal_days_in_first_week	The days the year's first week needs (Java's `getMinimalDaysInFirstWeek`): 1, or 4 for ISO's weeks.
 doc	kt::collections		minus	Kotlin: `minus(elements: Iterable<T>): List<T>` (`list - other`: every element of the other left out)
 doc	kt::collections		minus_element	Kotlin: `minus(element: T): List<T>` (`list - element`: the first equal one left out)
+doc	kt::collections		minus_keys	(stage 20) The map without the keys' entries. Kotlin: `minus(keys: Iterable<K>): Map<K, V>` (`map - listOf(k)`)
 doc	kt::java_time	ZonedDateTime	minute	The minute (Java's `getMinute`, Kotlin's `minute`).
+doc	clock	ClockSource	monotonic_millis	The monotonic clock (`performance.now()`: since the page's time origin, never going back).
 doc	clock		monotonic_nanos	The monotonic clock's reading in nanoseconds since its origin (Java's `System.nanoTime`: only differences mean something).
 doc	kt::java_time	LocalDate	month_value	The month, 1 to 12 (Java's `getMonthValue`, Kotlin's `monthValue`).
 doc	kt::java_time	YearMonth	month_value	The month, 1 to 12 (Java's `getMonthValue`, Kotlin's `monthValue`).
@@ -472,6 +476,7 @@ doc	state		mutable_state_of	`mutableStateOf(value)`: a state whose new values co
 doc	state		mutable_state_of_with_policy	`mutableStateOf(value, policy)`.
 doc	kt::java_io	JavaFile	name	Its last part (Java's `name`).
 doc	kt::reflect	KType	name	Its Rust name (`String`).
+doc	saved_value	SerialElement	name	Its name (a field's, `#[saveable(name = …)]`'s; an entry's; `"0"` for a list's items).
 doc	timing	Part	name	Its name in the log.
 doc	private		named	`named((&&Probe(f)).kzNamed())`: the builder of a call with named arguments. (A free function's bound, so what rustc says when it isn't met reads the same in every rustc.)
 doc	kt::java_time	Instant	nano	The nanoseconds within the second (Java's `getNano`, Kotlin's `nano`).
@@ -485,7 +490,6 @@ doc	kt::mutable	MutableMap	new	A new empty map.
 doc	kt::mutable	MutableSet	new	A new empty set.
 doc	kt::reference	Ref	new	The variable, holding `value`.
 doc	local	KompozitionLocal	new	A dynamic local (Compose's `compositionLocalOf`) whose default is `default()`, made when first read without a provider (it may panic for a local that must be provided).
-doc	saveable	SaveableStateRegistry	new	A registry giving back `saved` (what `save` wrote before the process ended).
 doc	saved_value	SerialDescriptor	new	One of `kind`, without elements.
 doc	serialization	Decoder	new	A decoder of `value`.
 doc	serialization	Encoder	new	An encoder of nothing written yet.
@@ -507,7 +511,7 @@ doc	kt::random	Random	next_int_until	A number from 0 until `until` (Kotlin's `ne
 doc	kt::null		not_null	Kotlin's `a!!`: the value, else a panic as Kotlin's NullPointerException.
 doc	state_observer	SnapshotStateObserver	notify_changes	Tells the scopes that read one of `changes` (Compose's `notifyChanges`): what an apply of them does.
 doc	clock	Instant	now	Now.
-doc	saved_value	SerialDescriptor	nullable	The same, nullable (kotlinx's `.nullable`).
+doc	saved_value	SerialDescriptor	nullable	Whether its values may be null (Kotlin's `isNullable`: an `Option<T>`'s descriptor is `T`'s, nullable).
 doc	read		observe_reads	Runs `f` with what it reads told to `observer` (and not to the observers outside it).
 doc	state_observer	SnapshotStateObserver	observe_reads	Runs `block`, recording what it reads into `scope` (what it read before forgotten): when one of those states changes, `onValueChangedForScope` is called with the scope (Compose's `observeReads`). The scopes of one callback are told together; a scope is the same as another equal to it. What an `observeReads` nested in `block` reads is that one's alone.
 doc	kt::duration	Duration	of	`value` of `unit` (Kotlin's `value.toDuration(unit)`), clamped to the infinite ends.
@@ -528,6 +532,7 @@ doc	remember		on_dispose	The cleanup of a `DisposableEffect`, run when it leaves
 doc	composer		on_release	It left the composition for good (`onRelease`), told after the composition as its group's values are forgotten: the content it owns (a subcomposing layout's compositions) goes with it.
 doc	composer		on_reuse	Its group is composed again for other content (Compose's `ComposeNodeLifecycleCallback.onReuse`: reusable content whose key changed, a reused composition): it is about to be updated as a new node would be.
 doc	kt::range	KtProgression	open_end	`start..<end` of what isn't counted (Kotlin's `OpenEndRange`).
+doc	saved_value	SerialElement	optional	Whether it may be left out, its default taken (kotlinx's `isElementOptional`).
 doc	kt::regex	Regex	options	The options it was made with (Kotlin's `options`, a set).
 doc	kt::range		ordered_contains	Whether a range of what isn't counted holds `value`: between its bounds (its end left out of an open one).
 doc	kt::range		ordered_is_empty	Whether a range of what isn't counted holds nothing.
@@ -544,6 +549,8 @@ doc	kt::collections		plus	Kotlin: `plus(elements: Iterable<T>): List<T>` (`list 
 doc	kt::java_time	LocalDate	plus_days	`days` days later (Java's `plusDays`).
 param	days	days later (Java's `plusDays`)
 doc	kt::collections		plus_element	Kotlin: `plus(element: T): List<T>` (`list + element`)
+doc	kt::collections		plus_map	(stage 20) The map with another's entries, the other's value where both have a key. Kotlin: `plus(map: Map<out K, V>): Map<K, V>` (`map + other`)
+doc	kt::collections		plus_pairs	(stage 20) The map with the pairs as entries, a later pair's value where a key is there. Kotlin: `plus(pairs: Iterable<Pair<K, V>>): Map<K, V>` (`map + listOf(k to v)`)
 doc	kt::delegate		post_dec	`x--` on a delegated `var`, as a value: the old value.
 doc	kt::delegate		post_inc	`x++` on a delegated `var`, as a value: the old value (the delegate set to the next).
 doc	kt::delegate		pre_dec	`--x` on a delegated `var`, as a value: the new value.
@@ -569,6 +576,7 @@ doc	kt::android_os	Parcel	read_string	Reads a string, `null` for none (Android's
 doc	kt::java_io	JavaFile	read_text	Its text as UTF-8 (kotlin.io's `readText()`); one that can't be read throws (here panics), as Kotlin's.
 doc	kt::android_os	Parcel	read_value	Reads the saved value at the position, moving past it; `Null` past the end.
 doc	composer::composition	Composition	recompose	Runs what has to run again (what read states changed since), then does the same in the child compositions made from its contexts, each after the one it was made from (Compose's Recomposer: parents before children); those deactivated, paused or disposed of are left alone. False if there was nothing to do.
+doc	composer	RecompositionStats	recompositions	Frames that recomposed anything.
 doc	read		record_read	Tells the innermost read observer that `key` was read. States call it as they are read (not peeked).
 doc	kt::android_os	Parcel	recycle	Done with it (Android's `recycle()`): its values dropped.
 doc	snapshot	Snapshot	register_apply_observer	Calls `observer` with what every applied snapshot changed, until the handle is dropped.
@@ -615,6 +623,7 @@ doc	kt::mutable	MutableList	reverse	Reverses its elements in place.
 doc	kt::range	KtProgression	reversed	`r.reversed()`: from its last to its first.
 doc	kt::math		round	Kotlin's `round(x)`: to the nearest, a half to the even one (Java's `Math.rint`).
 doc	kt::math		round_to_int	Kotlin's `roundToInt()`: half up (Java's `Math.round`), within `Int`'s range; a NaN panics as Kotlin throws.
+doc	kt::object	KtRuntimeClass	rust_name	Rust's name of the type, with its path (`RoundedCornerShape`).
 doc	kt::null		safe	Kotlin's `a.f()`: `f` of the value when there is one. What `f` gives is made nullable; when it is nullable already, the result is that (`Option<Option<U>>`), which `safe` flattens.
 doc	kt::mutable	ListView	same	Whether it is the same list as `other` (Kotlin's `===`).
 doc	kt::mutable	MapView	same	Whether it is the same map as `other` (Kotlin's `===`).
@@ -749,6 +758,7 @@ doc	local_key	LocalKey	try_with	`f` of this thread's value (made first if it was
 param	f	of this thread's value (made first if it wasn't), or an error if it was dropped as the thread ends
 doc	kt::reflect	KType	type_id	Its `TypeId`.
 doc	kt::reflect		type_of	The type `T` (Kotlin's `typeOf < T > Unit`).
+doc	clock	ClockSource	unix_millis	The wall clock (`Date.now()`: since the Unix epoch).
 doc	clock		unix_time	The wall clock: how long since 1970-01-01T00:00Z it is (negative for a clock set before it).
 doc	saveable	SaveableStateRegistryEntry	unregister	The value no longer saved (Compose's `unregister`).
 doc	kt::range		until	Kotlin's `a until b` and `a..<b`.
@@ -846,6 +856,7 @@ type	kt::collections	KtMapLike	What Kotlin's `Map` functions (`KtMapExt`) read: 
 type	kt::collections	KtMutableList	Kotlin's `MutableList` functions, on a `Vec` (a `SnapshotStateList` has them itself, taking `&self`). `Vec`'s own `remove(index)` comes first in a method call: Kotlin's `remove(element)` is `KtMutableList.remove(list, x)`.
 type	kt::collections	KtPair	A pair's parts by Kotlin's names (`pair.first`, `pair.second`; a triple's `third`).
 type	kt::collections	KtSet	Kotlin's `Set` (`setOf`, a `LinkedHashSet`): unique elements in the order they were added; equal to another with the same elements in any order. Asks only `PartialEq` of them (a set is small in a UI; floats and data classes go in).
+type	kt::collections	KtSetExt	(stage 20) Kotlin's `Set` operators `plus` and `minus` over anything `KtIterable`: a new read-only set (a `Set`'s `+` is a set, a `List`'s a list — `KtList.plus`). Not in `ext`: the generated code names it, a list's methods of the same names being `KtList`'s.
 type	kt::collections	KtTriple	A triple's `third`.
 type	kt::delegate	KtDelegate	What `val x by d` reads: `d.getValue()` (Kotlin's `getValue` operator), each time `x` is read.
 type	kt::delegate	KtInc	Kotlin's `inc()`/`dec()` operators: what `x++` and `x--` add and take (an `Int` wraps, as Kotlin's).

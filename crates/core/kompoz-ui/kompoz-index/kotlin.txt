@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_ui's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_ui
@@ -1282,6 +1282,9 @@ item	accessibilityTree	accessibility_tree	Method	semantics::accessibility	Semant
 item	accessibilityWithMergePolicy	accessibility_with_merge_policy	Function	semantics::configuration	SemanticsPropertyKey		None	Self	CONST
 param	name	name	&'static str	none		0
 param	merge_policy	mergePolicy	fn(Option<T>, T) -> Option<T>	none		0	Fn	2	Option<T>	T	Option<T>		0	0
+field	action	action	draganddrop	DragAndDropEvent	Option<DragAndDropTransferAction>
+field	action	action	semantics::properties	AccessibilityAction	Option<Rc<F>>
+field	action	action	semantics::properties	CustomAccessibilityAction	Rc<ActionFn>
 item	activationToken	activation_token	Property	single_instance	SecondInstance		Ref	Option<String>	REACHABLE
 item	activeFocus	active_focus	Method	host	KompozHost		Ref	Rc<FocusOwner>	REACHABLE
 item	addDataPoint	add_data_point	Method	input::velocity	VelocityTracker1D		RefMut	()	
@@ -1330,6 +1333,8 @@ param	layout_direction	layoutDirection	LayoutDirection	none		0
 item	align	align	Method	alignment	VerticalAlignment		Ref	i32	REACHABLE
 param	size	size	i32	none		0
 param	space	space	i32	none		0
+field	alignment	alignment	window::desktop_popup	PopupPositionProviderAtPosition	Alignment
+field	alignment	alignment	window::popup	AlignmentOffsetPositionProvider	Alignment
 item	alignmentLine	alignment_line	Method	layout::measure		PlaceTarget	Ref	i32	
 param	line	line	AlignmentLine	none		0
 item	alignmentLine	alignment_line	Method	layout::measure	MeasureResult		Ref	Option<i32>	
@@ -1344,20 +1349,34 @@ param	permissions	permissions	&[String]	none		0
 item	allPermissionsGranted	all_permissions_granted	Method	permissions	MultiplePermissionsState		Ref	bool	REACHABLE
 item	allSemanticsNodes	all_semantics_nodes	Method	semantics::node	SemanticsOwner		Ref	Vec<SemanticsNode>	
 param	merging_enabled	mergingEnabled	bool	none		0
+field	allowAnimation	allow_animation	platform	ImageRequestSize	bool
+field	allowHdr	allow_hdr	platform	ImageRequestSize	bool
 item	alpha	alpha	Method	draw::canvas	Paint		Ref	f32	
 item	alpha	alpha	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	alpha	alpha	draw::graphics_layer	GraphicsLayerProperties	f32
 item	alpha	alpha	Property	draw::modifiers	BlurScope		Ref	f32	REACHABLE|SETTER
 item	alpha	alpha	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	alpha	alpha	f32	none		0
 item	alpha	alpha	Property	draw::modifiers	ShadowScope		Ref	f32	REACHABLE|SETTER
+field	alpha	alpha	graphics_context	ElevationShadow	f32
 item	alpha	alpha	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
+field	alpha	alpha	layout::window_insets_rulers	WindowInsetsAnimation	f32
+field	alpha	alpha	platform	InsetsAnimation	f32
+field	alt	alt	window::menu	KeyShortcut	bool
+field	alwaysOnTop	always_on_top	window::application	WindowProperties	bool
+field	am	am	strings	Strings	String
+field	ambientAlpha	ambient_alpha	graphics_context	ShadowLight	f32
+field	ambientColor	ambient_color	graphics_context	ElevationShadow	Color
 item	ambientShadowColor	ambient_shadow_color	Method	draw::graphics_layer	GraphicsLayer		Ref	Color	
+field	ambientShadowColor	ambient_shadow_color	draw::graphics_layer	GraphicsLayerProperties	Color
 item	ambientShadowColor	ambient_shadow_color	Property	layout::layer	GraphicsLayerScope		Ref	Color	SETTER
 item	anchor	anchor	Method	window	LayoutNode		Ref	Option<Rc<LayoutNode>>	REACHABLE
+field	anchor	anchor	window::application	WindowPopup	Option<IntOffset>
 item	animation	animation	Method	platform	SystemInsets		Ref	Option<InsetsAnimation>	REACHABLE
 param	kind	kind	InsetsKind	none		0
 item	animation	animation	Method	platform	SystemInsetsHolder		Ref	Option<InsetsAnimation>	REACHABLE
 param	kind	kind	InsetsKind	none		0
+field	animations	animations	platform	SystemInsets	Vec<InsetsAnimation>
 item	annotatedString	annotated_string	Method	clipboard	ClipItem		Ref	Option<AnnotatedString>	REACHABLE
 item	answer	answer	Method	permissions	FakePermissions		Ref	()	REACHABLE
 param	permission	permission	&str	none		0
@@ -1366,6 +1385,8 @@ item	answerAll	answer_all	Method	permissions	FakePermissions		Ref	()	REACHABLE
 param	grant	grant	bool	none		0
 item	any	any	Method	modifier	Modifier		Ref	bool	REACHABLE
 param	predicate	predicate	impl Fn(&dyn AnyElement) -> bool	none		0	Fn	1	&dyn AnyElement	bool		0	0
+field	anyChangeConsumed	any_change_consumed	input::processor	ProcessResult	bool
+field	anyMovementConsumed	any_movement_consumed	input::processor	ProcessResult	bool
 item	appIconPainter	app_icon_painter	Function	window::app_icon			None	Option<Rc<dyn Painter>>	REACHABLE
 param	source	source	AppIconSource	none		0
 item	appResumed	app_resumed	Function	permissions			None	()	REACHABLE
@@ -1430,9 +1451,11 @@ param	origin	origin	Offset	none		0
 param	size	size	Size	none		0
 param	layout_direction	layoutDirection	LayoutDirection	none		0
 param	density	density	Density	none		0
+field	at	at	layout::shown_area	ShownAreaMoved	std::cell::Cell<IntOffset>
 item	attachNodeBase	attach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
+field	autoCorrect	auto_correct	platform	ImeOptions	bool
 item	autofillDone	autofill_done	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	commit	commit	bool	none		0
 item	autofillFocus	autofill_focus	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -1461,6 +1484,7 @@ item	backProgressed	back_progressed	Method	host	KompozHost		Ref	()	REACHABLE
 param	event	event	BackEventCompat	none		0
 item	backStarted	back_started	Method	host	KompozHost		Ref	()	REACHABLE
 param	event	event	BackEventCompat	none		0
+field	baseline	baseline	platform_text_layout	LineBounds	f32
 item	begin	begin	Method	display_list	DisplayList		RefMut	()	REACHABLE
 param	viewport	viewport	Size	none		0
 item	beginNode	begin_node	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
@@ -1468,6 +1492,7 @@ param	node	node	u64	none		0
 item	bestMimeType	best_mime_type	Method	draganddrop	DragData		Ref	&str	REACHABLE
 item	blendMode	blend_mode	Property	draw::canvas	Paint		Ref	BlendMode	SETTER
 item	blendMode	blend_mode	Method	draw::graphics_layer	GraphicsLayer		Ref	BlendMode	
+field	blendMode	blend_mode	draw::graphics_layer	GraphicsLayerProperties	BlendMode
 item	blendMode	blend_mode	Property	draw::modifiers	ShadowScope		Ref	BlendMode	REACHABLE|SETTER
 item	blendMode	blend_mode	Property	layout::layer	GraphicsLayerScope		Ref	BlendMode	SETTER
 item	blocksInput	blocks_input	Method	input		PointerInputModifierNode	Ref	bool	REACHABLE
@@ -1502,9 +1527,17 @@ param	blur_type	blurType	BlurType	none		0
 item	booleanValue	boolean_value	Method	semantics::properties	FillableData		Ref	Option<bool>	
 item	borrow	borrow	Method	modifier::node	DelegatedNode		Ref	Ref<'_, T>	
 item	borrowMut	borrow_mut	Method	modifier::node	DelegatedNode		Ref	RefMut<'_, T>	
+field	bottom	bottom	input::hit_test	DpTouchBoundsExpansion	Dp
+field	bottom	bottom	input::hit_test	TouchBoundsExpansion	f32
+field	bottom	bottom	layout::layer	LayerOutsets	Dp
+field	bottom	bottom	layout::ruler	RectRulers	HorizontalRuler
+field	bottom	bottom	platform	Insets	i32
+field	bottomLeft	bottom_left	graphics_context	CornerRadii	f32
+field	bottomRight	bottom_right	graphics_context	CornerRadii	f32
 item	boundingBox	bounding_box	Method	platform_text_layout	PlatformTextLayout		Ref	Option<Rect>	REACHABLE
 param	offset	offset	usize	none		0
 item	bounds	bounds	Method	layout::visibility	LayoutBoundsHolder		Ref	Option<RelativeLayoutBounds>	
+field	bounds	bounds	semantics::accessibility	AccessibilityNode	Rect
 item	boundsInParent	bounds_in_parent	Method	layout::coordinates	LayoutCoordinates		Ref	Rect	
 item	boundsInParent	bounds_in_parent	Method	semantics::node	SemanticsNode		Ref	Rect	
 item	boundsInRoot	bounds_in_root	Method	layout::coordinates	LayoutCoordinates		Ref	Rect	
@@ -1524,8 +1557,10 @@ item	bringLayoutIntoView	bring_layout_into_view	Function	focus::relocation			Non
 param	node	node	&Rc<LayoutNode>	none		0
 param	bounds	bounds	Option<Rc<dyn Fn() -> Option<Rect>>>	none		0	Fn	0	Option<Rect>		0	0
 item	brush	brush	Property	draw::modifiers	ShadowScope		Ref	Option<Brush>	REACHABLE|SETTER
+field	brush	brush	draw::painter	BrushPainter	Brush
 item	button	button	Property	input::pointer	PointerEvent		Ref	Option<PointerButton>	
 item	buttons	buttons	Property	input::pointer	PointerEvent		Ref	PointerButtons	
+field	by	by	display_list	Move	Offset
 item	bytes	bytes	Method	clipboard	ClipItem		Ref	Option<Rc<[u8]>>	REACHABLE
 param	mime_type	mimeType	&str	none		0
 item	calculateOcclusions	calculate_occlusions	Method	spatial	RelativeLayoutBounds		Ref	Vec<IntRect>	REACHABLE
@@ -1546,6 +1581,7 @@ param	maximum_velocity	maximumVelocity	Velocity	none		0
 item	calculateVelocityMax	calculate_velocity_max	Method	input::velocity	VelocityTracker1D		Ref	f32	
 param	maximum_velocity	maximumVelocity	f32	none		0
 item	cameraDistance	camera_distance	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	cameraDistance	camera_distance	draw::graphics_layer	GraphicsLayerProperties	f32
 item	cameraDistance	camera_distance	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	canControlIme	can_control_ime	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
 item	canFocus	can_focus	Method	focus	Focusability		Value	bool	REACHABLE
@@ -1559,7 +1595,11 @@ item	cancel	cancel	Method	layout::subcompose	PausedPrecomposition		Ref	()
 item	cancelFocusChange	cancel_focus_change	Method	focus::properties	FocusEnterExitScope		RefMut	()	
 item	canvas	canvas	Method	draw::scope	DrawContext		RefMut	Canvas<'_>	REACHABLE
 item	canvas	canvas	Method	draw::scope	DrawScope		RefMut	Canvas<'_>	REACHABLE
+field	capitalization	capitalization	platform	ImeOptions	KeyboardCapitalization
 item	captionBar	caption_bar	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	captionBar	caption_bar	platform	SystemInsets	Insets
+field	captionBarIgnoringVisibility	caption_bar_ignoring_visibility	platform	SystemInsets	Option<Insets>
+field	captionBarVisible	caption_bar_visible	platform	SystemInsets	bool
 item	captureFocus	capture_focus	Method	focus	NodeCx		Ref	bool	REACHABLE
 item	captureFocus	capture_focus	Method	focus::requester	FocusRequester		Ref	bool	
 item	caretArea	caret_area	Function	platform_text_layout			None	Rect	REACHABLE
@@ -1570,17 +1610,22 @@ item	caretAtEnd	caret_at_end	Function	platform	TextEditState		None	TextEditState
 param	text	text	impl Into<String>	none		0
 item	center	center	Method	draw	DrawScope		Ref	Offset	REACHABLE
 item	center	center	Method	draw::scope	DrawTransform		Ref	Offset	NAMED|REACHABLE
+field	center	center	graphics_context	ShadowLight	Offset
 item	changeCount	change_count	Method	platform	Clipboard		Ref	u64	REACHABLE
 item	changed	changed	Method	window::application	WindowRegistry		Ref	()	REACHABLE
 item	changedToDown	changed_to_down	Method	input::pointer	PointerInputChange		Ref	bool	
 item	changedToDownIgnoreConsumed	changed_to_down_ignore_consumed	Method	input::pointer	PointerInputChange		Ref	bool	
 item	changedToUp	changed_to_up	Method	input::pointer	PointerInputChange		Ref	bool	
 item	changedToUpIgnoreConsumed	changed_to_up_ignore_consumed	Method	input::pointer	PointerInputChange		Ref	bool	
+field	changes	changes	input::indirect	IndirectPointerEvent	Vec<IndirectPointerInputChange>
 item	changes	changes	Property	input::pointer	PointerEvent		Ref	Vec<PointerInputChange>	
 item	characterAt	character_at	Method	platform_text_layout	PlatformTextLayout		Ref	Option<usize>	REACHABLE
 param	point	point	Offset	none		0
 item	characterIndex	character_index	Method	platform_text_layout	PlatformTextLayout		Ref	Option<usize>	REACHABLE
 param	offset	offset	usize	none		0
+field	characters	characters	platform_text_layout	PlatformTextLayout	Vec<CharacterBounds>
+field	checked	checked	semantics::accessibility	AccessibilityNode	Option<bool>
+field	checked	checked	strings	Strings	String
 item	children	children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNode>>	
 item	children	children	Method	semantics::node	SemanticsNode		Ref	Vec<SemanticsNode>	
 item	classification	classification	Property	input::pointer	PointerEvent		Ref	PointerEventClassification	
@@ -1601,11 +1646,14 @@ param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
 item	click	click	Method	window::menu	MenuItem		Ref	()	REACHABLE
 item	clickMenuBarItem	click_menu_bar_item	Method	window::application	WindowRequest		Ref	bool	REACHABLE
 param	path	path	&[usize]	none		0
+field	clickable	clickable	semantics::accessibility	AccessibilityNode	bool
 item	clip	clip	Method	draw::graphics_layer	GraphicsLayer		Ref	bool	
+field	clip	clip	draw::graphics_layer	GraphicsLayerProperties	bool
 item	clip	clip	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 item	clip	clip	Property	layout::layer	GraphicsLayerScope		Ref	bool	SETTER
 item	clipEntry	clip_entry	Method	draganddrop	DragAndDropEvent		Ref	Option<&ClipEntry>	REACHABLE
+field	clipEntry	clip_entry	draganddrop	DragAndDropTransferData	ClipEntry
 item	clipMetadata	clip_metadata	Method	clipboard	ClipEntry		Ref	&ClipMetadata	REACHABLE
 item	clipMetadata	clip_metadata	Method	draganddrop	DragAndDropEvent		Ref	ClipMetadata	REACHABLE
 item	clipPath	clip_path	Method	draw::canvas	Canvas		RefMut	()	
@@ -1684,20 +1732,33 @@ param	bottom	bottom	f32	none		0
 param	clip_op	clipOp	ClipOp	none		0
 item	clipToBounds	clip_to_bounds	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 item	clipboardWatchSupport	clipboard_watch_support	Method	platform		PlatformCallbacks	Ref	crate::clipboard_watch::ClipboardWatchSupport	REACHABLE
+field	clippingEnabled	clipping_enabled	window::popup	PopupProperties	bool
+field	close	close	strings	Strings	String
+field	closeMenu	close_menu	strings	Strings	String
 item	closeRequested	close_requested	Method	window::application	WindowRequest		Ref	()	REACHABLE
 item	coerceToText	coerce_to_text	Method	clipboard	ClipEntry		Ref	String	REACHABLE
 item	coerceToText	coerce_to_text	Method	clipboard	ClipItem		Ref	String	REACHABLE
 item	collapse	collapse	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
+field	collapse	collapse	strings	Strings	String
 item	collapsePeer	collapse_peer	Method	semantics::configuration	SemanticsConfiguration		RefMut	()	
 param	peer	peer	&SemanticsConfiguration	none		0
+field	collapsed	collapsed	strings	Strings	String
+field	collectionInfo	collection_info	semantics::accessibility	AccessibilityNode	Option<CollectionInfo>
+field	collectionItemInfo	collection_item_info	semantics::accessibility	AccessibilityNode	Option<CollectionItemInfo>
 item	color	color	Property	draw::canvas	Paint		Ref	Color	SETTER
 item	color	color	Property	draw::modifiers	ShadowScope		Ref	Color	REACHABLE|SETTER
+field	color	color	draw::painter	ColorPainter	Color
 item	colorFilter	color_filter	Property	draw::canvas	Paint		Ref	Option<ColorFilter>	SETTER
 item	colorFilter	color_filter	Method	draw::graphics_layer	GraphicsLayer		Ref	Option<ColorFilter>	
+field	colorFilter	color_filter	draw::graphics_layer	GraphicsLayerProperties	Option<ColorFilter>
 item	colorFilter	color_filter	Property	layout::layer	GraphicsLayerScope		Ref	Option<ColorFilter>	SETTER
 item	colorMode	color_mode	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	colorMode	color_mode	configuration	ConfigurationValues	i32
+field	columnCount	column_count	semantics::properties	CollectionInfo	i32
+field	columnIndex	column_index	semantics::properties	CollectionItemInfo	i32
+field	columnSpan	column_span	semantics::properties	CollectionItemInfo	i32
 item	commit	commit	Method	autofill	AutofillManager		Ref	()	REACHABLE
 item	commitContent	commit_content	Method	host	KompozHost		Ref	bool	REACHABLE
 param	content	content	ClipEntry	none		0
@@ -1713,7 +1774,9 @@ param	concrete	concrete	&str	none		0
 param	desired	desired	&str	none		0
 item	compositeKey	composite_key	Method	node::layout_node	LayoutNode		Ref	u64	
 item	compositingStrategy	compositing_strategy	Method	draw::graphics_layer	GraphicsLayer		Ref	CompositingStrategy	
+field	compositingStrategy	compositing_strategy	draw::graphics_layer	GraphicsLayerProperties	CompositingStrategy
 item	compositingStrategy	compositing_strategy	Property	layout::layer	GraphicsLayerScope		Ref	CompositingStrategy	SETTER
+field	composition	composition	platform	TextEditState	Option<(usize, usize)>
 item	composition	composition	Method	platform_text_input		TextEditorState	Ref	Option<TextRange>	REACHABLE
 item	compositions	compositions	Method	node::layout_node	LayoutNode		Ref	u32	
 item	computeLeft	compute_left	Method	input::hit_test	TouchBoundsExpansion		Ref	f32	
@@ -1722,6 +1785,7 @@ item	computeRight	compute_right	Method	input::hit_test	TouchBoundsExpansion		Ref
 param	layout_direction	layoutDirection	LayoutDirection	none		0
 item	concat	concat	Method	draw::canvas	Canvas		RefMut	()	
 param	matrix	matrix	&Matrix	none		0
+field	config	config	semantics::accessibility	SeenNode	SemanticsConfiguration
 item	config	config	Method	semantics::node	SemanticsNode		Ref	SemanticsConfiguration	
 item	configuration	configuration	Method	configuration	Resources		Ref	Configuration	REACHABLE
 item	configuration	configuration	Method	host	KompozHost		Ref	ConfigurationValues	REACHABLE
@@ -1743,6 +1807,8 @@ item	containsImportantForAccessibility	contains_important_for_accessibility	Meth
 item	containsName	contains_name	Method	semantics::configuration	SemanticsConfiguration		Ref	bool	
 param	name	name	&str	none		0
 item	content	content	Method	window::application	WindowRequest		Ref	Rc<dyn Fn(&FrameWindowScope)>	REACHABLE
+field	contentMimeTypes	content_mime_types	platform_text_input	PlatformTextInputMethodRequest	Vec<String>
+field	contentType	content_type	semantics::accessibility	AccessibilityNode	Vec<&'static str>
 item	context	context	Method	draw	DrawScope		RefMut	&mut dyn GraphicsContext	REACHABLE
 item	context	context	Method	draw::canvas	Canvas		RefMut	&mut dyn GraphicsContext	
 item	controlBy	control_by	Method	platform	ImeController		Ref	f32	REACHABLE
@@ -1756,6 +1822,7 @@ item	coordinates	coordinates	Method	modifier::node	NodeHandle		Ref	Option<Layout
 item	coordinates	coordinates	Method	node::layout_node	LayoutNode		Ref	crate::layout::LayoutCoordinates	
 item	coordinates	coordinates	Method	semantics::node	SemanticsNode		Ref	LayoutCoordinates	
 item	copy	copy	Method	semantics::configuration	SemanticsConfiguration		Ref	SemanticsConfiguration	
+field	copy	copy	strings	Strings	String
 item	copy	copy	Method	unit	Velocity		Value	Velocity	REACHABLE
 param	x	x	Option<f32>	none		0
 param	y	y	Option<f32>	none		0
@@ -1779,10 +1846,12 @@ item	createPausedPrecompositionShared	create_paused_precomposition_shared	Method
 param	slot_id	slotId	K	none		0
 param	content	content	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
 item	createRefs	create_refs	Function	focus::requester	FocusRequester		None	[FocusRequester; N]	
+field	ctrl	ctrl	window::menu	KeyShortcut	bool
 item	current	current	Method	layout::measure	PlacementScope		Ref	f32	
 param	ruler	ruler	impl Into<Ruler>	none		0
 param	default	default	f32	none		0
 item	current	current	Method	layout::window_insets_rulers	WindowInsetsRulers		Ref	RectRulers	
+field	current	current	semantics::properties	ProgressBarRangeInfo	f32
 item	current	current	Function	window	WindowBehavior		None	WindowBehavior	REACHABLE
 item	currentAppIconPainter	current_app_icon_painter	Function	window::app_icon			None	Option<Rc<dyn Painter>>	REACHABLE
 item	currentEvent	current_event	Method	input::suspending	AwaitPointerEventScope		Ref	PointerEvent	
@@ -1800,6 +1869,7 @@ item	currentValueOf	current_value_of	Method	node::layout_node	LayoutNode		Ref	T
 param	local	local	&'static KompozitionLocal<T>	none		0
 item	cursor	cursor	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	icon	icon	PointerIcon	none		0
+field	cursorBlinkInterval	cursor_blink_interval	platform	ViewConfiguration	Option<Duration>
 item	cursorRect	cursor_rect	Method	platform_text_layout	PlatformTextLayout		Ref	Rect	REACHABLE
 param	offset	offset	usize	none		0
 item	custom	custom	Function	alignment	Alignment		None	Alignment	REACHABLE
@@ -1808,16 +1878,22 @@ item	custom	custom	Function	alignment	HorizontalAlignment		None	HorizontalAlignm
 param	align	align	impl Fn(i32, i32, LayoutDirection) -> i32 + 'static	none		0	Fn	3	i32	i32	LayoutDirection	i32		0	0
 item	custom	custom	Function	alignment	VerticalAlignment		None	VerticalAlignment	REACHABLE
 param	align	align	impl Fn(i32, i32) -> i32 + 'static	none		0	Fn	2	i32	i32	i32		0	0
+field	customActions	custom_actions	semantics::accessibility	AccessibilityNode	Vec<String>
+field	cut	cut	strings	Strings	String
 item	cutText	cut_text	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
+field	cutoutPath	cutout_path	platform	SystemInsets	Option<Path>
 item	cutoutPath	cutout_path	Method	platform	SystemInsetsHolder		Ref	Option<Path>	REACHABLE
+field	cutoutRects	cutout_rects	platform	SystemInsets	Vec<IntRect>
 item	cutoutRects	cutout_rects	Method	platform	SystemInsetsHolder		Ref	Vec<IntRect>	REACHABLE
 item	cwd	cwd	Property	single_instance	SecondInstance		Ref	String	REACHABLE
 item	cx	cx	Method	modifier::node	DelegatableNode		Ref	NodeCx	
 item	cx	cx	Method	modifier::node	DelegatedNode		Ref	NodeCx	
 item	cx	cx	Method	modifier::node	NodeHandle		Ref	Option<NodeCx>	
+field	dark	dark	configuration	WindowFacts	bool
 item	dateValue	date_value	Method	semantics::properties	FillableData		Ref	Option<i64>	
+field	decimalSeparator	decimal_separator	strings	Strings	String
 item	decodeImageAsync	decode_image_async	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	bytes	bytes	Arc<[u8]>	none		0
 param	size	size	ImageRequestSize	none		0
@@ -1826,6 +1902,11 @@ item	decodeSize	decode_size	Method	platform	ImageRequestSize		Ref	kompoz_graphic
 item	decodeText	decode_text	Function	clipboard			None	String	REACHABLE
 param	bytes	bytes	&[u8]	none		0
 param	mime_type	mimeType	&str	none		0
+field	decorFitsSystemWindows	decor_fits_system_windows	window::dialog	DialogProperties	bool
+field	decorationBoxBounds	decoration_box_bounds	platform_text_layout	PlatformTextLayout	Rect
+field	decorationOffset	decoration_offset	draganddrop	PlatformDragAndDrop	Offset
+field	decorationSize	decoration_size	draganddrop	PlatformDragAndDrop	Size
+field	decrease	decrease	strings	Strings	String
 item	deepLinks	deep_links	Method	host	KompozHost		Ref	DeepLinks	REACHABLE
 item	defaultDrawElevationShadow	default_draw_elevation_shadow	Function	graphics_context			None	()	REACHABLE
 param	g	g	&mut G	none		0
@@ -1870,7 +1951,10 @@ item	deliver	deliver	Function	single_instance			None	()	REACHABLE
 param	instance	instance	SecondInstance	none		0
 item	deliver	deliver	Method	single_instance	SecondInstances		Ref	bool	REACHABLE
 param	instance	instance	&SecondInstance	none		0
+field	density	density	configuration	DisplayMetrics	f32
 item	density	density	Method	configuration	DisplayMetrics		Ref	f32	REACHABLE
+field	density	density	configuration	WindowFacts	f32
+field	density	density	draganddrop	PlatformDragAndDrop	Density
 item	density	density	Method	draw	DrawScope		Ref	Density	REACHABLE
 item	density	density	Method	draw::modifiers	CacheDrawScope		Ref	Density	REACHABLE
 item	density	density	Method	draw::scope	DrawContext		Ref	Density	REACHABLE
@@ -1884,11 +1968,16 @@ item	density	density	Method	modifier::node	NodeCx		Ref	Density
 item	density	density	Method	modifier::node	NodeHandle		Ref	Density	
 item	density	density	Method	node::layout_node	LayoutNode		Ref	Density	
 item	densityDpi	density_dpi	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	densityDpi	density_dpi	configuration	ConfigurationValues	i32
+field	densityDpi	density_dpi	configuration	DisplayMetrics	i32
 item	densityDpi	density_dpi	Method	configuration	DisplayMetrics		Ref	i32	REACHABLE
 item	depth	depth	Method	node::layout_node	LayoutNode		Ref	u32	
 item	derivedMediaQuery	derived_media_query	Function	media_query			None	DerivedState<T>	KOMPOZABLE|REACHABLE
 param	query	query	impl Fn(&UiMediaScope) -> T + 'static	none		0	Fn	1	&UiMediaScope	T	UiMediaScope	0	0
 item	describe	describe	Method	layout::subcompose		SlotId	Ref	String	
+field	desiredMaxAverageLuminance	desired_max_average_luminance	platform	HdrCapabilities	f32
+field	desiredMaxLuminance	desired_max_luminance	platform	HdrCapabilities	f32
+field	desiredMinLuminance	desired_min_luminance	platform	HdrCapabilities	f32
 item	detachNodeBase	detach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
@@ -1907,6 +1996,12 @@ item	disabled	disabled	Method	semantics::properties	SemanticsConfiguration		RefM
 item	dismiss	dismiss	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
+field	dismiss	dismiss	strings	Strings	String
+field	dismissOnBackPress	dismiss_on_back_press	window::dialog	DialogProperties	bool
+field	dismissOnBackPress	dismiss_on_back_press	window::popup	PopupProperties	bool
+field	dismissOnClickOutside	dismiss_on_click_outside	window::dialog	DialogProperties	bool
+field	dismissOnClickOutside	dismiss_on_click_outside	window::popup	PopupProperties	bool
+field	dismissOnFocusLoss	dismiss_on_focus_loss	window::application	WindowPopup	bool
 item	dispatchOnScrollChanged	dispatch_on_scroll_changed	Method	modifier::node	NodeCx		Ref	()	
 param	delta	delta	kompoz_graphics::Offset	none		0
 item	dispatchPostFling	dispatch_post_fling	Method	input::nested_scroll	NestedScrollDispatcher		Ref	FlingFuture<'static>	SUSPEND
@@ -1921,15 +2016,22 @@ param	available	available	Velocity	none		0
 item	dispatchPreScroll	dispatch_pre_scroll	Method	input::nested_scroll	NestedScrollDispatcher		Ref	Offset	
 param	available	available	Offset	none		0
 param	source	source	NestedScrollSource	none		0
+field	dispatchedToAPointerInputModifier	dispatched_to_a_pointer_input_modifier	input::processor	ProcessResult	bool
 item	dispatcher	dispatcher	Method	host	KompozHost		Ref	&Dispatcher	REACHABLE
 item	dispatcher	dispatcher	Method	input::nested_scroll	NestedScrollNode		Ref	NestedScrollDispatcher	
 item	dispatcher	dispatcher	Method	modifier::node	NodeCx		Ref	Option<kompoz_coroutines::Dispatcher>	
 item	dispatcher	dispatcher	Method	modifier::node	NodeHandle		Ref	Option<kompoz_coroutines::Dispatcher>	
 item	displayCutout	display_cutout	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	displayCutout	display_cutout	platform	SystemInsets	Insets
+field	displayCutoutIgnoringVisibility	display_cutout_ignoring_visibility	platform	SystemInsets	Option<Insets>
+field	displayCutoutVisible	display_cutout_visible	platform	SystemInsets	bool
 item	displayMetrics	display_metrics	Method	configuration	Resources		Ref	DisplayMetrics	REACHABLE
 item	dispose	dispose	Method	layout::subcompose	PrecomposedSlotHandle		Ref	()	
 item	dispose	dispose	Method	text_input	TextInputSession		Ref	()	REACHABLE
+field	doubleClickArea	double_click_area	platform	ViewConfiguration	Option<Size>
+field	doubleTapMinTime	double_tap_min_time	platform	ViewConfiguration	Duration
 item	doubleTapMinTimeMillis	double_tap_min_time_millis	Method	platform	ViewConfiguration		Ref	i64	REACHABLE
+field	doubleTapTimeout	double_tap_timeout	platform	ViewConfiguration	Duration
 item	doubleTapTimeoutMillis	double_tap_timeout_millis	Method	platform	ViewConfiguration		Ref	i64	REACHABLE
 item	down	down	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
 item	downcastRef	downcast_ref	Method	layout::modifiers	dyn LayoutIdKey		Ref	Option<&T>	TURBOFISH
@@ -1941,6 +2043,8 @@ param	transfer_data	transferData	DragAndDropTransferData	none		0
 param	decoration_size	decorationSize	Size	none		0
 param	draw_drag_decoration	drawDragDecoration	Rc<dyn Fn(&mut DrawScope<'_>)>	none		0	Fn	1	&mut DrawScope<'_>	()	DrawScope	0	0
 item	dragData	drag_data	Method	draganddrop	DragAndDropEvent		Ref	DragData	REACHABLE
+field	dragDecorationOffset	drag_decoration_offset	draganddrop	DragAndDropTransferData	Option<Offset>
+field	dragHandle	drag_handle	strings	Strings	String
 item	draw	draw	Method	draganddrop	PlatformDragAndDrop		Ref	()	REACHABLE
 param	canvas	canvas	&mut dyn GraphicsContext	none		0
 item	draw	draw	Method	draw		DrawModifierNode	RefMut	()	REACHABLE
@@ -2410,7 +2514,11 @@ param	shadow	shadow	Shadow	none		0
 item	dropShadow	drop_shadow_block	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 param	block	block	impl Fn(&mut ShadowScope) + 'static	none		0	Fn	1	&mut ShadowScope	()	ShadowScope	0	0
+field	durationMillis	duration_millis	layout::window_insets_rulers	WindowInsetsAnimation	i64
+field	durationMillis	duration_millis	platform	InsetsAnimation	i64
 item	edgeTreatment	edge_treatment	Property	draw::modifiers	BlurScope		Ref	BlurredEdgeTreatment	REACHABLE|SETTER
+field	editText	edit_text	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn(&mut dyn FnMut(&mut dyn TextEditingScope))>
+field	editable	editable	semantics::accessibility	AccessibilityNode	bool
 item	effectCoroutineContext	effect_coroutine_context	Method	host	KompozHost		Ref	CoroutineContext	REACHABLE
 item	element	element	Function	modifier	Modifier		None	Modifier	REACHABLE
 param	element	element	impl ModifierNodeElement	none		0
@@ -2419,11 +2527,20 @@ item	empty	empty	Function	layout::measure	Placeable		None	Placeable
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	enableZ	enable_z	Method	draw::canvas	Canvas		RefMut	()	
+field	enabled	enabled	platform	AccessibilityServices	bool
+field	enabled	enabled	semantics::accessibility	AccessibilityNode	bool
+field	enabled	enabled	window::application	WindowProperties	bool
+field	enabled	enabled	window::menu	MenuItem	bool
 item	encodeText	encode_text	Function	clipboard			None	Vec<u8>	REACHABLE
 param	text	text	&str	none		0
 param	mime_type	mimeType	&str	none		0
 item	end	end	Method	display_list	DisplayList		RefMut	Option<Rect>	REACHABLE
 item	end	end	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
+field	end	end	input::hit_test	DpTouchBoundsExpansion	Dp
+field	end	end	input::hit_test	TouchBoundsExpansion	f32
+field	end	end	platform_text_layout	CharacterBounds	usize
+field	end	end	platform_text_layout	LineBounds	usize
+field	endCursor	end_cursor	platform_text_layout	PlatformTextLayout	Rect
 item	endNode	end_node	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 item	endedNodeShows	ended_node_shows	Method	graphics_context		GraphicsContext	Ref	bool	REACHABLE
 item	english	english	Function	strings	Strings		None	Strings	REACHABLE
@@ -2433,12 +2550,16 @@ item	eqDyn	eq_dyn	Method	modifier		AnyElement	Ref	bool	REACHABLE
 param	other	other	&dyn AnyElement	none		0
 item	eqKey	eq_key	Method	layout::modifiers		LayoutIdKey	Ref	bool	
 param	other	other	&dyn Any	none		0
+field	error	error	semantics::accessibility	AccessibilityNode	Option<String>
 item	error	error	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	description	description	impl Into<String>	none		0
+field	error	error	strings	Strings	String
 item	establishTextInputSession	establish_text_input_session	Function	platform_text_input			None	SessionFuture	REACHABLE|SUSPEND
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
 param	block	block	impl FnOnce(PlatformTextInputSessionScope) -> Fut + 'static	none		0	FnOnce	1	PlatformTextInputSessionScope	Infallible	PlatformTextInputSessionScope	1	0
+field	exact	exact	platform	ImageRequestSize	bool
+field	exifOrientation	exif_orientation	platform	ImageRequestSize	kompoz_graphics::ExifOrientationPolicy
 item	exit	exit	Method	window::application		ApplicationControl	Ref	()	REACHABLE
 item	exitApplication	exit_application	Function	window::application			None	()	REACHABLE
 item	exitApplication	exit_application	Method	window::application	ApplicationScope		Ref	()	REACHABLE
@@ -2446,6 +2567,9 @@ item	exitApplication	exit_application	Method	window::application	SingleWindowApp
 item	expand	expand	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
+field	expand	expand	strings	Strings	String
+field	expanded	expanded	semantics::accessibility	AccessibilityNode	Option<bool>
+field	expanded	expanded	strings	Strings	String
 item	extendedTouchPadding	extended_touch_padding	Method	input::suspending	AwaitPointerEventScope		Ref	Size	
 item	extendedTouchPadding	extended_touch_padding	Method	input::suspending	PointerInputScope		Ref	Size	
 item	externalDragEntered	external_drag_entered	Method	host	KompozHost		Ref	bool	REACHABLE
@@ -2466,6 +2590,7 @@ item	files	files	Method	clipboard	ClipItem		Ref	Vec<String>	REACHABLE
 item	files	files	Method	draganddrop	DragAndDropTransferData		Ref	Vec<String>	REACHABLE
 item	filesInUriList	files_in_uri_list	Function	clipboard			None	Vec<String>	REACHABLE
 param	list	list	&str	none		0
+field	fill	fill	platform	ImageRequestSize	bool
 item	fillGradient	fill_gradient	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 param	rect	rect	Rect	none		0
 param	radii	radii	CornerRadii	none		0
@@ -2491,6 +2616,7 @@ param	brush_area	brushArea	Rect	none		0
 item	filterMimeTypes	filter_mime_types	Method	clipboard	ClipMetadata		Ref	Vec<String>	REACHABLE
 param	mime_type	mimeType	&str	none		0
 item	filterQuality	filter_quality	Property	draw::canvas	Paint		Ref	FilterQuality	SETTER
+field	filterQuality	filter_quality	draw::painter	BitmapPainter	FilterQuality
 item	find	find	Method	semantics::node	SemanticsOwner		Ref	Option<SemanticsNode>	
 param	id	id	u64	none		0
 param	merging_enabled	mergingEnabled	bool	none		0
@@ -2504,8 +2630,10 @@ param	end	end	usize	none		0
 item	firstUriOrNull	first_uri_or_null	Method	clipboard	ClipEntry		Ref	Option<String>	REACHABLE
 item	flat	flat	Function	graphics_context	ElevationShadow		None	ElevationShadow	REACHABLE
 param	elevation	elevation	f32	none		0
+field	focus	focus	host	KompozHost	Rc<FocusOwner>
 item	focusDirectionOf	focus_direction_of	Function	focus			None	Option<FocusDirection>	REACHABLE
 param	event	event	&KeyEvent	none		0
+field	focusOnHover	focus_on_hover	window::application	WindowPopup	bool
 item	focusProperties	focus_properties	Method	focus::properties	Modifier		Value	Modifier	
 param	scope	scope	impl Fn(&mut FocusProperties) + 'static	none		0	Fn	1	&mut FocusProperties	()	FocusProperties	0	0
 item	focusRect	focus_rect	Method	focus::owner	FocusOwner		Ref	Option<Rect>	
@@ -2521,9 +2649,13 @@ item	focusTarget	focus_target	Method	focus::target	Modifier		Value	Modifier
 item	focusTargetNode	focus_target_node	Method	focus		FocusTargetModifierNode	RefMut	&mut FocusTargetNode	REACHABLE
 item	focusability	focusability	Method	focus	NodeCx		Ref	Option<Focusability>	REACHABLE
 item	focusability	focusability	Method	focus::target	FocusTargetNode		Ref	Focusability	
+field	focusable	focusable	window::application	WindowProperties	bool
+field	focusable	focusable	window::popup	PopupProperties	bool
+field	focused	focused	semantics::accessibility	AccessibilityNode	bool
 item	focusedLayoutNode	focused_layout_node	Method	focus::owner	FocusOwner		Ref	Option<Rc<LayoutNode>>	
 item	focusedNode	focused_node	Method	host	KompozHost		Ref	Option<Rc<LayoutNode>>	REACHABLE
 item	focusedRect	focused_rect	Method	focus	NodeCx		Ref	Option<Rect>	REACHABLE
+field	focusedRectInRoot	focused_rect_in_root	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> Option<Rect>>
 item	foldIn	fold_in	Method	modifier	Modifier		Ref	R	REACHABLE
 param	initial	initial	R	none		0
 param	operation	operation	impl Fn(R, &dyn AnyElement) -> R	none		0	Fn	2	R	&dyn AnyElement	R		0	0
@@ -2532,7 +2664,10 @@ param	initial	initial	R	none		0
 param	operation	operation	impl Fn(&dyn AnyElement, R) -> R	none		0	Fn	2	&dyn AnyElement	R	R		0	0
 item	fontFamilyResolver	font_family_resolver	Method	host	KompozHost		Ref	Rc<dyn FontFamilyResolver>	REACHABLE
 item	fontScale	font_scale	Method	configuration	Configuration		Ref	f32	REACHABLE
+field	fontScale	font_scale	configuration	ConfigurationValues	f32
+field	fontScale	font_scale	configuration	WindowFacts	f32
 item	fontWeightAdjustment	font_weight_adjustment	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	fontWeightAdjustment	font_weight_adjustment	configuration	ConfigurationValues	i32
 item	forDensity	for_density	Function	platform	ViewConfiguration		None	ViewConfiguration	REACHABLE
 param	density	density	Density	none		0
 item	forEachPrinted	for_each_printed	Method	semantics::configuration	SemanticsConfiguration		Ref	()	
@@ -2540,6 +2675,8 @@ param	f	f	impl FnMut(&'static str, String)	none		0	FnMut	2	&'static str	String	(
 item	forLanguage	for_language	Function	strings	Strings		None	Strings	REACHABLE
 param	language	language	&str	none		0
 item	forceRemeasure	force_remeasure	Method	node::layout_node	LayoutNode		Ref	()	
+field	fraction	fraction	layout::window_insets_rulers	WindowInsetsAnimation	f32
+field	fraction	fraction	platform	InsetsAnimation	f32
 item	fractionVisibleIn	fraction_visible_in	Method	spatial	RelativeLayoutBounds		Ref	f32	REACHABLE
 param	viewport	viewport	&RelativeLayoutBounds	none		0
 item	fractionVisibleInRect	fraction_visible_in_rect	Method	spatial	RelativeLayoutBounds		Ref	f32	REACHABLE
@@ -2563,6 +2700,7 @@ param	period	period	i64	none		0
 item	framesPaused	frames_paused	Method	host	KompozHost		Ref	bool	REACHABLE
 item	freeFocus	free_focus	Method	focus	NodeCx		Ref	bool	REACHABLE
 item	freeFocus	free_focus	Method	focus::requester	FocusRequester		Ref	bool	
+field	from	from	display_list	Move	Rect
 item	fromEditingBuffer	from_editing_buffer	Function	text_input	TextEditState		None	TextEditState	REACHABLE
 param	buffer	buffer	&EditingBuffer	none		0
 item	fromEnv	from_env	Function	user_dirs	XdgUserDirs		None	XdgUserDirs	REACHABLE
@@ -2664,9 +2802,12 @@ item	handle	handle	Method	platform		NativeLayer	Ref	NativeLayerHandle	REACHABLE
 item	handlerCount	handler_count	Method	single_instance	SecondInstances		Ref	usize	REACHABLE
 item	handles	handles	Method	permissions		PlatformPermissions	Ref	bool	REACHABLE
 param	permission	permission	&str	none		0
+field	handwritingSlop	handwriting_slop	platform	ViewConfiguration	f32
 item	hapticFeedback	haptic_feedback	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	kind	kind	HapticFeedbackType	none		0
 item	hardKeyboardHidden	hard_keyboard_hidden	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	hardKeyboardHidden	hard_keyboard_hidden	configuration	ConfigurationValues	i32
+field	hasCamera	has_camera	media_query	MediaInfo	bool
 item	hasCamera	has_camera	Method	media_query	UiMediaScope		Ref	bool	REACHABLE
 item	hasEligibleDropTarget	has_eligible_drop_target	Method	draganddrop	DragAndDropNode		Ref	bool	REACHABLE
 item	hasFocus	has_focus	Method	focus	FocusState		Value	bool	REACHABLE
@@ -2674,6 +2815,7 @@ item	hasFocus	has_focus	Method	focus::owner	FocusOwner		Ref	bool
 item	hasFocusableContent	has_focusable_content	Method	focus::owner	FocusOwner		Ref	bool	
 item	hasGainmap	has_gainmap	Method	display_list	DisplayFrame		Ref	bool	REACHABLE
 item	hasIdleWork	has_idle_work	Method	host	KompozHost		Ref	bool	REACHABLE
+field	hasMicrophone	has_microphone	media_query	MediaInfo	bool
 item	hasMicrophone	has_microphone	Method	media_query	UiMediaScope		Ref	bool	REACHABLE
 item	hasMimeType	has_mime_type	Method	clipboard	ClipItem		Ref	bool	REACHABLE
 param	mime_type	mimeType	&str	none		0
@@ -2683,6 +2825,7 @@ item	hasMimeType	has_mime_type	Method	draganddrop	DragAndDropEvent		Ref	bool	REA
 param	mime_type	mimeType	&str	none		0
 item	hasMimeType	has_mime_type	Method	draganddrop	DragAndDropTransferData		Ref	bool	REACHABLE
 param	mime_type	mimeType	&str	none		0
+field	hasMoreContent	has_more_content	focus::beyond_bounds	BeyondBoundsScope	bool
 item	hasPendingInvalidation	has_pending_invalidation	Method	focus::owner	FocusOwner		Ref	bool	
 item	hasPendingWork	has_pending_work	Method	host	KompozHost		Ref	bool	REACHABLE
 item	hasPendingWorkBeforeDrawing	has_pending_work_before_drawing	Method	host	KompozHost		Ref	bool	REACHABLE
@@ -2699,11 +2842,17 @@ item	hdr	hdr	Function	platform	HdrCapabilities		None	HdrCapabilities	REACHABLE
 param	max_luminance	maxLuminance	f32	none		0
 param	sdr_white_luminance	sdrWhiteLuminance	f32	none		0
 item	hdrCapabilities	hdr_capabilities	Method	host	KompozHost		Ref	HdrCapabilities	REACHABLE
+field	hdrSdrRatio	hdr_sdr_ratio	platform	HdrCapabilities	f32
+field	heading	heading	semantics::accessibility	AccessibilityNode	bool
 item	heading	heading	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 item	headroom	headroom	Method	platform	HdrCapabilities		Ref	f32	REACHABLE
+field	height	height	layout::measure	MeasureResult	i32
 item	height	height	Method	layout::measure	Placeable		Ref	i32	
+field	height	height	platform	ImageRequestSize	i32
 item	height	height	Method	spatial	RelativeLayoutBounds		Ref	i32	REACHABLE
+field	heightPixels	height_pixels	configuration	DisplayMetrics	i32
 item	heightPixels	height_pixels	Method	configuration	DisplayMetrics		Ref	i32	REACHABLE
+field	heightPx	height_px	configuration	WindowFacts	i32
 item	hiddenSystemBars	hidden_system_bars	Method	host	KompozHost		Ref	Option<(crate::activity_window::SystemBarsType, crate::activity_window::SystemBarsBehavior)>	REACHABLE
 item	hide	hide	Method	platform		TextToolbar	Ref	()	REACHABLE
 item	hide	hide	Method	platform	SoftwareKeyboardController		Ref	()	REACHABLE
@@ -2716,10 +2865,14 @@ item	hideSystemBars	hide_system_bars	Method	activity_window	Modifier		Value	Modi
 param	types	types	SystemBarsType	rust	SystemBarsType::SystemBars	0
 param	behavior	behavior	SystemBarsBehavior	rust	SystemBarsBehavior::ShowTransientBarsBySwipe	0
 item	hideTextToolbar	hide_text_toolbar	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
+field	highContrast	high_contrast	media_query	MediaInfo	bool
 item	highContrast	high_contrast	Method	media_query	UiMediaScope		Ref	bool	REACHABLE
+field	highlightCharsIn	highlight_chars_in	platform_text_input	PlatformTextInputMethodRequest	Option<Rc<dyn Fn(TextHighlightType, TextRange)>>
 item	highlightCharsIn	highlight_chars_in	Method	text_input	TextInputService		Ref	bool	REACHABLE
 param	highlight_type	highlightType	TextHighlightType	none		0
 param	range	range	TextRange	none		0
+field	hintLocales	hint_locales	platform	ImeOptions	kompoz_text::LocaleList
+field	hints	hints	semantics::properties	ContentType	Vec<&'static str>
 item	historical	historical	Method	input::pointer	PointerInputChange		Ref	&[HistoricalChange]	
 item	holdKeepAlive	hold_keep_alive	Method	window::application	WindowRegistry		Ref	()	REACHABLE
 param	holder	holder	u64	none		0
@@ -2729,10 +2882,20 @@ item	horizontal	horizontal	Function	alignment	BiasAbsoluteAlignment		None	Horizo
 param	bias	bias	f32	none		0
 item	horizontal	horizontal	Function	alignment	BiasAlignment		None	HorizontalAlignment	CONST|REACHABLE
 param	bias	bias	f32	none		0
+field	horizontalBias	horizontal_bias	alignment	BiasAbsoluteAlignment	f32
+field	horizontalBias	horizontal_bias	alignment	BiasAlignment	f32
+field	horizontalScroll	horizontal_scroll	semantics::accessibility	AccessibilityNode	Option<ScrollPosition>
+field	horizontalScrollPixels	horizontal_scroll_pixels	input::key_input	RotaryScrollEvent	f32
+field	hour	hour	strings	Strings	String
 item	htmlText	html_text	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	icon	icon	Method	input::hover_icon	HoverIconModifierNode		Ref	PointerIcon	
+field	icon	icon	window::application	WindowProperties	Option<Rc<dyn Painter>>
+field	icon	icon	window::menu	MenuItem	Option<Rc<dyn Painter>>
+field	id	id	input::indirect	IndirectPointerInputChange	PointerId
 item	id	id	Property	input::pointer	PointerInputChange		Ref	PointerId	
+field	id	id	layout::modifiers	LayoutIdParentData	Rc<dyn LayoutIdKey>
 item	id	id	Method	node::layout_node	LayoutNode		Ref	u64	
+field	id	id	semantics::accessibility	AccessibilityNode	u64
 item	id	id	Method	semantics::node	SemanticsNode		Ref	u64	
 item	id	id	Method	window::application	KompozWindow		Ref	Option<WindowId>	REACHABLE
 item	id	id	Method	window::application	WindowRequest		Ref	WindowId	REACHABLE
@@ -2745,12 +2908,18 @@ item	ignoringVisibility	ignoring_visibility	Method	platform	SystemInsetsHolder		
 param	kind	kind	InsetsKind	none		0
 item	image	image	Method	clipboard	ClipEntry		Ref	Option<ImageBitmap>	REACHABLE
 item	image	image	Method	clipboard	ClipItem		Ref	Option<ImageBitmap>	REACHABLE
+field	image	image	draw::painter	BitmapPainter	ImageBitmap
 item	imageStampAsync	image_stamp_async	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	model	model	&str	none		0
 param	done	done	Box<dyn FnOnce(Option<String>) + Send>	none		0	FnOnce	1	Option<String>	()		0	0
 item	ime	ime	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	ime	ime	platform	SystemInsets	Insets
 item	imeAction	ime_action	Method	host	KompozHost		Ref	bool	REACHABLE
 param	action	action	ImeAction	none		0
+field	imeAction	ime_action	platform	ImeOptions	ImeAction
+field	imeAnimating	ime_animating	platform	SystemInsets	bool
+field	imeAnimationSource	ime_animation_source	platform	SystemInsets	Insets
+field	imeAnimationTarget	ime_animation_target	platform	SystemInsets	Insets
 item	imeControlBy	ime_control_by	Method	host	KompozHost		Ref	f32	REACHABLE
 param	px	px	f32	none		0
 item	imeControlBy	ime_control_by	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -2760,9 +2929,12 @@ param	velocity	velocity	f32	none		0
 item	imeControlEnd	ime_control_end	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	velocity	velocity	f32	none		0
 item	imeControlling	ime_controlling	Method	host	KompozHost		Ref	bool	REACHABLE
+field	imeOptions	ime_options	platform_text_input	PlatformTextInputMethodRequest	ImeOptions
+field	imeVisible	ime_visible	platform	SystemInsets	bool
 item	inAppDragStarted	in_app_drag_started	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	drag	drag	&crate::draganddrop::PlatformDragAndDrop	none		0
 item	includeSelfInTraversal	include_self_in_traversal	Method	modifier::node	NodeKind		Value	bool	CONST
+field	increase	increase	strings	Strings	String
 item	index	index	Method	input::pointer	PointerButton		Value	u32	CONST
 item	indexForKey	index_for_key	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	mapping	mapping	impl Fn(&dyn Any) -> i32 + 'static	none		0	Fn	1	&dyn Any	i32		0	0
@@ -2777,6 +2949,7 @@ param	time_nanos	timeNanos	i64	none		0
 param	axis	axis	IndirectPointerEventPrimaryDirectionalMotionAxis	none		0
 item	indirectPointerCancel	indirect_pointer_cancel	Method	host	KompozHost		Ref	()	REACHABLE
 item	info	info	Method	media_query	UiMediaScope		Ref	MediaInfo	REACHABLE
+field	information	information	strings	Strings	String
 item	innerCoordinates	inner_coordinates	Method	node::layout_node	LayoutNode		Ref	crate::layout::LayoutCoordinates	
 item	innerShadow	inner_shadow	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
@@ -2784,10 +2957,13 @@ param	shadow	shadow	Shadow	none		0
 item	innerShadow	inner_shadow_block	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 param	block	block	impl Fn(&mut ShadowScope) + 'static	none		0	Fn	1	&mut ShadowScope	()	ShadowScope	0	0
+field	innerTextFieldBounds	inner_text_field_bounds	platform_text_layout	PlatformTextLayout	Rect
 item	innermostOf	innermost_of	Function	layout::ruler	RectRulers		None	RectRulers	
 param	rulers	rulers	&[RectRulers]	none		0
 item	innermostOf	innermost_of	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 param	rulers	rulers	&[WindowInsetsRulers]	none		0
+field	input	input	host	KompozHost	RefCell<InputState>
+field	inputDeviceId	input_device_id	input::key_input	RotaryScrollEvent	i32
 item	inputMode	input_mode	Method	platform	InputModeManager		Ref	InputMode	REACHABLE
 item	insertTextAtCursor	insert_text_at_cursor	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
@@ -2874,6 +3050,7 @@ item	is1d	is_1d	Method	focus::owner	FocusDirection		Value	bool
 item	isAltGraphPressed	is_alt_graph_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isAltPressed	is_alt_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isAltPressed	is_alt_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
+field	isAnimating	is_animating	layout::window_insets_rulers	WindowInsetsAnimation	bool
 item	isAntiAlias	is_anti_alias	Property	draw::canvas	Paint		Ref	bool	SETTER
 item	isAttached	is_attached	Method	layout::coordinates	LayoutCoordinates		Ref	bool	
 item	isAttached	is_attached	Method	modifier::node	DelegatableNode		Ref	bool	
@@ -2890,6 +3067,8 @@ param	focused	focused	Rect	none		0
 param	direction	direction	FocusDirection	none		0
 item	isCapsLockOn	is_caps_lock_on	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isCaptured	is_captured	Method	focus	FocusState		Value	bool	REACHABLE
+field	isClearingSemantics	is_clearing_semantics	semantics::configuration	SemanticsConfiguration	bool
+field	isCommittedByInputMethodEditor	is_committed_by_input_method_editor	semantics::properties	InputTextSuggestionState	bool
 item	isComplete	is_complete	Method	layout::subcompose	PausedPrecomposition		Ref	bool	
 item	isConsumed	is_consumed	Method	input::indirect	IndirectPointerInputChange		Ref	bool	
 item	isConsumed	is_consumed	Method	input::pointer	PointerInputChange		Ref	bool	
@@ -2902,6 +3081,7 @@ item	isDeactivated	is_deactivated	Method	node::layout_node	LayoutNode		Ref	bool
 item	isDeepPress	is_deep_press	Method	input::pointer	PointerEvent		Ref	bool	
 item	isDelegateOf	is_delegate_of	Method	modifier::node	DelegatableNode		Ref	bool	
 param	cx	cx	&NodeCx	none		0
+field	isDialog	is_dialog	semantics::accessibility	AccessibilityNode	bool
 item	isDragging	is_dragging	Method	draganddrop	DragAndDropManager		Ref	bool	REACHABLE
 item	isDraggingAndDropping	is_dragging_and_dropping	Method	host	KompozHost		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method	display_list	DisplayFrame		Ref	bool	REACHABLE
@@ -2932,6 +3112,8 @@ item	isIn	is_in	Method	modifier::node	NodeKind		Value	bool	CONST
 param	set	set	u32	none		0
 item	isInLookaheadScope	is_in_lookahead_scope	Method	node::measure_pass	LayoutNode		Ref	bool	
 item	isIntrinsic	is_intrinsic	Method	layout::measure	MeasureScope		Ref	bool	
+field	isLayoutDirectionAware	is_layout_direction_aware	input::hit_test	DpTouchBoundsExpansion	bool
+field	isLayoutDirectionAware	is_layout_direction_aware	input::hit_test	TouchBoundsExpansion	bool
 item	isLayoutPending	is_layout_pending	Method	node::owner	LayoutNode		Ref	bool	
 item	isLayoutSizeAtLeast	is_layout_size_at_least	Method	configuration	Configuration		Ref	bool	REACHABLE
 param	size	size	i32	none		0
@@ -2940,6 +3122,7 @@ item	isLookingAhead	is_looking_ahead	Method	layout::measure	MeasureScope		Ref	bo
 item	isLookingAhead	is_looking_ahead	Method	layout::measure	PlacementScope		Ref	bool	
 item	isMeasurementApproachInProgress	is_measurement_approach_in_progress	Method	layout::lookahead		ApproachLayoutModifierNode	RefMut	bool	
 param	lookahead_size	lookaheadSize	IntSize	none		0
+field	isMergingSemanticsOfDescendants	is_merging_semantics_of_descendants	semantics::configuration	SemanticsConfiguration	bool
 item	isMergingSemanticsOfDescendants	is_merging_semantics_of_descendants	Method	semantics::node	SemanticsNode		Ref	bool	
 item	isMetaPressed	is_meta_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isMetaPressed	is_meta_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
@@ -2961,11 +3144,13 @@ param	scope	scope	&PlacementScope	none		0
 param	lookahead_coordinates	lookaheadCoordinates	&LayoutCoordinates	none		0
 item	isPlainTextType	is_plain_text_type	Function	clipboard			None	bool	REACHABLE
 param	mime_type	mimeType	&str	none		0
+field	isPopup	is_popup	semantics::accessibility	AccessibilityNode	bool
 item	isPopupRoot	is_popup_root	Method	window	LayoutNode		Ref	bool	REACHABLE
 item	isPressed	is_pressed	Method	input::pointer	PointerButtons		Value	bool	
 param	button_index	buttonIndex	u32	none		0
 item	isPrimaryPressed	is_primary_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isReadOnRequest	is_read_on_request	Method	clipboard	ClipItem		Ref	bool	REACHABLE
+field	isRelativeToAnchor	is_relative_to_anchor	window::desktop_popup	PopupPositionProviderAtPosition	bool
 item	isReleased	is_released	Method	draw::graphics_layer	GraphicsLayer		Ref	bool	
 item	isRequestDragAndDropTransferRequired	is_request_drag_and_drop_transfer_required	Function	draganddrop			None	bool	REACHABLE
 param	cx	cx	&NodeCx	none		0
@@ -2989,7 +3174,9 @@ item	isSupported	is_supported	Method	window::fullscreen	WindowFullscreen		Ref	bo
 item	isSymPressed	is_sym_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isSystemInDarkTheme	is_system_in_dark_theme	Function	platform			None	bool	REACHABLE
 item	isTertiaryPressed	is_tertiary_pressed	Method	input::pointer	PointerButtons		Value	bool	
+field	isTransliterationSuggestionSelected	is_transliteration_suggestion_selected	semantics::properties	InputTextSuggestionState	bool
 item	isTransparent	is_transparent	Method	semantics::node	SemanticsNode		Ref	bool	
+field	isVisible	is_visible	layout::window_insets_rulers	WindowInsetsAnimation	bool
 item	isVisible	is_visible	Method	platform	SystemInsets		Ref	bool	REACHABLE
 param	kind	kind	InsetsKind	none		0
 item	isVisible	is_visible	Method	platform	SystemInsetsHolder		Ref	bool	REACHABLE
@@ -3000,7 +3187,9 @@ param	items	items	&[MenuItem]	none		0
 param	path	path	&[usize]	none		0
 item	itemCount	item_count	Method	clipboard	ClipEntry		Ref	usize	REACHABLE
 item	items	items	Method	clipboard	ClipEntry		Ref	&[ClipItem]	REACHABLE
+field	items	items	window::menu	MenuItem	Vec<MenuItem>
 item	iter	iter	Method	layout::subcompose	SlotIdsSet		Ref	impl Iterator<Item = &SlotKey>	
+field	jpegDctScaling	jpeg_dct_scaling	platform	ImageRequestSize	bool
 item	keepInShownArea	keep_in_shown_area	Function	layout::shown_area			None	IntOffset	
 param	area	area	Option<&dyn ShownArea>	none		0
 param	layout	layout	IntSize	none		0
@@ -3011,6 +3200,7 @@ item	keepScreenOn	keep_screen_on	Method	platform	Modifier		Value	Modifier	REACHA
 item	keepsAlive	keeps_alive	Method	window::application	WindowRegistry		Ref	bool	REACHABLE
 item	keptNodes	kept_nodes	Method	display_list	DisplayList		Ref	usize	REACHABLE
 item	key	key	Property	input::key	KeyEvent		Ref	Key	
+field	key	key	window::menu	KeyShortcut	Key
 item	keyDown	key_down	Method	host	KompozHost		Ref	bool	REACHABLE
 param	key	key	Key	none		0
 param	modifiers	modifiers	KeyModifiers	none		0
@@ -3024,12 +3214,21 @@ item	keyUp	key_up	Method	host	KompozHost		Ref	bool	REACHABLE
 param	key	key	Key	none		0
 param	modifiers	modifiers	KeyModifiers	none		0
 item	keyboard	keyboard	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	keyboard	keyboard	configuration	ConfigurationValues	i32
 item	keyboardHidden	keyboard_hidden	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	keyboardHidden	keyboard_hidden	configuration	ConfigurationValues	i32
 item	keyboardKind	keyboard_kind	Method	media_query	UiMediaScope		Ref	KeyboardKind	REACHABLE
 item	keyboardModifiers	keyboard_modifiers	Method	host	KompozHost		Ref	KeyModifiers	REACHABLE
 item	keyboardModifiers	keyboard_modifiers	Method	input	InputState		Ref	KeyModifiers	REACHABLE
 item	keyboardModifiers	keyboard_modifiers	Property	input::pointer	PointerEvent		Ref	PointerKeyboardModifiers	
 item	keyboardModifiers	keyboard_modifiers	Method	platform	WindowInfo		Ref	u32	REACHABLE
+field	keyboardType	keyboard_type	platform	ImeOptions	KeyboardType
+field	kind	kind	platform	InsetsAnimation	InsetsKind
+field	kind	kind	window::menu	MenuItem	MenuItemKind
+field	label	label	semantics::accessibility	AccessibilityNode	String
+field	label	label	semantics::properties	AccessibilityAction	Option<String>
+field	label	label	semantics::properties	CustomAccessibilityAction	String
+field	language	language	strings	Strings	String
 item	languageTag	language_tag	Function	strings			None	String	REACHABLE
 param	name	name	&str	none		0
 item	lastKnownPointerPosition	last_known_pointer_position	Method	platform	WindowInfo		Ref	Option<Offset>	REACHABLE
@@ -3053,6 +3252,7 @@ param	measure	measure	impl Fn(&MeasureScope, &dyn Measurable, Constraints) -> Me
 item	layoutBounds	layout_bounds	Method	layout::visibility	Modifier		Value	Modifier	NAMED
 param	holder	holder	LayoutBoundsHolder	none		0
 item	layoutDirection	layout_direction	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	layoutDirection	layout_direction	configuration	WindowFacts	LayoutDirection
 item	layoutDirection	layout_direction	Method	draw	DrawScope		Ref	LayoutDirection	REACHABLE
 item	layoutDirection	layout_direction	Method	draw::modifiers	CacheDrawScope		Ref	LayoutDirection	REACHABLE
 item	layoutDirection	layout_direction	Method	draw::scope	DrawContext		Ref	LayoutDirection	REACHABLE
@@ -3086,6 +3286,9 @@ param	height	height	i32	none		0
 param	rulers	rulers	impl Fn(&RulerScope) + 'static	none		0	Fn	1	&RulerScope	()	RulerScope	0	0
 param	placement_block	placementBlock	impl Fn(&PlacementScope) + 'static	none		0	Fn	1	&PlacementScope	()	PlacementScope	0	0
 item	left	left	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
+field	left	left	layout::layer	LayerOutsets	Dp
+field	left	left	layout::ruler	RectRulers	VerticalRuler
+field	left	left	platform	Insets	i32
 item	len	len	Method	display_list	DisplayFrame		Ref	usize	REACHABLE
 item	len	len	Method	display_list	DisplayList		Ref	usize	REACHABLE
 item	len	len	Method	draw::picture	Picture		Ref	usize	
@@ -3097,14 +3300,18 @@ item	lifecycleOwner	lifecycle_owner	Method	host	KompozHost		Ref	Rc<dyn Lifecycle
 item	lifecycleState	lifecycle_state	Method	host	KompozHost		Ref	LifecycleState	REACHABLE
 item	light	light	Method	graphics_context		GraphicsContext	Ref	ShadowLight	REACHABLE
 item	lightCenter	light_center	Method	graphics_context		GraphicsContext	Ref	Offset	REACHABLE
+field	line	line	platform_text_layout	CharacterBounds	usize
 item	lineForOffset	line_for_offset	Method	platform_text_layout	PlatformTextLayout		Ref	usize	REACHABLE
 param	offset	offset	usize	none		0
 item	lineForVerticalPosition	line_for_vertical_position	Method	platform_text_layout	PlatformTextLayout		Ref	Option<usize>	REACHABLE
 param	y	y	f32	none		0
+field	lines	lines	platform_text_layout	PlatformTextLayout	Vec<LineBounds>
+field	link	link	semantics::accessibility	AccessibilityNode	bool
 item	listIndexOrDefault	list_index_or_default	Method	semantics::properties	FillableData		Ref	i32	
 param	default	default	i32	none		0
 item	listIndexValue	list_index_value	Method	semantics::properties	FillableData		Ref	Option<i32>	
 item	listenerCount	listener_count	Function	clipboard_watch			None	usize	REACHABLE
+field	liveRegion	live_region	semantics::accessibility	AccessibilityNode	Option<LiveRegionMode>
 item	loadImage	load_image	Method	platform		PlatformCallbacks	Ref	Option<ImageBitmap>	REACHABLE
 param	path	path	&str	none		0
 item	loadImageAsync	load_image_async	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -3135,6 +3342,7 @@ param	source	sourceCoordinates	&LayoutCoordinates	none		0
 param	relative_to_source	relativeToSource	Offset	none		0
 param	include_motion_frame_of_reference	includeMotionFrameOfReference	bool	none		0
 item	localState	local_state	Method	draganddrop	DragAndDropEvent		Ref	Option<&T>	REACHABLE|TURBOFISH
+field	localState	local_state	draganddrop	DragAndDropTransferData	Option<Rc<dyn Any>>
 item	localState	local_state	Method	draganddrop	DragAndDropTransferData		Ref	Option<&T>	REACHABLE|TURBOFISH
 item	localToRoot	local_to_root	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
 param	relative_to_local	relativeToLocal	Offset	none		0
@@ -3143,12 +3351,15 @@ param	relative_to_local	relativeToLocal	Offset	none		0
 item	localToWindow	local_to_window	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
 param	relative_to_local	relativeToLocal	Offset	none		0
 item	locale	locale	Method	configuration	Configuration		Ref	Option<JavaLocale>	REACHABLE
+field	locale	locale	strings	Strings	String
 item	localeLanguage	locale_language	Method	strings	Strings		Ref	&str	REACHABLE
 item	localeRegion	locale_region	Method	strings	Strings		Ref	&str	REACHABLE
 item	locales	locales	Method	configuration	Configuration		Ref	AndroidLocaleList	REACHABLE
+field	locales	locales	configuration	ConfigurationValues	AndroidLocaleList
 item	locals	locals	Method	window::application	WindowRequest		Ref	MutableState<KompozitionLocalContext>	REACHABLE
 item	locationChanged	location_changed	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	path	path	&str	none		0
+field	longPressTimeout	long_press_timeout	platform	ViewConfiguration	Duration
 item	longPressTimeoutMillis	long_press_timeout_millis	Method	platform	ViewConfiguration		Ref	i64	REACHABLE
 item	lookaheadConstraints	lookahead_constraints	Method	layout::lookahead	ApproachMeasureScope		Ref	Constraints	
 item	lookaheadScopeCoordinates	lookahead_scope_coordinates	Method	layout::lookahead		LookaheadScope	Ref	LayoutCoordinates	
@@ -3161,6 +3372,9 @@ item	lookaheadSize	lookahead_size	Method	layout::lookahead	ApproachMeasureScope	
 item	looksLike	looks_like	Method	window::menu	MenuItem		Ref	bool	REACHABLE
 param	other	other	&MenuItem	none		0
 item	mandatorySystemGestures	mandatory_system_gestures	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	mandatorySystemGestures	mandatory_system_gestures	platform	SystemInsets	Insets
+field	mandatorySystemGesturesIgnoringVisibility	mandatory_system_gestures_ignoring_visibility	platform	SystemInsets	Option<Insets>
+field	mandatorySystemGesturesVisible	mandatory_system_gestures_visible	platform	SystemInsets	bool
 item	mask	mask	Method	modifier::node	NodeKind		Value	u32	CONST
 item	materialized	materialized	Method	clipboard	ClipEntry		Ref	ClipEntry	REACHABLE
 item	materialized	materialized	Method	clipboard	ClipItem		Ref	ClipItem	REACHABLE
@@ -3174,6 +3388,7 @@ item	maxApproachIntrinsicWidth	max_approach_intrinsic_width	Method	layout::looka
 param	scope	scope	&ApproachIntrinsicMeasureScope	none		0
 param	measurable	measurable	&dyn IntrinsicMeasurable	none		0
 param	height	height	i32	none		0
+field	maxHeight	max_height	platform	ImageRequestSize	i32
 item	maxIntrinsicHeight	max_intrinsic_height	Method	layout		LayoutModifierNode	RefMut	i32	REACHABLE
 param	scope	scope	&IntrinsicMeasureScope	none		0
 param	measurable	measurable	&dyn IntrinsicMeasurable	none		0
@@ -3203,9 +3418,15 @@ param	scope	scope	&IntrinsicMeasureScope	none		0
 param	measurables	measurables	&[&dyn IntrinsicMeasurable]	none		0
 param	height	height	i32	none		0
 item	maxPictureInPictureActions	max_picture_in_picture_actions	Method	platform		PlatformCallbacks	Ref	i32	REACHABLE
+field	maxValue	max_value	semantics::accessibility	ScrollPosition	f32
+field	maxValue	max_value	semantics::properties	ScrollAxisRange	Rc<dyn Fn() -> f32>
+field	maxWidth	max_width	platform	ImageRequestSize	i32
+field	maximize	maximize	strings	Strings	String
 item	maximum	maximum	Method	layout::window_insets_rulers	WindowInsetsRulers		Ref	RectRulers	
+field	maximumFlingVelocity	maximum_fling_velocity	platform	ViewConfiguration	f32
 item	maximumFlingVelocity	maximum_fling_velocity	Method	platform	ViewConfiguration		Ref	f32	REACHABLE
 item	mcc	mcc	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	mcc	mcc	configuration	ConfigurationValues	i32
 item	measure	measure	Method	layout		LayoutModifierNode	RefMut	MeasureResult	REACHABLE
 param	scope	scope	&MeasureScope	none		0
 param	measurable	measurable	&dyn Measurable	none		0
@@ -3250,9 +3471,11 @@ param	child_value	childValue	T	none		0
 item	mergeChild	merge_child	Method	semantics::configuration	SemanticsConfiguration		RefMut	()	
 param	child	child	&SemanticsConfiguration	none		0
 item	mergingEnabled	merging_enabled	Method	semantics::node	SemanticsNode		Ref	bool	
+field	meta	meta	window::menu	KeyShortcut	bool
 item	mimeTypeCount	mime_type_count	Method	clipboard	ClipMetadata		Ref	usize	REACHABLE
 item	mimeTypes	mime_types	Method	clipboard	ClipItem		Ref	Vec<String>	REACHABLE
 item	mimeTypes	mime_types	Method	clipboard	ClipMetadata		Ref	&[String]	REACHABLE
+field	mimeTypes	mime_types	draganddrop	DragAndDropEvent	Vec<String>
 item	mimeTypes	mime_types	Method	draganddrop	DragAndDropEvent		Ref	&[String]	REACHABLE
 item	mimeTypes	mime_types	Method	draganddrop	DragAndDropTransferData		Ref	Vec<String>	REACHABLE
 item	minApproachIntrinsicHeight	min_approach_intrinsic_height	Method	layout::lookahead		ApproachLayoutModifierNode	RefMut	i32	
@@ -3291,7 +3514,13 @@ item	minIntrinsicWidth	min_intrinsic_width	Method	layout::measure		MeasurePolicy
 param	scope	scope	&IntrinsicMeasureScope	none		0
 param	measurables	measurables	&[&dyn IntrinsicMeasurable]	none		0
 param	height	height	i32	none		0
+field	minimize	minimize	strings	Strings	String
+field	minimumFlingVelocity	minimum_fling_velocity	platform	ViewConfiguration	f32
+field	minimumTouchTargetSize	minimum_touch_target_size	platform	ViewConfiguration	Size
+field	minute	minute	strings	Strings	String
 item	mnc	mnc	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	mnc	mnc	configuration	ConfigurationValues	i32
+field	mnemonic	mnemonic	window::menu	MenuItem	Option<char>
 item	modifier	modifier	Method	node::layout_node	LayoutNode		Ref	Modifier	
 item	modifierLocalCurrent	modifier_local_current	Method	modifier::local	NodeCx		Ref	T	
 param	local	local	&'static ModifierLocal<T>	none		0
@@ -3301,6 +3530,7 @@ item	modifierNodeImpl	modifier_node_impl	Method	modifier::node_base		ModifierNod
 item	modifyParentData	modify_parent_data	Method	layout		ParentDataModifierNode	RefMut	Option<Box<dyn Any>>	REACHABLE
 param	density	density	&Density	none		0
 param	parent_data	parentData	Option<Box<dyn Any>>	none		0
+field	moreOptions	more_options	strings	Strings	String
 item	mouseButton	mouse_button	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
 param	time_nanos	timeNanos	i64	none		0
@@ -3330,10 +3560,15 @@ item	nativeKeyCode	native_key_code	Method	input::key	Key		Value	i32	CONST
 item	nativeLayer	native_layer	Method	platform		PlatformCallbacks	Ref	Option<Rc<dyn NativeLayer>>	REACHABLE
 item	nativeWindow	native_window	Method	platform		PlatformCallbacks	Ref	Option<NativeWindow>	REACHABLE
 item	navigation	navigation	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	navigation	navigation	configuration	ConfigurationValues	i32
 item	navigationBars	navigation_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	navigationBars	navigation_bars	platform	SystemInsets	Insets
+field	navigationBarsIgnoringVisibility	navigation_bars_ignoring_visibility	platform	SystemInsets	Option<Insets>
+field	navigationBarsVisible	navigation_bars_visible	platform	SystemInsets	bool
 item	navigationEventDispatcher	navigation_event_dispatcher	Method	host	KompozHost		Ref	NavigationEventDispatcher	REACHABLE
 item	navigationEventDispatcherOwner	navigation_event_dispatcher_owner	Method	host	KompozHost		Ref	Rc<dyn NavigationEventDispatcherOwner>	REACHABLE
 item	navigationHidden	navigation_hidden	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	navigationHidden	navigation_hidden	configuration	ConfigurationValues	i32
 item	needsDraw	needs_draw	Method	host	KompozHost		Ref	bool	REACHABLE
 item	nestedScroll	nested_scroll	Method	input::nested_scroll	Modifier		Value	Modifier	NAMED
 param	connection	connection	Rc<dyn NestedScrollConnection>	none		0
@@ -3572,11 +3807,13 @@ param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 param	parent_locals	parentLocals	MutableState<KompozitionLocalContext>	none		0
 param	effect_coroutine_context	effectCoroutineContext	CoroutineContext	none		0
 item	next	next	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
+field	next	next	strings	Strings	String
 item	next	next	Function	window::application	WindowId		None	WindowId	REACHABLE
 item	nextAppIconHolder	next_app_icon_holder	Function	window::app_icon			None	u64	REACHABLE
 item	nextDeadline	next_deadline	Method	host	KompozHost		Ref	Option<i64>	REACHABLE
 item	noSystemInsets	no_system_insets	Function	platform			None	SystemInsetsHolder	REACHABLE
 item	node	node	Method	modifier::node_base		ModifierNodeBase	Ref	&Self	
+field	node	node	semantics::accessibility	SeenNode	AccessibilityNode
 item	nodeHandle	node_handle	Method	modifier::node_base		ModifierNodeBase	Ref	Option<NodeHandle>	
 item	notImportantForAccessibility	not_important_for_accessibility	Method	semantics::configuration	SemanticsPropertyKey		Value	Self	CONST
 item	notifyFocusedRect	notify_focused_rect	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
@@ -3624,11 +3861,15 @@ item	offer	offer	Method	platform	DeepLinks		Ref	bool	REACHABLE
 param	link	link	&str	none		0
 item	offset	offset	Property	draw::modifiers	ShadowScope		Ref	Offset	REACHABLE|SETTER
 item	offset	offset	Method	layout::shown_area		ShownArea	Ref	IntOffset	
+field	offset	offset	window::popup	AlignmentOffsetPositionProvider	IntOffset
 item	offsetForPosition	offset_for_position	Method	platform_text_layout	PlatformTextLayout		Ref	usize	REACHABLE
 param	point	point	Offset	none		0
+field	offsetMapping	offset_mapping	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> OffsetMapping>
+field	offsetPx	offset_px	window::desktop_popup	PopupPositionProviderAtPosition	Offset
 item	onAttach	on_attach	Method	modifier		ModifierNode	RefMut	()	REACHABLE
 param	cx	cx	&NodeCx	none		0
 item	onAttach	on_attach	Method	modifier::node_base		ModifierNodeBase	Ref	()	
+field	onAutofillRequested	on_autofill_requested	platform	TextToolbarActions	TextToolbarAction
 item	onCancelIndirectPointerInput	on_cancel_indirect_pointer_input	Method	input::indirect		IndirectPointerInputModifierNode	RefMut	()	
 item	onCancelPointerInput	on_cancel_pointer_input	Method	input		PointerInputModifierNode	RefMut	()	REACHABLE
 item	onChanged	on_changed	Method	draganddrop		DragAndDropTarget	Ref	()	REACHABLE
@@ -3636,6 +3877,9 @@ param	event	event	&DragAndDropEvent	none		0
 item	onClick	on_click	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
+field	onCommitContent	on_commit_content	platform_text_input	PlatformTextInputMethodRequest	Option<Rc<dyn Fn(ClipEntry, Option<String>) -> bool>>
+field	onCopyRequested	on_copy_requested	platform	TextToolbarActions	TextToolbarAction
+field	onCutRequested	on_cut_requested	platform	TextToolbarActions	TextToolbarAction
 item	onDeactivate	on_deactivate	Method	modifier::chain	LayoutNode		Ref	()	
 item	onDensityChange	on_density_change	Method	input		PointerInputModifierNode	RefMut	()	REACHABLE
 item	onDetach	on_detach	Method	modifier		ModifierNode	RefMut	()	REACHABLE
@@ -3653,6 +3897,7 @@ item	onDrawnOverChanged	on_drawn_over_changed	Method	layout::visibility	Modifier
 param	callback	callback	impl Fn(&[IntRect]) + 'static	none		0	Fn	1	&[IntRect]	()		0	0
 item	onDrop	on_drop	Method	draganddrop		DragAndDropTarget	Ref	bool	REACHABLE
 param	event	event	&DragAndDropEvent	none		0
+field	onEditCommand	on_edit_command	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn(&[EditCommand])>
 item	onEnded	on_ended	Method	draganddrop		DragAndDropTarget	Ref	()	REACHABLE
 param	event	event	&DragAndDropEvent	none		0
 item	onEntered	on_entered	Method	draganddrop		DragAndDropTarget	Ref	()	REACHABLE
@@ -3682,6 +3927,7 @@ item	onGloballyPositioned	on_globally_positioned	Method	layout		GlobalPositionAw
 param	coordinates	coordinates	&LayoutCoordinates	none		0
 item	onGloballyPositioned	on_globally_positioned	Method	layout::modifiers	Modifier		Value	Modifier	
 param	on_globally_positioned	onGloballyPositioned	impl Fn(&LayoutCoordinates) + 'static	none		0	Fn	1	&LayoutCoordinates	()		0	0
+field	onImeAction	on_ime_action	platform_text_input	PlatformTextInputMethodRequest	Option<Rc<dyn Fn(ImeAction)>>
 item	onImeAction	on_ime_action	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	ime_action_type	imeActionType	ImeAction	none		0
 param	label	label	Option<String>	rust	None	0
@@ -3722,6 +3968,7 @@ param	event	event	&DragAndDropEvent	none		0
 item	onObservedReadsChanged	on_observed_reads_changed	Method	modifier::node		ObserverModifierNode	RefMut	()	
 item	onOcclusionsChanged	on_occlusions_changed	Method	layout::visibility	Modifier		Value	Modifier	NAMED
 param	callback	callback	impl Fn(&[IntRect]) + 'static	none		0	Fn	1	&[IntRect]	()		0	0
+field	onPasteRequested	on_paste_requested	platform	TextToolbarActions	TextToolbarAction
 item	onPlaced	on_placed	Method	layout		LayoutAwareModifierNode	RefMut	()	REACHABLE
 param	coordinates	coordinates	&LayoutCoordinates	none		0
 item	onPlaced	on_placed	Method	layout::modifiers	Modifier		Value	Modifier	
@@ -3769,6 +4016,7 @@ item	onRotaryScrollEvent	on_rotary_scroll_event	Method	input::key_input		RotaryI
 param	event	event	&RotaryScrollEvent	none		0
 item	onRotaryScrollEvent	on_rotary_scroll_event	Method	input::key_input	Modifier		Value	Modifier	
 param	on_rotary_scroll_event	onRotaryScrollEvent	impl Fn(&RotaryScrollEvent) -> bool + 'static	none		0	Fn	1	&RotaryScrollEvent	bool		0	0
+field	onSelectAllRequested	on_select_all_requested	platform	TextToolbarActions	TextToolbarAction
 item	onSemanticsChanged	on_semantics_changed	Method	semantics::node		SemanticsListener	Ref	()	
 param	node	node	&Rc<LayoutNode>	none		0
 param	previous	previous	Option<&SemanticsConfiguration>	none		0
@@ -3778,6 +4026,7 @@ item	onStarted	on_started	Method	draganddrop		DragAndDropTarget	Ref	()	REACHABLE
 param	event	event	&DragAndDropEvent	none		0
 item	onSystemThemeChanged	on_system_theme_changed	Function	platform			None	()	REACHABLE
 param	hook	hook	fn(SystemTheme)	none		0	Fn	1	SystemTheme	()		0	0
+field	onTransferCompleted	on_transfer_completed	draganddrop	DragAndDropTransferData	Option<Rc<dyn Fn(Option<DragAndDropTransferAction>)>>
 item	onUnplaced	on_unplaced	Method	layout		UnplacedAwareModifierNode	RefMut	()	REACHABLE
 item	onViewConfigurationChange	on_view_configuration_change	Method	input		PointerInputModifierNode	RefMut	()	REACHABLE
 item	onVisibilityChanged	on_visibility_changed	Method	layout::visibility	Modifier		Value	Modifier	NAMED
@@ -3806,12 +4055,16 @@ param	link	link	&str	none		0
 item	open	open	Method	shell		ShellBackend	Ref	()	REACHABLE
 param	uri	uri	&str	none		0
 param	answer	answer	ShellAnswer	none		0
+field	open	open	strings	Strings	String
 item	openAppSettings	open_app_settings	Method	permissions		PlatformPermissions	Ref	bool	REACHABLE
 param	closed	closed	Box<dyn FnOnce() + Send>	none		0	FnOnce	0	()		0	0
 item	openAppSettings	open_app_settings	Method	permissions	Permissions		Ref	bool	REACHABLE
 item	openAppSettingsAndWait	open_app_settings_and_wait	Method	permissions	Permissions		Ref	bool	REACHABLE|SUSPEND
 item	openDeepLink	open_deep_link	Method	host	KompozHost		Ref	()	REACHABLE
 param	link	link	&str	none		0
+field	openFile	open_file	strings	Strings	String
+field	openFiles	open_files	strings	Strings	String
+field	openMenu	open_menu	strings	Strings	String
 item	openSettings	open_settings	Method	permissions		PermissionProvider	Ref	bool	REACHABLE
 item	openUri	open_uri	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	uri	uri	&str	none		0
@@ -3822,13 +4075,16 @@ param	uri	uri	impl Into<String>	none		0
 item	or	or	Method	modifier::node	NodeKind		Value	NodeKind	CONST
 param	other	other	NodeKind	none		0
 item	orientation	orientation	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	orientation	orientation	configuration	ConfigurationValues	i32
 item	origin	origin	Method	draw	DrawScope		Ref	Offset	REACHABLE
 item	origin	origin	Method	draw::canvas	Canvas		RefMut	Offset	
 item	origin	origin	Method	draw::canvas	CanvasState		Ref	Offset	
+field	origin	origin	graphics_context	LayerTransform	Offset
 item	original	original	Function	platform	ImageRequestSize		None	ImageRequestSize	REACHABLE
 item	outermostOf	outermost_of	Function	layout::ruler	RectRulers		None	RectRulers	
 param	rulers	rulers	&[RectRulers]	none		0
 item	outline	outline	Method	draw::graphics_layer	GraphicsLayer		Ref	Option<Outline>	
+field	outline	outline	draw::graphics_layer	GraphicsLayerProperties	Option<Outline>
 item	outline	outline	Method	layout::layer	GraphicsLayerScope		Ref	Outline	
 item	outsets	outsets	Property	layout::layer	GraphicsLayerScope		Ref	LayerOutsets	SETTER
 item	overCanvas	over_canvas	Function	draw	DrawScope		None	Self	REACHABLE
@@ -3837,6 +4093,7 @@ param	size	size	Size	none		0
 param	layout_direction	layoutDirection	LayoutDirection	none		0
 param	density	density	Density	none		0
 item	overlayCount	overlay_count	Method	host	KompozHost		Ref	usize	REACHABLE
+field	overlays	overlays	host	KompozHost	Overlays
 item	overlays	overlays	Method	window	LayoutNode		Ref	Vec<Rc<LayoutNode>>	REACHABLE
 item	overrideDescendants	override_descendants	Method	input::hover_icon	HoverIconModifierNode		Ref	bool	
 item	packFloats	pack_floats	Function	util			None	i64	CONST|REACHABLE
@@ -3885,8 +4142,12 @@ item	pan	pan	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
 param	type	type	PointerEventType	none		0
 param	offset	offset	Offset	none		0
+field	panOffset	pan_offset	input::pointer	HistoricalChange	Offset
 item	panOffset	pan_offset	Property	input::pointer	PointerInputChange		Ref	Offset	
+field	paneTitle	pane_title	semantics::accessibility	AccessibilityNode	Option<String>
+field	parent	parent	layout::shown_area	ShownAreaMoved	Rc<dyn ShownArea>
 item	parent	parent	Method	node::layout_node	LayoutNode		Ref	Option<Rc<LayoutNode>>	
+field	parent	parent	semantics::accessibility	AccessibilityNode	Option<u64>
 item	parent	parent	Method	semantics::node	SemanticsNode		Ref	Option<SemanticsNode>	
 item	parentCoordinates	parent_coordinates	Method	layout::coordinates	LayoutCoordinates		Ref	Option<LayoutCoordinates>	
 item	parentData	parent_data	Method	layout::measure		IntrinsicMeasurable	Ref	Option<Rc<dyn Any>>	
@@ -3899,11 +4160,15 @@ item	parentWidth	parent_width	Method	layout::measure	PlacementScope		Ref	i32
 item	parse	parse	Function	user_dirs	XdgUserDirs		None	XdgUserDirs	REACHABLE
 param	home	home	&Path	none		0
 param	text	text	&str	none		0
+field	partiallyChecked	partially_checked	strings	Strings	String
+field	password	password	semantics::accessibility	AccessibilityNode	bool
 item	password	password	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
+field	paste	paste	strings	Strings	String
 item	pasteText	paste_text	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
 item	pathEffect	path_effect	Property	draw::canvas	Paint		Ref	Option<PathEffect>	SETTER
+field	pause	pause	strings	Strings	String
 item	peek	peek	Method	window::application	WindowState		Ref	(WindowPlacement, bool, WindowPosition, DpSize)	REACHABLE
 item	peekIgnoringVisibility	peek_ignoring_visibility	Method	platform	SystemInsetsHolder		Ref	Option<Insets>	REACHABLE
 param	kind	kind	InsetsKind	none		0
@@ -3928,6 +4193,7 @@ item	permissionProvider	permission_provider	Function	permissions			None	Option<R
 param	permission	permission	&str	none		0
 item	permissions	permissions	Property	permissions	MultiplePermissionsState		Ref	Vec<PermissionState>	REACHABLE
 item	permissionsBackend	permissions_backend	Function	permissions			None	Option<Arc<dyn PlatformPermissions>>	REACHABLE
+field	physicalKeyboard	physical_keyboard	media_query	MediaInfo	bool
 item	picture	picture	Method	draw::graphics_layer	GraphicsLayer		Ref	Option<Arc<Picture>>	
 item	pictureInPictureAction	picture_in_picture_action	Method	host	KompozHost		Ref	bool	REACHABLE
 param	id	id	u64	none		0
@@ -3935,7 +4201,10 @@ item	pictureInPictureParams	picture_in_picture_params	Method	host	KompozHost		Re
 item	pictureInPictureSourceRectHint	picture_in_picture_source_rect_hint	Method	activity_window	Modifier		Value	Modifier	NAMED|REACHABLE
 item	pin	pin	Method	layout::pinnable		PinnableContainer	Ref	PinnedHandle	
 item	pin	pin	Method	layout::pinnable	PinnableContainerRef		Ref	PinnedHandle	
+field	pivotFractionX	pivot_fraction_x	layout::layer	TransformOrigin	f32
+field	pivotFractionY	pivot_fraction_y	layout::layer	TransformOrigin	f32
 item	pivotOffset	pivot_offset	Method	draw::graphics_layer	GraphicsLayer		Ref	Offset	
+field	pivotOffset	pivot_offset	draw::graphics_layer	GraphicsLayerProperties	Offset
 item	place	place	Method	layout::measure	PlacementScope		Ref	()	NAMED
 param	placeable	placeable	&Placeable	none		0
 param	x	x	i32	none		0
@@ -4000,9 +4269,14 @@ item	placedByParent	placed_by_parent	Method	node::owner	LayoutNode		Ref	bool
 item	placement	placement	Method	window::application	WindowState		Ref	WindowPlacement	REACHABLE
 item	plain	plain	Function	draw::layer_draw	LayerDraw		None	LayerDraw	
 param	bounds	bounds	Rect	none		0
+field	plane	plane	graphics_context	ElevationShadow	[f32; 3]
 item	platformDragEnded	platform_drag_ended	Method	host	KompozHost		Ref	()	REACHABLE
 param	action	action	Option<DragAndDropTransferAction>	none		0
+field	platformImeOptions	platform_ime_options	platform	ImeOptions	Option<PlatformImeOptions>
 item	platformTextLayout	platform_text_layout	Method	platform_text_input	PlatformTextInputMethodRequest		Ref	Option<PlatformTextLayout>	REACHABLE
+field	play	play	strings	Strings	String
+field	pm	pm	strings	Strings	String
+field	pointer	pointer	draganddrop	PlatformDragAndDrop	Offset
 item	pointerCancel	pointer_cancel	Method	host	KompozHost		Ref	()	REACHABLE
 item	pointerDown	pointer_down	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
@@ -4026,6 +4300,7 @@ param	pointer_id	pointerId	i64	none		0
 item	pointerMoves	pointer_moves	Method	host	KompozHost		Ref	bool	REACHABLE
 param	moves	moves	&[(i64, Offset)]	none		0
 param	time_nanos	timeNanos	i64	none		0
+field	pointerPrecision	pointer_precision	media_query	MediaInfo	PointerPrecision
 item	pointerPrecision	pointer_precision	Method	media_query	UiMediaScope		Ref	PointerPrecision	REACHABLE
 item	pointerUp	pointer_up	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
@@ -4040,7 +4315,10 @@ item	popLayer	pop_layer	Method	graphics_context		GraphicsContext	RefMut	()	REACH
 item	popTransform	pop_transform	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 item	popTranslation	pop_translation	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 item	popup	popup	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
+field	popup	popup	window::application	WindowProperties	Option<WindowPopup>
 item	portalParentWindow	portal_parent_window	Method	platform		PlatformCallbacks	Ref	Option<String>	REACHABLE
+field	position	position	input::indirect	IndirectPointerInputChange	Offset
+field	position	position	input::pointer	HistoricalChange	Offset
 item	position	position	Property	input::pointer	PointerInputChange		Ref	Offset	
 item	position	position	Method	window::application		WindowPositionArgs	Value	WindowPosition	REACHABLE
 item	position	position	Method	window::application	WindowState		Ref	WindowPosition	REACHABLE
@@ -4050,6 +4328,7 @@ item	positionChanged	position_changed	Method	input::pointer	PointerInputChange		
 item	positionChangedIgnoreConsumed	position_changed_ignore_consumed	Method	input::pointer	PointerInputChange		Ref	bool	
 item	positionInParent	position_in_parent	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
 item	positionInParent	position_in_parent	Method	node::owner	LayoutNode		Ref	IntOffset	
+field	positionInRoot	position_in_root	draganddrop	DragAndDropEvent	Offset
 item	positionInRoot	position_in_root	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
 item	positionInRoot	position_in_root	Method	semantics::node	SemanticsNode		Ref	Offset	
 item	positionInRoot	position_in_root	Method	spatial	RelativeLayoutBounds		Ref	IntOffset	REACHABLE
@@ -4058,6 +4337,7 @@ item	positionInWindow	position_in_window	Method	layout::coordinates	LayoutCoordi
 item	positionInWindow	position_in_window	Method	semantics::node	SemanticsNode		Ref	Offset	
 item	positionInWindow	position_in_window	Method	spatial	RelativeLayoutBounds		Ref	IntOffset	REACHABLE
 item	positionOnScreen	position_on_screen	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
+field	positionPx	position_px	window::desktop_popup	PopupPositionProviderAtPosition	Offset
 item	post	post	Method	host	HostHandle		Ref	()	REACHABLE
 param	task	task	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
 item	post	post	Method	host	KompozHost		Ref	()	REACHABLE
@@ -4075,13 +4355,21 @@ item	preferredFrameRateCategory	preferred_frame_rate_category	Method	host	Kompoz
 item	premeasure	premeasure	Method	layout::subcompose	PrecomposedSlotHandle		Ref	()	
 param	index	index	usize	none		0
 param	constraints	constraints	Constraints	none		0
+field	pressed	pressed	input::indirect	IndirectPointerInputChange	bool
 item	pressed	pressed	Property	input::pointer	PointerInputChange		Ref	bool	
+field	pressure	pressure	input::indirect	IndirectPointerInputChange	f32
 item	pressure	pressure	Property	input::pointer	PointerInputChange		Ref	f32	
 item	previous	previous	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
+field	previous	previous	strings	Strings	String
+field	previousPosition	previous_position	input::indirect	IndirectPointerInputChange	Offset
 item	previousPosition	previous_position	Property	input::pointer	PointerInputChange		Ref	Offset	
+field	previousPressed	previous_pressed	input::indirect	IndirectPointerInputChange	bool
 item	previousPressed	previous_pressed	Property	input::pointer	PointerInputChange		Ref	bool	
+field	previousUptimeMillis	previous_uptime_millis	input::indirect	IndirectPointerInputChange	i64
 item	previousUptimeMillis	previous_uptime_millis	Property	input::pointer	PointerInputChange		Ref	i64	
 item	primaryClipChanged	primary_clip_changed	Function	clipboard_watch			None	()	REACHABLE
+field	primaryDirectionalMotionAxis	primary_directional_motion_axis	input::indirect	IndirectPointerEvent	IndirectPointerEventPrimaryDirectionalMotionAxis
+field	privateImeOptions	private_ime_options	platform	PlatformImeOptions	Option<String>
 item	processInvalidations	process_invalidations	Method	focus::owner	FocusOwner		Ref	()	
 item	progress	progress	Property	back	BackEventCompat		Ref	f32	REACHABLE
 item	properties	properties	Method	draw::graphics_layer	GraphicsLayer		Ref	GraphicsLayerProperties	
@@ -4096,6 +4384,7 @@ param	ruler	ruler	&VerticalRuler	none		0
 param	value	value	f32	none		0
 item	ptrEq	ptr_eq	Method	modifier::node	DelegatableNode		Ref	bool	
 param	other	other	&DelegatableNode	none		0
+field	pullToRefresh	pull_to_refresh	strings	Strings	String
 item	pushAntiAlias	push_anti_alias	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
 param	on	on	bool	none		0
 item	pushBlendMode	push_blend_mode	Method	graphics_context		GraphicsContext	RefMut	()	REACHABLE
@@ -4151,6 +4440,9 @@ param	by	by	Offset	none		0
 item	quickReject	quick_reject	Method	graphics_context		GraphicsContext	Ref	bool	REACHABLE
 param	rect	rect	Rect	none		0
 item	radius	radius	Property	draw::modifiers	ShadowScope		Ref	f32	REACHABLE|SETTER
+field	radius	radius	graphics_context	ShadowLight	f32
+field	range	range	semantics::accessibility	AccessibilityNode	Option<ProgressBarRangeInfo>
+field	range	range	semantics::properties	ProgressBarRangeInfo	RangeInclusive<f32>
 item	rangeBounds	range_bounds	Method	platform_text_layout	PlatformTextLayout		Ref	Rect	REACHABLE
 param	start	start	usize	none		0
 param	end	end	usize	none		0
@@ -4209,6 +4501,9 @@ item	recordWith	record_with	Method	draw::graphics_layer	DrawScope		RefMut	()	NAM
 param	layer	layer	&GraphicsLayer	none		0
 param	size	size	IntSize	none		0
 param	block	block	impl FnOnce(&mut DrawScope<'_>)	none		0	FnOnce	1	&mut DrawScope<'_>	()	DrawScope	0	0
+field	rect	rect	platform_text_layout	CharacterBounds	Rect
+field	rect	rect	platform_text_layout	LineBounds	Rect
+field	refreshing	refreshing	strings	Strings	String
 item	registerOnLayoutRectChanged	register_on_layout_rect_changed	Method	spatial	NodeCx		Ref	RegistrationHandle	REACHABLE
 param	throttle_millis	throttleMillis	i64	none		0
 param	debounce_millis	debounceMillis	i64	none		0
@@ -4263,6 +4558,7 @@ param	position	position	WindowPosition	rust	WindowPosition::PlatformDefault	0
 param	size	size	DpSize	rust	DpSize(Dp(800.0), Dp(600.0))	0
 item	remove	remove	Method	layout::subcompose	SlotIdsSet		RefMut	bool	
 param	slot_id	slotId	&SlotKey	none		0
+field	remove	remove	strings	Strings	String
 item	removeAll	remove_all	Method	layout::subcompose	SlotIdsSet		RefMut	bool	
 param	slot_ids	slotIds	&[SlotKey]	none		0
 item	removeHandler	remove_handler	Method	platform	DeepLinks		Ref	()	REACHABLE
@@ -4278,6 +4574,7 @@ param	listener	listener	&Rc<dyn Fn()>	none		0	Fn	0	()		0	0
 item	removeWindow	remove_window	Method	window::application	WindowRegistry		Ref	()	REACHABLE
 param	id	id	WindowId	none		0
 item	renderEffect	render_effect	Method	draw::graphics_layer	GraphicsLayer		Ref	Option<RenderEffect>	
+field	renderEffect	render_effect	draw::graphics_layer	GraphicsLayerProperties	Option<RenderEffect>
 item	renderEffect	render_effect	Property	layout::layer	GraphicsLayerScope		Ref	Option<RenderEffect>	SETTER
 item	renderIcon	render_icon	Method	draganddrop	PlatformDragAndDrop		Ref	Option<ImageBitmap>	REACHABLE
 param	scale	scale	f32	none		0
@@ -4371,15 +4668,19 @@ param	direction	direction	FocusDirection	none		0
 item	resetPointerInputHandler	reset_pointer_input_handler	Method	input::suspending	SuspendingPointerInputModifierNode		Ref	()	
 item	resetTracking	reset_tracking	Method	input::velocity	VelocityTracker		RefMut	()	
 item	resetTracking	reset_tracking	Method	input::velocity	VelocityTracker1D		RefMut	()	
+field	resizable	resizable	window::application	WindowProperties	bool
 item	resources	resources	Method	configuration	Context		Ref	Resources	REACHABLE
+field	restartInputRequested	restart_input_requested	platform_text_input	PlatformTextInputMethodRequest	Option<Rc<dyn Fn() -> bool>>
 item	restartsInput	restarts_input	Function	text_input			None	bool	REACHABLE
 param	old_value	oldValue	Option<&TextFieldValue>	none		0
 param	new_value	newValue	&TextFieldValue	none		0
 item	restore	restore	Method	draw::canvas	Canvas		RefMut	()	
+field	restore	restore	strings	Strings	String
 item	restoreFocusedChild	restore_focused_child	Method	focus	NodeCx		Ref	bool	REACHABLE
 item	restoreFocusedChild	restore_focused_child	Method	focus::requester	FocusRequester		Ref	bool	
 item	restoreState	restore_state	Method	host	KompozHost		Ref	()	REACHABLE
 param	bytes	bytes	&[u8]	none		0
+field	result	result	draganddrop	DragAndDropEvent	bool
 item	resume	resume	Method	layout::subcompose	PausedPrecomposition		Ref	bool	
 param	should_pause	shouldPause	impl ShouldPauseCallback + 'static	none		0	Fn	0	bool		0	0
 item	retain	retain	Method	layout::measure		Measurable	Ref	Option<Rc<dyn Measurable>>	
@@ -4389,8 +4690,14 @@ item	retainIf	retain_if	Method	layout::subcompose	SlotIdsSet		RefMut	bool
 param	predicate	predicate	impl Fn(&SlotKey) -> bool	none		0	Fn	1	&SlotKey	bool		0	0
 item	retell	retell	Method	text_input	TextInputService		Ref	()	REACHABLE
 item	reusesNodeRecordings	reuses_node_recordings	Method	graphics_context		GraphicsContext	Ref	bool	REACHABLE
+field	reverseScrolling	reverse_scrolling	semantics::accessibility	ScrollPosition	bool
+field	reverseScrolling	reverse_scrolling	semantics::properties	ScrollAxisRange	bool
 item	revokedPermissions	revoked_permissions	Method	permissions	MultiplePermissionsState		Ref	Vec<PermissionState>	REACHABLE
 item	right	right	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
+field	right	right	layout::layer	LayerOutsets	Dp
+field	right	right	layout::ruler	RectRulers	VerticalRuler
+field	right	right	platform	Insets	i32
+field	role	role	semantics::accessibility	AccessibilityNode	Option<Role>
 item	root	root	Method	host	KompozHost		Ref	&Rc<LayoutNode>	REACHABLE
 item	rootSemanticsNode	root_semantics_node	Method	semantics::node	SemanticsOwner		Ref	Option<SemanticsNode>	
 item	rootSemanticsNodes	root_semantics_nodes	Method	semantics::node	SemanticsOwner		Ref	Vec<SemanticsNode>	
@@ -4457,13 +4764,22 @@ param	degrees	degrees	f32	none		0
 param	pivot	pivot	Offset	none		0
 item	rotation	rotation	Property	input::pointer	PointerInputChange		Ref	f32	
 item	rotationX	rotation_x	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	rotationX	rotation_x	draw::graphics_layer	GraphicsLayerProperties	f32
 item	rotationX	rotation_x	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	rotationY	rotation_y	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	rotationY	rotation_y	draw::graphics_layer	GraphicsLayerProperties	f32
 item	rotationY	rotation_y	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	rotationZ	rotation_z	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	rotationZ	rotation_z	draw::graphics_layer	GraphicsLayerProperties	f32
+field	rotationZ	rotation_z	graphics_context	LayerTransform	f32
 item	rotationZ	rotation_z	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	roundToTouchBoundsExpansion	round_to_touch_bounds_expansion	Method	input::hit_test	DpTouchBoundsExpansion		Ref	TouchBoundsExpansion	
 param	density	density	&Density	none		0
+field	rowCount	row_count	semantics::properties	CollectionInfo	i32
+field	rowIndex	row_index	semantics::properties	CollectionItemInfo	i32
+field	rowSpan	row_span	semantics::properties	CollectionItemInfo	i32
+field	rtl	rtl	platform_text_layout	CharacterBounds	bool
+field	rtl	rtl	platform_text_layout	LineBounds	bool
 item	rulers	rulers	Method	layout::measure	MeasureResult		Ref	Option<&Rc<dyn Fn(&RulerScope)>>	
 item	runDue	run_due	Method	host	KompozHost		Ref	bool	REACHABLE
 param	time_nanos	timeNanos	i64	none		0
@@ -4478,6 +4794,7 @@ param	b	b	&[MenuItem]	none		0
 item	sameType	same_type	Method	modifier		AnyElement	Ref	bool	REACHABLE
 param	other	other	&dyn AnyElement	none		0
 item	save	save	Method	draw::canvas	Canvas		RefMut	()	
+field	saveFile	save_file	strings	Strings	String
 item	saveFocusedChild	save_focused_child	Method	focus	NodeCx		Ref	bool	REACHABLE
 item	saveFocusedChild	save_focused_child	Method	focus::requester	FocusRequester		Ref	bool	
 item	saveLayer	save_layer	Method	draw::canvas	Canvas		RefMut	()	
@@ -4527,6 +4844,7 @@ param	position	position	Offset	none		0
 param	type	type	PointerEventType	none		0
 param	factor	factor	f32	none		0
 param	rotation	rotation	f32	none		0
+field	scaleFactor	scale_factor	input::pointer	HistoricalChange	f32
 item	scaleFactor	scale_factor	Property	input::pointer	PointerInputChange		Ref	f32	
 item	scaleFactor	scale_factor	Method	motion_duration_scale	MotionDurationScale		Ref	f32	REACHABLE
 item	scaleWith	scale_with	Method	draw::scope	ContentDrawScope		RefMut	()	NAMED|REACHABLE
@@ -4544,27 +4862,35 @@ param	scale_x	scaleX	f32	none		0
 param	scale_y	scaleY	f32	none		0
 param	pivot	pivot	Offset	none		0
 item	scaleX	scale_x	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	scaleX	scale_x	draw::graphics_layer	GraphicsLayerProperties	f32
+field	scaleX	scale_x	graphics_context	LayerTransform	f32
 item	scaleX	scale_x	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	scaleXy	scale_xy	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	scale_x	scaleX	f32	none		0
 param	scale_y	scaleY	f32	none		0
 item	scaleY	scale_y	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	scaleY	scale_y	draw::graphics_layer	GraphicsLayerProperties	f32
+field	scaleY	scale_y	graphics_context	LayerTransform	f32
 item	scaleY	scale_y	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	scaled	scaled	Method	graphics_context	CornerRadii		Value	CornerRadii	REACHABLE
 param	k	k	f32	none		0
+field	scaledDensity	scaled_density	configuration	DisplayMetrics	f32
 item	scaledDensity	scaled_density	Method	configuration	DisplayMetrics		Ref	f32	REACHABLE
 item	scope	scope	Method	input::suspending	SuspendingPointerInputModifierNode		Ref	PointerInputScope	
 item	screenBrightness	screen_brightness	Method	activity_window	Modifier		Value	Modifier	NAMED|REACHABLE
 param	brightness	brightness	f32	none		0
 item	screenBrightness	screen_brightness	Method	host	KompozHost		Ref	Option<f32>	REACHABLE
 item	screenHeightDp	screen_height_dp	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	screenHeightDp	screen_height_dp	configuration	ConfigurationValues	i32
 item	screenLayout	screen_layout	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	screenLayout	screen_layout	configuration	ConfigurationValues	i32
 item	screenOrientation	screen_orientation	Method	activity_window	Modifier		Value	Modifier	NAMED|REACHABLE
 param	orientation	orientation	i32	none		0
 item	screenSize	screen_size	Method	platform		PlatformCallbacks	Ref	Option<IntSize>	REACHABLE
 item	screenToLocal	screen_to_local	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
 param	relative_to_screen	relativeToScreen	Offset	none		0
 item	screenWidthDp	screen_width_dp	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	screenWidthDp	screen_width_dp	configuration	ConfigurationValues	i32
 item	scroll	scroll	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
 param	delta	delta	Offset	none		0
@@ -4577,13 +4903,23 @@ item	scrollDelta	scroll_delta	Property	input::pointer	PointerInputChange		Ref	Of
 item	scrollToIndex	scroll_to_index	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn(i32) -> bool + 'static	none		0	Fn	1	i32	bool		0	0
+field	scrollable	scrollable	semantics::accessibility	AccessibilityNode	bool
+field	sdrWhiteLuminance	sdr_white_luminance	platform	HdrCapabilities	f32
 item	secondInstance	second_instance	Method	host	KompozHost		Ref	bool	REACHABLE
 param	instance	instance	&crate::single_instance::SecondInstance	none		0
 item	secondInstances	second_instances	Method	host	KompozHost		Ref	crate::single_instance::SecondInstances	REACHABLE
 item	secureWindow	secure_window	Method	host	KompozHost		Ref	bool	REACHABLE
 item	secureWindow	secure_window	Method	platform	Modifier		Value	Modifier	REACHABLE
+field	selectAll	select_all	strings	Strings	String
+field	selectFolder	select_folder	strings	Strings	String
+field	selectableGroup	selectable_group	semantics::accessibility	AccessibilityNode	bool
 item	selectableGroup	selectable_group	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
+field	selected	selected	semantics::accessibility	AccessibilityNode	Option<bool>
+field	selected	selected	strings	Strings	String
 item	selection	selection	Method	platform_text_input		TextEditorState	Ref	TextRange	REACHABLE
+field	selectionEnd	selection_end	platform	TextEditState	usize
+field	selectionStart	selection_start	platform	TextEditState	usize
+field	semantics	semantics	semantics::accessibility	SeenNode	SemanticsNode
 item	semantics	semantics	Method	semantics::modifier	Modifier		Value	Modifier	NAMED
 param	merge_descendants	mergeDescendants	bool	rust	false	0
 param	properties	properties	impl Fn(&mut SemanticsConfiguration) + 'static	none		0	Fn	1	&mut SemanticsConfiguration	()	SemanticsConfiguration	0	0
@@ -4966,6 +5302,7 @@ item	setWindowOffset	set_window_offset	Method	host	KompozHost		Ref	()	REACHABLE
 param	offset	offset	Offset	none		0
 item	setWindowPositionOnScreen	set_window_position_on_screen	Method	host	KompozHost		Ref	()	REACHABLE
 param	position	position	Offset	none		0
+field	settable	settable	semantics::accessibility	AccessibilityNode	bool
 item	settingsOpened	settings_opened	Method	permissions	FakePermissions		Ref	usize	REACHABLE
 item	shader	shader	Property	draw::canvas	Paint		Ref	Option<Shader>	SETTER
 item	shadow	shadow	Method	draw::modifiers	Modifier		Value	Modifier	NAMED|REACHABLE
@@ -4975,6 +5312,7 @@ param	clip	clip	Option<bool>	rust	None	0
 param	ambient_color	ambientColor	Color	rust	DefaultShadowColor	0
 param	spot_color	spotColor	Color	rust	DefaultShadowColor	0
 item	shadowElevation	shadow_elevation	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	shadowElevation	shadow_elevation	draw::graphics_layer	GraphicsLayerProperties	f32
 item	shadowElevation	shadow_elevation	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	shadowPathReach	shadow_path_reach	Function	graphics_context			None	Rect	REACHABLE
 param	bounds	bounds	Rect	none		0
@@ -4991,6 +5329,8 @@ item	shape	shape	Property	layout::layer	GraphicsLayerScope		Ref	Arc<dyn Shape>	S
 item	sharePointerInputWithSiblings	share_pointer_input_with_siblings	Method	input		PointerInputModifierNode	Ref	bool	REACHABLE
 item	sharesConsumptionWith	shares_consumption_with	Method	input::pointer	PointerInputChange		Ref	bool	
 param	other	other	&PointerInputChange	none		0
+field	shift	shift	window::menu	KeyShortcut	bool
+field	shortcut	shortcut	window::menu	MenuItem	Option<KeyShortcut>
 item	shortcutItem	shortcut_item	Function	window::menu			None	Option<Vec<usize>>	REACHABLE
 param	items	items	&[MenuItem]	none		0
 param	event	event	&crate::input::KeyEvent	none		0
@@ -5010,6 +5350,7 @@ param	paths	paths	impl IntoIterator<Item = P>	none		0
 item	showInFolder	show_in_folder	Method	shell		ShellBackend	Ref	()	REACHABLE
 param	paths	paths	&[PathBuf]	none		0
 param	answer	answer	ShellAnswer	none		0
+field	showKeyboard	show_keyboard	platform	ImeOptions	bool
 item	showMenu	show_menu	Method	platform		TextToolbar	Ref	()	REACHABLE
 param	rect	rect	Rect	none		0
 param	on_copy_requested	onCopyRequested	Option<Rc<dyn Fn()>>	none		0	Fn	0	()		0	0
@@ -5026,12 +5367,14 @@ param	action	action	impl Fn(bool) -> bool + 'static	none		0	Fn	1	bool	bool		0	0
 item	showTextToolbar	show_text_toolbar	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	rect	rect	Rect	none		0
 param	actions	actions	&TextToolbarActions	none		0
+field	shownOnly	shown_only	semantics::accessibility	TreeOptions	bool
 item	shownRoom	shown_room	Function	layout::shown_area			None	IntSize	
 param	area	area	Option<&dyn ShownArea>	none		0
 param	layout	layout	IntSize	none		0
 item	sideEffect	side_effect	Method	modifier::node	NodeCx		Ref	()	
 param	effect	effect	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
 item	singleInstanceClaim	single_instance_claim	Function	single_instance			None	Option<SingleInstanceClaim>	REACHABLE
+field	singleLine	single_line	platform	ImeOptions	bool
 item	size	size	Method	draw	DrawScope		Ref	Size	REACHABLE
 item	size	size	Method	draw::graphics_layer	GraphicsLayer		Ref	IntSize	
 item	size	size	Method	draw::modifiers	BlurScope		Ref	Size	REACHABLE
@@ -5059,14 +5402,28 @@ param	other	other	&dyn SlotId	none		0
 item	slotHash	slot_hash	Method	layout::subcompose		SlotId	Ref	()	
 param	state	state	&mut dyn Hasher	none		0
 item	smallestScreenWidthDp	smallest_screen_width_dp	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	smallestScreenWidthDp	smallest_screen_width_dp	configuration	ConfigurationValues	i32
 item	sortByGeometryGroupings	sort_by_geometry_groupings	Method	semantics::sort	SemanticsNode		Ref	Vec<SemanticsNode>	
 param	list	list	Vec<SemanticsNode>	none		0
 param	is_focusable_container	isFocusableContainer	&dyn Fn(&SemanticsNode) -> bool	none		0	Fn	1	&SemanticsNode	bool		0	0
 param	containers	containers	&HashMap<u64, Vec<SemanticsNode>>	none		0
+field	sortedAscending	sorted_ascending	strings	Strings	String
+field	sortedDescending	sorted_descending	strings	Strings	String
+field	source	source	layout::window_insets_rulers	WindowInsetsAnimation	RectRulers
+field	source	source	platform	InsetsAnimation	Insets
+field	spotAlpha	spot_alpha	graphics_context	ShadowLight	f32
+field	spotColor	spot_color	graphics_context	ElevationShadow	Color
 item	spotShadowColor	spot_shadow_color	Method	draw::graphics_layer	GraphicsLayer		Ref	Color	
+field	spotShadowColor	spot_shadow_color	draw::graphics_layer	GraphicsLayerProperties	Color
 item	spotShadowColor	spot_shadow_color	Property	layout::layer	GraphicsLayerScope		Ref	Color	SETTER
 item	spread	spread	Property	draw::modifiers	ShadowScope		Ref	f32	REACHABLE|SETTER
+field	srcOffset	src_offset	draw::painter	BitmapPainter	IntOffset
+field	srcSize	src_size	draw::painter	BitmapPainter	IntSize
 item	start	start	Property	focus::properties	FocusProperties		Ref	FocusRequester	SETTER
+field	start	start	input::hit_test	DpTouchBoundsExpansion	Dp
+field	start	start	input::hit_test	TouchBoundsExpansion	f32
+field	start	start	platform_text_layout	CharacterBounds	usize
+field	start	start	platform_text_layout	LineBounds	usize
 item	startDragAndDrop	start_drag_and_drop	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
 param	drag	drag	&crate::draganddrop::PlatformDragAndDrop	none		0
 item	startDragAndDropTransfer	start_drag_and_drop_transfer	Method	draganddrop		DragAndDropStartTransferScope	Ref	bool	REACHABLE
@@ -5092,7 +5449,9 @@ param	request	request	PlatformTextInputMethodRequest	none		0
 item	startInputWithoutEditor	start_input_without_editor	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
 item	startStylusHandwriting	start_stylus_handwriting	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 item	startStylusHandwriting	start_stylus_handwriting	Method	text_input	TextInputService		Ref	()	REACHABLE
+field	state	state	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn TextEditorState>
 item	state	state	Method	window::application	WindowRequest		Ref	WindowState	REACHABLE
+field	stateDescription	state_description	semantics::accessibility	AccessibilityNode	String
 item	stats	stats	Method	host	KompozHost		Ref	RecompositionStats	REACHABLE
 item	status	status	Method	permissions		PermissionProvider	Ref	PermissionStatus	REACHABLE
 item	status	status	Method	permissions		PlatformPermissions	Ref	PermissionStatus	REACHABLE
@@ -5102,6 +5461,14 @@ item	status	status	Method	permissions	Permissions		Ref	PermissionStatus	REACHABL
 param	permission	permission	&str	none		0
 item	status	status	Method	platform		TextToolbar	Ref	TextToolbarStatus	REACHABLE
 item	statusBars	status_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	statusBars	status_bars	platform	SystemInsets	Insets
+field	statusBarsIgnoringVisibility	status_bars_ignoring_visibility	platform	SystemInsets	Option<Insets>
+field	statusBarsVisible	status_bars_visible	platform	SystemInsets	bool
+field	step	step	strings	Strings	String
+field	stepCompleted	step_completed	strings	Strings	String
+field	stepCurrent	step_current	strings	Strings	String
+field	stepNotCompleted	step_not_completed	strings	Strings	String
+field	steps	steps	semantics::properties	ProgressBarRangeInfo	i32
 item	stopInput	stop_input	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
 item	stopInput	stop_input	Method	text_input	TextInputService		Ref	()	REACHABLE
 param	session	session	&TextInputSession	none		0
@@ -5110,6 +5477,7 @@ param	vec_x	vecX	f32	none		0
 param	vec_y	vecY	f32	none		0
 param	max_stretch_amount_x	maxStretchAmountX	f32	none		0
 param	max_stretch_amount_y	maxStretchAmountY	f32	none		0
+field	stretch	stretch	draw::graphics_layer	GraphicsLayerProperties	StretchEffect
 item	stretchEffect	stretch_effect	Method	draw::graphics_layer	GraphicsLayer		Ref	StretchEffect	
 item	strings	strings	Method	host	KompozHost		Ref	Strings	REACHABLE
 item	strokeCap	stroke_cap	Property	draw::canvas	Paint		Ref	StrokeCap	SETTER
@@ -5160,12 +5528,17 @@ param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	subcomposeShared	subcompose_shared	Method	layout::subcompose	SubcomposeMeasureScope		Ref	Vec<Rc<dyn Measurable>>	
 param	slot_id	slotId	K	none		0
 param	content	content	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
+field	submenu	submenu	strings	Strings	String
 item	subtree	subtree	Method	semantics::node	SemanticsNode		Ref	Vec<SemanticsNode>	
 item	subtreeSortedByGeometryGrouping	subtree_sorted_by_geometry_grouping	Method	semantics::sort	SemanticsNode		Ref	Vec<SemanticsNode>	
 param	is_visible	isVisible	&dyn Fn(&SemanticsNode) -> bool	none		0	Fn	1	&SemanticsNode	bool		0	0
 param	is_focusable_container	isFocusableContainer	&dyn Fn(&SemanticsNode) -> bool	none		0	Fn	1	&SemanticsNode	bool		0	0
 param	list	list	Vec<SemanticsNode>	none		0
+field	success	success	strings	Strings	String
+field	supportedActions	supported_actions	draganddrop	DragAndDropTransferData	Vec<DragAndDropTransferAction>
+field	supportedHdrTypes	supported_hdr_types	platform	HdrCapabilities	Vec<HdrType>
 item	swipeEdge	swipe_edge	Property	back	BackEventCompat		Ref	SwipeEdge	REACHABLE
+field	switchAccess	switch_access	platform	AccessibilityServices	bool
 item	systemBars	system_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 item	systemBarsAppearance	system_bars_appearance	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	light_status_bars	lightStatusBars	bool	none		0
@@ -5177,6 +5550,9 @@ item	systemGestureExclusion	system_gesture_exclusion	Method	platform	Modifier		V
 item	systemGestureExclusionWith	system_gesture_exclusion_with	Method	platform	Modifier		Value	Modifier	REACHABLE
 param	exclusion	exclusion	impl Fn(&LayoutCoordinates) -> Rect + 'static	none		0	Fn	1	&LayoutCoordinates	Rect		0	0
 item	systemGestures	system_gestures	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	systemGestures	system_gestures	platform	SystemInsets	Insets
+field	systemGesturesIgnoringVisibility	system_gestures_ignoring_visibility	platform	SystemInsets	Option<Insets>
+field	systemGesturesVisible	system_gestures_visible	platform	SystemInsets	bool
 item	systemInsets	system_insets	Method	host	KompozHost		Ref	SystemInsets	REACHABLE
 item	systemResolver	system_resolver	Function	platform			None	Rc<dyn FontFamilyResolver>	REACHABLE
 item	take	take	Method	platform	DeepLinks		Ref	Option<String>	REACHABLE
@@ -5190,13 +5566,24 @@ item	takeMenus	take_menus	Method	window::menu	MenuBarScope		Ref	Vec<MenuItem>	RE
 item	takeMoves	take_moves	Method	window::application	WindowRequest		Ref	Vec<Offset>	REACHABLE
 item	takeSemanticsChanged	take_semantics_changed	Method	host	KompozHost		Ref	bool	REACHABLE
 item	tappableElement	tappable_element	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	tappableElement	tappable_element	platform	SystemInsets	Insets
+field	tappableElementIgnoringVisibility	tappable_element_ignoring_visibility	platform	SystemInsets	Option<Insets>
+field	tappableElementVisible	tappable_element_visible	platform	SystemInsets	bool
+field	target	target	layout::window_insets_rulers	WindowInsetsAnimation	RectRulers
+field	target	target	platform	InsetsAnimation	Insets
+field	testTag	test_tag	semantics::accessibility	AccessibilityNode	Option<String>
 item	testTag	test_tag	Method	semantics::modifier	Modifier		Value	Modifier	
 param	tag	tag	impl Into<String>	none		0
 item	text	text	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	text	text	Method	draganddrop	DragAndDropEvent		Ref	String	REACHABLE
 item	text	text	Method	draganddrop	DragAndDropTransferData		Ref	String	REACHABLE
+field	text	text	platform	TextEditState	String
 item	text	text	Method	platform_text_input		TextEditorState	Ref	String	REACHABLE
+field	text	text	platform_text_layout	PlatformTextLayout	String
+field	text	text	window::menu	MenuItem	String
+field	textClippingRectInRoot	text_clipping_rect_in_root	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> Option<Rect>>
 item	textEntryKey	text_entry_key	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
+field	textFieldRectInRoot	text_field_rect_in_root	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> Option<Rect>>
 item	textInput	text_input	Method	host	KompozHost		Ref	bool	REACHABLE
 param	text	text	&str	none		0
 item	textInput	text_input	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -5210,12 +5597,19 @@ item	textInputService	text_input_service	Method	host	KompozHost		Ref	TextInputSe
 item	textInputUpdated	text_input_updated	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	state	state	&TextEditState	none		0
 param	restart	restart	bool	none		0
+field	textLayout	text_layout	semantics::accessibility	AccessibilityNode	Option<Arc<PlatformTextLayout>>
+field	textLayoutResult	text_layout_result	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> Option<TextLayoutResult>>
+field	textLayoutToRootTransform	text_layout_to_root_transform	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> Option<Matrix>>
+field	textLayouts	text_layouts	semantics::accessibility	TreeOptions	bool
+field	textSelection	text_selection	semantics::accessibility	AccessibilityNode	Option<(usize, usize)>
 item	textValue	text_value	Method	semantics::properties	FillableData		Ref	Option<&str>	
 item	then	then	Method	modifier	Modifier		Value	Modifier	REACHABLE
 param	other	other	Modifier	none		0
 item	thenElement	then_element	Method	modifier	Modifier		Value	Modifier	REACHABLE
 param	element	element	impl ModifierNodeElement	none		0
+field	timeMillis	time_millis	input::suspending	PointerEventTimeoutCancellation	i64
 item	title	title	Method	window::application	KompozWindow		Ref	String	REACHABLE
+field	title	title	window::application	WindowProperties	String
 item	title	title	Method	window::application	WindowRequest		Ref	String	REACHABLE
 item	toEditingBuffer	to_editing_buffer	Method	text_input	TextEditState		Ref	EditingBuffer	REACHABLE
 item	toFront	to_front	Method	window::application	KompozWindow		Ref	()	REACHABLE
@@ -5230,15 +5624,33 @@ param	coordinates	coordinates	&LayoutCoordinates	none		0
 item	toNavigationEvent	to_navigation_event	Method	back	BackEventCompat		Ref	NavigationEvent	REACHABLE
 item	toValue	to_value	Method	text_input	TextEditState		Ref	TextFieldValue	REACHABLE
 item	toggle	toggle	Method	window::fullscreen	WindowFullscreen		Ref	()	REACHABLE
+field	toggleableState	toggleable_state	semantics::accessibility	AccessibilityNode	Option<ToggleableState>
+field	tooltipDescription	tooltip_description	strings	Strings	String
+field	tooltipLabel	tooltip_label	strings	Strings	String
+field	top	top	input::hit_test	DpTouchBoundsExpansion	Dp
+field	top	top	input::hit_test	TouchBoundsExpansion	f32
+field	top	top	layout::layer	LayerOutsets	Dp
+field	top	top	layout::ruler	RectRulers	HorizontalRuler
+field	top	top	platform	Insets	i32
 item	topLeft	top_left	Method	draw::graphics_layer	GraphicsLayer		Ref	IntOffset	
+field	topLeft	top_left	draw::graphics_layer	GraphicsLayerProperties	IntOffset
+field	topLeft	top_left	graphics_context	CornerRadii	f32
+field	topRight	top_right	graphics_context	CornerRadii	f32
 item	touchBoundsExpansion	touch_bounds_expansion	Method	input		PointerInputModifierNode	Ref	TouchBoundsExpansion	REACHABLE
 item	touchBoundsInRoot	touch_bounds_in_root	Method	semantics::node	SemanticsNode		Ref	Rect	
+field	touchExploration	touch_exploration	platform	AccessibilityServices	bool
+field	touchModal	touch_modal	window::popup	PopupProperties	bool
+field	touchSlop	touch_slop	platform	ViewConfiguration	f32
 item	touchSlop	touch_slop	Method	platform	ViewConfiguration		Ref	f32	REACHABLE
 item	touchX	touch_x	Property	back	BackEventCompat		Ref	f32	REACHABLE
 item	touchY	touch_y	Property	back	BackEventCompat		Ref	f32	REACHABLE
 item	touchscreen	touchscreen	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	touchscreen	touchscreen	configuration	ConfigurationValues	i32
+field	transferData	transfer_data	draganddrop	DragAndDropEvent	Option<DragAndDropTransferData>
+field	transferData	transfer_data	draganddrop	PlatformDragAndDrop	DragAndDropTransferData
 item	transform	transform	Method	draw::scope	DrawTransform		RefMut	()	NAMED|REACHABLE
 param	matrix	matrix	Matrix	none		0
+field	transform	transform	platform_text_layout	PlatformTextLayout	Matrix
 item	transformFrom	transform_from	Method	layout::coordinates	LayoutCoordinates		Ref	()	
 param	source	source	&LayoutCoordinates	none		0
 param	matrix	matrix	&mut Matrix	none		0
@@ -5271,9 +5683,14 @@ item	translateWith	translate_with	Method	draw::scope	DrawTransform		RefMut	()	RE
 param	left	left	f32	none		0
 param	top	top	f32	none		0
 item	translationX	translation_x	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	translationX	translation_x	draw::graphics_layer	GraphicsLayerProperties	f32
+field	translationX	translation_x	graphics_context	LayerTransform	f32
 item	translationX	translation_x	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 item	translationY	translation_y	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
+field	translationY	translation_y	draw::graphics_layer	GraphicsLayerProperties	f32
+field	translationY	translation_y	graphics_context	LayerTransform	f32
 item	translationY	translation_y	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
+field	transparent	transparent	window::application	WindowProperties	bool
 item	traverseAncestors	traverse_ancestors	Method	modifier::node	NodeCx		Ref	()	
 param	key	key	&dyn Any	none		0
 param	visit	visit	&mut dyn FnMut(&NodeCx) -> bool	none		0	FnMut	1	&NodeCx	bool		0	0
@@ -5293,14 +5710,18 @@ item	trimToSize	trim_to_size	Method	layout::subcompose	SlotIdsSet		RefMut	()
 param	max_slots_to_retain_for_reuse	maxSlotsToRetainForReuse	usize	none		0
 item	tryTake	try_take	Method	shell	ShellAnswerReader		Ref	Option<Result<(), ShellError>>	REACHABLE
 item	turkish	turkish	Function	strings	Strings		None	Strings	REACHABLE
+field	type	type	input::indirect	IndirectPointerEvent	IndirectPointerEventType
 item	type	type	Property	input::key	KeyEvent		Ref	KeyEventType	
 item	type	type	Property	input::pointer	PointerEvent		Ref	PointerEventType	
 item	type	type	Property	input::pointer	PointerInputChange		Ref	PointerType	
 item	typedCodePoint	typed_code_point	Method	input::key	Key		Value	i32	
 param	shift	shift	bool	none		0
 item	uiMode	ui_mode	Method	configuration	Configuration		Ref	i32	REACHABLE
+field	uiMode	ui_mode	configuration	ConfigurationValues	i32
 item	unclippedBoundsInRoot	unclipped_bounds_in_root	Method	semantics::node	SemanticsNode		Ref	Rect	
+field	unclippedTextOffsetInRoot	unclipped_text_offset_in_root	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> Option<Offset>>
 item	uncoveredNodes	uncovered_nodes	Method	semantics::uncovered	SemanticsNode		Ref	HashMap<u64, IntRect>	
+field	undecorated	undecorated	window::application	WindowProperties	bool
 item	undelegate	undelegate	Method	modifier::node	NodeCx		Ref	()	
 param	delegate	delegate	&DelegatedNode<T>	none		0
 item	undelegate	undelegate	Method	modifier::node_base		ModifierNodeBase	Ref	()	
@@ -5367,12 +5788,17 @@ param	text_layout_result	textLayoutResult	&TextLayoutResult	none		0
 param	text_field_to_root_transform	textFieldToRootTransform	&dyn Fn(&mut Matrix)	none		0	Fn	1	&mut Matrix	()		0	0
 param	inner_text_field_bounds	innerTextFieldBounds	Rect	none		0
 param	decoration_box_bounds	decorationBoxBounds	Rect	none		0
+field	uptimeMillis	uptime_millis	input::indirect	IndirectPointerInputChange	i64
+field	uptimeMillis	uptime_millis	input::key_input	RotaryScrollEvent	i64
+field	uptimeMillis	uptime_millis	input::pointer	HistoricalChange	i64
 item	uptimeMillis	uptime_millis	Property	input::pointer	PointerInputChange		Ref	i64	
 item	uri	uri	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	uris	uris	Method	clipboard	ClipEntry		Ref	Vec<String>	REACHABLE
 item	uris	uris	Method	clipboard	ClipItem		Ref	Vec<String>	REACHABLE
 item	urisInUriList	uris_in_uri_list	Function	clipboard			None	Vec<String>	REACHABLE
 param	list	list	&str	none		0
+field	usePlatformDefaultWidth	use_platform_default_width	window::dialog	DialogProperties	bool
+field	usePlatformDefaultWidth	use_platform_default_width	window::popup	PopupProperties	bool
 item	userDirectory	user_directory	Function	user_dirs			None	Option<String>	REACHABLE
 param	dir	dir	UserDirectory	none		0
 item	userDirectoryPath	user_directory_path	Function	user_dirs			None	Option<PathBuf>	REACHABLE
@@ -5381,6 +5807,10 @@ item	utf16CodePoint	utf16_code_point	Property	input::key	KeyEvent		Ref	i32
 item	value	value	Method	clipboard	ClipItem		Ref	Option<&ClipValue>	REACHABLE
 param	mime_type	mimeType	&str	none		0
 item	value	value	Method	input::pointer	PointerId		Value	i64	CONST
+field	value	value	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn() -> TextFieldValue>
+field	value	value	semantics::accessibility	AccessibilityNode	String
+field	value	value	semantics::accessibility	ScrollPosition	f32
+field	value	value	semantics::properties	ScrollAxisRange	Rc<dyn Fn() -> f32>
 item	values	values	Method	configuration	Configuration		Ref	ConfigurationValues	REACHABLE
 item	values	values	Method	tooling::preview		PreviewParameterProvider	Ref	Vec<T>	REACHABLE
 item	values	values	Method	tooling::preview	CollectionPreviewParameterProvider		Ref	Vec<T>	REACHABLE
@@ -5392,12 +5822,19 @@ item	version	version	Method	window::application	WindowRegistry		Ref	u64	REACHABL
 item	version	version	Method	window::application	WindowRequest		Ref	u64	REACHABLE
 item	vertical	vertical	Function	alignment	BiasAlignment		None	VerticalAlignment	CONST|REACHABLE
 param	bias	bias	f32	none		0
+field	verticalBias	vertical_bias	alignment	BiasAbsoluteAlignment	f32
+field	verticalBias	vertical_bias	alignment	BiasAlignment	f32
+field	verticalScroll	vertical_scroll	semantics::accessibility	AccessibilityNode	Option<ScrollPosition>
+field	verticalScrollPixels	vertical_scroll_pixels	input::key_input	RotaryScrollEvent	f32
+field	videoPlayerUnavailable	video_player_unavailable	strings	Strings	String
 item	viewConfiguration	view_configuration	Method	input::suspending	AwaitPointerEventScope		Ref	ViewConfiguration	
 item	viewConfiguration	view_configuration	Method	input::suspending	PointerInputScope		Ref	ViewConfiguration	
 item	viewModelStoreOwner	view_model_store_owner	Method	host	KompozHost		Ref	Rc<dyn ViewModelStoreOwner>	REACHABLE
+field	viewingDistance	viewing_distance	media_query	MediaInfo	ViewingDistance
 item	viewingDistance	viewing_distance	Method	media_query	UiMediaScope		Ref	ViewingDistance	REACHABLE
 item	viewport	viewport	Method	display_list	DisplayFrame		Ref	Size	REACHABLE
 item	viewportSize	viewport_size	Method	host	KompozHost		Ref	IntSize	REACHABLE
+field	visible	visible	window::application	WindowProperties	bool
 item	visible	visible	Method	window::application	WindowRequest		Ref	bool	REACHABLE
 item	visibleParts	visible_parts	Function	platform			None	Vec<IntRect>	REACHABLE
 param	visible	visible	IntRect	none		0
@@ -5412,29 +5849,40 @@ param	visit	visit	&mut dyn FnMut(&NodeCx) -> bool	none		0	FnMut	1	&NodeCx	bool		
 item	visitSubtree	visit_subtree	Method	modifier::node	NodeCx		Ref	()	
 param	kind	kind	NodeKind	none		0
 param	visit	visit	&mut dyn FnMut(&NodeCx) -> bool	none		0	FnMut	1	&NodeCx	bool		0	0
+field	voiceAccess	voice_access	platform	AccessibilityServices	bool
 item	wake	wake	Method	host	HostHandle		Ref	()	REACHABLE
 item	wake	wake	Method	host	KompozHost		Ref	()	REACHABLE
 item	waker	waker	Method	platform		PlatformCallbacks	Ref	Option<Arc<dyn Fn() + Send + Sync>>	REACHABLE
 item	wallpaperTonalPalette	wallpaper_tonal_palette	Function	platform			None	Option<DynamicTonalPalette>	REACHABLE
 item	wantsBack	wants_back	Method	host	KompozHost		Ref	bool	REACHABLE
 item	wantsFrame	wants_frame	Method	host	KompozHost		Ref	bool	REACHABLE
+field	warning	warning	strings	Strings	String
 item	watchClipboard	watch_clipboard	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	watching	watching	bool	none		0
 item	watchSupport	watch_support	Method	platform	Clipboard		Ref	crate::clipboard_watch::ClipboardWatchSupport	REACHABLE
 item	waterfall	waterfall	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
+field	waterfall	waterfall	platform	SystemInsets	Insets
+field	webViewUnavailable	web_view_unavailable	strings	Strings	String
+field	wheelScrollAmount	wheel_scroll_amount	platform	ViewConfiguration	WheelScrollAmount
 item	whenAppResumes	when_app_resumes	Function	permissions			None	()	REACHABLE
 param	f	f	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
 item	whenNodeReleased	when_node_released	Function	input			None	()	REACHABLE
 param	f	f	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
 item	wideColorGamut	wide_color_gamut	Method	host	KompozHost		Ref	bool	REACHABLE
+field	width	width	layout::measure	MeasureResult	i32
 item	width	width	Method	layout::measure	Placeable		Ref	i32	
+field	width	width	platform	ImageRequestSize	i32
 item	width	width	Method	spatial	RelativeLayoutBounds		Ref	i32	REACHABLE
+field	widthPixels	width_pixels	configuration	DisplayMetrics	i32
 item	widthPixels	width_pixels	Method	configuration	DisplayMetrics		Ref	i32	REACHABLE
+field	widthPx	width_px	configuration	WindowFacts	i32
 item	window	window	Method	window::application	FrameWindowScope		Ref	KompozWindow	REACHABLE
 item	window	window	Method	window::application	SingleWindowApplicationScope		Ref	KompozWindow	REACHABLE
 item	windowColorMode	window_color_mode	Method	activity_window	Modifier		Value	Modifier	NAMED|REACHABLE
 param	color_mode	colorMode	i32	none		0
 item	windowHeight	window_height	Method	media_query	UiMediaScope		Ref	Dp	REACHABLE
+field	windowMarginPx	window_margin_px	window::desktop_popup	PopupPositionProviderAtPosition	i32
+field	windowPosture	window_posture	media_query	MediaInfo	Posture
 item	windowPosture	window_posture	Method	media_query	UiMediaScope		Ref	Posture	REACHABLE
 item	windowRegistry	window_registry	Method	host	KompozHost		Ref	&WindowRegistry	REACHABLE
 item	windowRoot	window_root	Method	window	LayoutNode		Value	Rc<LayoutNode>	REACHABLE
@@ -5533,6 +5981,7 @@ item	x	x	Method	window::application	WindowPosition		Ref	Dp	REACHABLE
 item	xdgName	xdg_name	Method	user_dirs	UserDirectory		Value	Option<&'static str>	REACHABLE
 item	y	y	Property	unit	Velocity		Ref	f32	REACHABLE
 item	y	y	Method	window::application	WindowPosition		Ref	Dp	REACHABLE
+field	z	z	graphics_context	ShadowLight	f32
 item	zIndex	z_index	Method	layout::modifiers	Modifier		Value	Modifier	
 param	z_index	zIndex	f32	none		0
 item	zSortedChildren	z_sorted_children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNode>>	

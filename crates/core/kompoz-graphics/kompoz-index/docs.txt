@@ -4,6 +4,30 @@ kompoz-docs-index 1.1
 crate	kompoz_graphics
 doc	colorimetry	SdrCurve	ALL	Every one.
 doc	external	PlanarFormat	ALL	Every format.
+doc	shape		AbsoluteCutCornerShape	A `AbsoluteCutCornerShape` of the same size at all four corners: dp (`16.dp`), px (`4`), a percentage (`50`) or a `CornerSize`.
+doc	shape		absolute_cut_corner_shape_dp	A rect with cut corners named left and right, each corner its own size, none where left out.
+doc	shape		absolute_cut_corner_shape_of_corners	A rect with cut corners named left and right, each corner its own `CornerSize`.
+doc	shape		absolute_cut_corner_shape_of_percent	A rect with cut corners named left and right, all four of `percent` of the shape's shorter side.
+doc	shape		absolute_cut_corner_shape_of_px	A rect with cut corners named left and right, all four of `size` px.
+doc	shape		absolute_cut_corner_shape_of_size	A rect with cut corners named left and right, all four of `size`.
+doc	shape		absolute_cut_corner_shape_percent	A rect with cut corners named left and right, each corner its own percentage of the shape's shorter side, none where left out.
+doc	shape		absolute_cut_corner_shape_px	A rect with cut corners named left and right, each corner its own size in px, none where left out.
+default	topLeft	0.0f
+default	topRight	0.0f
+default	bottomRight	0.0f
+default	bottomLeft	0.0f
+doc	shape		AbsoluteRoundedCornerShape	A `AbsoluteRoundedCornerShape` of the same size at all four corners: dp (`16.dp`), px (`4`), a percentage (`50`) or a `CornerSize`.
+doc	shape		absolute_rounded_corner_shape_dp	A rect with rounded corners named left and right, each corner its own size, none where left out.
+doc	shape		absolute_rounded_corner_shape_of_corners	A rect with rounded corners named left and right, each corner its own `CornerSize`.
+doc	shape		absolute_rounded_corner_shape_of_percent	A rect with rounded corners named left and right, all four of `percent` of the shape's shorter side.
+doc	shape		absolute_rounded_corner_shape_of_px	A rect with rounded corners named left and right, all four of `size` px.
+doc	shape		absolute_rounded_corner_shape_of_size	A rect with rounded corners named left and right, all four of `size`.
+doc	shape		absolute_rounded_corner_shape_percent	A rect with rounded corners named left and right, each corner its own percentage of the shape's shorter side, none where left out.
+doc	shape		absolute_rounded_corner_shape_px	A rect with rounded corners named left and right, each corner its own size in px, none where left out.
+default	topLeft	0.0f
+default	topRight	0.0f
+default	bottomRight	0.0f
+default	bottomLeft	0.0f
 doc	external	ExternalBuffer	AndroidHardwareBuffer	Android's `AHardwareBuffer *` (an `AImage`'s), and the fence (a sync file) the decoder signals when it is written, if it gave one.
 doc	colorimetry	LogCurve	AppleLog	Apple Log (iPhone 15 Pro and later; BT.2020 primaries).
 doc	vector::node	PathNode	ArcTo	`A`.
@@ -29,11 +53,25 @@ doc	constraints		Constraints	Compose's `Constraints(minWidth = 0, maxWidth = Inf
 doc	material_color::dynamiccolor::dynamic_scheme	Variant	Content	The source as it is (a picture's), its tertiary an analogous color.
 doc	geometry		CornerRadius	Compose's `CornerRadius(x, y = x)`: one radius both ways, or `x to y`.
 doc	shape		CornerSize	`CornerSize(16.dp)`, `CornerSize(4.0)` (px), `CornerSize(50)` (percent): Compose's three constructors.
+doc	shape		corner_size_of_percent	A corner of `percent` of the shape's shorter side (Compose's `CornerSize(percent: Int)`).
+doc	shape		corner_size_of_px	A corner of `size` px (Compose's `CornerSize(size: Float)`).
 doc	material_shapes::cubic		Cubic	A cubic of these anchor and control points (Compose's Cubic(…)).
 doc	path::path	PathCommand	Cubic	Its two control points and end.
 doc	external	ExternalBuffer	Cuda	(stage 20) Linux's: a frame in a CUDA device's memory (NVIDIA's decoders', through GStreamer's `memory:CUDAMemory`), which CUDA can't hand to another API: its producer copies it, inside the GPU, into images the renderer made and exported to it (`CudaFrame.copyInto`), or gives its planes in memory where the renderer can't (`CudaFrame.download`).
 doc	colorimetry	ColorTransfer	Curve	(stage 18) An SDR curve that isn't BT.709's: shown with the light it means (`SdrCurve`).
 doc	vector::node	PathNode	CurveTo	`C`.
+doc	shape		CutCornerShape	A `CutCornerShape` of the same size at all four corners: dp (`16.dp`), px (`4`), a percentage (`50`) or a `CornerSize`.
+doc	shape		cut_corner_shape_dp	A rect with cut corners, each corner its own size, none where left out.
+doc	shape		cut_corner_shape_of_corners	A rect with cut corners, each corner its own `CornerSize`.
+doc	shape		cut_corner_shape_of_percent	A rect with cut corners, all four of `percent` of the shape's shorter side.
+doc	shape		cut_corner_shape_of_px	A rect with cut corners, all four of `size` px.
+doc	shape		cut_corner_shape_of_size	A rect with cut corners, all four of `size`.
+doc	shape		cut_corner_shape_percent	A rect with cut corners, each corner its own percentage of the shape's shorter side, none where left out.
+doc	shape		cut_corner_shape_px	A rect with cut corners, each corner its own size in px, none where left out.
+default	topStart	0.0f
+default	topEnd	0.0f
+default	bottomEnd	0.0f
+default	bottomStart	0.0f
 doc	external	ExternalBuffer	D3D11Texture	Windows': a shared D3D11 texture's NT handle (`D3D11_RESOURCE_MISC_SHARED_NTHANDLE`), the frame written and flushed before it is handed over.
 doc	colorspace::Illuminant		D50Xyz	D50 in CIE XYZ (internal in Compose).
 doc	path::stroke		DEFAULT_FLATTEN_TOLERANCE	How far a curve cut into lines may stray from it, in pixels.
@@ -144,6 +182,18 @@ doc	vector::node	PathNode	RelativeVerticalTo	`v`.
 doc	image::exif	ExifOrientationPolicy	RespectAll	Every format's that can hold it, PNG's `eXIf` too (Coil's `RESPECT_ALL`).
 doc	image::exif	ExifOrientationPolicy	RespectPerformant	JPEG's, WebP's and HEIF's (and AVIF's) only, the formats cameras write it in and where reading it costs little (Coil's `RESPECT_PERFORMANT`, its default).
 doc	geometry		RoundRect	A rect from `left`, `top` to `right`, `bottom` whose four corners are rounded by `cornerRadius` (Compose's `RoundRect(left, top, right, bottom, cornerRadius)`).
+doc	shape		RoundedCornerShape	A `RoundedCornerShape` of the same size at all four corners: dp (`16.dp`), px (`4`), a percentage (`50`) or a `CornerSize`.
+doc	shape		rounded_corner_shape_dp	A rect with rounded corners, each corner its own size, none where left out.
+doc	shape		rounded_corner_shape_of_corners	A rect with rounded corners, each corner its own `CornerSize`.
+doc	shape		rounded_corner_shape_of_percent	A rect with rounded corners, all four of `percent` of the shape's shorter side.
+doc	shape		rounded_corner_shape_of_px	A rect with rounded corners, all four of `size` px.
+doc	shape		rounded_corner_shape_of_size	A rect with rounded corners, all four of `size`.
+doc	shape		rounded_corner_shape_percent	A rect with rounded corners, each corner its own percentage of the shape's shorter side, none where left out.
+doc	shape		rounded_corner_shape_px	A rect with rounded corners, each corner its own size in px, none where left out.
+default	topStart	0.0f
+default	topEnd	0.0f
+default	bottomEnd	0.0f
+default	bottomStart	0.0f
 doc	colorimetry	LogCurve	SLog3	Sony S-Log3 (S-Gamut3.Cine).
 doc	stretch		STRETCH_INTERPOLATION_STRENGTH	The shader's interpolation strength (hwui's INTERPOLATION_STRENGTH_VALUE): 0 stretches evenly over all of the layer, 1 the most at the edge pulled and none at the other.
 doc	brush		ShaderBrush	A brush painting `shader` whatever the size (Compose's ShaderBrush(shader)); equal by it.
@@ -202,8 +252,11 @@ doc	projective	Projective	affine	No perspective: w the same everywhere.
 doc	material_shapes	MaterialShapes	all	All of them, in Material's order, with their names.
 doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	all_colors	Every role, in Material Color Utilities' order.
 doc	material_color::wallpaper	WallpaperColors	all_colors	Every color (ARGB) and how much of the wallpaper it is, the most first.
+doc	shadow	Shadow	alpha	Its alpha.
+doc	image::gainmap	Gainmap	alternative_image_primaries	The color space whose primaries the gains are for, where not the picture's own.
 doc	material_color::temperature	TemperatureCache	analogous_colors	5 colors of 12 divisions of the temperature wheel, the input among them.
 doc	material_color::temperature	TemperatureCache	analogous_colors_with	`count` colors, the input in the middle, its neighbors in `divisions` equal steps of temperature around the hues.
+doc	external	ExternalImports	android_hardware_buffers	The renderer imports Android's hardware buffers (a decoder's, through an ImageReader).
 doc	color		animated_color	`fraction` of the way from `from` to `to` as Compose animates a color (its ColorVectorConverter): in Oklab, each component as far along (past 0..1 too, as a spring overshoots it), kept within Oklab's range and alpha within 0..1, in `to`'s color space.
 doc	image::bitmap	ImageBitmap	animation	The animated picture it is the first frame of, decoded where animation was allowed (`ImageRequestSize.allowAnimation`); none for another. Drawn, the bitmap is that frame: what plays the others is Coil's painters, or `ImageAnimation.frames`.
 doc	image::sample	ImageRequestSize	any	No size: the whole image wanted.
@@ -226,11 +279,14 @@ doc	projective	Projective	axis_aligned	Only scaled and moved: axis-aligned rects
 doc	path::curves	Conic	between	The piece between t1 and t2.
 doc	brush		blend	`source` drawn onto `destination` with `mode`: both straight colors (taken in sRGB), as is the result. The Porter-Duff modes as their coefficients say, the others as W3C's compositing spec (and Skia) blend them.
 doc	brush	Shader	blend_mode	How a composite's source goes onto its destination.
+doc	shadow	Shadow	blend_mode	How it goes onto what is under it.
 doc	brush	RenderEffect	blur_effect	`renderEffect` (none: the layer's pixels) blurred (Compose's BlurEffect class).
 param	renderEffect	(none: the layer's pixels) blurred (Compose's BlurEffect class)
 doc	brush	Vertices	bounds	Its positions' bounds.
 doc	path::outline	Outline	bounds	The rect it fills: a rect's, a rounded rect's, or its path's bounds.
+doc	shadow	Shadow	brush	Not for text either (Compose 1.9's dropShadow and innerShadow): a brush painting it instead of the color (spread over what it covers).
 doc	colorimetry	SdrCurve	bt1886	Whether a display shows it as BT.1886's (SMPTE 240M's, xvYCC's and BT.1361's: BT.709's on a display).
+doc	image::bitmap	PixelMap	buffer	ARGB.
 doc	material_color::dynamiccolor	DynamicColorBuilder	build	The color; its tone, unless set, its background's (50 without one). Panics, as Material Color Utilities throws, for a second background or a contrast curve without a background, or a background without a contrast curve.
 doc	vector::image_vector	ImageVectorBuilder	build	The vector (the groups still open closed).
 doc	material_shapes::features	Feature	build_concave_corner	A concave corner (inward). Panics as `buildIgnorableFeature`.
@@ -250,6 +306,7 @@ doc	material_color::hct		cam_to_color	The sRGB color of a CAM16 hue (degrees), c
 doc	vector::node		can_morph	Whether one list of nodes morphs into the other: as many, each of the same kind as its counterpart.
 doc	path::effect	PathEffect	chain_path_effect	`inner`'s effect, then `outer`'s on what it made.
 doc	image::exif	ExifOrientation	changes	Whether it changes anything (2-8).
+doc	vector::image_vector	VectorGroup	children	Drawn in order.
 doc	path::curves	Conic	chop	Its halves.
 doc	path::curves	Conic	chop_at	Split at t; None if a piece isn't finite.
 doc	path::curves	Conic	chop_into_quads_pow2	The quadratics it is halved into `pow2` times: its start, then two points for each (2 * 2^pow2 + 1 points; fewer for an extreme weight that makes two lines).
@@ -314,6 +371,8 @@ doc	brush	BlurRadiusSpec	create_render_effect	The effect for a layer of `size`, 
 doc	brush	Brush	create_shader	The shader it paints `size` with (Compose's ShaderBrush.createShader), through its transform: a gradient's where it lies on that size; a color's a vertical gradient of it; a composite's two composited. Panics, as Compose's gradient shaders throw, for a gradient of fewer than two colors.
 doc	brush	ShaderBrushSource	create_shader	The shader for `size`, made only if it wasn't made for that size last.
 doc	material_shapes::rounded_polygon	RoundedPolygon	cubics	Its outline, its features' cubics flattened.
+doc	external	ExternalImports	cuda_device_uuid	(stage 20) The GPU's UUID (VkPhysicalDeviceIDProperties' `deviceUUID`, CUDA's `cuDeviceGetUuid`) where the renderer exports images to CUDA (Linux: `ExternalBuffer.Cuda`): a CUDA decoder on that GPU hands its frames over in CUDA's memory, copied into them inside the GPU.
+doc	external	ExternalImports	d3d11_adapter_luid	The GPU's adapter LUID (Windows: a decoder's Direct3D 11 device on that adapter shares its textures with it), where the renderer imports shared Direct3D 11 textures.
 doc	material_color::contrast	Contrast	darker	A tone at least `ratio` darker than `tone`, or -1 where there is none.
 doc	material_color::contrast	Contrast	darker_unsafe	`Contrast.darker`, or 0 where there is none (the most contrast darker can give).
 doc	path::effect	PathEffect	dash_path_effect	On, off, on… (in pairs, an odd last one left out as Android leaves it; none negative, not all 0), `phase` into the pattern (its length's remainder; negative: from its end), starting again on each contour; a closed one joins its last dash to its first. Strokes only: a fill is drawn as it is.
@@ -331,12 +390,16 @@ doc	colorimetry	LogCurve	detect	The log encoding a camera's metadata names (MP4 
 param	text	is the metadata's bytes (any encoding with ASCII names)
 doc	material_color::utils::math_utils		difference_degrees	The angle between two hues, 0..180.
 doc	image::colors	ImageColors	display_p3	Display P3's.
+doc	stretch	StretchUniforms	dist_diff_x	uDistDiffX, Y: the stretched distance less the size.
 doc	material_color::hct::cam16	Cam16	distance	How far apart two colors look (CAM16-UCS ΔE').
 doc	material_color::quantize	PointProviderLab	distance	The distance squared.
+doc	stretch	StretchUniforms	distance_stretched_x	uDistanceStretchedX, Y: the size over one more than the stretch.
+doc	external	ExternalImports	dmabuf_formats	(DRM fourcc, modifier) pairs.
 doc	image::bitmap	ImageBitmap	downgrade	It held without being kept alive (for what is made of it and kept while it lives: a filtered copy, draws waiting for a renderer).
 doc	external		download	The frame's planes in the app's memory (read back from the GPU: CUDA's own copy), for a renderer that can't take it where it is (another GPU's, a CPU's); none where they can't be read.
 doc	vector::image_vector	ImageVector	draw_color_filter	What a painter draws that bitmap through (Compose's VectorComponent): `colorFilter`, else its own tint, else (an Alpha8 one) a tint of its one color, opaque.
 doc	image::bitmap	ImageBitmap	drawn_on_renderer	For renderers: drawn into where only the renderer has its pixels (a new version, the CPU copy behind it); that version.
+doc	external	ExternalImports	drm_render_node	The GPU's DRM render node (major, minor).
 doc	brush	Shader	dst	A composite's destination (Compose's dst).
 doc	colorimetry		eetf	ITU-R BT.2390's EETF: cd/m² of content peaking at `peak` brought under `target`.
 doc	material_color::dynamiccolor	DynamicColor	enable_light_foreground	The tone, moved to 49 where it prefers a light foreground but has not contrast enough for one.
@@ -359,6 +422,7 @@ doc	material_color::dynamiccolor	DynamicColor	extend_spec_version	This color, bu
 doc	colorimetry	SdrCurve	extended	Whether values past 0..1 are colours (xvYCC's and BT.1361's extended gamut) rather than clipped.
 doc	external		external_imports	What the GPU drawing video imports, as its renderer said (empty before).
 doc	brush	Brush	faded	Each of its colors `alpha` times as opaque (as a paint's alpha fades what it paints): a color's and a gradient's colors, a shader brush's `shaderAlpha`.
+doc	image::heif	HeifThumbnail	file	The file, its `pitm` box naming the thumbnail, its reference to the picture renamed (its other bytes the file's).
 doc	path::stroke	PathStroke	fill_path	What drawing `path` this way covers at `resScale` (a positive number of) pixels a unit, as a path filled by its fill type (as Android's Paint.getFillPath): the path effect first (at those pixels), then, for a stroke, the outline it covers, its curves within DEFAULT_FLATTEN_TOLERANCE pixels, filled non-zero (a hairline one pixel wide, its corners round).
 doc	path::effect	PathEffect	filter_path	What the effect makes of `src` drawn with `stroke` at `resScale` pixels a unit (Skia's filterPath): into `dst`, `stroke` changed if it draws the result otherwise (a stamp's, a dashed line's, filled); false if it leaves the path as it is. (What it makes winds non-zero, as a Skia path builder's does.)
 doc	path::bezier		find_first_cubic_root	The first root within 0..1 of the cubic Bézier of `p0`..`p3` (one axis's coordinates), NaN if there is none (Compose's findFirstCubicRoot: Cardano's method, as "A Primer on Bézier Curves" describes it).
@@ -431,7 +495,9 @@ doc	material_shapes::rounded_polygon	RoundedPolygon	from_vertices	The polygon th
 doc	colorspace	WhitePoint	from_xyz	From CIE XYZ.
 doc	colorspace		from_xyz_in_place	`v` from CIE XYZ, in place.
 param	v	from CIE XYZ, in place
+doc	image::heif	HeifThumbnail	full_width	The picture's own, as stored.
 doc	image::bitmap	ImageBitmap	gainmap	Its gain map (Android's `Bitmap.getGainmap`): an Ultra HDR picture's, decoded where HDR was allowed (`ImageRequestSize.allowHdr`), or what was set.
+doc	image::gainmap	Gainmap	gainmap_contents	The gains as they are stored, 0..255 (all three the same in a map of one channel): numbers, not colors.
 doc	colorimetry	LogCurve	gamut	Its gamut's red, green, blue and white chromaticities (CIE 1931 xy).
 doc	colorimetry		gamut_matrix	The matrix from linear RGB in gamut `from` to gamut `to` (same white point: no adaptation).
 doc	brush	Brush	geometry	Where it lies when painting `area` (absolute), the far edges and the default centers resolved, in absolute points (a color's and a shader brush's: nothing).
@@ -491,11 +557,13 @@ doc	material_color::hct	Hct	in_viewing_conditions	The color that looks in sRGB's
 doc	image::animation	ImageAnimationFrames	index	Which frame the last one given is (from 0; 0 before the first too).
 doc	geometry	Rect	inflate	Grown by `delta` on every side.
 doc	material_shapes::cubic	MutableCubic	interpolate	`progress` of the way from `c1` to `c2`, point by point.
+doc	stretch	StretchUniforms	interpolation_strength	uInterpolationStrength.
 doc	geometry	Rect	intersect	The overlap (edges the wrong way round where there is none, as Compose's).
 doc	image::codec	RgbaImage	into_bitmap	As a bitmap (Argb8888, sRGB).
 doc	vector::image_vector	ImageVector	intrinsic_color_filter	Its tint as a filter (Compose's VectorPainter's intrinsic color filter): none unless its tint color is specified.
 doc	brush	Brush	intrinsic_size	Its size where it has one (Compose's intrinsicSize): a linear gradient's from its start to its end where those are finite (NaN across or down where not), a radial one's diameter, a shader brush's own; unspecified for the others.
 doc	projective	Projective	inverse	Its inverse; the identity if there is none.
+doc	stretch	StretchUniforms	inverse_distance_stretched_x	uInverseDistanceStretchedX, Y: one over the size (what the shader takes the stretched distance as).
 doc	colorspace	Rgb	inverse_transform	CIE XYZ to RGB (linear).
 doc	colorimetry		invert	The inverse of `m` (an invertible one).
 doc	matrix	Matrix	invert	Left as it is if it has no inverse.
@@ -570,9 +638,13 @@ doc	material_color::utils::math_utils		matrix_multiply	`row` times `matrix` (its
 doc	colorimetry	HdrMetadata	max_content_light_level	MaxCLL: the brightest pixel of the content.
 doc	colorimetry	HdrMetadata	max_frame_average_light_level	MaxFALL: the brightest frame's average.
 doc	projective	Projective	max_scale	How much it enlarges lengths at (x, y), the most in any direction.
+doc	stretch	StretchEffect	max_stretch_amount_x	The most it may stretch across, px (hwui's maxStretchAmountX: EdgeEffect's width).
+doc	stretch	StretchEffect	max_stretch_amount_y	The most it may stretch down, px (hwui's maxStretchAmountY: EdgeEffect's height).
+doc	stretch	StretchUniforms	max_stretch_intensity	uMaxStretchIntensity: declared, never set nor read.
 doc	stretch	StretchEffect	merge_with	`other` added to it (hwui's mergeWith, what RenderNode.stretch does): none changes nothing; onto none it is `other`; else the directions add up (none if they cancel out) and each most is the larger.
 param	other	added to it (hwui's mergeWith, what RenderNode.stretch does): none changes nothing
 doc	projective	Projective	min_scale	How much it enlarges lengths at (x, y), the least in any direction.
+doc	path::stroke	PathStroke	miter	How long a miter may be, over half the width, before it is beveled.
 doc	material_shapes::morph	Morph	morph_match	The matched cubics, the start's and the end's of each pair.
 doc	path::path	Path	move_to	One right after another takes its place.
 doc	colorimetry		mul	The product of two matrices (`a` after `b`).
@@ -613,6 +685,7 @@ doc	brush	RenderEffect	offset_effect	`renderEffect` (none: the layer's pixels) m
 doc	path::ops	Path	op	This path becomes `a` combined with `b` (each by its fill type): closed contours with what is inside on their left, made of the pieces of a's and b's segments that bound the result (a curve's piece the same curve); false if nothing is left.\n\nDone on the segments cut into fine chords (within a hundredth of a unit of the curves) that remember where along their segment they lie: every chord split where another crosses it, the pieces kept whose two sides differ in the result (by where the segments themselves pass, exactly), turned to have the inside on their left, chained into contours; then each run of pieces of one segment becomes that segment's piece (a curve's the curve between those two places).
 doc	image::sample	ImageRequestSize	original	The whole image at its full size, however big (BitmapFactory's `decodeFile` with `inSampleSize = 1`; Coil's `Size.ORIGINAL` with `maxBitmapSize(Size.ORIGINAL)`): for editing and saving a photo, not for showing it (a bitmap bigger than the GPU's textures is drawn in tiles).
 doc	brush	RenderEffect	output_bounds	Where what it makes of content within `bounds` may reach: a blur three sigmas past each edge, a progressive one its widest radius and a pixel, moved where it moves.
+doc	stretch	StretchUniforms	overscroll_x	uOverscrollX, Y: the stretch's direction.
 doc	material_color::palettes::dynamic_tonal_palette		palette_tone	A tone (0 black .. 100 white, CIELAB lightness) of one of the palette's key colors: one of its 13 as it is, any other the nearest one's color at that lightness, as Compose works out the tones the system does not give (98, 94, 87, 6, …: its setLuminance).
 doc	brush	Brush	parameter_at	Where absolute point `p` is along the gradient painting `area` (absolute), before its tile mode, through its transform: 0 at its start, 1 at its end (a sweep's 0..1 round its center).
 doc	material_shapes::svg	FeatureSerializer	parse	Features from `serialize`'s text (any version read as version 1, an unknown tag as an edge). Panics, as Compose throws, for no tags, a feature without enough numbers, or what isn't a number.
@@ -653,6 +726,7 @@ doc	material_color::quantize::quantizer_wu	QuantizerWu	quantize	Up to `maxColors
 doc	brush	BlurRadiusSpec	radial_gradient	Out from `center` (unspecified: the middle) to `falloffRadius` (unspecified: half the shorter side).
 doc	brush	Brush	radial_gradient	Round `center` out to `radius` (Compose's Brush.radialGradient; Compose's defaults: `Offset.Unspecified`, the middle, and infinity, half the shorter side).
 doc	brush	Shader	radius	A radial gradient's radius.
+doc	image::gainmap	Gainmap	ratio_min	What a gain of 0 and one of 255 multiply the light by.
 doc	material_color::contrast	Contrast	ratio_of_tones	The contrast ratio of two tones (each kept within 0..100).
 doc	material_color::contrast	Contrast	ratio_of_ys	The contrast ratio of two luminances (0..100).
 doc	material_color::temperature	TemperatureCache	raw_temperature	A color's temperature, from about -0.5 (cool) to 3 (warm): its L*a*b* chroma and hue as Ou, Woodcock and Wright measured it, turned 50° (warmest at a hue of 50, the oranges).
@@ -703,6 +777,7 @@ doc	colorimetry		scene_to_hlg	(stage 18) ARIB STD-B67's OETF: scene light (0..1)
 doc	material_color::score	Score	score	The best 4 colors (ARGB) of `colorsToPopulation` (each color and how many pixels have it), best first; Google blue alone when none is fit.
 doc	material_color::score	Score	score_with	Up to `desired`, `fallbackColorArgb` when none is fit; `filter` false keeps the greyish and the rare.
 param	filter	false keeps the greyish and the rare
+doc	stretch	StretchUniforms	scroll_x	uScrollX, Y: none.
 doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	secondary_dim	2025 (a watch's): secondary, dimmer.
 doc	material_color::wallpaper		seed_colors	Which of a picture's colors (each with how many pixels have it) make good theme seeds, best first, as Android's System UI picks a wallpaper's (monet's ColorScheme.getSeedColors; Material Color Utilities' Score follows it): each scored by its chroma (48 is best) and by how much of the picture is within 15° of its hue (its greys left out), the greyish (chroma below 5) and the rare (1% or less) not taken, then picked as far apart in hue as `desired` of them can be. When none is left: Google blue alone.
 doc	material_color::hct	Hct	set_chroma	Another chroma (as far as sRGB lets it), the hue and tone kept.
@@ -735,6 +810,7 @@ doc	brush	Brush	solid_color	A color's color.
 doc	material_color::hct::hct_solver	HctSolver	solve_to_cam	The same, as a `Cam16`.
 doc	material_color::hct::hct_solver	HctSolver	solve_to_int	The sRGB color of that hue (degrees), chroma and L*, if there is one; otherwise one of that hue and L*, its chroma as high as sRGB has.
 doc	material_shapes::cubic	Cubic	split	Two curves, this one split `t` of the way along.
+doc	shadow	Shadow	spread	Not for text.
 doc	brush	Shader	src	A composite's source (Compose's src).
 doc	color	Color	srgb_components	Its components in sRGB, red, green, blue and alpha, not rounded to 8 bits (as Skia draws a paint's color): another space's in extended sRGB (past 0..1 where it is past sRGB).
 doc	colorimetry		srgb_decode	(stage 18) `srgbEncode`'s inverse, extended the same way.
@@ -742,10 +818,12 @@ doc	colorimetry		srgb_encode	sRGB's curve, extended past 0..1 with its sign kept
 doc	path::effect	PathEffect	stamped_path_effect	`shape` every `advance` along each contour, filled (the stroke becomes a fill); a phase of p puts the first one at advance - p.
 doc	material_shapes::rounded_polygon	RoundedPolygon	star	A star (Compose's RoundedPolygon.star): `numVerticesPerRadius` tips on `radius` and as many notches on `innerRadius`, alternating; its tips rounded by `rounding`, its notches by `innerRounding` (none: the same), or each its own (Compose's defaults: radius 1, inner radius 0.5, unrounded, at (0, 0)). Panics, as Compose throws, for radii not above 0 or an inner radius not below the radius.
 doc	brush	Shader	start	Where it lies: a linear gradient's start, a radial one's or a sweep's center.
+doc	material_color::dynamiccolor	ToneDeltaPair	stay_together	Whether the two move together out of the awkward 50..59 tones (2021).
 doc	brush	Shader	stops	A gradient's stops (its colors spread evenly where it was given none).
 doc	image::bitmap	ImageBitmap	store	For renderers: what was drawn into it, premultiplied RGBA 8 bits a channel, kept as its config keeps it (straight; Alpha8 its alpha alone; Rgb565 over black, rounded to 5, 6 and 5 bits as Skia stores them; an opaque one's over black), and, if `drawn`, a new version. Too few pixels: nothing.
 doc	image::bitmap	ImageBitmap	store_floats	The same from floats (premultiplied RGBA, 0..1 and past it: an F16 one keeps what is past).
 doc	material_shapes::cubic	Cubic	straight_line	A straight line from (x0, y0) to (x1, y1), its controls a third of the way from each end.
+doc	stretch	StretchUniforms	stretch_affected_dist_x	uStretchAffectedDistX, Y: the layer's size.
 doc	stretch	StretchEffect	stretch_direction	Its direction (hwui's getStretchDirection).
 doc	path::stroke		stroke_outline	The outline a stroke `width` wide covers along `contours` (closed polygons, filled by the non-zero rule): miter joins beyond `miterLimit` (the miter's length over half the width, as Skia and FreeType have it) become bevels; a contour that goes nowhere is a dot for round and square caps and nothing for butt ones, as in Skia. Round joins and caps stay within `tolerance`.
 doc	path::stroke	PathStroke	strokes	Whether it strokes (else it fills).
@@ -827,7 +905,10 @@ doc	brush	BlurRadiusSpec	vertical_gradient	From the top to the bottom.
 doc	brush	Brush	vertical_gradient	Top to bottom from `startY` to `endY` (Compose's Brush.verticalGradient; Compose's defaults: 0 to infinity, the bottom edge).
 doc	brush	Brush	vertical_gradient_of	`Brush.verticalGradient` of a list of colors (Compose's `Brush.verticalGradient(colors: List<Color>, …)`, with Kotlin's defaults, from the top edge to the bottom one, clamped, from the doc line).
 doc	material_color::hct::cam16	Cam16	viewed	The ARGB color it is in `viewingConditions`.
+doc	stretch	StretchUniforms	viewport_width	viewportWidth, viewportHeight: the layer's size.
 doc	material_color::temperature	TemperatureCache	warmest	The warmest of the input's chroma and tone.
+doc	image::heif	HeifThumbnail	width	The thumbnail's width and height, as stored (its `irot` and `imir` not applied).
+doc	path::stroke	PathStroke	width	0: fill (unless a hairline).
 doc	image::sample	ImageRequestSize	with_allow_animation	The same with an animated picture's other frames, or without.
 doc	image::sample	ImageRequestSize	with_allow_hdr	The same with an Ultra HDR picture's gain map, or without.
 doc	image::sample	ImageRequestSize	with_exact	The same at exactly the size asked for (Coil's `Precision.EXACT`), or at a power of two at or above it (`Precision.INEXACT`, the default).

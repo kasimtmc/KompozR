@@ -28,6 +28,7 @@ sample	TraySample	var count by remember { mutableStateOf(0) }\nval trayState = r
 doc		TrayState	send_notification	`notification` shown by the Tray composed with this state (at once where it is composed; else as it is).
 param	notification	shown by the Tray composed with this state (at once where it is composed; else as it is)
 doc			set_tray_backend	The tray icons shown by `backend` on this thread from now on (a test's; none: the platform's again, made anew as it is next needed).
+doc		TrayIcon	single_click	(stage 19) Its action on a single click (the tray's `actionOnSingleClick`): where the platform's own is a double click (Windows'); elsewhere a click is already the action.
 doc			supported	Whether the platform shows tray icons now (Linux: a StatusNotifierWatcher on the session bus).
 doc			sync	The app's tray icons as they are now (all of them, each time any came, went or changed): shown, changed or taken away.
 doc	linux	StatusNotifier	sync	The icons as the app asks for them now (the platform's thread): new ones registered, gone ones gone, the others told to read theirs again.

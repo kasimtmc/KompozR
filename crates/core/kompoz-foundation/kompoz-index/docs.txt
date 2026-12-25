@@ -258,6 +258,7 @@ default	behindFraction	0.0f
 doc	lazy::layout::item_provider		LazyLayoutKeyIndexMap	A key index map of the items in `nearestRange` of `content` (Compose's `LazyLayoutKeyIndexMap(range, content)`).
 doc	lazy::layout::pinnable		LazyLayoutPinnableItem	Composes `content` as the item `index` of `key`, a pinnable container its content can pin to keep it composed (Compose's `LazyLayoutPinnableItem`): pinned, it is in `pinnedItemList`, and it pins the container it is in.
 sample	LazyLayoutSample	class TextItemProvider(val texts: List<String>, val pinnedItems: LazyLayoutPinnedItemList) : LazyLayoutItemProvider {\n    override val itemCount: Int\n        get() = texts.size\n\n    @Kompozable\n    override fun item(index: Int, key: LazyKey) {\n        // An item its content can pin, to keep it composed while it is out of view.\n        LazyLayoutPinnableItem(key, index, pinnedItems) {\n            BasicText(texts[index], Modifier.padding(8.dp))\n        }\n    }\n}\nval pinnedItems = remember { LazyLayoutPinnedItemList.new() }\nval itemProvider = remember { TextItemProvider((0 until 100).map { "Item $it" }, pinnedItems) }\nLazyLayout(itemProvider = { itemProvider }, modifier = Modifier.fillMaxSize()) { constraints ->\n    // Only the items that fit are composed and measured.\n    val placeables = mutableListOf<Placeable>()\n    var height = 0\n    var index = 0\n    while (index < itemProvider.itemCount && height < constraints.maxHeight) {\n        val placeable = compose(index).first().measure(constraints)\n        placeables.add(placeable)\n        height += placeable.height\n        index++\n    }\n    layout(constraints.maxWidth, constraints.maxHeight) {\n        var y = 0\n        placeables.forEach { placeable ->\n            placeable.placeRelative(0, y)\n            y += placeable.height\n        }\n    }\n}
+doc	lazy::layout::pinnable	LazyLayoutPinnedItemList	new	An empty list.
 doc	lazy::layout::scroll_scope		LazyLayoutScrollScope	A lazy layout's scroll scope of `state` scrolling in `scrollScope` (Compose's `LazyLayoutScrollScope(state, scrollScope)`, one for each lazy layout's state): what animating to an item scrolls in.
 doc	lazy::list::prefetch_strategy		lazy_list_prefetch_strategy	The default strategy (Compose's `LazyListPrefetchStrategy(nestedPrefetchItemCount)`): the next item in the scroll's direction; as a nested list, its first `nestedPrefetchItemCount` items until the outer layout knows how many it shows.
 doc	lazy::list::state		LazyListState	A state scrolled to item `firstVisibleItemIndex` and `firstVisibleItemScrollOffset` px into it (Compose's `LazyListState(firstVisibleItemIndex, firstVisibleItemScrollOffset)`).
@@ -325,6 +326,7 @@ doc	text::selection::text_prepared_selection		NoCharacterFound	What a character 
 doc	layout::flex_box	FlexWrap	NoWrap	One line: children shrink to fit if they may, else overflow along the main axis.
 doc	text::selection::adjustment	SelectionAdjustment	None	The raw selection as it is.
 doc	text::selection::layout	CrossStatus	NotCrossed	The start comes before the end.
+doc	text::selection::handles	OffsetProvider	new	The provider giving what `provide` gives (Compose's `OffsetProvider { … }`, its SAM constructor).
 doc	external_surface	AndroidExternalSurfaceZOrder	OnTop	Over the app's content (nothing the app draws shows over it).
 doc	text::context_menu	TextContextMenuKey	Other	An app's own item's.
 doc	text::input::output_transformation		output_transformation	An output transformation from `transform` (Kotlin's SAM constructor `OutputTransformation { … }`).
@@ -419,6 +421,7 @@ doc	text::input::text_obfuscation_mode	TextObfuscationMode	System	As the platfor
 doc	clickable		TapIndicationDelay	How long a press waits before it is shown (emitted) when a gesture around it is still deciding whether it is a drag or a scroll (Compose's TapIndicationDelay: Android's tap timeout).
 doc	content	MediaType	Text	Text of any kind: plain, HTML, styled (`text/*`).
 doc	text::auto_size	dyn TextAutoSize	step_based	The largest font size that fits (Compose's TextAutoSize.StepBased): from `minFontSize` to `maxFontSize`, every size `stepSize` apart from the min; with an ellipsis, a size fits where the text isn't ellipsized. A min above the max is taken as the max. Unspecified sizes, a step under 0.0001 sp or a negative size panic.
+doc	text::context_menu_area	TextContextMenuAction	new	An action done by `execute`, offered enabled or not.
 doc	text::context_menu_area		TextContextMenuArea	The context menu area of a text (Compose for desktop's `TextContextMenuArea`): `items` with those around, opened by a right click (on macOS the word clicked selected first).
 sample	TextContextMenuAreaSample	// The context menu of the texts below: a search of the selected text and a word count.\nvar lastSearch by remember { mutableStateOf("") }\nval searchMenu = object : TextContextMenu {\n    @Kompozable\n    override fun area(textManager: TextManager, state: ContextMenuState, content: @Kompozable () -> Unit) {\n        TextContextMenuArea(\n            textManager = textManager,\n            items = {\n                val selected = textManager.selectedText.text.toString()\n                listOf(\n                    ContextMenuItem("Search \\"$selected\\"", enabled = selected.isNotEmpty()) { lastSearch = selected },\n                    ContextMenuItem("Count words") { println(selected.split(" ").size) },\n                )\n            },\n            state = state,\n            content = { content() },\n        )\n    }\n}\nColumn {\n    Text("Last search: $lastSearch")\n    CompositionLocalProvider(LocalTextContextMenu.providesUnequal(searchMenu)) {\n        SelectionContainer {\n            Text("Select some of this text, then right click it.")\n        }\n    }\n}
 doc	text::input::text_field_line_limits	TextFieldLineLimits	multi_line	Wrapping lines between `minHeightInLines` and `maxHeightInLines` (Compose's `MultiLine(…)`). Panics unless 1 ≤ min ≤ max.
@@ -523,6 +526,7 @@ doc	gestures::anchored_draggable	AnchoredDraggableState	animate_to_with_decay	Go
 default	snapAnimationSpec	AnchoredDraggableDefaults.SnapAnimationSpec
 default	decayAnimationSpec	AnchoredDraggableDefaults.DecayAnimationSpec
 doc	gestures::transformable_state		animate_zoom_by	Zooms by `zoomFactor` (over 0) along `animationSpec`, about `centroid` (Compose's `animateZoomBy`).
+doc	text::selection::text_prepared_selection	TextFieldPreparedSelection	annotated_string	The text (as it is: no move changes it).
 doc	text::input::text_field_buffer	TextFieldBuffer	append	Appends `text` (Appendable's `append`).
 doc	text::input::text_field_buffer	TextFieldBuffer	append_char	Appends `c`.
 doc	text::selection::layout	SelectionLayoutBuilder	append_info	Adds a selectable (Compose's `appendInfo`): its raw offsets and where each end is from it.
@@ -776,6 +780,7 @@ doc	style::scope		current_value	`local`'s value where the style is applied (Comp
 param	local	's value where the style is applied (Compose's `CompositionLocal.currentValue`, an extension property in the scope: Kotlin's `LocalX.currentValue`)
 doc	style::scope	StyleLocals	current_value	`local`'s value where the style is applied (Compose's `CompositionLocal.currentValue` in a style).
 param	local	's value where the style is applied (Compose's `CompositionLocal.currentValue` in a style)
+doc	text::selection::text_prepared_selection	TextFieldPreparedSelection	current_value	The field's value it started from.
 doc	text::text_field_cursor		cursor	The cursor drawn over the inner field's content (Compose's legacy `Modifier.cursor`): nothing when not `enabled`, or while the field or its window hasn't the focus, a selection shows, or the brush is an unspecified color.
 doc	text::input::internal::cursor_animation_state	CursorAnimationState	cursor_alpha	The alpha to draw the cursor with, 0 to 1 (read as a state).
 doc	text::basic_text_field	BasicTextFieldDefaults	cursor_brush	The cursor's brush unless given: black (Compose's `CursorBrush`).
@@ -827,6 +832,7 @@ doc	gestures		detect_transform_gestures	Pans, zooms and rotations past the touch
 doc	gestures		detect_vertical_drag_gestures	Vertical drags past the touch slop (Compose's `detectVerticalDragGestures`).
 doc	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState	direct_drag_gesture_initiator	What drags directly on the field now (read as a state).
 doc	layout::flex_box	FlexBoxConfigScope	direction	The main axis, along which the children are laid out (Compose's `direction`); `FlexDirection.Row` by default.
+doc	text::selection::selection	AnchorInfo	direction	The direction of the text at the edge of the selection.
 doc	style::scope		disabled	Runs `block` while the component is disabled (Compose's `disabled`).
 doc	basic_tooltip		dismiss	Hides it (Compose's `dismiss`).
 doc	gestures::anchored_draggable	AnchoredDraggableState	dispatch_raw_delta	Moves it by `delta` px at once, within its anchors, outside of any mutation: how far it went (Compose's `dispatchRawDelta`).
@@ -1065,6 +1071,7 @@ doc	text::selection::text_field_selection_manager	TextFieldSelectionManager	hide
 doc	text::input::text_field_buffer	TextFieldBuffer	highlight	A highlighted range (a handwriting gesture's preview), if any.
 doc	text::input::text_field_char_sequence	TextFieldCharSequence	highlight	A range highlighted (a handwriting gesture's preview), if any.
 doc	text::input::internal::transformed_text_field_state	TransformedTextFieldState	highlight_chars_in	Highlights `transformedRange` of the shown text as `highlightType`.
+doc	gestures::desktop_scroll	DesktopScrollConfig	horizontal	The horizontal ones' (by default both: a mouse has no horizontal wheel, mostly).
 doc	layout::arrangement	Arrangement	horizontal	A horizontal arrangement of one's own (Compose's `object : Arrangement.Horizontal`): `arrange(density, totalSize, sizes, layoutDirection, outPositions)` writes the positions; `spacing` is what intrinsic sizes count between two children.
 param	spacing	is what intrinsic sizes count between two children
 doc	scroll	Modifier	horizontal_scroll	Lays its content out as wide as it is and scrolls it horizontally by `state` (Compose's `Modifier.horizontalScroll`; right to left, from the right).
@@ -1089,6 +1096,7 @@ doc	lazy::list::dsl		indexed_key	A key function of a list's items with their ind
 doc	indication	Modifier	indication	Draws `indication` for `interactionSource`'s interactions over the layout (Compose's `Modifier.indication`): a component of one's own that emits them. None draws nothing; an indication that isn't a node factory draws nothing more than the content (Compose's `NoIndicationInstance`).
 doc	gestures::scrollable_state		indicator_eq	Whether `other` (the other's `ktClassAny`) shows the same scrollable as this one (Kotlin's `==` of the same object): by default the same object.
 doc	text::selection::layout	SelectionLayout	info_for_selectable	The selectable of `selectableId`, if it has it.
+doc	text::input::internal::text_prepared_selection	SelectionMovementDeletionContext	initial_value	The shown text when it began.
 doc	text::core_text_field	LegacyTextFieldState	input_session	The open input session, if any (Compose's `inputSession`).
 doc	text::selection::layout	SelectableInfo	input_text	Its text.
 doc	text::input::text_field_buffer	TextFieldBuffer	insert	Inserts `text` at `index` (Compose's `insert`).
@@ -1117,6 +1125,7 @@ doc	text::input::internal::text_style_buffer	TextStyleBuffer	is_empty	Whether it
 doc	style::state	StyleState	is_enabled	Whether the component is enabled (Compose's `isEnabled`): what `disabled` reads.
 doc	text::selection::manager	SelectionManager	is_entire_container_selected	Whether all of the container is selected (Compose's `isEntireContainerSelected`).
 doc	style::state	StyleState	is_focused	Whether it is focused (Compose's `isFocused`).
+doc	text::input::internal::text_field_core_modifier	TextFieldCoreModifier	is_focused	The field and its window have the focus.
 doc	text::input::change_tracker	ChangeTracker	is_from_hardware_source	Whether change `changeIndex` came from a physical keyboard.
 doc	text::key_event_helpers		is_from_hardware_source	Whether `event` came from a physical keyboard (Compose's `isFromHardwareSource`: the desktop's keys are; Android's, those not from an on-screen keyboard — the characters they type too, typed key events).
 doc	text::key_event_helpers		is_from_soft_keyboard	Whether `event` came from an on-screen keyboard (Compose's `isFromSoftKeyboard`: Android's `FLAG_SOFT_KEYBOARD`, the keys its input methods send; never on the desktop).
@@ -1133,6 +1142,7 @@ doc	text::core_text_field	LegacyTextFieldState	is_layout_result_stale	Whether th
 doc	text::selection::handles		is_left_selection_handle	Whether a handle looks left (its point at its right, towards text on its right) (Compose's `isLeftSelectionHandle`).
 doc	text::selection::gestures		is_mouse_or_touch_pad	Whether the event is a mouse's (or a touchpad's) (Compose's `isMouseOrTouchPad`).
 doc	text::selection::manager	SelectionManager	is_non_empty_selection	Whether the selection selects any character (Compose's `isNonEmptySelection`).
+doc	external_surface	ExternalSurfaceConfig	is_opaque	The surface's content is opaque (its alpha ignored), else blended by its alpha.
 doc	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState	is_paste_allowed	Compose's `isPasteAllowed`.
 doc	text::selection::text_field_selection_manager	TextFieldSelectionManager	is_paste_allowed	Whether pasting is allowed: editable (Compose's `isPasteAllowed`).
 doc	basic_tooltip		is_persistent	Whether it stays until dismissed; else it goes after `BasicTooltipDefaults.TooltipDuration` (Compose's `isPersistent`).
@@ -1143,6 +1153,7 @@ doc	gestures::mouse_wheel		is_precise_wheel_scroll	Whether `event` is a precise 
 doc	style::state	StyleState	is_pressed	Whether it is pressed (Compose's `isPressed`).
 doc	gestures::scrollable2d_state		is_scroll_in_progress	Whether a gesture, a fling or a program scrolls it now (Compose's `isScrollInProgress`).
 doc	gestures::scrollable_state		is_scroll_in_progress	Whether a gesture, a fling or a program scrolls it now (Compose's `isScrollInProgress`).
+doc	external_surface	ExternalSurfaceConfig	is_secure	Kept out of screenshots and screen recordings (a composited surface's).
 doc	style::state	StyleState	is_selected	Whether it is selected (Compose's `isSelected`).
 doc	text::selection::mode	SelectionMode	is_selected	Whether a selection from `start` to `end` (in the container) takes in a selectable of `bounds` (Compose's `isSelected`): either end is on it, or they are on its two sides.
 doc	text::selection::text_field_selection_manager	TextFieldSelectionManager	is_selection_handle_in_visible_bound	Whether a handle points within the inner field's visible bounds (Compose's `isSelectionHandleInVisibleBound`, its default).
@@ -1197,6 +1208,7 @@ doc	gestures::tap	DetectTapGestures	keyboard_modifiers	What the keyboard's modif
 doc	text::input::input_transformation		keyboard_options	The keyboard it wants (merged under the field's own options).
 doc	text::input::input_transformation	InputTransformation	keyboard_options	The keyboard it wants (Compose's `keyboardOptions`): a chain's second's over its first's; capitals for `allCaps`.
 doc	text::context_menu	TextContextMenuItems	label	Its label (Android's English strings).
+doc	gestures::fling	DefaultFlingBehavior	last_animation_cycle_count	The frames its last fling ran (Compose's `lastAnimationCycleCount`, for tests).
 doc	text::selection::layout	SelectionLayout	last_info	The last selectable of the selection.
 doc	gestures::scrollable_state		last_scrolled_backward	Whether it scrolls back now, or did in its last scroll (Compose's `lastScrolledBackward`).
 doc	gestures::scrollable_state		last_scrolled_forward	Whether it scrolls forward now, or did in its last scroll (Compose's `lastScrolledForward`).
@@ -1375,6 +1387,7 @@ doc	layout::window_insets	WindowInsets	of_dp	Each side its own, in dp (Compose's
 doc	gestures::anchored_draggable	AnchoredDraggableState	offset	Its offset, px; NaN before it has anchors (Compose's `offset`).
 doc	layout::offset	Modifier	offset	Moved by `x` and `y` (Compose's `offset(x, y)`): `x` towards the end.
 doc	layout::offset	Modifier	offset_px	Moved by the pixels `offset` gives, worked out as the layout is placed (Compose's `offset { }`): the states it reads place the layout again when they change, without measuring or composing it (what an animated or scrolled offset wants). The x goes towards the end. What it wraps is placed through a graphics layer, as Compose's.
+doc	text::selection::selection	AnchorInfo	offset	The offset of the edge in its selectable's text.
 doc	text::text_field_scroll	TextFieldScrollerPosition	offset	How far it scrolled, px: the text's first visible pixel (Compose's `offset`).
 doc	text::text_field_scroll_state	TextFieldScrollState	offset	The scroll offset, px (Compose's `offset`).
 doc	layout::offset	Modifier	offset_with	`offset` with all its parameters, for plain code.
@@ -1503,12 +1516,14 @@ doc	text::text_field_scroll	TextFieldScrollerPosition	previous_selection	The sel
 doc	text::input::internal::text_style_buffer	TextStyleBuffer	previous_transition	The last start or end of a style before `start`, or `limit` if none comes after it (Compose's `previousTransition`).
 doc	text::text_field_key_input	TextFieldKeyInput	process	Handles `event` (Compose's `process`): whether it took it.
 doc	style::state		process_interaction	Updates `styleState` as `interaction` implies (Compose's `processInteraction`): nothing by default.
+doc	text::core_text_field	LegacyTextFieldState	processor	Applies the input method's commands (Compose's `processor`).
 doc	gestures::anchored_draggable	AnchoredDraggableState	progress	How far it is from `from`'s anchor to `to`'s, 0 to 1 (Compose's `progress(from, to)`; 1 for two anchors at one place).
 doc	progress_semantics	Modifier	progress_semantics	A progress of `value` (kept in `valueRange`) in `steps` steps, its descendants merged (Compose's `progressSemantics(value, valueRange, steps)`).
 doc	progress_semantics	Modifier	progress_semantics_indeterminate	An indeterminate progress, its descendants merged (Compose's `progressSemantics()`).
 doc	progress_semantics	Modifier	progress_semantics_with	`progressSemantics` with all its parameters, for plain code.
 doc	gestures::anchored_draggable	AnchoredDraggableState	progress_to_target	How far it is from the settled value's anchor to the target's (Compose's deprecated `progress` property: use `progress` of two values).
 doc	text::selection::layout	SelectableInfo	raw_cross_status	Whether its raw offsets are crossed.
+doc	text::selection::layout	SelectableInfo	raw_previous_handle_offset	None: unknown (a new selection).
 doc	layout::window_insets_padding	Modifier	recalculate_window_insets	What is inside finds the insets it consumes from where it is in the window: what reaches past its own bounds is taken as consumed (Compose's `recalculateWindowInsets`). It works when its constraints are fixed (it fills them); otherwise what is inside sees what the layouts around consumed.
 doc	text::input::internal::undo	UndoManager	record	Records `undoableAction` as the step to undo next; the redo stack cleared.
 doc	text::input::text_undo_manager	TextUndoManager	record	Records `op`: merged into the edit held aside if it can be, else that one flushed and this held aside.
@@ -1711,17 +1726,20 @@ doc	text::selection::registrar	SelectionRegistrarImpl	selectable	The selectable 
 doc	selection	Modifier	selectable_group	Tells accessibility the selectables in the layout are one group (radio buttons: Compose's `Modifier.selectableGroup`).
 doc	text::modifiers::selection_controller	SelectionController	selectable_id	Its text's id in the registrar.
 doc	text::selection::selectable		selectable_id	Its id from the registrar (`SelectionRegistrar.nextSelectableId`), never `InvalidSelectableId`.
+doc	text::selection::selection	AnchorInfo	selectable_id	The id of the `Selectable` it is in.
 doc	selection::selectable	Modifier	selectable_indication_with	`selectableIndication` with every parameter, for plain code.
 doc	selection::selectable	Modifier	selectable_with	`selectable` with every parameter, for plain code.
 doc	text::selection::registrar	SelectionRegistrarImpl	selectables	The selectables subscribed (in reading order once sorted).
 doc	style::scope		selected	Runs `block` while the component is selected (Compose's `selected`).
 doc	text::context_menu_area		selected_text	The selected text (Compose's `selectedText`).
 doc	text::selection::state	SelectionState	selected_texts	The selected part of each text of the container, in their order (read from a state: what reads it is told when they change).
+doc	text::input::internal::text_prepared_selection	SelectionMovementDeletionContext	selection	The selection as the moves leave it.
 doc	text::input::text_field_buffer	TextFieldBuffer	selection	The selection (a caret when collapsed).
 doc	text::input::text_field_char_sequence	TextFieldCharSequence	selection	The selection (a caret when collapsed).
 doc	text::input::text_field_state	TextFieldState	selection	The selection, a caret when collapsed (Compose's `selection`).
 doc	text::selection::manager	SelectionManager	selection	The selection (read from a state).
 doc	text::selection::state	SelectionState	selection	The selection (read from a state).
+doc	text::selection::text_prepared_selection	TextFieldPreparedSelection	selection	The selection as moved.
 doc	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState	selection_handle_gestures	A selection handle's gestures (Compose's `selectionHandleGestures`): a press marks it dragged (for the magnifier), its drags move its end of the selection.
 doc	text::modifiers::selection_modifier		selection_modifier	The selection gestures of the selectable `selectableId` in `registrar`'s container (Compose's SelectionModifierElement); `layoutCoordinatesProvider` gives where it is.
 param	layoutCoordinatesProvider	gives where it is
@@ -1785,6 +1803,7 @@ doc	layout::size	Modifier	size	A preferred `size` by `size` (Compose's `size(siz
 doc	layout::size	Modifier	size_dp	A preferred size (Compose's `size(DpSize)`).
 doc	layout::size	Modifier	size_wh	A preferred `width` by `height` (Compose's `size(width, height)`).
 doc	lazy::layout::interval		size	The items of all its intervals.
+doc	lazy::layout::interval	Interval	size	How many items it has (more than 0).
 doc	style::scope		size	A square.
 doc	text::input::internal::undo	UndoManager	size	How many steps both stacks hold.
 doc	text::selection::layout	SelectionLayout	size	How many selectables it has.
@@ -1811,6 +1830,7 @@ doc	text::input::text_field_buffer	TextFieldBuffer	span_style	The style's span s
 doc	text::text_transition	TextTransitionDefaults	standard	The standard: the height glides, the text changes at once (right for a text that changes often — a count following a scroll —, which a fade would keep half shown).
 doc	text::selection::manager	SelectionManager	start_handle_line_height	The height of the line the start is on.
 doc	text::selection::manager	SelectionManager	start_handle_position	Where the start handle points, in the container (read from a state): none while it isn't shown.
+doc	lazy::layout::interval	Interval	start_index	The index of the first item in it.
 doc	text::selection::layout	SelectionLayout	start_info	The selectable the start is on.
 doc	text::input::internal::legacy_platform_text_input_service_adapter	LegacyPlatformTextInputServiceAdapter	start_stylus_handwriting	Stylus handwriting (Compose's `startStylusHandwriting`: nothing on the desktop).
 doc	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState	start_toolbar_and_handles_visibility_observer	Starts the observers of what shows and hides the cursor handle and the toolbar (Compose's `startToolbarAndHandlesVisibilityObserver`): until cancelled, after which the handle and toolbar hide.
@@ -1838,6 +1858,7 @@ doc	text::selection::registrar		subscribe	Subscribes `selectable` to the contain
 doc	text::selection::registrar		subselections	The part of the selection in each selectable (read from a state: what reads it is told when it changes).
 doc	text::input::internal::transformed_text_field_state	TransformedTextFieldState	suggestion_selected	A transliteration's suggestion is being chosen.
 doc	text::input::text_field_state	TextFieldState	suggestion_selected	A transliteration's suggestion is being chosen (Compose's `suggestionSelected`).
+doc	external_surface	ExternalSurfaceConfig	surface_size	The surface's buffers' size, px (zero: the composable's size).
 doc	text::selection::manager	SelectionManager	sync_selection	The selection its container is given (a controlled container's app, a state): one other than its own (the app changed it) sets the parts of the selection in each selectable too — none clears them (Compose's manager leaves them to what changed the selection, which is itself there).
 doc	text::input::internal::text_style_buffer	TextStyleBuffer	sync_to	Takes `other`'s styles (Compose's `syncTo`).
 doc	layout::window_insets	WindowInsets	system_bars	The status bars, the navigation bars and the caption bar (Compose's `systemBars`).
@@ -1972,13 +1993,16 @@ doc	text::input::internal::transformed_text_field_state	TransformedTextFieldStat
 doc	text::input::text_field_state	TextFieldState	user_commit	The last change was the user's (Compose's `userCommit`).
 doc	text::validating_offset_mapping		validating_empty_offset_mapping_identity	The identity of empty texts, checked (Compose's `ValidatingEmptyOffsetMappingIdentity`): what a field's selection manager maps with before it is given its value.
 doc	layout::grid	Fr	value	The weight (Compose's `value`).
+doc	lazy::layout::interval	Interval	value	What represents it.
 doc	scroll	ScrollState	value	How far it scrolled, px (a state: Compose's `value`).
 doc	text::input::internal::text_field_layout_state_cache	TextFieldLayoutStateCache	value	The layout for the field's state and inputs now, or none before both groups of inputs were given (Compose's `value`): read as a state.
 doc	text::input::text_field_state	TextFieldState	value	Its contents now (read observed).
 doc	text::input::text_obfuscation_mode	TextObfuscationMode	value	Its value as Compose numbers it (0 to 3).
 doc	text::selection::text_field_selection_manager	TextFieldSelectionManager	value	The field's value (read as a state).
 doc	text::selection::text_prepared_selection	TextFieldPreparedSelection	value	The field's value with the moved selection (Compose's `value`).
+doc	text::text_layout_result_proxy	TextLayoutResultProxy	value	The layout.
 doc	text::selection::text_field_selection_manager	TextFieldSelectionManager	value_peek	The field's value, not observed.
+doc	gestures::desktop_scroll	DesktopScrollConfig	vertical	The vertical ones' (by default the wheel only, Compose for desktop's).
 doc	layout::arrangement	Arrangement	vertical	A vertical arrangement of one's own (Compose's `object : Arrangement.Vertical`): `arrange(density, totalSize, sizes, outPositions)` writes the positions; `spacing` is what intrinsic sizes count between two children.
 param	spacing	is what intrinsic sizes count between two children
 doc	scroll	Modifier	vertical_scroll	Lays its content out as tall as it is and scrolls it vertically by `state` (Compose's `Modifier.verticalScroll`): dragged, flung (`flingBehavior`, else the default), wheeled, its content's requests brought into view, clipped vertically, with `LocalOverscrollFactory`'s overscroll; from its end with `reverseScrolling` (value 0 at the bottom). Not `enabled`: not by the user (still from code and bringing into view).
@@ -1994,8 +2018,10 @@ doc	text::input::internal::transformed_text_field_state	TransformedTextFieldStat
 doc	gestures		wait_for_up_or_cancellation	The release of all pointers, or none if the gesture was cancelled: consumed (in any pass) or out of bounds (Compose's `waitForUpOrCancellation()`).
 doc	layout::window_insets	WindowInsets	waterfall	The curved edges of a waterfall display (Compose's `waterfall`).
 doc	layout::window_insets_padding	Modifier	waterfall_padding	Padding by the waterfall's curved edges (Compose's `waterfallPadding`).
+doc	text::input::internal::text_prepared_selection	SelectionMovementDeletionContext	wedge_affinity	The wedge affinity the last move left, if it set one.
 doc	layout::scope	Modifier	weight	Gives it a share of what its Row's or Column's other children leave, by its `weight` against its weighted siblings' (Compose's `RowScope.weight` and `ColumnScope.weight`); with `fill`, it is made that big, else at most that big. Panics on a weight that isn't more than zero.
 doc	layout::scope	Modifier	weight_with	`weight` with all its parameters, for plain code.
+doc	gestures::mouse_wheel	DefaultScrollConfig	wheel_scroll_amount	What a notch scrolls, as the system says.
 doc	layout::intrinsic	Modifier	width_intrinsic	As wide as its content's min or max intrinsic width at the incoming max height, within the incoming constraints (Compose's `width(intrinsicSize)`).
 doc	layout::size	Modifier	width	A preferred width of `width`, within the incoming constraints (Compose's `width`).
 doc	layout::size	Modifier	width_in	A preferred width from `min` to `max`, an unspecified bound leaving the incoming one (Compose's `widthIn`).
@@ -2026,6 +2052,7 @@ doc	layout::size	Modifier	wrap_content_size	The same both ways (Compose's `wrapC
 doc	layout::size	Modifier	wrap_content_size_with	`wrapContentSize` with all its parameters, for plain code.
 doc	layout::size	Modifier	wrap_content_width	Measures what it wraps at its own width, the incoming min width ignored (and the max too, `unbounded`), placed by `align` in the width it takes (Compose's `wrapContentWidth`).
 doc	layout::size	Modifier	wrap_content_width_with	`wrapContentWidth` with all its parameters, for plain code.
+doc	external_surface	ExternalSurfaceConfig	z_order	A composited surface's layer.
 doc	gestures::transformable_state		zoom_by	Zooms by `zoomFactor` at once, about `centroid` (Compose's `zoomBy`).
 type	basic_marquee	MarqueeAnimationMode	When a marquee scrolls (Compose's MarqueeAnimationMode).
 type	basic_marquee	MarqueeDefaults	The defaults of `basicMarquee` (Compose's MarqueeDefaults, Android's TextView's numbers).

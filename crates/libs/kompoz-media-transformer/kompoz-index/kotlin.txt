@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_media_transformer's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_media_transformer
@@ -72,6 +72,12 @@ item	addListener	add_listener	Method	transformer	Transformer		Ref	()	REACHABLE
 param	listener	listener	Rc<dyn Listener>	none		0
 item	addListener	add_listener	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	listener	listener	Rc<dyn Listener>	none		0
+field	audioEncoderName	audio_encoder_name	transformer	ExportResult	Option<String>
+field	audioMime	audio_mime	pipeline	Job	Option<String>
+field	audioMimeType	audio_mime_type	transformer	ExportResult	Option<String>
+field	audioProcessors	audio_processors	composition	Effects	Vec<Arc<Mutex<dyn AudioProcessor>>>
+field	averageAudioBitrate	average_audio_bitrate	transformer	ExportResult	Option<i32>
+field	averageVideoBitrate	average_video_bitrate	transformer	ExportResult	Option<i32>
 item	build	build	Method	composition	ClippingConfigurationBuilder		Value	ClippingConfiguration	REACHABLE
 item	build	build	Method	composition	CompositionBuilder		Value	Composition	REACHABLE
 item	build	build	Method	composition	EditedMediaItemBuilder		Value	EditedMediaItem	REACHABLE
@@ -81,20 +87,36 @@ item	build	build	Method	transformer	TransformerBuilder		Value	Transformer	REACHA
 item	buildUpon	build_upon	Method	composition	Composition		Ref	CompositionBuilder	REACHABLE
 item	buildUpon	build_upon	Method	composition	EditedMediaItem		Ref	EditedMediaItemBuilder	REACHABLE
 item	buildUpon	build_upon	Method	composition	MediaItem		Ref	MediaItemBuilder	REACHABLE
+field	cancel	cancel	pipeline	Job	Arc<AtomicBool>
 item	cancel	cancel	Method	transformer	Transformer		Ref	()	REACHABLE
+field	channelCount	channel_count	audio	AudioFormat	i32
+field	channelCount	channel_count	transformer	ExportResult	i32
 item	clear	clear	Method	audio	Resampler		RefMut	()	REACHABLE
+field	clippingConfiguration	clipping_configuration	composition	MediaItem	ClippingConfiguration
+field	coefficients	coefficients	audio	ChannelMixingMatrix	Vec<f32>
+field	composition	composition	pipeline	Job	Composition
 item	configure	configure	Method	audio		AudioProcessor	RefMut	Result<AudioFormat, UnhandledAudioFormatException>	REACHABLE
 param	input_audio_format	inputAudioFormat	AudioFormat	none		0
 item	drain	drain	Method	audio	Resampler		RefMut	()	REACHABLE
 param	out	out	&mut Vec<f32>	none		0
+field	durationMs	duration_ms	transformer	ExportResult	i64
+field	editedMediaItems	edited_media_items	composition	EditedMediaItemSequence	Vec<EditedMediaItem>
+field	effects	effects	composition	Composition	Effects
+field	effects	effects	composition	EditedMediaItem	Effects
 item	empty	empty	Function	composition	Effects		None	Effects	REACHABLE
+field	encoding	encoding	audio	AudioFormat	i32
+field	endPositionMs	end_position_ms	composition	ClippingConfiguration	i64
 item	endUs	end_us	Method	composition	ClippingConfiguration		Ref	Option<i64>	REACHABLE
+field	errorCode	error_code	transformer	ExportException	i32
 item	f32ToHalf	f32_to_half	Function	yuv			None	u16	REACHABLE
 param	v	v	f32	none		0
+field	fallbacks	fallbacks	pipeline	Job	Arc<Mutex<Vec<String>>>
+field	fileSizeBytes	file_size_bytes	transformer	ExportResult	i64
 item	fit	fit	Function	gpu			None	Affine	REACHABLE
 param	plan	plan	&FramePlan	none		0
 param	w	w	f32	none		0
 param	h	h	f32	none		0
+field	flattenForSlowMotion	flatten_for_slow_motion	composition	EditedMediaItem	bool
 item	float	float	Function	audio	AudioFormat		None	AudioFormat	REACHABLE
 param	sample_rate	sampleRate	i32	none		0
 param	channel_count	channelCount	i32	none		0
@@ -117,16 +139,27 @@ param	layout	layout	&YuvLayout	none		0
 param	transfer	transfer	ColorTransfer	none		0
 item	halfToF32	half_to_f32	Function	yuv			None	f32	REACHABLE
 param	h	h	u16	none		0
+field	hdrMode	hdr_mode	composition	Composition	HdrMode
+field	hdrTransfer	hdr_transfer	transformer	ExportResult	Option<ColorTransfer>
+field	height	height	transformer	ExportResult	i32
 item	importsHardwareBuffers	imports_hardware_buffers	Method	gpu	GpuFrames		Ref	bool	REACHABLE
 item	importsHardwareBuffers	imports_hardware_buffers	Method	pipeline		FrameRenderer	Ref	bool	REACHABLE
+field	inputAudioFormat	input_audio_format	audio	UnhandledAudioFormatException	AudioFormat
+field	inputChannelCount	input_channel_count	audio	ChannelMixingMatrix	usize
+field	inputDurationUs	input_duration_us	speed	TimeMap	i64
+field	inputUs	input_us	speed	SpeedSegment	i64
 item	isActive	is_active	Method	audio		AudioProcessor	Ref	bool	REACHABLE
 item	isEnded	is_ended	Method	audio		AudioProcessor	Ref	bool	REACHABLE
 item	isHdrOutputSupported	is_hdr_output_supported	Function	transformer	Transformer		None	bool	REACHABLE
 item	isIdentity	is_identity	Method	audio	ChannelMixingMatrix		Ref	bool	REACHABLE
 item	isIdentity	is_identity	Method	speed	TimeMap		Ref	bool	REACHABLE
+field	isLooping	is_looping	composition	EditedMediaItemSequence	bool
 item	isRunning	is_running	Method	transformer	Transformer		Ref	bool	REACHABLE
 item	isSupported	is_supported	Function	transformer	Transformer		None	bool	REACHABLE
 item	lookHdr	look_hdr	Method	composition	HdrMode		Value	LookHdr	REACHABLE
+field	mediaItem	media_item	composition	EditedMediaItem	MediaItem
+field	message	message	audio	UnhandledAudioFormatException	String
+field	message	message	transformer	ExportException	String
 item	mix	mix	Method	audio	ChannelMixingMatrix		Ref	()	REACHABLE
 param	samples	samples	&[f32]	none		0
 param	out	out	&mut Vec<f32>	none		0
@@ -156,29 +189,40 @@ param	item	item	EditedMediaItem	none		0
 item	onCompleted	on_completed	Method	transformer		Listener	Ref	()	REACHABLE
 param	_composition	composition	&Composition	none		0
 param	_export_result	exportResult	&ExportResult	none		0
+field	onCompleted	on_completed	transformer	ListenerFns	Option<Box<dyn Fn(&Composition, &ExportResult)>>
 item	onError	on_error	Method	transformer		Listener	Ref	()	REACHABLE
 param	_composition	composition	&Composition	none		0
 param	_export_result	exportResult	&ExportResult	none		0
 param	_export_exception	exportException	&ExportException	none		0
+field	onError	on_error	transformer	ListenerFns	Option<Box<dyn Fn(&Composition, &ExportResult, &ExportException)>>
 item	onFallbackApplied	on_fallback_applied	Method	transformer		Listener	Ref	()	REACHABLE
 param	_composition	composition	&Composition	none		0
 param	_reason	reason	&str	none		0
+field	onFallbackApplied	on_fallback_applied	transformer	ListenerFns	Option<Box<dyn Fn(&Composition, &str)>>
+field	outputChannelCount	output_channel_count	audio	ChannelMixingMatrix	usize
 item	outputDurationUs	output_duration_us	Method	speed	TimeMap		Ref	i64	REACHABLE
+field	outputUs	output_us	speed	SpeedSegment	f64
 item	outputUs	output_us	Method	speed	TimeMap		Ref	i64	REACHABLE
 param	input_us	inputUs	i64	none		0
+field	path	path	pipeline	Job	String
+field	platform	platform	pipeline	Job	Arc<dyn ExportPlatform>
 item	process	process	Method	audio	Resampler		RefMut	()	REACHABLE
 param	samples	samples	&[f32]	none		0
 param	out	out	&mut Vec<f32>	none		0
 item	processor	processor	Function	composition	Effects		None	Arc<Mutex<dyn AudioProcessor>>	REACHABLE
 param	p	p	impl AudioProcessor + 'static	none		0
+field	progress	progress	pipeline	Job	Arc<AtomicI32>
+field	progress	progress	transformer	ProgressHolder	i32
 item	putChannelMixingMatrix	put_channel_mixing_matrix	Method	audio	ChannelMixingAudioProcessor		RefMut	()	REACHABLE
 param	matrix	matrix	ChannelMixingMatrix	none		0
 item	queueEndOfStream	queue_end_of_stream	Method	audio		AudioProcessor	RefMut	()	REACHABLE
 item	queueInput	queue_input	Method	audio		AudioProcessor	RefMut	()	REACHABLE
 param	samples	inputBuffer	&[f32]	none		0
 item	removeAllListeners	remove_all_listeners	Method	transformer	Transformer		Ref	()	REACHABLE
+field	removeAudio	remove_audio	composition	EditedMediaItem	bool
 item	removeListener	remove_listener	Method	transformer	Transformer		Ref	()	REACHABLE
 param	listener	listener	&Rc<dyn Listener>	none		0
+field	removeVideo	remove_video	composition	EditedMediaItem	bool
 item	render	render	Method	gpu	GpuFrames		RefMut	Result<Vec<u8>, String>	REACHABLE
 param	frame	frame	GpuVideoFrame	none		0
 param	effects	effects	&VideoEffects	none		0
@@ -191,14 +235,20 @@ param	effects	effects	&VideoEffects	none		0
 param	look	look	Option<&VideoLook>	none		0
 param	t_out_us	tOutUs	i64	none		0
 param	layout	layout	&YuvLayout	none		0
+field	renderer	renderer	pipeline	Job	RendererFactory
 item	reset	reset	Method	audio		AudioProcessor	RefMut	()	REACHABLE
 item	rgba8ToNv12	rgba8_to_nv12	Function	yuv			None	Vec<u8>	REACHABLE
 param	rgba	rgba	&[u8]	none		0
 param	layout	layout	&YuvLayout	none		0
 item	run	run	Function	pipeline			None	Result<ExportResult, ExportException>	REACHABLE
 param	job	job	&Job	none		0
+field	sampleRate	sample_rate	audio	AudioFormat	i32
+field	sampleRate	sample_rate	transformer	ExportResult	i32
 item	scaleBy	scale_by	Method	audio	ChannelMixingMatrix		Ref	ChannelMixingMatrix	REACHABLE
 param	scale	scale	f32	none		0
+field	segments	segments	speed	SegmentSpeedProvider	Vec<(i64, f32)>
+field	segments	segments	speed	TimeMap	Vec<SpeedSegment>
+field	sequences	sequences	composition	Composition	Vec<EditedMediaItemSequence>
 item	setAudioMimeType	set_audio_mime_type	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	audio_mime_type	audioMimeType	impl Into<String>	none		0
 item	setClippingConfiguration	set_clipping_configuration	Method	composition	MediaItemBuilder		Value	Self	REACHABLE
@@ -241,17 +291,29 @@ item	setUri	set_uri	Method	composition	MediaItemBuilder		Value	Self	REACHABLE
 param	uri	uri	impl Into<String>	none		0
 item	setVideoMimeType	set_video_mime_type	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	video_mime_type	videoMimeType	impl Into<String>	none		0
+field	speed	speed	speed	SpeedSegment	f32
 item	speedAt	speed_at	Method	speed	TimeMap		Ref	f32	REACHABLE
 param	input_us	inputUs	i64	none		0
+field	speedProvider	speed_provider	composition	EditedMediaItem	Option<Arc<dyn SpeedProvider>>
 item	start	start	Method	transformer	Transformer		Ref	()	REACHABLE
 param	composition	composition	Composition	none		0
 param	path	path	impl Into<String>	none		0
 item	start	start_item	Method	transformer	Transformer		Ref	()	REACHABLE
 param	edited_media_item	editedMediaItem	EditedMediaItem	none		0
 param	path	path	impl Into<String>	none		0
+field	startPositionMs	start_position_ms	composition	ClippingConfiguration	i64
 item	startUs	start_us	Method	composition	ClippingConfiguration		Ref	i64	REACHABLE
 item	supportedOutputMimeTypes	supported_output_mime_types	Function	transformer	Transformer		None	Vec<String>	REACHABLE
+field	transmuxAudio	transmux_audio	composition	Composition	bool
+field	transmuxVideo	transmux_video	composition	Composition	bool
+field	uri	uri	composition	MediaItem	String
+field	videoEffects	video_effects	composition	Effects	Vec<Effect>
+field	videoEncoderName	video_encoder_name	transformer	ExportResult	Option<String>
+field	videoFrameCount	video_frame_count	transformer	ExportResult	i64
+field	videoMime	video_mime	pipeline	Job	Option<String>
+field	videoMimeType	video_mime_type	transformer	ExportResult	Option<String>
 item	waitForCompletion	wait_for_completion	Method	transformer	Transformer		Ref	()	REACHABLE
+field	width	width	transformer	ExportResult	i32
 deref	ChannelMixingAudioProcessor	AudioProcessor
 deref	ConstantSpeedProvider	SpeedProvider
 deref	FakeAudio	AudioDecoder

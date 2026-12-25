@@ -5,8 +5,8 @@
 //! or `… as JLocale`) makes the file's name for it the Rust type's, before the file is parsed: its type
 //! (`val l: Locale`), constructor (`Locale("he")`) and companion (`Locale.getDefault()`) are that type's.
 //!
-//! (stage 18 E) So are the classes of a KompozR package whose names another package has ([`STARRED`]: Vico's `Fill`
-//! beside Compose's), a wildcard import of the package naming them too: `import dev.kompozr.vico.*`. Without either
+//! (stage 18 E) So are the classes of a KompozR package whose names another package has (`starred`: Vico's `Fill`
+//! beside Compose's, Material 3's `WindowWidthSizeClass` beside window-core's), a wildcard import of the package naming them too: `import dev.kompozr.vico.*`. Without either
 //! import the name is the other one.
 
 use crate::diag::{Diagnostic, Diagnostics};
@@ -18,8 +18,18 @@ use crate::lexer::{StringPiece, Token, TokenKind};
 /// are qualified: `ColorSource.System`).
 const JAVA_LANG: &[&str] = &["System"];
 
-/// The packages whose wildcard import brings classes named otherwise in Rust, and those.
-const STARRED: &[(&str, &[&str])] = &[("kompoz_vico", &["Fill", "Insets"])];
+/// (stage 20) The classes of `krate`'s package named otherwise in Rust because another package has their names: the
+/// index's `type` records of a whole name of the package (`dev.kompozr.material3.WindowWidthSizeClass` →
+/// `Material3WindowWidthSizeClass`, `dev.kompozr.vico.Fill` → `VicoFill`), which a wildcard import of the package
+/// names by their own names, as Kotlin's does.
+fn starred(krate: &str) -> Vec<&'static str> {
+    let package = format!("{}.", crate::names::package_of(krate));
+    crate::index::TYPES
+        .iter()
+        .filter_map(|(kotlin, _)| kotlin.strip_prefix(package.as_str()))
+        .filter(|name| !name.contains('.'))
+        .collect()
+}
 
 /// Renames, in `tokens`, the names of the JVM classes their imports name whose Rust types are named otherwise (and
 /// of the `java.lang` ones, imported by themselves).
@@ -43,15 +53,15 @@ pub(crate) fn rename_imported_jvm_classes(tokens: &mut [Token], diags: &mut Diag
             }
         }
     }
-    for (krate, classes) in STARRED.iter().filter(|(krate, _)| stars.contains(krate)) {
-        for &name in *classes {
+    for &krate in &stars {
+        for name in starred(krate) {
             // (an import by name, or the file's own class, comes before a wildcard's)
             if names.iter().any(|n| n == name) || declared(tokens, name) {
                 continue;
             }
             let of = |krate| format!("{}.{name}", crate::names::package_of(krate));
             let Some(rust) = crate::index::rust_type(&of(krate)) else { continue };
-            let other = crate::names::crates_of(name).find(|k| k != krate && stars.contains(k));
+            let other = crate::names::crates_of(name).find(|k| *k != krate && stars.contains(k));
             if let Some(other) = other {
                 if let Some(used) = first_use(tokens, name) {
                     let (one, two) = (of(krate), of(other));

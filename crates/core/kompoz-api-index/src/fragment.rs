@@ -17,6 +17,8 @@
 //!   `supertraits-only`, `package`, `outside`, `copy`, `module`.
 //! - **1.1** added `kotlin-package`: the Kotlin package a library's names are imported by, and each of its modules'
 //!   that is a package of its own ([`crate::packages`]).
+//! - **1.2** added `field`: a public field of a public struct, Kotlin's property read and written as the field
+//!   itself (`block.level`); a parser leaving it out reads the field as a getter's call, as 1.1 did.
 //!
 //! A new kind of record that a parser not knowing it can leave out is a new minor: add it to [`Record`] and
 //! [`Reader`], to the crate's documentation and to this list, and move [`FORMAT`]. Anything else is a new major.
@@ -33,7 +35,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 /// The format this parser is of (the module's list says what each version added).
-pub const FORMAT: Format = Format::new(1, 1);
+pub const FORMAT: Format = Format::new(1, 2);
 /// The first word of a fragment's first line; the format's version follows it.
 pub const HEADER: &str = "kompoz-kotlin-index";
 
@@ -173,6 +175,9 @@ pub mod flags {
     /// (`#[derive(KotlinProperties)]`, every field visible), its parameters the fields in order — what Kotlin's data
     /// class constructor and `copy` name; each defaulted (`Default::default()`) when the struct has a `Default`.
     pub const RECORD: u16 = 1 << 11;
+    /// (stage 20) A property that is a public field ([`super::Record::Field`]'s item): read `x.b` (a clone), written
+    /// `x.b = v`. Never among an `item` record's flags: a `field` record is one.
+    pub const FIELD: u16 = 1 << 12;
 }
 
 /// A parameter's default, as its record says it.
@@ -290,6 +295,15 @@ pub enum Record<'a> {
         package: Field<'a>,
         module: Field<'a>,
     },
+    /// (format 1.2) A public field of a public struct (one not `#[derive(KotlinProperties)]`, whose fields are read
+    /// through getters): Kotlin's property of it, read and written as the field (`x.b`, `x.b = v`).
+    Field {
+        kotlin: Field<'a>,
+        rust: Field<'a>,
+        module: Field<'a>,
+        owner: Field<'a>,
+        ty: Field<'a>,
+    },
 }
 
 impl<'a> Record<'a> {
@@ -332,6 +346,7 @@ pub const KINDS: &[&str] = &[
     "copy",
     "module",
     "kotlin-package",
+    "field",
 ];
 
 /// A record's fields, read in order.
@@ -456,6 +471,9 @@ fn record<'a>(kind: &str, f: &mut Fields<'a>) -> Result<Record<'a>, String> {
         "copy" => Record::Copy(f.next()?),
         "module" => Record::Module { name: f.next()?, module: f.next()? },
         "kotlin-package" => Record::KotlinPackage { package: f.next()?, module: f.next()? },
+        "field" => {
+            Record::Field { kotlin: f.next()?, rust: f.next()?, module: f.next()?, owner: f.next()?, ty: f.next()? }
+        }
         _ => unreachable!("a kind of KINDS"),
     })
 }
@@ -687,7 +705,7 @@ mod tests {
 
     /// A third party's fragment, every rule kept: a composable, a class by its constructor, a function, a
     /// sub-package.
-    const CHARTS: &str = "kompoz-kotlin-index 1.1\n\
+    const CHARTS: &str = "kompoz-kotlin-index 1.2\n\
                           # a library's fragment\n\
                           crate\texample_charts\n\
                           kotlin-package\tcom.example.charts\t\n\
@@ -712,7 +730,7 @@ mod tests {
 
     #[test]
     fn every_kind_of_record_is_read() {
-        let text = "kompoz-kotlin-index 1.1\ncrate\tkompoz_x\n\
+        let text = "kompoz-kotlin-index 1.2\ncrate\tkompoz_x\n\
                     item\tf\tf\tMethod\tm::n\tOwner\tVia\tRefMut\tOption<T>\tNAMED|SUSPEND\n\
                     param\ta\ta\tT\trust\tT::new()\t1\n\
                     param\tb\tb\timpl Fn()\tkotlin\t{ }\t0\tFuture\t2\tA\tB\tR\tScope\t1\t1\n\
@@ -723,7 +741,7 @@ mod tests {
                     base\tViewModel\tViewModel\t1\tImpl\t1\ta\t0\t2\tx\ty\n\
                     param-bounds\tA\t2\t1\tClone\t0\n\
                     subtype\tA\tB\nthread-safe\tT\nsupertraits-only\tS\npackage\tf\noutside\tA\tm\ncopy\tA\n\
-                    module\tA\tm\nkotlin-package\tcom.example.x\tm\n";
+                    module\tA\tm\nkotlin-package\tcom.example.x\tm\nfield\tisTight\tis_tight\tm\tBlock\tbool\n";
         let all = records(text, Mode::Strict).unwrap();
         assert_eq!(all.len(), KINDS.len() + 1, "one of each kind, two params");
         let f = |s: &'static str| Field::Borrowed(s);
@@ -774,14 +792,14 @@ mod tests {
         assert_eq!(all[10].1, Record::ParamBounds { ty: f("A"), each: vec![vec![f("Clone")], vec![]] });
         assert_eq!(all.last().unwrap().1, Record::KotlinPackage { package: f("com.example.x"), module: f("m") });
         // (an escaped field is read back)
-        let escaped = records("kompoz-kotlin-index 1.1\ncrate\tk\nalias\ta\\tb\tc\\\\d\n", Mode::Strict).unwrap();
+        let escaped = records("kompoz-kotlin-index 1.2\ncrate\tk\nalias\ta\\tb\tc\\\\d\n", Mode::Strict).unwrap();
         assert_eq!(escaped[0].1, Record::Alias { name: "a\tb".into(), target: "c\\d".into() });
     }
 
     #[test]
     fn importable_modules_are_the_records_paths() {
         let m = |record: &'static str| {
-            let text = format!("kompoz-kotlin-index 1.1\ncrate\tk\n{record}\n");
+            let text = format!("kompoz-kotlin-index 1.2\ncrate\tk\n{record}\n");
             let all = records(&text, Mode::Strict).unwrap();
             all[0].1.importable_module().map(|m| m.to_string())
         };
@@ -803,22 +821,22 @@ mod tests {
     #[test]
     fn the_header_says_the_format() {
         assert_eq!(header(Format::new(1, 0)), "kompoz-kotlin-index 1");
-        assert_eq!(header(FORMAT), "kompoz-kotlin-index 1.1");
+        assert_eq!(header(FORMAT), "kompoz-kotlin-index 1.2");
         let open = |text, mode| Reader::open(text, mode).map(|r| (r.format, r.krate.to_string()));
-        assert_eq!(open("kompoz-kotlin-index 1.1\ncrate\tk\n", Mode::Strict), Ok((FORMAT, "k".to_string())));
+        assert_eq!(open("kompoz-kotlin-index 1.2\ncrate\tk\n", Mode::Strict), Ok((FORMAT, "k".to_string())));
         // (0.4.0's fragments: format 1.0; a reader takes them, KompozR's own check wants its format said)
         assert_eq!(open("kompoz-kotlin-index 1\ncrate\tk\n", Mode::Reader), Ok((Format::new(1, 0), "k".to_string())));
         let older = open("kompoz-kotlin-index 1\ncrate\tk\n", Mode::Strict).unwrap_err();
         assert!(older.starts_with("line 1: this index fragment says format 1.0, older than its parser's"), "{older}");
-        assert!(older.ends_with("(`kompoz-kotlin-index 1.1`)"), "{older}");
+        assert!(older.ends_with("(`kompoz-kotlin-index 1.2`)"), "{older}");
         for bad in ["", "# only a comment\n", "kompoz-index 1\n", "kompoz-kotlin-index\n", "kompoz-kotlin-index x\n"] {
             assert!(open(bad, Mode::Reader).is_err(), "{bad:?}");
         }
         assert_eq!(
-            open("kompoz-kotlin-index 1.1\nitem\tx\n", Mode::Reader).unwrap_err(),
+            open("kompoz-kotlin-index 1.2\nitem\tx\n", Mode::Reader).unwrap_err(),
             "line 2: `item\tx` isn't `crate <name>`: the record after the header"
         );
-        assert!(open("kompoz-kotlin-index 1.1\n", Mode::Reader).unwrap_err().starts_with("no `crate <name>`"));
+        assert!(open("kompoz-kotlin-index 1.2\n", Mode::Reader).unwrap_err().starts_with("no `crate <name>`"));
     }
 
     #[test]
@@ -833,13 +851,13 @@ mod tests {
         assert!(strict.starts_with("line 1: this index fragment says format 1.4, newer than its parser's"), "{strict}");
         assert_eq!(
             Reader::open("kompoz-kotlin-index 2\ncrate\tk\n", Mode::Reader).err().unwrap(),
-            "line 1: this index fragment (format 2.0) is newer than this KompozR understands (format 1.1): update \
+            "line 1: this index fragment (format 2.0) is newer than this KompozR understands (format 1.2): update \
              KompozR"
         );
         // (an unknown kind in a fragment that isn't newer is a mistake in it, in both modes)
         for mode in [Mode::Reader, Mode::Strict] {
-            let e = records("kompoz-kotlin-index 1.1\ncrate\tk\nsealed\tA\n", mode).unwrap_err();
-            assert!(e.starts_with("line 3: an unknown kind of record `sealed` (format 1.1; the kinds: item, "), "{e}");
+            let e = records("kompoz-kotlin-index 1.2\ncrate\tk\nsealed\tA\n", mode).unwrap_err();
+            assert!(e.starts_with("line 3: an unknown kind of record `sealed` (format 1.2; the kinds: item, "), "{e}");
         }
         let old = records("kompoz-kotlin-index 1\ncrate\tk\nsealed\tA\n", Mode::Reader).unwrap_err();
         assert!(old.starts_with("line 3: an unknown kind of record `sealed` (format 1.0;"), "{old}");
@@ -848,7 +866,7 @@ mod tests {
     #[test]
     fn a_record_that_doesnt_read_is_an_error_with_its_line() {
         let of = |record: &str| {
-            records(&format!("kompoz-kotlin-index 1.1\ncrate\tk\n\n{record}\ncopy\tA\n"), Mode::Reader).unwrap_err()
+            records(&format!("kompoz-kotlin-index 1.2\ncrate\tk\n\n{record}\ncopy\tA\n"), Mode::Reader).unwrap_err()
         };
         assert_eq!(of("package"), "line 4: a `package` record doesn't read so: a field missing");
         assert_eq!(
@@ -869,7 +887,7 @@ mod tests {
         assert!(of("generics\tA\t2\tT").ends_with("a field missing"));
         assert!(of("kotlin-package\tcom.example.x").ends_with("a field missing"));
         // (reading stops at the first error)
-        let mut reader = Reader::open("kompoz-kotlin-index 1.1\ncrate\tk\ncopy\ncopy\tA\n", Mode::Reader).unwrap();
+        let mut reader = Reader::open("kompoz-kotlin-index 1.2\ncrate\tk\ncopy\ncopy\tA\n", Mode::Reader).unwrap();
         assert!(reader.next().unwrap().is_err());
         assert!(reader.next().is_none());
     }
@@ -888,7 +906,7 @@ mod tests {
         assert_eq!((checked.items, checked.names), (4, 4));
         assert!(checked.skipped.is_empty());
         // (one of KompozR's own: no package declared, no `outside` wanted of what its prelude has)
-        let own = "kompoz-kotlin-index 1.1\ncrate\tkompoz_x\n\
+        let own = "kompoz-kotlin-index 1.2\ncrate\tkompoz_x\n\
                    item\tColumn\tColumn\tFunction\tlayout\t\t\tNone\t()\tKOMPOZABLE\n";
         assert_eq!(check(own, FILE, Mode::Strict).unwrap().packages, []);
     }

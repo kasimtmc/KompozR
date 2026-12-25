@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_material3_adaptive's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_material3_adaptive
@@ -463,6 +463,7 @@ item	preferredWidth	preferred_width_proportion	Method	layout::pane_scaffold		Pan
 param	modifier	modifier	Modifier	none		0
 param	proportion	proportion	f32	none		0
 item	preferredWidthInProportion	preferred_width_in_proportion	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	f32	
+field	primary	primary	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	PaneAdaptedValue
 item	progressFraction	progress_fraction	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	f32	
 item	rememberDragToResizeState	remember_drag_to_resize_state	Function	layout::drag_to_resize_state			None	DragToResizeState	KOMPOZABLE|NAMED
 param	docked_edge	dockedEdge	DockedEdge	none		0
@@ -509,6 +510,7 @@ item	scaffoldSize	scaffold_size	Method	layout::pane_motion		PaneScaffoldMotionDa
 item	scaffoldState	scaffold_state	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	Rc<dyn ThreePaneScaffoldState>	
 item	scaffoldStateTransition	scaffold_state_transition	Method	layout::pane_scaffold		PaneScaffoldTransitionScope	Ref	Transition<Self::ScaffoldValue>	
 item	scaffoldValue	scaffold_value	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	ThreePaneScaffoldValue	
+field	secondary	secondary	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	PaneAdaptedValue
 item	seekBack	seek_back	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigatorExt	Ref	LocalFuture<'static, ()>	NAMED|SUSPEND
 param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
 param	fraction	fraction	f32	rust	1.0	0
@@ -534,6 +536,7 @@ param	target_state	targetState	ThreePaneScaffoldValue	none		0
 item	targetPosition	target_position	Method	layout::pane_motion	PaneMotionData		Ref	IntOffset	
 item	targetSize	target_size	Method	layout::pane_motion	PaneMotionData		Ref	IntSize	
 item	targetState	target_state	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	ThreePaneScaffoldValue	
+field	tertiary	tertiary	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	PaneAdaptedValue
 item	type	type_	Method	layout::pane_motion	PaneMotion		Ref	PaneMotionType	
 item	value	value	Method	layout::pane_motion	PaneMotionType		Value	i32	
 item	verticalPartitionSpacerSize	vertical_partition_spacer_size	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	Dp	

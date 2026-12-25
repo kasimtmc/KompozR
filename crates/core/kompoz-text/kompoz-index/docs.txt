@@ -184,6 +184,7 @@ doc	font::platform		draw	`text` drawn in `style` at `px` px (white for a mask: i
 doc	span_style	SpanStyle	draw_style	`Stroke`: its glyphs' outlines drawn instead of filled.
 doc	font::collection	CollectionFace	effective_italic	Whether it is drawn italic: designed so, or its `ital` or `slnt` axis set so.
 doc	font::collection	CollectionFace	effective_weight	The weight it is drawn at: its `wght` axis' setting, else its design's.
+doc	line_break::opportunities	BreakOpportunity	email_or_url	The text since the previous opportunity is (part of) an email address or a URL: never hyphenated.
 doc	font::collection	FontCollection	emoji_families	The families emoji are shown in.
 doc	intl	LocaleList	empty	None (Compose's LocaleList.Empty).
 doc	line_break::hyphenation	HyphenationType	end_edit	What the line ending at this point gets (minikin's editForThisLine).
@@ -325,6 +326,7 @@ doc	line_break	LineWidths	indented	`width` less a first-line indent for the firs
 param	width	less a first-line indent for the first line and a rest-line indent for the others (Compose's TextIndent, px)
 doc	multi_paragraph	MultiParagraphIntrinsics	info_list	Its pieces, measured.
 doc	draw	TextDraw	ink_rect	Where its ink reaches, where it is drawn.
+doc	line_break::opportunities	BreakOpportunity	inside_email_or_url	Inside an email address or a URL (not at its end), at one of the Chicago Manual of Style's points: line breaking avoids it where it can (minikin's break badness).
 doc	shape::fake	FakeBackend	instance	The face at `size` px.
 doc	annotated_string		intersect	Whether two ranges meet as annotation queries count it (Compose's intersect): they overlap, or one of them is collapsed at the other's start.
 doc	range	TextRange	intersects	Whether the two share any text (touching ends don't).
@@ -398,6 +400,7 @@ doc	link	LinkAnnotation	link_interaction_listener	Who is told of clicks.
 doc	font::collection		load_font_file	The bytes of a font file, mapped into memory (as fontique maps the system's): None if it can't be read. Any thread may call it.
 doc	bidi		locale_is_rtl	Whether `locale`'s script is written right to left (ICU's ULocale.isRightToLeft, what Android's TextUtils.getLayoutDirectionFromLocale asks): by its script subtag, else by the script its language is likely written in (`ar`, `fa`, `he`, `ur`… right to left; `pa-PK`, `az-IR`, `uz-AF` in Arabic letters too).
 doc	bidi	BidiLine	logical_runs	Its runs in logical order.
+doc	line_break::opportunities	BreakOpportunity	mandatory	A line must end here: after a line feed, carriage return (with its line feed), next line, line or paragraph separator, vertical tab or form feed (UAX #14's BK, CR, LF and NL classes).
 doc	annotated_string	AnnotatedString	map_annotations	The same text, each annotation replaced by what `transform` makes of it (Compose's mapAnnotations).
 doc	annotated_string	AnnotatedStringBuilder	map_annotations	Each annotation replaced by what `transform` makes of it (its end now if still pushed).
 doc	annotated_string	AnnotatedString	map_each_paragraph_style	Each paragraph `normalizedParagraphStyles` makes, as its text (its paragraph styles left out) and its style, given to `block` (Compose's mapEachParagraphStyle).
@@ -482,6 +485,7 @@ doc	font::collection	FontCollection	of_environment	The collection a thread's tex
 doc	multi_paragraph	MultiParagraph	of_text	`annotatedString` measured and laid out at once (Compose's MultiParagraph(annotatedString, style, constraints, density, fontFamilyResolver, placeholders, maxLines, overflow)).
 param	annotatedString	measured and laid out at once (Compose's MultiParagraph(annotatedString, style, constraints, density, fontFamilyResolver, placeholders, maxLines, overflow))
 doc	paragraph	Paragraph	of_text	`text` in `style` with `spanStyles` and `placeholders`, measured and laid out at once (Compose's Paragraph(text, style, constraints, density, fontFamilyResolver, spanStyles, placeholders, maxLines, overflow)); see `Paragraph.new`.
+doc	visual_transformation	TransformedText	offset_mapping	The offsets of the original text and of what is shown, both ways.
 doc	link	LinkInteractionListener	on_click	Tells it `link` was clicked.
 doc	font::variation	FontVariation	optical_sizing	`opsz`, in sp (its value then follows the font scale).
 doc	visual_transformation		original_to_transformed	The offset in the shown text of `offset` in the original one.
@@ -566,6 +570,7 @@ doc	font::platform		set_platform_glyphs	The platform's text engine from now on (
 doc	editing_buffer	EditingBuffer	set_selection	The selection from `start` to `end` (moved back to character boundaries). Panics if it is outside the text or reversed, as Compose's.
 doc	font::variation	FontVariation	setting	Any axis, by its four-letter name (Compose's FontVariation.Setting(name, value)).
 doc	shape		shape	Shapes a run in one face, one direction and one script.
+doc	draw	GlyphRun	size	Px.
 doc	text_layout_result	TextLayoutResult	size	Its size (Compose's `size` property: the field read through a getter, as Kotlin reads it).
 doc	font::variation	FontVariation	slant	`slnt`, -90 to 90 degrees.
 doc	line_break::hyphenation	HyphenationType	start_edit	What the line starting at this point gets (minikin's editForNextLine).
@@ -592,6 +597,7 @@ doc	style::line_break	LineBreak	take_or_else	This, or `block`'s where unspecifie
 doc	line_break::hyphenation	EndHyphenEdit	text	What is drawn after the line's last character (in place of it for `ReplaceWithHyphen`): U+2010 HYPHEN for a hyphen, which a face without it draws as U+002D (minikin's choice).
 doc	line_break::hyphenation	StartHyphenEdit	text	What is drawn before the line's first character.
 doc	paragraph::intrinsics	ParagraphIntrinsics	text	Its text.
+doc	visual_transformation	TransformedText	text	What is shown.
 doc	word_boundary	WordIterator	text	The text it walks.
 doc	annotated_string	AnnotatedString	text_arc	Its text, shared.
 doc	shape::fake	FakeBackend	text_draw	One line of `text` drawn in `style` from `baseline`, shaped as one run (left to right unless `rtl`, its glyphs in visual order either way): what a test's Text draws.

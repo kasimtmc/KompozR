@@ -26,6 +26,8 @@ doc	linux	Way	Portal	The desktop portal's (inside Flatpak).
 doc	linux	Way	Server	The desktop's notification server.
 doc		ForegroundServiceType	ShortService	Something short that must not be cut off (`shortService`, Android 14: about 3 minutes, then the job is cancelled; before Android 14, `dataSync`).
 doc		NotificationActionEvent	action_id	The button's `NotificationAction.id`; empty: the notification itself.
+doc	data	Notification	actions	Its buttons (Android shows three at most, Windows five, the web none).
+doc	toast_xml	ToastShape	actions	The buttons: their ids and texts.
 doc	icon	Pixels	app_icon	The app's icon (its own, else its window's, else its tray icon's), if it has one.
 doc		RecordingNotifications	app_icons	(stage 20) The app's icon each notification shown now went with, by id (`appIcon` as it was shown: what a platform shows where the system knows no icon of its own for the app — Linux's `image-data` of an app run from its build folder, Windows' `IconUri` of an unpackaged one —; none where the app had none then).
 doc	macos_center		app_notifications_enabled	Whether the user allowed them, as the center last said (from a bare program: osascript's, always).
@@ -42,6 +44,7 @@ doc		NotificationManager	cancel_all	Every notification the app showed taken away
 doc			cancel_all_foreground_jobs	Cancels every running job (Android: the system stopped the foreground service, its time limit reached).
 doc	macos_center		cancel_app	The app's notification shown under `id` taken away from the center.
 doc	macos_center		category_identifier	A category's identifier for these buttons (none: no buttons).
+doc	data	Notification	channel_id	The channel it goes in (Android's; empty: the app's default, `DEFAULT_CHANNEL_ID`).
 doc		RecordingNotifications	channels	The channels made.
 doc	icon		content_name	A name for a picture's file that changes with its pixels (FNV-1a of them, in hexadecimal).
 doc	data	Notification	copy	A copy with what is given instead (Compose's `copy`).
@@ -57,6 +60,8 @@ doc	icon	Pixels	fit	Made no bigger than `max` each way (its aspect kept): each p
 doc		ForegroundJobScope	flush	Its notification shown now as it is (what changed less than a quarter of a second ago included).
 doc	data	NotificationProgress	fraction	How far it is, 0 to 1 (none: indeterminate, or no `max`).
 doc		NotificationPermissionAnswer	give	Whether the user lets the app notify.
+doc	linux	App	icon	Its pixels where it isn't installed (the `image-data` hint); none there: the app's icon as the platform painted it (its own, else its window's, else its tray icon's), if any.
+doc	linux	App	icon_name	The app's icon as the server finds it (`appIcon`): the name it is installed under in the icon theme, or a `file://` URI; none: not installed.
 doc		ForegroundJob	id	The id its notification is shown under.
 doc		ForegroundJobScope	id	The id its notification is shown under.
 doc	android		importance_code	An importance as KompozNotifications' `createChannel` takes it (0: min to 3: high).
@@ -70,7 +75,9 @@ doc		ForegroundJobScope	is_cancelled	Whether the job was asked to stop: the work
 doc		NotificationActionEvent	is_default	Whether the notification itself was clicked (not one of its buttons).
 doc		ForegroundJob	join	Waits for its work to end: how it ended.
 doc	android		large_icon	(stage 20) A notification's own picture as KompozNotifications' `notify` takes it (`setLargeIcon`): its pixels as ARGB `int`s and its width (none: no picture).
+doc	data	Notification	large_icon	(stage 20) Its own picture beside its text (Android's `setLargeIcon`: a contact's photo, an album's cover); none: the app's icon alone, as each platform shows it. Linux: the `image-data` hint (the portal's `icon`); Windows: the toast's `appLogoOverride`; macOS: an attachment (from the app's bundle); the web: the Notification API's `icon`.
 doc		NotificationManager	launch_foreground_job	(stage 19) Runs `work` as a long job, as `startForegroundJob` does (its ongoing notification with a Cancel button, on Android the foreground service), but as a coroutine of the UI thread's: its waits are suspensions (`delay`), the UI going on meanwhile, so that its progress lands over time on every platform — on the web too, where a job's thread is the page's and a blocking `sleep` can't wait. Heavy work in it goes to the background (`withBackground`), as any coroutine's; `sleep` would hold the UI thread. Cancelled (its Cancel button, `ForegroundJob.cancel`), it stops at its next suspension, as a cancelled coroutine does (what it owns dropped; `isCancelled` says so in between), and ends `Cancelled`.
+doc	toast_xml	ToastShape	logo	(stage 20) Its own picture, in place of the app's icon (`appLogoOverride`): a file's URI.
 doc	data	Notification	message_with_progress	Its text where the platform draws no progress bar: the progress written under it (`40%`).
 doc		NotificationChannel	name	What the system's settings call it.
 doc	icon	Pixels	new	`width` x `height` of `rgba` (none: no pixels, or too few).
@@ -95,11 +102,14 @@ doc	macos_center		notify_tray	(stage 20 WP4c) `notification`, sent through tray 
 doc	toast_xml	ToastShape	of	Notification `n`'s; `silent` where its channel is quiet.
 param	silent	where its channel is quiet
 doc	icon	Pixels	of_bitmap	A bitmap's (its pixels read: on the thread that shows the notification), at most `MAX_SIZE` each way.
+doc	data	Notification	ongoing	The user can't swipe it away (Android's `setOngoing`; the desktops keep it until it is cancelled).
+doc	toast_xml	ToastShape	ongoing	Kept on screen until it is answered (a running job: Windows' "reminder" scenario).
 doc	toast_xml		parse_arguments	The app's id and the action an activation's arguments name.
 doc	data	NotificationProgress	percent	How far it is in percent, 0 to 100 (none: indeterminate).
 doc	icon	Pixels	png	A PNG file of it (8-bit RGBA, its image data in stored deflate blocks: no compression, read by every decoder).
 doc	linux		portal_notification	The portal's notification (`a{sv}`): its title, its text (its progress written under it), its priority, its default action and buttons, its own picture (`large`: its `icon`, a serialized GIcon `("bytes", <PNG>)`; none: the portal shows the Flatpak's icon).
 doc	macos_center		prepare	Ready from the start where the app runs from its bundle: the center's delegate set, so that a click on one of its notifications still in the Notification Center from before reaches it (the library's start).
+doc	data	Notification	progress	Its progress bar (where the platform draws none, the text says it).
 doc	data		remember_notification	A notification made once where it is called (Compose Desktop's `rememberNotification`).
 sample	RememberNotificationSample	val notifications = LocalNotificationManager.current\nval notification = rememberNotification("Download finished", "report.pdf is in your Downloads folder", Notification.Type.Info)\nButton(onClick = { notifications.notify(2, notification) }) { Text("Notify") }
 doc	macos_center		request_app_permission	The center's question (asked once; later its answer at once), `answer` given whether the user allows them.
@@ -115,6 +125,7 @@ doc		ForegroundJobScope	set_progress	Its progress bar at `progress` of `max` (up
 doc		ForegroundJobScope	set_title	Its notification's title.
 doc	macos_center		set_tray_click_handler	(stage 20 WP4c) `handler` hears a tray icon's notification clicked from now on (kompoz-tray's: the icon's `onAction`), from whichever thread the center tells it.
 doc		RecordingNotifications	shown	What is shown now, by id.
+doc	toast_xml	ToastShape	silent	No sound (an update, a running job, a quiet channel).
 doc		ForegroundJobScope	sleep	Waits `millis` milliseconds, or until the job is cancelled: whether it wasn't (on the web, where the page's thread can't wait: at once). A launched job's work (`NotificationManager.launchForegroundJob`) suspends with `delay` instead: this would hold the UI thread.
 doc			start_foreground	A long job starts, shown by `notification` under `id` (Android: its foreground service).
 doc		NotificationManager	start_foreground_job	Runs `work` as a long job: on a thread of its own (on the web, the page's: its work runs to its end in one turn of the page's, its `sleep` not waiting — a job whose progress is to be seen there is `launchForegroundJob`'s), shown under `id` by `notification` made ongoing, with a Cancel button (`cancelTitle`; empty: Android's own word, elsewhere "Cancel") that cancels it; its progress and text follow what `work` sets (`ForegroundJobScope`), its notification taken away as it ends. On Android the app's foreground service runs it (`serviceType`), so that it goes on while the app is away (the app's manifest declares the service's permissions: see the guide). Cancelling only asks: `work` looks at `isCancelled` and returns.

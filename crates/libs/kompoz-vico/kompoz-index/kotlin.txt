@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_vico's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_vico
@@ -641,12 +641,16 @@ item	at	at	Method	cartesian::marker	PersistentMarkerScope		RefMut	()
 param	marker	marker	&Rc<dyn CartesianMarker>	none		0
 param	x	x	impl Into<SeriesValue>	none		0
 item	background	background	Property	common::text_component	TextComponent		Ref	Option<Rc<dyn Component>>	
+field	base	base	common::marker_shape	MarkerCornerBasedShape	CornerBasedShape
 item	bearish	bearish	Property	common::theme	CandlestickCartesianLayerColors		Ref	Color	
 item	body	body	Property	cartesian::layer::candlestick	Candle		Ref	LineComponent	
+field	bodyBottomY	body_bottom_y	cartesian::data::drawing	CandlestickCartesianLayerDrawingModelEntry	f32
+field	bodyTopY	body_top_y	cartesian::data::drawing	CandlestickCartesianLayerDrawingModelEntry	f32
 item	bottom	bottom	Property	cartesian::context	CartesianLayerMargins		Ref	f32	
 item	bottom	bottom	Property	common	VicoInsets		Ref	Dp	
 item	bottomAxis	bottom_axis	Method	cartesian::chart	CartesianChart		Ref	Option<HorizontalAxis>	
 item	bottomWick	bottom_wick	Property	cartesian::layer::candlestick	Candle		Ref	LineComponent	
+field	bottomWickY	bottom_wick_y	cartesian::data::drawing	CandlestickCartesianLayerDrawingModelEntry	f32
 item	bounds	bounds	Method	common::legend		Legend	Ref	Rect	
 item	bounds	bounds	Method	pie::chart	PieChart		Ref	Rect	
 item	brush	brush	Property	common	VicoFill		Ref	Option<Brush>	
@@ -802,6 +806,7 @@ item	end	end	Property	cartesian::context	CartesianLayerMargins		Ref	f32
 item	end	end	Property	common	VicoInsets		Ref	Dp	
 item	endAxis	end_axis	Method	cartesian::chart	CartesianChart		Ref	Option<VerticalAxis>	
 item	endPadding	end_padding	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+field	endWidth	end_width	cartesian::fading_edges	FadingEdges	Dp
 item	ensureValuesAtLeast	ensure_values_at_least	Method	cartesian::context	CartesianLayerDimensions		RefMut	()	
 param	x_spacing	xSpacing	f32	kotlin	0f	0
 param	scalable_start_padding	scalableStartPadding	f32	kotlin	0f	0
@@ -813,6 +818,9 @@ param	start	start	f32	kotlin	0f	0
 param	top	top	f32	kotlin	0f	0
 param	end	end	f32	kotlin	0f	0
 param	bottom	bottom	f32	kotlin	0f	0
+field	entries	entries	cartesian::data::drawing	CandlestickCartesianLayerDrawingModel	DrawingEntries<CandlestickCartesianLayerDrawingModelEntry>
+field	entries	entries	cartesian::data::drawing	ColumnCartesianLayerDrawingModel	Vec<DrawingEntries<ColumnCartesianLayerDrawingModelEntry>>
+field	entries	entries	cartesian::data::drawing	LineCartesianLayerDrawingModel	Vec<DrawingEntries<LineCartesianLayerDrawingModelEntry>>
 item	entries	entries	Method	pie::model	PieChartModel		Ref	&[PieChartModelEntry]	
 item	entry	entry	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	CandlestickCartesianLayerModelEntry	
 item	entry	entry	Property	cartesian::marker	ColumnCartesianLayerMarkerTargetColumn		Ref	ColumnCartesianLayerModelEntry	
@@ -830,6 +838,7 @@ item	fadingEdges	fading_edges	Method	cartesian::chart	CartesianChart		Ref	Option
 item	fill	fill	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	Rc<dyn LineFill>	
 item	fill	fill	Property	common::component	LineComponent		Ref	VicoFill	
 item	fill	fill	Property	common::component	ShapeComponent		Ref	VicoFill	
+field	fill	fill	pie::chart	PieChartSlice	VicoFill
 item	fitStrategy	fit_strategy	Property	common::dashed_shape	DashedShape		Ref	DashedShapeFitStrategy	
 item	format	format	Method	cartesian::data::formatter		CartesianValueFormatter	Ref	String	
 param	context	context	&CartesianMeasuringContext	none		0
@@ -1041,6 +1050,7 @@ item	getYRange	get_y_range	Method	cartesian::data::ranges	CartesianChartRanges		
 param	axis_position	axisPosition	Option<AxisPositionVertical>	none		0
 item	getYRange	get_y_range	Method	cartesian::layer::interpolator		LineInterpolator	Ref	RangeInclusive<f64>	
 param	y	y	&[f64]	none		0
+field	height	height	cartesian::data::drawing	ColumnCartesianLayerDrawingModelEntry	f32
 item	high	high	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	f64	
 item	highCanvasY	high_canvas_y	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f32	
 item	highColor	high_color	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	Color	
@@ -1062,6 +1072,7 @@ item	isLtr	is_ltr	Method	common::context	MeasuringContext		Ref	bool
 item	iter	iter	Method	cartesian::data::drawing	DrawingEntries		Ref	impl Iterator<Item = &(f64, E)>	
 item	key	key	Method	cartesian::data::candlestick	CandlestickCartesianLayerModel		Ref	&SeriesKey	
 item	label	label	Property	common::legend	LegendItem		Ref	AnnotatedString	
+field	label	label	pie::chart	PieChartSlice	Option<PieChartSliceLabel>
 item	labelComponent	label_component	Property	common::legend	LegendItem		Ref	TextComponent	
 item	layerBounds	layer_bounds	Method	cartesian::context	CartesianDrawingContext		Ref	Rect	
 item	layerDimensions	layer_dimensions	Method	cartesian::context	CartesianDrawingContext		Ref	CartesianLayerDimensions	
@@ -1107,6 +1118,7 @@ item	model	model	Method	cartesian::context	CartesianMeasuringContext		Ref	Cartes
 item	model	model	Method	cartesian::data::producer	CartesianChartModelProducer		Ref	Option<CartesianChartModel>	
 item	model	model	Method	pie::chart	PieChartMeasuringContext		Ref	PieChartModel	
 item	model	model	Method	pie::model	PieChartModelProducer		Ref	Option<PieChartModel>	
+field	modelKey	model_key	cartesian::data::drawing	CandlestickCartesianLayerDrawingModel	SeriesKey
 item	modelKey	model_key	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	SeriesKey	
 item	models	models	Method	cartesian::data::model	CartesianChartModel		Ref	&[Arc<dyn CartesianLayerModel>]	
 item	neutral	neutral	Property	common::theme	CandlestickCartesianLayerColors		Ref	Color	
@@ -1121,6 +1133,7 @@ param	measuring	measuring	&'a MeasuringContext	none		0
 param	scope	scope	&'a mut DrawScope<'b>	none		0
 item	new	new	Function	common::context	Saved		None	Saved<'s, 'b>	
 param	scope	scope	&'s mut DrawScope<'b>	none		0
+field	offsetFromCenter	offset_from_center	pie::chart	PieChartSlice	Dp
 item	onHidden	on_hidden	Method	cartesian::marker		CartesianMarkerVisibilityListener	Ref	()	
 param	marker	marker	&dyn CartesianMarker	none		0
 item	onShown	on_shown	Method	cartesian::marker		CartesianMarkerVisibilityListener	Ref	()	
@@ -1129,6 +1142,9 @@ param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
 item	onUpdated	on_updated	Method	cartesian::marker		CartesianMarkerVisibilityListener	Ref	()	
 param	marker	marker	&dyn CartesianMarker	none		0
 param	targets	targets	&[Rc<dyn CartesianMarkerTarget>]	none		0
+field	opacity	opacity	cartesian::data::drawing	CandlestickCartesianLayerDrawingModel	f32
+field	opacity	opacity	cartesian::data::drawing	ColumnCartesianLayerDrawingModel	f32
+field	opacity	opacity	cartesian::data::drawing	LineCartesianLayerDrawingModel	f32
 item	opening	opening	Property	cartesian::data::candlestick	CandlestickCartesianLayerModelEntry		Ref	f64	
 item	openingCanvasY	opening_canvas_y	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	f32	
 item	openingColor	opening_color	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	Color	
@@ -1347,6 +1363,8 @@ item	seriesIndex	series_index	Property	cartesian::data::model	ColumnCartesianLay
 item	seriesIndex	series_index	Property	cartesian::data::model	LineCartesianLayerModelEntry		Ref	i32	
 item	seriesKey	series_key	Property	cartesian::data::model	ColumnCartesianLayerModelEntry		Ref	SeriesKey	
 item	seriesKey	series_key	Property	cartesian::data::model	LineCartesianLayerModelEntry		Ref	SeriesKey	
+field	seriesKeys	series_keys	cartesian::data::drawing	ColumnCartesianLayerDrawingModel	Vec<SeriesKey>
+field	seriesKeys	series_keys	cartesian::data::drawing	LineCartesianLayerDrawingModel	Vec<SeriesKey>
 item	seriesKeys	series_keys	Method	cartesian::data::model	ColumnCartesianLayerModel		Ref	&[SeriesKey]	
 item	seriesKeys	series_keys	Method	cartesian::data::model	LineCartesianLayerModel		Ref	&[SeriesKey]	
 item	set	set	Method	common	ExtraStore		RefMut	()	
@@ -1385,12 +1403,16 @@ item	start	start	Property	cartesian::context	CartesianLayerMargins		Ref	f32
 item	start	start	Property	common	VicoInsets		Ref	Dp	
 item	startAxis	start_axis	Method	cartesian::chart	CartesianChart		Ref	Option<VerticalAxis>	
 item	startPadding	start_padding	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
+field	startWidth	start_width	cartesian::fading_edges	FadingEdges	Dp
 item	stroke	stroke	Property	cartesian::layer::line	LineCartesianLayerLine		Ref	LineStroke	
 item	strokeFill	stroke_fill	Property	common::component	LineComponent		Ref	VicoFill	
 item	strokeFill	stroke_fill	Property	common::component	ShapeComponent		Ref	VicoFill	
+field	strokeFill	stroke_fill	pie::chart	PieChartSlice	VicoFill
 item	strokeThickness	stroke_thickness	Property	common::component	LineComponent		Ref	Dp	
 item	strokeThickness	stroke_thickness	Property	common::component	ShapeComponent		Ref	Dp	
+field	strokeThickness	stroke_thickness	pie::chart	PieChartSlice	Dp
 item	sum	sum	Method	pie::model	PieChartModel		Ref	f32	
+field	sweepFraction	sweep_fraction	cartesian::data::drawing	LineCartesianLayerDrawingModel	f32
 item	textColor	text_color	Property	common::theme	VicoTheme		Ref	Color	
 item	textMeasurer	text_measurer	Method	common::context	MeasuringContext		Ref	Rc<TextMeasurer>	
 item	textOverflow	text_overflow	Property	common::text_component	TextComponent		Ref	TextOverflow	
@@ -1398,12 +1420,14 @@ item	textStyle	text_style	Property	common::text_component	TextComponent		Ref	Tex
 item	thickness	thickness	Property	cartesian::layer::line	LineStroke		Ref	Dp	
 item	thickness	thickness	Property	common::component	LineComponent		Ref	Dp	
 item	tickPosition	tick_position	Method	common::marker_shape	MarkerCornerBasedShape		Ref	MarkerTickPosition	
+field	tickSize	tick_size	common::marker_shape	MarkerCornerBasedShape	Dp
 item	tickX	tick_x	Method	common::marker_shape	MarkerCornerBasedShape		Ref	Option<f32>	
 item	toDouble	to_double	Method	cartesian::data::model	SeriesValue		Value	f64	
 item	top	top	Property	cartesian::context	CartesianLayerMargins		Ref	f32	
 item	top	top	Property	common	VicoInsets		Ref	Dp	
 item	topAxis	top_axis	Method	cartesian::chart	CartesianChart		Ref	Option<HorizontalAxis>	
 item	topWick	top_wick	Property	cartesian::layer::candlestick	Candle		Ref	LineComponent	
+field	topWickY	top_wick_y	cartesian::data::drawing	CandlestickCartesianLayerDrawingModelEntry	f32
 item	transact	transact	Method	cartesian::data::producer	CartesianChartModelProducer		Ref	()	
 param	block	block	impl FnOnce(&mut CartesianChartModelTransaction)	none		0	FnOnce	1	&mut CartesianChartModelTransaction	()	CartesianChartModelTransaction	0	0
 item	transact	transact	Method	pie::model	PieChartModelProducer		Ref	()	
@@ -1448,6 +1472,8 @@ item	valueRange	value_range	Method	cartesian::zoom	VicoZoomState		Ref	RangeInclu
 item	vertical	vertical	Method	cartesian::context	CartesianLayerMargins		Ref	f32	
 item	vertical	vertical	Method	common	PxInsets		Ref	f32	
 item	vicoTheme	vico_theme	Function	common::theme			None	VicoTheme	KOMPOZABLE
+field	visibilityEasing	visibility_easing	cartesian::fading_edges	FadingEdges	Arc<dyn Easing>
+field	visibilityThreshold	visibility_threshold	cartesian::fading_edges	FadingEdges	Dp
 item	visiblePadding	visible_padding	Method	cartesian::layer::interpolator		LineInterpolator	Ref	Option<i32>	
 item	width	width	Method	cartesian::data::model	CartesianChartModel		Ref	f64	
 item	withExtraStore	with_extra_store	Method	cartesian::data::model		CartesianLayerModel	Ref	Arc<dyn CartesianLayerModel>	
@@ -1463,6 +1489,7 @@ item	xLength	x_length	Method	cartesian::data::ranges	CartesianChartRanges		Ref	f
 item	xSnapStep	x_snap_step	Method	cartesian::scroll	VicoScrollState		Ref	Option<f64>	
 item	xSpacing	x_spacing	Property	cartesian::context	CartesianLayerDimensions		Ref	f32	
 item	xStep	x_step	Property	cartesian::data::ranges	CartesianChartRanges		Ref	f64	
+field	y	y	cartesian::data::drawing	LineCartesianLayerDrawingModelEntry	f32
 item	y	y	Property	cartesian::data::model	ColumnCartesianLayerModelEntry		Ref	f64	
 item	y	y	Property	cartesian::data::model	LineCartesianLayerModelEntry		Ref	f64	
 item	zoom	zoom	Method	cartesian::context	CartesianDrawingContext		Ref	f32	

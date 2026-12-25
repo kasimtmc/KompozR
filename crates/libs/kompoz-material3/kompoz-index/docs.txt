@@ -1406,6 +1406,7 @@ default	disabledContentColor	contentColor.copy(DisabledAlpha)
 doc	card	CardDefaults	card_elevation	A card's elevation (Compose's `CardDefaults.cardElevation`): none, 1 dp hovered, 6 dp dragged.
 doc	tooltip	TooltipDefaults	caret_shape	The default caret shape of tooltips, of `CaretSize` (Compose's `caretShape()`: one shape, shared).
 doc	tooltip	TooltipDefaults	caret_shape_of_size	The caret shape of tooltips of `caretSize` (Compose's `caretShape(caretSize)`; Kotlin's default, the caret size, is `caretShape`'s, what a call without arguments picks).
+doc	tooltip	DefaultTooltipCaretShape	caret_size	The caret's size.
 doc	tooltip	TooltipDefaults	CaretSize	The default caret size of tooltips, 16 × 8 dp.
 doc	carousel::carousel_item_scope	CarouselItemScope	carousel_item_draw_info	The item's draw info — its size, least and most size, mask (Compose's `carouselItemDrawInfo`). It changes at every scroll: read it where content draws or lays out, not in a composition (which would recompose at every change).
 doc	carousel::carousel_parallax_scroll_effect	Modifier	carousel_parallax_scroll_effect	The item at `index` clipped to `shape` along its mask and its content moved by its parallax, as `state` works them out as it enters and leaves the viewport (Compose's `Modifier.carouselParallaxScrollEffect(index, state, shape, border)`); with a `border`, drawn along the masked shape (not moved). Unlike the carousels made of a pager (all their items of a size), it gives any lazy row, column or grid — or a scrollable of one's own — the look of Material's uncontained multi-aspect carousel, its items of any size.\n\nCompose's is a composable (remembering the border's mask shape, for its `Modifier.border`, as its TODO says until `BorderLogic` is public): here the border is drawn by a node of its own with foundation's `BorderRenderer`, working its outline out of the state as it draws, so the modifier needs no composition and a scroll draws again without composing.
@@ -1416,6 +1417,7 @@ doc	icon_button	IconToggleButtonColors	checked_content_color	The content's color
 doc	toggle_button	ToggleButtonColors	checked_content_color	The content's color, checked.
 doc	floating_action_button_menu	ToggleFloatingActionButtonScope	checked_progress	How far checked the button is, 0 to 1 as it animates (Compose's `checkedProgress`; a state read).
 doc	icon_button	IconToggleButtonShapes	checked_shape	The shape while checked.
+doc	split_button	SplitButtonShapes	checked_shape	The shape while checked; `null` keeps `shape`.
 doc	toggle_button	ElevatedToggleButtonDefaults	checked_shape	A checked elevated toggle button's shape (Compose's `checkedShape`): `ToggleButtonDefaults.checkedShape`.
 doc	toggle_button	FilledTonalToggleButtonDefaults	checked_shape	A checked filled tonal toggle button's shape (Compose's `checkedShape`): `ToggleButtonDefaults.checkedShape`.
 doc	toggle_button	OutlinedToggleButtonDefaults	checked_shape	A checked outlined toggle button's shape (Compose's `checkedShape`): `ToggleButtonDefaults.checkedShape`.
@@ -2200,6 +2202,7 @@ doc	chip	SelectableChipElevation	pressed_elevation	Pressed.
 doc	button	ButtonDefaults	pressed_shape	A pressed button's shape, the theme's small corners (Compose's Expressive `pressedShape`).
 doc	icon_button	IconButtonShapes	pressed_shape	The shape while pressed.
 doc	icon_button	IconToggleButtonShapes	pressed_shape	The shape while pressed.
+doc	split_button	SplitButtonShapes	pressed_shape	The shape while pressed; `null` keeps `shape`.
 doc	toggle_button	ElevatedToggleButtonDefaults	pressed_shape	A pressed elevated toggle button's shape (Compose's `pressedShape`): `ToggleButtonDefaults.pressedShape`.
 doc	toggle_button	FilledTonalToggleButtonDefaults	pressed_shape	A pressed filled tonal toggle button's shape (Compose's `pressedShape`): `ToggleButtonDefaults.pressedShape`.
 doc	toggle_button	OutlinedToggleButtonDefaults	pressed_shape	A pressed outlined toggle button's shape (Compose's `pressedShape`): `ToggleButtonDefaults.pressedShape`.
@@ -2402,6 +2405,7 @@ doc	navigation_drawer	DrawerDefaults	shape	The shape of a navigation drawer (Com
 doc	pulltorefresh	PullToRefreshDefaults	shape	The default shape of the indicator (Compose's deprecated `shape`): a circle.
 doc	scroll_field	ScrollFieldDefaults	shape	A scroll field's shape (Compose's composable `shape`): `ShapeDefaults`' large corners, 16 dp.
 doc	snackbar	SnackbarDefaults	shape	A snackbar's shape: the theme's extra small corners (Compose's `shape`).
+doc	split_button	SplitButtonShapes	shape	The shape at rest.
 doc	text_field_defaults	OutlinedTextFieldDefaults	shape	The outlined field's shape (Compose's composable `OutlinedTextFieldDefaults.shape`): the theme's extra small one.
 doc	text_field_defaults	TextFieldDefaults	shape	The filled field's shape (Compose's composable `TextFieldDefaults.shape`): the theme's extra small one, its top corners rounded.
 doc	time_picker_dialog	TimePickerDialogDefaults	shape	The dialog's shape: the theme's extra large corners, 28 dp (Compose's composable `shape`).

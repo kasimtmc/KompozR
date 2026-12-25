@@ -52,7 +52,7 @@ doc	types	LoadingState	is_finished	Whether the last load is done.
 doc	state	WebViewState	is_loading	Whether a load isn't finished (before the first too).
 doc	types	LoadingState	is_loading	Whether a load is under way.
 doc	engine		is_overlay	Whether the engine shows the page in a view of its own over the window (cut where the app draws over it: `WebEngine.setCovered`) rather than in frames.
-doc	engine	WebFrame	kept	Its pixels made as the WebView's image keeps them, where it is (an engine whose frames come on a thread of its own calls it there: the per-pixel work off the UI thread, which only takes them then). The same pixels the WebView would keep of it.
+doc	engine	WebFrame	kept	The pixels are as the WebView's image keeps them (straight, as an Argb8888 bitmap with alpha keeps what is drawn into it): the UI thread takes them as they are.
 doc	engine		key	A key (`KeyEventType.Unknown`: a character typed, its `utf16CodePoint`).
 doc	state	WebViewState	last_loaded_url	The URL of the page shown last (as its engine says it).
 doc	types	AndroidWebSettings	layer_type	One of `PlatformWebSettings.AndroidWebSettings.LayerType`'s (Android's `View.LAYER_TYPE_…`).

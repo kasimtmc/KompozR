@@ -27,11 +27,14 @@ doc	transformer		VIDEO_H264	Media3's `MimeTypes.VIDEO_H264`.
 doc	transformer		VIDEO_H265	Media3's `MimeTypes.VIDEO_H265`.
 doc	transformer	ProgressState	WaitingForAvailability	Running, its progress not known yet.
 doc	transformer	Transformer	cancel	Stops the running export (its file deleted); no listener hears of it.
+doc	audio	ChannelMixingMatrix	coefficients	Row by input channel: `coefficients[input * output_channel_count + output]`.
 doc	audio	Resampler	drain	The input's end: what is left given out (silence after it).
 doc	composition	Effects	empty	None (Media3's `Effects.EMPTY`).
 doc	composition	ClippingConfiguration	end_us	The end in µs, none: the media's end.
 doc	yuv		f32_to_half	An `f32` (≥ 0) as a half float's bits (truncated; past its range: its largest).
+doc	pipeline	Job	fallbacks	What fell back (said to the listener).
 doc	gpu		fit	The transform putting `plan`'s output into a `w` × `h` frame: as it is where it is that size, else fitted and centred (an item of another size than the export's first one).
+doc	composition	EditedMediaItem	flatten_for_slow_motion	Media3's `flattenForSlowMotion`: not read (KompozR reads no slow-motion metadata yet).
 doc	audio	AudioFormat	float	Floats at `sampleRate` × `channelCount`.
 doc	audio		flush	Forgets what it holds (its configuration kept).
 doc	speed		get_next_speed_change_time_us	The next time after `timeUs` the speed changes; `TIME_UNSET`: never.
@@ -40,6 +43,7 @@ doc	transformer	Transformer	get_progress	The running export's progress into `hol
 doc	pipeline		gpu_renderer	The GPU's renderer.
 doc	yuv		half_floats_to_p010	An HDR frame's half floats (RGBA, 8 bytes a pixel) as P010 in `layout`, PQ or HLG (BT.2020).
 doc	yuv		half_to_f32	A half float's bits as an `f32`.
+doc	transformer	ExportResult	hdr_transfer	The output's HDR transfer (PQ or HLG), none: SDR.
 doc	gpu	GpuFrames	imports_hardware_buffers	Whether the device takes decoders' hardware buffers (else frames come in memory).
 doc	audio		is_active	Whether it changes anything (an inactive one is passed by).
 doc	transformer	Transformer	is_hdr_output_supported	Whether this device can keep HDR in an export (HEVC Main 10, PQ or HLG): where it can't, HDR is tone mapped to SDR (`onFallbackApplied` says so). KompozR's, as `isSupported`.
@@ -56,6 +60,8 @@ doc	transformer		on_fallback_applied	Something asked for couldn't be done and so
 doc	speed	TimeMap	output_duration_us	How long the item is in the output.
 doc	speed	TimeMap	output_us	Where `inputUs` of the item is in the output (µs from the item's start there).
 doc	composition	Effects	processor	An audio processor as `Effects` takes it (Kotlin's `listOf(processor)`'s element).
+doc	pipeline	Job	progress	0..100, −1 until known.
+doc	transformer	ProgressHolder	progress	0..100.
 doc	audio	ChannelMixingAudioProcessor	put_channel_mixing_matrix	The matrix used for inputs of its input channel count.
 doc	gpu	GpuFrames	render	`frame` drawn through `effects` (geometry and overlays at `tOutUs` of the output; its colours by `look`), fitted into the output, made `layout`'s YCbCr.
 doc	yuv		rgba8_to_nv12	An SDR frame's RGBA (opaque, 8 bits, BT.709 BT.1886-encoded) as NV12 in `layout`.
@@ -64,10 +70,12 @@ doc	transformer	TransformerBuilder	set_export_platform	The platform's side to ex
 doc	transformer	TransformerBuilder	set_frame_renderer	What draws the pictures (KompozR's: the GPU's by default; a test's own).
 doc	transformer	TransformerBuilder	set_video_mime_type	The video's format: `video/avc` (H.264, the default) or `video/hevc` (H.265; HDR is always HEVC).
 doc	speed	TimeMap	speed_at	The speed at `inputUs`.
+doc	composition	EditedMediaItem	speed_provider	The speed through the item (none: 1).
 doc	transformer	Transformer	start	Exports `composition` to an MP4 file at `path` on a thread of its own; the listeners hear of its end on the UI thread. Where the platform can't export yet, they hear of an error saying so.\n\n**Panics**\n\nWhile another export of this transformer runs (Media3's IllegalStateException).
 doc	transformer	Transformer	start_item	Exports one item to `path`.
 doc	composition	ClippingConfiguration	start_us	The start in µs.
 doc	transformer	Transformer	supported_output_mime_types	The formats this device can export to, Media3's MIME types (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`), video ones first; empty where the platform can't export (`setVideoMimeType` and `setAudioMimeType` take one of them; another falls back to the other format of its kind, said by `onFallbackApplied`). KompozR's, as `isSupported`.
+doc	composition	Composition	transmux_audio	Media3's `transmuxAudio` / `transmuxVideo`: not read (KompozR encodes again; copying the stream comes later).
 doc	transformer	Transformer	wait_for_completion	Waits on this thread for the running export's end and tells the listeners here (KompozR's, for code without a UI thread's dispatcher: a command-line tool, a test). Nothing running: returns at once.
 type	audio	AudioFormat	Media3's `AudioProcessor.AudioFormat`.
 type	audio	AudioProcessor	Media3's `AudioProcessor`: takes sound in, gives it changed. Configured before its first input with the format it gets, saying the one it gives; given input, its output taken as it comes; told the end, drained.

@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_animation's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_animation
@@ -505,9 +505,12 @@ param	label	label	String	rust	"ValueAnimation".to_string()	0
 param	finished_listener	finishedListener	Option<Rc<dyn Fn(T)>>	rust	None	0	Fn	1	T	()		0	0
 item	animatedVisibilityScope	animated_visibility_scope	Method	animated_content	AnimatedContentScope		Ref	&AnimatedVisibilityScope	
 item	animation	animation	Method	infinite_transition	InfiniteTransitionAnimationState		Ref	Rc<TargetBasedAnimation<T, V>>	
+field	animation	animation	spec	InfiniteRepeatableSpec	Arc<dyn DurationBasedAnimationSpec<T>>
+field	animation	animation	spec	RepeatableSpec	Arc<dyn DurationBasedAnimationSpec<T>>
 item	animation	animation	Method	transition	DeferredAnimation		Ref	Option<TransitionAnimationState<S, T, V>>	
 item	animation	animation	Method	transition	TransitionAnimationState		Ref	Rc<TargetBasedAnimation<T, V>>	
 item	animationSpec	animation_spec	Method	infinite_transition	InfiniteTransitionAnimationState		Ref	Arc<dyn AnimationSpec<T>>	
+field	animationSpec	animation_spec	spec	StartDelayAnimationSpec	Arc<dyn AnimationSpec<T>>
 item	animationSpec	animation_spec	Method	transition	TransitionAnimationState		Ref	Arc<dyn FiniteAnimationSpec<T>>	
 item	animations	animations	Method	infinite_transition	InfiniteTransition		Ref	Vec<Rc<dyn AnyInfiniteTransitionAnimationState>>	
 item	animations	animations	Method	transition		AnyTransition	Ref	Vec<Rc<dyn AnyTransitionAnimationState>>	
@@ -549,6 +552,8 @@ param	initial_velocity	initialVelocity	T	none		0
 item	cancelAnimation	cancel_animation	Method	state	AnimationScope		Ref	()	
 item	clip	clip	Method	animated_content		SizeTransform	Ref	bool	
 item	clipPathInOverlay	clip_path_in_overlay	Method	shared_transition	SharedContentState		Ref	Option<Path>	
+field	config	config	spec	KeyframesSpec	KeyframesSpecConfig<T>
+field	config	config	spec	KeyframesWithSplineSpec	KeyframesWithSplineSpecConfig<T>
 item	constant	constant	Function	easing	CubicBezierEasing		None	CubicBezierEasing	CONST
 param	a	a	f32	none		0
 param	b	b	f32	none		0
@@ -607,6 +612,9 @@ item	currentState	current_state	Method	transition	DeferredTransitionState		Ref	S
 item	currentState	current_state	Method	transition	MutableTransitionState		Ref	S	
 item	currentState	current_state	Method	transition	Transition		Ref	S	
 item	currentState	current_state	Method	transition	TransitionState		Ref	S	
+field	dampingRatio	damping_ratio	float_spec	FloatSpringSpec	f32
+field	dampingRatio	damping_ratio	spec	SpringSpec	f32
+field	dampingRatio	damping_ratio	vectorized	VectorizedSpringSpec	f32
 item	deceleration	deceleration	Function	spline_decay	AndroidFlingSpline		None	f64	
 param	velocity	velocity	f32	none		0
 param	friction	friction	f32	none		0
@@ -619,18 +627,35 @@ param	_		IntSize	none		0
 item	defaultSpringSpec	default_spring_spec	Method	animatable	Animatable		Ref	Arc<dyn AnimationSpec<T>>	
 item	defer	defer	Method	transition	DeferredTransitionState		Ref	()	
 param	target_state	targetState	S	none		0
+field	delay	delay	float_spec	FloatTweenSpec	i32
+field	delay	delay	spec	SnapSpec	i32
+field	delay	delay	spec	TweenSpec	i32
+field	delayMillis	delay_millis	spec	ArcAnimationSpec	i32
 item	delayMillis	delay_millis	Property	spec	KeyframesSpecConfig		Ref	i32	SETTER
 item	delayMillis	delay_millis	Property	spec	KeyframesWithSplineSpecConfig		Ref	i32	SETTER
 item	delayMillis	delay_millis	Method	vectorized		VectorizedDurationBasedAnimationSpec	Ref	i32	
+field	delayMillis	delay_millis	vectorized	VectorizedSnapSpec	i32
+field	delayMillis	delay_millis	vectorized	VectorizedTweenSpec	i32
 item	delayed	delayed	Function	spec			None	StartDelayAnimationSpec<T>	
 param	animation_spec	animationSpec	Arc<dyn AnimationSpec<T>>	none		0
 param	start_delay_nanos	startDelayNanos	i64	none		0
+field	density	density	spline_decay	FlingCalculator	Density
+field	distance	distance	spline_decay	FlingInfo	f32
+field	distanceCoefficient	distance_coefficient	spline_decay	FlingResult	f32
+field	duration	duration	float_spec	FloatTweenSpec	i32
+field	duration	duration	spline_decay	FlingInfo	i64
 item	durationMillis	duration_millis	Method	animation		Animation	Ref	i64	
+field	durationMillis	duration_millis	spec	ArcAnimationSpec	i32
 item	durationMillis	duration_millis	Property	spec	KeyframesSpecConfig		Ref	i32	SETTER
 item	durationMillis	duration_millis	Property	spec	KeyframesWithSplineSpecConfig		Ref	i32	SETTER
+field	durationMillis	duration_millis	spec	TweenSpec	i32
 item	durationMillis	duration_millis	Method	vectorized		VectorizedDurationBasedAnimationSpec	Ref	i32	
+field	durationMillis	duration_millis	vectorized	VectorizedTweenSpec	i32
 item	durationNanos	duration_nanos	Method	animation		Animation	Ref	i64	
 item	durationNanos	duration_nanos	Method	transition		AnyTransitionAnimationState	Ref	i64	
+field	easing	easing	spec	ArcAnimationSpec	Arc<dyn Easing>
+field	easing	easing	spec	TweenSpec	Arc<dyn Easing>
+field	easing	easing	vectorized	VectorizedTweenSpec	Arc<dyn Easing>
 item	endReason	end_reason	Property	animatable	AnimationResult		Ref	AnimationEndReason	
 item	endState	end_state	Property	animatable	AnimationResult		Ref	AnimationState<T, V>	
 item	estimateAnimationDurationMillis	estimate_animation_duration_millis	Function	spring_simulation			None	i64	
@@ -780,10 +805,13 @@ param	initial_start_offset	initialStartOffset	StartOffset	rust	StartOffset::defa
 item	initialContentExit	initial_content_exit	Method	animated_content	ContentTransform		Ref	ExitTransition	
 item	initialContentTransform	initial_content_transform	Method	deferred_enter_exit	MutableContentTransform		Ref	()	
 param	block	block	impl Fn(&mut dyn MutableTransformScope, IntSize) + 'static	none		0	Fn	2	&mut dyn MutableTransformScope	IntSize	()	MutableTransformScope	0	0
+field	initialStartOffset	initial_start_offset	spec	InfiniteRepeatableSpec	StartOffset
+field	initialStartOffset	initial_start_offset	spec	RepeatableSpec	StartOffset
 item	initialState	initial_state	Method	animated_content	AnimatedContentTransitionScope		Ref	S	
 item	initialState	initial_state	Method	transition	Segment		Ref	S	
 item	initialValue	initial_value	Method	animation	DecayAnimation		Ref	T	
 item	initialValue	initial_value	Method	animation	TargetBasedAnimation		Ref	T	
+field	initialVelocity	initial_velocity	spline_decay	FlingInfo	f32
 item	initialVelocityVector	initial_velocity_vector	Method	animation	DecayAnimation		Ref	V	
 item	initialVelocityVector	initial_velocity_vector	Method	animation	TargetBasedAnimation		Ref	V	
 item	intoAnyRc	into_any_rc	Method	transition		AnyTransition	Value	Rc<dyn Any>	
@@ -812,6 +840,7 @@ param	target_state	targetState	S	none		0
 item	isTransitioningTo	is_transitioning_to	Method	transition	Segment		Ref	bool	
 param	state	state	S	none		0
 param	target_state	targetState	S	none		0
+field	iterations	iterations	spec	RepeatableSpec	i32
 item	key	key	Method	shared_transition	SharedContentState		Ref	SlotKey	
 item	keyframes	keyframes	Function	spec			None	KeyframesSpec<T>	
 param	init	init	impl FnOnce(&mut KeyframesSpecConfig<T>)	none		0	FnOnce	1	&mut KeyframesSpecConfig<T>	()	KeyframesSpecConfig	0	0
@@ -831,6 +860,7 @@ item	label	label	Method	transition	TransitionAnimationState		Ref	String
 item	lastFrameTimeNanos	last_frame_time_nanos	Method	state	AnimationScope		Ref	i64	
 item	lastFrameTimeNanos	last_frame_time_nanos	Method	state	AnimationState		Ref	i64	
 item	lowerBound	lower_bound	Method	animatable	Animatable		Ref	Option<T>	
+field	mode	mode	spec	ArcAnimationSpec	ArcMode
 item	mutate	mutate	Method	mutator	MutatorMutex		Ref	impl Future<Output = Fut::Output> + 'static	NAMED|SUSPEND
 param	priority	priority	MutatePriority	rust	MutatePriority::Default	0
 param	block	block	Fut	none		0	Future	0	()		1	0
@@ -1000,6 +1030,8 @@ item	renderInSharedTransitionScopeOverlay	render_in_shared_transition_scope_over
 param	modifier	modifier	Modifier	none		0
 param	z_index_in_overlay	zIndexInOverlay	f32	rust	0.0	0
 param	render_in_overlay	renderInOverlay	Rc<dyn Fn() -> bool>	rust	self.transition_active()	0	Fn	0	bool		0	0
+field	repeatMode	repeat_mode	spec	InfiniteRepeatableSpec	RepeatMode
+field	repeatMode	repeat_mode	spec	RepeatableSpec	RepeatMode
 item	repeatable	repeatable	Function	spec			None	RepeatableSpec<T>	NAMED
 param	iterations	iterations	i32	none		0
 param	animation	animation	impl DurationBasedAnimationSpec<T>	none		0
@@ -1141,7 +1173,11 @@ item	spring	spring	Function	spec			None	SpringSpec<T>	NAMED
 param	damping_ratio	dampingRatio	f32	rust	Spring::DampingRatioNoBouncy	0
 param	stiffness	stiffness	f32	rust	Spring::StiffnessMedium	0
 param	visibility_threshold	visibilityThreshold	Option<T>	rust	None	0
+field	startDelayNanos	start_delay_nanos	spec	StartDelayAnimationSpec	i64
 item	startTimeNanos	start_time_nanos	Method	state	AnimationScope		Ref	i64	
+field	stiffness	stiffness	float_spec	FloatSpringSpec	f32
+field	stiffness	stiffness	spec	SpringSpec	f32
+field	stiffness	stiffness	vectorized	VectorizedSpringSpec	f32
 item	stop	stop	Method	animatable	Animatable		Ref	impl Future<Output = ()> + 'static	SUSPEND
 item	targetContentEnter	target_content_enter	Method	animated_content	ContentTransform		Ref	EnterTransition	
 item	targetContentTransform	target_content_transform	Method	deferred_enter_exit	MutableContentTransform		Ref	()	
@@ -1247,10 +1283,12 @@ item	velocity	velocity	Method	spline_decay	FlingInfo		Ref	f32
 param	time	time	i64	none		0
 item	velocity	velocity	Method	state	AnimationScope		Ref	T	
 item	velocity	velocity	Method	state	AnimationState		Ref	T	
+field	velocityCoefficient	velocity_coefficient	spline_decay	FlingResult	f32
 item	velocityVector	velocity_vector	Method	animatable	Animatable		Ref	V	
 item	velocityVector	velocity_vector	Method	state	AnimationScope		Ref	V	
 item	velocityVector	velocity_vector	Method	state	AnimationState		Ref	V	
 item	visibilityThreshold	visibility_threshold	Method	animatable	Animatable		Ref	Option<T>	
+field	visibilityThreshold	visibility_threshold	spec	SpringSpec	Option<T>
 item	visibilityThresholdOf	visibility_threshold_of	Function	converter			None	Option<f32>	
 param	converter	converter	&TwoWayConverter<T, V>	none		0
 item	with	with	Method	enter_exit	EnterTransition		Ref	crate::ContentTransform	

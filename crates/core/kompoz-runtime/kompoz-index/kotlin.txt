@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_runtime's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_runtime
@@ -328,6 +328,8 @@ item	S_V2	S_V2	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	SaveableStateProvider	SaveableStateProvider	Method	saveable	SaveableStateHolder		Ref	()	
 param	key	key	&str	none		0
 param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	SaveableStateRegistry	new	Function	saveable	SaveableStateRegistry		None	Self	
+param	saved	restoredValues	Option<&SavedValue>	none		0
 item	Segmenting	Segmenting	Variant	timing	Part		None	Part	REACHABLE
 item	Shaping	Shaping	Variant	timing	Part		None	Part	REACHABLE
 item	Short	Short	Variant	saved_value	SerialKind		None	SerialKind	
@@ -694,6 +696,7 @@ param	parts	parts	&[(Part, u64, u32)]	none		0
 item	describeContents	describe_contents	Method	kt::android_os		Parcelable	Ref	i32	REACHABLE
 item	descriptor	descriptor	Method	saveable	Saver		Ref	SerialDescriptor	
 item	descriptor	descriptor	Function	saved_value		Saveable	None	SerialDescriptor	
+field	descriptor	descriptor	saved_value	SerialElement	fn() -> SerialDescriptor
 item	descriptor	descriptor	Method	serialization		KSerializerImpl	Ref	SerialDescriptor	
 item	descriptor	descriptor	Method	serialization	KSerializer		Ref	SerialDescriptor	
 item	deserialize	deserialize	Method	serialization		KSerializerImpl	Ref	Self::Value	
@@ -734,6 +737,7 @@ item	elementIndex	element_index	Method	saved_value	SerialDescriptor		Ref	Option<
 param	name	name	&str	none		0
 item	elementName	element_name	Method	saved_value	SerialDescriptor		Ref	&str	
 param	index	index	usize	none		0
+field	elements	elements	saved_value	SerialDescriptor	Vec<SerialElement>
 item	elvis	elvis	Function	kt::null			None	R::Out	ASYNC_TWIN|REACHABLE
 param	value	value	Option<T>	none		0
 param	otherwise	otherwise	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
@@ -785,6 +789,7 @@ item	enumeration	enumeration	Function	saved_value	SerialDescriptor		None	SerialD
 param	serial_name	serialName	impl Into<String>	none		0
 param	entries	entries	&[&str]	none		0
 item	epochSecond	epoch_second	Method	kt::java_time	Instant		Ref	i64	REACHABLE
+field	eq	eq	kt::object	KtAnyClass	fn(&dyn Any, &dyn Any) -> bool
 item	eqBy	eq_by	Function	private			None	bool	
 param	eq	eq	Option<fn(&T, &T) -> bool>	none		0	Fn	2	&T	&T	bool		0	0
 param	a	a	&T	none		0
@@ -1038,6 +1043,7 @@ item	groupValues	group_values	Method	kt::regex	MatchResult		Ref	Vec<String>	REAC
 item	groups	groups	Method	kt::regex	MatchResult		Ref	MatchGroupCollection	REACHABLE
 item	hasFrameScopes	has_frame_scopes	Method	composer::composition	Composition		Ref	bool	
 item	hasInvalidations	has_invalidations	Method	composer::composition	Composition		Ref	bool	
+field	hash	hash	kt::object	KtAnyClass	fn(&dyn Any) -> i32
 item	hashMapOf	hash_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
 param	pairs	pairs	I	none		1
 item	hashSetOf	hash_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
@@ -1071,6 +1077,7 @@ item	inWholeMinutes	in_whole_minutes	Method	kt::duration	Duration		Ref	i64	REACH
 item	inWholeNanoseconds	in_whole_nanoseconds	Method	kt::duration	Duration		Ref	i64	REACHABLE
 item	inWholeSeconds	in_whole_seconds	Method	kt::duration	Duration		Ref	i64	REACHABLE
 item	inc	inc	Method	kt::delegate		KtInc	Value	Self	REACHABLE
+field	index	index	kt::range	IndexedValue	i32
 item	index	index	Method	kt::range	IndexedValue		Ref	i32	REACHABLE
 item	indexOf	index_of	Method	kt::android_os	AndroidLocaleList		Ref	i32	REACHABLE
 param	locale	locale	JavaLocale	none		0
@@ -1193,6 +1200,7 @@ item	key	key	Method	state	MutableState		Ref	StateKey
 item	keys	keys	Method	kt::collections		KtMapExt	Ref	KtSet<Self::K>	REACHABLE
 item	keys	keys	Method	kt::mutable	MapView		Ref	SetView<K>	REACHABLE
 item	keys	keys	Method	kt::mutable	MutableMap		Ref	SetView<K>	REACHABLE
+field	kind	kind	saved_value	SerialDescriptor	SerialKind
 item	kompozitionLocalOf	kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
 param	default	default	fn() -> T	none		0	Fn	0	T		0	0
 item	kompozitionLocalOfWithPolicy	kompozition_local_of_with_policy	Function	local			None	KompozitionLocal<T>	CONST
@@ -1398,10 +1406,17 @@ item	minus	minus	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	elements	elements	&O	none		0
 item	minus	minus	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
 param	key	key	Self::K	none		0
+item	minus	minus	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
+param	elements	elements	&O	none		0
 item	minusElement	minus_element	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	element	element	Self::Item	none		0
+item	minusElement	minus_element	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
+param	element	element	Self::Item	none		0
+item	minusKeys	minus_keys	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
+param	keys	keys	&O	none		0
 item	minute	minute	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
 item	minutes	minutes	Method	kt::math		KtNumber	Value	Duration	REACHABLE
+field	monotonicMillis	monotonic_millis	clock	ClockSource	fn() -> f64
 item	monotonicNanos	monotonic_nanos	Function	clock			None	i64	REACHABLE
 item	monthValue	month_value	Method	kt::java_time	LocalDate		Ref	i32	REACHABLE
 item	monthValue	month_value	Method	kt::java_time	YearMonth		Ref	i32	REACHABLE
@@ -1445,6 +1460,7 @@ param	value	value	T	none		0
 param	policy	policy	SnapshotMutationPolicy<T>	none		0
 item	name	name	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
 item	name	name	Method	kt::reflect	KType		Ref	&'static str	REACHABLE
+field	name	name	saved_value	SerialElement	String
 item	name	name	Method	timing	Part		Value	&'static str	REACHABLE
 item	named	named	Function	private			None	C::Builder	
 param	call	call	C	none		0
@@ -1489,8 +1505,6 @@ item	new	new	Function	remember	Memoized		None	Memoized<T>
 param	value	value	T	none		0
 param	id	id	Option<u64>	none		0
 item	new	new	Function	saveable	SaveableStateHolder		None	Self	
-item	new	new	Function	saveable	SaveableStateRegistry		None	Self	
-param	saved	saved	Option<&SavedValue>	none		0
 item	new	new	Function	saveable	Saver		None	Self	
 param	save	save	impl Fn(&T) -> SavedValue + 'static	none		0	Fn	1	&T	SavedValue		0	0
 param	restore	restore	impl Fn(&SavedValue) -> Option<T> + 'static	none		0	Fn	1	&SavedValue	Option<T>		0	0
@@ -1542,6 +1556,7 @@ param	value	value	Option<T>	none		0
 item	notifyChanges	notify_changes	Method	state_observer	SnapshotStateObserver		Ref	()	
 param	changes	changes	&[StateKey]	none		0
 item	now	now	Function	clock	Instant		None	Instant	REACHABLE
+field	nullable	nullable	saved_value	SerialDescriptor	bool
 item	nullable	nullable	Method	saved_value	SerialDescriptor		Value	SerialDescriptor	
 item	observeReads	observe_reads	Function	read			None	R	
 param	observer	observer	Rc<dyn Fn(StateKey)>	none		0	Fn	1	StateKey	()		0	0
@@ -1590,6 +1605,7 @@ item	onReuse	on_reuse	Method	composer		Node	Ref	()
 item	openEnd	open_end	Function	kt::range	KtProgression		None	KtProgression<T>	REACHABLE
 param	start	start	T	none		0
 param	end_exclusive	endExclusive	T	none		0
+field	optional	optional	saved_value	SerialElement	bool
 item	options	options	Method	kt::regex	Regex		Ref	Vec<RegexOption>	REACHABLE
 item	or	or	Method	private		ArgOr	Value	T	
 param	default	default	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
@@ -1629,10 +1645,18 @@ item	plus	plus	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	elements	elements	&O	none		0
 item	plus	plus	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
 param	pair	pair	(Self::K, Self::V)	none		0
+item	plus	plus	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
+param	elements	elements	&O	none		0
 item	plusDays	plus_days	Method	kt::java_time	LocalDate		Ref	LocalDate	REACHABLE
 param	days	days	i64	none		0
 item	plusElement	plus_element	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	element	element	Self::Item	none		0
+item	plusElement	plus_element	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
+param	element	element	Self::Item	none		0
+item	plusMap	plus_map	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
+param	map	map	&O	none		0
+item	plusPairs	plus_pairs	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
+param	pairs	pairs	&O	none		0
 item	postDec	post_dec	Function	kt::delegate			None	D::Value	REACHABLE
 param	delegate	delegate	&D	none		0
 item	postInc	post_inc	Function	kt::delegate			None	D::Value	REACHABLE
@@ -1678,9 +1702,11 @@ item	putAll	put_all	Method	kt::collections	KtMap		RefMut	()	REACHABLE
 param	entries	entries	impl IntoIterator<Item = (K, V)>	none		0
 item	putAll	put_all	Method	kt::mutable	MutableMap		Ref	()	REACHABLE
 param	entries	from	impl IntoIterator<Item = (K, V)>	none		0
+field	qualified	qualified	kt::object	KtClassNames	Option<&'static str>
 item	range	range	Function	kt::range	KtProgression		None	KtProgression<T>	REACHABLE
 param	first	first	T	none		0
 param	last	last	T	none		0
+field	range	range	kt::regex	MatchGroup	KtProgression<i32>
 item	range	range	Method	kt::regex	MatchResult		Ref	KtProgression<i32>	REACHABLE
 item	rangeTo	range_to	Function	kt::range			None	KtProgression<T>	REACHABLE
 param	start	start	T	none		0
@@ -1701,6 +1727,7 @@ item	readText	read_text	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
 item	readValue	read_value	Method	kt::android_os	Parcel		Ref	SavedValue	REACHABLE
 item	recompose	recompose	Method	composer::composition	Composition		Ref	bool	
 param	frame_time_nanos	frameTimeNanos	i64	none		0
+field	recompositions	recompositions	composer	RecompositionStats	u64
 item	recordRead	record_read	Function	read			None	()	
 param	key	key	StateKey	none		0
 item	recycle	recycle	Method	kt::android_os	Parcel		Ref	()	REACHABLE
@@ -1866,6 +1893,7 @@ item	run	run	Function	kt::null			None	R	ASYNC_TWIN|REACHABLE
 param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
 item	run	run	Method	kt::null		KtScope	Value	R	ASYNC_TWIN|REACHABLE
 param	block	block	impl FnOnce(&mut Self) -> R	none		0	FnOnce	1	&mut Self	R		0	0
+field	rustName	rust_name	kt::object	KtRuntimeClass	&'static str
 item	safe	safe	Function	kt::null			None	Option<R>	ASYNC_TWIN|REACHABLE
 param	value	value	Option<T>	none		0
 param	f	f	impl FnOnce(T) -> R	none		0	FnOnce	1	T	R		0	0
@@ -1901,11 +1929,14 @@ param	value	value	&T	none		0
 item	saver	saver	Method	serialization	KSerializer		Ref	Saver<T>	
 item	scoped	scoped	Function	remember			None	()	
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+field	scopesRun	scopes_run	composer	RecompositionStats	u64
+field	scopesSkipped	scopes_skipped	composer	RecompositionStats	u64
 item	script	script	Method	kt::java_util	JavaLocale		Ref	String	REACHABLE
 item	second	second	Method	kt::collections		KtPair	Ref	Self::B	REACHABLE
 item	second	second	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
 item	seconds	seconds	Method	kt::math		KtNumber	Value	Duration	REACHABLE
 item	sendApplyNotifications	send_apply_notifications	Function	snapshot	Snapshot		None	()	
+field	serialName	serial_name	saved_value	SerialDescriptor	String
 item	serialize	serialize	Method	serialization		KSerializerImpl	Ref	()	
 param	encoder	encoder	&Encoder	none		0
 param	value	value	&Self::Value	none		0
@@ -2023,6 +2054,7 @@ param	random	random	&Random	none		0
 item	sign	sign	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
 item	sign	sign	Method	kt::math		KtFloat	Value	Self	REACHABLE
+field	simple	simple	kt::object	KtClassNames	Option<&'static str>
 item	simpleRustName	simple_rust_name	Method	kt::object	KtRuntimeClass		Ref	&'static str	REACHABLE
 item	sin	sin	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
@@ -2234,8 +2266,10 @@ item	truncate	truncate	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
 item	tryWith	try_with	Method	local_key	LocalKey		Ref	Result<R, AccessError>	
 param	f	f	impl FnOnce(&T) -> R	none		0	FnOnce	1	&T	R		0	0
+field	typeId	type_id	kt::object	KtRuntimeClass	std::any::TypeId
 item	typeId	type_id	Method	kt::reflect	KType		Ref	TypeId	REACHABLE
 item	typeOf	type_of	Function	kt::reflect			None	KType	REACHABLE|TURBOFISH
+field	unixMillis	unix_millis	clock	ClockSource	fn() -> f64
 item	unixTime	unix_time	Function	clock			None	UnixTime	REACHABLE
 item	unregister	unregister	Method	saveable	SaveableStateRegistryEntry		Value	()	
 item	until	until	Function	kt::range			None	KtProgression<T>	REACHABLE
@@ -2259,7 +2293,9 @@ item	value	value	Method	kt::collections		KtMapEntry	Ref	Self::V	REACHABLE
 item	value	value	Method	kt::delegate	KtLazy		Ref	T	REACHABLE
 item	value	value	Method	kt::java_time	DayOfWeek		Ref	i32	REACHABLE
 item	value	value	Method	kt::mutable	MutableEntry		Ref	V	REACHABLE
+field	value	value	kt::range	IndexedValue	T
 item	value	value	Method	kt::range	IndexedValue		Ref	T	REACHABLE
+field	value	value	kt::regex	MatchGroup	String
 item	value	value	Method	kt::regex	MatchResult		Ref	String	REACHABLE
 item	value	value	Method	kt::regex	RegexOption		Value	i32	REACHABLE
 item	value	value	Method	remember	Memoized		Ref	&T	
@@ -2344,6 +2380,7 @@ item	withoutReadObservation	without_read_observation	Function	read			None	R
 param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
 item	withoutReadObservation	without_read_observation	Function	snapshot	Snapshot		None	R	
 param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+field	write	write	kt::object	KtAnyClass	fn(&dyn Any, &mut String)
 item	writeBoolean	write_boolean	Method	kt::android_os	Parcel		Ref	()	REACHABLE
 param	value	value	bool	none		0
 item	writeByte	write_byte	Method	kt::android_os	Parcel		Ref	()	REACHABLE
@@ -2388,6 +2425,7 @@ deref	KtMapExt	KtMapLike
 deref	KtMutableDelegate	KtDelegate
 deref	KtMutableList	KtIterable
 deref	KtObject	KtClassOf
+deref	KtSetExt	KtIterable
 deref	KtShared	Saveable
 deref	KtStep	KtRangeBound
 deref	KtThreadBound	T
@@ -2589,6 +2627,7 @@ fn-bounds	kt::collections		min_of	1	R	PartialOrd
 fn-bounds	kt::math		min_of	1	T	PartialOrd
 fn-bounds	kt::collections		min_of_or_null	1	R	PartialOrd
 fn-bounds	kt::collections		minus	1	O	KtIterable<Item = Self::Item>
+fn-bounds	kt::collections		minus_keys	1	O	KtIterable<Item = Self::K>
 fn-bounds	collections		mutable_confined_state_list_of	1	T	Clone
 fn-bounds	collections		mutable_confined_state_map_of	2	K	Ord + Clone	V	Clone
 fn-bounds	state		mutable_confined_state_of	1	T	PartialEq + Clone
@@ -2608,6 +2647,8 @@ fn-bounds	kt::range		ordered_contains	1	T	PartialOrd
 fn-bounds	kt::range		ordered_is_empty	1	T	PartialOrd
 fn-bounds	local	KompozitionLocalContext	peek	1	T	Clone
 fn-bounds	kt::collections		plus	1	O	KtIterable<Item = Self::Item>
+fn-bounds	kt::collections		plus_map	1	O	KtMapLike<K = Self::K, V = Self::V>
+fn-bounds	kt::collections		plus_pairs	1	O	KtIterable<Item = (Self::K, Self::V)>
 fn-bounds	kt::delegate		post_dec	1	D	KtMutableDelegate
 fn-bounds	kt::delegate		post_inc	1	D	KtMutableDelegate
 fn-bounds	kt::math		pow	1	F	KtFloat

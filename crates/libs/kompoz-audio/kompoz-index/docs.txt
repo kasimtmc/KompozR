@@ -60,11 +60,13 @@ doc	format	AudioFormat	encoding	The encoding (`ENCODING_*`).
 doc	attributes	AudioAttributes	flags	Its flags (`FLAG_*`).
 doc	track	AudioTrack	flush	Drops what was written and not played (a paused or stopped track's; nothing while playing). The playback head starts again at 0.
 doc	track	AudioTrack	format	The format it plays (the device's rate where its format said none).
+doc	track	AudioTimestamp	frame_position	The frame heard, counted as the playback head is.
 doc	format	AudioFormat	frame_size_in_bytes	The bytes of a frame (a sample of each channel); 1 for an encoding that isn't PCM.
 doc	track	AudioTrack	get_min_buffer_size	The least buffer, in bytes, a streaming track of this format works with (two of the device's 10 ms periods); `ERROR_BAD_VALUE` for a format it can't play. `channelConfig` is a `CHANNEL_OUT_*` mask.
 param	channelConfig	is a `CHANNEL_OUT_*` mask
 doc	track	AudioTrack	get_timestamp	The frame being heard now and when (from the device's latency); false before anything played.
 doc	format	AudioFormat	is_encoding_linear_pcm	Whether `encoding` is linear PCM (one KompozR plays).
+doc	track	AudioTimestamp	nano_time	When it was heard, in the monotonic clock's nanoseconds (Kotlin's `System.nanoTime()`).
 doc	track	AudioTrack	pause	Stops playing, keeping what is written (played again from there by `play`).
 doc	track	AudioTrack	performance_mode	`PERFORMANCE_MODE_*`.
 doc	track	AudioTrack	play	Starts playing what is written (and what will be). Nothing once released.

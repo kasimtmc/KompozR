@@ -1147,6 +1147,12 @@ pub(crate) fn members_of(owner: &str, kotlin: &str) -> impl Iterator<Item = &'st
                 && (i.owner == o || (i.owner.is_empty() && i.via.starts_with(o)))
         }));
     }
+    // ((stage 20) a public field is no property where its type has a getter of the name: the getter is)
+    let getter =
+        |f: &Item| found.iter().any(|g| !g.has(index::flags::FIELD) && g.owner == f.owner && g.params.is_empty());
+    let shadowed: Vec<bool> = found.iter().map(|f| f.has(index::flags::FIELD) && getter(f)).collect();
+    let mut keep = shadowed.into_iter().map(|s| !s);
+    found.retain(|_| keep.next().unwrap_or(true));
     found.into_iter()
 }
 
