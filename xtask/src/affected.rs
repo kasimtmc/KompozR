@@ -424,6 +424,8 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Packages(Android, ANDROID_APPS),
             // (the budgets' APKs: the counter's, with Gradle and without)
             Covers::Packages(Android, &["counter"]),
+            // (the Android modules' host tests, `android unit-tests`, run with them: a module's Kotlin, its tests
+            // included, is its package's, which carries Android code)
         ],
     },
     // (the android job's APKs on the emulator, the showcase's headless program for x86_64, xtask driving it)
