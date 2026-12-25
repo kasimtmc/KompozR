@@ -1384,8 +1384,9 @@ Android telefon).
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
   çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi.
-- VS Code: eklenti birim testleriyle sınanır; renklendirmesi ve tamamlaması çalışan bir VS Code'da kullanıldı
-  (2026-12-25), bildirimleri orada görülmedi.
+- VS Code: eklenti birim testleriyle sınanır; renklendirmesi, tamamlaması (paylaşılan adlar paketleriyle,
+  eklenen içe aktarmalar) ve hızlı düzeltmeleri çalışan bir VS Code'da kullanıldı (2026-12-25); bildirimleri orada
+  görülmedi.
 - Kate: `.kr` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
 - kompoz-lsp: (aşama 20) tamamlama, yazılana en iyi uyan 150 öğeyi verir ve daha çok yazıldıkça düzenleyicinin
   yeniden sormasını ister (`isIncomplete`). Ön yüklemenin, kendi adında bir işlevi ya da kurucusu olmayan türlerini

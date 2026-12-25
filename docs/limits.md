@@ -1314,8 +1314,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
   its notifications and preview pane have not been seen in a running IDE.
-- VS Code: the extension is tested with its unit tests; its highlighting and completion were used in a running
-  VS Code (2026-12-25), its notifications have not been seen there.
+- VS Code: the extension is tested with its unit tests; its highlighting, completion (shared names with their
+  packages, imports added) and quick fixes were used in a running VS Code (2026-12-25); its notifications have not
+  been seen there.
 - Kate: the routing of `.kr` files to the KompozR highlighting has not been verified in a running Kate.
 - kompoz-lsp: (stage 20) completion gives the 150 best matches of what is typed and has the editor ask again as
   more is typed (`isIncomplete`). It doesn't offer the prelude's types that have no function or constructor of
