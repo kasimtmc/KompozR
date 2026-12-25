@@ -48,9 +48,9 @@ pub fn join_with(sep: &str, words: Vec<String>) -> String {
 
 Rust'ın dilim aldığı yere (`&[String]`) verilen bir Kotlin `List`'i, öğeleridir; değişebilir bir listenin ya da bir fonksiyonun `List` parametresinin öğeleri o anki halleriyle verilir. Rust'ın herhangi bir yinelenebilir olarak aldığı bir `vararg` (`FileKitType.File(vararg extensions: String)` gibi, `S: Into<String>` ile `impl IntoIterator<Item = S>`) listeyi olduğu gibi alır (`FileKitType.File(listOf("png"))`); hiçbir şey verilmezse öğelerinin dönüştüğü türden boş bir listedir.
 
-Paketin `KotlinProperties` türeten ve bütün alanları görünür olan bir `pub` yapısı, orada bir Kotlin data class'ıdır. `DeviceSettings(clipboard = true, batteryAlerts = false)` onu alanlarını adlarıyla (ya da sırasıyla) vererek kurar; verilmeyen alanlar yapının `Default`'undan gelir (türetilmiş olsun, paketin herhangi bir yerinde elle yazılmış olsun); `Default`'u yoksa hata eksik alanları sayar. `saved.copy(clipboard = false)`, o alanları değişmiş bir kopyadır. Alanları özellikleridir; `#[kotlin(set)]` (bir alanda, ya da hepsi için yapının üstünde) onları yazılabilir yapar.
+Paketin `KotlinProperties` türeten ve bütün alanları görünür olan bir `pub` yapısı, orada bir Kotlin `data class`'ıdır. `DeviceSettings(clipboard = true, batteryAlerts = false)` onu alanlarını adlarıyla (ya da sırasıyla) vererek kurar; verilmeyen alanlar yapının `Default`'undan gelir (türetilmiş olsun, paketin herhangi bir yerinde elle yazılmış olsun); `Default`'u yoksa hata eksik alanları sayar. `saved.copy(clipboard = false)`, o alanları değişmiş bir kopyadır. Alanları özellikleridir; `#[kotlin(set)]` (bir alanda, ya da hepsi için yapının üstünde) onları yazılabilir yapar.
 
-Değerleri, bir data class'ınkiler gibi Rust'ın değerleridir: `val changed = saved`, `saved`'in bir kopyasıdır ve `#[kotlin(set)]` bir alanda `changed.clipboard = false` yalnızca o kopyayı değiştirir (çeviri böyle bir `val`'ı `let mut` yapar). Sınıfın paylaşılan bir nesne olduğu Kotlin'de `saved` da değişirdi; `saved`'in tuttuğunu değiştirmek için onu `var` yapıp yeniden atayın (`saved = saved.copy(clipboard = false)`).
+Değerleri, bir `data class`'ınkiler gibi Rust'ın değerleridir: `val changed = saved`, `saved`'in bir kopyasıdır ve `#[kotlin(set)]` bir alanda `changed.clipboard = false` yalnızca o kopyayı değiştirir (çeviri böyle bir `val`'ı `let mut` yapar). Sınıfın paylaşılan bir nesne olduğu Kotlin'de `saved` da değişirdi; `saved`'in tuttuğunu değiştirmek için onu `var` yapıp yeniden atayın (`saved = saved.copy(clipboard = false)`).
 
 ## Neler çevrilir
 
@@ -66,7 +66,7 @@ Bir Kotlin programının parçalarının Rust'taki karşılıkları:
 | `Modifier.fillMaxSize()`, `16.dp` | `Modifier.fill_max_size()`, `16.dp()` |
 | bir lambda `{ … }`, `{ x = it }`, `onClick = { n++ }` | lambda alan bir parametrede aynısı: `{ … }`, `{ x = it }`, `on_click = n += 1`; başka yerde bir kapanış (2. bölüm) |
 | `data class` | `Clone`, `PartialEq`, `Debug` ve `copy` ile bir yapı |
-| nesneler ve data class'lardan bir `sealed interface` | bir özellik (trait) ve her durum için bir yapı (elle yazarken bir enum) |
+| nesneler ve `data class`'lardan bir `sealed interface` | bir özellik (trait) ve her durum için bir yapı (elle yazarken bir enum) |
 | `fun List<T>.f()` (uzantı) | tür için uygulanmış bir özellik (trait) |
 | `class VM : ViewModel()` | `ViewModel`'i uygulayan bir yapı |
 | `suspend fun`, `launch { }` | `async fn`, `scope.launch({ … })` |
@@ -80,7 +80,7 @@ Kotlin'in kendi türlerindeki değişkenlik geçerlidir: bir `List<Dog>` bir `Li
 
 Rust'ın tamsayıları Kotlin'de kendi türlerini korur; Rust'tan Kotlin'e ve geri, her bit korunur: `i32` `Int`, `i64` `Long`, `u8` `UByte`, `u16` `UShort`, `u32` `UInt`, `u64` `ULong`, `i8` `Byte`, `i16` `Short` olur; API'nin `usize` ve `isize` sıra numaraları ve sayıları Compose'un `Int`'leridir (`lineCount`, bir metnin `length`'i), `i128` ve `u128` ise Rust'taki türleriyle kalır. Bir Rust özelliğinden ya da yönteminden okunup bir Rust parametresine geri verilen değer aynı değerdir (`u64::MAX` olan bir `u64` kimlik `u64::MAX` olarak döner). Bir tamsayı başka bir tamsayı türüyle karşılaştığında olduğu gibi yalnızca hiçbir şey yitirilmeyen yerde dönüştürülür: `Long` beklenen yere verilen bir `UInt`, bir `Int` işlemindeki bir `UByte`; aynı genişlikteki iki tür arasında da (`ULong` ile `Long`, `UInt` ile `Int`: bir ARGB rengin `Int`'i) Kotlin'in `toLong()` ve `toULong()`'u gibi her bit korunur. Her değerin sığmadığı yerde (`Int` beklenen yerde bir `usize`, bir `u8` ya da `usize` parametresine verilen bir `Int`) değer denetlenir: sığmayan bir değer Kotlin'in `ArithmeticException`'ını fırlatır, asla daha az bite kırpılmaz; bir `Int` sabiti verildiği yerin türünü alır, sığmazsa bunu rustc söyler. Türleri farklı iki tamsayı değerleriyle karşılaştırılır (bir `usize` ile bir `Int`). `UInt` ve `ULong`, Kotlin'deki gibi aritmetikte `Int` ve `Long` ile karışmaz: `1u` yazın ya da dönüştürün (`id.toLong()`). Kotlin'in kendi dönüştürmeleri (`toInt()`, `toUByte()`, `toULong()`) Kotlin'dekiler gibi kırpar: onları yazmak bunu istemektir.
 
-Aynı küçük program iki yazımla; bir data class, bir sealed interface ve bir uzantı işleviyle:
+Aynı küçük program iki yazımla; bir `data class`, bir `sealed interface` ve bir uzantı işleviyle:
 
 <!-- example: kr/kotlin_syntax/tasks.kr -->
 ```kotlin

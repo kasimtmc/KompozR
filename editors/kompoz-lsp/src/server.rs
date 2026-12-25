@@ -722,6 +722,16 @@ impl Server {
     // ---- Requests about a document ---------------------------------------------------------------------------
 
     fn document_request(&mut self, m: Json, method: &str, is_request: bool) {
+        // (a completion item names no document: the server's own, marked in its data, is whole already — it is
+        // answered as it is; any other is rust-analyzer's, which made it)
+        if method == "completionItem/resolve" {
+            if m["params"]["data"]["kompoz"].as_bool() == Some(true) {
+                self.respond(&m["id"], m["params"].clone());
+            } else {
+                self.forward_request(m, "");
+            }
+            return;
+        }
         let uri = m["params"]["textDocument"]["uri"].str().to_string();
         let Some(doc) = self.docs.get(&uri) else {
             // (not open: rust-analyzer's, as it is)
@@ -740,11 +750,7 @@ impl Server {
         }
         let id = m["id"].clone();
         let (lang, kotlin) = (doc.lang, doc.has_kotlin());
-        if lang == Lang::Other || method == "completionItem/resolve" {
-            if method == "completionItem/resolve" && m["params"]["data"]["kompoz"].as_bool() == Some(true) {
-                self.respond(&id, m["params"].clone());
-                return;
-            }
+        if lang == Lang::Other {
             self.forward_request(m, &uri);
             return;
         }

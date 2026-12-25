@@ -95,6 +95,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   clipboard. `Platform::set_clip_entry_from_another_app` is what a platform with a clipboard of its own
   implements; the others refuse, so with a window each command is an error in the log and the system's clipboard
   is never written.
+- kompoz-lsp: an error that rustc and rust-analyzer both tell at one place (a mismatched type, which rust-analyzer
+  1.101 finds by itself) is shown once, as rustc tells it; it was listed twice.
 
 ### No test waits forever; every CI job has a time limit (stage 20)
 
@@ -1229,6 +1231,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (tasks in the terminal; `kompozr.tool.path`), RustRover's and CLion's Tools, KompozR actions (the Run tool window;
   adding downloads prebuilt parts only when the user says so), and Kate's external tools that `kompoz-lsp --kate`
   installs (New App, Add Library and Remove Library from the selected text, Doctor, Package).
+
+### The language server: warnings, Kotlin's signatures, ranked completion, `--check` (stage 20)
+
+- kompoz-lsp puts rustc's warnings on the Kotlin's own lines as it does its errors (a deprecated name, an unused
+  value), in the editors and on the command line.
+- Signatures are written as Kotlin declares them — `fun Text(text: String, modifier: Modifier = Modifier, …)`, with
+  Kotlin's types and defaults where the API index has Rust's (`impl Into<String>`, `Option<Rc<dyn Fn()>>`,
+  `Color::Unspecified`) — in hovers and completion details, and in signature help, which is new: the parameters of
+  the call being written, the current one marked.
+- Completion is ranked by relevance: a name that starts with what is typed before one whose humps match it (`fMS`
+  gives `fillMaxSize`, `LC` `LazyColumn`), composables first where one can be called, then by where a name comes
+  from (locals, the crate's own Kotlin and Rust, the libraries the package depends on, the others; a library the
+  app doesn't have is last and named). The list is cut to its best 150 with `isIncomplete`, so the editor asks
+  again as more is typed (it was the first 400).
+- Each package of a workspace is checked in a target directory of its own shadow project (the first package's was
+  used for all), honouring `CARGO_TARGET_DIR` and cargo's configuration.
+- `kompoz-lsp --check [-p NAME | DIR] [-- cargo's arguments]` runs a package's `cargo check` and prints rustc's
+  errors and warnings at the Kotlin's lines, rustc's way, the Rust place as a note; it exits with 1 when there were
+  errors. `kompoz check` and `cargo xtask check` run it.
+
+### The guide: pixels and dp; how typed text arrives (stage 20, docs)
+
+- Two new parts of the guide, in English and Turkish, with examples CI compiles and runs: "Pixels and dp" (Layout)
+  and "How typed text arrives" (Text and input: key events, and a text input session of one's own).
+- What their examples needed: the prelude has `LocalTextInputService`, `TextInputService`, `TextInputSession`,
+  `ImeOptions`, `TextEditState` and `PointerInputScope`; a `TextInputSession` is clonable (a handle, as Kotlin's
+  reference). Kotlin's syntax: `TextEditState()`, `ImeOptions()`, `EditProcessor()`, `Int.toChar()`.
 
 ### The stable API: the MSRV, the API-break check, the manifest standard, third parties' libraries (stage 20)
 

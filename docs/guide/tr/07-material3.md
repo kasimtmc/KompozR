@@ -184,7 +184,7 @@ pub fn ThemedButton() {
 
 ## KompozR'ın kendi hareketli bileşenleri
 
-`kompoz-motion`, Compose'un değil KompozR'ın kendi hareketli bileşenlerini ekler. Kotlin onları kendi paketlerinden, `dev.kompozr.motion`'dan içe aktarır; Rust'ta prelude'dadırlar. Temanın renkleriyle çizilirler. Sistemin animasyonları kapalıyken (Android'in animasyon süresi ölçeği 0 iken) her biri dinlenme duruşunda durur.
+`kompoz-motion`, Compose'un değil KompozR'ın kendi hareketli bileşenlerini ekler. Kotlin onları kendi paketlerinden, `dev.kompozr.motion`'dan içe aktarır; Rust'ta ön yüklemededirler. Temanın renkleriyle çizilirler. Sistemin animasyonları kapalıyken (Android'in animasyon süresi ölçeği 0 iken) her biri dinlenme duruşunda durur.
 
 - İlerleme göstergeleri: `StripedLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `PulsingLinearProgressIndicator`, `GradientCircularProgressIndicator` ve `DotsProgressIndicator`. Her biri `progress = { … }` ile belirli, onsuz belirsizdir (Rust: `Indeterminate…`). Varsayılanları `MotionIndicatorDefaults`'tadır.
 - `thumb` yuvası için slider imleçleri: `SunThumb` (ışınlı bir daire: ışınların sayısı, uzunluğu ve kalınlığı; `SunRayMotion` onları döndürür, nabız gibi uzatıp kısaltır ya da ikisini birden yapar), `HaloThumb` ve `MorphThumb` (basılı tutulunca biçim değiştiren bir Material şekli). Her biri basılıyken ya da sürüklenirken büyür.
