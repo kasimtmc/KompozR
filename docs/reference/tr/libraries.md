@@ -59,9 +59,28 @@ kompoz = { version = "0.4", features = ["material3", "test"] }
 
 Uygulamalar KompozR'ı Kotlin sözdizimiyle de yazar (`kompoz_file!`, `kompoz! { … }`). Kotlin ön ucunun bir kütüphane hakkında bildiği, paketin içinde manifestin yanında gönderilen **dizin parçalarıdır**: `kompoz-index/kotlin.txt` (ögeleri, Kotlin adları, parametreleri ve varsayılanları) ve `kompoz-index/macros.txt` (makroların yeniden yazdıkları). Ön uç bunları derlerken uygulamanın bağımlılıklarında bulur.
 
-- Kotlin paketi kendi ters alan adınızdır (`com.example.calendar`); asla `androidx.*` ya da `dev.kompozr.*` değil (KompozR'ın eski kökü `plyg.kompozr.*` de değil: onun içe aktarımları, sonraki bir sürüm kaldırana dek `dev.kompozr`'unkiler gibi çevrilir).
+- **Kotlin paketini `kotlin.txt` içinde bildirin.** `crate` satırından sonra tek bir kayıt (alanları, her kayıtta olduğu gibi, sekmeyle ayrılır): `kotlin-package`, paket ve paketin ait olduğu Rust modülü; crate'in kendi paketi için modül boş bırakılır. Bir modül kendi başına bir paket olabilir: modülün yoluyla (`month`, `month::grid`) bir kayıt daha. Kaydı olmayan bir modül, üstündeki en yakın paketin altında Rust yoluyla içe aktarılır (`com.example.calendar.month.grid`).
+
+  ```text
+  kompoz-kotlin-index 1.1
+  crate	calendar_kompoz
+  kotlin-package	com.example.calendar
+  kotlin-package	com.example.calendar.month	month
+  ```
+
+  Kendi başına paket olan bir modüldeki ad o paketindir (`import com.example.calendar.month.MonthHeader`), crate'in paketinin değil.
+- **Paket sizindir.** Kendi ters alan adınız, küçük harfle, en az iki ad (`com.example.calendar`). Asla `dev.kompozr.*` (KompozR'ın eski kökü `plyg.kompozr.*` de değil), `androidx.*`, `kotlin.*`, `kotlinx.*`, `java.*`, `javax.*` ya da `android.*` değil: derleme, bunlardan birini sahiplenen parçayı satırını söyleyerek reddeder. Her paket bir kez, her modül bir kez. Bir uygulamanın iki kütüphanesi aynı paketi bildirirse ya da aynı tam nitelikli ada sahipse bu, ikisini de adıyla söyleyen bir derleme hatasıdır.
+- **Her adın nerede olduğunu söyleyin.** Bir uygulamanın tek başına yazabildiği her adın bir `package` kaydı ve ona bir yolun ulaştığı açık modülü söyleyen bir `outside` kaydı vardır (crate'in kökü için boş): adlarınız KompozR'ın `prelude`'unda değildir; üretilen Rust onları yollarıyla anar (`::calendar_kompoz::month::MonthHeader`), uygulama da crate'inize kendi adıyla bağımlıdır.
+- **Uygulamanın eline geçen.** KompozR'ın kendi paketlerinde olan her şey:
+  - `import com.example.calendar.Calendar` ve `import com.example.calendar.*`, denetlenerek: pakette olmayan bir ad, onu içeren içe aktarımı söyleyen bir hatadır.
+  - Yalnızca sizin kütüphanenizde olan bir ad, KompozR'ınkiler gibi, içe aktarım istemez.
+  - KompozR'da da olan bir ad (`Badge`) tek başına yazıldığında KompozR'ınki olarak kalır; onu içe aktaran dosyada sizinkidir (`import com.example.calendar.Badge`). İkisi de `prelude`'da değilse tek başına ad, iki içe aktarımı da sayan bir hatadır.
+  - Çalışma alanının, kütüphanenize bağımlı olmayan bir crate'inde hata neyin ekleneceğini söyler: "`Calendar` needs the `calendar-kompoz` library".
+  - kompoz-lsp adlarınızı yanında paketiyle tamamlar ve içe aktarımı ekler, hızlı düzeltme olarak "Import com.example.calendar.Calendar" önerir, üzerine gelindiğinde içe aktarımı gösterir.
+- **Biçimin bir sürümü var.** İlk satır onu söyler (`kompoz-kotlin-index 1.1`; `1`, 1.0'dır: KompozR 0.4.0'ınki, `kotlin-package` olmadan). Daha yeni bir küçük sürüm yeni kayıt türleri ekler: daha eski bir KompozR parçanızı okur, o kayıtları dışarıda bırakır. Daha yeni bir büyük sürüm okunmaz: hata KompozR'ı güncellemeyi söyler.
+- **Denetleyin.** `kompoz index check` (`kompoz` aracı, kütüphanenizin klasöründe) parçayı KompozR'ın CI'ının kendisininkileri denetlediği gibi denetler: biçim, her kayıt, paket kuralları ve her adın `package` ile `outside` kayıtları.
 - `kompoz-index/` klasörünü crate ile gönderin (`[package]` içindeki daraltılmış bir `include` onu da saymalı).
-- KompozR kendi crate'lerinin parçalarını `cargo xtask kotlin-index` ile yazar. `kompoz` aracı henüz üçüncü bir tarafınkini yazmıyor (Kotlin paketi manifestten alınarak `kompoz index` olarak planlandı): o zamana dek üçüncü bir tarafın kütüphanesi Rust sözdiziminden çağrılır, bir Kotlin dosyası onu bir Rust bloğuyla anar. [Bilinen sınırlar](../../limits.tr.md) durumun nerede olduğunu söyler.
+- KompozR kendi crate'lerinin parçalarını kaynaklarından yazar (`cargo xtask kotlin-index`); kendi crate'leri paket bildirmez, onlarınki kural gereği `dev.kompozr.<crate>`'tir. `kompoz` aracı üçüncü bir tarafın parçasını henüz kaynaklarından yazmıyor: kayıtları siz yazarsınız ([biçim](https://github.com/kasimtmc/KompozR/blob/main/crates/core/kompoz-api-index/src/lib.rs); KompozR'ın kendi test kütüphanesi küçük bir örnektir, `crates/core/kompoz/tests/third-party/example-charts`).
 
 ## Platform parçaları
 

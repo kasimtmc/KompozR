@@ -1378,8 +1378,11 @@ fn api_names(importer: &Importer, items: &mut Items) {
                 // (beside the label where the editor shows it there; else the detail's sentence says it)
                 let mark = if items.label_details { format!("needs {}", lib.library) } else { String::new() };
                 let from = From { package: &package, mark: &mark, nth: n + 1 };
-                let enable = (lib.feature != "-")
-                    .then(|| format!("Enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature));
+                // (how to have it: the umbrella's feature, or — another library of the build — the dependency)
+                let enable = index::needs_note(lib).map(|note| {
+                    let mut said = note.chars();
+                    said.next().map(|c| c.to_uppercase().chain(said).collect::<String>()).unwrap_or_default()
+                });
                 items.add_from(name, kind, &index::needs(name, lib), enable, "6", Some(from));
                 continue;
             }
@@ -1796,6 +1799,157 @@ mod tests {
                 ("message", "cannot find function `Image` in this scope".into()),
             ]);
             assert!(fixes(&imported, 4, &[d]).is_empty());
+        });
+    }
+
+    /// (stage 20) An index with a library that isn't KompozR's own, example-charts (`present`: among the package's
+    /// libraries; else one of the build the package doesn't depend on): its package `com.example.charts`, its module
+    /// `axis` a package of its own; `Badge` Material 3's too (the prelude's), `LineChart` Vico's too (outside the
+    /// prelude in both).
+    fn third_party(present: bool) -> &'static index::Index {
+        let charts = "kompoz-kotlin-index 1.1\ncrate\texample_charts\n\
+             kotlin-package\tcom.example.charts\t\nkotlin-package\tcom.example.charts.axis\taxis\n\
+             item\tAxisStyle\tAxisStyle\tFunction\taxis\t\t\tNone\tAxisStyle\tNAMED|REACHABLE\n\
+             param\tticks\tticks\ti32\trust\t5\t0\n\
+             item\tBadge\tBadge\tFunction\tchart\t\t\tNone\t()\tKOMPOZABLE|NAMED\n\
+             param\tcount\tcount\ti32\tnone\t\t0\n\
+             item\tLineChart\tLineChart\tFunction\tchart\t\t\tNone\t()\tKOMPOZABLE|NAMED\n\
+             param\tpoints\tpoints\tVec<f32>\tnone\t\t0\n\
+             package\tAxisStyle\npackage\tBadge\npackage\tLineChart\n\
+             outside\tAxisStyle\taxis\noutside\tBadge\t\noutside\tLineChart\t\n";
+        let mut ix = index::Index::default();
+        ix.add_library(
+            "kompoz-kotlin-index 1.1\ncrate\tkompoz_material3\n\
+             item\tBadge\tBadge\tFunction\tbadge\t\t\tNone\t()\tKOMPOZABLE|NAMED\npackage\tBadge\n",
+            "kompoz-material3",
+        )
+        .unwrap();
+        ix.add_library(
+            "kompoz-kotlin-index 1.1\ncrate\tkompoz_vico\npackage\tLineChart\noutside\tLineChart\tchart\n",
+            "kompoz-vico",
+        )
+        .unwrap();
+        ix.add_umbrella(
+            "kompoz-umbrella-index 1\ncrate\tkompoz\n\
+             library\tkompoz_material3\tmaterial3\tmaterial3\t1\nlibrary\tkompoz_vico\tvico\tvico\t1\n",
+        )
+        .unwrap();
+        if present {
+            ix.add_library(charts, "example-charts").unwrap();
+        } else {
+            ix.add_absent(charts, "example-charts").unwrap();
+        }
+        ix.settle();
+        assert!(ix.errors.is_empty(), "{:?}", ix.errors);
+        Box::leak(Box::new(ix))
+    }
+
+    /// (stage 20) A library's names that isn't KompozR's own, by the package its index fragment declares: completed
+    /// with that package beside them and its import added, as KompozR's own are; a name KompozR has too is the
+    /// prelude's by default, the library's by its import.
+    #[test]
+    fn completion_of_a_third_partys_names() {
+        index::with_index(third_party(true), || {
+            let got: Vec<_> =
+                complete(&kr("import a.B\n\nfun a() {\n    AxisSt\n}\n"), "AxisSt", true).iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [entry("AxisStyle", "com.example.charts.axis", &["\nimport com.example.charts.axis.AxisStyle"])]
+            );
+            let items = complete(&kr("import a.B\n\n@Kompozable\nfun A() {\n    Badg\n}\n"), "Badg", true);
+            let got: Vec<_> = items.iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [
+                    entry("Badge", "dev.kompozr.material3 · default", &[]),
+                    entry("Badge", "com.example.charts", &["\nimport com.example.charts.Badge"]),
+                ]
+            );
+            assert_eq!(items[1]["detail"].str(), "@Kompozable fun Badge(count: Int)");
+            assert!(items[1]["documentation"]["value"].str().contains("Rust: `example_charts::chart::Badge`"));
+            // (outside the prelude in both: each with its import)
+            let doc = kr("import a.B\n\n@Kompozable\nfun A() {\n    LineCh\n}\n");
+            let got: Vec<_> = complete(&doc, "LineCh", true).iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [
+                    entry("LineChart", "com.example.charts", &["\nimport com.example.charts.LineChart"]),
+                    entry("LineChart", "dev.kompozr.vico", &["\nimport dev.kompozr.vico.LineChart"]),
+                ]
+            );
+            // (an editor without label details: the package at the detail's start)
+            let plain = complete(&doc, "LineCh", false);
+            assert_eq!(plain[0]["detail"].str(), "com.example.charts · @Kompozable fun LineChart(points: FloatArray)");
+            // (the file's import makes the name the library's)
+            let doc = kr("import com.example.charts.Badge\n\n@Kompozable\nfun A() {\n    Badg\n}\n");
+            let got: Vec<_> = complete(&doc, "    Badg", true).iter().map(shown).collect();
+            assert_eq!(
+                got,
+                [entry("Badge", "com.example.charts · imported", &[]), entry("Badge", "dev.kompozr.material3", &[])]
+            );
+        });
+        // (a library of the build the package doesn't depend on: what it needs, no import)
+        index::with_index(third_party(false), || {
+            let items = complete(&kr("fun a() {\n    AxisSt\n}\n"), "AxisSt", true);
+            let got: Vec<_> = items.iter().map(shown).collect();
+            assert_eq!(got, [entry("AxisStyle", "com.example.charts · needs example-charts", &[])]);
+            assert_eq!(items[0]["detail"].str(), "`AxisStyle` needs the `example-charts` library");
+            let how = items[0]["documentation"]["value"].str();
+            assert!(how.starts_with("Add it to this crate's dependencies: `example-charts = …`"), "{how}");
+        });
+    }
+
+    /// (stage 20) The import line's completion of a third party's packages, the hover of its item and the quick
+    /// fixes importing it.
+    #[test]
+    fn a_third_partys_packages_imports_and_hover() {
+        index::with_index(third_party(true), || {
+            let labels = |text: &str| -> Vec<String> {
+                names::import_completion(text, text.len()).unwrap_or_default().into_iter().map(|i| i.label).collect()
+            };
+            assert_eq!(labels("import "), ["com", "dev"]);
+            assert_eq!(labels("import com."), ["example"]);
+            assert_eq!(labels("import com.example."), ["charts"]);
+            assert_eq!(labels("import com.example.charts."), ["axis", "*", "Badge", "LineChart"]);
+            assert_eq!(labels("import com.example.charts.axis."), ["*", "AxisStyle"]);
+            // (the hover: the item's signature, its import by the library's package, where it is in Rust)
+            let doc =
+                kr("import com.example.charts.LineChart\n\n@Kompozable\nfun A() {\n    LineChart(listOf(1f))\n}\n");
+            assert!(doc.kotlin_diagnostics().is_empty(), "{:?}", doc.kotlin_diagnostics());
+            let at = doc.text.find("    LineChart").unwrap() + 6;
+            let said = hover(&doc, at).expect("a hover")["contents"]["value"].str().to_string();
+            assert!(said.contains("@Kompozable fun LineChart(points: FloatArray)"), "{said}");
+            assert!(said.contains("`import com.example.charts.LineChart`"), "{said}");
+            assert!(said.contains("Rust: `example_charts::chart::LineChart`"), "{said}");
+            // (the name alone, the library's and Vico's: the error's quick fixes import each)
+            let doc = kr("import a.B\n\n@Kompozable\nfun A() {\n    LineChart(listOf(1f))\n}\n");
+            let errors = doc.kotlin_diagnostics();
+            assert!(errors.iter().any(|d| d["message"].str().contains("more than one item")), "{errors:?}");
+            let line = Json::object([
+                ("start", Json::object([("line", 4.into()), ("character", 0.into())])),
+                ("end", Json::object([("line", 4.into()), ("character", 40.into())])),
+            ]);
+            let fixes: Vec<(String, String)> = code_actions(&doc, &line, &[], &[])
+                .array()
+                .iter()
+                .map(|a| {
+                    let edits = a["edit"]["changes"][doc.uri.as_str()].array();
+                    (a["title"].str().to_string(), edits[0]["newText"].str().to_string())
+                })
+                .collect();
+            assert_eq!(
+                fixes,
+                [
+                    (
+                        "Import com.example.charts.LineChart".to_string(),
+                        "\nimport com.example.charts.LineChart".to_string()
+                    ),
+                    (
+                        "Import dev.kompozr.vico.LineChart".to_string(),
+                        "\nimport dev.kompozr.vico.LineChart".to_string()
+                    ),
+                ]
+            );
         });
     }
 

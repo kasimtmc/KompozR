@@ -1,0 +1,25 @@
+[package]
+name = "charts-app"
+description = "An app with a third party's library (example-charts) in Kotlin's syntax, as KompozR's tests have one: its .kr files import the library's names by its own Kotlin package (com.example.charts)"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz = { path = "../../..", features = ["material3"] }
+example-charts = { path = "../example-charts" }
+
+[dev-dependencies]
+kompoz = { path = "../../..", features = ["test"] }
+kompoz-test-runner = { path = "../../../../kompoz-test-runner" }
+
+# The app's screens composed (its .kr files' imports of the third party's package): one thread, in sequence.
+[[test]]
+name = "headless"
+harness = false

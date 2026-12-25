@@ -408,7 +408,8 @@ fn read(root: &Path) -> Result<Data, String> {
             submodules.insert(p.krate.clone(), parse_submodules(&text));
         }
         if let Ok(text) = fs::read_to_string(p.dir.join("kompoz-index/kotlin.txt")) {
-            kotlin.insert(p.krate.clone(), parse_kotlin_index(&text));
+            let index = parse_kotlin_index(&text).map_err(|e| format!("{}'s Kotlin index: {e}", p.krate))?;
+            kotlin.insert(p.krate.clone(), index);
         }
     }
     let mut pages = BTreeMap::new();
@@ -443,6 +444,10 @@ fn metadata(root: &Path) -> Result<(BTreeMap<String, Package>, BTreeMap<String, 
         let name = p.get("name").and_then(JsonValue::as_str).unwrap_or_default();
         let dir = PathBuf::from(p.get("manifest_path").and_then(JsonValue::as_str).unwrap_or_default());
         let dir = dir.parent().map(Path::to_path_buf).unwrap_or_default();
+        // (not the tests' stand-ins for other people's packages: the catalog is of KompozR's own)
+        if dir.starts_with(root.join(crate::kotlin_index::THIRD_PARTY)) {
+            continue;
+        }
         let kompoz = p.get("metadata").and_then(|m| m.get("kompoz"));
         let text = |v: Option<&JsonValue>| v.and_then(JsonValue::as_str).unwrap_or_default().to_string();
         let texts = |v: Option<&JsonValue>| -> Vec<String> {
@@ -693,20 +698,22 @@ fn parse_submodules(lib: &str) -> Vec<Submodule> {
 }
 
 /// What a crate's Kotlin index fragment says of its package and the modules an import may name: the rule
-/// kompoz-kotlin's imports follow, shared (`kompoz_api_index::importable_module`: a module an `outside` or `module`
-/// record names, or one a free item reached by a public path is in).
-fn parse_kotlin_index(text: &str) -> KotlinIndex {
+/// kompoz-kotlin's imports follow, shared (kompoz-api-index's `fragment::Record::importable_module`: a module an
+/// `outside` or `module` record names, or one a free item reached by a public path is in), the fragment read by its
+/// one parser.
+fn parse_kotlin_index(text: &str) -> Result<KotlinIndex, String> {
+    use kompoz_api_index::fragment::{Mode, Reader, Record};
     let mut k = KotlinIndex::default();
-    for line in text.lines().filter(|l| kompoz_api_index::is_record(l)) {
-        let fields: Vec<&str> = kompoz_api_index::fields(line).collect();
-        if fields.first() == Some(&"package") {
+    for record in Reader::open(text, Mode::Strict)? {
+        let (_, record) = record?;
+        if matches!(record, Record::Package(_)) {
             k.has_package = true;
         }
-        if let Some(m) = kompoz_api_index::importable_module(&fields) {
+        if let Some(m) = record.importable_module() {
             k.modules.insert(m.to_string());
         }
     }
-    k
+    Ok(k)
 }
 
 /// A guide page's title (its `# ` line) and its section headings (`## `, `### `).
@@ -1210,16 +1217,16 @@ pub mod prelude {
 
     #[test]
     fn kotlin_modules_are_those_an_import_may_name() {
-        let text = "kompoz-kotlin-index 1
+        let text = "kompoz-kotlin-index 1.1
 crate\tkompoz_material3
 item\tPullToRefreshBox\tPullToRefreshBox\tFunction\tpulltorefresh\t\t\tNone\t()\tKOMPOZABLE|REACHABLE
 item\tHorizontalMultiBrowseCarousel\tHorizontalMultiBrowseCarousel\tFunction\tcarousel::carousel\t\t\tNone\t()\t
-item\tshape\tshape\tMethod\tchip\tChipDefaults\t\tNone\tShape\tREACHABLE
+item\tshape\tshape\tMethod\tchip\tChipDefaults\t\tRef\tShape\tREACHABLE
 outside\tClipboardManager\tplatform
 module\tFocusRequester\tfocus
 package\tPullToRefreshBox
 ";
-        let k = parse_kotlin_index(text);
+        let k = parse_kotlin_index(text).unwrap();
         assert!(k.has_package);
         assert!(k.modules.contains("pulltorefresh"));
         assert!(k.modules.contains("platform"));

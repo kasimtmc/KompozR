@@ -11,6 +11,7 @@
 //! `collectAsState`). Kotlin's names, as an app in either syntax finds them in Compose's documentation (the Rust
 //! name is that name in snake case).
 
+use kompoz_api_index::fragment::{self, Kind, Record};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -146,7 +147,7 @@ pub fn follows(krate: &str) -> Option<&'static str> {
 #[derive(Debug, PartialEq)]
 struct Item {
     kotlin: String,
-    kind: String,
+    kind: Kind,
     krate: String,
     module: String,
     owner: String,
@@ -246,30 +247,21 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// A fragment's items (its `item` records, under its `crate` record; the other records aren't read).
-fn parse(fragment: &str) -> Result<Vec<Item>, String> {
-    let mut krate = None;
+/// A fragment's items (its `item` records; the other records aren't kept), read by the fragments' one parser.
+fn parse(text: &str) -> Result<Vec<Item>, String> {
+    let mut reader = fragment::Reader::open(text, fragment::Mode::Strict)?;
+    let krate = reader.krate.to_string();
     let mut items = Vec::new();
-    for line in fragment.lines().filter(|l| kompoz_api_index::is_record(l)) {
-        let fields: Vec<String> =
-            kompoz_api_index::fields(line).map(|f| kompoz_api_index::unescape(f).into_owned()).collect();
-        match fields.first().map(String::as_str) {
-            Some("crate") => krate = fields.get(1).cloned(),
-            Some("item") => {
-                let [_, kotlin, _rust, kind, module, owner, _via, _receiver, _ret, flags] = fields.as_slice() else {
-                    return Err(format!("an item record not understood: {line}"));
-                };
-                let krate = krate.clone().ok_or("an item before the crate record")?;
-                items.push(Item {
-                    kotlin: kotlin.clone(),
-                    kind: kind.clone(),
-                    krate,
-                    module: module.clone(),
-                    owner: owner.clone(),
-                    kompozable: flags.split('|').any(|f| f == "KOMPOZABLE"),
-                });
-            }
-            _ => {}
+    for record in reader.by_ref() {
+        if let (_, Record::Item { kotlin, kind, module, owner, flags, .. }) = record? {
+            items.push(Item {
+                kotlin: kotlin.into_owned(),
+                kind,
+                krate: krate.clone(),
+                module: module.into_owned(),
+                owner: owner.into_owned(),
+                kompozable: flags & fragment::flags::KOMPOZABLE != 0,
+            });
         }
     }
     Ok(items)
@@ -293,17 +285,19 @@ fn lists(items: &[Item]) -> BTreeMap<&str, CrateList> {
         let list = crates.entry(item.krate.as_str()).or_default();
         // (the module's first segment: a crate's file, as its documentation groups it)
         let module = item.module.split("::").next().unwrap_or_default().to_string();
-        match (item.kind.as_str(), item.owner.as_str()) {
-            ("Function", "") if item.kompozable && capitalized(&item.kotlin) => {
+        match (item.kind, item.owner.as_str()) {
+            (Kind::Function, "") if item.kompozable && capitalized(&item.kotlin) => {
                 list.composables.entry(module).or_default().insert(item.kotlin.clone());
             }
-            ("Function", "") if item.kompozable => {
+            (Kind::Function, "") if item.kompozable => {
                 list.state.entry(module).or_default().insert(item.kotlin.clone());
             }
-            ("Method" | "Function", owner) if item.kompozable && capitalized(&item.kotlin) && owner != "Modifier" => {
+            (Kind::Method | Kind::Function, owner)
+                if item.kompozable && capitalized(&item.kotlin) && owner != "Modifier" =>
+            {
                 list.composables.entry(module).or_default().insert(format!("{owner}.{}", item.kotlin));
             }
-            ("Method", "Modifier") => {
+            (Kind::Method, "Modifier") => {
                 list.modifiers.entry(module).or_default().insert(item.kotlin.clone());
             }
             _ => {}
@@ -383,20 +377,30 @@ fn render(items: &[Item], words: &Words) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    const LINES: &str = "kompoz-kotlin-index 1
+    const FRAGMENTS: [&str; 3] = [
+        "kompoz-kotlin-index 1.1
 crate\tkompoz_material3
 item\tButton\tButton\tFunction\tbutton\t\t\tNone\t()\tKOMPOZABLE|NAMED
 param\ton_click\tonClick\timpl Fn() + 'static\tnone\t\t0
+",
+        "kompoz-kotlin-index 1.1
 crate\tkompoz_foundation
 item\tpadding\tpadding\tMethod\tlayout::padding\tModifier\tPaddingModifiers\tValue\tModifier\t
 item\trememberScrollState\tremember_scroll_state\tFunction\tscroll\t\t\tNone\tScrollState\tKOMPOZABLE|NAMED|REACHABLE
+",
+        "kompoz-kotlin-index 1.1
 crate\tkompoz_graphics
 item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
-";
+",
+    ];
+
+    fn items() -> Vec<Item> {
+        FRAGMENTS.iter().flat_map(|f| parse(f).unwrap()).collect()
+    }
 
     #[test]
     fn the_index_lines_are_read() {
-        let items = parse(LINES).unwrap();
+        let items = items();
         assert_eq!(items.len(), 4);
         assert_eq!(items[0].kotlin, "Button");
         assert!(items[0].kompozable);
@@ -407,7 +411,7 @@ item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
 
     #[test]
     fn each_kind_goes_to_its_list() {
-        let text = render(&parse(LINES).unwrap(), &EN).unwrap();
+        let text = render(&items(), &EN).unwrap();
         assert!(text.contains("### kompoz-material3 — follows androidx.compose.material3\n"));
         assert!(text.contains("- *button*: `Button`\n"));
         assert!(text.contains("- *layout*: `padding`\n"));

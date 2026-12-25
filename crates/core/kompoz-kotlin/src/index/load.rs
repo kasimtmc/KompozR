@@ -1,9 +1,12 @@
 //! (stage 20 WP-IDX) The index as the crate being compiled sees it: the fragments of the libraries it depends on
 //! (`kompoz-index/kotlin.txt` of each, the umbrella's `umbrella.txt`; their format and how they are found:
 //! kompoz-api-index), read once per process and merged in the index's order — what the tables of [`super`] are.
+//! A library's fragment is read by its one parser, kompoz-api-index's `fragment` (as a reader: a library may be
+//! written for a newer KompozR, whose new kinds of record are left out).
 
 use super::*;
-use kompoz_api_index::{discover, unescape};
+use kompoz_api_index::fragment::{self, Field, Record};
+use kompoz_api_index::{discover, packages, unescape};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -34,6 +37,12 @@ pub struct Index {
     /// (stage 20) The modules of each crate a Kotlin import may name ([`kompoz_api_index::importable_module`]):
     /// (crate, module).
     pub importable: Vec<(&'static str, &'static str)>,
+    /// (stage 20) The Kotlin packages the libraries that aren't KompozR's own declare (`kotlin-package`): (package,
+    /// crate, module — empty for the crate's own package), sorted. Those of the build's libraries the crate being
+    /// compiled doesn't depend on too.
+    pub kotlin_packages: Vec<(&'static str, &'static str, &'static str)>,
+    /// (stage 20) The libraries the fragments' crates are, as their packages name them: (crate, `example-charts`).
+    pub library_names: Vec<(&'static str, &'static str)>,
     pub prelude_picks: Vec<(&'static str, &'static str)>,
     /// The umbrella's libraries: each crate's library and feature.
     pub libraries: Vec<Library>,
@@ -50,16 +59,25 @@ pub struct Index {
     pub errors: Vec<String>,
 }
 
-/// A crate of a library of the umbrella's (`kompoz_media_player` of `media`).
+/// A crate of a library: of the umbrella's (`kompoz_media_player` of `media`), or (stage 20) a third party's library
+/// the build has that the crate being compiled doesn't depend on (`example_charts` of `example-charts`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Library {
     pub krate: &'static str,
-    /// The library's name (`media`).
+    /// The library's name (`media`; a third party's package, `example-charts`).
     pub library: &'static str,
-    /// The umbrella's feature enabling it (`media`); `-` for the core.
+    /// The umbrella's feature enabling it (`media`); `-` for the core, and for a third party's.
     pub feature: &'static str,
     /// The umbrella has the feature (else the library is always there).
     pub gated: bool,
+}
+
+impl Library {
+    /// Whether it is a library that isn't KompozR's own: one an app depends on by itself, not by a feature of the
+    /// umbrella.
+    pub fn third_party(&self) -> bool {
+        !packages::own_crate(self.krate)
+    }
 }
 
 static INDEX: OnceLock<Index> = OnceLock::new();
@@ -150,16 +168,33 @@ fn leak_slice<T>(v: Vec<T>) -> &'static [T] {
     Box::leak(v.into_boxed_slice())
 }
 
-/// A record's fields, read in order.
+/// A field of a fragment kept for the process.
+fn kept(f: Field<'static>) -> &'static str {
+    match f {
+        Field::Borrowed(b) => b,
+        Field::Owned(o) => leak(o),
+    }
+}
+
+/// A field of a fragment kept for the process, the record keeping it too.
+fn kept_ref(f: &Field<'static>) -> &'static str {
+    match f {
+        Field::Borrowed(b) => b,
+        Field::Owned(o) => leak(o.clone()),
+    }
+}
+
+/// A list of fields kept for the process.
+fn kept_list(list: Vec<Field<'static>>) -> &'static [&'static str] {
+    leak_slice(list.into_iter().map(kept).collect())
+}
+
+/// A record's fields, read in order (the umbrella's fragment's).
 struct Fields(std::str::Split<'static, char>);
 
 impl Fields {
     fn next(&mut self) -> Result<&'static str, String> {
         self.0.next().map(field).ok_or_else(|| "a field missing".to_string())
-    }
-
-    fn rest(&mut self) -> bool {
-        self.0.clone().next().is_some()
     }
 
     fn flag(&mut self) -> Result<bool, String> {
@@ -169,63 +204,6 @@ impl Fields {
             f => Err(format!("`{f}` isn't a flag")),
         }
     }
-
-    fn count(&mut self) -> Result<usize, String> {
-        let f = self.next()?;
-        f.parse().map_err(|_| format!("`{f}` isn't a length"))
-    }
-
-    fn list(&mut self) -> Result<&'static [&'static str], String> {
-        let n = self.count()?;
-        let v = (0..n).map(|_| self.next()).collect::<Result<Vec<_>, _>>()?;
-        Ok(leak_slice(v))
-    }
-}
-
-fn kind(s: &str) -> Result<Kind, String> {
-    Ok(match s {
-        "Function" => Kind::Function,
-        "Method" => Kind::Method,
-        "Property" => Kind::Property,
-        "Value" => Kind::Value,
-        "Constant" => Kind::Constant,
-        "Variant" => Kind::Variant,
-        "Overload" => Kind::Overload,
-        "FunInterface" => Kind::FunInterface,
-        _ => return Err(format!("`{s}` isn't an item's kind")),
-    })
-}
-
-fn receiver(s: &str) -> Result<Receiver, String> {
-    Ok(match s {
-        "None" => Receiver::None,
-        "Value" => Receiver::Value,
-        "Ref" => Receiver::Ref,
-        "RefMut" => Receiver::RefMut,
-        _ => return Err(format!("`{s}` isn't a receiver")),
-    })
-}
-
-fn lambda_kind(s: &str) -> Result<LambdaKind, String> {
-    Ok(match s {
-        "Fn" => LambdaKind::Fn,
-        "FnMut" => LambdaKind::FnMut,
-        "FnOnce" => LambdaKind::FnOnce,
-        "Future" => LambdaKind::Future,
-        _ => return Err(format!("`{s}` isn't a lambda's kind")),
-    })
-}
-
-fn flag_bits(s: &str) -> Result<u16, String> {
-    let mut bits = 0;
-    for name in s.split('|').filter(|n| !n.is_empty()) {
-        bits |= flags::NAMES
-            .iter()
-            .find(|(n, _)| *n == name)
-            .map(|(_, b)| *b)
-            .ok_or_else(|| format!("`{name}` isn't a flag"))?;
-    }
-    Ok(bits)
 }
 
 /// An item being read, its parameters to come.
@@ -244,63 +222,96 @@ impl Index {
         }
         #[cfg(not(any(test, feature = "workspace-index")))]
         {
-            match discover::current() {
-                Ok(found) => Index::read(found),
-                Err(e) => Index { errors: vec![e.to_string()], ..Index::default() },
+            match (discover::current(), discover::current_graph()) {
+                (Ok(found), graph) => Index::read_in(found, graph.unwrap_or_default()),
+                (Err(e), _) => Index { errors: vec![e.to_string()], ..Index::default() },
             }
         }
     }
 
-    /// Every fragment of the workspace of this crate's sources.
+    /// Every fragment of the workspace of this crate's sources, and (stage 20) those the crate cargo is compiling
+    /// depends on that the walk of the workspace's tree doesn't reach (KompozR's tests' stand-in for a third
+    /// party's library, below the umbrella's tests): the workspace's index never hides what a crate depends on.
     pub fn workspace() -> Index {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        Index::read(&discover::in_tree(&root))
+        let mut found = discover::in_tree(&root);
+        if let Ok(own) = discover::current() {
+            let same = |a: &Path, b: &Path| match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+                (Ok(a), Ok(b)) => a == b,
+                _ => a == b,
+            };
+            for p in own {
+                if !found.iter().any(|f| same(&f.dir, &p.dir)) {
+                    found.push(p.clone());
+                }
+            }
+        }
+        Index::read(&found)
     }
 
     /// The fragments of the packages the package in `dir` depends on (a tool's, for the project it works in).
     pub fn for_package(dir: &Path) -> Index {
         match discover::for_package(dir) {
-            Ok(found) => Index::read(&found),
+            Ok(found) => Index::read_in(&found, &discover::in_graph(dir).unwrap_or_default()),
             Err(e) => Index { errors: vec![e], ..Index::default() },
         }
     }
 
     /// The fragments of `packages`, merged.
     pub fn read(packages: &[discover::Found]) -> Index {
+        Index::read_in(packages, &[])
+    }
+
+    /// The fragments of `packages` merged, in a build of `graph`'s packages: (stage 20) a library of the graph that
+    /// isn't KompozR's own and isn't among `packages` — one the crate being compiled doesn't depend on, another
+    /// crate of its workspace does — is known by its Kotlin packages and their names only ([`Self::add_absent`]),
+    /// as the umbrella's libraries the crate hasn't are by the umbrella's catalog.
+    pub fn read_in(packages: &[discover::Found], graph: &[discover::Found]) -> Index {
         let mut ix = Index::default();
+        let text_of = |path: &Path, ix: &mut Index| match std::fs::read_to_string(path) {
+            Ok(text) => Some(leak(text)),
+            Err(e) => {
+                ix.errors.push(format!("{}: {e}", path.display()));
+                None
+            }
+        };
         for p in packages {
             for (file, umbrella) in [(kompoz_api_index::KOTLIN, false), (kompoz_api_index::UMBRELLA, true)] {
                 let Some(path) = p.fragment(file) else { continue };
-                match std::fs::read_to_string(&path) {
-                    Ok(text) => {
-                        if let Err(e) = ix.add(leak(text), umbrella) {
-                            ix.errors.push(format!("{}: {e}", path.display()));
-                        }
-                    }
-                    Err(e) => ix.errors.push(format!("{}: {e}", path.display())),
+                let Some(text) = text_of(&path, &mut ix) else { continue };
+                let added = if umbrella { ix.add_umbrella(text) } else { ix.add_library(text, &p.package) };
+                if let Err(e) = added {
+                    ix.errors.push(format!("{}: {e}", path.display()));
                 }
+            }
+        }
+        // (KompozR's own aren't read: the umbrella's catalog has their names)
+        let others = graph.iter().filter(|p| !packages::own_crate(&p.package));
+        for p in others.filter(|p| !packages.iter().any(|q| q.dir == p.dir)) {
+            let Some(path) = p.fragment(kompoz_api_index::KOTLIN) else { continue };
+            let Some(text) = text_of(&path, &mut ix) else { continue };
+            if let Err(e) = ix.add_absent(text, &p.package) {
+                ix.errors.push(format!("{}: {e}", path.display()));
             }
         }
         ix.settle();
         ix
     }
 
-    /// One fragment's text (`umbrella`: an `umbrella.txt`).
+    /// One fragment's text (`umbrella`: an `umbrella.txt`; else a library's `kotlin.txt`, the library named as its
+    /// crate).
     pub fn add(&mut self, text: &'static str, umbrella: bool) -> Result<(), String> {
-        let mut lines = text.lines().enumerate().filter(|(_, l)| kompoz_api_index::is_record(l));
-        let header = if umbrella { kompoz_api_index::UMBRELLA_HEADER } else { kompoz_api_index::KOTLIN_HEADER };
-        match lines.next() {
-            Some((_, l)) if l == header => {}
-            Some((_, l)) => return Err(format!("`{l}` isn't `{header}` (another version of the format?)")),
-            None => return Err("an empty fragment".to_string()),
-        }
-        let krate = match lines.next() {
-            Some((_, l)) if l.starts_with("crate\t") => field(&l["crate\t".len()..]),
-            _ => return Err("no `crate` line after the header".to_string()),
-        };
-        if !umbrella {
-            self.crates.push(krate);
-        }
+        if umbrella { self.add_umbrella(text) } else { self.add_library(text, "") }
+    }
+
+    /// A library's fragment (`kotlin.txt`), read by kompoz-api-index's parser as a reader; `library`: the
+    /// library's name, as its package says it (empty: its crate's). The Kotlin packages it declares must keep the
+    /// rules (kompoz-api-index's `packages::check_fragment`): an error else, and its records aren't the index's.
+    pub fn add_library(&mut self, text: &'static str, library: &str) -> Result<(), String> {
+        let mut reader = fragment::Reader::open(text, fragment::Mode::Reader)?;
+        let krate = kept(reader.krate.clone());
+        // (its records apart, until the fragment is read whole: one that doesn't read adds nothing)
+        let mut own = Index::default();
         let mut pending: Option<Pending> = None;
         let flush = |pending: &mut Option<Pending>, items: &mut Vec<Item>| {
             if let Some(mut p) = pending.take() {
@@ -308,98 +319,181 @@ impl Index {
                 items.push(p.item);
             }
         };
-        for (n, line) in lines {
-            // ((stage 20) the module an import may name by the record, the catalog's rule too)
-            if !umbrella && let Some(m) = kompoz_api_index::importable_module(&line.split('\t').collect::<Vec<_>>()) {
-                self.importable.push((krate, m));
+        let mut declared: Vec<(usize, &'static str, &'static str)> = Vec::new();
+        for record in reader.by_ref() {
+            let (line, record) = record?;
+            if !matches!(record, Record::Param { .. }) {
+                flush(&mut pending, &mut own.items);
             }
+            // ((stage 20) the module an import may name by the record, the catalog's rule too)
+            if let Some(module) = record.importable_module() {
+                own.importable.push((krate, kept_ref(module)));
+            }
+            match record {
+                Record::Item { kotlin, rust, kind, module, owner, via, receiver, ret, flags } => {
+                    let (kotlin, rust, module, owner) = (kept(kotlin), kept(rust), kept(module), kept(owner));
+                    let (via, ret) = (kept(via), kept(ret));
+                    let item =
+                        Item { kotlin, rust, kind, krate, module, owner, via, receiver, params: &[], ret, flags };
+                    pending = Some(Pending { item, params: Vec::new() });
+                }
+                Record::Param { rust, kotlin, ty, default, vararg, lambda } => {
+                    let default = match default {
+                        fragment::Default::None => Default::None,
+                        fragment::Default::Rust(d) => Default::Rust(kept(d)),
+                        fragment::Default::Kotlin(d) => Default::Kotlin(kept(d)),
+                    };
+                    let lambda = lambda.map(|l| Lambda {
+                        kind: l.kind,
+                        inputs: kept_list(l.inputs),
+                        output: kept(l.output),
+                        receiver: kept(l.receiver),
+                        suspend: l.suspend,
+                        boxed: l.boxed,
+                    });
+                    let Some(p) = pending.as_mut() else {
+                        return Err(format!("line {line}: a `param` before any `item`"));
+                    };
+                    p.params.push(Param {
+                        rust: kept(rust),
+                        kotlin: kept(kotlin),
+                        ty: kept(ty),
+                        default,
+                        vararg,
+                        lambda,
+                    });
+                }
+                Record::Deref { ty, target } => own.derefs.push((kept(ty), kept(target))),
+                Record::Type { kotlin, rust } => own.types.push((kept(kotlin), kept(rust))),
+                Record::Generics { ty, params } => own.generics.push((kept(ty), kept_list(params))),
+                Record::Twin { module, owner, rust, param, suspending, crossinline } => {
+                    own.twin_bounds.push(TwinBound {
+                        krate,
+                        module: kept(module),
+                        owner: kept(owner),
+                        rust: kept(rust),
+                        param: kept(param),
+                        suspending: kept_list(suspending),
+                        crossinline: kept_list(crossinline),
+                    })
+                }
+                Record::FnBounds { module, owner, rust, bounds } => {
+                    let pairs = bounds.into_iter().map(|(p, b)| (kept(p), kept(b))).collect();
+                    own.fn_bounds.push((krate, kept(module), kept(owner), kept(rust), leak_slice(pairs)));
+                }
+                Record::Alias { name, target } => own.aliases.push((kept(name), kept(target))),
+                Record::Base { kotlin, rust, open, value, required, params, assoc } => own.bases.push(Base {
+                    kotlin: kept(kotlin),
+                    rust: kept(rust),
+                    open,
+                    required: kept_list(required),
+                    value: kept(value),
+                    params: kept_list(params),
+                    assoc: kept_list(assoc),
+                }),
+                Record::ParamBounds { ty, each } => {
+                    own.param_bounds.push((kept(ty), leak_slice(each.into_iter().map(kept_list).collect())))
+                }
+                Record::Subtype { sub, sup } => own.subtypes.push((kept(sub), kept(sup))),
+                Record::ThreadSafe(name) => own.thread_safe.push(kept(name)),
+                Record::SupertraitsOnly(name) => own.supertraits_only.push(kept(name)),
+                Record::Package(name) => own.packages.push((kept(name), krate)),
+                Record::Outside { name, module } => own.outside.push((kept(name), krate, kept(module))),
+                Record::Copy(name) => own.copy.push(kept(name)),
+                Record::Module { name, module } => own.modules.push((kept(name), krate, kept(module))),
+                Record::KotlinPackage { package, module } => declared.push((line, kept(package), kept(module))),
+            }
+        }
+        flush(&mut pending, &mut own.items);
+        check_declared(krate, &declared)?;
+        own.kotlin_packages.extend(declared.iter().map(|(_, package, module)| (*package, krate, *module)));
+        self.crates.push(krate);
+        if !library.is_empty() {
+            self.library_names.push((krate, leak(library.to_string())));
+        }
+        self.take(own);
+        Ok(())
+    }
+
+    /// (stage 20) The fragment of a library the build has that the crate being compiled doesn't depend on, one that
+    /// isn't KompozR's own (the umbrella's catalog has those): its Kotlin packages and their names only, each name
+    /// the catalog's, the library a [`Library`] of its package's name — so that a use of one says what it needs
+    /// ("`LineChart` needs the `example-charts` library"). A fragment declaring no package of its own adds nothing.
+    pub fn add_absent(&mut self, text: &'static str, library: &str) -> Result<(), String> {
+        let mut reader = fragment::Reader::open(text, fragment::Mode::Reader)?;
+        let krate = kept(reader.krate.clone());
+        if packages::own_crate(krate) {
+            return Ok(());
+        }
+        let (mut declared, mut names) = (Vec::new(), Vec::new());
+        for record in reader.by_ref() {
+            match record? {
+                (line, Record::KotlinPackage { package, module }) => declared.push((line, kept(package), kept(module))),
+                (_, Record::Package(name)) => names.push((kept(name), krate)),
+                _ => {}
+            }
+        }
+        check_declared(krate, &declared)?;
+        let library = leak(if library.is_empty() { krate.replace('_', "-") } else { library.to_string() });
+        self.kotlin_packages.extend(declared.iter().map(|(_, package, module)| (*package, krate, *module)));
+        self.library_names.push((krate, library));
+        self.libraries.push(Library { krate, library, feature: "-", gated: false });
+        self.catalog.extend(names);
+        Ok(())
+    }
+
+    /// `other`'s records added to this index's (a fragment's, read whole).
+    fn take(&mut self, other: Index) {
+        self.items.extend(other.items);
+        self.derefs.extend(other.derefs);
+        self.types.extend(other.types);
+        self.generics.extend(other.generics);
+        self.twin_bounds.extend(other.twin_bounds);
+        self.fn_bounds.extend(other.fn_bounds);
+        self.aliases.extend(other.aliases);
+        self.bases.extend(other.bases);
+        self.param_bounds.extend(other.param_bounds);
+        self.subtypes.extend(other.subtypes);
+        self.thread_safe.extend(other.thread_safe);
+        self.supertraits_only.extend(other.supertraits_only);
+        self.packages.extend(other.packages);
+        self.outside.extend(other.outside);
+        self.copy.extend(other.copy);
+        self.modules.extend(other.modules);
+        self.importable.extend(other.importable);
+        self.kotlin_packages.extend(other.kotlin_packages);
+    }
+
+    /// The umbrella's fragment (`umbrella.txt`, written with the umbrella crate by `cargo xtask kotlin-index`).
+    pub fn add_umbrella(&mut self, text: &'static str) -> Result<(), String> {
+        let mut lines = text.lines().enumerate().filter(|(_, l)| kompoz_api_index::is_record(l));
+        let header = kompoz_api_index::UMBRELLA_HEADER;
+        match lines.next() {
+            Some((_, l)) if l == header => {}
+            Some((_, l)) => return Err(format!("`{l}` isn't `{header}` (another version of the format?)")),
+            None => return Err("an empty fragment".to_string()),
+        }
+        if !lines.next().is_some_and(|(_, l)| l.starts_with("crate\t")) {
+            return Err("no `crate` line after the header".to_string());
+        }
+        for (n, line) in lines {
             let mut f = Fields(line.split('\t'));
-            let record = f.next()?;
-            let read = |f: &mut Fields, this: &mut Index, pending: &mut Option<Pending>| -> Result<(), String> {
-                match (umbrella, record) {
-                    (false, "item") => {
-                        let kotlin = f.next()?;
-                        let rust = f.next()?;
-                        let kind = kind(f.next()?)?;
-                        let (module, owner, via) = (f.next()?, f.next()?, f.next()?);
-                        let receiver = receiver(f.next()?)?;
-                        let ret = f.next()?;
-                        let flags = flag_bits(f.next()?)?;
-                        let item =
-                            Item { kotlin, rust, kind, krate, module, owner, via, receiver, params: &[], ret, flags };
-                        *pending = Some(Pending { item, params: Vec::new() });
-                    }
-                    (false, "param") => {
-                        let (rust, kotlin, ty) = (f.next()?, f.next()?, f.next()?);
-                        let default = match (f.next()?, f.next()?) {
-                            ("none", _) => Default::None,
-                            ("rust", d) => Default::Rust(d),
-                            ("kotlin", d) => Default::Kotlin(d),
-                            (k, _) => return Err(format!("`{k}` isn't a default's kind")),
-                        };
-                        let vararg = f.flag()?;
-                        let lambda = if f.rest() {
-                            let kind = lambda_kind(f.next()?)?;
-                            let inputs = f.list()?;
-                            let (output, receiver) = (f.next()?, f.next()?);
-                            Some(Lambda { kind, inputs, output, receiver, suspend: f.flag()?, boxed: f.flag()? })
-                        } else {
-                            None
-                        };
-                        let Some(p) = pending.as_mut() else { return Err("a `param` before any `item`".to_string()) };
-                        p.params.push(Param { rust, kotlin, ty, default, vararg, lambda });
-                    }
-                    (false, "deref") => this.derefs.push((f.next()?, f.next()?)),
-                    (false, "type") => this.types.push((f.next()?, f.next()?)),
-                    (false, "generics") => this.generics.push((f.next()?, f.list()?)),
-                    (false, "twin") => {
-                        let (module, owner, rust, param) = (f.next()?, f.next()?, f.next()?, f.next()?);
-                        let (suspending, crossinline) = (f.list()?, f.list()?);
-                        this.twin_bounds.push(TwinBound { krate, module, owner, rust, param, suspending, crossinline });
-                    }
-                    (false, "fn-bounds") => {
-                        let (module, owner, rust) = (f.next()?, f.next()?, f.next()?);
-                        let n = f.count()?;
-                        let pairs = (0..n).map(|_| Ok((f.next()?, f.next()?))).collect::<Result<Vec<_>, String>>()?;
-                        this.fn_bounds.push((krate, module, owner, rust, leak_slice(pairs)));
-                    }
-                    (false, "alias") => this.aliases.push((f.next()?, f.next()?)),
-                    (false, "base") => {
-                        let (kotlin, rust, open, value) = (f.next()?, f.next()?, f.flag()?, f.next()?);
-                        let (required, params, assoc) = (f.list()?, f.list()?, f.list()?);
-                        this.bases.push(Base { kotlin, rust, open, required, value, params, assoc });
-                    }
-                    (false, "param-bounds") => {
-                        let name = f.next()?;
-                        let n = f.count()?;
-                        let each = (0..n).map(|_| f.list()).collect::<Result<Vec<_>, String>>()?;
-                        this.param_bounds.push((name, leak_slice(each)));
-                    }
-                    (false, "subtype") => this.subtypes.push((f.next()?, f.next()?)),
-                    (false, "thread-safe") => this.thread_safe.push(f.next()?),
-                    (false, "supertraits-only") => this.supertraits_only.push(f.next()?),
-                    (false, "package") => this.packages.push((f.next()?, krate)),
-                    (false, "outside") => this.outside.push((f.next()?, krate, f.next()?)),
-                    (false, "copy") => this.copy.push(f.next()?),
-                    (false, "module") => this.modules.push((f.next()?, krate, f.next()?)),
-                    (true, "library") => {
+            let mut read = || -> Result<(), String> {
+                match f.next()? {
+                    "library" => {
                         let (krate, library, feature) = (f.next()?, f.next()?, f.next()?);
-                        this.libraries.push(Library { krate, library, feature, gated: f.flag()? });
+                        self.libraries.push(Library { krate, library, feature, gated: f.flag()? });
                     }
-                    (true, "pick") => this.prelude_picks.push((f.next()?, f.next()?)),
-                    (true, "catalog") => this.catalog.push((f.next()?, f.next()?)),
-                    (true, "icon-theme") => this.icon_themes.push((f.next()?, f.next()?, f.flag()?)),
-                    (true, "icon-core") => this.icon_core.push((f.next()?, f.next()?)),
-                    _ => return Err(format!("an unknown record `{record}`")),
+                    "pick" => self.prelude_picks.push((f.next()?, f.next()?)),
+                    "catalog" => self.catalog.push((f.next()?, f.next()?)),
+                    "icon-theme" => self.icon_themes.push((f.next()?, f.next()?, f.flag()?)),
+                    "icon-core" => self.icon_core.push((f.next()?, f.next()?)),
+                    record => return Err(format!("an unknown record `{record}`")),
                 }
                 Ok(())
             };
-            if record != "param" {
-                flush(&mut pending, &mut self.items);
-            }
-            read(&mut f, self, &mut pending).map_err(|e| format!("line {}: {e}", n + 1))?;
+            read().map_err(|e| format!("line {}: {e}", n + 1))?;
         }
-        flush(&mut pending, &mut self.items);
         Ok(())
     }
 
@@ -426,6 +520,8 @@ impl Index {
         set(&mut self.copy);
         set(&mut self.modules);
         set(&mut self.importable);
+        set(&mut self.kotlin_packages);
+        set(&mut self.library_names);
         set(&mut self.prelude_picks);
         set(&mut self.catalog);
         set(&mut self.icon_themes);
@@ -439,5 +535,17 @@ impl Index {
         self.bases.dedup();
         self.libraries.sort_by_key(|l| l.krate);
         self.libraries.dedup();
+        // ((stage 20) two libraries of the build with one Kotlin package, or one fully-qualified name)
+        let clashes = self.package_clashes();
+        self.errors.extend(clashes);
     }
+}
+
+/// The error of the Kotlin packages a fragment declares that don't keep the rules (kompoz-api-index's
+/// `packages::check_fragment`), each with its line.
+fn check_declared(krate: &str, declared: &[(usize, &'static str, &'static str)]) -> Result<(), String> {
+    let claims: Vec<packages::Declared> =
+        declared.iter().map(|(line, package, module)| packages::Declared { line: *line, package, module }).collect();
+    let errors = packages::check_fragment(krate, &claims);
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("; ")) }
 }

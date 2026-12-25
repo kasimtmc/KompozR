@@ -80,8 +80,8 @@ pub(crate) fn check(
             }
         } else if let Some(lib) = absent {
             let mut d = Diagnostic::error(loc, crate::index::needs(&name, lib));
-            if lib.feature != "-" {
-                d = d.note(format!("enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature), None);
+            if let Some(note) = crate::index::needs_note(lib) {
+                d = d.note(note, None);
             }
             diags.push(d);
         }
@@ -621,9 +621,15 @@ mod tests {
             Library { krate: "kompoz_media_player", library: "media", feature: "media", gated: false }
         );
         let mut bad = Index::default();
-        assert!(bad.add("kompoz-kotlin-index 2\ncrate\tx\n", false).unwrap_err().contains("another version"));
-        assert!(bad.add("kompoz-kotlin-index 1\ncrate\tx\nitem\tA\n", false).unwrap_err().contains("line 3"));
-        assert!(bad.add("kompoz-kotlin-index 1\ncrate\tx\nwhat\tA\n", false).unwrap_err().contains("unknown record"));
+        // (a newer format: refused; a newer minor's new kind of record: left out, the rest read)
+        let newer = bad.add("kompoz-kotlin-index 2\ncrate\tkompoz_x\n", false).unwrap_err();
+        assert!(newer.contains("is newer than"), "{newer}");
+        assert!(bad.add("kompoz-kotlin-index 1\ncrate\tkompoz_x\nitem\tA\n", false).unwrap_err().contains("line 3"));
+        let unknown = bad.add("kompoz-kotlin-index 1\ncrate\tkompoz_x\nwhat\tA\n", false).unwrap_err();
+        assert!(unknown.contains("line 3") && unknown.contains("`what`"), "{unknown}");
+        assert!(bad.crates.is_empty() && bad.items.is_empty());
+        bad.add("kompoz-kotlin-index 1.9\ncrate\tkompoz_x\nwhat\tA\npackage\tA\n", false).unwrap();
+        assert_eq!((bad.crates.as_slice(), bad.packages.as_slice()), (&["kompoz_x"][..], &[("A", "kompoz_x")][..]));
     }
 
     fn translate(text: &str, umbrella: bool) -> crate::Translation {
