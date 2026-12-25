@@ -38,9 +38,10 @@
                     factoryClass="com.plyg.kompozr.KompozRPreviewToolWindowFactory"/>
     </extensions>
 
-    <!-- (the TextMate bundles read again as this plugin is loaded or unloaded without a restart) -->
+    <!-- (loaded or unloaded without a restart: the TextMate bundles read again, kompoz-lsp started for the files
+         already open, and stopped before the plugin goes) -->
     <applicationListeners>
-        <listener class="com.plyg.kompozr.KompozRTextMateReload" topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+        <listener class="com.plyg.kompozr.KompozRDynamicLoad" topic="com.intellij.ide.plugins.DynamicPluginListener"/>
     </applicationListeners>
 
     <actions>

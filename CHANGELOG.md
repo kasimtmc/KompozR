@@ -23,8 +23,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   editors' tests run: the setting, `KOMPOZ_LSP`, the newest built in the file's own Cargo workspace, the project's
   target directories, `PATH`, `~/.cargo/bin`. A checkout nested in the project (a git worktree) had the project's
   stale `kompoz-lsp`, and RustRover's LightEdit looked in its own configuration directory. The JetBrains plugin runs
-  one server for each Cargo workspace, in it; and its `.kr` highlighting is read again when the plugin is installed,
-  updated or turned off without a restart (the TextMate plugin read its bundles once, at startup).
+  one server for each Cargo workspace, in it; and installed, updated or turned on without a restart it works at once
+  in the files already open, `.kr` highlighting (the TextMate plugin read its bundles once, at startup) and
+  kompoz-lsp's colors, errors and completion (the platform asked a provider loaded later about no open file), its
+  servers stopped before it is turned off.
 
 ### Other people's libraries have their own Kotlin packages (stage 20)
 

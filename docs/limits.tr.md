@@ -1385,10 +1385,13 @@ Android telefon).
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
-  çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi. (aşama 20) Eklenti yeniden
-  başlatmadan kurulunca, güncellenince ya da kapatılınca `.kr` renklendirmesinin yeniden okunması, her Cargo çalışma
+  çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi. (aşama 20) Her Cargo çalışma
   alanı için bir sunucusu ve bir LightEdit dosyası için sunucuyu dosyanın kendi dizininden araması yalnızca birim
-  testleriyle ve doğrulayıcıyla sınandı, çalışan bir IDE'de henüz denenmedi.
+  testleriyle ve doğrulayıcıyla sınandı, çalışan bir IDE'de henüz denenmedi. Diskten yeniden başlatmadan
+  kurulunca (RustRover 2026.3) `.kr` renklendirmesi geldi ama kompoz-lsp zaten açık dosyalar için başlamadı (yeniden
+  başlatınca hepsi çalıştı); eklenti artık yüklenirken onlar için sunucuyu başlatıyor, kaldırılmadan önce de
+  sunucularını durduruyor: birim testleriyle (IDE'nin bağlantı noktaları üzerinden yapılan iş) ve doğrulayıcıyla
+  (yeniden başlatmadan yüklenip kaldırılabilir) sınandı, çalışan bir IDE'de henüz denenmedi.
 - VS Code: eklenti birim testleriyle sınanır; renklendirmesi, tamamlaması (paylaşılan adlar paketleriyle,
   eklenen içe aktarmalar) ve hızlı düzeltmeleri çalışan bir VS Code'da kullanıldı (2026-12-25); bildirimleri orada
   görülmedi.

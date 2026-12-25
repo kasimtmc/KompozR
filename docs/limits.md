@@ -1316,10 +1316,13 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
-  its notifications and preview pane have not been seen in a running IDE. (stage 20) Its `.kr` highlighting read
-  again when the plugin is installed, updated or turned off without a restart, its one server for each Cargo
+  its notifications and preview pane have not been seen in a running IDE. (stage 20) Its one server for each Cargo
   workspace and its lookup from a LightEdit file's own directory are tested by its unit tests and the verifier
-  only, not yet tried in a running IDE.
+  only, not yet tried in a running IDE. Installed from disk without a restart (RustRover 2026.3), `.kr`
+  highlighting came back but kompoz-lsp didn't start for the files already open (after a restart all worked); the
+  plugin now starts it for them as it is loaded and stops its servers before it is unloaded: tested by its unit
+  tests (the work over the IDE's seams) and the verifier (it can be loaded and unloaded without a restart), not yet
+  tried in a running IDE.
 - VS Code: the extension is tested with its unit tests; its highlighting, completion (shared names with their
   packages, imports added) and quick fixes were used in a running VS Code (2026-12-25); its notifications have not
   been seen there.
