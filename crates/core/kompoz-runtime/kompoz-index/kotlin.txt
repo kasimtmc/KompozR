@@ -64,6 +64,8 @@ param	size	size	i32	none		0
 param	init	init	impl FnMut(i32) -> char	none		0	FnMut	1	i32	char		0	0
 item	Class	Class	Variant	saved_value	SerialKind		None	SerialKind	
 item	Comments	Comments	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
+item	Composition	new	Function	composer::composition	Composition		None	Composition	
+param	root	root	Option<Rc<dyn Node>>	none		0
 item	Contextual	Contextual	Variant	saved_value	SerialKind		None	SerialKind	
 item	DATE	DATE	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	DAYS	DAYS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
@@ -82,6 +84,11 @@ item	Date	of_millis	Function	kt::java_util	Date		None	Date	REACHABLE
 param	date	date	i64	none		0
 item	DayOfWeek.of	of	Function	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
 param	day_of_week	dayOfWeek	i32	none		0
+item	Decoder	new	Function	serialization	Decoder		None	Decoder	
+param	value	value	SavedValue	none		0
+item	DerivedState	new	Function	derived	DerivedState		None	Self	
+param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
 item	Device	Device	Variant	timing	Part		None	Part	REACHABLE
 item	DisposableEffect	DisposableEffect	Function	remember			None	()	INLINE|KOMPOZABLE
 param	keys	keys	K	none		0
@@ -101,7 +108,9 @@ item	ECLAIR_0_1	ECLAIR_0_1	Constant	kt::android_os	BuildVersionCodes		None	i32	R
 item	ECLAIR_MR1	ECLAIR_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	ENGLISH	ENGLISH	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	ERA	ERA	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	Encoder	new	Function	serialization	Encoder		None	Encoder	
 item	Enum	Enum	Variant	saved_value	SerialKind		None	SerialKind	
+item	EqProbe	new	Function	private	EqProbe		None	Self	
 item	FEBRUARY	FEBRUARY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	FIELD_COUNT	FIELD_COUNT	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	FINGERPRINT	FINGERPRINT	Function	kt::android_os	Build		None	String	REACHABLE
@@ -189,6 +198,10 @@ item	KITKAT	KITKAT	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	KITKAT_WATCH	KITKAT_WATCH	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	KOREA	KOREA	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	KOREAN	KOREAN	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
+item	KSerializer	new	Function	serialization	KSerializer		None	KSerializer<T>	
+param	imp	imp	impl KSerializerImpl<Value = T>	none		0
+item	KompozitionLocal	new	Function	local	KompozitionLocal		None	Self	CONST
+param	default	default	fn() -> T	none		0	Fn	0	T		0	0
 item	KompozitionLocalProvider	KompozitionLocalProvider	Function	local			None	R	INLINE|KOMPOZABLE
 param	values	values	&[ProvidedValue]	none		1
 param	content	content	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
@@ -241,6 +254,13 @@ item	MONTH	MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	Map	Map	Variant	saved_value	SavedValue		None	SavedValue	
 param	0	0	Arc<BTreeMap<String, SavedValue>>	none		0
 item	Map	Map	Variant	saved_value	SerialKind		None	SerialKind	
+item	Memoized	new	Function	remember	Memoized		None	Memoized<T>	
+param	value	value	T	none		0
+param	id	id	Option<u64>	none		0
+item	MovableContent	new	Function	movable	MovableContent		None	Self	
+param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	MovableContentOf	new	Function	movable	MovableContentOf		None	Self	
+param	content	content	impl Fn(&P) + 'static	none		0	Fn	1	&P	()		0	0
 item	Multiline	Multiline	Variant	kt::regex	RegexOption		None	RegexOption	REACHABLE
 item	Mutable	Mutable	Variant	kt::mutable	ListView		None	ListView	REACHABLE
 param	0	0	MutableList<T>	none		0
@@ -251,6 +271,9 @@ param	0	0	MutableSet<T>	none		0
 item	MutableList	MutableList	Function	kt::collections			None	MutableList<T>	ASYNC_TWIN|REACHABLE
 param	size	size	i32	none		0
 param	init	init	impl FnMut(i32) -> T	none		0	FnMut	1	i32	T		0	0
+item	MutableState	new	Function	state	MutableState		None	Self	
+param	value	value	T	none		0
+param	policy	policy	SnapshotMutationPolicy<T>	none		0
 item	N	N	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	NANOSECONDS	NANOSECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
 item	NOVEMBER	NOVEMBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
@@ -325,12 +348,19 @@ item	STRING	STRING	Constant	serialization	PrimitiveKind		None	SerialKind
 item	SUNDAY	SUNDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
 item	SUNDAY	SUNDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	S_V2	S_V2	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	SaveableStateHolder	new	Function	saveable	SaveableStateHolder		None	Self	
 item	SaveableStateProvider	SaveableStateProvider	Method	saveable	SaveableStateHolder		Ref	()	
 param	key	key	&str	none		0
 param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
 item	SaveableStateRegistry	new	Function	saveable	SaveableStateRegistry		None	Self	
 param	saved	restoredValues	Option<&SavedValue>	none		0
+item	Saver	new	Function	saveable	Saver		None	Self	
+param	save	save	impl Fn(&T) -> SavedValue + 'static	none		0	Fn	1	&T	SavedValue		0	0
+param	restore	restore	impl Fn(&SavedValue) -> Option<T> + 'static	none		0	Fn	1	&SavedValue	Option<T>		0	0
 item	Segmenting	Segmenting	Variant	timing	Part		None	Part	REACHABLE
+item	SerialDescriptor	new	Function	saved_value	SerialDescriptor		None	SerialDescriptor	
+param	serial_name	serialName	impl Into<String>	none		0
+param	kind	kind	SerialKind	none		0
 item	Shaping	Shaping	Variant	timing	Part		None	Part	REACHABLE
 item	Short	Short	Variant	saved_value	SerialKind		None	SerialKind	
 item	ShortArray	ShortArray	Function	kt::collections			None	Vec<i16>	REACHABLE
@@ -347,6 +377,15 @@ param	pattern	pattern	&str	none		0
 item	SimpleDateFormat	with_locale	Function	kt::java_text	SimpleDateFormat		None	SimpleDateFormat	REACHABLE
 param	pattern	pattern	&str	none		0
 param	locale	locale	JavaLocale	none		0
+item	SnapshotMutationPolicy	new	Function	state	SnapshotMutationPolicy		None	Self	CONST
+param	equivalent	equivalent	fn(&T, &T) -> bool	none		0	Fn	2	&T	&T	bool		0	0
+item	SnapshotStateList	new	Function	collections	SnapshotStateList		None	Self	
+param	items	items	Vec<T>	none		0
+item	SnapshotStateMap	new	Function	collections	SnapshotStateMap		None	Self	
+param	entries	entries	BTreeMap<K, V>	none		0
+item	SnapshotStateObserver	new	Function	state_observer	SnapshotStateObserver		None	SnapshotStateObserver	
+param	on_changed_executor	onChangedExecutor	impl Fn(Box<dyn FnOnce() + Send>) + Send + Sync + 'static	none		0	Fn	1	Box<dyn FnOnce() + Send>	()		0	0
+item	StateKey	new	Function	snapshot	StateKey		None	StateKey	
 item	String	String	Variant	saved_value	SavedValue		None	SavedValue	
 param	0	0	String	none		0
 item	String	String	Variant	saved_value	SerialKind		None	SerialKind	
@@ -1469,15 +1508,6 @@ item	nano	nano	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
 item	nanoTime	nano_time	Function	kt::java_util	JavaSystem		None	i64	REACHABLE
 item	nanoseconds	nanoseconds	Method	kt::math		KtNumber	Value	Duration	REACHABLE
 item	neverEqualPolicy	never_equal_policy	Function	state			None	SnapshotMutationPolicy<T>	TURBOFISH
-item	new	new	Function	collections	SnapshotStateList		None	Self	
-param	items	items	Vec<T>	none		0
-item	new	new	Function	collections	SnapshotStateMap		None	Self	
-param	entries	entries	BTreeMap<K, V>	none		0
-item	new	new	Function	composer::composition	Composition		None	Composition	
-param	root	root	Option<Rc<dyn Node>>	none		0
-item	new	new	Function	derived	DerivedState		None	Self	
-param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
-param	policy	policy	SnapshotMutationPolicy<T>	none		0
 item	new	new	Function	kt::collections	KtMap		None	KtMap<K, V>	REACHABLE
 item	new	new	Function	kt::collections	KtSet		None	KtSet<T>	REACHABLE
 item	new	new	Function	kt::delegate	KtLateinit		None	KtLateinit<T>	REACHABLE
@@ -1494,36 +1524,6 @@ item	new	new	Function	kt::object	KtVal		None	KtVal<T>	CONST|REACHABLE
 item	new	new	Function	kt::object	KtVar		None	KtVar<T>	CONST|REACHABLE
 item	new	new	Function	kt::reference	Ref		None	Ref<T>	REACHABLE
 param	value	value	T	none		0
-item	new	new	Function	local	KompozitionLocal		None	Self	CONST
-param	default	default	fn() -> T	none		0	Fn	0	T		0	0
-item	new	new	Function	movable	MovableContent		None	Self	
-param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
-item	new	new	Function	movable	MovableContentOf		None	Self	
-param	content	content	impl Fn(&P) + 'static	none		0	Fn	1	&P	()		0	0
-item	new	new	Function	private	EqProbe		None	Self	
-item	new	new	Function	remember	Memoized		None	Memoized<T>	
-param	value	value	T	none		0
-param	id	id	Option<u64>	none		0
-item	new	new	Function	saveable	SaveableStateHolder		None	Self	
-item	new	new	Function	saveable	Saver		None	Self	
-param	save	save	impl Fn(&T) -> SavedValue + 'static	none		0	Fn	1	&T	SavedValue		0	0
-param	restore	restore	impl Fn(&SavedValue) -> Option<T> + 'static	none		0	Fn	1	&SavedValue	Option<T>		0	0
-item	new	new	Function	saved_value	SerialDescriptor		None	SerialDescriptor	
-param	serial_name	serialName	impl Into<String>	none		0
-param	kind	kind	SerialKind	none		0
-item	new	new	Function	serialization	Decoder		None	Decoder	
-param	value	value	SavedValue	none		0
-item	new	new	Function	serialization	Encoder		None	Encoder	
-item	new	new	Function	serialization	KSerializer		None	KSerializer<T>	
-param	imp	imp	impl KSerializerImpl<Value = T>	none		0
-item	new	new	Function	snapshot	StateKey		None	StateKey	
-item	new	new	Function	state	MutableState		None	Self	
-param	value	value	T	none		0
-param	policy	policy	SnapshotMutationPolicy<T>	none		0
-item	new	new	Function	state	SnapshotMutationPolicy		None	Self	CONST
-param	equivalent	equivalent	fn(&T, &T) -> bool	none		0	Fn	2	&T	&T	bool		0	0
-item	new	new	Function	state_observer	SnapshotStateObserver		None	SnapshotStateObserver	
-param	on_changed_executor	onChangedExecutor	impl Fn(Box<dyn FnOnce() + Send>) + Send + Sync + 'static	none		0	Fn	1	Box<dyn FnOnce() + Send>	()		0	0
 item	newArray	new_array	Method	kt::android_os		ParcelableCreator	Ref	Vec<Option<T>>	REACHABLE
 param	size	size	i32	none		0
 item	newComputed	new_computed	Function	local	KompozitionLocal		None	Self	CONST

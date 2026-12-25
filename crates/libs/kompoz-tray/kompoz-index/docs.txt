@@ -4,6 +4,8 @@ kompoz-docs-index 1.1
 crate	kompoz_tray
 doc		TrayEvent	Action	Tray icon `tray` clicked (activated) at `at` (screen coordinates as the platform has them, a panel's anchor: `WindowPopup`; none where the platform didn't say), or a notification sent through it clicked: its `onAction`.
 doc		TrayEvent	MenuItem	An item of tray icon `tray`'s menu clicked: where it is, an index at each level (a submenu's items below it).
+doc	linux	StatusNotifier	new	Started for the app named `app`, on the session bus at `address` (none: there is none, nothing is shown); `onEvent` called on its thread as the user does something with an icon.
+param	onEvent	called on its thread as the user does something with an icon
 doc			TRAY_SIZES	The sizes a tray icon is drawn at (the tray picks the one it needs: 22 dp at 1x, 2x; 16, 24, 32 and 48 for the trays that ask for those).
 doc			Tray	An icon in the system tray (Compose Desktop's `ApplicationScope.Tray`; a composable anywhere here, an `App.run` app's too): `icon` (drawn at the size the tray asks for), `tooltip`, `onAction` as it is clicked (given where, if it takes it: `TrayAction`), `menu` its menu's items; `state` sends its notifications. Where no tray is shown nothing is (Compose's: a message in the log). (Inline: a restartable composable keeps its closures as `Fn` of one signature, and `onAction` is either of two; what it reads recomposes its caller.)\n\n(stage 19) `actionOnSingleClick`: `onAction` on a single click on Windows, whose notification area's is a double click (Compose Desktop's, AWT's TrayIcon's) — a double click then one action, Enter on the icon still one, the menu on the right click as before. On Linux a single click already is the action (a StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click) and macOS's clicks are single (Compose Desktop's there: the left click the menu, the right click the action, the left too without a menu): there it changes nothing.
 param	state	sends its notifications
@@ -18,8 +20,6 @@ doc		TrayRequest	icon_shown	What the platform shows of it now: its icon drawn at
 doc			into_action	The action, called with where the icon was clicked.
 doc			is_tray_supported	Whether this platform shows tray icons (Compose Desktop's `isTraySupported`): Linux with a StatusNotifierItem host (KDE; GNOME with the AppIndicator extension), macOS (its status bar), Windows with a taskbar (its notification area); Android and the web show none.
 doc		TrayRequest	menu	Its menu's items now.
-doc	linux	StatusNotifier	new	Started for the app named `app`, on the session bus at `address` (none: there is none, nothing is shown); `onEvent` called on its thread as the user does something with an icon.
-param	onEvent	called on its thread as the user does something with an icon
 doc		RecordingTray	notifications	The notifications sent so far, with the tray icon each came through.
 doc			notify	A notification of the desktop's, sent through tray icon `tray` (its icon the notification's where its type is None; a click on it the icon's action).
 doc	linux	StatusNotifier	notify	A notification of the desktop's sent by the app for its icon `tray` (shown with the icon's picture when it has no type).

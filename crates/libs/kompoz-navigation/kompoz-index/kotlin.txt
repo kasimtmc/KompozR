@@ -9,9 +9,15 @@ item	Class	Class	Variant	builder	StartDestination		None	StartDestination
 param	0	0	RouteClass	none		0
 item	DialogHost	DialogHost	Function	compose::dialog			None	()	KOMPOZABLE
 param	dialog_navigator	dialogNavigator	Rc<DialogNavigator>	none		0
+item	DialogNavigator	new	Function	compose::dialog	DialogNavigator		None	DialogNavigator	
 item	DialogNavigator.Destination	new	Function	compose::dialog	DialogNavigatorDestination		None	DialogNavigatorDestination	
 param	navigator	navigator	&DialogNavigator	none		0
 param	dialog_properties	dialogProperties	DialogProperties	kotlin	DialogProperties()	0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	DialogNavigatorDestinationBuilder	new	Function	compose::builder	DialogNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<DialogNavigator>	none		0
+param	route	route	&str	none		0
+param	dialog_properties	dialogProperties	DialogProperties	none		0
 param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
 item	EnumType	EnumType	Function	nav_type	NavType		None	NavType	TURBOFISH
 item	FloatArrayType	FloatArrayType	Constant	nav_type	NavType		None	NavType	
@@ -22,8 +28,13 @@ param	0	0	i32	none		0
 item	IntArrayType	IntArrayType	Constant	nav_type	NavType		None	NavType	
 item	IntListType	IntListType	Constant	nav_type	NavType		None	NavType	
 item	IntType	IntType	Constant	nav_type	NavType		None	NavType	
+item	KompozNavigator	new	Function	compose::navigator	KompozNavigator		None	KompozNavigator	
 item	KompozNavigator.Destination	new	Function	compose::navigator	KompozNavigatorDestination		None	KompozNavigatorDestination	
 param	navigator	navigator	&KompozNavigator	none		0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	KompozNavigatorDestinationBuilder	new	Function	compose::builder	KompozNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<KompozNavigator>	none		0
+param	route	route	&str	none		0
 param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
 item	LocalOwnersProvider	LocalOwnersProvider	Method	compose::provider	NavBackStackEntry		Ref	()	
 param	saveable_state_holder	saveableStateHolder	&SaveableStateHolder	none		0
@@ -34,8 +45,36 @@ item	LongType	LongType	Constant	nav_type	NavType		None	NavType
 item	NAME	NAME	Constant	compose::dialog	DialogNavigator		None	&'static str	
 item	NAME	NAME	Constant	compose::navigator	KompozNavigator		None	&'static str	
 item	NAME	NAME	Constant	navigator	NavGraphNavigator		None	&'static str	
+item	NavArgumentBuilder	new	Function	argument	NavArgumentBuilder		None	Self	
+item	NavArgumentBuilderBase	new	Function	argument	NavArgumentBuilderBase		None	Self	
+item	NavArguments	new	Function	argument	NavArguments		None	Self	
 item	NavBackStackEntryInfo	NavBackStackEntryInfo	Function	compose::host			None	NavBackStackEntryInfo	
 param	visible_entry	visibleEntry	Option<NavBackStackEntry>	none		0
+item	NavBackStackEntryState	new	Function	entry	NavBackStackEntryState		None	NavBackStackEntryState	
+param	entry	entry	&NavBackStackEntry	none		0
+item	NavController	new	Function	controller	NavController		None	NavController	
+item	NavDeepLink	new	Function	deep_link	NavDeepLink		None	NavDeepLink	
+param	uri_pattern	uriPattern	Option<String>	none		0
+param	action	action	Option<String>	none		0
+param	mime_type	mimeType	Option<String>	none		0
+item	NavDeepLinkDslBuilder	new	Function	deep_link	NavDeepLinkDslBuilder		None	Self	
+item	NavDeepLinkRequest	new	Function	deep_link	NavDeepLinkRequest		None	NavDeepLinkRequest	
+param	uri	uri	Option<NavUri>	none		0
+param	action	action	Option<String>	none		0
+param	mime_type	mimeType	Option<String>	none		0
+item	NavDestination	new	Function	destination	NavDestination		None	NavDestination	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+item	NavDestinationBuilder	new	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	
+param	navigator	navigator	Rc<dyn Navigator>	none		0
+param	route	route	Option<String>	none		0
+item	NavGraph	new	Function	destination	NavGraph		None	NavGraph	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+item	NavGraphBuilder	new	Function	builder	NavGraphBuilder		None	NavGraphBuilder	
+param	provider	provider	&NavigatorProvider	none		0
+param	start_destination	startDestination	&str	none		0
+param	route	route	Option<&str>	none		0
+item	NavGraphNavigator	new	Function	navigator	NavGraphNavigator		None	NavGraphNavigator	
+param	navigator_provider	navigatorProvider	&NavigatorProvider	none		0
 item	NavHost	NavHost	Function	compose::host			None	()	INLINE|KOMPOZABLE|NAMED
 param	nav_controller	navController	NavController	none		0
 param	start_destination	startDestination	&str	none		0
@@ -77,10 +116,18 @@ param	predictive_pop_enter_transition	predictivePopEnterTransition	impl Fn(&Anim
 param	predictive_pop_exit_transition	predictivePopExitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> ExitTransition + 'static	rust	DefaultNavTransitions::predictive_pop_exit_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	ExitTransition	AnimatedContentTransitionScope	0	0
 param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	DefaultNavTransitions::size_transform()	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
 param	builder	builder	impl Fn(&mut NavGraphBuilder)	none		0	Fn	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	NavOptionsBuilder	new	Function	options	NavOptionsBuilder		None	Self	
+item	NavType	new	Function	nav_type	NavType		None	NavType	
+param	imp	imp	impl NavTypeImpl	none		0
 item	NavUri	NavUri	Function	uri			None	NavUri	
 param	uri_string	uriString	impl Into<String>	none		0
 item	NavViewModelStoreProvider	NavViewModelStoreProvider	Function	entry			None	Rc<dyn NavViewModelStoreProvider>	
 param	view_model_store	viewModelStore	Option<ViewModelStore>	none		0
+item	NavigatorBase	new	Function	navigator	NavigatorBase		None	Self	
+item	NavigatorProvider	new	Function	navigator	NavigatorProvider		None	NavigatorProvider	
+item	NavigatorState	new	Function	navigator	NavigatorState		None	NavigatorState	
+param	imp	imp	impl NavigatorStateImpl	none		0
+item	NoOpNavigator	new	Function	navigator	NoOpNavigator		None	NoOpNavigator	
 item	Object	Object	Variant	builder	StartDestination		None	StartDestination	
 param	0	0	Rc<dyn AnyRoute>	none		0
 item	Object	Object	Variant	controller	DestinationTarget		None	DestinationTarget	
@@ -638,54 +685,7 @@ item	navigator	navigator	Method	builder	NavDestinationBuilder		Ref	Rc<dyn Naviga
 item	navigatorName	navigator_name	Method	destination	NavDestination		Ref	String	
 item	navigatorProvider	navigator_provider	Method	controller	NavController		Ref	NavigatorProvider	
 item	navigators	navigators	Method	navigator	NavigatorProvider		Ref	Vec<(String, Rc<dyn Navigator>)>	
-item	new	new	Function	argument	NavArgumentBuilder		None	Self	
-item	new	new	Function	argument	NavArgumentBuilderBase		None	Self	
-item	new	new	Function	argument	NavArguments		None	Self	
-item	new	new	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	
-param	navigator	navigator	Rc<dyn Navigator>	none		0
-param	route	route	Option<String>	none		0
-item	new	new	Function	builder	NavGraphBuilder		None	NavGraphBuilder	
-param	provider	provider	&NavigatorProvider	none		0
-param	start_destination	startDestination	&str	none		0
-param	route	route	Option<&str>	none		0
-item	new	new	Function	compose::builder	DialogNavigatorDestinationBuilder		None	Self	
-param	navigator	navigator	Rc<DialogNavigator>	none		0
-param	route	route	&str	none		0
-param	dialog_properties	dialogProperties	DialogProperties	none		0
-param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
-item	new	new	Function	compose::builder	KompozNavigatorDestinationBuilder		None	Self	
-param	navigator	navigator	Rc<KompozNavigator>	none		0
-param	route	route	&str	none		0
-param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
-item	new	new	Function	compose::dialog	DialogNavigator		None	DialogNavigator	
-item	new	new	Function	compose::navigator	KompozNavigator		None	KompozNavigator	
-item	new	new	Function	controller	NavController		None	NavController	
-item	new	new	Function	deep_link	NavDeepLink		None	NavDeepLink	
-param	uri_pattern	uriPattern	Option<String>	none		0
-param	action	action	Option<String>	none		0
-param	mime_type	mimeType	Option<String>	none		0
 item	new	new	Function	deep_link	NavDeepLinkBuilder		None	Self	
-item	new	new	Function	deep_link	NavDeepLinkDslBuilder		None	Self	
-item	new	new	Function	deep_link	NavDeepLinkRequest		None	NavDeepLinkRequest	
-param	uri	uri	Option<NavUri>	none		0
-param	action	action	Option<String>	none		0
-param	mime_type	mimeType	Option<String>	none		0
-item	new	new	Function	destination	NavDestination		None	NavDestination	
-param	navigator_name	navigatorName	impl Into<String>	none		0
-item	new	new	Function	destination	NavGraph		None	NavGraph	
-param	navigator_name	navigatorName	impl Into<String>	none		0
-item	new	new	Function	entry	NavBackStackEntryState		None	NavBackStackEntryState	
-param	entry	entry	&NavBackStackEntry	none		0
-item	new	new	Function	nav_type	NavType		None	NavType	
-param	imp	imp	impl NavTypeImpl	none		0
-item	new	new	Function	navigator	NavGraphNavigator		None	NavGraphNavigator	
-param	navigator_provider	navigatorProvider	&NavigatorProvider	none		0
-item	new	new	Function	navigator	NavigatorBase		None	Self	
-item	new	new	Function	navigator	NavigatorProvider		None	NavigatorProvider	
-item	new	new	Function	navigator	NavigatorState		None	NavigatorState	
-param	imp	imp	impl NavigatorStateImpl	none		0
-item	new	new	Function	navigator	NoOpNavigator		None	NoOpNavigator	
-item	new	new	Function	options	NavOptionsBuilder		None	Self	
 item	new	new	Function	options	NavOptionsBuilderBase		None	Self	
 item	new	new	Function	uri	NavUri		None	NavUri	
 param	uri_string	uriString	impl Into<String>	none		0

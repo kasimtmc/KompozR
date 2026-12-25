@@ -16,6 +16,8 @@ doc	dynamic	DolbyVisionPlayback	DolbyVisionDecoder	By the device's Dolby Vision 
 doc	shaders::generated		ENTRY_POINTS	Every entry point above (what the crate's tests check each form of).
 doc	draw	VideoPassUniforms	FIELDS	Its members' names in the shader, in order.
 doc		YCbCrMatrix	Fcc	(stage 18) The FCC's (H.273 4): Kr 0.30, Kb 0.11.
+doc		GpuVideoFrame	new	A frame of `buffer`, shown whole and upright at its coded size until its fields say otherwise; `release` (if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder.
+param	release	(if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder
 doc	grading		HDR_LOOK_EXPORT_SIZE	The size of the tables a look of HDR video is made into for export (its curves sampled finely; 65³).
 doc	grading		HLG_PEAK	The peak HLG video is shown at (cd/m²: BT.2100's reference display), its OOTF's.
 doc	grading	LogView	Hdr	HDR: BT.2020 PQ, diffuse white at 203 cd/m² (BT.2408), highlights rolled off to 1000 cd/m² (shown as HDR where the display can, tone mapped where it can't).
@@ -26,6 +28,7 @@ doc	grading	LookHdr	KeepHdr	The video stays HDR: PQ and HLG values are made ligh
 doc		ChromaSiting	LEFT	MPEG-2, H.264 and HEVC's default (H.273's chroma_sample_loc_type 0): left, between rows.
 doc	grading		LOOK_SDR_WHITE	The luminance SDR white is taken at when HDR video goes into a look's SDR space and back (BT.2408's diffuse white, cd/m²).
 doc	grading		LUT_SIZE	The size of the tables transforms are made into.
+doc	layer	LayerDrawer	new	A drawer with a renderer on `device`.
 doc		StepCurve	Linear	None (linear values).
 doc	grading	ColorTransform	Lut	A LUT (a `.cube` file's: `Lut3d.parseCube`) at `stage`; an input LUT's output taken as SDR BT.709.
 doc	grading	ColorTransform	None	The video as its colour tags say (log footage shown as log).
@@ -131,9 +134,6 @@ doc		VideoColor	matrix_step	(stage 18) What turns the map's output into R'G'B' f
 doc	cpu		matrix_step	(stage 18) The affine map `rows` of a sample, then `step` (video.slang's `matrixStep`; see `MatrixStep` for the rows of the non-affine steps).
 doc	dynamic	Hdr10Plus	maxscl	maxscl R, G, B in cd/m².
 doc	software	PlanarFrame	monochrome	Luma alone (no chroma planes).
-doc		GpuVideoFrame	new	A frame of `buffer`, shown whole and upright at its coded size until its fields say otherwise; `release` (if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder.
-param	release	(if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder
-doc	layer	LayerDrawer	new	A drawer with a renderer on `device`.
 doc	container	Hdr10PlusIndex	open	The index of a file whose video carries HDR10+ (none for other files: nothing to look up).
 doc	container	Hdr10PlusIndex	open_file	`open` of a file on disk.
 doc	grading	VideoLut	output	The transfer and primaries the input stage's output is in (what the conversion goes on from).

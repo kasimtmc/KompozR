@@ -5,6 +5,12 @@ crate	kompoz_test
 item	EVENT_PERIOD_MILLIS	EVENT_PERIOD_MILLIS	Value	input			None	i64	
 item	FRAME_NANOS	FRAME_NANOS	Value				None	i64	REACHABLE
 item	Horizontal	Horizontal	Variant	input	ScrollWheel		None	ScrollWheel	
+item	KompozTestRule	new	Function		KompozTestRule		None	KompozTestRule	REACHABLE
+param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
+item	RecordingCanvas	new	Function	recording	RecordingCanvas		None	RecordingCanvas	
+item	SemanticsMatcher	new	Function	matcher	SemanticsMatcher		None	Self	
+param	description	description	impl Into<String>	none		0
+param	matcher	matcher	impl Fn(&SemanticsNode) -> bool + 'static	none		0	Fn	1	&SemanticsNode	bool		0	0
 item	Vertical	Vertical	Variant	input	ScrollWheel		None	ScrollWheel	
 item	advanceEventTime	advance_event_time	Method	input		InjectionScope	RefMut	()	
 param	duration_millis	durationMillis	i64	none		0
@@ -392,12 +398,6 @@ item	multiTouchSwipe	multi_touch_swipe	Method	input	TouchInjectionScope		RefMut	
 param	curves	curves	Vec<Box<dyn Fn(i64) -> Offset>>	none		0
 param	duration_millis	durationMillis	i64	none		0
 param	key_times	keyTimes	&[i64]	none		0
-item	new	new	Function		KompozTestRule		None	KompozTestRule	REACHABLE
-param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
-item	new	new	Function	matcher	SemanticsMatcher		None	Self	
-param	description	description	impl Into<String>	none		0
-param	matcher	matcher	impl Fn(&SemanticsNode) -> bool + 'static	none		0	Fn	1	&SemanticsNode	bool		0	0
-item	new	new	Function	recording	RecordingCanvas		None	RecordingCanvas	
 item	of	of	Function	interaction	SemanticsSelector		None	SemanticsSelector	
 param	matcher	matcher	SemanticsMatcher	none		0
 item	onAllNodes	on_all_nodes	Method		KompozTestRule		Ref	SemanticsNodeInteractionCollection<'_>	NAMED|REACHABLE

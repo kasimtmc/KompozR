@@ -24,6 +24,9 @@ doc	types		WebRequest	A request (Kotlin's constructor: an interceptor's `Modify(
 doc	web_view		WebView	A WebView showing what `state` says (compose-webview-multiplatform's `WebView`), moved by `navigator` (one of its own by default), the page's calls to `webViewJsBridge`'s handlers, its console to `consoleBridge`; `onCreated` as its engine is made (before it loads anything: settings changed there are the first page's), `onDispose` as it goes. With `captureBackPresses`, the system's back goes back in the page's history while it can. Each platform's own engine shows the page; without one, the WebView says pages can't be shown here.
 sample	WebViewSample	val state = rememberWebViewState("https://kotlinlang.org", extraSettings = { isJavaScriptEnabled = true })\nval navigator = rememberWebViewNavigator()\nColumn(modifier = Modifier.fillMaxSize()) {\n    Text(text = state.pageTitle ?: "Loading…", modifier = Modifier.padding(8.dp), maxLines = 1)\n    Row {\n        TextButton(onClick = { navigator.navigateBack() }, enabled = navigator.canGoBack) { Text("Back") }\n        TextButton(onClick = { navigator.navigateForward() }, enabled = navigator.canGoForward) { Text("Forward") }\n        TextButton(onClick = { navigator.reload() }) { Text("Reload") }\n    }\n    val loadingState = state.loadingState\n    if (loadingState is LoadingState.Loading) {\n        LinearProgressIndicator(progress = { loadingState.progress }, modifier = Modifier.fillMaxWidth())\n    }\n    WebView(state = state, modifier = Modifier.fillMaxSize(), navigator = navigator)\n}
 doc	cookies		WebViewCookieManager	The WebViews' cookies (compose-webview-multiplatform's `WebViewCookieManager()`).
+doc	bridge	WebViewJsBridge	new	A bridge named `jsBridgeName` in the page (`window.<name>`).
+doc	navigator	WebViewNavigator	new	A navigator with `requestInterceptor` deciding on its WebView's navigations.
+doc	state	WebViewState	new	A state showing `webContent` (Kotlin's constructor).
 doc	json	JsonValue	as_i64	A number as an integer (one written with a fraction or an exponent: its value, cut).
 doc	json	JsonValue	as_str	A string's text.
 doc	navigator	WebViewNavigator	can_go_back	Whether the history goes back from the page (a state).
@@ -64,9 +67,6 @@ default	additionalHttpHeaders	emptyMap()
 doc	state	WebViewState	loading_state	How loading goes.
 doc	engine		log	Tells of a WebView's work (to stderr, "kompoz: webview: …") at `severity`, when its settings say to (the last settings a WebView took: `WebSettings.logSeverity`). An engine tells of its own through it too (on the UI thread), at the same level: what the platform's engine reports, before it becomes the WebView's.
 doc	engine		make_web_engine	An engine of the platform's maker, if there is one.
-doc	bridge	WebViewJsBridge	new	A bridge named `jsBridgeName` in the page (`window.<name>`).
-doc	navigator	WebViewNavigator	new	A navigator with `requestInterceptor` deciding on its WebView's navigations.
-doc	state	WebViewState	new	A state showing `webContent` (Kotlin's constructor).
 doc	types	Cookie	new	A cookie of a name and a value, the rest unset (Kotlin's `Cookie(name = …, value = …)`).
 doc	types	WebRequest	new	A GET of `url` (Kotlin's `WebRequest(url = …)`).
 doc	state	WebViewState	page_title	The page's title.

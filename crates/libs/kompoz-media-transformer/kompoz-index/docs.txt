@@ -9,6 +9,7 @@ doc	transformer	Transformer	Builder	Kotlin: `Transformer.Builder(context: androi
 doc	audio	ChannelMixingMatrix	create	Media3's defaults: the same count as it is; mono to stereo both sides at full; stereo to mono half of each; otherwise each output channel the input channel of its index (the rest left out, or silent).
 doc	audio		ENCODING_PCM_FLOAT	Media3's `C.ENCODING_PCM_FLOAT`.
 doc	composition	HdrMode	ExperimentalForceInterpretHdrAsSdr	HDR video's values taken as SDR's (no conversion: what an SDR encoder of HDR input gives).
+doc	gpu	GpuFrames	new	A renderer drawing `width` × `height` pictures, HDR in `hdr`'s transfer where given.
 doc	composition	Composition	HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR	Media3's `Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR`.
 doc	composition	Composition	HDR_MODE_KEEP_HDR	Media3's `Composition.HDR_MODE_KEEP_HDR`.
 doc	composition	Composition	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC	Media3's `Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC`.
@@ -19,6 +20,7 @@ doc	audio	AudioFormat	NOT_SET	Media3's `AudioFormat.NOT_SET`.
 doc	transformer	ProgressState	NotStarted	No export running.
 doc	composition		TIME_END_OF_SOURCE	Media3's `C.TIME_END_OF_SOURCE`: a clip to the media's end.
 doc	speed		TIME_UNSET	Media3's `C.TIME_UNSET`.
+doc	speed	TimeMap	new	The map of an item `inputDurationUs` long at the speeds `provider` gives (none: 1), each clamped to `MIN_SPEED`..`MAX_SPEED`.
 doc	composition	HdrMode	ToneMapHdrToSdrUsingMediaCodec	Tone mapped to SDR BT.709 by MediaCodec (Media3's): KompozR tone maps on the GPU either way.
 doc	composition	HdrMode	ToneMapHdrToSdrUsingOpenGl	Tone mapped to SDR BT.709 on the GPU.
 doc	composition	ClippingConfiguration	UNSET	All of it (Media3's `ClippingConfiguration.UNSET`).
@@ -53,8 +55,6 @@ doc	transformer	Transformer	is_supported	Whether this device can export: its pla
 doc	composition	HdrMode	look_hdr	The look's handling of HDR video for this mode.
 doc	audio	ChannelMixingMatrix	mix	`samples` (interleaved, its input channels) mixed into `out` (its output channels).
 doc	audio		mix_into	`samples` added into `into` (from its start; what is longer extends it), clipped to −1..1 where they overlap.
-doc	gpu	GpuFrames	new	A renderer drawing `width` × `height` pictures, HDR in `hdr`'s transfer where given.
-doc	speed	TimeMap	new	The map of an item `inputDurationUs` long at the speeds `provider` gives (none: 1), each clamped to `MIN_SPEED`..`MAX_SPEED`.
 doc	composition	Composition	of_item	One item alone (what `Transformer.start(editedMediaItem, path)` exports).
 doc	transformer		on_fallback_applied	Something asked for couldn't be done and something else was (HDR tone mapped where the device can't encode it, another encoder's format): before the end.
 doc	speed	TimeMap	output_duration_us	How long the item is in the output.

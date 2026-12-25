@@ -123,6 +123,17 @@ param	console_bridge	consoleBridge	Option<ConsoleBridge>	rust	None	0
 param	on_created	onCreated	impl Fn()	rust	|| { }	0	Fn	0	()		0	0
 param	on_dispose	onDispose	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
 item	WebViewCookieManager	WebViewCookieManager	Function	cookies			None	CookieManager	
+item	WebViewError	new	Function	types	WebViewError		None	WebViewError	
+param	code	code	i32	none		0
+param	description	description	impl Into<String>	none		0
+param	is_from_main_frame	isFromMainFrame	bool	none		0
+item	WebViewJsBridge	new	Function	bridge	WebViewJsBridge		None	WebViewJsBridge	NAMED
+param	navigator	navigator	Option<WebViewNavigator>	none		0
+param	js_bridge_name	jsBridgeName	impl Into<String>	none		0
+item	WebViewNavigator	new	Function	navigator	WebViewNavigator		None	WebViewNavigator	NAMED
+param	request_interceptor	requestInterceptor	Option<Rc<dyn RequestInterceptor>>	none		0
+item	WebViewState	new	Function	state	WebViewState		None	WebViewState	
+param	web_content	webContent	WebContent	none		0
 item	allowFileAccess	allow_file_access	Property	types	AndroidWebSettings		Ref	bool	SETTER
 item	allowFileAccessFromFileURLs	allow_file_access_from_file_URLs	Property	types	WebSettings		Ref	bool	SETTER
 item	allowFullscreen	allow_fullscreen	Property	types	WasmJSWebSettings		Ref	bool	SETTER
@@ -294,22 +305,11 @@ param	decide	decide	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()	
 item	navigator	navigator	Method	bridge	WebViewJsBridge		Ref	Option<WebViewNavigator>	NAMED
 item	new	new	Function	bridge	ConsoleBridge		None	ConsoleBridge	
 param	on_log	onLog	impl Fn(String) + 'static	none		0	Fn	1	String	()		0	0
-item	new	new	Function	bridge	WebViewJsBridge		None	WebViewJsBridge	NAMED
-param	navigator	navigator	Option<WebViewNavigator>	none		0
-param	js_bridge_name	jsBridgeName	impl Into<String>	none		0
-item	new	new	Function	navigator	WebViewNavigator		None	WebViewNavigator	NAMED
-param	request_interceptor	requestInterceptor	Option<Rc<dyn RequestInterceptor>>	none		0
-item	new	new	Function	state	WebViewState		None	WebViewState	
-param	web_content	webContent	WebContent	none		0
 item	new	new	Function	types	Cookie		None	Cookie	
 param	name	name	impl Into<String>	none		0
 param	value	value	impl Into<String>	none		0
 item	new	new	Function	types	WebRequest		None	WebRequest	
 param	url	url	impl Into<String>	none		0
-item	new	new	Function	types	WebViewError		None	WebViewError	
-param	code	code	i32	none		0
-param	description	description	impl Into<String>	none		0
-param	is_from_main_frame	isFromMainFrame	bool	none		0
 item	offScreenRendering	off_screen_rendering	Property	types	DesktopWebSettings		Ref	bool	SETTER
 item	onInterceptUrlRequest	on_intercept_url_request	Method	navigator		RequestInterceptor	Ref	WebRequestInterceptResult	
 param	request	request	WebRequest	none		0

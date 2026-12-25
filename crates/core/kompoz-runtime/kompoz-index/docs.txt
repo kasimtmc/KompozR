@@ -20,17 +20,20 @@ doc	kt::java_util	Calendar	get_instance_in	Java's `Calendar.getInstance(zone)`.
 doc	kt::java_util	Calendar	get_instance_in_for	Java's `Calendar.getInstance(zone, aLocale)`.
 doc	saved_value	SerialKind	Class	Its fields are its elements.
 doc	kt::regex	RegexOption	Comments	Kotlin: `RegexOption.COMMENTS` (white space and `#` comments in the pattern left out).
+doc	composer::composition	Composition	new	A root composition emitting into `root` (none: nodes emitted at the top are kept by no one).
 doc	saved_value	SerialKind	Contextual	A value read and written as its type says (Kotlin's contextual and polymorphic serializers).
 doc	private		DEFAULT_CLOSURE_ID	The identity of a closure parameter's default (its `#[default(…)]` closure, given when no argument is): always the same one, as Kotlin's default lambda (`topBar: @Composable () -> Unit = {}`) is one instance — a default can't capture the other arguments, so each call's default does the same. (Memoized identities count up from 1: never this one.)
 doc	kt::android_os	Build	DEVICE	The industrial design's name (`ro.product.device`).
 doc	kt::java_util	Date	new	Now (Java's `Date()`).
 doc	kt::java_util	Date	of_millis	The instant `date` milliseconds after the epoch (Java's `Date(long)`).
 doc	kt::java_time	DayOfWeek	of	The day of an ISO number, 1 (Monday) to 7 (Sunday) (Java's `DayOfWeek.of`).
+doc	serialization	Decoder	new	A decoder of `value`.
 doc	timing	Part	Device	The GPU device made (the instance, the adapter chosen, the device and its queues, the swapchain).
 doc	remember		DisposableEffect	Runs `effect` after the composition when it enters the composition or when `keys` change (several: a tuple); the cleanup it returns runs when it leaves or runs again.
 sample	DisposableEffectSample	var lastEvent by remember { mutableStateOf("none") }\nval lifecycleOwner = LocalLifecycleOwner.current\n// Observes the lifecycle while this is composed; the observer is removed when the owner changes or this leaves.\nDisposableEffect(lifecycleOwner) {\n    val observer = LifecycleEventObserver { _, event -> lastEvent = event.toString() }\n    lifecycleOwner.lifecycle.addObserver(observer)\n    onDispose {\n        lifecycleOwner.lifecycle.removeObserver(observer)\n    }\n}\nText("Last lifecycle event: $lastEvent")
 doc	kt::regex	RegexOption	DotMatchesAll	Kotlin: `RegexOption.DOT_MATCHES_ALL` (`.` matches line terminators too).
 doc	kt::math		E	Kotlin's `E`.
+doc	serialization	Encoder	new	An encoder of nothing written yet.
 doc	saved_value	SerialKind	Enum	Its entries are its elements (their names).
 doc	kt::android_os	Build	FINGERPRINT	What identifies the build (`ro.build.fingerprint`).
 doc	timing	Part	FontFiles	Font files read and parsed (a family's faces, a face's tables).
@@ -56,6 +59,8 @@ doc	kt::java_util	JavaLocale	with_variant	Java's `Locale(language, country, vari
 doc	kt::java_util	JavaLocale	for_language_tag	The locale of a BCP 47 language tag (Java's `Locale.forLanguageTag`): `und` and one that isn't well formed are the root locale.
 doc	kt::java_util	JavaLocale	get_default	The default locale (Java's `Locale.getDefault()`): the one `setDefault` set, else the system's — `KOMPOZ_LANGUAGE` (KompozR's language over the system's), else POSIX's `LC_ALL`, `LC_MESSAGES`, `LANG` (`tr_TR.UTF-8` is `trTR`), else the first of the languages the system says the user prefers (`systemLanguages`: Windows', Android's, the browser's, macOS's); English's for none (`C`).
 doc	kt::java_util	JavaLocale	set_default	Makes `newLocale` the default (Java's `Locale.setDefault`): the process's, as Java's.
+doc	serialization	KSerializer	new	The serializer `imp` is.
+doc	local	KompozitionLocal	new	A dynamic local (Compose's `compositionLocalOf`) whose default is `default()`, made when first read without a provider (it may panic for a local that must be provided).
 doc	local		KompozitionLocalProvider	Composes `content` with `values` provided to it and to what it calls.
 sample	KompozitionLocalProviderSample	Column {\n    Greeting()  // Hello, Guest!\n    CompositionLocalProvider(LocalUserName provides "Ada") {\n        // Everything composed here reads "Ada", without passing it down as a parameter.\n        Greeting()\n    }\n}
 doc	local		KompozitionLocalProviderContext	Composes `content` with everything `context` holds provided: a dynamic local's holder is the context's, so what reads it here is told as its provider there gives another value.
@@ -87,7 +92,7 @@ doc	timing	Part	Pipelines	Pipelines made on the frame's thread (not taken made f
 doc	timing	Part	PipelinesAhead	Pipelines made ahead on the warming threads (not on the frame's thread: alongside it).
 doc	serialization		PrimitiveSerialDescriptor	A descriptor of a primitive `kind` named `serialName` (kotlinx's `PrimitiveSerialDescriptor`).
 doc	saveable		ProvideSaveableStateRegistry	Composes `content` with its `rememberSaveable` values kept in `registry`.
-sample	ProvideSaveableStateRegistrySample	// This form's own registry: the rememberSaveable values below are saved in it, not in the screen's.\nval registry = remember { SaveableStateRegistry.new(null) }\nvar saves by remember { mutableStateOf(0) }\nColumn {\n    ProvideSaveableStateRegistry(registry) {\n        var subscribed by rememberSaveable { mutableStateOf(false) }\n        Row {\n            Checkbox(checked = subscribed, onCheckedChange = { subscribed = it })\n            Text("Subscribe to the newsletter")\n        }\n    }\n    Button(onClick = {\n        val saved = registry.performSave()  // what to write to disk, to restore the form from later\n        saves++\n    }) {\n        Text("Save the form (saved $saves times)")\n    }\n}
+sample	ProvideSaveableStateRegistrySample	// This form's own registry: the rememberSaveable values below are saved in it, not in the screen's.\nval registry = remember { SaveableStateRegistry(null) }\nvar saves by remember { mutableStateOf(0) }\nColumn {\n    ProvideSaveableStateRegistry(registry) {\n        var subscribed by rememberSaveable { mutableStateOf(false) }\n        Row {\n            Checkbox(checked = subscribed, onCheckedChange = { subscribed = it })\n            Text("Subscribe to the newsletter")\n        }\n    }\n    Button(onClick = {\n        val saved = registry.performSave()  // what to write to disk, to restore the form from later\n        saves++\n    }) {\n        Text("Save the form (saved $saves times)")\n    }\n}
 doc	kt::android_os	BuildVersion	RELEASE	The system's version for its user (`ro.build.version.release`: `"16"`); off Android the version of `SDK_INT`'s level.
 doc	kt::java_util	JavaLocale	ROOT	Java's `Locale.ROOT`: no language, no country.
 doc	kt::random		Random	A random of `seed` (Kotlin's `Random(seed: Int)`: `XorWowRandom(seed, seed shr 31)`).
@@ -108,11 +113,15 @@ doc	kt::android_os	BuildVersion	SDK_INT	The system's API level (`ro.build.versio
 doc	kt::android_os	BuildVersion	SECURITY_PATCH	The security patch level, `YYYY-MM-DD` (`ro.build.version.securityPatch`; empty off Android, as Android's when it isn't set).
 doc	saveable	SaveableStateRegistry	new	A registry giving back `restoredValues` (what `save` wrote before the process ended).
 doc	timing	Part	Segmenting	Text split into words, graphemes and line-break opportunities (ICU4X's segmenters).
+doc	saved_value	SerialDescriptor	new	One of `kind`, without elements.
 doc	timing	Part	Shaping	Runs shaped (harfrust), those the shape cache didn't have.
 doc	remember		SideEffect	Runs after every successful composition of the enclosing scope (after what entered the composition was told so).
 sample	SideEffectSample	val analytics = remember { Analytics() }\nvar userName by remember { mutableStateOf("Ada") }\n// Runs after every successful composition: an object outside the composition kept in step with its state.\nSideEffect {\n    analytics.userName = userName\n}\nButton(onClick = { userName = if (userName == "Ada") "Grace" else "Ada" }) {\n    Text("Signed in as $userName")\n}
 doc	kt::java_text	SimpleDateFormat	new	A format of `pattern` in the default locale (Java's `SimpleDateFormat(pattern)`); panics with Java's `IllegalArgumentException` for a letter that isn't a pattern letter or an open quote.
 doc	kt::java_text	SimpleDateFormat	with_locale	A format of `pattern` in `locale` (Java's `SimpleDateFormat(pattern, locale)`).
+doc	state	SnapshotMutationPolicy	new	A policy of its own: `equivalent(a, b)` says whether `b` changes nothing where `a` is.
+doc	state_observer	SnapshotStateObserver	new	An observer whose deliveries `onChangedExecutor` runs (Compose's `SnapshotStateObserver(onChangedExecutor)`): `{ callback -> callback() }` where snapshots are only applied on this thread.
+doc	snapshot	StateKey	new	A key no other object has.
 doc	kt::format		format	Kotlin's `String.format(String.format, args)` (and `String.format.format(args)`).
 doc	kt		TODO	Kotlin's `TODO()`: a NotImplementedError.
 doc	timing	Part	TextLayout	Text laid out: its paragraph's intrinsics (runs, shaping, line-break opportunities) and its lines.
@@ -483,20 +492,11 @@ doc	kt::java_time	Instant	nano	The nanoseconds within the second (Java's `getNan
 doc	kt::java_time	ZonedDateTime	nano	The nanoseconds within the second (Java's `getNano`, Kotlin's `nano`).
 doc	kt::java_util	JavaSystem	nano_time	The monotonic clock in nanoseconds (only differences mean something).
 doc	state		never_equal_policy	Never equivalent: every `set` recomposes the readers, the same value too.
-doc	composer::composition	Composition	new	A root composition emitting into `root` (none: nodes emitted at the top are kept by no one).
 doc	kt::delegate	KtLateinit	new	A property of this name, not set yet.
 doc	kt::mutable	MutableList	new	A new empty list.
 doc	kt::mutable	MutableMap	new	A new empty map.
 doc	kt::mutable	MutableSet	new	A new empty set.
 doc	kt::reference	Ref	new	The variable, holding `value`.
-doc	local	KompozitionLocal	new	A dynamic local (Compose's `compositionLocalOf`) whose default is `default()`, made when first read without a provider (it may panic for a local that must be provided).
-doc	saved_value	SerialDescriptor	new	One of `kind`, without elements.
-doc	serialization	Decoder	new	A decoder of `value`.
-doc	serialization	Encoder	new	An encoder of nothing written yet.
-doc	serialization	KSerializer	new	The serializer `imp` is.
-doc	snapshot	StateKey	new	A key no other object has.
-doc	state	SnapshotMutationPolicy	new	A policy of its own: `equivalent(a, b)` says whether `b` changes nothing where `a` is.
-doc	state_observer	SnapshotStateObserver	new	An observer whose deliveries `onChangedExecutor` runs (Compose's `SnapshotStateObserver(onChangedExecutor)`): `{ callback -> callback() }` where snapshots are only applied on this thread.
 doc	kt::android_os		new_array	An array of `size` of them, null (Kotlin's `newArray(size): Array<T?>`, `arrayOfNulls(size)`).
 doc	local	KompozitionLocal	new_computed	A dynamic local whose default `compute` works out from other locals where it is read (Compose's `compositionLocalWithComputedDefaultOf`): read without a provider, it is computed again each time, reading them there (`scope.currentValue(LocalDensity)`), and those reads subscribe as reading them would.
 doc	collections	SnapshotStateList	new_confined	A list confined to this thread: its items needn't be `Send` or `Sync` (Compose's `mutableStateListOf` holds any objects; see `MutableState.newConfined`).
@@ -937,7 +937,7 @@ type	kt::text	KtToString	A value's text as Kotlin's `toString()` writes it: numb
 type	kt::throwable	KtThrowable	A value that is a Kotlin exception (a user's exception class's object: what `throw` takes, what an `Exception` parameter, field or list holds it as).
 type	kt::throwable	ObjectCast	What gives the object of a user's exception class as another type it is (an open class's shared object).
 type	kt::throwable	Throwable	A Kotlin exception: Kotlin's `Throwable` and every class of it (`Exception`, `IllegalStateException`, a class of the user's deriving from one), a reference to one object (clones are the same exception; `==` is identity).
-type	local	KompozitionLocal	A value handed down the composition: what the nearest provider above gives, else its default (made from `default` when first needed, once per thread). Known by its address: define it once, as a `static`.\n\nA dynamic local (Compose's `compositionLocalOf`, `KompozitionLocal.new`) keeps what its provider gives in a holder the provider sets another value in: reading it in a composable recomposes that composable when the value changes, and reading it elsewhere (a layout node's measure, placement or drawing, through the locals the node keeps) is observed as any state read is, so that phase runs again without anything composing. A static local (Compose's `staticCompositionLocalOf`, `KompozitionLocal.newStatic`) is for values that hardly change: its provider giving another one composes again whoever read it, the layouts that keep it included.\n\nA value may also be computed where it is read (Compose 1.7's computed locals): a provider's `providesComputed`, or a local's computed default (`KompozitionLocal.newComputed`). The computation runs at each read, reading the other locals as they are there (`scope.currentValue(LocalX)`) and any state it likes: those reads are the reader's own, so what it read changing composes (or measures, or draws) that reader again, and nothing else.
+type	local	KompozitionLocal	A value handed down the composition: what the nearest provider above gives, else its default (made from `default` when first needed, once per thread). Known by its address: define it once, as a `static`.\n\nA dynamic local (Compose's `compositionLocalOf`, `KompozitionLocal`) keeps what its provider gives in a holder the provider sets another value in: reading it in a composable recomposes that composable when the value changes, and reading it elsewhere (a layout node's measure, placement or drawing, through the locals the node keeps) is observed as any state read is, so that phase runs again without anything composing. A static local (Compose's `staticCompositionLocalOf`, `KompozitionLocal.newStatic`) is for values that hardly change: its provider giving another one composes again whoever read it, the layouts that keep it included.\n\nA value may also be computed where it is read (Compose 1.7's computed locals): a provider's `providesComputed`, or a local's computed default (`KompozitionLocal.newComputed`). The computation runs at each read, reading the other locals as they are there (`scope.currentValue(LocalX)`) and any state it likes: those reads are the reader's own, so what it read changing composes (or measures, or draws) that reader again, and nothing else.
 type	local	KompozitionLocalAccessorScope	Where a computed value (a provider's `providesComputed`, a local's computed default) reads the other locals (Compose's CompositionLocalAccessorScope): where it is read — the composition reading it, the context of a node reading it, or (outside of both) their defaults.
 type	local	KompozitionLocalContext	Every local provided where it is taken (Compose's CompositionLocalContext and CompositionLocalMap), to read them later or provide them all again somewhere else: content composed elsewhere (another window, a host of its own) that should see the same theme and values. A dynamic local's value is read from it as it is now.
 type	local	ProvidedValue	A value given to a local (`KompozitionLocal.provides`).

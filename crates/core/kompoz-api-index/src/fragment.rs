@@ -296,7 +296,8 @@ pub enum Record<'a> {
         module: Field<'a>,
     },
     /// (format 1.2) A public field of a public struct (one not `#[derive(KotlinProperties)]`, whose fields are read
-    /// through getters): Kotlin's property of it, read and written as the field (`x.b`, `x.b = v`).
+    /// through getters): Kotlin's property of it, read as the field (`x.b`, a copy of it); not written, the struct
+    /// being a value Kotlin would share.
     Field {
         kotlin: Field<'a>,
         rust: Field<'a>,
@@ -790,7 +791,17 @@ mod tests {
             }
         );
         assert_eq!(all[10].1, Record::ParamBounds { ty: f("A"), each: vec![vec![f("Clone")], vec![]] });
-        assert_eq!(all.last().unwrap().1, Record::KotlinPackage { package: f("com.example.x"), module: f("m") });
+        assert_eq!(all[all.len() - 2].1, Record::KotlinPackage { package: f("com.example.x"), module: f("m") });
+        assert_eq!(
+            all.last().unwrap().1,
+            Record::Field {
+                kotlin: f("isTight"),
+                rust: f("is_tight"),
+                module: f("m"),
+                owner: f("Block"),
+                ty: f("bool")
+            }
+        );
         // (an escaped field is read back)
         let escaped = records("kompoz-kotlin-index 1.2\ncrate\tk\nalias\ta\\tb\tc\\\\d\n", Mode::Strict).unwrap();
         assert_eq!(escaped[0].1, Record::Alias { name: "a\tb".into(), target: "c\\d".into() });

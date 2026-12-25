@@ -25,7 +25,7 @@ pub fn Sheets() {
         },
         scaffold_state = ::core::option::Option::Some(scaffold_state.clone()),
         sheet_drag_handle = ::core::option::Option::None,
-        sheet_shape = ::std::sync::Arc::new(RoundedCornerShape::new(0.dp(), 24.dp(), 24.dp(), 0.dp())),
+        sheet_shape = ::std::sync::Arc::new(rounded_corner_shape_dp(0.dp(), 24.dp(), 24.dp(), bottom_start = 0.dp())),
         content = |padding| {
             Box(Modifier.padding_values(padding.clone()));
         },

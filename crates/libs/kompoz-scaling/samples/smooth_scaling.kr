@@ -4,6 +4,7 @@ package dev.kompozr.scaling.samples
 import dev.kompozr.foundation.*
 import dev.kompozr.material.icons.core.*
 import dev.kompozr.material3.*
+import dev.kompozr.material3.adaptive.WindowSizeClass
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 

@@ -12,6 +12,7 @@ doc	model	MediaControlEvent	Stop	Stop playback.
 doc	model	MediaControlEvent	Toggle	Play or pause, whichever it is not doing.
 doc	model		MediaMetadata	Kotlin's constructor: `MediaMetadata(title = "Song", artist = "A", duration = 180000L)`.
 doc	model		MediaPlaybackState	Kotlin's constructor: `MediaPlaybackState(MediaPlaybackStatus.PLAYING, 12_000L)`.
+doc	mpris	Mpris	new	A player on the session bus (`address` none) or on the bus at `address` (a test's own).
 doc	model	MediaControlEvent	OpenUri	Open `uri`.
 doc	model	MediaControlEvent	SeekBy	Seek by `offsetMs` from where it stands (negative: backward).
 doc	model	MediaControlEvent	SetPosition	Seek to `positionMs` (absolute).
@@ -42,7 +43,6 @@ doc	mpris		is_well_known_name	Whether `name` is a legal well-known bus name (not
 doc	smtc		local_cover_path	The Win32 path of a local cover: a `file:` URI's (percent-escapes decoded as UTF-8, its separators turned; a host's as a UNC path `\\\\host\\share`), or a bare path as it is; none for a remote one. Decoded here rather than by `PathCreateFromUrlW`, which takes the escapes as the ANSI code page's bytes unless told otherwise (Windows 8's `URL_UNESCAPE_AS_UTF8`, which older shlwapis and wine ignore).
 doc	mpris	MprisState	metadata	The `Metadata` property: `a{sv}` of what is known.
 doc	mpris		monotonic_us	Microseconds of a monotonic clock (GLib's `gGetMonotonicTime`).
-doc	mpris	Mpris	new	A player on the session bus (`address` none) or on the bus at `address` (a test's own).
 doc	model	MediaControlEvent	offset_ms	A `SeekBy`'s offset (Kotlin's `event.offsetMs` after `is SeekBy`); 0 for the others.
 doc	model	MediaPlaybackStatus	ordinal	Its place in `entries` (Kotlin's `ordinal`).
 doc	model	MediaControlEvent	position_ms	A `SetPosition`'s position; 0 for the others.

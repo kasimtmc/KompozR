@@ -5,12 +5,14 @@ crate	kompoz_haptics
 doc		HapticPrimitive	ALL	All of them, in Android's order (its number for each: the place here, from 1).
 doc	android	Effect	Envelope	Its points: the intensity, the sharpness, and how long it takes to them in milliseconds.
 doc		HapticEffect	Error	A task failed.
+doc	linux	FeedbackdHaptics	new	Those of the bus at `address`, asked as `appId`.
 doc			HAPTIC_MAX_CONTINUOUS_MILLIS	The longest continuous event, in milliseconds (Core Haptics').
 doc			HAPTIC_TRANSIENT_MILLIS	How long a transient event counts in its pattern's length, in milliseconds: no platform's pulse is longer.
 doc			HapticContinuous	A vibration of `durationMillis`, at most 30 seconds (Core Haptics' hapticContinuous).
 doc			HapticCurvePoint	A `HapticCurvePoint` of its values.
 doc			HapticParameterCurve	A `HapticParameterCurve` of its values.
 doc			HapticPattern	A pattern of `events`, as `HapticPattern.checked` makes it; throws an IllegalArgumentException (panics) saying what is wrong with them.
+doc		HapticStretch	new	All of `pattern`, once, as it is.
 doc			HapticTransient	A tap (Core Haptics' hapticTransient).
 doc		HapticEffect	ImpactHeavy	Large, heavy things met.
 doc		HapticEffect	ImpactLight	Small, light things met.
@@ -51,8 +53,6 @@ doc	android	Vibrator	is_permission_missing	The app's manifest doesn't declare `a
 doc		HapticPlayer	is_playing	Whether it plays (a state: what reads it composes again as it changes).
 doc		HapticEvent	is_transient	Whether it is a tap.
 doc	shared	Rendered	length	Until the pattern's end.
-doc		HapticStretch	new	All of `pattern`, once, as it is.
-doc	linux	FeedbackdHaptics	new	Those of the bus at `address`, asked as `appId`.
 doc			not_played	Something was to be played that `capabilities` say can't be: logs why, if the app can do something about it.
 doc		HapticEffect	pattern	What it is made of where the platform has nothing of its own for it, `intensity` (0 to 1) times as strong.
 doc			perform	Performs `effect`, `intensity` (above 0, to 1) times as strong where it can; whether the system was asked to.

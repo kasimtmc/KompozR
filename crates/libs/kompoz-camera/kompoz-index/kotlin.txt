@@ -3,6 +3,8 @@ kompoz-kotlin-index 1.2
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_camera
 item	Back	Back	Variant		CameraFacing		None	CameraFacing	REACHABLE
+item	CameraFeed	new	Function		CameraFeed		None	CameraFeed	REACHABLE
+param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
 item	Denied	Denied	Variant		CameraPermission		None	CameraPermission	REACHABLE
 item	DeniedPermanently	DeniedPermanently	Variant		CameraPermission		None	CameraPermission	REACHABLE
 item	Disconnected	Disconnected	Variant		CameraError		None	CameraError	REACHABLE
@@ -45,8 +47,6 @@ item	isAvailable	is_available	Method		Camera		Ref	bool	REACHABLE
 item	isGranted	is_granted	Method		CameraPermission		Ref	bool	REACHABLE
 field	luminance	luminance		CameraFrame	Arc<[u8]>
 field	mirrored	mirrored		CameraFrame	bool
-item	new	new	Function		CameraFeed		None	CameraFeed	REACHABLE
-param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
 item	openSettings	open_settings	Method			PlatformCamera	Ref	bool	REACHABLE
 item	openSettings	open_settings	Method		Camera		Ref	bool	REACHABLE
 item	permission	permission	Method			PlatformCamera	Ref	CameraPermission	REACHABLE

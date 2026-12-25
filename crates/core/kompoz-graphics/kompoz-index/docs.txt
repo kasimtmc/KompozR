@@ -91,6 +91,7 @@ doc	external	ExternalBuffer	DmaBuf	Linux's: a dmabuf (VA-API's, NVDEC's, V4L2's 
 doc	unit		DpOffset	Compose's `DpOffset(x, y)`.
 doc	unit		DpRect	Compose's `DpRect(…)`: `(left, top, right, bottom)` or `origin to size`.
 doc	unit		DpSize	Compose's `DpSize(width, height)`.
+doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	new	The scheme of a source color in a variant, its palettes the spec's (a spec other than 2021 only for tonal spot, neutral, vibrant and expressive: the others fall back to 2021's).
 doc	colorimetry	ColorPrimaries	Ebu3213	(stage 18) 22: EBU Tech. 3213-E's (JEDEC P22's phosphors).
 doc	unit	TextUnitType	Em	Of the font size (a line height of 1.5.em).
 doc	stretch	StretchEffect	Empty	None (hwui's StretchEffect()).
@@ -119,6 +120,7 @@ doc	draw_style	Stroke	HairlineWidth	Compose's Stroke.HairlineWidth.
 doc	vector::node	PathNode	HorizontalTo	`H`.
 doc	image::exif	ExifOrientationPolicy	Ignore	None: the pixels as stored (Coil's `IGNORE`; BitmapFactory's and `decodeImage`'s way).
 doc	image::bitmap		ImageBitmap	Compose's ImageBitmap(width, height, config, hasAlpha, colorSpace), with its defaults, in a `#[kompozable]` body: `ImageBitmap(4, 3, config = ImageBitmapConfig.Rgb565)` (from plain code: `ImageBitmap.new`). Panics as that does.
+doc	image::sample	ImageRequestSize	new	At most `MAX_IMAGE_DIMENSION` each way.
 doc	brush		ImageShader	`image` from its top left, a pixel a pixel, going on past its edges as `tileModeX` says across and `tileModeY` down (Compose's ImageShader; Compose's defaults: `TileMode.Clamp` both ways).
 doc	constraints	Constraints	Infinity	A max that leaves its side unbounded.
 doc	geometry		IntOffset	Compose's `IntOffset(x, y)`.
@@ -146,6 +148,7 @@ doc	matrix		Matrix	The identity (Compose's `Matrix()`).
 doc	material_color::dynamiccolor::dynamic_scheme	Variant	Monochrome	All grey.
 doc	material_shapes::morph	Morph	new	The morph from `start` to `end`.
 doc	vector::node	PathNode	MoveTo	`M`.
+doc	material_shapes::cubic	MutableCubic	new	All its points at the origin.
 doc	material_color::dynamiccolor	DeltaConstraint	Nearer	At most the delta apart.
 doc	material_color::dynamiccolor	TonePolarity	Nearer	Role A nearer the background's tone (2021).
 doc	material_color::dynamiccolor::dynamic_scheme	Variant	Neutral	Close to grey, a hint of the source's hue.
@@ -157,7 +160,9 @@ doc	brush		OffsetEffect	The pixels of the layer moved (Compose's OffsetEffect(of
 doc	colorspace::ColorSpaces		Oklab	D65, L 0..1, a and b -0.5..0.5.
 doc	path::path	Path	new	An empty path.
 doc	vector::builder		PathData	The nodes `block` adds to a `PathBuilder` (Compose's PathData).
+doc	path::hit_test	PathHitTester	new	One with no path: nothing is inside.
 doc	path::measure	PathMeasure	new	One with no path: no length.
+doc	path::stroke	PathStroke	new	A stroke `width` wide, its other properties the defaults.
 doc	external	ExternalBuffer	Planes	In the app's memory (a software decoder's): `data`, its planes as `planes` say. Uploaded plane by plane and converted on the GPU (the upload the one copy: no conversion, nor a copy of its own, on the CPU).
 doc	brush	RenderEffectStep	ProgressiveBlur	A progressive blur (Compose 1.13's), the pixels past the edges taken as `edgeTreatment` says (Decal: none; any other: the edges').
 doc	vector::node	PathNode	QuadTo	`Q`.
@@ -181,6 +186,7 @@ doc	vector::node	PathNode	RelativeReflectiveQuadTo	`t`: its end (its control poi
 doc	vector::node	PathNode	RelativeVerticalTo	`v`.
 doc	image::exif	ExifOrientationPolicy	RespectAll	Every format's that can hold it, PNG's `eXIf` too (Coil's `RESPECT_ALL`).
 doc	image::exif	ExifOrientationPolicy	RespectPerformant	JPEG's, WebP's and HEIF's (and AVIF's) only, the formats cameras write it in and where reading it costs little (Coil's `RESPECT_PERFORMANT`, its default).
+doc	colorspace	Rgb	new	From the RGB to CIE XYZ matrix and the transfer functions, 0..1.
 doc	geometry		RoundRect	A rect from `left`, `top` to `right`, `bottom` whose four corners are rounded by `cornerRadius` (Compose's `RoundRect(left, top, right, bottom, cornerRadius)`).
 doc	shape		RoundedCornerShape	A `RoundedCornerShape` of the same size at all four corners: dp (`16.dp`), px (`4`), a percentage (`50`) or a `CornerSize`.
 doc	shape		rounded_corner_shape_dp	A rect with rounded corners, each corner its own size, none where left out.
@@ -194,6 +200,7 @@ default	topStart	0.0f
 default	topEnd	0.0f
 default	bottomEnd	0.0f
 default	bottomStart	0.0f
+doc	material_shapes::rounded_polygon	RoundedPolygon	new	A regular polygon (Compose's RoundedPolygon(numVertices, …)): `numVertices` vertices `radius` from the center, the first at 3 o'clock, each corner rounded by `rounding` or its own of `perVertexRounding` (Compose's defaults: radius 1, center (0, 0), unrounded). Panics, as Compose throws, for fewer than 3 or roundings not one a vertex.
 doc	colorimetry	LogCurve	SLog3	Sony S-Log3 (S-Gamut3.Cine).
 doc	stretch		STRETCH_INTERPOLATION_STRENGTH	The shader's interpolation strength (hwui's INTERPOLATION_STRENGTH_VALUE): 0 stretches evenly over all of the layer, 1 the most at the edge pulled and none at the other.
 doc	brush		ShaderBrush	A brush painting `shader` whatever the size (Compose's ShaderBrush(shader)); equal by it.
@@ -207,10 +214,12 @@ doc	unit	TextUnitType	Sp	Scaled pixels: dp times the font scale.
 doc	colorimetry	SdrCurve	Srgb	13: IEC 61966-2-1, sRGB's (and sYCC's).
 doc	colorspace::ColorSpaces		Srgb	sRGB IEC61966-2.1.
 doc	colorimetry	SdrCurve	St428	17: SMPTE ST 428-1's (D-Cinema's X'Y'Z': gamma 2.6, 52.37 cd/m² at code 1 against 48 for white).
+doc	stretch	StretchEffect	new	Stretched by `direction` (each axis a fraction of the layer's size: positive from the left or top, negative from the right or bottom), `maxStretchAmountX` and `y` px at most.
 doc	draw_style		Stroke	Compose's `Stroke(width = …, miter = …, cap = …, join = …, pathEffect = …)`, each defaulted: a hairline.
 doc	brush		SweepGradientShader	A gradient sweeping round `center`, clockwise from 3 o'clock (Compose's SweepGradientShader); as `LinearGradientShader` otherwise (its ends clamped).
 doc	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette	TONES	The tones of each key color's 13, in order.
 doc	material_color::dynamiccolor::dynamic_scheme	Variant	TonalSpot	Calm, the source's hue at a low chroma: Android's default.
+doc	colorspace	TransferParameters	new	Panics where Compose throws: a NaN, or (not PQ or HLG) d outside 0..1, a constant or decreasing curve.
 doc	colorspace		TypeHLGish	A `TransferParameters`' gamma for an HLG curve (internal in Compose).
 doc	colorspace		TypePQish	A `TransferParameters`' gamma for a PQ curve (internal in Compose).
 doc	colorimetry	LogCurve	Unknown	A camera said its footage is log but not which curve this knows (Xiaomi, Samsung, DJI…): shown as it is; made viewable only by the camera maker's LUT (kompoz-video's `ColorTransform.Lut`).
@@ -225,6 +234,7 @@ doc	colorimetry	LogCurve	VLog	Panasonic V-Log (V-Gamut).
 doc	vector::node	PathNode	VerticalTo	`V`.
 doc	brush		Vertices	Compose's `Vertices(vertexMode, positions, textureCoordinates, colors, indices)`: `Vertices.new`.
 doc	material_color::dynamiccolor::dynamic_scheme	Variant	Vibrant	The source's hue at the most chroma.
+doc	material_color::wallpaper	WallpaperColors	new	From colors and how much of the wallpaper each is, and hints: the main colors the best scored (chroma and how much of the wallpaper is within 15° of its hue), at least 15° apart.
 doc	external	ExternalBuffer	Web	The web's: a page's element (a `<video>`) by its handle in the web glue's table (kompoz-web), copied on the GPU (WebGPU's `copyExternalImageToTexture`).
 doc	colorimetry	SdrCurve	Xvycc	11: IEC 61966-2-4 (xvYCC): BT.709's, extended below 0 and past 1 (sign-symmetric) for colours outside BT.709's gamut.
 doc	colorimetry	ColorPrimaries	Xyz	(stage 18) 10: CIE 1931 XYZ itself (SMPTE ST 428-1, D-Cinema's X'Y'Z'; ST 2085's): X, Y, Z as R, G, B, equal energy's white.
@@ -652,22 +662,12 @@ doc	colorimetry	LogCurve	name	Its name as people know it.
 doc	brush	ColorMatrix	new	The identity.
 doc	brush	Vertices	new	Panics, as Compose throws, unless there are as many texture coordinates and colors as positions and every index is one of a position.
 doc	color	Color	new	In sRGB, each channel kept within 0..1 (Compose's Color(red, green, blue, alpha)).
-doc	colorspace	Rgb	new	From the RGB to CIE XYZ matrix and the transfer functions, 0..1.
-doc	colorspace	TransferParameters	new	Panics where Compose throws: a NaN, or (not PQ or HLG) d outside 0..1, a constant or decreasing curve.
 doc	constraints	Constraints	new	Compose's `Constraints(minWidth, maxWidth, minHeight, maxHeight)`: the mins at least 0, each max at least its min (panics otherwise, as Compose's does).
 doc	draw_style	Stroke	new	Every parameter given (for plain code: `Stroke` takes them by name in a kompozable body).
 doc	image::bitmap	ImageBitmap	new	Its pixels clear (black and opaque where it has no alpha: Rgb565, or `hasAlpha` false, as Android clears an opaque bitmap), `config` as it keeps them, in `colorSpace` (Compose's ImageBitmap(width, height, config, hasAlpha, colorSpace): an RGB one, as Android's bitmaps are). Any size up to `MAX_BITMAP_DIMENSION` each way and `MAX_BITMAP_PIXELS` in all, bigger than a GPU's texture too (as Android's Bitmap.createBitmap): a renderer draws into it, and draws it, in tiles. Panics, as Compose throws, for a width or height of 0 or less, and for a size past those (see `tryNew`).
 doc	image::gainmap	Gainmap	new	Of these gains, as Android's: ratios of 1 to 2, no gamma or offsets, all of it from twice SDR white up.
 doc	image::jpeg_encoder	JpegOptions	new	At `quality`, 4:2:0, no EXIF, profile or gain map (Android's `Bitmap.compress(JPEG, quality, out)`).
-doc	image::sample	ImageRequestSize	new	At most `MAX_IMAGE_DIMENSION` each way.
-doc	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	new	The scheme of a source color in a variant, its palettes the spec's (a spec other than 2021 only for tonal spot, neutral, vibrant and expressive: the others fall back to 2021's).
-doc	material_color::wallpaper	WallpaperColors	new	From colors and how much of the wallpaper each is, and hints: the main colors the best scored (chroma and how much of the wallpaper is within 15° of its hue), at least 15° apart.
-doc	material_shapes::cubic	MutableCubic	new	All its points at the origin.
-doc	material_shapes::rounded_polygon	RoundedPolygon	new	A regular polygon (Compose's RoundedPolygon(numVertices, …)): `numVertices` vertices `radius` from the center, the first at 3 o'clock, each corner rounded by `rounding` or its own of `perVertexRounding` (Compose's defaults: radius 1, center (0, 0), unrounded). Panics, as Compose throws, for fewer than 3 or roundings not one a vertex.
-doc	path::hit_test	PathHitTester	new	One with no path: nothing is inside.
-doc	path::stroke	PathStroke	new	A stroke `width` wide, its other properties the defaults.
 doc	shadow	Shadow	new	One of `color`, moved, blurred and spread, painted by no brush, opaque, over what is under it.
-doc	stretch	StretchEffect	new	Stretched by `direction` (each axis a fraction of the layer's size: positive from the left or top, negative from the right or bottom), `maxStretchAmountX` and `y` px at most.
 doc	vector::image_vector	ImageVectorBuilder	new	A builder with Compose's defaults for the rest (no name, no tint, not auto mirrored).
 doc	color	Color	new_in	In `colorSpace`, each component kept within its range (Compose's Color(red, green, blue, alpha, colorSpace)). Panics, as Compose throws, for a space of other than three components, or one of none of ColorSpaces' ids (unless it is sRGB).
 doc	path::measure	PathMeasure	next_contour	Moves on to the next contour, if there is one.

@@ -19,6 +19,9 @@ param	duration	duration	Option<i64>	rust	None	0
 item	MediaPlaybackState	MediaPlaybackState	Function	model			None	MediaPlaybackState	NAMED
 param	status	status	MediaPlaybackStatus	none		0
 param	position_ms	positionMs	Option<i64>	rust	None	0
+item	Mpris	new	Function	mpris	Mpris		None	Mpris	REACHABLE
+param	address	address	Option<String>	none		0
+item	NowPlaying	new	Function	now_playing	NowPlaying		None	NowPlaying	REACHABLE
 item	OpenUri	OpenUri	Variant	model	MediaControlEvent		None	MediaControlEvent	
 param	uri	uri	String	none		0
 item	PAUSED	PAUSED	Variant	model	MediaPlaybackStatus		None	MediaPlaybackStatus	
@@ -30,6 +33,7 @@ item	SetPosition	SetPosition	Variant	model	MediaControlEvent		None	MediaControlE
 param	position_ms	positionMs	i64	none		0
 item	SetVolume	SetVolume	Variant	model	MediaControlEvent		None	MediaControlEvent	
 param	volume	volume	f64	none		0
+item	Smtc	new	Function	smtc	Smtc		None	Smtc	REACHABLE
 item	album	album	Property	model	MediaMetadata		Ref	Option<String>	
 field	album	album	mpris	MprisState	Option<String>
 item	answerCall	answer_call	Function	mpris			None	(Option<MediaControlEvent>, Result<Vec<Value>, (&'static str, String)>)	REACHABLE
@@ -72,10 +76,6 @@ item	localCoverPath	local_cover_path	Function	smtc			None	Option<String>	REACHAB
 param	cover	cover	&str	none		0
 item	metadata	metadata	Method	mpris	MprisState		Ref	Value	REACHABLE
 item	monotonicUs	monotonic_us	Function	mpris			None	i64	REACHABLE
-item	new	new	Function	mpris	Mpris		None	Mpris	REACHABLE
-param	address	address	Option<String>	none		0
-item	new	new	Function	now_playing	NowPlaying		None	NowPlaying	REACHABLE
-item	new	new	Function	smtc	Smtc		None	Smtc	REACHABLE
 item	offsetMs	offset_ms	Method	model	MediaControlEvent		Ref	i64	
 item	ordinal	ordinal	Method	model	MediaPlaybackStatus		Value	i32	
 item	positionMs	position_ms	Method	model	MediaControlEvent		Ref	i64	

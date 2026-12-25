@@ -45,6 +45,7 @@ param	on_color_changed	onColorChanged	Option<Rc<dyn Fn(&ColorEnvelope)>>	rust	No
 param	on_start	onStart	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 param	on_finish	onFinish	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 item	CROP	CROP	Variant	picker	PaletteContentScale		None	PaletteContentScale	
+item	ColorPickerController	new	Function	controller	ColorPickerController		None	ColorPickerController	NAMED
 item	Drag	Drag	Variant	controller	ColorChangeSource		None	ColorChangeSource	
 item	FIT	FIT	Variant	picker	PaletteContentScale		None	PaletteContentScale	
 item	Horizontal	Horizontal	Variant	slider	SliderOrientation		None	SliderOrientation	
@@ -116,7 +117,6 @@ param	debounce_duration	debounceDuration	i64	rust	0	0
 item	hexCode	hex_code	Property	controller	ColorEnvelope		Ref	String	
 item	hexCode	hex_code	Function	detail			None	String	REACHABLE
 param	color	color	Color	none		0
-item	new	new	Function	controller	ColorPickerController		None	ColorPickerController	NAMED
 item	paletteBitmap	palette_bitmap	Method	controller	ColorPickerController		Ref	Option<ImageBitmap>	NAMED
 item	rememberColorPickerController	remember_color_picker_controller	Function	controller			None	ColorPickerController	KOMPOZABLE
 item	selectByColor	select_by_color	Method	controller	ColorPickerController		Ref	()	NAMED

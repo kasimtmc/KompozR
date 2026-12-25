@@ -1572,6 +1572,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     }
     let mut items = std::mem::take(&mut scan.items);
     items.retain(|i| !NOT_KOTLIN.contains(&(i.krate.as_str(), i.rust.as_str())));
+    default_constructors(&mut items, &scan.bare_types);
     items.sort();
     items.dedup();
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
@@ -2394,6 +2395,31 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// (stage 20) A public type's `new` is Kotlin's constructor of it (`SaveableStateRegistry(null)`,
+/// `LazyLayoutPinnedItemList()`, `SpringSpec(…)`) where the type has no other: no function of its crate is named as
+/// the type in Kotlin (a doc line's ``Kotlin: `SaveableStateRegistry(restoredValues: SavedValue?)` `` names one, and
+/// gives its parameters Kotlin's names and defaults). `types`: the public types of the crates' Kotlin packages named as
+/// in Rust ([`Scan::bare_types`]: (name, crate, module)).
+fn default_constructors(items: &mut [KItem], types: &BTreeSet<(String, String, String)>) {
+    let named: BTreeSet<(String, String)> = items
+        .iter()
+        .filter(|i| i.kind == "Function" && i.kotlin != "new")
+        .map(|i| (i.krate.clone(), i.kotlin.clone()))
+        .collect();
+    let public: BTreeSet<(&str, &str)> = types.iter().map(|(name, krate, _)| (krate.as_str(), name.as_str())).collect();
+    for it in items.iter_mut() {
+        if it.kind == "Function"
+            && it.rust == "new"
+            && it.kotlin == "new"
+            && !it.owner.is_empty()
+            && public.contains(&(it.krate.as_str(), it.owner.as_str()))
+            && !named.contains(&(it.krate.clone(), it.owner.clone()))
+        {
+            it.kotlin = it.owner.clone();
         }
     }
 }

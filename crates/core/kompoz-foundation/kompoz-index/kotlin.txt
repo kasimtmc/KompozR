@@ -37,6 +37,8 @@ item	AnchoredDraggableState	anchored_draggable_state_with_anchors_confirming	Fun
 param	initial_value	initialValue	T	none		0
 param	anchors	anchors	impl DraggableAnchors<T>	none		0
 param	confirm_value_change	confirmValueChange	impl Fn(&T) -> bool + 'static	kotlin	{ true }	0	Fn	1	&T	bool		0	0
+item	AndroidEdgeEffectOverscrollEffect	new	Function	overscroll_android	AndroidEdgeEffectOverscrollEffect		None	AndroidEdgeEffectOverscrollEffect	REACHABLE
+param	density	density	Density	none		0
 item	AndroidEmbeddedExternalSurface	AndroidEmbeddedExternalSurface	Function	external_surface			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	is_opaque	isOpaque	bool	rust	true	0
@@ -58,6 +60,10 @@ item	AtStart	AtStart	Constant	text::input::tracked_range	ExpandPolicy		None	Expa
 item	Auto	Auto	Constant	layout::flex_box	FlexAlignSelf		None	FlexAlignSelf	
 item	Auto	Auto	Constant	layout::flex_box	FlexBasis		None	FlexBasis	
 item	Auto	Auto	Constant	layout::grid	GridTrackSize		None	GridTrackSize	
+item	AutoSizeStepBased	new	Function	text::auto_size	AutoSizeStepBased		None	AutoSizeStepBased	
+param	min_font_size	minFontSize	TextUnit	none		0
+param	max_font_size	maxFontSize	TextUnit	none		0
+param	step_size	stepSize	TextUnit	none		0
 item	Autofill	Autofill	Variant	text::context_menu	TextContextMenuItems		None	TextContextMenuItems	REACHABLE
 item	Autofill	Autofill	Variant	text::context_menu	TextContextMenuKey		None	TextContextMenuKey	REACHABLE
 item	Baseline	Baseline	Constant	layout::flex_box	FlexAlignItems		None	FlexAlignItems	
@@ -158,6 +164,8 @@ param	mutator_mutex	mutatorMutex	MutatorMutex	rust	BasicTooltipDefaults::GlobalM
 item	Before	Before	Variant	text::selection::layout	Direction		None	Direction	
 item	Behind	Behind	Variant	external_surface	AndroidExternalSurfaceZOrder		None	AndroidExternalSurfaceZOrder	REACHABLE
 item	BeyondViewportPageCount	BeyondViewportPageCount	Constant	pager::pager	PagerDefaults		None	i32	
+item	BorderRenderer	new	Function	border_logic	BorderRenderer		None	BorderRenderer	
+param	layer_provider	layerProvider	impl FnMut() -> GraphicsLayer + 'static	none		0	FnMut	0	GraphicsLayer		0	0
 item	Bottom	Bottom	Constant	layout::arrangement	Arrangement		None	VerticalArrangement	
 item	Bottom	Bottom	Constant	layout::window_insets	WindowInsetsSides		None	WindowInsetsSides	
 item	Box	Box	Function	layout::box_			None	()	INLINE|KOMPOZABLE|NAMED
@@ -179,12 +187,18 @@ param	delay	delay	i32	rust	500	0
 param	tooltip_placement	tooltipPlacement	TooltipPlacement	rust	TooltipPlacement::default()	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	BringIntoViewRequester	BringIntoViewRequester	Function	relocation			None	BringIntoViewRequester	REACHABLE
+item	BringIntoViewResponderNode	new	Function	relocation	BringIntoViewResponderNode		None	BringIntoViewResponderNode	REACHABLE
+param	responder	responder	Rc<dyn BringIntoViewResponder>	none		0
 item	CENTER	CENTER	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	CHARACTER_PALETTE	CHARACTER_PALETTE	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	COMBINING_ACCENT	COMBINING_ACCENT	Value	text::dead_key_combiner			None	i32	
 item	COMBINING_ACCENT_MASK	COMBINING_ACCENT_MASK	Value	text::dead_key_combiner			None	i32	
 item	COPY	COPY	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	CUT	CUT	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
+item	Cancel	new	Function	interaction::drag::DragInteraction	Cancel		None	Cancel	
+param	start	start	Start	none		0
+item	Cancel	new	Function	interaction::press::PressInteraction	Cancel		None	Cancel	
+param	press	press	Press	none		0
 item	Canvas	Canvas	Function	canvas			None	()	KOMPOZABLE|NAMED
 param	modifier	modifier	Modifier	none		0
 param	content_description	contentDescription	Option<String>	rust	None	0
@@ -196,9 +210,12 @@ item	Center	Center	Constant	layout::flex_box	FlexAlignContent		None	FlexAlignCon
 item	Center	Center	Constant	layout::flex_box	FlexAlignItems		None	FlexAlignItems	
 item	Center	Center	Constant	layout::flex_box	FlexAlignSelf		None	FlexAlignSelf	
 item	Center	Center	Constant	layout::flex_box	FlexJustifyContent		None	FlexJustifyContent	
+item	ChangeTracker	new	Function	text::input::change_tracker	ChangeTracker		None	ChangeTracker	
 item	Character	Character	Variant	text::selection::adjustment	SelectionAdjustment		None	SelectionAdjustment	
 item	CharacterWithWordAccelerate	CharacterWithWordAccelerate	Variant	text::selection::adjustment	SelectionAdjustment		None	SelectionAdjustment	
 item	ClearHistory	ClearHistory	Variant	text::input::internal::undo	TextFieldEditUndoBehavior		None	TextFieldEditUndoBehavior	REACHABLE
+item	ClicksCounter	new	Function	text::selection::gestures	ClicksCounter		None	ClicksCounter	
+param	view_configuration	viewConfiguration	ViewConfiguration	none		0
 item	Clip	Clip	Constant	layout::flow_layout	ContextualFlowColumnOverflow		None	ContextualFlowColumnOverflow	
 item	Clip	Clip	Constant	layout::flow_layout	ContextualFlowRowOverflow		None	ContextualFlowRowOverflow	
 item	Clip	Clip	Constant	layout::flow_layout	FlowColumnOverflow		None	FlowColumnOverflow	
@@ -222,6 +239,9 @@ param	items	items	impl Fn() -> Vec<ContextMenuItem> + 'static	none		0	Fn	0	Vec<C
 param	state	state	ContextMenuState	rust	remember(ContextMenuState::new)	0
 param	enabled	enabled	bool	rust	true	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	ContextMenuData	new	Function	context_menu	ContextMenuData		None	ContextMenuData	REACHABLE
+param	items	items	Rc<dyn Fn() -> Vec<ContextMenuItem>>	none		0	Fn	0	Vec<ContextMenuItem>		0	0
+param	next	next	Option<Rc<ContextMenuData>>	none		0
 item	ContextMenuDataProvider	ContextMenuDataProvider	Function	context_menu			None	()	KOMPOZABLE|REACHABLE
 param	items	items	impl Fn() -> Vec<ContextMenuItem> + 'static	none		0	Fn	0	Vec<ContextMenuItem>		0	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -229,6 +249,7 @@ item	ContextMenuItem	ContextMenuItem	Function	context_menu			None	ContextMenuIte
 param	label	label	impl Into<String>	none		0
 param	enabled	enabled	bool	rust	true	0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	ContextMenuState	new	Function	context_menu	ContextMenuState		None	ContextMenuState	REACHABLE
 item	ContextualFlowColumn	ContextualFlowColumn	Function	layout::contextual_flow_layout			None	()	KOMPOZABLE|NAMED
 param	item_count	itemCount	i32	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
@@ -255,6 +276,8 @@ item	Crossed	Crossed	Variant	text::selection::layout	CrossStatus		None	CrossStat
 item	Cursor	Cursor	Variant	text::core_text_field	HandleState		None	HandleState	REACHABLE
 item	Cursor	Cursor	Variant	text::input::internal::selection::text_field_selection_state	TextToolbarState		None	TextToolbarState	
 item	Cursor	Cursor	Variant	text::long_press_text_drag_observer	Handle		None	Handle	REACHABLE
+item	CursorAnimationState	new	Function	text::input::internal::cursor_animation_state	CursorAnimationState		None	Rc<CursorAnimationState>	REACHABLE
+param	animate	animate	bool	none		0
 item	CursorHandle	CursorHandle	Function	text::basic_text_field			None	()	KOMPOZABLE
 param	offset_provider	offsetProvider	OffsetProvider	none		0
 param	modifier	modifier	Modifier	none		0
@@ -282,6 +305,7 @@ item	DELETE_TO_LINE_END	DELETE_TO_LINE_END	Variant	text::key_mapping	KeyCommand	
 item	DESELECT	DESELECT	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	DOWN	DOWN	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	DarkDefaultContextMenuRepresentation	DarkDefaultContextMenuRepresentation	Value	context_menu			None	DefaultContextMenuRepresentation	REACHABLE
+item	DeadKeyCombiner	new	Function	text::dead_key_combiner	DeadKeyCombiner		None	DeadKeyCombiner	
 item	DecayAnimationSpec	DecayAnimationSpec	Function	gestures::anchored_draggable	AnchoredDraggableDefaults		None	Arc<dyn DecayAnimationSpec<f32>>	
 item	Default	Default	Constant	gestures::desktop_scroll	DesktopScrollConfig		None	DesktopScrollConfig	
 item	Default	Default	Constant	text::context_menu_area	dyn TextContextMenu		None	BasicTextContextMenu	REACHABLE
@@ -294,12 +318,23 @@ param	text_color	textColor	Color	none		0
 param	item_hover_color	itemHoverColor	Color	none		0
 param	disabled_text_color	disabledTextColor	Option<Color>	kotlin	textColor.copy(alpha = 0.38f)	0
 item	DefaultCursorThickness	DefaultCursorThickness	Value	text::input::internal::selection::text_field_selection_state			None	Dp	
+item	DefaultFlingBehavior	new	Function	gestures::fling	DefaultFlingBehavior		None	DefaultFlingBehavior	
+param	fling_decay	flingDecay	Arc<dyn DecayAnimationSpec<f32>>	none		0
+param	motion_duration_scale	motionDurationScale	Option<MotionDurationScale>	none		0
+item	DefaultLongPressDragObserver	new	Function	text::modifiers::selection_modifier	DefaultLongPressDragObserver		None	DefaultLongPressDragObserver	
+param	registrar	registrar	Rc<dyn SelectionRegistrar>	none		0
+param	selectable_id_provider	selectableIdProvider	Rc<dyn Fn() -> u64>	none		0	Fn	0	u64		0	0
+param	layout_coordinates_provider	layoutCoordinatesProvider	Rc<dyn Fn() -> Option<LayoutCoordinates>>	none		0	Fn	0	Option<LayoutCoordinates>		0	0
 item	DefaultMagnifierCornerRadius	DefaultMagnifierCornerRadius	Value	magnifier			None	Dp	REACHABLE
 item	DefaultMagnifierElevation	DefaultMagnifierElevation	Value	magnifier			None	Dp	REACHABLE
 item	DefaultMagnifierSize	DefaultMagnifierSize	Value	magnifier			None	DpSize	REACHABLE
 item	DefaultMagnifierVerticalOffset	DefaultMagnifierVerticalOffset	Value	magnifier			None	Dp	REACHABLE
 item	DefaultMagnifierZoom	DefaultMagnifierZoom	Value	magnifier			None	f32	REACHABLE
 item	DefaultMaxStoredCharacters	DefaultMaxStoredCharacters	Value	text::undo_manager			None	usize	REACHABLE
+item	DefaultMouseSelectionObserver	new	Function	text::modifiers::selection_modifier	DefaultMouseSelectionObserver		None	DefaultMouseSelectionObserver	
+param	registrar	registrar	Rc<dyn SelectionRegistrar>	none		0
+param	selectable_id_provider	selectableIdProvider	Option<Rc<dyn Fn() -> u64>>	none		0	Fn	0	u64		0	0
+param	layout_coordinates_provider	layoutCoordinatesProvider	Rc<dyn Fn() -> Option<LayoutCoordinates>>	none		0	Fn	0	Option<LayoutCoordinates>		0	0
 item	DefaultObfuscationCharacter	DefaultObfuscationCharacter	Value	text::basic_secure_text_field			None	char	
 item	Delete	Delete	Variant	text::input::internal::undo	TextEditType		None	TextEditType	REACHABLE
 item	Deletion	Deletion	Variant	text::input::internal::transformed_text_field_state	IndexTransformationType		None	IndexTransformationType	REACHABLE
@@ -330,6 +365,12 @@ item	End	End	Constant	layout::flex_box	FlexJustifyContent		None	FlexJustifyConte
 item	End	End	Constant	layout::window_insets	WindowInsetsSides		None	WindowInsetsSides	
 item	End	End	Variant	text::input::internal::transformed_text_field_state	WedgeAffinity		None	WedgeAffinity	REACHABLE
 item	End	End	Variant	text::input::internal::undo	TextDeleteType		None	TextDeleteType	REACHABLE
+item	Enter	new	Function	interaction::drag_and_drop_hover::DragAndDropHoverInteraction	Enter		None	Enter	
+item	Enter	new	Function	interaction::hover::HoverInteraction	Enter		None	Enter	
+item	Exit	new	Function	interaction::drag_and_drop_hover::DragAndDropHoverInteraction	Exit		None	Exit	
+param	enter	enter	Enter	none		0
+item	Exit	new	Function	interaction::hover::HoverInteraction	Exit		None	Exit	
+param	enter	enter	Enter	none		0
 item	Fill	Fill	Variant	pager::layout_info	PageSize		None	PageSize	
 item	FirstLongPressSelectionAdjustment	FirstLongPressSelectionAdjustment	Value	text::selection::gestures			None	SelectionAdjustment	
 item	Fixed	Fixed	Function	layout::grid	GridTrackSize		None	GridTrackSize	
@@ -394,8 +435,15 @@ param	max_items_in_each_row	maxItemsInEachRow	i32	rust	i32::MAX	0
 param	max_lines	maxLines	i32	rust	i32::MAX	0
 param	overflow	overflow	FlowRowOverflow	rust	FlowRowOverflow::Clip	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	Focus	new	Function	interaction::focus::FocusInteraction	Focus		None	Focus	
+item	FocusableNode	new	Function	focusable	FocusableNode		None	FocusableNode	REACHABLE
+param	interaction_source	interactionSource	Option<MutableInteractionSource>	none		0
+param	focusability	focusability	Focusability	none		0
+param	on_focus_change	onFocusChange	Option<Rc<dyn Fn(bool)>>	none		0	Fn	1	bool	()		0	0
 item	Focused	Focused	Constant	style::state	StyleStateKey		None	StyleStateKey<bool>	
 item	FullLine	FullLine	Variant	lazy::staggeredgrid::cells	StaggeredGridItemSpan		None	StaggeredGridItemSpan	
+item	GestureNode	new	Function	gesture_node	GestureNode		None	GestureNode	REACHABLE
+param	connection	connection	Rc<dyn GestureConnection>	none		0
 item	GlobalMutatorMutex	GlobalMutatorMutex	Function	basic_tooltip	BasicTooltipDefaults		None	MutatorMutex	REACHABLE
 item	Grid	Grid	Function	layout::grid			None	()	INLINE|KOMPOZABLE|MEMOIZED|NAMED
 param	config	config	impl Fn(&mut GridConfigurationScope) + 'static	none		0	Fn	1	&mut GridConfigurationScope	()	GridConfigurationScope	0	0
@@ -410,6 +458,9 @@ item	HandlePopup	HandlePopup	Function	text::selection::handles			None	()	KOMPOZA
 param	position_provider	positionProvider	OffsetProvider	none		0
 param	handle_reference_point	handleReferencePoint	Alignment	none		0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	HandlePositionProvider	new	Function	text::selection::handles	HandlePositionProvider		None	HandlePositionProvider	
+param	handle_reference_point	handleReferencePoint	Alignment	none		0
+param	position_provider	positionProvider	OffsetProvider	none		0
 item	HandleWidth	HandleWidth	Value	text::selection::handles			None	Dp	
 item	HandwritingPointerIcon	HandwritingPointerIcon	Value	text::handwriting			None	PointerIcon	REACHABLE
 item	Hidden	Hidden	Constant	text::input::internal::selection::text_field_handle_state	TextFieldHandleState		None	TextFieldHandleState	
@@ -472,6 +523,8 @@ param	content_scale	contentScale	ContentScale	rust	ContentScale::Fit	0
 param	alpha	alpha	f32	rust	1.0	0
 param	color_filter	colorFilter	Option<ColorFilter>	rust	None	0
 item	Immediately	Immediately	Constant	basic_marquee	MarqueeAnimationMode		None	MarqueeAnimationMode	REACHABLE
+item	IndicationNode	new	Function	indication	IndicationNode		None	IndicationNode	REACHABLE
+param	node	node	Box<dyn ModifierNode>	none		0
 item	InlineTextContent	new	Function	text::inline_content	InlineTextContent		None	InlineTextContent	
 param	placeholder	placeholder	Placeholder	none		0
 param	children	children	impl Fn(&str) + 'static	none		0	Fn	1	&str	()		0	0
@@ -482,6 +535,10 @@ param	transform	transform	impl Fn(&mut TextFieldBuffer) + 'static	none		0	Fn	1	&
 item	Insert	Insert	Variant	text::input::internal::undo	TextEditType		None	TextEditType	REACHABLE
 item	Insertion	Insertion	Variant	text::input::internal::transformed_text_field_state	IndexTransformationType		None	IndexTransformationType	REACHABLE
 item	InsideOnly	InsideOnly	Constant	text::input::tracked_range	ExpandPolicy		None	ExpandPolicy	
+item	Interval	new	Function	lazy::layout::interval	Interval		None	Interval<T>	
+param	start_index	startIndex	i32	none		0
+param	size	size	i32	none		0
+param	value	value	T	none		0
 item	InvalidSelectableId	InvalidSelectableId	Value	text::selection::registrar			None	u64	
 item	Item	Item	Variant	text::context_menu	TextContextMenuComponent		None	TextContextMenuComponent	REACHABLE
 param	0	0	TextContextMenuItem	none		0
@@ -491,6 +548,10 @@ param	block	block	impl KeyMapping	none		0	Fn	1	&KeyEvent	Option<KeyCommand>		0	0
 item	Keyboard	Keyboard	Constant	content	TransferableContentSource		None	TransferableContentSource	REACHABLE
 item	KeyboardActionHandler	KeyboardActionHandler	FunInterface	text::input::keyboard_action_handler			None	KeyboardActionHandler	
 param	block	block	impl KeyboardActionHandler	none		0	Fn	1	&dyn Fn()	()		0	0
+item	KeyboardActionRunner	new	Function	text::keyboard_actions	KeyboardActionRunner		None	KeyboardActionRunner	
+param	keyboard_controller	keyboardController	Option<SoftwareKeyboardController>	none		0
+param	keyboard_actions	keyboardActions	KeyboardActions	none		0
+param	focus_manager	focusManager	FocusManager	none		0
 item	KeyboardActions	KeyboardActions	Function	text::keyboard_actions			None	KeyboardActions	NAMED
 param	on_done	onDone	Option<Rc<dyn Fn(&dyn KeyboardActionScope)>>	rust	None	0	Fn	1	&dyn KeyboardActionScope	()	KeyboardActionScope	0	0
 param	on_go	onGo	Option<Rc<dyn Fn(&dyn KeyboardActionScope)>>	rust	None	0	Fn	1	&dyn KeyboardActionScope	()	KeyboardActionScope	0	0
@@ -558,6 +619,8 @@ param	fling_behavior	flingBehavior	Option<Rc<dyn FlingBehavior>>	rust	None	0
 param	user_scroll_enabled	userScrollEnabled	bool	rust	true	0
 param	overscroll_effect	overscrollEffect	Option<Option<Rc<dyn OverscrollEffect>>>	rust	None	0
 param	content	content	impl Fn(&mut LazyStaggeredGridScope) + 'static	none		0	Fn	1	&mut LazyStaggeredGridScope	()	LazyStaggeredGridScope	0	0
+item	LazyKey	new	Function	lazy::layout::key	LazyKey		None	LazyKey	
+param	key	key	T	none		0
 item	LazyLayout	LazyLayout	Function	lazy::layout::lazy_layout			None	()	KOMPOZABLE|NAMED
 param	item_provider	itemProvider	Rc<dyn Fn() -> Rc<dyn LazyLayoutItemProvider>>	none		0	Fn	0	Rc<dyn LazyLayoutItemProvider>		0	0
 param	modifier	modifier	Modifier	rust	Modifier	0
@@ -580,6 +643,8 @@ param	index	index	i32	none		0
 param	pinned_item_list	pinnedItemList	LazyLayoutPinnedItemList	none		0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	LazyLayoutPinnedItemList	new	Function	lazy::layout::pinnable	LazyLayoutPinnedItemList		None	LazyLayoutPinnedItemList	
+item	LazyLayoutPrefetchState	new	Function	lazy::layout::prefetch	LazyLayoutPrefetchState		None	LazyLayoutPrefetchState	
+param	on_nested_prefetch	onNestedPrefetch	Option<Rc<dyn Fn(&dyn NestedPrefetchScope)>>	none		0	Fn	1	&dyn NestedPrefetchScope	()	NestedPrefetchScope	0	0
 item	LazyLayoutScrollScope	LazyLayoutScrollScope	Function	lazy::layout::scroll_scope			None	Rc<dyn LazyLayoutScrollScope>	
 param	state	state	&S	none		0
 param	scroll_scope	scrollScope	Rc<dyn ScrollScope>	none		0
@@ -633,6 +698,11 @@ param	content	content	impl Fn(&mut LazyStaggeredGridScope) + 'static	none		0	Fn	
 item	Left	Left	Constant	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	
 item	Left	Left	Constant	layout::window_insets	WindowInsetsSides		None	WindowInsetsSides	
 item	Left	Left	Variant	text::selection::handles	SelectionHandleAnchor		None	SelectionHandleAnchor	
+item	LegacyPlatformTextInputServiceAdapter	new	Function	text::input::internal::legacy_platform_text_input_service_adapter	LegacyPlatformTextInputServiceAdapter		None	Rc<LegacyPlatformTextInputServiceAdapter>	REACHABLE
+item	LegacyTextFieldState	new	Function	text::core_text_field	LegacyTextFieldState		None	Rc<LegacyTextFieldState>	REACHABLE
+param	text_delegate	textDelegate	TextDelegate	none		0
+param	recompose_scope	recomposeScope	MutableState<u64>	none		0
+param	keyboard_controller	keyboardController	Option<SoftwareKeyboardController>	none		0
 item	LightDefaultContextMenuRepresentation	LightDefaultContextMenuRepresentation	Value	context_menu			None	DefaultContextMenuRepresentation	REACHABLE
 item	Linux	Linux	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
 item	LocalAutofillHighlightBrush	LocalAutofillHighlightBrush	Value	text::autofill_highlight			None	KompozitionLocal<Brush>	
@@ -677,11 +747,23 @@ item	Mouse	Mouse	Variant	text::input::internal::selection::text_field_selection_
 item	MultiLine	MultiLine	Variant	text::input::text_field_line_limits	TextFieldLineLimits		None	TextFieldLineLimits	
 param	min_height_in_lines	minHeightInLines	i32	none		0
 param	max_height_in_lines	maxHeightInLines	i32	none		0
+item	MultiWidgetSelectionDelegate	new	Function	text::selection::delegate	MultiWidgetSelectionDelegate		None	MultiWidgetSelectionDelegate	
+param	selectable_id	selectableId	u64	none		0
+param	coordinates_callback	coordinatesCallback	impl Fn() -> Option<LayoutCoordinates> + 'static	none		0	Fn	0	Option<LayoutCoordinates>		0	0
+param	layout_result_callback	layoutResultCallback	impl Fn() -> Option<TextLayoutResult> + 'static	none		0	Fn	0	Option<TextLayoutResult>		0	0
+param	pinnable_container_callback	pinnableContainerCallback	impl Fn() -> Option<PinnableContainerRef> + 'static	none		0	Fn	0	Option<PinnableContainerRef>		0	0
+param	bring_into_view_requester	bringIntoViewRequester	Option<BringIntoViewRequester>	none		0
 item	MutableInteractionSource	new	Function	interaction	MutableInteractionSource		None	MutableInteractionSource	REACHABLE
+item	MutableIntervalList	new	Function	lazy::layout::interval	MutableIntervalList		None	MutableIntervalList<T>	
 item	MutableStyleState	new	Function	style::state	MutableStyleState		None	MutableStyleState	
 param	interaction_source	interactionSource	Option<InteractionSource>	none		0
+item	MutableWindowInsets	new	Function	layout::window_insets	MutableWindowInsets		None	MutableWindowInsets	
+param	initial_insets	initialInsets	WindowInsets	none		0
 item	NEW_LINE	NEW_LINE	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	NEXT_PARAGRAPH	NEXT_PARAGRAPH	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
+item	NearestRangeKeyIndexMap	new	Function	lazy::layout::item_provider	NearestRangeKeyIndexMap		None	Self	
+param	nearest_range	nearestRange	Range<i32>	none		0
+param	interval_content	intervalContent	&C	none		0
 item	NeverMerge	NeverMerge	Variant	text::input::internal::undo	TextFieldEditUndoBehavior		None	TextFieldEditUndoBehavior	REACHABLE
 item	New	New	Variant	scrollbar	AnyScrollbarAdapter		None	AnyScrollbarAdapter	REACHABLE
 param	0	0	Rc<dyn ScrollbarAdapter>	none		0
@@ -693,6 +775,7 @@ item	None	None	Variant	text::input::internal::selection::text_field_selection_st
 item	None	None	Variant	text::selection::adjustment	SelectionAdjustment		None	SelectionAdjustment	
 item	NotByUser	NotByUser	Variant	text::input::internal::undo	TextDeleteType		None	TextDeleteType	REACHABLE
 item	NotCrossed	NotCrossed	Variant	text::selection::layout	CrossStatus		None	CrossStatus	
+item	OffsetMappingCalculator	new	Function	text::input::internal::offset_mapping_calculator	OffsetMappingCalculator		None	OffsetMappingCalculator	REACHABLE
 item	OffsetProvider	new	Function	text::selection::handles	OffsetProvider		None	OffsetProvider	
 param	provide	provide	impl Fn() -> Offset + 'static	none		0	Fn	0	Offset		0	0
 item	Old	Old	Variant	scrollbar	AnyScrollbarAdapter		None	AnyScrollbarAdapter	REACHABLE
@@ -743,7 +826,11 @@ param	value	value	f32	none		0
 item	Plain	Plain	Variant	text::basic_text	BasicTextValue		None	BasicTextValue	
 param	0	0	String	none		0
 item	PlainText	PlainText	Constant	content	MediaType		None	MediaType	REACHABLE
+item	PointerMatcher	new	Function	pointer_matcher	PointerMatcher		None	PointerMatcher	REACHABLE
+param	matches	matches	impl Fn(&PointerEvent) -> bool + 'static	none		0	Fn	1	&PointerEvent	bool		0	0
 item	PositionalThreshold	PositionalThreshold	Function	gestures::anchored_draggable	AnchoredDraggableDefaults		None	Rc<dyn Fn(f32) -> f32>	
+item	Press	new	Function	interaction::press::PressInteraction	Press		None	Press	
+param	press_position	pressPosition	Offset	none		0
 item	Pressed	Pressed	Constant	style::state	StyleStateKey		None	StyleStateKey<bool>	
 item	Primary	Primary	Constant	pointer_matcher	PointerMatcher		None	PointerMatcher	REACHABLE
 item	REDO	REDO	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
@@ -752,6 +839,8 @@ item	RIGHT_WORD	RIGHT_WORD	Variant	text::key_mapping	KeyCommand		None	KeyCommand
 item	ReceiveContentListener	ReceiveContentListener	FunInterface	content			None	ReceiveContentListener	REACHABLE
 param	block	block	impl ReceiveContentListener	none		0	Fn	1	TransferableContent	Option<TransferableContent>		0	0
 item	Recognized	Recognized	Variant	gesture_node	GestureState		None	GestureState	REACHABLE
+item	Release	new	Function	interaction::press::PressInteraction	Release		None	Release	
+param	press	press	Press	none		0
 item	RepeatDelayMillis	RepeatDelayMillis	Constant	basic_marquee	MarqueeDefaults		None	i32	REACHABLE
 item	Replace	Replace	Variant	text::input::internal::undo	TextEditType		None	TextEditType	REACHABLE
 item	Replacement	Replacement	Variant	text::input::internal::transformed_text_field_state	IndexTransformationType		None	IndexTransformationType	REACHABLE
@@ -808,6 +897,10 @@ item	SelectAll	SelectAll	Variant	text::context_menu	TextContextMenuKey		None	Tex
 item	Selected	Selected	Constant	style::state	StyleStateKey		None	StyleStateKey<bool>	
 item	Selection	Selection	Variant	text::core_text_field	HandleState		None	HandleState	REACHABLE
 item	Selection	Selection	Variant	text::input::internal::selection::text_field_selection_state	TextToolbarState		None	TextToolbarState	
+item	Selection	new	Function	text::selection::selection	Selection		None	Selection	
+param	start	start	AnchorInfo	none		0
+param	end	end	AnchorInfo	none		0
+param	handles_crossed	handlesCrossed	bool	none		0
 item	SelectionContainer	SelectionContainer	Function	text::selection::container			None	()	KOMPOZABLE|NAMED
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -820,6 +913,10 @@ item	SelectionContainerWithState	SelectionContainerWithState	Function	text::sele
 param	state	state	SelectionState	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	SelectionController	new	Function	text::modifiers::selection_controller	SelectionController		None	SelectionController	
+param	selectable_id	selectableId	u64	none		0
+param	selection_registrar	selectionRegistrar	Rc<dyn SelectionRegistrar>	none		0
+param	background_selection_color	backgroundSelectionColor	Color	none		0
 item	SelectionEnd	SelectionEnd	Variant	text::long_press_text_drag_observer	Handle		None	Handle	REACHABLE
 item	SelectionHandle	SelectionHandle	Function	text::selection::handles			None	()	KOMPOZABLE|NAMED
 param	offset_provider	offsetProvider	OffsetProvider	none		0
@@ -835,7 +932,29 @@ param	icon_visible	iconVisible	Rc<dyn Fn() -> bool>	none		0	Fn	0	bool		0	0
 param	is_left	isLeft	bool	none		0
 param	color	color	Color	none		0
 item	SelectionHandleInfoKey	SelectionHandleInfoKey	Value	text::selection::handles			None	SemanticsPropertyKey<SelectionHandleInfo>	
+item	SelectionLayoutBuilder	new	Function	text::selection::layout	SelectionLayoutBuilder		None	SelectionLayoutBuilder	
+param	current_position	currentPosition	Offset	none		0
+param	previous_handle_position	previousHandlePosition	Offset	none		0
+param	container_coordinates	containerCoordinates	LayoutCoordinates	none		0
+param	is_start_handle	isStartHandle	bool	none		0
+param	previous_selection	previousSelection	Option<Selection>	none		0
+param	previous_layout	previousLayout	Option<Rc<SelectionLayout>>	none		0
+param	order	order	Rc<HashMap<u64, usize>>	none		0
+param	allow_selection_between_selectables	allowSelectionBetweenSelectables	bool	none		0
+item	SelectionManager	new	Function	text::selection::manager	SelectionManager		None	Rc<SelectionManager>	
+param	registrar	registrar	Rc<SelectionRegistrarImpl>	none		0
+item	SelectionMovementDeletionContext	new	Function	text::input::internal::text_prepared_selection	SelectionMovementDeletionContext		None	SelectionMovementDeletionContext<'a>	REACHABLE
+param	state	state	&'a TransformedTextFieldState	none		0
+param	text_layout_result	textLayoutResult	Option<TextLayoutResult>	none		0
+param	is_from_soft_keyboard	isFromSoftKeyboard	bool	none		0
+param	is_from_hardware_source	isFromHardwareSource	bool	none		0
+param	visible_text_layout_height	visibleTextLayoutHeight	f32	none		0
+param	prepared	prepared	&'a mut TextFieldPreparedSelectionState	none		0
+item	SelectionRegistrarImpl	new	Function	text::selection::registrar	SelectionRegistrarImpl		None	SelectionRegistrarImpl	
 item	SelectionStart	SelectionStart	Variant	text::long_press_text_drag_observer	Handle		None	Handle	REACHABLE
+item	SelectionState	new	Function	text::selection::state	SelectionState		None	SelectionState	
+item	SelectionWedgeAffinity	new	Function	text::input::internal::transformed_text_field_state	SelectionWedgeAffinity		None	SelectionWedgeAffinity	REACHABLE
+param	affinity	affinity	WedgeAffinity	none		0
 item	Separator	Separator	Variant	text::context_menu	TextContextMenuComponent		None	TextContextMenuComponent	REACHABLE
 item	Separator	Separator	Variant	text::context_menu	TextContextMenuKey		None	TextContextMenuKey	REACHABLE
 item	SimpleLayout	SimpleLayout	Function	text::selection::container			None	()	INLINE|KOMPOZABLE|NAMED
@@ -847,6 +966,10 @@ item	SmoothText	SmoothText	Function	text::text_transition			None	()	KOMPOZABLE|N
 param	transition	transition	TextTransition	rust	TextTransitionDefaults::standard()	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	SnapAnimationSpec	SnapAnimationSpec	Function	gestures::anchored_draggable	AnchoredDraggableDefaults		None	Arc<dyn AnimationSpec<f32>>	
+item	SnapFlingBehavior	new	Function	gestures::snapping::snap_fling_behavior	SnapFlingBehavior		None	SnapFlingBehavior	
+param	snap_layout_info_provider	snapLayoutInfoProvider	Rc<dyn SnapLayoutInfoProvider>	none		0
+param	decay_animation_spec	decayAnimationSpec	Arc<dyn DecayAnimationSpec<f32>>	none		0
+param	snap_animation_spec	snapAnimationSpec	Arc<dyn AnimationSpec<f32>>	none		0
 item	SnapLayoutInfoProvider	lazy_grid_snap_layout_info_provider	Function	gestures::snapping::lazy_grid			None	Rc<dyn SnapLayoutInfoProvider>	NAMED
 param	lazy_grid_state	lazyGridState	&LazyGridState	none		0
 param	snap_position	snapPosition	SnapPosition	rust	SnapPosition::Center	0
@@ -868,6 +991,7 @@ item	Spacer	Spacer	Function	layout::spacer			None	()	INLINE|KOMPOZABLE
 param	modifier	modifier	Modifier	none		0
 item	Spacing	Spacing	Constant	basic_marquee	MarqueeDefaults		None	MarqueeSpacing	REACHABLE
 item	Start	Start	Variant	gestures::snapping	SnapPosition		None	SnapPosition	REACHABLE
+item	Start	new	Function	interaction::drag::DragInteraction	Start		None	Start	
 item	Start	Start	Constant	layout::arrangement	Arrangement		None	HorizontalArrangement	
 item	Start	Start	Constant	layout::flex_box	FlexAlignContent		None	FlexAlignContent	
 item	Start	Start	Constant	layout::flex_box	FlexAlignItems		None	FlexAlignItems	
@@ -880,6 +1004,8 @@ item	StepBased	StepBased	Function	text::auto_size			None	Rc<dyn TextAutoSize>	NA
 param	min_font_size	minFontSize	TextUnit	rust	TextAutoSizeDefaults::MinFontSize	0
 param	max_font_size	maxFontSize	TextUnit	rust	TextAutoSizeDefaults::MaxFontSize	0
 param	step_size	stepSize	TextUnit	rust	0.25.sp()	0
+item	Stop	new	Function	interaction::drag::DragInteraction	Stop		None	Stop	
+param	start	start	Start	none		0
 item	Stretch	Stretch	Constant	layout::flex_box	FlexAlignContent		None	FlexAlignContent	
 item	Stretch	Stretch	Constant	layout::flex_box	FlexAlignItems		None	FlexAlignItems	
 item	Stretch	Stretch	Constant	layout::flex_box	FlexAlignSelf		None	FlexAlignSelf	
@@ -914,28 +1040,98 @@ param	text_manager	textManager	Rc<dyn TextManager>	none		0
 param	items	items	impl Fn() -> Vec<ContextMenuItem> + 'static	none		0	Fn	0	Vec<ContextMenuItem>		0	0
 param	state	state	ContextMenuState	none		0
 param	content	content	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
+item	TextContextMenuData	new	Function	text::context_menu	TextContextMenuData		None	TextContextMenuData	REACHABLE
+param	components	components	Vec<TextContextMenuComponent>	none		0
+item	TextDelegate	new	Function	text::text_delegate	TextDelegate		None	TextDelegate	REACHABLE
+param	text	text	AnnotatedString	none		0
+param	style	style	TextStyle	none		0
+param	max_lines	maxLines	usize	none		0
+param	min_lines	minLines	usize	none		0
+param	soft_wrap	softWrap	bool	none		0
+param	overflow	overflow	TextOverflow	none		0
+param	density	density	Density	none		0
+param	font_family_resolver	fontFamilyResolver	Rc<dyn FontFamilyResolver>	none		0
+param	placeholders	placeholders	Vec<AnnotatedRange<Placeholder>>	none		0
+item	TextFieldBuffer	new	Function	text::input::text_field_buffer	TextFieldBuffer		None	TextFieldBuffer	
+param	initial_value	initialValue	TextFieldCharSequence	none		0
+param	initial_changes	initialChanges	Option<&ChangeTracker>	none		0
+param	original_value	originalValue	Option<TextFieldCharSequence>	none		0
+param	offset_mapping_calculator	offsetMappingCalculator	Option<OffsetMappingCalculator>	none		0
+item	TextFieldCharSequence	new	Function	text::input::text_field_char_sequence	TextFieldCharSequence		None	Self	
+param	text	text	impl Into<Arc<str>>	none		0
+param	selection	selection	TextRange	none		0
+param	composition	composition	Option<TextRange>	none		0
 item	TextFieldDecorator	TextFieldDecorator	FunInterface	text::basic_text_field			None	TextFieldDecorator	
 param	block	block	impl TextFieldDecorator	none		0	Fn	1	&dyn Fn()	()		0	0
+item	TextFieldKeyEventHandler	new	Function	text::input::internal::text_field_key_event_handler	TextFieldKeyEventHandler		None	TextFieldKeyEventHandler	REACHABLE
+item	TextFieldKeyInput	new	Function	text::text_field_key_input	TextFieldKeyInput		None	TextFieldKeyInput	REACHABLE
+param	state	state	Rc<LegacyTextFieldState>	none		0
+param	selection_manager	selectionManager	Rc<TextFieldSelectionManager>	none		0
+param	value	value	TextFieldValue	none		0
+param	editable	editable	bool	none		0
+param	single_line	singleLine	bool	none		0
+param	prepared_selection_state	preparedSelectionState	Rc<RefCell<TextPreparedSelectionState>>	none		0
+param	offset_mapping	offsetMapping	OffsetMapping	none		0
+param	undo_manager	undoManager	Option<UndoManager>	none		0
+param	key_combiner	keyCombiner	Rc<RefCell<DeadKeyCombiner>>	none		0
+param	key_mapping	keyMapping	Rc<dyn KeyMapping>	none		0	Fn	1	&KeyEvent	Option<KeyCommand>		0	0
+param	on_value_change	onValueChange	Rc<dyn Fn(TextFieldValue)>	none		0	Fn	1	TextFieldValue	()		0	0
+param	ime_action	imeAction	ImeAction	none		0
+item	TextFieldLayoutStateCache	new	Function	text::input::internal::text_field_layout_state_cache	TextFieldLayoutStateCache		None	TextFieldLayoutStateCache	REACHABLE
 item	TextFieldLineLimits.MultiLine	multi_line	Function	text::input::text_field_line_limits	TextFieldLineLimits		None	TextFieldLineLimits	
 param	min_height_in_lines	minHeightInLines	i32	kotlin	1	0
 param	max_height_in_lines	maxHeightInLines	i32	kotlin	Int.MAX_VALUE	0
+item	TextFieldPreparedSelection	new	Function	text::selection::text_prepared_selection	TextFieldPreparedSelection		None	TextFieldPreparedSelection<'a>	REACHABLE
+param	current_value	currentValue	TextFieldValue	none		0
+param	offset_mapping	offsetMapping	OffsetMapping	none		0
+param	layout_result_proxy	layoutResultProxy	Option<Rc<TextLayoutResultProxy>>	none		0
+param	state	state	&'a mut TextPreparedSelectionState	none		0
 item	TextFieldScrollState	new	Function	text::text_field_scroll_state	TextFieldScrollState		None	TextFieldScrollState	REACHABLE
 param	orientation	orientation	Orientation	none		0
 param	initial	initial	i32	kotlin	0	0
+item	TextFieldScrollerPosition	new	Function	text::text_field_scroll	TextFieldScrollerPosition		None	TextFieldScrollerPosition	REACHABLE
+param	initial_orientation	initialOrientation	Orientation	none		0
+param	initial	initial	f32	none		0
 item	TextFieldSelectionHandle	TextFieldSelectionHandle	Function	text::selection::text_field_selection_manager			None	()	REACHABLE
 param	is_start_handle	isStartHandle	bool	none		0
 param	direction	direction	ResolvedTextDirection	none		0
 param	manager	manager	Rc<TextFieldSelectionManager>	none		0
+item	TextFieldSelectionManager	new	Function	text::selection::text_field_selection_manager	TextFieldSelectionManager		None	Rc<TextFieldSelectionManager>	REACHABLE
+param	undo_manager	undoManager	Option<UndoManager>	none		0
+item	TextFieldSelectionState	new	Function	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState		None	Rc<TextFieldSelectionState>	
+param	text_field_state	textFieldState	TransformedTextFieldState	none		0
+param	text_layout_state	textLayoutState	Rc<TextLayoutState>	none		0
+param	density	density	Density	none		0
+param	enabled	enabled	bool	none		0
+param	read_only	readOnly	bool	none		0
+param	is_password	isPassword	bool	none		0
+param	clipboard	clipboard	Clipboard	none		0
 item	TextFieldState	with_selection	Function	text::input::text_field_state	TextFieldState		None	TextFieldState	
 param	initial_text	initialText	&str	kotlin	""	0
 param	initial_selection	initialSelection	TextRange	kotlin	TextRange(initialText.length)	0
+item	TextLayoutResultProxy	new	Function	text::text_layout_result_proxy	TextLayoutResultProxy		None	TextLayoutResultProxy	REACHABLE
+param	value	value	TextLayoutResult	none		0
+param	decoration_box_coordinates	decorationBoxCoordinates	Option<LayoutCoordinates>	none		0
+item	TextLayoutState	new	Function	text::input::internal::text_layout_state	TextLayoutState		None	TextLayoutState	REACHABLE
 item	TextPointerIcon	TextPointerIcon	Value	text::pointer_icon			None	PointerIcon	
+item	TextPreparedSelectionState	new	Function	text::selection::text_prepared_selection	TextPreparedSelectionState		None	TextPreparedSelectionState	REACHABLE
 item	TextSelectionColors	new	Function	text::selection::colors	TextSelectionColors		None	TextSelectionColors	CONST
 param	handle_color	handleColor	Color	none		0
 param	background_color	backgroundColor	Color	none		0
+item	TextStyleBuffer	new	Function	text::input::internal::text_style_buffer	TextStyleBuffer		None	TextStyleBuffer	REACHABLE
 item	TextTransition	TextTransition	Function	text::text_transition			None	TextTransition	NAMED
 param	size_animation_spec	sizeAnimationSpec	Option<Arc<dyn FiniteAnimationSpec<IntSize>>>	rust	Some(TextTransitionDefaults::size_animation_spec())	0
 param	fade_animation_spec	fadeAnimationSpec	Option<Arc<dyn FiniteAnimationSpec<f32>>>	rust	None	0
+item	TextUndoManager	new	Function	text::input::text_undo_manager	TextUndoManager		None	Self	
+param	initial_staging_undo	initialStagingUndo	Option<TextUndoOperation>	none		0
+param	undo_manager	undoManager	UndoManager<TextUndoOperation>	none		0
+item	TextUndoOperation	new	Function	text::input::internal::undo	TextUndoOperation		None	TextUndoOperation	REACHABLE
+param	index	index	usize	none		0
+param	pre_text	preText	impl Into<String>	none		0
+param	post_text	postText	impl Into<String>	none		0
+param	pre_selection	preSelection	TextRange	none		0
+param	post_selection	postSelection	TextRange	none		0
+param	can_merge	canMerge	bool	none		0
 item	Toggle	Toggle	Constant	style::state	StyleStateKey		None	StyleStateKey<ToggleableState>	
 item	TooltipArea	TooltipArea	Function	tooltip_area			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	tooltip	tooltip	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -944,6 +1140,8 @@ param	delay_millis	delayMillis	i32	rust	500	0
 param	tooltip_placement	tooltipPlacement	TooltipPlacement	rust	TooltipPlacement::default()	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	TooltipDuration	TooltipDuration	Constant	basic_tooltip	BasicTooltipDefaults		None	i64	REACHABLE
+item	TooltipPlacement	new	Function	tooltip_area	TooltipPlacement		None	TooltipPlacement	REACHABLE
+param	position_provider	positionProvider	impl Fn(Offset) -> Rc<dyn PopupPositionProvider> + 'static	none		0	Fn	1	Offset	Rc<dyn PopupPositionProvider>		0	0
 item	TooltipPlacement.ComponentRect	component_rect	Function	tooltip_area	TooltipPlacement		None	TooltipPlacement	REACHABLE
 param	anchor	anchor	Alignment	kotlin	Alignment.BottomCenter	0
 param	alignment	alignment	Alignment	kotlin	Alignment.BottomCenter	0
@@ -957,9 +1155,22 @@ item	Top	Top	Constant	layout::window_insets	WindowInsetsSides		None	WindowInsets
 item	Touch	Touch	Variant	text::input::internal::selection::text_field_selection_state	InputType		None	InputType	
 item	TransformableState	TransformableState	Function	gestures::transformable_state			None	DefaultTransformableState	
 param	on_transformation	onTransformation	impl Fn(Offset, f32, Offset, f32) + 'static	none		0	Fn	4	Offset	f32	Offset	f32	()		0	0
+item	TransformedTextFieldState	new	Function	text::input::internal::transformed_text_field_state	TransformedTextFieldState		None	TransformedTextFieldState	REACHABLE
+param	text_field_state	textFieldState	TextFieldState	none		0
+param	input_transformation	inputTransformation	Option<InputTransformation>	none		0
+param	codepoint_transformation	codepointTransformation	Option<Rc<dyn CodepointTransformation>>	none		0	Fn	2	usize	char	char		0	0
+param	output_transformation	outputTransformation	Option<Rc<dyn OutputTransformation>>	none		0	Fn	1	&mut TextFieldBuffer	()	TextFieldBuffer	0	0
 item	UNASSIGNED_SLOT	UNASSIGNED_SLOT	Value	text::selection::layout			None	i32	
 item	UNDO	UNDO	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	UP	UP	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
+item	UndoManager	new	Function	text::input::internal::undo	UndoManager		None	UndoManager<T>	REACHABLE
+param	initial_undo_stack	initialUndoStack	Vec<T>	none		0
+param	initial_redo_stack	initialRedoStack	Vec<T>	none		0
+param	capacity	capacity	usize	none		0
+item	UndoManager	new	Function	text::undo_manager	UndoManager		None	UndoManager	REACHABLE
+param	max_stored_characters	maxStoredCharacters	usize	none		0
+item	Unfocus	new	Function	interaction::focus::FocusInteraction	Unfocus		None	Unfocus	
+param	focus	focus	Focus	none		0
 item	Unknown	Unknown	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
 item	UnknownColumn	UnknownColumn	Constant	lazy::grid::layout_info	LazyGridItemInfo		None	i32	
 item	UnknownRow	UnknownRow	Constant	lazy::grid::layout_info	LazyGridItemInfo		None	i32	
@@ -3150,63 +3361,20 @@ item	navigationBarsPadding	navigation_bars_padding	Method	layout::window_insets_
 item	nestedPrefetchItemCount	nested_prefetch_item_count	Method	lazy::layout::prefetch		NestedPrefetchScope	Ref	i32	
 item	new	new	Function	basic_marquee	MarqueeSpacing		None	MarqueeSpacing	REACHABLE
 param	calculate_spacing	calculateSpacing	impl Fn(&Density, i32, i32) -> i32 + Send + Sync + 'static	none		0	Fn	3	&Density	i32	i32	i32	Density	0	0
-item	new	new	Function	border_logic	BorderRenderer		None	BorderRenderer	
-param	layer_provider	layerProvider	impl FnMut() -> GraphicsLayer + 'static	none		0	FnMut	0	GraphicsLayer		0	0
 item	new	new	Function	content	MediaType		None	MediaType	REACHABLE
 param	representation	representation	impl Into<String>	none		0
-item	new	new	Function	context_menu	ContextMenuData		None	ContextMenuData	REACHABLE
-param	items	items	Rc<dyn Fn() -> Vec<ContextMenuItem>>	none		0	Fn	0	Vec<ContextMenuItem>		0	0
-param	next	next	Option<Rc<ContextMenuData>>	none		0
 item	new	new	Function	context_menu	ContextMenuItem		None	ContextMenuItem	REACHABLE
 param	label	label	impl Into<String>	none		0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
-item	new	new	Function	context_menu	ContextMenuState		None	ContextMenuState	REACHABLE
 item	new	new	Function	external_surface	AndroidSurface		None	AndroidSurface	REACHABLE
 param	native_window	nativeWindow	usize	none		0
 param	java_surface	javaSurface	usize	none		0
 param	java_vm	javaVm	usize	none		0
-item	new	new	Function	focusable	FocusableNode		None	FocusableNode	REACHABLE
-param	interaction_source	interactionSource	Option<MutableInteractionSource>	none		0
-param	focusability	focusability	Focusability	none		0
-param	on_focus_change	onFocusChange	Option<Rc<dyn Fn(bool)>>	none		0	Fn	1	bool	()		0	0
-item	new	new	Function	gesture_node	GestureNode		None	GestureNode	REACHABLE
-param	connection	connection	Rc<dyn GestureConnection>	none		0
-item	new	new	Function	gestures::fling	DefaultFlingBehavior		None	DefaultFlingBehavior	
-param	fling_decay	flingDecay	Arc<dyn DecayAnimationSpec<f32>>	none		0
-param	motion_duration_scale	motionDurationScale	Option<MotionDurationScale>	none		0
-item	new	new	Function	gestures::snapping::snap_fling_behavior	SnapFlingBehavior		None	SnapFlingBehavior	
-param	snap_layout_info_provider	snapLayoutInfoProvider	Rc<dyn SnapLayoutInfoProvider>	none		0
-param	decay_animation_spec	decayAnimationSpec	Arc<dyn DecayAnimationSpec<f32>>	none		0
-param	snap_animation_spec	snapAnimationSpec	Arc<dyn AnimationSpec<f32>>	none		0
-item	new	new	Function	indication	IndicationNode		None	IndicationNode	REACHABLE
-param	node	node	Box<dyn ModifierNode>	none		0
-item	new	new	Function	interaction::drag::DragInteraction	Cancel		None	Cancel	
-param	start	start	Start	none		0
-item	new	new	Function	interaction::drag::DragInteraction	Start		None	Start	
-item	new	new	Function	interaction::drag::DragInteraction	Stop		None	Stop	
-param	start	start	Start	none		0
-item	new	new	Function	interaction::drag_and_drop_hover::DragAndDropHoverInteraction	Enter		None	Enter	
-item	new	new	Function	interaction::drag_and_drop_hover::DragAndDropHoverInteraction	Exit		None	Exit	
-param	enter	enter	Enter	none		0
-item	new	new	Function	interaction::focus::FocusInteraction	Focus		None	Focus	
-item	new	new	Function	interaction::focus::FocusInteraction	Unfocus		None	Unfocus	
-param	focus	focus	Focus	none		0
-item	new	new	Function	interaction::hover::HoverInteraction	Enter		None	Enter	
-item	new	new	Function	interaction::hover::HoverInteraction	Exit		None	Exit	
-param	enter	enter	Enter	none		0
-item	new	new	Function	interaction::press::PressInteraction	Cancel		None	Cancel	
-param	press	press	Press	none		0
-item	new	new	Function	interaction::press::PressInteraction	Press		None	Press	
-param	press_position	pressPosition	Offset	none		0
-item	new	new	Function	interaction::press::PressInteraction	Release		None	Release	
-param	press	press	Press	none		0
 item	new	new	Function	layout::padding	PaddingValues		None	PaddingValues	
 param	start	start	Dp	none		0
 param	top	top	Dp	none		0
 param	end	end	Dp	none		0
 param	bottom	bottom	Dp	none		0
-item	new	new	Function	layout::window_insets	MutableWindowInsets		None	MutableWindowInsets	
-param	initial_insets	initialInsets	WindowInsets	none		0
 item	new	new	Function	layout::window_insets	WindowInsets		None	WindowInsets	CONST
 param	left	left	i32	none		0
 param	top	top	i32	none		0
@@ -3215,195 +3383,27 @@ param	bottom	bottom	i32	none		0
 item	new	new	Function	lazy::grid::state	LazyGridState		None	LazyGridState	
 param	first_visible_item_index	firstVisibleItemIndex	i32	none		0
 param	first_visible_item_scroll_offset	firstVisibleItemScrollOffset	i32	none		0
-item	new	new	Function	lazy::layout::interval	Interval		None	Interval<T>	
-param	start_index	startIndex	i32	none		0
-param	size	size	i32	none		0
-param	value	value	T	none		0
-item	new	new	Function	lazy::layout::interval	MutableIntervalList		None	MutableIntervalList<T>	
-item	new	new	Function	lazy::layout::item_provider	NearestRangeKeyIndexMap		None	Self	
-param	nearest_range	nearestRange	Range<i32>	none		0
-param	interval_content	intervalContent	&C	none		0
-item	new	new	Function	lazy::layout::key	LazyKey		None	LazyKey	
-param	key	key	T	none		0
-item	new	new	Function	lazy::layout::prefetch	LazyLayoutPrefetchState		None	LazyLayoutPrefetchState	
-param	on_nested_prefetch	onNestedPrefetch	Option<Rc<dyn Fn(&dyn NestedPrefetchScope)>>	none		0	Fn	1	&dyn NestedPrefetchScope	()	NestedPrefetchScope	0	0
 item	new	new	Function	lazy::list::state	LazyListState		None	LazyListState	
 param	first_visible_item_index	firstVisibleItemIndex	i32	none		0
 param	first_visible_item_scroll_offset	firstVisibleItemScrollOffset	i32	none		0
 item	new	new	Function	lazy::staggeredgrid::state	LazyStaggeredGridState		None	LazyStaggeredGridState	
 param	initial_first_visible_item_index	initialFirstVisibleItemIndex	i32	none		0
 param	initial_first_visible_item_offset	initialFirstVisibleItemOffset	i32	none		0
-item	new	new	Function	overscroll_android	AndroidEdgeEffectOverscrollEffect		None	AndroidEdgeEffectOverscrollEffect	REACHABLE
-param	density	density	Density	none		0
 item	new	new	Function	pager::state	PagerState		None	PagerState	
 param	current_page	currentPage	i32	none		0
 param	current_page_offset_fraction	currentPageOffsetFraction	f32	none		0
 param	page_count	pageCount	Rc<dyn Fn() -> i32>	none		0	Fn	0	i32		0	0
-item	new	new	Function	pointer_matcher	PointerMatcher		None	PointerMatcher	REACHABLE
-param	matches	matches	impl Fn(&PointerEvent) -> bool + 'static	none		0	Fn	1	&PointerEvent	bool		0	0
 item	new	new	Function	relocation	BringIntoViewRequester		None	BringIntoViewRequester	REACHABLE
-item	new	new	Function	relocation	BringIntoViewResponderNode		None	BringIntoViewResponderNode	REACHABLE
-param	responder	responder	Rc<dyn BringIntoViewResponder>	none		0
 item	new	new	Function	scroll	ScrollState		None	ScrollState	REACHABLE
 param	initial	initial	i32	none		0
-item	new	new	Function	text::auto_size	AutoSizeStepBased		None	AutoSizeStepBased	
-param	min_font_size	minFontSize	TextUnit	none		0
-param	max_font_size	maxFontSize	TextUnit	none		0
-param	step_size	stepSize	TextUnit	none		0
-item	new	new	Function	text::context_menu	TextContextMenuData		None	TextContextMenuData	REACHABLE
-param	components	components	Vec<TextContextMenuComponent>	none		0
-item	new	new	Function	text::core_text_field	LegacyTextFieldState		None	Rc<LegacyTextFieldState>	REACHABLE
-param	text_delegate	textDelegate	TextDelegate	none		0
-param	recompose_scope	recomposeScope	MutableState<u64>	none		0
-param	keyboard_controller	keyboardController	Option<SoftwareKeyboardController>	none		0
-item	new	new	Function	text::dead_key_combiner	DeadKeyCombiner		None	DeadKeyCombiner	
-item	new	new	Function	text::input::change_tracker	ChangeTracker		None	ChangeTracker	
 item	new	new	Function	text::input::input_transformation	InputTransformation		None	InputTransformation	
 param	transform	transform	impl Fn(&mut TextFieldBuffer) + 'static	none		0	Fn	1	&mut TextFieldBuffer	()	TextFieldBuffer	0	0
-item	new	new	Function	text::input::internal::cursor_animation_state	CursorAnimationState		None	Rc<CursorAnimationState>	REACHABLE
-param	animate	animate	bool	none		0
-item	new	new	Function	text::input::internal::legacy_platform_text_input_service_adapter	LegacyPlatformTextInputServiceAdapter		None	Rc<LegacyPlatformTextInputServiceAdapter>	REACHABLE
-item	new	new	Function	text::input::internal::offset_mapping_calculator	OffsetMappingCalculator		None	OffsetMappingCalculator	REACHABLE
-item	new	new	Function	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState		None	Rc<TextFieldSelectionState>	
-param	text_field_state	textFieldState	TransformedTextFieldState	none		0
-param	text_layout_state	textLayoutState	Rc<TextLayoutState>	none		0
-param	density	density	Density	none		0
-param	enabled	enabled	bool	none		0
-param	read_only	readOnly	bool	none		0
-param	is_password	isPassword	bool	none		0
-param	clipboard	clipboard	Clipboard	none		0
-item	new	new	Function	text::input::internal::text_field_key_event_handler	TextFieldKeyEventHandler		None	TextFieldKeyEventHandler	REACHABLE
-item	new	new	Function	text::input::internal::text_field_layout_state_cache	TextFieldLayoutStateCache		None	TextFieldLayoutStateCache	REACHABLE
-item	new	new	Function	text::input::internal::text_layout_state	TextLayoutState		None	TextLayoutState	REACHABLE
-item	new	new	Function	text::input::internal::text_prepared_selection	SelectionMovementDeletionContext		None	SelectionMovementDeletionContext<'a>	REACHABLE
-param	state	state	&'a TransformedTextFieldState	none		0
-param	text_layout_result	textLayoutResult	Option<TextLayoutResult>	none		0
-param	is_from_soft_keyboard	isFromSoftKeyboard	bool	none		0
-param	is_from_hardware_source	isFromHardwareSource	bool	none		0
-param	visible_text_layout_height	visibleTextLayoutHeight	f32	none		0
-param	prepared	prepared	&'a mut TextFieldPreparedSelectionState	none		0
-item	new	new	Function	text::input::internal::text_style_buffer	TextStyleBuffer		None	TextStyleBuffer	REACHABLE
-item	new	new	Function	text::input::internal::transformed_text_field_state	SelectionWedgeAffinity		None	SelectionWedgeAffinity	REACHABLE
-param	affinity	affinity	WedgeAffinity	none		0
-item	new	new	Function	text::input::internal::transformed_text_field_state	TransformedTextFieldState		None	TransformedTextFieldState	REACHABLE
-param	text_field_state	textFieldState	TextFieldState	none		0
-param	input_transformation	inputTransformation	Option<InputTransformation>	none		0
-param	codepoint_transformation	codepointTransformation	Option<Rc<dyn CodepointTransformation>>	none		0	Fn	2	usize	char	char		0	0
-param	output_transformation	outputTransformation	Option<Rc<dyn OutputTransformation>>	none		0	Fn	1	&mut TextFieldBuffer	()	TextFieldBuffer	0	0
-item	new	new	Function	text::input::internal::undo	TextUndoOperation		None	TextUndoOperation	REACHABLE
-param	index	index	usize	none		0
-param	pre_text	preText	impl Into<String>	none		0
-param	post_text	postText	impl Into<String>	none		0
-param	pre_selection	preSelection	TextRange	none		0
-param	post_selection	postSelection	TextRange	none		0
-param	can_merge	canMerge	bool	none		0
-item	new	new	Function	text::input::internal::undo	UndoManager		None	UndoManager<T>	REACHABLE
-param	initial_undo_stack	initialUndoStack	Vec<T>	none		0
-param	initial_redo_stack	initialRedoStack	Vec<T>	none		0
-param	capacity	capacity	usize	none		0
-item	new	new	Function	text::input::text_field_buffer	TextFieldBuffer		None	TextFieldBuffer	
-param	initial_value	initialValue	TextFieldCharSequence	none		0
-param	initial_changes	initialChanges	Option<&ChangeTracker>	none		0
-param	original_value	originalValue	Option<TextFieldCharSequence>	none		0
-param	offset_mapping_calculator	offsetMappingCalculator	Option<OffsetMappingCalculator>	none		0
-item	new	new	Function	text::input::text_field_char_sequence	TextFieldCharSequence		None	Self	
-param	text	text	impl Into<Arc<str>>	none		0
-param	selection	selection	TextRange	none		0
-param	composition	composition	Option<TextRange>	none		0
 item	new	new	Function	text::input::text_field_state	TextFieldState		None	TextFieldState	
 param	initial_text	initialText	&str	none		0
-item	new	new	Function	text::input::text_undo_manager	TextUndoManager		None	Self	
-param	initial_staging_undo	initialStagingUndo	Option<TextUndoOperation>	none		0
-param	undo_manager	undoManager	UndoManager<TextUndoOperation>	none		0
-item	new	new	Function	text::keyboard_actions	KeyboardActionRunner		None	KeyboardActionRunner	
-param	keyboard_controller	keyboardController	Option<SoftwareKeyboardController>	none		0
-param	keyboard_actions	keyboardActions	KeyboardActions	none		0
-param	focus_manager	focusManager	FocusManager	none		0
-item	new	new	Function	text::modifiers::selection_controller	SelectionController		None	SelectionController	
-param	selectable_id	selectableId	u64	none		0
-param	selection_registrar	selectionRegistrar	Rc<dyn SelectionRegistrar>	none		0
-param	background_selection_color	backgroundSelectionColor	Color	none		0
-item	new	new	Function	text::modifiers::selection_modifier	DefaultLongPressDragObserver		None	DefaultLongPressDragObserver	
-param	registrar	registrar	Rc<dyn SelectionRegistrar>	none		0
-param	selectable_id_provider	selectableIdProvider	Rc<dyn Fn() -> u64>	none		0	Fn	0	u64		0	0
-param	layout_coordinates_provider	layoutCoordinatesProvider	Rc<dyn Fn() -> Option<LayoutCoordinates>>	none		0	Fn	0	Option<LayoutCoordinates>		0	0
-item	new	new	Function	text::modifiers::selection_modifier	DefaultMouseSelectionObserver		None	DefaultMouseSelectionObserver	
-param	registrar	registrar	Rc<dyn SelectionRegistrar>	none		0
-param	selectable_id_provider	selectableIdProvider	Option<Rc<dyn Fn() -> u64>>	none		0	Fn	0	u64		0	0
-param	layout_coordinates_provider	layoutCoordinatesProvider	Rc<dyn Fn() -> Option<LayoutCoordinates>>	none		0	Fn	0	Option<LayoutCoordinates>		0	0
-item	new	new	Function	text::selection::delegate	MultiWidgetSelectionDelegate		None	MultiWidgetSelectionDelegate	
-param	selectable_id	selectableId	u64	none		0
-param	coordinates_callback	coordinatesCallback	impl Fn() -> Option<LayoutCoordinates> + 'static	none		0	Fn	0	Option<LayoutCoordinates>		0	0
-param	layout_result_callback	layoutResultCallback	impl Fn() -> Option<TextLayoutResult> + 'static	none		0	Fn	0	Option<TextLayoutResult>		0	0
-param	pinnable_container_callback	pinnableContainerCallback	impl Fn() -> Option<PinnableContainerRef> + 'static	none		0	Fn	0	Option<PinnableContainerRef>		0	0
-param	bring_into_view_requester	bringIntoViewRequester	Option<BringIntoViewRequester>	none		0
-item	new	new	Function	text::selection::gestures	ClicksCounter		None	ClicksCounter	
-param	view_configuration	viewConfiguration	ViewConfiguration	none		0
-item	new	new	Function	text::selection::handles	HandlePositionProvider		None	HandlePositionProvider	
-param	handle_reference_point	handleReferencePoint	Alignment	none		0
-param	position_provider	positionProvider	OffsetProvider	none		0
-item	new	new	Function	text::selection::layout	SelectionLayoutBuilder		None	SelectionLayoutBuilder	
-param	current_position	currentPosition	Offset	none		0
-param	previous_handle_position	previousHandlePosition	Offset	none		0
-param	container_coordinates	containerCoordinates	LayoutCoordinates	none		0
-param	is_start_handle	isStartHandle	bool	none		0
-param	previous_selection	previousSelection	Option<Selection>	none		0
-param	previous_layout	previousLayout	Option<Rc<SelectionLayout>>	none		0
-param	order	order	Rc<HashMap<u64, usize>>	none		0
-param	allow_selection_between_selectables	allowSelectionBetweenSelectables	bool	none		0
-item	new	new	Function	text::selection::manager	SelectionManager		None	Rc<SelectionManager>	
-param	registrar	registrar	Rc<SelectionRegistrarImpl>	none		0
-item	new	new	Function	text::selection::registrar	SelectionRegistrarImpl		None	SelectionRegistrarImpl	
 item	new	new	Function	text::selection::selection	AnchorInfo		None	AnchorInfo	
 param	direction	direction	ResolvedTextDirection	none		0
 param	offset	offset	usize	none		0
 param	selectable_id	selectableId	u64	none		0
-item	new	new	Function	text::selection::selection	Selection		None	Selection	
-param	start	start	AnchorInfo	none		0
-param	end	end	AnchorInfo	none		0
-param	handles_crossed	handlesCrossed	bool	none		0
-item	new	new	Function	text::selection::state	SelectionState		None	SelectionState	
-item	new	new	Function	text::selection::text_field_selection_manager	TextFieldSelectionManager		None	Rc<TextFieldSelectionManager>	REACHABLE
-param	undo_manager	undoManager	Option<UndoManager>	none		0
-item	new	new	Function	text::selection::text_prepared_selection	TextFieldPreparedSelection		None	TextFieldPreparedSelection<'a>	REACHABLE
-param	current_value	currentValue	TextFieldValue	none		0
-param	offset_mapping	offsetMapping	OffsetMapping	none		0
-param	layout_result_proxy	layoutResultProxy	Option<Rc<TextLayoutResultProxy>>	none		0
-param	state	state	&'a mut TextPreparedSelectionState	none		0
-item	new	new	Function	text::selection::text_prepared_selection	TextPreparedSelectionState		None	TextPreparedSelectionState	REACHABLE
-item	new	new	Function	text::text_delegate	TextDelegate		None	TextDelegate	REACHABLE
-param	text	text	AnnotatedString	none		0
-param	style	style	TextStyle	none		0
-param	max_lines	maxLines	usize	none		0
-param	min_lines	minLines	usize	none		0
-param	soft_wrap	softWrap	bool	none		0
-param	overflow	overflow	TextOverflow	none		0
-param	density	density	Density	none		0
-param	font_family_resolver	fontFamilyResolver	Rc<dyn FontFamilyResolver>	none		0
-param	placeholders	placeholders	Vec<AnnotatedRange<Placeholder>>	none		0
-item	new	new	Function	text::text_field_key_input	TextFieldKeyInput		None	TextFieldKeyInput	REACHABLE
-param	state	state	Rc<LegacyTextFieldState>	none		0
-param	selection_manager	selectionManager	Rc<TextFieldSelectionManager>	none		0
-param	value	value	TextFieldValue	none		0
-param	editable	editable	bool	none		0
-param	single_line	singleLine	bool	none		0
-param	prepared_selection_state	preparedSelectionState	Rc<RefCell<TextPreparedSelectionState>>	none		0
-param	offset_mapping	offsetMapping	OffsetMapping	none		0
-param	undo_manager	undoManager	Option<UndoManager>	none		0
-param	key_combiner	keyCombiner	Rc<RefCell<DeadKeyCombiner>>	none		0
-param	key_mapping	keyMapping	Rc<dyn KeyMapping>	none		0	Fn	1	&KeyEvent	Option<KeyCommand>		0	0
-param	on_value_change	onValueChange	Rc<dyn Fn(TextFieldValue)>	none		0	Fn	1	TextFieldValue	()		0	0
-param	ime_action	imeAction	ImeAction	none		0
-item	new	new	Function	text::text_field_scroll	TextFieldScrollerPosition		None	TextFieldScrollerPosition	REACHABLE
-param	initial_orientation	initialOrientation	Orientation	none		0
-param	initial	initial	f32	none		0
-item	new	new	Function	text::text_layout_result_proxy	TextLayoutResultProxy		None	TextLayoutResultProxy	REACHABLE
-param	value	value	TextLayoutResult	none		0
-param	decoration_box_coordinates	decorationBoxCoordinates	Option<LayoutCoordinates>	none		0
-item	new	new	Function	text::undo_manager	UndoManager		None	UndoManager	REACHABLE
-param	max_stored_characters	maxStoredCharacters	usize	none		0
-item	new	new	Function	tooltip_area	TooltipPlacement		None	TooltipPlacement	REACHABLE
-param	position_provider	positionProvider	impl Fn(Offset) -> Rc<dyn PopupPositionProvider> + 'static	none		0	Fn	1	Offset	Rc<dyn PopupPositionProvider>		0	0
 field	next	next	context_menu	ContextMenuData	Option<Rc<ContextMenuData>>
 item	next	next	Function	interaction	InteractionId		None	InteractionId	REACHABLE
 item	nextSelectableId	next_selectable_id	Method	text::selection::registrar		SelectionRegistrar	Ref	u64	
@@ -5979,8 +5979,10 @@ fn-bounds	gestures::anchored_draggable		anchored_draggable_state_confirming	1	T	
 fn-bounds	gestures::anchored_draggable		anchored_draggable_state_with_anchors	1	T	AnchorKey
 fn-bounds	gestures::anchored_draggable		anchored_draggable_state_with_anchors_confirming	1	T	AnchorKey
 fn-bounds	gestures::anchored_draggable		DraggableAnchors	1	T	AnchorKey
+fn-bounds	lazy::layout::key	LazyKey	new	1	T	Hash + Eq + Clone + Into<SavedValue>
 fn-bounds	lazy::layout::item_provider		LazyLayoutKeyIndexMap	1	C	LazyLayoutIntervalContent
 fn-bounds	lazy::layout::scroll_scope		LazyLayoutScrollScope	1	S	LazyLayoutScrollScopeState
+fn-bounds	lazy::layout::item_provider	NearestRangeKeyIndexMap	new	1	C	LazyLayoutIntervalContent
 fn-bounds	text::input::text_field_buffer	TextFieldBuffer	add_style	1	S	TextFieldStyle
 fn-bounds	text::input::text_field_buffer	TextFieldBuffer	add_style_tracked	1	S	TextFieldStyle
 fn-bounds	layout::arrangement	Arrangement	aligned	1	L	ArrangementAlignment<Axis = A>
@@ -6006,8 +6008,6 @@ fn-bounds	lazy::list::dsl		indexed_key	2	T		K	Hash + Eq + Clone + Into<SavedValu
 fn-bounds	interaction	dyn Interaction	is	1	T	Interaction
 fn-bounds	lazy::layout::key	LazyKey	is	1	T	PartialEq
 fn-bounds	lazy::list::dsl		item_key	2	T		K	Hash + Eq + Clone + Into<SavedValue>
-fn-bounds	lazy::layout::item_provider	NearestRangeKeyIndexMap	new	1	C	LazyLayoutIntervalContent
-fn-bounds	lazy::layout::key	LazyKey	new	1	T	Hash + Eq + Clone + Into<SavedValue>
 fn-bounds	gestures::tap	DetectTapGestures	on_press	2	F	Fn(PressGestureScope, Offset) -> Fut	Fut	Future<Output = ()>
 fn-bounds	external_surface	AndroidExternalSurfaceScope	on_surface	2	F	Fn(SurfaceCoroutineScope, AndroidSurface, i32, i32) -> Fut	Fut	Future<Output = ()>
 fn-bounds	style::state	MutableStyleState	remove	1	T	Clone + PartialEq

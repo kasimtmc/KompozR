@@ -20,6 +20,9 @@ param	0	0	f32	none		0
 item	Absolute	Absolute	Variant	window::application	WindowPosition		None	WindowPosition	REACHABLE
 param	x	x	Dp	none		0
 param	y	y	Dp	none		0
+item	AccessibilityAction	new	Function	semantics::properties	AccessibilityAction		None	Self	
+param	label	label	Option<String>	none		0
+param	action	action	Option<Rc<F>>	none		0
 item	Active	Active	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	ActiveParent	ActiveParent	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	AddressAuxiliaryDetails	AddressAuxiliaryDetails	Function	semantics::properties	ContentType		None	ContentType	
@@ -50,6 +53,8 @@ param	layer	layer	usize	none		0
 item	AppKit	AppKit	Variant	platform	NativeWindow		None	NativeWindow	REACHABLE
 param	ns_view	nsView	usize	none		0
 item	AppSwitch	AppSwitch	Constant	input::key	Key		None	Key	
+item	ApplicationScope	new	Function	window::application	ApplicationScope		None	ApplicationScope	REACHABLE
+param	exit	exit	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
 item	ApproachMeasure	ApproachMeasure	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Ascii	Ascii	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Assertive	Assertive	Variant	semantics::properties	LiveRegionMode		None	LiveRegionMode	
@@ -82,6 +87,12 @@ item	Bias	Bias	Variant	alignment	HorizontalAlignment		None	HorizontalAlignment	R
 param	0	0	f32	none		0
 item	Bias	Bias	Variant	alignment	VerticalAlignment		None	VerticalAlignment	REACHABLE
 param	0	0	f32	none		0
+item	BiasAbsoluteAlignment	new	Function	alignment	BiasAbsoluteAlignment		None	BiasAbsoluteAlignment	CONST|REACHABLE
+param	horizontal_bias	horizontalBias	f32	none		0
+param	vertical_bias	verticalBias	f32	none		0
+item	BiasAlignment	new	Function	alignment	BiasAlignment		None	BiasAlignment	CONST|REACHABLE
+param	horizontal_bias	horizontalBias	f32	none		0
+param	vertical_bias	verticalBias	f32	none		0
 item	BirthDateDay	BirthDateDay	Function	semantics::properties	ContentType		None	ContentType	
 item	BirthDateFull	BirthDateFull	Function	semantics::properties	ContentType		None	ContentType	
 item	BirthDateMonth	BirthDateMonth	Function	semantics::properties	ContentType		None	ContentType	
@@ -201,6 +212,10 @@ param	on_checked_change	onCheckedChange	impl Fn(bool) + 'static	none		0	Fn	1	boo
 item	Clear	Clear	Constant	input::key	Key		None	Key	
 item	ClearTextSubstitution	ClearTextSubstitution	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	Click	Click	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
+item	ClipEntry	new	Function	clipboard	ClipEntry		None	ClipEntry	REACHABLE
+param	items	items	Vec<ClipItem>	none		0
+item	ClipMetadata	new	Function	clipboard	ClipMetadata		None	ClipMetadata	REACHABLE
+param	mime_types	mimeTypes	Vec<String>	none		0
 item	ClipboardChangedEffect	ClipboardChangedEffect	Function	clipboard_watch			None	()	KOMPOZABLE|REACHABLE
 param	on_change	onChange	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	Coarse	Coarse	Variant	media_query	PointerPrecision		None	PointerPrecision	REACHABLE
@@ -221,6 +236,8 @@ item	Confirm	Confirm	Variant	platform	HapticFeedbackType		None	HapticFeedbackTyp
 item	Contacts	Contacts	Constant	input::key	Key		None	Key	
 item	ContentDataType	ContentDataType	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ContentDataType>	
 item	ContentDescription	ContentDescription	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<Vec<String>>	
+item	ContentType	new	Function	semantics::properties	ContentType		None	ContentType	
+param	hints	hints	&[&'static str]	none		0
 item	ContentType	ContentType	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ContentType>	
 item	ContextClick	ContextClick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	ContinueTraversal	ContinueTraversal	Variant	modifier::node	TraversalDecision		None	TraversalDecision	
@@ -228,6 +245,11 @@ item	Copy	Copy	Constant	draganddrop	DragAndDropTransferAction		None	DragAndDropT
 item	Copy	Copy	Constant	input::key	Key		None	Key	
 item	CopyText	CopyText	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	CopyText	CopyText	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
+item	CornerRadii	new	Function	graphics_context	CornerRadii		None	CornerRadii	CONST|REACHABLE
+param	top_left	topLeft	f32	none		0
+param	top_right	topRight	f32	none		0
+param	bottom_right	bottomRight	f32	none		0
+param	bottom_left	bottomLeft	f32	none		0
 item	CreditCardExpirationDate	CreditCardExpirationDate	Function	semantics::properties	ContentType		None	ContentType	
 item	CreditCardExpirationDay	CreditCardExpirationDay	Function	semantics::properties	ContentType		None	ContentType	
 item	CreditCardExpirationMonth	CreditCardExpirationMonth	Function	semantics::properties	ContentType		None	ContentType	
@@ -268,6 +290,7 @@ item	Decimal	Decimal	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	DecimalPassword	DecimalPassword	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	DecimalPasswordSigned	DecimalPasswordSigned	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	DecimalSigned	DecimalSigned	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
+item	DeepLinks	new	Function	platform	DeepLinks		None	DeepLinks	REACHABLE
 item	DeepPress	DeepPress	Variant	input::pointer	PointerEventClassification		None	PointerEventClassification	
 item	Default	Default	Variant	activity_window	SystemBarsBehavior		None	SystemBarsBehavior	REACHABLE
 item	Default	Default	Constant	focus::requester	FocusRequester		None	FocusRequester	
@@ -277,6 +300,8 @@ item	Default	Default	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	DefaultAlpha	DefaultAlpha	Value	draw::style			None	f32	
 item	DefaultBlendMode	DefaultBlendMode	Value	draw::style			None	BlendMode	
 item	DefaultCameraDistance	DefaultCameraDistance	Value	layout::layer			None	f32	
+item	DelegatableNode	new	Function	modifier::node	DelegatableNode		None	DelegatableNode	
+param	node	node	T	none		0
 item	Delete	Delete	Constant	input::key	Key		None	Key	
 item	Denied	Denied	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	DeniedPermanently	DeniedPermanently	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
@@ -308,11 +333,17 @@ item	Disabled	Disabled	Constant	semantics::properties	SemanticsProperties		None	
 item	Dismiss	Dismiss	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	Dismiss	Dismiss	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	DisplayCutout	DisplayCutout	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
+item	DisplayList	new	Function	display_list	DisplayList		None	DisplayList	REACHABLE
 item	Documents	Documents	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	DolbyVision	DolbyVision	Variant	platform	HdrType		None	HdrType	REACHABLE
 item	Done	Done	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	Down	Down	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Downloads	Downloads	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
+item	DpTouchBoundsExpansion	new	Function	input::hit_test	DpTouchBoundsExpansion		None	DpTouchBoundsExpansion	
+param	start	start	Dp	none		0
+param	top	top	Dp	none		0
+param	end	end	Dp	none		0
+param	bottom	bottom	Dp	none		0
 item	Drag	Drag	Constant	input::nested_scroll	NestedScrollSource		None	NestedScrollSource	
 item	DragAndDropModifierNode	DragAndDropModifierNode	Function	draganddrop			None	DragAndDropNode	REACHABLE
 item	DragAndDropSourceModifierNode	DragAndDropSourceModifierNode	Function	draganddrop			None	DragAndDropNode	REACHABLE
@@ -332,6 +363,14 @@ param	on_transfer_completed	onTransferCompleted	Option<Rc<dyn Fn(Option<DragAndD
 item	Draw	Draw	Variant	graphics_context	LayerContent		None	LayerContent	REACHABLE
 item	Draw	Draw	Constant	modifier::node	NodeKind		None	NodeKind	
 item	DrawAll	DrawAll	Variant	graphics_context	LayerContent		None	LayerContent	REACHABLE
+item	DrawPainter	new	Function	draw::painter	DrawPainter		None	DrawPainter	REACHABLE
+param	intrinsic_size	intrinsicSize	Size	none		0
+param	on_draw	onDraw	impl Fn(&mut DrawScope<'_>) + 'static	none		0	Fn	1	&mut DrawScope<'_>	()	DrawScope	0	0
+item	DrawScope	new	Function	draw	DrawScope		None	Self	REACHABLE
+param	canvas	canvas	&'a mut dyn GraphicsContext	none		0
+param	size	size	Size	none		0
+param	layout_direction	layoutDirection	LayoutDirection	none		0
+param	density	density	Density	none		0
 item	DropdownList	DropdownList	Variant	semantics::properties	Role		None	Role	
 item	Dvr	Dvr	Constant	input::key	Key		None	Key	
 item	E	E	Constant	input::key	Key		None	Key	
@@ -384,6 +423,7 @@ item	F9	F9	Constant	input::key	Key		None	Key
 item	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	Failed	Failed	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
+item	FakePermissions	new	Function	permissions	FakePermissions		None	FakePermissions	REACHABLE
 item	Family	Family	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
 item	Far	Far	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
 item	FilesList	FilesList	Variant	draganddrop	DragData		None	DragData	REACHABLE
@@ -407,10 +447,15 @@ item	FocusEvent	FocusEvent	Constant	modifier::node	NodeKind		None	NodeKind
 item	FocusProperties	FocusProperties	Constant	modifier::node	NodeKind		None	NodeKind	
 item	FocusRequester	new	Function	focus::requester	FocusRequester		None	FocusRequester	
 item	FocusTarget	FocusTarget	Constant	modifier::node	NodeKind		None	NodeKind	
+item	FocusTargetNode	new	Function	focus::target	FocusTargetNode		None	FocusTargetNode	
+param	focusability	focusability	Focusability	none		0
+param	on_focus_change	onFocusChange	Option<Rc<dyn Fn(FocusState, FocusState)>>	none		0	Fn	2	FocusState	FocusState	()		0	0
 item	Focused	Focused	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<bool>	
 item	Forward	Forward	Constant	input::key	Key		None	Key	
 item	Forward	Forward	Constant	input::pointer	PointerButton		None	PointerButton	
 item	Four	Four	Constant	input::key	Key		None	Key	
+item	FrameWindowScope	new	Function	window::application	FrameWindowScope		None	FrameWindowScope	REACHABLE
+param	window	window	KompozWindow	none		0
 item	Fresh	Fresh	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	Fullscreen	Fullscreen	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
 item	FullscreenEffect	FullscreenEffect	Function	window::fullscreen			None	()	KOMPOZABLE|NAMED|REACHABLE
@@ -426,6 +471,12 @@ item	GetTextLayoutResult	GetTextLayoutResult	Constant	semantics::properties	Sema
 item	GlobalPositionAware	GlobalPositionAware	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Go	Go	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	Granted	Granted	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
+item	GraphicsLayer	new	Function	draw::graphics_layer	GraphicsLayer		None	GraphicsLayer	
+param	platform	platform	Option<PlatformHandle>	none		0
+item	GraphicsLayerScope	new	Function	layout::layer	GraphicsLayerScope		None	GraphicsLayerScope	
+param	size	size	Size	none		0
+param	density	density	Density	none		0
+param	layout_direction	layoutDirection	LayoutDirection	none		0
 item	Grave	Grave	Constant	input::key	Key		None	Key	
 item	Group	Group	Function	draw::vector			None	()	INLINE|KOMPOZABLE|NAMED|REACHABLE
 param	name	name	String	rust	DefaultGroupName.to_string()	0
@@ -457,14 +508,23 @@ item	Henkan	Henkan	Constant	input::key	Key		None	Key
 item	Hidden	Hidden	Variant	platform	TextToolbarStatus		None	TextToolbarStatus	REACHABLE
 item	HideFromAccessibility	HideFromAccessibility	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	High	High	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
+item	HistoricalChange	new	Function	input::pointer	HistoricalChange		None	HistoricalChange	
+param	uptime_millis	uptimeMillis	i64	none		0
+param	position	position	Offset	none		0
 item	Hlg	Hlg	Variant	platform	HdrType		None	HdrType	REACHABLE
 item	Home	Home	Constant	input::key	Key		None	Key	
 item	Home	Home	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Horizontal	Horizontal	Variant	layout::ruler	Ruler		None	Ruler	
 param	0	0	HorizontalRuler	none		0
+item	HorizontalAlignmentLine	new	Function	layout::alignment_line	HorizontalAlignmentLine		None	HorizontalAlignmentLine	CONST
+param	name	name	&'static str	none		0
+param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
 item	HorizontalScrollAxisRange	HorizontalScrollAxisRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ScrollAxisRange>	
 item	I	I	Constant	input::key	Key		None	Key	
 item	Identity	Identity	Constant	graphics_context	LayerTransform		None	LayerTransform	REACHABLE
+item	IdleScope	new	Function	idle	IdleScope		None	IdleScope	REACHABLE
+param	deadline	deadline	Instant	none		0
+item	IdleWorkQueue	new	Function	idle	IdleWorkQueue		None	IdleWorkQueue	REACHABLE
 item	Image	Image	Variant	clipboard	ClipValue		None	ClipValue	REACHABLE
 param	0	0	ImageBitmap	none		0
 item	Image	Image	Variant	draganddrop	DragData		None	DragData	REACHABLE
@@ -479,7 +539,22 @@ item	Inactive	Inactive	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	Indeterminate	Indeterminate	Constant	semantics::properties	ProgressBarRangeInfo		None	ProgressBarRangeInfo	
 item	Indeterminate	Indeterminate	Variant	state	ToggleableState		None	ToggleableState	REACHABLE
 item	IndexForKey	IndexForKey	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<IndexForKey>	
+item	IndirectPointerEvent	new	Function	input::indirect	IndirectPointerEvent		None	IndirectPointerEvent	
+param	changes	changes	Vec<IndirectPointerInputChange>	none		0
+param	type	type	IndirectPointerEventType	none		0
+param	primary_directional_motion_axis	primaryDirectionalMotionAxis	IndirectPointerEventPrimaryDirectionalMotionAxis	none		0
 item	IndirectPointerInput	IndirectPointerInput	Constant	modifier::node	NodeKind		None	NodeKind	
+item	IndirectPointerInputChange	new	Function	input::indirect	IndirectPointerInputChange		None	IndirectPointerInputChange	
+param	id	id	PointerId	none		0
+param	uptime_millis	uptimeMillis	i64	none		0
+param	position	position	Offset	none		0
+param	pressed	pressed	bool	none		0
+param	pressure	pressure	f32	none		0
+param	previous_uptime_millis	previousUptimeMillis	i64	none		0
+param	previous_position	previousPosition	Offset	none		0
+param	previous_pressed	previousPressed	bool	none		0
+item	InfiniteAnimationPolicy	new	Function	infinite_animation_policy	InfiniteAnimationPolicy		None	InfiniteAnimationPolicy	REACHABLE
+param	policy	policy	impl Fn(InfiniteOperation) -> InfiniteOperation + 'static	none		0	Fn	1	InfiniteOperation	()		1	1
 item	Info	Info	Constant	input::key	Key		None	Key	
 item	Initial	Initial	Variant	input::pointer	PointerEventPass		None	PointerEventPass	
 item	InputText	InputText	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<AnnotatedString>	
@@ -488,6 +563,11 @@ item	Insert	Insert	Constant	input::key	Key		None	Key
 item	InsertTextAtCursor	InsertTextAtCursor	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 param	0	0	String	none		0
 item	InsertTextAtCursor	InsertTextAtCursor	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<dyn Fn(AnnotatedString) -> bool>>	
+item	Insets	new	Function	platform	Insets		None	Insets	CONST|REACHABLE
+param	left	left	i32	none		0
+param	top	top	i32	none		0
+param	right	right	i32	none		0
+param	bottom	bottom	i32	none		0
 item	InterceptPlatformTextInput	InterceptPlatformTextInput	Function	platform_text_input			None	()	KOMPOZABLE|REACHABLE
 param	interceptor	interceptor	Rc<dyn PlatformTextInputInterceptor>	none		0	Fn	2	PlatformTextInputMethodRequest	PlatformTextInputSession	Infallible		1	1
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -522,6 +602,10 @@ item	KatakanaHiragana	KatakanaHiragana	Constant	input::key	Key		None	Key
 item	Kept	Kept	Variant	graphics_context	LayerContent		None	LayerContent	REACHABLE
 item	Kept	Kept	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	KeyDown	KeyDown	Variant	input::key	KeyEventType		None	KeyEventType	
+item	KeyEvent	new	Function	input::key	KeyEvent		None	KeyEvent	
+param	key	key	Key	none		0
+param	type	type	KeyEventType	none		0
+param	modifiers	modifiers	KeyModifiers	none		0
 item	KeyInput	KeyInput	Constant	modifier::node	NodeKind		None	NodeKind	
 item	KeyShortcut	KeyShortcut	Function	window::menu			None	KeyShortcut	NAMED|REACHABLE
 param	key	key	Key	none		0
@@ -532,10 +616,19 @@ param	shift	shift	bool	rust	false	0
 item	KeyUp	KeyUp	Variant	input::key	KeyEventType		None	KeyEventType	
 item	Keyboard	Keyboard	Variant	platform	InputMode		None	InputMode	REACHABLE
 item	KeyboardTap	KeyboardTap	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
+item	KompozHost	new	Function	host	KompozHost		None	KompozHost	REACHABLE
+param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
+item	KompozWindow	new	Function	window::application	KompozWindow		None	KompozWindow	REACHABLE
+param	request	request	&Rc<WindowRequest>	none		0
 item	L	L	Constant	input::key	Key		None	Key	
 item	LanguageSwitch	LanguageSwitch	Constant	input::key	Key		None	Key	
 item	LastBaseline	LastBaseline	Value	layout::alignment_line			None	HorizontalAlignmentLine	
 item	LastChannel	LastChannel	Constant	input::key	Key		None	Key	
+item	LayerOutsets	new	Function	layout::layer	LayerOutsets		None	LayerOutsets	CONST
+param	left	left	Dp	none		0
+param	top	top	Dp	none		0
+param	right	right	Dp	none		0
+param	bottom	bottom	Dp	none		0
 item	Layout	Layout	Function	layout::composables			None	()	INLINE|KOMPOZABLE|MEMOIZED|NAMED
 param	content	content	impl FnOnce()	rust	|| { }	0	FnOnce	0	()		0	0
 param	modifier	modifier	Modifier	rust	Modifier	0
@@ -545,6 +638,8 @@ param	contents	contents	Vec<Rc<dyn Fn()>>	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	measure_policy	measurePolicy	Rc<dyn MultiContentMeasurePolicy>	none		0
 item	Layout	Layout	Constant	modifier::node	NodeKind		None	NodeKind	
+item	LayoutBoundsHolder	new	Function	layout::visibility	LayoutBoundsHolder		None	LayoutBoundsHolder	
+item	LayoutNode	new	Function	node::layout_node	LayoutNode		None	Rc<LayoutNode>	
 item	Left	Left	Constant	alignment	AbsoluteAlignment		None	HorizontalAlignment	REACHABLE
 item	Left	Left	Variant	back	SwipeEdge		None	SwipeEdge	REACHABLE
 item	Left	Left	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
@@ -619,6 +714,14 @@ item	MandatorySystemGestures	MandatorySystemGestures	Variant	platform	InsetsKind
 item	MannerMode	MannerMode	Constant	input::key	Key		None	Key	
 item	MaxTextLength	MaxTextLength	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<i32>	
 item	Maximized	Maximized	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
+item	MeasureResult	new	Function	layout::measure	MeasureResult		None	MeasureResult	
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	alignment_lines	alignmentLines	Vec<(AlignmentLine, i32)>	none		0
+param	placement_block	placementBlock	impl Fn(&PlacementScope) + 'static	none		0	Fn	1	&PlacementScope	()	PlacementScope	0	0
+item	MeasureScope	new	Function	layout::measure	MeasureScope		None	MeasureScope	
+param	density	density	Density	none		0
+param	layout_direction	layoutDirection	LayoutDirection	none		0
 item	MediaAudioTrack	MediaAudioTrack	Constant	input::key	Key		None	Key	
 item	MediaClose	MediaClose	Constant	input::key	Key		None	Key	
 item	MediaEject	MediaEject	Constant	input::key	Key		None	Key	
@@ -651,6 +754,8 @@ param	mnemonic	mnemonic	Option<char>	rust	None	0
 param	content	content	impl Fn(&MenuScope) + 'static	none		0	Fn	1	&MenuScope	()	MenuScope	0	0
 item	MenuBar	MenuBar	Method	window::application	FrameWindowScope		Ref	()	REACHABLE
 param	content	content	impl Fn(&MenuBarScope) + 'static	none		0	Fn	1	&MenuBarScope	()	MenuBarScope	0	0
+item	MenuBarScope	new	Function	window::menu	MenuBarScope		None	MenuBarScope	REACHABLE
+item	MenuScope	new	Function	window::menu	MenuScope		None	MenuScope	REACHABLE
 item	Meta	Meta	Constant	input::key	KeyModifiers		None	KeyModifiers	
 item	Meta	Meta	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	MetaLeft	MetaLeft	Constant	input::key	Key		None	Key	
@@ -658,8 +763,13 @@ item	MetaRight	MetaRight	Constant	input::key	Key		None	Key
 item	MicrophoneMute	MicrophoneMute	Constant	input::key	Key		None	Key	
 item	Minus	Minus	Constant	input::key	Key		None	Key	
 item	Modifier	Modifier	Value	modifier			None	Modifier	REACHABLE
+item	ModifierLocal	new	Function	modifier::local	ModifierLocal		None	ModifierLocal<T>	CONST
+param	default_factory	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
+item	ModifierNodeImpl	new	Function	modifier::node_base	ModifierNodeImpl		None	ModifierNodeImpl	
 item	ModulateAlpha	ModulateAlpha	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
 item	Morph	Morph	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
+item	MotionDurationScale	new	Function	motion_duration_scale	MotionDurationScale		None	MotionDurationScale	REACHABLE
+param	scale_factor	scaleFactor	f32	none		0
 item	Mouse	Mouse	Variant	input::pointer	PointerType		None	PointerType	
 item	MouseWheel	MouseWheel	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
 item	Move	Move	Constant	draganddrop	DragAndDropTransferAction		None	DragAndDropTransferAction	REACHABLE
@@ -693,6 +803,7 @@ item	NavigatePrevious	NavigatePrevious	Constant	input::key	Key		None	Key
 item	NavigationBars	NavigationBars	Variant	activity_window	SystemBarsType		None	SystemBarsType	REACHABLE
 item	NavigationBars	NavigationBars	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	Near	Near	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
+item	NestedScrollDispatcher	new	Function	input::nested_scroll	NestedScrollDispatcher		None	NestedScrollDispatcher	
 item	Never	Never	Variant	focus	Focusability		None	Focusability	REACHABLE
 item	NewPassword	NewPassword	Function	semantics::properties	ContentType		None	ContentType	
 item	NewUsername	NewUsername	Function	semantics::properties	ContentType		None	ContentType	
@@ -819,6 +930,8 @@ param	trim_path_end	trimPathEnd	f32	rust	DefaultTrimPathEnd	0
 param	trim_path_offset	trimPathOffset	f32	rust	DefaultTrimPathOffset	0
 item	PathData	PathData	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	Period	Period	Constant	input::key	Key		None	Key	
+item	PermissionAnswer	new	Function	permissions	PermissionAnswer		None	PermissionAnswer	REACHABLE
+param	send	send	impl FnOnce(Option<Vec<PermissionStatus>>) + Send + 'static	none		0	FnOnce	1	Option<Vec<PermissionStatus>>	()		0	0
 item	PersonFirstName	PersonFirstName	Function	semantics::properties	ContentType		None	ContentType	
 item	PersonFullName	PersonFullName	Function	semantics::properties	ContentType		None	ContentType	
 item	PersonLastName	PersonLastName	Function	semantics::properties	ContentType		None	ContentType	
@@ -834,16 +947,41 @@ item	PhoneNumberDevice	PhoneNumberDevice	Function	semantics::properties	ContentT
 item	PhoneNumberNational	PhoneNumberNational	Function	semantics::properties	ContentType		None	ContentType	
 item	Phonetic	Phonetic	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Physical	Physical	Variant	media_query	KeyboardKind		None	KeyboardKind	REACHABLE
+item	Picture	new	Function	draw::picture	Picture		None	Picture	
 item	PictureSymbols	PictureSymbols	Constant	input::key	Key		None	Key	
 item	Pictures	Pictures	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Pinch	Pinch	Variant	input::pointer	PointerEventClassification		None	PointerEventClassification	
 item	PivotX	PivotX	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	PivotY	PivotY	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
+item	Placeable	new	Function	layout::measure	Placeable		None	Placeable	
+param	target	target	Rc<dyn PlaceTarget>	none		0
 item	PlatformDefault	PlatformDefault	Variant	window::application	WindowPosition		None	WindowPosition	REACHABLE
 item	PlatformTextInputInterceptor	PlatformTextInputInterceptor	FunInterface	platform_text_input			None	PlatformTextInputInterceptor	REACHABLE
 param	block	block	impl PlatformTextInputInterceptor	none		0	Fn	2	PlatformTextInputMethodRequest	PlatformTextInputSession	Infallible		1	1
+item	PlatformTextInputSession	new	Function	platform_text_input	PlatformTextInputSession		None	PlatformTextInputSession	REACHABLE
+param	start	start	impl Fn(PlatformTextInputMethodRequest) -> SessionFuture + 'static	none		0	Fn	1	PlatformTextInputMethodRequest	Infallible		1	1
+item	PlatformTextLayout	new	Function	platform_text_layout	PlatformTextLayout		None	PlatformTextLayout	REACHABLE
+param	text	text	&str	none		0
+param	offset_mapping	offsetMapping	&OffsetMapping	none		0
+param	text_layout_result	textLayoutResult	&TextLayoutResult	none		0
+param	transform	transform	Matrix	none		0
+param	inner_text_field_bounds	innerTextFieldBounds	Rect	none		0
+param	decoration_box_bounds	decorationBoxBounds	Rect	none		0
+item	PlatformTextToolbar	new	Function	platform	PlatformTextToolbar		None	PlatformTextToolbar	REACHABLE
+param	platform	platform	PlatformHandle	none		0
 item	Plus	Plus	Constant	input::key	Key		None	Key	
+item	PointerEvent	new	Function	input::pointer	PointerEvent		None	PointerEvent	
+param	changes	changes	Vec<PointerInputChange>	none		0
 item	PointerInput	PointerInput	Constant	modifier::node	NodeKind		None	NodeKind	
+item	PointerInputChange	new	Function	input::pointer	PointerInputChange		None	PointerInputChange	
+param	id	id	PointerId	none		0
+param	uptime_millis	uptimeMillis	i64	none		0
+param	position	position	Offset	none		0
+param	pressed	pressed	bool	none		0
+param	previous_uptime_millis	previousUptimeMillis	i64	none		0
+param	previous_position	previousPosition	Offset	none		0
+param	previous_pressed	previousPressed	bool	none		0
+param	is_initially_consumed	isInitiallyConsumed	bool	none		0
 item	Points	Points	Variant	draw::style	PointMode		None	PointMode	
 item	Polite	Polite	Variant	semantics::properties	LiveRegionMode		None	LiveRegionMode	
 item	Polygon	Polygon	Variant	draw::style	PointMode		None	PointMode	
@@ -883,6 +1021,10 @@ item	ProgramBlue	ProgramBlue	Constant	input::key	Key		None	Key
 item	ProgramGreen	ProgramGreen	Constant	input::key	Key		None	Key	
 item	ProgramRed	ProgramRed	Constant	input::key	Key		None	Key	
 item	ProgramYellow	ProgramYellow	Constant	input::key	Key		None	Key	
+item	ProgressBarRangeInfo	new	Function	semantics::properties	ProgressBarRangeInfo		None	Self	
+param	current	current	f32	none		0
+param	range	range	RangeInclusive<f32>	none		0
+param	steps	steps	i32	none		0
 item	ProgressBarRangeInfo	ProgressBarRangeInfo	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ProgressBarRangeInfo>	
 item	Public	Public	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Q	Q	Constant	input::key	Key		None	Key	
@@ -909,6 +1051,7 @@ param	shortcut	shortcut	Option<KeyShortcut>	rust	None	0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	Rate	Rate	Variant	platform	FrameRate		None	FrameRate	REACHABLE
 param	0	0	f32	none		0
+item	RectRulers	new	Function	layout::ruler	RectRulers		None	RectRulers	
 item	Rectangle	Rectangle	Variant	draw::modifiers	BlurredEdgeTreatment		None	BlurredEdgeTreatment	REACHABLE
 item	Refresh	Refresh	Constant	input::key	Key		None	Key	
 item	Reject	Reject	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
@@ -961,6 +1104,10 @@ item	ScaleStart	ScaleStart	Variant	input::pointer	PointerEventType		None	Pointer
 item	ScaleX	ScaleX	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	ScaleY	ScaleY	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	Scroll	Scroll	Variant	input::pointer	PointerEventType		None	PointerEventType	
+item	ScrollAxisRange	new	Function	semantics::properties	ScrollAxisRange		None	ScrollAxisRange	
+param	value	value	impl Fn() -> f32 + 'static	none		0	Fn	0	f32		0	0
+param	max_value	maxValue	impl Fn() -> f32 + 'static	none		0	Fn	0	f32		0	0
+param	reverse_scrolling	reverseScrolling	bool	none		0
 item	ScrollBackward	ScrollBackward	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	ScrollBy	ScrollBy	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 param	x	x	f32	none		0
@@ -976,6 +1123,7 @@ item	Search	Search	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	SecondInstanceHandler	SecondInstanceHandler	Function	single_instance			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	enabled	enabled	bool	rust	true	0
 param	on_second_instance	onSecondInstance	impl Fn(SecondInstance) + 'static	none		0	Fn	1	SecondInstance	()		0	0
+item	SecondInstances	new	Function	single_instance	SecondInstances		None	SecondInstances	REACHABLE
 item	Secondary	Secondary	Constant	input::pointer	PointerButton		None	PointerButton	
 item	SegmentFrequentTick	SegmentFrequentTick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	SegmentTick	SegmentTick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
@@ -983,6 +1131,9 @@ item	SelectableGroup	SelectableGroup	Constant	semantics::properties	SemanticsPro
 item	Selected	Selected	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<bool>	
 item	SelfOnly	SelfOnly	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
 item	Semantics	Semantics	Constant	modifier::node	NodeKind		None	NodeKind	
+item	SemanticsConfiguration	new	Function	semantics::configuration	SemanticsConfiguration		None	SemanticsConfiguration	
+item	SemanticsPropertyKey	new	Function	semantics::configuration	SemanticsPropertyKey		None	SemanticsPropertyKey<T>	CONST
+param	name	name	&'static str	none		0
 item	Semicolon	Semicolon	Constant	input::key	Key		None	Key	
 item	Send	Send	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	Sentences	Sentences	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
@@ -1016,15 +1167,22 @@ item	ShowTextSubstitution	ShowTextSubstitution	Constant	semantics::properties	Se
 item	ShowTransientBarsBySwipe	ShowTransientBarsBySwipe	Variant	activity_window	SystemBarsBehavior		None	SystemBarsBehavior	REACHABLE
 item	Shown	Shown	Variant	platform	TextToolbarStatus		None	TextToolbarStatus	REACHABLE
 item	SideEffect	SideEffect	Variant	input::nested_scroll	NestedScrollSource		None	NestedScrollSource	
+item	SingleWindowApplicationScope	new	Function	window::application	SingleWindowApplicationScope		None	SingleWindowApplicationScope	REACHABLE
+param	application	application	ApplicationScope	none		0
+param	frame	frame	FrameWindowScope	none		0
 item	Six	Six	Constant	input::key	Key		None	Key	
 item	SkipSubtreeAndContinueTraversal	SkipSubtreeAndContinueTraversal	Variant	modifier::node	TraversalDecision		None	TraversalDecision	
 item	Slash	Slash	Constant	input::key	Key		None	Key	
 item	Sleep	Sleep	Constant	input::key	Key		None	Key	
+item	SlotKey	new	Function	layout::subcompose	SlotKey		None	SlotKey	
+param	id	id	T	none		0
 item	SmsOtpCode	SmsOtpCode	Function	semantics::properties	ContentType		None	ContentType	
 item	SoftKeyboardKeyInput	SoftKeyboardKeyInput	Constant	modifier::node	NodeKind		None	NodeKind	
 item	SoftLeft	SoftLeft	Constant	input::key	Key		None	Key	
 item	SoftRight	SoftRight	Constant	input::key	Key		None	Key	
 item	SoftSleep	SoftSleep	Constant	input::key	Key		None	Key	
+item	SoftwareKeyboardController	new	Function	platform	SoftwareKeyboardController		None	SoftwareKeyboardController	REACHABLE
+param	service	service	crate::text_input::TextInputService	none		0
 item	Spacebar	Spacebar	Constant	input::key	Key		None	Key	
 item	Start	Start	Constant	alignment	Alignment		None	HorizontalAlignment	REACHABLE
 item	StateDescription	StateDescription	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
@@ -1047,6 +1205,8 @@ item	SubcomposeLayoutState	SubcomposeLayoutState	Function	layout::subcompose			N
 param	slot_reuse_policy	slotReusePolicy	Rc<dyn SubcomposeSlotReusePolicy>	kotlin	SubcomposeSlotReusePolicy(0)	0
 item	SubcomposeSlotReusePolicy	SubcomposeSlotReusePolicy	Function	layout::subcompose			None	Rc<dyn SubcomposeSlotReusePolicy>	
 param	max_slots_to_retain_for_reuse	maxSlotsToRetainForReuse	usize	none		0
+item	SuspendingPointerInputModifierNode	new	Function	input::suspending	SuspendingPointerInputModifierNode		None	SuspendingPointerInputModifierNode	
+param	block	block	F	none		0	Fn	1	PointerInputScope	()	PointerInputScope	1	0
 item	Switch	Switch	Variant	semantics::properties	Role		None	Role	
 item	SwitchCharset	SwitchCharset	Constant	input::key	Key		None	Key	
 item	Sym	Sym	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
@@ -1055,6 +1215,8 @@ item	SystemBars	SystemBars	Variant	activity_window	SystemBarsType		None	SystemBa
 item	SystemDefined	SystemDefined	Variant	focus	Focusability		None	Focusability	REACHABLE
 item	SystemGestures	SystemGestures	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	SystemHome	SystemHome	Constant	input::key	Key		None	Key	
+item	SystemInsetsHolder	new	Function	platform	SystemInsetsHolder		None	SystemInsetsHolder	REACHABLE
+param	insets	insets	&SystemInsets	none		0
 item	SystemNavigationDown	SystemNavigationDown	Constant	input::key	Key		None	Key	
 item	SystemNavigationLeft	SystemNavigationLeft	Constant	input::key	Key		None	Key	
 item	SystemNavigationRight	SystemNavigationRight	Constant	input::key	Key		None	Key	
@@ -1085,6 +1247,8 @@ item	TextCompositionRange	TextCompositionRange	Constant	semantics::properties	Se
 item	TextEditState	new	Function	platform	TextEditState		None	TextEditState	REACHABLE
 item	TextEntryKey	TextEntryKey	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	TextHandleMove	TextHandleMove	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
+item	TextInputService	new	Function	text_input	TextInputService		None	TextInputService	REACHABLE
+param	platform	platform	PlatformHandle	none		0
 item	TextSelectionRange	TextSelectionRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<TextRange>	
 item	TextSubstitution	TextSubstitution	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<AnnotatedString>	
 item	Three	Three	Constant	input::key	Key		None	Key	
@@ -1104,6 +1268,11 @@ item	TopRight	TopRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REAC
 item	TopStart	TopStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	Touch	Touch	Variant	input::pointer	PointerType		None	PointerType	
 item	Touch	Touch	Variant	platform	InputMode		None	InputMode	REACHABLE
+item	TouchBoundsExpansion	new	Function	input::hit_test	TouchBoundsExpansion		None	TouchBoundsExpansion	
+param	start	start	f32	none		0
+param	top	top	f32	none		0
+param	end	end	f32	none		0
+param	bottom	bottom	f32	none		0
 item	Trackpad	Trackpad	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
 item	TransformOrigin	TransformOrigin	Function	layout::layer			None	TransformOrigin	CONST
 param	pivot_fraction_x	pivotFractionX	f32	none		0
@@ -1163,6 +1332,7 @@ item	UI_MODE_TYPE_TELEVISION	UI_MODE_TYPE_TELEVISION	Constant	configuration	Conf
 item	UI_MODE_TYPE_UNDEFINED	UI_MODE_TYPE_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	UI_MODE_TYPE_VR_HEADSET	UI_MODE_TYPE_VR_HEADSET	Constant	configuration	Configuration		None	i32	REACHABLE
 item	UI_MODE_TYPE_WATCH	UI_MODE_TYPE_WATCH	Constant	configuration	Configuration		None	i32	REACHABLE
+item	UiMediaScope	new	Function	media_query	UiMediaScope		None	UiMediaScope	REACHABLE
 item	Unavailable	Unavailable	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	Unbounded	Unbounded	Variant	draw::modifiers	BlurredEdgeTreatment		None	BlurredEdgeTreatment	REACHABLE
 item	Unknown	Unknown	Variant	draganddrop	DragData		None	DragData	REACHABLE
@@ -1185,9 +1355,20 @@ item	UserInput	UserInput	Variant	input::nested_scroll	NestedScrollSource		None	N
 item	Username	Username	Function	semantics::properties	ContentType		None	ContentType	
 item	V	V	Constant	input::key	Key		None	Key	
 item	ValuePicker	ValuePicker	Variant	semantics::properties	Role		None	Role	
+item	VectorPainter	new	Function	draw::painter	VectorPainter		None	VectorPainter	REACHABLE
+param	vector	vector	ImageVector	none		0
+param	density	density	Density	none		0
+item	Velocity	new	Function	unit	Velocity		None	Velocity	CONST|REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
 item	VelocityTracker	VelocityTracker	Function	input::velocity			None	VelocityTracker	
+item	VelocityTracker1D	new	Function	input::velocity	VelocityTracker1D		None	VelocityTracker1D	
+param	is_data_differential	isDataDifferential	bool	none		0
 item	Vertical	Vertical	Variant	layout::ruler	Ruler		None	Ruler	
 param	0	0	VerticalRuler	none		0
+item	VerticalAlignmentLine	new	Function	layout::alignment_line	VerticalAlignmentLine		None	VerticalAlignmentLine	CONST
+param	name	name	&'static str	none		0
+param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
 item	VerticalScrollAxisRange	VerticalScrollAxisRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ScrollAxisRange>	
 item	Videos	Videos	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Virtual	Virtual	Variant	media_query	KeyboardKind		None	KeyboardKind	REACHABLE
@@ -1242,6 +1423,12 @@ param	0	alignment	Alignment	none		0
 item	WindowPosition	WindowPosition	Overload	window::application		WindowPositionArgs	None	WindowPosition	REACHABLE
 param	0	x	Dp	none		0
 param	1	y	Dp	none		0
+item	WindowRequest	new	Function	window::application	WindowRequest		None	WindowRequest	REACHABLE
+param	properties	properties	WindowProperties	none		0
+param	state	state	WindowState	none		0
+param	on_close_request	onCloseRequest	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
+param	content	content	Rc<dyn Fn(&FrameWindowScope)>	none		0	Fn	1	&FrameWindowScope	()	FrameWindowScope	0	0
+param	locals	locals	KompozitionLocalContext	none		0
 item	WindowState	WindowState	Function	window::application			None	WindowState	NAMED|REACHABLE
 param	placement	placement	WindowPlacement	rust	WindowPlacement::Floating	0
 param	is_minimized	isMinimized	bool	rust	false	0
@@ -3576,213 +3763,28 @@ param	dispatcher	dispatcher	Option<NestedScrollDispatcher>	rust	None	0
 item	nestedScrollModifierNode	nested_scroll_modifier_node	Function	input::nested_scroll			None	NestedScrollNode	
 param	connection	connection	Rc<dyn NestedScrollConnection>	none		0
 param	dispatcher	dispatcher	Option<NestedScrollDispatcher>	none		0
-item	new	new	Function	alignment	BiasAbsoluteAlignment		None	BiasAbsoluteAlignment	CONST|REACHABLE
-param	horizontal_bias	horizontalBias	f32	none		0
-param	vertical_bias	verticalBias	f32	none		0
-item	new	new	Function	alignment	BiasAlignment		None	BiasAlignment	CONST|REACHABLE
-param	horizontal_bias	horizontalBias	f32	none		0
-param	vertical_bias	verticalBias	f32	none		0
-item	new	new	Function	clipboard	ClipEntry		None	ClipEntry	REACHABLE
-param	items	items	Vec<ClipItem>	none		0
-item	new	new	Function	clipboard	ClipMetadata		None	ClipMetadata	REACHABLE
-param	mime_types	mimeTypes	Vec<String>	none		0
 item	new	new	Function	configuration	Context		None	Context	REACHABLE
 param	configuration	configuration	Configuration	none		0
 param	display_metrics	displayMetrics	DisplayMetrics	none		0
-item	new	new	Function	display_list	DisplayList		None	DisplayList	REACHABLE
-item	new	new	Function	draw	DrawScope		None	Self	REACHABLE
-param	canvas	canvas	&'a mut dyn GraphicsContext	none		0
-param	size	size	Size	none		0
-param	layout_direction	layoutDirection	LayoutDirection	none		0
-param	density	density	Density	none		0
 item	new	new	Function	draw::canvas	Canvas		None	Canvas<'a>	
 param	context	context	&'a mut dyn GraphicsContext	none		0
 param	origin	origin	Offset	none		0
-item	new	new	Function	draw::graphics_layer	GraphicsLayer		None	GraphicsLayer	
-param	platform	platform	Option<PlatformHandle>	none		0
 item	new	new	Function	draw::painter	BitmapPainter		None	Self	REACHABLE
 param	image	image	ImageBitmap	none		0
 param	src_offset	srcOffset	IntOffset	none		0
 param	src_size	srcSize	IntSize	none		0
 param	filter_quality	filterQuality	FilterQuality	none		0
-item	new	new	Function	draw::painter	DrawPainter		None	DrawPainter	REACHABLE
-param	intrinsic_size	intrinsicSize	Size	none		0
-param	on_draw	onDraw	impl Fn(&mut DrawScope<'_>) + 'static	none		0	Fn	1	&mut DrawScope<'_>	()	DrawScope	0	0
-item	new	new	Function	draw::painter	VectorPainter		None	VectorPainter	REACHABLE
-param	vector	vector	ImageVector	none		0
-param	density	density	Density	none		0
-item	new	new	Function	draw::picture	Picture		None	Picture	
-item	new	new	Function	focus::target	FocusTargetNode		None	FocusTargetNode	
-param	focusability	focusability	Focusability	none		0
-param	on_focus_change	onFocusChange	Option<Rc<dyn Fn(FocusState, FocusState)>>	none		0	Fn	2	FocusState	FocusState	()		0	0
-item	new	new	Function	graphics_context	CornerRadii		None	CornerRadii	CONST|REACHABLE
-param	top_left	topLeft	f32	none		0
-param	top_right	topRight	f32	none		0
-param	bottom_right	bottomRight	f32	none		0
-param	bottom_left	bottomLeft	f32	none		0
-item	new	new	Function	host	KompozHost		None	KompozHost	REACHABLE
-param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
-item	new	new	Function	idle	IdleScope		None	IdleScope	REACHABLE
-param	deadline	deadline	Instant	none		0
-item	new	new	Function	idle	IdleWorkQueue		None	IdleWorkQueue	REACHABLE
-item	new	new	Function	infinite_animation_policy	InfiniteAnimationPolicy		None	InfiniteAnimationPolicy	REACHABLE
-param	policy	policy	impl Fn(InfiniteOperation) -> InfiniteOperation + 'static	none		0	Fn	1	InfiniteOperation	()		1	1
-item	new	new	Function	input::hit_test	DpTouchBoundsExpansion		None	DpTouchBoundsExpansion	
-param	start	start	Dp	none		0
-param	top	top	Dp	none		0
-param	end	end	Dp	none		0
-param	bottom	bottom	Dp	none		0
-item	new	new	Function	input::hit_test	TouchBoundsExpansion		None	TouchBoundsExpansion	
-param	start	start	f32	none		0
-param	top	top	f32	none		0
-param	end	end	f32	none		0
-param	bottom	bottom	f32	none		0
-item	new	new	Function	input::indirect	IndirectPointerEvent		None	IndirectPointerEvent	
-param	changes	changes	Vec<IndirectPointerInputChange>	none		0
-param	type	type	IndirectPointerEventType	none		0
-param	primary_directional_motion_axis	primaryDirectionalMotionAxis	IndirectPointerEventPrimaryDirectionalMotionAxis	none		0
-item	new	new	Function	input::indirect	IndirectPointerInputChange		None	IndirectPointerInputChange	
-param	id	id	PointerId	none		0
-param	uptime_millis	uptimeMillis	i64	none		0
-param	position	position	Offset	none		0
-param	pressed	pressed	bool	none		0
-param	pressure	pressure	f32	none		0
-param	previous_uptime_millis	previousUptimeMillis	i64	none		0
-param	previous_position	previousPosition	Offset	none		0
-param	previous_pressed	previousPressed	bool	none		0
-item	new	new	Function	input::key	KeyEvent		None	KeyEvent	
-param	key	key	Key	none		0
-param	type	type	KeyEventType	none		0
-param	modifiers	modifiers	KeyModifiers	none		0
-item	new	new	Function	input::nested_scroll	NestedScrollDispatcher		None	NestedScrollDispatcher	
-item	new	new	Function	input::pointer	HistoricalChange		None	HistoricalChange	
-param	uptime_millis	uptimeMillis	i64	none		0
-param	position	position	Offset	none		0
-item	new	new	Function	input::pointer	PointerEvent		None	PointerEvent	
-param	changes	changes	Vec<PointerInputChange>	none		0
-item	new	new	Function	input::pointer	PointerInputChange		None	PointerInputChange	
-param	id	id	PointerId	none		0
-param	uptime_millis	uptimeMillis	i64	none		0
-param	position	position	Offset	none		0
-param	pressed	pressed	bool	none		0
-param	previous_uptime_millis	previousUptimeMillis	i64	none		0
-param	previous_position	previousPosition	Offset	none		0
-param	previous_pressed	previousPressed	bool	none		0
-param	is_initially_consumed	isInitiallyConsumed	bool	none		0
-item	new	new	Function	input::suspending	SuspendingPointerInputModifierNode		None	SuspendingPointerInputModifierNode	
-param	block	block	F	none		0	Fn	1	PointerInputScope	()	PointerInputScope	1	0
 item	new	new	Function	input::velocity	VelocityTracker		None	VelocityTracker	
-item	new	new	Function	input::velocity	VelocityTracker1D		None	VelocityTracker1D	
-param	is_data_differential	isDataDifferential	bool	none		0
-item	new	new	Function	layout::alignment_line	HorizontalAlignmentLine		None	HorizontalAlignmentLine	CONST
-param	name	name	&'static str	none		0
-param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
-item	new	new	Function	layout::alignment_line	VerticalAlignmentLine		None	VerticalAlignmentLine	CONST
-param	name	name	&'static str	none		0
-param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
-item	new	new	Function	layout::layer	GraphicsLayerScope		None	GraphicsLayerScope	
-param	size	size	Size	none		0
-param	density	density	Density	none		0
-param	layout_direction	layoutDirection	LayoutDirection	none		0
-item	new	new	Function	layout::layer	LayerOutsets		None	LayerOutsets	CONST
-param	left	left	Dp	none		0
-param	top	top	Dp	none		0
-param	right	right	Dp	none		0
-param	bottom	bottom	Dp	none		0
 item	new	new	Function	layout::layer	TransformOrigin		None	TransformOrigin	CONST
 param	pivot_fraction_x	pivotFractionX	f32	none		0
 param	pivot_fraction_y	pivotFractionY	f32	none		0
-item	new	new	Function	layout::measure	MeasureResult		None	MeasureResult	
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	alignment_lines	alignmentLines	Vec<(AlignmentLine, i32)>	none		0
-param	placement_block	placementBlock	impl Fn(&PlacementScope) + 'static	none		0	Fn	1	&PlacementScope	()	PlacementScope	0	0
-item	new	new	Function	layout::measure	MeasureScope		None	MeasureScope	
-param	density	density	Density	none		0
-param	layout_direction	layoutDirection	LayoutDirection	none		0
-item	new	new	Function	layout::measure	Placeable		None	Placeable	
-param	target	target	Rc<dyn PlaceTarget>	none		0
 item	new	new	Function	layout::measure	PlacementScope		None	PlacementScope	
 param	parent_width	parentWidth	i32	none		0
 param	parent_layout_direction	parentLayoutDirection	LayoutDirection	none		0
 item	new	new	Function	layout::pinnable	PinnedHandle		None	PinnedHandle	
 param	release	release	impl Fn() + 'static	none		0	Fn	0	()		0	0
-item	new	new	Function	layout::ruler	RectRulers		None	RectRulers	
-item	new	new	Function	layout::subcompose	SlotKey		None	SlotKey	
-param	id	id	T	none		0
 item	new	new	Function	layout::subcompose	SubcomposeLayoutState		None	Self	
 param	slot_reuse_policy	slotReusePolicy	Rc<dyn SubcomposeSlotReusePolicy>	none		0
-item	new	new	Function	layout::visibility	LayoutBoundsHolder		None	LayoutBoundsHolder	
-item	new	new	Function	media_query	UiMediaScope		None	UiMediaScope	REACHABLE
-item	new	new	Function	modifier::local	ModifierLocal		None	ModifierLocal<T>	CONST
-param	default_factory	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
-item	new	new	Function	modifier::node	DelegatableNode		None	DelegatableNode	
-param	node	node	T	none		0
-item	new	new	Function	modifier::node_base	ModifierNodeImpl		None	ModifierNodeImpl	
-item	new	new	Function	motion_duration_scale	MotionDurationScale		None	MotionDurationScale	REACHABLE
-param	scale_factor	scaleFactor	f32	none		0
-item	new	new	Function	node::layout_node	LayoutNode		None	Rc<LayoutNode>	
-item	new	new	Function	permissions	FakePermissions		None	FakePermissions	REACHABLE
-item	new	new	Function	permissions	PermissionAnswer		None	PermissionAnswer	REACHABLE
-param	send	send	impl FnOnce(Option<Vec<PermissionStatus>>) + Send + 'static	none		0	FnOnce	1	Option<Vec<PermissionStatus>>	()		0	0
-item	new	new	Function	platform	DeepLinks		None	DeepLinks	REACHABLE
-item	new	new	Function	platform	Insets		None	Insets	CONST|REACHABLE
-param	left	left	i32	none		0
-param	top	top	i32	none		0
-param	right	right	i32	none		0
-param	bottom	bottom	i32	none		0
-item	new	new	Function	platform	PlatformTextToolbar		None	PlatformTextToolbar	REACHABLE
-param	platform	platform	PlatformHandle	none		0
-item	new	new	Function	platform	SoftwareKeyboardController		None	SoftwareKeyboardController	REACHABLE
-param	service	service	crate::text_input::TextInputService	none		0
-item	new	new	Function	platform	SystemInsetsHolder		None	SystemInsetsHolder	REACHABLE
-param	insets	insets	&SystemInsets	none		0
-item	new	new	Function	platform_text_input	PlatformTextInputSession		None	PlatformTextInputSession	REACHABLE
-param	start	start	impl Fn(PlatformTextInputMethodRequest) -> SessionFuture + 'static	none		0	Fn	1	PlatformTextInputMethodRequest	Infallible		1	1
-item	new	new	Function	platform_text_layout	PlatformTextLayout		None	PlatformTextLayout	REACHABLE
-param	text	text	&str	none		0
-param	offset_mapping	offsetMapping	&OffsetMapping	none		0
-param	text_layout_result	textLayoutResult	&TextLayoutResult	none		0
-param	transform	transform	Matrix	none		0
-param	inner_text_field_bounds	innerTextFieldBounds	Rect	none		0
-param	decoration_box_bounds	decorationBoxBounds	Rect	none		0
-item	new	new	Function	semantics::configuration	SemanticsConfiguration		None	SemanticsConfiguration	
-item	new	new	Function	semantics::configuration	SemanticsPropertyKey		None	SemanticsPropertyKey<T>	CONST
-param	name	name	&'static str	none		0
-item	new	new	Function	semantics::properties	AccessibilityAction		None	Self	
-param	label	label	Option<String>	none		0
-param	action	action	Option<Rc<F>>	none		0
-item	new	new	Function	semantics::properties	ContentType		None	ContentType	
-param	hints	hints	&[&'static str]	none		0
-item	new	new	Function	semantics::properties	ProgressBarRangeInfo		None	Self	
-param	current	current	f32	none		0
-param	range	range	RangeInclusive<f32>	none		0
-param	steps	steps	i32	none		0
-item	new	new	Function	semantics::properties	ScrollAxisRange		None	ScrollAxisRange	
-param	value	value	impl Fn() -> f32 + 'static	none		0	Fn	0	f32		0	0
-param	max_value	maxValue	impl Fn() -> f32 + 'static	none		0	Fn	0	f32		0	0
-param	reverse_scrolling	reverseScrolling	bool	none		0
-item	new	new	Function	single_instance	SecondInstances		None	SecondInstances	REACHABLE
-item	new	new	Function	text_input	TextInputService		None	TextInputService	REACHABLE
-param	platform	platform	PlatformHandle	none		0
-item	new	new	Function	unit	Velocity		None	Velocity	CONST|REACHABLE
-param	x	x	f32	none		0
-param	y	y	f32	none		0
-item	new	new	Function	window::application	ApplicationScope		None	ApplicationScope	REACHABLE
-param	exit	exit	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
-item	new	new	Function	window::application	FrameWindowScope		None	FrameWindowScope	REACHABLE
-param	window	window	KompozWindow	none		0
-item	new	new	Function	window::application	KompozWindow		None	KompozWindow	REACHABLE
-param	request	request	&Rc<WindowRequest>	none		0
-item	new	new	Function	window::application	SingleWindowApplicationScope		None	SingleWindowApplicationScope	REACHABLE
-param	application	application	ApplicationScope	none		0
-param	frame	frame	FrameWindowScope	none		0
-item	new	new	Function	window::application	WindowRequest		None	WindowRequest	REACHABLE
-param	properties	properties	WindowProperties	none		0
-param	state	state	WindowState	none		0
-param	on_close_request	onCloseRequest	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
-param	content	content	Rc<dyn Fn(&FrameWindowScope)>	none		0	Fn	1	&FrameWindowScope	()	FrameWindowScope	0	0
-param	locals	locals	KompozitionLocalContext	none		0
 item	new	new	Function	window::application	WindowState		None	WindowState	REACHABLE
 param	placement	placement	WindowPlacement	none		0
 param	is_minimized	isMinimized	bool	none		0
@@ -3791,8 +3793,6 @@ param	size	size	DpSize	none		0
 item	new	new	Function	window::fullscreen	WindowFullscreen		None	WindowFullscreen	REACHABLE
 param	state	state	WindowState	none		0
 param	supported	supported	bool	none		0
-item	new	new	Function	window::menu	MenuBarScope		None	MenuBarScope	REACHABLE
-item	new	new	Function	window::menu	MenuScope		None	MenuScope	REACHABLE
 item	newHorizontal	new_horizontal	Function	layout::alignment_line	AlignmentLine		None	AlignmentLine	CONST
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
@@ -6275,7 +6275,10 @@ generics	ModifierLocal	1	T
 generics	NodeCell	1	N
 generics	PreviewParameterProvider	1	T
 generics	SemanticsPropertyKey	1	T
+fn-bounds	modifier::node	DelegatableNode	new	1	T	ModifierNode
 fn-bounds	back		PredictiveBackHandler	1	Fut	Future<Output = ()>
+fn-bounds	layout::subcompose	SlotKey	new	1	T	Hash + Eq
+fn-bounds	input::suspending	SuspendingPointerInputModifierNode	new	2	F	Fn(PointerInputScope) -> Fut	Fut	Future<Output = ()>
 fn-bounds	modifier::node_base		attach_node_base	1	N	ModifierNodeBase + ModifierNode
 fn-bounds	input::suspending	PointerInputScope	await_pointer_event_scope	3	R		F	FnOnce(AwaitPointerEventScope) -> Fut	Fut	Future<Output = R>
 fn-bounds	layout::subcompose	SubcomposeLayoutState	create_paused_precomposition	1	K	Hash + Eq
@@ -6307,9 +6310,6 @@ fn-bounds	draganddrop	DragAndDropEvent	local_state	1	T	Any
 fn-bounds	draganddrop	DragAndDropTransferData	local_state	1	T	Any
 fn-bounds	layout::composables		measure_policy	1	F	Fn(&MeasureScope, &[&dyn Measurable], Constraints) -> MeasureResult
 fn-bounds	modifier::local	NodeCx	modifier_local_current	1	T	Clone
-fn-bounds	input::suspending	SuspendingPointerInputModifierNode	new	2	F	Fn(PointerInputScope) -> Fut	Fut	Future<Output = ()>
-fn-bounds	layout::subcompose	SlotKey	new	1	T	Hash + Eq
-fn-bounds	modifier::node	DelegatableNode	new	1	T	ModifierNode
 fn-bounds	modifier::local	ModifierLocalMap	of	1	T	Clone
 fn-bounds	input::suspending	Modifier	pointer_input	3	K	PartialEq	F	Fn(PointerInputScope) -> Fut	Fut	Future<Output = ()>
 fn-bounds	layout::subcompose	SubcomposeLayoutState	precompose	1	K	Hash + Eq

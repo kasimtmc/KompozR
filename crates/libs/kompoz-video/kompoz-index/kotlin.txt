@@ -26,6 +26,13 @@ item	ENTRY_POINTS	ENTRY_POINTS	Value	shaders::generated			None	[ShaderSource; 2]
 item	FIELDS	FIELDS	Constant	draw	VideoPassUniforms		None	[&'static str; 8]	REACHABLE
 item	Fcc	Fcc	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
 item	Full	Full	Variant		ColorRange		None	ColorRange	REACHABLE
+item	GpuVideoFrame	new	Function		GpuVideoFrame		None	GpuVideoFrame	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	format	format	VideoPixelFormat	none		0
+param	color	color	VideoColor	none		0
+param	buffer	buffer	VideoBuffer	none		0
+param	release	release	Option<Box<dyn FnOnce() + Send>>	none		0	FnOnce	0	()		0	0
 item	H264	H264	Variant	dynamic	SampleCodec		None	SampleCodec	REACHABLE
 item	HDR_LOOK_EXPORT_SIZE	HDR_LOOK_EXPORT_SIZE	Value	grading			None	usize	REACHABLE
 item	HLG_PEAK	HLG_PEAK	Value	grading			None	f32	REACHABLE
@@ -41,6 +48,8 @@ item	KeepHdr	KeepHdr	Variant	grading	LookHdr		None	LookHdr	REACHABLE
 item	LEFT	LEFT	Constant		ChromaSiting		None	ChromaSiting	REACHABLE
 item	LOOK_SDR_WHITE	LOOK_SDR_WHITE	Value	grading			None	f32	REACHABLE
 item	LUT_SIZE	LUT_SIZE	Value	grading			None	usize	REACHABLE
+item	LayerDrawer	new	Function	layer	LayerDrawer		None	Option<LayerDrawer>	REACHABLE
+param	device	device	Box<dyn Device>	none		0
 item	Limited	Limited	Variant		ColorRange		None	ColorRange	REACHABLE
 item	Linear	Linear	Variant		StepCurve		None	StepCurve	REACHABLE
 item	Lut	Lut	Variant	grading	ColorTransform		None	ColorTransform	REACHABLE
@@ -69,6 +78,10 @@ item	VIDEO_FS_NAMES	VIDEO_FS_NAMES	Value	shaders::generated			None	InterfaceName
 item	VIDEO_VERSION	VIDEO_VERSION	Value	shaders::generated			None	u64	
 item	VIDEO_VS	VIDEO_VS	Value	shaders::generated			None	ShaderSource	
 item	VIDEO_VS_NAMES	VIDEO_VS_NAMES	Value	shaders::generated			None	InterfaceNames	
+item	VideoLut	new	Function	grading	VideoLut		None	VideoLut	REACHABLE
+param	lut	lut	Lut3d	none		0
+param	stage	stage	LutStage	none		0
+param	output	output	(ColorTransfer, ColorPrimaries)	none		0
 item	YCgCo	YCgCo	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
 item	YCgCoR	YCgCoR	Variant		MatrixStep		None	MatrixStep	REACHABLE
 item	YCgCoRe	YCgCoRe	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
@@ -264,19 +277,6 @@ field	maxscl	maxscl	dynamic	Hdr10Plus	[f32; 3]
 field	mirrored	mirrored		GpuVideoFrame	bool
 field	mirrored	mirrored	software	StreamHints	bool
 field	monochrome	monochrome	software	PlanarFrame	bool
-item	new	new	Function		GpuVideoFrame		None	GpuVideoFrame	REACHABLE
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	format	format	VideoPixelFormat	none		0
-param	color	color	VideoColor	none		0
-param	buffer	buffer	VideoBuffer	none		0
-param	release	release	Option<Box<dyn FnOnce() + Send>>	none		0	FnOnce	0	()		0	0
-item	new	new	Function	grading	VideoLut		None	VideoLut	REACHABLE
-param	lut	lut	Lut3d	none		0
-param	stage	stage	LutStage	none		0
-param	output	output	(ColorTransfer, ColorPrimaries)	none		0
-item	new	new	Function	layer	LayerDrawer		None	Option<LayerDrawer>	REACHABLE
-param	device	device	Box<dyn Device>	none		0
 item	open	open	Function	container	Hdr10PlusIndex		None	Option<Hdr10PlusIndex>	REACHABLE
 param	source	source	Box<dyn ByteSource + Send>	none		0
 item	openFile	open_file	Function	container	Hdr10PlusIndex		None	Option<Hdr10PlusIndex>	REACHABLE

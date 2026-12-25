@@ -53,6 +53,9 @@ param	painter	painter	Option<Rc<dyn Painter>>	rust	None	0
 param	fill	fill	Option<Brush>	rust	None	0
 param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
 item	QrBrush	QrBrush	Value	options			None	QrBrush	
+item	QrCodeMatrix	new	Function	options	QrCodeMatrix		None	QrCodeMatrix	
+param	size	size	usize	none		0
+param	fill	fill	PixelType	none		0
 item	QrCodePainter	QrCodePainter	Function	painter			None	QrCodePainter	NAMED
 param	data	data	String	none		0
 param	options	options	QrOptions	rust	QrOptions::default()	0
@@ -244,9 +247,6 @@ param	y	y	usize	none		0
 item	new	new	Function	decode::transform	Point		None	Point	CONST
 param	x	x	f32	none		0
 param	y	y	f32	none		0
-item	new	new	Function	options	QrCodeMatrix		None	QrCodeMatrix	
-param	size	size	usize	none		0
-param	fill	fill	PixelType	none		0
 item	numeric	numeric	Function	encode	QrSegment		None	Option<QrSegment>	
 param	digits	digits	&str	none		0
 item	of	of	Function	encode	QrMaskPattern		None	Option<QrMaskPattern>	

@@ -5,6 +5,8 @@ crate	kompoz_coroutines
 doc	executor	CoroutineStart	ATOMIC	Dispatched as `DEFAULT`, but not cancellable before it starts: it runs up to its first suspension even if cancelled meanwhile.
 doc	channel	Channel	BUFFERED	Kotlin's default buffer size.
 doc	channel		Channel	A channel of `capacity` (kotlinx's `Channel < E > capacity to onBufferOverflow` factory): `RENDEZVOUS` (0, the default), a number, `BUFFERED`, `UNLIMITED`; a full one does what `onBufferOverflow` says. (Kotlin's `CONFLATED` is `Channel.conflated`; its `onUndeliveredElement` has no form here.)
+doc	context	CoroutineContext	new	No elements (Kotlin's EmptyCoroutineContext).
+doc	executor	CoroutineScope	new	A scope of its own on `dispatcher` (a ViewModel's, a screen's): cancel it when it is done with.
 doc	executor	CoroutineStart	DEFAULT	Dispatched: queued on its dispatcher, it starts when the dispatcher next runs what is ready; cancelled before that, it never runs.
 doc	channel	BufferOverflow	DropLatest	The new element is dropped (`send` and `trySend` still succeed).
 doc	channel	BufferOverflow	DropOldest	The oldest buffered element makes room.
@@ -103,8 +105,6 @@ doc	executor	Failure	message	The panic's message, if it had one.
 doc	context	CoroutineContext	minus_key	This one without the element of type `E` (Kotlin's `minusKey`).
 doc	time		nanos	In nanoseconds, within `i64` (zero or less: no wait).
 doc	channel	Channel	new	A channel buffering `capacity` elements, doing what `overflow` says with one more.
-doc	context	CoroutineContext	new	No elements (Kotlin's EmptyCoroutineContext).
-doc	executor	CoroutineScope	new	A scope of its own on `dispatcher` (a ViewModel's, a screen's): cancel it when it is done with.
 doc	sync	Mutex	new	A new mutex, unlocked unless `locked` (kotlinx's `Mutex(locked)`).
 doc	executor	CoroutineScope	new_supervisor	A scope whose coroutines fail on their own (Kotlin's `CoroutineScope(SupervisorJob() + context)`: a lifecycle's, a ViewModel's): one failing is reported and cancels none of the others.
 doc	executor	CoroutineScope	new_with_context	The same, its coroutines run with `context` (Kotlin's `CoroutineScope(context)`).

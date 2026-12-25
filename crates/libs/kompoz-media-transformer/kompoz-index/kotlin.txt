@@ -10,6 +10,7 @@ param	channel_count	channelCount	i32	none		0
 param	encoding	encoding	i32	none		0
 item	Available	Available	Variant	transformer	ProgressState		None	ProgressState	REACHABLE
 item	Builder	Builder	Function	transformer	Transformer		None	TransformerBuilder	REACHABLE
+item	ChannelMixingAudioProcessor	new	Function	audio	ChannelMixingAudioProcessor		None	ChannelMixingAudioProcessor	REACHABLE
 item	ChannelMixingMatrix	new	Function	audio	ChannelMixingMatrix		None	ChannelMixingMatrix	REACHABLE
 param	input_channel_count	inputChannelCount	usize	none		0
 param	output_channel_count	outputChannelCount	usize	none		0
@@ -44,6 +45,13 @@ item	Effects	new	Function	composition	Effects		None	Effects	REACHABLE
 param	audio_processors	audioProcessors	Vec<Arc<Mutex<dyn AudioProcessor>>>	none		0
 param	video_effects	videoEffects	Vec<Effect>	none		0
 item	ExperimentalForceInterpretHdrAsSdr	ExperimentalForceInterpretHdrAsSdr	Variant	composition	HdrMode		None	HdrMode	REACHABLE
+item	ExportException	new	Function	transformer	ExportException		None	ExportException	REACHABLE
+param	error_code	errorCode	i32	none		0
+param	message	message	impl Into<String>	none		0
+item	GpuFrames	new	Function	gpu	GpuFrames		None	Result<GpuFrames, String>	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	hdr	hdr	Option<ColorTransfer>	none		0
 item	HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR	HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR	Constant	composition	Composition		None	HdrMode	REACHABLE
 item	HDR_MODE_KEEP_HDR	HDR_MODE_KEEP_HDR	Constant	composition	Composition		None	HdrMode	REACHABLE
 item	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC	Constant	composition	Composition		None	HdrMode	REACHABLE
@@ -57,8 +65,18 @@ item	MediaItem.fromUri	from_uri	Function	composition	MediaItem		None	MediaItem	R
 param	uri	uri	impl Into<String>	none		0
 item	NOT_SET	NOT_SET	Constant	audio	AudioFormat		None	AudioFormat	REACHABLE
 item	NotStarted	NotStarted	Variant	transformer	ProgressState		None	ProgressState	REACHABLE
+item	Resampler	new	Function	audio	Resampler		None	Resampler	REACHABLE
+param	channels	channels	usize	none		0
+param	from	from	u32	none		0
+param	to	to	u32	none		0
+item	SegmentSpeedProvider	new	Function	speed	SegmentSpeedProvider		None	SegmentSpeedProvider	REACHABLE
+param	segments	segments	Vec<(i64, f32)>	none		0
+item	SonicAudioProcessor	new	Function	audio	SonicAudioProcessor		None	SonicAudioProcessor	REACHABLE
 item	TIME_END_OF_SOURCE	TIME_END_OF_SOURCE	Value	composition			None	i64	REACHABLE
 item	TIME_UNSET	TIME_UNSET	Value	speed			None	i64	REACHABLE
+item	TimeMap	new	Function	speed	TimeMap		None	TimeMap	REACHABLE
+param	provider	provider	Option<&dyn SpeedProvider>	none		0
+param	input_duration_us	inputDurationUs	i64	none		0
 item	ToneMapHdrToSdrUsingMediaCodec	ToneMapHdrToSdrUsingMediaCodec	Variant	composition	HdrMode		None	HdrMode	REACHABLE
 item	ToneMapHdrToSdrUsingOpenGl	ToneMapHdrToSdrUsingOpenGl	Variant	composition	HdrMode		None	HdrMode	REACHABLE
 item	UNSET	UNSET	Constant	composition	ClippingConfiguration		None	ClippingConfiguration	REACHABLE
@@ -166,24 +184,6 @@ param	out	out	&mut Vec<f32>	none		0
 item	mixInto	mix_into	Function	audio			None	()	REACHABLE
 param	into	into	&mut Vec<f32>	none		0
 param	samples	samples	&[f32]	none		0
-item	new	new	Function	audio	ChannelMixingAudioProcessor		None	ChannelMixingAudioProcessor	REACHABLE
-item	new	new	Function	audio	Resampler		None	Resampler	REACHABLE
-param	channels	channels	usize	none		0
-param	from	from	u32	none		0
-param	to	to	u32	none		0
-item	new	new	Function	audio	SonicAudioProcessor		None	SonicAudioProcessor	REACHABLE
-item	new	new	Function	gpu	GpuFrames		None	Result<GpuFrames, String>	REACHABLE
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	hdr	hdr	Option<ColorTransfer>	none		0
-item	new	new	Function	speed	SegmentSpeedProvider		None	SegmentSpeedProvider	REACHABLE
-param	segments	segments	Vec<(i64, f32)>	none		0
-item	new	new	Function	speed	TimeMap		None	TimeMap	REACHABLE
-param	provider	provider	Option<&dyn SpeedProvider>	none		0
-param	input_duration_us	inputDurationUs	i64	none		0
-item	new	new	Function	transformer	ExportException		None	ExportException	REACHABLE
-param	error_code	errorCode	i32	none		0
-param	message	message	impl Into<String>	none		0
 item	ofItem	of_item	Function	composition	Composition		None	Composition	REACHABLE
 param	item	item	EditedMediaItem	none		0
 item	onCompleted	on_completed	Method	transformer		Listener	Ref	()	REACHABLE

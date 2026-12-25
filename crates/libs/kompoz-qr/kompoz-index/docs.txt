@@ -32,6 +32,7 @@ doc	encode	QrMaskPattern	PATTERN111	((x + y) mod 2 + (x·y) mod 3) mod 2 = 0
 doc	encode	QrErrorCorrection	Q	About 25%.
 doc	options		QrBackground	qrose's `QrBackground(…)`.
 doc	options		QrBrush	The companion (Kotlin's `QrBrush`, as in `QrBrush.solid(Color.Red)`): black.
+doc	options	QrCodeMatrix	new	`size` × `size` cells of `fill`.
 doc	painter		QrCodePainter	qrose's `QrCodePainter(data, options)`.
 doc	options		QrCodeShape	The companion (Kotlin's `QrCodeShape`, as in `QrCodeShape.circle()`): the square.
 doc	options		QrColors	qrose's `QrColors(…)`.
@@ -98,7 +99,6 @@ doc	painter	QrCodePainter	matrix	The cells drawn (the code in its shape and quie
 doc	encode	QrSegment	mode	Its mode.
 doc	options	QrBrush	mode	How it paints.
 doc	options	QrCodeMatrix	neighbors	Which cells around `x`, `y` are of its kind (outside: none).
-doc	options	QrCodeMatrix	new	`size` × `size` cells of `fill`.
 doc	encode	QrSegment	numeric	Digits (`null` if `digits` has anything else).
 doc	encode	QrMaskPattern	of	The mask of a reference 0–7.
 doc	options	QrCodeMatrix	of_code	The code's modules: dark ones dark, the others light.

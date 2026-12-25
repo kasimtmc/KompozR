@@ -7,6 +7,12 @@ item	Completed	Completed	Variant		ForegroundJobState		None	ForegroundJobState	RE
 item	DEFAULT_CHANNEL_ID	DEFAULT_CHANNEL_ID	Value	data			None	&str	
 item	DataSync	DataSync	Variant		ForegroundServiceType		None	ForegroundServiceType	REACHABLE
 item	Default	Default	Variant		NotificationImportance		None	NotificationImportance	REACHABLE
+item	DesktopNotifications	new	Function	linux	DesktopNotifications		None	DesktopNotifications	REACHABLE
+param	address	address	&str	none		0
+param	app	app	&str	none		0
+param	app_id	appId	&str	none		0
+param	way	way	Way	none		0
+param	on_action	onAction	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>	none		0	Fn	1	NotificationActionEvent	()		0	0
 item	Error	Error	Variant	data	NotificationType		None	NotificationType	
 item	FOREGROUND_JOB_CANCEL_ACTION	FOREGROUND_JOB_CANCEL_ACTION	Value				None	&str	REACHABLE
 item	Failed	Failed	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
@@ -40,12 +46,19 @@ param	id	id	impl Into<String>	none		0
 param	name	name	impl Into<String>	none		0
 param	importance	importance	NotificationImportance	rust	NotificationImportance::Default	0
 param	description	description	String	rust	String::new()	0
+item	NotificationPermissionAnswer	new	Function		NotificationPermissionAnswer		None	NotificationPermissionAnswer	REACHABLE
+param	send	send	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()		0	0
 item	NotificationProgress	NotificationProgress	Function	data			None	NotificationProgress	NAMED
 param	progress	progress	i32	none		0
 param	max	max	i32	rust	100	0
 param	indeterminate	indeterminate	bool	rust	false	0
 item	ONGOING	ONGOING	Value	android			None	i32	
+item	Pixels	new	Function	icon	Pixels		None	Option<Pixels>	
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	rgba	rgba	&[u8]	none		0
 item	Portal	Portal	Variant	linux	Way		None	Way	REACHABLE
+item	RecordingNotifications	new	Function		RecordingNotifications		None	RecordingNotifications	REACHABLE
 item	Running	Running	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Server	Server	Variant	linux	Way		None	Way	REACHABLE
 item	ShortService	ShortService	Variant		ForegroundServiceType		None	ForegroundServiceType	REACHABLE
@@ -149,23 +162,10 @@ item	messageWithProgress	message_with_progress	Method	data	Notification		Ref	Str
 item	name	name	Property		NotificationChannel		Ref	String	REACHABLE
 field	name	name	linux	App	String
 field	name	name	linux	Server	String
-item	new	new	Function		NotificationPermissionAnswer		None	NotificationPermissionAnswer	REACHABLE
-param	send	send	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()		0	0
-item	new	new	Function		RecordingNotifications		None	RecordingNotifications	REACHABLE
 item	new	new	Function	data	Notification		None	Notification	
 param	title	title	impl Into<String>	none		0
 param	message	message	impl Into<String>	none		0
 param	type	type	NotificationType	none		0
-item	new	new	Function	icon	Pixels		None	Option<Pixels>	
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	rgba	rgba	&[u8]	none		0
-item	new	new	Function	linux	DesktopNotifications		None	DesktopNotifications	REACHABLE
-param	address	address	&str	none		0
-param	app	app	&str	none		0
-param	app_id	appId	&str	none		0
-param	way	way	Way	none		0
-param	on_action	onAction	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>	none		0	Fn	1	NotificationActionEvent	()		0	0
 item	notificationId	notification_id	Property		NotificationActionEvent		Ref	i32	REACHABLE
 item	notificationScript	notification_script	Function	macos_script			None	String	
 param	n	n	&Notification	none		0

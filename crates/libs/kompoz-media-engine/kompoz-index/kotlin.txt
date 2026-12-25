@@ -19,6 +19,7 @@ param	surface	surface	usize	none		0
 item	AppKit	AppKit	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
 param	layer	layer	usize	none		0
 item	Audio	Audio	Variant	sound::ts	Kind		None	Kind	
+item	AudioEffects	new	Function	audio	AudioEffects		None	Arc<AudioEffects>	REACHABLE
 item	AudioMode	AudioMode	Function	types			None	AudioMode	NAMED
 param	interruption_mode	interruptionMode	InterruptionMode	rust	InterruptionMode::DoNotMix	0
 param	plays_in_silent_mode	playsInSilentMode	bool	rust	true	0
@@ -26,6 +27,7 @@ item	Auto	Auto	Variant	types	AndroidEngine		None	AndroidEngine
 item	Av1	Av1	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
 item	Avc	Avc	Variant	mp4	Codec		None	Codec	REACHABLE
 param	config	config	Vec<u8>	none		0
+item	BoxWriter	new	Function	mp4	BoxWriter		None	BoxWriter	REACHABLE
 item	Buffering	Buffering	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	bool	none		0
 item	Bytes	Bytes	Variant	loopback	LoopbackBody		None	LoopbackBody	REACHABLE
@@ -37,9 +39,15 @@ item	CacheConfig	CacheConfig	Function	types			None	CacheConfig	NAMED
 param	enabled	enabled	bool	rust	false	0
 param	max_cache_size_bytes	maxCacheSizeBytes	i64	rust	100*1024*1024	0
 item	Cleared	Cleared	Variant	engine	OutputChange		None	OutputChange	REACHABLE
+item	ClockedEngine	new	Function	clocked	ClockedEngine		None	Rc<ClockedEngine>	REACHABLE
 item	Codec	Codec	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
 item	CodecError	CodecError	Variant	types	VideoPlayerError		None	VideoPlayerError	
 param	message	message	String	none		0
+item	Codes	new	Function	probe::codec	Codes		None	Codes	
+param	primaries	primaries	u32	none		0
+param	transfer	transfer	u32	none		0
+param	matrix	matrix	u32	none		0
+param	full_range	fullRange	Option<bool>	none		0
 item	Cues	Cues	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	Vec<String>	none		0
 item	DEBUG	DEBUG	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
@@ -78,8 +86,13 @@ item	Error	Error	Variant	software_video::sound::player	SoundEvent		None	SoundEve
 param	0	0	String	none		0
 item	ExoPlayer	ExoPlayer	Variant	types	AndroidEngine		None	AndroidEngine	
 item	FAILED	FAILED	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
+item	Fetched	new	Function	probe::sources	Fetched		None	Fetched	
+param	len	len	u64	none		0
+param	parts	parts	Vec<(u64, Vec<u8>)>	none		0
 item	File	File	Variant	loopback	LoopbackBody		None	LoopbackBody	REACHABLE
 param	0	0	PathBuf	none		0
+item	FileDownloads	new	Function	offline	FileDownloads		None	FileDownloads	REACHABLE
+param	root	root	PathBuf	none		0
 item	Flac	Flac	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Flac	Flac	Variant	software_video::sound::codec	SoundCodec		None	SoundCodec	
 item	Float	Float	Variant	software_video::sound::codec	PcmFormat		None	PcmFormat	
@@ -89,6 +102,8 @@ item	Frame	Frame	Variant	engine	OutputChange		None	OutputChange	REACHABLE
 param	0	0	VideoFrame	none		0
 item	Frame	Frame	Variant	software_video::presenter	SourceNext		None	SourceNext	
 param	0	0	CodedFrame	none		0
+item	Framer	new	Function	sound::frames	Framer		None	Framer	
+param	coding	coding	Coding	none		0
 item	HEADER	HEADER	Value	probe::asf			None	[u8; 16]	
 item	Hdr10	Hdr10	Variant	probe	DynamicRange		None	DynamicRange	REACHABLE
 item	Hdr10Plus	Hdr10Plus	Variant	probe	DynamicRange		None	DynamicRange	REACHABLE
@@ -98,6 +113,9 @@ item	Hlg	Hlg	Variant	probe	DynamicRange		None	DynamicRange	REACHABLE
 item	ID3_EMSG_SCHEME	ID3_EMSG_SCHEME	Value	mp4			None	&str	REACHABLE
 item	ID3_SCHEME	ID3_SCHEME	Value	types			None	&str	
 item	INFO	INFO	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
+item	Input	new	Function	probe::input	Input		None	Input<'a>	
+param	source	source	&'a mut dyn ByteSource	none		0
+param	budget	budget	Budget	none		0
 item	Int	Int	Variant	software_video::sound::codec	PcmFormat		None	PcmFormat	
 param	bits	bits	u8	none		0
 param	bytes	bytes	u8	none		0
@@ -124,6 +142,10 @@ item	MIME	MIME	Value	probe::ts			None	&str
 item	MIN_PLAYBACK_SPEED	MIN_PLAYBACK_SPEED	Value	state			None	f32	
 item	Matroska	Matroska	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Matroska	Matroska	Variant	sound	SoundContainer		None	SoundContainer	REACHABLE
+item	MatroskaSound	new	Function	sound::matroska	MatroskaSound		None	MatroskaSound	
+param	map	map	Map	none		0
+param	track	track	SoundTrack	none		0
+item	MediaClock	new	Function	software_video::sound::output	MediaClock		None	MediaClock	REACHABLE
 item	MediaCodec	MediaCodec	Variant	types	AndroidEngine		None	AndroidEngine	
 item	MediaDownload	MediaDownload	Function	downloads			None	MediaDownload	NAMED|REACHABLE
 param	uri	uri	impl Into<String>	none		0
@@ -131,6 +153,10 @@ param	state	state	DownloadState	none		0
 param	bytes_downloaded	bytesDownloaded	i64	rust	0	0
 param	total_bytes	totalBytes	i64	rust	-1	0
 param	error	error	Option<String>	rust	None	0
+item	MediaInfo	new	Function	engine	MediaInfo		None	MediaInfo	REACHABLE
+param	duration_ms	durationMs	i64	none		0
+param	width	width	i32	none		0
+param	height	height	i32	none		0
 item	MediaItem	MediaItem	Function	types			None	MediaItem	NAMED
 param	uri	uri	impl Into<String>	none		0
 param	title	title	Option<String>	rust	None	0
@@ -162,6 +188,9 @@ item	MuLaw	MuLaw	Variant	software_video::sound::codec	PcmFormat		None	PcmFormat
 item	Network	Network	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
 item	NetworkError	NetworkError	Variant	types	VideoPlayerError		None	VideoPlayerError	
 param	message	message	String	none		0
+item	NullDevice	new	Function	software_video::sound::output	NullDevice		None	NullDevice	REACHABLE
+param	format	format	SoundFormat	none		0
+param	feed	feed	Arc<SoundFeed>	none		0
 item	OFF	OFF	Variant	types	ExtensionRendererMode		None	ExtensionRendererMode	
 item	OFF	OFF	Variant	types	RepeatMode		None	RepeatMode	
 item	ON	ON	Variant	types	ExtensionRendererMode		None	ExtensionRendererMode	
@@ -176,6 +205,9 @@ item	PREFER	PREFER	Variant	types	ExtensionRendererMode		None	ExtensionRendererMo
 item	PRELOAD_MS	PRELOAD_MS	Value	state			None	i64	
 item	PREVIOUS_RESTARTS_AFTER_MS	PREVIOUS_RESTARTS_AFTER_MS	Value	state			None	i64	
 item	PackedAudio	PackedAudio	Variant	streaming	Container		None	Container	REACHABLE
+item	Packets	new	Function	sound::ts	Packets		None	Packets	
+param	layout	layout	Layout	none		0
+param	at	at	u64	none		0
 item	PausedByEngine	PausedByEngine	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 item	Pcm	Pcm	Variant	software_video::sound::codec	SoundCodec		None	SoundCodec	
 param	0	0	PcmFormat	none		0
@@ -207,14 +239,40 @@ item	SeekCompleted	SeekCompleted	Variant	engine	SessionEvent		None	SessionEvent	
 param	0	0	i64	none		0
 item	Seeked	Seeked	Variant	software_video::sound::player	SoundEvent		None	SoundEvent	
 param	0	0	u64	none		0
+item	Segment	new	Function	streaming	Segment		None	Segment	REACHABLE
+param	url	url	impl Into<String>	none		0
+param	start_us	startUs	i64	none		0
+param	duration_us	durationUs	i64	none		0
+param	number	number	u64	none		0
 item	Shown	Shown	Variant	software_video::presenter	PresenterEvent		None	PresenterEvent	
 param	pts_us	ptsUs	i64	none		0
 param	seek	seek	u64	none		0
+item	SilenceSkipper	new	Function	audio	SilenceSkipper		None	Arc<SilenceSkipper>	REACHABLE
 item	Size	Size	Variant	software_video::presenter	PresenterEvent		None	PresenterEvent	
 param	0	0	i32	none		0
 param	1	1	i32	none		0
 item	Skip	Skip	Variant	software_video::sound::player	SoundEvent		None	SoundEvent	
 param	0	0	i64	none		0
+item	SoftwareEngine	new	Function	software_video::session	SoftwareEngine		None	SoftwareEngine	
+param	config	config	&EngineConfig	none		0
+item	SoftwareVideoDecoder	new	Function	software_video::decoder	SoftwareVideoDecoder		None	Result<Self, String>	
+param	codec	codec	VideoCodec	none		0
+param	config	config	&[u8]	none		0
+param	hints	hints	StreamHints	none		0
+param	threads	threads	usize	none		0
+item	SoundDecoder	new	Function	software_video::sound::codec	SoundDecoder		None	Result<SoundDecoder, SoundError>	
+param	codec	codec	SoundCodec	none		0
+param	config	config	&[u8]	none		0
+param	rate	rate	u32	none		0
+param	channels	channels	usize	none		0
+item	SoundFeed	new	Function	software_video::sound::output	SoundFeed		None	Arc<SoundFeed>	REACHABLE
+param	format	format	SoundFormat	none		0
+param	capacity_ms	capacityMs	u32	none		0
+item	SoundReader	new	Function	sound	SoundReader		None	Option<SoundReader<S>>	REACHABLE
+param	source	source	S	none		0
+param	sound	sound	&ContainerSound	none		0
+param	index	index	usize	none		0
+param	zero	zero	i64	none		0
 item	Source	Source	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
 item	SourceError	SourceError	Variant	types	VideoPlayerError		None	VideoPlayerError	
 param	message	message	String	none		0
@@ -223,11 +281,20 @@ param	has_media	hasMedia	bool	none		0
 param	is_loading	isLoading	bool	none		0
 param	is_playing	isPlaying	bool	none		0
 param	error	error	Option<VideoPlayerError>	none		0
+item	StreamTrack	new	Function	streaming	StreamTrack		None	StreamTrack	REACHABLE
+param	id	id	impl Into<String>	none		0
+param	type	type	TrackType	none		0
 item	TEXT	TEXT	Variant	types	TrackType		None	TrackType	
 item	TONE_WAV_LEVEL_DB	TONE_WAV_LEVEL_DB	Value	test_engine			None	f32	REACHABLE
 item	TONE_WAV_RATE	TONE_WAV_RATE	Value	test_engine			None	u32	REACHABLE
+item	TaggedLogger	new	Function	util	TaggedLogger		None	TaggedLogger	CONST
+param	tag	tag	&'static str	none		0
+item	TestEngine	new	Function	test_engine	TestEngine		None	Rc<TestEngine>	REACHABLE
 item	Text	Text	Variant	sound::ts	Kind		None	Kind	
 item	Theora	Theora	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
+item	TimeStretch	new	Function	time_stretch	TimeStretch		None	TimeStretch	REACHABLE
+param	channels	channels	usize	none		0
+param	rate	rate	u32	none		0
 item	TimedMetadata	TimedMetadata	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	TimedMetadata	none		0
 item	TimedMetadata	TimedMetadata	Function	types			None	TimedMetadata	NAMED
@@ -241,8 +308,15 @@ item	Tracks	Tracks	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	Vec<MediaTrack>	none		0
 item	TrueHd	TrueHd	Variant	sound::frames	Coding		None	Coding	
 item	Ts	Ts	Variant	streaming	Container		None	Container	REACHABLE
+item	TsSound	new	Function	sound::ts	TsSound		None	TsSound	
+param	layout	layout	Layout	none		0
+param	pid	pid	u16	none		0
+param	coding	coding	Coding	none		0
+param	zero	zero	i64	none		0
 item	Ttml	Ttml	Variant	streaming	Container		None	Container	REACHABLE
 item	UNKNOWN_US	UNKNOWN_US	Value	software_video::demux			None	i64	REACHABLE
+item	UnavailableEngine	new	Function	engine	UnavailableEngine		None	UnavailableEngine	REACHABLE
+param	reason	reason	impl Into<String>	none		0
 item	Unknown	Unknown	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
 item	Unknown	Unknown	Variant	probe	ProbeOutcome		None	ProbeOutcome	REACHABLE
 item	UnknownError	UnknownError	Variant	types	VideoPlayerError		None	VideoPlayerError	
@@ -253,6 +327,10 @@ item	VIDEO	VIDEO	Variant	types	TrackType		None	TrackType
 item	Video	Video	Variant	engine	OutputChange		None	OutputChange	REACHABLE
 param	0	0	Arc<GpuVideoFrame>	none		0
 item	Video	Video	Variant	sound::ts	Kind		None	Kind	
+item	VideoFrame	new	Function	engine	VideoFrame		None	VideoFrame	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	rgba	rgba	Vec<u8>	none		0
 item	VideoMetadata	VideoMetadata	Function	metadata			None	VideoMetadata	NAMED
 param	title	title	Option<String>	rust	None	0
 param	duration	duration	Option<i64>	rust	None	0
@@ -263,6 +341,7 @@ param	frame_rate	frameRate	Option<f32>	rust	None	0
 param	mime_type	mimeType	Option<String>	rust	None	0
 param	audio_channels	audioChannels	Option<i32>	rust	None	0
 param	audio_sample_rate	audioSampleRate	Option<i32>	rust	None	0
+item	VideoOutput	new	Function	engine	VideoOutput		None	VideoOutput	REACHABLE
 item	VideoPlayerState.MAX_PLAYBACK_SPEED	MAX_PLAYBACK_SPEED	Value	state			None	f32	
 item	VideoPlayerState.MIN_PLAYBACK_SPEED	MIN_PLAYBACK_SPEED	Value	state			None	f32	
 item	VideoSize	VideoSize	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
@@ -272,6 +351,7 @@ item	Vorbis	Vorbis	Variant	software_video::sound::codec	SoundCodec		None	SoundCo
 item	Vp8	Vp8	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
 item	Vp9	Vp9	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
 item	WARN	WARN	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
+item	WallClock	new	Function	software_video::presenter	WallClock		None	WallClock	
 item	Wav	Wav	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Wayland	Wayland	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
 param	display	display	usize	none		0
@@ -941,94 +1021,14 @@ field	muxedAudio	muxed_audio	streaming	StreamTrack	bool
 item	name	name	Method	streaming		StreamingFormat	Ref	&'static str	REACHABLE
 field	name	name	streaming	StoreResource	String
 item	nativeSurfaces	native_surfaces	Method	test_engine	TestSession		Ref	Vec<Option<NativeVideoSurface>>	REACHABLE
-item	new	new	Function	audio	AudioEffects		None	Arc<AudioEffects>	REACHABLE
-item	new	new	Function	audio	SilenceSkipper		None	Arc<SilenceSkipper>	REACHABLE
-item	new	new	Function	clocked	ClockedEngine		None	Rc<ClockedEngine>	REACHABLE
 item	new	new	Function	downloads	MediaDownload		None	MediaDownload	REACHABLE
 param	uri	uri	impl Into<String>	none		0
 param	state	state	DownloadState	none		0
-item	new	new	Function	engine	MediaInfo		None	MediaInfo	REACHABLE
-param	duration_ms	durationMs	i64	none		0
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-item	new	new	Function	engine	UnavailableEngine		None	UnavailableEngine	REACHABLE
-param	reason	reason	impl Into<String>	none		0
-item	new	new	Function	engine	VideoFrame		None	VideoFrame	REACHABLE
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	rgba	rgba	Vec<u8>	none		0
-item	new	new	Function	engine	VideoOutput		None	VideoOutput	REACHABLE
-item	new	new	Function	mp4	BoxWriter		None	BoxWriter	REACHABLE
-item	new	new	Function	offline	FileDownloads		None	FileDownloads	REACHABLE
-param	root	root	PathBuf	none		0
-item	new	new	Function	probe::codec	Codes		None	Codes	
-param	primaries	primaries	u32	none		0
-param	transfer	transfer	u32	none		0
-param	matrix	matrix	u32	none		0
-param	full_range	fullRange	Option<bool>	none		0
-item	new	new	Function	probe::input	Input		None	Input<'a>	
-param	source	source	&'a mut dyn ByteSource	none		0
-param	budget	budget	Budget	none		0
-item	new	new	Function	probe::sources	Fetched		None	Fetched	
-param	len	len	u64	none		0
-param	parts	parts	Vec<(u64, Vec<u8>)>	none		0
-item	new	new	Function	software_video::decoder	SoftwareVideoDecoder		None	Result<Self, String>	
-param	codec	codec	VideoCodec	none		0
-param	config	config	&[u8]	none		0
-param	hints	hints	StreamHints	none		0
-param	threads	threads	usize	none		0
-item	new	new	Function	software_video::presenter	WallClock		None	WallClock	
-item	new	new	Function	software_video::session	SoftwareEngine		None	SoftwareEngine	
-param	config	config	&EngineConfig	none		0
-item	new	new	Function	software_video::sound::codec	SoundDecoder		None	Result<SoundDecoder, SoundError>	
-param	codec	codec	SoundCodec	none		0
-param	config	config	&[u8]	none		0
-param	rate	rate	u32	none		0
-param	channels	channels	usize	none		0
-item	new	new	Function	software_video::sound::output	MediaClock		None	MediaClock	REACHABLE
-item	new	new	Function	software_video::sound::output	NullDevice		None	NullDevice	REACHABLE
-param	format	format	SoundFormat	none		0
-param	feed	feed	Arc<SoundFeed>	none		0
-item	new	new	Function	software_video::sound::output	SoundFeed		None	Arc<SoundFeed>	REACHABLE
-param	format	format	SoundFormat	none		0
-param	capacity_ms	capacityMs	u32	none		0
-item	new	new	Function	sound	SoundReader		None	Option<SoundReader<S>>	REACHABLE
-param	source	source	S	none		0
-param	sound	sound	&ContainerSound	none		0
-param	index	index	usize	none		0
-param	zero	zero	i64	none		0
-item	new	new	Function	sound::frames	Framer		None	Framer	
-param	coding	coding	Coding	none		0
-item	new	new	Function	sound::matroska	MatroskaSound		None	MatroskaSound	
-param	map	map	Map	none		0
-param	track	track	SoundTrack	none		0
-item	new	new	Function	sound::ts	Packets		None	Packets	
-param	layout	layout	Layout	none		0
-param	at	at	u64	none		0
-item	new	new	Function	sound::ts	TsSound		None	TsSound	
-param	layout	layout	Layout	none		0
-param	pid	pid	u16	none		0
-param	coding	coding	Coding	none		0
-param	zero	zero	i64	none		0
-item	new	new	Function	streaming	Segment		None	Segment	REACHABLE
-param	url	url	impl Into<String>	none		0
-param	start_us	startUs	i64	none		0
-param	duration_us	durationUs	i64	none		0
-param	number	number	u64	none		0
-item	new	new	Function	streaming	StreamTrack		None	StreamTrack	REACHABLE
-param	id	id	impl Into<String>	none		0
-param	type	type	TrackType	none		0
-item	new	new	Function	test_engine	TestEngine		None	Rc<TestEngine>	REACHABLE
-item	new	new	Function	time_stretch	TimeStretch		None	TimeStretch	REACHABLE
-param	channels	channels	usize	none		0
-param	rate	rate	u32	none		0
 item	new	new	Function	types	MediaItem		None	MediaItem	
 param	uri	uri	impl Into<String>	none		0
 item	new	new	Function	types	MediaTrack		None	MediaTrack	
 param	id	id	impl Into<String>	none		0
 param	type	type	TrackType	none		0
-item	new	new	Function	util	TaggedLogger		None	TaggedLogger	CONST
-param	tag	tag	&'static str	none		0
 item	next	next	Method	software_video::presenter		CodedSource	RefMut	SourceNext	
 item	next	next	Method	sound::frames	Framer		RefMut	Option<Unit>	
 param	end	end	bool	none		0

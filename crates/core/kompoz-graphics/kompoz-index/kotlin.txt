@@ -106,6 +106,9 @@ item	BlurEffect	BlurEffect	Function	brush			None	RenderEffect	REACHABLE
 param	radius_x	radiusX	f32	none		0
 param	radius_y	radiusY	f32	none		0
 param	edge_treatment	edgeTreatment	TileMode	none		0
+item	BlurStop	new	Function	brush	BlurStop		None	BlurStop	CONST|REACHABLE
+param	fraction	fraction	f32	none		0
+param	radius	radius	Dp	none		0
 item	Boom	Boom	Function	material_shapes	MaterialShapes		None	&'static RoundedPolygon	REACHABLE
 item	BorderStroke	BorderStroke	Function	brush			None	BorderStroke	REACHABLE
 param	width	width	Dp	none		0
@@ -198,6 +201,11 @@ param	values	values	Vec<f32>	none		0
 item	ColorMatrix	color_matrix_identity	Function	brush			None	ColorMatrix	REACHABLE
 item	ColorMatrix	ColorMatrix	Variant	brush	ColorFilter		None	ColorFilter	REACHABLE
 param	0	0	ColorMatrix	none		0
+item	ColorProducer	new	Function	color	ColorProducer		None	ColorProducer	REACHABLE
+param	produce	produce	impl Fn() -> Color + 'static	none		0	Fn	0	Color		0	0
+item	ColorStop	new	Function	brush	ColorStop		None	ColorStop	CONST|REACHABLE
+param	offset	offset	f32	none		0
+param	color	color	Color	none		0
 item	Composite	Composite	Variant	brush	BrushKind		None	BrushKind	REACHABLE
 param	0	0	CompositeShaderBrush	none		0
 item	Composite	Composite	Variant	brush	ShaderKind		None	ShaderKind	REACHABLE
@@ -216,6 +224,11 @@ param	max_width	maxWidth	i32	rust	Constraints::Infinity	0
 param	min_height	minHeight	i32	rust	0	0
 param	max_height	maxHeight	i32	rust	Constraints::Infinity	0
 item	Content	Content	Variant	material_color::dynamiccolor::dynamic_scheme	Variant		None	Variant	
+item	ContrastCurve	new	Function	material_color::dynamiccolor	ContrastCurve		None	ContrastCurve	CONST|REACHABLE
+param	low	low	f64	none		0
+param	normal	normal	f64	none		0
+param	medium	medium	f64	none		0
+param	high	high	f64	none		0
 item	Cookie12Sided	Cookie12Sided	Function	material_shapes	MaterialShapes		None	&'static RoundedPolygon	REACHABLE
 item	Cookie4Sided	Cookie4Sided	Function	material_shapes	MaterialShapes		None	&'static RoundedPolygon	REACHABLE
 item	Cookie6Sided	Cookie6Sided	Function	material_shapes	MaterialShapes		None	&'static RoundedPolygon	REACHABLE
@@ -228,6 +241,9 @@ param	0	x	f32	none		0
 item	CornerRadius	CornerRadius	Overload	geometry		CornerRadiusArgs	None	CornerRadius	REACHABLE
 param	0	x	f32	none		0
 param	1	y	f32	none		0
+item	CornerRounding	new	Function	material_shapes::rounded_polygon	CornerRounding		None	CornerRounding	CONST
+param	radius	radius	f32	none		0
+param	smoothing	smoothing	f32	none		0
 item	CornerSize	CornerSize	Function	shape			None	CornerSize	REACHABLE
 param	size	size	impl Into<CornerSize>	none		0
 item	CornerSize	corner_size_of_percent	Function	shape			None	CornerSize	REACHABLE
@@ -375,6 +391,13 @@ item	DstAtop	DstAtop	Variant	brush	BlendMode		None	BlendMode	REACHABLE
 item	DstIn	DstIn	Variant	brush	BlendMode		None	BlendMode	REACHABLE
 item	DstOut	DstOut	Variant	brush	BlendMode		None	BlendMode	REACHABLE
 item	DstOver	DstOver	Variant	brush	BlendMode		None	BlendMode	REACHABLE
+item	DynamicScheme	new	Function	material_color::dynamiccolor::dynamic_scheme	DynamicScheme		None	DynamicScheme	
+param	source_color_hct	sourceColorHct	Hct	none		0
+param	variant	variant	Variant	none		0
+param	is_dark	isDark	bool	none		0
+param	contrast_level	contrastLevel	f64	none		0
+param	platform	platform	Platform	none		0
+param	spec_version	specVersion	SpecVersion	none		0
 item	E	E	Value	colorspace::Illuminant			None	WhitePoint	REACHABLE
 item	Ebu3213	Ebu3213	Variant	colorimetry	ColorPrimaries		None	ColorPrimaries	REACHABLE
 item	Em	Em	Variant	unit	TextUnitType		None	TextUnitType	REACHABLE
@@ -458,6 +481,10 @@ param	height	height	i32	none		0
 param	config	config	ImageBitmapConfig	rust	ImageBitmapConfig::Argb8888	0
 param	has_alpha	hasAlpha	bool	rust	true	0
 param	color_space	colorSpace	&Rgb	rust	&ColorSpaces::Srgb	0
+item	ImageRequestSize	new	Function	image::sample	ImageRequestSize		None	ImageRequestSize	CONST
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	fill	fill	bool	none		0
 item	ImageShader	ImageShader	Function	brush			None	Shader	REACHABLE
 param	image	image	ImageBitmap	none		0
 param	tile_mode_x	tileModeX	TileMode	kotlin	TileMode.Clamp	0
@@ -489,6 +516,11 @@ item	IntSize	IntSize	Function	geometry			None	IntSize	CONST|REACHABLE
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	Intersect	Intersect	Variant	path::ops	PathOperation		None	PathOperation	
+item	Interval	new	Function	path::interval_tree	Interval		None	Interval<T>	
+param	start	start	f32	none		0
+param	end	end	f32	none		0
+param	data	data	Option<T>	none		0
+item	IntervalTree	new	Function	path::interval_tree	IntervalTree		None	IntervalTree<D>	
 item	IoSurface	IoSurface	Variant	external	ExternalBuffer		None	ExternalBuffer	REACHABLE
 param	surface	surface	NativeHandle	none		0
 item	JPEG	JPEG	Variant	image::codec	CompressFormat		None	CompressFormat	
@@ -553,6 +585,7 @@ item	MoveTo	MoveTo	Variant	vector::node	PathNode		None	PathNode
 param	x	x	f32	none		0
 param	y	y	f32	none		0
 item	Multiply	Multiply	Variant	brush	BlendMode		None	BlendMode	REACHABLE
+item	MutableCubic	new	Function	material_shapes::cubic	MutableCubic		None	MutableCubic	
 item	NORMAL	NORMAL	Constant	image::exif	ExifOrientation		None	ExifOrientation	
 item	NV12	NV12	Value	external::drm			None	u32	REACHABLE
 item	Nearer	Nearer	Variant	material_color::dynamiccolor	DeltaConstraint		None	DeltaConstraint	REACHABLE
@@ -587,9 +620,22 @@ item	PNG	PNG	Variant	image::codec	CompressFormat		None	CompressFormat
 item	Path	new	Function	path::path	Path		None	Path	
 item	Path	Path	Variant	vector::image_vector	VectorNode		None	VectorNode	
 param	0	0	VectorPath	none		0
+item	PathBuilder	new	Function	vector::builder	PathBuilder		None	PathBuilder	
 item	PathData	PathData	Function	vector::builder			None	Vec<PathNode>	ASYNC_TWIN
 param	block	block	impl FnOnce(&mut PathBuilder)	none		0	FnOnce	1	&mut PathBuilder	()	PathBuilder	0	0
+item	PathHitTester	new	Function	path::hit_test	PathHitTester		None	PathHitTester	
+item	PathIterator	new	Function	path::iterator	PathIterator		None	PathIterator<'a>	
+param	path	path	&'a Path	none		0
+param	conic_evaluation	conicEvaluation	ConicEvaluation	none		0
+param	tolerance	tolerance	f32	none		0
 item	PathMeasure	new	Function	path::measure	PathMeasure		None	PathMeasure	
+item	PathParser	new	Function	vector::parser	PathParser		None	PathParser	
+item	PathSegment	new	Function	path::iterator	PathSegment		None	PathSegment	
+param	type	type	PathSegmentType	none		0
+param	points	points	Vec<Offset>	none		0
+param	weight	weight	f32	none		0
+item	PathStroke	new	Function	path::stroke	PathStroke		None	PathStroke	
+param	width	width	f32	none		0
 item	Pentagon	Pentagon	Function	material_shapes	MaterialShapes		None	&'static RoundedPolygon	REACHABLE
 item	Perceptual	Perceptual	Variant	colorspace	RenderIntent		None	RenderIntent	REACHABLE
 item	Perspective0	Perspective0	Constant	matrix	Matrix		None	usize	REACHABLE
@@ -707,6 +753,11 @@ item	ReverseDifference	ReverseDifference	Variant	path::ops	PathOperation		None	P
 item	Rgb	Rgb	Variant	colorspace	Adapted		None	Adapted	REACHABLE
 param	0	0	Box<Rgb>	none		0
 item	Rgb	Rgb	Variant	colorspace	ColorModel		None	ColorModel	REACHABLE
+item	Rgb	new	Function	colorspace	Rgb		None	Rgb	REACHABLE
+param	name	name	impl Into<Cow<'static, str>>	none		0
+param	to_xyz	toXyz	&[f32; 9]	none		0
+param	oetf	oetf	impl Fn(f64) -> f64 + Send + Sync + 'static	none		0	Fn	1	f64	f64		0	0
+param	eotf	eotf	impl Fn(f64) -> f64 + Send + Sync + 'static	none		0	Fn	1	f64	f64		0	0
 item	Rgb10a2	Rgb10a2	Variant	external	PlanarFormat		None	PlanarFormat	REACHABLE
 item	Rgb565	Rgb565	Variant	image::bitmap	ImageBitmapConfig		None	ImageBitmapConfig	
 item	Rgba16f	Rgba16f	Variant	external	PlanarFormat		None	PlanarFormat	REACHABLE
@@ -752,6 +803,13 @@ param	top_start	topStart	f32	rust	0.0	0
 param	top_end	topEnd	f32	rust	0.0	0
 param	bottom_end	bottomEnd	f32	rust	0.0	0
 param	bottom_start	bottomStart	f32	rust	0.0	0
+item	RoundedPolygon	new	Function	material_shapes::rounded_polygon	RoundedPolygon		None	RoundedPolygon	
+param	num_vertices	numVertices	i32	none		0
+param	radius	radius	f32	none		0
+param	center_x	centerX	f32	none		0
+param	center_y	centerY	f32	none		0
+param	rounding	rounding	CornerRounding	none		0
+param	per_vertex_rounding	perVertexRounding	Option<&[CornerRounding]>	none		0
 item	Rtl	Rtl	Variant	unit	LayoutDirection		None	LayoutDirection	REACHABLE
 item	SLog3	SLog3	Variant	colorimetry	LogCurve		None	LogCurve	REACHABLE
 item	SRGB_TO_XYZ	SRGB_TO_XYZ	Value	material_color::utils::color_utils			None	[[f64; 3]; 3]	REACHABLE
@@ -760,6 +818,9 @@ item	Same	Same	Variant	colorspace	Adapted		None	Adapted	REACHABLE
 param	0	0	&'a dyn ColorSpace	none		0
 item	Saturation	Saturation	Variant	brush	BlendMode		None	BlendMode	REACHABLE
 item	Saturation	Saturation	Variant	colorspace	RenderIntent		None	RenderIntent	REACHABLE
+item	ScaleFactor	new	Function	image::content_scale	ScaleFactor		None	ScaleFactor	CONST
+param	scale_x	scaleX	f32	none		0
+param	scale_y	scaleY	f32	none		0
 item	ScaleX	ScaleX	Constant	matrix	Matrix		None	usize	REACHABLE
 item	ScaleY	ScaleY	Constant	matrix	Matrix		None	usize	REACHABLE
 item	ScaleZ	ScaleZ	Constant	matrix	Matrix		None	usize	REACHABLE
@@ -802,6 +863,10 @@ item	SrcOver	SrcOver	Variant	brush	BlendMode		None	BlendMode	REACHABLE
 item	Srgb	Srgb	Variant	colorimetry	SdrCurve		None	SdrCurve	REACHABLE
 item	Srgb	Srgb	Value	colorspace::ColorSpaces			None	Rgb	REACHABLE
 item	St428	St428	Variant	colorimetry	SdrCurve		None	SdrCurve	REACHABLE
+item	StretchEffect	new	Function	stretch	StretchEffect		None	StretchEffect	CONST|REACHABLE
+param	direction	direction	Offset	none		0
+param	max_stretch_amount_x	maxStretchAmountX	f32	none		0
+param	max_stretch_amount_y	maxStretchAmountY	f32	none		0
 item	Stroke	Stroke	Function	draw_style			None	Stroke	NAMED|REACHABLE
 param	width	width	f32	rust	Stroke::HairlineWidth	0
 param	miter	miter	f32	rust	Stroke::DefaultMiter	0
@@ -819,7 +884,27 @@ param	center	center	Offset	none		0
 param	colors	colors	&[Color]	none		0
 param	color_stops	colorStops	Option<&[f32]>	none		0
 item	TONES	TONES	Constant	material_color::palettes::dynamic_tonal_palette	DynamicTonalPalette		None	[i32; 13]	
+item	TemperatureCache	new	Function	material_color::temperature	TemperatureCache		None	TemperatureCache	REACHABLE
+param	input	input	Hct	none		0
+item	TextUnit	new	Function	unit	TextUnit		None	TextUnit	CONST|REACHABLE
+param	value	value	f32	none		0
+param	unit	unit	TextUnitType	none		0
 item	TonalSpot	TonalSpot	Variant	material_color::dynamiccolor::dynamic_scheme	Variant		None	Variant	
+item	ToneDeltaPair	new	Function	material_color::dynamiccolor	ToneDeltaPair		None	ToneDeltaPair	REACHABLE
+param	role_a	roleA	DynamicColor	none		0
+param	role_b	roleB	DynamicColor	none		0
+param	delta	delta	f64	none		0
+param	polarity	polarity	TonePolarity	none		0
+param	stay_together	stayTogether	bool	none		0
+param	constraint	constraint	DeltaConstraint	none		0
+item	TransferParameters	new	Function	colorspace	TransferParameters		None	TransferParameters	REACHABLE
+param	gamma	gamma	f64	none		0
+param	a	a	f64	none		0
+param	b	b	f64	none		0
+param	c	c	f64	none		0
+param	d	d	f64	none		0
+param	e	e	f64	none		0
+param	f	f	f64	none		0
 item	Translate	Translate	Variant	path::effect	StampedPathEffectStyle		None	StampedPathEffectStyle	
 item	TranslateX	TranslateX	Constant	matrix	Matrix		None	usize	REACHABLE
 item	TranslateY	TranslateY	Constant	matrix	Matrix		None	usize	REACHABLE
@@ -857,10 +942,16 @@ item	VerySunny	VerySunny	Function	material_shapes	MaterialShapes		None	&'static 
 item	Vibrant	Vibrant	Variant	material_color::dynamiccolor::dynamic_scheme	Variant		None	Variant	
 item	VonKries	VonKries	Constant	colorspace	Adaptation		None	Adaptation	REACHABLE
 item	WHITE_POINT_D65	WHITE_POINT_D65	Value	material_color::utils::color_utils			None	[f64; 3]	REACHABLE
+item	WallpaperColors	new	Function	material_color::wallpaper	WallpaperColors		None	WallpaperColors	REACHABLE
+param	color_to_population	colorToPopulation	Vec<(u32, u32)>	none		0
+param	color_hints	colorHints	i32	none		0
 item	Watch	Watch	Variant	material_color::dynamiccolor::dynamic_scheme	Platform		None	Platform	
 item	Web	Web	Variant	external	ExternalBuffer		None	ExternalBuffer	REACHABLE
 param	source	source	u32	none		0
 item	White	White	Constant	color	Color		None	Color	REACHABLE
+item	WhitePoint	new	Function	colorspace	WhitePoint		None	WhitePoint	CONST|REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
 item	XBGR8888	XBGR8888	Value	external::drm			None	u32	REACHABLE
 item	XRGB8888	XRGB8888	Value	external::drm			None	u32	REACHABLE
 item	XYZ_TO_SRGB	XYZ_TO_SRGB	Value	material_color::utils::color_utils			None	[[f64; 3]; 3]	REACHABLE
@@ -2361,13 +2452,7 @@ field	neutralPalette	neutral_palette	material_color::dynamiccolor::dynamic_schem
 item	neutralPaletteKeyColor	neutral_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 field	neutralVariantPalette	neutral_variant_palette	material_color::dynamiccolor::dynamic_scheme	DynamicScheme	TonalPalette
 item	neutralVariantPaletteKeyColor	neutral_variant_palette_key_color	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
-item	new	new	Function	brush	BlurStop		None	BlurStop	CONST|REACHABLE
-param	fraction	fraction	f32	none		0
-param	radius	radius	Dp	none		0
 item	new	new	Function	brush	ColorMatrix		None	ColorMatrix	REACHABLE
-item	new	new	Function	brush	ColorStop		None	ColorStop	CONST|REACHABLE
-param	offset	offset	f32	none		0
-param	color	color	Color	none		0
 item	new	new	Function	brush	Vertices		None	Vertices	REACHABLE
 param	vertex_mode	vertexMode	VertexMode	none		0
 param	positions	positions	&[Offset]	none		0
@@ -2379,24 +2464,6 @@ param	red	red	f32	none		0
 param	green	green	f32	none		0
 param	blue	blue	f32	none		0
 param	alpha	alpha	f32	none		0
-item	new	new	Function	color	ColorProducer		None	ColorProducer	REACHABLE
-param	produce	produce	impl Fn() -> Color + 'static	none		0	Fn	0	Color		0	0
-item	new	new	Function	colorspace	Rgb		None	Rgb	REACHABLE
-param	name	name	impl Into<Cow<'static, str>>	none		0
-param	to_xyz	toXyz	&[f32; 9]	none		0
-param	oetf	oetf	impl Fn(f64) -> f64 + Send + Sync + 'static	none		0	Fn	1	f64	f64		0	0
-param	eotf	eotf	impl Fn(f64) -> f64 + Send + Sync + 'static	none		0	Fn	1	f64	f64		0	0
-item	new	new	Function	colorspace	TransferParameters		None	TransferParameters	REACHABLE
-param	gamma	gamma	f64	none		0
-param	a	a	f64	none		0
-param	b	b	f64	none		0
-param	c	c	f64	none		0
-param	d	d	f64	none		0
-param	e	e	f64	none		0
-param	f	f	f64	none		0
-item	new	new	Function	colorspace	WhitePoint		None	WhitePoint	CONST|REACHABLE
-param	x	x	f32	none		0
-param	y	y	f32	none		0
 item	new	new	Function	constraints	Constraints		None	Constraints	REACHABLE
 param	min_width	minWidth	i32	none		0
 param	max_width	maxWidth	i32	none		0
@@ -2439,81 +2506,19 @@ param	height	height	i32	none		0
 param	config	config	ImageBitmapConfig	none		0
 param	has_alpha	hasAlpha	bool	none		0
 param	color_space	colorSpace	&Rgb	none		0
-item	new	new	Function	image::content_scale	ScaleFactor		None	ScaleFactor	CONST
-param	scale_x	scaleX	f32	none		0
-param	scale_y	scaleY	f32	none		0
 item	new	new	Function	image::gainmap	Gainmap		None	Gainmap	
 param	gainmap_contents	gainmapContents	ImageBitmap	none		0
 item	new	new	Function	image::jpeg_encoder	JpegOptions		None	JpegOptions	CONST
 param	quality	quality	i32	none		0
-item	new	new	Function	image::sample	ImageRequestSize		None	ImageRequestSize	CONST
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	fill	fill	bool	none		0
-item	new	new	Function	material_color::dynamiccolor	ContrastCurve		None	ContrastCurve	CONST|REACHABLE
-param	low	low	f64	none		0
-param	normal	normal	f64	none		0
-param	medium	medium	f64	none		0
-param	high	high	f64	none		0
-item	new	new	Function	material_color::dynamiccolor	ToneDeltaPair		None	ToneDeltaPair	REACHABLE
-param	role_a	roleA	DynamicColor	none		0
-param	role_b	roleB	DynamicColor	none		0
-param	delta	delta	f64	none		0
-param	polarity	polarity	TonePolarity	none		0
-param	stay_together	stayTogether	bool	none		0
-param	constraint	constraint	DeltaConstraint	none		0
-item	new	new	Function	material_color::dynamiccolor::dynamic_scheme	DynamicScheme		None	DynamicScheme	
-param	source_color_hct	sourceColorHct	Hct	none		0
-param	variant	variant	Variant	none		0
-param	is_dark	isDark	bool	none		0
-param	contrast_level	contrastLevel	f64	none		0
-param	platform	platform	Platform	none		0
-param	spec_version	specVersion	SpecVersion	none		0
-item	new	new	Function	material_color::temperature	TemperatureCache		None	TemperatureCache	REACHABLE
-param	input	input	Hct	none		0
-item	new	new	Function	material_color::wallpaper	WallpaperColors		None	WallpaperColors	REACHABLE
-param	color_to_population	colorToPopulation	Vec<(u32, u32)>	none		0
-param	color_hints	colorHints	i32	none		0
-item	new	new	Function	material_shapes::cubic	MutableCubic		None	MutableCubic	
-item	new	new	Function	material_shapes::rounded_polygon	CornerRounding		None	CornerRounding	CONST
-param	radius	radius	f32	none		0
-param	smoothing	smoothing	f32	none		0
-item	new	new	Function	material_shapes::rounded_polygon	RoundedPolygon		None	RoundedPolygon	
-param	num_vertices	numVertices	i32	none		0
-param	radius	radius	f32	none		0
-param	center_x	centerX	f32	none		0
-param	center_y	centerY	f32	none		0
-param	rounding	rounding	CornerRounding	none		0
-param	per_vertex_rounding	perVertexRounding	Option<&[CornerRounding]>	none		0
 item	new	new	Function	matrix	Matrix		None	Matrix	REACHABLE
 item	new	new	Function	path::curves	Conic		None	Conic	
 param	p	p	[Offset; 3]	none		0
 param	w	w	f32	none		0
-item	new	new	Function	path::hit_test	PathHitTester		None	PathHitTester	
-item	new	new	Function	path::interval_tree	Interval		None	Interval<T>	
-param	start	start	f32	none		0
-param	end	end	f32	none		0
-param	data	data	Option<T>	none		0
-item	new	new	Function	path::interval_tree	IntervalTree		None	IntervalTree<D>	
-item	new	new	Function	path::iterator	PathIterator		None	PathIterator<'a>	
-param	path	path	&'a Path	none		0
-param	conic_evaluation	conicEvaluation	ConicEvaluation	none		0
-param	tolerance	tolerance	f32	none		0
-item	new	new	Function	path::iterator	PathSegment		None	PathSegment	
-param	type	type	PathSegmentType	none		0
-param	points	points	Vec<Offset>	none		0
-param	weight	weight	f32	none		0
-item	new	new	Function	path::stroke	PathStroke		None	PathStroke	
-param	width	width	f32	none		0
 item	new	new	Function	shadow	Shadow		None	Shadow	REACHABLE
 param	color	color	Color	none		0
 param	offset	offset	Offset	none		0
 param	blur_radius	blurRadius	f32	none		0
 param	spread	spread	f32	none		0
-item	new	new	Function	stretch	StretchEffect		None	StretchEffect	CONST|REACHABLE
-param	direction	direction	Offset	none		0
-param	max_stretch_amount_x	maxStretchAmountX	f32	none		0
-param	max_stretch_amount_y	maxStretchAmountY	f32	none		0
 item	new	new	Function	unit	Density		None	Density	CONST|REACHABLE
 param	density	density	f32	none		0
 param	font_scale	fontScale	f32	none		0
@@ -2523,16 +2528,11 @@ param	y	y	Dp	none		0
 item	new	new	Function	unit	DpSize		None	DpSize	CONST|REACHABLE
 param	width	width	Dp	none		0
 param	height	height	Dp	none		0
-item	new	new	Function	unit	TextUnit		None	TextUnit	CONST|REACHABLE
-param	value	value	f32	none		0
-param	unit	unit	TextUnitType	none		0
-item	new	new	Function	vector::builder	PathBuilder		None	PathBuilder	
 item	new	new	Function	vector::image_vector	ImageVectorBuilder		None	ImageVectorBuilder	
 param	default_width	defaultWidth	Dp	none		0
 param	default_height	defaultHeight	Dp	none		0
 param	viewport_width	viewportWidth	f32	none		0
 param	viewport_height	viewportHeight	f32	none		0
-item	new	new	Function	vector::parser	PathParser		None	PathParser	
 item	newIn	new_in	Function	color	Color		None	Color	REACHABLE
 param	red	red	f32	none		0
 param	green	green	f32	none		0

@@ -40,6 +40,8 @@ item	Matrix	Matrix	Variant		Effect		None	Effect	REACHABLE
 param	0	0	MatrixTransformation	none		0
 item	Matrix	Matrix	Variant	color	ColorStep		None	ColorStep	REACHABLE
 param	0	0	&'a RgbMatrix	none		0
+item	MatrixTransformation	new	Function	geometry	MatrixTransformation		None	MatrixTransformation	REACHABLE
+param	matrix	matrix	impl Fn(i64) -> Affine + Send + Sync + 'static	none		0	Fn	1	i64	Affine		0	0
 item	Overlay	Overlay	Variant		Effect		None	Effect	REACHABLE
 param	0	0	OverlayEffect	none		0
 item	OverlayEffect	new	Function	overlay	OverlayEffect		None	OverlayEffect	REACHABLE
@@ -62,6 +64,8 @@ item	RgbFilter.createGrayscaleFilter	create_grayscale_filter	Function	color	RgbF
 item	RgbFilter.createInvertedFilter	create_inverted_filter	Function	color	RgbFilter		None	RgbMatrix	REACHABLE
 item	RgbMatrix	RgbMatrix	Variant		Effect		None	Effect	REACHABLE
 param	0	0	RgbMatrix	none		0
+item	RgbMatrix	new	Function	color	RgbMatrix		None	RgbMatrix	REACHABLE
+param	matrix	matrix	[f32; 16]	none		0
 item	ScaleAndRotate	ScaleAndRotate	Variant		Effect		None	Effect	REACHABLE
 param	0	0	ScaleAndRotateTransformation	none		0
 item	ScaleAndRotateTransformation.Builder	Builder	Function	geometry	ScaleAndRotateTransformation		None	ScaleAndRotateTransformationBuilder	REACHABLE
@@ -81,6 +85,8 @@ param	0	0	Box<TextOverlay>	none		0
 item	TextOverlay.createStaticTextOverlay	create_static_text_overlay	Function	overlay	TextOverlay		None	TextOverlay	REACHABLE
 param	overlay_text	overlayText	impl Into<AnnotatedString>	none		0
 param	overlay_settings	overlaySettings	StaticOverlaySettings	none		0
+item	VideoEffects	new	Function		VideoEffects		None	VideoEffects	REACHABLE
+param	effects	effects	Vec<Effect>	none		0
 item	adjustHue	adjust_hue	Method	color	HslAdjustmentBuilder		Value	Self	REACHABLE
 param	hue_adjustment_degrees	hueAdjustmentDegrees	f32	none		0
 item	adjustLightness	adjust_lightness	Method	color	HslAdjustmentBuilder		Value	Self	REACHABLE
@@ -185,12 +191,6 @@ item	map	map	Method	geometry	Affine		Value	(f32, f32)	REACHABLE
 param	(x, y)	(x, y)	(f32, f32)	none		0
 field	matrix	matrix	color	RgbMatrix	[f32; 16]
 field	matrix	matrix	geometry	MatrixTransformation	std::sync::Arc<dyn Fn(i64) -> Affine + Send + Sync>
-item	new	new	Function		VideoEffects		None	VideoEffects	REACHABLE
-param	effects	effects	Vec<Effect>	none		0
-item	new	new	Function	color	RgbMatrix		None	RgbMatrix	REACHABLE
-param	matrix	matrix	[f32; 16]	none		0
-item	new	new	Function	geometry	MatrixTransformation		None	MatrixTransformation	REACHABLE
-param	matrix	matrix	impl Fn(i64) -> Affine + Send + Sync + 'static	none		0	Fn	1	i64	Affine		0	0
 item	outputSize	output_size	Method	geometry	FramePlan		Ref	(f32, f32)	REACHABLE
 field	overlayFrameAnchor	overlay_frame_anchor	overlay	StaticOverlaySettings	(f32, f32)
 field	overlays	overlays	overlay	OverlayEffect	Vec<TextureOverlay>

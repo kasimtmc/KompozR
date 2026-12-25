@@ -4,6 +4,7 @@ kompoz-docs-index 1.1
 crate	kompoz_test
 doc	input		EVENT_PERIOD_MILLIS	The time between two events of a gesture, ms (Compose's `InputDispatcher.eventPeriodMillis`).
 doc			FRAME_NANOS	One frame of virtual time (Compose's test clock: 16 ms).
+doc		KompozTestRule	new	A rule composing `content` in a 400 by 800 viewport, run until idle.
 doc	input		advance_event_time	Moves the event clock on (the next event comes that much later).
 doc		KompozTestRule	advance_frame	Advances virtual time by one frame and runs it; a difference the layout check or the keep check found fails.
 doc		KompozTestRule	advance_time_by	Runs frames for `millis` of virtual time, rounded up to whole frames (the clock's `advanceTimeBy`).
@@ -128,7 +129,6 @@ doc	input	TouchInjectionScope	move_to	Pointer 0 moves to `position` an event per
 doc	input	TouchInjectionScope	move_to_pointer	A pointer moves to `position` `delayMillis` on (Compose's `moveTo(pointerId, position, delayMillis)`).
 doc	input	MouseInjectionScope	move_to_with	The cursor moves to `position` `delayMillis` on (Compose's `moveTo`).
 doc	input	TouchInjectionScope	multi_touch_swipe	Pointers 0, 1, … along `curves` at once (Compose's `multiTouchSwipe`).
-doc		KompozTestRule	new	A rule composing `content` in a 400 by 800 viewport, run until idle.
 doc	interaction	SemanticsSelector	of	The nodes `matcher` matches.
 doc		KompozTestRule	on_all_nodes	The nodes `matcher` matches (Compose's `onAllNodes(matcher, useUnmergedTree)`).
 doc		KompozTestRule	on_all_nodes_with	The nodes `matcher` matches (Compose's `onAllNodes`).

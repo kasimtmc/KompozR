@@ -4,6 +4,9 @@ kompoz-kotlin-index 1.2
 crate	kompoz_navigation3
 item	Content	Content	Method	runtime::nav_entry	NavEntry		Ref	()	
 item	Content	Content	Method	ui::scene_ref	AnyScene		Ref	()	
+item	CovariantBackStack	new	Function	runtime::decorated	CovariantBackStack		None	CovariantBackStack<L, T, U>	
+param	stack	stack	L	none		0
+param	widen	widen	impl Fn(T) -> U + 'static	none		0	Fn	1	T	U		0	0
 item	DeepLinkFilter	DeepLinkFilter	FunInterface	runtime::deeplink::matcher			None	DeepLinkFilter	
 param	block	block	impl DeepLinkFilter	none		0	Fn	1	&DeepLinkRequest	bool		0	0
 item	DeepLinkMatcher	with_back_stack	Method	runtime::deeplink::matcher		DeepLinkMatcher	Value	BackStackMatcher<Self, K>	
@@ -22,6 +25,8 @@ item	DeepLinkRequest	of_uri	Function	runtime::deeplink::request	DeepLinkRequest	
 param	uri	uri	DeepLinkUri	none		0
 item	DeepLinkRequest.mimeTypeExtra	mime_type_extra	Function	runtime::deeplink::request	DeepLinkRequest		None	RequestExtras	
 param	mime_type	mimeType	&str	none		0
+item	DeepLinkSerializer	new	Function	runtime::deeplink::serializer	DeepLinkSerializer		None	DeepLinkSerializer<T>	
+param	imp	imp	impl DeepLinkSerializerImpl<Value = T>	none		0
 item	DeepLinkUri	DeepLinkUri	Function	runtime::deeplink::uri			None	DeepLinkUri	
 param	uri_string	uriString	&str	none		0
 item	DeepLinkUri	new	Function	runtime::deeplink::uri	DeepLinkUri		None	DeepLinkUri	
@@ -30,10 +35,14 @@ item	DialogKey	DialogKey	Constant	scene::dialog	DialogSceneStrategy		None	Dialog
 item	DialogSceneStrategy	DialogSceneStrategy	Function	scene::dialog			None	DialogSceneStrategy	
 item	EntryMetadata	EntryMetadata	FunInterface	runtime::entry_dsl			None	EntryMetadata	
 param	block	block	impl EntryMetadata	none		0	Fn	1	K	Metadata		0	0
+item	EntryProviderScope	new	Function	runtime::entry_dsl	EntryProviderScope		None	EntryProviderScope<T>	NAMED
+param	fallback	fallback	impl Fn(T) -> NavEntry<T> + 'static	none		0	Fn	1	T	NavEntry<T>		0	0
 item	IntoMetadataValue	IntoMetadataValue	FunInterface	runtime::nav_metadata			None	IntoMetadataValue	
 param	block	block	impl IntoMetadataValue	none		0	Fn	2	&AnimatedContentTransitionScope<AnyScene>	i32	Option<ContentTransform>	AnimatedContentTransitionScope	0	0
 item	LocalNavAnimatedContentScope	LocalNavAnimatedContentScope	Value	ui::nav_display			None	KompozitionLocal<AnimatedContentScope>	
 item	LocalResultEventBus	LocalResultEventBus	Value	runtime::result			None	LocalResultEventBusLocal	
+item	Metadata	new	Function	runtime::nav_metadata	Metadata		None	Metadata	
+item	MetadataScope	new	Function	runtime::nav_metadata	MetadataScope		None	MetadataScope	
 item	NavBackStack	NavBackStack	Function	runtime::back_stack			None	NavBackStack<T>	
 param	elements	elements	impl IntoIterator<Item = T>	none		1
 item	NavBackStack	of_list	Function	runtime::back_stack	NavBackStack		None	NavBackStack<T>	
@@ -309,13 +318,6 @@ item	navKeysAsAny	nav_keys_as_any	Function	runtime::decorated			None	CovariantBa
 param	stack	stack	L	none		0
 item	new	new	Function	runtime::back_stack	NavBackStack		None	NavBackStack<T>	
 param	elements	elements	Vec<T>	none		0
-item	new	new	Function	runtime::decorated	CovariantBackStack		None	CovariantBackStack<L, T, U>	
-param	stack	stack	L	none		0
-param	widen	widen	impl Fn(T) -> U + 'static	none		0	Fn	1	T	U		0	0
-item	new	new	Function	runtime::deeplink::serializer	DeepLinkSerializer		None	DeepLinkSerializer<T>	
-param	imp	imp	impl DeepLinkSerializerImpl<Value = T>	none		0
-item	new	new	Function	runtime::entry_dsl	EntryProviderScope		None	EntryProviderScope<T>	NAMED
-param	fallback	fallback	impl Fn(T) -> NavEntry<T> + 'static	none		0	Fn	1	T	NavEntry<T>		0	0
 item	new	new	Function	runtime::nav_entry	NavEntry		None	NavEntry<T>	
 param	key	key	T	none		0
 param	content_key	contentKey	SlotKey	none		0
@@ -324,8 +326,6 @@ param	content	content	impl Fn(T) + 'static	none		0	Fn	1	T	()		0	0
 item	new	new	Function	runtime::nav_entry	NavEntryDecorator		None	NavEntryDecorator<T>	
 param	on_pop	onPop	impl Fn(SlotKey) + 'static	none		0	Fn	1	SlotKey	()		0	0
 param	decorate	decorate	impl Fn(NavEntry<T>) + 'static	none		0	Fn	1	NavEntry<T>	()		0	0
-item	new	new	Function	runtime::nav_metadata	Metadata		None	Metadata	
-item	new	new	Function	runtime::nav_metadata	MetadataScope		None	MetadataScope	
 item	new	new	Function	runtime::result	ResultEventBus		None	ResultEventBus	
 item	of	of	Function	runtime::nav_metadata	Metadata		None	Metadata	
 param	name	name	impl Into<String>	none		0

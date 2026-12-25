@@ -33,6 +33,7 @@ param	on_click	onClick	impl Fn(Toast) + 'static	none		0	Fn	1	Toast	()		0	0
 item	ToastCloseButton	ToastCloseButton	Function	toaster			None	()	KOMPOZABLE|NAMED
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
 param	modifier	modifier	Modifier	rust	Modifier	0
+item	ToastId	new	Function	state	ToastId		None	ToastId	
 item	ToastWidthPolicy	new	Function	toaster	ToastWidthPolicy		None	ToastWidthPolicy	
 param	min	min	Dp	kotlin	0.dp	0
 param	max	max	Dp	kotlin	380.dp	0
@@ -92,7 +93,6 @@ field	message	message	state	Toast	String
 item	messageSlot	message_slot	Method	state	ToasterDefaults		Ref	()	
 param	toast	toast	&Toast	none		0
 field	min	min	toaster	ToastWidthPolicy	Dp
-item	new	new	Function	state	ToastId		None	ToastId	
 field	onClick	on_click	state	TextToastAction	Rc<dyn Fn(Toast)>
 item	rememberToasterState	remember_toaster_state	Function	state			None	ToasterState	KOMPOZABLE|NAMED
 param	on_toast_dismissed	onToastDismissed	Option<Rc<dyn Fn(&Toast)>>	rust	None	0	Fn	1	&Toast	()		0	0

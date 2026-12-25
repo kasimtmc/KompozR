@@ -37,7 +37,9 @@ doc	types		EqualizerBand	A band (Kotlin's constructor).
 doc	software_video::presenter	PresenterEvent	Error	The decoder refused the stream (the frames after it are passed over to the next key frame).
 doc	software_video::sound::player	SoundEvent	Error	The decoder refused a packet (passed over).
 doc	downloads	DownloadState	FAILED	Stopped on an error (`MediaDownload.error`); `MediaDownloads.download` tries again.
+doc	probe::sources	Fetched	new	A file of `len` bytes, of which `parts` (each from its offset on) are there.
 doc	loopback	LoopbackBody	File	A file of the disk, read as it is sent.
+doc	offline	FileDownloads	new	Downloads kept under `root` (made when first written), what was stored there before listed: a download the app quit during is paused.
 doc	software_video::sound::codec	PcmFormat	Float	IEEE floats of 32 or 64 bits.
 doc	engine	OutputChange	Frame	A decoded picture, its pixels.
 doc	probe::asf		HEADER	The header object's GUID: what an ASF file starts with.
@@ -62,6 +64,7 @@ doc	probe::ps		MIME	As Media3 names the container.
 doc	probe::ts		MIME	As Android names the container.
 doc	state		MIN_PLAYBACK_SPEED	Slowest supported `playbackSpeed`. The player's interface's companion has it too (Nucleus's `VideoPlayerState.MIN_PLAYBACK_SPEED`).
 doc	downloads		MediaDownload	A download (Kotlin's constructor).
+doc	engine	MediaInfo	new	A media of `durationMs` and a picture of `width` × `height` (none: 0 × 0), with sound, nothing else known.
 doc	types		MediaItem	A playlist's item (Kotlin's constructor: `MediaItem("a.mp4", title = "A", headers = mapOf("Cookie" to "…"))`; its headers Kotlin's map, kept in the item's `BTreeMap`).
 doc	types		MediaTrack	A track (Kotlin's constructor).
 doc	types	InterruptionMode	MixWithOthers	Mixes with other apps' audio; no audio focus asked for.
@@ -101,18 +104,30 @@ doc	audio		SKIP_MIN_JUMP_MS	The shortest jump made.
 doc	audio		SKIP_MIN_SILENCE_MS	A silence shorter than this isn't skipped (a seek costs more than it saves).
 doc	probe	DynamicRange	Sdr	Standard dynamic range (a camera's log footage too: `ProbedVideo.logCurve`).
 doc	software_video::sound::player	SoundEvent	Seeked	The seek of this number has been done (its first sound is being written).
+doc	streaming	Segment	new	A segment of all of `url`.
 doc	software_video::presenter	PresenterEvent	Shown	The first frame after a seek (or the start) is shown: its time. `seek` is the seek's number (`SoftwareVideo.seek`'s), 0 for the start.
 param	seek	is the seek's number (`SoftwareVideo.seek`'s), 0 for the start
 doc	software_video::presenter	PresenterEvent	Size	The pictures' size as shown changed (the first frame's, a stream's size change).
 doc	software_video::sound::player	SoundEvent	Skip	A silence long enough to skip is being heard: the session seeks to this time (µs).
+doc	software_video::session	SoftwareEngine	new	An engine for `config` reading files (paths and `file:` URIs) and, where the platform has an HTTP client (`mediaHttp`), HTTP(S) by ranges.
+doc	software_video::decoder	SoftwareVideoDecoder	new	A decoder of `codec`: `config` is what the container keeps for it (Matroska's `CodecPrivate`, MP4's `av1C`: AV1's configuration OBUs; Theora's three headers, Xiph-laced; nothing for VP8 and VP9); `hints` what the container says of the picture; `threads` how many it decodes on (0: chosen from the machine; AV1 and VP9 use threads, on the web one).
+param	hints	what the container says of the picture
+param	threads	how many it decodes on (0: chosen from the machine; AV1 and VP9 use threads, on the web one)
+doc	software_video::sound::codec	SoundDecoder	new	A decoder of `codec` made with `config` (Opus: the `OpusHead` packet; Vorbis: its three headers Xiph-laced; FLAC: `fLaC` and its metadata blocks; MPEG audio and PCM: nothing), for a stream of `rate` and `channels` as the container says (what PCM and MPEG audio start from).
+doc	software_video::sound::output	SoundFeed	new	A feed of `channels` × `rate` Hz, holding up to `capacityMs` of sound.
+doc	sound	SoundReader	new	The track `index` of `sound`, the file read through `source`; `zero` is `ContainerSound.clockZero`'s. None where its frames can't be read.
+param	zero	is `ContainerSound.clockZero`'s
 doc	types	VideoPlayerError	SourceError	The source is invalid, missing or unreadable.
 doc	types	PlayerTrace	State	The discrete state after a change.
+doc	streaming	StreamTrack	new	A track `id` of `type`, the rest unknown.
 doc	types	TrackType	TEXT	Subtitles or captions carried by the media itself.
 doc	test_engine		TONE_WAV_LEVEL_DB	The level of `toneAndSilenceWav`'s tone, in dBFS RMS (an amplitude of 0.25).
 doc	test_engine		TONE_WAV_RATE	The sample rate of `toneAndSilenceWav`.
+doc	time_stretch	TimeStretch	new	A stretcher of `channels` × `rate` Hz audio.
 doc	types		TimedMetadata	A timed metadata event (Kotlin's constructor).
 doc	sound::frames	Coding	TrueHd	TrueHD, only as a container cuts it.
 doc	streaming	Container	Ts	MPEG-2 transport stream (HLS's classic segments).
+doc	sound::ts	TsSound	new	The stream `pid`, its times counted from `zero`.
 doc	streaming	Container	Ttml	TTML text (DASH's and Smooth Streaming's `stpp`).
 doc	software_video::demux		UNKNOWN_US	Times of sound packets the container doesn't give (a laced block's later frames, an Ogg page's packets after the first): they follow the packet before.
 doc	probe	ProbeOutcome	Unknown	Not of a kind this way of looking knows: the next one is tried.
@@ -120,6 +135,7 @@ doc	types	VideoPlayerError	UnknownError	Any other playback failure.
 doc	probe	ProbeOutcome	Unreadable	It can't be read (missing, refused, cut short, not a media).
 doc	types	TrackType	VIDEO	Picture: one of an adaptive stream's variants (its size and bitrate).
 doc	engine	OutputChange	Video	A decoder's frame the renderer converts on the GPU (its buffer imported where it is: `GpuVideoFrame`): the normal way of every platform's engine; `Frame`'s pixels are only a fallback's.
+doc	engine	VideoFrame	new	A picture of square pixels.
 doc	metadata		VideoMetadata	Metadata of these fields (Kotlin's constructor, every field defaulting to null).
 doc	engine	NativeVideoSurface	Wayland	A Wayland surface (libwayland's display, the `wl_surface *`), `width` × `height` points: the video drawn in its own subsurfaces of it, filling it. (stage 18) The surface is cut to the part of the picture that shows (a subsurface isn't cut by its parent): `part` says which, the rest of the picture cut away before it shows.
 doc	engine	NativeVideoSurface	Web	An element of the web page (its id in the glue): the video element shown in it, filling it.
@@ -205,8 +221,8 @@ doc	test_engine	TestSession	commands	What it was told, in order.
 doc	probe	DynamicRangeDolbyVision	compatibility_id	What its base layer is to a decoder that isn't Dolby's.
 doc	mp4	Sample	composition_offset	Presentation minus decode time, in the track's timescale.
 doc	software_video::sound::codec	SoundDecoder	conceal	A lost packet of `frames` sample frames (Opus conceals it; the others give silence).
-doc	software_video::demux	SoundStream	config	What its decoder is made with (`SoundDecoder.new`'s `config`: Opus's `OpusHead`, Vorbis's headers Xiph-laced, FLAC's `fLaC` and metadata blocks).
-doc	software_video::demux	VideoStream	config	What its decoder is made with (`SoftwareVideoDecoder.new`'s `config`).
+doc	software_video::demux	SoundStream	config	What its decoder is made with (`SoundDecoder`'s `config`: Opus's `OpusHead`, Vorbis's headers Xiph-laced, FLAC's `fLaC` and metadata blocks).
+doc	software_video::demux	VideoStream	config	What its decoder is made with (`SoftwareVideoDecoder`'s `config`).
 doc	sound	SoundTrack	config	The configuration its decoder needs (Android's `csd-0`), empty for none.
 doc	sound		container_sound	The sound tracks of an MP4, Matroska or MPEG-TS file, spending no more than `budget`; none for another file.
 doc	loopback		content_type_of	The MIME type a stored or bridged file is served as, by its name.
@@ -237,7 +253,7 @@ doc	software_video::sound::codec	SoundDecoder	decoded	(stage 18) A decoder of `c
 doc	software_video::sound::player	SoftwareSound	decoded	Packets decoded so far.
 doc	software_video::sound::codec		decoded_packet	(stage 18) A packet of samples decoded elsewhere, as `SoundDecoder.decoded` takes it: the rate and the channels (u32 each, little-endian), then the interleaved samples (f32, little-endian).
 doc	probe::codec		decoder_config	The configuration a decoder is given as its codec's own units (Android's `csd-0`): H.264's and HEVC's parameter sets with start codes, AV1's `av1C`.
-doc	software_video::sound::codec		decoder_config	`SoundDecoder.new`'s configuration of `codec` from what a platform's description of a stream keeps of it — `blobs`: Media Foundation's `MF_MT_USER_DATA` alone, Media3's `Format.initializationData` (Vorbis's identification and setup headers apart, its comment header left out), a container's codec private data — and its rate and channels; none: it can't be made. Opus: its `OpusHead` (else one made of the rate and channels, one or two of them); Vorbis: its headers Xiph-laced, one after another or two of three; FLAC: `fLaC` and its metadata blocks, or STREAMINFO alone (its block header added); MPEG audio and PCM: nothing.
+doc	software_video::sound::codec		decoder_config	`SoundDecoder`'s configuration of `codec` from what a platform's description of a stream keeps of it — `blobs`: Media Foundation's `MF_MT_USER_DATA` alone, Media3's `Format.initializationData` (Vorbis's identification and setup headers apart, its comment header left out), a container's codec private data — and its rate and channels; none: it can't be made. Opus: its `OpusHead` (else one made of the rate and channels, one or two of them); Vorbis: its headers Xiph-laced, one after another or two of three; FLAC: `fLaC` and its metadata blocks, or STREAMINFO alone (its block header added); MPEG audio and PCM: nothing.
 doc	software_video	VideoCodec	decodes	Whether this build of KompozR decodes it (kompoz-media-engine's `av1`, `vpx` and `theora` features, all on by default).
 doc	software_video::sound::codec	SoundCodec	decodes	Whether this build of KompozR decodes it (kompoz-media-engine's `opus`, `vorbis`, `flac` and `mp3` features, all on by default; PCM always).
 doc	software_video		decodes_mime	Whether KompozR decodes a video of a MIME type itself (a track's `playable` where the platform doesn't).
@@ -464,22 +480,6 @@ doc	streaming		name	Its name in messages (`HLS`).
 doc	streaming	StoreResource	name	The name it is stored as, relative to the stored manifest (a path: `QualityLevels(…)/Fragments(…)`).
 doc	test_engine	TestSession	native_surfaces	(stage 18) The native surfaces it was told to show its video in (none: taken away), in order.
 doc	downloads	MediaDownload	new	A download of `uri` in `state`, nothing stored yet.
-doc	engine	MediaInfo	new	A media of `durationMs` and a picture of `width` × `height` (none: 0 × 0), with sound, nothing else known.
-doc	engine	VideoFrame	new	A picture of square pixels.
-doc	offline	FileDownloads	new	Downloads kept under `root` (made when first written), what was stored there before listed: a download the app quit during is paused.
-doc	probe::sources	Fetched	new	A file of `len` bytes, of which `parts` (each from its offset on) are there.
-doc	software_video::decoder	SoftwareVideoDecoder	new	A decoder of `codec`: `config` is what the container keeps for it (Matroska's `CodecPrivate`, MP4's `av1C`: AV1's configuration OBUs; Theora's three headers, Xiph-laced; nothing for VP8 and VP9); `hints` what the container says of the picture; `threads` how many it decodes on (0: chosen from the machine; AV1 and VP9 use threads, on the web one).
-param	hints	what the container says of the picture
-param	threads	how many it decodes on (0: chosen from the machine; AV1 and VP9 use threads, on the web one)
-doc	software_video::session	SoftwareEngine	new	An engine for `config` reading files (paths and `file:` URIs) and, where the platform has an HTTP client (`mediaHttp`), HTTP(S) by ranges.
-doc	software_video::sound::codec	SoundDecoder	new	A decoder of `codec` made with `config` (Opus: the `OpusHead` packet; Vorbis: its three headers Xiph-laced; FLAC: `fLaC` and its metadata blocks; MPEG audio and PCM: nothing), for a stream of `rate` and `channels` as the container says (what PCM and MPEG audio start from).
-doc	software_video::sound::output	SoundFeed	new	A feed of `channels` × `rate` Hz, holding up to `capacityMs` of sound.
-doc	sound	SoundReader	new	The track `index` of `sound`, the file read through `source`; `zero` is `ContainerSound.clockZero`'s. None where its frames can't be read.
-param	zero	is `ContainerSound.clockZero`'s
-doc	sound::ts	TsSound	new	The stream `pid`, its times counted from `zero`.
-doc	streaming	Segment	new	A segment of all of `url`.
-doc	streaming	StreamTrack	new	A track `id` of `type`, the rest unknown.
-doc	time_stretch	TimeStretch	new	A stretcher of `channels` × `rate` Hz audio.
 doc	types	MediaItem	new	An item of `uri` alone (Kotlin's `MediaItem(uri)`).
 doc	types	MediaTrack	new	A track of `id` and `type`, the rest unknown.
 doc	sound::frames	Framer	next	The next unit, once all of it is there (`end`: nothing more comes).
@@ -769,7 +769,7 @@ doc	state	MediaPlaybackState	stop	Pauses and goes back to the start.
 doc	streaming		store_plan	What storing the manifest `text` read from `url` takes, and its stored text: each resource it references stored whole once (a byte range of it read from the stored file, as from the server), named by the format or by `name` (given the resource's absolute URL and whether it is a manifest: the downloader's names, unique in the stored media: Nucleus's `p<n>.m3u8`, `r<n><ext>`). A live stream can't be stored: an error.
 doc	streaming		stored_manifest_name	The name the stored copy's manifest is kept as.
 doc	downloads		stored_uri	What a desktop engine opens instead of `uri` when it is stored: a file's path, or a loopback URL serving a stored stream. (Android's and the web's engines read their stored copies themselves: none.)
-doc	software_video::sound::codec	SoundDecoder	stream	(stage 18) A decoder of a stream's bytes as a platform hands them over, not one frame a packet (Windows' sources: FLAC's the file's bytes in pieces of its own size, its metadata first; MPEG audio's about a second of frames a piece), `config` `SoundDecoder.new`'s: each `decode` takes a piece and decodes the frames it completes. FLAC and MPEG audio; the others as `new` makes them (their packets are framed).
+doc	software_video::sound::codec	SoundDecoder	stream	(stage 18) A decoder of a stream's bytes as a platform hands them over, not one frame a packet (Windows' sources: FLAC's the file's bytes in pieces of its own size, its metadata first; MPEG audio's about a second of frames a piece), `config` `SoundDecoder`'s: each `decode` takes a piece and decodes the frames it completes. FLAC and MPEG audio; the others as `new` makes them (their packets are framed).
 doc	software_video		stream_color	(stage 18) The colours a stream's frames are, `height` high, from its headers (`config` and its first key frame, as `streamLayout` reads them: no decoding) and what its container says (`hints`): what KompozR's decoder of it shows them in — for a platform's decoder of the same stream whose frames say less (Windows' AV1 and VP9 decoders say no chroma siting, VP9's no matrix). None where the headers aren't read here.
 doc	software_video		stream_layout	(stage 18) The layout of a stream of `codec` from its decoder's `config` (AV1's `av1C`, Theora's headers) and its first key frame: none where they don't say.
 doc	streaming		streaming_format	The registered format named `name` (`HLS`, `DASH`, `Smooth Streaming`).

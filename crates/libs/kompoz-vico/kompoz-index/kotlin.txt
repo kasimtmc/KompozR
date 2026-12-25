@@ -195,6 +195,11 @@ param	prefix	prefix	String	rust	String::new()	0
 param	suffix	suffix	String	rust	String::new()	0
 param	color_code	colorCode	bool	rust	true	0
 item	DefaultTextLayoutSize	DefaultTextLayoutSize	Value	common::text_component			None	i32	
+item	DrawingContext	new	Function	common::context	DrawingContext		None	DrawingContext<'a, 'b>	
+param	measuring	measuring	&'a MeasuringContext	none		0
+param	scope	scope	&'a mut DrawScope<'b>	none		0
+item	DrawingEntries	new	Function	cartesian::data::drawing	DrawingEntries		None	DrawingEntries<E>	
+param	entries	entries	Vec<(f64, E)>	none		0
 item	End	End	Variant	cartesian::axis	AxisPositionVertical		None	AxisPositionVertical	
 item	End	End	Variant	cartesian::axis	TitlePosition		None	TitlePosition	
 item	End	End	Constant	cartesian::scroll	dyn AbsoluteScroll		None	EndScroll	
@@ -204,6 +209,7 @@ param	0	0	Offset	none		0
 item	Exit	Exit	Variant	cartesian::marker	CartesianMarkerInteraction		None	CartesianMarkerInteraction	
 param	0	0	Offset	none		0
 param	1	1	bool	none		0
+item	ExtraStore	new	Function	common	ExtraStore		None	ExtraStore	
 item	ExtraStore.Key	new	Function	common	ExtraStoreKey		None	ExtraStoreKey<T>	
 item	FadingEdges	FadingEdges	Function	cartesian::fading_edges			None	FadingEdges	NAMED
 param	start_width	startWidth	Dp	rust	EdgeWidth	0
@@ -1122,15 +1128,9 @@ field	modelKey	model_key	cartesian::data::drawing	CandlestickCartesianLayerDrawi
 item	modelKey	model_key	Property	cartesian::marker	CandlestickCartesianLayerMarkerTarget		Ref	SeriesKey	
 item	models	models	Method	cartesian::data::model	CartesianChartModel		Ref	&[Arc<dyn CartesianLayerModel>]	
 item	neutral	neutral	Property	common::theme	CandlestickCartesianLayerColors		Ref	Color	
-item	new	new	Function	cartesian::data::drawing	DrawingEntries		None	DrawingEntries<E>	
-param	entries	entries	Vec<(f64, E)>	none		0
-item	new	new	Function	common	ExtraStore		None	ExtraStore	
 item	new	new	Function	common	Lambda		None	Lambda<F>	TURBOFISH
 param	f	f	Rc<F>	none		0
 param	pointer	pointer	Option<usize>	none		0
-item	new	new	Function	common::context	DrawingContext		None	DrawingContext<'a, 'b>	
-param	measuring	measuring	&'a MeasuringContext	none		0
-param	scope	scope	&'a mut DrawScope<'b>	none		0
 item	new	new	Function	common::context	Saved		None	Saved<'s, 'b>	
 param	scope	scope	&'s mut DrawScope<'b>	none		0
 field	offsetFromCenter	offset_from_center	pie::chart	PieChartSlice	Dp

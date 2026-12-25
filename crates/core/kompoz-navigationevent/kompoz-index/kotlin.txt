@@ -43,6 +43,8 @@ param	on_forward_completed	onForwardCompleted	impl Fn() + 'static	rust	|| { }	0	
 param	is_back_enabled	isBackEnabled	bool	rust	true	0
 param	on_back_cancelled	onBackCancelled	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
 param	on_back_completed	onBackCompleted	impl Fn() + 'static	rust	|| { }	0	Fn	0	()		0	0
+item	NavigationEventInput	new	Function	input	NavigationEventInput		None	NavigationEventInput	
+param	callbacks	callbacks	impl NavigationEventInputCallbacks	none		0
 item	NavigationForwardHandler	NavigationForwardHandler	Function	compose			None	()	KOMPOZABLE|NAMED
 param	state	state	NavigationEventState<T>	none		0
 param	is_forward_enabled	isForwardEnabled	bool	rust	true	0
@@ -123,8 +125,6 @@ item	new	new	Function	handler	NavigationEventHandler		None	NavigationEventHandle
 param	initial_info	initialInfo	T	none		0
 param	is_back_enabled	isBackEnabled	bool	none		0
 param	callbacks	callbacks	impl NavigationEventHandlerCallbacks<T>	none		0
-item	new	new	Function	input	NavigationEventInput		None	NavigationEventInput	
-param	callbacks	callbacks	impl NavigationEventInputCallbacks	none		0
 item	onAdded	on_added	Method	input		NavigationEventInputCallbacks	Ref	()	
 param	input	input	&NavigationEventInput	none		0
 param	dispatcher	dispatcher	&NavigationEventDispatcher	none		0

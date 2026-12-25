@@ -17,6 +17,8 @@ item	DRIVE_REMOVABLE	DRIVE_REMOVABLE	Value	windows			None	u32
 item	EMULATED	EMULATED	Value	android			None	i32	
 item	Ejecting	Ejecting	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	FIELDS	FIELDS	Value	android			None	usize	
+item	FakeStorageVolumes	new	Function		FakeStorageVolumes		None	FakeStorageVolumes	REACHABLE
+param	volumes	volumes	Vec<StorageVolume>	none		0
 item	Internal	Internal	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	LocalStorageManager	LocalStorageManager	Value				None	KompozitionLocal<StorageManager>	REACHABLE
 item	Mounted	Mounted	Variant		StorageVolumeChange		None	StorageVolumeChange	REACHABLE
@@ -75,8 +77,6 @@ field	major	major	linux	Mount	u32
 field	minor	minor	linux	Mount	u32
 field	mmc	mmc	linux	DeviceInfo	bool
 field	mountPoint	mount_point	linux	Mount	String
-item	new	new	Function		FakeStorageVolumes		None	FakeStorageVolumes	REACHABLE
-param	volumes	volumes	Vec<StorageVolume>	none		0
 field	optical	optical	linux	DeviceInfo	bool
 item	parseMountinfo	parse_mountinfo	Function	linux			None	Vec<Mount>	
 param	text	text	&str	none		0

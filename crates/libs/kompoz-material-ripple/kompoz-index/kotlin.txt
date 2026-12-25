@@ -12,6 +12,10 @@ param	dragged_alpha	draggedAlpha	f32	none		0
 param	focused_alpha	focusedAlpha	f32	none		0
 param	hovered_alpha	hoveredAlpha	f32	none		0
 param	pressed_alpha	pressedAlpha	f32	none		0
+item	RippleAnimation	new	Function	ripple_animation	RippleAnimation		None	RippleAnimation	
+param	origin	origin	Option<Offset>	none		0
+param	radius	radius	f32	none		0
+param	bounded	bounded	bool	none		0
 item	animate	animate	Method	ripple_animation	RippleAnimation		Value	()	SUSPEND
 item	createRippleModifierNode	create_ripple_modifier_node	Function	ripple			None	Box<dyn ModifierNode>	
 param	interaction_source	interactionSource	InteractionSource	none		0
@@ -30,10 +34,6 @@ param	density	density	&Density	none		0
 param	bounded	bounded	bool	none		0
 param	size	size	Size	none		0
 field	hoveredAlpha	hovered_alpha	ripple	RippleAlpha	f32
-item	new	new	Function	ripple_animation	RippleAnimation		None	RippleAnimation	
-param	origin	origin	Option<Offset>	none		0
-param	radius	radius	f32	none		0
-param	bounded	bounded	bool	none		0
 field	pressedAlpha	pressed_alpha	ripple	RippleAlpha	f32
 deref	RippleNode	DrawModifierNode
 deref	RippleNode	LayoutAwareModifierNode

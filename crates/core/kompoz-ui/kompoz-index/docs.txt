@@ -27,6 +27,7 @@ doc	input::key	Key	Apostrophe	Android's `KEYCODE_APOSTROPHE`.
 doc	platform	NativeLayerHandle	AppKit	A Core Animation layer under the window's content (its `CALayer *`), as big as the layer.
 doc	platform	NativeWindow	AppKit	An AppKit window: its content view (the `NSView` KompozR draws into), as an address.
 doc	input::key	Key	AppSwitch	Android's `KEYCODE_APP_SWITCH`.
+doc	window::application	ApplicationScope	new	A scope whose `exitApplication` runs `exit` (the platform's app core's).
 doc	input::key	Key	Assist	Android's `KEYCODE_ASSIST`.
 doc	input::key	Key	At	Android's `KEYCODE_AT`.
 doc	input::key	Key	AvReceiverInput	Android's `KEYCODE_AVR_INPUT`.
@@ -101,6 +102,7 @@ doc	input::key	Key	ChannelUp	Android's `KEYCODE_CHANNEL_UP`.
 doc	window::menu	MenuItemKind	Checkbox	Checked or not, toggled as it is clicked.
 doc	window::menu	MenuScope	CheckboxItem	An item checked or not (Compose Desktop's `MenuScope.CheckboxItem`): `onCheckedChange` with what a click toggles it to.
 doc	input::key	Key	Clear	Android's `KEYCODE_CLEAR`.
+doc	clipboard	ClipEntry	new	An entry of `items`, described by their types (each once, in order: as Android's ClipData made of items).
 doc	clipboard_watch		ClipboardChangedEffect	Runs `onChange` each time the clipboard's content changes while it is composed (Android's `OnPrimaryClipChangedListener`, as a Compose effect): the latest `onChange` given, on the UI thread. What changed is read with the clipboard's `getClipEntry`. How much is told depends on the platform: `Clipboard.watchSupport`.
 sample	ClipboardChangedEffectSample	val clipboard = LocalClipboard.current\nvar lastCopied by remember { mutableStateOf("") }\n// Called each time the clipboard changes, whether this app or another one copied something.\nClipboardChangedEffect {\n    val text = clipboard.getClipEntryNow()?.readPlainText()\n    if (text != null) lastCopied = text\n}\nText(if (lastCopied.isEmpty()) "Copy some text" else "Last copied: $lastCopied")
 doc	draw::painter		ColorPainter	Compose's `ColorPainter(color)`.
@@ -110,9 +112,11 @@ doc	configuration	Configuration	of	A copy of `o` (Android's `android.content.res
 doc	input::key	Key	Contacts	Android's `KEYCODE_CONTACTS`.
 doc	semantics::properties	SemanticsProperties	ContentDataType	The kind of data it holds, for autofill.
 doc	semantics::properties	SemanticsProperties	ContentDescription	What describes it to accessibility (an icon's label); a merging parent's are its own then its children's.
+doc	semantics::properties	ContentType	new	A content type of the platform's hints given.
 doc	semantics::properties	SemanticsProperties	ContentType	What it holds, for autofill.
 doc	draganddrop	DragAndDropTransferAction	Copy	The target gets a copy (Compose's `Copy`).
 doc	input::key	Key	Copy	Android's `KEYCODE_COPY`.
+doc	graphics_context	CornerRadii	new	Each corner its own.
 doc	semantics::properties	ContentType	CreditCardExpirationDate	The `creditCardExpirationDate` autofill hint.
 doc	semantics::properties	ContentType	CreditCardExpirationDay	The `creditCardExpirationDay` autofill hint.
 doc	semantics::properties	ContentType	CreditCardExpirationMonth	The `creditCardExpirationMonth` autofill hint.
@@ -134,6 +138,8 @@ doc	focus::requester	FocusRequester	Default	The usual search (what focus propert
 doc	draw::style		DefaultAlpha	Compose's DefaultAlpha.
 doc	draw::style		DefaultBlendMode	Compose's DrawScope.DefaultBlendMode: SrcOver.
 doc	layout::layer		DefaultCameraDistance	Compose's DefaultCameraDistance: 8 (inches of 72 px, as Android takes it).
+doc	modifier::node	DelegatableNode	new	`node`, in no chain yet.
+param	node	, in no chain yet
 doc	input::key	Key	Delete	Android's `KEYCODE_FORWARD_DEL`.
 doc	permissions	PermissionStatus	Denied	The user said no, and may be asked again; the system suggests saying why first (Android's `shouldShowRequestPermissionRationale`).
 doc	permissions	PermissionStatus	DeniedPermanently	The user said no for good (twice, or "don't ask again"), or a policy did: a request asks nothing, only the system's settings can grant it (`Permissions.openAppSettings`).
@@ -151,7 +157,9 @@ doc	input::key	Key	DirectionUp	Android's `KEYCODE_DPAD_UP`.
 doc	input::key	Key	DirectionUpLeft	Android's `KEYCODE_DPAD_UP_LEFT`.
 doc	input::key	Key	DirectionUpRight	Android's `KEYCODE_DPAD_UP_RIGHT`.
 doc	semantics::properties	SemanticsProperties	Disabled	It is disabled.
+doc	display_list	DisplayList	new	An empty list; its first frame is damaged all over. Moves and kept nodes are off.
 doc	platform	HdrType	DolbyVision	Dolby Vision.
+doc	input::hit_test	DpTouchBoundsExpansion	new	Start and end that follow the layout direction.
 doc	input::nested_scroll	NestedScrollSource	Drag	Compose's deprecated name of `UserInput`.
 doc	draganddrop		DragAndDropModifierNode	Compose's deprecated `DragAndDropModifierNode()`: a node that starts drags with `drag` (use `DragAndDropSourceModifierNode`).
 doc	draganddrop		DragAndDropSourceModifierNode	A node starting drags (Compose's `DragAndDropSourceModifierNode(onStartTransfer)`): asked to start one (`requestDragAndDropTransfer`), `onStartTransfer` is given a scope to start it with and where (local to the node).
@@ -159,6 +167,7 @@ doc	draganddrop		DragAndDropTargetModifierNode	A node taking drags (Compose's `D
 doc	draganddrop		drag_and_drop_transfer_data	What a drag carries, by name (KompozR's: Compose's is each platform's own class): its `clipEntry` (Android's ClipData), or one made of `text` (as each of `mimeTypes`, "text/plain" by default) and `files`.
 doc	graphics_context	LayerContent	Draw	As usual.
 doc	graphics_context	LayerContent	DrawAll	All of it, even what is outside the area replayed (the canvas keeps it).
+doc	draw	DrawScope	new	A scope of `size` over `canvas`, from its origin.
 doc	input::key	Key	Dvr	Android's `KEYCODE_DVR`.
 doc	input::key	Key	E	Android's `KEYCODE_E`.
 doc	semantics::properties	SemanticsProperties	EditableText	A field's text as shown.
@@ -200,6 +209,7 @@ doc	input::key	Key	F7	Android's `KEYCODE_F7`.
 doc	input::key	Key	F8	Android's `KEYCODE_F8`.
 doc	input::key	Key	F9	Android's `KEYCODE_F9`.
 doc	shell	ShellError	Failed	What the system said went wrong otherwise, in its words.
+doc	permissions	FakePermissions	new	Nothing granted yet, every request granted.
 doc	semantics::properties	SemanticsProperties	FillableData	The data an autofill service sees in it.
 doc	platform	KeyboardType	Filter	Text filtering a list.
 doc	single_instance	Claim	First	This is the first launch: it runs, and hears the later ones.
@@ -210,6 +220,7 @@ doc	window::application	WindowPlacement	Floating	Where its position and size put
 doc	input::key	Key	Focus	Android's `KEYCODE_FOCUS`.
 doc	semantics::accessibility	SemanticsAction	Focus	The keyboard focus put on it (its `RequestFocus` action, else its focus target).
 doc	focus::requester	FocusRequester	new	A requester of its own, attached to nothing yet (Compose's `FocusRequester()`).
+doc	focus::target	FocusTargetNode	new	A focus target (Compose's `FocusTargetModifierNode(focusability, onFocusChange)`): `onFocusChange` is told its state before and after each change.
 doc	semantics::properties	SemanticsProperties	Focused	Whether it has the focus (a focusable).
 doc	input::key	Key	Forward	Android's `KEYCODE_FORWARD`.
 doc	input::key	Key	Four	Android's `KEYCODE_4`.
@@ -223,6 +234,8 @@ doc	semantics::properties	ContentType	Gender	The `gender` autofill hint.
 doc	semantics::properties	SemanticsActions	GetScrollViewportLength	Hands out the length of a scrollable's viewport.
 doc	semantics::properties	SemanticsActions	GetTextLayoutResult	Hands out its text layouts: the action adds them to the list it is given (Compose's GetTextLayoutResult).
 doc	permissions	PermissionStatus	Granted	It does.
+doc	draw::graphics_layer	GraphicsLayer	new	A layer with nothing recorded, turned into pixels by `platform`'s renderer (none: it can't be).
+doc	layout::layer	GraphicsLayerScope	new	A scope for a layer of `size`, its properties at their defaults.
 doc	input::key	Key	Grave	Android's `KEYCODE_GRAVE`.
 doc	draw::vector		Group	A group in a vector's content (Compose's Group): its transform and clip, what `content` makes inside it. Outside a vector's content it adds nothing.
 sample	VectorGroupSample	var angle by remember { mutableStateOf(0f) }\nval rotation by animateFloatAsState(angle)\n// A group's paths transformed together: the arrow turned about the middle of the viewport.\nval arrow = rememberVectorPainter(defaultWidth = 48.dp, defaultHeight = 48.dp, viewportWidth = 24f, viewportHeight = 24f) { _, _ ->\n    Group(name = "arrow", rotation = rotation, pivotX = 12f, pivotY = 12f) {\n        Path(pathData = addPathNodes("M12,4l6,8h-4v8h-4v-8h-4z"), fill = SolidColor(Color.Black))\n    }\n}\nImage(painter = arrow, contentDescription = "Direction", modifier = Modifier.clickable { angle += 90f })
@@ -244,12 +257,14 @@ doc	input::key	Key	Home	Android's `KEYCODE_HOME`.
 doc	user_dirs	UserDirectory	Home	The user's home folder (Android: none).
 doc	input::key	Key	I	Android's `KEYCODE_I`.
 doc	graphics_context	LayerTransform	Identity	Nothing done, about the middle.
+doc	idle	IdleScope	new	A scope whose time ends at `deadline`.
 doc	semantics::properties	SemanticsProperties	ImeAction	A field's input method action.
 doc	platform	ImeOptions	new	The defaults: no keyboard type or action asked for, autocorrect on, one line (Compose's `ImeOptions()`).
 doc	clipboard_watch	ClipboardWatchSupport	InBackground	Every change, whether the app has the focus or not (Wayland with data-control, X11, Windows, macOS, headless).
 doc	focus	FocusState	Inactive	Neither it nor anything below it has the focus.
 doc	semantics::properties	ProgressBarRangeInfo	Indeterminate	A progress of no known value (an indeterminate spinner).
 doc	semantics::properties	SemanticsProperties	IndexForKey	A lazy layout's key to index mapping.
+doc	infinite_animation_policy	InfiniteAnimationPolicy	new	A policy: given the block, the future that runs it (or doesn't).
 doc	input::key	Key	Info	Android's `KEYCODE_INFO`.
 doc	semantics::properties	SemanticsProperties	InputText	A field's text as typed (before its visual transformation).
 doc	input::key	Key	Insert	Android's `KEYCODE_INSERT`.
@@ -271,15 +286,19 @@ doc	input::key	Key	Kana	Android's `KEYCODE_KANA`.
 doc	input::key	Key	KatakanaHiragana	Android's `KEYCODE_KATAKANA_HIRAGANA`.
 doc	graphics_context	LayerContent	Kept	Nothing: the canvas has the pixels already.
 doc	graphics_context	NodeRecording	Kept	The canvas drew again what it drew last frame; it draws nothing.
+doc	input::key	KeyEvent	new	An event of `key`, its character the one it types on a US keyboard (what a platform without its own characters, and tests, send).
 doc	window::menu		KeyShortcut	Compose Desktop's `KeyShortcut(key, ctrl = false, meta = false, alt = false, shift = false)`.
+doc	host	KompozHost	new	A host composing `content`, headless until given callbacks; its viewport 0 by 0 until set.
 doc	input::key	Key	L	Android's `KEYCODE_L`.
 doc	input::key	Key	LanguageSwitch	Android's `KEYCODE_LANGUAGE_SWITCH`.
 doc	layout::alignment_line		LastBaseline	The baseline of its last line: the bottommost (Compose's LastBaseline).
 doc	input::key	Key	LastChannel	Android's `KEYCODE_LAST_CHANNEL`.
+doc	layout::layer	LayerOutsets	new	Each side its own. Panics, as Compose throws, for a negative one.
 doc	layout::composables		Layout	A layout: the children `content` emits, measured and placed by `measurePolicy`, decorated by `modifier` (Compose's `Layout`). Without content, a leaf (Compose's `Layout(modifier, measurePolicy)`). A closure policy written in a kompozable body is memoized by what it captures, as Compose's strong skipping remembers a lambda: while those values stay the same, the policy kept is the one the layout has, which isn't measured again for it; a new one (other values captured, or one the body can't compare) measures it again.
 sample	LayoutSample	// A simple vertical stack: each child placed below the one before it.\nLayout(\n    content = {\n        Text("First")\n        Text("Second")\n        Text("Third")\n    },\n    modifier = Modifier.padding(16.dp),\n) { measurables, constraints ->\n    val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }\n    val width = placeables.maxOf { it.width }\n    val height = placeables.sumOf { it.height }\n    layout(width, height) {\n        var y = 0\n        placeables.forEach { placeable ->\n            placeable.placeRelative(0, y)\n            y += placeable.height\n        }\n    }\n}
 doc	layout::composables		MultiContentLayout	A layout of several contents (Compose's `Layout(contents, modifier, measurePolicy)`): the layouts each of `contents` emits are its children (one after the other, drawn and hit as one list), and `measurePolicy` measures them a list per content. Each content is composed in a virtual node of its own (Compose's `combineAsVirtualLayouts`).
 sample	LayoutSample	// A simple vertical stack: each child placed below the one before it.\nLayout(\n    content = {\n        Text("First")\n        Text("Second")\n        Text("Third")\n    },\n    modifier = Modifier.padding(16.dp),\n) { measurables, constraints ->\n    val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }\n    val width = placeables.maxOf { it.width }\n    val height = placeables.sumOf { it.height }\n    layout(width, height) {\n        var y = 0\n        placeables.forEach { placeable ->\n            placeable.placeRelative(0, y)\n            y += placeable.height\n        }\n    }\n}
+doc	node::layout_node	LayoutNode	new	A node with no children, no modifier and a policy measuring nothing.
 doc	input::key	Key	LeftBracket	Android's `KEYCODE_LEFT_BRACKET`.
 doc	draganddrop	DragAndDropTransferAction	Link	The target links to it (Compose's `Link`).
 doc	semantics::properties	SemanticsProperties	LinkTestMarker	A link's marker, for tests.
@@ -334,6 +353,7 @@ doc	clipboard		MIMETYPE_TEXT_URILIST	A list of URIs (RFC 2483: files as `file://
 doc	input::key	Key	MannerMode	Android's `KEYCODE_MANNER_MODE`.
 doc	semantics::properties	SemanticsProperties	MaxTextLength	The most characters a field takes.
 doc	window::application	WindowPlacement	Maximized	As big as the screen leaves room for (its size and position are the system's while it is).
+doc	layout::measure	MeasureResult	new	Panics on a size Compose can't represent (each side within 0..=16777215).
 doc	input::key	Key	MediaAudioTrack	Android's `KEYCODE_MEDIA_AUDIO_TRACK`.
 doc	input::key	Key	MediaClose	Android's `KEYCODE_MEDIA_CLOSE`.
 doc	input::key	Key	MediaEject	Android's `KEYCODE_MEDIA_EJECT`.
@@ -361,6 +381,9 @@ doc	input::key	Key	MetaRight	Android's `KEYCODE_META_RIGHT`.
 doc	input::key	Key	MicrophoneMute	Android's `KEYCODE_MUTE`.
 doc	input::key	Key	Minus	Android's `KEYCODE_MINUS`.
 doc	modifier		Modifier	The empty modifier, to start a chain from.
+doc	modifier::local	ModifierLocal	new	A local whose value is `defaultFactory`'s where nothing provides it (Compose's `modifierLocalOf`).
+doc	modifier::node_base	ModifierNodeImpl	new	A node's base part, not attached yet (Kotlin's `Modifier.Node()` constructor).
+doc	motion_duration_scale	MotionDurationScale	new	A fixed scale (Compose's objects overriding `scaleFactor` with a constant).
 doc	input::nested_scroll	NestedScrollInput	MouseWheel	A mouse wheel's turn (a free-spinning wheel's, and a trackpad's scroll where the system gives it as a wheel's).
 doc	draganddrop	DragAndDropTransferAction	Move	It is moved: the source lets go of it (Compose's `Move`).
 doc	input::key	Key	MoveEnd	Android's `KEYCODE_MOVE_END`.
@@ -455,7 +478,11 @@ doc	semantics::properties	ContentType	PhoneNumberNational	The `phoneNational` au
 doc	platform	KeyboardType	Phonetic	Text spelled out phonetically.
 doc	input::key	Key	PictureSymbols	Android's `KEYCODE_PICTSYMBOLS`.
 doc	window::application	WindowPosition	PlatformDefault	The platform's (Compose's `WindowPosition.PlatformDefault`).
+doc	platform_text_input	PlatformTextInputSession	new	One starting input methods with `start`.
+doc	platform_text_layout	PlatformTextLayout	new	The layout of `text`, shown as `textLayoutResult` lays out what `offsetMapping` maps it to, the layout's coordinates taken to the window's by `transform`; what shows of it and the field's box (`inner_text_field_ bounds`, `decorationBoxBounds`) in the window's coordinates already.
 doc	input::key	Key	Plus	Android's `KEYCODE_PLUS`.
+doc	input::pointer	PointerEvent	new	An event of `changes`, its type worked out from them (Compose's `PointerEvent(changes)`): Release if one changed to up, Press if one changed to down, Move otherwise.
+doc	input::pointer	PointerInputChange	new	A change of its own (consumed with no other), pressure 1, a touch (Compose's constructor).
 doc	window::popup		Popup	Content shown above the window (Compose's `Popup`): placed by `popupPositionProvider` if given, else at the point of the anchor's bounds `alignment` gives, aligned to it, moved by `offset`. `onDismissRequest` runs on back (a focusable popup) and on a press outside, as `properties` say. Composed where it is called, so it gets the locals there; its content has the IsPopup semantics and its own focus. A focusable popup's keys go to `onPreviewKeyEvent` before its content, and to `onKeyEvent` after it (Compose for desktop's). Following Android (`LocalWindowBehavior`), a focusable popup's back is its own (AndroidPopup's overlay back callback; Back and Escape taken before its content): its content's back handlers belong to the window below.
 sample	PopupSample	var showPopup by remember { mutableStateOf(false) }\nBox {\n    Button(onClick = { showPopup = !showPopup }) { Text("Info") }\n    if (showPopup) {\n        Popup(\n            alignment = Alignment.TopCenter,\n            offset = IntOffset(0, 120),\n            onDismissRequest = { showPopup = false },\n            properties = PopupProperties(focusable = true),\n        ) {\n            Surface(shape = RoundedCornerShape(8.dp), shadowElevation = 4.dp) {\n                Text("Saved 2 minutes ago", modifier = Modifier.padding(12.dp))\n            }\n        }\n    }\n}
 doc	window::popup		PopupProperties	Compose's `PopupProperties(focusable = false, dismissOnBackPress = true, dismissOnClickOutside = true, clippingEnabled = true, usePlatformDefaultWidth = false)`, named arguments in a kompozable body (and Kotlin's syntax); plain code writes the struct. (`touchModal`: what Android's `PopupProperties(flags = …)` says with FLAG_NOT_TOUCH_MODAL.)
@@ -473,6 +500,7 @@ doc	input::key	Key	ProgramBlue	Android's `KEYCODE_PROG_BLUE`.
 doc	input::key	Key	ProgramGreen	Android's `KEYCODE_PROG_GREEN`.
 doc	input::key	Key	ProgramRed	Android's `KEYCODE_PROG_RED`.
 doc	input::key	Key	ProgramYellow	Android's `KEYCODE_PROG_YELLOW`.
+doc	semantics::properties	ProgressBarRangeInfo	new	`current` in `range` with `steps` steps; panics if `current` is NaN, as Compose's.
 doc	semantics::properties	SemanticsProperties	ProgressBarRangeInfo	Its progress (a slider's, a progress bar's).
 doc	user_dirs	UserDirectory	Public	What the user shares with the others of the machine (Linux's "Public", Windows' `C:\\Users\\Public`, macOS's `~/Public`).
 doc	input::key	Key	Q	Android's `KEYCODE_Q`.
@@ -480,6 +508,7 @@ doc	input::key	Key	R	Android's `KEYCODE_R`.
 doc	window::menu	MenuItemKind	RadioButton	Selected or not, one of a group.
 doc	window::menu	MenuScope	RadioButtonItem	An item of a group, selected or not (Compose Desktop's `MenuScope.RadioButtonItem`).
 doc	platform	FrameRate	Rate	A rate in Hz.
+doc	layout::ruler	RectRulers	new	Four rulers of its own (Compose's `RectRulers()`).
 doc	input::key	Key	Refresh	Android's `KEYCODE_REFRESH`.
 doc	draw::vector		RenderVectorGroup	`group`'s paths and groups as `Path` and `Group` in a vector's content (Compose's RenderVectorGroup), each drawn with the config of its name in `configs` (a path's cap, join, miter and fill type, a group's name, its own).
 sample	RenderVectorGroupSample	val heart = Icons.Filled.Favorite\n// An ImageVector's root group drawn inside vector content of one's own: here mirrored and tinted.\nval mirrored = rememberVectorPainter(\n    defaultWidth = heart.defaultWidth,\n    defaultHeight = heart.defaultHeight,\n    viewportWidth = heart.viewportWidth,\n    viewportHeight = heart.viewportHeight,\n    tintColor = Color.Magenta,\n) { viewportWidth, _ ->\n    Group(scaleX = -1f, pivotX = viewportWidth / 2) {\n        RenderVectorGroup(group = heart.root)\n    }\n}\nImage(painter = mirrored, contentDescription = "Heart", modifier = Modifier.size(48.dp))
@@ -498,6 +527,7 @@ doc	single_instance		SecondInstanceHandler	Runs `onSecondInstance` each time the
 sample	SecondInstanceHandlerSample	var openedFiles by remember { mutableStateOf(listOf<String>()) }\n// The app started again (a file opened from the file manager, say): the new process hands its arguments over\n// to this one and exits.\nSecondInstanceHandler { launch ->\n    openedFiles = openedFiles + launch.args.drop(1)\n}\nColumn {\n    Text("Opened files:")\n    for (file in openedFiles) Text(file)\n}
 doc	semantics::properties	SemanticsProperties	SelectableGroup	The selectables in it are one group.
 doc	semantics::properties	SemanticsProperties	Selected	Whether it is selected (a tab, a list item).
+doc	semantics::configuration	SemanticsPropertyKey	new	A key telling accessibility nothing, merged by its default policy: the parent's value if it has one, else the child's (Compose's public constructor).
 doc	input::key	Key	Semicolon	Android's `KEYCODE_SEMICOLON`.
 doc	window::menu	MenuItemKind	Separator	A line between items.
 doc	window::menu	MenuScope	Separator	A line between items (Compose Desktop's `MenuScope.Separator`).
@@ -518,6 +548,7 @@ doc	semantics::properties	ContentType	SmsOtpCode	The `smsOTPCode` autofill hint.
 doc	input::key	Key	SoftLeft	Android's `KEYCODE_SOFT_LEFT`.
 doc	input::key	Key	SoftRight	Android's `KEYCODE_SOFT_RIGHT`.
 doc	input::key	Key	SoftSleep	Android's `KEYCODE_SOFT_SLEEP`.
+doc	platform	SoftwareKeyboardController	new	One showing and hiding through `service`'s sessions.
 doc	input::key	Key	Spacebar	Android's `KEYCODE_SPACE`.
 doc	semantics::properties	SemanticsProperties	StateDescription	Its state, said (a switch's "on").
 doc	input::key	Key	Stem1	Android's `KEYCODE_STEM_1`.
@@ -529,11 +560,13 @@ param	state	(Compose's overload taking one: none, a remembered state keeping no 
 sample	SubcomposeLayoutSample	// The underline is composed after the title is measured, to be exactly as wide as it.\nSubcomposeLayout { constraints ->\n    val loose = constraints.copy(minWidth = 0, minHeight = 0)\n    val title = subcompose("title") {\n        Text("Quarterly report", style = MaterialTheme.typography.titleLarge)\n    }.map { it.measure(loose) }\n    val titleWidth = title.maxOf { it.width }\n    val titleHeight = title.sumOf { it.height }\n    val underline = subcompose("underline") {\n        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(Color.Blue))\n    }.map { it.measure(loose.copy(maxWidth = titleWidth)) }\n    layout(titleWidth, titleHeight + underline.sumOf { it.height }) {\n        title.forEach { it.placeRelative(0, 0) }\n        underline.forEach { it.placeRelative(0, titleHeight) }\n    }\n}
 doc	layout::subcompose		SubcomposeLayoutState	A state keeping the slots `slotReusePolicy` says for reuse (Compose's `SubcomposeLayoutState(slotReusePolicy)`; `SubcomposeLayoutState.default` is its `SubcomposeLayoutState()`, keeping none).
 doc	layout::subcompose		SubcomposeSlotReusePolicy	A policy keeping up to `maxSlotsToRetainForReuse` slots, any compatible with any other (Compose's `SubcomposeSlotReusePolicy(maxSlotsToRetainForReuse)`).
+doc	input::suspending	SuspendingPointerInputModifierNode	new	A node running `block` (Compose's `SuspendingPointerInputModifierNode { … }`).
 doc	input::key	Key	SwitchCharset	Android's `KEYCODE_SWITCH_CHARSET`.
 doc	input::key	Key	Symbol	Android's `KEYCODE_SYM`.
 doc	activity_window	SystemBarsType	SystemBars	The status bar, the navigation bar and the caption bar.
 doc	focus	Focusability	SystemDefined	As the system says: not in touch mode (a button on a phone), yes with a keyboard.
 doc	input::key	Key	SystemHome	Android's `KEYCODE_HOME`.
+doc	platform	SystemInsetsHolder	new	One holding `insets`.
 doc	input::key	Key	SystemNavigationDown	Android's `KEYCODE_SYSTEM_NAVIGATION_DOWN`.
 doc	input::key	Key	SystemNavigationLeft	Android's `KEYCODE_SYSTEM_NAVIGATION_LEFT`.
 doc	input::key	Key	SystemNavigationRight	Android's `KEYCODE_SYSTEM_NAVIGATION_RIGHT`.
@@ -545,12 +578,14 @@ doc	semantics::properties	SemanticsProperties	TestTag	What tests find it by; a m
 doc	semantics::properties	SemanticsProperties	Text	What it says; a merging parent's are its own then its children's.
 doc	platform	TextEditState	new	No text, the caret at its start: what an editor without a field of its own starts a session with.
 doc	semantics::properties	SemanticsProperties	TextEntryKey	It is a key of a text entry keyboard.
+doc	text_input	TextInputService	new	One telling `platform`'s callbacks.
 doc	semantics::properties	SemanticsProperties	TextSubstitution	A translation of its text.
 doc	input::key	Key	Three	Android's `KEYCODE_3`.
 doc	input::key	Key	ThumbsDown	Android's `KEYCODE_THUMBS_DOWN`.
 doc	input::key	Key	ThumbsUp	Android's `KEYCODE_THUMBS_UP`.
 doc	input::key	Key	Toggle2D3D	Android's `KEYCODE_3D_MODE`.
 doc	semantics::properties	SemanticsProperties	ToggleableState	Whether it is on (a checkbox, a switch).
+doc	input::hit_test	TouchBoundsExpansion	new	Start and end that follow the layout direction.
 doc	input::nested_scroll	NestedScrollInput	Trackpad	A trackpad's two-finger pan (where the system tells one).
 doc	layout::layer		TransformOrigin	Compose's constructor `TransformOrigin(pivotFractionX, pivotFractionY)`.
 doc	semantics::properties	SemanticsProperties	TraversalIndex	Where it is read among its siblings (lower first; 0 by default).
@@ -588,6 +623,7 @@ doc	input::key	Key	TvTimerProgramming	Android's `KEYCODE_TV_TIMER_PROGRAMMING`.
 doc	input::key	Key	TvZoomMode	Android's `KEYCODE_TV_ZOOM_MODE`.
 doc	input::key	Key	Two	Android's `KEYCODE_2`.
 doc	input::key	Key	U	Android's `KEYCODE_U`.
+doc	media_query	UiMediaScope	new	One of a window 0 by 0, no pointer, no keyboard.
 doc	permissions	PermissionStatus	Unavailable	It can't be had here: the app's manifest doesn't declare it, the platform doesn't know it, or there is nothing it is for (no camera).
 doc	input::key	Key	Unknown	Android's `KEYCODE_UNKNOWN`.
 doc	layout::alignment_line	AlignmentLine	Unspecified	Where a line isn't (Compose's `AlignmentLine.Unspecified`).
@@ -596,7 +632,9 @@ doc	shell	ShellError	Unsupported	The platform can't do it (the web's folders, An
 doc	input::nested_scroll	NestedScrollSource	UserInput	The user: a drag, a wheel, a key.
 doc	semantics::properties	ContentType	Username	The `username` autofill hint.
 doc	input::key	Key	V	Android's `KEYCODE_V`.
+doc	draw::painter	VectorPainter	new	`vector` at `density` (its default size in px).
 doc	input::velocity		VelocityTracker	A tracker of nothing yet (Compose's `VelocityTracker()`).
+doc	input::velocity	VelocityTracker1D	new	A tracker of positions, or with `isDataDifferential` of the changes between them, by the impulse strategy (Compose's public `VelocityTracker1D(isDataDifferential)`; its 2D tracker fits each axis by Lsq2).
 doc	user_dirs	UserDirectory	Videos	Videos (macOS's and Android's "Movies").
 doc	input::key	Key	VoiceAssist	Android's `KEYCODE_VOICE_ASSIST`.
 doc	input::key	Key	VolumeDown	Android's `KEYCODE_VOLUME_DOWN`.
@@ -624,6 +662,7 @@ param	popup	makes it a tray icon's panel, at the point the icon was clicked (`Wi
 sample	WindowSample	var settingsOpen by remember { mutableStateOf(false) }\nButton(onClick = { settingsOpen = true }) { Text("Settings") }\nif (settingsOpen) {\n    // A window of its own, sharing the app's state; closing it removes it from the composition.\n    Window(\n        onCloseRequest = { settingsOpen = false },\n        title = "Settings",\n        resizable = false,\n    ) {\n        var darkMode by remember { mutableStateOf(false) }\n        Row(modifier = Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {\n            Switch(checked = darkMode, onCheckedChange = { darkMode = it })\n            Text("Dark mode")\n        }\n    }\n}
 doc	window::application		WindowPopup	A tray icon's panel's popup.
 doc	window::application		WindowPosition	Compose Desktop's `WindowPosition(x, y)` and `WindowPosition(alignment)`: its overloads by their arguments.
+doc	window::application	WindowRequest	new	A request with `properties` and `state`, its content `content`, the locals `locals` (a test's, or a platform's own window made from code).
 doc	window::application		WindowState	A window's state (Compose Desktop's `WindowState(placement, isMinimized, position, size)`), not remembered.
 doc	input::key	Key	X	Android's `KEYCODE_X`.
 doc	platform	NativeLayerHandle	X11	An X11 child window over the window's content at the layer's place (its XID), cut where the app draws over it.
@@ -1469,51 +1508,12 @@ doc	host	KompozHost	needs_draw	Whether a redraw is due (something drawn changed 
 doc	input::nested_scroll	Modifier	nested_scroll	Links the layout into the nested scroll chain (Compose's `Modifier.nestedScroll`): `connection` takes part in the scrolls and flings of what is under it; `dispatcher` sends those of a custom gesture here to the links above.
 param	dispatcher	sends those of a custom gesture here to the links above
 doc	input::nested_scroll		nested_scroll_modifier_node	A nested scroll node to delegate to (Compose's `nestedScrollModifierNode`).
-doc	clipboard	ClipEntry	new	An entry of `items`, described by their types (each once, in order: as Android's ClipData made of items).
 doc	configuration	Context	new	A context of `configuration` and `displayMetrics` (the host's).
-doc	display_list	DisplayList	new	An empty list; its first frame is damaged all over. Moves and kept nodes are off.
-doc	draw	DrawScope	new	A scope of `size` over `canvas`, from its origin.
 doc	draw::canvas	Canvas	new	A canvas over `context`, its origin there `origin`.
-doc	draw::graphics_layer	GraphicsLayer	new	A layer with nothing recorded, turned into pixels by `platform`'s renderer (none: it can't be).
 doc	draw::painter	BitmapPainter	new	Every parameter given. Panics, as Compose throws, for a source outside the bitmap.
-doc	draw::painter	VectorPainter	new	`vector` at `density` (its default size in px).
-doc	focus::target	FocusTargetNode	new	A focus target (Compose's `FocusTargetModifierNode(focusability, onFocusChange)`): `onFocusChange` is told its state before and after each change.
-doc	graphics_context	CornerRadii	new	Each corner its own.
-doc	host	KompozHost	new	A host composing `content`, headless until given callbacks; its viewport 0 by 0 until set.
-doc	idle	IdleScope	new	A scope whose time ends at `deadline`.
-doc	infinite_animation_policy	InfiniteAnimationPolicy	new	A policy: given the block, the future that runs it (or doesn't).
-doc	input::hit_test	DpTouchBoundsExpansion	new	Start and end that follow the layout direction.
-doc	input::hit_test	TouchBoundsExpansion	new	Start and end that follow the layout direction.
-doc	input::key	KeyEvent	new	An event of `key`, its character the one it types on a US keyboard (what a platform without its own characters, and tests, send).
-doc	input::pointer	PointerEvent	new	An event of `changes`, its type worked out from them (Compose's `PointerEvent(changes)`): Release if one changed to up, Press if one changed to down, Move otherwise.
-doc	input::pointer	PointerInputChange	new	A change of its own (consumed with no other), pressure 1, a touch (Compose's constructor).
-doc	input::suspending	SuspendingPointerInputModifierNode	new	A node running `block` (Compose's `SuspendingPointerInputModifierNode { … }`).
-doc	input::velocity	VelocityTracker1D	new	A tracker of positions, or with `isDataDifferential` of the changes between them, by the impulse strategy (Compose's public `VelocityTracker1D(isDataDifferential)`; its 2D tracker fits each axis by Lsq2).
-doc	layout::layer	GraphicsLayerScope	new	A scope for a layer of `size`, its properties at their defaults.
-doc	layout::layer	LayerOutsets	new	Each side its own. Panics, as Compose throws, for a negative one.
-doc	layout::measure	MeasureResult	new	Panics on a size Compose can't represent (each side within 0..=16777215).
 doc	layout::measure	PlacementScope	new	A scope of a parent `parentWidth` wide laid out `parentLayoutDirection` (for placing outside a layout: tests, a host's root).
 doc	layout::pinnable	PinnedHandle	new	A pin whose release calls `release`.
-doc	layout::ruler	RectRulers	new	Four rulers of its own (Compose's `RectRulers()`).
 doc	layout::subcompose	SubcomposeLayoutState	new	A state keeping the slots `slotReusePolicy` says for reuse (Compose's `SubcomposeLayoutState(policy)`).
-doc	media_query	UiMediaScope	new	One of a window 0 by 0, no pointer, no keyboard.
-doc	modifier::local	ModifierLocal	new	A local whose value is `defaultFactory`'s where nothing provides it (Compose's `modifierLocalOf`).
-doc	modifier::node	DelegatableNode	new	`node`, in no chain yet.
-param	node	, in no chain yet
-doc	modifier::node_base	ModifierNodeImpl	new	A node's base part, not attached yet (Kotlin's `Modifier.Node()` constructor).
-doc	motion_duration_scale	MotionDurationScale	new	A fixed scale (Compose's objects overriding `scaleFactor` with a constant).
-doc	node::layout_node	LayoutNode	new	A node with no children, no modifier and a policy measuring nothing.
-doc	permissions	FakePermissions	new	Nothing granted yet, every request granted.
-doc	platform	SoftwareKeyboardController	new	One showing and hiding through `service`'s sessions.
-doc	platform	SystemInsetsHolder	new	One holding `insets`.
-doc	platform_text_input	PlatformTextInputSession	new	One starting input methods with `start`.
-doc	platform_text_layout	PlatformTextLayout	new	The layout of `text`, shown as `textLayoutResult` lays out what `offsetMapping` maps it to, the layout's coordinates taken to the window's by `transform`; what shows of it and the field's box (`inner_text_field_ bounds`, `decorationBoxBounds`) in the window's coordinates already.
-doc	semantics::configuration	SemanticsPropertyKey	new	A key telling accessibility nothing, merged by its default policy: the parent's value if it has one, else the child's (Compose's public constructor).
-doc	semantics::properties	ContentType	new	A content type of the platform's hints given.
-doc	semantics::properties	ProgressBarRangeInfo	new	`current` in `range` with `steps` steps; panics if `current` is NaN, as Compose's.
-doc	text_input	TextInputService	new	One telling `platform`'s callbacks.
-doc	window::application	ApplicationScope	new	A scope whose `exitApplication` runs `exit` (the platform's app core's).
-doc	window::application	WindowRequest	new	A request with `properties` and `state`, its content `content`, the locals `locals` (a test's, or a platform's own window made from code).
 doc	window::fullscreen	WindowFullscreen	new	The full screen of the window whose state is `state` (its placement: what the app core gives the platform's window); `supported`: whether a window follows it.
 param	supported	: whether a window follows it
 doc	host	KompozHost	new_window	A host for a window of the app's own (a `Window`'s): composing `content` with `parentLocals` (the locals where its `Window` is composed, read live) provided under the host's own root locals (its density, focus, lifecycle and the like are its own; the theme and the app's locals the caller's). Its dispatcher isn't Kotlin's Dispatchers.Main (the app's host's is), nor is its waker the snapshots' global write observer (all of an app's windows share one loop: the app's wakes it).

@@ -9,12 +9,14 @@ doc	overlay	TextSource	Dynamic	The text at each frame's presentation time (µs);
 doc	geometry	Presentation	LAYOUT_SCALE_TO_FIT	Media3's `Presentation.LAYOUT_SCALE_TO_FIT`.
 doc	geometry	Presentation	LAYOUT_SCALE_TO_FIT_WITH_CROP	Media3's `Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP`.
 doc	geometry	Presentation	LAYOUT_STRETCH_TO_FIT	Media3's `Presentation.LAYOUT_STRETCH_TO_FIT`.
+doc	geometry	MatrixTransformation	new	The frame's size kept, `matrix` at each time.
 doc	geometry	Presentation	create_for_aspect_ratio	The frame made `aspectRatio` (width / height) wide, fitted by `layout`, as big as it was otherwise.
 doc	geometry	Presentation	create_for_height	The frame `height` px high, its width in proportion.
 doc	geometry	Presentation	create_for_short_side	The frame's shorter side `shortSide` px, the other in proportion.
 doc	geometry	Presentation	create_for_width_and_height	The frame `width` × `height` px, fitted by `layout`.
 doc	color	RgbFilter	create_grayscale_filter	Each pixel its BT.709 luma.
 doc	color	RgbFilter	create_inverted_filter	Each value 1 − itself.
+doc	color	RgbMatrix	new	A matrix of an app's own (column-major).
 doc	geometry	PresentationLayout	ScaleToFit	All of the frame shown, black bars where it doesn't fill (Media3's `LAYOUT_SCALE_TO_FIT`).
 doc	geometry	PresentationLayout	ScaleToFitWithCrop	Filling the size, what goes past it cut (`LAYOUT_SCALE_TO_FIT_WITH_CROP`).
 doc	color	SingleColorLut	create_from_cube	From a cube of ARGB colours indexed `[red][green][blue]` (as Media3 takes it), each side as long.
@@ -39,8 +41,6 @@ doc	geometry	Affine	invert	Its inverse (the identity for a transform that has no
 doc	geometry	FramePlan	is_axis_aligned	Whether every step only scales and moves (no turn, no cut past a later frame): the input drawn once into the output's frame, no clip but the output's.
 doc		VideoEffects	look	The colour effects as one look (none: none, and HDR kept).
 doc	color		look_size	The size of a look's table: 33³, or a LUT's own where it is finer (at most 65).
-doc	color	RgbMatrix	new	A matrix of an app's own (column-major).
-doc	geometry	MatrixTransformation	new	The frame's size kept, `matrix` at each time.
 doc	geometry	FramePlan	output_size	The output's size (px).
 doc	overlay	StaticOverlaySettings	overlay_frame_anchor	The overlay's point that goes there (its own normalized device coordinates).
 doc	geometry		pixels_to_ndc	The transform from a `w` × `h` frame's pixels (y down) to its normalized device coordinates (−1..1, y up), what Media3's matrices act on.

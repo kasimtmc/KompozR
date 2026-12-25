@@ -8,7 +8,11 @@ item	DefaultZoomFactor	DefaultZoomFactor	Constant	spec	ShortcutEvent		None	f32
 item	Disabled	Disabled	Function	spec	HardwareShortcutsSpec		None	HardwareShortcutsSpec	
 item	Disabled	Disabled	Variant	spec	OverzoomEffect		None	OverzoomEffect	
 item	DoubleClickToZoomListener	DoubleClickToZoomListener	Value	spec			None	DoubleClickToZoomListener	
+item	DoubleClickToZoomListener	new	Function	spec	DoubleClickToZoomListener		None	DoubleClickToZoomListener	
+param	on_double_click	onDoubleClick	impl Fn(ZoomableState, Offset) -> F + 'static	none		0	Fn	2	ZoomableState	Offset	()		1	0
 item	Down	Down	Variant	spec	PanDirection		None	PanDirection	
+item	DynamicZoomSpec	new	Function	spec	DynamicZoomSpec		None	DynamicZoomSpec	
+param	compute	compute	impl Fn(&DynamicZoomSpecInputs) -> ZoomSpec + 'static	none		0	Fn	1	&DynamicZoomSpecInputs	ZoomSpec		0	0
 item	DynamicZoomSpec.fixed	fixed	Function	spec	DynamicZoomSpec		None	DynamicZoomSpec	
 param	zoom_spec	zoomSpec	ZoomSpec	none		0
 item	DynamicZoomSpec.recommend	recommend	Function	spec	DynamicZoomSpec		None	DynamicZoomSpec	
@@ -50,6 +54,8 @@ item	ZoomSpec	new	Function	spec	ZoomSpec		None	ZoomSpec
 param	maximum	maximum	ZoomLimit	kotlin	ZoomLimit(2f)	0
 param	minimum	minimum	Option<ZoomLimit>	kotlin	ZoomLimit(1f)	0
 item	ZoomableContentLocation	ZoomableContentLocation	Value	spec			None	ZoomableContentLocation	
+item	ZoomableContentLocation	new	Function	spec	ZoomableContentLocation		None	ZoomableContentLocation	
+param	location	location	impl Fn(Size, LayoutDirection) -> Rect + 'static	none		0	Fn	2	Size	LayoutDirection	Rect		0	0
 item	autoApplyTransformations	auto_apply_transformations	Method	state	ZoomableState		Ref	bool	NAMED
 field	centroid	centroid	spec	ZoomableContentTransformation	Option<Offset>
 item	compute	compute	Method	spec	DynamicZoomSpec		Ref	ZoomSpec	
@@ -74,12 +80,6 @@ param	layout_size	layoutSize	Size	none		0
 param	direction	direction	LayoutDirection	none		0
 field	maximum	maximum	spec	ZoomSpec	ZoomLimit
 field	minimum	minimum	spec	ZoomSpec	ZoomLimit
-item	new	new	Function	spec	DoubleClickToZoomListener		None	DoubleClickToZoomListener	
-param	on_double_click	onDoubleClick	impl Fn(ZoomableState, Offset) -> F + 'static	none		0	Fn	2	ZoomableState	Offset	()		1	0
-item	new	new	Function	spec	DynamicZoomSpec		None	DynamicZoomSpec	
-param	compute	compute	impl Fn(&DynamicZoomSpecInputs) -> ZoomSpec + 'static	none		0	Fn	1	&DynamicZoomSpecInputs	ZoomSpec		0	0
-item	new	new	Function	spec	ZoomableContentLocation		None	ZoomableContentLocation	
-param	location	location	impl Fn(Size, LayoutDirection) -> Rect + 'static	none		0	Fn	2	Size	LayoutDirection	Rect		0	0
 field	offset	offset	spec	ZoomableContentTransformation	Offset
 item	onDoubleClick	on_double_click	Method	spec	DoubleClickToZoomListener		Ref	Pin<Box<dyn Future<Output = ()>>>	SUSPEND
 param	state	state	ZoomableState	none		0

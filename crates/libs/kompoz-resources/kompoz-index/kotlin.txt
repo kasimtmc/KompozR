@@ -20,6 +20,8 @@ param	variation_settings	variationSettings	Option<FontVariationSettings>	rust	No
 item	FontResource	FontResource	Variant	ids	ResourceOfId		None	ResourceOfId	REACHABLE
 param	0	0	FontResource	none		0
 item	Hdpi	Hdpi	Variant	qualifier	DensityQualifier		None	DensityQualifier	REACHABLE
+item	KompozEnvironment	new	Function	environment	KompozEnvironment		None	KompozEnvironment	REACHABLE
+param	remember_environment	rememberEnvironment	impl Fn() -> ResourceEnvironment + 'static	none		0	Fn	0	ResourceEnvironment		0	0
 item	LIGHT	Light	Variant	qualifier	ThemeQualifier		None	ThemeQualifier	REACHABLE
 item	Language	Language	Variant	qualifier	Qualifier		None	Qualifier	REACHABLE
 param	0	0	LanguageQualifier	none		0
@@ -36,10 +38,15 @@ item	Missing	Missing	Variant	image	ImageResourceError		None	ImageResourceError	R
 param	0	0	MissingResourceException	none		0
 item	Missing	Missing	Variant	strings	StringResourceError		None	StringResourceError	REACHABLE
 param	0	0	MissingResourceException	none		0
+item	MissingResourceException	new	Function	reader	MissingResourceException		None	MissingResourceException	REACHABLE
+param	path	path	impl Into<String>	none		0
 item	NoQuantity	NoQuantity	Variant	strings	StringResourceError		None	StringResourceError	REACHABLE
 param	0	0	String	none		0
 item	One	One	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
 item	Other	Other	Variant	plural	PluralCategory		None	PluralCategory	REACHABLE
+item	PluralRule	new	Function	plural	PluralRule		None	Result<PluralRule, PluralRuleParseException>	REACHABLE
+param	category	category	PluralCategory	none		0
+param	condition	condition	&str	none		0
 item	PluralStringResource	PluralStringResource	Variant	ids	ResourceOfId		None	ResourceOfId	REACHABLE
 param	0	0	PluralStringResource	none		0
 item	Region	Region	Variant	qualifier	Qualifier		None	Qualifier	REACHABLE
@@ -56,6 +63,8 @@ param	qualifiers	qualifiers	Vec<Qualifier>	none		0
 param	path	path	impl Into<String>	none		0
 param	offset	offset	i64	none		0
 param	size	size	i64	none		0
+item	ResourceReaderRef	new	Function	reader	ResourceReaderRef		None	ResourceReaderRef	REACHABLE
+param	reader	reader	impl ResourceReader + 'static	none		0
 item	Selection	Selection	Variant	font	FontResourceError		None	FontResourceError	REACHABLE
 param	0	0	ResourceSelectionError	none		0
 item	Selection	Selection	Variant	image	ImageResourceError		None	ImageResourceError	REACHABLE
@@ -211,15 +220,6 @@ field	name	name	vector::xmldom	Attribute	String
 field	namespaceUri	namespace_uri	vector::xmldom	Attribute	String
 field	namespaceUri	namespace_uri	vector::xmldom	Element	String
 field	namespaces	namespaces	vector::xmldom	Element	Vec<(String, String)>
-item	new	new	Function	environment	KompozEnvironment		None	KompozEnvironment	REACHABLE
-param	remember_environment	rememberEnvironment	impl Fn() -> ResourceEnvironment + 'static	none		0	Fn	0	ResourceEnvironment		0	0
-item	new	new	Function	plural	PluralRule		None	Result<PluralRule, PluralRuleParseException>	REACHABLE
-param	category	category	PluralCategory	none		0
-param	condition	condition	&str	none		0
-item	new	new	Function	reader	MissingResourceException		None	MissingResourceException	REACHABLE
-param	path	path	impl Into<String>	none		0
-item	new	new	Function	reader	ResourceReaderRef		None	ResourceReaderRef	REACHABLE
-param	reader	reader	impl ResourceReader + 'static	none		0
 field	nodeName	node_name	vector::xmldom	Element	String
 item	nodeName	node_name	Method	vector::xmldom	Node		Ref	&str	REACHABLE
 item	of	of	Function	environment	ResourceEnvironment		None	ResourceEnvironment	REACHABLE

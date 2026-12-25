@@ -2,6 +2,7 @@ kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_coil's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_coil
+doc	animated	AnimatedImagePainter	new	`image`'s animation played `repeatCount` times more after the first (-1: forever; none: as its file says), `onStart` and `onEnd` called as it starts and as it has ended; none for a bitmap without one.
 doc	compose		AsyncImage	An image loaded from `model` by the platform's singleton loader and painted (coil-compose's `AsyncImage(model, contentDescription, modifier, placeholder, error, fallback, onLoading, onSuccess, onError, alignment, contentScale, alpha, colorFilter, filterQuality, clipToBounds)`): the placeholder painter while it loads, the error one if it fails, the fallback for no data.
 default	fallback	error
 default	alpha	DefaultAlpha
@@ -63,7 +64,6 @@ doc	request	ImageRequest	max_bitmap_size	The most the image is decoded to each w
 doc	request	ImageRequestBuilder	max_bitmap_size	The most the image is decoded to each way (Coil's `maxBitmapSize(size)`; by default the loader's, 4096 x 4096): a bigger one is decoded smaller to fit it, whatever size is asked for. `Size.ORIGINAL` (or an undefined side): no limit that way — a photo at its full size (BitmapFactory's `inSampleSize = 1`), to edit or save; a bitmap bigger than the GPU's textures is still drawn (in tiles).
 doc	request	ImageRequest	memory_cache_key	What the image is kept by in the memory cache (none: its data; see `ImageRequestBuilder.memoryCacheKey`).
 doc	request	ImageRequestBuilder	memory_cache_key	What the image is kept by in the memory cache, in place of its data (Coil's `memoryCacheKey(key)`): requests of one key share an image, whatever they load, and a file isn't looked at for changes: another key for another version of it. (Without one, a local file changed since its image was cached is loaded again.) How the image is decoded (its EXIF orientation, `maxBitmapSize` and the like) still keeps images apart. None: by its data.
-doc	animated	AnimatedImagePainter	new	`image`'s animation played `repeatCount` times more after the first (-1: forever; none: as its file says), `onStart` and `onEnd` called as it starts and as it has ended; none for a bitmap without one.
 doc	request	ImageRequest	new_builder	A builder of the same request (Coil's `newBuilder()`).
 doc	request	ImageRequestBuilder	on_animation_end	Called once an animated picture has been played as many times as it is (coil-gif's `onAnimationEnd`); not where it goes before that.
 doc	request	ImageRequestBuilder	on_animation_start	Called as an animated picture starts playing: as it is first drawn (coil-gif's `onAnimationStart`).

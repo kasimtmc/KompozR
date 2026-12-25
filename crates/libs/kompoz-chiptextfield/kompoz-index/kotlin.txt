@@ -26,6 +26,8 @@ param	content_padding	contentPadding	Option<PaddingValues>	rust	None	0
 param	decoration_box	decorationBox	Option<Rc<dyn Fn(&dyn Fn())>>	rust	None	0	Fn	1	&dyn Fn()	()		0	0
 item	Chip	Chip	Function				None	ChipImpl	REACHABLE
 param	text	text	impl Into<String>	none		0
+item	ChipImpl	new	Function		ChipImpl		None	ChipImpl	REACHABLE
+param	text	text	impl Into<String>	none		0
 item	ChipTextField	ChipTextField	Function	field			None	()	KOMPOZABLE|NAMED
 param	state	state	ChipTextFieldState<T>	none		0
 param	on_submit	onSubmit	impl Fn(String) -> Option<T> + 'static	none		0	Fn	1	String	Option<T>		0	0
@@ -121,8 +123,6 @@ field	focusedBorderWidth	focused_border_width		ChipStyle	Dp
 item	focusedChipIndex	focused_chip_index	Method		ChipTextFieldState		Ref	i32	REACHABLE
 field	focusedTextColor	focused_text_color		ChipStyle	Color
 item	isTextFieldFocused	is_text_field_focused	Method		ChipTextFieldState		Ref	bool	REACHABLE
-item	new	new	Function		ChipImpl		None	ChipImpl	REACHABLE
-param	text	text	impl Into<String>	none		0
 item	ptrEq	ptr_eq	Method		ChipImpl		Ref	bool	REACHABLE
 param	other	other	&ChipImpl	none		0
 item	rememberChipTextFieldState	remember_chip_text_field_state	Function				None	ChipTextFieldState<T>	KOMPOZABLE|NAMED|REACHABLE

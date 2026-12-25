@@ -10,6 +10,9 @@ item	Envelope	Envelope	Variant	android	Effect		None	Effect
 param	initial_sharpness	initialSharpness	f32	none		0
 param	points	points	Vec<(f32, f32, i32)>	none		0
 item	Error	Error	Variant		HapticEffect		None	HapticEffect	REACHABLE
+item	FeedbackdHaptics	new	Function	linux	FeedbackdHaptics		None	FeedbackdHaptics	REACHABLE
+param	address	address	Option<String>	none		0
+param	app_id	appId	String	none		0
 item	HAPTIC_MAX_CONTINUOUS_MILLIS	HAPTIC_MAX_CONTINUOUS_MILLIS	Value				None	i32	REACHABLE
 item	HAPTIC_TRANSIENT_MILLIS	HAPTIC_TRANSIENT_MILLIS	Value				None	i32	REACHABLE
 item	HapticContinuous	HapticContinuous	Function				None	HapticEvent	NAMED|REACHABLE
@@ -28,6 +31,8 @@ item	HapticPattern	HapticPattern	Function				None	HapticPattern	NAMED|REACHABLE
 param	events	events	Vec<HapticEvent>	none		0
 param	curves	curves	Vec<HapticParameterCurve>	rust	Vec::new()	0
 param	duration_millis	durationMillis	Option<i32>	rust	None	0
+item	HapticStretch	new	Function		HapticStretch		None	HapticStretch	REACHABLE
+param	pattern	pattern	HapticPattern	none		0
 item	HapticTransient	HapticTransient	Function				None	HapticEvent	NAMED|REACHABLE
 param	time_millis	timeMillis	i32	rust	0	0
 param	intensity	intensity	f32	rust	1.0	0
@@ -104,11 +109,6 @@ field	maxMillis	max_millis	android	Envelope	i32
 field	maxPointMillis	max_point_millis	android	Envelope	i32
 field	maxSize	max_size	android	Envelope	i32
 field	minPointMillis	min_point_millis	android	Envelope	i32
-item	new	new	Function		HapticStretch		None	HapticStretch	REACHABLE
-param	pattern	pattern	HapticPattern	none		0
-item	new	new	Function	linux	FeedbackdHaptics		None	FeedbackdHaptics	REACHABLE
-param	address	address	Option<String>	none		0
-param	app_id	appId	String	none		0
 item	notPlayed	not_played	Method			PlatformHaptics	Ref	()	REACHABLE
 item	parameter	parameter	Property		HapticParameterCurve		Ref	HapticParameter	REACHABLE
 item	pattern	pattern	Method		HapticEffect		Ref	HapticPattern	REACHABLE

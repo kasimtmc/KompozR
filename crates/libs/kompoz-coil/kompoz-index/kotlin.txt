@@ -2,6 +2,12 @@ kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_coil's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_coil
+item	AnimatedImagePainter	new	Function	animated	AnimatedImagePainter		None	Option<AnimatedImagePainter>	REACHABLE
+param	image	image	&ImageBitmap	none		0
+param	filter_quality	filterQuality	FilterQuality	none		0
+param	repeat_count	repeatCount	Option<i32>	none		0
+param	on_start	onStart	AnimationListener	none		0
+param	on_end	onEnd	AnimationListener	none		0
 item	AsyncImage	AsyncImage	Function	compose			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	model	model	impl Into<ImageRequest>	none		0
 param	content_description	contentDescription	Option<String>	none		0
@@ -37,8 +43,19 @@ item	Builder	Builder	Function	request	ImageRequest		None	ImageRequestBuilder	REA
 param	context	context	&PlatformContext	none		0
 item	Bytes	Bytes	Variant	request	ImageData		None	ImageData	REACHABLE
 param	0	0	Arc<[u8]>	none		0
+item	CoilSize	new	Function	request	CoilSize		None	CoilSize	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
 item	Constraints	Constraints	Variant	request	SizeResolver		None	SizeResolver	REACHABLE
 param	0	0	Rc<ConstraintsSizeResolver>	none		0
+item	CrossfadePainter	new	Function	compose	CrossfadePainter		None	CrossfadePainter	REACHABLE
+param	start	start	Option<Rc<dyn Painter>>	none		0
+param	end	end	Option<Rc<dyn Painter>>	none		0
+param	content_scale	contentScale	ContentScale	none		0
+param	duration_millis	durationMillis	i32	none		0
+param	fade_start	fadeStart	bool	none		0
+param	prefer_exact_intrinsic_size	preferExactIntrinsicSize	bool	none		0
+param	prefer_end_first_intrinsic_size	preferEndFirstIntrinsicSize	bool	none		0
 item	DISK	Disk	Variant	request	DataSource		None	DataSource	REACHABLE
 item	ENCODED_LOOP_COUNT	ENCODED_LOOP_COUNT	Constant	request	ImageRequest		None	i32	REACHABLE
 item	EXACT	Exact	Variant	request	Precision		None	Precision	REACHABLE
@@ -51,6 +68,8 @@ item	FILL	Fill	Variant	request	Scale		None	Scale	REACHABLE
 item	FIT	Fit	Variant	request	Scale		None	Scale	REACHABLE
 item	IGNORE	IGNORE	Constant	request	ExifOrientationStrategy		None	ExifOrientationStrategy	REACHABLE
 item	INEXACT	Inexact	Variant	request	Precision		None	Precision	REACHABLE
+item	Image	new	Function	request	Image		None	Image	REACHABLE
+param	bitmap	bitmap	ImageBitmap	none		0
 item	LoadFailed	LoadFailed	Variant	request	ImageError		None	ImageError	REACHABLE
 param	0	0	String	none		0
 item	Loading	Loading	Variant	compose	AsyncImagePainterState		None	AsyncImagePainterState	REACHABLE
@@ -200,25 +219,6 @@ param	size	size	CoilSize	none		0
 field	memoryCacheKey	memory_cache_key	request	ImageRequest	Option<String>
 item	memoryCacheKey	memory_cache_key	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	key	key	impl MemoryCacheKey	none		0
-item	new	new	Function	animated	AnimatedImagePainter		None	Option<AnimatedImagePainter>	REACHABLE
-param	image	image	&ImageBitmap	none		0
-param	filter_quality	filterQuality	FilterQuality	none		0
-param	repeat_count	repeatCount	Option<i32>	none		0
-param	on_start	onStart	AnimationListener	none		0
-param	on_end	onEnd	AnimationListener	none		0
-item	new	new	Function	compose	CrossfadePainter		None	CrossfadePainter	REACHABLE
-param	start	start	Option<Rc<dyn Painter>>	none		0
-param	end	end	Option<Rc<dyn Painter>>	none		0
-param	content_scale	contentScale	ContentScale	none		0
-param	duration_millis	durationMillis	i32	none		0
-param	fade_start	fadeStart	bool	none		0
-param	prefer_exact_intrinsic_size	preferExactIntrinsicSize	bool	none		0
-param	prefer_end_first_intrinsic_size	preferEndFirstIntrinsicSize	bool	none		0
-item	new	new	Function	request	CoilSize		None	CoilSize	REACHABLE
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-item	new	new	Function	request	Image		None	Image	REACHABLE
-param	bitmap	bitmap	ImageBitmap	none		0
 item	newBuilder	new_builder	Method	request	ImageRequest		Ref	ImageRequestBuilder	REACHABLE
 field	onAnimationEnd	on_animation_end	request	ImageRequest	AnimationListener
 item	onAnimationEnd	on_animation_end	Method	request	ImageRequestBuilder		Value	Self	REACHABLE

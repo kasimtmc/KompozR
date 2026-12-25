@@ -7,10 +7,16 @@ item	BUFFERED	BUFFERED	Constant	channel	Channel		None	usize
 item	Channel	Channel	Function	channel			None	Channel<T>	TURBOFISH
 param	capacity	capacity	usize	kotlin	Channel.RENDEZVOUS	0
 param	on_buffer_overflow	onBufferOverflow	BufferOverflow	kotlin	BufferOverflow.SUSPEND	0
+item	CoroutineContext	new	Function	context	CoroutineContext		None	CoroutineContext	
+item	CoroutineScope	new	Function	executor	CoroutineScope		None	CoroutineScope	
+param	dispatcher	dispatcher	&Dispatcher	none		0
 item	DEFAULT	DEFAULT	Variant	executor	CoroutineStart		None	CoroutineStart	
 item	DROP_LATEST	DropLatest	Variant	channel	BufferOverflow		None	BufferOverflow	
 item	DROP_OLDEST	DropOldest	Variant	channel	BufferOverflow		None	BufferOverflow	
 item	Default	Default	Constant	background	Dispatchers		None	BackgroundDispatcher	
+item	DispatchGate	new	Function	context	DispatchGate		None	DispatchGate	
+param	may_run	mayRun	impl Fn(&std::task::Waker) -> bool + 'static	none		0	Fn	1	&std::task::Waker	bool		0	0
+item	Dispatcher	new	Function	executor	Dispatcher		None	Dispatcher	
 item	Eagerly	Eagerly	Variant	hot	SharingStarted		None	SharingStarted	
 item	IO	IO	Constant	background	Dispatchers		None	BackgroundDispatcher	
 item	LAZY	LAZY	Variant	executor	CoroutineStart		None	CoroutineStart	
@@ -180,12 +186,6 @@ item	nanos	nanos	Method	time		DelayTime	Value	i64
 item	new	new	Function	channel	Channel		None	Self	
 param	capacity	capacity	usize	none		0
 param	overflow	overflow	BufferOverflow	none		0
-item	new	new	Function	context	CoroutineContext		None	CoroutineContext	
-item	new	new	Function	context	DispatchGate		None	DispatchGate	
-param	may_run	mayRun	impl Fn(&std::task::Waker) -> bool + 'static	none		0	Fn	1	&std::task::Waker	bool		0	0
-item	new	new	Function	executor	CoroutineScope		None	CoroutineScope	
-param	dispatcher	dispatcher	&Dispatcher	none		0
-item	new	new	Function	executor	Dispatcher		None	Dispatcher	
 item	new	new	Function	sync	Mutex		None	Mutex	REACHABLE
 param	locked	locked	bool	none		0
 item	newSupervisor	new_supervisor	Function	executor	CoroutineScope		None	CoroutineScope	

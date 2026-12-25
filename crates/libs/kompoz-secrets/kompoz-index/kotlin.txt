@@ -6,9 +6,11 @@ item	InvalidKey	InvalidKey	Variant		SecretStoreError		None	SecretStoreError	REAC
 param	0	0	String	none		0
 item	Locked	Locked	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
 item	MAX_SIZE	MAX_SIZE	Value	windows			None	usize	
+item	MemorySecretBackend	new	Function		MemorySecretBackend		None	MemorySecretBackend	REACHABLE
 item	Platform	Platform	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
 param	0	0	String	none		0
 item	SCHEMA	SCHEMA	Value	linux			None	&str	REACHABLE
+item	SecretCancel	new	Function		SecretCancel		None	SecretCancel	REACHABLE
 item	SecretStore	SecretStore	Function				None	SecretStore	NAMED|REACHABLE
 param	service	service	Option<String>	rust	None	0
 item	TooLarge	TooLarge	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
@@ -53,8 +55,6 @@ item	isUnavailable	is_unavailable	Method		SecretStoreError		Ref	bool	REACHABLE
 item	isUserCanceled	is_user_canceled	Method		SecretStoreError		Ref	bool	REACHABLE
 item	len	len	Method		MemorySecretBackend		Ref	usize	REACHABLE
 item	maxSize	max_size	Method			SecretBackend	Ref	Option<usize>	REACHABLE
-item	new	new	Function		MemorySecretBackend		None	MemorySecretBackend	REACHABLE
-item	new	new	Function		SecretCancel		None	SecretCancel	REACHABLE
 item	new	new	Function		SecretStore		None	SecretStore	REACHABLE
 item	onCancel	on_cancel	Method		SecretCancel		Ref	()	REACHABLE
 param	f	f	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0

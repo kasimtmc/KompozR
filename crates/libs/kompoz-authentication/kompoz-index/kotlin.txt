@@ -2,6 +2,9 @@ kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_authentication's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_authentication
+item	AuthenticationAnswer	new	Function		AuthenticationAnswer		None	AuthenticationAnswer<T>	REACHABLE
+param	otherwise	otherwise	T	none		0
+param	send	send	impl FnOnce(T) + Send + 'static	none		0	FnOnce	1	T	()		0	0
 item	AuthenticationRequest	AuthenticationRequest	Function				None	AuthenticationRequest	NAMED|REACHABLE
 param	title	title	impl Into<String>	none		0
 param	subtitle	subtitle	Option<String>	rust	None	0
@@ -87,9 +90,6 @@ item	isSucceeded	is_succeeded	Method		AuthenticationResult		Ref	bool	REACHABLE
 item	message	message	Method		AuthenticationRequest		Ref	String	REACHABLE
 item	message	message	Method		AuthenticationResultFailed		Ref	String	REACHABLE
 field	negativeButtonText	negative_button_text		AuthenticationRequest	Option<String>
-item	new	new	Function		AuthenticationAnswer		None	AuthenticationAnswer<T>	REACHABLE
-param	otherwise	otherwise	T	none		0
-param	send	send	impl FnOnce(T) + Send + 'static	none		0	FnOnce	1	T	()		0	0
 item	reason	reason	Method		AuthenticationResultFailed		Ref	AuthenticationFailure	REACHABLE
 item	resultOf	result_of	Function	android			None	AuthenticationResult	
 param	code	code	i32	none		0

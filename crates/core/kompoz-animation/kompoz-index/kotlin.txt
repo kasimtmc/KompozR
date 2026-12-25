@@ -228,7 +228,29 @@ item	FastForward	FastForward	Constant	spec	StartOffsetType		None	StartOffsetType
 item	FastOutLinearInEasing	FastOutLinearInEasing	Value	easing			None	CubicBezierEasing	
 item	FastOutSlowInEasing	FastOutSlowInEasing	Value	easing			None	CubicBezierEasing	
 item	Finished	Finished	Variant	animatable	AnimationEndReason		None	AnimationEndReason	
+item	FlingCalculator	new	Function	spline_decay	FlingCalculator		None	FlingCalculator	
+param	friction	friction	f32	none		0
+param	density	density	Density	none		0
+item	FloatExponentialDecaySpec	new	Function	decay	FloatExponentialDecaySpec		None	FloatExponentialDecaySpec	
+param	friction_multiplier	frictionMultiplier	f32	none		0
+param	abs_velocity_threshold	absVelocityThreshold	f32	none		0
+item	FloatSpringSpec	new	Function	float_spec	FloatSpringSpec		None	FloatSpringSpec	
+param	damping_ratio	dampingRatio	f32	none		0
+param	stiffness	stiffness	f32	none		0
+param	visibility_threshold	visibilityThreshold	f32	none		0
+item	FloatTweenSpec	new	Function	float_spec	FloatTweenSpec		None	FloatTweenSpec	
+param	duration	duration	i32	none		0
+param	delay	delay	i32	none		0
+param	easing	easing	Arc<dyn Easing>	none		0	Fn	1	f32	f32		0	0
+item	InfiniteRepeatableSpec	new	Function	spec	InfiniteRepeatableSpec		None	InfiniteRepeatableSpec<T>	
+param	animation	animation	impl DurationBasedAnimationSpec<T>	none		0
+param	repeat_mode	repeatMode	RepeatMode	none		0
+param	initial_start_offset	initialStartOffset	StartOffset	none		0
 item	KeepUntilTransitionsFinished	KeepUntilTransitionsFinished	Constant	enter_exit	ExitTransition		None	ExitTransition	
+item	KeyframesSpec	new	Function	spec	KeyframesSpec		None	KeyframesSpec<T>	
+param	config	config	KeyframesSpecConfig<T>	none		0
+item	KeyframesWithSplineSpec	new	Function	spec	KeyframesWithSplineSpec		None	KeyframesWithSplineSpec<T>	
+param	config	config	KeyframesWithSplineSpecConfig<T>	none		0
 item	Left	Left	Constant	animated_content	SlideDirection		None	SlideDirection	
 item	LinearEasing	LinearEasing	Value	easing			None	LinearEasing	
 item	LinearOutSlowInEasing	LinearOutSlowInEasing	Value	easing			None	CubicBezierEasing	
@@ -268,6 +290,11 @@ item	PostExit	PostExit	Variant	enter_exit	EnterExitState		None	EnterExitState
 item	PreEnter	PreEnter	Variant	enter_exit	EnterExitState		None	EnterExitState	
 item	PreventUserInput	PreventUserInput	Variant	mutator	MutatePriority		None	MutatePriority	
 item	RemeasureToBounds	RemeasureToBounds	Constant	shared_transition	ResizeMode		None	ResizeMode	
+item	RepeatableSpec	new	Function	spec	RepeatableSpec		None	RepeatableSpec<T>	
+param	iterations	iterations	i32	none		0
+param	animation	animation	impl DurationBasedAnimationSpec<T>	none		0
+param	repeat_mode	repeatMode	RepeatMode	none		0
+param	initial_start_offset	initialStartOffset	StartOffset	none		0
 item	Restart	Restart	Variant	spec	RepeatMode		None	RepeatMode	
 item	Reverse	Reverse	Variant	spec	RepeatMode		None	RepeatMode	
 item	Right	Right	Constant	animated_content	SlideDirection		None	SlideDirection	
@@ -300,6 +327,14 @@ param	content	content	impl Fn(&SharedTransitionScope, Modifier) + 'static	none		
 item	SizeTransform	SizeTransform	Function	animated_content			None	Rc<dyn SizeTransform>	NAMED
 param	clip	clip	bool	rust	true	0
 param	size_animation_spec	sizeAnimationSpec	impl Fn(IntSize, IntSize,) -> Arc<dyn FiniteAnimationSpec<IntSize>> + 'static	rust	default_size_animation_spec	0	Fn	2	IntSize	IntSize	Arc<dyn FiniteAnimationSpec<IntSize>>		0	0
+item	SnapSpec	new	Function	spec	SnapSpec		None	SnapSpec<T>	
+param	delay	delay	i32	none		0
+item	SplineBasedFloatDecayAnimationSpec	new	Function	spline_decay	SplineBasedFloatDecayAnimationSpec		None	SplineBasedFloatDecayAnimationSpec	
+param	density	density	Density	none		0
+item	SpringSpec	new	Function	spec	SpringSpec		None	SpringSpec<T>	
+param	damping_ratio	dampingRatio	f32	none		0
+param	stiffness	stiffness	f32	none		0
+param	visibility_threshold	visibilityThreshold	Option<T>	none		0
 item	Start	Start	Constant	animated_content	SlideDirection		None	SlideDirection	
 item	StartOffset	StartOffset	Function	spec			None	StartOffset	NAMED
 param	offset_millis	offsetMillis	i32	none		0
@@ -309,12 +344,47 @@ item	StiffnessLow	StiffnessLow	Constant	spring_simulation	Spring		None	f32
 item	StiffnessMedium	StiffnessMedium	Constant	spring_simulation	Spring		None	f32	
 item	StiffnessMediumLow	StiffnessMediumLow	Constant	spring_simulation	Spring		None	f32	
 item	StiffnessVeryLow	StiffnessVeryLow	Constant	spring_simulation	Spring		None	f32	
+item	TargetBasedAnimation	new	Function	animation	TargetBasedAnimation		None	TargetBasedAnimation<T, V>	
+param	animation_spec	animationSpec	&(impl AnimationSpec<T> + ?Sized)	none		0
+param	type_converter	typeConverter	TwoWayConverter<T, V>	none		0
+param	initial_value	initialValue	T	none		0
+param	target_value	targetValue	T	none		0
+param	initial_velocity_vector	initialVelocityVector	Option<V>	none		0
+item	TweenSpec	new	Function	spec	TweenSpec		None	TweenSpec<T>	
+param	duration_millis	durationMillis	i32	none		0
+param	delay	delay	i32	none		0
+param	easing	easing	impl Easing	none		0	Fn	1	f32	f32		0	0
 item	TwoWayConverter	TwoWayConverter	Function	converter			None	TwoWayConverter<T, V>	
 param	convert_to_vector	convertToVector	impl Fn(T) -> V + Send + Sync + 'static	none		0	Fn	1	T	V		0	0
 param	convert_from_vector	convertFromVector	impl Fn(V) -> T + Send + Sync + 'static	none		0	Fn	1	V	T		0	0
 item	UnspecifiedTime	UnspecifiedTime	Constant	spec	AnimationConstants		None	i64	
 item	Up	Up	Constant	animated_content	SlideDirection		None	SlideDirection	
 item	UserInput	UserInput	Variant	mutator	MutatePriority		None	MutatePriority	
+item	VectorizedFloatAnimationSpec	new	Function	vectorized	VectorizedFloatAnimationSpec		None	VectorizedFloatAnimationSpec<V>	
+param	anim	anim	Arc<dyn FloatAnimationSpec>	none		0
+item	VectorizedInfiniteRepeatableSpec	new	Function	vectorized	VectorizedInfiniteRepeatableSpec		None	Self	
+param	animation	animation	Box<dyn VectorizedDurationBasedAnimationSpec<V>>	none		0
+param	repeat_mode	repeatMode	RepeatMode	none		0
+param	initial_start_offset	initialStartOffset	StartOffset	none		0
+item	VectorizedKeyframesSpec	new	Function	vectorized	VectorizedKeyframesSpec		None	Self	
+param	keyframes	keyframes	HashMap<i32, (V, Arc<dyn Easing>)>	none		0
+param	duration_millis	durationMillis	i32	none		0
+param	delay_millis	delayMillis	i32	none		0
+item	VectorizedRepeatableSpec	new	Function	vectorized	VectorizedRepeatableSpec		None	Self	
+param	iterations	iterations	i32	none		0
+param	animation	animation	Box<dyn VectorizedDurationBasedAnimationSpec<V>>	none		0
+param	repeat_mode	repeatMode	RepeatMode	none		0
+param	initial_start_offset	initialStartOffset	StartOffset	none		0
+item	VectorizedSnapSpec	new	Function	vectorized	VectorizedSnapSpec		None	VectorizedSnapSpec<V>	
+param	delay_millis	delayMillis	i32	none		0
+item	VectorizedSpringSpec	new	Function	vectorized	VectorizedSpringSpec		None	VectorizedSpringSpec<V>	
+param	damping_ratio	dampingRatio	f32	none		0
+param	stiffness	stiffness	f32	none		0
+param	visibility_threshold	visibilityThreshold	Option<V>	none		0
+item	VectorizedTweenSpec	new	Function	vectorized	VectorizedTweenSpec		None	VectorizedTweenSpec<V>	
+param	duration_millis	durationMillis	i32	none		0
+param	delay_millis	delayMillis	i32	none		0
+param	easing	easing	Arc<dyn Easing>	none		0	Fn	1	f32	f32		0	0
 item	Visible	Visible	Variant	enter_exit	EnterExitState		None	EnterExitState	
 item	absVelocityThreshold	abs_velocity_threshold	Method	decay		FloatDecayAnimationSpec	Ref	f32	
 item	absVelocityThreshold	abs_velocity_threshold	Method	decay		VectorizedDecayAnimationSpec	Ref	f32	
@@ -878,64 +948,19 @@ param	animation_spec	animationSpec	&(impl DecayAnimationSpec<T> + ?Sized)	none		
 param	type_converter	typeConverter	TwoWayConverter<T, V>	none		0
 param	initial_value	initialValue	T	none		0
 param	initial_velocity_vector	initialVelocityVector	V	none		0
-item	new	new	Function	animation	TargetBasedAnimation		None	TargetBasedAnimation<T, V>	
-param	animation_spec	animationSpec	&(impl AnimationSpec<T> + ?Sized)	none		0
-param	type_converter	typeConverter	TwoWayConverter<T, V>	none		0
-param	initial_value	initialValue	T	none		0
-param	target_value	targetValue	T	none		0
-param	initial_velocity_vector	initialVelocityVector	Option<V>	none		0
 item	new	new	Function	converter	TwoWayConverter		None	TwoWayConverter<T, V>	CONST
 param	convert_to_vector	convertToVector	fn(T) -> V	none		0	Fn	1	T	V		0	0
 param	convert_from_vector	convertFromVector	fn(V) -> T	none		0	Fn	1	V	T		0	0
-item	new	new	Function	decay	FloatExponentialDecaySpec		None	FloatExponentialDecaySpec	
-param	friction_multiplier	frictionMultiplier	f32	none		0
-param	abs_velocity_threshold	absVelocityThreshold	f32	none		0
 item	new	new	Function	deferred_target	DeferredTargetAnimation		None	DeferredTargetAnimation<T, V>	
 param	vector_converter	vectorConverter	TwoWayConverter<T, V>	none		0
-item	new	new	Function	float_spec	FloatSpringSpec		None	FloatSpringSpec	
-param	damping_ratio	dampingRatio	f32	none		0
-param	stiffness	stiffness	f32	none		0
-param	visibility_threshold	visibilityThreshold	f32	none		0
-item	new	new	Function	float_spec	FloatTweenSpec		None	FloatTweenSpec	
-param	duration	duration	i32	none		0
-param	delay	delay	i32	none		0
-param	easing	easing	Arc<dyn Easing>	none		0	Fn	1	f32	f32		0	0
 item	new	new	Function	mutator	MutatorMutex		None	MutatorMutex	
 item	new	new	Function	seekable	SeekableTransitionState		None	SeekableTransitionState<S>	
 param	initial_state	initialState	S	none		0
-item	new	new	Function	spec	InfiniteRepeatableSpec		None	InfiniteRepeatableSpec<T>	
-param	animation	animation	impl DurationBasedAnimationSpec<T>	none		0
-param	repeat_mode	repeatMode	RepeatMode	none		0
-param	initial_start_offset	initialStartOffset	StartOffset	none		0
-item	new	new	Function	spec	KeyframesSpec		None	KeyframesSpec<T>	
-param	config	config	KeyframesSpecConfig<T>	none		0
 item	new	new	Function	spec	KeyframesSpecConfig		None	KeyframesSpecConfig<T>	
-item	new	new	Function	spec	KeyframesWithSplineSpec		None	KeyframesWithSplineSpec<T>	
-param	config	config	KeyframesWithSplineSpecConfig<T>	none		0
 item	new	new	Function	spec	KeyframesWithSplineSpecConfig		None	KeyframesWithSplineSpecConfig<T>	
-item	new	new	Function	spec	RepeatableSpec		None	RepeatableSpec<T>	
-param	iterations	iterations	i32	none		0
-param	animation	animation	impl DurationBasedAnimationSpec<T>	none		0
-param	repeat_mode	repeatMode	RepeatMode	none		0
-param	initial_start_offset	initialStartOffset	StartOffset	none		0
-item	new	new	Function	spec	SnapSpec		None	SnapSpec<T>	
-param	delay	delay	i32	none		0
-item	new	new	Function	spec	SpringSpec		None	SpringSpec<T>	
-param	damping_ratio	dampingRatio	f32	none		0
-param	stiffness	stiffness	f32	none		0
-param	visibility_threshold	visibilityThreshold	Option<T>	none		0
 item	new	new	Function	spec	StartOffset		None	StartOffset	CONST
 param	offset_millis	offsetMillis	i32	none		0
 param	offset_type	offsetType	StartOffsetType	none		0
-item	new	new	Function	spec	TweenSpec		None	TweenSpec<T>	
-param	duration_millis	durationMillis	i32	none		0
-param	delay	delay	i32	none		0
-param	easing	easing	impl Easing	none		0	Fn	1	f32	f32		0	0
-item	new	new	Function	spline_decay	FlingCalculator		None	FlingCalculator	
-param	friction	friction	f32	none		0
-param	density	density	Density	none		0
-item	new	new	Function	spline_decay	SplineBasedFloatDecayAnimationSpec		None	SplineBasedFloatDecayAnimationSpec	
-param	density	density	Density	none		0
 item	new	new	Function	state	AnimationState		None	AnimationState<T, V>	
 param	type_converter	typeConverter	TwoWayConverter<T, V>	none		0
 param	initial_value	initialValue	T	none		0
@@ -950,31 +975,6 @@ param	initial_state	initialState	S	none		0
 item	new	new	Function	transition	Segment		None	Segment<S>	
 param	initial_state	initialState	S	none		0
 param	target_state	targetState	S	none		0
-item	new	new	Function	vectorized	VectorizedFloatAnimationSpec		None	VectorizedFloatAnimationSpec<V>	
-param	anim	anim	Arc<dyn FloatAnimationSpec>	none		0
-item	new	new	Function	vectorized	VectorizedInfiniteRepeatableSpec		None	Self	
-param	animation	animation	Box<dyn VectorizedDurationBasedAnimationSpec<V>>	none		0
-param	repeat_mode	repeatMode	RepeatMode	none		0
-param	initial_start_offset	initialStartOffset	StartOffset	none		0
-item	new	new	Function	vectorized	VectorizedKeyframesSpec		None	Self	
-param	keyframes	keyframes	HashMap<i32, (V, Arc<dyn Easing>)>	none		0
-param	duration_millis	durationMillis	i32	none		0
-param	delay_millis	delayMillis	i32	none		0
-item	new	new	Function	vectorized	VectorizedRepeatableSpec		None	Self	
-param	iterations	iterations	i32	none		0
-param	animation	animation	Box<dyn VectorizedDurationBasedAnimationSpec<V>>	none		0
-param	repeat_mode	repeatMode	RepeatMode	none		0
-param	initial_start_offset	initialStartOffset	StartOffset	none		0
-item	new	new	Function	vectorized	VectorizedSnapSpec		None	VectorizedSnapSpec<V>	
-param	delay_millis	delayMillis	i32	none		0
-item	new	new	Function	vectorized	VectorizedSpringSpec		None	VectorizedSpringSpec<V>	
-param	damping_ratio	dampingRatio	f32	none		0
-param	stiffness	stiffness	f32	none		0
-param	visibility_threshold	visibilityThreshold	Option<V>	none		0
-item	new	new	Function	vectorized	VectorizedTweenSpec		None	VectorizedTweenSpec<V>	
-param	duration_millis	durationMillis	i32	none		0
-param	delay_millis	delayMillis	i32	none		0
-param	easing	easing	Arc<dyn Easing>	none		0	Fn	1	f32	f32		0	0
 item	newInstance	new_instance	Method	vector		AnimationVector	Ref	Self	
 item	newPeriodic	new_periodic	Function	spec	KeyframesWithSplineSpec		None	KeyframesWithSplineSpec<T>	
 param	config	config	KeyframesWithSplineSpecConfig<T>	none		0
