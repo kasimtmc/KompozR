@@ -492,6 +492,12 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         &format!("completion in the .kr file: the calling file's private fn, not another module's ({got:?})"),
         got.contains(&"secret".to_string()) && !got.contains(&"secretTwin".to_string()),
     );
+    // (an editor resolves the item it shows, VS Code each one: the server's own comes back as it was sent, never
+    // from rust-analyzer, which knows nothing of it)
+    let item = r["items"].array().iter().find(|i| i["label"].str() == "secret").cloned().unwrap_or(Json::Null);
+    let resolved = client.request("completionItem/resolve", item.clone());
+    client
+        .check(&format!("a completion item of the .kr file resolved: itself ({})", resolved.dump()), resolved == item);
 
     // Completion: members after a dot, names in scope (locals, the crate's Kotlin, the API's).
     let labels = |r: &Json| r["items"].array().iter().map(|i| i["label"].str().to_string()).collect::<Vec<_>>();

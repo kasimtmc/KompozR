@@ -1,6 +1,6 @@
 # 15. Çizelgeler
 
-`kompoz-vico`, [Vico](https://github.com/patrykandpatrick/vico) 3.x'in Compose Multiplatform modülünün API'siyle çizgi, sütun ve mum çizelgeleri ile pastalar çizer. Adları prelude'dadır; Kotlin'de `dev.kompozr.vico` paketindedir.
+`kompoz-vico`, [Vico](https://github.com/patrykandpatrick/vico) 3.x'in Compose Multiplatform modülünün API'siyle çizgi, sütun ve mum çizelgeleri ile pastalar çizer. Adları ön yüklemededir; Kotlin'de `dev.kompozr.vico` paketindedir.
 
 ## Bir çizelge ve verisi
 
@@ -160,7 +160,7 @@ Baş ve son, yerleşim yönünü izler: sağdan solayken bütün çizelge aynala
 
 `ProvideVicoTheme` başkalarını vermedikçe bir çizelgenin renkleri Vico'nun açık ya da koyu renkleridir. `ProvideVicoTheme(rememberM3VicoTheme()) { … }` renkleri Material temasından alır.
 
-Vico'nun `Fill` ve `Insets` adları, Compose'un `Fill`'i (çizim biçemi) ve pencere boşluklarının `Insets`'iyle aynıdır. Kotlin'de dosyanın içe aktarması belirler: `import dev.kompozr.vico.Fill` ya da `import dev.kompozr.vico.*`, `Fill`'i Vico'nunki yapar. Bu ada sahip başka bir paket de bütünüyle içe aktarılmışsa derleyici adıyla içe aktarmanızı ister. Rust'ta prelude'daki adları `VicoFill` ve `VicoInsets`'tir.
+Vico'nun `Fill` ve `Insets` adları, Compose'un `Fill`'i (çizim biçemi) ve pencere boşluklarının `Insets`'iyle aynıdır. Kotlin'de dosyanın içe aktarması belirler: `import dev.kompozr.vico.Fill` ya da `import dev.kompozr.vico.*`, `Fill`'i Vico'nunki yapar. Bu ada sahip başka bir paket de bütünüyle içe aktarılmışsa derleyici adıyla içe aktarmanızı ister. Rust'ta ön yüklemedeki adları `VicoFill` ve `VicoInsets`'tir.
 
 ## Kaydırma ve yakınlaştırma
 
