@@ -96,7 +96,8 @@ pub trait DownloadsBackend: Send + Sync {
     fn pause(&self, uri: &str);
     /// Goes on with a paused (or failed) download.
     fn resume(&self, uri: &str);
-    /// Stops `uri`'s download if it runs, and deletes what was stored.
+    /// Stops `uri`'s download if it runs, and deletes what was stored: from its return, out of the list and never
+    /// played from the device.
     fn remove(&self, uri: &str);
     /// What a desktop engine opens instead of `uri` when it is stored: a file's path, or a loopback URL serving a
     /// stored stream. (Android's and the web's engines read their stored copies themselves: none.)
@@ -182,7 +183,9 @@ impl MediaDownloads {
         }
     }
 
-    /// Stops `uri`'s download if it runs, and deletes what was stored.
+    /// Stops `uri`'s download if it runs, and deletes what was stored. From its return (on the main thread) the
+    /// download is out of the list and a player opened plays nothing stored of it, though its files may still be
+    /// being deleted (Android's Media3 removes them on a thread of its own).
     ///
     /// Kotlin: `remove(uri: String)`
     pub fn remove(uri: impl Into<String>) {

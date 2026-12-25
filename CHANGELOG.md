@@ -773,6 +773,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   literal too wide for `UInt` is a `ULong`, as Kotlin's; `ushr` of a `Long` shifts its 64 bits (it shifted 32);
   Kotlin's `toUByte()`, `toUShort()`, `toUInt()` and `toULong()` are there; a function's inferred result of such a
   type is that type (it was `_`). The guide's Kotlin chapter says how the types map.
+- Android: a removed download is never played from the device again from the moment `MediaDownloads::remove`
+  returns, as on the desktop and the web. Media3 removes it on a thread of its own, its index saying it is stored
+  whole until that thread marks it removing and its cache keeping the files until they are deleted; a player opened
+  right after the removal, asking that index only, could read the stored copy (offline, a removed Smooth Streaming
+  stream played: a flaky media check on CI). The removal KompozR asked for is asked first now.
 
 ## [0.4.0] - 2026-12-22
 

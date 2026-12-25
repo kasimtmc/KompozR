@@ -62,8 +62,8 @@ internal object KompozMediaDownloads {
     /** Why each failed download failed (the manager's final exception). */
     private val errors = HashMap<String, String>()
 
-    /** Downloads being removed: out of the list at once, before Media3's index forgets them. */
-    private val removing = HashSet<String>()
+    /** Downloads being removed: out of the list and unplayed at once, before Media3's index forgets them. */
+    private val removing = KompozDownloadRemovals()
 
     private var manager: DownloadManager? = null
     private var polling = false
@@ -126,7 +126,7 @@ internal object KompozMediaDownloads {
             }
 
             override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
-                removing.remove(download.request.id)
+                removing.ended(download.request.id)
                 publish()
             }
         })
@@ -204,7 +204,7 @@ internal object KompozMediaDownloads {
                 return@onMain
             }
             refused.remove(id)
-            removing.remove(id)
+            removing.ended(id)
             when (runCatching { m.downloadIndex.getDownload(id) }.getOrNull()?.state) {
                 Download.STATE_COMPLETED, Download.STATE_QUEUED, Download.STATE_DOWNLOADING, Download.STATE_RESTARTING ->
                     return@onMain
@@ -255,7 +255,7 @@ internal object KompozMediaDownloads {
             val m = manager() ?: return@onMain
             errors.remove(id)
             if (refused.remove(id) == null) {
-                removing += id
+                removing.started(id)
                 m.removeDownload(id)
             }
             publish()
@@ -267,7 +267,9 @@ internal object KompozMediaDownloads {
     /**
      * A source reading [uri]'s stored copy from the downloads' cache (anything missing from [upstream], nothing written
      * back: playback never changes a download), or null when [uri] isn't stored whole. Asked as a player opens (the
-     * main thread): Media3's index read directly while the manager isn't made yet in this process.
+     * main thread, or the player's maker): Media3's index read directly while the manager isn't made yet in this
+     * process. One being removed is not stored from the moment [remove] ran, though Media3's index still says it is
+     * until its own thread gets to it (and its cache keeps the files until the removal deletes them).
      */
     fun storedSource(context: Context, uri: String, upstream: DataSource.Factory): DataSource.Factory? {
         val stored = runCatching {
@@ -278,7 +280,7 @@ internal object KompozMediaDownloads {
                 !File(context.filesDir, FOLDER).isDirectory -> null
                 else -> DefaultDownloadIndex(database(context)).getDownload(uri)?.state
             }
-            state == Download.STATE_COMPLETED
+            removing.readsStored(uri, state)
         }.getOrDefault(false)
         if (!stored) return null
         return CacheDataSource.Factory()
@@ -322,6 +324,33 @@ internal object KompozMediaDownloads {
     }
 
     @JvmStatic private external fun nativeDownloads(downloads: ByteArray)
+}
+
+/**
+ * The downloads being removed (any thread reads them: a player opens on its maker): from [KompozMediaDownloads.remove]
+ * until Media3's [DownloadManager] has removed them. Media3 removes on a thread of its own — the index says
+ * [Download.STATE_COMPLETED] until that thread marks it removing, the cache keeps the files until the removal task
+ * deletes them — so a player opened right after a removal, asking the index only, could still read the stored copy
+ * (offline, a removed Smooth Streaming download played: CI run 51725066683). Asked here first, it never does.
+ */
+internal class KompozDownloadRemovals {
+    private val ids: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** [id]'s removal asked for. */
+    fun started(id: String) {
+        ids += id
+    }
+
+    /** [id]'s removal done (Media3's index forgot it), or [id] downloaded again. */
+    fun ended(id: String) {
+        ids -= id
+    }
+
+    operator fun contains(id: String): Boolean = id in ids
+
+    /** Whether a player reads [id] from the downloads' cache: stored whole by Media3's index ([indexState], null when
+     *  the index has no such download), and not being removed. */
+    fun readsStored(id: String, indexState: Int?): Boolean = indexState == Download.STATE_COMPLETED && id !in ids
 }
 
 /**

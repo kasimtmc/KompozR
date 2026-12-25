@@ -154,13 +154,15 @@ async fn checked(p: &MediaPlaybackState, server: &str, ended: &Cell<i32>) -> Res
         say(&format!("{name} stored: played to its end with the server stopped"));
     }
 
-    // Removed: out of the list, and no longer playable without the server.
+    // Removed: no longer playable without the server from the moment `remove` returned (opened at once: on Android,
+    // Media3 still lists it stored while its thread removes it, and its cache keeps the files until then), and out of
+    // the list.
     for name in DOWNLOADS {
         let url = format!("{server}/{name}");
         MediaDownloads::remove(url.as_str());
-        ensure!(until(5_000, || MediaDownloads::download_of(&url).is_none()).await, "{name} wasn't removed");
         let gone = open(p, &url, headers()).await;
         ensure!(gone.is_err(), "{name} still plays after it was removed");
+        ensure!(until(5_000, || MediaDownloads::download_of(&url).is_none()).await, "{name} wasn't removed");
     }
     p.clear_error();
     say("downloads removed: gone from the list, not playable offline");
