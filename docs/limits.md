@@ -92,7 +92,9 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
 Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 emulator in CI.
 
 - Not tried on a device: a real autofill service, live translation, content capture, the long-screenshot UI, ADPF,
-  frame-rate vote categories, dynamic colors from a real wallpaper, drags from and to other apps.
+  frame-rate vote categories, drags from and to other apps. (Stage 20, 2026-12-25: the showcase's colors from the
+  phone's real wallpaper (`kompoz-wallpaper-colors`) and its video in picture-in-picture (`kompoz-pip`) were tried on
+  it.)
 - Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
   emulator can't simulate one.
 - (stage 20) A device whose Vulkan driver is missing or on the broken-driver list draws through OpenGL ES 3 where

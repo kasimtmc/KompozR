@@ -97,8 +97,9 @@ hiç çalışmadı.
 Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirmede API 34 öykünücüsünde denendi.
 
 - Bir aygıtta denenmeyenler: gerçek bir otomatik doldurma hizmeti, canlı çeviri, içerik yakalama, uzun ekran
-  görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, gerçek bir duvar kâğıdından dinamik renkler, başka
-  uygulamalardan ve başka uygulamalara sürüklemeler.
+  görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, başka uygulamalardan ve başka uygulamalara
+  sürüklemeler. (Aşama 20, 2026-12-25: gösteri uygulamasının telefonun gerçek duvar kâğıdından aldığı renkler
+  (`kompoz-wallpaper-colors`) ve videosunun resim içinde resim penceresi (`kompoz-pip`) telefonda denendi.)
 - Kalemle el yazısı ve kalem hareketleri (API 34 ve sonrası) hiçbir aygıtta denenmedi: telefonda kalem yok,
   öykünücü de kalem taklit edemiyor.
 - (aşama 20) Vulkan sürücüsü olmayan ya da sürücüsü bozuk sürücüler listesinde olan bir aygıt, uygulama `gles`
