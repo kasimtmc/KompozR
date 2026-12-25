@@ -56,7 +56,8 @@ pub mod load;
 pub mod overlay;
 pub mod packages;
 
-pub use load::{Index, Library, Table, index, install, installed, with_index};
+pub use kompoz_api_index::docs::ItemDoc;
+pub use load::{CrateDocs, Index, Library, Table, index, install, installed, with_index};
 
 /// Every item, sorted by Kotlin name (then crate, module, owner, Rust name).
 pub static ITEMS: Table<Item> = Table(|i| &i.items);
@@ -490,6 +491,22 @@ pub fn generics(owner: &str) -> Option<&'static [&'static str]> {
 /// parameter's): `NavEntry` → `[["NavEntryKey"]]`.
 pub fn param_bounds(owner: &str) -> Option<&'static [&'static [&'static str]]> {
     PARAM_BOUNDS.iter().find(|(o, _)| *o == owner).map(|(_, b)| *b)
+}
+
+/// (stage 20) An item's documentation for the editors (its crate's `docs.txt`, read when first asked for): its
+/// description, its parameters' and the defaults Kotlin shows. None where its library has none.
+pub fn docs_of(item: &Item) -> Option<&'static ItemDoc> {
+    index().docs(item.krate)?.item(item.module, item.owner, item.rust)
+}
+
+/// (stage 20) A type's description for the editors (`docs.txt`'s `type` record).
+pub fn type_docs(krate: &str, module: &str, rust: &str) -> Option<&'static str> {
+    index().docs(krate)?.ty(module, rust)
+}
+
+/// (stage 20) The item `rust` of the type `owner` (empty: a free item), by Rust's names.
+pub fn item_of(owner: &str, rust: &str) -> Option<&'static Item> {
+    index().item_of(owner, rust)
 }
 
 /// The items of a Rust name, in the index's order (a scan).

@@ -1,0 +1,148 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_notifications's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_notifications
+doc		ForegroundJobState	Cancelled	It was cancelled (its Cancel button, `ForegroundJob.cancel`, the system's time limit) and its work returned.
+doc		ForegroundJobState	Completed	Its work returned.
+doc	data		DEFAULT_CHANNEL_ID	The channel of a notification that names none (on Android: the app's name, the default importance).
+doc		ForegroundServiceType	DataSync	Data moved or processed: files copied, uploaded, backed up (`dataSync`; on Android 15 up to 6 hours a day, then the job is cancelled).
+doc		NotificationImportance	Default	With the system's sound (`IMPORTANCE_DEFAULT`).
+doc			FOREGROUND_JOB_CANCEL_ACTION	The action id of a job's Cancel button (a `NotificationActionEvent` with it cancels the job, and isn't handed to the app).
+doc		ForegroundJobState	Failed	Its work panicked.
+doc	toast_xml		GROUP	The group every toast of the app's is in (their tags are the app's ids).
+doc		NotificationImportance	High	With a sound, over what is on screen (`IMPORTANCE_HIGH`): what the user waits for.
+doc			LocalNotificationManager	The app's notifications: the platform's (the library's backend), or a test's.
+doc		NotificationImportance	Low	Shown everywhere, without a sound (`IMPORTANCE_LOW`): progress, what runs.
+doc	icon		MAX_SIZE	How big a notification's picture is sent at most, each way (the servers draw it at 48 to 128 pixels).
+doc		NotificationImportance	Min	In the shade alone, folded (`IMPORTANCE_MIN`).
+doc	data	NotificationType	None	A simple one (on Linux the tray icon's own icon).
+doc	data		Notification	Compose Desktop's `Notification(title, message, type = Notification.Type.null)`, with Android's (stage 19): `actions = listOf()`, `progress = null`, `channelId = ""`, `ongoing = false`; (stage 20) `largeIcon = null`.
+doc	data		NotificationAction	`NotificationAction(id, title)`.
+doc			NotificationActionHandler	What the user does with the app's notifications, while this is composed: `onAction` given each `NotificationActionEvent` (a button pressed, the notification clicked) on the UI thread. Where several are composed, the one composed last is told (as `BackHandler`s are); what comes while none is waits for one (on Android a notification's button pressed after the app was closed: as it opens again). A long job's Cancel isn't told: it cancels the job.
+doc			NotificationChannel	`NotificationChannel(id, name, importance = NotificationImportance.Default, description = "")`.
+doc	data		NotificationProgress	`NotificationProgress(progress, max = 100, indeterminate = false)`.
+doc	linux	Way	Portal	The desktop portal's (inside Flatpak).
+doc	linux	Way	Server	The desktop's notification server.
+doc		ForegroundServiceType	ShortService	Something short that must not be cut off (`shortService`, Android 14: about 3 minutes, then the job is cancelled; before Android 14, `dataSync`).
+doc		NotificationActionEvent	action_id	The button's `NotificationAction.id`; empty: the notification itself.
+doc	icon	Pixels	app_icon	The app's icon (its own, else its window's, else its tray icon's), if it has one.
+doc		RecordingNotifications	app_icons	(stage 20) The app's icon each notification shown now went with, by id (`appIcon` as it was shown: what a platform shows where the system knows no icon of its own for the app — Linux's `image-data` of an app run from its build folder, Windows' `IconUri` of an unpackaged one —; none where the app had none then).
+doc	macos_center		app_notifications_enabled	Whether the user allowed them, as the center last said (from a bare program: osascript's, always).
+doc			are_notifications_enabled	Whether the user lets the app notify (on Android 13+, its `POST_NOTIFICATIONS` granted; macOS, the web: their authorization).
+doc		NotificationManager	are_notifications_enabled	Whether the user lets the app notify (Android 13+: `POST_NOTIFICATIONS` granted and the app's notifications on; macOS, the web: allowed).
+doc	icon	Pixels	argb	As Android's `Bitmap.createBitmap(colors, …)` takes them: an ARGB `int` a pixel.
+doc	toast_xml		arguments	The arguments a toast's activation carries: `kompoz:<id>:<action>` (the action empty: the toast itself).
+doc	toast_xml		bound_values	The values bound in a toast of notification `n`: its title, its text and its progress (`progressValue` 0 to 1 or `indeterminate`, `progressValueString` the percent).
+doc	icon		cached_file	A file of the app's cache directory holding `png` (`notifications/<name>.png`), written where it isn't yet (or changed): its path (none where there is no cache directory or it can't be written). Windows' toasts and macOS's attachments take a picture by its file.
+doc			cancel	The one shown under `id` taken away.
+doc		ForegroundJob	cancel	Asks it to stop (its work sees `isCancelled`, a sleep of its ends).
+doc		NotificationManager	cancel	The notification shown under `id` taken away (a job's: the job goes on, without its notification until it updates it).
+doc		NotificationManager	cancel_all	Every notification the app showed taken away, but its running jobs'.
+doc			cancel_all_foreground_jobs	Cancels every running job (Android: the system stopped the foreground service, its time limit reached).
+doc	macos_center		cancel_app	The app's notification shown under `id` taken away from the center.
+doc	macos_center		category_identifier	A category's identifier for these buttons (none: no buttons).
+doc		RecordingNotifications	channels	The channels made.
+doc	icon		content_name	A name for a picture's file that changes with its pixels (FNV-1a of them, in hexadecimal).
+doc	data	Notification	copy	A copy with what is given instead (Compose's `copy`).
+doc			create_channel	A channel made (Android's; done again, its name and description change).
+doc		NotificationManager	create_notification_channel	A channel of the app's made (Android's; elsewhere its importance is kept for the notifications naming it).
+doc	icon	Pixels	data_url	A `data:image/png;base64,…` URL of it.
+doc			deliver_notification_action	The user did something with a notification of the app's (a platform's, from any thread): a running job's Cancel cancels it; the rest goes to the `NotificationActionHandler` composed last (or waits for one; a button pressed while none is composed goes to the background handler where there is one).
+doc		NotificationChannel	description	What the system's settings say of it (empty: nothing).
+doc	android		encoded	A notification as KompozNotifications' `notify` takes it besides its texts: its buttons (`id \\0 title \\0 …`), its progress and maximum, its flags.
+doc	toast_xml		file_uri	A file's `file:///` URI (Windows' `C:\\dir\\a b.png`: `file:///C:/dir/a%20b.png`), as a toast's image takes it.
+doc	linux		find_icon	The icon named `id` in `dataDirs` (`icons/hicolor/<size>/apps/<id>.png` or `.svg`, `pixmaps/<id>.*`): its name; else the biggest of `share`'s hicolor ones (a package's beside its program, not installed): its `file://` URI.
+doc	icon	Pixels	fit	Made no bigger than `max` each way (its aspect kept): each pixel the average of those it covers, weighed by their alpha (a clear pixel's color doesn't bleed into its neighbours).
+doc		ForegroundJobScope	flush	Its notification shown now as it is (what changed less than a quarter of a second ago included).
+doc	data	NotificationProgress	fraction	How far it is, 0 to 1 (none: indeterminate, or no `max`).
+doc		NotificationPermissionAnswer	give	Whether the user lets the app notify.
+doc		ForegroundJob	id	The id its notification is shown under.
+doc		ForegroundJobScope	id	The id its notification is shown under.
+doc	android		importance_code	An importance as KompozNotifications' `createChannel` takes it (0: min to 3: high).
+doc	linux		in_flatpak	Whether the app runs inside Flatpak's sandbox (where the portal is its way).
+doc	linux	App	installed	The app named `name`, its id `id`, its icon looked for where it is installed (`installedIcon`).
+doc	linux		installed_icon	The app's icon (app id `id`) as the notification server finds it: its name where an icon theme directory has it installed (`findIcon` over the desktop's data directories), else the file of a package beside the program; none where neither has it (run from its build folder).
+doc		ForegroundJob	is_active	Whether its work still runs.
+doc		NotificationManager	is_available	Whether the platform has notifications for the app.
+doc		ForegroundJob	is_cancelled	Whether it was asked to stop.
+doc		ForegroundJobScope	is_cancelled	Whether the job was asked to stop: the work returns as soon as it can.
+doc		NotificationActionEvent	is_default	Whether the notification itself was clicked (not one of its buttons).
+doc		ForegroundJob	join	Waits for its work to end: how it ended.
+doc	android		large_icon	(stage 20) A notification's own picture as KompozNotifications' `notify` takes it (`setLargeIcon`): its pixels as ARGB `int`s and its width (none: no picture).
+doc		NotificationManager	launch_foreground_job	(stage 19) Runs `work` as a long job, as `startForegroundJob` does (its ongoing notification with a Cancel button, on Android the foreground service), but as a coroutine of the UI thread's: its waits are suspensions (`delay`), the UI going on meanwhile, so that its progress lands over time on every platform — on the web too, where a job's thread is the page's and a blocking `sleep` can't wait. Heavy work in it goes to the background (`withBackground`), as any coroutine's; `sleep` would hold the UI thread. Cancelled (its Cancel button, `ForegroundJob.cancel`), it stops at its next suspension, as a cancelled coroutine does (what it owns dropped; `isCancelled` says so in between), and ends `Cancelled`.
+doc	data	Notification	message_with_progress	Its text where the platform draws no progress bar: the progress written under it (`40%`).
+doc		NotificationChannel	name	What the system's settings call it.
+doc	icon	Pixels	new	`width` x `height` of `rgba` (none: no pixels, or too few).
+doc	linux	DesktopNotifications	new	Started for the app named `app` (its id `appId`: the desktop entry's name; its icon looked for where it is installed), on the bus at `address`, `way`; `onAction` called on the bus's thread as the user does something with one.
+param	onAction	called on the bus's thread as the user does something with one
+doc		NotificationActionEvent	notification_id	The id it was shown under (`NotificationManager.notify`'s).
+doc	macos_script		notification_script	The AppleScript that shows `n` (`display notification`): its text (its title as the text where it has none, as the command needs one), its title, a sound for a warning (Funk) or an error (Basso), macOS's alert sounds.
+doc	linux		notifications	The process's, on the session bus (the portal's inside Flatpak), its actions told to the app.
+doc	windows		notifications	The process's toasts (none where Windows has none for it: logged).
+doc			notifications_backend	The notifications of this thread: a test's, else the platform's.
+doc			notify	`notification` shown under `id`, in place of the one shown under it (updated where it is still there: without a new sound or banner).
+doc		NotificationManager	notify	`notification` shown under `id` (the app's own number): a notification already shown under it is updated in place, without a new sound or banner (a progress moved, a text changed).
+doc	web::sys		notify	The app's notification `id` shown by the Notification API (where the user allowed it; in place of the one shown under the same id, silently — no sound, no banner of its own — where `silent`; the page shows an id's at most once a second, the last always); clicked, it is a `notification` record. `icon`: its own picture's URL (empty: the page's icon).
+param	icon	: its own picture's URL (empty: the page's icon)
+doc	macos_center		notify_app	The app's `notification` shown under `id` (a request under the same identifier replaces the one delivered).
+doc	web::sys		notify_close	The app's notification `id` closed.
+doc	web::sys		notify_end	The app's long job shown under `id` ended: its notification's last state left shown a few seconds, then closed.
+doc	linux		notify_message	`Notify(appName, replacesId, appIcon, summary, body, actions, hints, expireTimeout)` of notification `n` of `app`, `large` its own picture's pixels.
+doc	web::sys		notify_permission	The Notification API's permission: 0 not asked, 1 granted, 2 denied, 3 no API (or none for pages: Chrome on Android shows them only through a service worker).
+doc	web::sys		notify_request	The user asked for the permission (request `request`'s answer comes as a `notifypermission` record).
+doc	macos_center		notify_tray	(stage 20 WP4c) `notification`, sent through tray icon `tray` (kompoz-tray's `TrayState.sendNotification`): a click on it told to the tray's handler (`setTrayClickHandler`).
+doc	toast_xml	ToastShape	of	Notification `n`'s; `silent` where its channel is quiet.
+param	silent	where its channel is quiet
+doc	icon	Pixels	of_bitmap	A bitmap's (its pixels read: on the thread that shows the notification), at most `MAX_SIZE` each way.
+doc	toast_xml		parse_arguments	The app's id and the action an activation's arguments name.
+doc	data	NotificationProgress	percent	How far it is in percent, 0 to 100 (none: indeterminate).
+doc	icon	Pixels	png	A PNG file of it (8-bit RGBA, its image data in stored deflate blocks: no compression, read by every decoder).
+doc	linux		portal_notification	The portal's notification (`a{sv}`): its title, its text (its progress written under it), its priority, its default action and buttons, its own picture (`large`: its `icon`, a serialized GIcon `("bytes", <PNG>)`; none: the portal shows the Flatpak's icon).
+doc	macos_center		prepare	Ready from the start where the app runs from its bundle: the center's delegate set, so that a click on one of its notifications still in the Notification Center from before reaches it (the library's start).
+doc	data		remember_notification	A notification made once where it is called (Compose Desktop's `rememberNotification`).
+doc	macos_center		request_app_permission	The center's question (asked once; later its answer at once), `answer` given whether the user allows them.
+doc			request_permission	The user asked to let the app notify where the system asks (Android 13+, macOS, the web), the answer given (at once where it isn't asked).
+doc		NotificationManager	request_permission	Asks the user to let the app notify, where the system asks (Android 13+: `POST_NOTIFICATIONS`, its own dialog; macOS: the Notification Center's; the web: the browser's), and waits for the answer: whether they do. Where it isn't asked, at once: whether the app may.
+doc	macos_center		set_app_action_handler	Where a button pressed or an app's notification clicked goes (kompoz-notifications' delivery), from the center's thread.
+doc			set_background_notification_action_handler	(stage 19) What handles a notification's button pressed while no `NotificationActionHandler` is composed (none: it waits for one): on Android, a button pressed with the app's UI closed — its process started for it, the handler set by the app's process hook (`android_app!`'s `process = …`) — runs it on the main thread without opening the app (a "Mark as read", a "Snooze"). The notification itself clicked isn't given to it: that opens the app, whose handler is told. Elsewhere, called on the thread the platform tells the action on.
+doc		RecordingNotifications	set_denied	The user doesn't let the app notify until asked (`refuses`: and says no then).
+doc		ForegroundJobScope	set_indeterminate	Its progress bar running without an end known.
+doc		ForegroundJobScope	set_message	Its notification's text.
+doc			set_notifications_backend	The notifications in place of the platform's on this thread (a test's; none: the platform's again); the `POST_NOTIFICATIONS` permission's provider set too (a desktop's run-time permissions ask them).
+doc		ForegroundJobScope	set_progress	Its progress bar at `progress` of `max` (updated at most four times a second).
+doc		ForegroundJobScope	set_title	Its notification's title.
+doc	macos_center		set_tray_click_handler	(stage 20 WP4c) `handler` hears a tray icon's notification clicked from now on (kompoz-tray's: the icon's `onAction`), from whichever thread the center tells it.
+doc		RecordingNotifications	shown	What is shown now, by id.
+doc		ForegroundJobScope	sleep	Waits `millis` milliseconds, or until the job is cancelled: whether it wasn't (on the web, where the page's thread can't wait: at once). A launched job's work (`NotificationManager.launchForegroundJob`) suspends with `delay` instead: this would hold the UI thread.
+doc			start_foreground	A long job starts, shown by `notification` under `id` (Android: its foreground service).
+doc		NotificationManager	start_foreground_job	Runs `work` as a long job: on a thread of its own (on the web, the page's: its work runs to its end in one turn of the page's, its `sleep` not waiting — a job whose progress is to be seen there is `launchForegroundJob`'s), shown under `id` by `notification` made ongoing, with a Cancel button (`cancelTitle`; empty: Android's own word, elsewhere "Cancel") that cancels it; its progress and text follow what `work` sets (`ForegroundJobScope`), its notification taken away as it ends. On Android the app's foreground service runs it (`serviceType`), so that it goes on while the app is away (the app's manifest declares the service's permissions: see the guide). Cancelling only asks: `work` looks at `isCancelled` and returns.
+doc	linux	DesktopNotifications	stop	Stopped (what was asked before sent first), its thread joined.
+doc			stop_foreground	The long job shown under `id` ended: its notification taken away (Android: the service stopped with the last).
+doc		RecordingNotifications	take_log	What it was asked since, a line each (`notify 3 Title`, `cancel 3`, `start 7 DataSync`, `stop 7`, `channel id`, `permission`), taken.
+doc	data	NotificationProgress	text	What a platform without a progress bar writes of it under the text: `40%`, or `…` while indeterminate.
+doc	toast_xml		toast_xml	Notification `id`'s toast, of `shape`.
+doc	linux	DesktopNotifications	with_app	(stage 20) Started for `app` (its name, id and icon as given), as `new`.
+doc		NotificationManager	with_backend	The notifications of `backend` (a test's), not the thread's.
+type		BackgroundNotificationActionHandler	What handles a notification's button while no `NotificationActionHandler` is composed.
+type		ForegroundJob	A long job (`NotificationManager.startForegroundJob`'s): to cancel it, see where it is, wait for its end.
+type		ForegroundJobScope	What a long job's work has of it, on its thread: its notification's progress and text, whether it was cancelled.
+type		ForegroundJobState	Where a long job is.
+type		ForegroundServiceType	Which kind of foreground service a long job is on Android (`ServiceInfo.FOREGROUND_SERVICE_TYPE_*`, what the system lets each run for): elsewhere the same.
+type		NotificationActionEvent	What the user did with a notification of the app's: pressed its button `actionId`, or clicked the notification itself (`actionId` empty).
+type		NotificationChannel	A channel of the app's notifications (Android's `NotificationChannelCompat`): what the user can turn off or quieten in the system's settings, by its name. Android alone has them; elsewhere a channel's importance is its notifications' urgency.
+type		NotificationImportance	How much a channel's notifications interrupt (Android's `NotificationManager.IMPORTANCE_*`).
+type		NotificationManager	The app's notifications (`LocalNotificationManager`'s; Android's `NotificationManagerCompat`). From the UI thread; where the platform has none (headless, outside a host), what it is asked does nothing.
+type		NotificationPermissionAnswer	Where a platform's answer to the notification permission goes: given once, from any thread; dropped without one, "not allowed" is given.
+type		PlatformNotifications	A platform's notifications: one for the process, called from any thread (a job's updates come from its own).
+type		RecordingNotifications	Notifications that are written down, not shown: the headless platform's, and a test's.
+type	data	Notification	A notification of the desktop's (Compose Desktop's Notification): its title, its text, its kind; and (stage 19) what Android's has besides, for `NotificationManager`: its buttons, its progress bar, its channel, whether the user can swipe it away. A tray icon's state sends its title, text and type alone.
+type	data	NotificationAction	A button of a notification (Android's `NotificationCompat.Action`): its id, told back as the user presses it (`NotificationActionEvent.actionId`), and its text.
+type	data	NotificationProgress	A notification's progress bar (Android's `setProgress(max, progress, indeterminate)`): `progress` of `max`, or running without an end known.
+type	data	NotificationType	What kind of notification it is (Compose Desktop's `Notification.Type`): the icon and sound the platform gives it.
+type	icon	Pixels	A picture's pixels: straight RGBA, 8 bits a channel, the top row first.
+type	linux	App	What the server is told of the app: its name (what its notifications are signed with), its id (the desktop entry's name: the `desktop-entry` hint) and its icon.
+type	linux	DesktopNotifications	The app's notifications on the session bus: its thread, what the app gives it.
+type	linux	Server	What the server says of itself.
+type	linux	Way	Where the notifications go.
+type	toast_xml	ToastShape	What a toast's XML is made of.
+type	windows	Toasts	The app's toasts.

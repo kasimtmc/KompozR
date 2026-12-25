@@ -158,8 +158,12 @@ async function startClient(always: boolean, file: string | undefined): Promise<v
             { scheme: "file", pattern: "**/Cargo.toml" },
         ],
         outputChannel: output,
-        // (the previews drawn as sources are saved, for the pane: kompoz-lsp's `kompoz/previews`)
-        initializationOptions: { previews: config.get<boolean>("previews.onSave", true) },
+        // (the previews drawn as sources are saved, for the pane: kompoz-lsp's `kompoz/previews`; (stage 20) the
+        // editor commands VS Code runs, which a completion item may carry: signature help opened once a call is written)
+        initializationOptions: {
+            previews: config.get<boolean>("previews.onSave", true),
+            commands: ["editor.action.triggerParameterHints"],
+        },
     };
     const created = new LanguageClient("kompozr", "KompozR (kompoz-lsp)", server, options);
     created.onDidChangeState((e) => {

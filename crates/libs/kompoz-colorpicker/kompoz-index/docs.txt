@@ -1,0 +1,59 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_colorpicker's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_colorpicker
+doc	slider		AlphaSlider	The alpha of the controller's color, over a checkerboard of `tileSize` squares (colorpicker-compose's `AlphaSlider`).
+default	wheelAlpha	1.0f
+default	tileOddColor	Color(0xFFFFFFFF)
+default	tileEvenColor	Color(0xFFCBCBCB)
+doc	slider		AlphaTile	The controller's color (or `selectedColor`) over a checkerboard, its alpha showing (colorpicker-compose's `AlphaTile`). It fills the size it is given.
+default	tileOddColor	Color(0xFFFFFFFF)
+default	tileEvenColor	Color(0xFFCBCBCB)
+doc	slider		BrightnessSlider	The brightness of the controller's color, from black (colorpicker-compose's `BrightnessSlider`).
+default	wheelAlpha	1.0f
+doc	picker		HsvColorPicker	The HSV wheel (colorpicker-compose's `HsvColorPicker`): the hue around it (a sweep from red at 3 o'clock, clockwise: magenta, blue, cyan, green, yellow), the saturation out from its middle, at full brightness (a `BrightnessSlider` lowers it); `initialColor` picked first. It fills the size it is given.
+param	initialColor	picked first
+default	drawDefaultWheelIndicator	wheelImageBitmap == null && drawOnPosSelected == null
+doc	slider		HueSlider	The hue, red round to red (colorpicker-compose's `HueSlider`): its `onColorChanged` is told where it was set (0..1) and how.
+default	wheelAlpha	1.0f
+doc	picker		ImageColorPicker	A palette image's pixels to pick from (colorpicker-compose's `ImageColorPicker`): the image fit or cropped (`paletteContentScale`), its pixel under the point (transparent ones aren't picked). `previewImagePainter` is what the original shows in previews; kept, unused here.
+param	previewImagePainter	is what the original shows in previews
+default	drawDefaultWheelIndicator	wheelImageBitmap == null && drawOnPosSelected == null
+doc	slider		SaturationSlider	The saturation of the controller's color, from gray (colorpicker-compose's `SaturationSlider`).
+default	wheelAlpha	1.0f
+doc	controller	ColorPickerController	debounce_duration	How long the color rests before its flow tells it, ms (none: not debounced).
+doc	controller	ColorPickerController	enabled	Whether it takes input (observed): not, nothing changes the color.
+doc	controller	ColorPickerController	get_color_flow	Each color as it changes, debounced by `debounceDuration` ms (the controller's own when set).
+doc	detail		hex_code	A color's AARRGGBB hex code, as colorpicker-compose writes it (`"ffff0000"`).
+doc	controller	ColorPickerController	new	A controller of its own (colorpicker-compose's constructor).
+doc	controller	ColorPickerController	palette_bitmap	An ImageColorPicker's palette (observed).
+doc	controller		remember_color_picker_controller	A controller remembered (colorpicker-compose's `rememberColorPickerController`).
+doc	controller	ColorPickerController	select_by_color	Selects `color`'s point (its hue and saturation on the wheel), its alpha and brightness.
+doc	controller	ColorPickerController	select_by_coordinate	Selects the color at `point` in the picker (where its picker puts it), told as coming from `source`.
+doc	controller	ColorPickerController	select_by_hsv	Selects the color of hue `h` (0..360), saturation `s` and value `v`, at `alpha`; asked before the picker is ready, once it is.
+doc	controller	ColorPickerController	select_center	Selects the picker's center.
+doc	controller	ColorPickerController	selected_color	The color selected (observed).
+doc	controller	ColorPickerController	selected_point	The point selected, in the picker (observed).
+doc	controller	ColorPickerController	set_alpha	Sets the alpha (0..1).
+doc	controller	ColorPickerController	set_brightness	Sets the brightness (0..1).
+doc	controller	ColorPickerController	set_debounce_duration	Sets it.
+doc	controller	ColorPickerController	set_enabled	Sets it.
+doc	controller	ColorPickerController	set_hue	Sets the hue (0..1 of the way round).
+doc	controller	ColorPickerController	set_palette_image_bitmap	An ImageColorPicker's palette from now on (its size the canvas's; the center picked). Panics for an empty image, as the original throws.
+doc	controller	ColorPickerController	set_saturation	Sets the saturation (0..1).
+doc	controller	ColorPickerController	set_wheel_alpha	Sets it.
+doc	controller	ColorPickerController	set_wheel_bitmap	Sets the wheel's bitmap.
+doc	controller	ColorPickerController	set_wheel_color	Sets it.
+doc	controller	ColorPickerController	set_wheel_paint	Sets it.
+doc	controller	ColorPickerController	set_wheel_radius	Sets it.
+doc	detail		to_hsv	A color's hue (0..360), saturation and value (0..1), as colorpicker-compose computes them.
+doc	controller	ColorPickerController	wheel_alpha	The default wheel's alpha.
+doc	controller	ColorPickerController	wheel_bitmap	The wheel's bitmap (observed).
+doc	controller	ColorPickerController	wheel_color	The default wheel's color.
+doc	controller	ColorPickerController	wheel_paint	What the default wheel is drawn with.
+doc	controller	ColorPickerController	wheel_radius	The default wheel's radius.
+type	controller	ColorChangeSource	What changed the color (colorpicker-compose's `ColorChangeSource`).
+type	controller	ColorEnvelope	A picked color (colorpicker-compose's `ColorEnvelope`): the color, its AARRGGBB hex code (lower case), whether the user picked it, and how.
+type	controller	ColorPickerController	What the pickers, sliders and tiles share (colorpicker-compose's `ColorPickerController`): the selected point and color, the wheel (the selector: a circle of `wheelRadius` in `wheelPaint`, or a bitmap), whether it takes input, and the color's flow. Clones share it.
+type	picker	PaletteContentScale	How a palette image fills an `ImageColorPicker` (colorpicker-compose's `PaletteContentScale`): all of it (`FIT`) or all of the picker (`CROP`).
+type	slider	SliderOrientation	Which way a slider goes (colorpicker-compose's `SliderOrientation`).

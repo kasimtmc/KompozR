@@ -1,0 +1,84 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_media_control's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_media_control
+doc	model	MediaControlEvent	Next	Skip to the next track.
+doc	model	MediaControlEvent	Pause	Pause playback.
+doc	model	MediaControlEvent	Play	Start playback.
+doc	model	MediaControlEvent	Previous	Skip to the previous track.
+doc	model	MediaControlEvent	Quit	Quit the player.
+doc	model	MediaControlEvent	Raise	Bring the player's UI to the front.
+doc	model	MediaControlEvent	Stop	Stop playback.
+doc	model	MediaControlEvent	Toggle	Play or pause, whichever it is not doing.
+doc	model		MediaMetadata	Kotlin's constructor: `MediaMetadata(title = "Song", artist = "A", duration = 180000L)`.
+doc	model		MediaPlaybackState	Kotlin's constructor: `MediaPlaybackState(MediaPlaybackStatus.PLAYING, 12_000L)`.
+doc	model	MediaControlEvent	OpenUri	Open `uri`.
+doc	model	MediaControlEvent	SeekBy	Seek by `offsetMs` from where it stands (negative: backward).
+doc	model	MediaControlEvent	SetPosition	Seek to `positionMs` (absolute).
+doc	model	MediaControlEvent	SetVolume	Set the volume, `0.0..=1.0`.
+doc	model	MediaMetadata	album	The album's name.
+doc	mpris		answer_call	What a call to the player's object does: the event it tells the app (if any), and the answer (an error's name and text, or the body).
+doc	model	MediaMetadata	artist	The artist's name.
+doc	service	MediaControlService	attach	Hears the media center's commands from now on, `callback` called with each on the UI thread (this one, by its host's dispatcher: safe to change the app's state). One listener at a time: a later call's replaces it.\n\nThe commands each platform sends: Linux (MPRIS) Play, Pause, Toggle, Next, Previous, Stop, SeekBy, SetPosition, SetVolume, OpenUri, Raise, Quit; macOS Play, Pause, Toggle, Next, Previous, Stop, SetPosition; Windows Play, Pause, Next, Previous, Stop, SeekBy (fast forward and rewind: 10 s), SetPosition.
+doc	queue	UiQueue	close	Nothing is handled any more; what is queued is dropped.
+doc	service		configure	The player's identity: `busName` (Linux: the MPRIS name it owns, `org.mpris.MediaPlayer2.<app>`), and its name as the media center shows it.
+doc	service	MediaControlService	configure	The player's identity. Linux: `dbusName` is the MPRIS name it owns (by default `org.mpris.MediaPlayer2.<the app's id>`, made a legal D-Bus name by `sanitizeMprisSuffix`); an explicit one is used as it is, and one that isn't a legal well-known name makes `attach` register nothing (without blocking). `displayName`: the name the media center shows (by default the app's). Windows: the app's AppUserModelID (its id) is the identity, its Start Menu shortcut given it. macOS: the app's bundle is (nothing to do).
+param	displayName	: the name the media center shows (by default the app's)
+doc	model	MediaMetadata	cover_url	Where the cover art is (a URL).
+doc	mpris	MprisState	current_position	Where it stands at `nowUs`: going on at rate 1 while playing, up to the track's length (never back from a position told).
+doc	service	MediaControlService	default_bus_name	The MPRIS name `configure` owns by default: `org.mpris.MediaPlayer2.` and the app's id made legal.
+doc	service	MediaControlService	default_display_name	The name the media center shows by default: the app's, else "KompozR App".
+doc	service	MediaControlService	detach	Stops hearing the media center's commands and unregisters from it: nothing is delivered afterwards.
+doc	model	MediaMetadata	duration	The track's duration in milliseconds.
+doc	model	MediaPlaybackStatus	entries	Its entries, in order (Kotlin's `entries`).
+doc	mpris		install_media_control	The app's MPRIS player as its media controls (the platform as it starts).
+doc	now_playing		install_media_control	The app's Now Playing as its media controls (the platform as it starts).
+doc	smtc		install_media_control	The app's System Media Transport Controls as its media controls (the platform as it starts), where Windows has them.
+doc	service	MediaControlService	is_available	Whether the platform has a media center the app reaches (its backend is there).
+doc	queue	UiSender	is_closed	Whether the queue was closed.
+doc	mpris		is_well_known_name	Whether `name` is a legal well-known bus name (not a unique one, `:1.42`).
+doc	smtc		local_cover_path	The Win32 path of a local cover: a `file:` URI's (percent-escapes decoded as UTF-8, its separators turned; a host's as a UNC path `\\\\host\\share`), or a bare path as it is; none for a remote one. Decoded here rather than by `PathCreateFromUrlW`, which takes the escapes as the ANSI code page's bytes unless told otherwise (Windows 8's `URL_UNESCAPE_AS_UTF8`, which older shlwapis and wine ignore).
+doc	mpris	MprisState	metadata	The `Metadata` property: `a{sv}` of what is known.
+doc	mpris		monotonic_us	Microseconds of a monotonic clock (GLib's `gGetMonotonicTime`).
+doc	mpris	Mpris	new	A player on the session bus (`address` none) or on the bus at `address` (a test's own).
+doc	model	MediaControlEvent	offset_ms	A `SeekBy`'s offset (Kotlin's `event.offsetMs` after `is SeekBy`); 0 for the others.
+doc	model	MediaPlaybackStatus	ordinal	Its place in `entries` (Kotlin's `ordinal`).
+doc	model	MediaControlEvent	position_ms	A `SetPosition`'s position; 0 for the others.
+doc	model	MediaPlaybackState	position_ms	Where it stands, in milliseconds; none when not known.
+doc	mpris	MprisState	properties	Every property of `interface`, in the introspection's order.
+doc	mpris	MprisState	property	The property `name` of `interface` at `nowUs`, if there is one.
+doc	service	MediaControlService	sanitize_mpris_suffix	A legal D-Bus name's suffix of an app's id (Nucleus's `sanitizeMprisSuffix`): within each dot-separated element, what D-Bus doesn't allow (a space, `é`) becomes ``, an element starting with a digit gets a `` before it, empty elements go; 200 characters at most; "KompozRApp" when nothing is left.
+doc	queue	UiSender	send	Queues `item` for the UI thread and wakes its reader; false once the queue is closed (nothing reads it).
+doc	queue	UiQueue	sender	What other threads send with.
+doc	service		set_app_identity	The app's id and name (the platform's, as it starts: `App.id`, `App.new`'s title — this library's start hook sets them, kompoz_platform_sys::library): what `MediaControlService.configure`'s defaults are made of (Nucleus's `NucleusApp.appId` and `appName`).
+doc	service		set_media_control_backend	Sets the platform's media center (the platform as it starts; a test's own); none: there is none here.
+doc	mpris	MprisState	set_metadata	The track told (each of its fields optional; a duration of 0 or less: unknown). A new track (title, artist or album different, or the first) gets a new id; a duration or a cover arriving later keeps it.
+doc	service		set_metadata	What plays (none of a field: not known).
+doc	service	MediaControlService	set_metadata	What plays: call it as the track changes. On Linux the title, artist and album are the track (MPRIS's track id changes with them, not with a duration or a cover arriving later); two tracks alike in those three can't be told apart.
+doc	mpris	MprisState	set_playback_state	The playing state told at `nowUs` (a position of none: unknown, kept going as it would).
+doc	service		set_playback_state	Whether it plays, and where it stands (none: not known; the position kept as it goes).
+doc	service	MediaControlService	set_playback_state	Whether it plays and where: call it on play, pause, stop, seeks, and now and then to correct the position. On Linux the position goes on at rate 1 while playing without more calls; a correction differing from where it would be by more than 100 ms is told as a seek (`Seeked`), as is the next one after the media center asked for a seek, however small.
+doc	mpris	MprisState	set_volume	The volume told, clamped; whether it changed.
+doc	service		set_volume	The player's volume, `0.0..=1.0` (where the media center has one: MPRIS).
+doc	service	MediaControlService	set_volume	The player's volume as the media center shows it, `0.0..=1.0` (clamped). Nothing on macOS and Windows (no app's volume there).
+doc	queue	UiQueue	start	A queue handled by `handler` on `dispatcher` (the UI thread's: `Dispatcher.main`); none handles it without one (what is sent is then dropped as it comes).
+doc	service		start	Registers with the media center, its commands told to `events` from now on (a later call's sink replaces an earlier one's); whether it registered. Never blocks for long (Linux waits for its bus name 10 s at most).
+doc	service		stop	Unregisters; nothing is told afterwards.
+doc	model	MediaMetadata	title	The track's title.
+doc	mpris	MprisState	track_id	The track's id: an object path.
+doc	model	MediaControlEvent	uri	An `OpenUri`'s URI; empty for the others.
+doc	model	MediaControlEvent	volume	A `SetVolume`'s volume; 0 for the others.
+type	model	MediaControlEvent	What a command of the system's media controls asks of the app (Nucleus's sealed `MediaControlEvent`).
+type	model	MediaMetadata	What plays, for the system's media center (Nucleus's `MediaMetadata`): each field optional. On Linux (MPRIS) a local cover is a `file://` URI; Windows takes a bare path too.
+type	model	MediaPlaybackState	Whether the player plays and where it stands (Nucleus's `MediaPlaybackState`; not the media engine's playback of that name: this is what the media center is told).
+type	model	MediaPlaybackStatus	Whether the player plays (Nucleus's `MediaPlaybackStatus`; its ordinal is what the backends are told).
+type	mpris	Mpris	The MPRIS player of the app (kompoz-media-control's backend on Linux).
+type	mpris	MprisState	What the media center reads, as told: the track, where it stands, the player's volume and name. Each change says what to signal.
+type	mpris	PlaybackChange	What a change of the playing state signals.
+type	now_playing	NowPlaying	The app's Now Playing (kompoz-media-control's backend on macOS).
+type	queue	UiQueue	A queue whose items are handled on the UI thread, one at a time, in the order they were sent: by a coroutine of the dispatcher it was started on, until `close` (or the dispatcher goes).
+type	queue	UiSender	The sending end: cheap to clone, any thread.
+type	service	EventSink	Where a backend tells what the system's controls asked: any thread (a D-Bus thread, SMTC's, the main queue).
+type	service	MediaControlBackend	A platform's media center (kompoz-platform's: MPRIS on Linux, SMTC on Windows, Now Playing on macOS), called from any thread. The calls mirror Nucleus's native bridges'.
+type	service	MediaControlService	The system's media controls of the desktop (Nucleus's `MediaControlService` object): what plays shown in the media center — Linux's MPRIS (`org.mpris.MediaPlayer2.<name>` on the session bus: the desktop's media applet, media keys, `playerctl`), Windows' System Media Transport Controls (the volume flyout, the lock screen, media keys), macOS's Now Playing (Control Center, the Touch Bar, media keys) — and its commands heard (`attach`), delivered on the UI thread.\n\nAndroid and the web have no such service (their media session is kompoz-media-session's): there `isAvailable` is false and every call does nothing.
+type	smtc	Smtc	The app's System Media Transport Controls (kompoz-media-control's backend on Windows).

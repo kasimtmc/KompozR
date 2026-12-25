@@ -40,3 +40,7 @@ gated **::app::pip_window the desktop's picture-in-picture machinery is built wi
 gated **::app::pip_window_resized the same
 semver:enum_variant_added **::Event*SystemColorsChanged Event::WallpaperChanged renamed (stage 20 U2): a variant of an exhaustive enum added
 removed **::dbus::testing::run_tests the test programs' one runner is kompoz-test-runner (stage 20): kompoz_test_runner::run, each test under a deadline
+changed kompoz_kotlin::index::Index the front end's API index keeps a table of its items by owner and Rust name, made when a tool first asks (stage 20, the editors' documentation): a private field, so a struct of public fields no more; it gained public fields this release already (constructible_struct_adds_field above), and is built by its readers (`Index::current`, `Index::default` with `add_library`), not with its fields
+changed kompoz_kotlin::index::load::Index the same, by its module's path
+any kompoz_kotlin::index::Index::impl*Freeze the same: the table is made once behind a `OnceLock` (`Freeze`, the compiler's internal trait, is no one's bound)
+any kompoz_kotlin::index::load::Index::impl*Freeze the same, by its module's path

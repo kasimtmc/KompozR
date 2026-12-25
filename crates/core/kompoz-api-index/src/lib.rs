@@ -30,6 +30,10 @@
 //!   feature of the umbrella each crate is, the names of every library's Kotlin packages (so a name of a library
 //!   that isn't enabled is told as such: "`VideoPlayerSurface` needs the `media` library (feature `media` of
 //!   `kompoz`)"), and the prelude's picks of names two libraries have.
+//! - `kompoz-index/docs.txt` ([`DOCS`]), (stage 20) the library's documentation for the editors: each item's
+//!   description, its parameters' and the defaults Kotlin shows, as Markdown for a Kotlin reader ([`docs`], its format
+//!   and its one parser; [`kotlin_text`], how Rust's documentation is written for Kotlin). Tools read it, a build never
+//!   does.
 //!
 //! # The text format of `kotlin.txt` and `umbrella.txt`
 //!
@@ -123,9 +127,11 @@ pub mod bridges;
 pub mod compat;
 pub mod dependencies;
 pub mod discover;
+pub mod docs;
 pub mod format;
 pub mod fragment;
 mod json;
+pub mod kotlin_text;
 pub mod libraries;
 pub mod linked;
 pub mod manifest;
@@ -145,6 +151,8 @@ pub const KOTLIN_HEADER: &str = "kompoz-kotlin-index 1";
 pub const DIR: &str = "kompoz-index";
 /// The Kotlin front end's fragment.
 pub const KOTLIN: &str = "kotlin.txt";
+/// (stage 20) The library's documentation for the editors ([`docs`]).
+pub const DOCS: &str = "docs.txt";
 /// The macros' fragment.
 pub const MACROS: &str = "macros.txt";
 /// The umbrella crate's table of libraries, catalog and prelude picks.

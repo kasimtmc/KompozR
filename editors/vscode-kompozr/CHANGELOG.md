@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A hover shows an API item as Android Studio does: its declaration with Kotlin's defaults
+  (`contentPadding: PaddingValues = PaddingValues(0.dp)`, `state: LazyListState = rememberLazyListState()`), its
+  description and its parameters' in Kotlin's names, its import, and `Rust: path` last; completion's documentation
+  and signature help carry the description too (kompoz-lsp's). After a call's completion, signature help opens on
+  its parameters: the extension says the client runs `editor.action.triggerParameterHints`.
 - Choosing a function or a composable in completion writes its call from its signature: a trailing content lambda
   as braces (`LazyColumn { }`), the parameters without a default as named arguments with Tab stops
   (`Button(onClick = { }) { }`), `()` or `Name()` otherwise; one entry for each overload of other required

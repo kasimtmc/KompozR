@@ -1,0 +1,111 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_filekit's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_filekit
+doc	file_dialog	FileKitTypeKind	File	Any file, or those of some extensions (`FileKitType.File`).
+doc	filekit	FileKit	download	The web's way of saving without a dialog (FileKit's `FileKit.download`): `bytes` downloaded under `fileName`, as the browser does (its downloads folder, or where it asks). Nothing where the platform has no downloads (the web's platform sets them as it starts: `setDownload`).
+doc	filekit	FileKit	open_directory_picker	The folder picker: the folder, none if closed without a choice.
+doc	filekit	FileKit	open_file_picker	The file picker for one file (FileKit's `FileKit.openFilePicker`): it, none if closed without a choice.
+doc	filekit	FileKit	open_file_picker_multiple	The file picker for several files (`FileKitMode.Multiple(maxItems)`): the list, none if closed without a choice.
+doc	filekit	FileKit	open_file_saver	The save dialog: `suggestedName` (without its extension) with `defaultExtension`, the filter's `allowedExtensions`, opened in `directory`; the file to write, none if closed without a choice.
+doc	mode		FileKitDialogSettings	Kotlin's constructor: `FileKitDialogSettings(title = "Kaydet")`.
+doc	mode	FileKitDialogSettings	createDefault	No title, macOS's defaults.
+doc	mode	FileKitMode	Multiple	Several files, at most `maxItems` where it is given (`FileKitMode.Multiple(2)`).
+doc	mode	FileKitMode	MultipleWithState	Several files, their states as they are taken.
+doc	file_dialog	FileKitType	File	Files of `extensions` (without their dots: `"txt"`); none given: any file.
+doc	file_dialog	FileKitType	Image	Images.
+doc	file_dialog	FileKitTypeKind	Image	Images (the photo picker on Android; their extensions elsewhere).
+doc	file_dialog	FileKitType	ImageAndVideo	Images and videos.
+doc	file_dialog	FileKitTypeKind	ImageAndVideo	Both.
+doc	file_dialog	FileDialogKind	OpenDirectory	A folder.
+doc	file_dialog	FileDialogKind	OpenFiles	One file or several, to open.
+doc	platform_file		PlatformFile	FileKit's `PlatformFile(…)`, its overloads by their arguments: `PlatformFile(path)` (a `String`, a `file://` URI taken as its path), `PlatformFile(parent to child)` (a child of a folder, by its name or a relative path).
+doc	platform_file	PlatformFile	from_bookmark_data	The file a bookmark was taken of.
+doc	file_dialog	FileDialogKind	SaveFile	Where to save a file.
+doc	file_dialog	FileKitType	Video	Videos.
+doc	file_dialog	FileKitTypeKind	Video	Videos.
+doc	platform_file	PlatformFile	absolute_file	It at its absolute path.
+doc	platform_file	PlatformFile	absolute_path	Its path made absolute (from the working directory); a content URI as it is.
+doc	platform_file	PlatformFile	bookmark_data	What keeps it to be opened again in a later run (FileKit's bookmark): on Android the picked URI's access is kept by the system too; elsewhere its path.
+doc	file_dialog	FileDialogResult	cancelled	Closed without a choice.
+doc	mode	FileKitPickerStateFailed	cause	Why.
+doc	file_dialog	FileDialogResult	chosen	What was chosen.
+doc	platform_file	PlatformFile	copy_to	It copied into a folder (under its own name) or as the file `target`.
+doc	platform_file	PlatformFile	create_directories	It made as a folder, with those it is in.
+doc	platform_file	PlatformFile	delete	It deleted: a file, or a folder with all it holds (Kotlin's `delete()`); one that isn't there throws when `mustExist`.
+doc	mode		deliver	What the dialog gave, to `onResult` (errors to `onError` first, or as a WithState mode's `Failed`).
+doc	platform_file	PlatformFile	extension	Its extension: `txt`; empty if it has none.
+doc	file_dialog	FileDialogResult	failed	Why it couldn't be shown.
+doc	dialog		file_dialogs	This UI thread's dialogs, if set.
+doc	launcher		file_picker_launcher	A launcher of the file picker, of any mode (what FileKit's `rememberFilePickerLauncher` is, its block given what the mode's result is): files of `type`, as many as `mode` says, opened in `directory`; `onResult` given what was chosen (none: closed without a choice), `onError` why the dialog couldn't be shown (then `onResult` none, or a WithState mode's `Failed`). Kotlin's `rememberFilePickerLauncher` is one of the four below, by its mode.
+doc	platform_file	PlatformFile	is_absolute	Whether its path is absolute (a content URI is).
+doc	platform_file		is_content_uri	Whether `path` is a `content://` URI (Android's: reached through `ContentFiles`).
+doc	platform_file	PlatformFile	last_modified	When it was last changed; the epoch when not known.
+doc	launcher	PickerResultLauncher	launch	Shows the dialog; its answer goes to the launcher's block.
+doc	launcher	SaverResultLauncher	launch	Shows the save dialog: `suggestedName` (without its extension) with `defaultExtension`, the filter's `allowedExtensions`, opened in `directory`; its answer goes to the launcher's block. (All given in Rust: a `launch` of defaulted parameters would be taken for a coroutine scope's by the named calls; Kotlin's defaults are FileKit's.)
+doc	platform_file	PlatformFile	list	A folder's files and folders (a picked folder's on Android too), by their paths; none for a file.
+doc	mode	FileKitDialogException	message	Why (Kotlin's `Throwable.message`).
+doc	platform_file	PlatformFile	mime_type	Its MIME type (`text/plain`), by its extension for a path; none when not known (and for a folder).
+doc	mode		multiple	None: one file; else several, at most this many where it is given.
+doc	platform_file	PlatformFile	name	Its name: `notes.txt` (a content URI's display name).
+doc	platform_file	PlatformFile	name_without_extension	Its name without its extension: `notes`.
+doc	platform_file	PlatformFile	new	The file at `path` (a `file://` URI is taken as its path).
+doc	platform_file	PlatformFile	parent	The folder it is in; none for a root, a lone name or a content URI.
+doc	platform_file	PlatformFile	path	Its path, or its URI (Android's content files).
+doc	platform_file	PlatformFile	path_str	Its path, borrowed.
+doc	filekit	FileKit	pick_files	The file picker, of a mode FileKit's coroutine API takes (`FileKitMode.Single` or `FileKitMode.Multiple(…)`): what the launcher's block would be given, one file or a list, none if closed without a choice. Kotlin's `openFilePicker` is one of the two below, by its mode.
+doc	mode		picked	What was picked as the call's result (none: closed without a choice).
+doc	mode	FileKitPickerStateProgress	processed	Those taken so far.
+doc	platform_file	PlatformFile	read_bytes	Its bytes.
+doc	platform_file	PlatformFile	read_string	Its text (UTF-8).
+doc	launcher		remember_directory_picker_launcher	A launcher of the folder picker (FileKit's `rememberDirectoryPickerLauncher`): opened in `directory`; `onResult` given the folder (none: closed without a choice).
+param	onResult	given the folder (none: closed without a choice)
+doc	launcher		remember_file_picker_launcher	A launcher of the file picker for one file (FileKit's `rememberFilePickerLauncher`, `FileKitMode.Single`): one of `type`, opened in `directory`; `onResult` given it (none: closed without a choice, or the dialog couldn't be shown: `onError` told why first).
+default	type	FileKitType.File()
+doc	launcher		remember_file_picker_launcher_multiple	A launcher of the file picker for several files (`FileKitMode.Multiple(maxItems)`): at most `maxItems` of them where it is given; `onResult` given the list (none: closed without a choice, or `onError`).
+default	type	FileKitType.File()
+doc	launcher		remember_file_picker_launcher_multiple_with_state	A launcher of the file picker for several files, their states as they are taken (`FileKitMode.MultipleWithState(maxItems)`).
+default	type	FileKitType.File()
+doc	launcher		remember_file_picker_launcher_single_with_state	A launcher of the file picker for one file, its states as it is taken (`FileKitMode.SingleWithState`): `onResult` given `Started`, `Progress`, then `Completed` (or `Cancelled`, `Failed`).
+default	type	FileKitType.File()
+doc	launcher		remember_file_saver_launcher	A launcher of the save dialog (FileKit's `rememberFileSaverLauncher`): `onResult` given the file to write (none: closed without a choice); `SaverResultLauncher.launch` says the name.
+doc	platform_file	PlatformFile	resolve	A path under this folder (`"a/b.txt"`; Kotlin's `file / "a"` too). Under a picked folder on Android each part is found among its children's names; one that isn't there yet is made where it is written (or `createDirectories`).
+doc	mode	FileKitPickerStateCompleted	result	What was picked: the file, or the list.
+doc	file_dialog	FileDialogRequest	save_name	A save dialog's name: the suggested one with its default extension.
+doc	platform_file		set_content_files	The platform's way to files that aren't paths (Android's, as it starts); none: there are none.
+doc	filekit		set_download	The platform's downloads (`FileKit.download`): the web's, as it starts.
+doc	dialog		set_file_dialogs	Sets this UI thread's dialogs (the platform's, as it starts; a test's own; none: there are none, and a dialog asked for fails at once saying so).
+doc	dialog		show	`request` shown over the window of `platform` (the host the launcher or the coroutine is composed in: its `nativeWindow` or `portalParentWindow` names it), modal to it: `done` called once, from any thread, with the files chosen (none: closed without a choice) or why it couldn't be shown.
+doc	platform_file	PlatformFile	size	Its size in bytes; -1 when not known.
+doc	file_dialog	FileDialogRequest	title_or	The title it is shown with where the platform has none of its own: the request's, else the library's text for what it does.
+doc	mode	FileKitPickerStateStarted	total	How many files are taken.
+doc	platform_file	PlatformFile	write	It written with `bytes`'s bytes (bytes, or another file's), made (with its folder) or replaced.
+doc	platform_file	PlatformFile	write_string	It written with `text` (UTF-8).
+type	dialog	FileDialogs	What shows FileKit's dialogs: each platform's own (this library's, set as the platform starts: the desktop portal's, zenity's or kdialog's on Linux, the common item dialogs on Windows, NSOpenPanel / NSSavePanel on macOS, the document and photo pickers on Android, the browser's pickers on the web), or a test's.
+type	file_dialog	FileDialogDone	Where a dialog's answer goes: called once, from any thread.
+type	file_dialog	FileDialogKind	What a file dialog does (Android's KompozFiles takes it as its number).
+type	file_dialog	FileDialogRequest	What the platform is asked to show.
+type	file_dialog	FileDialogResult	What a dialog gave back: the files' paths (or URIs: Android's `content://`, a portal's `file://`), none if it was closed without a choice; or why it couldn't be shown.
+type	file_dialog	FileKitMacOSSettings	Where macOS's panels may make folders, and whether they open what an alias points to (FileKit's `FileKitMacOSSettings`).
+type	file_dialog	FileKitType	What files the picker offers (FileKit's `FileKitType`): any file or those of some extensions (`FileKitType.File("txt", "md")`), or images, videos or both (`FileKitType.Image`: from the photo picker on Android; by their extensions elsewhere).
+type	file_dialog	FileKitTypeKind	What kind of files a picker offers (FileKit's sealed `FileKitType`'s cases).
+type	filekit	FileKit	FileKit's object: its dialogs in a coroutine.
+type	launcher	PickerResultLauncher	What `rememberFilePickerLauncher` and `rememberDirectoryPickerLauncher` give (FileKit's `PickerResultLauncher`): `launch` shows the dialog.
+type	launcher	SaverResultLauncher	What `rememberFileSaverLauncher` gives (FileKit's `SaverResultLauncher`): `launch` shows the save dialog.
+type	mode	FileKitDialogException	What a dialog that couldn't be shown says (FileKit's `FileKitDialogException`: no dialogs on this platform, the desktop's portal failing). A Kotlin exception: FileKit's coroutine API throws it.
+type	mode	FileKitDialogSettings	The dialog's title (where the platform shows one: its message on macOS) and macOS's settings (FileKit's `FileKitDialogSettings`). The dialog is the app window's own: over it, modal to it.
+type	mode	FileKitMode	How many files are picked, and how they come (FileKit's `FileKitMode`): one (`Single`: a `PlatformFile`, or none), several (`Multiple``maxItems`: a list, or none; at most `maxItems` where it is given, 1 to 50), or as they are taken (the WithState modes: `FileKitPickerState`'s `Started`, `Progress`, then `Completed`).
+type	mode	FileKitModeMultiple	Several files, at most `maxItems` where it is given.
+type	mode	FileKitModeMultipleWithState	Several files, their states as they are taken.
+type	mode	FileKitModeSingle	One file (FileKit's `FileKitMode.Single`).
+type	mode	FileKitModeSingleWithState	One file, its states as it is taken.
+type	mode	FileKitPickerState	What a WithState mode's block is given as the picked files are taken (FileKit's sealed `FileKitPickerState`): `Started` (how many), `Progress` (those taken so far), then `Completed` (the result: the file, or the list); or `Cancelled` (closed without a choice), or `Failed`. Kotlin's `when (state) { is FileKitPickerState.Completed -> state.result }` (the cases' own types below are what its `is` checks give).
+type	mode	FileKitPickerStateCompleted	(Its result a file unless said: what Kotlin's `is FileKitPickerState.Completed` names, Rust's types of a type name's arguments not written there.)
+type	mode	PickerMode	A mode, as a launcher uses it: whether it picks several (and how many at most), and what its block is given of what the dialog chose (once, or its states as they come).
+type	mode	SuspendPickerMode	A mode FileKit's coroutine API takes (`FileKit.openFilePicker`): `FileKitMode.Single` or `FileKitMode.Multiple` (a launcher takes the WithState modes).
+type	platform_file	ContentFileInfo	What the platform tells of a file that isn't a path.
+type	platform_file	ContentFiles	Files that aren't paths (Android's `content://` URIs; the web's picked files, kept by the page), reached through the platform, which sets them as it starts (`setContentFiles`); any thread calls them (a file is read on a worker).
+type	platform_file	PlatformFile	A file or a folder (FileKit's `PlatformFile`): a path, or on Android a `content://` URI the system's picker gave (a `file://` one is taken as its path). Equal to another of the same path.
+type	platform_file	PlatformFileArgs	What `PlatformFile` is given: Kotlin's arguments, one as itself, several as a tuple.
+type	platform_file	Source	What `PlatformFile.write` writes: bytes, or another file's.
+type	platform_file	WriteSource	What `PlatformFile.write` takes (Kotlin's overloads: `write(bytes: ByteArray)`, `write(source: PlatformFile)`).

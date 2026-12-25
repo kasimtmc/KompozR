@@ -1,0 +1,30 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_datatable's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_datatable
+doc			DataColumn	A column of a table (compose-data-table's `DataColumn`): `header` its header's content.
+default	width	TableColumnWidth.Flex(1f)
+doc			DataTable	A table (compose-data-table's `DataTable`, with big tables' extras): `columns`' header above the rows `content` adds to its lazy list (`item { row { … } }`, `items(…) { … row { … } }`), the header staying as they scroll; the column `sortColumnIndex` shown sorted (its arrow, `sortAscending` or not); the first `frozenColumns` staying as the rest scrolls sideways (on `backgroundColor`, the scheme's surface by default); rows `rowHeight` tall at least, the header `headerHeight` (on `headerBackgroundColor`), the cells `horizontalPadding` in from their columns' edges. Without a state, one of its own.
+default	state	rememberDataTableState()
+default	headerHeight	56.dp
+default	rowHeight	52.dp
+default	horizontalPadding	16.dp
+default	headerBackgroundColor	Color.Unspecified
+default	backgroundColor	Color.Unspecified
+doc		DataTableState	new	A state at the table's top start, no column widened.
+doc		DataTableDefaults	MinColumnWidth	The least a drag leaves a column.
+doc			data_table_cell	A cell of a row (compose-data-table's `cell`): its content where its column says, or `alignment`.
+doc		DataTableState	column_width	The width the user dragged column `index` to, if any. Observable.
+doc		DataTableState	horizontal_scroll	Its sideways scroll.
+doc		DataTableState	list_state	Its rows' list state.
+doc			remember_data_table_state	A table's state, kept across compositions and saved with the app's state.
+doc		DataTableState	reset_column_widths	Forgets the widths the user gave the columns.
+doc			data_table_row	A row of a table (compose-data-table's `row`), in an item's content (`items(…) { row { … } }`, `item { row { … } }`): `selected` shows it so (and says so to accessibility services), `onClick` makes it clickable; `content` its cells (`cell { … }`).
+param	content	its cells (`cell { … }`)
+doc			row_item	A row of the table as an item of its own: `item { row(…) { … } }` (Kotlin's syntax writes that: there `row` is `row`, the composable, wherever it is called — in an item's content, as `items(…) { row { … } }` — so a block's `row` doesn't capture the block).
+doc		DataTableState	set_column_width	Sets column `index`'s width (no narrower than `DataTableDefaults.MinColumnWidth`).
+type		DataColumn	A column (compose-data-table's `DataColumn`): its header, how wide it is, where its cells' content sits, what a click on its header does (sorting: told the column and the way, ascending first, then the other way), whether the user may widen it.
+type		DataTableDefaults	The table's measures (Material's data table's).
+type		DataTableRows	Rows added to a table's block (its lazy list) directly, each its own item.
+type		DataTableState	A table's scroll positions (down its rows, along its columns) and the widths the user gave its columns. Saved with the app's state. Clones are the same state.
+type		TableColumnWidth	How wide a column is (compose-data-table's `TableColumnWidth`): fixed, a share of what the others leave, as wide as its widest cell, a part of the table's width.

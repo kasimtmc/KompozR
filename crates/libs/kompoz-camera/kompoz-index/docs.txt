@@ -1,0 +1,53 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_camera's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_camera
+doc		CameraFacing	Back	Away from the user (a phone's main camera); where there is none, any.
+doc		CameraPermission	Denied	The user said no, and may be asked again; the system suggests saying why first (Android's rationale).
+doc		CameraPermission	DeniedPermanently	The user said no for good (or a policy did): only the system's settings can allow it (`Camera.openSettings`).
+doc		CameraError	Disconnected	It went away (unplugged) or the system closed it.
+doc		CameraFacing	External	Plugged in (a USB webcam).
+doc		CameraError	Failed	What the platform says went wrong otherwise.
+doc		CameraFacing	Front	At the user (a phone's selfie camera, a laptop's webcam).
+doc		CameraPermission	Granted	It may.
+doc		CameraError	InUse	Another app (or the system) holds it.
+doc			LocalCamera	The device's cameras: the platform's (this library's backend, set as the platform starts).
+doc		CameraError	NotAvailable	There is no camera (of that facing, or at all), or the platform has none for the app.
+doc		CameraPermission	NotDetermined	The user wasn't asked yet: `Camera.requestPermission` asks.
+doc		CameraError	PermissionDenied	The app may not use it (`CameraPermission`).
+doc		CameraPermission	Unavailable	There is no camera here (or the platform has none for the app).
+doc			bgra_to_rgba	Straight BGRA (a desktop camera's) as RGBA in place, and its luminance.
+doc	linux		camera	The cameras, where there are capture devices at all.
+doc	macos		camera	The cameras (AVFoundation's, where there is one).
+doc	windows		camera	The cameras (Media Foundation's, where it is there).
+doc			camera_backend	The cameras of this thread: a test's, else the platform's.
+doc			camera_permission	A permission's status as a camera's permission.
+doc			camera_status	A camera's permission as a permission's status.
+doc	android		error_of	What KompozCamera's `nativeOnError` says, with its text.
+doc	android		facing_code	A camera facing's code for KompozCamera's `start`.
+doc		Camera	is_available	Whether the platform has cameras for the app at all.
+doc			open_settings	Opens the system's settings where the app's camera permission is changed: whether it could.
+doc		Camera	open_settings	Opens the system's settings where the app's camera permission is changed: whether it could.
+doc			permission	Whether the app may use them.
+doc		Camera	permission	Whether the app may use the cameras (`Unavailable` where there are none).
+doc			request_permission	Asks the user (the system's dialog), `done` given the answer on the UI thread; where nothing can be asked, at once with `permission`'s.
+doc		Camera	request_permission	Asks the user for the cameras (the system's dialog, where the platform has one) and waits for the answer.
+doc		CameraFeed	send	Gives the camera's sink an event.
+doc			set_camera_backend	The cameras in place of the platform's on this thread (a test's; none: the platform's again); the CAMERA permission's provider set too (a desktop's run-time permissions ask them).
+doc			start	Starts the camera `request` asks for, its events given to `sink`; what it returns stops it as it is dropped. An error at once where it can't start (later ones come through `sink`).
+doc		Camera	start	Starts a camera, its events given to `sink` on the camera's thread, until what it returns is dropped.
+doc		Camera	with_backend	These cameras given by `backend` (a test's), not the platform's.
+doc			yuv420_to_rgba	Pixels of planar YUV 4:2:0 (a camera's: Android's YUV_420_888, NV12, NV21, I420) as straight RGBA (BT.601, video range), `out` `width × height × 4` bytes. `u` and `v` are the chroma planes (the same plane, one byte apart, for NV12 and NV21), each sample `pixelStride` bytes from the next and `uvStride` from the row below.
+doc			yuyv_to_rgba	Packed YUV 4:2:2 (YUYV: a webcam's own format) as straight RGBA and its luminance.
+type		Camera	The device's cameras (`LocalCamera`'s): the platform's (this library's backend), else a test's (`withBackend`).
+type		CameraError	Why a camera couldn't give frames.
+type		CameraEvent	What a started camera tells: a frame, or that it stopped giving them.
+type		CameraFacing	Which way a camera looks.
+type		CameraFeed	A camera given by its frames (a test's, a recording's): what `PlatformCamera.start` gives is fed to `frames`, which the caller drives.
+type		CameraFrame	A camera's frame.
+type		CameraPermission	Whether the app may use the cameras.
+type		CameraRequest	What a camera is asked for.
+type		CameraSession	A camera giving frames; dropped, it stops (and its sink is called no more once `drop` returns).
+type		CameraSink	Where a camera's events go, called on the camera's own thread (one at a time; slow work there drops frames, never queues them).
+type		PlatformCamera	A platform's cameras, on the UI thread.
+type	linux	LinuxCamera	Linux's cameras.

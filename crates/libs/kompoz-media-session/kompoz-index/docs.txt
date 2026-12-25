@@ -1,0 +1,92 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_media_session's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_media_session
+doc	library	LibraryContentStyle	CATEGORY_GRID	A grid of their children under each as a heading (folders only).
+doc	library	LibraryContentStyle	CATEGORY_LIST	A list of their children under each as a heading (folders only).
+doc	library	LibraryContentStyle	GRID	A grid of their artworks.
+doc	library	LibraryContentStyle	LIST	A list, a row each.
+doc	library		LibraryItem	Kotlin's constructor.
+doc	library		MediaLibraryEffect	Shows `root`'s tree to the system's media browsers while this is in the composition (a `MediaLibraryBinding` of the platform's library, the tree shown again as it changes, closed as it leaves); what they ask to play goes to the `onPlay` given last.
+doc	binding		MediaSessionEffect	Shows `playback` in the system's media controls while this is in the composition (a `MediaSessionBinding` of the platform's session, closed as it leaves).
+doc	session	SessionCommand	SeekBy	Seek by `offsetMs` from where it stands (negative: back).
+doc	session	SessionCommand	SeekTo	Seek to `positionMs`.
+doc	session	SessionCommand	Next	The next item.
+doc	session	SessionCommand	Pause	Pause.
+doc	session	SessionCommand	Play	Play.
+doc	session	SessionCommand	Previous	The previous item, or the start of the current one.
+doc	session	SessionCommand	Stop	Pause and go back to the start.
+doc	session	SessionCommand	Toggle	Play or pause, whichever it is not doing.
+doc	session		SessionState	Kotlin's constructor.
+doc	web::session		act	The browser's controls asking for `action` (`play`, `seekto`, …; `value` its seek time or offset in seconds), as the browser calls the session's handler (for a check); whether a handler was there.
+doc	active		active_media_session	The media session the app shows now — the latest open `MediaSessionBinding`'s (a `MediaSessionEffect` composed), the one before it again as it closes —; none while none is open. Read in a composition, it recomposes it as bindings open and close.
+doc	library	LibraryItem	browsable_style	How the folders among `children` are shown (none: as the browser likes).
+doc	binding	MediaSessionBinding	close	Stops showing the player and hearing the system's controls.
+doc	library	MediaLibraryBinding	close	Takes the tree back; nothing is sent afterwards.
+doc	web::session		command_of	The command an action of the browser's controls is (`value`: its seek time or offset in seconds, 0 if none).
+doc	android::session		control	What the system's controls do, done to the session started last through its controller — the system's media session service and back (for a check: the showcase's): `command` one of `SessionCommand`'s (Toggle as Play; none: nothing), then what the system's side sees ("title\\tartist\\tstate\\tposition\\tduration\\tactions", PlaybackState's state and actions). None without a session.
+doc	library	LibraryItem	duration_ms	0: unknown.
+doc	library	LibraryItem	find	The item `id` in this tree (itself included), depth first.
+doc	library	LibraryItem	folder	A folder of `children`.
+doc	library	LibraryItem	group_title	The heading this item is shown under among its siblings (consecutive siblings with the same one together).
+doc	active	ActiveMediaSession	has_next	Whether it has a next item (`SessionCommand.Next` goes somewhere).
+doc	active	ActiveMediaSession	has_previous	Whether it has a previous item (as `SessionState.hasPrevious` tells the system's controls).
+doc	web::session		install	The browser's session as the platform's (the platform as it starts).
+doc	library	LibraryItem	is_browsable	Whether it is browsed (no `uri`, or children).
+doc	library	LibraryItem	is_playable	Whether it plays (it has a `uri`).
+doc	active	ActiveMediaSession	is_playing	Whether it plays (the play/pause button's icon).
+doc	library	LibraryPlayRequest	item	The item it starts at.
+doc	android::session		library_check	The library browsed and played as Android Auto does (for a check: the showcase's), through a browser bound to the app's playback service: KompozMediaLibraryCheck's walk of the tree, a search for `search`, the artwork read back, a Media3 browser's root, `play` played from the browser's session (`own`: by the service's own player, the app's library taken back first). Its lines come from `libraryCheckResult`.
+doc	android::session		library_check_result	The lines of the check `libraryCheck` started, once it is done (tab-separated fields: `root`, `item`, `art`, `search`, `media3`, `playing`, `paused`, `stopped`, or `failed` and why).
+doc	library	LibraryContentStyle	media3_value	Media3's value (`MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_*_ITEM`).
+doc	library	LibraryPlayRequest	media_items	The items as a playlist (an [`AudioPlayer`'s or a `MediaPlaybackState`'s), in order.
+doc	binding	MediaSessionBinding	new	Binds `playback` to `session` on this thread's dispatcher (the UI thread's host's).
+doc	library	MediaLibraryBinding	new	Shows `root` in `library`, its play requests sent to `onPlay`.
+doc	library	LibraryItem	parent_of	The folder `id` is a child of.
+doc	library		platform_media_library	The platform's media library.
+doc	session		platform_media_session	The platform's media session (Nucleus's `platformMediaSession()`): one per app where the platform has a single one (the desktop's media center, the browser's), the latest binding's.
+doc	library	LibraryItem	play_request	What playing `id` from a browser plays: the playable items of its folder from it on, as a browser's queue (Android Auto's way: an album's track plays on into the album's next ones), starting at it.
+doc	library	LibraryItem	playable	A playable item of `uri`.
+doc	library	LibraryItem	playable_style	How the playable items among `children` are shown (none: as the browser likes).
+doc	library	LibraryItem	preorder	Every item depth first, each before its children (the order Android's side numbers them in).
+doc	web::session		record	An action of the browser's controls (a `mediasession` record), told to the session listening.
+doc	library		release	Takes the tree back from the app (on Android the one kept on disk stays, for browsers while the app isn't running); nothing is sent afterwards.
+doc	session		release	Unregisters the session; nothing is sent afterwards.
+doc	android::library		resolve	The request a browser made, from the items' numbers (and the one it starts at) in `root`; numbers that aren't a playable item's left out, none left: None.
+doc	library	LibraryItem	search	The playable items whose title, artist or album has `query` in it (any case), depth first; the query's words each somewhere when it has several.
+doc	active	ActiveMediaSession	send	A command, as the system's controls send theirs.
+doc	web::sys		session_act	The handler of `action` called as the browser calls it (`value`: its seek time or offset, seconds); whether there was one.
+doc	web::sys		session_clear	The session cleared: nothing shown, no action handled.
+doc	web::sys		session_listen	The browser's media controls' actions told from now on (`mediasession` records).
+doc	web::sys		session_show	What the browser's media controls show: the item (its title, artist, artwork URL; empty: none), whether it plays, where it stands of how long (seconds; a duration of 0: unknown).
+doc	web::sys		session_state	What the browser's controls show now: title, artist, artwork, playback state, position and duration (-1: no position state), tab-separated; empty without `navigator.mediaSession`.
+doc	library		set_platform_media_library_factory	Sets the platform's library maker on the UI thread (the platform as it starts; a test's own); none: `NoMediaLibrary`.
+doc	session		set_platform_media_session_factory	Sets the platform's session maker on the UI thread (the platform as it starts; a test's own); none: the desktop's (`DesktopMediaSession`, over kompoz-media-control).
+doc	library		show	Shows `root`'s tree; called on every change.
+doc	web::session		shown	What the browser's media controls show now (for a check: the showcase's): the title, the artist, the artwork's URL, the playback state (`none`, `paused`, `playing`), and the position and duration last given (seconds; none without a position state). None without `navigator.mediaSession`.
+doc	library		start	Starts sending what browsers ask to play to `onPlay` (on the UI thread).
+doc	session		start	Starts sending the platform's commands to `onCommand` (on the UI thread).
+doc	active	ActiveMediaSession	state	The whole of what the system's controls are told now.
+doc	binding		state_of	What the system's controls are shown of `playback` now (Nucleus's internal `stateOf`): the item's title, else the media's own, else the URI's last segment without its query; the position in whole seconds.
+doc	android::library		to_json	The tree as JSON: `{"i": id, "t": title, "a": artist, "l": album, "w": artwork, "u": uri, "d": duration ms, "g": group title, "bs" / "ps": the browsable / playable children's style (Media3's value), "c": children}`, the absent ones left out.
+doc	library	LibraryItem	to_media_item	The playlist entry it is (its uri, title, artist and artwork; a folder's: an empty uri).
+doc	library	MediaLibraryBinding	update	Shows `root` instead (nothing when it is the tree shown; nothing after `close`).
+doc	session		update	Shows `state`; called on every change.
+doc	library	LibraryItem	uri	What plays (as `MediaItem.uri`); none: a folder.
+type	active	ActiveMediaSession	The session the app shows now (`activeMediaSession`): its playback's state read as the system's controls are told it, and their commands sent to it. Reading it in a composition recomposes it as that state changes.
+type	binding	MediaSessionBinding	`MediaPlaybackState` bound to a `PlatformMediaSession` until `close` (Nucleus's `MediaSessionBinding`): the item playing, where it stands and whether it plays go to the system's media controls as they change, their commands come back to the playback.\n\nThe changes are read on the UI thread, where the playback's state lives (Nucleus reads them on `Dispatchers.Default`; KompozR's states are the UI thread's), by a coroutine of its dispatcher.
+type	desktop	DesktopMediaSession	The desktop's media center as a session: one per app on every desktop OS, the latest binding's.
+type	library	LibraryContentStyle	How a folder's children are shown by a browser (Android Auto's content style hints: Media3's `MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_*`).
+type	library	LibraryItem	One entry of the library: a folder (no `uri`: its `children` browsed), a playable item (a `uri`), or both (an album played as a whole, its tracks browsed). `id` is unique in the tree (what a browser asks for); the ids starting with `@kompoz/` are KompozR's own.\n\n`artworkUri` is a URL, a file path, a `file:`, `content:` or `android.resource:` URI: browsers in other apps can't read the app's files or the network for it, so Android hands them a `content:` URI of `:kompoz-media-session`'s own that reads it for them.
+type	library	LibraryPlayRequest	What a browser asked to play: `items` (its queue), from `startIndex`.
+type	library	MediaLibraryBinding	A tree shown by a `PlatformMediaLibrary` until `close`, what its browsers ask to play sent to `onPlay`.
+type	library	NoMediaLibrary	Where no system browses an app's media (the desktop, the web): nothing is shown or sent.
+type	library	PlatformMediaLibrary	The system's media library of the app (one per app): the platform's own — Android's `MediaLibrarySession` — shows a tree and sends what its browsers ask to play. Called on the UI thread.
+type	library	PlatformMediaLibraryFactory	The platform's library maker (this library's own for Android).
+type	session	PlatformMediaSession	The system's media session of one player (Nucleus's `PlatformMediaSession`): the platform's own — the desktop's media center through kompoz-media-control, Android's `MediaSession`, the web's `navigator.mediaSession`. It shows a `SessionState` and sends `SessionCommand`s. Called on the UI thread.
+type	session	PlatformMediaSessionFactory	The platform's session maker (this library's own for Android and the web).
+type	session	SessionCommand	A command of the system's media controls (media keys, the notification, the lock screen, a headset): Nucleus's sealed `SessionCommand`.
+type	session	SessionCommandSeekBy	`SessionCommand.SeekBy` as Kotlin's `is` / `as` give it.
+type	session	SessionCommandSeekTo	`SessionCommand.SeekTo` as Kotlin's `is` / `as` give it.
+type	session	SessionState	What the system's media controls show: the item playing and where it stands (Nucleus's `SessionState`).
+type	web::session	Shown	What the browser's media controls show (`shown`).

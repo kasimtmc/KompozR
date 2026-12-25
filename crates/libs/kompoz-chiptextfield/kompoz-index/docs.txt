@@ -1,0 +1,36 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_chiptextfield's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_chiptextfield
+doc	field		BasicChipTextField	A chip field with no frame of its own (dokar3's `BasicChipTextField`): the chips and the text in `contentPadding`, inside `innerModifier`, `decorationBox` around them.
+doc			Chip	A plain chip of `text` (Kotlin's `Chip(text)`).
+doc	field		ChipTextField	A filled text field turning what is typed into chips (dokar3's `ChipTextField`): see the [crate]'s docs. `value` and `onValueChange` the text typed (the caller's; `null`: the field's own); `onSubmit` makes a chip of it, or none. The frame's parameters as `TextField`'s (`colors`, `shape` `null`: its defaults; `contentPadding` the chips' room, `null`: the field's own).
+param	onSubmit	makes a chip of it, or none
+doc		ChipTextFieldState	new	A state of `chips` (dokar3's constructor).
+doc	field		CloseButton	A chip's button that removes it (dokar3's `CloseButton(state, chip)`): a small ×, said as `Strings`' `remove`. A chip's trailing icon by default.
+doc	field		OutlinedChipTextField	An outlined text field turning what is typed into chips (dokar3's `OutlinedChipTextField`): `ChipTextField` in `OutlinedTextField`'s frame.
+doc		ChipTextFieldState	add_chip	Adds `chip` at the end (dokar3's `addChip`).
+doc			chip_impl	The chip's own part.
+doc		ChipTextFieldDefaults	chip_style	The chips' style (dokar3's `ChipTextFieldDefaults.chipStyle(…)`): Material 3's by default — the theme's small shape, a primary caret, outline borders 1 dp wide, on-surface text, no background; a focused color given goes for the unfocused one too (and the disabled one at 38%), as dokar3's defaults do.
+default	shape	MaterialTheme.shapes.small
+default	cursorColor	…
+default	focusedBorderWidth	1.dp
+doc		ChipTextFieldState	chips	Its chips (Kotlin's `chips`), observable.
+doc		ChipTextFieldState	clear_chip_focus	Takes the keyboard from the chip at `index` (dokar3's `clearChipFocus`).
+doc		ChipTextFieldState	clear_text_field_focus	Takes the keyboard from the text (dokar3's `clearTextFieldFocus`).
+doc		ChipTextFieldState	focus_chip	Gives the chip at `index` the keyboard (dokar3's `focusChip`).
+doc		ChipTextFieldState	focus_text_field	Gives the text after the chips the keyboard (dokar3's `focusTextField`).
+doc		ChipTextFieldState	focused_chip_index	The chip that has the keyboard, -1 if none (Kotlin's `focusedChipIndex`), observable.
+doc		ChipTextFieldState	is_text_field_focused	Whether the text after the chips has the keyboard (Kotlin's `isTextFieldFocused`), observable.
+doc		ChipImpl	new	A chip of `text` (Kotlin's `Chip(text)` as a super constructor's call).
+doc		ChipImpl	ptr_eq	Whether `other` is this chip (or a copy of it).
+doc			remember_chip_text_field_state	A chip field's state, kept across compositions, its chips the ones given at first (dokar3's `rememberChipTextFieldState`).
+doc		ChipTextFieldState	remove_chip	Removes `chip` (dokar3's `removeChip`: by identity).
+doc		ChipTextFieldState	set_chips	Sets its chips (Kotlin's `chips = …`).
+doc			set_text	Sets its text (Kotlin's `text = …`).
+doc			text	Its text (Kotlin's `text`).
+type		Chip	A chip (dokar3's `open class Chip(text: String)`): its text, observable, edited where it is. A class of one's own derives from it by holding the `ChipImpl` its constructor makes (Kotlin's `class TagChip(text: String, val tint: Color) : Chip(text)` in the Kotlin syntax is such a type).
+type		ChipImpl	A chip's own part (what Kotlin's `Chip` class holds): its text (observable, edited where it is) and its identity, which copies share. A plain chip is one itself.
+type		ChipStyle	How chips look (dokar3's `ChipStyle`): their shape, caret, border, text and background, focused, not focused and disabled.
+type		ChipTextFieldDefaults	dokar3's `ChipTextFieldDefaults`.
+type		ChipTextFieldState	The chips of a chip field (dokar3's `ChipTextFieldState<T>`): observable, changed from code too; which one has the keyboard, moved from code. Equal only to itself (a clone of it).

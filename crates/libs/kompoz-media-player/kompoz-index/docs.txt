@@ -1,0 +1,121 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_media_player's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_media_player
+doc	subtitle		AutoUpdatingSubtitleDisplay	`SubtitleDisplay` whose time moves on by itself while `isPlaying` (Nucleus's `AutoUpdatingSubtitleDisplay`): from each `currentTimeMs` the player gives, by the time elapsed since (on the frame clock), so the cues change on time between the player's position updates.
+default	textStyle	TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center)
+default	backgroundColor	Color.Black.copy(alpha = 0.5f)
+doc	subtitle		ComposeSubtitleLayer	Draws the subtitles of `subtitleTrack` showing at `currentTimeMs` over a player (Nucleus's `ComposeSubtitleLayer`): its file loaded and read (SRT by its name or content, WebVTT otherwise) when the track changes, nothing while there is none or they are disabled; the time moves on by itself between the player's updates while it plays.
+default	textStyle	TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center)
+default	backgroundColor	Color.Black.copy(alpha = 0.5f)
+doc	thumbnail		DEFAULT_THUMBNAIL_SIZE	The default bound of `loadVideoThumbnail`'s longer side, in pixels.
+doc	state	PipResult	NotEnabled	Picture-in-picture is supported but not enabled on this player.
+doc	state	PipResult	NotPossible	Supported and enabled, but not possible now.
+doc	state	PipResult	NotSupported	The platform has no picture-in-picture.
+doc	state	PipResult	Success	The player went picture-in-picture.
+doc	state		PreviewableVideoPlayerState	A preview's player state (Kotlin's constructor, every value defaulted to a media half played).
+doc	surface		SURFACE_TYPE_SURFACE_VIEW	media3's names of the two (`SURFACE_TYPE_SURFACE_VIEW`).
+doc	surface		SURFACE_TYPE_TEXTURE_VIEW	media3's names of the two (`SURFACE_TYPE_TEXTURE_VIEW`).
+doc	subtitle		SubtitleCue	A cue (Kotlin's constructor).
+doc	subtitle		SubtitleCueList	A cue list (Kotlin's constructor).
+doc	subtitle		SubtitleDisplay	Draws the cues of `subtitles` showing at `currentTimeMs` (Nucleus's `SubtitleDisplay`): their texts on lines of their own, on `backgroundColor` with rounded corners, at the bottom; nothing between cues.
+default	textStyle	TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center)
+default	backgroundColor	Color.Black.copy(alpha = 0.5f)
+doc	subtitle		SubtitleTrack	A subtitle track (Kotlin's constructor).
+doc	surface		VideoPlayerSurface	Shows `playerState`'s video (Nucleus's `VideoPlayerSurface`): its frames scaled into the surface as `contentScale` says (centred; `Fit` by default), the subtitles over them, and `overlay` (the app's controls, its information) over all of it, filling the surface. While the state is fullscreen the video, its subtitles and the overlay move into a dialog covering the window (Esc or Back leaves it). In a preview, a placeholder saying what it is.\n\n`surfaceType` (stage 17 V7; media3's PlayerSurface `surfaceType`): `VideoSurfaceType.Texture` (the default) draws the frames as content, as above — the decoder's buffers imported by the renderer, clipped, transformed, blended and under effects as anything drawn; `VideoSurfaceType.NativeLayer` shows the video in a surface of the system's own under the window (Android's SurfaceView), composited by the system — the least power, the system's HDR —, the surface leaving a hole for it: KompozR's clips, transforms, alpha and effects don't reach the picture (the subtitles and the overlay are still drawn over it); (stage 18) it is scaled as `contentScale` says, as the frames drawn as content are (the surface as big as the picture, cut by the surface's box where it goes past). Where the platform has no such surface the frames are drawn as content.
+param	surfaceType	(stage 17 V7; media3's PlayerSurface `surfaceType`): `VideoSurfaceType.Texture` (the default) draws the frames as content, as above — the decoder's buffers imported by the renderer, clipped, transformed, blended and under effects as anything drawn
+doc	state		aspect_ratio	The video's width over its height (16:9 until it is known).
+doc	state		available_subtitle_tracks	The subtitle tracks the app offers (added to by the app: `availableSubtitleTracks().add(track)`).
+doc	state		clear_cache	Empties the shared video cache, where there is one (Android, iOS).
+doc	state		clear_error	Clears `error`.
+doc	state		clear_track_selection	Back to the engine's choice for `type`: adaptive video, the default audio, no subtitles.
+doc	state		create_video_player_state	Makes the platform's video player state (Nucleus's `createVideoPlayerState`): GStreamer on Linux (the other platforms' engines are coming; until then opening a media there fails, saying so). `cacheConfig` caches media fetched by `openUri` on the disk (Android and iOS). Dispose of it yourself (`VideoPlayerState.dispose`); in a composition, `rememberVideoPlayerState` does.
+param	cacheConfig	caches media fetched by `openUri` on the disk (Android and iOS)
+doc	state		cues	The text of the selected subtitle track showing now, drawn by `VideoPlayerSurface`.
+doc	state		current_index	Index in the playlist of the item playing, or -1.
+doc	state		current_subtitle_track	The subtitle track shown when they are enabled.
+doc	state		current_time	The position in seconds.
+doc	state		disable_subtitles	Hides the subtitles.
+doc	state		dispose	Releases every resource of the player (the engine, its coroutines). `rememberVideoPlayerState` does it as its composition goes; call it yourself only for a state made by `createVideoPlayerState`. The state mustn't be used afterwards.
+doc	state		duration	The duration in seconds.
+doc	state		duration_text	The duration as a player writes it.
+doc	state		enter_pip	Goes picture-in-picture, where the platform can.
+doc	state		error	What went wrong last.
+doc	subtitle	SubtitleCueList	get_active_cues	The cues showing at `currentTimeMs`.
+doc	state		has_media	Whether a media is open.
+doc	subtitle	SubtitleCue	is_active	Whether it shows at `currentTimeMs`.
+doc	state		is_fullscreen	Whether it plays fullscreen.
+doc	state		is_live	Whether the media is a live stream (no end; duration 0).
+doc	state		is_loading	Whether it opens a media or waits for data.
+doc	state		is_pip_supported	Whether the platform has picture-in-picture.
+doc	state		is_playing	Whether it plays.
+doc	subtitle	AssParser	load_from_url	The cues of the ASS/SSA file at `url` (empty if it can't be read).
+doc	subtitle	SrtParser	load_from_url	The cues of the SRT file at `url` (empty if it can't be read).
+doc	subtitle	WebVttParser	load_from_url	The cues of the WebVTT file at `url` (empty if it can't be read).
+doc	thumbnail		load_video_thumbnail	The frame of `uri` containing `positionMs` (the frame a paused player would show there), scaled to fit `maxSize` × `maxSize` with its aspect ratio, decoded apart from any player; `headers` go with its HTTP requests (Nucleus's `loadVideoThumbnail`; the headers Kotlin's map). None when the media can't be read, or where the platform's engine can't decode frames yet. Linux: a GStreamer pipeline of its own, paused at the position; the web: a `<video>` of its own, sought there and drawn into a canvas (a media of another origin needs CORS).
+param	headers	go with its HTTP requests (Nucleus's `loadVideoThumbnail`; the headers Kotlin's map)
+default	headers	emptyMap()
+doc	state		loop	Whether the video starts over at its end.
+doc	state		metadata	What is known of the media.
+doc	state	DefaultVideoPlayerState	new	A video player of `playback` (the platform's: `createVideoPlayerState`; another engine's for a test).
+doc	state		next	Goes to the next item (`shuffle` and `repeatMode` apply).
+doc	state		on_item_changed	Called with `currentIndex` when another item of the playlist starts.
+doc	state		on_playback_ended	Called when playback reaches the end of the media (not while it loops).
+doc	state		on_restart	Called when a loop starts the media over.
+doc	state		open_asset_full	Opens a media file bundled with the application (Android's `assets/`, the iOS app bundle).\n\n**Panics**\n\nWhere the platform has no bundled assets (Nucleus throws `UnsupportedOperationException`).\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openAsset`'s.
+doc	state	Rc	open_asset	`VideoPlayerState.openAsset`, playing at once unless told otherwise.
+doc	state		open_file_full	Opens a local file picked with FileKit.\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openFile`'s.
+doc	state	Rc	open_file	`VideoPlayerState.openFile`, playing at once unless told otherwise.
+doc	state		open_uri_full	Opens a video file or URL, playing at once or paused at its start.\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openUri`'s.
+doc	state		open_uri_with_headers_full	Opens `uri`, sending `headers` with every HTTP request for it (playlists and segments included): `Authorization`, `Cookie`, `User-Agent`, …\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openUriWithHeaders`'s.
+doc	state	Rc	open_uri	`VideoPlayerState.openUri`, playing at once unless told otherwise.
+doc	state	Rc	open_uri_with_headers	`VideoPlayerState.openUriWithHeaders`, playing at once unless told otherwise.
+doc	subtitle	AssParser	parse	The cues of `content` (sorted by their start).
+doc	subtitle	SrtParser	parse	The cues of `content`.
+doc	subtitle	WebVttParser	parse	The cues of `content` (none if it isn't WebVTT).
+doc	state		pause	Pauses playback.
+doc	state		play	Starts or resumes playback.
+doc	state		playback	The playback this player shows: every behaviour of the player, and the settings its own API doesn't mirror (loudness, equalizer, pitch, silences, timed metadata).
+doc	state		playlist	The items `setPlaylist` gave; one item after `openUri`.
+doc	state		position_text	The position as a player writes it (`MM:SS`, `HH:MM:SS`).
+doc	state		previous	Goes back to the previous item in its first seconds, to the start of the current one after.
+doc	state		remember_video_player_state	Makes and remembers the platform's `VideoPlayerState`, disposed of as the composition goes (Nucleus's `rememberVideoPlayerState`): the way to get one in a composable. Made again when `audioMode` or `cacheConfig` change.
+doc	state		repeat_mode	What happens at the end of an item; `RepeatMode.ONE` is `loop`.
+doc	state		restart	Plays from the start, from any state (the end included).
+doc	state		seek_finished	Seeks where a drag left the slider.
+doc	state		seek_mode	How seeks land: `SeekMode.EXACT` (the default) or `SeekMode.CLOSEST_SYNC` (a key frame, faster: for scrubbing). One without seek modes seeks exactly.
+doc	state		seek_start	Starts a user's seek (a slider's drag): moves the slider only, until `seekFinished`.
+doc	state		seek_to	Seeks to `value`, a slider's position between 0 and 1000.
+doc	state		seekable_end_ms	End of a live stream's seekable window (the live edge), in ms.
+doc	state		seekable_start_ms	Start of a live stream's seekable window (DVR), in ms; `seekTo` spans the window.
+doc	state		select_subtitle_track	Shows `track`, or hides the subtitles when none.
+doc	state		select_track	Plays `track`: that audio language, that video variant, those subtitles.
+doc	state		set_activity	(stage 19) The activity the player is shown in, as its surface (and `rememberVideoPlayerState`) tells it from `LocalActivity`: its picture-in-picture is the player's where the video has none of its own — a player made outside a composition (a ViewModel's `createVideoPlayerState()`) gets it as a surface shows it. A player of the app's own keeps none.
+doc	state	DefaultVideoPlayerState	set_activity	(stage 19) The activity the player is shown in (`rememberVideoPlayerState` sets it from `LocalActivity`): its picture-in-picture is the player's where the video has none of its own.
+doc	state		set_playlist_full	Replaces the playlist with `items` and opens the one at `startIndex`; each item then follows the previous one at its end, prepared ahead for a near-gapless switch.\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.setPlaylist`'s.
+doc	state	Rc	set_playlist	`VideoPlayerState.setPlaylist`, from the first item, playing at once unless told otherwise.
+doc	state		set_video_effects	(stage 18) Draws the video through `videoEffects` while it plays (ExoPlayer's `setVideoEffects`, the media transformer's effects: geometry, colours — a `.cube` look on HDR video kept HDR —, timed overlays), on the GPU as the export draws them; an empty list: the video as it is. This media and the next ones. Shown where the frames are drawn as content (not in `VideoSurfaceType.NativeLayer`'s surface of the system's own).
+doc	state		shuffle	Whether the playlist plays in a random order, each item once per pass.
+doc	state		skip_to	Opens the item at `index` of the playlist.
+doc	state		slider_pos	The position as a slider's value, 0 to 1000.
+doc	state		stats	Frames shown and dropped, and media buffered ahead, since the media opened (a snapshot: poll it).
+doc	state		stop	Stops: pauses and goes back to the start.
+doc	state		subtitle_background_color	What subtitles are drawn on.
+doc	state		subtitle_text_style	How subtitles are written (the media's own cues too).
+doc	state		subtitles_enabled	Whether the current subtitle track shows.
+doc	state		toggle_fullscreen	Goes fullscreen, or back.
+doc	state		tracks	The media's tracks: audio languages, video variants, subtitles carried by the media.
+doc	state		user_dragging	Whether the user moves the position by hand (a slider's drag).
+doc	state		video_effects	The video effects it draws the video through (empty: none).
+doc	state		volume	The volume, 0 (muted) to 1.
+type	state	DefaultVideoPlayerState	The `VideoPlayerState` of every platform (Nucleus's `DefaultVideoPlayerState`): the media engine's `MediaPlaybackState` (every playback behaviour, the same on each platform) plus what only a video player has: the aspect ratio, fullscreen and external subtitles. A class: clones are the same state.
+type	state	PipResult	What `VideoPlayerState.enterPip` came to (Nucleus's sealed `PipResult`).
+type	state	PreviewableVideoPlayerState	A video player state of fixed values, for previews (Nucleus's `PreviewableVideoPlayerState`): it plays nothing; its controls do nothing; what it says is what it was made with (its `var`s set as told). Its `playback` is a real one, made only if something asks for it (previews never do).
+type	state	VideoPlayerState	A video player's state and controls (Nucleus's interface `VideoPlayerState`): whether a media is open, plays or loads, its position (a slider's 0..1000 and seconds), volume, speed, loop, the playlist, the tracks, external subtitles and how they look, fullscreen, errors and metadata. What reads one from a composition is told when it changes (states). `rememberVideoPlayerState` makes the platform's, disposed of with its composition.
+type	subtitle	AssParser	(stage 17 V8) ASS/SSA's reader (Advanced SubStation Alpha, what Aegisub and anime fansubs write): the `[Events]` section's `Dialogue:` lines by its `Format:` line (Start, End, Text; SSA's `Marked=` field too), their text made plain (override tags dropped, `\\N` line breaks: `assPlainText`); styles, positions and effects are not drawn — the cues show as other subtitles do.
+type	subtitle	SrtParser	SRT's (SubRip's) reader (Nucleus's `SrtParser`): numbered cues, each a `00:00:01,000 --> 00:00:04,000` line and its text, separated by blank lines; what doesn't fit that is skipped.
+type	subtitle	SubtitleCue	One subtitle with its times (Nucleus's `SubtitleCue`): shown from `startTime` to `endTime` (milliseconds, both included).
+type	subtitle	SubtitleCueList	A track's cues (Nucleus's `SubtitleCueList`).
+type	subtitle	SubtitleTrack	An external subtitle track (Nucleus's `SubtitleTrack`): its name shown to the user, its BCP 47 language, and the URL or path of its SRT or WebVTT file.
+type	subtitle	WebVttParser	WebVTT's reader (Nucleus's `WebVttParser`): a `WEBVTT` file's cues, each a timing line (`00:01.000 --> 00:04.000` or with hours, its settings after it ignored) and its text up to an empty line; headers, notes and styles skipped.
+type	surface	VideoSurfaceType	How a video surface shows its picture (media3's PlayerSurface `surfaceType`): drawn as KompozR's content, its frames imported by the renderer (`TextureView`'s way), or in a surface of the system's own under the window (`SurfaceView`'s way). See `VideoPlayerSurface`.

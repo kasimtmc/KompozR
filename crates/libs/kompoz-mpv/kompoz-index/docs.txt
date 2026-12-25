@@ -1,0 +1,128 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_mpv's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_mpv
+doc	client	MpvError	Api	A call of libmpv's failed: its error code (client.h's `mpvError`, negative) and its text.
+doc	client	MpvEventKind	AudioReconfig	The audio's output changed.
+doc	client	MpvEventKind	ClientMessage	A message from mpv's scripts or its `script-message` command (`args`).
+doc	client	MpvEventKind	CommandReply	An asynchronous command finished: `id` the request's, `value` its result or `error` why it failed.
+doc	state		DEFAULT_OPTIONS	The options every instance starts with, before the app's (which may change any): no video output until an `MpvPlayer` shows it (`vo=null`: it plays on, its frames dropped; the player sets mpv's output as it comes — the render API's `libmpv`, or X11's `gpu` in its window — and `null` again as it goes), the picture filling what it is drawn into (`keepaspect=no`: the player's box is the picture's shape), mpv kept on with nothing to play (`idle`) and at a file's end, paused on its last frame (`keep-open`), hardware decoding where it is safe (`hwdec=auto-safe`; with the app's `hwdec=no`, also `gpu-hwdec-interop=no`: no hardware decoders' interops loaded as the render API's context is made — the app's own `gpu-hwdec-interop` wins), no waiting in the render API's calls (`video-timing-offset=0`), no keyboard or mouse of its own.
+doc	client	MpvEventKind	EndFile	A file ended (`reason` why; `error` what went wrong, when it failed; `id` its playlist entry's id).
+doc	client	MpvEndFileReason	Eof	It played to its end.
+doc	client	MpvEndFileReason	Error	It failed (the event's `error` says why).
+doc	client	MpvEventKind	FileLoaded	A file was loaded and playback starts.
+doc	client	MpvEventKind	Hook	A hook added with `Mpv.hookAdd` runs: `name` and its `id` (go on with `Mpv.hookContinue`).
+doc	client	MpvEventKind	Idle	Nothing plays (no file, or the playlist is done and `idle` keeps mpv on).
+doc	client	MpvError	InvalidArgument	An argument libmpv can't be given (a NUL inside a string).
+doc	client	MpvEventKind	LogMessage	A message of mpv's log (asked for: `Mpv.requestLogMessages`): `name` its module, `text` it, `level` how grave.
+doc	node	MpvNode	Map	A map, its keys in mpv's order.
+doc	node	MpvNode	None	No value (a property not available now: `duration` before a file is loaded).
+doc	player		MpvPlayer	Shows `state`'s video (mpv's picture), filling the composable as `contentScale` says (centred; `Fit` by default); nothing while no video plays (the composable's own background shows). `surfaceType` says how (`MpvSurfaceType`: as KompozR's content, by default, or in a native layer). Where mpv isn't available it says why, in its place; in a preview, a placeholder saying what it is. One composable at a time shows a state's video (mpv has one video output): another shows nothing until the first leaves.
+param	surfaceType	says how (`MpvSurfaceType`: as KompozR's content, by default, or in a native layer)
+doc	player	MpvSurfaceType	NativeLayer	In a native layer of the window's, composited by the system, the composable a transparent hole over it (what the app draws over it shows over the picture; KompozR's clips, transforms and alpha don't reach it): on X11 mpv's own window in the layer's (mpv's `wid`: its own output, its own timing), on Wayland a subsurface mpv's render API draws into (EGL). Elsewhere, or where the layer can't be made, as `Texture`.
+doc	client	MpvEventKind	Other	An event KompozR doesn't know (a newer mpv's): `id` its number.
+doc	client	MpvEventKind	PlaybackRestart	Playback goes on after a seek, or after a file's start.
+doc	client	MpvEventKind	PropertyChange	An observed property changed: `name` and its `value`.
+doc	client	MpvEventKind	QueueOverflow	Events were lost (the queue was full).
+doc	client	MpvEndFileReason	Quit	mpv quit.
+doc	client	MpvEndFileReason	Redirect	It was a playlist, its entries loaded in its place.
+doc	ffi		SHIPPED_FOLDER	The folder an app's own libmpv is shipped in, beside its program (`cargo xtask package linux`'s AppImage and Flatpak: `lib/<package>/mpv/`).
+doc	ffi		SHIPPED_LIST	The file listing the libraries shipped with an app's libmpv, beside it (`cargo xtask package linux` writes it).
+doc	client	MpvEventKind	Seek	A seek started.
+doc	client	MpvEventKind	Shutdown	mpv is quitting (its `quit` command): the instance does nothing more.
+doc	client	MpvEventKind	StartFile	A file starts loading (`id`: its playlist entry's id).
+doc	client	MpvEndFileReason	Stop	Stopped: another file loaded, the playlist moved on, `stop`.
+doc	player	MpvSurfaceType	Texture	Drawn by mpv's render API into frames KompozR draws as its content: clipped, transformed, faded, drawn over as anything (Linux: OpenGL into dmabufs KompozR's renderer imports — no copy —, else read back; elsewhere mpv's software renderer). Every desktop.
+doc	client	MpvError	Unavailable	libmpv can't be used here: not installed, too old, turned off (`KOMPOZ_NO_MPV`) or a platform without it; `message` says which.
+param	message	says which
+doc	client	MpvEventKind	VideoReconfig	The video's output changed (its size, its format).
+doc	state	MpvPlayerState	append	Adds `uri` to the playlist's end, playing it if nothing plays.
+doc	client	MpvEvent	args	A client message's arguments.
+doc	node	MpvNode	as_flag	It as a flag (`yes`/`no` strings as mpv writes them too), none otherwise.
+doc	node	MpvNode	as_double	It as a number (an `Int64` or a `Double`; a string mpv would read as one), none otherwise.
+doc	node	MpvNode	as_array	Its items, if an array.
+doc	node	MpvNode	as_int64	It as a whole number (an `Int64`, a `Double` without a fraction, a string of one), none otherwise.
+doc	node	MpvNode	as_str	It as a string (a `String`'s; none for the other kinds — `toMpvString` writes any).
+doc	state	MpvPlayerState	aspect_ratio	The video's width over its height (16:9 until it is known).
+doc	state	MpvPlayerState	clear_error	Forgets the last error (not mpv's unavailability).
+doc	client	Mpv	client_api_version	libmpv's client API version (`major << 16 | minor`).
+doc	client	MpvError	code	libmpv's error code (`MPV_ERROR_*`), none for the others.
+doc	client	Mpv	command	Runs a command of mpv's input commands, its arguments as strings (`mpvCommand`): `command(&["loadfile", "movie.mkv", "append-play"])`, `command(&["seek", "10", "relative"])`.
+doc	state	MpvPlayerState	command	Runs one of mpv's input commands, its name and arguments as strings (`listOf("screenshot-to-file", "shot.png")`, `vec!["add", "sub-delay", "0.1"]`), waiting for it: whether mpv ran it (where it didn't, the state's `error` says why; `Mpv.command`'s `Result` for Rust's `?`).
+doc	state	MpvPlayerState	command_async	Runs one of mpv's commands without blocking the UI thread (mpv's asynchronous commands: `loadfile` of a slow URL, `screenshot-to-file`, `subprocess`), suspending until it is done: its result (`subprocess`'s output, `expand-path`'s path…), `MpvNode.None` where it failed (the state's `error` saying why; `tryCommandAsync` gives the failure itself). Cancelled, the command goes on (its reply is dropped).
+doc	client	Mpv	command_node	Runs a command given as a node — an array of its name and arguments, or a map of its named arguments (`{"name": "seek", "target": 10.0}`) — and gives its result (`mpvCommandNode`).
+doc	state	MpvPlayerState	command_node_async	`tryCommandAsync` of a command given as a node: an array (its name, its arguments of any type) or a map of named arguments (`{"name": "loadfile", "url": …, "options": …}`).
+doc	state		create_mpv_player_state	Makes an mpv player's state (libmpv loaded the first time), `options` set as it starts over `DEFAULT_OPTIONS` (mpv's options: `"hwdec" to "no"`, `"ytdl" to "no"`, `"config" to "yes"` for the user's mpv.conf). Dispose of it yourself (`MpvPlayerState.dispose`); in a composition, `rememberMpvPlayerState` does.
+default	options	emptyMap()
+doc	state	MpvPlayerState	dispose	Stops and lets go of the instance (and its coroutines): nothing plays, its controls do nothing more.
+doc	state	MpvPlayerState	duration	The file's duration, seconds (0: not known, or nothing playing).
+doc	state	MpvPlayerState	eof_reached	Whether it stopped at the file's end (on its last frame: mpv's `keep-open`).
+doc	client	MpvEvent	error	What went wrong (a file that failed, a command that did).
+doc	state	MpvPlayerState	error	What went wrong last: why mpv isn't available, a file that failed, a control that did (none: nothing).
+doc	state	MpvPlayerState	events	mpv's events as they come (every one, those the state reads too), for the UI thread's coroutines to collect.
+doc	node	MpvNode	get	A map's value of `key` (none: not a map, or no such key).
+doc	client	Mpv	get_property	A property's value (`mpvGetProperty` as a node): `getProperty("track-list")`.
+doc	state	MpvPlayerState	get_property	mpv's property `name` now, read once (`property` follows it): `MpvNode.None` where mpv has none (or without mpv; `Mpv.getProperty` says why).
+doc	client	Mpv	get_property_string	A property's value as text (`mpvGetPropertyString`'s: what `getProperty` gives, written as mpv writes it).
+doc	client	Mpv	hook_add	Adds a hook of mpv's (`onLoad`, `onPreloaded`, `onUnload`…; its manual's "Hooks"), `priority` its order among others: when it runs a `MpvEventKind.Hook` event comes, and mpv waits for `hookContinue` of its `id`. `reply` tells this hook's events apart.
+param	reply	tells this hook's events apart
+doc	client	Mpv	hook_continue	Lets mpv go on after a hook's event of `id`.
+doc	client	MpvEvent	id	A request's id (a command's, a hook's), a playlist entry's, an unknown event's number.
+doc	state	MpvPlayerState	is_available	Whether mpv can play here (libmpv loaded, the instance made).
+doc	state	MpvPlayerState	is_buffering	Whether it waits for data (a network stream's cache).
+doc	state	MpvPlayerState	is_disposed	Whether it was disposed of.
+doc	state	MpvPlayerState	is_idle	Whether nothing plays (no file open).
+doc	state		is_mpv_available	Whether libmpv can be used here (loaded now if it wasn't): installed, new enough, on a platform with it.
+doc	state	MpvPlayerState	is_muted	Whether the sound is muted.
+doc	node	MpvNode	is_none	Whether it holds no value.
+doc	state	MpvPlayerState	is_paused	Whether it is paused (mpv's `pause`).
+doc	state	MpvPlayerState	is_playing	Whether it plays: a file open, not paused, not waiting for data.
+doc	state	MpvPlayerState	is_seekable	Whether the file can be seeked in.
+doc	client	MpvEvent	level	A log message's level (`error`, `warn`, `info`, `v`, `debug`, `trace`).
+doc	state	MpvPlayerState	load	Plays `uri` (a file's path, a URL, anything mpv opens: `https://…`, `dvd://`, `av://lavfi:testsrc`), in place of what plays; playback starts unless the state is paused.
+doc	state	MpvPlayerState	media_title	The file's title (its metadata's, else its name).
+doc	client	MpvError	message	What went wrong, in words.
+doc	state	MpvPlayerState	mpv	The instance (none where mpv isn't available): any option, property or command of mpv's.
+doc	state		mpv_unavailable_reason	Why libmpv can't be used here (none: it can).
+doc	client	MpvEvent	name	A changed property's name, a hook's, a log message's module.
+doc	client	Mpv	new	A new instance through libmpv (loaded the first time), `options` set before it starts (mpv's options: `"hwdec" to "auto-safe"`, `"ytdl" to "no"`; also any of its configuration files' settings), then started.
+doc	state	MpvPlayerState	next	Plays the playlist's next entry.
+doc	state	MpvPlayerState	path	The path or URL of the file playing (empty: none).
+doc	state	MpvPlayerState	pause	Pauses.
+doc	state	MpvPlayerState	play	Plays (unpauses).
+doc	state	MpvPlayerState	previous	Plays the playlist's previous entry.
+doc	state	MpvPlayerState	progress	Where it is as a part of the duration, 0 to 1 (0 while it isn't known).
+doc	state	MpvPlayerState	property	The value of mpv's property `name` (any: `chapter`, `track-list`, `estimated-vf-fps`, `demuxer-cache-state`), observed from the first read on: a composition reading it is told as it changes (`MpvNode.None` while mpv has none, or without mpv).
+doc	state	MpvPlayerState	pump	Reads mpv's events waiting now into the states (what the state's coroutine does as mpv wakes it); false once mpv shut down or the state was disposed of.
+doc	client	MpvEvent	reason	Why a file ended.
+doc	state		remember_mpv_player_state	Makes and remembers an mpv player's state, disposed of as the composition goes (as `rememberVideoPlayerState`): made again when `options` change.
+default	options	emptyMap()
+doc	client	Mpv	request_log_messages	Asks for mpv's log messages from `level` on (`no` for none, `error`, `warn`, `info`, `v`, `debug`, `trace`): they come as `MpvEventKind.LogMessage` events.
+doc	state	MpvPlayerState	seek_by	Seeks `seconds` forward (back, negative) from where it is (to a key frame: fast).
+doc	state	MpvPlayerState	seek_to	Seeks to `seconds` from the start (exactly: the frame there).
+doc	state	MpvPlayerState	seek_to_percent	Seeks to `percent` (0 to 100) of the duration.
+doc	state	MpvPlayerState	set_is_paused	Pauses (true) or plays.
+doc	client	Mpv	set_property	Sets a property (or an option, at run time) to `value` (`mpvSetProperty` of a node): `setProperty("volume", 50.0)`, `setProperty("pause", true)`.
+doc	state	MpvPlayerState	set_property	Sets mpv's property (or option) `name` to `value` (`setProperty("sub-scale", 1.5)`, `setProperty("vid", "no")`): whether mpv took it (where it didn't, the state's `error` says why; `Mpv.setProperty`'s `Result` for Rust's `?`).
+doc	client	Mpv	set_property_string	Sets a property from its text, as mpv's command line writes it (`mpvSetPropertyString`): `setPropertyString("sub-delay", "0.5")`.
+doc	state	MpvPlayerState	set_property_string	Sets mpv's property `name` from its text, as mpv's command line writes it (`"sub-delay"`, `"0.5"`): whether mpv took it (as `setProperty`).
+doc	state	MpvPlayerState	speed	The playback speed (1: as recorded).
+doc	state	MpvPlayerState	stop	Stops: the playlist cleared, nothing plays.
+doc	client	MpvEvent	text	A log message's text.
+doc	state	MpvPlayerState	time_pos	Where it is, seconds (0 with nothing playing).
+doc	node	MpvNode	to_mpv_string	It written as mpv writes a value on its command line (`yes`, `1.5`, `[a,b]`): what `setPropertyString` takes.
+doc	state	MpvPlayerState	toggle_pause	Pauses if it plays, plays if paused.
+doc	state	MpvPlayerState	try_command_async	`commandAsync`'s result, or why it failed.
+doc	client	MpvEvent	value	A changed property's value, a command's result.
+doc	state	MpvPlayerState	video_height	The video's height as shown, px (0: no video).
+doc	state	MpvPlayerState	video_output	What its video is drawn with while a `MpvPlayer` shows it (`OpenGL into dmabufs`, `mpv's software renderer`, `mpv's own window (X11)`, `a Wayland subsurface (OpenGL)`); empty otherwise.
+doc	state	MpvPlayerState	video_width	The video's width as shown, px (its pixels' aspect ratio and rotation applied; 0: no video).
+doc	state	MpvPlayerState	volume	The volume, 0 to 100 (mpv's; up to its `volume-max`, 130 by default, amplified).
+type	client	Mpv	An mpv instance (libmpv's `mpvHandle`, initialized): what a `MpvPlayerState` plays with, its own API for what the state's doesn't say — any option, property or command of mpv's (its manual's "Properties", "List of Input Commands"). Cheap to clone (the same instance); thread-safe.
+type	client	MpvEndFileReason	Why a file ended (client.h's `mpvEndFileReason`).
+type	client	MpvError	What went wrong with mpv.
+type	client	MpvEvent	An event of mpv's (client.h's `mpvEvent`, its data flattened): `kind` says which and which of the fields it fills (the others empty).
+type	client	MpvEventKind	Which event an `MpvEvent` is (client.h's `mpvEventId`).
+type	node	MpvNode	A value of mpv's (libmpv's `mpvNode`): a property's, a command's arguments and result. Its accessors read it as the type asked for (`asDouble` of an `Int64` gives the number), none where it isn't that.
+type	player	MpvSurfaceType	How an `MpvPlayer` shows its video (as `VideoPlayerSurface`'s `surfaceType`).
+type	state	MpvPlayerState	An mpv player's state (an mpv instance and what it plays): its controls, mpv's commands and properties, and states a composition reads — told when they change, so what shows them composes again. Cheap to clone (the same player); the UI thread's. `MpvPlayer` shows its video.\n\nWhere libmpv can't be used (not installed, a platform without it) the state is still made: it says why (`error`, `isAvailable`) and its controls do nothing.

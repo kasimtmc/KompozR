@@ -1,0 +1,24 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_gpu's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_gpu
+doc	device::choice	GpuBackend	Auto	The platform's order (`platformAutoOrder`): on Windows Vulkan on a GPU where it has one, else Direct3D 11 (on a GPU, else WARP), then Vulkan on the CPU (lavapipe, where shipped).
+doc	device::choice	GpuBackend	Direct3D11	Direct3D 11 (Windows only): a GPU of feature level 11_0 or later, else WARP.
+doc	device::choice	GpuBackend	Gles	(stage 20) OpenGL ES 3.0 through EGL on Linux and Android, WebGL 2 on the web: where the app added the `gles` library (kompoz-gpu-gles), for old and limited hardware (no Vulkan driver, a broken one, a browser without WebGPU).
+doc	device::choice	GpuBackend	Software	On the CPU: WARP (Direct3D 11's) then lavapipe on Windows; elsewhere Vulkan's CPU driver (llvmpipe, lavapipe) where the system has one.
+doc	device::choice	GpuBackend	Vulkan	Vulkan (on Windows: a GPU's driver, else lavapipe where it is shipped).
+doc	device::choice	GpuBackend	backend	The backend it names (none: Auto, Software).
+doc	device::choice		blocked	Why a backend's device (`vendor`, `device`, `name`) is passed over, if it is: `BLOCKLIST`, or `KOMPOZ_GPU_BLOCK=<part of a name>[,…]` (for trying the fallback; `backend:part` for one backend's only).
+doc	device::choice	GpuAttempt	describe	How the log names it: its backend's name, then "(on the CPU)" or "(a GPU's only)" where it says so.
+doc	device::choice	GpuBackend	from_name	The choice of a name (`name`'s; "direct3d11" too).
+doc	device::choice		gpu_plan	The devices to try, in turn, for `choice` with `fallback`, where the platform's automatic order is `auto` (the backends it has: `platformAutoOrder`'s). The first that starts draws. A backend chosen by name takes what the system has (OpenGL ES on llvmpipe too); the automatic order's OpenGL ES may take a GPU's only (`GpuAttempt`).
+doc	device::choice	GpuBackend	name	Its name, as `KOMPOZ_GPU` and `--gpu-backend` take it.
+doc	device::choice		not_here	Why `choice` can't be had on a platform whose automatic order is `auto` (a backend it hasn't: Direct3D 11 off Windows, Metal off Apple's; on the CPU where it has no CPU driver), for the log; none if it can. Such a choice is never tried: `gpuPlan` goes on per the fallback (Auto's order, or nothing).
+doc	device::choice	GpuAttempt	on	`backend`'s device, on the CPU where `software`, taking what the system has.
+doc	device::choice		platform_auto_order	The backends this platform tries, in its own order (the app's `GpuBackend.Auto`): the one place each platform's order is set. Windows: Vulkan on a GPU, Direct3D 11, then the CPU's (`windowsOrder`); (stage 20) Linux: Vulkan on a GPU, OpenGL ES 3 on a GPU, then Vulkan on the CPU (lavapipe), then OpenGL ES on the CPU (the plan's: `gpuPlan`); Android: Vulkan, OpenGL ES 3; the web: WebGPU, WebGL 2 — OpenGL ES only where kompoz-gpu-gles registered it (`withGles`); Apple's: Metal. Windows' asked once (it looks for a GPU with a Vulkan driver: a throwaway instance), Linux's each time (the backend may register after a first look).
+doc	device::choice		set_software	Whether the devices made from here on draw on the CPU (the app's `GpuBackend.Software`, as its attempts say).
+doc	device::choice		software	Whether devices are to draw on the CPU: `setSoftware`, or `KOMPOZ_GPU_SOFTWARE=1`.
+type	device::choice	DriverBlock	A driver KompozR knows draws wrongly on a backend: its PCI vendor, its device (none: all of the vendor's) or a part of its name, and why.
+type	device::choice	GpuAttempt	A device to try: its backend, whether on the CPU (WARP for Direct3D 11, lavapipe or llvmpipe for Vulkan), and (stage 20) whether only a GPU's will do (`gpuOnly`: the device refuses a renderer on the CPU — OpenGL ES on llvmpipe, softpipe, SwiftShader —, as Linux's automatic order tries OpenGL ES on a GPU ahead of Vulkan on the CPU, lavapipe, the CPU's tested renderer; `Surface.gpuOnly` tells the device).
+type	device::choice	GpuBackend	The graphics API the app asks for, where its platform has several (Windows: Vulkan and Direct3D 11; elsewhere there is one, which every choice but `Software` is). Set as the app starts (`App.gpuBackend`, Kotlin's `application(gpuBackend = …)`); `KOMPOZ_GPU` overrides it, and a package built for one backend (`cargo xtask windows-dist --gpu-backend`) sets it. More may come (Direct3D 12): matches on it have a catch-all arm.
+type	device::choice	GpuFallback	What happens when the backend the app chose can't be had (not on this platform, no driver, the device can't be made): the platform's automatic order instead (`Auto`, the default: the app runs, the log saying what drew), or the app doesn't start (`Fail`: an error shown, as with no GPU at all).

@@ -1,0 +1,204 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_coroutines's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_coroutines
+doc	executor	CoroutineStart	ATOMIC	Dispatched as `DEFAULT`, but not cancellable before it starts: it runs up to its first suspension even if cancelled meanwhile.
+doc	channel	Channel	BUFFERED	Kotlin's default buffer size.
+doc	channel		Channel	A channel of `capacity` (kotlinx's `Channel < E > capacity to onBufferOverflow` factory): `RENDEZVOUS` (0, the default), a number, `BUFFERED`, `UNLIMITED`; a full one does what `onBufferOverflow` says. (Kotlin's `CONFLATED` is `Channel.conflated`; its `onUndeliveredElement` has no form here.)
+doc	executor	CoroutineStart	DEFAULT	Dispatched: queued on its dispatcher, it starts when the dispatcher next runs what is ready; cancelled before that, it never runs.
+doc	channel	BufferOverflow	DropLatest	The new element is dropped (`send` and `trySend` still succeed).
+doc	channel	BufferOverflow	DropOldest	The oldest buffered element makes room.
+doc	background	Dispatchers	Default	The workers' (heavy sums).
+doc	hot	SharingStarted	Eagerly	At once, never stopped.
+doc	background	Dispatchers	IO	The workers' (files, the network: blocking calls).
+doc	executor	CoroutineStart	LAZY	Started only when asked: `Job.start`, `Job.join` or awaiting its `Deferred` (then dispatched); cancelled before, it never runs.
+doc	compose		LaunchedEffect	Runs `effect` when it enters the composition and again whenever `keys` change (several: a tuple), cancelling the run before; cancelled when it leaves. Launched as Compose launches it (`scope.launch(block = task)` in the composition's effect context, dispatched): it starts once the frame that composed it is done composing and laying out, and what it sets before it first suspends shows in the next frame.
+doc	hot	SharingStarted	Lazily	When the first collector comes, never stopped.
+doc	compose		LocalDispatcher	The dispatcher the host runs coroutines on: what `LaunchedEffect` and `rememberCoroutineScope` launch on. The host provides it at the root.
+doc	compose		LocalEffectCoroutineContext	What the composition's effects run with (Compose's `Recomposer.effectCoroutineContext`, the composer's `applyCoroutineContext`): the host gives it at the root (`KompozHost.withEffectCoroutineContext`; a test rule's has its `InfiniteAnimationPolicy`, an app's window its `MotionDurationScale`), and `LaunchedEffect`, `rememberCoroutineScope`, `produceState` and the modifier nodes' coroutine scopes run in it. Subcompositions see the same. Read it with `currentEffectCoroutineContext`.
+doc	background	Dispatchers	Main	The UI thread's.
+doc	hot	MutableStateFlow	new	A state flow of `value` (Kotlin's `MutableStateFlow(value)`).
+doc	sync		Mutex	A new mutex, unlocked unless `locked` (kotlinx's `Mutex(locked: Boolean = false)`; a locked one has no owner).
+doc	channel	Channel	RENDEZVOUS	No buffer: a send waits until a receiver takes the element.
+doc	channel	BufferOverflow	Suspend	`send` waits for room, `trySend` fails.
+doc	executor	CoroutineStart	UNDISPATCHED	Run at once, in the caller, up to its first suspension (even if already cancelled); dispatched as usual once resumed from there.
+doc	background	Dispatchers	Unconfined	Kotlin's `Dispatchers.Unconfined`: where the coroutine is, the UI thread.
+doc	hot	SharingStarted	WhileSubscribed	While someone collects, and `stopTimeout` after the last one left; `replayExpiration` after it stopped, its replayed values are forgotten (a state flow back at its initial value; `kotlin.time.Duration.MAX`: never).
+param	replayExpiration	after it stopped, its replayed values are forgotten (a state flow back at its initial value; `kotlin.time.Duration.MAX`: never)
+doc	hot	SharingStarted	WhileSubscribed_millis	Kotlin's `SharingStarted.WhileSubscribed(stopTimeoutMillis, replayExpirationMillis)` (`Long.MAX_VALUE`: never expires).\n\n**Panics**\n\nOn a negative time ("stopTimeout(…ms) cannot be negative", Kotlin's IllegalArgumentException).
+doc	executor	CoroutineScope	active_jobs	How many of its coroutines are running.
+doc	executor	Dispatcher	active_tasks	How many coroutines are running (launched, not done).
+doc	executor	Dispatcher	advance_to	Moves its clock to `time` if that is newer (an input event stamped after the last frame: delays and timeouts it starts count from it).
+doc	hot		as_flow	Its values as a `Flow` (each collection a subscription of its own).
+doc	executor	CoroutineScope	async	Launches `block` for the value it gives (Kotlin's `async`), as `start` says (as `launch`): await the `Deferred` for it.
+doc	executor	Deferred	await	Its value, once it is there (Kotlin's `await()`; a `LAZY` one is started): a failure panics again here; a cancelled one cancels the awaiting coroutine (Kotlin's CancellationException). `.await` on the `Deferred` itself gives `Err(Cancelled)` instead.
+doc	compose	ProduceStateScope	await_dispose	Suspends until the producer is cancelled (its keys changed, or it left the composition), then runs `onDispose` (Compose's `awaitDispose`): what a producer registering a callback ends with, unregistering it.
+doc	time		await_frame	`awaitFrame().await`: waits for the next frame and gives its time in nanoseconds — `with_frame_nanos { it }`: the coroutine goes on once the frame is done composing and laying out (see `withFrameNanos`).
+doc	time		await_frame_end	`awaitFrameEnd().await`: waits until the frame under way (or the next one) is done composing and laying out, and gives its time — where Compose's coroutines continue after a frame, their frame continuations being dispatched after the frame's composition and layout passes (what reads the layout a frame's animation step changed: ContentInViewNode's `afterFrame`). A coroutine awaiting a frame (`withFrameNanos`, `awaitFrame`) runs its frame callback before the frame's composition and continues after its layout too, ahead of these.
+doc	background		background_work_in_flight	How much background work is running or waiting (what a test waits for).
+doc	channel	Channel	cancel	Closed, and what is in it dropped: waiting senders hear false, receivers get nothing.
+doc	executor	CoroutineScope	cancel	Cancels everything launched here; nothing launched afterwards runs.
+doc	executor		cancel_current	Cancels the coroutine running now and never gives a value: what Kotlin's `throw CancellationException()` does where nothing catches it (the coroutine ends there, its destructors run; awaited by `coroutineScope`, the awaiting coroutine is cancelled too).
+doc	scope		catch_cancellation	Runs `block` as `coroutineScope` does, catching its own cancellation (Kotlin's `try { … } catch (e: CancellationException)` around suspending code): `Err(Cancelled)` when the block was cancelled from inside — a non-suspending call under it "threw" by cancelling `currentJob`, as a fling's `scrollBy` throws when its node left — while the coroutine awaiting this goes on. Cancelled from outside, the awaiting coroutine is dropped with it, as a Kotlin catch would rethrow at its next suspension.
+doc	channel	ProducerScope	channel	The channel it sends to (Kotlin's `channel`).
+doc	channel	Channel	close	No more sends; what is in it is still received. False if it was closed already.
+doc	channel	ProducerScope	close	No more sends (Kotlin's `close()`).
+doc	channel	ChannelResult	closed	Closed (Kotlin's `ChannelResult.closed(cause)`; a closed channel has no cause here).
+doc	flow	Flow	collect_async	The same with a suspending `collector`: the producer waits until it is done with each value. Kotlin's `collect { … }` (its collector is a suspending function: the Kotlin syntax's `collect` is this one; WP5).
+doc	hot		collect_async	`Flow.collect`.
+doc	compose	Flow	collect_as_confined_state	`collectAsState` of values that needn't be `Send` or `Sync` (Compose's `collectAsState(initial)` of any value: navigation's back stack entries): the state confined to this thread (see `MutableState.newConfined`).
+doc	compose	StateFlow	collect_as_confined_state	`collectAsState` of values that needn't be `Send` or `Sync` (Compose's `collectAsState()` of any value): the state confined to this thread (see `MutableState.newConfined`).
+doc	compose	Flow	collect_as_state	Its latest value as state (`initial` until the first; Compose's `collectAsState(initial)`): what reads it recomposes as it changes.
+doc	compose	StateFlow	collect_as_state	Its value as state (Compose's `collectAsState()`): what reads it recomposes as it changes. Another flow: the new one's value at once.
+doc	flow	Flow	collect_latest	Calls `onValue` with each value, the call for the value before cancelled where it waits when the next comes (Kotlin's collectLatest); done once the flow ends and the last call is done.
+doc	flow		combine	The latest values of two flows, combined, each time either has a new one (once both have one).
+doc	hot	MutableStateFlow	compare_and_set	Sets it to `update` if it is `expect` (whether it was).
+doc	channel	Channel	conflated	Keeps only the latest element (Kotlin's CONFLATED).
+doc	channel	Channel	consume_each	Calls `onElement` with each element until the channel is closed and empty; then (or if this is cancelled) the channel is cancelled: nobody consumes it any more.
+doc	executor	CoroutineScope	coroutine_context	What its coroutines run with.
+doc	scope		coroutine_scope	`coroutineScope(|scope| async move { scope.launch(…); … }).await` (Kotlin's coroutineScope): done once the block and everything it launched in `scope` are, with the block's value. A child failing cancels the others, and the failure goes on where this is awaited.
+doc	executor	Dispatcher	current	The dispatcher of the coroutine running now.
+doc	context		current_coroutine_context	The context of the coroutine running now (Kotlin's `coroutineContext`): its scope's, with what the `withContext` blocks it is in add. Empty outside of a coroutine.
+doc	compose		current_effect_coroutine_context	The coroutine context the composition's effects run with, where this composes (Compose's `currentComposer.applyCoroutineContext`): see `LocalEffectCoroutineContext`.
+doc	executor		current_job	The coroutine running now (Kotlin's `coroutineContext[Job]`).
+doc	flow	Flow	debounce	The values that rest for `timeout` before another comes (and the last one when the flow ends).
+doc	flow	Flow	debounce_millis	`debounce` for `timeoutMillis` milliseconds (Kotlin's `debounce(timeoutMillis: Long)`; none or fewer: every value passes).
+doc	time		delay	`delay(duration).await`: waits that long on the dispatcher's clock (the frames' time): a `kotlin.time.Duration`, or milliseconds as Kotlin's `delay(timeMillis: Long)` takes them (`delay(300)`; none at all for zero or less). `Long.MAX_VALUE` milliseconds (or a time as long, `kotlin.time.Duration.MAX`) waits forever, no timer scheduled, as kotlinx's delay (WP5: a snackbar of an indefinite duration waits so).
+doc	time		delay_ms	A delay of `ms` milliseconds.
+doc	executor	DisposableHandle	dispose	The handler won't be called (Kotlin's `dispose()`).
+doc	flow	Flow	distinct_until_changed	Without values equal to the one before.
+doc	flow	FlowCollector	emit	Hands `value` to the collector; done once it took it.
+doc	flow		empty_flow	A flow of nothing (Kotlin's emptyFlow).
+doc	channel	ChannelResult	failure	A failure (Kotlin's `ChannelResult.failure()`).
+doc	flow	Flow	filter	The values `keep` says yes to.
+doc	flow	Flow	flat_map_latest	For each value the flow `transform` makes of it, collected until the next value comes (the one before cancelled).
+doc	flow		flow	A flow made by a coroutine: `flow(|emit| async move { emit.emit(1).await; })`.
+doc	flow		flow_of	A flow of these values (Kotlin's flowOf).
+doc	context	CoroutineContext	get	The element of type `E` (Kotlin's `context[Key]`).
+doc	channel	ChannelResult	get_or_null	Its value if it succeeded (Kotlin's `getOrNull()`).
+doc	channel	ChannelResult	get_or_throw	Its value (Kotlin's `getOrThrow()`).\n\n**Panics**\n\nIf it failed (Kotlin's IllegalStateException; ClosedReceiveChannelException when closed).
+doc	executor	Dispatcher	has_ready	Whether a coroutine was woken and waits to be polled; on the web, or background work to be run (given by a draw, say, after the frame ran what was ready).
+doc	sync	Mutex	holds_lock	Whether `owner` holds the mutex (kotlinx's `holdsLock(owner: Any)`).
+doc	background	MainDispatcher	immediate	Kotlin's `Dispatchers.Main.immediate`: the UI thread's, as `Main` is here (the coroutine is on it already).
+doc	executor	CoroutineScope	invoke_on_completion	Calls `handler` once the scope is cancelled and its coroutines are done (Kotlin's `coroutineContext[Job]?.invokeOnCompletion { … }` on a scope's job), at once if that is so already; dispose the handle to take it back.
+doc	executor	Job	invoke_on_completion	Calls `handler` once it ends (completed, failed or cancelled: Kotlin's `Job.invokeOnCompletion { … }`, its cause not given, as `CoroutineScope.invokeOnCompletion`'s), at once if it has; dispose the handle to take it back.
+doc	executor	Job	is_active	Running: started (not a `LAZY` one waiting to), not completed nor cancelled.
+doc	channel	ChannelResult	is_closed	Whether the channel is closed (Kotlin's `isClosed`).
+doc	channel	Channel	is_closed_for_receive	Closed, and nothing left to receive.
+doc	executor	Job	is_completed	Ended, however (cancelled too).
+doc	channel	Channel	is_empty	Nothing buffered, no sender waiting.
+doc	channel	ChannelResult	is_failure	Whether it didn't (Kotlin's `isFailure`): a failure or closed.
+doc	sync	Mutex	is_locked	Whether the mutex is locked (kotlinx's `isLocked`).
+doc	channel	ChannelResult	is_success	Whether it succeeded (Kotlin's `isSuccess`).
+doc	executor	Job	join	Waits until it ends (completed, failed or cancelled); a `LAZY` one not started yet is started first.
+doc	executor	CoroutineScope	launch	Launches `block` here (Kotlin's `launch`), as `start` says: by default dispatched — queued on the dispatcher, it starts when the dispatcher next runs what is ready (after the frame's composition and layout, for one the composition launches; once the event being handled is done, for one an event handler launches); see `CoroutineStart` for the others.
+doc	flow	Flow	launch_in	Collects it in `scope`, doing nothing with the values (Kotlin's launchIn: what `onEach` does is the point).
+doc	sync	Mutex	lock	Locks the mutex, suspending until it is unlocked if it is locked (kotlinx's suspending `lock(owner: Any? = null)`): fair, the waiting coroutines get it in the order they came. Cancelled while waiting (its future dropped), the coroutine leaves the queue; handed the mutex as it is cancelled, it unlocks it. Panics if `owner` already holds it (kotlinx's IllegalStateException).
+doc	executor	Dispatcher	main	Kotlin's `Dispatchers.Main` (and `Dispatchers.Main.immediate`: a KompozR dispatcher runs on the UI thread, where what calls this runs): the dispatcher of the coroutine running now, else this thread's main one — the one its host made last (`makeMain`), while it lives. What a lifecycle's or a ViewModel's coroutine scope launches on.\n\n**Panics**\n\nOutside a coroutine on a thread without a host.
+doc	executor	Dispatcher	make_main	Makes it this thread's main dispatcher (`main`) while it lives: a host's, as it is made.
+doc	flow	Flow	map	A flow of `f` of each value.
+doc	context	DispatchGate	may_run	Whether the coroutine of `waker` may run now (if not, the gate keeps `waker` to wake it later).
+doc	executor	Failure	message	The panic's message, if it had one.
+doc	context	CoroutineContext	minus_key	This one without the element of type `E` (Kotlin's `minusKey`).
+doc	time		nanos	In nanoseconds, within `i64` (zero or less: no wait).
+doc	channel	Channel	new	A channel buffering `capacity` elements, doing what `overflow` says with one more.
+doc	context	CoroutineContext	new	No elements (Kotlin's EmptyCoroutineContext).
+doc	executor	CoroutineScope	new	A scope of its own on `dispatcher` (a ViewModel's, a screen's): cancel it when it is done with.
+doc	sync	Mutex	new	A new mutex, unlocked unless `locked` (kotlinx's `Mutex(locked)`).
+doc	executor	CoroutineScope	new_supervisor	A scope whose coroutines fail on their own (Kotlin's `CoroutineScope(SupervisorJob() + context)`: a lifecycle's, a ViewModel's): one failing is reported and cancels none of the others.
+doc	executor	CoroutineScope	new_with_context	The same, its coroutines run with `context` (Kotlin's `CoroutineScope(context)`).
+doc	executor	Dispatcher	next_deadline	When the next timer is due, if any.
+doc	executor	Dispatcher	now	The time of its clock, in nanoseconds: the last frame's (or a newer event's).
+doc	context	CoroutineContext	of	A context of one element.
+doc	channel	ChannelResult	on_closed	Calls `action` if the channel is closed (Kotlin's `onClosed`); gives itself.
+doc	flow	Flow	on_each	Calls `action` with each value as it goes by.
+doc	channel	ChannelResult	on_failure	Calls `action` if it failed (Kotlin's `onFailure`, its exception none here); gives itself.
+doc	channel	ChannelResult	on_success	Calls `action` with its value if it succeeded (Kotlin's `onSuccess`); gives itself.
+doc	context	CoroutineContext	plus	This one with `other`'s elements (Kotlin's `context + other`): `other`'s win.
+doc	context	CoroutineContext	plus_element	This one with `element` (Kotlin's `context + element`): one of its type replaced.
+doc	channel		produce	A channel `producer` sends to from a coroutine in `scope` (Kotlin's produce): closed when it is done, cancelled if it is.
+doc	channel	CoroutineScope	produce	A channel `block` sends to from a coroutine of this scope (kotlinx's `CoroutineScope.produce`, `block`'s receiver a `ProducerScope`): closed when it is done, cancelled if it is; `capacity` its buffer (`Channel.RENDEZVOUS`, the default: each send waits for its receiver).
+param	capacity	its buffer (`Channel.RENDEZVOUS`, the default: each send waits for its receiver)
+default	capacity	0
+doc	compose		produce_state	A state a coroutine produces (Compose's produceState): `initial` until `producer` sets it, the producer launched when this enters the composition and again (cancelled first) whenever `keys` change (several: a tuple; none: `Unit`), cancelled when it leaves. The producer runs on a `ProduceStateScope` holding the state.
+doc	compose		produce_state_without_keys	Compose's `produceState(initialValue) { … }`, the overload without keys: `produceState` whose producer is launched once, when this enters the composition, and cancelled when it leaves (its keys `Unit`).
+doc	channel	Channel	receive	The next element, waiting until there is one; `null` once the channel is closed and empty.
+doc	channel	Channel	receive_as_flow	Its elements as a flow; several collectors share them, each element going to one.
+doc	compose		remember_coroutine_scope	A scope bound to the composition: its coroutines are cancelled when the caller leaves it. Launch from event handlers with it: `scope.launch(async move { … })`. It runs them in the composition's effect context (Compose's `rememberCoroutineScope`).
+doc	hot	SharedFlow	replay_cache	The values a new collector gets first.
+doc	executor	Failure	resume	Panics again with what it panicked with (where it is awaited).
+doc	executor	Dispatcher	run	A whole frame at `now` with nothing between its two halves: `sendFrame`, then `runFrameEnd`.
+doc	executor		run_catching	Runs `future`, giving what it failed with instead of failing (Kotlin's `runCatching`, a `try`/`catch` around suspending calls): `Err` holds the panic.
+doc	executor	Dispatcher	run_frame_end	The end of a frame (the host calls it once the frame's composition and layout are done): the coroutines awaiting it (`awaitFrameEnd`) get it, and everything woken runs — the frame's continuations first, then the coroutines launched meanwhile (the composition's effects), in that order.
+doc	background		run_in_background	Runs `work` on the UI thread when the dispatcher next runs what is ready (the web: no threads).
+doc	background		run_queued_background_work	Runs the work given to the background on the web (`runInBackground`) and not run yet, and what it gives meanwhile, now; whether there was any (what waits for it without a dispatcher: Kotlin's `runBlocking`).
+doc	executor	Dispatcher	run_ready	Polls what was woken (from this thread or another) until nothing is left; on the web, the background work queued runs then too (and what it wakes after it).
+doc	executor	Dispatcher	run_timers	Time moved to `now` without a frame (a test clock advanced between frames): the timers due fire and everything woken runs; the coroutines waiting for a frame keep waiting.
+doc	executor	Dispatcher	run_woken_by	Runs `f`, then polls the coroutines it woke before returning — and those they wake in turn, until none is left — as Compose resumes the continuation awaiting a pointer event in place, while the event is dispatched, so the next handler sees what it consumed. Coroutines woken before `f` (from this thread or another), and those launched meanwhile (dispatched, not started yet), wait for the next `run` or `runReady`.
+doc	channel	Channel	send	Sends `value`, waiting while there is no room; false if the channel is closed.
+doc	channel	ProducerScope	send	Sends `value`, waiting for room (Kotlin's `send`).
+doc	executor	Dispatcher	send_frame	The first half of a frame at `now`, before its composition and layout: the timers due fire and what is ready runs; then each coroutine awaiting the frame runs its frame callback (`withFrameNanos`' `onFrame`) — and only that: what it does after is dispatched, queued to run at `runFrameEnd`, as are the coroutines its callback wakes and those the composition launches. This is Compose's frame: the Recomposer's `BroadcastFrameClock.sendFrame` calls the awaiters' `onFrame` in the frame, their continuations are resumed through their dispatcher (AndroidUiDispatcher, or the test's FrameDeferringContinuationInterceptor) after the frame's composition and layout.
+doc	executor	Dispatcher	set_notify	Calls `notify` (on the waking thread) whenever a coroutine is woken: the host asks for a frame.
+doc	hot	MutableStateFlow	set_value	Sets the value (nothing happens if it is the one it has).
+doc	hot	Flow	share_in	A `SharedFlow` of its values, collected in `scope` as `started` says, the last `replay` kept.
+doc	compose		snapshot_flow	Compose's `snapshotFlow { … }`: a flow of the block's value now and whenever a state it read changes it to a different one.
+doc	executor	Deferred	start	Starts it if it was launched `LAZY` and not started yet (Kotlin's `start()`): whether this call started it.
+doc	executor	Job	start	Starts it if it was launched `LAZY` and not started yet (Kotlin's `start()`): whether this call started it.
+doc	hot	Flow	state_in	A `StateFlow` of its values, collected in `scope` as `started` says, `initial` until the first.
+doc	hot	StateFlow	subscription_count	How many collect it now.
+doc	channel	ChannelResult	success	A success with `value` (Kotlin's `ChannelResult.success`).
+doc	scope		supervisor_scope	The same, its children failing on their own (Kotlin's supervisorScope): a child's failure is reported and cancels nothing; only the block's own fails the scope.
+doc	flow	Flow	take	The first `count` values; then the producer is stopped.
+doc	flow	Flow	transform	Any number of values of each: `transform(v, emit)` emits them.
+doc	hot	MutableSharedFlow	try_emit	Hands `value` to every collector (from any thread); never waits.
+doc	sync	Mutex	try_lock	Locks the mutex if it is unlocked and none waits for it: whether it did (kotlinx's `tryLock(owner: Any? = null)`). Panics (kotlinx's IllegalStateException) if `owner` already holds it.
+doc	executor	Dispatcher	try_main	`main`, or none outside a coroutine on a thread without a host (where Kotlin's `Dispatchers.Main` throws: what a ViewModel made outside a host falls back from).
+doc	channel	Channel	try_receive	The next element if there is one now (Kotlin's `tryReceive`): a success with it, a failure if there is none yet, closed if the channel is closed and empty.
+doc	channel	Channel	try_send	Sends without waiting (from any thread) (Kotlin's `trySend`): a success if it was sent, a failure if there was no room, closed if the channel is.
+doc	channel	ProducerScope	try_send	Sends without waiting (Kotlin's `trySend`).
+doc	sync	Mutex	unlock	Unlocks the mutex, handing it to the first coroutine waiting (kotlinx's `unlock(owner: Any? = null)`). Panics (kotlinx's IllegalStateException) if it is unlocked, or held by an owner other than `owner`.
+doc	hot	MutableStateFlow	update	Sets the value to `transform` of it, atomically: retried if another thread set it meanwhile.
+doc	background		with_background	`withBackground({ load() }).await`: `work` runs on a worker thread (files, decoding, heavy sums), the coroutine carrying on on the UI thread with what it gave; a panic in it panics again here. Cancelled meanwhile, the work still runs to its end and what it gives is dropped. It may write states, and reads them in a snapshot.
+doc	background		with_context_background	`withContext(Dispatchers.IO) { … }` (or `Default`): `block`, a suspending block as Kotlin's, runs on a worker thread — its own coroutine there, on a dispatcher of that thread whose clock is the real time (`delay` in it waits that long, as on Kotlin's IO threads), what it launches in a `coroutineScope { }` beside it — while the coroutine awaiting it is suspended; that coroutine goes on, on the UI thread, with what the block gives. A panic in the block (Kotlin's exception) is thrown again in the awaiting coroutine; the awaiting coroutine cancelled (the future dropped), the block is cancelled at its next suspension, as Kotlin's child job is. What the block captures goes to another thread: Rust wants it `Send` (a `String`, numbers, an `Arc`; not an object of the Kotlin syntax's classes, which are the UI thread's); what it makes there (its suspending calls' state) needn't be.\n\nThe worker is held while the block is suspended (a `delay` in it keeps its thread), unlike Kotlin's IO threads, which take other work meanwhile: the block is the worker's until it is done, as a blocking call in it is anyway.
+doc	background		with_context_main	`withContext(Dispatchers.Main) { … }`: `block` run here — a coroutine of KompozR's is on the UI thread (Kotlin's `withContext` of the dispatcher it is on runs the block without dispatching it).
+doc	context		with_context	Runs `block` with `context`'s elements added to the coroutine's (Kotlin's `withContext(context) { … }`, the dispatcher the same): what it reads of the context, and what it launches in a scope it makes, sees them.
+doc	time		with_frame_millis	Compose's `withFrameMillis`.
+doc	time		with_frame_nanos	Compose's `withFrameNanos { time -> … }`: waits for the next frame and gives what `onFrame` makes of its time. As Compose's frame clock does it: `onFrame` runs in the frame, before its composition (what it sets shows in that frame); the coroutine goes on after the frame's composition and layout (its continuation is dispatched), so what it sets from there shows in the next frame.
+doc	sync	Mutex	with_lock	Runs `action` holding the mutex: locks it (suspending while it is locked), runs it, and unlocks it however it ends — done, failed or cancelled (kotlinx's `Mutex.withLock(owner: Any? = null, action)`).
+doc	scope		with_timeout	`coroutineScope` with a time limit (Kotlin's withTimeout): when it runs out, all of it is cancelled and this gives `Err(TimeoutCancellation)`.
+doc	scope		with_timeout_or_null	The same, giving `null` when the time runs out (Kotlin's withTimeoutOrNull).
+doc	executor		yield	Lets what else is ready run first (Kotlin's `yield()`): the coroutine goes on when its dispatcher next runs what is ready, after what is queued before it. A coroutine cancelled meanwhile goes no further.
+type	background	BackgroundDispatcher	Kotlin's `Dispatchers.IO` / `Dispatchers.Default`: the workers' (a few threads taking work in turn; on the web, which has one thread, the UI thread's, as Kotlin/JS's `Default` is its event loop).
+type	background	Dispatchers	Kotlin's `Dispatchers`, as `withContext` is given them: `IO` and `Default` run the block — a suspending one, as Kotlin's is — on a worker thread (`withContext`), `Main` runs it here (`withContext`: a KompozR coroutine runs on the UI thread already).
+type	background	MainDispatcher	Kotlin's `Dispatchers.Main` (and `Dispatchers.Main.immediate`, `Dispatchers.Unconfined`): the UI thread's, where a coroutine runs.
+type	background	WithContextBackground	`withContext`'s: awaited for the block's value. Dropped before (the awaiting coroutine cancelled), the block is cancelled.
+type	channel	BufferOverflow	What a full channel does with one more element (Kotlin's BufferOverflow).
+type	channel	Channel	A queue between coroutines. Clones are the same channel.
+type	channel	ChannelResult	What a non-waiting channel operation gives (kotlinx's `ChannelResult<T>`): a success with its value, a failure (no room to send, nothing to receive yet), or closed.
+type	channel	ProducerScope	The receiver of `CoroutineScope.produce`'s block (Kotlin's `ProducerScope<E>`): the producer's coroutine scope (Deref) and the channel it sends to.
+type	channel	ReceiveFuture	`channel.receive()`: the next element, or `null` once the channel is closed and empty. Dropped while it waits, it takes nothing.
+type	channel	SendFuture	`channel.send(value)`: done once the value is in (true) or the channel closed (false). Dropped while it waits, it leaves the channel as it was.
+type	compose	ProduceStateScope	What `produceState`'s producer runs on (Compose's ProduceStateScope): the state it produces — it derefs to it, `scope.setValue(v)` (Kotlin's `value = v`) — and `awaitDispose`.
+type	context	CoroutineContext	Elements found by their type (Kotlin's CoroutineContext; its `Key` is the element's type here). An element is any `Clone + 'static` value; one of a type already there replaces it. Clones share the elements.
+type	context	DispatchGate	What decides when the coroutines running with it in their context may run (the part of a Kotlin `CoroutineDispatcher` holding dispatches back: lifecycle's PausingDispatcher): before each poll of such a coroutine `mayRun` is asked with its waker; `false` keeps it waiting — the gate wakes it (that waker) once it may run. Clones are the same gate.
+type	executor	Cancelled	An awaited coroutine was cancelled before it gave its value.
+type	executor	CoroutineScope	Where coroutines are launched: they are cancelled together when it is (Kotlin's CoroutineScope). Clones are the same scope.
+type	executor	CoroutineStart	How a coroutine is launched (Kotlin's CoroutineStart): `CoroutineScope.launch`'s and `async`'s `start`.
+type	executor	Deferred	An `async`'s coroutine and the value it will give (Kotlin's Deferred): `.await` it for the value — `Err` if it was cancelled; a panic it ended with panics again where it is awaited.
+type	executor	Dispatcher	Runs coroutines on the UI thread: polls what is woken, fires timers and hands frames to who waits for them, as the host drives it. Clones are the same dispatcher.
+type	executor	DisposableHandle	What takes a handler back (Kotlin's DisposableHandle): `CoroutineScope.invokeOnCompletion`'s, `Job.invokeOnCompletion`'s.
+type	executor	Failure	What a failed coroutine panicked with.
+type	executor	Job	A launched coroutine (Kotlin's Job): cancel it, ask how it is, or await `join` for it to end.
+type	flow	BoxFuture	A flow's collection, a boxed future (`pub`: the Kotlin index's boxed futures, its `collect` suspends; WP5).
+type	flow	Flow	A cold stream of values (Kotlin's Flow). Clones are the same flow.
+type	flow	FlowCollector	What a flow's producer emits to: `emit.emit(value).await` carries on once the collector took the value.
+type	hot	AsFlow	What a flow's operators take, for a hot flow's values too (through its `asFlow`).
+type	hot	MutableSharedFlow	A stream of values every collector gets (Kotlin's MutableSharedFlow); `replay` are kept for newcomers.
+type	hot	MutableStateFlow	A value any thread may set, collected as a flow (Kotlin's MutableStateFlow). Clones share the value.
+type	hot	SharedFlow	A read-only view of a `MutableSharedFlow`. Clones are the same flow.
+type	hot	SharingStarted	When `shareIn` and `stateIn` collect the flow they share (Kotlin's SharingStarted).
+type	hot	StateFlow	A read-only view of a `MutableStateFlow` (Kotlin's `asStateFlow()`). Clones share the value.
+type	scope	TimeoutCancellation	The time given to `withTimeout` ran out (Kotlin's TimeoutCancellationException).
+type	sync	Mutex	Mutual exclusion for coroutines (kotlinx.coroutines' `interface Mutex` and its `MutexImpl`): locked or unlocked; a coroutine locking a locked mutex suspends until it is unlocked. Fair: it is handed to the coroutines waiting in the order they came (first come, first served). Not reentrant: a coroutine locking a mutex it holds waits forever (with an owner, it is told instead). A coroutine cancelled while waiting for it leaves the queue (one it was handed to as it was cancelled hands it on). Clones are the same mutex.\n\n(kotlinx's deprecated `onLock` select clause isn't ported: KompozR's coroutines have no `select`.)
+type	sync	MutexOwner	Who holds a `Mutex` (Kotlin's `owner: Any?`): any value, the same owner being the same `Rc` (Kotlin compares owners by identity).
+type	time	DelayTime	How long `delay` waits: a `kotlin.time.Duration`, or a number of milliseconds (Kotlin's `Long`, an `Int` as Kotlin widens it).

@@ -1,0 +1,77 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_storage_volumes's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_storage_volumes
+doc	windows		BUS_USB	`STORAGE_BUS_TYPE`'s USB, SD and MMC.
+doc		StorageVolumeState	BadRemoval	It was taken out without being unmounted first.
+doc		StorageVolumeChange	Changed	Its state or name changed otherwise (mounted read-only, checked).
+doc		StorageVolumeState	Checking	Being checked before it is mounted.
+doc		StorageVolumeState	Ejecting	Being taken out (unmounted for it).
+doc	android		FIELDS	KompozStorageVolumes' texts per volume.
+doc		StorageVolumeKind	Internal	The device's own (a phone's shared storage, a desktop's system disk and its other fixed disks).
+doc			LocalStorageManager	The device's storage volumes.
+doc		StorageVolumeChange	Mounted	It was mounted (a drive plugged in, a share connected): as it is now.
+doc		StorageVolumeState	Mounted	Its files can be read and written.
+doc		StorageVolumeState	MountedReadOnly	Its files can be read only.
+doc		StorageVolumeKind	Network	A share on the network (NFS, SMB, SSHFS, WebDAV).
+doc		StorageVolumeKind	Optical	A CD, DVD or Blu-ray disc.
+doc		StorageVolumeKind	Other	Anything else (a RAM disk, a disk image).
+doc		StorageVolumeState	Removed	It was taken out.
+doc		StorageVolumeKind	SdCard	An SD card.
+doc			StorageVolumeChangeHandler	The volumes' changes as they come (a drive mounted, unmounted: what Sergi's "mount notifications" tell), given to `onChange` on the UI thread while this is composed.
+doc		StorageVolumeState	Unmountable	Its file system can't be mounted (blank, or damaged).
+doc		StorageVolumeChange	Unmounted	It was unmounted or taken out: as it was last (its state now unmounted, removed or bad removal).
+doc		StorageVolumeState	Unmounted	It is there, not mounted.
+doc		StorageVolumeKind	Usb	A USB drive (Android's USB OTG, a desktop's USB stick or disk).
+doc	android		decode	KompozStorageVolumes' list (per volume `FIELDS` texts, each ended by a NUL), the primary first.
+doc		StorageVolume	description	Its name as the user knows it (its label; Android's `getDescription()`: "Internal shared storage", "SanDisk SD card").
+doc	windows		description_of	A drive's name as Explorer shows it without its letter: its label, else its kind's.
+doc		StorageVolume	directory	Where its files are (Android's `getDirectory()`, from Android 11; a desktop's mount point, a drive's root); none where the app can't reach them by a path.
+doc		StorageVolume	file_system	Its file system (`ext4`, `vfat`, `ntfs`, `apfs`; empty where the platform doesn't say).
+doc		StorageVolume	free_bytes	How much of it is free for the app, bytes.
+doc		StorageVolume	id	What tells it from the others for as long as it is there (its UUID where it has one, else where it is): what a change names it by.
+doc	linux		install	The mounts as the process's storage volumes (set as the platform starts).
+doc	macos		install	The mounted volumes as the process's storage volumes (set as the platform starts).
+doc	windows::win32		install	The logical drives as the process's storage volumes, their changes heard on the platform's hidden window (set as the platform starts).
+doc		StorageManager	is_available	Whether the platform has volumes to tell (not the web's).
+doc		StorageVolume	is_emulated	Whether it is emulated on the internal storage (Android's shared storage).
+doc		StorageVolume	is_mounted	Whether its files can be read now.
+doc		StorageVolumeState	is_mounted	Whether its files can be read.
+doc		StorageVolume	is_primary	Whether it is the primary one (a phone's shared storage; a desktop's system disk).
+doc		StorageVolume	is_removable	Whether it can be taken out (an SD card, a USB drive; a disc).
+doc	linux		is_shown	Whether a mount is one a file manager shows.
+doc	windows		kind_of	What a drive is: its kind and whether it can be taken out, from its type and the bus its disk is on (none: not asked).
+doc			listen_storage_volumes	`listener` told the volumes' changes, from the platform's thread, until what this returns is dropped.
+param	listener	told the volumes' changes, from the platform's thread, until what this returns is dropped
+doc	linux		parse_mountinfo	The mounts of a `mountinfo` file, in its order (lines it can't read left out).
+doc		StorageManager	primary_storage_volume	The primary volume (Android's `getPrimaryStorageVolume()`).
+doc			remember_storage_volumes	The volumes as a state, read again as they are mounted and unmounted (and their sizes with them), while the caller is composed.
+doc		FakeStorageVolumes	set	The volumes now: the watch told.
+doc			set_storage_volumes_backend	The platform's storage volumes (set as it starts; a test's).
+doc		StorageManager	storage_volume_of	The volume that holds `path` (Android's `getStorageVolume(File)`): the one whose directory is the longest that contains it.
+doc		StorageManager	storage_volumes	The volumes now, the primary first (Android's `getStorageVolumes()`): their sizes read as they are now.
+doc			storage_volumes_backend	The platform's storage volumes, if it has them.
+doc		StorageVolume	total_bytes	How big it is, bytes (0: not known, where it can't be read).
+doc		StorageVolume	used_bytes	How much of it is used, bytes.
+doc		StorageVolume	uuid	Its file system's UUID (Android's `getUuid()`: none for the primary storage; a desktop's volume serial, its GUID path on Windows).
+doc		StorageVolumeChange	volume	The volume it is about.
+doc			volume_changes	What changed from `before` to `after` (by id; their sizes aside).
+doc			volumes	The volumes now, the primary first.
+doc	linux		volumes_of	The volumes of `mounts` (each shown one; a device mounted twice, once), the primary first: `info` says what a mount's device is, `space` a mount point's sizes.
+doc			watch	`changed` called as volumes are mounted, unmounted or change, until what it returns is dropped; none where the platform can't tell (its volumes are read as they are asked for).
+param	changed	called as volumes are mounted, unmounted or change, until what it returns is dropped
+doc		FakeStorageVolumes	watching	How many watches are on.
+doc		StorageManager	with_backend	These volumes read from `backend` (a test's), not the platform's.
+type		FakeStorageVolumes	Volumes a test sets (`set`), each change told to the watch.
+type		PlatformStorageVolumes	A platform's storage volumes: the process's, from any thread.
+type		StorageManager	The device's storage volumes (`LocalStorageManager`'s; Android's `StorageManager`).
+type		StorageVolume	A storage volume (Android's `StorageVolume`, with its size and free space).
+type		StorageVolumeChange	A volume came, went or changed.
+type		StorageVolumeKind	What kind of storage a volume is.
+type		StorageVolumeState	Where a volume is (Android's `Environment.MEDIA_*`, what `StorageVolume.getState()` says).
+type		StorageVolumesListener	A listener of the volumes' changes; dropped, it stops listening (the platform's watch stops with the last).
+type		VolumeWatch	A platform's watch on its volumes: dropped, it stops.
+type		VolumesChanged	Where a platform tells that its volumes changed (from any thread; the volumes are read again).
+type	linux	DeviceInfo	What the system says of a mount's device.
+type	linux	LinuxVolumes	The mounts as the process's storage volumes.
+type	linux	Mount	A line of `/proc/self/mountinfo`.

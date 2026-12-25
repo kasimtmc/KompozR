@@ -1,0 +1,107 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_media_transformer's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_media_transformer
+doc	transformer		AUDIO_AAC	Media3's `MimeTypes.AUDIO_AAC`.
+doc	transformer		AUDIO_OPUS	Media3's `MimeTypes.AUDIO_OPUS` (Opus in MP4: where the device has no AAC encoder, or asked for).
+doc	transformer	ProgressState	Available	Running, its progress in the holder.
+doc	transformer	Transformer	Builder	Kotlin: `Transformer.Builder(context: android.content.Context)` (no context: KompozR's platform is the app's).
+doc	audio	ChannelMixingMatrix	create	Media3's defaults: the same count as it is; mono to stereo both sides at full; stereo to mono half of each; otherwise each output channel the input channel of its index (the rest left out, or silent).
+doc	audio		ENCODING_PCM_FLOAT	Media3's `C.ENCODING_PCM_FLOAT`.
+doc	composition	HdrMode	ExperimentalForceInterpretHdrAsSdr	HDR video's values taken as SDR's (no conversion: what an SDR encoder of HDR input gives).
+doc	composition	Composition	HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR	Media3's `Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR`.
+doc	composition	Composition	HDR_MODE_KEEP_HDR	Media3's `Composition.HDR_MODE_KEEP_HDR`.
+doc	composition	Composition	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC	Media3's `Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC`.
+doc	composition	Composition	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL	Media3's `Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL`.
+doc	composition	HdrMode	KeepHdr	Stays HDR (PQ stays PQ, HLG stays HLG; HEVC Main 10), effects applied in SDR space; tone mapped where the device can't encode HDR (a fallback the listener hears of).
+doc	speed		MIN_SPEED	The slowest and fastest speeds.
+doc	audio	AudioFormat	NOT_SET	Media3's `AudioFormat.NOT_SET`.
+doc	transformer	ProgressState	NotStarted	No export running.
+doc	composition		TIME_END_OF_SOURCE	Media3's `C.TIME_END_OF_SOURCE`: a clip to the media's end.
+doc	speed		TIME_UNSET	Media3's `C.TIME_UNSET`.
+doc	composition	HdrMode	ToneMapHdrToSdrUsingMediaCodec	Tone mapped to SDR BT.709 by MediaCodec (Media3's): KompozR tone maps on the GPU either way.
+doc	composition	HdrMode	ToneMapHdrToSdrUsingOpenGl	Tone mapped to SDR BT.709 on the GPU.
+doc	composition	ClippingConfiguration	UNSET	All of it (Media3's `ClippingConfiguration.UNSET`).
+doc	transformer	ProgressState	Unavailable	Running, no progress to tell.
+doc	transformer		VIDEO_H264	Media3's `MimeTypes.VIDEO_H264`.
+doc	transformer		VIDEO_H265	Media3's `MimeTypes.VIDEO_H265`.
+doc	transformer	ProgressState	WaitingForAvailability	Running, its progress not known yet.
+doc	transformer	Transformer	cancel	Stops the running export (its file deleted); no listener hears of it.
+doc	audio	Resampler	drain	The input's end: what is left given out (silence after it).
+doc	composition	Effects	empty	None (Media3's `Effects.EMPTY`).
+doc	composition	ClippingConfiguration	end_us	The end in µs, none: the media's end.
+doc	yuv		f32_to_half	An `f32` (≥ 0) as a half float's bits (truncated; past its range: its largest).
+doc	gpu		fit	The transform putting `plan`'s output into a `w` × `h` frame: as it is where it is that size, else fitted and centred (an item of another size than the export's first one).
+doc	audio	AudioFormat	float	Floats at `sampleRate` × `channelCount`.
+doc	audio		flush	Forgets what it holds (its configuration kept).
+doc	speed		get_next_speed_change_time_us	The next time after `timeUs` the speed changes; `TIME_UNSET`: never.
+doc	audio		get_output	What it has given since it was last asked.
+doc	transformer	Transformer	get_progress	The running export's progress into `holder` (0..100), and what it is.
+doc	pipeline		gpu_renderer	The GPU's renderer.
+doc	yuv		half_floats_to_p010	An HDR frame's half floats (RGBA, 8 bytes a pixel) as P010 in `layout`, PQ or HLG (BT.2020).
+doc	yuv		half_to_f32	A half float's bits as an `f32`.
+doc	gpu	GpuFrames	imports_hardware_buffers	Whether the device takes decoders' hardware buffers (else frames come in memory).
+doc	audio		is_active	Whether it changes anything (an inactive one is passed by).
+doc	transformer	Transformer	is_hdr_output_supported	Whether this device can keep HDR in an export (HEVC Main 10, PQ or HLG): where it can't, HDR is tone mapped to SDR (`onFallbackApplied` says so). KompozR's, as `isSupported`.
+doc	speed	TimeMap	is_identity	Whether it plays at 1 all through.
+doc	transformer	Transformer	is_running	Whether an export is running.
+doc	transformer	Transformer	is_supported	Whether this device can export: its platform has an export backend (Android's MediaCodec, Linux's GStreamer, …) and it encodes a video format (H.264 or HEVC) and a sound format (AAC or Opus) into MP4. KompozR's (Media3 asks MediaCodecList, `EncoderUtil.getSupportedEncoders`): an app shows its export where this is true. The first call may probe the system's encoders (on Linux, GStreamer's registry and each encoder started once): ask it off the UI thread, or once early. The pictures are drawn by KompozR's GPU renderer, which needs a GPU device (a software one, lavapipe or llvmpipe, does).
+doc	composition	HdrMode	look_hdr	The look's handling of HDR video for this mode.
+doc	audio	ChannelMixingMatrix	mix	`samples` (interleaved, its input channels) mixed into `out` (its output channels).
+doc	audio		mix_into	`samples` added into `into` (from its start; what is longer extends it), clipped to −1..1 where they overlap.
+doc	gpu	GpuFrames	new	A renderer drawing `width` × `height` pictures, HDR in `hdr`'s transfer where given.
+doc	speed	TimeMap	new	The map of an item `inputDurationUs` long at the speeds `provider` gives (none: 1), each clamped to `MIN_SPEED`..`MAX_SPEED`.
+doc	composition	Composition	of_item	One item alone (what `Transformer.start(editedMediaItem, path)` exports).
+doc	transformer		on_fallback_applied	Something asked for couldn't be done and something else was (HDR tone mapped where the device can't encode it, another encoder's format): before the end.
+doc	speed	TimeMap	output_duration_us	How long the item is in the output.
+doc	speed	TimeMap	output_us	Where `inputUs` of the item is in the output (µs from the item's start there).
+doc	composition	Effects	processor	An audio processor as `Effects` takes it (Kotlin's `listOf(processor)`'s element).
+doc	audio	ChannelMixingAudioProcessor	put_channel_mixing_matrix	The matrix used for inputs of its input channel count.
+doc	gpu	GpuFrames	render	`frame` drawn through `effects` (geometry and overlays at `tOutUs` of the output; its colours by `look`), fitted into the output, made `layout`'s YCbCr.
+doc	yuv		rgba8_to_nv12	An SDR frame's RGBA (opaque, 8 bits, BT.709 BT.1886-encoded) as NV12 in `layout`.
+doc	pipeline		run	Runs an export to its end (or its cancel, or an error).
+doc	transformer	TransformerBuilder	set_export_platform	The platform's side to export with (KompozR's: the app's platform's by default; a test's own).
+doc	transformer	TransformerBuilder	set_frame_renderer	What draws the pictures (KompozR's: the GPU's by default; a test's own).
+doc	transformer	TransformerBuilder	set_video_mime_type	The video's format: `video/avc` (H.264, the default) or `video/hevc` (H.265; HDR is always HEVC).
+doc	speed	TimeMap	speed_at	The speed at `inputUs`.
+doc	transformer	Transformer	start	Exports `composition` to an MP4 file at `path` on a thread of its own; the listeners hear of its end on the UI thread. Where the platform can't export yet, they hear of an error saying so.\n\n**Panics**\n\nWhile another export of this transformer runs (Media3's IllegalStateException).
+doc	transformer	Transformer	start_item	Exports one item to `path`.
+doc	composition	ClippingConfiguration	start_us	The start in µs.
+doc	transformer	Transformer	supported_output_mime_types	The formats this device can export to, Media3's MIME types (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`), video ones first; empty where the platform can't export (`setVideoMimeType` and `setAudioMimeType` take one of them; another falls back to the other format of its kind, said by `onFallbackApplied`). KompozR's, as `isSupported`.
+doc	transformer	Transformer	wait_for_completion	Waits on this thread for the running export's end and tells the listeners here (KompozR's, for code without a UI thread's dispatcher: a command-line tool, a test). Nothing running: returns at once.
+type	audio	AudioFormat	Media3's `AudioProcessor.AudioFormat`.
+type	audio	AudioProcessor	Media3's `AudioProcessor`: takes sound in, gives it changed. Configured before its first input with the format it gets, saying the one it gives; given input, its output taken as it comes; told the end, drained.
+type	audio	ChannelMixingAudioProcessor	Media3's `ChannelMixingAudioProcessor`: mixes channels by the matrix put for the input's channel count.
+type	audio	ChannelMixingMatrix	Media3's `ChannelMixingMatrix`: how much of each input channel goes into each output channel.
+type	audio	Resampler	A streaming sample rate converter: a windowed sinc (Blackman, 32 taps a side), its cutoff the lower rate's Nyquist (no aliasing when going down).
+type	audio	SonicAudioProcessor	Media3's `SonicAudioProcessor`: speed (the pitch kept: WSOLA), pitch (resampled), the output's sample rate.
+type	audio	UnhandledAudioFormatException	Media3's `AudioProcessor.UnhandledAudioFormatException`.
+type	composition	ClippingConfiguration	Media3's `MediaItem.ClippingConfiguration`: the part of a media exported (ms).
+type	composition	ClippingConfigurationBuilder	Media3's `MediaItem.ClippingConfiguration.Builder`.
+type	composition	Composition	Media3's `Composition`: sequences played together, effects over all of them, what HDR becomes.
+type	composition	CompositionBuilder	Media3's `Composition.Builder`.
+type	composition	EditedMediaItem	Media3's `EditedMediaItem`: a media item and what is done to it.
+type	composition	EditedMediaItemBuilder	Media3's `EditedMediaItem.Builder`.
+type	composition	EditedMediaItemSequence	Media3's `EditedMediaItemSequence`: items one after another; a looping one repeats until the composition's other sequences end.
+type	composition	EditedMediaItemSequenceBuilder	Media3's `EditedMediaItemSequence.Builder`.
+type	composition	Effects	Media3's `Effects`: sound processors and video effects, in order.
+type	composition	HdrMode	Media3's `Composition.HdrMode`: what HDR video becomes.
+type	composition	MediaItem	Media3's `MediaItem` as the transformer takes it: a URI (a file path, `file:`, `content://`, an `asset:///`, an http(s) URL: whatever the platform's player opens) and the part of it exported.
+type	composition	MediaItemBuilder	Media3's `MediaItem.Builder`.
+type	gpu	GpuFrames	What draws an export's pictures.
+type	pipeline	FrameRenderer	What draws a decoded frame into the encoder's picture (the GPU's, or a test's).
+type	pipeline	Job	What an export runs with.
+type	pipeline	RendererFactory	Makes the renderer for an export of `width` × `height`, HDR in a transfer where given.
+type	speed	ConstantSpeedProvider	One speed all through.
+type	speed	SegmentSpeedProvider	Speeds from times on: `[(0, 1.0), (2000000, 0.5), (4000000, 1.0)]` (µs of the item, each speed until the next one's time).
+type	speed	SpeedProvider	Media3's `SpeedProvider`: the speed at each time of the item (µs from its clipped start).
+type	speed	SpeedSegment	A stretch of an item at one speed: from `inputUs` (of the item) and `outputUs` (from the item's start in the output) on.
+type	speed	TimeMap	An item's times (from its clipped start) to the output's (from the item's start in it).
+type	transformer	ExportException	Media3's `ExportException`: why an export failed, by Media3's error codes.
+type	transformer	ExportResult	Media3's `ExportResult`: what an export wrote.
+type	transformer	Listener	Media3's `Transformer.Listener`: an export's end (on the UI thread).
+type	transformer	ListenerFns	A listener of closures (for Kotlin's `object : Transformer.Listener { … }`).
+type	transformer	ProgressHolder	Media3's `ProgressHolder`.
+type	transformer	ProgressState	Media3's `Transformer.PROGRESS_STATE_*`.
+type	transformer	Transformer	Media3's `Transformer`.
+type	transformer	TransformerBuilder	Media3's `Transformer.Builder`.

@@ -423,7 +423,7 @@ item	Horizontal	Horizontal	Variant	text::selection::mode	SelectionMode		None	Sel
 item	HorizontalPager	HorizontalPager	Function	pager::pager			None	()	KOMPOZABLE|NAMED
 param	state	state	PagerState	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	page_size	pageSize	PageSize	rust	PageSize::Fill	0
 param	beyond_viewport_page_count	beyondViewportPageCount	i32	rust	PagerDefaults::BeyondViewportPageCount	0
 param	page_spacing	pageSpacing	Dp	rust	Dp(0.0)	0
@@ -517,7 +517,7 @@ item	LINE_START	LINE_START	Variant	text::key_mapping	KeyCommand		None	KeyCommand
 item	LazyColumn	LazyColumn	Function	lazy::list::dsl			None	()	KOMPOZABLE|NAMED
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	state	state	Option<LazyListState>	rust	None	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	reverse_layout	reverseLayout	bool	rust	false	0
 param	vertical_arrangement	verticalArrangement	Option<VerticalArrangement>	rust	None	0
 param	horizontal_alignment	horizontalAlignment	HorizontalAlignment	rust	Alignment::Start	0
@@ -538,7 +538,7 @@ item	LazyHorizontalGrid	LazyHorizontalGrid	Function	lazy::grid::dsl			None	()	KO
 param	rows	rows	GridCells	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	state	state	Option<LazyGridState>	rust	None	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	reverse_layout	reverseLayout	bool	rust	false	0
 param	horizontal_arrangement	horizontalArrangement	Option<HorizontalArrangement>	rust	None	0
 param	vertical_arrangement	verticalArrangement	VerticalArrangement	rust	Arrangement::Top	0
@@ -550,7 +550,7 @@ item	LazyHorizontalStaggeredGrid	LazyHorizontalStaggeredGrid	Function	lazy::stag
 param	rows	rows	StaggeredGridCells	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	state	state	Option<LazyStaggeredGridState>	rust	None	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	reverse_layout	reverseLayout	bool	rust	false	0
 param	vertical_arrangement	verticalArrangement	VerticalArrangement	rust	Arrangement::spaced_by(Dp(0.0))	0
 param	horizontal_item_spacing	horizontalItemSpacing	Dp	rust	Dp(0.0)	0
@@ -594,7 +594,7 @@ param	first_visible_item_scroll_offset	firstVisibleItemScrollOffset	i32	kotlin	0
 item	LazyRow	LazyRow	Function	lazy::list::dsl			None	()	KOMPOZABLE|NAMED
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	state	state	Option<LazyListState>	rust	None	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	reverse_layout	reverseLayout	bool	rust	false	0
 param	horizontal_arrangement	horizontalArrangement	Option<HorizontalArrangement>	rust	None	0
 param	vertical_alignment	verticalAlignment	VerticalAlignment	rust	Alignment::Top	0
@@ -609,7 +609,7 @@ item	LazyVerticalGrid	LazyVerticalGrid	Function	lazy::grid::dsl			None	()	KOMPOZ
 param	columns	columns	GridCells	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	state	state	Option<LazyGridState>	rust	None	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	reverse_layout	reverseLayout	bool	rust	false	0
 param	vertical_arrangement	verticalArrangement	Option<VerticalArrangement>	rust	None	0
 param	horizontal_arrangement	horizontalArrangement	HorizontalArrangement	rust	Arrangement::Start	0
@@ -621,7 +621,7 @@ item	LazyVerticalStaggeredGrid	LazyVerticalStaggeredGrid	Function	lazy::staggere
 param	columns	columns	StaggeredGridCells	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	state	state	Option<LazyStaggeredGridState>	rust	None	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	reverse_layout	reverseLayout	bool	rust	false	0
 param	vertical_item_spacing	verticalItemSpacing	Dp	rust	Dp(0.0)	0
 param	horizontal_arrangement	horizontalArrangement	HorizontalArrangement	rust	Arrangement::spaced_by(Dp(0.0))	0
@@ -967,7 +967,7 @@ item	Vertical	Vertical	Variant	text::selection::mode	SelectionMode		None	Selecti
 item	VerticalPager	VerticalPager	Function	pager::pager			None	()	KOMPOZABLE|NAMED
 param	state	state	PagerState	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
-param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0))	0
+param	content_padding	contentPadding	PaddingValues	rust	PaddingValues::all(Dp(0.0))	0
 param	page_size	pageSize	PageSize	rust	PageSize::Fill	0
 param	beyond_viewport_page_count	beyondViewportPageCount	i32	rust	PagerDefaults::BeyondViewportPageCount	0
 param	page_spacing	pageSpacing	Dp	rust	Dp(0.0)	0

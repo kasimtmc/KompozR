@@ -1,0 +1,66 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_motion's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_motion
+doc	indicators	MotionIndicatorDefaults	CircularSize	A gradient ring's width unless the modifier sizes it: 40 dp (Compose's circular indicator's).
+doc	indicators	MotionIndicatorDefaults	CircularStrokeWidth	A gradient ring's stroke: 4 dp (Compose's circular indicator's).
+doc	indicators	MotionIndicatorDefaults	DeterminateDotCount	How many dots a determinate dots indicator has: 5.
+doc	indicators	MotionIndicatorDefaults	DotCount	How many dots an indeterminate dots indicator has: 3.
+doc	indicators	MotionIndicatorDefaults	DotSize	A dot's diameter: 8 dp.
+doc	indicators	MotionIndicatorDefaults	DotSpacing	The room between dots: 6 dp.
+doc	indicators		DotsProgressIndicator	A determinate dots indicator (KompozR's own): `count` dots of `trackColor`, each filling with `color` from its middle as the progress (kept in 0..1) passes its share, the one being filled pulsing gently. As wide as its dots unless the modifier sizes it; right to left mirrored. It tells accessibility its progress.
+doc	indicators		IndeterminateDotsProgressIndicator	An indeterminate dots indicator (KompozR's own): `count` dots of `color` rising and swelling in turn, a wave going along them every `pulseDurationMillis`, each resting smaller and fainter. It tells accessibility an indeterminate progress.
+doc	indicators	MotionIndicatorDefaults	GapSize	The gap between a bar's progress and its track, and between segments: 4 dp (Compose's).
+doc	indicators		GradientCircularProgressIndicator	A determinate gradient ring (KompozR's own): from 12 o'clock clockwise, `progress()` of the ring (kept in 0..1) painted from `tailColor` to `color` at its head, the rest of the ring in `trackColor`; `strokeWidth` thick, its head `strokeCap`. 40 dp across unless the modifier sizes it. It tells accessibility its progress.
+doc	indicators		IndeterminateGradientCircularProgressIndicator	An indeterminate gradient ring (KompozR's own, a comet): an arc of `sweepAngle` degrees fading from `color` at its head to `tailColor` at its tail (`color` faded out by default), going round every `rotationDurationMillis` over its `trackColor` ring (transparent by default). It tells accessibility an indeterminate progress.
+doc	thumbs	MotionThumbDefaults	HaloDurationMillis	A halo's ripple out of the dot: 1.6 s.
+doc	thumbs		HaloThumb	A halo thumb (KompozR's own): a dot of the colors' thumb color (faded when not `enabled`) with a halo rippling out of it to the thumb's edge and fading, every `haloDurationMillis`. Pressed or dragged, the dot swells and its halo glows stronger. `thumbSize` (24 dp) square unless the modifier sizes it; a hand over it.
+param	thumbSize	(24 dp) square unless the modifier sizes it
+doc	thumbs	MotionThumbDefaults	HaloThumbSize	A halo thumb's size: 24 dp square, the dot half of it at rest.
+doc	indicators	MotionIndicatorDefaults	LinearHeight	A pulsing bar's height: 4 dp (Compose's linear indicator's).
+doc	indicators	MotionIndicatorDefaults	LinearWidth	The bars' width unless the modifier sizes them: 240 dp (Compose's linear indicator's).
+doc	marks	SliderDefaults	MarkedRangeTrack	A range slider's track with `marks` on it (KompozR's own): `SliderDefaults.Track`'s and its parameters (with `trackCornerSize` given, its corners that size), a mark drawn by `drawMark` at each of `marks`' places, in the tick colors of the stretch it is on, none in the gaps round the thumbs.
+doc	marks	SliderDefaults	MarkedTrack	A slider's track with `marks` on it (KompozR's own): `SliderDefaults.Track`'s (with `trackCornerSize` given, `SliderDefaults.Track`'s; `centered`, `SliderDefaults.CenteredTrack`'s) and its parameters, a mark drawn by `drawMark` (a tick by default) at each of `marks`' places — in the active tick color on the active stretch, the inactive one's elsewhere, none in the gaps round the thumb. The steps' ticks, if any, are drawn as well.
+doc	thumbs	MotionThumbDefaults	MorphRotationDurationMillis	A morph thumb's slow turn: 10 s.
+doc	thumbs		MorphThumb	A morph thumb (KompozR's own): `shape` (a Material shape: the 9-sided cookie by default) in the colors' thumb color (faded when not `enabled`), turning once every `rotationDurationMillis` where `rotates`, morphing into `pressedShape` (the sunny one) while pressed or dragged, and growing a little. `thumbSize` (24 dp) square unless the modifier sizes it; a hand over it.
+param	thumbSize	(24 dp) square unless the modifier sizes it
+doc	thumbs	MotionThumbDefaults	MorphThumbSize	A morph thumb's size: 24 dp square.
+doc	thumbs	SunRayMotion	Pulse	They grow longer and back.
+doc	indicators	MotionIndicatorDefaults	PulseDurationMillis	A pulse's length, there and back: 1.6 s (a pulsing bar's, a segment's, a dot's round).
+doc	thumbs	MotionThumbDefaults	PulseDurationMillis	A pulse there and back: 1.4 s.
+doc	indicators		IndeterminatePulsingLinearProgressIndicator	An indeterminate pulsing bar (KompozR's own): a bar of `color` over its `trackColor` track, growing from its middle to the whole width and shrinking back, fading as it shrinks, every `pulseDurationMillis`. It tells accessibility an indeterminate progress.
+doc	indicators		PulsingLinearProgressIndicator	A determinate pulsing bar (KompozR's own): `progress()` of it in `color` (kept in 0..1), breathing — its color fading a little and back, its head a dot swelling, every `pulseDurationMillis` —, the rest of its `trackColor` track `gapSize` (and the caps' room) after it. 240 by 4 dp unless the modifier sizes it; right to left mirrored. It tells accessibility its progress.
+doc	thumbs	SunRayMotion	Rotate	They turn round the sun.
+doc	thumbs	SunRayMotion	RotateAndPulse	They turn and pulse.
+doc	indicators	MotionIndicatorDefaults	RotationDurationMillis	An indeterminate gradient ring's turn: 1.2 s.
+doc	thumbs	MotionThumbDefaults	RotationDurationMillis	A whole turn of a sun's rays: 8 s.
+doc	indicators	MotionIndicatorDefaults	SegmentCount	A segmented bar's segments: 5.
+doc	indicators	MotionIndicatorDefaults	SegmentedHeight	A segmented bar's height: 6 dp.
+doc	indicators		IndeterminateSegmentedLinearProgressIndicator	An indeterminate segmented bar (KompozR's own): `segments` pieces of `trackColor`, a light of `color` going along them, each lit as it passes and fading after it, a round every `pulseDurationMillis`. It tells accessibility an indeterminate progress.
+doc	indicators		SegmentedLinearProgressIndicator	A determinate segmented bar (KompozR's own): `segments` pieces `gapSize` apart, those the progress has passed in `color`, the one it is in filled as far as it has come (its filled part pulsing gently, every `pulseDurationMillis`), the rest in `trackColor`. 240 by 6 dp unless the modifier sizes it; right to left mirrored. It tells accessibility its progress.
+doc	marks		SliderMarks	The companion (Kotlin's `SliderMarks`, as in `SliderMarks.evenly(4)`): no marks.
+doc	thumbs	SunRayMotion	Static	They stand still.
+doc	indicators	MotionIndicatorDefaults	StripeDurationMillis	How long a stripe takes to move on by one stripe and its gap: 600 ms.
+doc	indicators	MotionIndicatorDefaults	StripeWidth	A striped bar's stripes' width (across them): 6 dp, each followed by a gap as wide.
+doc	indicators	MotionIndicatorDefaults	StripedHeight	A striped bar's height: 8 dp, room for its stripes.
+doc	indicators		IndeterminateStripedLinearProgressIndicator	An indeterminate striped bar (KompozR's own, a barber pole): the whole bar in `color`, stripes of `stripeColor` running along it for ever. It tells accessibility an indeterminate progress.
+doc	indicators		StripedLinearProgressIndicator	A determinate striped bar (KompozR's own): `progress()` of it in `color` (read as it draws, kept in 0..1) with stripes of `stripeColor` running along it (a band and its gap each `stripeDurationMillis`), the rest of its `trackColor` track `gapSize` (and the caps' room) after it, its ends `strokeCap`. 240 by 8 dp unless the modifier sizes it; right to left mirrored. It tells accessibility its progress.
+doc	thumbs	MotionThumbDefaults	SunRayCount	A sun's rays: 8.
+doc	thumbs	MotionThumbDefaults	SunRayGap	The room between the sun and its rays: 2.5 dp.
+doc	thumbs	MotionThumbDefaults	SunRayLength	A ray's length at rest: 4 dp.
+doc	thumbs	MotionThumbDefaults	SunRayWidth	A ray's width: 2 dp, its ends round.
+doc	thumbs		SunThumb	A sun thumb (KompozR's own): a disc with `rayCount` short rays round it (`rayLength` long, `rayWidth` wide, `rayGap` from it), its rays moving as `rayMotion` says — turning once every `rotationDurationMillis`, pulsing longer and back every `pulseDurationMillis` —, in the colors' thumb color (faded when not `enabled`). Pressed or dragged (its `interactionSource`'s), the sun swells and its rays reach further. `thumbSize` (28 dp) square unless the modifier sizes it; a hand over it.
+param	thumbSize	(28 dp) square unless the modifier sizes it
+doc	thumbs	MotionThumbDefaults	SunThumbSize	A sun thumb's size: 28 dp square (its rays reach its edge at rest).
+doc	marks	SliderMarks	at	Marks at these fractions of the range (kept in order; those outside 0..1, or NaN, left out).
+doc	indicators	MotionIndicatorDefaults	color	The indicators' color: the scheme's primary (as Compose's progress indicators').
+doc	marks	SliderMarks	evenly	`count` marks spread evenly between the range's ends (not on them), where `count` steps' ticks would be.
+param	count	marks spread evenly between the range's ends (not on them), where `count` steps' ticks would be
+doc	marks	SliderMarks	fractions	The fractions marked, in order.
+doc	indicators	MotionIndicatorDefaults	stripe_color	A striped bar's stripes: the scheme's on-primary at a third, light bands over the primary.
+doc	indicators	MotionIndicatorDefaults	track_color	Their track's color: the scheme's secondary container (as Compose's linear indicator's).
+doc	marks	SliderMarks	values	The marks' places of a value from `valueRange`: `values`' places in it (Kotlin's `values(…)`, `SliderMarks.values(listOf(20f, 50f), 0f .. 100f)`).
+type	indicators	MotionIndicatorDefaults	The animated indicators' defaults (KompozR's own): their colors from the theme, their sizes and timings. A value, as Compose's defaults objects are: `MotionIndicatorDefaults.color()`.
+type	marks	SliderMarks	Where a marked track's marks stand, as fractions of the slider's range (0 its start, 1 its end; those outside left out). KompozR's own. A value made by its companion: `SliderMarks.evenly(4)`, `SliderMarks.at(0.25f, 0.8f)`.
+type	thumbs	MotionThumbDefaults	The animated thumbs' defaults (KompozR's own): their sizes and timings. A value, as Compose's defaults objects are: `MotionThumbDefaults.SunThumbSize`.
+type	thumbs	SunRayMotion	How a `SunThumb`'s rays move.

@@ -131,6 +131,12 @@ impl Shape {
         Shape::new(params, true)
     }
 
+    /// (stage 20) Whether a call of it takes arguments (a parameter, a trailing lambda): after `Name()` there is
+    /// nothing for signature help to say.
+    pub fn takes_arguments(&self) -> bool {
+        !self.args.is_empty() || self.trailing || self.optional
+    }
+
     /// What tells two shapes of one name apart: the parameters a call must give, their types, the trailing lambda.
     pub fn key(&self) -> String {
         let args: Vec<String> = self.args.iter().map(|a| format!("{}:{}", a.name, a.ty)).collect();
@@ -223,6 +229,13 @@ fn split_top(text: &str, sep: char) -> (&str, Option<&str>) {
 }
 
 /// Whether a Kotlin type is a function type (`@Kompozable RowScope.() -> Unit`, `suspend () -> Unit`, `(() -> Unit)?`).
+/// (stage 20) Whether a declared parameter's text (`content: @Kompozable () -> Unit = {}`) takes a lambda: its type a
+/// function type (signature help's trailing lambda).
+pub(crate) fn declared_lambda(param: &str) -> bool {
+    let (head, _) = split_top(param, '=');
+    head.split_once(':').is_some_and(|(_, ty)| is_function_type(ty))
+}
+
 fn is_function_type(ty: &str) -> bool {
     let mut t = ty.trim();
     while let Some(rest) = t.strip_prefix('@') {

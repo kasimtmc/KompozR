@@ -1,0 +1,13 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_material3_ripple's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_material3_ripple
+doc	ripple_node_configuration		InsetRing	Compose's `InsetRing(shape, outerStrokeInset, outerStrokeWidth, outerStrokeColor, innerStrokeInset, innerStrokeWidth, innerStrokeColor, focusingAnimationSpec, unfocusingAnimationSpec)`.
+doc	ripple_node_configuration		RippleNodeConfiguration	Compose's `RippleNodeConfiguration(isBounded, radius, color, pressConfiguration, focusConfiguration, hoverConfiguration, dragConfiguration)`.
+doc	ripple		create_ripple_modifier_node	A ripple node (Compose's material3-ripple `createRippleModifierNode`), what a design system's ripple indication makes for each component (its `IndicationNodeFactory.create`, or a node of its own delegating to it): `rippleNodeConfiguration` says how it shows `interactionSource`'s interactions; it is read when the node is attached and again whenever what it read changes (not as it draws: it may read composition locals and states).
+type	ripple_node_configuration	DragConfiguration	How a drag shows (Compose's `RippleNodeConfiguration.DragConfiguration`): not at all, or as a state layer at an alpha.
+type	ripple_node_configuration	FocusConfiguration	How focus shows (Compose's `RippleNodeConfiguration.FocusConfiguration`): not at all, as a state layer at an alpha, or as an inset ring.
+type	ripple_node_configuration	HoverConfiguration	How a hover shows (Compose's `RippleNodeConfiguration.HoverConfiguration`): not at all, or as a state layer at an alpha.
+type	ripple_node_configuration	InsetRing	A focus shown as two strokes inside `shape`'s outline (Compose's `RippleNodeConfiguration.FocusConfiguration.InsetRing`): the outer one `outerStrokeInset` in from the outline, `outerStrokeWidth` wide, in `outerStrokeColor`; the inner one likewise; both growing from nothing as the component gains focus (`focusingAnimationSpec`) and back as it loses it (`unfocusingAnimationSpec`).
+type	ripple_node_configuration	PressConfiguration	How a press shows (Compose's `RippleNodeConfiguration.PressConfiguration`): not at all, or as ripples at an alpha (0 to 1).
+type	ripple_node_configuration	RippleNodeConfiguration	The configuration of a ripple node made by `createRippleModifierNode` (Compose's RippleNodeConfiguration): `isBounded` ripples are clipped to the component and spread from the press, unbounded ones from its middle; to `radius` (unspecified: worked out of the component's size); in `color`, the color of the component's text and icons usually, each interaction's configuration giving its alpha or look.

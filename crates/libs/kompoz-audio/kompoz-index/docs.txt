@@ -1,0 +1,106 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_audio's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_audio
+doc	attributes		AudioAttributesBuilder	A builder of nothing set (Kotlin's `AudioAttributes.Builder()`).
+doc	format		AudioFormatBuilder	A builder of nothing set (Kotlin's `AudioFormat.Builder()`).
+doc	track		AudioTrackBuilder	A builder of nothing set (Kotlin's `AudioTrack.Builder()`): media's attributes, 16-bit stereo at the device's rate, the least buffer, streaming.
+doc	format	AudioFormat	CHANNEL_INVALID	No channel mask said.
+doc	format	AudioFormat	CHANNEL_OUT_5POINT1	5.1: the quad's, the centre and the low frequencies.
+doc	format	AudioFormat	CHANNEL_OUT_7POINT1_SURROUND	7.1: 5.1's and the two sides.
+doc	format	AudioFormat	CHANNEL_OUT_DEFAULT	The default output: stereo.
+doc	format	AudioFormat	CHANNEL_OUT_MONO	One channel.
+doc	format	AudioFormat	CHANNEL_OUT_QUAD	Four: front and back, left and right.
+doc	format	AudioFormat	CHANNEL_OUT_STEREO	Two channels, left and right.
+doc	format	AudioFormat	CHANNEL_OUT_SURROUND	Four: left, right, centre and back centre.
+doc	format	AudioFormat	ENCODING_DEFAULT	The default encoding: 16-bit PCM.
+doc	format	AudioFormat	ENCODING_INVALID	No valid encoding.
+doc	format	AudioFormat	ENCODING_PCM_16BIT	Signed 16-bit PCM, little-endian (Kotlin's `ShortArray`, or two bytes each).
+doc	format	AudioFormat	ENCODING_PCM_24BIT_PACKED	Signed 24-bit PCM packed in three bytes, little-endian.
+doc	format	AudioFormat	ENCODING_PCM_32BIT	Signed 32-bit PCM, little-endian.
+doc	format	AudioFormat	ENCODING_PCM_8BIT	Unsigned 8-bit PCM (128 the silence).
+doc	format	AudioFormat	ENCODING_PCM_FLOAT	32-bit float PCM, -1 to 1 (Kotlin's `FloatArray`, or four bytes each).
+doc	track	AudioTrack	ERROR_DEAD_OBJECT	The output went and no other could be opened.
+doc	attributes	AudioAttributes	FLAG_AUDIBILITY_ENFORCED	Heard whatever the volume (where the system allows it).
+doc	attributes	AudioAttributes	FLAG_HW_AV_SYNC	Kept in step with a video through the hardware (Android's; nothing elsewhere).
+doc	attributes	AudioAttributes	FLAG_LOW_LATENCY	Played with the least delay: as `AudioTrack`'s `PERFORMANCE_MODE_LOW_LATENCY`.
+doc	track	AudioTrack	MODE_STATIC	The data is written once and played from there (not supported: a builder of it fails).
+doc	track	AudioTrack	MODE_STREAM	The data is written as it plays.
+doc	track	AudioTrackError	NoOutput	No sound output could be opened, and why (no sound server, no device).
+doc	track	AudioTrack	PERFORMANCE_MODE_LOW_LATENCY	The least delay (smaller device buffers).
+doc	track	AudioTrack	PERFORMANCE_MODE_NONE	The device's usual buffering.
+doc	track	AudioTrack	PERFORMANCE_MODE_POWER_SAVING	Larger device buffers, fewer wake-ups.
+doc	format	AudioFormat	SAMPLE_RATE_HZ_MAX	The highest.
+doc	format	AudioFormat	SAMPLE_RATE_HZ_MIN	The lowest sample rate an `AudioTrack` takes.
+doc	format	AudioFormat	SAMPLE_RATE_UNSPECIFIED	No sample rate said (an `AudioTrack` takes the device's: 48 kHz).
+doc	track	AudioTrack	STATE_INITIALIZED	Ready.
+doc	track	AudioTrack	STATE_NO_STATIC_DATA	A static track waiting for its data (never: no static tracks).
+doc	track	AudioTrack	STATE_UNINITIALIZED	Released.
+doc	attributes	AudioAttributes	USAGE_MEDIA	Music, a film's sound, a stream's.
+doc	attributes	AudioAttributes	USAGE_VOICE_COMMUNICATION	A call's voice.
+doc	attributes	AudioAttributes	USAGE_VOICE_COMMUNICATION_SIGNALLING	A call's tones.
+doc	track	AudioTrackError	UnsupportedOperation	A setting the track can't take (its format, buffer size, transfer mode), and why.
+doc	track	AudioTrack	WRITE_BLOCKING	A write waits until all of it is in the buffer.
+doc	track	AudioTrack	WRITE_NON_BLOCKING	A write takes what fits now.
+doc	track	AudioTrack	audio_attributes	The attributes it was built with.
+doc	track	AudioTrack	audio_format	The encoding (`AudioFormat.ENCODING_*`).
+doc	track	AudioTrack	buffer_capacity_in_frames	The buffer's capacity in frames (the builder's size).
+doc	track	AudioTrack	buffer_size_in_frames	The buffer's size in frames (at most its capacity).
+doc	attributes	AudioAttributesBuilder	build	The attributes.
+doc	format	AudioFormatBuilder	build	The format.
+doc	track	AudioTrackBuilder	build	The track, its output opened (stopped, nothing written), as Android's: what can't be throws an UnsupportedOperationException (here panics; `tryBuild` gives it as an error).
+doc	format	AudioFormat	bytes_per_sample	The bytes of a sample of `encoding`; none for one that isn't linear PCM.
+doc	track	AudioTrack	channel_configuration	The channel mask (`AudioFormat.CHANNEL_OUT_*`).
+doc	format	AudioFormat	channel_count	The channels of a frame: the channel mask's, else the index mask's (0 where neither was set).
+doc	format	AudioFormat	channel_count_of_mask	The channels of an output channel mask (`CHANNEL_OUT_*`); 0 for an invalid one.
+doc	format	AudioFormat	channel_index_mask	The channel index mask (a bit per channel by its index; 0: none set).
+doc	format	AudioFormat	channel_mask	The channel mask (`CHANNEL_OUT_*`), `CHANNEL_INVALID` where none was set.
+doc	attributes	AudioAttributes	content_type	What it holds (`CONTENT_TYPE_*`).
+doc	format	AudioFormat	encoding	The encoding (`ENCODING_*`).
+doc	attributes	AudioAttributes	flags	Its flags (`FLAG_*`).
+doc	track	AudioTrack	flush	Drops what was written and not played (a paused or stopped track's; nothing while playing). The playback head starts again at 0.
+doc	track	AudioTrack	format	The format it plays (the device's rate where its format said none).
+doc	format	AudioFormat	frame_size_in_bytes	The bytes of a frame (a sample of each channel); 1 for an encoding that isn't PCM.
+doc	track	AudioTrack	get_min_buffer_size	The least buffer, in bytes, a streaming track of this format works with (two of the device's 10 ms periods); `ERROR_BAD_VALUE` for a format it can't play. `channelConfig` is a `CHANNEL_OUT_*` mask.
+param	channelConfig	is a `CHANNEL_OUT_*` mask
+doc	track	AudioTrack	get_timestamp	The frame being heard now and when (from the device's latency); false before anything played.
+doc	format	AudioFormat	is_encoding_linear_pcm	Whether `encoding` is linear PCM (one KompozR plays).
+doc	track	AudioTrack	pause	Stops playing, keeping what is written (played again from there by `play`).
+doc	track	AudioTrack	performance_mode	`PERFORMANCE_MODE_*`.
+doc	track	AudioTrack	play	Starts playing what is written (and what will be). Nothing once released.
+doc	track	AudioTrack	play_state	`PLAYSTATE_*`.
+doc	track	AudioTrack	playback_head_position	Frames presented since the track started, a flush or a stop (as Android's: a 32-bit count that wraps).
+doc	track	AudioTrack	release	Closes the track's output: it plays nothing more, its writes fail (`ERROR_INVALID_OPERATION`), a write waiting returns. (Its last handle dropped does the same.)
+doc	format	AudioFormat	sample_rate	The sample rate in Hz (`SAMPLE_RATE_UNSPECIFIED` where none was set).
+doc	track	AudioTrackBuilder	set_audio_attributes	What the sound is (its role on the desktop, its usage on Android).
+doc	track	AudioTrackBuilder	set_audio_format	The samples' encoding, rate and channels.
+doc	track	AudioTrackBuilder	set_buffer_size_in_bytes	The buffer's size in bytes (whole frames): how much can be written ahead of what plays.
+doc	track	AudioTrack	set_buffer_size_in_frames	Sets how much of the buffer is used, in frames (less: less delay, sooner an underrun), at most its capacity and at least two of the device's 10 ms periods; the size now, or an `ERROR_*`.
+doc	format	AudioFormatBuilder	set_channel_index_mask	The channels by their indexes (a bit each: `0b11` two), where the positions aren't said.
+doc	format	AudioFormatBuilder	set_channel_mask	The channels by their positions (`AudioFormat.CHANNEL_OUT_*`).
+doc	attributes	AudioAttributesBuilder	set_content_type	What it holds (`AudioAttributes.CONTENT_TYPE_*`).
+doc	format	AudioFormatBuilder	set_encoding	The encoding (`AudioFormat.ENCODING_*`; `ENCODING_DEFAULT` is 16-bit PCM).
+doc	attributes	AudioAttributesBuilder	set_flags	Its flags (`AudioAttributes.FLAG_*`), added to those set.
+doc	track	AudioTrackBuilder	set_performance_mode	`AudioTrack.PERFORMANCE_MODE_*`: how much the device buffers.
+doc	format	AudioFormatBuilder	set_sample_rate	The sample rate in Hz.
+doc	track	AudioTrackBuilder	set_stream_name	(KompozR's) The stream's name on the desktop: PulseAudio's and PipeWire's `media.name`, Windows' session's display name (none: the app's name). Android and the web show none.
+doc	track	AudioTrackBuilder	set_transfer_mode	`AudioTrack.MODE_STREAM` (`MODE_STATIC` isn't supported: `build` fails).
+doc	attributes	AudioAttributesBuilder	set_usage	What it is for (`AudioAttributes.USAGE_*`).
+doc	track	AudioTrack	set_volume	The gain the samples are played at, 0 to 1; `SUCCESS`.
+doc	track	AudioTrack	state	`STATE_*`: initialized until released.
+doc	track	AudioTrack	stop	Stops: what was written plays out first (a playing track), or is dropped (a paused one). For a stop at once, `pause` then `flush`.
+doc	track	AudioTrack	stream_name	The stream's name on the desktop (empty: the app's).
+doc	track	AudioTrackBuilder	try_build	The track, its output opened (stopped, nothing written); why it can't be.
+doc	track	AudioTrack	underrun_count	How many times the buffer ran dry while playing (each time silence played until frames came again).
+doc	attributes	AudioAttributes	usage	What it is for (`USAGE_*`).
+doc	track	AudioTrack	write	Writes samples, waiting until all of them are in the buffer: bytes (`u8`) of the track's encoding (little-endian), 16-bit samples (`i16`: a `ENCODING_PCM_16BIT` track's) or floats from -1 to 1 (`f32`: a `ENCODING_PCM_FLOAT` track's), as Android's overloads of a `ByteArray`, a `ShortArray` and a `FloatArray`; `offsetInBytes` and `sizeInBytes` count them. What was written (in the same unit), or an `ERROR_*` (`ERROR_INVALID_OPERATION` for samples of another encoding than the track's).
+doc	track	AudioTrack	write_with_mode	Writes samples as `write`: all of them, waiting for room (`WRITE_BLOCKING`), or what fits now (`WRITE_NON_BLOCKING`); what was written, or an `ERROR_*`.
+type	attributes	AudioAttributes	What a sound is: its usage, its content and flags (Android's `android.media.AudioAttributes`). The desktop's stream follows them: PulseAudio's and PipeWire's `media.role`, Windows' stream category, AAudio's usage and content type on Android.
+type	attributes	AudioAttributesBuilder	Builds `AudioAttributes` (Android's `AudioAttributes.Builder`).
+type	format	AudioFormat	The encoding, sample rate and channels of PCM samples (Android's `android.media.AudioFormat`).
+type	format	AudioFormatBuilder	Builds an `AudioFormat` (Android's `AudioFormat.Builder`).
+type	track	AudioData	What `AudioTrack.write` takes (Android's `write` overloads): bytes of the track's encoding (`u8`), 16-bit samples (`i16`), floats (`f32`).
+type	track	AudioTimestamp	Where a frame was presented, and when (Android's `AudioTimestamp`, filled by `AudioTrack.getTimestamp`).
+type	track	AudioTrack	PCM sound played as it is written (Android's `android.media.AudioTrack`, its streaming mode): made by `AudioTrack.Builder`, written to from any thread (`write` and its kinds), played, paused, flushed, stopped and released. A handle: its clones are the same track; the last one dropped releases it.
+type	track	AudioTrackBuilder	Builds an `AudioTrack` (Android's `AudioTrack.Builder`).
+type	track	AudioTrackError	Why an `AudioTrack` couldn't be made (Android's `build()` throws `UnsupportedOperationException` then).

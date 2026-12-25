@@ -1332,6 +1332,14 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   more is typed (`isIncomplete`). It doesn't offer the prelude's types that have no function or constructor of
   their name: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (written out, they work, and need no
   import).
+- kompoz-lsp: (stage 20) hovers and completion show an item's documentation translated from its Rust docs by rule:
+  a parameter is listed alone only where the docs give it a sentence of its own (466 parameters of KompozR's), the
+  others are described in the description's text; examples written in Rust are left out, none is shown in Kotlin;
+  a default Kotlin shows other than the Rust one's translation comes from the item's `Kotlin:` doc line (882
+  parameters, the foundation's lazy lists, grids and pagers among them), the others are the Rust defaults
+  translated. Signature help opened after a call's completion runs in VS Code and, as Parameter Info, in RustRover
+  and CLion (tested by unit tests and the verifier only, not yet in a running IDE); Kate gets no command (it shows
+  signature help inside its completion list itself), nor does any client that doesn't say it runs one.
 - (stage 20) The test runner (`kompoz::test::run_tests`, `tests!`) ends the whole program when a test passes its
   deadline: the tests after it don't run. It says where every thread stood on Linux, Android and macOS only (on
   Windows the test and its last step alone), and a test program built for the web has no deadline (no thread to

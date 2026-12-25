@@ -1,0 +1,109 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_navigationevent's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_navigationevent
+doc	event	NavigationEvent	EDGE_LEFT	The gesture comes from the left edge of the screen.
+doc	event	NavigationEvent	EDGE_NONE	Not an edge swipe: a 3-button navigation's press, a hardware back button.
+doc	event	NavigationEvent	EDGE_RIGHT	The gesture comes from the right edge of the screen.
+doc	event	NavigationEventTransitionState	Idle	No gesture under way (the default).
+doc	event	NavigationEventTransitionState	InProgress	A gesture under way: its latest event (touch, progress 0 to 1) and its direction.
+doc	compose		NavigationBackHandler	Handles back gestures only, driven by a hoisted `state` (Compose's `NavigationBackHandler`): a `NavigationEventHandler` with forward disabled.
+doc	event		NavigationEvent	Compose's `NavigationEvent(swipeEdge = EDGE_NONE, progress = 0f, touchX = 0f, touchY = 0f, frameTimeMillis = 0)`, named arguments in a kompozable body (and Kotlin's syntax); plain code writes the struct.
+doc	dispatcher		NavigationEventDispatcher	A dispatcher made as Kotlin's constructors make one: `Unit` a root, a closure a root with a back fallback, two a root with back and forward fallbacks, a dispatcher a child of it.
+doc	compose		NavigationEventHandler	Handles navigation gestures with plain callbacks, driven by a hoisted `state` (Compose's `NavigationEventHandler` composable): registered with the nearest dispatcher while composed; the handler composed last among the enabled ones takes an event. Call it unconditionally and use `isBackEnabled` / `isForwardEnabled` (a conditional call changes the order of composition). Its gesture's transition state goes to `state` (what an animation reads); its infos come from `state`. (A gesture may start in a frame before an `enabled` change is applied, and still come here.)\n\n**Panics**\n\nNo `LocalNavigationEventDispatcherOwner` ("No NavigationEventDispatcher was provided via LocalNavigationEventDispatcherOwner"); `state` given to another handler composable too.
+param	state	given to another handler composable too
+doc	compose		NavigationForwardHandler	Handles forward gestures only, driven by a hoisted `state` (Compose's `NavigationForwardHandler`): a `NavigationEventHandler` with back disabled.
+doc	dispatcher	NavigationEventDispatcher	PRIORITY_DEFAULT	The content's priority (the default).
+doc	dispatcher	NavigationEventDispatcher	PRIORITY_OVERLAY	Highest priority: overlays (dialogs, sheets, drawers) get the events before the content.
+doc	event	NavigationEventTransitionState	TRANSITIONING_BACK	A back transition under way.
+doc	event	NavigationEventTransitionState	TRANSITIONING_FORWARD	A forward transition under way.
+doc	dispatcher	NavigationEventDispatcher	add_handler	Adds `handler` at the default priority (Kotlin's `addHandler(handler)`).\n\n**Panics**\n\nThe handler registered with another dispatcher; this one disposed.
+doc	dispatcher	NavigationEventDispatcher	add_handler_with_priority	Adds `handler` to get the events at `priority`: all overlay handlers come before the default ones, and within a priority the latest added comes first. Removed with its `remove()`.\n\n**Panics**\n\nThe handler registered with another dispatcher; `priority` not one of the `PRIORITY_` constants; this one disposed.
+param	priority	not one of the `PRIORITY_` constants
+doc	dispatcher	NavigationEventDispatcher	add_input	Adds `input` without a priority: it hears whether any handler is enabled (Kotlin's `addInput(input)`). Its `onAdded` is told at once, then the history and whether handlers are enabled; it is removed when this dispatcher is disposed.\n\n**Panics**\n\nThe input added to a dispatcher already; this one disposed.
+doc	dispatcher	NavigationEventDispatcher	add_input_with_priority	Adds `input` with a priority: it hears whether handlers of that priority are enabled.\n\n**Panics**\n\n`priority` not one of the `PRIORITY_` constants; the input added to a dispatcher already; this one disposed.
+param	priority	not one of the `PRIORITY_` constants
+doc	compose	NavigationEventState	back_info	What back leads to.
+doc	handler	NavigationEventHandler	back_info	What back leads to (nearest first; empty: nothing).
+doc	compose	LocalNavigationEventDispatcherOwnerLocal	current	The owner provided here, or `null` (nor the host's, outside a host).
+doc	event	NavigationEventHistory	current_index	Where the active destination is in `mergedHistory` (-1: empty).
+doc	compose	NavigationEventState	current_info	The active destination's info.
+doc	handler	NavigationEventHandler	current_info	The active destination's info.
+doc	compose		default_parent_navigation_event_dispatcher_owner	The parent `rememberNavigationEventDispatcherOwner` takes by default: the nearest owner.\n\n**Panics**\n\nNone provided ("No NavigationEventDispatcherOwner provided in LocalNavigationEventDispatcherOwner. If you intended to create a root dispatcher, explicitly pass null as the parent.").
+doc	event	NavigationEventTransitionState	direction	The gesture's direction, while one is under way (Kotlin's `(state as InProgress).direction`).
+doc	event	NavigationEventTransitionStateInProgress	direction	Its direction (`NavigationEventTransitionState.TRANSITIONING_BACK` or `TRANSITIONING_FORWARD`).
+doc	input	NavigationEventInput	dispatch_on_back_cancelled	The back gesture was called off (terminal: the transition state goes `Idle`); without a gesture, a press called off.\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	input	NavigationEventInput	dispatch_on_back_completed	Back completed (terminal: navigate): the gesture under way's end, or a press.\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	input	NavigationEventInput	dispatch_on_back_progressed	A step of the back gesture under way (ignored without one).\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	input	NavigationEventInput	dispatch_on_back_started	A back gesture started (the dispatcher's transition state goes `InProgress`); ignored while one from this input is under way. (Kotlin's protected `dispatchOnBackStarted`: for the input's own code.)\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	input	NavigationEventInput	dispatch_on_forward_cancelled	The forward gesture was called off (or a press, without one).\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	input	NavigationEventInput	dispatch_on_forward_completed	Forward completed: the gesture under way's end, or a press.\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	input	NavigationEventInput	dispatch_on_forward_progressed	A step of the forward gesture under way.\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	input	NavigationEventInput	dispatch_on_forward_started	A forward gesture started; ignored while one from this input is under way.\n\n**Panics**\n\nNot added to a dispatcher, or the dispatcher disposed.
+doc	dispatcher	NavigationEventDispatcher	dispose	Takes it and its descendants out of the hierarchy (terminal): each one's inputs removed (told `onRemoved`), its handlers removed, it unlinked from its parent.\n\n**Panics**\n\nDisposed already.
+doc	event	dyn NavigationEventInfo	downcast_ref	It as a `T`, if it is one (Kotlin's `info as? T`).
+doc	compose	NavigationEventState	forward_info	What forward leads to.
+doc	handler	NavigationEventHandler	forward_info	What forward leads to (nearest first; empty: nothing).
+doc	dispatcher	NavigationEventDispatcher	history	The history, for the whole tree: stable during a gesture, changed when the active handler or its info does.
+doc	event	NavigationEventTransitionState	in_progress	Kotlin's `InProgress(latestEvent, direction)`.
+doc	event	dyn NavigationEventInfo	is	Whether it is a `T` (Kotlin's `info is T`).
+doc	handler	NavigationEventHandler	is_back_enabled	Whether it takes back gestures: false while its dispatcher is disabled, whatever it was set to.
+doc	dispatcher	NavigationEventDispatcher	is_enabled	Whether it processes events: its own setting (true at first), false while its parent isn't enabled.
+doc	handler	NavigationEventHandler	is_forward_enabled	Whether it takes forward gestures: false while its dispatcher is disabled, whatever it was set to.
+doc	event	NavigationEventTransitionState	is_idle	Whether it is `Idle` (Kotlin's `state is Idle`).
+doc	event	NavigationEventTransitionState	is_in_progress	Whether a gesture is under way (Kotlin's `state is InProgress`).
+doc	event	NavigationEventTransitionState	latest_event	The gesture's latest event, while one is under way (Kotlin's `(state as InProgress).latestEvent`).
+doc	event	NavigationEventTransitionStateInProgress	latest_event	The gesture's latest event.
+doc	event	NavigationEventHistory	merged_history	The stack from the root (0) to the leaf.
+doc	dispatcher	NavigationEventDispatcher	new	A root dispatcher (a navigation hierarchy of its own; inputs send to it): a completion no handler takes does nothing.
+doc	handler	NavigationEventHandler	new	A handler of back gestures (forward disabled; Kotlin's `NavigationEventHandler(initialInfo, isBackEnabled)`).
+doc	input	NavigationEventInput	new	An input hearing its dispatcher through `callbacks` (`Unit`: hearing nothing).
+doc	input		on_added	Added to `dispatcher` (an input is added to one dispatcher at a time).
+doc	handler		on_back_cancelled	Back called off: the UI goes back to how it was.
+doc	handler		on_back_completed	Back done: navigate.\n\n**Panics**\n\nNot overridden ("A handler that receives a 'backCompleted' event must override 'onBackCompleted()' to handle the callback.", Kotlin's UnsupportedOperationException).
+doc	handler		on_back_progressed	A step of a back gesture.
+doc	handler		on_back_started	A back gesture started (predictive: a press goes straight to its completion).
+doc	handler		on_forward_cancelled	Forward called off.
+doc	handler		on_forward_completed	Forward done.\n\n**Panics**\n\nNot overridden (Kotlin's UnsupportedOperationException).
+doc	handler		on_forward_progressed	A step of a forward gesture.
+doc	handler		on_forward_started	A forward gesture started.
+doc	input		on_has_enabled_handlers_changed	Whether the dispatcher has enabled handlers of the input's priority (all of them for an input added without one) changed: a system back input registers with the platform only while it has (told at once when added).
+doc	input		on_history_changed	The dispatcher's history changed (told at once when added).
+doc	input		on_removed	Removed from its dispatcher (`removeInput`, or the dispatcher disposed).
+doc	compose	LocalNavigationEventDispatcherOwnerLocal	provides	`navigationEventDispatcherOwner` provided below (Kotlin's infix `provides`, for `KompozitionLocalProvider`).
+param	navigationEventDispatcherOwner	provided below (Kotlin's infix `provides`, for `KompozitionLocalProvider`)
+doc	compose		remember_navigation_event_dispatcher_owner	A remembered owner of a dispatcher of its own (Compose's `rememberNavigationEventDispatcherOwner`): a child of `parent`'s (the nearest owner's by default), or a root with `parent = None` (events then come only from an input added to it); enabled as `enabled` says (disabled, it and its children get no events); disposed when it leaves the composition. Provide it as `LocalNavigationEventDispatcherOwner` to the content it scopes.
+doc	compose		remember_navigation_event_state	A remembered `NavigationEventState` (Compose's `rememberNavigationEventState`): its infos kept to these (a side effect of each composition); give it to a `NavigationEventHandler` and read its transition state where the gesture is animated.
+doc	handler	NavigationEventHandler	remove	Removes it from the dispatcher it is registered with (nothing if it isn't).
+doc	dispatcher	NavigationEventDispatcher	remove_input	Removes `input` (its `onRemoved` is told).\n\n**Panics**\n\nThis one disposed.
+doc	handler	NavigationEventHandler	set_info	Sets what it tells of the navigation: the active destination, what back and forward lead to (nearest first; empty: no affordance that way). The history changes if it is the active handler.
+doc	handler	NavigationEventHandler	set_is_back_enabled	Sets whether it takes back gestures (its own setting); its dispatcher reconsiders which handler is active.
+doc	dispatcher	NavigationEventDispatcher	set_is_enabled	Sets its own setting (the effective one is also its ancestors').\n\n**Panics**\n\nDisposed.
+doc	handler	NavigationEventHandler	set_is_forward_enabled	Sets whether it takes forward gestures; its dispatcher reconsiders which handler is active.
+doc	event	NavigationEvent	swipe_edge	Kotlin's `@SwipeEdge Int`: one of the `EDGE_` constants.
+doc	compose	NavigationEventState	transition_state	The gesture's state, as the handler it is given to has it (`Idle`, or `InProgress` with the gesture's latest event): it changes at each step.
+doc	dispatcher	NavigationEventDispatcher	transition_state	The gesture's state, for the whole tree (`Idle` or `InProgress`, of the active handler's gesture): what system UI and animations follow, apart from the history.
+doc	handler	NavigationEventHandler	transition_state	Its gesture's state: set by the dispatcher before the `on…` callbacks are called.
+doc	dispatcher	NavigationEventDispatcher	with_fallback	A root dispatcher whose back completions no handler takes go to `onBackCompletedFallback` (not its cancellations).
+doc	dispatcher	NavigationEventDispatcher	with_fallbacks	A root dispatcher with back and forward fallbacks.
+doc	handler	NavigationEventHandler	with_forward	A handler of back and forward gestures (Kotlin's `NavigationEventHandler(initialInfo, isBackEnabled, isForwardEnabled)`).
+doc	dispatcher	NavigationEventDispatcher	with_parent	A child of `parent`: its processor (one stream of events), disabled while `parent` is, disposed with it.
+type	compose	LocalNavigationEventDispatcherOwnerLocal	The composition local of the nearest `NavigationEventDispatcherOwner` (Compose's object `LocalNavigationEventDispatcherOwner`): the host's root owner at the root (CMP's `NavigationEventDispatcherOwnerHostDefaultKey`: the window's), or one provided below (a navigation scope of its own: `rememberNavigationEventDispatcherOwner`).
+type	compose	NavigationEventState	The Compose side of a handler (Compose's `NavigationEventState<T>`, made by `rememberNavigationEventState`): the history partitions the app gives (`currentInfo`, `backInfo`, `forwardInfo`) and the gesture's `transitionState` the `NavigationEventHandler` it is given to keeps up to date — what animations follow. Reading them in a composable subscribes it. A cheap handle: clones are the same state (equal by identity).
+type	dispatcher	NavigationEventDispatcher	A dispatcher of navigation events, in a tree (Compose's `NavigationEventDispatcher`): where handlers (`addHandler`) and inputs (`addInput`) of a part of the UI are registered. A child shares its root's processor — one order of handlers for the whole tree: overlay ones before default ones, the latest added first — and is disabled while its parent is. `dispose` it when its owner goes (its handlers and inputs, and its children's, are removed). A cheap handle: clones are the same dispatcher (equal by identity).
+type	dispatcher	NavigationEventDispatcherArgs	Kotlin's overloaded constructors of `NavigationEventDispatcher`, as their arguments.
+type	dispatcher	NavigationEventDispatcherOwner	What has a `NavigationEventDispatcher` to register handlers with (Compose's `NavigationEventDispatcherOwner`): the host's (the app's root dispatcher, which its inputs send to), or one of `rememberNavigationEventDispatcherOwner`'s.
+type	dispatcher	OnBackCompletedFallback	The last resort of a back completion no handler takes (Compose's fun interface `OnBackCompletedFallback`: an activity's finish); a closure is one. Not called when back is called off.
+type	dispatcher	OnForwardCompletedFallback	The last resort of a forward completion no handler takes (Compose's fun interface `OnForwardCompletedFallback`); a closure is one.
+type	event	DynEq	Equality of infos of any type: two infos are equal when they are of one type and `==` (what Kotlin's `equals` of a data class is). Every `PartialEq` type has it.
+type	event	NavigationEvent	A system navigation event — a predictive back gesture's step, a back button's press — in one form whatever made it (Compose's `NavigationEvent`): the edge a swipe came from (`EDGE_LEFT`, `EDGE_RIGHT`, `EDGE_NONE` for what isn't a swipe), how far along it is (0 to 1; a press has 0), the touch's position on the screen in px (0 for a key) and when it happened (ms). Made by `NavigationEvent` with Compose's defaults; Kotlin reads its fields as properties.
+type	event	NavigationEventHistory	A snapshot of the navigation history (Compose's `NavigationEventHistory`): the stack from the root to the leaf (`mergedHistory`) and where the active destination is in it (`currentIndex`, -1 when it is empty). Stable during a gesture: it changes when the active handler does, or its info.
+type	event	NavigationEventInfo	What an app tells of a navigation state — a screen, a route — beside its navigation events (Compose's abstract class `NavigationEventInfo`): a data holder compared structurally, as Kotlin's `data class` is (`PartialEq`), so that history comparisons and recompositions work. A type says it is one: `impl NavigationEventInfo for MyInfo {}` (Kotlin's `: NavigationEventInfo()`); `NavigationEventInfo.None` is the info of none.\n\nAn info of any type, `Rc<dyn NavigationEventInfo>`, is one too (Kotlin's `NavigationEventHandler<NavigationEventInfo>`, a handler whose infos are of any type): the info it holds is what history and the composables see.
+type	event	NavigationEventInfoNone	The info of none: what a navigation event carries when nothing is told of the UI's state (Compose's `NavigationEventInfo.None`, a null object).
+type	event	NavigationEventTransitionState	The physical state of a navigation gesture (Compose's sealed class `NavigationEventTransitionState`), apart from the history (what is on the stack): `Idle` with no gesture under way, or `InProgress` with its latest event and its direction (`TRANSITIONING_BACK` or `TRANSITIONING_FORWARD`), from its start (`onBackStarted`) through its steps to its completion or cancellation (back to `Idle`).
+type	event	NavigationEventTransitionStateInProgress	A gesture under way, as Kotlin's `is` / `as` give it (`if (transition is NavigationEventTransitionState.InProgress) transition.latestEvent.progress`): `NavigationEventTransitionState.InProgress`'s fields.
+type	handler	NavigationEventHandler	A handler of navigation gestures (Compose's abstract class `NavigationEventHandler<T>`): what it tells of the app's navigation — the active destination (`currentInfo`), what back and forward lead to (`backInfo`, `forwardInfo`, nearest first: not stacks, what renders the affordances) —, its gesture's `transitionState`, whether it takes back and forward gestures, and what it does with them (its `NavigationEventHandlerCallbacks`). Registered with a `NavigationEventDispatcher` (`addHandler`) it gets the events while it and its dispatcher are enabled. A cheap handle: clones are the same handler (equal by identity).
+type	handler	NavigationEventHandlerCallbacks	What a handler does at each step of a gesture (Kotlin's open members of the abstract class `NavigationEventHandler`, a subclass's overrides): each is given the handler (Kotlin's `this`: its `transitionState` is already updated when it is called). A completion it doesn't take panics, as Kotlin's default `onBackCompleted` throws: a handler that can be completed must say what it does. The Kotlin syntax's `object : NavigationEventHandler<T>(info, isBackEnabled = true) { override fun onBackCompleted() { … } }` is a `NavigationEventHandler` of an implementation of it.
+type	input	DirectNavigationEventInput	An input to send events with directly, without a type of one's own (Compose's `DirectNavigationEventInput`): what tests and simple hosts use. Derefs to its `NavigationEventInput` (what `addInput` takes).
+type	input	NavigationEventInput	A source of navigation events (Compose's abstract class `NavigationEventInput`): turns a platform's signals — a back gesture, a key, a button — into events sent to the `NavigationEventDispatcher` it is added to (`addInput`), with its `dispatch_on…` calls; hears the dispatcher through its `NavigationEventInputCallbacks`. A press (a completion without a start) is sent as Compose sends it: started without an event (nothing told to the handler), then completed. A cheap handle: clones are the same input.
+type	input	NavigationEventInputCallbacks	What an input hears of its dispatcher (Kotlin's open members of the abstract class `NavigationEventInput`, a subclass's overrides); each is given the input (Kotlin's `this`: what its `dispatch_on…` calls are made on).

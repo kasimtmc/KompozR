@@ -107,10 +107,40 @@ pub fn item_signature(i: &Item) -> String {
     crate::signature::item_signature(i)
 }
 
-/// An API item's import as a hover's line (`import dev.kompozr.material3.Text`), or nothing (a member, Kotlin's
-/// own name).
-fn import_line(i: &Item) -> String {
-    names::import_of(i).or_else(|| names::member_import_of(i)).map(|p| format!("\n\n`import {p}`")).unwrap_or_default()
+/// An API item's import, as a hover says it (`dev.kompozr.material3.Text`), or none (a member, Kotlin's own name).
+fn import_of(i: &Item) -> Option<String> {
+    names::import_of(i).or_else(|| names::member_import_of(i))
+}
+
+/// (stage 20) An API item's documentation as a hover, a completion and signature help show it, in Android Studio's
+/// order: its Kotlin declaration (`signature`: a hover's), its description and its parameters' (its library's
+/// `docs.txt`, read when first asked for: Kotlin's names, the Rust-only parts left out), its import, the type at the
+/// hover (`ty`), and last, after a rule, where it is in Rust.
+pub fn api_markdown(i: &Item, signature: bool, import: Option<String>, ty: Option<&str>) -> String {
+    let mut parts = Vec::new();
+    if signature {
+        parts.push(fenced(&item_signature(i)));
+    }
+    let docs = index::docs_of(i);
+    // (a class's constructor without a description of its own: the type's)
+    let text = docs.map(|d| d.text.as_str()).filter(|t| !t.is_empty()).or_else(|| {
+        (i.kind == Kind::Value && i.owner == i.rust).then(|| index::type_docs(i.krate, i.module, i.rust)).flatten()
+    });
+    if let Some(t) = text {
+        parts.push(t.to_string());
+    }
+    if let Some(d) = docs.filter(|d| !d.params.is_empty()) {
+        let list: Vec<String> = d.params.iter().map(|(k, t)| format!("- `{k}` — {t}")).collect();
+        parts.push(format!("**Parameters**\n\n{}", list.join("\n")));
+    }
+    if let Some(p) = import {
+        parts.push(format!("`import {p}`"));
+    }
+    if let Some(t) = ty {
+        parts.push(format!("Type: `{t}`"));
+    }
+    parts.push(format!("---\n\nRust: `{}`", item_path(i.krate, i.module, i.owner, i.rust)));
+    parts.join("\n\n")
 }
 
 /// Where an API item is in Rust: `kompoz_foundation::layout::padding::Modifier::padding`.
@@ -171,9 +201,12 @@ pub fn find_declaration_as<'a>(doc: &'a Doc, kotlin: &str, call: Option<bool>) -
     Some(Found::Module(if fits(&first.decl) { first } else { named.find(|m| fits(&m.decl)).unwrap_or(first) }))
 }
 
-fn declaration_markdown(d: &Declaration, file: Option<&Path>) -> String {
+fn declaration_markdown(d: &Declaration, file: Option<&Path>, ty: Option<&str>) -> String {
     let mut s = fenced(&d.detail);
-    s += &format!("\n\nRust: `{}`", d.rust);
+    if let Some(t) = ty {
+        s += &format!("\n\nType: `{t}`");
+    }
+    s += &format!("\n\n---\n\nRust: `{}`", d.rust);
     if let Some(f) = file.and_then(|f| f.file_name()) {
         s += &format!(" · {}", f.to_string_lossy());
     }
@@ -187,6 +220,14 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
     let a = &t.analysis;
     let ty = a.type_at(k);
     let (text, loc): (String, Loc) = if let Some(r) = a.reference_at(k) {
+        // (the type of what is hovered, where it is the reference's: not a local's, which its line says, nor
+        // `Unit`, a composable's or a function's that gives nothing)
+        let shown_ty = ty
+            .filter(|t| {
+                t.loc == r.loc || t.loc.start.offset <= r.loc.start.offset && r.loc.end.offset <= t.loc.end.offset
+            })
+            .filter(|t| !matches!(r.target, Target::Local(_)) && t.ty != "Unit")
+            .map(|t| t.ty.as_str());
         let text = match &r.target {
             Target::Local(at) => {
                 let l = a.locals.iter().find(|l| l.loc == *at)?;
@@ -194,37 +235,28 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
             }
             Target::Declaration(kotlin) => {
                 match find_declaration_as(doc, kotlin, Some(called_at(doc.kotlin(region), r.loc.end.offset))) {
-                    Some(Found::Here(_, d)) => declaration_markdown(d, None),
-                    Some(Found::Module(m)) => declaration_markdown(&m.decl, Some(&m.file)),
-                    None => fenced(kotlin),
+                    Some(Found::Here(_, d)) => declaration_markdown(d, None, shown_ty),
+                    Some(Found::Module(m)) => declaration_markdown(&m.decl, Some(&m.file), shown_ty),
+                    None => typed(fenced(kotlin), shown_ty),
                 }
             }
-            Target::Api { kotlin, rust, krate, module, owner } => {
-                let path = item_path(krate, module, owner, rust);
-                match api_item(kotlin, rust, krate, module, owner) {
-                    Some(i) => format!("{}{}\n\nRust: `{path}`", fenced(&item_signature(i)), import_line(i)),
-                    None => format!("{}\n\nRust: `{path}`", fenced(kotlin)),
+            Target::Api { kotlin, rust, krate, module, owner } => match api_item(kotlin, rust, krate, module, owner) {
+                Some(i) => api_markdown(i, true, import_of(i), shown_ty),
+                None => {
+                    let path = item_path(krate, module, owner, rust);
+                    format!("{}\n\n---\n\nRust: `{path}`", typed(fenced(kotlin), shown_ty))
                 }
-            }
-        };
-        let text = match ty {
-            Some(t)
-                if t.loc == r.loc
-                    || t.loc.start.offset <= r.loc.start.offset && r.loc.end.offset <= t.loc.end.offset =>
-            {
-                if matches!(r.target, Target::Local(_)) { text } else { format!("{text}\n\nType: `{}`", t.ty) }
-            }
-            _ => text,
+            },
         };
         (text, r.loc)
     } else if let Some(local) = a.locals.iter().find(|l| l.loc.start.offset <= k && k <= l.loc.end.offset) {
         (fenced(&local_line(local)), local.loc)
     } else if let Some(d) = t.declarations.iter().find(|d| d.name.start.offset <= k && k <= d.name.end.offset) {
-        (declaration_markdown(d, None), d.name)
+        (declaration_markdown(d, None, None), d.name)
     } else if let Some((found, loc)) = member_declaration(doc, region, k) {
         let text = match found {
-            Found::Here(_, d) => declaration_markdown(d, None),
-            Found::Module(m) => declaration_markdown(&m.decl, Some(&m.file)),
+            Found::Here(_, d) => declaration_markdown(d, None, None),
+            Found::Module(m) => declaration_markdown(&m.decl, Some(&m.file), None),
         };
         (text, loc)
     } else {
@@ -235,6 +267,14 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
         ("contents", Json::object([("kind", "markdown".into()), ("value", text.into())])),
         ("range", doc.range(region, loc)),
     ]))
+}
+
+/// `text` with the type line of a hover (`Type: …`) after it, where there is one.
+fn typed(text: String, ty: Option<&str>) -> String {
+    match ty {
+        Some(t) => format!("{text}\n\nType: `{t}`"),
+        None => text,
+    }
 }
 
 /// The crate's declaration a member name at `k` (`receiver.name`) is of, by the receiver's type, and the name's
@@ -753,6 +793,8 @@ pub struct Items {
     pub snippets: bool,
     /// A callable's item writes its call's parentheses and braces here ([`crate::skeleton::calls_written`]).
     pub calls: bool,
+    /// (stage 20) The editor runs [`PARAMETER_HINTS`]: a written call taking arguments opens signature help.
+    pub parameter_hints: bool,
     /// The callables' shapes listed, of each name and package: one item for each.
     shapes: std::collections::HashSet<String>,
 }
@@ -799,6 +841,7 @@ impl Items {
             label_details: false,
             snippets: false,
             calls: false,
+            parameter_hints: false,
             shapes: Default::default(),
         }
     }
@@ -842,7 +885,8 @@ impl Items {
         if !self.shapes.insert(format!("{label}\u{0}{package}\u{0}{}", shape.key())) {
             return None;
         }
-        let (label_details, snippets, calls) = (self.label_details, self.snippets, self.calls);
+        let (label_details, snippets, calls, hints) =
+            (self.label_details, self.snippets, self.calls, self.parameter_hints);
         self.add_from(label, kind, detail, doc, sort, from)?;
         let (item, rank) = self.list.last_mut()?;
         rank.no_trailing = !shape.trailing;
@@ -855,6 +899,13 @@ impl Items {
                 item.set("insertTextFormat", 2);
             } else {
                 item.set("insertText", shape.plain(label));
+            }
+            // ((stage 20) the call written, its parameters shown as Android Studio's parameter info shows them)
+            if hints && shape.takes_arguments() {
+                item.set(
+                    "command",
+                    Json::object([("title", "Parameter hints".into()), ("command", PARAMETER_HINTS.into())]),
+                );
             }
         }
         Some(item)
@@ -1119,6 +1170,23 @@ pub struct ItemSupport {
     pub snippets: bool,
     /// An item's label details (`labelDetailsSupport`): where a candidate's package is shown.
     pub label_details: bool,
+    /// (stage 20) The editor runs [`PARAMETER_HINTS`], said by its client ([`client_commands`]): a call's item
+    /// carries it, opening signature help once the call is written, as Android Studio's parameter info.
+    pub parameter_hints: bool,
+}
+
+/// (stage 20) The editor command that opens signature help where the cursor is: VS Code's own, and what the
+/// JetBrains plugin and other clients that say they run it map to theirs. LSP has no request for it, and no
+/// capability saying which commands an editor runs: a client says so itself ([`client_commands`]).
+pub const PARAMETER_HINTS: &str = "editor.action.triggerParameterHints";
+
+/// (stage 20) The editor commands a client says it runs: `initializationOptions.commands` (KompozR's editor
+/// plugins'), or `capabilities.experimental.commands.commands` (rust-analyzer's convention, which other clients
+/// fill already). A command no client said it runs isn't sent.
+pub fn client_commands(init: &Json) -> Vec<String> {
+    let lists =
+        [&init["initializationOptions"]["commands"], &init["capabilities"]["experimental"]["commands"]["commands"]];
+    lists.iter().flat_map(|l| l.array().iter().filter_map(|c| c.as_str().map(str::to_string))).collect()
 }
 
 impl ItemSupport {
@@ -1128,6 +1196,7 @@ impl ItemSupport {
         ItemSupport {
             snippets: item["snippetSupport"].as_bool() == Some(true),
             label_details: item["labelDetailsSupport"].as_bool() == Some(true),
+            parameter_hints: client_commands(init).iter().any(|c| c == PARAMETER_HINTS),
         }
     }
 }
@@ -1147,6 +1216,7 @@ pub fn completion(
     let mut items = Items::new(&s.prefix, crate::rank::composable_context(doc, region, s.start), deps);
     items.label_details = support.label_details;
     items.snippets = support.snippets;
+    items.parameter_hints = support.parameter_hints;
     items.calls = crate::skeleton::calls_written(text, s.start, crate::text::floor_char(text, k.min(text.len())));
     for t in &doc.translated {
         items
@@ -1312,10 +1382,9 @@ fn members(
             continue;
         }
         let label = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
-        let path = item_path(i.krate, i.module, i.owner, i.rust);
         let sort = items.api_sort(i.krate, "1");
         for (o, shape) in shaped(i) {
-            let doc = Some(format!("Rust: `{path}`"));
+            let doc = Some(api_markdown(o, false, None, None));
             let item = items.add_call(label, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
             // (an extension, imported as Kotlin imports one: `Modifier.padding`'s `padding`)
             if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
@@ -1433,10 +1502,9 @@ fn names(
     }
     // (Kotlin's own free functions and values, the kt shims': no package's)
     for i in index::ITEMS.iter().filter(|i| candidates::bare_form(i) && candidates::kotlin_own(i)) {
-        let path = item_path(i.krate, i.module, i.owner, i.rust);
         let sort = items.api_sort(i.krate, "3");
         for (o, shape) in shaped(i) {
-            let doc = Some(format!("Rust: `{path}`"));
+            let doc = Some(api_markdown(o, false, None, None));
             items.add_call(i.kotlin, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
         }
     }
@@ -1488,11 +1556,10 @@ fn api_names(importer: &Importer, items: &mut Items) {
             let own: Vec<&Item> = index::lookup(name).iter().filter(|i| candidates::bare_item(i) && c.has(i)).collect();
             let mut added = Vec::new();
             for i in &own {
-                let path = format!("Rust: `{}`", item_path(i.krate, i.module, i.owner, i.rust));
                 for (o, shape) in shaped(i) {
                     let signature = item_signature(o);
                     let kind = api_item_kind(i);
-                    let doc = Some(path.clone());
+                    let doc = Some(api_markdown(o, false, None, None));
                     if items.add_shaped(name, kind, &signature, doc, sort, from(n + 1), shape.as_ref()).is_some() {
                         added.push(items.list.len() - 1);
                     }
@@ -1673,7 +1740,7 @@ mod tests {
 
     fn complete(doc: &Doc, needle: &str, label_details: bool) -> Vec<Json> {
         let at = doc.text.find(needle).unwrap() + needle.len();
-        let support = ItemSupport { snippets: false, label_details };
+        let support = ItemSupport { snippets: false, label_details, parameter_hints: false };
         completion(doc, at, None, support, None)["items"].array().to_vec()
     }
 
@@ -1806,7 +1873,7 @@ mod tests {
             {"snippetSupport": true, "labelDetailsSupport": true}}}}}"#,
         )
         .unwrap();
-        assert_eq!(ItemSupport::of(&with), ItemSupport { snippets: true, label_details: true });
+        assert_eq!(ItemSupport::of(&with), ItemSupport { snippets: true, label_details: true, parameter_hints: false });
         assert_eq!(ItemSupport::of(&Json::new_object()), ItemSupport::default());
         let caps = |init: &Json| {
             crate::server::capabilities(init)["completionProvider"]["completionItem"]["labelDetailsSupport"].as_bool()
@@ -1922,7 +1989,7 @@ mod tests {
     /// nothing; each overload whose required parameters differ an item of its own, its parameters beside the label.
     #[test]
     fn completion_writes_a_calls_skeleton() {
-        let both = ItemSupport { snippets: true, label_details: true };
+        let both = ItemSupport { snippets: true, label_details: true, parameter_hints: false };
         let body = |line: &str| format!("@Kompozable\nfun A() {{\n    {line}\n}}\n");
         let entry = |label: &str, detail: &str, insert: &str, snippet: bool| {
             (label.to_string(), detail.to_string(), insert.to_string(), snippet)
@@ -1947,7 +2014,7 @@ mod tests {
         let texts = calls_at(&body("Tex"), "Tex", both, "Text");
         assert!(texts.contains(&entry("Text", "(text: String, …)", "Text(text = $1)$0", true)), "{texts:?}");
         // (no snippets: the parentheses and braces as plain text)
-        let plain = ItemSupport { snippets: false, label_details: true };
+        let plain = ItemSupport { snippets: false, label_details: true, parameter_hints: false };
         assert_eq!(
             calls_at(&body("LazyCol"), "LazyCol", plain, "LazyColumn"),
             [entry("LazyColumn", "(…) {…}", "LazyColumn {}", false)]
@@ -2024,6 +2091,11 @@ mod tests {
         .unwrap();
         if present {
             ix.add_library(charts, "example-charts").unwrap();
+            // ((stage 20) its documentation for the editors, as the library writes it by hand)
+            let docs = "kompoz-docs-index 1.0\ncrate\texample_charts\n\
+                 doc\tchart\t\tLineChart\tA line chart of `points`.\nparam\tpoints\tthe values charted, in order\n";
+            let docs = kompoz_api_index::docs::read(docs, kompoz_api_index::docs::Mode::Strict).unwrap();
+            ix.docs.push(index::CrateDocs::given("example_charts", docs));
         } else {
             ix.add_absent(charts, "example-charts").unwrap();
         }
@@ -2109,6 +2181,11 @@ mod tests {
             assert!(said.contains("@Kompozable fun LineChart(points: FloatArray)"), "{said}");
             assert!(said.contains("`import com.example.charts.LineChart`"), "{said}");
             assert!(said.contains("Rust: `example_charts::chart::LineChart`"), "{said}");
+            // ((stage 20) its documentation, the library's `docs.txt`)
+            assert!(
+                said.contains("A line chart of `points`.\n\n**Parameters**\n\n- `points` — the values charted"),
+                "{said}"
+            );
             // (the name alone, the library's and Vico's: the error's quick fixes import each)
             let doc = kr("import a.B\n\n@Kompozable\nfun A() {\n    LineChart(listOf(1f))\n}\n");
             let errors = doc.kotlin_diagnostics();
@@ -2139,6 +2216,94 @@ mod tests {
                 ]
             );
         });
+    }
+
+    /// (stage 20) The hover of an API composable, as Android Studio's: its declaration with the defaults Kotlin's
+    /// would have (`rememberLazyListState()`, `PaddingValues(0.dp)`), its description in Kotlin's names, its
+    /// parameters', its import, and last, after a rule, where it is in Rust; no `Type: Unit` for a composable.
+    #[test]
+    fn hover_reads_as_android_studios() {
+        let doc = kr("@Kompozable\nfun A() {\n    LazyColumn {\n    }\n}\n");
+        let at = doc.text.find("LazyColumn").unwrap() + 3;
+        let said = hover(&doc, at).expect("a hover")["contents"]["value"].str().to_string();
+        for part in [
+            "state: LazyListState = rememberLazyListState()",
+            "contentPadding: PaddingValues = PaddingValues(0.dp)",
+            "verticalArrangement: Arrangement.Vertical = if (!reverseLayout) Arrangement.Top else Arrangement.Bottom",
+            "flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior()",
+            "overscrollEffect: OverscrollEffect? = rememberOverscrollEffect()",
+            "content: LazyListScope.() -> Unit)",
+            "`contentPadding` pads the content",
+            "(left out: `rememberOverscrollEffect()`; `null`: none)",
+            "- `state` — (remembered by default) scrolls it and tells where it is",
+        ] {
+            assert!(said.contains(part), "{part}\n{said}");
+        }
+        for rust in ["content_padding", "Some(None)", "PaddingValues.new", "Type:", "LazyListState?"] {
+            assert!(!said.contains(rust), "{rust}\n{said}");
+        }
+        let order = [
+            "```kotlin\n@Kompozable fun LazyColumn(",
+            "A vertically scrolling list",
+            "**Parameters**",
+            "`import dev.kompozr.foundation.LazyColumn`",
+            "\n\n---\n\n",
+        ]
+        .map(|p| said.find(p).unwrap_or_else(|| panic!("{p}\n{said}")));
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}\n{said}");
+        assert!(said.ends_with("\n\nRust: `kompoz_foundation::lazy::list::dsl::LazyColumn`"), "{said}");
+        // (a function giving a value keeps its type's line)
+        let doc = kr("@Kompozable\nfun A() {\n    val s = rememberLazyListState()\n}\n");
+        let at = doc.text.find("rememberLazyListState").unwrap() + 3;
+        let said = hover(&doc, at).expect("a hover")["contents"]["value"].str().to_string();
+        assert!(said.contains("Type: `LazyListState`"), "{said}");
+    }
+
+    /// (stage 20) A completion's documentation of an API item: its description and its parameters', where it is in
+    /// Rust last; a written call taking arguments opens signature help where the editor's client says it runs the
+    /// command (`initializationOptions.commands`, or rust-analyzer's `experimental.commands`), never elsewhere.
+    #[test]
+    fn completion_documents_an_item_and_opens_its_parameters() {
+        let doc = kr("@Kompozable\nfun A() {\n    LazyCol\n}\n");
+        let at = doc.text.find("LazyCol").unwrap() + "LazyCol".len();
+        let lazy = |support: ItemSupport| -> Json {
+            let list = completion(&doc, at, None, support, None);
+            list["items"].array().iter().find(|i| i["label"].str() == "LazyColumn").expect("LazyColumn").clone()
+        };
+        let support = ItemSupport { snippets: true, label_details: true, parameter_hints: true };
+        let item = lazy(support);
+        let said = item["documentation"]["value"].str();
+        assert!(said.contains("A vertically scrolling list") && said.contains("- `contentPadding` — pads"), "{said}");
+        assert!(!said.contains("```kotlin"), "the signature is the item's detail: {said}");
+        assert!(said.ends_with("---\n\nRust: `kompoz_foundation::lazy::list::dsl::LazyColumn`"), "{said}");
+        assert_eq!(item["command"]["command"].str(), PARAMETER_HINTS);
+        assert!(lazy(ItemSupport { parameter_hints: false, ..support })["command"].is_null());
+        for init in [
+            r#"{"initializationOptions": {"commands": ["editor.action.triggerParameterHints"]}}"#,
+            r#"{"capabilities": {"experimental": {"commands": {"commands": ["editor.action.triggerParameterHints"]}}}}"#,
+        ] {
+            assert!(ItemSupport::of(&Json::parse(init).unwrap()).parameter_hints, "{init}");
+        }
+        assert!(
+            !ItemSupport::of(&Json::parse(r#"{"initializationOptions": {"commands": []}}"#).unwrap()).parameter_hints
+        );
+        // (a call whose parameters all have defaults, `Name(|)`: its parameters shown too)
+        let doc = kr("@Kompozable\nfun A() {\n    val s = rememberLazyListSta\n}\n");
+        let at = doc.text.find("rememberLazyListSta").unwrap() + "rememberLazyListSta".len();
+        let list = completion(&doc, at, None, support, None);
+        let item = list["items"].array().iter().find(|i| i["label"].str() == "rememberLazyListState").cloned();
+        assert!(item.is_some_and(|i| i["insertText"].str() == "rememberLazyListState($0)" && !i["command"].is_null()));
+        // (signature help in the trailing lambda's braces the hints open in: the call's, its lambda the parameter, each
+        // parameter's description where the documentation has one)
+        let doc = kr("@Kompozable\nfun A() {\n    LazyColumn {\n        \n    }\n}\n");
+        let at = doc.text.find("LazyColumn {").unwrap() + "LazyColumn {\n        ".len();
+        let help = crate::signature::signature_help(&doc, at).expect("signature help");
+        let sig = &help["signatures"].array()[help["activeSignature"].int() as usize];
+        assert!(sig["label"].str().starts_with("@Kompozable fun LazyColumn("), "{}", help.dump());
+        assert_eq!(help["activeParameter"].int() as usize, sig["parameters"].array().len() - 1);
+        let described = sig["parameters"].array().iter().filter(|p| !p["documentation"].is_null()).count();
+        assert!(described >= 3, "{}", help.dump());
+        assert!(sig["documentation"]["value"].str().contains("A vertically scrolling list"), "{}", help.dump());
     }
 
     fn labels(list: &Json) -> Vec<String> {

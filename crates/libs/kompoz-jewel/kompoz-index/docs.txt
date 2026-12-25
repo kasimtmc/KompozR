@@ -1,0 +1,44 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_jewel's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_jewel
+doc	lazy_tree	LazyTreeDefaults	IndentSize	How far a row moves in per level of depth.
+doc	lazy_tree		LazyTree	A tree's rows, composed as they come into view (Jewel's `LazyTree`): the roots, and under each open node its children, each `nodeContent` of its element after an arrow that opens and closes it (a double click does too), indented `indentSize` per level. A click selects a row (Ctrl adds one or takes it away, Shift a range, as `selectionMode` allows; told to `onSelectionChange`), and is told to `onElementClick`; a double click (or Enter) to `onElementDoubleClick`. The tree takes the keyboard focus as one: Up and Down move the selection (Shift extends it), Right opens a node or goes to its first child, Left closes it or goes to its parent, Home and End, Ctrl+A selects all. To accessibility services each row says whether it is selected and open, with actions that open and close it. Without a state, one of its own.
+default	treeState	rememberTreeState()
+default	onElementClick	{}
+default	onElementDoubleClick	{}
+default	onSelectionChange	{}
+default	indentSize	20.dp
+doc	state	TreeState	new	A state with nothing open or selected, its rows at the top.
+doc	tree	TreeBuilder	add_leaf	A leaf of `data` (Jewel's `addLeaf`), its id as `addNode`'s.
+default	id	data
+doc	tree	TreeBuilder	add_node	A node of `data`, its children made by `children` when it is first opened (Jewel's `addNode`). Its id is `id`, else its data where that is a string, a number, a character or a boolean (Jewel's `id = data`), else its place in the tree. The ids of a tree's elements must differ.
+default	id	data
+doc	tree		build_tree	A tree of `T` made by `builder` (Jewel's `buildTree`): `addNode(data) { … }` and `addLeaf(data)` in it.
+doc	tree	TreeElement	children	A node's children: its block runs the first time they are asked for (only once: a block asking again gets none of them yet). A leaf's: none.
+doc	state	TreeState	clear_selection	Selects nothing.
+doc	state	TreeState	close_node	Closes the node of `id`.
+doc	tree	TreeElement	data	Its data (Kotlin's `element.data`; Rust's field `element.data` without a clone).
+doc	tree	TreeElement	depth	Its depth: 0 for a root (Kotlin's `element.depth`).
+doc	tree	TreeElement	id	Its id (Kotlin's `element.id`).
+doc	tree	Tree	is_empty	Whether it has no element.
+doc	tree	TreeElement	is_leaf	Whether it is a leaf (Jewel's `Tree.Element.Leaf`).
+doc	tree	TreeElement	is_node	Whether it is a node (Jewel's `Tree.Element.Node`): it has children, opened and closed.
+doc	state	TreeState	is_node_open	Whether the node of `id` is open. Observable.
+doc	state	TreeState	is_selected	Whether the element of `id` is selected. Observable.
+doc	state	TreeState	lazy_list_state	The rows' list state (their scroll position).
+doc	state	TreeState	open_nodes	The open nodes' ids. Observable.
+doc	state	TreeState	open_nodes_of	Opens the nodes of `ids` (Jewel's `openNodes`).
+doc	tree	TreeElement	parent	The node it is in (none for a root).
+doc	state		remember_tree_state	A tree's state, kept across compositions and saved with the app's state (Jewel's `rememberTreeState`).
+doc	tree	Tree	roots	Its roots.
+doc	state	TreeState	select_only	Selects the element of `id` alone.
+doc	state	TreeState	selected_keys	The selected elements' ids. Observable.
+doc	state	TreeState	toggle_node	Opens the node of `nodeId` if it is closed, closes it if it is open (Jewel's `toggleNode`).
+type	lazy_tree	LazyTreeDefaults	The tree's defaults (Jewel's lazy tree metrics).
+type	lazy_tree	SelectionMode	What a click selects (Jewel's `SelectionMode`): nothing, one element, or several (Ctrl and Shift).
+type	state	TreeState	Which nodes of a tree are open and which elements selected, by id, and its rows' scroll position (Jewel's `TreeState`). Saved with the app's state. Clones are the same state.
+type	tree	Tree	A tree of `T` (Jewel's `Tree<T>`): its roots, each a leaf or a node of children. Clones are the same tree.
+type	tree	TreeBuilder	What `buildTree`'s block (and a node's) adds elements with (Jewel's `TreeGeneratorScope`).
+type	tree	TreeElement	An element of a tree (Jewel's `Tree.Element<T>`: a `Leaf` or a `Node`): its `data`, `id` and `depth` read through it. Clones are the same element.
+type	tree	TreeElementData	What an element is: its data, its id (what a `TreeState` keeps), its depth (0 for a root).

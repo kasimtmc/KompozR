@@ -1,0 +1,69 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_zoomable's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_zoomable
+doc	spec	HardwareShortcutDetector	Default	telephoto's `HardwareShortcutDetector.Default`.
+doc	spec	HardwareShortcutsSpec	Disabled	None taken (telephoto's `HardwareShortcutsSpec.Disabled`).
+doc	spec		DoubleClickToZoomListener	The companion (Kotlin's `DoubleClickToZoomListener`): the default, `cycle()`.
+doc	spec	DynamicZoomSpec	fixed	The spec as it is.
+doc	spec	DynamicZoomSpec	recommend	The spec, its maximum moved up for content first shown bigger than its own size (its content scale's): that would be past the maximum already, so the viewport is its new base (telephoto #45).
+doc	spec		EnabledZoomGestures	telephoto's `EnabledZoomGestures(zoom, pan)`.
+doc	spec		HardwareShortcutsSpec	telephoto's `HardwareShortcutsSpec(enabled, shortcutDetector)`.
+doc	spec	ZoomableContentLocation	SameAsLayoutBounds	All of the layout.
+doc	spec	ZoomableContentLocation	Unspecified	Not known yet: the content is hidden until it is.
+doc	spec		ZoomLimit	telephoto's `ZoomLimit(factor, overzoomEffect)`.
+doc	spec		ZoomSpec	telephoto's `ZoomSpec(maxZoomFactor, minZoomFactor, overzoomEffect)`: both limits of one effect.
+doc	spec	ZoomSpec	new	Of its two limits (telephoto's primary constructor; the minimum 1 by default).
+doc	spec		ZoomableContentLocation	The companion (Kotlin's `ZoomableContentLocation`): unspecified.
+doc	state	ZoomableState	auto_apply_transformations	Whether zoomable draws the content transformed (else the content does it itself).
+doc	spec	DynamicZoomSpec	compute	The spec for these inputs.
+doc	state	ZoomableState	content_alignment	Where the content goes in the viewport (Center).
+doc	state	ZoomableState	content_padding	Room around the content within the viewport (clipped there; `Modifier.padding` would move the viewport instead).
+doc	state	ZoomableState	content_scale	How the content is scaled to the viewport (Fit): the zoom's base (the single source of it: an Image within draws Inside and centered).
+doc	state	ZoomableState	content_transformation	How the content is drawn, zoomed and panned (telephoto's `contentTransformation`).
+doc	spec	DoubleClickToZoomListener	cycle	In to `maxZoomFactor` (the spec's maximum when none) around the click, or out when (nearly) there (telephoto's `CycleZoomOnDoubleClick`).
+doc	state	ZoomableState	is_animation_running	Whether one of its animations runs.
+doc	spec	ZoomableContentTransformation	is_specified	Whether the content's size and location are known.
+doc	spec	ZoomableContentLocation	is_unspecified	Whether it isn't known yet.
+doc	spec	ZoomableContentTransformation	is_unspecified	Whether they aren't yet.
+doc	spec	ZoomableContentLocation	location	Where it is in a layout of `layoutSize`.
+doc	spec	DoubleClickToZoomListener	new	One of one's own (Kotlin's `DoubleClickToZoomListener { centroid -> … }`, its receiver the state).
+doc	spec	DynamicZoomSpec	new	One of one's own (Kotlin's `DynamicZoomSpec { inputs -> … }`).
+doc	spec	ZoomableContentLocation	new	One of one's own: where it is in a layout of that size.
+doc	spec	DoubleClickToZoomListener	on_double_click	What it does for a double click at `centroid` (in the viewport).
+doc	state	ZoomableState	pan_by	Pans by `offset` px (telephoto's `panBy`).
+doc	state	ZoomableState	pan_by_with	`panBy` with every parameter, for plain code.
+doc	state		remember_zoomable_state	A zoomable state, saved with `rememberSaveable`'s (its zoom and pan, and the content point at the viewport's center, put back there in a viewport of another size); `zoomSpec` recommended (`DynamicZoomSpec.recommend`) (telephoto's `rememberZoomableState`).
+param	zoomSpec	recommended (`DynamicZoomSpec.recommend`) (telephoto's `rememberZoomableState`)
+doc	state		remember_zoomable_state_dynamic	The same of a dynamic spec (telephoto's `rememberZoomableState(zoomSpec: DynamicZoomSpec, …)`).
+doc	state	ZoomableState	reset_zoom	Zooms out to the minimum (telephoto's `resetZoom`), done when its animation is (snap: at once); a gesture, or another of them, stops it.
+doc	state	ZoomableState	reset_zoom_with	`resetZoom` with every parameter, for plain code.
+doc	spec	ZoomableContentLocation	scaled_inside_and_center_aligned	Content of `size` scaled as Inside, centered (telephoto's `scaledInsideAndCenterAligned`): no size, unspecified; one without width or height (a painter without an intrinsic size), the layout's bounds.
+doc	state	ZoomableState	set_content_location	Where the content is in the layout (telephoto's `setContentLocation`).
+doc	spec	ZoomableContentLocation	unscaled_and_top_left_aligned	Content of `size` as it is, at the top left (telephoto's `unscaledAndTopLeftAligned`).
+doc	state	ZoomableState	zoom_by	Multiplies the zoom by `zoomFactor`, within the spec's limits (telephoto's `zoomBy`).
+doc	state	ZoomableState	zoom_by_with	`zoomBy` with every parameter, for plain code.
+doc	state	ZoomableState	zoom_fraction	How far in it is zoomed, from its minimum (0) to its maximum (1); none until it is known.
+doc	state	ZoomableState	zoom_spec	The spec as the dynamic one computes it for the content (its default before that).
+doc	state	ZoomableState	zoom_to	Sets the zoom to `zoomFactor` of the content's own size within the spec's limits, around `centroid` in the viewport (unspecified: its center) (telephoto's `zoomTo`).
+doc	state	ZoomableState	zoom_to_with	`zoomTo` with every parameter, for plain code.
+doc	gestures	Modifier	zoomable	Zoomed and panned by pinches, pans, flings and double clicks, within its bounds and the state's limits (telephoto's `Modifier.zoomable`): `gestures` those it answers; `onClick` and `onLongClick` (where it was clicked, in the viewport) in place of a clickable's; `onDoubleClick` what a double click does (none: nothing, a second tap then quick zoom only); `clipToBounds` the content cut to its bounds; its presses emitted to `interactionSource`. Its content is drawn so unless the state leaves that to it; it takes keys (focusable) and the wheel as the state's hardware shortcuts say.
+param	onDoubleClick	what a double click does (none: nothing, a second tap then quick zoom only)
+param	clipToBounds	the content cut to its bounds
+default	onDoubleClick	DoubleClickToZoomListener.cycle()
+type	spec	DoubleClickToZoomListener	What a double click (a double tap) on zoomable's content does (telephoto's `DoubleClickToZoomListener`): `cycle`, the default, zooms in to `maxZoomFactor` (the spec's maximum unless given) around where it was clicked, and back out when it is (nearly) there; or a coroutine of one's own (`DoubleClickToZoomListener.new`). The value of the same name is the interface's companion (`cycle()`), on which `cycle` is called: `DoubleClickToZoomListener.cycle(maxZoomFactor = 2f)`. Equal when both are cycle's of one factor; one's own only to a clone of it.
+type	spec	DynamicZoomSpec	A zoom spec computed from the content's size (telephoto's `DynamicZoomSpec`): `recommend`, the default, raises the maximum for content first shown bigger than its own size (so it still zooms); `fixed` is the spec as it is; or one's own (`DynamicZoomSpec.new`). Equal when both are recommend's or fixed's of one spec; one's own only to a clone of it.
+type	spec	DynamicZoomSpecInputs	What a dynamic zoom spec is computed from (telephoto's `DynamicZoomSpecInputs`, px): the content's own size, its bounds at its content scale, and the viewport's less its content padding.
+type	spec	EnabledZoomGestures	The gestures zoomable answers (telephoto's `EnabledZoomGestures`): zoom (pinch and quick zoom) and pan (with one finger: with two it pans as it zooms either way).
+type	spec	HardwareShortcutDetector	Keys and the mouse wheel as zoom and pan (telephoto's `HardwareShortcutDetector`): `Default`'s, or one's own `detectKey` and `detectScroll`. Equal only to a clone.
+type	spec	HardwareShortcutsSpec	Whether zoomable takes keys and the wheel (telephoto's `HardwareShortcutsSpec`): enabled, it is focusable, and takes them while it has the focus.
+type	spec	OnDoubleClick	What a double click's listener does: a coroutine given the state and where it was clicked.
+type	spec	OverzoomEffect	What zooming past a limit does (telephoto's `OverzoomEffect`): stretches a little and springs back (`RubberBanding`), goes on until the gesture ends and springs back then (`NoLimits`), or stops there (`Disabled`).
+type	spec	PanDirection	Which way a shortcut pans.
+type	spec	ShortcutEvent	A shortcut's effect (telephoto's `HardwareShortcutDetector.ShortcutEvent`): zoom in or out by 1 ± `zoomFactor` around `centroid` (unspecified: the viewport's center), or pan by `panOffset` px that way.
+type	spec	ZoomDirection	Which way a shortcut zooms.
+type	spec	ZoomLimit	A zoom limit (telephoto's `ZoomLimit`): the factor, and what zooming past it does.
+type	spec	ZoomSpec	How far the content zooms (telephoto's `ZoomSpec`): `maximum` as a share of its own size (2: twice its size; of the size it is first shown at when that is already bigger, through `DynamicZoomSpec.recommend`), `minimum` of the size it is first shown at (its content scale's).
+type	spec	ZoomableContentLocation	Where the content is in zoomable's layout, unscaled (telephoto's `ZoomableContentLocation`): what is zoomed and kept within the bounds. `SameAsLayoutBounds` (the default): all of the layout; `Unspecified`: not known yet (the content is hidden until it is). An image drawn by an Image with `ContentScale.Inside` (and `Alignment.Center`): its location `scaledInsideAndCenterAligned(painter.intrinsicSize)`; the state's content scale scales it up. The value of the same name is the interface's companion, on which the two are called. Equal when the same kind of the same size; one's own only to a clone.
+type	spec	ZoomableContentTransformation	How the content is drawn, zoomed and panned (telephoto's `ZoomableContentTransformation`): scaled by `scale` about `transformOrigin` (its top left) and moved by `offset`; unspecified (scale 0, hidden) until the content's size and location are known. `initialScale` is the scale it was first shown at (its content scale's), `userZoom` the user's over it (its `scaleMetadata`); `centroid` the last gesture's, in the viewport.
+type	state	ZoomableState	`rememberZoomableState`'s (telephoto's `ZoomableState`). Clones share it. Read while composing (or drawing), what it gives is observed.

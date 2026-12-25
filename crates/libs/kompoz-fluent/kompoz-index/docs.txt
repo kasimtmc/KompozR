@@ -1,0 +1,44 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_fluent's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_fluent
+doc	breadcrumb		BreadcrumbBar	A breadcrumb bar (compose-fluent-ui's `BreadcrumbBar` and its `OverflowRow`): the items `content` gives (its receiver's `items`), measured one by one from the side they are kept at (`overflow`: the end ones kept when folding at the start, the start ones at the end, both alternately in the middle) until the room runs out, then some given back until `overflowAction` (the "…" tag by default, composed only when something is folded) fits; those left out are the folded ones the action shows. Arranged by `horizontalArrangement`, aligned by `verticalAlignment`.
+default	overflowAction	{ … }
+doc	breadcrumb		BreadcrumbBarItem	A crumb (compose-fluent-ui's `BreadcrumbBarItem`): its content (a Text) in its state's color (`colorScheme`; none: by `inactive`, the defaults) and body text, a chevron after it (`chevronColors`; none: the overflow tag's) unless it is the last.
+doc	breadcrumb		LargeBreadcrumbBarItem	A large crumb (compose-fluent-ui's `LargeBreadcrumbBarItem`): headline text, a 16 dp chevron.
+doc	breadcrumb	BreadcrumbBarDefaults	LargeOverflowTag	The large one (compose-fluent-ui's `BreadcrumbBarDefaults.LargeOverflowTag`).
+default	colorScheme	overflowTagColors()
+doc	breadcrumb	OverflowActionScope	LazyOverflowFlyoutContainer	The same, the folded items in a lazy column at most 120 dp wide (compose-fluent-ui's `LazyOverflowFlyoutContainer`).
+doc	breadcrumb	OverflowRowItemScope	OnContent	Composed in the row.
+doc	breadcrumb	OverflowRowItemScope	OnOverflow	Composed in the overflow's menu.
+doc	breadcrumb		OverflowBreadcrumbBarItem	A folded crumb, in the overflow's menu (compose-fluent-ui's `OverflowBreadcrumbBarItem`): a Material menu item (its colors and interactions the menu item's: the original's ListItem colors and interaction aren't taken).
+doc	breadcrumb	OverflowActionScope	OverflowFlyoutContainer	The action in a box with the folded items' menu under it, which it opens by setting its scope's `isFlyoutVisible` (compose-fluent-ui's `OverflowFlyoutContainer`; a Material menu here).
+doc	breadcrumb	BreadcrumbBarDefaults	OverflowTag	The "…" tag that opens the folded crumbs (compose-fluent-ui's `BreadcrumbBarDefaults.OverflowTag`): a more icon (read out as "More options"), its chevron after it as a crumb's.
+default	colorScheme	overflowTagColors()
+doc	breadcrumb	BreadcrumbBarDefaults	breadcrumb_item_colors	A crumb's text colors by its state (compose-fluent-ui's `breadcrumbItemColors`): the theme's text on its surface, its variant hovered, that at 70% pressed, the text at 38% disabled; each given one in its place.
+doc	breadcrumb	BreadcrumbBarDefaults	breadcrumb_item_inactive_colors	A parent crumb's (compose-fluent-ui's `breadcrumbItemInactiveColors`).
+doc	breadcrumb		collect_visual_state	The state of a component from its interactions (compose-fluent-ui's `collectVisualState`): disabled, pressed, hovered, focused, else default. Observed.
+doc	breadcrumb		default_overflow_action	The default overflow action: the overflow tag opening the folded items' menu.
+doc	breadcrumb	FlyoutContainerScope	is_flyout_visible	Whether its menu is open (observed).
+doc	breadcrumb	OverflowRowItemScope	is_overflow	Whether it is composed in the overflow's menu (compose-fluent-ui's `isOverflow`).
+doc	breadcrumb	OverflowRowScope	item	One item (compose-fluent-ui's `item`).
+doc	breadcrumb	OverflowRowScope	items	`count` items, each given its index (compose-fluent-ui's `items`).
+param	count	items, each given its index (compose-fluent-ui's `items`)
+default	contentType	{ null }
+doc	breadcrumb	BreadcrumbBarDefaults	large_breadcrumb_item_colors	A large crumb's (compose-fluent-ui's `largeBreadcrumbItemColors`).
+doc	breadcrumb	BreadcrumbBarDefaults	large_breadcrumb_item_inactive_colors	A large parent crumb's: from the variant (compose-fluent-ui's `largeBreadcrumbItemInactiveColors`).
+doc	breadcrumb	OverflowActionScope	overflow_item	Composes folded item `index`, in a key of its own.
+doc	breadcrumb	OverflowActionScope	overflow_item_count	How many are folded (observed).
+doc	breadcrumb	OverflowActionScope	overflow_item_key	The key of folded item `index` (its place in the bar where it has none).
+doc	breadcrumb	BreadcrumbBarDefaults	overflow_tag_colors	The "…" tag's and the chevrons' (compose-fluent-ui's `overflowTagColors`): from the variant.
+doc	breadcrumb	VisualStateScheme	scheme_for	The value for `state` (compose-fluent-ui's `schemeFor`).
+doc	breadcrumb	FlyoutContainerScope	set_is_flyout_visible	Opens or closes its menu.
+type	breadcrumb	BreadcrumbBarDefaults	compose-fluent-ui's `BreadcrumbBarDefaults`, its colors Material's.
+type	breadcrumb	FlyoutContainerScope	Whether a flyout container's menu is open (compose-fluent-ui's `FlyoutContainerScope`). Clones are the same.
+type	breadcrumb	OverflowActionScope	The folded items, for the overflow action (compose-fluent-ui's `OverflowActionScope`): how many, each one's key, and each composed (as `OverflowRowItemScope.OnOverflow`). Clones are the same.
+type	breadcrumb	OverflowPosition	Where the items that don't fit go (compose-fluent-ui's `OverflowPosition`): folded at the start, in the middle or at the end.
+type	breadcrumb	OverflowRowItemScope	Where an item of an overflow row is composed (compose-fluent-ui's `OverflowRowItemScope`): in the row, or in the overflow's menu (`isOverflow`).
+type	breadcrumb	OverflowRowScope	The items of a breadcrumb bar (compose-fluent-ui's `OverflowRowScope`): one at a time or by count, each with a key (its place's when none) and a content type.
+type	breadcrumb	PentaVisualScheme	compose-fluent-ui's `PentaVisualScheme`.
+type	breadcrumb	VisualState	What a component's look follows (compose-fluent-ui's `VisualState`).
+type	breadcrumb	VisualStateScheme	A value for each state (compose-fluent-ui's `VisualStateScheme`, its `PentaVisualScheme`; focused: as default).

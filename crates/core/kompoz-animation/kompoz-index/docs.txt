@@ -1,0 +1,597 @@
+kompoz-docs-index 1.0
+# KompozR's documentation for the editors: kompoz_animation's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_animation
+doc	animatable		Animatable	Compose's `Animatable(…)`, its overloads by their arguments: `Animatable(0.0)` (a float, the visibility threshold 0.01), `Animatable(0.0 to 0.5)` (and a threshold), `Animatable(value to converter)`, `Animatable((value, converter, threshold))`, `Animatable((value, converter, threshold, label))`, `Animatable(color)`.
+doc	animated_content		AnimatedContent	Shows `content` of `targetState`, the old content going as the new comes in when it changes (Compose's `AnimatedContent`): `transitionSpec` picks what each change does from its states (by default the new fades and scales in, the old fades out, the container's size animating), `contentAlignment` places the contents in the container, `contentKey` tells contents apart (by default the states themselves: content of an equal key is the same content, given the new state, not a change), `label` names its transition for tools. Each content gets its `AnimatedContentScope` and its state. What leaves takes no input on its way out (KompozR's, unlike Compose 1.12).
+default	transitionSpec	{ (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }
+default	contentKey	{ it }
+doc	animated_content	Transition	AnimatedContent	`AnimatedContent` of this transition's states (Compose's `Transition<S>.AnimatedContent`): the contents come and go along it (a `SeekableTransitionState`'s seeks them). Composable.
+default	transitionSpec	{ (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }
+default	contentKey	{ it }
+doc	shared_transition	PlaceholderSize	AnimatedSize	The size along the animation (Compose's `PlaceholderSize.AnimatedSize`).
+doc	animated_visibility		AnimatedVisibility	Shows `content` while `visible` (Compose's `AnimatedVisibility(visible, …)`): it comes in by `enter` (by default faded in and expanded from the bottom end) and goes by `exit` (shrunk and faded out), then leaves the composition. The content is in a layout of its own, its children one over the other; its scope has its transition and `animateEnterExit`. In a lookahead scope, it is laid out where it is going in the lookahead pass (no size once it is going), animated in the main one. Content on its way out takes no input (taps, scrolls, hovers, focus moves): KompozR's, unlike Compose 1.12. `label` names its transition for tools.
+param	label	names its transition for tools
+doc	animated_visibility		AnimatedVisibilityWithState	Shows `content` as `visibleState` says (Compose's `AnimatedVisibility(visibleState, …)`): its target set to true brings it in, to false takes it out; its current state and `isIdle` tell where it is (a state whose current state is false and target true comes in as it first composes).
+doc	animated_visibility	Transition	AnimatedVisibility	Shows `content` while `visible` says this transition's state shows it (Compose's experimental `Transition<T>.AnimatedVisibility(visible, …)`): it comes in and goes along this transition, which runs until it is in or out. Composable.
+doc	state		float_animation_state	Compose's `AnimationState(initialValue: Float, initialVelocity = 0f, lastFrameTimeNanos = UnspecifiedTime, finishedTimeNanos = UnspecifiedTime, isRunning = false)`: a float's.
+doc	vector		AnimationVector	Compose's `AnimationVector(…)`, its overloads by their arguments: one float, or a tuple of two to four.
+doc	vector		AnimationVector1D	Compose's `AnimationVector1D(initVal)`.
+doc	vector		AnimationVector2D	Compose's `AnimationVector2D(v1, v2)`.
+doc	vector		AnimationVector3D	Compose's `AnimationVector3D(v1, v2, v3)`.
+doc	vector		AnimationVector4D	Compose's `AnimationVector4D(v1, v2, v3, v4)`.
+doc	vectorized	ArcMode	ArcAbove	Arcing up (the ellipse's quarter above the line).
+doc	spec		ArcAnimationSpec	Compose's `ArcAnimationSpec(mode, durationMillis, delayMillis, easing)`.
+doc	vectorized	ArcMode	ArcBelow	Arcing down.
+doc	vectorized	ArcMode	ArcLinear	A straight line (the default).
+doc	animatable	AnimationEndReason	BoundReached	It hit a bound of its Animatable before its end: its value is the bound, its velocity what it had there.
+doc	bounds		BoundsTransform	A bounds transform of a closure (Kotlin's SAM constructor `BoundsTransform { initial, target -> spec }`), shared.
+doc	shared_transition	SharedTransitionDefaults	BoundsTransform	A spring medium-low stiff, there within a pixel (Compose's `SharedTransitionDefaults.BoundsTransform`); one instance.
+doc	animated_visibility		ColumnAnimatedVisibility	`AnimatedVisibility` in a Column (Compose's `ColumnScope.AnimatedVisibility(visible, …)`): it comes in faded and expanded down, goes faded and shrunk up by default. (Kotlin's receiver scope: the Kotlin syntax calls it for `AnimatedVisibility(…)` inside `Column { }`.)
+doc	animated_visibility		ColumnAnimatedVisibilityWithState	`AnimatedVisibility` in a Column (Compose's `ColumnScope.AnimatedVisibility(visibleState, …)`).
+doc	shared_transition	PlaceholderSize	ContentSize	The content's lookahead size (Compose's `PlaceholderSize.ContentSize`).
+doc	animated_content		ContentTransform	A `ContentTransform` (Compose's constructor `ContentTransform(targetContentEnter, initialContentExit, targetContentZIndex, sizeTransform)`).
+default	sizeTransform	SizeTransform()
+doc	crossfade		Crossfade	Shows `content` of `targetState`, crossfading to the new one's when it changes (Compose's `Crossfade`): the old fades out as the new fades in along `animationSpec` (a tween of 300 ms by default); `label` names its transition for tools.
+param	label	names its transition for tools
+default	animationSpec	tween()
+doc	crossfade	Transition	Crossfade	Crossfades between the contents of this transition's states (Compose's experimental `Transition<T>.Crossfade`): each content's alpha animates along it; `contentKey` tells contents apart (by default the states). Composable.
+param	contentKey	tells contents apart (by default the states)
+default	animationSpec	tween()
+default	contentKey	{ it }
+doc	easing		CubicBezierEasing	Compose's `CubicBezierEasing(a, b, c, d)`: control points (a, b) and (c, d); NaN in them panics as Compose's throws.
+doc	lookahead_debug		CustomizedLookaheadAnimationVisualDebugging	Gives the shared element and `animateBounds` animations of everything `content` composes, however deep, `debugColor` in their visual debugging (Compose's `CustomizedLookaheadAnimationVisualDebugging`).
+doc	spring_simulation	Spring	DampingRatioNoBouncy	Critically damped: no bounce (the default).
+doc	animation		float_decay_animation	Compose's `DecayAnimation(animationSpec: FloatDecayAnimationSpec, initialValue, initialVelocity = 0f)`: a float's.
+doc	mutator	MutatePriority	Default	What a program does on its own (an animation).
+doc	spring_simulation	Spring	DefaultDisplacementThreshold	How close to its target a spring of floats is close enough (0.01).
+doc	spec	AnimationConstants	DefaultDurationMillis	A tween's default duration: 300 ms.
+doc	animated_content	DeferredTransition	DeferredAnimatedContent	`Transition.AnimatedContent` of a deferred transition (Compose's experimental `DeferredTransition<S>.DeferredAnimatedContent`): while its state defers, `mutableTransformSpec`'s `MutableContentTransform` (of the change pending) moves the two contents by hand; the transition takes over from there. Composable.
+default	transitionSpec	{ (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }
+default	contentKey	{ it }
+default	mutableTransformSpec	{ null }
+doc	animated_visibility	DeferredTransition	DeferredAnimatedVisibility	`Transition.AnimatedVisibility` of a deferred transition (Compose's experimental `DeferredTransition<T>.DeferredAnimatedVisibility`): while its state defers, `mutableTransform`'s block sets the content's alpha, scale, offset… by hand; the transition takes over from there. Composable.
+doc	deferred_target		DeferredTargetAnimation	Compose's `DeferredTargetAnimation(vectorConverter)`: `DeferredTargetAnimation.new`.
+doc	transition		DeferredTransitionState	Compose's `DeferredTransitionState(initialState)`: `DeferredTransitionState.new`.
+doc	spec	StartOffsetType	Delay	The animation starts that much later.
+doc	easing		Ease	easings.net's curves as cubic Béziers (Compose's EasingFunctions.kt).
+doc	easing		EaseInBounce	Bouncing at the start (easeInBounce).
+doc	easing		EaseInElastic	An elastic start (easings.net's easeInElastic).
+doc	easing		EaseInOutBounce	Bouncing both ways (easeInOutBounce).
+doc	easing		EaseInOutElastic	Elastic both ways (easeInOutElastic).
+doc	easing		EaseOutBounce	Bouncing at the end (easeOutBounce).
+doc	easing		EaseOutElastic	An elastic end (easeOutElastic).
+doc	spec	StartOffsetType	FastForward	The animation starts that far into it.
+doc	easing		FastOutLinearInEasing	Speeding up to the end, ending at full speed (outgoing elements).
+doc	easing		FastOutSlowInEasing	Speeds up quickly and slows down gradually (Material's standard easing).
+doc	animatable	AnimationEndReason	Finished	It ran to its end.
+doc	enter_exit	ExitTransition	KeepUntilTransitionsFinished	Kept as it is until the other transitions of an AnimatedContent are done (Compose's `ExitTransition.KeepUntilTransitionsFinished`, reached through AnimatedContentTransitionScope; it is in `ExitTransition` itself here).
+doc	easing		LinearEasing	The fraction of the way is the fraction of the time (Compose's LinearEasing).
+doc	easing		LinearOutSlowInEasing	At full speed at once, slowing down to the end (incoming elements).
+doc	lookahead_debug		LookaheadAnimationVisualDebugging	Turns the visual debugging of shared element and `animateBounds` animations on (or off) for everything `content` composes, however deep (Compose's `LookaheadAnimationVisualDebugging`): an animating element is outlined, with its target outlined and the path between, dashed, and a diamond where it is along it; an inactive one outlined in `inactiveElementColor`; in a shared transition, `overlayColor` films what lies under the overlay, and keys with several matches (`multipleMatchesColor`) or none (`unmatchedElementColor`) are marked; keys are written with `isShowKeyLabelEnabled`. What shows depends on where the modifiers are.
+default	overlayColor	Color(0x8034A853)
+default	multipleMatchesColor	Color(0xFFEA4335)
+default	unmatchedElementColor	Color(0xFF9AA0A6)
+default	inactiveElementColor	Color(0xFF000000)
+doc	deferred_enter_exit		MutableContentTransform	A `MutableContentTransform` set up by `block` (Compose's experimental `MutableContentTransform(…) { }`): veils covering the contents' parent or not, the providers of the offsets' velocities handed over.
+default	block	{}
+doc	deferred_enter_exit		MutableTransform	A `MutableTransform` (Compose's `MutableTransform(veilMatchParentSize, offsetVelocityProvider, block)`).
+doc	transition		MutableTransitionState	Compose's `MutableTransitionState(initialState)`: `MutableTransitionState.new`.
+doc	mutator		MutatorMutex	Compose's `MutatorMutex()`.
+doc	enter_exit	EnterTransition	None	No transition: shown at once (Compose's `EnterTransition.None`).
+doc	enter_exit	ExitTransition	None	No transition: gone at once (Compose's `ExitTransition.None`).
+doc	shared_transition	SharedTransitionScope	OverlayClip	A clip of `clipShape` in the overlay: the shape's outline in the shared element's bounds (Compose's `SharedTransitionScope.OverlayClip(clipShape)`).
+doc	easing		PathEasing	Compose's `PathEasing(path)`.
+doc	shared_transition		PlaceholderSize	A placeholder size of a closure (Kotlin's SAM constructor `PlaceholderSize { contentSize, animatedSize -> … }`).
+doc	spline_decay		PlatformFlingScrollFriction	The platform's scroll friction (Compose's platformFlingScrollFriction: Android's `ViewConfiguration.getScrollFriction()`, 0.015, which Compose for desktop uses too).
+doc	mutator	MutatePriority	PreventUserInput	What the user can't interrupt.
+doc	shared_transition	ResizeMode	RemeasureToBounds	Measured at the animated bounds each frame (Compose's `SharedTransitionScope.ResizeMode.RemeasureToBounds`).
+doc	spec	RepeatMode	Restart	Each time from the start.
+doc	spec	RepeatMode	Reverse	Back and forth.
+doc	animated_visibility		RowAnimatedVisibility	`AnimatedVisibility` in a Row (Compose's `RowScope.AnimatedVisibility(visible, …)`): it comes in faded and expanded across, goes faded and shrunk across by default. (Kotlin's receiver scope: the Kotlin syntax calls it for `AnimatedVisibility(…)` inside `Row { }`.)
+doc	animated_visibility		RowAnimatedVisibilityWithState	`AnimatedVisibility` in a Row (Compose's `RowScope.AnimatedVisibility(visibleState, …)`).
+doc	seekable		SeekableTransitionState	Compose's `SeekableTransitionState(initialState)`: `SeekableTransitionState.new`.
+doc	shared_transition	SharedTransitionDefaults	SharedContentConfig	A configuration of all the defaults (Compose's object `SharedTransitionDefaults.SharedContentConfig`); one instance.
+doc	shared_transition	SharedTransitionScope	SharedContentConfig	A configuration of the defaults, or one not transformed during a deferred transition's manual phase (Compose's `SharedTransitionScope.SharedContentConfig()` and experimental `SharedTransitionScope.SharedContentConfig(permitTransformDuringDeferredTransition)`).
+doc	shared_transition		SharedTransitionLayout	A layout whose content shares elements between what goes and what comes (Compose's `SharedTransitionLayout`): its content gets the `SharedTransitionScope` and is laid out as a Box's is, at the top start, one over the other; the shared elements move in its overlay, drawn over it. `modifier` is before the scope's own (it sizes, places and clips the overlay too).
+param	modifier	is before the scope's own (it sizes, places and clips the overlay too)
+doc	shared_transition		SharedTransitionScope	A lookahead scope for shared elements whose layout is the content's (Compose's `SharedTransitionScope(content)`): `content` gets the `SharedTransitionScope` and the modifier its root layout must take (the overlay is drawn over that layout and the scope's coordinates are its). `SharedTransitionLayout` is the common case.
+doc	animated_content		SizeTransform	A `SizeTransform` (Compose's `SizeTransform(clip, sizeAnimationSpec)`): clipped unless not `clip`, each change along what `sizeAnimationSpec` gives for its sizes (Compose's defaults: clipped, a spring — `defaultSizeAnimationSpec`). Named as the trait, its builder is the trait object's (`#[named(dyn)]`).
+default	sizeAnimationSpec	{ _, _ -> spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold) }
+doc	spec		StartOffset	Compose's `StartOffset(offsetMillis, offsetType = StartOffsetType.Delay)`.
+doc	spring_simulation	Spring	StiffnessHigh	Stiff: quick.
+doc	spring_simulation	Spring	StiffnessMedium	The default.
+doc	spring_simulation	Spring	StiffnessVeryLow	Soft: slow.
+doc	converter		TwoWayConverter	Compose's `TwoWayConverter(convertToVector, convertFromVector)`: a converter of two closures.
+doc	spec	AnimationConstants	UnspecifiedTime	No time (`Long.MIN_VALUE`): a frame time not known yet.
+doc	mutator	MutatePriority	UserInput	What the user does (a drag): it cancels default mutations, and they don't cancel it.
+doc	decay		abs_velocity_threshold	The speed under which it has ended.
+doc	shared_transition		alternative_target_bounds_in_transition_scope_after_removal	Where the shared element of `state` goes once the one it was going to was removed during the transition (Compose's member extension `SharedTransitionScope.SharedContentState.alternativeTargetBoundsInTransitionScopeAfterRemoval`): `targetBoundsBeforeRemoval` where that one was, in the scope of `sharedTransitionLayoutSize`; none (the default) ends its animation where it is.
+doc	suspend		animate	Animates a float from `initialValue` to `targetValue` along `animationSpec` (Compose's `animate`), calling `block` with the value and velocity each frame; done when the animation is.
+doc	suspend		animate_value	Animates a value of any type through its converter (Compose's `animate(typeConverter, …)`): from a velocity of `null`, still.
+doc	transition	DeferredAnimation	animate	Sets the animation up (the first time) or updates it (Compose's `animate(transitionSpec, targetValueByState)`): `transitionSpec` maps the transition's segment to a spec, `targetValueByState` a state to a target value, as `Transition.animateValue`'s do. Its value as a state, brought up to date with the transition as it is read.
+doc	transition	DeferredAnimation	animate_with_forced_initial	`animate` from a forced initial value and velocity, if given (Compose's `animate` overload taking them): a manual deferred phase's values handed over to the automatic transition.
+doc	bounds	Modifier	animate_bounds	Animates the layout's changes of size and of place in `lookaheadScope` (Compose's `animateBounds`): the scope's coordinates are what a change is seen in — a layout that moves with the whole scope (the scope scrolled) doesn't animate. Each change starts an animation from where it is shown along the spec `boundsTransform` gives for its start and end; the size along the way is the layout's (its parent sees it), and what comes after it is measured at it. A layout modifier that would change its parent or its content at once can be given as `modifier`, between the two: the change then reaches both gradually. Changes of position under a motion frame of reference (a scroll's) are applied at once unless `animateMotionFrameOfReference` (then a layout in a scroller chases the scroll). Keep `lookaheadScope` the same while it animates.
+default	boundsTransform	DefaultBoundsTransform
+doc	infinite_transition	InfiniteTransition	animate_color	A color animated forever, in Oklab (Compose animation's `InfiniteTransition.animateColor`): converted back into the target's color space.
+doc	transition	Transition	animate_color	A `Color` animation in this transition, in Oklab (Compose animation's `Transition.animateColor`): converted back into the target state's color's color space.
+doc	animate_as_state		animate_color_as_state	A `Color` animated to each new target, in Oklab (Compose animation's `animateColorAsState`): converted back into the target's color space.
+doc	content_size	Modifier	animate_content_height	Animates its own height to its content's when the content's changes (KompozR's own, on `animateContentSize`'s machinery): a text that wraps to another line, a size or a text that changes, glide to their new height along `animationSpec` (its width ignored), and what is below moves with it; its width follows the content at once. Only a change of the content glides: a change of the room it is given (its constraints' widths: the window resized or turned, a pane opening) is followed at once, so a drag of the window's edge stays direct (smooth scaling's rule). The content is placed by `alignment` in the height along the way and clipped to it only while it glides (at rest it draws as without it: a glyph above its line isn't cut). Its first height isn't animated; with animations off (a `MotionDurationScale` of 0: the system's reduced motion, a test's), it follows at once. In a `LookaheadScope`, it animates to its content's lookahead height. What foundation's `TextTransition` gives each text.
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+doc	content_size	Modifier	animate_content_size	Animates its own size to its content's whenever the content's changes (the modifier after it, or the layout's own content at the end of the chain), so its parent sees the size change gradually (Compose's `animateContentSize(animationSpec, alignment, finishedListener)`): along `animationSpec`, the content placed by `alignment` in the size along the way and clipped to it; `finishedListener` told the start and the end sizes of each animation that ends (not of one interrupted: the next starts from where it was). Its first size isn't animated. In a `LookaheadScope`, it animates to its content's lookahead size, the content measured with the lookahead constraints throughout.
+param	finishedListener	told the start and the end sizes of each animation that ends (not of one interrupted: the next starts from where it was)
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+doc	content_size	Modifier	animate_content_size_top_start	The same at the top start (Compose's `animateContentSize(animationSpec, finishedListener)`, the overload without an alignment).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+doc	animatable	Animatable	animate_decay	Flings it from its value at `initialVelocity`, slowing down along `animationSpec` (Compose's animateDecay); a bound hit ends it there.
+doc	suspend		animate_decay	A float flung from `initialValue` at `initialVelocity`, slowing down along `animationSpec` (Compose's `animateDecay`), `block` called with the value and velocity each frame.
+doc	suspend	AnimationState	animate_decay	Flings this state from its value at its velocity along `animationSpec` (Compose's `AnimationState.animateDecay`).
+doc	transition	Transition	animate_dp	A `Dp` animation in this transition (Compose's `Transition.animateDp`): a spring of its visibility threshold by default.
+doc	animate_as_state		animate_dp_as_state	A `Dp` animated to each new target (Compose's `animateDpAsState`): a spring of its visibility threshold by default.
+doc	animated_visibility	AnimatedVisibilityScope	animate_enter_exit	`modifier` with an enter and an exit of its own (Compose's `Modifier.animateEnterExit` of the scope): what it is on comes in by `enter` and goes by `exit` as the content does, along the content's transition, after the content's own (the content stays until these are done too). Composable.
+doc	infinite_transition	InfiniteTransition	animate_float	A float animated forever (Compose's `InfiniteTransition.animateFloat`): see `animate`.
+doc	transition	Transition	animate_float	A float animation in this transition (Compose's `Transition.animateFloat`): see `animate`.
+doc	animate_as_state		animate_float_as_state	A float animated to `targetValue` each time it changes (Compose's `animateFloatAsState`): along `animationSpec` (a spring by default, of `visibilityThreshold`), from where it is (a new target on the way goes on from there); `finishedListener` told its value when it arrives. Its value as a state: read in drawing or layout, only that runs again as it animates. `label` tells it apart in tools.
+param	label	tells it apart in tools
+param	finishedListener	told its value when it arrives
+doc	transition	Transition	animate_int	An `Int` animation in this transition (Compose's `Transition.animateInt`).
+doc	animate_as_state		animate_int_as_state	An `Int` animated to each new target (Compose's `animateIntAsState`).
+doc	transition	Transition	animate_int_offset	An `IntOffset` animation in this transition (Compose's `Transition.animateIntOffset`).
+doc	animate_as_state		animate_int_offset_as_state	An `IntOffset` animated to each new target (Compose's `animateIntOffsetAsState`).
+doc	transition	Transition	animate_int_size	An `IntSize` animation in this transition (Compose's `Transition.animateIntSize`).
+doc	animate_as_state		animate_int_size_as_state	An `IntSize` animated to each new target (Compose's `animateIntSizeAsState`).
+doc	transition	Transition	animate_offset	An `Offset` animation in this transition (Compose's `Transition.animateOffset`).
+doc	animate_as_state		animate_offset_as_state	An `Offset` animated to each new target (Compose's `animateOffsetAsState`).
+doc	transition	Transition	animate_rect	A `Rect` animation in this transition (Compose's `Transition.animateRect`).
+doc	animate_as_state		animate_rect_as_state	A `Rect` animated to each new target (Compose's `animateRectAsState`).
+doc	transition	Transition	animate_size	A `Size` animation in this transition (Compose's `Transition.animateSize`).
+doc	animate_as_state		animate_size_as_state	A `Size` animated to each new target (Compose's `animateSizeAsState`).
+doc	animatable	Animatable	animate_to	Animates to `targetValue` along `animationSpec` (its default spring unless given), from its value and `initialVelocity` (its velocity unless given), `block` called with it each frame (Compose's animateTo). Done when the animation is: the result says where it ended and why. A running animation is cancelled (its coroutine), this one starting from its value and velocity; cancelled itself, it ends there (no velocity).
+doc	seekable	SeekableTransitionState	animate_to	Animates to `targetState` (its target by default), the rest of the way (Compose's `animateTo`): the fraction along `animationSpec` (none: linearly over the transition's duration). To a new target, an interrupted run's values animate on toward where they were going. Done, its current state is the target.
+doc	suspend	AnimationState	animate_to	Animates this state from its value and velocity to `targetValue` along `animationSpec` (Compose's `AnimationState.animateTo`): `sequentialAnimation` starts it at the last one's last frame (seamless after it), else at the next frame; `block` sees each frame's scope.
+param	block	sees each frame's scope
+doc	transition	DeferredTransitionState	animate_to	Ends the deferred phase: nothing pending, `targetState` the target (another state than the one deferred to goes straight there).
+doc	infinite_transition	InfiniteTransition	animate_value	A value animated from `initialValue` to `targetValue` and again, forever, along `animationSpec` (its repeat mode: from the start each time, or back and forth) as part of this transition (Compose's `InfiniteTransition.animateValue`): new initial or target values restart it (no continuity). A state of it.
+doc	transition	Transition	animate_value	An animation of `T`s in this transition (Compose's `Transition.animateValue`): `targetValueByState` maps a state to its value (composable: it may read states, locals), `transitionSpec` the `Transition.Segment` to its spec (any finite one; a spring by default). Its value starts at the current state's (added while the transition runs, it joins in) and animates toward the target state's; a target value changing while the transition is at rest runs the transition again. Its value as a state.
+doc	animate_as_state		animate_value_as_state	A value of any type animated to each new target through its converter (Compose's `animateValueAsState`): a `visibilityThreshold` given replaces a spring spec's own. Its value as a state.
+doc	animated_content	AnimatedContentScope	animated_visibility_scope	It as the `AnimatedVisibilityScope` it is.
+doc	infinite_transition	InfiniteTransitionAnimationState	animation	What animates it from its initial value to its target.
+doc	transition	DeferredAnimation	animation	The animation it set up, once `animate` did (a state read).
+doc	transition	TransitionAnimationState	animation	What animates it from the current state to the target state: initial and target values, velocity, spec (a state read).
+doc	infinite_transition	InfiniteTransitionAnimationState	animation_spec	The spec of its run.
+doc	transition	TransitionAnimationState	animation_spec	The spec of its current run (a state read): it changes as the target state does.
+doc	infinite_transition	InfiniteTransition	animations	Its animations.
+doc	transition		animations	Its animations.
+doc	transition	Transition	animations	Its animations (Compose's `animations`; a state read).
+doc	easing		arc_easing	The easing as an `Arc<dyn Easing>` (a spec's), shared if it is one already.
+doc	transition	Transition	as_any	Itself as a transition of any state type.
+doc	animatable	Animatable	as_shared_state	Its value as a read-only state that is `Send + Sync` as the value is (Compose's `asState()`, held by what must be `Send + Sync`: a shape drawn by the animated value, say — Compose's shapes read an `Animatable` as they make their outline). Its value is read on the thread the animation runs on, as the animation's own.
+doc	state	AnimationState	as_shared_state	Its value as a read-only state that is `Send + Sync` as the value is (Compose's state of it, held by what must be `Send + Sync`: a shape drawn by it, say), read on the thread the animation runs on.
+doc	animatable	Animatable	as_state	Its value as a read-only state (Compose's asState).
+doc	state	AnimationState	as_state	Its value as a read-only state (it is one in Compose).
+doc	transition	TransitionAnimationState	as_state	Its value as a read-only state.
+doc	spec	KeyframesSpecConfig	at	`value` at `timeStamp` ms (Compose's infix `at`: `0.4f at 75` in a `keyframes { }` block); the keyframe, to give it an easing.
+doc	spec	KeyframesWithSplineSpecConfig	at	`value` at `timeStamp` ms (Compose's infix `at`: `0.4f at 75` in a `keyframesWithSpline { }` block); the keyframe, to give it an easing.
+doc	spec	KeyframesSpecConfig	at_fraction	`value` at `fraction` of the duration (Compose's infix `atFraction`), rounded to a millisecond.
+doc	spec	KeyframesWithSplineSpecConfig	at_fraction	`value` at `fraction` of the duration (Compose's infix `atFraction`), rounded to a millisecond.
+doc	shared_transition	PlaceholderSize	calculate_size	The size of the layout, from the content's lookahead size and its animated size (Compose's `calculateSize`).
+doc	decay		calculate_target_value	Where a fling of `T`s from `initialValue` at `initialVelocity` comes to rest (Compose's calculateTargetValue).
+doc	decay	dyn DecayAnimationSpec<T>	calculate_target_value	Where a fling comes to rest (Compose's calculateTargetValue).
+doc	state	AnimationScope	cancel_animation	Stops the animation: this is its last frame (Compose's cancelAnimation; the animation ends normally, not cancelled).
+doc	animated_content		clip	Whether the content is clipped to the size along the way.
+doc	shared_transition	SharedContentState	clip_path_in_overlay	The path its content is clipped to in the overlay (in the scope), while it is drawn there (Compose's `clipPathInOverlay`): what a nested shared element is clipped to by default.
+doc	easing	CubicBezierEasing	constant	The easing of these control points as a constant (its bounds computed where it is used).
+doc	animated_content	AnimatedContentTransitionScope	content_alignment	The container's alignment of the contents (Compose's `contentAlignment`).
+doc	converter	TwoWayConverter	convert_from_vector	The value of `vector`.
+doc	converter	TwoWayConverter	convert_to_vector	The vector of `value`.
+doc	state	AnimationState	copy	A new state of these, the rest this one's (Compose's `AnimationState.copy`).
+doc	state	AnimationState	copy_float	A new state of these, a float velocity, the rest this one's (Compose's `AnimationState<Float, AnimationVector1D>.copy(value, velocity, …)`).
+doc	vector		copy_from	Copies `source`'s floats (Compose's copyFrom).
+doc	animation		create_animation	A spec on vectors as an animation of vectors (Compose's `VectorizedAnimationSpec.createAnimation`).
+doc	animated_content		create_animation_spec	The spec of a change from `initialSize` to `targetSize`.
+doc	bounds		create_animation_spec	The spec of an animation from `initialBounds` to `targetBounds` (Compose's `createAnimationSpec`).
+doc	transition	Transition	create_child_transition	A child transition (Compose's experimental `Transition.createChildTransition`): its state is `transformToChildState` of this one's (composable), so this transition knows of its animations (it runs until they are done too), and what is below sees a simpler state.
+doc	transition	Transition	create_child_transition_internal	The child transition of `createChildTransition`, of its initial and target states (Compose's published-internal `createChildTransitionInternal`).
+doc	transition	Transition	create_deferred_animation	An animation set up later (Compose's library-restricted `Transition.createDeferredAnimation`): it doesn't animate until `Transition.DeferredAnimation.animate` sets it up; then it animates from the current state to the target (none if the transition has arrived already).
+doc	transition	Transition	create_transition_animation	Compose's published-internal `createTransitionAnimation`: the animation remembered, its initial and target values updated in a scope of its own (Compose's `UpdateInitialAndTargetValues`: the reads of the animation's states there recompose that scope alone), added to the transition while it is composed.
+doc	converter	TwoWayConverter	create_zero_vector_from	The vector of `value`, all zeros (Compose's createZeroVectorFrom).
+doc	seekable	SeekableTransitionState	current_state	The state its transition is in (a state read).
+doc	transition	DeferredTransitionState	current_state	The state it is in (a state read).
+doc	transition	MutableTransitionState	current_state	The state it is in: the initial state until its transition arrives at another (a state read).
+doc	transition	Transition	current_state	The state it is in: its initial state until it finishes, then its target (a state read).
+doc	transition	TransitionState	current_state	The state the transition is in; while a transition runs, the one it started from (Compose's `currentState`).
+doc	spline_decay	AndroidFlingSpline	deceleration	The log of a fling's deceleration at `velocity` against `friction` (Compose's deceleration).
+doc	animated_content		default_content_transform	What an AnimatedContent's change does unless told otherwise (Compose's default `transitionSpec`): the new content fades in and scales up from 0.92 over 220 ms after 90, the old fades out over 90.
+doc	spline_decay		default_decay_animation_spec	The default decay of flings (Compose's deprecated defaultDecayAnimationSpec: rememberSplineBasedDecay of floats).
+doc	animated_content		default_size_animation_spec	The spec of a `SizeTransform`'s changes unless told otherwise (Compose's default `sizeAnimationSpec`): a spring, medium-low stiff, there within a pixel.
+doc	animatable	Animatable	default_spring_spec	The spring it animates with by default: no bounce, medium stiffness, its visibility threshold.
+doc	transition	DeferredTransitionState	defer	Starts the deferred phase toward `targetState` (none pending if it is the target already): the target stays, a running transition goes on to it, the components see the pending state.
+doc	spec		delayed	`animationSpec` started `startDelayNanos` late: the start value and velocity until then (Compose's internal `delayed`, what Transition delays an animation with).
+doc	animation		duration_millis	How long it runs, in ms (Compose's internal durationMillis).
+doc	animation		duration_nanos	How long it runs (`Long.MAX_VALUE`: forever).
+doc	transition		duration_nanos	How long its animation takes.
+doc	spring_simulation		estimate_animation_duration_millis	How long (ms) a spring of that stiffness and damping ratio takes from that displacement and velocity to stay within `delta` of its target (Compose's estimateAnimationDurationMillis, of floats; restricted to its library there): forever (`Long.MAX_VALUE / 1_000_000`) for an undamped one.
+doc	spring_simulation		estimate_animation_duration_millis_f64	The same in doubles (Compose's overload of Doubles).
+doc	spring_simulation		estimate_animation_duration_millis_of_mass	The same of a spring given by its constant, damping coefficient and mass (Compose's overload of those).
+doc	enter_exit		expand_horizontally	Expands across from the width `initialWidth` gives of the full width (Compose's `expandHorizontally`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+default	initialWidth	{ 0 }
+doc	enter_exit		expand_in	Expands from the size `initialSize` gives of the full size (none by default) to the full size (Compose's `expandIn`): its layout grows so, the content held at `expandFrom` in it, clipped to it unless not `clip`.
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+default	initialSize	{ IntSize(0, 0) }
+doc	enter_exit		expand_vertically	Expands down or up from the height `initialHeight` gives of the full height (Compose's `expandVertically`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+default	initialHeight	{ 0 }
+doc	decay		exponential_decay	Compose's `exponentialDecay(frictionMultiplier = 1f, absVelocityThreshold = 0.1f)`.
+doc	enter_exit		fade_in	Fades in from `initialAlpha` (Compose's `fadeIn`) along `animationSpec`.
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow)
+doc	enter_exit		fade_out	Fades out to `targetAlpha` (Compose's `fadeOut`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow)
+doc	state	AnimationState	finished_time_nanos	When its animation finished (`UnspecifiedTime` unless it did).
+doc	spline_decay	FlingCalculator	fling_distance	How far (px) a fling at `velocity` goes, unsigned.
+doc	spline_decay	FlingCalculator	fling_duration	How long (ms) a fling at `velocity` goes.
+doc	spline_decay	FlingCalculator	fling_info	The fling at `velocity`.
+doc	spline_decay	AndroidFlingSpline	fling_position	Where a fling is at `time`, a fraction (0..1) of its duration.
+doc	decay	FloatDecaySpecOf	float_decay_spec	The float decay it runs.
+doc	seekable	SeekableTransitionState	fraction	How far from its current state to its target state it is, of the transition's whole duration (0 when they are the same; a state read).
+doc	transition	Transition	from_any	The transition `any` is, if it is one of `S`s.
+doc	transition	TransitionAnimationState	from_any	The animation `any` is, if it is one of these types.
+doc	decay		generate_decay_animation_spec	A float decay as a decay of any type (Compose's `FloatDecayAnimationSpec.generateDecayAnimationSpec()`).
+doc	vector		get	The float at `index` (0 past its size).
+doc	shared_transition		get_clip_path	The path the shared element of `sharedContentState` is clipped to in the overlay, its `bounds` (in the scope) where they are now; none for no clip (Compose's `getClipPath`).
+doc	float_spec		get_duration_nanos	How long it takes.
+doc	vectorized		get_duration_nanos	How long it takes.
+doc	float_spec		get_end_velocity	The velocity at its end.
+doc	vectorized		get_end_velocity	The velocity at its end.
+doc	decay		get_target_value	Where it comes to rest.
+doc	float_spec		get_value_from_nanos	The value `playTimeNanos` into it.
+doc	vectorized		get_value_from_nanos	The value `playTimeNanos` into it.
+doc	animation		get_velocity_from_nanos	Its velocity at a play time as a value (Compose's getVelocityFromNanos).
+doc	float_spec		get_velocity_from_nanos	The velocity `playTimeNanos` into it.
+doc	vectorized		get_velocity_from_nanos	The velocity `playTimeNanos` into it.
+doc	transition		has_initial_value_animations	Whether a seekable transition animates the initial values of it or of a child (Compose's internal `hasInitialValueAnimations`).
+doc	transition	Transition	has_initial_value_animations	Whether a seekable transition animates the initial values of an animation of it or of a child (Compose's `hasInitialValueAnimations`, internal-animation API).
+doc	spec		infinite_repeatable	Compose's `infiniteRepeatable(animation, repeatMode = RepeatMode.Restart, initialStartOffset = StartOffset(0))`.
+doc	animated_content	ContentTransform	initial_content_exit	How the old content goes.
+doc	deferred_enter_exit	MutableContentTransform	initial_content_transform	The block of the content leaving (Compose's `initialContentTransform`).
+doc	animated_content	AnimatedContentTransitionScope	initial_state	The state the change goes from.
+doc	transition	Segment	initial_state	The state the transition starts from.
+doc	animation	TargetBasedAnimation	initial_value	Where it starts.
+doc	animation	TargetBasedAnimation	initial_velocity_vector	Its start velocity.
+doc	transition		into_any_rc	Itself as `Any`, to downcast.
+doc	shared_transition		is_enabled	Whether the shared element of `state` takes part in the transition now (Compose's member extension property `SharedTransitionScope.SharedContentState.isEnabled`; true by default): a disabled one is as if not shared.
+doc	state	AnimationState	is_finished	Whether its last animation finished (Compose's `isFinished`).
+doc	animation		is_finished_from_nanos	Whether it has ended at that play time.
+doc	deferred_target	DeferredTargetAnimation	is_idle	Whether it rests at the last target given (Compose's `isIdle`): that target is its animation's, and it isn't running.
+doc	transition	MutableTransitionState	is_idle	Whether its transition has finished (Compose's `isIdle`): at its target, not running. Setting another target makes it not idle at once.
+doc	animation		is_infinite	Whether it never ends.
+doc	vectorized		is_infinite	Whether it never ends (infiniteRepeatable's).
+doc	shared_transition	SharedContentState	is_match_found	Whether another shared element of its key is found for its transition (Compose's `isMatchFound`): known as soon as it can be, a deferred match too, so animations set up in composition can read it.
+doc	animatable	Animatable	is_running	Whether an animation runs (a state read).
+doc	state	AnimationScope	is_running	Whether it runs (a state read).
+doc	state	AnimationState	is_running	Whether an animation runs on it.
+doc	transition		is_running	Whether any of its animations runs.
+doc	transition	Transition	is_running	Whether any of its animations runs (a state read).
+doc	transition		is_seeking	Whether it is seeked (tools').
+doc	transition	Transition	is_seeking	Whether tools seek it (Compose's library-restricted `isSeeking`; a state read).
+doc	shared_transition	SharedTransitionScope	is_transition_active	Whether a shared transition is active: a matched shared element of the scope animating (Compose's `isTransitionActive`; a state read).
+doc	animated_content	AnimatedContentTransitionScope	is_transitioning_to	Whether the change goes from `state` to `targetState` (Compose's infix `S.isTransitioningTo(targetState)` of the segment).
+doc	transition	Segment	is_transitioning_to	Whether `state` is its initial state and `targetState` its target (Compose's `S.isTransitioningTo(targetState)`, infix: `false isTransitioningTo true`).
+doc	shared_transition	SharedContentState	key	Its key: the shared elements of one key in a scope match (Compose's `key`).
+doc	spec		keyframes	Compose's `keyframes { durationMillis = 375; 0.4f at 75 using FastOutSlowInEasing }`: `keyframes(|k| { k.durationMillis = 375; k.at(0.4, 75).using(FastOutSlowInEasing); })`.
+doc	spec		keyframes_with_spline	Compose's `keyframesWithSpline { … }`.
+doc	spec		keyframes_with_spline_periodic	Compose's `keyframesWithSpline(periodicBias) { … }`: the ends' slopes made one, weighted between the last stretch's (0) and the first's (1).
+doc	animatable	Animatable	label	Its label (tools show it).
+doc	infinite_transition		label	Its label (tools show it).
+doc	infinite_transition	InfiniteTransition	label	Its label (tools show it).
+doc	transition		label	Its label (tools show it).
+doc	transition	DeferredAnimation	label	Its label (tools show it).
+doc	transition	Transition	label	Its label (tools show it; a child's is its parent's and its own).
+doc	transition	TransitionAnimationState	label	Its label (tools show it).
+doc	state	AnimationState	last_frame_time_nanos	When its last frame was (`AnimationConstants.UnspecifiedTime` before its first).
+doc	animatable	Animatable	lower_bound	Its lower bound, if any.
+doc	mutator	MutatorMutex	mutate	Runs `block` as the mutation of `priority` (Compose's mutate): the running one is cancelled if its priority is no higher, else this one is (its coroutine cancelled: `block` never runs); `block` runs once the old one has let go. Its value when it completes.
+param	block	runs once the old one has let go
+doc	mutator	MutatorMutex	mutate_with	`mutate` with a receiver for `block` (Compose's mutateWith).
+doc	animatable	Animatable	new	Compose's `Animatable(initialValue, typeConverter, visibilityThreshold = null, label = "Animatable")`: a default spring stops within `visibilityThreshold` of its target (`null`: the converter's floats at 0.01).
+doc	animation	DecayAnimation	new	From `initialValue` at `initialVelocityVector` along `animationSpec` (Compose's constructor).
+doc	animation	TargetBasedAnimation	new	From `initialValue` to `targetValue` along `animationSpec`, from `initialVelocityVector` (`null`: still) (Compose's constructor of an `AnimationSpec`).
+doc	converter	TwoWayConverter	new	A converter of two functions (what can be a `const`: the converters below).
+doc	decay	FloatExponentialDecaySpec	new	Compose's `FloatExponentialDecaySpec(frictionMultiplier = 1f, absVelocityThreshold = 0.1f)` (a threshold of at least 1e-7, a multiplier of at least 1e-4).
+doc	deferred_target	DeferredTargetAnimation	new	An animation of values `vectorConverter` converts (Compose's `DeferredTargetAnimation(vectorConverter)`): `DeferredTargetAnimation.new(Size.VectorConverter)`.
+doc	seekable	SeekableTransitionState	new	A state at `initialState`.
+doc	spec	StartOffset	new	An offset of `offsetMillis`, a delay or a fast-forward.
+doc	spline_decay	SplineBasedFloatDecayAnimationSpec	new	The fling of a screen of `density`.
+doc	state	AnimationState	new	Compose's `AnimationState(typeConverter, initialValue, initialVelocityVector = null, lastFrameTimeNanos = UnspecifiedTime, finishedTimeNanos = UnspecifiedTime, isRunning = false)` (a velocity of `null`: still).
+doc	transition	DeferredTransitionState	new	A state whose current and target states are `initialState`, nothing pending.
+doc	transition	MutableTransitionState	new	A state whose current and target states are `initialState`.
+doc	transition	Segment	new	A segment from `initialState` to `targetState`.
+doc	vectorized	VectorizedFloatAnimationSpec	new	The same float spec on each float.
+doc	vectorized	VectorizedKeyframesSpec	new	Keyframes of `vector to easing` at times in ms (Compose's public constructor; straight lines).
+doc	vectorized	VectorizedRepeatableSpec	new	Fewer than one iteration panics, as Compose's throws.
+doc	vectorized	VectorizedSpringSpec	new	A spring of that damping ratio and stiffness, each dimension with its own visibility threshold (`null`: floats' 0.01).
+doc	vector		new_instance	A vector of its kind, all zeros (Compose's newInstance).
+doc	spec	KeyframesWithSplineSpec	new_periodic	With a periodic bias.
+doc	state	AnimationState	of	A still state of `initialValue` (the rest of Compose's constructor's defaults).
+doc	animation	DecayAnimation	of_vectorized	Along a decay on vectors already (Compose's primary constructor).
+doc	animation	TargetBasedAnimation	of_vectorized	Along a spec on vectors already (Compose's internal constructor).
+doc	spec	StartOffset	offset_millis	How long the offset is.
+doc	spec	StartOffset	offset_type	A delay or a fast-forward (a zero offset is a delay).
+doc	shared_transition	SharedContentState	parent_shared_content_state	The state of the shared element its own is in, if any (Compose's `parentSharedContentState`).
+doc	transition	Transition	parent_transition	The transition this one is a child of (Compose's library-restricted `parentTransition`).
+doc	animatable	Animatable	peek	Its value without subscribing the reader.
+doc	state	AnimationState	peek	Its value without subscribing.
+doc	deferred_target	DeferredTargetAnimation	pending_target	The target of the last `updateTarget` (Compose's `pendingTarget`), none before the first. Read in composition, layout or drawing, it is observed.
+doc	transition	DeferredTransitionState	pending_target_state	Where its transition will go once the deferred phase ends: set by `defer`, none after `animateTo` (a state read).
+doc	transition	Transition	pending_target_state	The state a deferred update waits to animate to (Compose's experimental `pendingTargetState`): none unless one is in progress (a state read).
+doc	shared_transition		permit_transform_during_deferred_transition	Whether a deferred transition's manual phase (a predictive back's) transforms it with its content (Compose's experimental `permitTransformDuringDeferredTransition`; true by default).
+doc	transition		play_time_nanos	Its play time.
+doc	transition	Transition	play_time_nanos	Its play time: from 0 at its start until its animations are done; a child's is its parent's (Compose's library-restricted `playTimeNanos`; a state read).
+doc	enter_exit	EnterTransition	plus	`self` with `enter`'s parts over its own (Compose's `plus`, Rust's `+`).
+doc	enter_exit	ExitTransition	plus	`self` with `exit`'s parts over its own (Compose's `plus`, Rust's `+`): held if either holds.
+doc	spline_decay	FlingInfo	position	How far it has gone at `time` ms.
+doc	shared_transition	SharedContentState	prepare_transition_with_initial_velocity	Starts its transition with a velocity (a fling's), which dies down along the bounds animation's spring (Compose's `prepareTransitionWithInitialVelocity`): call it just before the change that starts it. Nothing if it isn't enabled.
+doc	infinite_transition		remember_infinite_transition	An `InfiniteTransition` (Compose's `rememberInfiniteTransition(label)`): its animations (`animateFloat`, `animateColor`, `animate`) start as they enter the composition and run until they leave it.
+doc	shared_transition	SharedTransitionScope	remember_shared_content_state	The shared content state of `key`, remembered where it is called (made again for another key), taking `config` (Compose's `rememberSharedContentState(key)` and `rememberSharedContentState(key, config)`). Composable.
+default	config	SharedTransitionDefaults.SharedContentConfig
+doc	spline_decay		remember_spline_based_decay	Android's fling for this screen's density (Compose's rememberSplineBasedDecay: the host's `LocalDensity`), kept while the density stays.
+doc	transition		remember_deferred_transition	A `DeferredTransition` of `transitionState` (Compose's experimental `rememberTransition(transitionState: DeferredTransitionState<T>, label)`): see `rememberTransition`.
+doc	transition		remember_transition	A `Transition` of `transitionState` (Compose's `rememberTransition(transitionState, label)`), put in its current state: it animates toward the state's target as it changes (a `MutableTransitionState`'s, a `DeferredTransitionState`'s), or as a `SeekableTransitionState` seeks or animates it. Remember the state: a new one makes a new transition (snapping to it). (A deferred one's `DeferredTransition`: `rememberTransition`.)
+doc	shared_transition	SharedTransitionScope	render_in_shared_transition_scope_overlay	`modifier` drawn in the scope's overlay while `renderInOverlay` (by default while a transition is active), at `zIndexInOverlay` among the shared elements there (Compose's `Modifier.renderInSharedTransitionScopeOverlay`): over the moving shared elements of a lower z index and under those of a higher one (shared elements are at 0 by default), where it is; drawn where it is otherwise, never in both.
+default	renderInOverlay	{ isTransitionActive }
+doc	spec		repeatable	Compose's `repeatable(iterations, animation, repeatMode = RepeatMode.Restart, initialStartOffset = StartOffset(0))`: fewer than one iteration panics where it is used, as Compose's throws then.
+doc	vector		reset	Sets every float to 0.
+doc	enter_exit		scale_in	Scales in from `initialScale` about `transformOrigin` (Compose's `scaleIn`): a graphics layer's scale, the layout's size as it is.
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow)
+doc	enter_exit		scale_out	Scales out to `targetScale` about `transformOrigin` (Compose's `scaleOut`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow)
+doc	shared_transition	ResizeMode	scale_to_bounds	Laid out at its lookahead size and scaled into the bounds by `contentScale`, placed by `alignment` (Compose's `SharedTransitionScope.ResizeMode.scaleToBounds`; Kotlin's defaults are `ContentScale.FillWidth`, `Alignment.Center`).
+doc	seekable	SeekableTransitionState	seek_to	Seeks toward `targetState` (its target by default), `fraction` of the way (Compose's `seekTo`): to its target already, it stops the running animation and puts the fraction there; to another, its current state becomes its former target, and the values it had animate on toward it meanwhile. Done once those initial values arrived and the fraction is reached. A fraction outside 0..1 panics (Kotlin's IllegalArgumentException).
+doc	transition	Transition	segment	Its initial and target states now (a state read).
+doc	vector		set	Sets the float at `index` (nothing past its size).
+doc	animation	TargetBasedAnimation	set_initial_value	Changes its start (Compose's internal `mutableInitialValue`).
+doc	transition	Transition	set_play_time_nanos	Sets its play time (a root's; a child's follows its parent's).
+doc	transition	Transition	set_playtime_after_initial_and_target_state_established	Puts it at `playTimeNanos` between `initialState` and `targetState`, its animations and seeking children there too (Compose's tools-only `setPlaytimeAfterInitialAndTargetStateEstablished`, `seek` from Java): from then on it doesn't run on its own. New states take a composition before the animations follow.
+doc	animated_content	ContentTransform	set_target_content_z_index	Sets it (Compose's `var targetContentZIndex`).
+doc	transition	MutableTransitionState	set_target_state	Sets where its transition goes: the transition made of it animates there.
+doc	animation	TargetBasedAnimation	set_target_value	Changes its target (Compose's internal `mutableTargetValue`): its duration and end velocity found again.
+doc	shared_transition	SharedTransitionScope	shared_bounds	`modifier` shared bounds of `sharedContentState`'s key (Compose's `Modifier.sharedBounds`): as `sharedElement`, but both contents are drawn in the moving bounds, the going one by `exit` and the coming one by `enter` (faded by default), each resized by `resizeMode` (scaled into them from its lookahead size by default). Composable.
+default	boundsTransform	SharedTransitionDefaults.BoundsTransform
+default	resizeMode	scaleToBounds(ContentScale.FillWidth, Center)
+default	placeholderSize	ContentSize
+default	clipInOverlayDuringTransition	ParentClip
+doc	shared_transition	SharedTransitionScope	shared_element	`modifier` a shared element of `sharedContentState`'s key (Compose's `Modifier.sharedElement`): while another of the key in content going (or coming) by `animatedVisibilityScope`'s transition matches it, the one becoming visible moves (and resizes: measured at the bounds) from the other's bounds to its own along the spec `boundsTransform` gives, drawn in the overlay by `renderInOverlayDuringTransition` at `zIndexInOverlay`, clipped by `clipInOverlayDuringTransition` (its parent shared element's clip by default); the one going isn't drawn. Its layout's size in its parent meanwhile is `placeholderSize`'s. Composable.
+default	boundsTransform	SharedTransitionDefaults.BoundsTransform
+default	placeholderSize	ContentSize
+default	clipInOverlayDuringTransition	ParentClip
+doc	shared_transition	SharedTransitionScope	shared_element_with_caller_managed_visibility	`modifier` a shared element whose visibility the caller manages (Compose's `Modifier.sharedElementWithCallerManagedVisibility`): `visible` says whether it is the one becoming visible — the shared elements of a key not shown at once by AnimatedVisibility/AnimatedContent. Otherwise as `sharedElement`. Composable.
+default	boundsTransform	SharedTransitionDefaults.BoundsTransform
+default	placeholderSize	ContentSize
+default	clipInOverlayDuringTransition	ParentClip
+doc	shared_transition		should_keep_enabled_for_ongoing_animation	Whether it stays enabled while its animation runs, once `isEnabled` says no (Compose's `shouldKeepEnabledForOngoingAnimation`; true by default).
+doc	enter_exit		shrink_horizontally	Shrinks across to the width `targetWidth` gives of the full width (Compose's `shrinkHorizontally`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+default	targetWidth	{ 0 }
+doc	enter_exit		shrink_out	Shrinks from the full size to the size `targetSize` gives of it (none by default; Compose's `shrinkOut`): its layout shrinks so, the content held at `shrinkTowards`, clipped unless not `clip`.
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+default	targetSize	{ IntSize(0, 0) }
+doc	enter_exit		shrink_vertically	Shrinks up or down to the height `targetHeight` gives of the full height (Compose's `shrinkVertically`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+default	targetHeight	{ 0 }
+doc	vector		size	How many floats.
+doc	animated_content	ContentTransform	size_transform	How the container's size animates (none: it doesn't).
+doc	shared_transition	SharedTransitionScope	skip_to_lookahead_position	`modifier` placed at its lookahead position while `enabled` (by default while a transition is active) (Compose's `Modifier.skipToLookaheadPosition`): where it is going in the scope at once, whatever its parent's placement along the way.
+default	enabled	{ isTransitionActive }
+doc	shared_transition	SharedTransitionScope	skip_to_lookahead_size	`modifier` laid out at its lookahead size while `enabled` (by default while a transition is active) (Compose's `Modifier.skipToLookaheadSize`): measured at its lookahead constraints along the approach, so what is in it is laid out as it will be while its parent's size animates (text that doesn't reflow on the way).
+default	enabled	{ isTransitionActive }
+doc	enter_exit		slide_in	Slides in from the offset `initialOffset` gives of the content's full size (Compose's `slideIn`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+doc	enter_exit		slide_in_horizontally	Slides in across from the x offset `initialOffsetX` gives of the full width (half of it to the left by default; Compose's `slideInHorizontally`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+default	initialOffsetX	{ -it / 2 }
+doc	enter_exit		slide_in_vertically	Slides in down or up from the y offset `initialOffsetY` gives of the full height (half of it up by default; Compose's `slideInVertically`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+default	initialOffsetY	{ -it / 2 }
+doc	animated_content	AnimatedContentTransitionScope	slide_into_container	The new content sliding into the container toward `towards` (Compose's `slideIntoContainer`): from where it is just out of the container (the slide's whole length, which `initialOffset` may change), as the container is now (during a size animation, its size then) and its alignment place it.
+default	animationSpec	spring(visibilityThreshold = IntOffset.VisibilityThreshold)
+default	initialOffset	{ it }
+doc	enter_exit		slide_out	Slides out to the offset `targetOffset` gives of the content's full size (Compose's `slideOut`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+doc	enter_exit		slide_out_horizontally	Slides out across to the x offset `targetOffsetX` gives of the full width (Compose's `slideOutHorizontally`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+default	targetOffsetX	{ -it / 2 }
+doc	animated_content	AnimatedContentTransitionScope	slide_out_of_container	The old content sliding out of the container toward `towards` (Compose's `slideOutOfContainer`): to where it is just out of it (`targetOffset` may change that), as the new content's size and the alignment place it.
+default	animationSpec	spring(visibilityThreshold = IntOffset.VisibilityThreshold)
+default	targetOffset	{ it }
+doc	enter_exit		slide_out_vertically	Slides out down or up to the y offset `targetOffsetY` gives of the full height (Compose's `slideOutVertically`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+default	targetOffsetY	{ -it / 2 }
+doc	spec		snap	Compose's `snap(delayMillis = 0)`.
+doc	animatable	Animatable	snap_to	Sets its value at once (within its bounds), the running animation cancelled (Compose's snapTo).
+doc	seekable	SeekableTransitionState	snap_to	Puts it at `targetState`, current and target, every value there at once, no animation left (Compose's `snapTo`): unlike `seekTo`, no further seeking toward it. A state other than the current and target ones waits for the composition to set its values up.
+doc	spline_decay		spline_based_decay	Android's fling as a decay of any type, for a screen of `density` (Compose's `splineBasedDecay(density)`).
+doc	spec		spring	Compose's `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium, visibilityThreshold = null)`.
+doc	state	AnimationScope	start_time_nanos	When it started.
+doc	animatable	Animatable	stop	Stops the running animation where it is (Compose's stop): cancelled, its velocity gone.
+doc	animated_content	ContentTransform	target_content_enter	How the new content comes in.
+doc	deferred_enter_exit	MutableContentTransform	target_content_transform	The block of the content coming in (Compose's `targetContentTransform`).
+doc	animated_content	ContentTransform	target_content_z_index	The new content's z-index against the old (a state).
+doc	animated_content	AnimatedContentTransitionScope	target_state	The state the change goes to.
+doc	seekable	SeekableTransitionState	target_state	Where its transition goes (a state read).
+doc	transition	DeferredTransitionState	target_state	Where its transition goes (a state read).
+doc	transition	MutableTransitionState	target_state	Where its transition goes (a state read).
+doc	transition	Segment	target_state	The state the transition ends on.
+doc	transition	Transition	target_state	Where it goes: what its animations read their targets from (a state read).
+doc	transition	TransitionState	target_state	The state the transition goes to; the current one when none runs (Compose's `targetState`).
+doc	animatable	Animatable	target_value	Where the running animation is headed, or its value (a state read).
+doc	animation		target_value	Where it ends.
+doc	state	AnimationScope	target_value	Where it is headed.
+doc	state	AnimationScope	to_animation_state	Its state now as an `AnimationState` (Compose's toAnimationState).
+doc	enter_exit	EnterTransition	together_with	The content transform of this enter and `exit` (Compose's infix `togetherWith`): for AnimatedContent, this for the content coming in, `exit` for the one leaving.
+doc	transition		total_duration_nanos	How long its animations and child transitions take.
+doc	transition	Transition	total_duration_nanos	How long its animations and child transitions take (Compose's `totalDurationNanos`, a derived state): it changes as animations are added, best read after they are set up.
+doc	easing		transform	The fraction of the way at `fraction` of the time.
+doc	animated_visibility	AnimatedVisibilityScope	transition	The content's own transition (Compose's `transition`): PreEnter → Visible as it comes in, Visible → PostExit as it goes; animate values of the content along it (`transition.animateFloat(…)`, …).
+doc	transition	DeferredTransition	transition	It as the transition it is.
+doc	transition		transitions	Its child transitions.
+doc	transition	Transition	transitions	Its child transitions (Compose's `transitions`; a state read).
+doc	mutator	MutatorMutex	try_mutate	Runs `block` now if no mutation holds the lock (Compose's tryMutate): whether it ran. It cancels nothing, and a mutation started meanwhile is not cancelled by it.
+doc	spec		tween	Compose's `tween(durationMillis = 300, delayMillis = 0, easing = FastOutSlowInEasing)`.
+doc	enter_exit		unveil_in	Unveils: a veil of `initialColor` drawn over it fades to transparent (Compose's experimental `unveilIn`); with `matchParentSize`, the veil covers the content's parent.
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow)
+default	initialColor	Color.Black.copy(alpha = 0.5f)
+doc	deferred_enter_exit	MutableTransform	update	Sets the block run while the transition defers (Compose's `update`): it sets the content's transform through the `MutableTransformScope`, given the content's full size.
+doc	animatable	Animatable	update_bounds	Sets its bounds (Compose's updateBounds; `null`: unbounded that way; each by default as it is): a lower one above the upper one in any dimension panics. With no animation running, its value is moved within them.
+doc	deferred_target	DeferredTargetAnimation	update_target	Sets the animation up at `target` the first time; after, animates it to `target` along `animationSpec` in `coroutineScope` when that isn't its target already (a new one taking over from where it is). Its value now (Compose's `updateTarget`).
+doc	transition		update_transition	A `Transition` targeted at `targetState` (Compose's `updateTransition(targetState, label)`): when the target changes, its animations run toward the new state's values. `label` tells it apart in tools.
+param	label	tells it apart in tools
+doc	transition		update_transition_of_state	Compose's deprecated `updateTransition(transitionState: MutableTransitionState<T>, label)`: `rememberTransition`.
+doc	animatable	Animatable	upper_bound	Its upper bound, if any.
+doc	animated_content	AnimatedContentTransitionScope	using	`contentTransform` with the container's size animating by `sizeTransform` (none: not animating; Compose's infix `ContentTransform.using(sizeTransform)`).
+doc	spec	KeyframeEntity	using	The easing from this keyframe to the next (Compose's infix `using`): `config.at(0.4, 75).using(FastOutSlowInEasing)`.
+doc	spec	KeyframeEntity	using_arc_mode	How the stretch from this keyframe to the next arcs, for 2D values (Compose's infix `using(arcMode)`).
+doc	animatable	Animatable	value	Its value (a state read).
+doc	infinite_transition	InfiniteTransitionAnimationState	value	Its value (a state read).
+doc	state	AnimationScope	value	Its value at this frame (a state read).
+doc	state	AnimationState	value	Its value (a state read: it subscribes the composable reading it).
+doc	transition	TransitionAnimationState	value	Its value (a state read).
+doc	decay		vectorize	The decay on `typeConverter`'s vectors (Compose's vectorize).
+doc	decay	dyn DecayAnimationSpec<T>	vectorize	The decay on `typeConverter`'s vectors (Compose's vectorize).
+doc	spec		vectorize	The spec on `converter`'s vectors (Compose's vectorize).
+doc	spec	dyn AnimationSpec<T>	vectorize	The spec on `converter`'s vectors (Compose's vectorize).
+doc	spec	dyn DurationBasedAnimationSpec<T>	vectorize	The spec on `converter`'s vectors (Compose's vectorize of a duration-based spec).
+doc	spec	dyn FiniteAnimationSpec<T>	vectorize	The spec on `converter`'s vectors (Compose's vectorize of a finite spec).
+doc	enter_exit		veil_out	Veils: a veil drawn over it goes from transparent to `targetColor` (Compose's experimental `veilOut`).
+default	animationSpec	spring(stiffness = Spring.StiffnessMediumLow)
+default	targetColor	Color.Black.copy(alpha = 0.5f)
+doc	animatable	Animatable	velocity	Its velocity as a value.
+doc	spline_decay	FlingInfo	velocity	How fast it goes at `time` ms (px per s).
+doc	state	AnimationScope	velocity	Its velocity at this frame, as a value.
+doc	state	AnimationState	velocity	Its velocity as a value.
+doc	animatable	Animatable	velocity_vector	Its velocity as a vector (0 when no animation runs).
+doc	state	AnimationState	velocity_vector	Its velocity as a vector.
+doc	animatable	Animatable	visibility_threshold	The threshold it was made with.
+doc	converter		visibility_threshold_of	The visibility threshold of a converter's values, one float for each of its vector's (Compose's internal VisibilityThresholdMap: Int, IntSize, IntOffset 1; Float 0.01; Rect, Size, Offset 1 px; Dp, DpOffset 0.4 dp), if it is one of these converters.
+doc	enter_exit	EnterTransition	with	Compose's deprecated infix `with`: `togetherWith`.
+doc	spec	KeyframeEntity	with	The easing from this keyframe (Compose's deprecated infix `with`, `using` now).
+doc	suspend		with_infinite_animation_frame_millis	The same in milliseconds (Compose's withInfiniteAnimationFrameMillis).
+doc	suspend		with_infinite_animation_frame_nanos	A frame of an infinite animation (Compose's withInfiniteAnimationFrameNanos): through the coroutine context's `InfiniteAnimationPolicy` if it has one (a test's cancels infinite animations while its clock advances on its own), else a plain frame.
+doc	animation	DecayAnimation	with_velocity	The same with the velocity as a value.
+doc	animation	TargetBasedAnimation	with_velocity	The same with the start velocity as a value (Compose's `TargetBasedAnimation(animationSpec, typeConverter, initialValue, targetValue, initialVelocity)`).
+doc	state	AnimationState	with_velocity	A state moving at `initialVelocity`, a value (Compose's `AnimationState(typeConverter, initialValue, initialVelocity: T, …)`).
+type	animatable	Animatable	A value that animates (Compose's Animatable): `animateTo` a target along a spec, `animateDecay` from a velocity, `snapTo` a value, `stop`; one at a time, a new one cancelling the running one (that one's coroutine is cancelled where it awaits it, as Compose's throws CancellationException there), starting from its value and velocity. Optional bounds stop an animation where they are hit. Its value, `isRunning` and `targetValue` are states: a composable reading them recomposes as it animates. Clones are the same Animatable; `remember` one: `remember({ Animatable(0.0) })`.
+type	animatable	AnimatableArgs	What `Animatable` is given: Kotlin's arguments, one as itself, several as a tuple.
+type	animatable	AnimationEndReason	Why an animation ended (Compose's AnimationEndReason): it reached its target or rested, or it hit a bound.
+type	animatable	AnimationResult	How an animation of an Animatable ended (Compose's AnimationResult): where and how fast (its end state), and why.
+type	animated_content	AnimatedContentScope	What an AnimatedContent's content is given (Compose's AnimatedContentScope): its `AnimatedVisibilityScope` (it derefs to it: its transition, `animateEnterExit`). Clones are the same scope.
+type	animated_content	AnimatedContentTransitionScope	Where an AnimatedContent's change is picked (Compose's AnimatedContentTransitionScope, a `Transition.Segment`): the states it goes from and to (`initialState`, `targetState`, `isTransitioningTo`), `using` a `SizeTransform`, the container's alignment, transitions sliding into and out of the container. Clones are the same scope.
+type	animated_content	ContentKey	A content's key: what tells contents apart (Compose's `contentKey: (targetState: S) -> Any?`); none: the state itself (Kotlin's default `{ it }`).
+type	animated_content	ContentTransform	What a change of an AnimatedContent does (Compose's ContentTransform): the new content comes in by `targetContentEnter`, the old goes by `initialContentExit`; the new is drawn at `targetContentZIndex` against the old (0: over it, as the newer); the container's size animates by `sizeTransform` (none: it is as big as the contents shown). Clones are the same transform.
+type	animated_content	SizeTransform	How the container's size animates from the old content's to the new one's (Compose's SizeTransform): whether the content is clipped to the size along the way, and the spec of each change (of its initial and target sizes).
+type	animated_content	SlideDirection	A way content slides into or out of its container (Compose's `AnimatedContentTransitionScope.SlideDirection`): toward the left, the right, up, down, the start or the end (the last two by the layout direction).
+type	animated_visibility	AnimatedVisibilityScope	What an `AnimatedVisibility`'s content is given (Compose's AnimatedVisibilityScope): its own transition, of `EnterExitState`s, and `animateEnterExit` for children coming in and going their own ways. Clones are the same scope.
+type	animation	Animation	An animation from its start to its end, asked for its value and velocity at a play time (Compose's Animation): stateless, what `AnimationState`s and `Animatable`s run frame by frame.
+type	animation	DecayAnimation	A fling from a start at a velocity, slowing down along a decay (Compose's DecayAnimation): its target is where it comes to rest; its end velocity is kept within the decay's threshold.
+type	animation	TargetBasedAnimation	From a start to a target along a spec, with a start velocity (Compose's TargetBasedAnimation). Its start and target can be changed (what Transition does); it caches its duration and end velocity until then.
+type	bounds	BoundsTransform	What spec an animation of bounds goes along, given where it starts and where it is going (Compose's fun interface `BoundsTransform`): `animateBounds` (and shared elements) ask it as each animation starts. A closure `|initial, target| spec` is one; `BoundsTransform``(…)` makes one of a closure as Kotlin's SAM constructor does.
+type	color	ColorVectorConverter	The converter of colors (Compose's `Color.VectorConverter`: `Color.VectorConverter(colorSpace)` here, with this trait in scope): a color as (alpha, L, a, b) in Oklab, back into `colorSpace`, each kept within Oklab's range (L and alpha within 0..1, a and b within -0.5..0.5) so a spring's overshoot stays a color.
+type	content_size	SizeAnimationFinishedListener	What `animateContentSize` tells when an animation of its size ends (Compose's `finishedListener`): the size it started from (where it was when interrupted, if it was) and the one it reached.
+type	converter	TwoWayConverter	Turns a value into an animation vector and back (Compose's TwoWayConverter). Two are equal when they are the same converter (a clone of it, or one of the same functions), as Compose compares its objects.
+type	converter	VectorConverter	The converter of a type (Compose's `Float.VectorConverter`, `Offset.VectorConverter`, …: `VectorConverter` here, with this trait in scope).
+type	converter	VisibilityThreshold	How close to its target an animation of a type is close enough to be there (Compose's `Offset.VisibilityThreshold`, …: `Offset.VisibilityThreshold` here, with this trait in scope).
+type	decay	DecayAnimationSpec	A decay of any type (Compose's DecayAnimationSpec): it becomes one on a converter's vectors. Shared as `Arc<dyn DecayAnimationSpec<T>>`.\n\nImplementing one: give the four `vectorize_decay_*d` (one per vector size) and `asAny`.
+type	decay	FloatDecayAnimationSpec	A decay of one float (Compose's FloatDecayAnimationSpec): from a value and a velocity, where it is and how fast it goes over time, how long until it is slower than `absVelocityThreshold`, and where it comes to rest.
+type	decay	FloatDecaySpecOf	A float decay on each of a vector's floats, for any type (Compose's internal DecayAnimationSpecImpl and its VectorizedFloatDecaySpec): what `generateDecayAnimationSpec` makes.
+type	decay	FloatDecayTarget	Where a float's fling comes to rest (Compose's `DecayAnimationSpec<Float>.calculateTargetValue(initialValue, initialVelocity)`).
+type	decay	FloatExponentialDecaySpec	The velocity falls off exponentially, `e^(-4.2 · frictionMultiplier · t)` (Compose's FloatExponentialDecaySpec); it ends once slower than `absVelocityThreshold`.
+type	decay	VectorizedDecayAnimationSpec	A decay on vectors (Compose's VectorizedDecayAnimationSpec).
+type	deferred_enter_exit	MutableContentTransform	What a `DeferredAnimatedContent`'s deferred phase does to its two contents by hand (Compose's experimental MutableContentTransform): the content leaving (`initialContentTransform`) and the one coming in (`targetContentTransform`). Made by `MutableContentTransform`.
+type	deferred_enter_exit	MutableTransform	What a deferred phase does to one content by hand (Compose's experimental MutableTransform): its block (set by `update`) runs as the content is laid out while the transition defers; `veilMatchParentSize` says whether a veil it sets covers the content's parent; `offsetVelocityProvider` gives the velocity of the offset handed over (else it is tracked from the offsets the block set). Clones are the same transform.
+type	deferred_enter_exit	MutableTransformBlock	A `MutableTransform`'s block: it sets the content's transform through the scope, given the content's full size.
+type	deferred_enter_exit	MutableTransformScope	What a `MutableTransform`'s block sets on its content (Compose's experimental TransformScope, another name here: foundation's gesture `TransformScope` holds it in the prelude): its alpha, scale, transform origin, offset and veil color, each combined with what the transition animates (alpha and scale multiplied, the offset added, the transform origin and the veil replacing). What the block doesn't set stays the transition's.
+type	deferred_target	DeferredTargetAnimation	An animation to a target known later (Compose's DeferredTargetAnimation): each `updateTarget` — from a measure, a placement, an approach node — sets the animation up the first time (at the target, as it is) and animates to a new target after, in the given scope, giving the value now. Clones are the same animation; `remember` one, or keep it in a node.
+type	easing	CubicBezierEasing	A cubic Bézier from (0, 0) to (1, 1) with control points (a, b) and (c, d), as CSS's cubic-bezier() (Compose's CubicBezierEasing): the fraction of the time is the curve's x, solved for its parameter, whose y is the fraction of the way. Equal to another by its parameters.
+type	easing	EaseInBounce	Bouncing at the start (easeInBounce).
+type	easing	EaseInElastic	An elastic start (easings.net's easeInElastic).
+type	easing	EaseInOutBounce	Bouncing both ways (easeInOutBounce).
+type	easing	EaseInOutElastic	Elastic both ways (easeInOutElastic).
+type	easing	EaseOutBounce	Bouncing at the end (easeOutBounce).
+type	easing	EaseOutElastic	An elastic end (easeOutElastic).
+type	easing	Easing	Maps a fraction of an animation's time (0..1) to a fraction of its way (Compose's `fun interface Easing`): 0 and 1 to themselves, between them anything (past 0..1 too: an overshoot). A closure `Fn(Float) -> Float` is one. Specs keep them as `Arc<dyn Easing>`.
+type	easing	LinearEasing	The fraction of the way is the fraction of the time (Compose's LinearEasing).
+type	easing	PathEasing	An easing along a path from (0, 0) to (1, 1) (Compose's PathEasing): the fraction of the time is the path's x, the fraction of the way its y there. The path must be continuous along x (no two segments over one x but at their ends), start at x 0 and end at x 1, and have no close; it is read (as quadratics where it has conics) the first time the easing is used, and an invalid one panics then, as Compose's throws. Equal only to itself.
+type	enter_exit	EnterExitState	Where a content is in its coming in and going (Compose's EnterExitState): before it came in (`PreEnter`), shown (`Visible`), gone (`PostExit`). An `AnimatedVisibility`'s content goes PreEnter → Visible as it comes in and Visible → PostExit as it goes; its `AnimatedVisibilityScope`'s transition is of these states.
+type	enter_exit	EnterTransition	How content comes in (Compose's EnterTransition): any of a fade, a slide, an expansion, a scale and an unveiling, combined with `+` (the right side's parts over the left's). `EnterTransition.None`: shown at once. Equal when their parts are (lambdas: the same ones).
+type	enter_exit	ExitTransition	How content goes (Compose's ExitTransition): any of a fade, a slide, a shrinking, a scale and a veiling, combined with `+`. `ExitTransition.None`: gone at once; `ExitTransition.KeepUntilTransitionsFinished`: kept, as it is, until the other content's transition is done (AnimatedContent).
+type	float_spec	FloatAnimationSpec	An animation of a float (Compose's FloatAnimationSpec, an `AnimationSpec<Float>` itself: on vectors, it runs on each float).
+type	float_spec	FloatSpringSpec	A spring of a float (Compose's FloatSpringSpec): it ends where it stays within `visibilityThreshold` of its target.
+type	float_spec	FloatTweenSpec	A tween of a float (Compose's FloatTweenSpec): `duration` ms after `delay` ms, along `easing`.
+type	infinite_transition	AnyInfiniteTransitionAnimationState	An animation of an `InfiniteTransition` of any types (Compose's `InfiniteTransition.TransitionAnimationState<*, *>`).
+type	infinite_transition	InfiniteTransition	Runs animations that never end (Compose's InfiniteTransition): made by `rememberInfiniteTransition`; each animation (`animateFloat`, `animateColor`, `animate`) runs from its initial value to its target along an infinitely repeated spec as long as it is composed. Clones are the same transition.
+type	infinite_transition	InfiniteTransitionAnimationState	An animation of an `InfiniteTransition` (Compose's `InfiniteTransition.TransitionAnimationState`): a state of its value. Clones are the same animation.
+type	mutator	MutatePriority	How a mutation stands against another (Compose's MutatePriority): a newer one cancels a running one of its priority or lower, and is itself cancelled (never runs) when the running one's is higher.
+type	mutator	MutatorMutex	Mutual exclusion of mutations of a state (Compose's MutatorMutex): `mutate` runs one at a time; a new one cancels the running one if its priority is at least as high (that one's coroutine is cancelled, as Compose's MutationInterruptedException — a CancellationException — cancels it), else it is itself cancelled. The new one starts once the old one has let go. Clones are the same mutex.
+type	seekable	SeekableTransitionState	A `Transition`'s state moved by hand (Compose's SeekableTransitionState): `seekTo` a fraction of the way from its current state to a target, `animateTo` a target (the rest of the way), `snapTo` one. Interrupted on its way, the values it had animate on toward where they were going while the new run starts. One transition only (`rememberTransition` of it). Clones are the same state; `remember` one.
+type	seekable	SeekingAnimationState	An animation of a seekable transition's fraction (Compose's internal `SeekableTransitionState.SeekingAnimationState`): the running `animateTo`, or an initial value animation (a transition redirected before it finished: its start values animated toward where they were going).
+type	shared_transition	OverlayClip	Where a shared element drawn in the overlay is clipped (Compose's interface `SharedTransitionScope.OverlayClip`): in the overlay it is out of its parents' clips; a clip path in the scope's coordinates gives it one. The scope's `SharedTransitionScope.OverlayClip` makes one of a shape; by default a shared element is clipped as the shared element it is in (its parent shared content state's clip), if any.
+type	shared_transition	PlaceholderSize	The size a shared element's layout takes in its parent's layout during the transition (Compose's fun interface `SharedTransitionScope.PlaceholderSize`): `ContentSize`, its content's size where it is going (its lookahead size: its parent lays it out as at the end at once); or `AnimatedSize`, its size along the animation (its parent follows it); or any of the two by `PlaceholderSize``(|contentSize, animatedSize| …)`.
+type	shared_transition	ResizeMode	How `sharedBounds`' content takes the bounds along the transition (Compose's sealed interface `SharedTransitionScope.ResizeMode`): `scaleToBounds` — laid out at its size where it is going and scaled into the bounds (the default: text stays laid out as it ends) —, or `RemeasureToBounds` — measured at the bounds each frame (its children laid out again each time).
+type	shared_transition	SharedContentConfig	How a shared content state takes part (Compose's interface `SharedTransitionScope.SharedContentConfig`): all defaults as a plain configuration has them; implement what to change.
+type	shared_transition	SharedContentState	A shared element's state, of its key (Compose's `SharedTransitionScope.SharedContentState`, made by `rememberSharedContentState`): given to `sharedElement`/`sharedBounds`, it says whether a match is found and where its content is clipped in the overlay. Clones are the same state.
+type	shared_transition	SharedTransitionDefaults	The defaults of shared elements (Compose's object SharedTransitionDefaults).
+type	shared_transition	SharedTransitionScope	What a shared transition's content is given (Compose's `SharedTransitionScope`, a `LookaheadScope`): whether a transition is active, the modifiers that share content between the content going and coming (`sharedElement`, `sharedBounds`, `sharedElementWithCallerManagedVisibility`), those that lay content out where it is going (`skipToLookaheadSize`, `skipToLookaheadPosition`) and `renderInSharedTransitionScopeOverlay`; shared content states by key. Kotlin's member extensions (`Modifier.sharedElement(…)` in the scope) are its methods taking the modifier first. Clones are the same scope.
+type	spec	AnimationConstants	Compose's AnimationConstants.
+type	spec	AnimationSpec	What an animation of a `T` does over time (Compose's AnimationSpec): it becomes a spec on the vectors a converter makes of `T`s (`vectorize`). Specs are shared as `Arc<dyn AnimationSpec<T>>`; two are equal as Compose's are (a tween to another of the same duration, delay and easing; keyframes only to themselves).\n\nImplementing one: give the four `vectorize_*d` (one per vector size; `AnimationVector` is sealed), `asAny` and `equals`.
+type	spec	ArcAnimationSpec	From the start to the target along a quarter of an ellipse, for 2D values (Compose's experimental ArcAnimationSpec): above or below the line (`ArcMode.ArcBelow` by default), in `durationMillis` after `delayMillis`, along `easing`; other sizes animate their pairs of floats so (and the last alone in a line).
+type	spec	DurationBasedAnimationSpec	A spec of a fixed duration (Compose's DurationBasedAnimationSpec): tween, snap, keyframes, an arc — what repeatable and infiniteRepeatable repeat.
+type	spec	FiniteAnimationSpec	A spec that ends (Compose's FiniteAnimationSpec): all but infiniteRepeatable.
+type	spec	InfiniteRepeatableSpec	A duration-based spec forever (Compose's InfiniteRepeatableSpec): one of no duration panics, as Compose's throws.
+type	spec	KeyframeEntity	A value at a time in a keyframes block (Compose's KeyframesSpec.KeyframeEntity): the easing of the stretch that starts there (`using`), and for keyframes with arcs, how that stretch arcs.
+type	spec	KeyframesSpec	Values at given times, eased between, the start and the target at 0 and the duration unless keyframes are there (Compose's KeyframesSpec). Equal only to itself.
+type	spec	KeyframesSpecConfig	What a `keyframes { … }` block sets (Compose's KeyframesSpec.KeyframesSpecConfig): the duration (300 ms by default), a delay, and the keyframes.
+type	spec	KeyframesWithSplineSpec	Keyframes joined by a monotonic spline (Compose's KeyframesWithSplineSpec), smooth through all of them; with a periodic bias (0..1), its ends' slopes made one for a seamless repeat. Equal only to itself.
+type	spec	KeyframesWithSplineSpecConfig	What a `keyframesWithSpline { … }` block sets (Compose's KeyframesWithSplineSpec.KeyframesWithSplineSpecConfig).
+type	spec	RepeatMode	Whether a repeat starts over or goes back (Compose's RepeatMode).
+type	spec	RepeatableSpec	A duration-based spec `iterations` times (Compose's RepeatableSpec).
+type	spec	SnapSpec	The target at once, after `delay` ms (Compose's SnapSpec).
+type	spec	SpringSpec	A spring toward the target (Compose's SpringSpec): its damping ratio, stiffness, and how close to the target counts as there (`null`: the type's converter's floats at 0.01).
+type	spec	StartDelayAnimationSpec	A spec started late (Compose's internal StartDelayAnimationSpec).
+type	spec	StartOffset	Where a repeated animation starts (Compose's StartOffset): delayed by, or fast-forwarded by, `offsetMillis`.
+type	spec	StartOffsetType	How a repeat's start offset applies (Compose's StartOffsetType): a delay, or a fast-forward into it.
+type	spec	TweenSpec	From the start to the target in `durationMillis` after `delay`, along `easing` (Compose's TweenSpec).
+type	spline_decay	AndroidFlingSpline	Android's OverScroller spline (Compose's internal AndroidFlingSpline).
+type	spline_decay	FlingCalculator	How far and how long a fling goes (Compose's internal FlingCalculator): Android's, for a scroll friction and the screen's density (px per dp).
+type	spline_decay	FlingInfo	A fling at a velocity (Compose's FlingCalculator.FlingInfo): its distance and duration (ms).
+type	spline_decay	FlingResult	Where a fling is at a fraction of its time (Compose's AndroidFlingSpline.FlingResult): the fraction of its distance, and how fast that grows.
+type	spline_decay	SplineBasedFloatDecayAnimationSpec	Flings along Android's curve (Compose's SplineBasedFloatDecayAnimationSpec): a faster fling goes much further (its distance grows as the velocity to the power 2.36…); it has no velocity threshold.
+type	spring_simulation	Spring	A spring's common stiffnesses and damping ratios (Compose's `Spring` object).
+type	state	AnimationScope	What a running animation's frames see (Compose's AnimationScope, the receiver of `animate`'s block): its value (a state) and velocity at this frame, its target, when it started and its last frame was, whether it runs; `cancelAnimation` stops it after this frame.
+type	state	AnimationState	An animation's state (Compose's AnimationState, a `State<T>`): its value (read in a composition, it recomposes the reader as the animation runs), velocity, the time of its last frame, when it finished, and whether it runs. `animateTo` and `animateDecay` run animations on it, each from where the last left it. Clones are the same state.
+type	state	AnimationValue	The values an animation's state holds (what Compose animates: any value): compared to tell changes. They needn't be `Send` or `Sync` — an animation's states (its value, its target, a transition's states) are snapshot states confined to the thread that made them (`mutableConfinedStateOf`), the one its frames run on.
+type	transition	AnyTransition	A `Transition` of any state's type (Compose's `Transition<*>`): what `Transition.transitions` lists. Downcast with `Transition.fromAny`.
+type	transition	AnyTransitionAnimationState	An animation of a `Transition` of any types (Compose's `TransitionAnimationState<*, *>`): what `Transition.animations` lists. Downcast with `Transition.TransitionAnimationState.fromAny`.
+type	transition	DeferredAnimation	An animation of a `Transition` set up after composition (Compose's library-restricted `Transition.DeferredAnimation`): its target values are known only later (a size, a position, as a layout measures). Made by `Transition.createDeferredAnimation`; `animate` sets it up and gives its value as a state. Clones are the same animation.
+type	transition	DeferredTransition	A `Transition` with a deferred phase (Compose's experimental DeferredTransition), made by `rememberTransition` of a `DeferredTransitionState`: while the state defers, the transition's `pendingTargetState` tells its components what is pending, the target staying. It is a `Transition`.
+type	transition	DeferredTransitionState	A transition's state with a deferred phase before its automatic transition (Compose's experimental DeferredTransitionState): `defer` holds the new target as `pendingTargetState` while the target stays (a predictive back gesture's components set their values by hand meanwhile); `animateTo` ends the phase and starts the transition. Clones are the same state; `remember` one, and make a `DeferredTransition` of it with `rememberTransition`.
+type	transition	MutableTransitionState	A transition's state as two states, its current one and its target (Compose's MutableTransitionState): its current state is what it is made with until the `Transition` made of it (`rememberTransition`) arrives elsewhere; set its target to start a transition (a target other than the initial state at once: a transition as it enters the composition). Clones are the same state; `remember` one.
+type	transition	Segment	The beginning and the end of a transition (Compose's `Transition.Segment`): what an animation's spec is picked by (`transitionSpec`).
+type	transition	Transition	Animations run together from one state to another (Compose's Transition): made by `updateTransition` or `rememberTransition`; its animations (`animateFloat`, `animateDp`, … `animate`, `animateColor`) each map a state to a value and animate toward the target state's value along a spec picked by the `Transition.Segment`; when the target changes they all set off toward its values. It is running until every animation (and child transition) is done, then its current state becomes the target. Clones are the same transition.
+type	transition	TransitionAnimationState	An animation of a `Transition` (Compose's `Transition.TransitionAnimationState`): what `animateFloat`, `animate`, … make; a state of its value. Clones are the same animation.
+type	transition	TransitionState	A `Transition`'s state for `rememberTransition` (Compose's sealed TransitionState): a `MutableTransitionState` targeted by setting its target, a `SeekableTransitionState` seeked or animated by hand, or a `DeferredTransitionState` with a deferred phase. Clones are the same state.
+type	vector	AnimationVector	What animations animate: a value converted to one to four floats (Compose's AnimationVector, a sealed class: `AnimationVector1D` to `AnimationVector4D` are all there are). Vectors are values here (`Copy`); Compose's are objects its specs reuse.
+type	vector	AnimationVector1D	One float (Compose's AnimationVector1D).
+type	vector	AnimationVector2D	Two floats (Compose's AnimationVector2D).
+type	vector	AnimationVector3D	Three floats (Compose's AnimationVector3D).
+type	vector	AnimationVector4D	Four floats (Compose's AnimationVector4D).
+type	vector	AnimationVectorArgs	What `AnimationVector` is given: Kotlin's arguments, one as itself, several as a tuple.
+type	vectorized	ArcMode	How a keyframe's stretch goes between its two values when they are 2D (Compose's ArcMode): along a quarter of an ellipse, above or below, or a straight line.
+type	vectorized	VectorizedAnimationSpec	An animation spec on vectors (Compose's VectorizedAnimationSpec): stateless as far as the animation goes — it is given the start, the target and the start velocity each time. Vectors are values here.
+type	vectorized	VectorizedDurationBasedAnimationSpec	One of a fixed duration after a delay (Compose's VectorizedDurationBasedAnimationSpec): its duration is `delayMillis + durationMillis` ms whatever it animates.
+type	vectorized	VectorizedFiniteAnimationSpec	One that ends (Compose's VectorizedFiniteAnimationSpec).
+type	vectorized	VectorizedFloatAnimationSpec	A float spec run on each of a vector's floats (Compose's VectorizedFloatAnimationSpec).
+type	vectorized	VectorizedInfiniteRepeatableSpec	A duration-based spec repeated forever (Compose's VectorizedInfiniteRepeatableSpec): restarting or reversing each time, after a start offset (a delay, or a fast-forward into it).
+type	vectorized	VectorizedKeyframesSpec	Values at given times, eased between (Compose's VectorizedKeyframesSpec): times in ms from 0 (the start value unless a keyframe is there) to `durationMillis` (the target unless one is there); with arc modes, 2D stretches arc.
+type	vectorized	VectorizedRepeatableSpec	A duration-based spec repeated `iterations` times (Compose's VectorizedRepeatableSpec): restarting or reversing each time, after a start offset.
+type	vectorized	VectorizedSnapSpec	The target at once after a delay (Compose's VectorizedSnapSpec).
+type	vectorized	VectorizedSpringSpec	A spring on each float (Compose's VectorizedSpringSpec): each dimension's with its visibility threshold.
+type	vectorized	VectorizedTweenSpec	A tween on each float (Compose's VectorizedTweenSpec): `durationMillis` after `delayMillis`, along `easing`.
