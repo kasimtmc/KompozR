@@ -119,42 +119,69 @@ pub(super) fn boot(o: &Options) -> Result<(), String> {
 /// The device as the checks need it: awake and unlocked, its display upright and not turned by its sensor, its
 /// animations at their normal speed (the app follows the animator's scale; the headless run has none).
 ///
-/// The rotation is set and then read back, not assumed: CI's steps each boot the emulator again on the same AVD, and
-/// what an earlier step left there may not be what it ended with — an emulator not shut down within 20 s of `emu
-/// kill` is killed, the writes of its last seconds lost (CI's run 51749051221, attempt 3: the step of the rotation
-/// check, which turns the display and back, ended so; in a later step the filekit app started in landscape, the
-/// display at ROTATION_90, though these settings had been written upright). So the window manager's own state is
-/// waited for (`dumpsys window displays`: the user's rotation locked at 0, the display not fixed to it), and a
-/// display turned from an earlier step's leftovers fails here, saying so, not in a check's dialog.
+/// The rotation is set and read back from the window manager, not assumed from the settings: on CI's freshly booted
+/// emulator the window manager's DisplayRotation said `USER_ROTATION_FREE` (the sensor turning the display) while
+/// `accelerometer_rotation` was written 0 — a setting written with the value it already has notifies nobody, so
+/// the window manager never read it again (CI's run 51749051221, attempt 3: the filekit app started in landscape,
+/// the display at ROTATION_90; run 51775831967: this wait saw `USER_ROTATION_FREE` after the writes). Each rotation
+/// setting is therefore written its other value first and then the one wanted (two changes: the window manager reads
+/// it again, the last value is the one it keeps), and its state is waited for (`dumpsys window displays`: the user's
+/// rotation locked at 0, the display not fixed to it). Where it still says otherwise after 10 s (a service of the
+/// system writing them while it starts), the settings are written again, saying so; after three rounds it fails,
+/// with the window manager's state and the settings.
 pub(super) fn prepare(o: &Options) -> Result<(), String> {
     for command in [
         "svc power stayon true",
         "input keyevent KEYCODE_WAKEUP",
         "wm dismiss-keyguard",
-        "cmd window fixed-to-user-rotation default",
-        "settings put system accelerometer_rotation 0",
-        "settings put system user_rotation 0",
         "settings put global window_animation_scale 1",
         "settings put global transition_animation_scale 1",
         "settings put global animator_duration_scale 1",
     ] {
         shell(o, command)?;
     }
-    let started = Instant::now();
+    let rotation_state = |displays: &str| -> String {
+        let lines: Vec<&str> = displays
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.starts_with("mUserRotationMode=") || l.starts_with("mFixedToUserRotation="))
+            .collect();
+        lines.join("; ")
+    };
+    let mut round = 1;
     loop {
-        let displays = shell(o, "dumpsys window displays")?;
-        if upright(&displays) {
-            return Ok(());
+        for command in [
+            "cmd window fixed-to-user-rotation default",
+            "settings put system accelerometer_rotation 1",
+            "settings put system accelerometer_rotation 0",
+            "settings put system user_rotation 1",
+            "settings put system user_rotation 0",
+        ] {
+            shell(o, command)?;
         }
-        if started.elapsed() > Duration::from_secs(30) {
-            let state: Vec<&str> = displays
-                .lines()
-                .map(str::trim)
-                .filter(|l| l.starts_with("mUserRotationMode=") || l.starts_with("mFixedToUserRotation="))
-                .collect();
-            return Err(format!("the display's rotation isn't locked upright after 30 s: {state:?}"));
+        let started = Instant::now();
+        loop {
+            let displays = shell(o, "dumpsys window displays")?;
+            if upright(&displays) {
+                return Ok(());
+            }
+            if started.elapsed() > Duration::from_secs(10) {
+                let settings = shell(
+                    o,
+                    "echo accelerometer_rotation=$(settings get system accelerometer_rotation) \
+                     user_rotation=$(settings get system user_rotation)",
+                )?;
+                let said =
+                    format!("the window manager says {}, the settings {}", rotation_state(&displays), settings.trim());
+                if round == 3 {
+                    return Err(format!("the display's rotation isn't locked upright: {said}"));
+                }
+                println!("(the display's rotation isn't locked upright yet: {said}; the settings written again)");
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
         }
-        std::thread::sleep(Duration::from_millis(500));
+        round += 1;
     }
 }
 
