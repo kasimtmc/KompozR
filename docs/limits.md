@@ -1080,7 +1080,8 @@ patterns' translation to each platform's form is tested, how they feel is not.
 
 Heard through PulseAudio's null sink and each CI runner's output (the Windows and macOS runners may have none: the test
 says so and skips), and on a real phone (2026-12-25: the device test and a tone heard clean through AAudio) and a Linux laptop's
-speaker (2026-12-25: a tone heard clean through PipeWire's pulse server); never on an Android emulator's sound.
+speaker (2026-12-25: a tone heard clean through PipeWire's pulse server) and a Windows 11 PC's
+(2026-12-25, WASAPI); never on an Android emulator's sound.
 
 - Only `MODE_STREAM`: `MODE_STATIC` (a whole sound loaded once), `ByteBuffer` writes, markers, periodic positions,
   loop points and `setPlaybackRate` are not there. Encodings other than linear PCM (AC-3, Opus, …) are refused.

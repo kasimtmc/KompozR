@@ -1136,7 +1136,7 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 PulseAudio'nun boş çıkışında ve sürekli tümleştirme makinelerinin çıkışlarında duyuldu (Windows ve macOS makinelerinde
 çıkış olmayabilir: sınama bunu söyler ve geçer); gerçek bir telefonda da denendi (2026-12-25: aygıt sınaması ve
 AAudio'dan temiz duyulan bir ton) ve bir Linux dizüstünün hoparlöründe de (2026-12-25: PipeWire'ın pulse
-sunucusundan temiz duyulan bir ton); Android öykünücüsünün sesinde hiç denenmedi.
+sunucusundan temiz duyulan bir ton) ve bir Windows 11 bilgisayarda da (2026-12-25, WASAPI); Android öykünücüsünün sesinde hiç denenmedi.
 
 - Yalnızca `MODE_STREAM` vardır: `MODE_STATIC` (bir kez yüklenen bütün bir ses), `ByteBuffer` ile yazma, işaretler,
   dönemsel konumlar, döngü noktaları ve `setPlaybackRate` yoktur. Doğrusal PCM dışındaki kodlamalar (AC-3, Opus, …)
