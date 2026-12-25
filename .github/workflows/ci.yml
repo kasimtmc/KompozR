@@ -1701,9 +1701,9 @@ jobs:
   # testing it after built the workspace's crates twice, the tests' selection another time): `showcase`, the
   # showcase's (its sections and its pictures against its approved ones on the headless platform, Metal drawing only
   # into the kept frame, its text in the showcase's fonts alone through KOMPOZ_FONTS, as CoreText's aren't narrowed);
-  # `core`, the umbrella's, the renderer's and the Kotlin syntax's (kompoz's compile-fail tests; kompoz-gpu's against
-  # the same goldens as lavapipe's, strictly: the renderer's y-up clip space runs here; kompoz-kotlin's goldens, the
-  # language server's previews); `rest`, every other package's — kompoz-video's, kompoz-platform's app core and its
+  # `core`, the umbrella's and the renderer's (kompoz's compile-fail tests; kompoz-gpu's against the same goldens as
+  # lavapipe's, strictly: the renderer's y-up clip space runs here); `rest`, every other package's — the Kotlin
+  # syntax's goldens and the language server's previews, kompoz-video's, kompoz-platform's app core and its
   # macOS unit tests (its keys, its input methods' replacement ranges, what NSAccessibility says of the semantics
   # tree — roles, values, actions, notifications — and that its names are AppKit's constants', what a tray icon's
   # click does, a notification's AppleScript), the video surface's pictures, the Counters (the Kotlin Counter drawing
@@ -1777,14 +1777,14 @@ jobs:
           showcase="" core="" rest=""
           if [[ "$CARGO_ARGS" == --workspace* ]]; then
             showcase="-p showcase"
-            core="-p kompoz -p kompoz-gpu -p kompoz-kotlin -p kompoz-lsp"
-            rest="--workspace --exclude showcase --exclude kompoz --exclude kompoz-gpu --exclude kompoz-kotlin --exclude kompoz-lsp"
+            core="-p kompoz -p kompoz-gpu"
+            rest="--workspace --exclude showcase --exclude kompoz --exclude kompoz-gpu"
           else
             set -- $CARGO_ARGS
             while [ $# -ge 2 ]; do
               case "$2" in
                 showcase) showcase="-p showcase" ;;
-                kompoz | kompoz-gpu | kompoz-kotlin | kompoz-lsp) core="$core -p $2" ;;
+                kompoz | kompoz-gpu) core="$core -p $2" ;;
                 *) rest="$rest -p $2" ;;
               esac
               shift 2
