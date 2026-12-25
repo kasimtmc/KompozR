@@ -5,6 +5,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The guide's examples use no deprecated API (stage 20)
+
+- Every `#[deprecated]` of the crates that mirror Compose and AndroidX checked against their sources (material3
+  1.6.0-alpha01, material3-adaptive 1.4.0-alpha03, window-core 1.5.0, lifecycle 2.11, navigation3 1.2,
+  material-icons 1.7.8): each is one Compose deprecates too. The value-based `TextField`, `OutlinedTextField`
+  (`StringTextField`, `StringOutlinedTextField`, …), `Slider` and `RangeSlider` stay deprecated: material3 1.6
+  deprecates them for the state-based ones. Four messages are now Compose's word for word (`SwipeToDismissBoxState`'s
+  `confirmValueChange`, `enterAlwaysSearchBarScrollBehavior`'s offsets, `ViewModelStoreNavEntryDecorator`'s store
+  and its `…Defaults`).
+- The guide's text field (part 5), haptics slider and mpv seek bar (part 10) use the state-based field and slider,
+  as Compose's samples do (`rememberTextFieldState()` with `InputTransformation.maxLength(20)`,
+  `rememberSliderState()`), so an app that follows the guide builds with warnings denied; the guide's tests allow
+  no deprecated use any more.
+- `cargo xtask docs --check` refuses what would let a deprecated API's use through in the guide's examples crate
+  (`allow(deprecated)` or `expect(deprecated)` in its Rust, `@Suppress("DEPRECATION")` in its Kotlin): CI builds
+  the crate with warnings denied, so none of its examples can use one.
+
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
 - Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:
