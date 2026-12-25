@@ -6,7 +6,7 @@
 //! seeks): only the file's start, its end and a few places near the target are read — a file read by ranges (the
 //! web's decoding worker) isn't read whole.
 
-use super::{Container, Demuxed, DemuxedTrack, Reader, Source, VideoStream};
+use super::{Container, Demuxed, DemuxedTrack, Reader, Source, VideoStream, ticks_us};
 use crate::software_video::presenter::SourceNext;
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec, xiph_lace};
 use crate::types::TrackType;
@@ -117,7 +117,7 @@ impl Ogg {
         );
         let (num, den) = info.frame_rate;
         let last_frame = last_frames(source, serial, &info).map(|f| f.0);
-        let duration_us = last_frame.map_or(0, |f| frame_us(f + 1, num, den));
+        let duration_us = last_frame.and_then(|f| frame_us(f + 1, num, den)).unwrap_or(0);
         let pixel_aspect =
             (info.pixel_aspect.0 > 0 && info.pixel_aspect.1 > 0 && info.pixel_aspect.0 != info.pixel_aspect.1)
                 .then_some(info.pixel_aspect);
@@ -158,7 +158,7 @@ impl Ogg {
         Some((ogg, demuxed))
     }
 
-    fn us(&self, frame: i64) -> i64 {
+    fn us(&self, frame: i64) -> Option<i64> {
         frame_us(frame, self.info.frame_rate.0, self.info.frame_rate.1)
     }
 
@@ -181,16 +181,19 @@ impl Ogg {
                 continue;
             }
             self.await_key = false;
-            self.ready.push_back(CodedFrame { pts_us: self.us(frame), key, data, t35: None });
+            // (a frame whose time is past what µs can count is refused)
+            let Some(pts_us) = self.us(frame) else { continue };
+            self.ready.push_back(CodedFrame { pts_us, key, data, t35: None });
         }
     }
 }
 
-fn frame_us(frame: i64, num: u32, den: u32) -> i64 {
+/// Frame `frame`'s time at `num / den` frames a second (none of them: 0); none past what µs can count.
+fn frame_us(frame: i64, num: u32, den: u32) -> Option<i64> {
     if num == 0 {
-        return 0;
+        return Some(0);
     }
-    (i128::from(frame) * i128::from(den) * 1_000_000 / i128::from(num)) as i64
+    ticks_us(i128::from(frame), u64::from(den), num)
 }
 
 /// The next page's place from `at` on (a damaged file's).
@@ -226,7 +229,8 @@ impl Reader for Ogg {
                     let first = self.last.unwrap_or(0) + 1;
                     for (i, data) in std::mem::take(&mut self.unnumbered).into_iter().enumerate() {
                         let key = VideoCodec::Theora.is_key_frame(&data);
-                        self.ready.push_back(CodedFrame { pts_us: self.us(first + i as i64), key, data, t35: None });
+                        let Some(pts_us) = self.us(first + i as i64) else { continue };
+                        self.ready.push_back(CodedFrame { pts_us, key, data, t35: None });
                     }
                     continue;
                 }
@@ -244,8 +248,12 @@ impl Reader for Ogg {
 
     fn seek(&mut self, source: &mut Source, us: i64) -> Option<i64> {
         let (num, den) = self.info.frame_rate;
-        let target =
-            if den == 0 { 0 } else { (i128::from(us.max(0)) * i128::from(num) / (i128::from(den) * 1_000_000)) as i64 };
+        // (a time past the furthest frame number there is: the last frame before it is sought)
+        let target = if den == 0 {
+            0
+        } else {
+            i64::try_from(i128::from(us.max(0)) * i128::from(num) / (i128::from(den) * 1_000_000)).unwrap_or(i64::MAX)
+        };
         // (the last page whose frame isn't past the target names the key frame before it)
         let key = self.last_page(source, target).map_or(0, |p| p.2);
         // (reading starts at the last page that ends before the key frame: the key frame's packet starts in it or
@@ -257,7 +265,7 @@ impl Reader for Ogg {
         self.ready.clear();
         self.last = None;
         self.await_key = true;
-        Some(self.us(key))
+        self.us(key)
     }
 }
 

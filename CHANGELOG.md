@@ -537,6 +537,34 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   than `TheoraDecoder::DEFAULT_FRAME_SIZE_LIMIT` (8192 × 8192 luma samples) are refused with the headers
   (`Error::BadHeader`; the header can declare up to 1048560 × 1048560); `TheoraDecoder::with_frame_size_limit` sets
   another limit, as the fuzz target does (1024 × 1024).
+- The weekly fuzz run's second findings (run 51679848052), each with a regression test whose file is a seed too:
+  - The video layer's container probe (`kompoz_video::container::probe`, what reads an MP4's colours, Dolby Vision
+    and HDR10+): a box whose size runs past the file's end (2^64 − 1 after a `moov`) made its walk's next place
+    saturate, and the loop's `at + 8` overflowed. Such a box is the file's last now (a file cut short: what of it is
+    there is read, a `moov` too), and a box's body is read into no more memory than the file holds.
+    `Hdr10PlusIndex::at`/`exact` take their millisecond's window at the ends of time without overflow.
+  - KompozR's own demuxers: an IVF's two frames `i64::MAX` µs apart overflowed its duration. A container's times are
+    summed in `i128` and made µs once, a time no `i64` of µs holds refusing its frame or sample (an IVF's index ends
+    there, as at a frame whose data runs past the end); the same in Matroska (a cluster's timestamp is the unsigned
+    number it is, a block's time, its laced frames' and CodecDelay taken off, a cue's), MP4 (decoding times of 32 or
+    64 bits, composition offsets and the edit list's start, PCM's chunk times, which overflowed in their product),
+    Ogg (a granule position less Opus's pre-skip, packets counted on or back from a page, the seek's bisection in
+    floating point) and Ogg Theora's frame times. An empty Matroska `DiscardPadding` was shifted by 64 bits; it is 0 (an
+    empty EBML integer's value), and one over 8 bytes is none. Found fuzzing the fix: an MPEG audio header inside
+    a file's ID3v1 tag (its last 128 bytes) was taken as the first frame, after the stream's end (where the tag
+    starts), and the bytes between them underflowed; frames are looked for before the tag now.
+  - DASH: `parse_date_time` overflowed on an offset of 3333333333333333 hours. It reads XML Schema's `dateTime` as it
+    is written now: digits only (no sign, `inf` or exponent), months 1 to 12, the month's days, hours to 24:00:00,
+    minutes and seconds below 60, offsets to 14:00, and a time past an `i64` of milliseconds is none. Audited with
+    it: `parse_duration` gives none for a number of seconds past a double's range; a `SegmentTimeline`'s `t` and `d`
+    are the unsigned integers the schema says (`-inf` made its open repeat's count overflow); a template's segment
+    count and a segment's duration are worked out in floating point before they are integers (a period starting
+    and lasting −10^19 s overflowed); `expand_template` leaves an identifier of a width over 64 as it is written (a
+    width of 10^12 was as many bytes in each segment URL).
+  - The D-Bus target's own round trip was wrong, not the decoder or the encoder: a message whose body is a NaN
+    double (its sign and payload set) decodes and encodes back bit for bit, but no NaN is `==` itself, so the
+    decoded message never equalled its copy. The target compares the encodings now; a unit test holds the NaN's bits.
+  `cargo xtask fuzz` seeds the container targets from IVF files too.
 - Kotlin: a name Kotlin imports into every file (`Unit`, `Map`, `List`, …) is Kotlin's even where a library the
   crate hasn't has an item of that name: `LaunchedEffect(Unit) { … }` said "`Unit` needs the `media` library"
   (kompoz-media-engine has a `Unit` and a `Map` of its own) in a crate without `media`.
