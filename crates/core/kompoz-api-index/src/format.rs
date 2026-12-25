@@ -1,6 +1,7 @@
 //! (stage 20) The version a text format of KompozR's says of itself, and what a parser does with a file of another
 //! version: one rule for every file that outlives the parser reading it (the umbrella's table of libraries,
-//! [`crate::libraries`]; the prebuilt Android bridges' index, [`crate::bridges`]).
+//! [`crate::libraries`]; the prebuilt Android bridges' index, [`crate::bridges`]; a library's index fragment for the
+//! Kotlin front end, [`crate::fragment`]).
 //!
 //! Such a file is read by KompozR's own checks, which are of the same commit as the file, and by programs pinned to
 //! an older KompozR: the `kompoz` tool reads the files of whichever KompozR an app has. So the file says its format,
@@ -39,6 +40,32 @@ pub enum Mode {
     Reader,
 }
 
+/// A record a reader left out: of a kind a newer minor of the format added.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Skipped {
+    /// Its line in the file, from 1.
+    pub line: usize,
+    /// Its kind (its first word).
+    pub kind: String,
+}
+
+/// Who reads a file in [`Mode::Reader`], for the error of a file too new for it: what it is called and what to do
+/// about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reader {
+    /// `this kompoz tool`.
+    pub who: &'static str,
+    /// `update the tool`.
+    pub remedy: &'static str,
+}
+
+impl Reader {
+    /// The `kompoz` tool.
+    pub const TOOL: Reader = Reader { who: "this kompoz tool", remedy: "update the tool" };
+    /// KompozR's own crates reading another package's file (the Kotlin front end, a library's fragment).
+    pub const KOMPOZR: Reader = Reader { who: "this KompozR", remedy: "update KompozR" };
+}
+
 impl Format {
     pub const fn new(major: u32, minor: u32) -> Format {
         Format { major, minor }
@@ -55,8 +82,14 @@ impl Format {
 
     /// Whether a parser of this format reads a file of format `file` in `mode`: whether the unknown kinds of record
     /// are to be left out (a reader of a newer minor), or why the file isn't read. `what` names the file in the
-    /// error (`this KompozR's table of libraries`).
+    /// error (`this KompozR's table of libraries`); the reader is the `kompoz` tool ([`Reader::TOOL`]).
     pub fn admits(self, file: Format, mode: Mode, what: &str) -> Result<bool, String> {
+        self.admits_for(file, mode, what, Reader::TOOL)
+    }
+
+    /// [`Self::admits`] for another reader than the tool: its errors name `reader`.
+    pub fn admits_for(self, file: Format, mode: Mode, what: &str, reader: Reader) -> Result<bool, String> {
+        let Reader { who, remedy } = reader;
         match mode {
             Mode::Strict if file == self => Ok(false),
             Mode::Strict if file > self => {
@@ -65,11 +98,11 @@ impl Format {
             Mode::Strict => {
                 Err(format!("{what} says format {file}, older than its parser's: its first record is `format {self}`"))
             }
-            Mode::Reader if file.major > self.major => Err(format!(
-                "{what} (format {file}) is newer than this kompoz tool understands (format {self}): update the tool"
-            )),
+            Mode::Reader if file.major > self.major => {
+                Err(format!("{what} (format {file}) is newer than {who} understands (format {self}): {remedy}"))
+            }
             Mode::Reader if file.major < self.major => {
-                Err(format!("{what} (format {file}) is older than this kompoz tool reads (format {self})"))
+                Err(format!("{what} (format {file}) is older than {who} reads (format {self})"))
             }
             Mode::Reader => Ok(file.minor > self.minor),
         }
@@ -119,5 +152,10 @@ mod tests {
              tool"
         );
         assert!(Format::new(2, 0).admits(own, Mode::Reader, "the table").unwrap_err().contains("older"));
+        // (another reader than the tool is named in its place)
+        assert_eq!(
+            own.admits_for(Format::new(2, 0), Mode::Reader, "a fragment", Reader::KOMPOZR).unwrap_err(),
+            "a fragment (format 2.0) is newer than this KompozR understands (format 1.1): update KompozR"
+        );
     }
 }

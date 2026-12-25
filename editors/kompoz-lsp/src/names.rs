@@ -25,7 +25,8 @@ use kompoz_kotlin::index::{Item, Kind};
 pub const ROOT: &str = kompoz_kotlin::names::ROOT;
 
 /// A crate's package: `kompoz_material3_adaptive` (or `kompoz-material3-adaptive`) → `dev.kompozr.material3.adaptive`,
-/// `kompoz_motion` → `dev.kompozr.motion`: the generator's packages, [`kompoz_kotlin::names::package_of`].
+/// `kompoz_motion` → `dev.kompozr.motion`; a library's that isn't KompozR's own the one its index fragment declares
+/// (`example_charts` → `com.example.charts`): the generator's packages, [`kompoz_kotlin::names::package_of`].
 pub fn package_of(krate: &str) -> String {
     kompoz_kotlin::names::package_of(krate)
 }
@@ -109,7 +110,7 @@ pub fn member_import_of(i: &Item) -> Option<String> {
         return None;
     }
     let name = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
-    Some(format!("{}.{name}", package_of(i.krate)))
+    Some(format!("{}.{name}", kompoz_kotlin::names::import_package(i.krate, name)))
 }
 
 /// Every crate that has names in a package, once, in order.
@@ -293,10 +294,18 @@ pub fn import_completion(text: &str, k: usize) -> Option<Vec<ImportItem>> {
         }
     };
     const MODULE: i64 = 9;
-    // (the packages' next segments: `dev`, `kompozr`, `material3`, …)
+    // (the packages' next segments: `dev`, `kompozr`, `material3`, …; a library's that isn't KompozR's own the
+    // ones it declares, `com`, `example`, `charts`, `axis`)
+    let index = kompoz_kotlin::index::index();
     let crates = crates();
-    for krate in &crates {
-        let package = package_of(krate);
+    let mut packages: Vec<(String, &'static str, &'static str)> =
+        crates.iter().map(|k| (package_of(k), *k, "")).collect();
+    for &(package, krate, module) in
+        index.kotlin_packages.iter().filter(|(_, k, m)| !m.is_empty() && crates.contains(k))
+    {
+        packages.push((package.to_string(), krate, module));
+    }
+    for (package, _, _) in &packages {
         let rest =
             if qualifier.is_empty() { Some(package.as_str()) } else { package.strip_prefix(&format!("{qualifier}.")) };
         if let Some(rest) = rest {
@@ -305,8 +314,8 @@ pub fn import_completion(text: &str, k: usize) -> Option<Vec<ImportItem>> {
             push(segment, MODULE, whole);
         }
     }
-    // (a package's names)
-    if let Some(krate) = crates.iter().find(|k| package_of(k) == qualifier) {
+    // (a package's names: its crate's that are imported by it)
+    if let Some((_, krate, _)) = packages.iter().find(|(package, _, _)| package == qualifier) {
         push("*", MODULE, format!("every name of {qualifier}"));
         for i in kompoz_kotlin::index::ITEMS.iter().filter(|i| i.krate == *krate) {
             let name = match (kompoz_kotlin::candidates::bare_item(i), member_import_of(i)) {
@@ -314,6 +323,9 @@ pub fn import_completion(text: &str, k: usize) -> Option<Vec<ImportItem>> {
                 (false, Some(_)) => i.kotlin.rsplit('.').next().unwrap_or(i.kotlin),
                 (false, None) => continue,
             };
+            if !index.packages_of(name, krate).iter().any(|p| p == qualifier) {
+                continue;
+            }
             push(name, crate::kotlin::api_item_kind(i), crate::kotlin::item_signature(i));
         }
         for a in ANNOTATIONS.iter().filter(|a| a.package == Some(qualifier)) {

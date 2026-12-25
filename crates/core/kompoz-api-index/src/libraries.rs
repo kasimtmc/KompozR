@@ -49,7 +49,7 @@
 //!   2.0) is newer than this kompoz tool understands (format 1.1): update the tool"); an unknown kind in a table that
 //!   isn't newer is an error. A record of a known kind that doesn't read is an error in both modes.
 
-pub use crate::format::{Format, Mode};
+pub use crate::format::{Format, Mode, Skipped};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -97,15 +97,6 @@ pub struct IconTheme {
     pub theme: String,
     pub feature: String,
     pub core: bool,
-}
-
-/// A record a reader left out: of a kind a newer minor of the format added.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Skipped {
-    /// Its line in the file, from 1.
-    pub line: usize,
-    /// Its kind (its first word).
-    pub kind: String,
 }
 
 /// The table.

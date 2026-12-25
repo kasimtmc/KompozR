@@ -5,6 +5,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Other people's libraries have their own Kotlin packages (stage 20)
+
+- A library that isn't KompozR's own declares its Kotlin package in its index fragment: a `kotlin-package <package>
+  <module>` record in `kompoz-index/kotlin.txt` (the module empty for the crate's package; one more record for each
+  module that is a package of its own, `com.example.charts.axis`). An app that depends on it imports its names by
+  that package (`import com.example.charts.LineChart`, `import com.example.charts.*`), checked as KompozR's own are.
+  Until now such a library's names were given a package under `dev.kompozr` made from its crate's name, its own
+  package was refused, and a name it shared with KompozR couldn't be reached from Kotlin.
+- The rules, each a compile error that says what is wrong: a library can't claim `dev.kompozr.*`, `plyg.kompozr.*`,
+  `androidx.*`, `kotlin.*`, `kotlinx.*`, `java.*`, `javax.*` or `android.*`; a library that isn't KompozR's own must
+  declare its package (KompozR's own crates declare none); two libraries of one build with the same package, or the
+  same fully-qualified name, are an error naming both.
+- A name such a library shares with KompozR: the name written alone stays KompozR's (`Badge`, Material 3's), and is
+  the library's in a file that imports it; where neither is in the prelude the name alone is the error that lists
+  both imports. One query answers this for the generator and the language server (`kompoz_kotlin::candidates`).
+- The generated Rust names such a library's items by their paths (`::example_charts::axis::AxisStyle`), from the
+  fragment's `outside` records.
+- A library of the workspace that the crate being compiled doesn't depend on: "`LineChart` needs the
+  `example-charts` library", with the dependency to add; an import of its package says the same.
+- kompoz-lsp: such a library's names complete with their package beside them and add the import; the import line
+  completes its packages; the quick fix "Import com.example.charts.LineChart"; the hover shows the import.
+- `kotlin.txt` has a format version, by kompoz-api-index's rule: `kompoz-kotlin-index 1.1` (`1` is 1.0, KompozR
+  0.4.0's). A reader leaves out a newer minor's new kinds of record and refuses a newer major; KompozR's own checks
+  are strict.
+- kompoz-api-index: `fragment`, the one parser of `kotlin.txt` (typed records; `check`, what `kompoz index check`
+  and `cargo xtask kotlin-index` run on a third party's fragment), and `packages`, the package rules. kompoz-kotlin,
+  the catalog and the components list read fragments through it. `KOTLIN_HEADER` is deprecated (`fragment::header`) and
+  `importable_module` is `fragment::Record::importable_module`.
+- Tests: a third party's library and an app using it from `.kr` files (`crates/core/kompoz/tests/third-party`),
+  headless; the record, each rule's error, the imports, completion, quick fix and hover.
+- Docs: the libraries page (how to declare the package, the rules, the check) and the guide's Kotlin chapter.
+
 ### Sound played as it is written: Android's AudioTrack, a KompozR library (stage 20)
 
 - `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on it): Android's

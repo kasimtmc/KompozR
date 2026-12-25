@@ -54,6 +54,7 @@
 
 pub mod load;
 pub mod overlay;
+pub mod packages;
 
 pub use load::{Index, Library, Table, index, install, installed, with_index};
 
@@ -113,12 +114,16 @@ pub fn is_copy(name: &str) -> bool {
     COPY.get().binary_search(&name).is_ok()
 }
 
-/// (stage 20) Where a public type the prelude doesn't bring into scope is: (crate, module) — one crate's only (a name
-/// several crates have outside the prelude is left to rustc).
+/// (stage 20) Where a public item the prelude doesn't bring into scope is: (crate, module) — one crate's only (a name
+/// several crates have outside the prelude is left to rustc), and none where the prelude has an item of that name:
+/// the bare name is the prelude's then, the other's by its import (`com.example.charts.Badge` beside Material 3's
+/// `Badge`; [`crate::candidates::prelude_holders`], the one rule of what a bare name means).
 pub fn outside_prelude(name: &str) -> Option<(&'static str, &'static str)> {
-    let mut found = OUTSIDE.iter().filter(|(n, _, _)| *n == name);
+    let all = OUTSIDE.get();
+    let start = all.partition_point(|(n, _, _)| *n < name);
+    let mut found = all[start..].iter().take_while(|(n, _, _)| *n == name);
     let (_, krate, module) = found.next()?;
-    if found.next().is_some() {
+    if found.next().is_some() || prelude_pick(name).is_some() || !crate::candidates::prelude_holders(name).is_empty() {
         return None;
     }
     Some((krate, module))
@@ -158,6 +163,18 @@ pub fn needs(name: &str, lib: &Library) -> String {
         format!("`{name}` needs the `{}` library", lib.library)
     } else {
         format!("`{name}` needs the `{}` library (feature `{}` of `kompoz`)", lib.library, lib.feature)
+    }
+}
+
+/// (stage 20) How to have an absent library, as a diagnostic's note says it: the umbrella's feature to enable, or
+/// — a library that isn't KompozR's own — the dependency to add. None for a library that is always there.
+pub fn needs_note(lib: &Library) -> Option<String> {
+    if lib.third_party() {
+        Some(format!("add it to this crate's dependencies: `{} = …` in its Cargo.toml", lib.library))
+    } else if lib.feature != "-" {
+        Some(format!("enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature))
+    } else {
+        None
     }
 }
 
@@ -231,40 +248,7 @@ pub struct Item {
     pub flags: u16,
 }
 
-/// What an item is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// A free function or an associated one (`Rect::from_center`, Kotlin's companion functions).
-    Function,
-    /// A method (a receiver of [`Item::owner`]'s type, or of any type its trait is implemented for).
-    Method,
-    /// A Kotlin property of a `#[derive(KotlinProperties)]` type: read `x()`, written `set_x(v)`.
-    Property,
-    /// A `const` or `static` of a module: a value object (`Modifier`, `LocalDensity`).
-    Value,
-    /// An associated constant (`Color::Red`, `Dp::Hairline`).
-    Constant,
-    /// An enum's entry (`TextAlign::Center`).
-    Variant,
-    /// One of Kotlin's overloads of a function taking them as a tuple ([`flags::OVERLOADED`]).
-    Overload,
-    /// A Kotlin fun interface: a trait the API implements for the closures of one signature
-    /// (`impl<F: Fn(&dyn Fn())> TextFieldDecorator for F`). Its one parameter is the lambda its SAM constructor
-    /// (`TextFieldDecorator { innerTextField -> … }`) takes, of type `impl Trait`; [`Item::ret`] the trait's name.
-    FunInterface,
-}
-
-/// How a method takes its receiver.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Receiver {
-    None,
-    /// `self`.
-    Value,
-    /// `&self`.
-    Ref,
-    /// `&mut self`.
-    RefMut,
-}
+pub use kompoz_api_index::fragment::{Kind, LambdaKind, Receiver, flags};
 
 /// A parameter.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -322,17 +306,6 @@ pub struct Lambda {
     /// Its future is boxed (`Pin<Box<dyn Future<…>>>`, an alias of one: foundation's `LocalFuture`): it gives
     /// `Box::pin(async move { … })`, Kotlin's suspending function type kept as a trait object.
     pub boxed: bool,
-}
-
-/// What kind of closure a lambda is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LambdaKind {
-    Fn,
-    FnMut,
-    FnOnce,
-    /// A future itself (`LaunchedEffect`'s `effect: impl Future<Output = ()>`): Kotlin's suspending block, an
-    /// `async move { … }`.
-    Future,
 }
 
 /// A parameter a suspending twin ([`flags::ASYNC_TWIN`]) takes fewer types of than its function: Kotlin's overloads
@@ -410,56 +383,6 @@ pub fn base_value_type(kotlin: &str) -> Option<&'static str> {
     }
     let own = format!("{}Impl", b.rust);
     DEREFS.iter().find(|(from, to)| *from == own && *to == b.rust).map(|(from, _)| *from)
-}
-
-/// What [`Item::flags`] holds.
-pub mod flags {
-    /// Each flag by its name, as the fragments write them.
-    pub const NAMES: &[(&str, u16)] = &[
-        ("KOMPOZABLE", KOMPOZABLE),
-        ("INLINE", INLINE),
-        ("NAMED", NAMED),
-        ("SUSPEND", SUSPEND),
-        ("OVERLOADED", OVERLOADED),
-        ("SETTER", SETTER),
-        ("REACHABLE", REACHABLE),
-        ("CONST", CONST),
-        ("MEMOIZED", MEMOIZED),
-        ("ASYNC_TWIN", ASYNC_TWIN),
-        ("TURBOFISH", TURBOFISH),
-        ("RECORD", RECORD),
-    ];
-
-    /// `#[kompozable]`.
-    pub const KOMPOZABLE: u16 = 1;
-    /// `#[kompozable(inline)]`: it runs in its caller's scope.
-    pub const INLINE: u16 = 1 << 1;
-    /// `#[named]` (or a method of a `#[named]` impl, or one with a defaulted parameter): it has a builder.
-    pub const NAMED: u16 = 1 << 2;
-    /// It suspends: an `async fn`, or one giving a future (`delay`): awaited in a coroutine.
-    pub const SUSPEND: u16 = 1 << 3;
-    /// It takes Kotlin's overloads as one `impl …Args` (see [`super::Kind::Overload`]).
-    pub const OVERLOADED: u16 = 1 << 4;
-    /// A property Kotlin writes: `set_x(v)`.
-    pub const SETTER: u16 = 1 << 5;
-    /// Every module on the way to it is public (else it is reached through a re-export, as a prelude's).
-    pub const REACHABLE: u16 = 1 << 6;
-    /// A `const fn`: what it makes can be a `static` (`compositionLocalOf { … }`).
-    pub const CONST: u16 = 1 << 7;
-    /// A parameter is `#[memoized]`: in a composable body `#[kompozable]` rewrites its calls, giving the closure
-    /// passed to it its identity (and capturing for it), as it does a rewritten call's (`LocalX.provides_computed(…)`).
-    pub const MEMOIZED: u16 = 1 << 8;
-    /// Kotlin's inline function (a kt shim's: `with`, `let`, `forEach`, `repeat`, `map`…) with a suspending twin, a
-    /// `#[doc(hidden)] async fn <rust>_async` taking its lambdas as async closures: a lambda given to it in a coroutine
-    /// may suspend (Kotlin's inline lambdas suspend with their caller), the call then going to the twin, awaited.
-    pub const ASYNC_TWIN: u16 = 1 << 9;
-    /// It has a type parameter none of its parameters' types names (`to_route<T: Route>(&self)`, Kotlin's reified
-    /// `toRoute<T>()`): Kotlin's type arguments of a call of it are its turbofish.
-    pub const TURBOFISH: u16 = 1 << 10;
-    /// (stage 20) A type's item ([`super::Kind::Value`]): a struct of the app's whose fields are Kotlin's properties
-    /// (`#[derive(KotlinProperties)]`, every field visible), its parameters the fields in order — what Kotlin's data
-    /// class constructor and `copy` name; each defaulted (`Default::default()`) when the struct has a `Default`.
-    pub const RECORD: u16 = 1 << 11;
 }
 
 impl Item {

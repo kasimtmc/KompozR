@@ -1,6 +1,17 @@
 [workspace]
 resolver = "3"
-members = ["crates/core/*", "crates/libs/*", "editors/kompoz-lsp", "examples/*", "docs/guide/examples", "xtask"]
+# (stage 20) The last of the members: a third party's library and an app with it as the tests have them (packages that
+# aren't KompozR's own: `cargo xtask`'s checks of KompozR's packages leave them out, its check of a third party's
+# index fragment reads theirs).
+members = [
+    "crates/core/*",
+    "crates/libs/*",
+    "editors/kompoz-lsp",
+    "examples/*",
+    "docs/guide/examples",
+    "xtask",
+    "crates/core/kompoz/tests/third-party/*",
+]
 
 [workspace.package]
 version = "0.4.0"

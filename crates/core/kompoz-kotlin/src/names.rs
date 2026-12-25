@@ -18,6 +18,11 @@
 //!   KompozR's import; so is a name imported from the wrong KompozR package. The annotations and API names that say
 //!   Compose or Composable say Kompoz and Kompozable (`@Kompozable`, `createKompozRule()`): Compose's are errors naming
 //!   KompozR's ([`kompoz_form`]).
+//! - (stage 20) A library that isn't KompozR's own has the packages its index fragment declares (`kotlin-package`:
+//!   `com.example.charts`, and a module's that is a package of its own, `com.example.charts.axis`; the rules:
+//!   kompoz-api-index's `packages`), checked as KompozR's are: `import com.example.charts.LineChart`, `import
+//!   com.example.charts.*`, a name the package hasn't an error naming the import that has it. A name in a module
+//!   that is a declared package is that package's, not the crate's ([`crate::index::Index::in_crate_package`]).
 //! - (stage 19) No opt-in markers: KompozR's APIs need none, an API experimental in Compose is used as is. What a
 //!   ported file still says of them is accepted and ignored, Compose's names as written: an `@OptIn(…)` annotation
 //!   whatever its classes (`@OptIn(ExperimentalComposeUiApi::class)`, `@file:OptIn(…)`), a marker annotating a
@@ -30,11 +35,11 @@ use crate::lexer::{StringPiece, Token, TokenKind};
 use crate::pos::Loc;
 
 /// KompozR's root package (stage 20; until then [`LEGACY_ROOT`]).
-pub const ROOT: &str = "dev.kompozr";
+pub const ROOT: &str = kompoz_api_index::packages::KOMPOZR;
 
 /// (stage 20) KompozR's old root package, deprecated: its imports are read as [`ROOT`]'s, each with a warning
 /// ([`legacy_imports`]). A later release removes it.
-pub const LEGACY_ROOT: &str = "plyg.kompozr";
+pub const LEGACY_ROOT: &str = kompoz_api_index::packages::LEGACY;
 
 /// The root package of KompozR's own APIs, those that are no port's (Compose's or a library's). Since stage 20 every
 /// crate's package is under it: the same as [`ROOT`].
@@ -47,7 +52,10 @@ pub const OWN_PACKAGES: &[(&str, &str)] = &[("kompoz_motion", "dev.kompozr.motio
 
 /// The packages that are Kotlin's, the JVM's and Android's own (the kt shims'): what the Kotlin syntax leaves as
 /// written.
-const OWN_ROOTS: &[&str] = &["kotlin", "kotlinx", "java", "javax", "android"];
+const OWN_ROOTS: &[&str] = kompoz_api_index::packages::KOTLIN_ROOTS;
+
+/// The root of Compose's and AndroidX's packages.
+const COMPOSE_ROOT: &str = kompoz_api_index::packages::COMPOSE_ROOT;
 
 /// The packages of the original libraries KompozR's crates port (their roots, by crate): an import of one is
 /// KompozR's package's (a wildcard can't be told by its name).
@@ -121,23 +129,78 @@ const COMPOSE_PACKAGES: &[(&str, &str)] = &[
 ];
 
 /// Kotlin's package of a crate's names: `kompoz_material3_adaptive` → `dev.kompozr.material3.adaptive`,
-/// `kompoz_motion` → `dev.kompozr.motion`.
+/// `kompoz_motion` → `dev.kompozr.motion`; (stage 20) the one a library that isn't KompozR's own declares
+/// (`example_charts` → `com.example.charts`).
 pub fn package_of(krate: &str) -> String {
-    let rest = krate.strip_prefix("kompoz_").or_else(|| krate.strip_prefix("kompoz-")).unwrap_or(krate);
-    format!("{ROOT}.{}", rest.replace(['_', '-'], "."))
+    crate::index::index().package_of(krate)
+}
+
+/// (stage 20) Kotlin's package of a module of a crate (`::`-separated; empty: the crate's): the module's Rust path
+/// under the crate's package (`dev.kompozr.ui.platform`), or the one a library declares for it
+/// (`com.example.charts.axis`).
+pub fn package_at(krate: &str, module: &str) -> String {
+    crate::index::index().package_at(krate, module)
 }
 
 /// The crate whose package `package` is (`dev.kompozr.material3` → `kompoz_material3`, `dev.kompozr.motion` →
-/// `kompoz_motion`), one with names.
+/// `kompoz_motion`, `com.example.charts` → `example_charts`), one with names that the crate being compiled depends
+/// on.
 pub fn crate_of(package: &str) -> Option<&'static str> {
-    let krate = crate_named(package)?;
-    crate::index::PACKAGES.iter().find(|(_, k)| *k == krate).map(|(_, k)| *k)
+    let (krate, module) = crate::index::index().package_named(package)?;
+    (module.is_empty() && crate::index::has_crate(krate)).then_some(krate)
 }
 
-/// The crate a package's name is of, whether the index has it or not.
+/// The crate of KompozR's a package's name is of, whether the index has it or not.
 fn crate_named(package: &str) -> Option<String> {
-    let rest = package.strip_prefix(ROOT)?.strip_prefix('.')?;
-    Some(format!("kompoz_{}", rest.replace('.', "_")))
+    kompoz_api_index::packages::own_crate_named(package)
+}
+
+/// (stage 20) The package an import's path starts with — the longest of its prefixes that is one, of a crate the
+/// crate being compiled depends on —: where the path goes on (`at`), the crate, and the module of it whose declared
+/// package it is (`base`; empty for the crate's own package).
+struct Named {
+    at: usize,
+    krate: &'static str,
+    base: &'static str,
+}
+
+fn named_package(segs: &[&str]) -> Option<Named> {
+    let index = crate::index::index();
+    (2..=segs.len()).rev().find_map(|n| {
+        let (krate, base) = index.package_named(&segs[..n].join("."))?;
+        crate::index::has_crate(krate).then_some(Named { at: n, krate, base })
+    })
+}
+
+/// (stage 20) The package an import's path starts with where it is a library's the crate being compiled doesn't
+/// depend on (one of the umbrella's, `dev.kompozr.media.player`; another library of the build, `com.example.charts`):
+/// how many of the path's names it is, and the library.
+fn absent_package(segs: &[&str]) -> Option<(usize, &'static crate::index::Library)> {
+    let index = crate::index::index();
+    (2..=segs.len()).rev().find_map(|n| {
+        let package = segs[..n].join(".");
+        let krate = match index.kotlin_packages.iter().find(|(p, _, _)| *p == package) {
+            Some((_, krate, _)) => krate.to_string(),
+            None => crate_named(&package)?,
+        };
+        crate::index::absent_crate(&krate).map(|lib| (n, lib))
+    })
+}
+
+/// (stage 20) Whether `name` of `krate` is in the package of its module `base` (empty: the crate's own package,
+/// [`crate::index::Index::in_crate_package`]): a module the index records the name in is `base` or under it.
+fn in_package(name: &str, krate: &str, base: &str) -> bool {
+    if base.is_empty() {
+        return crate::index::index().in_crate_package(name, krate);
+    }
+    modules_of(name, krate).iter().any(|m| crate::index::packages::under(m, base))
+}
+
+/// (stage 20) The package to import `krate`'s `name` by: the crate's where that has it, else its module's
+/// (`com.example.charts.axis` for a name of a declared sub-package).
+pub fn import_package(krate: &str, name: &str) -> String {
+    let index = crate::index::index();
+    index.packages_of(name, krate).into_iter().next().unwrap_or_else(|| index.package_of(krate))
 }
 
 /// Every crate with a package, once, in name order.
@@ -392,14 +455,16 @@ fn check_import(import: &Import, declared: &dyn Fn(&str) -> bool, packages: &[St
         return None;
     }
     // (an opt-in marker's or `OptIn`'s, of Compose's packages or KompozR's: ignored, KompozR has none)
-    if !import.star && segs.last().is_some_and(|n| opt_in_marker(n)) && (segs[0] == "androidx" || own(ROOT)) {
+    if !import.star && segs.last().is_some_and(|n| opt_in_marker(n)) && (segs[0] == COMPOSE_ROOT || own(ROOT)) {
         return None;
     }
     let loc = import.loc;
-    if own(ROOT) {
-        return check_kompozr(import, &segs, loc);
+    // (KompozR's packages, and (stage 20) the ones the build's other libraries declare)
+    let of_library = crate::index::index().kotlin_packages.iter().any(|(p, _, _)| own(p));
+    if own(ROOT) || of_library {
+        return check_package(import, &segs, loc);
     }
-    let compose = segs[0] == "androidx";
+    let compose = segs[0] == COMPOSE_ROOT;
     let original = ORIGINAL_ROOTS.iter().find(|(root, _)| own(root)).map(|(_, k)| *k);
     // (the importable name: the first class's, or the last name)
     let name_at = segs.iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase()));
@@ -414,7 +479,8 @@ fn check_import(import: &Import, declared: &dyn Fn(&str) -> bool, packages: &[St
             let star = if import.star { ".*" } else { "" };
             let hint = original.or_else(|| compose_crate(&dotted));
             choose(n, hint).map(|ks| {
-                ks.iter().map(|k| format!("`import {}.{rest}{star}`", package_of(k))).collect::<Vec<_>>().join(" or ")
+                let imports = ks.iter().map(|k| format!("`import {}.{rest}{star}`", import_package(k, n)));
+                imports.collect::<Vec<_>>().join(" or ")
             })
         }
         Some(_) => return None,
@@ -441,25 +507,25 @@ fn check_import(import: &Import, declared: &dyn Fn(&str) -> bool, packages: &[St
     Some(Diagnostic::error(loc, format!("`import {written}` isn't KompozR's package: use {s}")))
 }
 
-/// An import of KompozR's packages: its package must be one, and have the name.
-fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic> {
+/// An import of KompozR's packages, or (stage 20) of a package another library of the build declares: its package
+/// must be one, and have the name.
+fn check_package(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic> {
     let written = format!("{}{}", segs.join("."), if import.star { ".*" } else { "" });
     // (the longest prefix that is a package: what follows is the name, then its members)
-    let at = (3..=segs.len()).rev().find(|&n| crate_of(&segs[..n].join(".")).is_some());
-    // ((stage 20 WP-IDX) a package of a library of the umbrella's the crate hasn't: what it needs)
-    if at.is_none()
-        && let Some((n, lib)) = (3..=segs.len()).rev().find_map(|n| {
-            crate_named(&segs[..n].join(".")).and_then(|k| crate::index::absent_crate(&k)).map(|l| (n, l))
-        })
+    let named = named_package(segs);
+    // ((stage 20 WP-IDX) a package of a library the crate hasn't — the umbrella's, or another library of the
+    // build —: what it needs)
+    if named.is_none()
+        && let Some((n, lib)) = absent_package(segs)
     {
         let package = segs[..n].join(".");
         let mut d = Diagnostic::error(loc, format!("`import {written}`: {}", crate::index::needs(&package, lib)));
-        if lib.feature != "-" {
-            d = d.note(format!("enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature), None);
+        if let Some(note) = crate::index::needs_note(lib) {
+            d = d.note(note, None);
         }
         return Some(d);
     }
-    let Some(at) = at else {
+    let Some(Named { at, krate, base }) = named else {
         let packages = crates().iter().map(|k| format!("`{}`", package_of(k))).collect::<Vec<_>>();
         let named = (!import.star).then(|| segs.iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase())));
         let name = named.flatten().map(|i| segs[i]).or_else(|| (!import.star).then(|| *segs.last().expect("a name")));
@@ -468,7 +534,8 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
         {
             let i = segs.iter().position(|s| *s == name).expect("in the path");
             let rest = renamed(&segs[i..].join("."));
-            let s = ks.iter().map(|k| format!("`import {}.{rest}`", package_of(k))).collect::<Vec<_>>().join(" or ");
+            let imports = ks.iter().map(|k| format!("`import {}.{rest}`", import_package(k, name)));
+            let s = imports.collect::<Vec<_>>().join(" or ");
             return Some(Diagnostic::error(loc, format!("`import {written}`: no such package of KompozR's: use {s}")));
         }
         return Some(
@@ -477,7 +544,6 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
         );
     };
     let package = segs[..at].join(".");
-    let krate = crate_of(&package).expect("a package");
     if at == segs.len() {
         // (`import dev.kompozr.material3.*`; the package itself isn't a name)
         return (!import.star).then(|| {
@@ -485,25 +551,29 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
         });
     }
     let name = segs[at];
-    if crates_of(name).any(|k| k == krate) {
+    let has = crates_of(name).any(|k| k == krate);
+    if has && in_package(name, krate, base) {
         // ((stage 20) a lowercase name with more after it — `window` of `dev.kompozr.ui.window.Dialog`, a method's
         // name too —: the module path it is, where it is one, checked)
         if segs.len() > at + 1
             && !name.starts_with(|c: char| c.is_ascii_uppercase())
-            && let Some(d) = check_module_path(import, segs, at, krate, loc)
+            && let Some(d) = check_module_path(import, segs, at, krate, base, loc)
         {
             return d;
         }
         return None;
     }
     // ((stage 20) a name by its Rust module in the crate: `dev.kompozr.ui.platform.ClipboardManager`)
-    if let Some(d) = check_module_path(import, segs, at, krate, loc) {
+    if let Some(d) = check_module_path(import, segs, at, krate, base, loc) {
         return d;
     }
     let rest = renamed(&segs[at..].join("."));
     let star = if import.star { ".*" } else { "" };
-    if let Some(ks) = choose(name, None) {
-        let s = ks.iter().map(|k| format!("`import {}.{rest}{star}`", package_of(k))).collect::<Vec<_>>().join(" or ");
+    // ((stage 20) the crate's name, of another of its packages: `AxisStyle` of `com.example.charts.axis`)
+    let ks = if has { Some(vec![krate]) } else { choose(name, None) };
+    if let Some(ks) = ks {
+        let imports = ks.iter().map(|k| format!("`import {}.{rest}{star}`", import_package(k, name)));
+        let s = imports.collect::<Vec<_>>().join(" or ");
         return Some(Diagnostic::error(loc, format!("`{name}` isn't in `{package}`: use {s}")));
     }
     if crate::index::lookup(name).iter().any(|i| i.krate == "kompoz_runtime" && i.module.starts_with("kt")) {
@@ -520,28 +590,11 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
 /// value's (`LocalClipboardManager`). An import may name it by one of them, as its Rust path does
 /// (`dev.kompozr.ui.platform.ClipboardManager`, `kompoz_ui::platform::ClipboardManager`).
 pub fn modules_of(name: &str, krate: &str) -> Vec<&'static str> {
-    use crate::index::Kind;
     // ((stage 20) the outside records', and the `module` records' of names the prelude does bring into scope:
-    // `dev.kompozr.ui.focus.FocusRequester`, `dev.kompozr.ui.input.PointerEventType`)
-    let records = || crate::index::OUTSIDE.iter().chain(crate::index::MODULES.iter());
-    let mut out: Vec<&'static str> =
-        records().filter(|(n, k, _)| *n == name && *k == krate).map(|(_, _, m)| *m).collect();
-    // ((stage 20) a free function's or value's module where a path reaches it — every module on the way public —, else
-    // the public module its `outside` record names, `window` of `Dialog` defined in the private `window::dialog`)
-    for i in crate::index::lookup(name).iter().filter(|i| {
-        i.krate == krate
-            && i.owner.is_empty()
-            && matches!(i.kind, Kind::Function | Kind::Value | Kind::Overload | Kind::FunInterface)
-    }) {
-        if i.has(crate::index::flags::REACHABLE) {
-            out.push(i.module);
-        }
-        out.extend(records().filter(|(n, k, _)| *n == i.rust && *k == krate).map(|(_, _, m)| *m));
-    }
-    out.retain(|m| !m.is_empty());
-    out.sort_unstable();
-    out.dedup();
-    out
+    // `dev.kompozr.ui.focus.FocusRequester`, `dev.kompozr.ui.input.PointerEventType`; a free function's or value's
+    // module where a path reaches it — every module on the way public —, else the public module its `outside` record
+    // names, `window` of `Dialog` defined in the private `window::dialog`)
+    crate::index::index().modules_of(name, krate)
 }
 
 /// (stage 20) Whether `module` (`::`-separated) of `krate` has a name [`modules_of`] knows: a wildcard import of it
@@ -551,13 +604,13 @@ fn module_known(krate: &str, module: &str) -> bool {
     crate::index::IMPORTABLE.get().iter().any(|(k, m)| *k == krate && *m == module)
 }
 
-/// (stage 20) What an import of KompozR's names: the crate, the module path written (`::`-separated, empty for none)
-/// and the index of the name in `segs` — by the package (`dev.kompozr.ui.ClipboardManager`) or by a Rust module of
-/// the crate [`modules_of`] knows (`dev.kompozr.ui.platform.ClipboardManager`). None: not one of KompozR's names (a
-/// wildcard too).
+/// (stage 20) What an import of a package's names: the crate, the module of it the import says (`::`-separated,
+/// empty for none) and the index of the name in `segs` — by the crate's package (`dev.kompozr.ui.ClipboardManager`),
+/// by a Rust module of the crate [`modules_of`] knows (`dev.kompozr.ui.platform.ClipboardManager`), or by a package
+/// a library declares for a module (`com.example.charts.axis.AxisStyle`: the module `axis`, the name's own being it
+/// or under it). None: not one of the packages' names (a wildcard too).
 pub fn import_target(segs: &[&str]) -> Option<(&'static str, String, usize)> {
-    let at = (3..=segs.len()).rev().find(|&n| crate_of(&segs[..n].join(".")).is_some())?;
-    let krate = crate_of(&segs[..at].join("."))?;
+    let Named { at, krate, base } = named_package(segs)?;
     let name = *segs.get(at)?;
     // (the name: the first capitalized one — a type's, a composable's, a member's after it —, else the last, a
     // function's or value's, `dev.kompozr.ui.strings.isRtlLanguage`)
@@ -567,16 +620,29 @@ pub fn import_target(segs: &[&str]) -> Option<(&'static str, String, usize)> {
         .map(|i| at + i)
         .or_else(|| (segs.len() > at + 1).then(|| segs.len() - 1));
     if let Some(ni) = ni.filter(|&ni| ni > at) {
-        let module = segs[at..ni].join("::");
-        if modules_of(segs[ni], krate).contains(&module.as_str()) {
+        let module = module_written(base, &segs[at..ni]);
+        if module_names(krate, &module, segs[ni], &segs[..ni]) {
             return Some((krate, module, ni));
         }
     }
-    crates_of(name).any(|k| k == krate).then(|| (krate, String::new(), at))
+    (crates_of(name).any(|k| k == krate) && in_package(name, krate, base)).then(|| (krate, base.to_string(), at))
 }
 
-/// (stage 20) An import naming a name of the package by its Rust module (`segs[at..]` past the package `krate`'s, the
-/// first not one of its names): `Some(None)` where the module is the one the index records
+/// (stage 20) The module of a crate an import's path names after a package: the package's own (`base`) and the
+/// names after it.
+fn module_written(base: &str, names: &[&str]) -> String {
+    let below = names.join("::");
+    if base.is_empty() { below } else { format!("{base}::{below}") }
+}
+
+/// (stage 20) Whether the index records `name` of `krate` in `module` and `written` (the import's path before the
+/// name) is that module's package: a module a library declares another package for isn't named by its Rust path.
+fn module_names(krate: &str, module: &str, name: &str, written: &[&str]) -> bool {
+    modules_of(name, krate).contains(&module) && package_at(krate, module) == written.join(".")
+}
+
+/// (stage 20) An import naming a name of the package by its Rust module (`segs[at..]` past the package of `krate`'s
+/// module `base`, the first not one of its names): `Some(None)` where the module is the one the index records
 /// (`dev.kompozr.ui.platform.ClipboardManager`, a wildcard of such a module), `Some(error)` naming the right imports
 /// where it isn't (`dev.kompozr.ui.focus.ClipboardManager`), none where the path isn't a name after a module.
 fn check_module_path(
@@ -584,6 +650,7 @@ fn check_module_path(
     segs: &[&str],
     at: usize,
     krate: &'static str,
+    base: &str,
     loc: Loc,
 ) -> Option<Option<Diagnostic>> {
     let capital = segs[at..].iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase())).map(|i| at + i);
@@ -595,28 +662,31 @@ fn check_module_path(
     if ni == at {
         return None;
     }
-    let module = segs[at..ni].join("::");
+    let module = module_written(base, &segs[at..ni]);
     if ni == segs.len() {
-        return module_known(krate, &module).then_some(None);
+        let known = module_known(krate, &module) && package_at(krate, &module) == segs.join(".");
+        return known.then_some(None);
     }
     let name = segs[ni];
-    let known = modules_of(name, krate);
-    if known.contains(&module.as_str()) {
+    if module_names(krate, &module, name, &segs[..ni]) {
         return Some(None);
     }
+    let known = modules_of(name, krate);
     let ks: Vec<&'static str> =
         if !known.is_empty() || crates_of(name).any(|k| k == krate) { vec![krate] } else { choose(name, None)? };
     let rest = format!("{}{}", renamed(&segs[ni..].join(".")), if import.star { ".*" } else { "" });
     let mut uses = Vec::new();
+    let index = crate::index::index();
     for k in ks {
-        let package = package_of(k);
         for m in modules_of(name, k) {
-            uses.push(format!("`import {package}.{}.{rest}`", m.replace("::", ".")));
+            uses.push(format!("`import {}.{rest}`", package_at(k, m)));
         }
-        if crates_of(name).any(|c| c == k) {
-            uses.push(format!("`import {package}.{rest}`"));
+        if crates_of(name).any(|c| c == k) && index.in_crate_package(name, k) {
+            uses.push(format!("`import {}.{rest}`", package_of(k)));
         }
     }
+    let mut seen = std::collections::HashSet::new();
+    uses.retain(|u| seen.insert(u.clone()));
     if uses.is_empty() {
         return None;
     }
@@ -684,7 +754,7 @@ pub fn kotlin_own(name: &str) -> bool {
 /// [`suggested_import`] has KompozR's import for.
 pub fn is_foreign(path: &str) -> bool {
     let own = |p: &str| path == p || path.starts_with(&format!("{p}."));
-    own("androidx") || ORIGINAL_ROOTS.iter().any(|(r, _)| own(r))
+    own(COMPOSE_ROOT) || ORIGINAL_ROOTS.iter().any(|(r, _)| own(r))
 }
 
 /// The suggested import for a Compose import (`androidx.compose.material3.Text` → `dev.kompozr.material3.Text`):
@@ -703,7 +773,8 @@ pub fn suggested_import(path: &str, star: bool) -> Option<String> {
         (i, _) => {
             let i = i.unwrap_or(segs.len() - 1);
             let ks = choose(segs[i], hint)?;
-            (ks.len() == 1).then(|| format!("{}.{}{star_text}", package_of(ks[0]), renamed(&segs[i..].join("."))))
+            (ks.len() == 1)
+                .then(|| format!("{}.{}{star_text}", import_package(ks[0], segs[i]), renamed(&segs[i..].join("."))))
         }
     }
 }

@@ -164,8 +164,31 @@ fn is_backend(package: &str, module: &str) -> bool {
     BACKEND_MODULES.iter().any(|(c, m)| *c == package && m.contains(&module))
 }
 
+/// (stage 20) Where the workspace's stand-ins for other people's packages are: a library that isn't KompozR's own
+/// and an app using it, the tests of what a third party's package gets. Not KompozR's API: their index fragments
+/// are written by hand, as their authors would, and only checked here ([`third_party`]).
+pub(crate) const THIRD_PARTY: &str = "crates/core/kompoz/tests/third-party";
+
+/// (stage 20) The Kotlin fragments of the stand-ins for other people's libraries ([`THIRD_PARTY`]), each checked as
+/// its author checks it (`kompoz index check`: kompoz-api-index's `fragment::check`, strictly — the format KompozR
+/// writes, the packages it declares by the rules, each of its names reachable).
+fn third_party(root: &Path, packages: &[Package]) -> Result<(), String> {
+    let mut errors = Vec::new();
+    for p in packages {
+        let path = p.dir.join(kompoz_api_index::DIR).join(kompoz_api_index::KOTLIN);
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        let file = shown(root, &path);
+        if let Err(found) = kompoz_api_index::fragment::check(&text, &file, kompoz_api_index::fragment::Mode::Strict) {
+            errors.extend(found);
+        }
+    }
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
+}
+
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
-    let packages = packages(root)?;
+    let (others, packages): (Vec<Package>, Vec<Package>) =
+        packages(root)?.into_iter().partition(|p| p.dir.starts_with(root.join(THIRD_PARTY)));
+    third_party(root, &others)?;
     let index = kotlin_index(root, &packages)?;
     let mut entries = api_entries(root, &packages)?;
     // (each crate's package, by the crate's name)
@@ -2953,7 +2976,7 @@ fn render_fragments(
                 "{}\n# KompozR's API index for the Kotlin front end: {krate}'s fragment. Written by `cargo xtask kotlin-index`\n\
                  # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.\n\
                  crate\t{krate}\n",
-                kompoz_api_index::KOTLIN_HEADER
+                kompoz_api_index::fragment::header(kompoz_api_index::fragment::FORMAT)
             );
             for l in lines {
                 text.push_str(&l);

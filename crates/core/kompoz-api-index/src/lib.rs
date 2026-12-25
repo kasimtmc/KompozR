@@ -15,7 +15,9 @@
 //! packages the crate being compiled depends on ([`discover`]), so a crate sees the API of the libraries it has and
 //! nothing else — a library added is known at once, one left out costs nothing. KompozR's own fragments are written
 //! by `cargo xtask kotlin-index` from the sources (checked in, `--check` in CI); a third-party library writes the
-//! same files (its own generator, or by hand: the format is plain text, below) and is found the same way.
+//! same files (its own generator, or by hand: the format is plain text, below) and is found the same way; its
+//! fragment says the Kotlin package its names are imported by ([`packages`]), and [`fragment::check`] is the check
+//! of what it wrote (`kompoz index check`; `cargo xtask kotlin-index` runs it on KompozR's own tests' library).
 //!
 //! # The files
 //!
@@ -36,8 +38,10 @@
 //! field is an empty string. A field written `<name…>` below is a list: its length, then its elements, each a field
 //! (`fn-bounds`' elements are pairs of fields, `param-bounds`' lists themselves). Flags are `0` or `1`.
 //!
-//! `kotlin.txt` starts with the line `kompoz-kotlin-index 1` ([`KOTLIN_HEADER`]), then `crate <name>`: the crate's
-//! name as Rust writes it (`kompoz_foundation`), whose items every record is. Then the records:
+//! `kotlin.txt` starts with the line `kompoz-kotlin-index <major>[.<minor>]`, its format's version (`kompoz-kotlin-
+//! index 1.1`: [`fragment::header`]; the versions and what a parser does with another one: [`fragment`], the file's
+//! one parser), then `crate <name>`: the crate's name as Rust writes it (`kompoz_foundation`), whose items every
+//! record is. Then the records:
 //!
 //! ```text
 //! item <kotlin> <rust> <kind> <module> <owner> <via> <receiver> <ret> <flags>
@@ -57,6 +61,7 @@
 //! outside <name> <module>
 //! copy <type>
 //! module <name> <module>
+//! kotlin-package <package> <module>
 //! ```
 //!
 //! - `item`: an item of the API: `kind` one of `Function`, `Method`, `Property`, `Value`, `Constant`, `Variant`,
@@ -82,6 +87,17 @@
 //!   path reaches it by (`FocusRequester`, `focus`): what an import may name it by (the generated Rust names it bare).
 //! - `copy`: a public type that is `Copy` (`#[derive(Copy)]`, `impl Copy`), not generic, and no other crate's type of
 //!   its name isn't: the generated Rust copies its values, no `.clone()`.
+//! - `kotlin-package` (format 1.1): the Kotlin package of a library that isn't one of KompozR's own crates — what a
+//!   Kotlin file imports its names by (`kotlin-package com.example.charts` with an empty `module`: the crate's
+//!   package, `import com.example.charts.LineChart`), and each module's that is a package of its own (`kotlin-package
+//!   com.example.charts.axis axis`: the names of the Rust module `axis`, `import com.example.charts.axis.AxisStyle`).
+//!   KompozR's own crates have none: theirs is their name's (`kompoz-material3` → `dev.kompozr.material3`). The rules:
+//!   [`packages`].
+//!
+//! A library that isn't KompozR's own is outside the umbrella's prelude whole: each of its types, free functions and
+//! values has an `outside` record (the module empty for one its crate's root has), and the generated Rust names it
+//! by its path in the library's crate (`::example_charts::axis::AxisStyle`), the app depending on the library under
+//! its own name.
 //!
 //! `umbrella.txt` starts with `kompoz-umbrella-index 1` ([`UMBRELLA_HEADER`]), then `crate <name>`, then:
 //!
@@ -106,15 +122,22 @@ pub mod bridges;
 pub mod compat;
 pub mod discover;
 pub mod format;
+pub mod fragment;
 mod json;
 pub mod libraries;
 pub mod linked;
 pub mod manifest;
+pub mod packages;
 pub mod sha256;
 
 pub use json::{Value as JsonValue, parse as parse_json};
 
 use std::borrow::Cow;
+
+/// The first line of a `kotlin.txt` of format 1.0, KompozR 0.4.0's. A fragment says its format's version now:
+/// [`fragment::header`] writes the line, [`fragment::Reader`] reads it.
+#[deprecated(note = "a fragment's first line says its format's version: use `fragment::header(fragment::FORMAT)`")]
+pub const KOTLIN_HEADER: &str = "kompoz-kotlin-index 1";
 
 /// The directory of a package's fragments, beside its `Cargo.toml`.
 pub const DIR: &str = "kompoz-index";
@@ -124,8 +147,6 @@ pub const KOTLIN: &str = "kotlin.txt";
 pub const MACROS: &str = "macros.txt";
 /// The umbrella crate's table of libraries, catalog and prelude picks.
 pub const UMBRELLA: &str = "umbrella.txt";
-/// The first line of [`KOTLIN`].
-pub const KOTLIN_HEADER: &str = "kompoz-kotlin-index 1";
 /// The first line of [`UMBRELLA`].
 pub const UMBRELLA_HEADER: &str = "kompoz-umbrella-index 1";
 
@@ -184,46 +205,9 @@ pub fn is_record(line: &str) -> bool {
     !line.trim().is_empty() && !line.starts_with('#')
 }
 
-/// (stage 20) The module of its crate a Kotlin import may name by one record of a Kotlin fragment (its fields, split
-/// at the tabs: [`fields`]), the one rule kompoz-kotlin's imports and the catalog's lists of importable submodules
-/// follow: an `outside` record's (a name the prelude doesn't reach, by the public module a path reaches it through),
-/// a `module` record's (one it does reach, the same), an `item` of no owner, not a method, that a public path reaches
-/// (`REACHABLE`): its module. None for the crate's root (no module) and every other record.
-pub fn importable_module<'a>(fields: &[&'a str]) -> Option<&'a str> {
-    let module = match *fields.first()? {
-        "outside" | "module" => *fields.get(2)?,
-        "item" => {
-            let (kind, module, owner, flags) = (*fields.get(3)?, *fields.get(4)?, *fields.get(5)?, *fields.get(9)?);
-            if !owner.is_empty() || kind == "Method" || !flags.split('|').any(|f| f == "REACHABLE") {
-                return None;
-            }
-            module
-        }
-        _ => return None,
-    };
-    (!module.is_empty()).then_some(module)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn importable_modules_are_the_records_paths() {
-        let m = |l: &'static str| importable_module(&fields(l).collect::<Vec<_>>());
-        assert_eq!(m("outside\tClipboardManager\tplatform"), Some("platform"));
-        assert_eq!(m("module\tFocusRequester\tfocus"), Some("focus"));
-        assert_eq!(
-            m("item\tPullToRefreshBox\tPullToRefreshBox\tFunction\tpulltorefresh\t\t\tNone\t()\tKOMPOZABLE|REACHABLE"),
-            Some("pulltorefresh")
-        );
-        // (no public path to it, a method, a member, the root, another record)
-        assert_eq!(m("item\tCarousel\tCarousel\tFunction\tcarousel::carousel\t\t\tNone\t()\t"), None);
-        assert_eq!(m("item\tshape\tshape\tMethod\tchip\t\tChipDefaults\tRef\tShape\tREACHABLE"), None);
-        assert_eq!(m("item\tshape\tshape\tProperty\tchip\tChipDefaults\t\tRef\tShape\tREACHABLE"), None);
-        assert_eq!(m("outside\tDialog\t"), None);
-        assert_eq!(m("package\tDialog"), None);
-    }
 
     #[test]
     fn escapes_round_trip() {

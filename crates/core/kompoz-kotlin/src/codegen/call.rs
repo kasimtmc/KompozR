@@ -715,7 +715,9 @@ impl Gen<'_, '_> {
         // other functions of that name, which take no lambda (`Style { … }` beside `Style(style1, style2)`).
         let sam =
             matches!(args, [a] if a.name.is_none() && a.value.lambda().is_some()) && fun_interface(&n.name).is_some();
-        let mut items: Vec<&'static crate::index::Item> = free_functions(&n.name).collect();
+        // ((stage 20) of a name several crates have, the one's the file's name means: its import's, else the
+        // prelude's)
+        let mut items: Vec<&'static crate::index::Item> = self.in_scope(&n.name, free_functions(&n.name).collect());
         // ((stage 16) a nested class's constructor by its own name only where Kotlin sees that name: `Stroke(…)`
         // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s)
         items.retain(|i| {
