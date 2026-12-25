@@ -118,20 +118,82 @@ pub(super) fn boot(o: &Options) -> Result<(), String> {
 
 /// The device as the checks need it: awake and unlocked, its display upright and not turned by its sensor, its
 /// animations at their normal speed (the app follows the animator's scale; the headless run has none).
+///
+/// The rotation is set and read back from the window manager, not assumed from the settings: on CI's freshly booted
+/// emulator the window manager's DisplayRotation said `USER_ROTATION_FREE` (the sensor turning the display) while
+/// `accelerometer_rotation` was written 0 — a setting written with the value it already has notifies nobody, so
+/// the window manager never read it again (CI's run 51749051221, attempt 3: the filekit app started in landscape,
+/// the display at ROTATION_90; run 51775831967: this wait saw `USER_ROTATION_FREE` after the writes). Each rotation
+/// setting is therefore written its other value first and then the one wanted (two changes: the window manager reads
+/// it again, the last value is the one it keeps), and its state is waited for (`dumpsys window displays`: the user's
+/// rotation locked at 0, the display not fixed to it). Where it still says otherwise after 10 s (a service of the
+/// system writing them while it starts), the settings are written again, saying so; after three rounds it fails,
+/// with the window manager's state and the settings.
 pub(super) fn prepare(o: &Options) -> Result<(), String> {
     for command in [
         "svc power stayon true",
         "input keyevent KEYCODE_WAKEUP",
         "wm dismiss-keyguard",
-        "settings put system accelerometer_rotation 0",
-        "settings put system user_rotation 0",
         "settings put global window_animation_scale 1",
         "settings put global transition_animation_scale 1",
         "settings put global animator_duration_scale 1",
     ] {
         shell(o, command)?;
     }
-    Ok(())
+    let rotation_state = |displays: &str| -> String {
+        let lines: Vec<&str> = displays
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.starts_with("mUserRotationMode=") || l.starts_with("mFixedToUserRotation="))
+            .collect();
+        lines.join("; ")
+    };
+    let mut round = 1;
+    loop {
+        for command in [
+            "cmd window fixed-to-user-rotation default",
+            "settings put system accelerometer_rotation 1",
+            "settings put system accelerometer_rotation 0",
+            "settings put system user_rotation 1",
+            "settings put system user_rotation 0",
+        ] {
+            shell(o, command)?;
+        }
+        let started = Instant::now();
+        loop {
+            let displays = shell(o, "dumpsys window displays")?;
+            if upright(&displays) {
+                return Ok(());
+            }
+            if started.elapsed() > Duration::from_secs(10) {
+                let settings = shell(
+                    o,
+                    "echo accelerometer_rotation=$(settings get system accelerometer_rotation) \
+                     user_rotation=$(settings get system user_rotation)",
+                )?;
+                let said =
+                    format!("the window manager says {}, the settings {}", rotation_state(&displays), settings.trim());
+                if round == 3 {
+                    return Err(format!("the display's rotation isn't locked upright: {said}"));
+                }
+                println!("(the display's rotation isn't locked upright yet: {said}; the settings written again)");
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        round += 1;
+    }
+}
+
+/// Whether `dumpsys window displays` says the default display's rotation is the user's, locked upright (its
+/// DisplayRotation's "mUserRotationMode=USER_ROTATION_LOCKED mUserRotation=ROTATION_0 …" and
+/// "mFixedToUserRotation=false": an app that asks for no orientation is shown upright, the sensor not asked).
+fn upright(displays: &str) -> bool {
+    let first = |prefix: &str| displays.lines().map(str::trim).find(|l| l.starts_with(prefix));
+    first("mUserRotationMode=").is_some_and(|l| {
+        l.split_whitespace().any(|w| w == "mUserRotationMode=USER_ROTATION_LOCKED")
+            && l.split_whitespace().any(|w| w == "mUserRotation=ROTATION_0")
+    }) && first("mFixedToUserRotation=").is_some_and(|l| l == "mFixedToUserRotation=false")
 }
 
 /// What the checks read of the device: its ABI (the headless program's) and its density (the shots' scale).
@@ -541,7 +603,22 @@ fn rotation(workspace: &Path, o: &Options, device: &Device, out: &Path) -> Resul
 
 #[cfg(test)]
 mod tests {
-    use super::{Ime, anr_dialogs, density, focused_window, keyboard_shown, last_field_text, script, served_view};
+    use super::{
+        Ime, anr_dialogs, density, focused_window, keyboard_shown, last_field_text, script, served_view, upright,
+    };
+
+    /// As AOSP 14's DisplayRotation writes its state into `dumpsys window displays` (cut).
+    #[test]
+    fn the_display_is_upright_when_the_users_rotation_is_locked_at_0_and_not_fixed() {
+        let displays = "  DisplayRotation\n    mCurrentAppOrientation=SCREEN_ORIENTATION_UNSPECIFIED\n    \
+            mUserRotationMode=USER_ROTATION_LOCKED mUserRotation=ROTATION_0 mCameraRotationMode=0 \
+            mAllowAllRotations=unknown\n    mLidOpenRotation=-1\n    mFixedToUserRotation=false\n";
+        assert!(upright(displays));
+        assert!(!upright(&displays.replace("mUserRotation=ROTATION_0", "mUserRotation=ROTATION_90")));
+        assert!(!upright(&displays.replace("USER_ROTATION_LOCKED", "USER_ROTATION_FREE")));
+        assert!(!upright(&displays.replace("mFixedToUserRotation=false", "mFixedToUserRotation=true")));
+        assert!(!upright("  mCurrentRotation=ROTATION_0\n"));
+    }
 
     /// As CI's API 34 emulator logged them (cut): the dialog's window, ActivityManager's line, the probe's answer.
     #[test]

@@ -51,6 +51,9 @@
 //! cargo xtask android bridges [--out <dir>] [--online]
 //!     KompozR's prebuilt Android bridges (bridges.rs): each module's AAR and the libraries they use, dexed, laid out
 //!     for the kompoz tool's build without Gradle (target/android-bridges)
+//! cargo xtask android unit-tests [--online] [--max-workers <n>]
+//!     the Android modules' host tests (unit_tests.rs: each `android/src/test`, JUnit on the JVM) run by Gradle's
+//!     `testDebugUnitTest`, their reports read back: every module with tests ran some, none failed (CI's android job)
 //! cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] [--out <dir>]
 //!     the showcase's APK's R classes checked at run time (resources.rs): every bridge package's resources and
 //!     strings, in every locale, as the app's code reads them (KompozResourcesCheck's verdict in its log)
@@ -74,6 +77,7 @@ mod filekit;
 pub(crate) mod media;
 mod phone;
 mod resources;
+mod unit_tests;
 mod webview;
 mod window;
 
@@ -94,6 +98,9 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let (task, rest) = args.split_first().ok_or(USAGE)?;
     if *task == "bridges" {
         return bridges::run(workspace, rest);
+    }
+    if *task == "unit-tests" {
+        return unit_tests::run(workspace, rest);
     }
     let options = Options::parse(rest)?;
     match *task {
@@ -161,6 +168,7 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      exoplayer|mediacodec] | \
                      cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android bridges [--out <dir>] [--online] | \
+                     cargo xtask android unit-tests [--online] [--max-workers <n>] | \
                      cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \

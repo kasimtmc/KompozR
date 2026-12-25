@@ -909,6 +909,11 @@ jobs:
       # files go to the emulator job (resources-check, media-check on the APK built without Gradle).
       - name: KompozR's prebuilt Android bridges
         run: cargo xtask android bridges --online
+      # (stage 20) The Android modules' host tests (each `android/src/test`: plain Kotlin on the JVM, JUnit), by Gradle
+      # on the same project as the bridges' classes (xtask/src/android/unit_tests.rs): every module with tests ran
+      # some, none failed. The build without Gradle has no test runner; its bridges are these modules' classes.
+      - name: The Android modules' host tests
+        run: gradle-retry-on-429 cargo xtask android unit-tests --online
       - name: The kompoz tool
         run: cargo xtask tool install
       - name: The showcase's APK and app bundle without Gradle (both ABIs)
