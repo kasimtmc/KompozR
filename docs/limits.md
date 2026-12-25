@@ -53,10 +53,10 @@ Narrator and NVDA. The rest below has not been tried by hand.
 
 - Pens (pressure curve, eraser, barrel button, hover), touch screens and precision touchpads (pinch, pan, fling):
   CI only injects one touch tap and one pen press.
-- Input methods: (stage 20) one real TSF text service was tried on the PC, Microsoft's Japanese IME in the showcase's
-  text field: the composition underlined in the field, the candidate window beside the caret, the commit. Chinese and
-  Korean text services, reconversion, the touch keyboard, the handwriting panel, voice typing and IMM32 input methods
-  have not been tried.
+- Input methods: (stage 20) real TSF text services were tried on the PC in the showcase's text field: Microsoft's
+  Japanese IME (the composition underlined in the field, the candidate window beside the caret, the commit), and
+  Microsoft's Chinese (Simplified, Pinyin) and Korean IMEs. Reconversion, the touch keyboard, the handwriting panel,
+  voice typing and IMM32 input methods have not been tried.
 - Drag and drop with Explorer, Outlook, browsers and Word, and drag images, have not been tried by hand.
 - UI Automation: (stage 20) Narrator and NVDA read the showcase on the PC (buttons, fields and checkboxes by Tab;
   every element under the mouse once Narrator's setting to read with the mouse is on). Accessibility Insights has not

@@ -55,10 +55,10 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
 
 - Kalemler (basınç eğrisi, silgi, yan düğme, havada tutma), dokunmatik ekranlar ve hassas dokunmatik yüzeyler
   (kıstırma, kaydırma, savurma): sürekli tümleştirme yalnızca bir dokunuş ve bir kalem basışı gönderir.
-- Giriş yöntemleri: (aşama 20) gerçek bir TSF metin hizmeti o bilgisayarda denendi, gösteri uygulamasının metin
-  alanında Microsoft'un Japonca giriş yöntemi: birleştirme alanın içinde altı çizili, aday penceresi imlecin yanında,
-  metnin onaylanması. Çince ve Korece metin hizmetleri, yeniden dönüştürme, dokunmatik klavye, el yazısı paneli, sesle
-  yazma ve IMM32 giriş yöntemleri denenmedi.
+- Giriş yöntemleri: (aşama 20) gerçek TSF metin hizmetleri o bilgisayarda, gösteri uygulamasının metin alanında
+  denendi: Microsoft'un Japonca giriş yöntemi (birleştirme alanın içinde altı çizili, aday penceresi imlecin yanında,
+  metnin onaylanması), Çince (Basitleştirilmiş, Pinyin) ve Korece giriş yöntemleri. Yeniden dönüştürme, dokunmatik
+  klavye, el yazısı paneli, sesle yazma ve IMM32 giriş yöntemleri denenmedi.
 - Explorer, Outlook, tarayıcılar ve Word ile sürükle-bırak ve sürükleme resimleri elle denenmedi.
 - UI Automation: (aşama 20) Ekran Okuyucusu (Narrator) ve NVDA gösteri uygulamasını o bilgisayarda okudu (Sekme
   tuşuyla düğmeler, alanlar ve onay kutuları; Ekran Okuyucusu'nun fareyle okuma ayarı açıkken farenin altındaki her
