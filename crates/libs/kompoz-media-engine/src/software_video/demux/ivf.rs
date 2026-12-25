@@ -2,7 +2,7 @@
 //! then each frame's size, time and data. Its frames are indexed as it opens (12 bytes of header and the first
 //! bytes of each, which say whether it is a key frame), so seeks go straight to a key frame.
 
-use super::{Container, Demuxed, DemuxedTrack, KeyIndex, Reader, Source, VideoStream};
+use super::{Container, Demuxed, DemuxedTrack, KeyIndex, Reader, Source, VideoStream, ticks_us};
 use crate::software_video::presenter::SourceNext;
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec};
 use crate::types::TrackType;
@@ -31,8 +31,7 @@ impl Ivf {
         let codec = VideoCodec::of_fourcc(&fourcc);
         let (width, height) = (i32::from(le16(12)), i32::from(le16(14)));
         // (a time base of `numerator / denominator` seconds: libvpx's and FFmpeg's are 1 / the frame rate)
-        let (denominator, numerator) = (u64::from(le32(16)).max(1), u64::from(le32(20)).max(1));
-        let to_us = |pts: i64| (i128::from(pts) * i128::from(numerator) * 1_000_000 / i128::from(denominator)) as i64;
+        let (denominator, numerator) = (le32(16).max(1), u64::from(le32(20)).max(1));
         let mut frames = Vec::new();
         let mut keys = KeyIndex::default();
         let mut at = header_size;
@@ -46,15 +45,18 @@ impl Ivf {
             if at + 12 + u64::from(size) > source.len {
                 break;
             }
-            let us = to_us(pts);
+            // (a frame whose time is past what µs can count ends the index, as one whose data runs past the end)
+            let Some(us) = ticks_us(i128::from(pts), numerator, denominator) else { break };
             if codec.is_some_and(|c| c.is_key_frame(&fh[12..])) {
                 keys.add(us, frames.len() as u64);
             }
             frames.push((at + 12, size, us));
             at += 12 + u64::from(size);
         }
-        let step = frames.windows(2).next().map_or(0, |w| w[1].2 - w[0].2).max(0);
-        let duration_us = frames.last().map_or(0, |f| f.2 + step);
+        // (the first two frames' times apart: a frame's duration, unless further apart than an i64 of µs, when no
+        // frame rate is said; the last frame's end is the duration, at most the furthest time there is)
+        let step = frames.windows(2).next().and_then(|w| w[1].2.checked_sub(w[0].2)).unwrap_or(0).max(0);
+        let duration_us = frames.last().map_or(0, |f| f.2.saturating_add(step));
         let frame_rate = (step > 0).then_some((1e6 / step as f64) as f32);
         let video =
             VideoStream { id: 1, codec, config: Vec::new(), hints: StreamHints::default(), width, height, frame_rate };

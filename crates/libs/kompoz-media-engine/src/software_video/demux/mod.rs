@@ -28,6 +28,15 @@ use kompoz_video::container::ByteSource;
 /// The largest coded frame read (a 4K key frame is a few megabytes).
 const MAX_FRAME: u64 = 64 << 20;
 
+/// `ticks` of `num / den` seconds each in µs; none for a time no `i64` of µs holds (±292,000 years: a damaged or
+/// hostile file's, whose frame or sample is refused). A container's times are added up (or offset) in `i128`
+/// first, so that no sum of a file's numbers overflows on the way. (`den` is a `u32`: a product past an `i128`
+/// is a time past an `i64` of µs too.)
+fn ticks_us(ticks: i128, num: u64, den: u32) -> Option<i64> {
+    let us = ticks.checked_mul(i128::from(num))?.checked_mul(1_000_000)? / i128::from(den.max(1));
+    i64::try_from(us).ok()
+}
+
 /// What kind of file a [`VideoDemuxer`] reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Container {

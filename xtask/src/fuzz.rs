@@ -58,7 +58,8 @@ const MEDIA: &str = "crates/libs/kompoz-media/tests/media";
 const CONTAINERS: &[Seeds] = &[Seeds {
     dir: MEDIA,
     suffixes: &[
-        ".mp4", ".mkv", ".webm", ".m4s", ".ts", ".mpg", ".flv", ".wmv", ".avi", ".ogg", ".ogv", ".wav", ".flac", ".mp3",
+        ".mp4", ".mkv", ".webm", ".m4s", ".ts", ".mpg", ".flv", ".wmv", ".avi", ".ogg", ".ogv", ".wav", ".flac",
+        ".mp3", ".ivf",
     ],
     max: 64 << 10,
 }];
