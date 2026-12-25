@@ -22,6 +22,10 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
   quick fixes write KompozR's, one by one or the whole file at once (`source.fixAll`, also on save).
 - **Compatibility, in `Cargo.toml`**: a KompozR library that doesn't go with the app's core is marked on its
   dependency's line (the version, where it has one), in `kompoz doctor`'s words, with quick fixes (see below).
+- **A library the app doesn't have**: a name that needs one ("`Icons.Filled.Add` needs the `icons` library (feature
+  `icons` of `kompoz`)", code `missing-library`) has the quick fix **Add the `icons` library**, which edits the
+  app's `Cargo.toml` as `kompoz add icons` does: the feature in the `kompoz` dependency's `features`, or the
+  library's crates for an app without the umbrella; comments and layout stay.
 - **Previews**: the previews of a source (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a
   `@Kompozable` one) beside it, drawn by `kompoz-lsp` each time it is saved (see below).
 

@@ -36,9 +36,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   language told as `toml`); `kompoz-lsp --kate` installs a third highlighting definition, KompozR Cargo
   (`Cargo.toml` files, Kate's TOML rules), because Kate gives a server the documents of named highlighting modes and
   its TOML mode is every `.toml`, `.ini` and `.conf` file.
+- A library the app doesn't have, added in one click: "`Icons.Filled.Add` needs the `icons` library (feature
+  `icons` of `kompoz`)" (the generator's error of a library that is no dependency, rustc's of the umbrella's marker
+  of a feature that is off) has the code `missing-library` in `.kr` files, `kompoz!` blocks and Rust, and the quick
+  fix **Add the `icons` library**, which edits the app's `Cargo.toml` as `kompoz add icons` does: the feature in the
+  `kompoz` dependency's `features` (a version alone made a table; an inline table, a list over several lines,
+  dotted keys and a `[dependencies.kompoz]` table each edited in place), or, for an app with KompozR's crates
+  directly, the library's crates at the end of `[dependencies]` from where the app's KompozR comes (the same
+  checkout, the same Git revision, the version tested with the app's core). The rule and the edit are
+  `kompoz-api-index`'s new `add` module (`needs`, `Needed::of`, `plan`, `enable`, `depend`, `source`, `Edit`), which
+  the `kompoz` tool's `add` writes by too; the words of the error are made there (the generator's and the generated
+  markers' alike) and read back there. The reader of a manifest's dependencies moved from kompoz-lsp to
+  `kompoz-api-index`'s `dependencies` (it also gives a dependency's value, features, source keys and where its
+  table ends); `graph::App` has the umbrella's folder.
 - Tests: the rule's (kompoz-api-index), the manifest reader's and the fixes' (kompoz-lsp), the server's over LSP on
   an app whose packages are a directory source (the error, both fixes, the fix applied and the error gone; a stale
-  lock file checked as written; no lock file), Kate's definition against Kate's TOML, the extension's and the
+  lock file checked as written; no lock file), the missing library's over LSP with rust-analyzer (rustc's error of
+  the umbrella's own marker, its code, the fix, the manifest written and the error gone), Kate's definition against Kate's TOML, the extension's and the
   plugin's rule for which manifests start the server.
 
 ### Sound played as it is written: Android's AudioTrack, a KompozR library (stage 20)

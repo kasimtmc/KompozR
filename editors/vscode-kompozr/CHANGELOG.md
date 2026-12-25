@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A name that needs a library the app doesn't have ("`Icons.Filled.Add` needs the `icons` library (feature `icons`
+  of `kompoz`)") has the code `missing-library` and the quick fix **Add the `icons` library**, which edits the app's
+  `Cargo.toml` as `kompoz add icons` does (the feature in `kompoz`'s `features`, or the library's crates), comments
+  and layout kept; the error goes with the next check after the manifest is saved. (kompoz-lsp's; the extension itself is unchanged)
+
 - An app's `Cargo.toml` says on a dependency's line when a KompozR library doesn't go with the app's core (an error:
   cargo refuses the two cores), when two cores or two versions of a library are in the graph, and when a pair was
   never built together (an information), in `kompoz doctor`'s words; the quick fixes (Ctrl+.) write the version
