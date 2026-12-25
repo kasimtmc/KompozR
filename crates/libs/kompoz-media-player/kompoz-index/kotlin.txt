@@ -378,5 +378,7 @@ package	tracks
 package	userDragging
 package	videoEffects
 package	volume
+outside	DefaultVideoPlayerState	
 outside	SURFACE_TYPE_SURFACE_VIEW	
 outside	SURFACE_TYPE_TEXTURE_VIEW	
+outside	VideoSurfaceType	

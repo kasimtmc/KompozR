@@ -26,6 +26,8 @@ impl Default for LazyLayoutPinnedItemList {
 }
 
 /// A pinned item (Compose's `LazyLayoutPinnedItemList.PinnedItem`): its key and its index when last composed.
+///
+/// Kotlin: `LazyLayoutPinnedItemList.PinnedItem`
 pub trait PinnedItem: kompoz_runtime::kt::KtClassOf {
     fn key(&self) -> Option<LazyKey>;
     fn index(&self) -> i32;

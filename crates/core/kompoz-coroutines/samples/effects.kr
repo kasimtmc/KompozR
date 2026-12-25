@@ -1,0 +1,41 @@
+// Samples of kompoz-coroutines' effects: coroutines run by the composition, and state produced by one.
+package dev.kompozr.coroutines.samples
+
+import kotlinx.coroutines.delay
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(LaunchedEffect)
+@Kompozable
+fun LaunchedEffectSample() {
+    var running by remember { mutableStateOf(false) }
+    var seconds by remember { mutableStateOf(0) }
+    // Started when `running` becomes true; cancelled when it becomes false or the stopwatch leaves the screen.
+    LaunchedEffect(running) {
+        while (running) {
+            delay(1000)
+            seconds++
+        }
+    }
+    Column {
+        Text("Elapsed: $seconds s")
+        Button(onClick = { running = !running }) { Text(if (running) "Stop" else "Start") }
+    }
+}
+
+@Sample(produceState)
+@Kompozable
+fun ProduceStateSample() {
+    var userId by remember { mutableStateOf(1) }
+    // A state whose value a coroutine produces: started again when the key (userId) changes.
+    val greeting by produceState("Loading...", userId) {
+        delay(500)  // as a request to a server would
+        value = "Hello, user #$userId"
+    }
+    Column {
+        Text(greeting)
+        Button(onClick = { userId++ }) { Text("Next user") }
+    }
+}

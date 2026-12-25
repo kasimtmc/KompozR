@@ -2391,6 +2391,7 @@ outside	MAX_SEGMENTS	streaming
 outside	MediaClock	software_video::sound::output
 outside	MediaHttp	http
 outside	MediaInfo	engine
+outside	MediaPlayerLoggingLevel	
 outside	MediaPlaylistInfo	streaming
 outside	MediaProbeLoader	engine
 outside	MediaProber	engine
@@ -2408,6 +2409,7 @@ outside	PicturePart	engine
 outside	PlaybackEngine	engine
 outside	PlaybackEngineFactory	engine
 outside	PlaybackSession	engine
+outside	PlayerTrace	
 outside	PresentationClock	software_video
 outside	PresenterEvent	software_video
 outside	ProbeOutcome	probe

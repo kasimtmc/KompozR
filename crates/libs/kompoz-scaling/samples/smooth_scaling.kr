@@ -1,0 +1,97 @@
+// Samples of kompoz-scaling: SmoothScaling, fluid values, size classes with hysteresis and an adaptive row.
+package dev.kompozr.scaling.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(SmoothScaling)
+@Kompozable
+fun SmoothScalingSample() {
+    // The app's root: fluid values, size classes and reflows below it follow the window smoothly.
+    SmoothScaling(policy = SmoothScalingPolicy(minWidth = 360.dp, maxWidth = 1280.dp, minTextSize = 14.sp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(fluid(12.dp, 32.dp))) {
+            Text("Dashboard", fontSize = fluid(22.sp, 34.sp))
+            Text("Padding and text sizes grow with the window, between their floor and ceiling.")
+        }
+    }
+}
+
+@Sample(fluid)
+@Kompozable
+fun FluidSample() {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(fluid(16.dp, 40.dp)), verticalArrangement = Arrangement.spacedBy(fluid(8.dp, 16.dp))) {
+            Text("Welcome back", fontSize = fluid(20.sp, 32.sp))
+            Text("From 600 dp to 1200 dp of window width the spacing eases from its smallest to its largest.",
+                 fontSize = fluid(14.sp, 16.sp, from = 600.dp, to = 1200.dp))
+        }
+    }
+}
+
+@Sample(currentSmoothWindowSizeClass)
+@Kompozable
+fun CurrentSmoothWindowSizeClassSample() {
+    val sizeClass = currentSmoothWindowSizeClass()
+    // Doesn't flap between the layouts while the window is resized around 600 dp.
+    if (sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Inbox", modifier = Modifier.weight(1f))
+            Text("Message", modifier = Modifier.weight(2f))
+        }
+    } else {
+        Text("Inbox")
+    }
+}
+
+@Sample(rememberBreakpointIndex)
+@Kompozable
+fun RememberBreakpointIndexSample() {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // 0 under 400 dp, 1 from 400 dp, 2 from 800 dp; going down only 32 dp under the breakpoint.
+        val index = rememberBreakpointIndex(maxWidth, listOf(400.dp, 800.dp), hysteresis = 32.dp)
+        val columns = index + 1
+        LazyVerticalGrid(columns = GridCells.Fixed(columns), modifier = Modifier.height(240.dp)) {
+            items(12) { i -> Text("Photo ${i + 1}", modifier = Modifier.padding(8.dp)) }
+        }
+    }
+}
+
+@Sample(smoothNavigationSuiteType)
+@Kompozable
+fun SmoothNavigationSuiteTypeSample() {
+    var selected by remember { mutableStateOf(0) }
+    val destinations = listOf("Home" to Icons.Filled.Home, "Search" to Icons.Filled.Search, "Profile" to Icons.Filled.Person)
+    val navigationType = smoothNavigationSuiteType()
+    NavigationSuiteScaffold(
+        navigationSuiteType = navigationType,
+        navigationItems = {
+            destinations.forEachIndexed { index, (label, icon) ->
+                NavigationSuiteItem(
+                    selected = selected == index,
+                    onClick = { selected = index },
+                    icon = { Icon(icon, contentDescription = null) },
+                    label = { Text(label) },
+                    navigationSuiteType = navigationType,
+                )
+            }
+        },
+    ) {
+        Text(destinations[selected].first, modifier = Modifier.padding(16.dp))
+    }
+}
+
+@Sample(AdaptiveRow)
+@Kompozable
+fun AdaptiveRowSample() {
+    // What doesn't fit goes into a menu, the lowest priority first.
+    AdaptiveRow(modifier = Modifier.fillMaxWidth(), overflow = Overflow.Menu) {
+        Button(onClick = {}, modifier = Modifier.overflowPriority(3)) { Text("Save") }
+        OutlinedButton(onClick = {}, modifier = Modifier.overflowPriority(2)) { Text("Share") }
+        OutlinedButton(onClick = {}, modifier = Modifier.overflowPriority(1)) { Text("Duplicate") }
+        TextButton(onClick = {}) { Text("Print") }
+        TextButton(onClick = {}) { Text("Export") }
+    }
+}

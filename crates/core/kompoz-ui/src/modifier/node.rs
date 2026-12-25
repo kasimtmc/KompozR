@@ -1005,6 +1005,8 @@ pub trait TraversableNode: kompoz_runtime::kt::KtClassOf {
 }
 
 /// What a traversal does after a node (Compose's TraversableNode.Companion.TraverseDescendantsAction).
+///
+/// Kotlin: `TraversableNode.Companion.TraverseDescendantsAction`
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TraversalDecision {
     ContinueTraversal,

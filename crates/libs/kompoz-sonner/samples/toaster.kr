@@ -1,0 +1,37 @@
+// Samples of kompoz-sonner's toasts: shown from a click, with a type, an action and a close button.
+package dev.kompozr.sonner.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.sonner.*
+import dev.kompozr.ui.*
+
+@Sample(rememberToasterState, Toaster)
+@Kompozable
+fun ToasterSample() {
+    val toaster = rememberToasterState()
+    var deleted by remember { mutableStateOf(0) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { toaster.show("Saved", type = ToastType.Success) }) { Text("Save") }
+            Button(onClick = {
+                deleted++
+                toaster.show("$deleted files deleted", action = TextToastAction("Undo") { deleted = 0 }, duration = 6.seconds)
+            }) { Text("Delete") }
+        }
+        Toaster(state = toaster, richColors = true, alignment = Alignment.BottomCenter)
+    }
+}
+
+@Sample(ToastCloseButton)
+@Kompozable
+fun ToastCloseButtonSample() {
+    val toaster = rememberToasterState()
+    Button(onClick = { toaster.show("Connection lost", type = ToastType.Error) }) { Text("Disconnect") }
+    Toaster(
+        state = toaster,
+        showCloseButton = true,
+        closeButton = { toast -> ToastCloseButton(onClick = { toaster.dismiss(toast) }) },
+    )
+}

@@ -191,7 +191,7 @@ param	content_description	contentDescription	Option<String>	rust	None	0
 param	on_draw	onDraw	impl Fn(&mut DrawScope) + 'static	none		0	Fn	1	&mut DrawScope	()	DrawScope	0	0
 item	Center	Center	Variant	gestures::snapping	SnapPosition		None	SnapPosition	REACHABLE
 item	Center	Center	Constant	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	
-item	Center	Center	Constant	layout::arrangement	Arrangement		None	Arrangement<A>	
+item	Center	Center	Constant	layout::arrangement	Arrangement		None	HorizontalOrVerticalArrangement<A>	
 item	Center	Center	Constant	layout::flex_box	FlexAlignContent		None	FlexAlignContent	
 item	Center	Center	Constant	layout::flex_box	FlexAlignItems		None	FlexAlignItems	
 item	Center	Center	Constant	layout::flex_box	FlexAlignSelf		None	FlexAlignSelf	
@@ -851,15 +851,15 @@ item	SnapLayoutInfoProvider	lazy_list_snap_layout_info_provider	Function	gesture
 param	lazy_list_state	lazyListState	&LazyListState	none		0
 param	snap_position	snapPosition	SnapPosition	rust	SnapPosition::Center	0
 item	SpaceAround	SpaceAround	Constant	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	
-item	SpaceAround	SpaceAround	Constant	layout::arrangement	Arrangement		None	Arrangement<A>	
+item	SpaceAround	SpaceAround	Constant	layout::arrangement	Arrangement		None	HorizontalOrVerticalArrangement<A>	
 item	SpaceAround	SpaceAround	Constant	layout::flex_box	FlexAlignContent		None	FlexAlignContent	
 item	SpaceAround	SpaceAround	Constant	layout::flex_box	FlexJustifyContent		None	FlexJustifyContent	
 item	SpaceBetween	SpaceBetween	Constant	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	
-item	SpaceBetween	SpaceBetween	Constant	layout::arrangement	Arrangement		None	Arrangement<A>	
+item	SpaceBetween	SpaceBetween	Constant	layout::arrangement	Arrangement		None	HorizontalOrVerticalArrangement<A>	
 item	SpaceBetween	SpaceBetween	Constant	layout::flex_box	FlexAlignContent		None	FlexAlignContent	
 item	SpaceBetween	SpaceBetween	Constant	layout::flex_box	FlexJustifyContent		None	FlexJustifyContent	
 item	SpaceEvenly	SpaceEvenly	Constant	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	
-item	SpaceEvenly	SpaceEvenly	Constant	layout::arrangement	Arrangement		None	Arrangement<A>	
+item	SpaceEvenly	SpaceEvenly	Constant	layout::arrangement	Arrangement		None	HorizontalOrVerticalArrangement<A>	
 item	SpaceEvenly	SpaceEvenly	Constant	layout::flex_box	FlexJustifyContent		None	FlexJustifyContent	
 item	Spacer	Spacer	Function	layout::spacer			None	()	INLINE|KOMPOZABLE
 param	modifier	modifier	Modifier	none		0
@@ -4465,12 +4465,12 @@ item	softwareKeyboardController	software_keyboard_controller	Method	text::input:
 item	sort	sort	Method	text::selection::registrar	SelectionRegistrarImpl		Ref	Vec<Rc<dyn Selectable>>	
 param	container_layout_coordinates	containerLayoutCoordinates	&LayoutCoordinates	none		0
 item	source	source	Method	content	TransferableContent		Ref	TransferableContentSource	REACHABLE
-item	spacedBy	spaced_by	Function	layout::arrangement	AbsoluteArrangement		None	Arrangement<A>	TURBOFISH
+item	spacedBy	spaced_by	Function	layout::arrangement	AbsoluteArrangement		None	HorizontalOrVerticalArrangement<A>	TURBOFISH
 param	space	space	Dp	none		0
 item	spacedBy	spaced_by_aligned	Function	layout::arrangement	AbsoluteArrangement		None	Arrangement<L::Axis>	
 param	space	space	Dp	none		0
 param	alignment	alignment	L	none		0
-item	spacedBy	spaced_by	Function	layout::arrangement	Arrangement		None	Arrangement<A>	
+item	spacedBy	spaced_by	Function	layout::arrangement	Arrangement		None	HorizontalOrVerticalArrangement<A>	
 param	space	space	Dp	none		0
 item	spacedBy	spaced_by_aligned	Function	layout::arrangement	Arrangement		None	Arrangement<A>	
 param	space	space	Dp	none		0
@@ -5758,8 +5758,14 @@ deref	i32	FrExt
 type	AndroidExternalSurfaceZOrder	AndroidExternalSurfaceZOrder
 type	Arrangement.Absolute	AbsoluteArrangement
 type	Arrangement.Horizontal	HorizontalArrangement
+type	Arrangement.HorizontalOrVertical	HorizontalOrVerticalArrangement
 type	Arrangement.Vertical	VerticalArrangement
 type	ContextMenuState.Status	ContextMenuStatus
+type	LazyLayoutIntervalContent.Interval	LazyLayoutInterval
+type	LazyLayoutPinnedItemList.PinnedItem	PinnedItem
+type	LazyLayoutPrefetchState.PrefetchHandle	PrefetchHandle
+type	Selection.AnchorInfo	AnchorInfo
+type	TextFieldBuffer.ChangeList	ChangeList
 type	TransferableContent.Source	TransferableContentSource
 type	android.view.Surface	AndroidSurface
 generics	AlignBy	1	M
@@ -5963,7 +5969,6 @@ supertraits-only	StyleScope
 supertraits-only	TextStyleStyleScope
 package	AlignBy
 package	AlphaScope
-package	AnchorInfo
 package	AnchorKey
 package	AnchoredDragBlock
 package	AnchoredDragScope
@@ -6013,7 +6018,6 @@ package	COMBINING_ACCENT_MASK
 package	Callback
 package	Cancel
 package	Canvas
-package	ChangeList
 package	ChangeTracker
 package	ClickableNode
 package	ClicksCounter
@@ -6229,7 +6233,6 @@ package	LazyKey
 package	LazyKeyValue
 package	LazyLayout
 package	LazyLayoutCacheWindow
-package	LazyLayoutInterval
 package	LazyLayoutIntervalContent
 package	LazyLayoutItemProvider
 package	LazyLayoutKeyIndexMap
@@ -6333,7 +6336,6 @@ package	PagerSnapDistance
 package	PagerSnapDistanceCalculator
 package	PagerState
 package	PerformFling
-package	PinnedItem
 package	PinnedItemRef
 package	PlacedAnnotation
 package	PlatformTransferableContent
@@ -6342,7 +6344,6 @@ package	PointerInputScopeGestures
 package	PointerInputScopeMatchedDrags
 package	PointerMatcher
 package	PositionScope
-package	PrefetchHandle
 package	PrefetchRequestScope
 package	PrefetchResultScope
 package	Press
@@ -8122,7 +8123,6 @@ module	BringIntoViewRequester	relocation
 module	BringIntoViewResponder	relocation
 module	BringIntoViewSpec	gestures
 module	Callback	clickable
-module	ChangeList	text::input
 module	ClipScope	style
 module	ColorFilterScope	style
 module	Column	layout

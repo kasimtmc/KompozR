@@ -1,0 +1,48 @@
+// Samples of kompoz-foundation's Canvas and Image, shown in the editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Canvas)
+@Kompozable
+fun CanvasSample() {
+    Canvas(modifier = Modifier.size(100.dp), contentDescription = "A cross over a circle") {
+        drawCircle(Color.Cyan, radius = size.minDimension / 2)
+        drawLine(
+            Color.Blue,
+            start = Offset(0f, 0f),
+            end = Offset(size.width, size.height),
+            strokeWidth = 4.dp.toPx(),
+        )
+        drawLine(
+            Color.Blue,
+            start = Offset(0f, size.height),
+            end = Offset(size.width, 0f),
+            strokeWidth = 4.dp.toPx(),
+        )
+    }
+}
+
+@Sample(Image)
+@Kompozable
+fun ImageSample() {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Image(
+            imageVector = Icons.Filled.Favorite,
+            contentDescription = "Favorite",
+            modifier = Modifier.size(48.dp),
+            colorFilter = ColorFilter.tint(Color.Red),
+        )
+        Image(
+            painter = rememberVectorPainter(Icons.Filled.Star),
+            contentDescription = "Star",
+            modifier = Modifier.size(96.dp, 48.dp).background(Color.LightGray),
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.CenterStart,
+            alpha = 0.6f,
+        )
+    }
+}

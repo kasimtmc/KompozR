@@ -1,0 +1,84 @@
+// Samples of kompoz-material3's horizontal carousels, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import kotlinx.coroutines.launch
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(HorizontalMultiBrowseCarousel)
+@Kompozable
+fun HorizontalMultiBrowseCarouselSample() {
+    val colors = listOf(Color.Red, Color.Green, Color.Blue, Color.Magenta, Color.Cyan, Color.Yellow)
+    val state = rememberCarouselState { colors.count() }
+    val animationScope = rememberCoroutineScope()
+    // Large items next to smaller ones, which grow as they are scrolled into the large spot.
+    HorizontalMultiBrowseCarousel(
+        state = state,
+        modifier = Modifier.fillMaxWidth().height(221.dp),
+        preferredItemWidth = 186.dp,
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { i ->
+        Box(
+            modifier =
+                Modifier.height(205.dp)
+                    .fillMaxWidth()
+                    .maskClip(MaterialTheme.shapes.extraLarge)
+                    .background(colors[i])
+                    .clickable { animationScope.launch { state.animateScrollToItem(i) } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Item $i")
+        }
+    }
+}
+
+@Sample(HorizontalUncontainedCarousel)
+@Kompozable
+fun HorizontalUncontainedCarouselSample() {
+    val colors = listOf(Color.Red, Color.Green, Color.Blue, Color.Magenta, Color.Cyan)
+    // Items of one width, cut off at the carousel's edge rather than shrunk.
+    HorizontalUncontainedCarousel(
+        state = rememberCarouselState { colors.count() },
+        modifier = Modifier.fillMaxWidth().height(221.dp),
+        itemWidth = 186.dp,
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { i ->
+        Box(
+            Modifier.height(205.dp).fillMaxWidth().maskClip(MaterialTheme.shapes.extraLarge).background(colors[i])
+        )
+    }
+}
+
+@Sample(HorizontalCenteredHeroCarousel)
+@Kompozable
+fun HorizontalCenteredHeroCarouselSample() {
+    val titles = listOf("Mountains", "Lakes", "Forests", "Deserts", "Coasts")
+    val state = rememberCarouselState { titles.count() }
+    val animationScope = rememberCoroutineScope()
+    // One large item in the middle, small ones on both sides.
+    HorizontalCenteredHeroCarousel(
+        state = state,
+        modifier = Modifier.fillMaxWidth().height(221.dp).padding(horizontal = 24.dp),
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { i ->
+        Box(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(205.dp)
+                    .maskClip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .clickable { animationScope.launch { state.animateScrollToItem(i) } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(titles[i], style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}

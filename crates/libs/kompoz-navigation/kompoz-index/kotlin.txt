@@ -1107,9 +1107,11 @@ deref	i32	IntoDestinationTarget
 deref	i8	RouteValue
 type	DialogNavigator.Destination	DialogNavigatorDestination
 type	KompozNavigator.Destination	KompozNavigatorDestination
+type	NavController.OnDestinationChangedListener	OnDestinationChangedListener
 type	NavDeepLink.Builder	NavDeepLinkBuilder
 type	NavDeepLinkRequest.Builder	NavDeepLinkRequestBuilder
 type	NavOptions.Builder	NavOptionsBuilderBase
+type	Navigator.Extras	NavigatorExtras
 fn-bounds	nav_type	NavType	EnumType	1	E	NavEnum
 fn-bounds	navigator	NavigatorProvider	add_navigator	1	N	Navigator
 fn-bounds	controller	NavController	clear_back_stack_of	1	T	Route
@@ -1218,7 +1220,6 @@ package	NavUri
 package	NavViewModelStoreProvider
 package	Navigator
 package	NavigatorBase
-package	NavigatorExtras
 package	NavigatorProvider
 package	NavigatorState
 package	NavigatorStateImpl

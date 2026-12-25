@@ -1,0 +1,32 @@
+// Samples of kompoz-foundation's styles, shown in the editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberUpdatedStyleState)
+@Kompozable
+fun RememberUpdatedStyleStateSample() {
+    var enabled by remember { mutableStateOf(true) }
+    val interactionSource = remember { MutableInteractionSource() }
+    // The state the style reads (hovered, pressed, enabled...), updated from the interactions and the block.
+    val styleState = rememberUpdatedStyleState(interactionSource) { it.isEnabled = enabled }
+    val cardStyle = Style {
+        size(160.dp, 64.dp)
+        shape(RoundedCornerShape(12.dp))
+        background(Color.LightGray)
+        contentPadding(horizontal = 16.dp, vertical = 8.dp)
+        hovered {
+            animate {
+                background(Color.Cyan)
+                borderWidth(1.dp)
+                borderColor(Color.Blue)
+            }
+        }
+    }
+    Box(Modifier.hoverable(interactionSource, enabled = enabled).styleable(styleState, cardStyle).clickable { enabled = !enabled }) {
+        Text(if (enabled) "Hover me" else "Disabled")
+    }
+}

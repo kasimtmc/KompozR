@@ -1,0 +1,60 @@
+// Samples of kompoz-foundation's pagers, shown in the editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlinx.coroutines.launch
+
+@Sample(HorizontalPager)
+@Kompozable
+fun HorizontalPagerSample() {
+    val pagerState = rememberPagerState(pageCount = { 10 })
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxWidth().height(200.dp),
+        contentPadding = PaddingValues(horizontal = 32.dp),
+        pageSpacing = 16.dp,
+    ) { page ->
+        Box(Modifier.fillMaxSize().background(Color.LightGray), contentAlignment = Alignment.Center) {
+            Text("Page: $page")
+        }
+    }
+}
+
+@Sample(VerticalPager)
+@Kompozable
+fun VerticalPagerSample() {
+    val pagerState = rememberPagerState(pageCount = { 10 })
+    VerticalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize(),
+        pageSize = PageSize.Fixed(300.dp),
+        snapPosition = SnapPosition.Center,
+    ) { page ->
+        Box(Modifier.fillMaxSize().background(Color.Cyan), contentAlignment = Alignment.Center) {
+            Text("Page: $page")
+        }
+    }
+}
+
+@Sample(rememberPagerState)
+@Kompozable
+fun RememberPagerStateSample() {
+    val pagerState = rememberPagerState(initialPage = 2, pageCount = { 5 })
+    val scope = rememberCoroutineScope()
+    Column {
+        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Page $page") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Previous", modifier = Modifier.padding(16.dp).clickable {
+                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+            })
+            Text("${pagerState.currentPage + 1} / ${pagerState.pageCount}", modifier = Modifier.padding(16.dp))
+            Text("Next", modifier = Modifier.padding(16.dp).clickable {
+                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+            })
+        }
+    }
+}

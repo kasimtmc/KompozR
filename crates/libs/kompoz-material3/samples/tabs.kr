@@ -1,0 +1,33 @@
+// Samples of kompoz-material3's leading icon tabs, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(LeadingIconTab)
+@Kompozable
+fun LeadingIconTabSample() {
+    var state by remember { mutableStateOf(0) }
+    val titlesAndIcons =
+        listOf("Calls" to Icons.Filled.Call, "Messages" to Icons.Filled.Email, "Contacts" to Icons.Filled.Person)
+    Column {
+        PrimaryTabRow(selectedTabIndex = state) {
+            titlesAndIcons.forEachIndexed { index, (title, icon) ->
+                LeadingIconTab(
+                    selected = state == index,
+                    onClick = { state = index },
+                    text = { Text(title) },
+                    icon = { Icon(icon, contentDescription = null) },
+                )
+            }
+        }
+        Text(
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            text = "Leading icon tab ${state + 1} selected",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}

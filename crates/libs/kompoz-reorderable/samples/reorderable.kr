@@ -1,0 +1,103 @@
+// Samples of kompoz-reorderable: lazy lists and grids, and plain columns and rows, reordered by dragging.
+package dev.kompozr.reorderable.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberReorderableLazyListState, ReorderableItem)
+@Kompozable
+fun ReorderableLazyColumnSample() {
+    val songs = remember { (1..20).map { "Song $it" }.toMutableStateList() }
+    val lazyListState = rememberLazyListState()
+    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        songs.add(to.index, songs.removeAt(from.index))
+    }
+    LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize()) {
+        items(songs, key = { it }) { song ->
+            ReorderableItem(reorderableState, key = song) { isDragging ->
+                Surface(shadowElevation = if (isDragging) 4.dp else 0.dp) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(song, modifier = Modifier.weight(1f))
+                        Text("≡", modifier = Modifier.draggableHandle())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Sample(rememberReorderableLazyGridState)
+@Kompozable
+fun ReorderableLazyGridSample() {
+    val photos = remember { (1..12).toList().toMutableStateList() }
+    val lazyGridState = rememberLazyGridState()
+    val reorderableState = rememberReorderableLazyGridState(lazyGridState) { from, to ->
+        photos.add(to.index, photos.removeAt(from.index))
+    }
+    LazyVerticalGrid(columns = GridCells.Fixed(3), state = lazyGridState, modifier = Modifier.fillMaxSize()) {
+        items(photos, key = { it }) { photo ->
+            ReorderableItem(reorderableState, key = photo) { isDragging ->
+                Card(modifier = Modifier.padding(4.dp).aspectRatio(1f).longPressDraggableHandle()) {
+                    Text(if (isDragging) "Moving $photo" else "Photo $photo", modifier = Modifier.padding(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Sample(rememberReorderableLazyStaggeredGridState)
+@Kompozable
+fun ReorderableLazyStaggeredGridSample() {
+    val notes = remember { (1..10).toList().toMutableStateList() }
+    val staggeredGridState = rememberLazyStaggeredGridState()
+    val reorderableState = rememberReorderableLazyStaggeredGridState(staggeredGridState) { from, to ->
+        notes.add(to.index, notes.removeAt(from.index))
+    }
+    LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(2), state = staggeredGridState, modifier = Modifier.fillMaxSize()) {
+        items(notes, key = { it }) { note ->
+            ReorderableItem(reorderableState, key = note) { isDragging ->
+                Card(modifier = Modifier.padding(4.dp).height((60 + note % 3 * 40).dp).longPressDraggableHandle()) {
+                    Text(if (isDragging) "Moving note $note" else "Note $note", modifier = Modifier.padding(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Sample(ReorderableColumn)
+@Kompozable
+fun ReorderableColumnSample() {
+    var tasks by remember { mutableStateOf(listOf("Write report", "Review code", "Plan sprint", "Answer emails")) }
+    ReorderableColumn(
+        list = tasks,
+        onSettle = { from, to -> tasks = tasks.toMutableList().apply { add(to, removeAt(from)) } },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { _, task, isDragging ->
+        key(task) {
+            ReorderableItem {
+                Card(modifier = Modifier.fillMaxWidth().draggableHandle()) {
+                    Text(if (isDragging) "$task (moving)" else task, modifier = Modifier.padding(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Sample(ReorderableRow)
+@Kompozable
+fun ReorderableRowSample() {
+    var tabs by remember { mutableStateOf(listOf("Home", "Docs", "Settings")) }
+    ReorderableRow(
+        list = tabs,
+        onSettle = { from, to -> tabs = tabs.toMutableList().apply { add(to, removeAt(from)) } },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) { _, tab, isDragging ->
+        key(tab) {
+            ReorderableItem {
+                FilterChip(selected = isDragging, onClick = {}, label = { Text(tab) }, modifier = Modifier.draggableHandle())
+            }
+        }
+    }
+}

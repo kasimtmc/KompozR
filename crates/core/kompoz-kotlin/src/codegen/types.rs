@@ -406,7 +406,14 @@ impl Gen<'_, '_> {
             if let Some(rust) = crate::index::rust_type(&kotlin)
                 && segs[..segs.len() - 1].iter().all(|s| s.args.is_empty())
             {
-                let i = proc_macro2::Ident::new(rust, span);
+                // ((stage 20) by its path where the prelude doesn't bring it into scope: `TextFieldBuffer.ChangeList`)
+                let i = match self.outside_path(rust, None, span) {
+                    Some(p) => p,
+                    None => {
+                        let i = proc_macro2::Ident::new(rust, span);
+                        quote!(#i)
+                    }
+                };
                 // ((stage 14 WPD) its arguments the last segment's: `DeepLinkMatcher.MatchResult<ImageKey>`)
                 let last = &segs[segs.len() - 1];
                 if !last.args.is_empty() {

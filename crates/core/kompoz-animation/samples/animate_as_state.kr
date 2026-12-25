@@ -1,0 +1,174 @@
+// Samples of kompoz-animation's animate*AsState functions: a single value animated each time its target changes.
+package dev.kompozr.animation.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(animateFloatAsState)
+@Kompozable
+fun AnimateFloatAsStateSample() {
+    var enabled by remember { mutableStateOf(true) }
+    // Fades the box out when it is disabled, and back in when it is enabled again.
+    val alpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.4f,
+        animationSpec = tween(durationMillis = 300),
+        label = "alpha",
+    )
+    Box(
+        modifier = Modifier
+            .size(100.dp)
+            .graphicsLayer { this.alpha = alpha }
+            .background(Color.Blue)
+            .clickable { enabled = !enabled },
+    )
+}
+
+@Sample(animateColorAsState)
+@Kompozable
+fun AnimateColorAsStateSample() {
+    var selected by remember { mutableStateOf(false) }
+    val background by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        animationSpec = tween(durationMillis = 500),
+        label = "background",
+    )
+    Box(
+        modifier = Modifier.size(120.dp).background(background).clickable { selected = !selected },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (selected) "Selected" else "Tap me")
+    }
+}
+
+@Sample(animateDpAsState)
+@Kompozable
+fun AnimateDpAsStateSample() {
+    var expanded by remember { mutableStateOf(false) }
+    val height by animateDpAsState(
+        targetValue = if (expanded) 200.dp else 56.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "height",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(Color.LightGray)
+            .clickable { expanded = !expanded },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (expanded) "Tap to collapse" else "Tap to expand")
+    }
+}
+
+@Sample(animateIntAsState)
+@Kompozable
+fun AnimateIntAsStateSample() {
+    var score by remember { mutableStateOf(0) }
+    // The number counts up to the new score instead of jumping to it.
+    val shown by animateIntAsState(targetValue = score, animationSpec = tween(durationMillis = 1000), label = "score")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Score: $shown", style = MaterialTheme.typography.headlineMedium)
+        Button(onClick = { score += 100 }) { Text("Add 100 points") }
+    }
+}
+
+@Sample(animateIntOffsetAsState)
+@Kompozable
+fun AnimateIntOffsetAsStateSample() {
+    var moved by remember { mutableStateOf(false) }
+    val offset by animateIntOffsetAsState(
+        targetValue = if (moved) IntOffset(300, 150) else IntOffset.Zero,
+        label = "offset",
+    )
+    Box(
+        modifier = Modifier
+            .offset { offset }
+            .size(80.dp)
+            .background(Color.Magenta)
+            .clickable { moved = !moved },
+    )
+}
+
+@Sample(animateIntSizeAsState)
+@Kompozable
+fun AnimateIntSizeAsStateSample() {
+    var large by remember { mutableStateOf(false) }
+    val size by animateIntSizeAsState(
+        targetValue = if (large) IntSize(240, 160) else IntSize(120, 80),
+        animationSpec = tween(durationMillis = 400),
+        label = "size",
+    )
+    Box(
+        modifier = Modifier
+            .size(size.width.dp, size.height.dp)
+            .background(Color.Cyan)
+            .clickable { large = !large },
+    )
+}
+
+@Sample(animateOffsetAsState)
+@Kompozable
+fun AnimateOffsetAsStateSample() {
+    var target by remember { mutableStateOf(Offset(50f, 50f)) }
+    val center by animateOffsetAsState(targetValue = target, label = "center")
+    // Tap anywhere: the circle glides to where you tapped.
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onTap = { position -> target = position }) },
+    ) {
+        drawCircle(Color.Red, radius = 40f, center = center)
+    }
+}
+
+@Sample(animateRectAsState)
+@Kompozable
+fun AnimateRectAsStateSample() {
+    var highlightFirst by remember { mutableStateOf(true) }
+    // A highlight that moves between two areas, changing its size on the way.
+    val highlight by animateRectAsState(
+        targetValue = if (highlightFirst) Rect(0f, 0f, 200f, 100f) else Rect(250f, 50f, 550f, 250f),
+        label = "highlight",
+    )
+    Canvas(modifier = Modifier.fillMaxWidth().height(300.dp).clickable { highlightFirst = !highlightFirst }) {
+        drawRect(Color.Yellow, topLeft = highlight.topLeft, size = highlight.size)
+    }
+}
+
+@Sample(animateSizeAsState)
+@Kompozable
+fun AnimateSizeAsStateSample() {
+    var wide by remember { mutableStateOf(false) }
+    val barSize by animateSizeAsState(
+        targetValue = if (wide) Size(600f, 60f) else Size(150f, 60f),
+        animationSpec = tween(durationMillis = 600),
+        label = "bar",
+    )
+    Canvas(modifier = Modifier.fillMaxWidth().height(80.dp).clickable { wide = !wide }) {
+        drawRect(Color.Green, size = barSize)
+    }
+}
+
+@Sample(animateValueAsState)
+@Kompozable
+fun AnimateValueAsStateSample() {
+    var enabled by remember { mutableStateOf(true) }
+    // Any type with a TwoWayConverter can be animated: here a Dp, through Dp.VectorConverter.
+    val cornerRadius by animateValueAsState(
+        targetValue = if (enabled) 32.dp else 4.dp,
+        typeConverter = Dp.VectorConverter,
+        animationSpec = tween(durationMillis = 400),
+        label = "cornerRadius",
+    )
+    Box(
+        modifier = Modifier
+            .size(120.dp)
+            .background(Color.DarkGray, RoundedCornerShape(cornerRadius))
+            .clickable { enabled = !enabled },
+    )
+}

@@ -272,7 +272,14 @@ impl TypeParser<'_> {
             "Duration" => Kt::plain("Duration"),
             _ => {
                 let kotlin = index::kotlin_type(&name);
-                if args.is_empty() { Kt::plain(kotlin) } else { Kt::plain(format!("{kotlin}<{}>", join(&args))) }
+                // (a type Kotlin names otherwise and doesn't declare generic — a generic alias's Kotlin name,
+                // `HorizontalOrVerticalArrangement<A>`'s `Arrangement.HorizontalOrVertical` —: its arguments are
+                // Rust's alone)
+                if args.is_empty() || (kotlin != name && index::generics(&name).is_none()) {
+                    Kt::plain(kotlin)
+                } else {
+                    Kt::plain(format!("{kotlin}<{}>", join(&args)))
+                }
             }
         }
     }
@@ -739,7 +746,7 @@ pub fn signature_help(doc: &Doc, offset: usize) -> Option<Json> {
     for i in api {
         let (label, ranges) = item_signature_parts(i);
         let names = i.params.iter().map(|p| p.kotlin.to_string()).collect();
-        let mut json = signature_json(&label, &ranges, Some(crate::kotlin::api_markdown(i, false, None, None)));
+        let mut json = signature_json(&label, &ranges, Some(crate::kotlin::api_markdown(i, false, false, None, None)));
         // ((stage 20) each parameter's description, where the documentation has one)
         if let (Some(docs), Some(params)) = (index::docs_of(i), json.entry("parameters").array_mut()) {
             for (j, p) in params.iter_mut().zip(i.params) {

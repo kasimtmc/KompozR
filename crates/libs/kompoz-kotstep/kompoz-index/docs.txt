@@ -1,10 +1,11 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_kotstep's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_kotstep
 doc			BorderStyle	KotStep's `BorderStyle(width, color, shape)`.
 doc			IconStyle	KotStep's `IconStyle(iconTint, iconSize)`.
 doc			KotStep	A stepper (KotStep's `KotStep`): the steps `content` gives (its receiver's `step`s), one under another (`StepLayoutStyle.Vertical`) or one after another, each in the state `currentStep` gives it (read as it is composed: a state read there recomposes it).
+sample	KotStepSample	var currentStep by remember { mutableStateOf(0f) }\nColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {\n    KotStep(\n        currentStep = { currentStep },\n        style = KotStepStyle(\n            stepLayoutStyle = StepLayoutStyle.Horizontal,\n            stepStyle = StepStyles.default(onCurrent = StepStyle(stepColor = MaterialTheme.colorScheme.primary, stepSize = 28.dp)),\n            lineStyle = LineStyles.default(onTodo = LineStyle(lineType = LineType.Dashed(dashLength = 4.dp, gapLength = 4.dp))),\n        ),\n    ) {\n        step(title = "1", trailingLabel = { Text("Cart") }, onClick = { currentStep = 0f })\n        step(title = "2", trailingLabel = { Text("Address") }, onClick = { currentStep = 1f })\n        step(title = "3", trailingLabel = { Text("Payment") }, onClick = { currentStep = 2f })\n        step(icon = Icons.Default.Done, trailingLabel = { Text("Done") }, onClick = { currentStep = 3f })\n    }\n    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n        OutlinedButton(onClick = { currentStep = (currentStep - 1f).coerceAtLeast(0f) }) { Text("Back") }\n        Button(onClick = { currentStep = (currentStep + 1f).coerceAtMost(3f) }) { Text("Next") }\n    }\n}
 doc			KotStepStyle	KotStep's `KotStepStyle(stepLayoutStyle, itemPadding, showCheckMarkOnDone, ignoreCurrentState, stepStyle, lineStyle)`.
 default	stepStyle	StepStyles.default()
 default	lineStyle	LineStyles.default()

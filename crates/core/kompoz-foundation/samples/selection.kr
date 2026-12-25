@@ -1,0 +1,142 @@
+// Samples of kompoz-foundation's text selection (selection containers and the handles they show), shown in the
+// editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(SelectionContainer)
+@Kompozable
+fun SelectionContainerSample() {
+    SelectionContainer {
+        Column {
+            Text("Text 1")
+            Text("Text 2")
+            Text("Text 3")
+        }
+    }
+}
+
+@Sample(DisableSelection)
+@Kompozable
+fun DisableSelectionSample() {
+    SelectionContainer {
+        Column {
+            Text("Text 1")
+            DisableSelection {
+                Text("Text 2 is not selectable")
+                Text("Neither is text 3")
+            }
+            Text("Text 4")
+        }
+    }
+}
+
+@Sample(SelectionContainerWithState, rememberSelectionState)
+@Kompozable
+fun SelectionContainerWithStateSample() {
+    val selectionState = rememberSelectionState()
+    Column {
+        Row {
+            Text("Select all", modifier = Modifier.padding(8.dp).clickable { selectionState.selectAll() })
+            Text("Clear", modifier = Modifier.padding(8.dp).clickable { selectionState.clear() })
+        }
+        SelectionContainerWithState(state = selectionState) {
+            Column {
+                Text("The first paragraph, selectable with the second.")
+                Text("The second paragraph.")
+            }
+        }
+        Text("Selected: ${selectionState.selectedTexts.map { it.text }.joinToString(" ")}")
+    }
+}
+
+@Sample(SelectionContainerWithSelection)
+@Kompozable
+fun SelectionContainerWithSelectionSample() {
+    var selection by remember { mutableStateOf<Selection?>(null) }
+    Column {
+        SelectionContainerWithSelection(selection = selection, onSelectionChange = { selection = it }) {
+            Text("Long press or drag over this text to select it.")
+        }
+        Text(if (selection == null) "Nothing selected" else "Something is selected")
+    }
+}
+
+@Sample(SimpleLayout)
+@Kompozable
+fun SimpleLayoutSample() {
+    // Each child is given the whole room at the top left, the layout as big as the biggest of them.
+    SimpleLayout(Modifier.padding(8.dp)) {
+        Box(Modifier.size(120.dp, 40.dp).background(Color.LightGray))
+        Text("Over the box")
+    }
+}
+
+@Sample(SelectionHandle)
+@Kompozable
+fun SelectionHandleSample() {
+    // The handles at the two ends of a selection, dragged to move them.
+    var start by remember { mutableStateOf(Offset(40f, 60f)) }
+    var end by remember { mutableStateOf(Offset(220f, 60f)) }
+    Box(Modifier.fillMaxWidth().height(120.dp)) {
+        Text("A selected range of text", modifier = Modifier.padding(top = 40.dp, start = 40.dp))
+        SelectionHandle(
+            offsetProvider = OffsetProvider.new { start },
+            isStartHandle = true,
+            direction = ResolvedTextDirection.Ltr,
+            handlesCrossed = false,
+            minTouchTargetSize = DpSize(48.dp, 48.dp),
+            lineHeight = 20f,
+            modifier = Modifier.pointerInput(Unit) { detectDragGestures { _, drag -> start += drag } },
+        )
+        SelectionHandle(
+            offsetProvider = OffsetProvider.new { end },
+            isStartHandle = false,
+            direction = ResolvedTextDirection.Ltr,
+            handlesCrossed = false,
+            lineHeight = 20f,
+            modifier = Modifier.pointerInput(Unit) { detectDragGestures { _, drag -> end += drag } },
+        )
+    }
+}
+
+@Sample(SelectionHandleIcon)
+@Kompozable
+fun SelectionHandleIconSample() {
+    var visible by remember { mutableStateOf(true) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SelectionHandleIcon(modifier = Modifier.padding(8.dp), iconVisible = { visible }, isLeft = true, color = Color.Blue)
+        SelectionHandleIcon(modifier = Modifier.padding(8.dp), iconVisible = { visible }, isLeft = false, color = Color.Blue)
+        Text(if (visible) "Hide handles" else "Show handles", modifier = Modifier.clickable { visible = !visible })
+    }
+}
+
+@Sample(HandlePopup)
+@Kompozable
+fun HandlePopupSample() {
+    // A popup whose top center follows a point of the box, dragged around.
+    var point by remember { mutableStateOf(Offset(100f, 50f)) }
+    Box(Modifier.fillMaxWidth().height(160.dp).background(Color.LightGray)
+            .pointerInput(Unit) { detectDragGestures { _, drag -> point += drag } }) {
+        HandlePopup(positionProvider = OffsetProvider.new { point }, handleReferencePoint = Alignment.TopCenter) {
+            Box(Modifier.size(24.dp).background(Color.Blue, CircleShape))
+        }
+    }
+}
+
+@Sample(CursorHandle)
+@Kompozable
+fun CursorHandleSample() {
+    // The cursor's handle under a cursor at the end of the text, dragged to move it.
+    var cursor by remember { mutableStateOf(Offset(160f, 24f)) }
+    Box(Modifier.fillMaxWidth().height(80.dp)) {
+        Text("Some text with a cursor")
+        CursorHandle(
+            offsetProvider = OffsetProvider.new { cursor },
+            modifier = Modifier.pointerInput(Unit) { detectDragGestures { _, drag -> cursor += drag } },
+            minTouchTargetSize = DpSize(48.dp, 48.dp),
+        )
+    }
+}

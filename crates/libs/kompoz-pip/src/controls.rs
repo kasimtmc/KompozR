@@ -298,6 +298,10 @@ fn PipEdge(edge: ResizeEdge, act: Rc<dyn Fn(PipRequest)>) {
 
 /// The window's controls over the app's content (see the module): shown while the pointer is over it (a tap shows or
 /// hides them), a drag moving the window, a double click expanding it, its edges resizing it.
+///
+/// The core's frame composes it (an app never does: its overlay and requests are the platform's), so it is no
+/// Kotlin API: hidden from the Kotlin index and the documentation.
+#[doc(hidden)]
 #[kompozable]
 pub fn PipControlsView(overlay: PipOverlay, act: Rc<dyn Fn(PipRequest)>) {
     let shown = remember(|| mutable_state_of(false));

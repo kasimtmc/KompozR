@@ -1,0 +1,114 @@
+// Samples of kompoz-media-player: a video player's state, its surface with controls over it, and subtitles drawn.
+package dev.kompozr.media.player.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.player.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberVideoPlayerState, VideoPlayerSurface)
+@Kompozable
+fun VideoPlayerSurfaceSample() {
+    val playerState = rememberVideoPlayerState()
+    LaunchedEffect(Unit) { playerState.openUri("https://example.com/video.mp4") }
+    Column {
+        VideoPlayerSurface(
+            playerState = playerState,
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+            contentScale = ContentScale.Fit,
+            overlay = {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (playerState.isLoading) CircularProgressIndicator()
+                }
+            },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (playerState.isPlaying) playerState.pause() else playerState.play() }) {
+                Icon(if (playerState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                     contentDescription = if (playerState.isPlaying) "Pause" else "Play")
+            }
+            val position = rememberSliderState(trackRange = 0f..1000f)
+            // The slider follows the playback; a drag seeks.
+            LaunchedEffect(playerState.sliderPos) { position.value = playerState.sliderPos }
+            Slider(
+                state = position,
+                onValueChange = { playerState.seekStart(it) },
+                onValueChangeFinished = { playerState.seekFinished() },
+                modifier = Modifier.weight(1f),
+            )
+            Text("${playerState.positionText} / ${playerState.durationText}")
+        }
+    }
+}
+
+@Sample(ComposeSubtitleLayer)
+@Kompozable
+fun ComposeSubtitleLayerSample() {
+    val playerState = rememberVideoPlayerState()
+    val track = remember { SubtitleTrack(label = "English", language = "en", src = "https://example.com/subtitles/en.vtt") }
+    var subtitlesEnabled by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { playerState.openUri("https://example.com/video.mp4") }
+    Column {
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            VideoPlayerSurface(playerState = playerState, modifier = Modifier.fillMaxSize())
+            ComposeSubtitleLayer(
+                currentTimeMs = (playerState.currentTime * 1000).toLong(),
+                durationMs = (playerState.duration * 1000).toLong(),
+                isPlaying = playerState.isPlaying,
+                subtitleTrack = track,
+                subtitlesEnabled = subtitlesEnabled,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = subtitlesEnabled, onCheckedChange = { subtitlesEnabled = it })
+            Text("Subtitles")
+        }
+    }
+}
+
+@Sample(SubtitleDisplay)
+@Kompozable
+fun SubtitleDisplaySample() {
+    val subtitles = remember {
+        SubtitleCueList(cues = listOf(
+            SubtitleCue(startTime = 1000L, endTime = 4000L, text = "Hello!"),
+            SubtitleCue(startTime = 5000L, endTime = 8000L, text = "Welcome to KompozR."),
+        ))
+    }
+    var timeMs by remember { mutableStateOf(0L) }
+    Column {
+        Box(modifier = Modifier.fillMaxWidth().height(180.dp).background(Color.DarkGray)) {
+            SubtitleDisplay(subtitles = subtitles, currentTimeMs = timeMs,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        }
+        val time = rememberSliderState(trackRange = 0f..10000f)
+        Slider(state = time, onValueChange = {
+            time.value = it
+            timeMs = it.toLong()
+        })
+    }
+}
+
+@Sample(AutoUpdatingSubtitleDisplay)
+@Kompozable
+fun AutoUpdatingSubtitleDisplaySample() {
+    val subtitles = remember {
+        SubtitleCueList(cues = listOf(
+            SubtitleCue(startTime = 0L, endTime = 2000L, text = "Three…"),
+            SubtitleCue(startTime = 2000L, endTime = 4000L, text = "Two…"),
+            SubtitleCue(startTime = 4000L, endTime = 6000L, text = "One!"),
+        ))
+    }
+    var playing by remember { mutableStateOf(false) }
+    Column {
+        // The time moves on by itself while playing, from the last time given.
+        Box(modifier = Modifier.fillMaxWidth().height(180.dp).background(Color.DarkGray)) {
+            AutoUpdatingSubtitleDisplay(subtitles = subtitles, currentTimeMs = 0L, isPlaying = playing,
+                                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        }
+        Button(onClick = { playing = !playing }) { Text(if (playing) "Pause" else "Play") }
+    }
+}

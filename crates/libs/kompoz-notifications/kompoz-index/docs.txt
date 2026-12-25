@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_notifications's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_notifications
@@ -19,6 +19,7 @@ doc	data	NotificationType	None	A simple one (on Linux the tray icon's own icon).
 doc	data		Notification	Compose Desktop's `Notification(title, message, type = Notification.Type.null)`, with Android's (stage 19): `actions = listOf()`, `progress = null`, `channelId = ""`, `ongoing = false`; (stage 20) `largeIcon = null`.
 doc	data		NotificationAction	`NotificationAction(id, title)`.
 doc			NotificationActionHandler	What the user does with the app's notifications, while this is composed: `onAction` given each `NotificationActionEvent` (a button pressed, the notification clicked) on the UI thread. Where several are composed, the one composed last is told (as `BackHandler`s are); what comes while none is waits for one (on Android a notification's button pressed after the app was closed: as it opens again). A long job's Cancel isn't told: it cancels the job.
+sample	NotificationActionHandlerSample	val notifications = LocalNotificationManager.current\nvar answer by remember { mutableStateOf("No answer yet") }\nNotificationActionHandler { event ->\n    answer = if (event.isDefault()) "The notification was clicked" else "Pressed: ${event.actionId}"\n}\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = {\n        notifications.notify(1, Notification("Ada", "Shall we meet tomorrow?",\n            actions = listOf(NotificationAction("yes", "Yes"), NotificationAction("later", "Later"))))\n    }) { Text("Send a message") }\n    Text(answer)\n}
 doc			NotificationChannel	`NotificationChannel(id, name, importance = NotificationImportance.Default, description = "")`.
 doc	data		NotificationProgress	`NotificationProgress(progress, max = 100, indeterminate = false)`.
 doc	linux	Way	Portal	The desktop portal's (inside Flatpak).
@@ -100,6 +101,7 @@ doc	icon	Pixels	png	A PNG file of it (8-bit RGBA, its image data in stored defla
 doc	linux		portal_notification	The portal's notification (`a{sv}`): its title, its text (its progress written under it), its priority, its default action and buttons, its own picture (`large`: its `icon`, a serialized GIcon `("bytes", <PNG>)`; none: the portal shows the Flatpak's icon).
 doc	macos_center		prepare	Ready from the start where the app runs from its bundle: the center's delegate set, so that a click on one of its notifications still in the Notification Center from before reaches it (the library's start).
 doc	data		remember_notification	A notification made once where it is called (Compose Desktop's `rememberNotification`).
+sample	RememberNotificationSample	val notifications = LocalNotificationManager.current\nval notification = rememberNotification("Download finished", "report.pdf is in your Downloads folder", Notification.Type.Info)\nButton(onClick = { notifications.notify(2, notification) }) { Text("Notify") }
 doc	macos_center		request_app_permission	The center's question (asked once; later its answer at once), `answer` given whether the user allows them.
 doc			request_permission	The user asked to let the app notify where the system asks (Android 13+, macOS, the web), the answer given (at once where it isn't asked).
 doc		NotificationManager	request_permission	Asks the user to let the app notify, where the system asks (Android 13+: `POST_NOTIFICATIONS`, its own dialog; macOS: the Notification Center's; the web: the browser's), and waits for the answer: whether they do. Where it isn't asked, at once: whether the app may.

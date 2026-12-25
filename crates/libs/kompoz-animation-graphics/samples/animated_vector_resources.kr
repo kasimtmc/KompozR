@@ -1,0 +1,21 @@
+// Samples of kompoz-animation-graphics' animated vector resources: an app's <animated-vector> drawable, played by a
+// click.
+package dev.kompozr.animation.graphics.samples
+
+import dev.kompozr.animation.graphics.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(AnimatedImageVector.animatedVectorResource)
+@Kompozable
+fun AnimatedVectorResourceSample() {
+    val image = AnimatedImageVector.animatedVectorResource(Res.drawable.ic_hourglass_animated)
+    var atEnd by remember { mutableStateOf(false) }
+    Image(
+        painter = rememberAnimatedVectorPainter(image, atEnd),
+        contentDescription = "Timer",
+        modifier = Modifier.size(64.dp).clickable { atEnd = !atEnd },
+    )
+}

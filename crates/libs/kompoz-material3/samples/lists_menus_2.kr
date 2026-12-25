@@ -1,0 +1,115 @@
+// Samples of kompoz-material3's segmented list items and selectable menu items, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(SegmentedListItem)
+@Kompozable
+fun SegmentedListItemSample() {
+    val settings = listOf("Account", "Notifications", "Privacy")
+    val icons = listOf(Icons.Filled.Person, Icons.Filled.Notifications, Icons.Filled.Lock)
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        settings.forEachIndexed { index, setting ->
+            SegmentedListItem(
+                onClick = { /* Open the setting */ },
+                shapes = ListItemDefaults.segmentedShapes(index = index, count = settings.size),
+                leadingContent = { Icon(icons[index], contentDescription = null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+            ) {
+                Text(setting)
+            }
+        }
+    }
+}
+
+@Sample(SegmentedListItem)
+@Kompozable
+fun SelectableSegmentedListItemSample() {
+    val plans = listOf("Monthly", "Yearly")
+    var selected by remember { mutableStateOf(0) }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        plans.forEachIndexed { index, plan ->
+            SegmentedListItem(
+                selected = selected == index,
+                onClick = { selected = index },
+                shapes = ListItemDefaults.segmentedShapes(index = index, count = plans.size),
+                supportingContent = { Text(if (index == 0) "Billed every month" else "Two months free") },
+            ) {
+                Text(plan)
+            }
+        }
+    }
+}
+
+@Sample(SegmentedListItem)
+@Kompozable
+fun ToggleableSegmentedListItemSample() {
+    val options = listOf("Wi-Fi only", "Auto-play videos")
+    val checked = remember { mutableStateListOf(true, false) }
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        options.forEachIndexed { index, option ->
+            SegmentedListItem(
+                checked = checked[index],
+                onCheckedChange = { checked[index] = it },
+                shapes = ListItemDefaults.segmentedShapes(index = index, count = options.size),
+                trailingContent = { Switch(checked = checked[index], onCheckedChange = null) },
+            ) {
+                Text(option)
+            }
+        }
+    }
+}
+
+@Sample(SegmentedListItem)
+@Kompozable
+fun ContentSegmentedListItemSample() {
+    val details = listOf("Order #1024" to "Shipped", "Order #1025" to "Processing")
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        details.forEachIndexed { index, (order, status) ->
+            // An item that only shows its content: it takes no clicks.
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(index = index, count = details.size),
+                overlineContent = { Text(status) },
+            ) {
+                Text(order)
+            }
+        }
+    }
+}
+
+@Sample(SelectableDropdownMenuItem)
+@Kompozable
+fun SelectableDropdownMenuItemSample() {
+    val sortOrders = listOf("Newest first", "Oldest first", "Most popular")
+    var expanded by remember { mutableStateOf(false) }
+    var selectedIndex by remember { mutableStateOf(0) }
+    Box {
+        TextButton(onClick = { expanded = true }) { Text("Sort: ${sortOrders[selectedIndex]}") }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = MenuDefaults.groupStandardContainerColor,
+            shape = MenuDefaults.standaloneGroupShape,
+        ) {
+            sortOrders.forEachIndexed { index, order ->
+                SelectableDropdownMenuItem(
+                    selected = index == selectedIndex,
+                    onClick = {
+                        selectedIndex = index
+                        expanded = false
+                    },
+                    text = { Text(order) },
+                    shapes = MenuDefaults.itemShape(index, sortOrders.size),
+                    selectedLeadingIcon = {
+                        Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(MenuDefaults.LeadingIconSize))
+                    },
+                )
+            }
+        }
+    }
+}

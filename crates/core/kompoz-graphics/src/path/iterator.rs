@@ -6,6 +6,8 @@ use crate::geometry::Offset;
 use std::collections::VecDeque;
 
 /// How a path's iterator gives its conics (Compose's PathIterator.ConicEvaluation): as they are, or as quadratics.
+///
+/// Kotlin: `PathIterator.ConicEvaluation`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum ConicEvaluation {
     AsConic,
@@ -15,6 +17,8 @@ pub enum ConicEvaluation {
 
 /// What a segment is (Compose's PathSegment.Type). Done is what Compose's iterator gives past its end; this one
 /// gives None there instead.
+///
+/// Kotlin: `PathSegment.Type`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum PathSegmentType {
     Move,

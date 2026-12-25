@@ -235,7 +235,7 @@ pub fn encode_png(width: i32, height: i32, rgba: &[u8]) -> Option<Vec<u8>> {
 
 /// What an image is written as (Android's `Bitmap.CompressFormat`): a JPEG (lossy, no alpha) or a PNG (lossless).
 ///
-/// Kotlin: `CompressFormat.JPEG`, `CompressFormat.PNG`
+/// Kotlin writes its entries `CompressFormat.JPEG` and `CompressFormat.PNG`.
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CompressFormat {

@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_tray's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_tray
@@ -7,6 +7,7 @@ doc		TrayEvent	MenuItem	An item of tray icon `tray`'s menu clicked: where it is,
 doc			TRAY_SIZES	The sizes a tray icon is drawn at (the tray picks the one it needs: 22 dp at 1x, 2x; 16, 24, 32 and 48 for the trays that ask for those).
 doc			Tray	An icon in the system tray (Compose Desktop's `ApplicationScope.Tray`; a composable anywhere here, an `App.run` app's too): `icon` (drawn at the size the tray asks for), `tooltip`, `onAction` as it is clicked (given where, if it takes it: `TrayAction`), `menu` its menu's items; `state` sends its notifications. Where no tray is shown nothing is (Compose's: a message in the log). (Inline: a restartable composable keeps its closures as `Fn` of one signature, and `onAction` is either of two; what it reads recomposes its caller.)\n\n(stage 19) `actionOnSingleClick`: `onAction` on a single click on Windows, whose notification area's is a double click (Compose Desktop's, AWT's TrayIcon's) — a double click then one action, Enter on the icon still one, the menu on the right click as before. On Linux a single click already is the action (a StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click) and macOS's clicks are single (Compose Desktop's there: the left click the menu, the right click the action, the left too without a menu): there it changes nothing.
 param	state	sends its notifications
+sample	TraySample	var count by remember { mutableStateOf(0) }\nval trayState = rememberTrayState()\nTray(\n    icon = rememberVectorPainter(Icons.Default.Favorite),\n    state = trayState,\n    tooltip = "Counter",\n    onAction = { count++ },\n    menu = {\n        Item("Increment", onClick = { count++ })\n        Item("Send a notification", onClick = {\n            trayState.sendNotification(Notification("Counter", "The value is $count", Notification.Type.Info))\n        })\n        Separator()\n        Item("Reset", onClick = { count = 0 })\n    },\n)\nText("Value: $count")
 doc			TrayState	Compose Desktop's `TrayState()`.
 doc		TrayRequest	action	The icon clicked (activated) at `at` (screen coordinates; none: the platform didn't say): its `onAction`.
 doc		TrayRequest	action_on_single_click	(stage 19) Whether a single click is its action (the tray's `actionOnSingleClick`).
@@ -23,6 +24,7 @@ doc		RecordingTray	notifications	The notifications sent so far, with the tray ic
 doc			notify	A notification of the desktop's, sent through tray icon `tray` (its icon the notification's where its type is None; a click on it the icon's action).
 doc	linux	StatusNotifier	notify	A notification of the desktop's sent by the app for its icon `tray` (shown with the icon's picture when it has no type).
 doc			remember_tray_state	A tray icon's state remembered (Compose Desktop's `rememberTrayState`).
+sample	TraySample	var count by remember { mutableStateOf(0) }\nval trayState = rememberTrayState()\nTray(\n    icon = rememberVectorPainter(Icons.Default.Favorite),\n    state = trayState,\n    tooltip = "Counter",\n    onAction = { count++ },\n    menu = {\n        Item("Increment", onClick = { count++ })\n        Item("Send a notification", onClick = {\n            trayState.sendNotification(Notification("Counter", "The value is $count", Notification.Type.Info))\n        })\n        Separator()\n        Item("Reset", onClick = { count = 0 })\n    },\n)\nText("Value: $count")
 doc		TrayState	send_notification	`notification` shown by the Tray composed with this state (at once where it is composed; else as it is).
 param	notification	shown by the Tray composed with this state (at once where it is composed; else as it is)
 doc			set_tray_backend	The tray icons shown by `backend` on this thread from now on (a test's; none: the platform's again, made anew as it is next needed).

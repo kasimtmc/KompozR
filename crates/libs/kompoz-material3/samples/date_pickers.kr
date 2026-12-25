@@ -1,0 +1,103 @@
+// Samples of kompoz-material3's date pickers, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(DatePicker)
+@Kompozable
+fun DatePickerSample() {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Pre-selects January 4, 2020.
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = 1578096000000)
+        DatePicker(state = datePickerState, modifier = Modifier.padding(16.dp))
+
+        Text(
+            "Selected date timestamp: ${datePickerState.selectedDateMillis ?: "no selection"}",
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+}
+
+@Sample(DatePicker)
+@Kompozable
+fun DateInputSample() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The date is typed in a text field instead of picked from a calendar.
+        val state = rememberDatePickerState(initialDisplayMode = DisplayMode.Input)
+        DatePicker(state = state, modifier = Modifier.padding(16.dp))
+
+        Text(
+            "Entered date timestamp: ${state.selectedDateMillis ?: "no input"}",
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+}
+
+@Sample(DatePickerDialog)
+@Kompozable
+fun DatePickerDialogSample() {
+    var openDialog by remember { mutableStateOf(false) }
+    var pickedMillis by remember { mutableStateOf<Long?>(null) }
+
+    Button(onClick = { openDialog = true }) { Text("Pick a date: ${pickedMillis ?: "none"}") }
+
+    if (openDialog) {
+        val datePickerState = rememberDatePickerState()
+        val confirmEnabled by remember { derivedStateOf { datePickerState.selectedDateMillis != null } }
+        DatePickerDialog(
+            onDismissRequest = { openDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickedMillis = datePickerState.selectedDateMillis
+                        openDialog = false
+                    },
+                    enabled = confirmEnabled,
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = { TextButton(onClick = { openDialog = false }) { Text("Cancel") } },
+        ) {
+            // Scrolls to show the whole month when there is not enough room (in landscape, say).
+            DatePicker(state = datePickerState, modifier = Modifier.verticalScroll(rememberScrollState()))
+        }
+    }
+}
+
+@Sample(DateRangePicker)
+@Kompozable
+fun DateRangePickerSample() {
+    val state = rememberDateRangePickerState()
+    var savedRange by remember { mutableStateOf("") }
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Top) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .background(DatePickerDefaults.colors().containerColor)
+                    .padding(start = 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(onClick = { /* dismiss the UI */ }) {
+                Icon(Icons.Filled.Close, contentDescription = "Close")
+            }
+            TextButton(
+                onClick = { savedRange = "${state.selectedStartDateMillis}..${state.selectedEndDateMillis}" },
+                enabled = state.selectedEndDateMillis != null,
+            ) {
+                Text(text = "Save")
+            }
+        }
+        DateRangePicker(state = state, modifier = Modifier.weight(1f))
+        Text("Saved range (timestamps): $savedRange", modifier = Modifier.padding(16.dp))
+    }
+}

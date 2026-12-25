@@ -1,0 +1,227 @@
+// Samples of kompoz-material3's docked, expanded and app-bar search bars, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import kotlinx.coroutines.launch
+import dev.kompozr.coroutines.rememberCoroutineScope
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(DockedSearchBar)
+@Suppress("DEPRECATION")
+@Kompozable
+fun DockedSearchBarSample() {
+    val textFieldState = rememberTextFieldState()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        DockedSearchBar(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            inputField = {
+                SearchBarDefaults.InputField(
+                    state = textFieldState,
+                    onSearch = { expanded = false },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    placeholder = { Text("Search") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                )
+            },
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                repeat(4) { index ->
+                    val suggestion = "Suggestion $index"
+                    ListItem(
+                        content = { Text(suggestion) },
+                        leadingContent = { Icon(Icons.Filled.Star, contentDescription = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier =
+                            Modifier.clickable {
+                                    textFieldState.setTextAndPlaceCursorAtEnd(suggestion)
+                                    expanded = false
+                                }
+                                .fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Sample(ExpandedFullScreenSearchBar)
+@Kompozable
+fun ExpandedFullScreenSearchBarSample() {
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState()
+    val scope = rememberCoroutineScope()
+    val inputField =
+        @Kompozable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                placeholder = { Text("Search") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            )
+        }
+
+    // The collapsed bar, and the same input field over the whole screen once it is expanded.
+    SearchBar(state = searchBarState, inputField = inputField)
+    ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField) {
+        repeat(10) { index ->
+            val suggestion = "Suggestion $index"
+            ListItem(
+                content = { Text(suggestion) },
+                supportingContent = { Text("Additional info") },
+                modifier =
+                    Modifier.clickable {
+                        textFieldState.setTextAndPlaceCursorAtEnd(suggestion)
+                        scope.launch { searchBarState.animateToCollapsed() }
+                    },
+            )
+        }
+    }
+}
+
+@Sample(ExpandedDockedSearchBar)
+@Kompozable
+fun ExpandedDockedSearchBarSample() {
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState()
+    val scope = rememberCoroutineScope()
+    val inputField =
+        @Kompozable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                placeholder = { Text("Search contacts") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            )
+        }
+
+    // Expanded, the results drop down from the bar in a popup instead of covering the screen.
+    SearchBar(state = searchBarState, inputField = inputField)
+    ExpandedDockedSearchBar(state = searchBarState, inputField = inputField) {
+        listOf("Ada Lovelace", "Alan Turing", "Grace Hopper").forEach { name ->
+            ListItem(
+                content = { Text(name) },
+                leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
+                modifier =
+                    Modifier.clickable {
+                        textFieldState.setTextAndPlaceCursorAtEnd(name)
+                        scope.launch { searchBarState.animateToCollapsed() }
+                    },
+            )
+        }
+    }
+}
+
+@Sample(AppBarWithSearch, ExpandedFullScreenContainedSearchBar)
+@Kompozable
+fun AppBarWithSearchSample() {
+    val textFieldState = rememberTextFieldState()
+    val searchBarState = rememberContainedSearchBarState()
+    val scope = rememberCoroutineScope()
+    val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+    val appBarWithSearchColors =
+        SearchBarDefaults.appBarWithSearchColors(
+            searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
+        )
+    val inputField =
+        @Kompozable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                placeholder = { Text("Search") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            )
+        }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            AppBarWithSearch(
+                scrollBehavior = scrollBehavior,
+                state = searchBarState,
+                colors = appBarWithSearchColors,
+                inputField = inputField,
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(Icons.Default.Menu, contentDescription = "Menu")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(Icons.Default.AccountCircle, contentDescription = "Account")
+                    }
+                },
+            )
+            ExpandedFullScreenContainedSearchBar(
+                state = searchBarState,
+                inputField = inputField,
+                colors = appBarWithSearchColors.searchBarColors,
+            ) {
+                repeat(10) { index ->
+                    ListItem(
+                        content = { Text("Suggestion $index") },
+                        modifier = Modifier.clickable { scope.launch { searchBarState.animateToCollapsed() } },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        LazyColumn(contentPadding = padding) {
+            items(100) { index -> Text("Text $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(ExpandedDockedSearchBarWithGap)
+@Kompozable
+fun ExpandedDockedSearchBarWithGapSample() {
+    val textFieldState = rememberTextFieldState()
+    val searchBarState = rememberSearchBarWithGapState()
+    val scope = rememberCoroutineScope()
+    val inputField =
+        @Kompozable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                placeholder = { Text("Search") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            )
+        }
+
+    Scaffold(
+        topBar = {
+            AppBarWithSearch(state = searchBarState, inputField = inputField)
+            // Expanded, the results show in a dropdown a gap below the input field.
+            ExpandedDockedSearchBarWithGap(state = searchBarState, inputField = inputField) {
+                repeat(5) { index ->
+                    val suggestion = "Suggestion $index"
+                    ListItem(
+                        content = { Text(suggestion) },
+                        modifier =
+                            Modifier.clickable {
+                                textFieldState.setTextAndPlaceCursorAtEnd(suggestion)
+                                scope.launch { searchBarState.animateToCollapsed() }
+                            },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        LazyColumn(contentPadding = padding) {
+            items(100) { index -> Text("Text $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}

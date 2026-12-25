@@ -1,0 +1,84 @@
+// Samples of kompoz-webview's WebView: its states (a URL, HTML, a file, saved), its navigator and its JS bridge.
+package dev.kompozr.webview.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(WebView, rememberWebViewState, rememberWebViewNavigator)
+@Kompozable
+fun WebViewSample() {
+    val state = rememberWebViewState("https://kotlinlang.org", extraSettings = { isJavaScriptEnabled = true })
+    val navigator = rememberWebViewNavigator()
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(text = state.pageTitle ?: "Loading…", modifier = Modifier.padding(8.dp), maxLines = 1)
+        Row {
+            TextButton(onClick = { navigator.navigateBack() }, enabled = navigator.canGoBack) { Text("Back") }
+            TextButton(onClick = { navigator.navigateForward() }, enabled = navigator.canGoForward) { Text("Forward") }
+            TextButton(onClick = { navigator.reload() }) { Text("Reload") }
+        }
+        val loadingState = state.loadingState
+        if (loadingState is LoadingState.Loading) {
+            LinearProgressIndicator(progress = { loadingState.progress }, modifier = Modifier.fillMaxWidth())
+        }
+        WebView(state = state, modifier = Modifier.fillMaxSize(), navigator = navigator)
+    }
+}
+
+@Sample(rememberWebViewStateWithHTMLData)
+@Kompozable
+fun WebViewStateWithHTMLDataSample() {
+    val html = """
+        <html><body>
+          <h1>Hello from HTML</h1>
+          <p>This page is given to the WebView as a string.</p>
+        </body></html>
+    """.trimIndent()
+    val state = rememberWebViewStateWithHTMLData(data = html, baseUrl = "https://example.com")
+    WebView(state = state, modifier = Modifier.fillMaxSize())
+}
+
+@Sample(rememberWebViewStateWithHTMLFile)
+@Kompozable
+fun WebViewStateWithHTMLFileSample() {
+    // index.html from the app's bundled assets.
+    val state = rememberWebViewStateWithHTMLFile(fileName = "index.html", readType = WebViewFileReadType.ASSET_RESOURCES)
+    WebView(state = state, modifier = Modifier.fillMaxSize())
+}
+
+@Sample(rememberSaveableWebViewState)
+@Kompozable
+fun SaveableWebViewStateSample() {
+    // The page's history and scroll position survive the composable leaving the composition (e.g. switching tabs).
+    val state = rememberSaveableWebViewState("https://kotlinlang.org")
+    val navigator = rememberWebViewNavigator()
+    LaunchedEffect(navigator) {
+        if (state.viewState == null) {
+            navigator.loadUrl("https://kotlinlang.org")
+        }
+    }
+    WebView(state = state, navigator = navigator, modifier = Modifier.fillMaxSize())
+}
+
+@Sample(rememberWebViewJsBridge)
+@Kompozable
+fun WebViewJsBridgeSample() {
+    val state = rememberWebViewStateWithHTMLData(
+        "<button onclick=\"window.kmpJsBridge.callNative('Greet', 'Ada', function (r) { document.title = r; })\">Greet</button>"
+    )
+    val navigator = rememberWebViewNavigator()
+    val jsBridge = rememberWebViewJsBridge(navigator)
+    LaunchedEffect(jsBridge) {
+        jsBridge.register(object : IJsMessageHandler {
+            override fun methodName(): String = "Greet"
+            override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
+                callback("Hello, ${message.params}!")
+            }
+        })
+    }
+    Column {
+        Text(state.pageTitle ?: "")
+        WebView(state = state, navigator = navigator, webViewJsBridge = jsBridge, modifier = Modifier.fillMaxSize())
+    }
+}

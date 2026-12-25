@@ -1,0 +1,127 @@
+// Samples of kompoz-material3's dropdown menus, menu groups and exposed dropdown menus, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(DropdownMenu, DropdownMenuItem)
+@Kompozable
+fun DropdownMenuSample() {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.TopStart)) {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Edit") },
+                onClick = { expanded = false },
+                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+            )
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                onClick = { expanded = false },
+                leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Send Feedback") },
+                onClick = { expanded = false },
+                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
+                trailingIcon = { Text("F11", textAlign = TextAlign.Center) },
+            )
+        }
+    }
+}
+
+@Sample(DropdownMenu)
+@Kompozable
+fun DropdownMenuWithScrollStateSample() {
+    var expanded by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    Box(modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.TopStart)) {
+        TextButton(onClick = { expanded = true }) { Text("Pick a page") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, scrollState = scrollState) {
+            repeat(30) { index ->
+                DropdownMenuItem(text = { Text("Page ${index + 1}") }, onClick = { expanded = false })
+            }
+        }
+    }
+}
+
+@Sample(DropdownMenuPopup, DropdownMenuGroup, CheckableDropdownMenuItem)
+@Kompozable
+fun DropdownMenuGroupSample() {
+    var expanded by remember { mutableStateOf(false) }
+    val groups = listOf("View" to listOf("Show grid", "Show rulers"), "Sync" to listOf("Wi-Fi only", "Notify me"))
+    val checked = remember { listOf(mutableStateListOf(true, false), mutableStateListOf(false, true)) }
+
+    Box(modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.TopStart)) {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Default.Settings, contentDescription = "Options")
+        }
+        DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+            groups.forEachIndexed { groupIndex, (label, items) ->
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, groups.size)) {
+                    MenuDefaults.DropdownMenuGroupLabel { Text(label) }
+                    items.forEachIndexed { itemIndex, item ->
+                        CheckableDropdownMenuItem(
+                            checked = checked[groupIndex][itemIndex],
+                            onCheckedChange = { checked[groupIndex][itemIndex] = it },
+                            text = { Text(item) },
+                            shapes = MenuDefaults.itemShape(itemIndex, items.size),
+                            checkedLeadingIcon = {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                                    contentDescription = null,
+                                )
+                            },
+                        )
+                    }
+                }
+                if (groupIndex != groups.size - 1) {
+                    Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                }
+            }
+        }
+    }
+}
+
+@Sample(ExposedDropdownMenuBox)
+@Kompozable
+fun ExposedDropdownMenuBoxSample() {
+    val options = listOf("Apple", "Banana", "Cherry", "Grape", "Orange")
+    var expanded by remember { mutableStateOf(false) }
+    val textFieldState = rememberTextFieldState(options[0])
+
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        TextField(
+            // `menuAnchor` makes the read-only text field open and close the menu when clicked.
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            state = textFieldState,
+            readOnly = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            label = { Text("Fruit") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            colors = ExposedDropdownMenuDefaults.textFieldColors(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option, style = MaterialTheme.typography.bodyLarge) },
+                    onClick = {
+                        textFieldState.setTextAndPlaceCursorAtEnd(option)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
+    }
+}

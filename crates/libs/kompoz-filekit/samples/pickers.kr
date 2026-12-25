@@ -1,0 +1,76 @@
+// Samples of kompoz-filekit's launchers: the system's dialogs that open files, save one and choose a folder.
+package dev.kompozr.filekit.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.filekit.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberFilePickerLauncher)
+@Kompozable
+fun RememberFilePickerLauncherSample() {
+    var text by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("No file opened") }
+    val scope = rememberCoroutineScope()
+    val launcher = rememberFilePickerLauncher(type = FileKitType.File("txt", "md")) { file ->
+        if (file != null) scope.launch {
+            name = file.name
+            text = file.readString()
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { launcher.launch() }) { Text("Open a text file") }
+        Text(name, style = MaterialTheme.typography.titleSmall)
+        Text(text, maxLines = 10)
+    }
+}
+
+@Sample(filePickerLauncher)
+@Kompozable
+fun FilePickerLauncherSample() {
+    var picked by remember { mutableStateOf("No images picked") }
+    val launcher = filePickerLauncher(FileKitType.Image, FileKitMode.Multiple(maxItems = 10), null,
+                                      FileKitDialogSettings.createDefault(), null) { files: List<PlatformFile>? ->
+        picked = files?.joinToString { it.name } ?: "No images picked"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { launcher.launch() }) { Text("Pick up to 10 images") }
+        Text(picked)
+    }
+}
+
+@Sample(rememberFileSaverLauncher)
+@Kompozable
+fun RememberFileSaverLauncherSample() {
+    val note = rememberTextFieldState("Hello, KompozR!")
+    val scope = rememberCoroutineScope()
+    val launcher = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings(title = "Save the note")) { file ->
+        if (file != null) scope.launch { file.writeString(note.text.toString()) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(state = note, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { launcher.launch(suggestedName = "note", defaultExtension = "txt") }) { Text("Save as…") }
+    }
+}
+
+@Sample(rememberDirectoryPickerLauncher)
+@Kompozable
+fun RememberDirectoryPickerLauncherSample() {
+    var folderName by remember { mutableStateOf("No folder chosen") }
+    val entries = remember { mutableStateListOf<String>() }
+    val scope = rememberCoroutineScope()
+    val launcher = rememberDirectoryPickerLauncher { folder ->
+        if (folder != null) scope.launch {
+            folderName = folder.name
+            entries.clear()
+            entries.addAll(folder.list().map { it.name }.sorted())
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { launcher.launch() }) { Text("Choose a folder") }
+        Text(folderName, style = MaterialTheme.typography.titleSmall)
+        for (entry in entries) Text(entry)
+    }
+}

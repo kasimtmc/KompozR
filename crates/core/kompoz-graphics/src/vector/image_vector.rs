@@ -537,6 +537,8 @@ impl fmt::Debug for ImageVector {
 /// ```
 ///
 /// Single use, as Compose's: a call after [`build`](ImageVectorBuilder::build) panics, as Compose throws.
+///
+/// Kotlin: `ImageVector.Builder`
 #[derive(Clone, Debug)]
 pub struct ImageVectorBuilder {
     name: String,

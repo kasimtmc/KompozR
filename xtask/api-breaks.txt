@@ -44,3 +44,9 @@ changed kompoz_kotlin::index::Index the front end's API index keeps a table of i
 changed kompoz_kotlin::index::load::Index the same, by its module's path
 any kompoz_kotlin::index::Index::impl*Freeze the same: the table is made once behind a `OnceLock` (`Freeze`, the compiler's internal trait, is no one's bound)
 any kompoz_kotlin::index::load::Index::impl*Freeze the same, by its module's path
+changed kompoz_foundation::**::Arrangement::Center not a break: the same type written by a new alias, `HorizontalOrVerticalArrangement<A>` = `Arrangement<A>` (stage 20: the editors show it as Compose's `Arrangement.HorizontalOrVertical`)
+changed kompoz_foundation::**::Arrangement::SpaceAround the same alias of the same type
+changed kompoz_foundation::**::Arrangement::SpaceBetween the same alias of the same type
+changed kompoz_foundation::**::Arrangement::SpaceEvenly the same alias of the same type
+changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same type
+changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type

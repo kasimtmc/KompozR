@@ -12,6 +12,8 @@ pub trait PinnableContainer: kompoz_runtime::kt::KtClassOf {
 }
 
 /// A pin, until [`release`](PinnedHandle::release)d (Compose's PinnableContainer.PinnedHandle).
+///
+/// Kotlin: `PinnableContainer.PinnedHandle`
 #[derive(Clone)]
 pub struct PinnedHandle(Rc<dyn Fn()>);
 

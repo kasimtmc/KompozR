@@ -1,0 +1,58 @@
+// Samples of kompoz-vico's theme: the charts' colors taken from Material 3's, provided to the charts below, and read.
+package dev.kompozr.vico.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.TextStyle
+import dev.kompozr.ui.*
+import dev.kompozr.vico.*
+
+@Sample(ProvideVicoTheme, rememberM3VicoTheme)
+@Kompozable
+fun ProvideVicoThemeSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { columnSeries { series(4, 8, 6, 9, 7) } }
+    }
+    MaterialTheme {
+        // The charts' columns, lines, axes and texts in the Material theme's colors.
+        ProvideVicoTheme(rememberM3VicoTheme()) {
+            CartesianChartHost(
+                rememberCartesianChart(
+                    rememberColumnCartesianLayer(),
+                    startAxis = VerticalAxis.rememberStart(),
+                    bottomAxis = HorizontalAxis.rememberBottom(),
+                ),
+                modelProducer,
+            )
+        }
+    }
+}
+
+@Sample(vicoTheme)
+@Kompozable
+fun VicoThemeSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { lineSeries { series(2, 5, 3, 6) } }
+    }
+    // The theme's second line color for this chart's line, its text color for the axis' title.
+    val theme = vicoTheme
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberLineCartesianLayer(
+                LineCartesianLayer.LineProvider.series(
+                    LineCartesianLayer.rememberLine(LineCartesianLayer.LineFill.single(Fill(theme.lineCartesianLayerColors[1])))
+                )
+            ),
+            startAxis =
+                VerticalAxis.rememberStart(
+                    titleComponent = rememberTextComponent(TextStyle(color = theme.textColor)),
+                    title = { "Visits" },
+                ),
+        ),
+        modelProducer,
+    )
+}

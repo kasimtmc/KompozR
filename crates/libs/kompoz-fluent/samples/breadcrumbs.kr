@@ -1,0 +1,68 @@
+// Samples of kompoz-fluent's breadcrumb bars: a folder's path, its first crumbs folded behind "…" when narrow.
+package dev.kompozr.fluent.samples
+
+import dev.kompozr.fluent.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(BreadcrumbBar, BreadcrumbBarItem, OverflowBreadcrumbBarItem)
+@Kompozable
+fun BreadcrumbBarSample() {
+    var path by remember { mutableStateOf(listOf("Home", "Documents", "Design", "Northwind", "Images", "2026")) }
+    BreadcrumbBar(modifier = Modifier.width(320.dp)) {
+        items(path.size) { index ->
+            if (isOverflow) {
+                // The crumbs that don't fit, listed in the "…" menu.
+                OverflowBreadcrumbBarItem(onClick = { path = path.take(index + 1) }) { Text(path[index]) }
+            } else {
+                BreadcrumbBarItem(
+                    onClick = { path = path.take(index + 1) },
+                    content = { Text(path[index]) },
+                    chevronVisible = index < path.lastIndex,
+                    inactive = index < path.lastIndex,
+                )
+            }
+        }
+    }
+}
+
+@Sample(LargeBreadcrumbBarItem)
+@Kompozable
+fun LargeBreadcrumbBarItemSample() {
+    val sections = listOf("Settings", "Personalization", "Colors")
+    var current by remember { mutableStateOf(sections.lastIndex) }
+    BreadcrumbBar {
+        items(current + 1) { index ->
+            LargeBreadcrumbBarItem(
+                onClick = { current = index },
+                content = { Text(sections[index]) },
+                chevronVisible = index < current,
+                inactive = index != current,
+            )
+        }
+    }
+}
+
+@Sample(collectVisualState)
+@Kompozable
+fun CollectVisualStateSample() {
+    val interaction = remember { MutableInteractionSource() }
+    var enabled by remember { mutableStateOf(true) }
+    val visualState = collectVisualState(interaction, !enabled)
+    val cs = MaterialTheme.colorScheme
+    val colors = BreadcrumbBarDefaults.breadcrumbItemColors(default = cs.onSurfaceVariant, hovered = cs.onSurface,
+                                                            pressed = cs.primary, disabled = cs.outline)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Documents",
+            color = colors.schemeFor(visualState),
+            modifier = Modifier.hoverable(interactionSource = interaction)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled) {},
+        )
+        Text("State: $visualState", style = MaterialTheme.typography.bodySmall)
+        Switch(checked = enabled, onCheckedChange = { enabled = it })
+    }
+}

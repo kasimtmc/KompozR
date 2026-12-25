@@ -1,0 +1,64 @@
+// Samples of kompoz-navigation's NavHost: destinations of typed routes navigated by a NavController, and dialog
+// destinations shown over them.
+package dev.kompozr.navigation.samples
+
+import kotlinx.serialization.Serializable
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.navigation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Serializable object Home
+
+@Serializable data class Profile(val userId: String)
+
+@Sample(NavHost, rememberNavController)
+@Kompozable
+fun NavHostSample() {
+    val navController = rememberNavController()
+    NavHost(navController = navController, startDestination = Home) {
+        kompozable<Home> {
+            Column(Modifier.padding(16.dp)) {
+                Text("Home")
+                Button(onClick = { navController.navigate(Profile(userId = "ada")) }) { Text("Open Ada's profile") }
+            }
+        }
+        kompozable<Profile> { backStackEntry ->
+            val profile = backStackEntry.toRoute<Profile>()
+            Column(Modifier.padding(16.dp)) {
+                Text("Profile of ${profile.userId}")
+                Button(onClick = { navController.popBackStack() }) { Text("Back") }
+            }
+        }
+    }
+}
+
+@Serializable object Settings
+
+@Serializable object SignOutDialog
+
+@Sample(DialogHost)
+@Kompozable
+fun DialogHostSample() {
+    val navController = rememberNavController()
+    // The NavHost shows its dialog destinations in its DialogHost: each in a Dialog over the destination below it,
+    // dismissed (back, or a click outside) by popping it.
+    NavHost(navController = navController, startDestination = Settings) {
+        kompozable<Settings> {
+            Button(onClick = { navController.navigate(SignOutDialog) }) { Text("Sign out") }
+        }
+        dialog<SignOutDialog> {
+            Card {
+                Column(Modifier.padding(24.dp)) {
+                    Text("Sign out of this device?")
+                    Row {
+                        TextButton(onClick = { navController.popBackStack() }) { Text("Cancel") }
+                        TextButton(onClick = { navController.popBackStack() }) { Text("Sign out") }
+                    }
+                }
+            }
+        }
+    }
+}

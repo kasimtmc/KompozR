@@ -249,7 +249,6 @@ catalog	AmpStories	kompoz_material_icons_extended
 catalog	AmplitudeFunction	kompoz_material3
 catalog	Analytics	kompoz_material_icons_extended
 catalog	Anchor	kompoz_material_icons_extended
-catalog	AnchorInfo	kompoz_foundation
 catalog	AnchorKey	kompoz_foundation
 catalog	AnchoredDragBlock	kompoz_foundation
 catalog	AnchoredDragScope	kompoz_foundation
@@ -295,7 +294,6 @@ catalog	AnimationVector3D	kompoz_animation
 catalog	AnimationVector4D	kompoz_animation
 catalog	AnimationVectorArgs	kompoz_animation
 catalog	AnnotatedString	kompoz_text
-catalog	AnnotatedStringBuilder	kompoz_text
 catalog	Annotation	kompoz_text
 catalog	Announcement	kompoz_material_icons_extended
 catalog	AnyElement	kompoz_ui
@@ -517,7 +515,6 @@ catalog	Bedtime	kompoz_material_icons_extended
 catalog	BedtimeOff	kompoz_material_icons_extended
 catalog	Beenhere	kompoz_material_icons_extended
 catalog	Bento	kompoz_material_icons_extended
-catalog	BeyondBoundsDirection	kompoz_ui
 catalog	BeyondBoundsLayout	kompoz_ui
 catalog	BeyondBoundsScope	kompoz_ui
 catalog	BiasAbsoluteAlignment	kompoz_ui
@@ -800,7 +797,6 @@ catalog	ChairAlt	kompoz_material_icons_extended
 catalog	Chalet	kompoz_material_icons_extended
 catalog	ChangeCircle	kompoz_material_icons_extended
 catalog	ChangeHistory	kompoz_material_icons_extended
-catalog	ChangeList	kompoz_foundation
 catalog	ChangeTracker	kompoz_foundation
 catalog	Channel	kompoz_coroutines
 catalog	ChannelMixingAudioProcessor	kompoz_media_transformer
@@ -970,7 +966,6 @@ catalog	ConfigurationValues	kompoz_ui
 catalog	ConfirmValueChange	kompoz_foundation
 catalog	ConfirmationNumber	kompoz_material_icons_extended
 catalog	Conic	kompoz_graphics
-catalog	ConicEvaluation	kompoz_graphics
 catalog	ConnectWithoutContact	kompoz_material_icons_extended
 catalog	ConnectedTv	kompoz_material_icons_extended
 catalog	ConnectingAirports	kompoz_material_icons_extended
@@ -1983,7 +1978,6 @@ catalog	FontDownload	kompoz_material_icons_extended
 catalog	FontDownloadOff	kompoz_material_icons_extended
 catalog	FontFamily	kompoz_text
 catalog	FontFamilyId	kompoz_text
-catalog	FontFamilyResolver	kompoz_text
 catalog	FontFamilyResolverImpl	kompoz_text
 catalog	FontFamilyScope	kompoz_foundation
 catalog	FontFeature	kompoz_text
@@ -2005,8 +1999,6 @@ catalog	FontStyleScope	kompoz_foundation
 catalog	FontSynthesis	kompoz_text
 catalog	FontSynthesisScope	kompoz_foundation
 catalog	FontVariation	kompoz_text
-catalog	FontVariationSetting	kompoz_text
-catalog	FontVariationSettings	kompoz_text
 catalog	FontWeight	kompoz_text
 catalog	FontWeightScope	kompoz_foundation
 catalog	FoodBank	kompoz_material_icons_extended
@@ -2262,7 +2254,6 @@ catalog	HomeMini	kompoz_material_icons_extended
 catalog	HomeRepairService	kompoz_material_icons_extended
 catalog	HomeWork	kompoz_material_icons_extended
 catalog	Horizontal	kompoz_foundation
-catalog	HorizontalAlignment	kompoz_ui
 catalog	HorizontalAlignmentLine	kompoz_ui
 catalog	HorizontalAxis	kompoz_vico
 catalog	HorizontalBox	kompoz_vico
@@ -2361,7 +2352,6 @@ catalog	ImageResult	kompoz_coil
 catalog	ImageSearch	kompoz_material_icons_extended
 catalog	ImageShader	kompoz_graphics
 catalog	ImageVector	kompoz_graphics
-catalog	ImageVectorBuilder	kompoz_graphics
 catalog	ImagesearchRoller	kompoz_material_icons_extended
 catalog	ImeAction	kompoz_ui
 catalog	ImeController	kompoz_ui
@@ -2545,11 +2535,8 @@ catalog	KeyboardTab	kompoz_material_icons_extended
 catalog	KeyboardType	kompoz_ui
 catalog	KeyboardVoice	kompoz_material_icons_extended
 catalog	Keychain	kompoz_secrets
-catalog	KeyframeEntity	kompoz_animation
 catalog	KeyframesSpec	kompoz_animation
-catalog	KeyframesSpecConfig	kompoz_animation
 catalog	KeyframesWithSplineSpec	kompoz_animation
-catalog	KeyframesWithSplineSpecConfig	kompoz_animation
 catalog	Keys	kompoz_runtime
 catalog	Kind	kompoz_media_engine
 catalog	KingBed	kompoz_material_icons_extended
@@ -2643,7 +2630,6 @@ catalog	LazyKey	kompoz_foundation
 catalog	LazyKeyValue	kompoz_foundation
 catalog	LazyLayout	kompoz_foundation
 catalog	LazyLayoutCacheWindow	kompoz_foundation
-catalog	LazyLayoutInterval	kompoz_foundation
 catalog	LazyLayoutIntervalContent	kompoz_foundation
 catalog	LazyLayoutItemProvider	kompoz_foundation
 catalog	LazyLayoutKeyIndexMap	kompoz_foundation
@@ -2750,7 +2736,6 @@ catalog	LinearProgressIndicator	kompoz_material3
 catalog	LinearScale	kompoz_material_icons_extended
 catalog	LinearSrgb	kompoz_graphics
 catalog	LinearWavyProgressIndicator	kompoz_material3
-catalog	Linearity	kompoz_text
 catalog	Link	kompoz_material_icons_extended
 catalog	LinkAnnotation	kompoz_text
 catalog	LinkInteractionListener	kompoz_text
@@ -3349,7 +3334,6 @@ catalog	NavigationSuiteType	kompoz_material3_adaptive_navigation_suite
 catalog	Navigator	kompoz_navigation
 catalog	NavigatorBase	kompoz_navigation
 catalog	NavigatorContentKey	kompoz_material3_adaptive
-catalog	NavigatorExtras	kompoz_navigation
 catalog	NavigatorProvider	kompoz_navigation
 catalog	NavigatorState	kompoz_navigation
 catalog	NavigatorStateImpl	kompoz_navigation
@@ -3645,7 +3629,6 @@ catalog	PathNode	kompoz_graphics
 catalog	PathOperation	kompoz_graphics
 catalog	PathParser	kompoz_graphics
 catalog	PathSegment	kompoz_graphics
-catalog	PathSegmentType	kompoz_graphics
 catalog	PathStroke	kompoz_graphics
 catalog	Pattern	kompoz_material_icons_extended
 catalog	PausableComposition	kompoz_runtime
@@ -3767,10 +3750,7 @@ catalog	PinInvoke	kompoz_material_icons_extended
 catalog	Pinch	kompoz_material_icons_extended
 catalog	PinnableContainer	kompoz_ui
 catalog	PinnableContainerRef	kompoz_ui
-catalog	PinnedHandle	kompoz_ui
-catalog	PinnedItem	kompoz_foundation
 catalog	PinnedItemRef	kompoz_foundation
-catalog	PipControlsView	kompoz_pip
 catalog	PipMediaControl	kompoz_pip
 catalog	PipResult	kompoz_media_player
 catalog	PivotTableChart	kompoz_material_icons_extended
@@ -3790,7 +3770,6 @@ catalog	PlaceholderNode	kompoz_placeholder
 catalog	PlaceholderSize	kompoz_animation
 catalog	PlaceholderVerticalAlign	kompoz_text
 catalog	PlacementApproachInProgress	kompoz_ui
-catalog	PlacementScope	kompoz_ui
 catalog	Plagiarism	kompoz_material_icons_extended
 catalog	PlainTooltip	kompoz_material3
 catalog	PlanarFormat	kompoz_graphics
@@ -3916,7 +3895,6 @@ catalog	Precision	kompoz_coil
 catalog	PrecisionManufacturing	kompoz_material_icons_extended
 catalog	PrecomposedSlotHandle	kompoz_ui
 catalog	PredictiveBackHandler	kompoz_ui
-catalog	PrefetchHandle	kompoz_foundation
 catalog	PrefetchRequestScope	kompoz_foundation
 catalog	PrefetchResultScope	kompoz_foundation
 catalog	PregnantWoman	kompoz_material_icons_extended
@@ -4298,7 +4276,6 @@ catalog	SaveableStateHolder	kompoz_runtime
 catalog	SaveableStateHolderNavEntryDecorator	kompoz_navigation3
 catalog	SaveableStateProvider	kompoz_runtime
 catalog	SaveableStateRegistry	kompoz_runtime
-catalog	SaveableStateRegistryEntry	kompoz_runtime
 catalog	SavedSearch	kompoz_material_icons_extended
 catalog	SavedState	kompoz_lifecycle
 catalog	SavedStateConfiguration	kompoz_lifecycle
@@ -4893,7 +4870,6 @@ catalog	Storefront	kompoz_material_icons_extended
 catalog	Storm	kompoz_material_icons_extended
 catalog	Straight	kompoz_material_icons_extended
 catalog	Straighten	kompoz_material_icons_extended
-catalog	Strategy	kompoz_text
 catalog	Stream	kompoz_material_icons_extended
 catalog	Stream	kompoz_media_engine
 catalog	StreamHints	kompoz_video
@@ -4903,7 +4879,6 @@ catalog	StreamingFormat	kompoz_media_engine
 catalog	Streetview	kompoz_material_icons_extended
 catalog	StretchEffect	kompoz_graphics
 catalog	StretchUniforms	kompoz_graphics
-catalog	Strictness	kompoz_text
 catalog	StrikethroughS	kompoz_material_icons_extended
 catalog	StringRes	kompoz_resources
 catalog	StringResourceError	kompoz_resources
@@ -5362,7 +5337,6 @@ catalog	TranslationScope	kompoz_foundation
 catalog	TranslationScopeExt	kompoz_foundation
 catalog	TravelExplore	kompoz_material_icons_extended
 catalog	TraversableNode	kompoz_ui
-catalog	TraversalDecision	kompoz_ui
 catalog	Tray	kompoz_tray
 catalog	TrayAction	kompoz_tray
 catalog	TrayBackend	kompoz_tray
@@ -5501,7 +5475,6 @@ catalog	Vertical	kompoz_foundation
 catalog	VerticalAlignBottom	kompoz_material_icons_extended
 catalog	VerticalAlignCenter	kompoz_material_icons_extended
 catalog	VerticalAlignTop	kompoz_material_icons_extended
-catalog	VerticalAlignment	kompoz_ui
 catalog	VerticalAlignmentLine	kompoz_ui
 catalog	VerticalAxis	kompoz_vico
 catalog	VerticalDistribute	kompoz_material_icons_extended
@@ -5751,7 +5724,6 @@ catalog	WineBar	kompoz_material_icons_extended
 catalog	WithContextBackground	kompoz_coroutines
 catalog	Woman	kompoz_material_icons_extended
 catalog	Woman2	kompoz_material_icons_extended
-catalog	WordBreak	kompoz_text
 catalog	WordIterator	kompoz_text
 catalog	WordKind	kompoz_text
 catalog	WordSegment	kompoz_text

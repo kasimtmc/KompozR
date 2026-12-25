@@ -1,0 +1,183 @@
+// Samples of kompoz-material3's time pickers, scroll fields and the states of its pickers and carousels, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(TimePicker, rememberTimePickerState)
+@Kompozable
+fun TimePickerSample() {
+    val state = rememberTimePickerState(initialHour = 7, initialMinute = 30, is24Hour = false)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        TimePicker(state = state)
+        Text("Alarm set for ${state.hour}:${state.minute.toString().padStart(2, '0')}")
+    }
+}
+
+@Sample(TimeInput)
+@Kompozable
+fun TimeInputSample() {
+    val state = rememberTimePickerState(initialHour = 18, initialMinute = 0, is24Hour = true)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        TimeInput(state = state)
+        Text("Reminder at ${state.hour}:${state.minute.toString().padStart(2, '0')}")
+    }
+}
+
+@Sample(TimeInput, TimeScroll)
+@Kompozable
+fun TimeScrollSample() {
+    val state = rememberTimePickerState()
+    var isTextInputMode by rememberSaveable { mutableStateOf(false) }
+    val displayMode = if (isTextInputMode) TimePickerDisplayMode.Input else TimePickerDisplayMode.Scroll
+    // The button switching between the scroll wheels and the text input.
+    val toggle =
+        @Kompozable {
+            TimePickerDialogDefaults.ScrollDisplayModeToggle(
+                onDisplayModeChange = { isTextInputMode = !isTextInputMode },
+                displayMode = displayMode,
+            )
+        }
+    if (displayMode == TimePickerDisplayMode.Input) {
+        TimeInput(state = state, shapes = TimePickerDefaults.shapes(), toggle = toggle)
+    } else {
+        TimeScroll(state = state, shapes = TimePickerDefaults.shapes(), toggle = toggle)
+    }
+}
+
+@Sample(TimePickerDialog)
+@Kompozable
+fun TimePickerDialogSample() {
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    var showInput by rememberSaveable { mutableStateOf(false) }
+    val state = rememberTimePickerState()
+    val displayMode = if (showInput) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker
+    Button(onClick = { showDialog = true }) { Text("Set time") }
+    if (showDialog) {
+        TimePickerDialog(
+            onDismissRequest = { showDialog = false },
+            title = { TimePickerDialogDefaults.Title(displayMode = displayMode) },
+            confirmButton = {
+                TextButton(enabled = state.isInputValid, onClick = { showDialog = false }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Cancel") } },
+            modeToggleButton = {
+                TimePickerDialogDefaults.DisplayModeToggle(
+                    onDisplayModeChange = { showInput = !showInput },
+                    displayMode = displayMode,
+                )
+            },
+        ) {
+            if (showInput) TimeInput(state = state) else TimePicker(state = state)
+        }
+    }
+}
+
+@Sample(VibrantTimePickerDialog)
+@Kompozable
+fun VibrantTimePickerDialogSample() {
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    val state = rememberTimePickerState()
+    Button(onClick = { showDialog = true }) { Text("Set time") }
+    if (showDialog) {
+        VibrantTimePickerDialog(
+            onDismissRequest = { showDialog = false },
+            confirmButton = {
+                TextButton(enabled = state.isInputValid, onClick = { showDialog = false }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Cancel") } },
+        ) {
+            TimePicker(
+                state = state,
+                shapes = TimePickerDefaults.shapes(),
+                colors = TimePickerDefaults.vibrantColors(),
+            )
+        }
+    }
+}
+
+@Sample(ScrollField, rememberScrollFieldState)
+@Kompozable
+fun ScrollFieldSample() {
+    val sizes = listOf("XS", "S", "M", "L", "XL", "XXL")
+    val state = rememberScrollFieldState(itemCount = sizes.size, index = 2)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        ScrollField(
+            state = state,
+            contentDescription = "Shirt size",
+            modifier = Modifier.size(width = 120.dp, height = ScrollFieldDefaults.ScrollFieldHeight),
+            fieldAccessibilityDescription = { index -> sizes[index] },
+            field = { index, selected, _ ->
+                Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Text(
+                        sizes[index],
+                        style = if (selected) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineSmall,
+                    )
+                }
+            },
+        )
+        Text("Size: ${sizes[state.selectedOption]}")
+    }
+}
+
+@Sample(rememberDatePickerState)
+@Kompozable
+fun RememberDatePickerStateSample() {
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    // January 4, 2020 selected at first.
+    val state = rememberDatePickerState(initialSelectedDateMillis = 1578096000000)
+    Column {
+        Text("Selected: ${state.selectedDateMillis ?: "none"}")
+        Button(onClick = { showDialog = true }) { Text("Pick a date") }
+    }
+    if (showDialog) {
+        DatePickerDialog(
+            onDismissRequest = { showDialog = false },
+            confirmButton = { TextButton(onClick = { showDialog = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Cancel") } },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+}
+
+@Sample(rememberDateRangePickerState)
+@Kompozable
+fun RememberDateRangePickerStateSample() {
+    val state = rememberDateRangePickerState(yearRange = 2024..2030)
+    Column(Modifier.fillMaxSize()) {
+        TextButton(onClick = { /* Book the stay */ }, enabled = state.selectedEndDateMillis != null) {
+            Text("Book")
+        }
+        DateRangePicker(
+            state = state,
+            title = { Text("Select your stay", Modifier.padding(start = 24.dp, top = 16.dp)) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Sample(rememberCarouselState)
+@Kompozable
+fun RememberCarouselStateSample() {
+    val colors = listOf(Color.Red, Color.Green, Color.Blue, Color.Yellow, Color.Cyan, Color.Magenta)
+    val state = rememberCarouselState { colors.size }
+    HorizontalMultiBrowseCarousel(
+        state = state,
+        preferredItemWidth = 186.dp,
+        modifier = Modifier.fillMaxWidth().height(220.dp),
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { index ->
+        Box(
+            Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(colors[index]),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Card ${index + 1}")
+        }
+    }
+}

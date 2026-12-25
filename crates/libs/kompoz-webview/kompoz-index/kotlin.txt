@@ -647,18 +647,24 @@ package	webCookieStore
 package	webSettings
 package	webStateSaver
 package	write
+outside	AndroidWebSettings	
+outside	DesktopWebSettings	
 outside	EngineContext	engine
 outside	EngineEvent	engine
 outside	EngineEvents	engine
+outside	IOSWebSettings	
 outside	IntoJsMessageHandler	
 outside	JsCallback	
 outside	JsonError	json
 outside	JsonValue	json
+outside	LayerType	
 outside	PointerKind	engine
+outside	WasmJSWebSettings	
 outside	WebCookieStore	engine
 outside	WebEngine	engine
 outside	WebEngineFactory	engine
 outside	WebFrame	engine
+outside	WebViewBundle	
 outside	decode_from_string	json
 outside	encode_to_string	json
 outside	has_web_engine_factory	engine

@@ -373,6 +373,8 @@ impl fmt::Debug for MeasureResult {
 /// What a placement block places in (Compose's Placeable.PlacementScope): its parent's width and layout direction,
 /// which `place_relative` mirrors by, and the parent's coordinates (its lookahead coordinates while placing in the
 /// lookahead pass).
+///
+/// Kotlin: `Placeable.PlacementScope`
 pub struct PlacementScope {
     pub(crate) parent_width: i32,
     pub(crate) parent_layout_direction: LayoutDirection,

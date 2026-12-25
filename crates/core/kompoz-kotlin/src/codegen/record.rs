@@ -186,7 +186,9 @@ pub(crate) fn kotlin_ty(t: &Ty) -> String {
         }
         Ty::Named(n, args) => {
             let name = index::kotlin_type(n);
-            if args.is_empty() {
+            // ((stage 20) a type Kotlin names otherwise and doesn't declare generic, a generic alias's Kotlin name:
+            // its arguments are Rust's alone, `Arrangement.HorizontalOrVertical`)
+            if args.is_empty() || (name != n && index::generics(n).is_none()) {
                 name.to_string()
             } else {
                 format!("{name}<{}>", args.iter().map(arg).collect::<Vec<_>>().join(", "))

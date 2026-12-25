@@ -1,0 +1,56 @@
+// Samples of kompoz-ui's platform services from content: the clipboard followed and the window's media queried.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ClipboardChangedEffect)
+@Kompozable
+fun ClipboardChangedEffectSample() {
+    val clipboard = LocalClipboard.current
+    var lastCopied by remember { mutableStateOf("") }
+    // Called each time the clipboard changes, whether this app or another one copied something.
+    ClipboardChangedEffect {
+        val text = clipboard.getClipEntryNow()?.readPlainText()
+        if (text != null) lastCopied = text
+    }
+    Text(if (lastCopied.isEmpty()) "Copy some text" else "Last copied: $lastCopied")
+}
+
+@Sample(derivedMediaQuery)
+@Kompozable
+fun DerivedMediaQuerySample() {
+    // Asked again as the window is resized, but this is recomposed only when the answer changes.
+    val isWide by derivedMediaQuery { windowWidth >= 600.dp }
+    if (isWide) {
+        Row {
+            Text("Mailboxes", modifier = Modifier.weight(1f))
+            Text("Messages", modifier = Modifier.weight(2f))
+        }
+    } else {
+        Text("Messages")
+    }
+}
+
+
+@Sample(InterceptPlatformTextInput)
+@Kompozable
+fun InterceptPlatformTextInputSample() {
+    var log by remember { mutableStateOf("") }
+    val message = rememberTextFieldState()
+    // Each input method request of the text field below goes through the interceptor before the platform.
+    InterceptPlatformTextInput(
+        interceptor = { request, nextHandler ->
+            log = "Input method started"
+            nextHandler.startInputMethod(request)
+        },
+    ) {
+        Column {
+            TextField(state = message, label = { Text("Message") })
+            Text(log)
+        }
+    }
+}

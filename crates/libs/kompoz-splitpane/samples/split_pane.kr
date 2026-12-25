@@ -1,0 +1,36 @@
+// Samples of kompoz-splitpane: two panes and the splitter between them, dragged or moved from code.
+package dev.kompozr.splitpane.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.splitpane.*
+import dev.kompozr.ui.*
+
+@Sample(rememberSplitPaneState, HorizontalSplitPane)
+@Kompozable
+fun HorizontalSplitPaneSample() {
+    val state = rememberSplitPaneState(initialPositionPercentage = 0.3f)
+    Column {
+        HorizontalSplitPane(splitPaneState = state, modifier = Modifier.fillMaxWidth().height(300.dp)) {
+            first(minSize = 120.dp) { Text("Files", modifier = Modifier.padding(8.dp)) }
+            second(minSize = 200.dp) { Text("Editor", modifier = Modifier.padding(8.dp)) }
+            splitter {
+                visiblePart { Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline)) }
+                handle { Box(Modifier.markAsHandle().cursorForHorizontalResize().width(9.dp).fillMaxHeight()) }
+            }
+        }
+        TextButton(onClick = { state.positionPercentage = 0.3f }) { Text("Reset") }
+    }
+}
+
+@Sample(VerticalSplitPane)
+@Kompozable
+fun VerticalSplitPaneSample() {
+    val state = rememberSplitPaneState(initialPositionPercentage = 0.7f)
+    VerticalSplitPane(splitPaneState = state, modifier = Modifier.fillMaxSize()) {
+        first(minSize = 100.dp) { Text("Code", modifier = Modifier.padding(8.dp)) }
+        second(minSize = 60.dp) { Text("Terminal", modifier = Modifier.padding(8.dp)) }
+    }
+}

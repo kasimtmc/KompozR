@@ -19,6 +19,7 @@
 //! doc <module> <owner> <rust> <text>
 //! param <kotlin> <text>
 //! default <kotlin> <expression>
+//! sample <name> <code>
 //! type <module> <rust> <text>
 //! ```
 //!
@@ -29,23 +30,27 @@
 //! - `default`: the default Kotlin shows for a parameter of the `doc` before it (`rememberLazyListState()`), where it
 //!   isn't the one `kotlin.txt` has written as Kotlin (a Rust `Option`'s `None` that stands for a value the function
 //!   makes: hover, completion and signature help show this; a call still gets the function's own default).
+//! - `sample`: (1.1) a sample of the `doc` before it, as Compose's KDoc `@sample` shows one: the function `name`
+//!   of the library's `samples/*.kr` ([`crate::samples`]) whose `@Sample(…)` names the item, and its body, Kotlin
+//!   (line feeds escaped `\n`), shown after the description and the parameters. An item may have several, in order.
 //! - `type`: the description of the type `rust` of `module` (a struct, an enum, a trait, an alias).
 //!
-//! The format's versions follow [`crate::format`]'s rule; **1.0** has the four kinds above. A parser in
-//! [`Mode::Reader`] leaves out the kinds of record a newer minor added.
+//! The format's versions follow [`crate::format`]'s rule: **1.0** has `doc`, `param`, `default` and `type`; **1.1**
+//! adds `sample`. A parser in [`Mode::Reader`] leaves out the kinds of record a newer minor added (a 1.0 reader, a
+//! 1.1 file's samples), and reads an older minor's file (a 1.0 file has no samples).
 
 pub use crate::format::{Format, Mode, Skipped};
 use crate::unescape;
 use std::collections::HashMap;
 
 /// The format this parser is of.
-pub const FORMAT: Format = Format::new(1, 0);
+pub const FORMAT: Format = Format::new(1, 1);
 /// The first word of the file's first line; the format's version follows it.
 pub const HEADER: &str = "kompoz-docs-index";
 /// The kinds of record of [`FORMAT`].
-pub const KINDS: &[&str] = &["doc", "param", "default", "type"];
+pub const KINDS: &[&str] = &["doc", "param", "default", "sample", "type"];
 
-/// The file's first line in `format`: `kompoz-docs-index 1.0`.
+/// The file's first line in `format`: `kompoz-docs-index 1.1`.
 pub fn header(format: Format) -> String {
     format!("{HEADER} {format}")
 }
@@ -59,6 +64,8 @@ pub struct ItemDoc {
     pub params: Vec<(String, String)>,
     /// The defaults Kotlin shows: (Kotlin name, Kotlin expression).
     pub defaults: Vec<(String, String)>,
+    /// (1.1) Its samples: (the sample function's name, its body's Kotlin), in order.
+    pub samples: Vec<(String, String)>,
 }
 
 impl ItemDoc {
@@ -168,7 +175,11 @@ pub fn read(text: &str, mode: Mode) -> Result<Docs, String> {
                     return Err(format!("line {}: a `{kind}` record not after a `doc`", n + 1));
                 };
                 let item = docs.items.get_mut(key).expect("the current item's");
-                let list = if kind == "param" { &mut item.params } else { &mut item.defaults };
+                let list = match kind {
+                    "param" => &mut item.params,
+                    "default" => &mut item.defaults,
+                    _ => &mut item.samples,
+                };
                 if list.iter().any(|(k, _)| *k == fields[1]) {
                     return Err(format!("line {}: a second `{kind}` of `{}` of `{}`", n + 1, fields[1], path(key)));
                 }
@@ -248,10 +259,11 @@ pub fn check(text: &str, file: &str, mode: Mode, fragment: Option<&str>) -> Resu
 mod tests {
     use super::*;
 
-    const FILE: &str = "kompoz-docs-index 1.0\n# a comment\ncrate\texample_charts\n\
+    const FILE: &str = "kompoz-docs-index 1.1\n# a comment\ncrate\texample_charts\n\
         doc\tchart\t\tLineChart\tA line chart.\\nIts `points` joined.\n\
         param\tpoints\tthe values, in order\n\
         default\tstate\trememberChartState()\n\
+        sample\tLineChartSample\tLineChart(listOf(1f, 2f))\n\
         type\tchart\tChartState\tWhere a chart is scrolled.\n";
 
     #[test]
@@ -263,7 +275,8 @@ mod tests {
         assert_eq!(item.param("points"), Some("the values, in order"));
         assert_eq!(item.default_of("state"), Some("rememberChartState()"));
         assert_eq!(d.ty("chart", "ChartState"), Some("Where a chart is scrolled."));
-        assert_eq!(header(FORMAT), "kompoz-docs-index 1.0");
+        assert_eq!(item.samples, [("LineChartSample".to_string(), "LineChart(listOf(1f, 2f))".to_string())]);
+        assert_eq!(header(FORMAT), "kompoz-docs-index 1.1");
     }
 
     #[test]
@@ -271,15 +284,15 @@ mod tests {
         let bad = |text: &str| read(text, Mode::Strict).unwrap_err();
         assert!(bad("").contains("empty"));
         assert!(bad("kompoz-docs 1\n").contains("first line"));
-        assert!(bad("kompoz-docs-index 1.0\ncrate\tx\nparam\ta\tb\n").contains("line 3: a `param` record not after"));
-        assert!(bad("kompoz-docs-index 1.0\ncrate\tx\ndoc\tm\t\tf\n").contains("has 3 fields, not 4"));
-        assert!(bad("kompoz-docs-index 1.0\ncrate\tx\nnote\ta\n").contains("unknown kind of record `note`"));
+        assert!(bad("kompoz-docs-index 1.1\ncrate\tx\nparam\ta\tb\n").contains("line 3: a `param` record not after"));
+        assert!(bad("kompoz-docs-index 1.1\ncrate\tx\ndoc\tm\t\tf\n").contains("has 3 fields, not 4"));
+        assert!(bad("kompoz-docs-index 1.1\ncrate\tx\nnote\ta\n").contains("unknown kind of record `note`"));
         assert!(
-            bad("kompoz-docs-index 1.0\ncrate\tx\ndoc\tm\t\tf\ta\ndoc\tm\t\tf\tb\n")
+            bad("kompoz-docs-index 1.1\ncrate\tx\ndoc\tm\t\tf\ta\ndoc\tm\t\tf\tb\n")
                 .contains("a second `doc` of `m::f`")
         );
-        assert!(bad("kompoz-docs-index 1.1\ncrate\tx\n").contains("newer than its parser's"));
-        let e = check("kompoz-docs-index 1.0\ncrate\tx\nparam\ta\tb\n", "docs.txt", Mode::Strict, None).unwrap_err();
+        assert!(bad("kompoz-docs-index 1.2\ncrate\tx\n").contains("newer than its parser's"));
+        let e = check("kompoz-docs-index 1.1\ncrate\tx\nparam\ta\tb\n", "docs.txt", Mode::Strict, None).unwrap_err();
         assert_eq!(e, ["docs.txt:3: a `param` record not after a `doc`"]);
         let fragment = |krate: &str| {
             format!(
@@ -299,9 +312,13 @@ mod tests {
 
     #[test]
     fn a_reader_leaves_out_a_newer_minors_records() {
-        let d = read("kompoz-docs-index 1.4\ncrate\tx\nsample\ta\tb\ndoc\tm\t\tf\tText\n", Mode::Reader).unwrap();
-        assert_eq!(d.skipped, [Skipped { line: 3, kind: "sample".to_string() }]);
+        let d = read("kompoz-docs-index 1.4\ncrate\tx\nnote\ta\tb\ndoc\tm\t\tf\tText\n", Mode::Reader).unwrap();
+        assert_eq!(d.skipped, [Skipped { line: 3, kind: "note".to_string() }]);
         assert_eq!(d.item("m", "", "f").map(|i| i.text.as_str()), Some("Text"));
         assert!(read("kompoz-docs-index 2.0\ncrate\tx\n", Mode::Reader).unwrap_err().contains("update KompozR"));
+        // (a 1.0 file, before samples: read, without them; strictly, it is older than the parser's)
+        let old = "kompoz-docs-index 1.0\ncrate\tx\ndoc\tm\t\tf\tText\n";
+        assert_eq!(read(old, Mode::Reader).unwrap().item("m", "", "f").map(|i| i.samples.len()), Some(0));
+        assert!(read(old, Mode::Strict).unwrap_err().contains("older"));
     }
 }

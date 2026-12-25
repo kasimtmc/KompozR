@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_runtime's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_runtime
@@ -28,6 +28,7 @@ doc	kt::java_util	Date	of_millis	The instant `date` milliseconds after the epoch
 doc	kt::java_time	DayOfWeek	of	The day of an ISO number, 1 (Monday) to 7 (Sunday) (Java's `DayOfWeek.of`).
 doc	timing	Part	Device	The GPU device made (the instance, the adapter chosen, the device and its queues, the swapchain).
 doc	remember		DisposableEffect	Runs `effect` after the composition when it enters the composition or when `keys` change (several: a tuple); the cleanup it returns runs when it leaves or runs again.
+sample	DisposableEffectSample	var lastEvent by remember { mutableStateOf("none") }\nval lifecycleOwner = LocalLifecycleOwner.current\n// Observes the lifecycle while this is composed; the observer is removed when the owner changes or this leaves.\nDisposableEffect(lifecycleOwner) {\n    val observer = LifecycleEventObserver { _, event -> lastEvent = event.toString() }\n    lifecycleOwner.lifecycle.addObserver(observer)\n    onDispose {\n        lifecycleOwner.lifecycle.removeObserver(observer)\n    }\n}\nText("Last lifecycle event: $lastEvent")
 doc	kt::regex	RegexOption	DotMatchesAll	Kotlin: `RegexOption.DOT_MATCHES_ALL` (`.` matches line terminators too).
 doc	kt::math		E	Kotlin's `E`.
 doc	saved_value	SerialKind	Enum	Its entries are its elements (their names).
@@ -56,7 +57,9 @@ doc	kt::java_util	JavaLocale	for_language_tag	The locale of a BCP 47 language ta
 doc	kt::java_util	JavaLocale	get_default	The default locale (Java's `Locale.getDefault()`): the one `setDefault` set, else the system's — `KOMPOZ_LANGUAGE` (KompozR's language over the system's), else POSIX's `LC_ALL`, `LC_MESSAGES`, `LANG` (`tr_TR.UTF-8` is `trTR`), else the first of the languages the system says the user prefers (`systemLanguages`: Windows', Android's, the browser's, macOS's); English's for none (`C`).
 doc	kt::java_util	JavaLocale	set_default	Makes `newLocale` the default (Java's `Locale.setDefault`): the process's, as Java's.
 doc	local		KompozitionLocalProvider	Composes `content` with `values` provided to it and to what it calls.
+sample	KompozitionLocalProviderSample	Column {\n    Greeting()  // Hello, Guest!\n    CompositionLocalProvider(LocalUserName provides "Ada") {\n        // Everything composed here reads "Ada", without passing it down as a parameter.\n        Greeting()\n    }\n}
 doc	local		KompozitionLocalProviderContext	Composes `content` with everything `context` holds provided: a dynamic local's holder is the context's, so what reads it here is told as its provider there gives another value.
+sample	KompozitionLocalProviderContextSample	CompositionLocalProvider(LocalUserName provides "Ada") {\n    // Everything provided here, captured: to provide the same values to content composed somewhere else.\n    val context = currentCompositionLocalContext\n    CompositionLocalProvider(LocalUserName provides "Grace") {\n        Greeting()  // Hello, Grace!\n        KompozitionLocalProviderContext(context) {\n            Greeting()  // Hello, Ada!\n        }\n    }\n}
 doc	kt::collections		List	Kotlin's `List(size) { i -> … }`: each element from its index.
 doc	saved_value	SerialKind	List	Its one element is its items'.
 doc	kt::regex	RegexOption	Literal	Kotlin: `RegexOption.LITERAL` (the pattern is the text it matches).
@@ -84,6 +87,7 @@ doc	timing	Part	Pipelines	Pipelines made on the frame's thread (not taken made f
 doc	timing	Part	PipelinesAhead	Pipelines made ahead on the warming threads (not on the frame's thread: alongside it).
 doc	serialization		PrimitiveSerialDescriptor	A descriptor of a primitive `kind` named `serialName` (kotlinx's `PrimitiveSerialDescriptor`).
 doc	saveable		ProvideSaveableStateRegistry	Composes `content` with its `rememberSaveable` values kept in `registry`.
+sample	ProvideSaveableStateRegistrySample	// This form's own registry: the rememberSaveable values below are saved in it, not in the screen's.\nval registry = remember { SaveableStateRegistry.new(null) }\nvar saves by remember { mutableStateOf(0) }\nColumn {\n    ProvideSaveableStateRegistry(registry) {\n        var subscribed by rememberSaveable { mutableStateOf(false) }\n        Row {\n            Checkbox(checked = subscribed, onCheckedChange = { subscribed = it })\n            Text("Subscribe to the newsletter")\n        }\n    }\n    Button(onClick = {\n        val saved = registry.performSave()  // what to write to disk, to restore the form from later\n        saves++\n    }) {\n        Text("Save the form (saved $saves times)")\n    }\n}
 doc	kt::android_os	BuildVersion	RELEASE	The system's version for its user (`ro.build.version.release`: `"16"`); off Android the version of `SDK_INT`'s level.
 doc	kt::java_util	JavaLocale	ROOT	Java's `Locale.ROOT`: no language, no country.
 doc	kt::random		Random	A random of `seed` (Kotlin's `Random(seed: Int)`: `XorWowRandom(seed, seed shr 31)`).
@@ -96,13 +100,16 @@ doc	kt::regex	Regex	escape	A pattern matching `literal` as it is (Kotlin/JVM's `
 doc	kt::regex	Regex	escape_replacement	A replacement giving `literal` as it is (Kotlin/JVM's `Regex.escapeReplacement`: Java's `Matcher.quoteReplacement`, each `\\` and `$` escaped).
 doc	kt::regex	Regex	from_literal	A regex matching `literal` as it is (Kotlin's `Regex.fromLiteral`: the `LITERAL` option).
 doc	context		ReusableContent	Content whose state goes when `key` changes but whose nodes stay (Compose's `ReusableContent`): composed again with another key, the groups it had that match are composed as new ones — what they remembered forgotten, their effects disposed of and run again — and the nodes they emit are reused (`Node.onReuse`) rather than made again.
+sample	ReusableContentSample	var userId by remember { mutableStateOf(1) }\nColumn {\n    // Another user: the draft below is forgotten and starts empty, but the text field's nodes are reused\n    // instead of being made again.\n    ReusableContent(userId) {\n        val draft = rememberTextFieldState()\n        TextField(state = draft, label = { Text("Message to user #$userId") })\n    }\n    Button(onClick = { userId++ }) { Text("Next user") }\n}
 doc	context		ReusableContentHost	Content that can be deactivated and activated again (Compose's `ReusableContentHost`): while `active` it is composed; turned off, what it remembered is forgotten and its effects disposed of, but its groups and nodes are kept, deactivated (`Node.onDeactivate`), until it is active again and composed reusing them, as `ReusableContent` with another key.
+sample	ReusableContentHostSample	var showFilters by remember { mutableStateOf(true) }\nColumn {\n    Button(onClick = { showFilters = !showFilters }) { Text(if (showFilters) "Hide filters" else "Show filters") }\n    // Hidden, the filters' state is forgotten and their effects disposed of, but their nodes are kept to be\n    // reused when they are shown again.\n    ReusableContentHost(active = showFilters) {\n        var onlyUnread by remember { mutableStateOf(false) }\n        Row {\n            Checkbox(checked = onlyUnread, onCheckedChange = { onlyUnread = it })\n            Text("Only unread")\n        }\n    }\n}
 doc	saveable	SaveableStateHolder	ReusableSaveableStateProvider	`SaveableStateProvider` as Compose's is made: in `ReusableContent(key)`, so content shown under one key and then another at the same place (a lazy layout's item slot reused for another item) keeps its nodes, its state going with its key and coming back with it.
 doc	kt::android_os	BuildVersion	SDK_INT	The system's API level (`ro.build.version.sdk`, Android's `android.os.Build.VERSION.SDK_INT`); off Android the level KompozR's Android side is compiled against, 36 (`BAKLAVA`): what KompozR's API matches.
 doc	kt::android_os	BuildVersion	SECURITY_PATCH	The security patch level, `YYYY-MM-DD` (`ro.build.version.securityPatch`; empty off Android, as Android's when it isn't set).
 doc	timing	Part	Segmenting	Text split into words, graphemes and line-break opportunities (ICU4X's segmenters).
 doc	timing	Part	Shaping	Runs shaped (harfrust), those the shape cache didn't have.
 doc	remember		SideEffect	Runs after every successful composition of the enclosing scope (after what entered the composition was told so).
+sample	SideEffectSample	val analytics = remember { Analytics() }\nvar userName by remember { mutableStateOf("Ada") }\n// Runs after every successful composition: an object outside the composition kept in step with its state.\nSideEffect {\n    analytics.userName = userName\n}\nButton(onClick = { userName = if (userName == "Ada") "Grace" else "Ada" }) {\n    Text("Signed in as $userName")\n}
 doc	kt::java_text	SimpleDateFormat	new	A format of `pattern` in the default locale (Java's `SimpleDateFormat(pattern)`); panics with Java's `IllegalArgumentException` for a letter that isn't a pattern letter or an open quote.
 doc	kt::java_text	SimpleDateFormat	with_locale	A format of `pattern` in `locale` (Java's `SimpleDateFormat(pattern, locale)`).
 doc	kt::format		format	Kotlin's `String.format(String.format, args)` (and `String.format.format(args)`).

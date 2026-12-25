@@ -178,7 +178,9 @@ pub fn of(name: &str) -> Candidates {
     let mut ambiguous = false;
     let candidate = |krate, module, default| Candidate { krate, module, default, absent: None };
     let packages = || crate::names::crates_of(name).filter(|k| !icon_only(k, name));
-    let outside = named(index::OUTSIDE.get(), name, |x| x.0);
+    // ((stage 20) not a type Kotlin names otherwise, whose `outside` record is the generated Rust's path of its Kotlin
+    // name, `TextFieldBuffer.ChangeList`: no name of Kotlin's)
+    let outside = if index::kotlin_type(name) == name { named(index::OUTSIDE.get(), name, |x| x.0) } else { &[] };
     let holders = bare_holders(name);
     let in_prelude = holders.iter().any(|(_, outside)| !outside);
     if let Some(pick) = index::prelude_pick(name) {

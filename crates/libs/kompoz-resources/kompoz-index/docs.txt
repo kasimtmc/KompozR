@@ -1,9 +1,10 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_resources's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_resources
 doc	font		font_resource	A font of a family from a font resource (CMP's `Font(resource, weight = Normal, style = Normal, variationSettings = FontVariation.Settings(weight, style))`): its file for the environment here, read once for these weight, style and axes. Panics if it can't be read.
 default	variationSettings	FontVariation.Settings(weight, style)
+sample	FontResourceSample	val sansFamily =\n    FontFamily(\n        Font(Res.font.sans_regular, FontWeight.Normal),\n        Font(Res.font.sans_bold, FontWeight.Bold),\n    )\nColumn {\n    Text("Regular text", fontFamily = sansFamily)\n    Text("Bold text", fontFamily = sansFamily, fontWeight = FontWeight.Bold)\n}
 doc	qualifier	DensityQualifier	Hdpi	Kotlin: `HDPI` (240 dpi)
 doc	qualifier	DensityQualifier	Ldpi	Kotlin: `LDPI` (120 dpi)
 doc	environment		LocalKompozEnvironment	How resources' environment is made where they are read (CMP's `LocalComposeEnvironment`, which its tests provide; KompozR's tests do the same: `LocalKompozEnvironment.provides(KompozEnvironment.fixed(…))`).
@@ -23,6 +24,7 @@ doc	vector		decode_to_image_vector	An Android vector drawable's bytes as a vecto
 doc	image		decode_to_svg_painter	An SVG's bytes as a painter at `density` (CMP's `ByteArray.decodeToSvgPainter(density)`).
 doc	font		default_font	The font an asynchronous platform shows while one loads (CMP's `defaultFont`: a system font of its own identity); desktop loads at once, so composables never give it.
 doc	environment		default_remember_environment	The composition's environment (CMP's `DefaultComposeEnvironment`): its UI language (`LocalStrings`' locale; CMP reads Compose's `Locale.current`, which KompozR's host gives as that locale), its theme (`isSystemInDarkTheme`), its density (`LocalDensity`), remembered while they stay.
+sample	DefaultRememberEnvironmentSample	// The composition's own environment: its UI language, its dark or light theme, its density.\nval environment = defaultRememberEnvironment()\nvar planets by remember { mutableStateOf(listOf<String>()) }\nLaunchedEffect(environment) {\n    planets = getStringArray(environment, Res.array.planets).getOrThrow()\n}\nText(planets.joinToString(", "))
 doc	reader		default_resource_reader	The default reader as a composition local holds it (one instance a thread).
 doc	qualifier	DensityQualifier	dpi	Its dots per inch.
 doc	reader		drawable_of_package	The drawable `name` of the resources `path` is one of (what `@drawable/name` in it refers to), if its `Res` is known.
@@ -51,6 +53,7 @@ doc	vector::xmldom	Element	has_attribute	Whether it has attribute `name` (qualif
 doc	resource	Resource	hash_code	Kotlin's `hashCode()`: its id's (Kotlin's String hash, of its UTF-16 units).
 doc	resource	Resource	id	Its id (`drawable:logo`, `string:app_name`).
 doc	image		image_resource	The bitmap of a drawable resource here (CMP's `imageResource(resource)`): decoded once for its path and the screen's density; an item of a higher density than the screen's scaled down to it (one of a lower density stays as it is, as Android does).
+sample	ImageResourceSample	val photo = imageResource(Res.drawable.landscape)\nColumn {\n    Image(bitmap = photo, contentDescription = "Landscape", modifier = Modifier.size(160.dp))\n    Text("${photo.width} × ${photo.height} pixels")\n}
 doc	resource	Resource	items	Its items, one for each set of qualifiers.
 doc	vector::xmldom	Element	lookup_prefix	The prefix bound to `namespaceUri` where it is (the DOM's `lookupPrefix`), the innermost binding; none if none is (or only the default namespace is).
 doc	plural	PluralCategory	name	Its name as Kotlin writes it (`ONE`).
@@ -60,13 +63,19 @@ doc	plural	PluralRule	new	A rule of CLDR's syntax (`n % 10 = 1 and n % 100 != 11
 doc	vector::xmldom	Node	node_name	Its node name (the DOM's `nodeName`): an element's qualified name, `#text` for text.
 doc	environment	ResourceEnvironment	of	The environment of a locale, a theme and a density (px a dp).
 doc	ids		painter_resource_of_id	What the drawable of `id` paints with (Compose for Android's `painterResource(id)`): its resource's `painterResource`.
+sample	PainterResourceSample	Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {\n    // A bitmap (PNG, JPEG, WebP), an XML vector drawable or an SVG: each is painted as it is.\n    Image(\n        painter = painterResource(Res.drawable.landscape),\n        contentDescription = "Landscape",\n        modifier = Modifier.size(120.dp),\n    )\n    Icon(painterResource(Res.drawable.ic_compass), contentDescription = "Compass")\n}
 doc	image		painter_resource	What a drawable resource paints with here (CMP's `painterResource(resource)`): its item for the environment, a vector's painter (`.xml`), an SVG's (`.svg`), else a bitmap's. Panics if it can't be read.
+sample	PainterResourceSample	Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {\n    // A bitmap (PNG, JPEG, WebP), an XML vector drawable or an SVG: each is painted as it is.\n    Image(\n        painter = painterResource(Res.drawable.landscape),\n        contentDescription = "Landscape",\n        modifier = Modifier.size(120.dp),\n    )\n    Icon(painterResource(Res.drawable.ic_compass), contentDescription = "Compass")\n}
 doc	vector::xmldom		parse_xml	Reads `xml` into its document element (the DOM's `parse(…).documentElement`). Text outside it (other than blanks), a second root, a tag left open or closed by another name, an attribute given twice, an undeclared prefix or an unknown entity make it malformed.
 doc	vector::xmldom		parse_xml_bytes	The same, of bytes (UTF-8, a BOM skipped).
 doc	ids		plural_string_resource_of_id	The string of `id` for `count` (Compose for Android's `pluralStringResource(id, count)`).
+sample	PluralStringResourceSample	var count by remember { mutableStateOf(1) }\nRow(verticalAlignment = Alignment.CenterVertically) {\n    // "%d new message" / "%d new messages", chosen by the count in the UI's language\n    Text(pluralStringResource(Res.plurals.new_messages, count, count))\n    Spacer(Modifier.width(16.dp))\n    Button(onClick = { count++ }) { Text("Receive") }\n}
 doc	ids		plural_string_resource_of_id_formatted	The same, formatted (Compose for Android's `pluralStringResource(id, count, vararg formatArgs)`).
+sample	PluralStringResourceSample	var count by remember { mutableStateOf(1) }\nRow(verticalAlignment = Alignment.CenterVertically) {\n    // "%d new message" / "%d new messages", chosen by the count in the UI's language\n    Text(pluralStringResource(Res.plurals.new_messages, count, count))\n    Spacer(Modifier.width(16.dp))\n    Button(onClick = { count++ }) { Text("Receive") }\n}
 doc	strings		plural_string_resource	The string of `resource` for `quantity` here (CMP's `pluralStringResource(resource, quantity)`): the language's plural category of it (CLDR's rules), else its `other` string.
+sample	PluralStringResourceSample	var count by remember { mutableStateOf(1) }\nRow(verticalAlignment = Alignment.CenterVertically) {\n    // "%d new message" / "%d new messages", chosen by the count in the UI's language\n    Text(pluralStringResource(Res.plurals.new_messages, count, count))\n    Spacer(Modifier.width(16.dp))\n    Button(onClick = { count++ }) { Text("Receive") }\n}
 doc	strings		plural_string_resource_formatted	The same, formatted (CMP's `pluralStringResource(resource, quantity, vararg formatArgs)`).
+sample	PluralStringResourceSample	var count by remember { mutableStateOf(1) }\nRow(verticalAlignment = Alignment.CenterVertically) {\n    // "%d new message" / "%d new messages", chosen by the count in the UI's language\n    Text(pluralStringResource(Res.plurals.new_messages, count, count))\n    Spacer(Modifier.width(16.dp))\n    Button(onClick = { count++ }) { Text("Receive") }\n}
 doc	ids		plural_string_resource_by_id	The plurals of `id` (panics if there are none).
 doc	reader		read	The whole file.
 doc	reader	DefaultResourceReader	read_now	The whole file now (what the futures give).
@@ -75,6 +84,7 @@ doc	reader	DefaultResourceReader	read_part_now	Part of it now: `size` bytes from
 doc	reader		read_resource_bytes	A resource file's bytes by its path in the resources (CMP's `readResourceBytes`, what `Res.readBytes` calls).
 doc	environment	KompozEnvironment	remember_environment	The environment here (Kotlin's `rememberEnvironment()`).
 doc	environment		remember_resource_environment	The environment here (CMP's `rememberResourceEnvironment()`).
+sample	RememberResourceEnvironmentSample	// The environment (language, theme, density) the resources here are chosen by, for reading one outside\n// composition: in a click's coroutine.\nval environment = rememberResourceEnvironment()\nval scope = rememberCoroutineScope()\nval snackbarHostState = remember { SnackbarHostState() }\nColumn {\n    Button(onClick = { scope.launch { snackbarHostState.showSnackbar(getString(environment, Res.string.greeting, "Alex").getOrThrow()) } }) {\n        Text("Greet")\n    }\n    SnackbarHost(snackbarHostState)\n}
 doc	ids		resource_of_id	The resource of `id`, if a `Res` known has it.
 doc	plural	PluralRuleList	rules	Its rules.
 doc	caches		run_blocking	`future` run to its end on this thread (Kotlin's `runBlocking`): polled, the thread parked until it is woken.\n\nOn the web, which can't block, it is polled again as long as something on this thread moves it on (the background work queued, `runQueuedBackgroundWork`, or a wake meanwhile); a future waiting for what only the page's later events could give panics instead of hanging the page. (The resources' own loads never wait: what is embedded is read at once.)
@@ -84,18 +94,25 @@ doc	qualifier	DensityQualifier	select_by_value	The bucket of `dpi` dots per inch
 doc	qualifier	ThemeQualifier	select_by_value	Dark if `isDark`, else light.
 doc	environment		set_resource_environment_provider	What `getSystemResourceEnvironment` asks from now on (CMP's `getResourceEnvironment` reference, which its tests override); `systemEnvironment` by default.
 doc	ids		string_array_resource_of_id	The strings of `id` (Compose for Android's `stringArrayResource(id)`).
+sample	StringArrayResourceSample	val planets = stringArrayResource(Res.array.planets)\nLazyColumn {\n    items(planets) { planet -> Text(planet, modifier = Modifier.padding(8.dp)) }\n}
 doc	strings		string_array_resource	The strings of `resource` here (CMP's `stringArrayResource(resource)`).
+sample	StringArrayResourceSample	val planets = stringArrayResource(Res.array.planets)\nLazyColumn {\n    items(planets) { planet -> Text(planet, modifier = Modifier.padding(8.dp)) }\n}
 doc	ids		string_array_resource_by_id	The string array of `id` (panics if there is none).
 doc	ids		string_resource_of_id	The string of `id` (Compose for Android's `stringResource(id)`).
+sample	StringResourceSample	val name = rememberTextFieldState("Alex")\nColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge)\n    // "Hello, %1$s!" with its argument\n    Text(stringResource(Res.string.greeting, name.text.toString()))\n    OutlinedTextField(state = name, label = { Text("Name") })\n}
 doc	ids		string_resource_of_id_formatted	The string of `id`, formatted (Compose for Android's `stringResource(id, vararg formatArgs)`).
+sample	StringResourceSample	val name = rememberTextFieldState("Alex")\nColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge)\n    // "Hello, %1$s!" with its argument\n    Text(stringResource(Res.string.greeting, name.text.toString()))\n    OutlinedTextField(state = name, label = { Text("Name") })\n}
 doc	strings		string_resource	The string of `resource` here (CMP's `stringResource(resource)`), in the environment's language. Panics if it can't be read (Kotlin's exception).
+sample	StringResourceSample	val name = rememberTextFieldState("Alex")\nColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge)\n    // "Hello, %1$s!" with its argument\n    Text(stringResource(Res.string.greeting, name.text.toString()))\n    OutlinedTextField(state = name, label = { Text("Name") })\n}
 doc	strings		string_resource_formatted	The string of `resource` with its `%N$s`/`%N$d` placeholders replaced by `formatArgs`' texts (CMP's `stringResource(resource, vararg formatArgs)`).
+sample	StringResourceSample	val name = rememberTextFieldState("Alex")\nColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge)\n    // "Hello, %1$s!" with its argument\n    Text(stringResource(Res.string.greeting, name.text.toString()))\n    OutlinedTextField(state = name, label = { Text("Name") })\n}
 doc	ids		string_resource_by_id	The string of `id` (panics if there is none).
 doc	environment		system_environment	What the system's environment is, outside a composition (CMP's `getSystemEnvironment`, which its tests replace): the first of the user's locales, the system's theme as the platform told a host (light until then), the screen's density as it told it (MDPI without one: headless, as CMP's desktop default).
 doc	vector::xmldom	Element	text_content	Its text content: its descendants' text, in order (the DOM's `textContent`).
 doc	vector::xmldom	Node	text_content	Its text content (the DOM's `textContent`): a text's text, an element's descendants' text joined.
 doc	reader	DefaultResourceReader	uri_now	Its URI: the file it was embedded from (while it is there) or found on disk, as a `file:` URI; else, an embedded file no longer on disk, written to the temporary directory once and that file's (the platform's: Android's the app's cache directory). On the web (no files), an embedded file's `blob:` URL of its bytes.
 doc	image		vector_resource	The vector of a drawable resource here (CMP's `vectorResource(resource)`): its Android vector drawable read at the composition's density (a `px` size through it), once a path.
+sample	VectorResourceSample	val compass = vectorResource(Res.drawable.ic_compass)\nRow(verticalAlignment = Alignment.CenterVertically) {\n    Icon(imageVector = compass, contentDescription = null, tint = MaterialTheme.colorScheme.primary)\n    Spacer(Modifier.width(8.dp))\n    Text("Navigate")\n}
 doc	reader	MissingResourceException	with_message	With what more is known (Kotlin's internal `path to message` constructor).
 type	caches	ResourceCaches	The caches of resources (CMP's `ResourceCaches`).
 type	environment	KompozEnvironment	How a composition's environment is made (CMP's internal `KompozEnvironment`, provided by tests): a composable function, called where resources are read.

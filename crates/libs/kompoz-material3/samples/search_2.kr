@@ -1,0 +1,116 @@
+// Samples of kompoz-material3's search bars and their states, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlinx.coroutines.launch
+
+@Sample(SearchBar, rememberSearchBarState)
+@Kompozable
+fun SearchBarSample() {
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState()
+    val scope = rememberCoroutineScope()
+    val inputField =
+        @Kompozable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                placeholder = { Text("Search") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            )
+        }
+    SearchBar(state = searchBarState, inputField = inputField)
+    ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField) {
+        listOf("Coffee", "Bakery", "Bookstore").forEach { suggestion ->
+            ListItem(
+                content = { Text(suggestion) },
+                modifier =
+                    Modifier.clickable {
+                        textFieldState.setTextAndPlaceCursorAtEnd(suggestion)
+                        scope.launch { searchBarState.animateToCollapsed() }
+                    },
+            )
+        }
+    }
+}
+
+@Sample(TopSearchBar, rememberSearchBarScrollState)
+@Suppress("DEPRECATION")
+@Kompozable
+fun TopSearchBarSample() {
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState()
+    // The bar hides while the list scrolls down and comes back when it scrolls up.
+    val scrollState = rememberSearchBarScrollState()
+    val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(scrollState = scrollState)
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TopSearchBar(
+                state = searchBarState,
+                scrollBehavior = scrollBehavior,
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
+                        onSearch = { /* Search for the text */ },
+                        placeholder = { Text("Search mail") },
+                    )
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(contentPadding = padding) {
+            items(50) { index -> Text("Message $index", Modifier.fillMaxWidth().padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(rememberContainedSearchBarState)
+@Kompozable
+fun RememberContainedSearchBarStateSample() {
+    val searchBarState = rememberContainedSearchBarState()
+    val textFieldState = rememberTextFieldState()
+    val colors = SearchBarDefaults.containedColors(state = searchBarState)
+    val inputField =
+        @Kompozable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                colors = colors.inputFieldColors,
+                onSearch = { /* Search for the text */ },
+                placeholder = { Text("Search places") },
+            )
+        }
+    AppBarWithSearch(state = searchBarState, inputField = inputField, colors = SearchBarDefaults.appBarWithSearchColors(searchBarColors = colors))
+    ExpandedFullScreenContainedSearchBar(state = searchBarState, inputField = inputField, colors = colors) {
+        Text("Recent searches", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(rememberSearchBarWithGapState)
+@Kompozable
+fun RememberSearchBarWithGapStateSample() {
+    val searchBarState = rememberSearchBarWithGapState()
+    val textFieldState = rememberTextFieldState()
+    val inputField =
+        @Kompozable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                onSearch = { /* Search for the text */ },
+                placeholder = { Text("Search files") },
+            )
+        }
+    AppBarWithSearch(state = searchBarState, inputField = inputField)
+    // The results open in a dropdown below the field, a gap apart.
+    ExpandedDockedSearchBarWithGap(state = searchBarState, inputField = inputField) {
+        Text("No recent files", Modifier.padding(16.dp))
+    }
+}

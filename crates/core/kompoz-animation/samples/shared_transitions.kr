@@ -1,0 +1,116 @@
+// Samples of kompoz-animation's shared element transitions and the visual debugging of lookahead animations.
+package dev.kompozr.animation.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(SharedTransitionLayout)
+@Kompozable
+fun SharedTransitionLayoutSample() {
+    var showDetails by remember { mutableStateOf(false) }
+    SharedTransitionLayout(modifier = Modifier.fillMaxSize().clickable { showDetails = !showDetails }) {
+        AnimatedContent(targetState = showDetails, label = "details") { details ->
+            if (!details) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .sharedElement(rememberSharedContentState(key = "avatar"), animatedVisibilityScope = this@AnimatedContent)
+                            .size(48.dp)
+                            .background(Color.Blue, CircleShape),
+                    )
+                    Text(
+                        "Ada Lovelace",
+                        modifier = Modifier.sharedBounds(rememberSharedContentState(key = "name"), animatedVisibilityScope = this@AnimatedContent),
+                    )
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // The same keys: the avatar and the name move and grow into their new places.
+                    Box(
+                        modifier = Modifier
+                            .sharedElement(rememberSharedContentState(key = "avatar"), animatedVisibilityScope = this@AnimatedContent)
+                            .size(200.dp)
+                            .background(Color.Blue, CircleShape),
+                    )
+                    Text(
+                        "Ada Lovelace",
+                        modifier = Modifier.sharedBounds(rememberSharedContentState(key = "name"), animatedVisibilityScope = this@AnimatedContent),
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Sample(SharedTransitionScope)
+@Kompozable
+fun SharedTransitionScopeSample() {
+    var expanded by remember { mutableStateOf(false) }
+    // SharedTransitionScope lays out nothing of its own: the modifier it gives goes on the layout you choose.
+    SharedTransitionScope { modifier ->
+        Box(modifier = modifier.fillMaxSize().clickable { expanded = !expanded }) {
+            AnimatedVisibility(visible = !expanded) {
+                Box(
+                    modifier = Modifier
+                        .sharedElement(rememberSharedContentState(key = "card"), animatedVisibilityScope = this@AnimatedVisibility)
+                        .size(80.dp)
+                        .background(Color.Magenta, RoundedCornerShape(8.dp)),
+                )
+            }
+            AnimatedVisibility(visible = expanded, modifier = Modifier.align(Alignment.Center)) {
+                Box(
+                    modifier = Modifier
+                        .sharedElement(rememberSharedContentState(key = "card"), animatedVisibilityScope = this@AnimatedVisibility)
+                        .size(240.dp)
+                        .background(Color.Magenta, RoundedCornerShape(24.dp)),
+                )
+            }
+        }
+    }
+}
+
+@Sample(LookaheadAnimationVisualDebugging)
+@Kompozable
+fun LookaheadAnimationVisualDebuggingSample() {
+    var atEnd by remember { mutableStateOf(false) }
+    // Draws over the lookahead animations below: where each element is going, and the elements without a match.
+    LookaheadAnimationVisualDebugging(overlayColor = Color(0x4AE91E63), isShowKeyLabelEnabled = true) {
+        LookaheadScope {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(200.dp).clickable { atEnd = !atEnd },
+                contentAlignment = if (atEnd) Alignment.BottomEnd else Alignment.TopStart,
+            ) {
+                Box(modifier = Modifier.animateBounds(this@LookaheadScope).size(48.dp).background(Color.Blue))
+            }
+        }
+    }
+}
+
+@Sample(CustomizedLookaheadAnimationVisualDebugging)
+@Kompozable
+fun CustomizedLookaheadAnimationVisualDebuggingSample() {
+    var atEnd by remember { mutableStateOf(false) }
+    LookaheadAnimationVisualDebugging {
+        Column {
+            LookaheadScope {
+                Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = if (atEnd) Alignment.CenterEnd else Alignment.CenterStart) {
+                    Box(modifier = Modifier.animateBounds(this@LookaheadScope).size(48.dp).background(Color.Blue))
+                }
+            }
+            // This part's animations are drawn in a color of their own, told apart from the rest.
+            CustomizedLookaheadAnimationVisualDebugging(Color.Green) {
+                LookaheadScope {
+                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = if (atEnd) Alignment.CenterStart else Alignment.CenterEnd) {
+                        Box(modifier = Modifier.animateBounds(this@LookaheadScope).size(48.dp).background(Color.Red))
+                    }
+                }
+            }
+            Button(onClick = { atEnd = !atEnd }) { Text("Move") }
+        }
+    }
+}

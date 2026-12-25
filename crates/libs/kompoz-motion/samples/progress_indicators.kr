@@ -1,0 +1,86 @@
+// Samples of kompoz-motion's animated progress indicators, determinate (a progress to show) and indeterminate.
+package dev.kompozr.motion.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.motion.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(StripedLinearProgressIndicator)
+@Kompozable
+fun StripedLinearProgressIndicatorSample() {
+    val sliderState = rememberSliderState(value = 0.4f)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Uploading ${(sliderState.value * 100).toInt()}%")
+        StripedLinearProgressIndicator(progress = { sliderState.value }, modifier = Modifier.fillMaxWidth())
+        Slider(state = sliderState, onValueChange = { sliderState.value = it })
+        Text("Waiting for the server")
+        StripedLinearProgressIndicator(modifier = Modifier.fillMaxWidth(), stripeWidth = 12.dp)
+    }
+}
+
+@Sample(SegmentedLinearProgressIndicator)
+@Kompozable
+fun SegmentedLinearProgressIndicatorSample() {
+    var step by remember { mutableStateOf(1) }
+    val steps = 4
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Step $step of $steps")
+        SegmentedLinearProgressIndicator(
+            progress = { step / steps.toFloat() },
+            modifier = Modifier.fillMaxWidth(),
+            segments = steps,
+        )
+        Button(onClick = { step = if (step < steps) step + 1 else 1 }) { Text("Next step") }
+        Text("Preparing")
+        SegmentedLinearProgressIndicator(modifier = Modifier.fillMaxWidth(), segments = 6)
+    }
+}
+
+@Sample(PulsingLinearProgressIndicator)
+@Kompozable
+fun PulsingLinearProgressIndicatorSample() {
+    val sliderState = rememberSliderState(value = 0.7f)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        PulsingLinearProgressIndicator(progress = { sliderState.value }, modifier = Modifier.fillMaxWidth())
+        Slider(state = sliderState, onValueChange = { sliderState.value = it })
+        PulsingLinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.tertiary,
+            pulseDurationMillis = 1200,
+        )
+    }
+}
+
+@Sample(GradientCircularProgressIndicator)
+@Kompozable
+fun GradientCircularProgressIndicatorSample() {
+    val sliderState = rememberSliderState(value = 0.3f)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            GradientCircularProgressIndicator(progress = { sliderState.value })
+            GradientCircularProgressIndicator(
+                progress = { sliderState.value },
+                modifier = Modifier.size(56.dp),
+                color = MaterialTheme.colorScheme.tertiary,
+                tailColor = MaterialTheme.colorScheme.secondary,
+                strokeWidth = 8.dp,
+            )
+            GradientCircularProgressIndicator(sweepAngle = 270f)
+        }
+        Slider(state = sliderState, onValueChange = { sliderState.value = it })
+    }
+}
+
+@Sample(DotsProgressIndicator)
+@Kompozable
+fun DotsProgressIndicatorSample() {
+    val sliderState = rememberSliderState(value = 0.5f)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        DotsProgressIndicator(progress = { sliderState.value }, count = 4)
+        Slider(state = sliderState, onValueChange = { sliderState.value = it })
+        Text("Connecting")
+        DotsProgressIndicator(count = 5, color = MaterialTheme.colorScheme.tertiary, dotSize = 10.dp)
+    }
+}

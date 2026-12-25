@@ -338,6 +338,11 @@ harness = false
 name = "kotlin_lazy"
 harness = false
 
+# (stage 20) The samples the editors show of the composables: every library's samples/*.kr, compiled.
+[[test]]
+name = "kotlin_samples"
+harness = false
+
 # Lazy grids, staggered grids and pagers in Kotlin's syntax.
 [[test]]
 name = "kotlin_grids_pager"

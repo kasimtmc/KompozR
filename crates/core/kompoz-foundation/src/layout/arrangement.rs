@@ -44,6 +44,13 @@ pub type HorizontalArrangement = Arrangement<Horizontal>;
 /// Kotlin: `Arrangement.Vertical`
 pub type VerticalArrangement = Arrangement<Vertical>;
 
+/// An arrangement a Row and a Column alike take (Compose's `Arrangement.HorizontalOrVertical`): what Compose has
+/// for both axes (`Arrangement::Center`, `SpaceEvenly`, `SpaceBetween`, `SpaceAround`, `spaced_by(space)`), of the
+/// axis of the layout it goes to.
+///
+/// Kotlin: `Arrangement.HorizontalOrVertical`
+pub type HorizontalOrVerticalArrangement<A> = Arrangement<A>;
+
 /// A custom horizontal arrangement's function: (density, total size, sizes, layout direction, out positions).
 type ArrangeFn = Rc<dyn Fn(&Density, i32, &[i32], LayoutDirection, &mut [i32])>;
 
@@ -120,22 +127,22 @@ impl<A: ArrangementAxis> Arrangement<A> {
     }
 
     /// The children in the middle, no space between them (Compose's `Arrangement.Center`).
-    pub const Center: Arrangement<A> = Arrangement::of(Kind::Center);
+    pub const Center: HorizontalOrVerticalArrangement<A> = Arrangement::of(Kind::Center);
 
     /// The free space spread evenly before, between and after the children (Compose's `Arrangement.SpaceEvenly`).
-    pub const SpaceEvenly: Arrangement<A> = Arrangement::of(Kind::SpaceEvenly);
+    pub const SpaceEvenly: HorizontalOrVerticalArrangement<A> = Arrangement::of(Kind::SpaceEvenly);
 
     /// The free space spread evenly between the children, none before the first or after the last (Compose's
     /// `Arrangement.SpaceBetween`).
-    pub const SpaceBetween: Arrangement<A> = Arrangement::of(Kind::SpaceBetween);
+    pub const SpaceBetween: HorizontalOrVerticalArrangement<A> = Arrangement::of(Kind::SpaceBetween);
 
     /// The free space spread evenly between the children, half as much before the first and after the last
     /// (Compose's `Arrangement.SpaceAround`).
-    pub const SpaceAround: Arrangement<A> = Arrangement::of(Kind::SpaceAround);
+    pub const SpaceAround: HorizontalOrVerticalArrangement<A> = Arrangement::of(Kind::SpaceAround);
 
     /// `space` between children, packed at the start (mirrored right to left), however much space there is
     /// (Compose's `Arrangement.spacedBy(space)`).
-    pub fn spaced_by(space: Dp) -> Arrangement<A> {
+    pub fn spaced_by(space: Dp) -> HorizontalOrVerticalArrangement<A> {
         Arrangement::of(Kind::SpacedAligned {
             space,
             rtl_mirror: true,
@@ -344,7 +351,7 @@ impl AbsoluteArrangement {
 
     /// `space` between children from the left (or the top), not aligned (Compose's
     /// `Arrangement.Absolute.spacedBy(space)`).
-    pub fn spaced_by<A: ArrangementAxis>(space: Dp) -> Arrangement<A> {
+    pub fn spaced_by<A: ArrangementAxis>(space: Dp) -> HorizontalOrVerticalArrangement<A> {
         Arrangement::of(Kind::SpacedAligned { space, rtl_mirror: false, alignment: None })
     }
 

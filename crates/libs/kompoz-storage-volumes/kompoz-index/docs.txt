@@ -1,4 +1,4 @@
-kompoz-docs-index 1.0
+kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_storage_volumes's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_storage_volumes
@@ -19,6 +19,7 @@ doc		StorageVolumeKind	Other	Anything else (a RAM disk, a disk image).
 doc		StorageVolumeState	Removed	It was taken out.
 doc		StorageVolumeKind	SdCard	An SD card.
 doc			StorageVolumeChangeHandler	The volumes' changes as they come (a drive mounted, unmounted: what Sergi's "mount notifications" tell), given to `onChange` on the UI thread while this is composed.
+sample	StorageVolumeChangeHandlerSample	var last by remember { mutableStateOf("Insert a USB drive or an SD card") }\nStorageVolumeChangeHandler { change ->\n    last = when (change) {\n        is StorageVolumeChange.Mounted -> "${change.volume.description} is ready"\n        is StorageVolumeChange.Unmounted -> "${change.volume.description} was removed"\n        is StorageVolumeChange.Changed -> "${change.volume.description} changed"\n    }\n}\nText(last)
 doc		StorageVolumeState	Unmountable	Its file system can't be mounted (blank, or damaged).
 doc		StorageVolumeChange	Unmounted	It was unmounted or taken out: as it was last (its state now unmounted, removed or bad removal).
 doc		StorageVolumeState	Unmounted	It is there, not mounted.
@@ -46,6 +47,7 @@ param	listener	told the volumes' changes, from the platform's thread, until what
 doc	linux		parse_mountinfo	The mounts of a `mountinfo` file, in its order (lines it can't read left out).
 doc		StorageManager	primary_storage_volume	The primary volume (Android's `getPrimaryStorageVolume()`).
 doc			remember_storage_volumes	The volumes as a state, read again as they are mounted and unmounted (and their sizes with them), while the caller is composed.
+sample	RememberStorageVolumesSample	val volumes by rememberStorageVolumes()\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    for (volume in volumes) {\n        val usedFraction = if (volume.totalBytes > 0) 1f - volume.freeBytes.toFloat() / volume.totalBytes else 0f\n        Text(volume.description + if (volume.isRemovable) " (removable)" else "")\n        LinearProgressIndicator(progress = { usedFraction }, modifier = Modifier.fillMaxWidth())\n    }\n}
 doc		FakeStorageVolumes	set	The volumes now: the watch told.
 doc			set_storage_volumes_backend	The platform's storage volumes (set as it starts; a test's).
 doc		StorageManager	storage_volume_of	The volume that holds `path` (Android's `getStorageVolume(File)`): the one whose directory is the longest that contains it.
