@@ -102,8 +102,10 @@
 //!   of the theme (listed by `icon-core`), the feature only the rest.
 //! - `icon-core`: an icon of the core set in a `core` theme (`Filled`, `AutoMirrored.Filled`).
 
+pub mod add;
 pub mod bridges;
 pub mod compat;
+pub mod dependencies;
 pub mod discover;
 pub mod format;
 mod json;

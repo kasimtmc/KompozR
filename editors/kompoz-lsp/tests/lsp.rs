@@ -1303,3 +1303,112 @@ fn a_manifest_cargo_cant_resolve_is_checked_as_written() {
     client.check("no lock file written", !f.app().join("Cargo.lock").exists());
     finish(client.stop());
 }
+
+/// (stage 20) A name that needs a library the app hasn't: rustc's error of the umbrella's marker of a feature that
+/// is off ("`Icons.Filled.Add` needs the `icons` library (feature `icons` of `kompoz`)", a `compile_error!`, which
+/// has no code) reaches the editor with the code `missing-library` and a quick fix, *Add the `icons` library*, that
+/// edits the app's Cargo.toml as `kompoz add icons` does; with it written, the error is gone.
+///
+/// The app here calls the marker itself, in Rust, where the Kotlin syntax's output calls it; its `kompoz` is a
+/// stand-in with the umbrella's own markers (`crates/core/kompoz/src/libraries.rs`, the generated file) and nothing
+/// else, so that rust-analyzer's `cargo check` of it is short. The error is rustc's, through rust-analyzer.
+#[test]
+fn a_missing_library_is_added_by_its_quick_fix() {
+    if !rust_analyzer_runs() {
+        assert!(
+            std::env::var("KOMPOZ_RUST_ANALYZER_REQUIRED").as_deref() != Ok("1"),
+            "no rust-analyzer (rust-analyzer --version doesn't run) and KOMPOZ_RUST_ANALYZER_REQUIRED=1"
+        );
+        println!("skipped: no rust-analyzer (rust-analyzer --version doesn't run)");
+        return;
+    }
+    let _one = ANALYZER.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("lsp-library-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::create_dir_all(dir.join("kompoz/src")).unwrap();
+    let dir = dir.canonicalize().unwrap();
+    let markers =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/kompoz/src/libraries.rs").canonicalize().unwrap();
+    const MANIFEST: &str = "[package]\nname = \"needs_fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n\
+                            [dependencies]\n# KompozR\nkompoz = { path = \"kompoz\", features = [\"material3\"] }   # the umbrella\n";
+    const SOURCE: &str = "//! An app with Material 3 and without the icons.\n\npub fn one() -> i32 {\n    1\n}\n\n\
+                          kompoz::__kompoz_feature_icons!(\"Icons.Filled.Add\");\n";
+    std::fs::write(dir.join("Cargo.toml"), MANIFEST).unwrap();
+    std::fs::write(dir.join("src/lib.rs"), SOURCE).unwrap();
+    std::fs::write(
+        dir.join("kompoz/Cargo.toml"),
+        "[package]\nname = \"kompoz\"\nversion = \"0.4.0\"\nedition = \"2021\"\n\n[features]\nmaterial3 = []\nicons = []\n\n\
+         [lints.rust]\nunexpected_cfgs = \"allow\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("kompoz/src/lib.rs"),
+        format!("#![allow(dead_code)]\n#[path = {markers:?}]\nmod libraries;\n"),
+    )
+    .unwrap();
+
+    let mut client = Client::start(&["--no-shadow"], &dir);
+    let options = Json::parse(
+        r#"{"cargo": {"buildScripts": {"enable": false}}, "procMacro": {"enable": false},
+            "cachePriming": {"enable": false}, "check": {"extraArgs": ["--offline"]}}"#,
+    )
+    .unwrap();
+    initialize(&mut client, &dir, options);
+    let uri = kompoz_lsp::doc::path_to_uri(&dir.join("src/lib.rs"));
+    let manifest_uri = kompoz_lsp::doc::path_to_uri(&dir.join("Cargo.toml"));
+    let rs = open(&mut client, &uri, SOURCE, "rust");
+    client.notify("textDocument/didSave", Json::object([("textDocument", rs.doc())]));
+    let line = rs.line_of("__kompoz_feature_icons") as i64;
+    let missing = move |d: &[Json]| {
+        d.iter().any(|x| {
+            x["code"].str() == "missing-library"
+                && x["range"]["start"]["line"].int() == line
+                && x["message"]
+                    .str()
+                    .contains("`Icons.Filled.Add` needs the `icons` library (feature `icons` of `kompoz`)")
+        })
+    };
+    client.wait_for("rustc's error of the marker, with the code of a missing library", &uri, 300, missing);
+    let said = client.diagnostics.get(&uri).cloned().unwrap_or_default();
+    let d = said.array().iter().find(|x| x["code"].str() == "missing-library").cloned().unwrap_or_default();
+    let actions = client.request(
+        "textDocument/codeAction",
+        Json::object([
+            ("textDocument", rs.doc()),
+            ("range", d["range"].clone()),
+            ("context", Json::object([("diagnostics", Json::Array(vec![d.clone()]))])),
+        ]),
+    );
+    let fix =
+        actions.array().iter().find(|a| a["title"].str() == "Add the `icons` library").cloned().unwrap_or_default();
+    client.check(
+        &format!("its quick fix, the preferred one, of that diagnostic ({})", actions.dump()),
+        fix["kind"].str() == "quickfix" && fix["isPreferred"].as_bool() == Some(true) && fix["diagnostics"][0] == d,
+    );
+    let edits = fix["edit"]["changes"][manifest_uri.as_str()].array().to_vec();
+    let fixed = edited(MANIFEST, &edits);
+    client.check(
+        &format!("it writes the feature as `kompoz add icons` does, the rest of the manifest as it was ({fixed:?})"),
+        fixed == MANIFEST.replace("[\"material3\"]", "[\"material3\", \"icons\"]"),
+    );
+    // Written and saved (as the editor applies a workspace edit): cargo's next check has the feature.
+    std::fs::write(dir.join("Cargo.toml"), &fixed).unwrap();
+    client.notify("textDocument/didSave", Json::object([("textDocument", rs.doc())]));
+    client.wait_for("with the library added: no error", &uri, 300, |d| d.is_empty());
+    let again = client.request(
+        "textDocument/codeAction",
+        Json::object([
+            ("textDocument", rs.doc()),
+            ("range", d["range"].clone()),
+            ("context", Json::object([("diagnostics", Json::Array(Vec::new()))])),
+        ]),
+    );
+    client.check(
+        &format!("and no fix to offer ({})", again.dump()),
+        !again.array().iter().any(|a| a["title"].str().starts_with("Add the `")),
+    );
+    let failures = client.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+    finish(failures);
+}

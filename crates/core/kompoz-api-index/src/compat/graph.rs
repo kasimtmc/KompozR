@@ -665,6 +665,8 @@ pub struct App {
     pub core: Option<Version>,
     /// The tested set and the matrix of the app's KompozR.
     pub tested: Tested,
+    /// The umbrella's folder where cargo has it: the set, the matrix and the table of libraries are its files.
+    pub umbrella: Option<PathBuf>,
     /// The resolved graph and its report, where the lock file is what the manifests ask and its packages are here.
     pub graph: Option<Graph>,
     /// Why there is no graph, and what else couldn't be read.
@@ -683,6 +685,7 @@ pub fn load(manifest: &Path) -> App {
             App {
                 core: graph.report.cores.last().cloned(),
                 tested: graph.report.tested.clone(),
+                umbrella: tested_dir(&graph.metadata),
                 notes: graph.report.notes.clone(),
                 graph: Some(graph),
             }
@@ -706,6 +709,7 @@ pub fn load(manifest: &Path) -> App {
                     });
                     if let Some(dir) = dir {
                         app.tested = Tested::read(&dir, &mut app.notes);
+                        app.umbrella = Some(dir);
                     }
                     app.core = core.map(|(v, _)| v);
                 }

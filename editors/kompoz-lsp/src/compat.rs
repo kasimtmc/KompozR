@@ -427,7 +427,7 @@ mod tests {
 
     /// An app known by its lock file alone (cargo couldn't resolve it): core 0.3.0.
     fn app() -> App {
-        App { core: Some(Version::new(0, 3, 0)), tested: tested(), graph: None, notes: Vec::new() }
+        App { core: Some(Version::new(0, 3, 0)), tested: tested(), graph: None, notes: Vec::new(), umbrella: None }
     }
 
     fn apply(text: &str, edits: &[Edit]) -> String {
@@ -596,7 +596,13 @@ mod tests {
         .unwrap();
         let g = graph::Graph::new(metadata);
         let _ = std::fs::remove_dir_all(root);
-        App { core: g.report.cores.last().cloned(), tested: g.report.tested.clone(), graph: Some(g), notes: Vec::new() }
+        App {
+            core: g.report.cores.last().cloned(),
+            tested: g.report.tested.clone(),
+            graph: Some(g),
+            notes: Vec::new(),
+            umbrella: None,
+        }
     }
 
     const CORE: &str = r#"{"kompoz":{"part":"core"}}"#;

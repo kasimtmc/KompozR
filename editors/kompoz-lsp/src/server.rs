@@ -737,6 +737,18 @@ impl Server {
             ));
             return;
         }
+        let all = self.said_of(uri);
+        self.to_editor(rpc::notification(
+            "textDocument/publishDiagnostics",
+            Json::object([("uri", uri.into()), ("version", d.version.into()), ("diagnostics", Json::Array(all))]),
+        ));
+    }
+
+    /// The diagnostics of a source as the editor is told them: rust-analyzer's off the Kotlin, the generator's,
+    /// the shadow project's rustc's, each once; one that says a library is missing with its code
+    /// ([`crate::library`]).
+    fn said_of(&self, uri: &str) -> Vec<Json> {
+        let Some(d) = self.docs.get(uri) else { return Vec::new() };
         let mut all: Vec<Json> = Vec::new();
         for x in d.analyzer_diagnostics.array() {
             if !d.has_kotlin() || !d.position_in_kotlin(&x["range"]["start"]) {
@@ -749,10 +761,51 @@ impl Server {
         }
         let mut seen = std::collections::HashSet::new();
         all.retain(|x| seen.insert(x["range"].dump() + x["message"].str()));
-        self.to_editor(rpc::notification(
-            "textDocument/publishDiagnostics",
-            Json::object([("uri", uri.into()), ("version", d.version.into()), ("diagnostics", Json::Array(all))]),
-        ));
+        all.iter_mut().for_each(crate::library::mark);
+        all
+    }
+
+    /// (stage 20) The quick fixes of the diagnostics in `range` that say a library is missing: one for each
+    /// library, editing the Cargo.toml of the source's package as `kompoz add` does. What is known of the app's
+    /// KompozR is read (offline) where the fix needs it — crates to add, not a feature — and isn't known yet.
+    fn library_actions(&mut self, uri: &str, range: &Json) -> Vec<Json> {
+        let place = |p: &Json| (p["line"].int(), p["character"].int());
+        let (from, to) = (place(&range["start"]), place(&range["end"]));
+        let mut needs: Vec<(kompoz_api_index::add::Needed, Vec<Json>)> = Vec::new();
+        for d in self.said_of(uri) {
+            if place(&d["range"]["start"]) > to || from > place(&d["range"]["end"]) {
+                continue;
+            }
+            let Some(needed) = crate::library::needed(&d) else { continue };
+            let same = |n: &kompoz_api_index::add::Needed| n.library == needed.library && n.feature == needed.feature;
+            match needs.iter_mut().find(|(n, _)| same(n)) {
+                Some((_, of)) => of.push(d),
+                None => needs.push((needed, vec![d])),
+            }
+        }
+        let Some(dir) = self.docs.get(uri).and_then(|d| d.manifest.clone()).filter(|_| !needs.is_empty()) else {
+            return Vec::new();
+        };
+        let manifest = dir.join("Cargo.toml");
+        let text = self.open_manifest(&manifest).or_else(|| std::fs::read_to_string(&manifest).ok());
+        let Some(text) = text else { return Vec::new() };
+        let manifest_uri = crate::doc::path_to_uri(&manifest);
+        let mut actions = Vec::new();
+        for (needed, diagnostics) in needs {
+            let fix = |app: Option<&graph::App>| {
+                crate::library::action(&needed, &diagnostics, &manifest_uri, &text, &dir, app)
+            };
+            let mut action = fix(self.apps.get(&manifest).map(Arc::as_ref));
+            if action.is_err() && !self.apps.contains_key(&manifest) {
+                self.apps.insert(manifest.clone(), Arc::new(graph::load(&manifest)));
+                action = fix(self.apps.get(&manifest).map(Arc::as_ref));
+            }
+            match action {
+                Ok(action) => actions.extend(action),
+                Err(why) => eprintln!("kompoz-lsp: {}: `{}` isn't added: {why}", manifest.display(), needed.library),
+            }
+        }
+        actions
     }
 
     // ---- Manifests (stage 20) --------------------------------------------------------------------------------
@@ -887,6 +940,11 @@ impl Server {
         if kotlin {
             self.ensure_translated(&uri);
         }
+        // (stage 20) A name that needs a library the app hasn't: the fix that adds it, in Kotlin and in Rust.
+        let library = match method {
+            "textDocument/codeAction" => self.library_actions(&uri, &m["params"]["range"]),
+            _ => Vec::new(),
+        };
         let Some(doc) = self.docs.get(&uri) else { return };
         let position = &m["params"]["position"];
         let at = (!position.is_null()).then(|| doc.lines.offset_of(&doc.text, position));
@@ -946,14 +1004,19 @@ impl Server {
                 let list = kotlin::completion(doc, at.unwrap_or(0), table, support, deps);
                 self.respond(&id, list);
             }
-            "textDocument/codeAction" if lang == Lang::Kotlin || touches_kotlin(doc, &m["params"]["range"]) => {
+            "textDocument/codeAction"
+                if lang == Lang::Kotlin || !library.is_empty() || touches_kotlin(doc, &m["params"]["range"]) =>
+            {
                 // (the generator's errors' quick fixes: KompozR's names for Compose's)
                 let range = &m["params"]["range"];
                 let only: Vec<String> =
                     m["params"]["context"]["only"].array().iter().map(|k| k.str().to_string()).collect();
                 // (and the imports that say which item a name is: of rustc's errors too, the shadow project's)
                 let rustc = self.bridge.as_ref().map(|b| b.diagnostics(&uri)).unwrap_or_default();
-                let ours = kotlin::code_actions(doc, range, &only, &rustc);
+                let mut ours = kotlin::code_actions(doc, range, &only, &rustc);
+                if only.is_empty() || only.iter().any(|o| o == "quickfix") {
+                    library.into_iter().for_each(|a| ours.push(a));
+                }
                 let inside = doc.position_in_kotlin(&range["start"]) && doc.position_in_kotlin(&range["end"]);
                 if lang == Lang::Kotlin || inside {
                     self.respond(&id, ours);

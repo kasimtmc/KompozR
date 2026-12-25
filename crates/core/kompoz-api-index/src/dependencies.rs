@@ -1,6 +1,8 @@
-//! (stage 20) A `Cargo.toml`'s dependencies as its text writes them, each with where it is: what the compatibility
-//! warnings ([`crate::compat`]) are put on, and what their quick fixes change — a version's own characters between
-//! its quotes, nothing else of the file (its layout, comments and the other keys stay as they are).
+//! (stage 20) A `Cargo.toml`'s dependencies as its text writes them, each with where it is: what the language
+//! server's compatibility warnings are put on, and what an edit of the file changes — a version's own characters
+//! between its quotes, a feature added to a list, a dependency's line added ([`crate::add`]) —, nothing else of the
+//! file (its layout, comments and the other keys stay as they are). One reader for the `kompoz` tool and the
+//! language server.
 //!
 //! Every way a manifest writes a dependency is read:
 //!
@@ -69,6 +71,18 @@ pub struct Entry {
     pub git: bool,
     /// `workspace = true`: the workspace's `[workspace.dependencies]` says what it is.
     pub workspace: bool,
+    /// The keys that say where it comes from (`path`, `git`, `tag`, `branch`, `rev`, `registry`), as written.
+    pub source: Vec<(String, String)>,
+    /// The value after its key (`key = "0.4"`, `key = { … }`): where it is, and whether it is an inline table.
+    pub value: Option<(Range<usize>, bool)>,
+    /// Its `features`: the list's strings, and where the list is (with its brackets).
+    pub features: Option<(Vec<Text>, Range<usize>)>,
+    /// Where it has no value of its own, what a key of it is written after: `kompoz.` (dotted keys:
+    /// `kompoz.version = …`), nothing in a table of its own (`[dependencies.kompoz]`).
+    pub keys: Option<String>,
+    /// The end of its last statement (of its header, for a table of its own without one): where a new key's line
+    /// goes.
+    pub end: usize,
 }
 
 impl Entry {
@@ -83,8 +97,10 @@ impl Entry {
 enum Val {
     Text(Text),
     Bool(bool),
-    /// An inline table's keys and values.
-    Inline(Vec<(String, Val)>),
+    /// An inline table's keys and values, and where it is (with its braces).
+    Inline(Vec<(String, Val)>, Range<usize>),
+    /// A list's strings, and where it is (with its brackets).
+    List(Vec<Text>, Range<usize>),
     Other,
 }
 
@@ -200,12 +216,13 @@ impl Scanner<'_> {
                 self.string().map(Val::Text)
             }
             b'{' => {
+                let open = self.at;
                 self.at += 1;
                 let mut members = Vec::new();
                 loop {
                     self.space();
                     if self.eat(b'}') {
-                        return Some(Val::Inline(members));
+                        return Some(Val::Inline(members, open..self.at));
                     }
                     let key = self.key()?;
                     if !self.eat(b'=') {
@@ -223,13 +240,17 @@ impl Scanner<'_> {
                 }
             }
             b'[' => {
+                let open = self.at;
                 self.at += 1;
+                let mut items = Vec::new();
                 loop {
                     self.space();
                     if self.eat(b']') {
-                        return Some(Val::Other);
+                        return Some(Val::List(items, open..self.at));
                     }
-                    self.value()?;
+                    if let Val::Text(item) = self.value()? {
+                        items.push(item);
+                    }
                     self.space();
                     if !self.eat(b',') && self.peek() != Some(b']') {
                         return None;
@@ -284,9 +305,13 @@ fn set(entry: &mut Entry, key: &str, value: Val) {
     match (key, value) {
         ("version", Val::Text(t)) => entry.version = Some(t),
         ("package", Val::Text(t)) => entry.package = t.value,
-        ("path", Val::Text(_)) => entry.path = true,
-        ("git", Val::Text(_)) => entry.git = true,
+        ("path" | "git" | "tag" | "branch" | "rev" | "registry", Val::Text(t)) => {
+            entry.path |= key == "path";
+            entry.git |= key == "git";
+            entry.source.push((key.to_string(), t.value));
+        }
         ("workspace", Val::Bool(b)) => entry.workspace = b,
+        ("features", Val::List(items, span)) => entry.features = Some((items, span)),
         _ => {}
     }
 }
@@ -305,11 +330,16 @@ pub fn entries(text: &str) -> Vec<Entry> {
                     key: key.to_string(),
                     package: key.to_string(),
                     table,
-                    span,
+                    span: span.clone(),
                     version: None,
                     path: false,
                     git: false,
                     workspace: false,
+                    source: Vec::new(),
+                    value: None,
+                    features: None,
+                    keys: None,
+                    end: span.end,
                 });
                 out.len() - 1
             }
@@ -325,7 +355,12 @@ pub fn entries(text: &str) -> Vec<Entry> {
             let array = s.eat(b'[');
             let path = s.key();
             table = match path.as_deref().filter(|_| !array && s.eat(b']')).and_then(dependencies_table) {
-                Some((t, Some((name, span)))) => Some((t, Some(entry_at(&mut out, t, name, span.clone())))),
+                Some((t, Some((name, span)))) => {
+                    let i = entry_at(&mut out, t, name, span.clone());
+                    out[i].keys = Some(String::new());
+                    out[i].end = s.at;
+                    Some((t, Some(i)))
+                }
                 Some((t, None)) => Some((t, None)),
                 None => None,
             };
@@ -339,12 +374,20 @@ pub fn entries(text: &str) -> Vec<Entry> {
         // (the statement on its key's line: a value over several lines is marked on its first)
         let line_end = text[start..end].find('\n').map_or(end, |i| start + i);
         match (one, key.as_slice()) {
-            (Some(i), [(name, _)]) => set(&mut out[i], name, value),
+            (Some(i), [(name, _)]) => {
+                set(&mut out[i], name, value);
+                out[i].end = end;
+            }
             (None, [(name, _)]) => {
                 let i = entry_at(&mut out, t, name, start..line_end);
+                out[i].end = end;
                 match value {
-                    Val::Text(v) => out[i].version = Some(v),
-                    Val::Inline(members) => {
+                    Val::Text(v) => {
+                        out[i].value = Some((v.outer(), false));
+                        out[i].version = Some(v);
+                    }
+                    Val::Inline(members, span) => {
+                        out[i].value = Some((span, true));
                         for (k, v) in members {
                             set(&mut out[i], &k, v);
                         }
@@ -352,14 +395,50 @@ pub fn entries(text: &str) -> Vec<Entry> {
                     _ => {}
                 }
             }
-            (None, [(name, _), (sub, _)]) => {
+            (None, [(name, at), (sub, _)]) => {
                 let i = entry_at(&mut out, t, name, start..line_end);
+                out[i].end = end;
+                out[i].keys = Some(format!("{}.", &text[at.clone()]));
                 set(&mut out[i], sub, value);
             }
             _ => {}
         }
     }
     out
+}
+
+/// Where the manifest's `[dependencies]` table ends: the end of its last statement (of its header, where it has
+/// none) — where a new dependency's line goes. None where the manifest has no such table.
+pub fn dependencies_end(text: &str) -> Option<usize> {
+    let mut s = Scanner { s: text, at: 0 };
+    let mut end = None;
+    let mut inside = false;
+    loop {
+        s.space();
+        let Some(first) = s.peek() else { return end };
+        if first == b'[' {
+            if inside {
+                return end;
+            }
+            s.at += 1;
+            let array = s.eat(b'[');
+            let path = s.key().filter(|_| !array && s.eat(b']'));
+            inside = matches!(path.as_deref(), Some([(name, _)]) if name == "dependencies");
+            if inside {
+                end = Some(s.at);
+            }
+            s.line_end();
+            continue;
+        }
+        let read = s.key().filter(|_| s.eat(b'=')).and_then(|_| s.value()).is_some();
+        if !read {
+            s.line_end();
+        }
+        if inside {
+            end = Some(s.at);
+        }
+        s.line_end();
+    }
 }
 
 #[cfg(test)]
@@ -469,6 +548,29 @@ default = ["kompoz/media"]
         let media = entry(&all, "kompoz-media", Table::Normal);
         assert_eq!((text(&media.span), text(&media.version.as_ref().unwrap().inner)), ("kompoz-media", "0.4.0"));
         assert_eq!(version("kompoz-test", Table::Dev).value, "0.3");
+        // (what an edit needs of them: the value, the features' list, the keys of its source, where its keys go)
+        let kompoz = entry(&all, "kompoz", Table::Normal);
+        let (value, inline) = kompoz.value.clone().unwrap();
+        assert!(inline && text(&value).starts_with("{ version") && text(&value).ends_with("] }"));
+        let (features, list) = kompoz.features.clone().unwrap();
+        assert_eq!(features.iter().map(|f| f.value.as_str()).collect::<Vec<_>>(), ["material3", "media"]);
+        assert_eq!(text(&list), "[\"material3\", \"media\"]");
+        assert_eq!(entry(&all, "kompoz-camera", Table::Normal).value, Some((camera.outer(), false)));
+        assert_eq!(entry(&all, "many", Table::Normal).features.as_ref().unwrap().0.len(), 2);
+        assert_eq!(
+            forked.source,
+            [("git".to_string(), "https://example.org/forked".to_string()), ("rev".to_string(), "abc".to_string())]
+        );
+        let qr = entry(&all, "kompoz-qr", Table::Normal);
+        assert_eq!(
+            (qr.keys.as_deref(), &MANIFEST[..qr.end]),
+            (Some("kompoz-qr."), MANIFEST.split_inclusive("'0.4.1'").next().unwrap())
+        );
+        assert_eq!((media.keys.as_deref(), media.value.is_none()), (Some(""), true));
+        assert!(MANIFEST[..media.end].ends_with("features = [\"hls\"]"));
+        assert!(MANIFEST[..dependencies_end(MANIFEST).unwrap()].ends_with("serde = \"1\""));
+        assert_eq!(dependencies_end("[package]\nname = \"a\"\n"), None);
+        assert_eq!(dependencies_end("[dependencies]   # none yet\n\n[features]\n"), Some(14));
         assert_eq!(version("kompoz-platform", Table::Build).value, "0.3");
     }
 

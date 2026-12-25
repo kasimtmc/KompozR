@@ -281,11 +281,14 @@ fn render_markers(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
     features.dedup();
     for (f, name) in &features {
         let m = marker(f);
+        // (the words are the API index's, around the name the marker is called with)
+        let said = kompoz_api_index::add::needs("\u{1}", name, Some(f));
+        let (before, after) = said.split_once('\u{1}').expect("the name is in the words");
         let _ = write!(
             out,
             "\n#[cfg(feature = \"{f}\")]\n#[doc(hidden)]\n#[macro_export]\nmacro_rules! {m} {{\n    ($name:literal) => {{}};\n}}\n\
              #[cfg(not(feature = \"{f}\"))]\n#[doc(hidden)]\n#[macro_export]\nmacro_rules! {m} {{\n    ($name:literal) => {{\n        \
-             ::core::compile_error!(::core::concat!(\"`\", $name, \"` needs the `{name}` library (feature `{f}` of `kompoz`)\"));\n    }};\n}}\n"
+             ::core::compile_error!(::core::concat!(\"{before}\", $name, \"{after}\"));\n    }};\n}}\n"
         );
     }
     let unavailable: Vec<(&Pick, &str, &str)> = table
@@ -304,8 +307,9 @@ fn render_markers(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
         for (p, l, f) in unavailable {
             let _ = writeln!(
                 out,
-                "    #[deprecated(note = \"`{}` needs the `{l}` library (feature `{f}` of `kompoz`)\")]\n    #[allow(non_camel_case_types)]\n    pub struct {};",
-                p.name, p.name
+                "    #[deprecated(note = \"{}\")]\n    #[allow(non_camel_case_types)]\n    pub struct {};",
+                kompoz_api_index::add::needs(&p.name, l, Some(f)),
+                p.name
             );
         }
         out.push_str("}\n");

@@ -33,7 +33,9 @@ pub mod doc;
 pub mod json;
 pub mod kate;
 pub mod kotlin;
-pub mod manifest;
+pub mod library;
+/// A `Cargo.toml`'s dependencies as written: the API index's reader, which the `kompoz` tool edits a manifest by too.
+pub use kompoz_api_index::dependencies as manifest;
 pub mod names;
 pub mod preview;
 pub mod rank;
