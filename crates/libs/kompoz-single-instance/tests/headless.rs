@@ -1,5 +1,6 @@
 //! (stage 20) A single instance on the headless platform: this program launches itself as the app (`KOMPOZ_HEADLESS=1`,
-//! an `application { }` of no window: no GPU needed), twice in one group (`KOMPOZ_HEADLESS_SINGLE_INSTANCE`). The later
+//! an `application { }` of no window; its renderer still starts, so without a GPU device the test is skipped unless
+//! `KOMPOZ_GPU_REQUIRED=1`), twice in one group (`KOMPOZ_HEADLESS_SINGLE_INSTANCE`). The later
 //! launch hands its command line and directory to the first and ends (exit code 0) before composing anything; the
 //! first hears it through its `SecondInstanceHandler` and ends. A headless launch of no group in between is its own
 //! (it composes and quits by its script) and the first hears nothing of it. Each wait has a deadline; a launch still
@@ -54,9 +55,22 @@ fn app(dir: PathBuf, id: String) -> ExitCode {
     ))
 }
 
-/// This program launched as the app: headless, in `group` (none: no group), `args` after the program's, in `cwd`.
-fn launch(dir: &Path, id: &str, group: Option<&str>, script: Option<&str>, args: &[&str], cwd: &Path) -> Child {
+/// A launch of the app: its name (what it writes goes to `<name>.log`), its group (none: no group), its script, its
+/// arguments after the program's, its directory.
+struct Launch<'a> {
+    name: &'a str,
+    group: Option<&'a str>,
+    script: Option<&'a str>,
+    args: &'a [&'a str],
+    cwd: &'a Path,
+}
+
+/// This program launched as the app, headless, as `l` says; its output in `dir/<name>.log`.
+fn launch(dir: &Path, id: &str, l: Launch) -> Child {
+    let Launch { name, group, script, args, cwd } = l;
+    let log = std::fs::File::create(dir.join(format!("{name}.log"))).unwrap();
     let mut command = Command::new(std::env::current_exe().unwrap());
+    command.stdout(log.try_clone().unwrap()).stderr(log);
     command.args(args).current_dir(cwd).env(DIR, dir).env(ID, id).env("KOMPOZ_HEADLESS", "1");
     command.env_remove("KOMPOZ_HEADLESS_SINGLE_INSTANCE").env_remove("KOMPOZ_SCRIPT");
     // (a launch's token isn't this test's to hand over)
@@ -68,6 +82,11 @@ fn launch(dir: &Path, id: &str, group: Option<&str>, script: Option<&str>, args:
         command.env("KOMPOZ_SCRIPT", script);
     }
     command.spawn().expect("the test program launched as the app")
+}
+
+/// What launch `name` wrote.
+fn log(dir: &Path, name: &str) -> String {
+    std::fs::read_to_string(dir.join(format!("{name}.log"))).unwrap_or_default()
 }
 
 /// `child`'s end, within the deadline (killed past it: the test fails).
@@ -108,12 +127,21 @@ fn a_later_headless_launch_hands_over_to_the_first() {
     let id = format!("dev.kompozr.test.headless{}", std::process::id());
     let group = Some("handover");
     kompoz_test_runner::step("the first launch getting ready");
-    let mut first = launch(&dir, &id, group, None, &[], &dir);
+    let mut first = launch(&dir, &id, Launch { name: "first", group, script: None, args: &[], cwd: &dir });
     let start = Instant::now();
     let first_ready = format!("ready-{}", first.id());
     while !ready(&dir).contains(&first_ready) {
         if let Some(status) = first.try_wait().unwrap() {
-            panic!("the first launch ended before it was ready: {status}");
+            // (the app's renderer starts with it, a window or none: without a GPU device the test is skipped, unless
+            // KOMPOZ_GPU_REQUIRED=1, as KompozR's other GPU tests are)
+            let said = log(&dir, "first");
+            let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
+            if said.contains("No graphics device could be started") && !required {
+                println!("skipped: no GPU device for the app\n{said}");
+                let _ = std::fs::remove_dir_all(&dir);
+                return;
+            }
+            panic!("the first launch ended before it was ready: {status}\n{said}");
         }
         if start.elapsed() > PATIENCE {
             let _ = first.kill();
@@ -124,22 +152,24 @@ fn a_later_headless_launch_hands_over_to_the_first() {
     }
     // A headless run of no group: its own, as before (it composes, and quits by its script).
     kompoz_test_runner::step("a launch of no group");
-    let mut alone = launch(&dir, &id, None, Some("wait 2; quit"), &["alone"], &dir);
+    let alone = Launch { name: "alone", group: None, script: Some("wait 2; quit"), args: &["alone"], cwd: &dir };
+    let mut alone = launch(&dir, &id, alone);
     let alone_ready = format!("ready-{}", alone.id());
     let status = ended(&mut alone, "the launch of no group");
-    assert!(status.success(), "the launch of no group ran as its own app: {status}");
+    assert!(status.success(), "the launch of no group ran as its own app: {status}\n{}", log(&dir, "alone"));
     assert!(ready(&dir).contains(&alone_ready), "the launch of no group composed (it wasn't handed over)");
     // The later launch of the group: handed over, nothing composed.
     kompoz_test_runner::step("the later launch handing over");
     let cwd = dir.join("elsewhere");
     std::fs::create_dir_all(&cwd).unwrap();
-    let mut later = launch(&dir, &id, group, None, &["kompoz://item/42", "a b.txt"], &cwd);
+    let args = ["kompoz://item/42", "a b.txt"];
+    let mut later = launch(&dir, &id, Launch { name: "later", group, script: None, args: &args, cwd: &cwd });
     let later_ready = format!("ready-{}", later.id());
     let status = ended(&mut later, "the later launch");
-    assert!(status.success(), "the later launch ended with 0: {status}");
+    assert!(status.success(), "the later launch ended with 0: {status}\n{}", log(&dir, "later"));
     kompoz_test_runner::step("the first launch hearing it");
     let status = ended(&mut first, "the first launch (it ends as it hears the later one)");
-    assert!(status.success(), "the first launch ended with 0: {status}");
+    assert!(status.success(), "the first launch ended with 0: {status}\n{}", log(&dir, "first"));
     assert!(!ready(&dir).contains(&later_ready), "the later launch composed nothing");
     let heard = std::fs::read_to_string(dir.join("heard")).expect("the first launch heard one");
     let cwd = cwd.to_string_lossy();

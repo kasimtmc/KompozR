@@ -1151,8 +1151,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   ignore `_NET_ACTIVE_WINDOW` from applications won't raise it.
 - Not on the web (each tab is its own app). Headless each run is its own unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE`
   names a group: the headless runs of that group then find each other (their claim is `<app id>.headless.<group>`,
-  on each system's own way, which CI's tests run on Linux, Windows and macOS), never the app running on the display
-  nor another group's runs.
+  on each system's own way), never the app running on the display nor another group's runs. The app's renderer
+  starts even with no window, so the handover's test needs a GPU device: CI runs it on Windows and macOS; Linux's
+  test job has none (skipped there), and it ran on a Linux desktop.
 
 ## Notifications and long jobs
 

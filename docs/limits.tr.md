@@ -1210,8 +1210,10 @@ Android telefon).
   `_NET_ACTIVE_WINDOW`'u yok sayan pencere yöneticileri pencereyi öne getirmez.
 - Web'de yoktur (her sekme kendi uygulamasıdır). Başsız her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE` bir
   grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları birbirini bulur (sahiplendikleri ad
-  `<uygulama kimliği>.headless.<grup>`'tur, her sistemin kendi yoluyla; sürekli tümleştirmenin testleri bunu Linux'ta,
-  Windows'ta ve macOS'ta çalıştırır), ekranda çalışan uygulamayı da başka bir grubun çalıştırmalarını da hiç bulmaz.
+  `<uygulama kimliği>.headless.<grup>`'tur, her sistemin kendi yoluyla), ekranda çalışan uygulamayı da başka bir
+  grubun çalıştırmalarını da hiç bulmaz. Uygulamanın çizicisi pencere olmasa da başlar; bu yüzden devrin testi bir GPU
+  aygıtı ister: sürekli tümleştirme onu Windows'ta ve macOS'ta çalıştırır; Linux'un test işinde aygıt yoktur (orada
+  atlanır), test bir Linux masaüstünde çalıştı.
 
 ## Bildirimler ve uzun işler
 
